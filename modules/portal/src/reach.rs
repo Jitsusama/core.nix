@@ -89,7 +89,7 @@ impl Reach {
     /// The node isn't answering, or the cell has nothing to join
     /// (`cells::joining`).
     pub fn words(&self, cell: &Cell) -> Result<Vec<String>, Failure> {
-        cells::joining(&self.session(cell)?, self.asks(), cell)
+        looks::elsewhere::joining(&self.session(cell)?, self.asks(), cell)
     }
 
     /// Closes a cell as Joel, and gives its session as the node held
@@ -126,23 +126,24 @@ impl Reach {
     /// in time, or hangs up, or says what can't be read.
     pub fn joins(&self, cell: &Cell) -> Result<Result<Vec<String>, Failure>, Failure> {
         let answered = told_apart(self.session(cell))?;
-        Ok(answered.and_then(|session| cells::joining(&session, self.asks(), cell)))
+        Ok(answered.and_then(|session| looks::elsewhere::joining(&session, self.asks(), cell)))
     }
 }
 
-/// Since when each cell held that needs Joel has, read from the node
-/// now, before a window is open to ask it on a thread: for the cell a
-/// bare portal opens on and the cells Tab offers. None where the node
-/// didn't say, which leaves them placed by the turns they took.
-/// Nothing is asked where no cell needs him.
-pub fn waits(node: &Node, held: &Held) -> Option<Waits> {
+/// Since when each cell held that needs Joel has, and the looks
+/// among their wants that ask nothing of him (looks/shows.rs), read
+/// from the node now, before a window is open to ask it on a thread:
+/// for the cell a bare portal opens on and the cells Tab offers. None
+/// where the node didn't say, which leaves them placed by the turns
+/// they took. Nothing is asked where no cell needs him.
+pub fn waits(node: &Node, held: &Held) -> Option<(Waits, Vec<Look>)> {
     let wants = cells::wants(held);
     if wants.is_empty() {
-        return Some(Waits::new());
+        return Some((Waits::new(), Vec::new()));
     }
-    node::waits(node)
-        .ok()
-        .map(|sessions| cells::waits(&wants, &sessions))
+    let sessions = node::waits(node).ok()?;
+    let shows = looks::shows::only(&wants, &sessions);
+    Some((cells::waits(&wants, &sessions), shows))
 }
 
 /// What the node said of a session, with a node that didn't answer told

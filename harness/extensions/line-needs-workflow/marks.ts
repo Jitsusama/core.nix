@@ -13,24 +13,27 @@
  * one the node was asked of and doesn't vouch for.
  *
  * Only the line's sum, its session and a time are said: no word of the
- * line reaches a node. Nothing here throws, and nothing waits past the
- * patience a node is given: a node that says nothing doesn't vouch.
+ * line reaches a node. The machine's count is given the line's keyed
+ * name in the sum's place (`lib/internal/firings/line-ref.ts`), as
+ * the judge's and the need's rows are. Nothing here throws, and
+ * nothing waits past the patience a node is given: a node that says
+ * nothing doesn't vouch.
  */
 
 import type { EventBus } from "@earendil-works/pi-coding-agent";
 import type { Held } from "../../lib/internal/firings/kept.ts";
 import { LINE_MARK } from "../../lib/internal/firings/line-need.ts";
 import { thisMachine } from "../../lib/internal/machine/machine.ts";
-import { NODE_PATIENCE_MS, nodeSocket } from "../../lib/mesh/node.ts";
+import { nodeSocket } from "../../lib/mesh/node.ts";
 import {
 	askWasTypedAt,
 	findTypedSayer,
 	sayTypedAt,
-	type TypedAnswer,
 	type TypedSayer,
 	type Vouch,
 	vouchFor,
 	type WasTypedAnswer,
+	withinPatience,
 } from "../../lib/mesh/typed-mark.ts";
 import { workerSocket } from "../../lib/mesh/worker-socket.ts";
 
@@ -54,6 +57,8 @@ export interface NodeDoor {
 export interface TypedHere {
 	readonly session: string;
 	readonly sha: string;
+	/** Its name in the machine's count: its keyed sum. */
+	readonly ref: string;
 	/** When pi read it, in milliseconds since the epoch. */
 	readonly at: number;
 	/** Whether pi's own terminal's input gave it. */
@@ -63,7 +68,7 @@ export interface TypedHere {
 /**
  * The node's word of `line`, typed to this session: said typed first
  * where its terminal gave it, at the node's time of hearing and so
- * never before the line, then asked of, and counted by its sum.
+ * never before the line, then asked of, and counted by its keyed name.
  */
 export async function typedVouch(
 	line: TypedHere,
@@ -84,7 +89,7 @@ export async function typedVouch(
 		mechanism: LINE_MARK,
 		fired: vouch.kind === "marked" ? 1 : 0,
 		session,
-		ref: sha,
+		ref: line.ref,
 		...(vouch.kind === "unvouched" && { why: vouch.why }),
 	});
 	return vouch;
@@ -131,15 +136,6 @@ export async function carriedVouch(
 	});
 }
 
-/** `asking`, or no node reached once a node's patience has run out. */
-function within(asking: Promise<TypedAnswer>): Promise<TypedAnswer> {
-	let timer: NodeJS.Timeout | undefined;
-	const late = new Promise<TypedAnswer>((resolve) => {
-		timer = setTimeout(() => resolve({ kind: "unreached" }), NODE_PATIENCE_MS);
-	});
-	return Promise.race([asking, late]).finally(() => clearTimeout(timer));
-}
-
 /**
  * This machine's node for a session with the environment `env`: where
  * the machine names a worker socket, a line is said typed on the
@@ -157,7 +153,9 @@ export function nodeDoor(
 		say: async (said) => {
 			if (worker === undefined) return sayTypedAt(nodeSocket(env), said);
 			const link = findTypedSayer(bus);
-			return link === undefined ? { kind: "unreached" } : within(link(said));
+			return link === undefined
+				? { kind: "unreached" }
+				: withinPatience(link(said));
 		},
 		ask: (asked) => askWasTypedAt(worker ?? nodeSocket(env), asked),
 		count,

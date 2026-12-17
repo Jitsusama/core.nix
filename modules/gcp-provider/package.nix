@@ -8,6 +8,7 @@
   writeShellApplication,
   writeText,
   coreutils,
+  curl,
   findutils,
   gawk,
   gnugrep,
@@ -23,6 +24,12 @@
   # The light tunnel, which holds it in a place whose `tunnel` file
   # names it (provider.sh's `iap_tunnel`).
   iapTunnel ? null,
+  # The program that says the token of `actsAs` for Compute Engine's
+  # API, asked in gcloud's own words (`auth print-access-token
+  # --impersonate-service-account=NAME`), which a start and a stop then
+  # ask the cloud by over HTTPS, in about a second where gcloud's calls
+  # took sixteen (api.sh); or none, which leaves every call to gcloud.
+  apiToken ? null,
   # Put first on the path, for the gcloud that makes, finds and deletes
   # machines; none leaves the path as it's found.
   gcloudPath ? null,
@@ -103,6 +110,13 @@
   # or a file's whole path as words; never a name alone, which would be
   # read from the folder of whoever runs the provider.
   roomBar ? null,
+  # Files every machine made here is given as keys of its metadata,
+  # each key's value the file's words, passed at its make beside the
+  # link's keys and the startup script (provider.sh's
+  # `metadata_files`): for what its image reads at its first boot, as a
+  # room's door. Each a path or a file's whole path as words, as
+  # `roomBar` is. None by default.
+  metadataFiles ? { },
   # The cells on this machine that feed an agents' shared machine its
   # session credentials: `run` opens for them on a machine listed in
   # agent-rooms or agent-machines, whoever made it (ISXEG8 5aee7820).
@@ -125,6 +139,8 @@
   keepScript ? ./keep.sh,
   # Its list, read in before its dispatch as its keep is.
   listScript ? ./list.sh,
+  # Its road to Compute Engine's API, read in the same way.
+  apiScript ? ./api.sh,
 }:
 let
   # The kinds of disk a c3 machine, the series of provider.sh's shapes
@@ -151,12 +167,74 @@ let
   # Whether `gib` is a disk's size: a whole number of GiB that Compute
   # Engine makes a disk of.
   isGib = gib: builtins.isInt gib && gib >= 1 && gib <= 65536;
+  imageShapes = import ../gcp-image/shapes.nix;
+  # The shapes provider.sh prices, each as its name and its machine
+  # type, read from the rows of its table: what it offers and makes is
+  # held to them here, since a shape it doesn't price is passed over
+  # by its offers without a word.
+  priced = lib.filter (row: row != null) (
+    map (builtins.match "  \"([a-z0-9-]+) ([a-z0-9-]+) [0-9]+ [0-9]+ [0-9.]+\"") (
+      lib.splitString "\n" text
+    )
+  );
+  typeOf =
+    shape:
+    lib.findFirst (row: row != null) null (
+      map (row: if lib.head row == shape then lib.last row else null) priced
+    );
+  # Whether `value` is words of the shape `shape`, whole.
+  shaped = shape: value: builtins.isString value && builtins.match shape value != null;
+  # Whether `value` is a whole number from `least` to `most`.
+  counted =
+    least: most: value:
+    builtins.isInt value && value >= least && value <= most;
+  # A setting's refusal, which names it and says what it was given: the
+  # program's own refusals of these name a variable of its script and
+  # are met on a machine, on every word it is asked.
+  refused =
+    name: value: what:
+    "gcp-provider's ${name} is ${builtins.toJSON value}, not ${what}";
+  # A name as Compute Engine takes one for a network, a tag or an image,
+  # and an account's address.
+  named = "[a-z]([a-z0-9-]{0,61}[a-z0-9])?";
+  address = "[a-z0-9][a-z0-9._-]*@[a-z0-9][a-z0-9.-]*";
+  label = "[a-z][a-z0-9_-]{0,62}=[a-z0-9_-]{0,63}";
+  # Each key of a made machine's metadata provider.sh writes itself,
+  # read from its make's lines: the words of its --metadata and
+  # --metadata-from-file, and the room's words it adds to them. Read
+  # rather than listed, so a key a make comes to write is refused here
+  # as a metadata file's from that make on.
+  writtenKeys = lib.unique (
+    lib.concatMap (
+      line:
+      let
+        words = builtins.match ".*(room_words[+]?=\"?|\"--metadata(-from-file)?=)(.*)" line;
+        keyOf = word: builtins.match "([a-z][a-z0-9-]*)=.*" word;
+      in
+      lib.optionals (words != null) (
+        map lib.head (lib.filter (key: key != null) (map keyOf (lib.splitString "," (lib.last words))))
+      )
+    ) (lib.splitString "\n" text)
+  );
+  # The keys a metadata file may not take: those, but the startup
+  # script's while the provider names none of its own.
+  ownKeys = if roomBar == null then lib.remove "startup-script" writtenKeys else writtenKeys;
+  # A key as Compute Engine takes one, and a file's whole path with no
+  # comma, `=` or space, any of which gcloud would read a word apart at.
+  metadataKey = "[A-Za-z0-9_-]{1,128}";
+  wholePath = "/[^,= \t\n]*";
   dispatch = "\ncase \${1:-} in\n";
   provider = text;
   withKeep =
     lib.replaceStrings
       [ dispatch ]
-      [ "\n${builtins.readFile keepScript}\n${builtins.readFile listScript}${dispatch}" ]
+      [
+        (lib.concatStrings [
+          "\n${builtins.readFile keepScript}"
+          "\n${builtins.readFile listScript}"
+          "\n${builtins.readFile apiScript}${dispatch}"
+        ])
+      ]
       provider;
   # What the script is told, each a variable it reads (provider.sh's
   # opening lines).
@@ -192,10 +270,14 @@ let
     # is root's on every machine it makes, as a tunnel's program is what
     # ssh runs to reach one.
     GCP_PROVIDER_ROOM_BAR = if roomBar == null then "" else "${roomBar}";
+    GCP_PROVIDER_METADATA_FILES = lib.concatStringsSep "," (
+      lib.mapAttrsToList (key: file: "${key}=${file}") metadataFiles
+    );
     GCP_PROVIDER_TOKEN_FILE = if tokenFile == null then "" else tokenFile;
     GCP_PROVIDER_GATHER = if gather == null then "" else gather;
     GCP_PROVIDER_TUNNEL_GCLOUD = if tunnelGcloud == null then "" else "${tunnelGcloud}/bin/gcloud";
     GCP_PROVIDER_IAP_TUNNEL = if iapTunnel == null then "" else lib.getExe iapTunnel;
+    GCP_PROVIDER_API_TOKEN = if apiToken == null then "" else lib.getExe apiToken;
   };
   # The longest name a disk of a machine's may take: its opening, an
   # asker's sixteen letters, a hyphen and the ten digits of its time,
@@ -212,9 +294,73 @@ let
     ) settings
   );
 in
-assert lib.assertMsg
-  (machineType == null || lib.all (lib.hasPrefix "${toString machineType}-") offered)
+assert lib.assertMsg (priced != [ ]) "provider.sh holds no table of shapes to hold offered to";
+# None offered ends every word the provider is asked, its help among
+# them, and one the table doesn't price is never offered.
+assert lib.assertMsg (
+  builtins.isList offered && offered != [ ] && lib.all (shape: typeOf shape != null) offered
+) (refused "offered" offered "one or more of the shapes provider.sh prices");
+# The program compares the type whole, so the opening of one, which
+# every shape's name would still open with, makes and offers nothing.
+assert lib.assertMsg (machineType == null || lib.all (shape: typeOf shape == machineType) offered)
   "gcp-provider offers ${toString offered}, but makes ${toString machineType} alone, so a shape of another type would be offered and refused";
+# Each of these reaches a line of ssh's or gcloud's as it is written,
+# and the program takes blank for unsaid and ends on it.
+assert lib.assertMsg (shaped "[a-z][a-z0-9-]{4,28}[a-z0-9]" project) (
+  refused "project" project "a project's id of small letters, digits and hyphens"
+);
+assert lib.assertMsg (shaped address actsAs) (
+  refused "actsAs" actsAs "a service account's address"
+);
+assert lib.assertMsg (roomAccount == null || shaped address roomAccount) (
+  refused "roomAccount" roomAccount "null or a service account's address"
+);
+# The costs provider.sh and keep.sh say are us-central1's list, and are
+# rounded up so none is below what a machine bills: in a dearer region
+# each would be. A zone of another waits for the table to be a setting.
+assert lib.assertMsg
+  (builtins.isList zones && zones != [ ] && lib.all (shaped "us-central1-[a-z]") zones)
+  (
+    refused "zones" zones
+      "one or more zones of us-central1, the region whose list prices provider.sh says its costs by"
+  );
+assert lib.assertMsg (shaped named subnet) (
+  refused "subnet" subnet "a subnet's name of small letters, digits and hyphens"
+);
+assert lib.assertMsg (shaped named networkTag) (
+  refused "networkTag" networkTag "a network tag of small letters, digits and hyphens"
+);
+assert lib.assertMsg (shaped named image) (
+  refused "image" image "an image's name of small letters, digits and hyphens"
+);
+assert lib.assertMsg (shaped "${label}(,${label})*" labels) (
+  refused "labels" labels
+    "labels as gcloud takes them, each a key, = and a value, with commas between"
+);
+assert lib.assertMsg (counted 1 999999 imageFloor) (
+  refused "imageFloor" imageFloor "the place of a logged image, a whole number from 1 to 999999"
+);
+assert lib.assertMsg (counted 1 9999 placesAtMost) (
+  refused "placesAtMost" placesAtMost "a whole number of machines from 1 to 9999"
+);
+assert lib.assertMsg (counted 1 999 sessionsAtMost) (
+  refused "sessionsAtMost" sessionsAtMost "a whole number of sessions from 1 to 999"
+);
+# The realm is written to each machine beside its maker, and a made
+# machine keeps neither in another shape, so its node would never start.
+assert lib.assertMsg (shaped "[a-z0-9][a-z0-9-]*" realm) (
+  refused "realm" realm
+    "a realm's name of small letters, digits and hyphens, which a made machine keeps its realm by"
+);
+# A feeder is read as one word of a line of them.
+assert lib.assertMsg (builtins.isList feeders && lib.all (shaped "[A-Za-z0-9_-]+") feeders) (
+  refused "feeders" feeders "cells, each by its one word of letters, digits, hyphens and underscores"
+);
+# Blank or a folder from elsewhere would put the folder of whoever runs
+# the provider first on its path, ahead of its own tools.
+assert lib.assertMsg (gcloudPath == null || shaped "/[A-Za-z0-9/._+-]*" gcloudPath) (
+  refused "gcloudPath" gcloudPath "null or a folder by its whole path, of plain letters"
+);
 assert lib.assertOneOf "gcp-provider's diskType" diskType diskTypes;
 assert lib.assertOneOf "gcp-provider's dataType" dataType diskTypes;
 assert lib.assertMsg (!offersN2 || (lib.elem diskType n2DiskTypes && lib.elem dataType n2DiskTypes))
@@ -232,6 +378,37 @@ assert lib.assertMsg (gather == null || (builtins.isString gather && lib.hasPref
   "gcp-provider's gather is null or the whole path of a link, as words: a store path would make the gatherer, which names this provider, a part of it";
 assert lib.assertMsg (roomBar == null || lib.hasPrefix "/" "${roomBar}")
   "gcp-provider's roomBar is null or a file by its whole path: a name alone would be read from the folder of whoever runs the provider, and the script is root's on every machine it makes";
+# A make whose lines no longer read as they did would refuse nothing
+# the provider writes, so the reading is held to the keys it must find.
+assert lib.assertMsg (lib.all (key: lib.elem key writtenKeys) [
+  "mycelium-realm"
+  "mycelium-link-key"
+  "startup-script"
+  "room-wake"
+  "room-no-seats"
+]) "provider.sh's make no longer reads as the lines package.nix reads the metadata it writes from";
+# A key the provider writes would reach Compute Engine twice, which it
+# refuses, or stand in for the provider's own word; a key or a path
+# gcloud would read as two gives some other key, or none.
+assert lib.assertMsg (builtins.isAttrs metadataFiles) (
+  refused "metadataFiles" metadataFiles "files by the metadata key each is given as"
+);
+assert lib.all (
+  key:
+  let
+    file = metadataFiles.${key};
+  in
+  lib.assertMsg (
+    !lib.elem key ownKeys
+  ) "gcp-provider's metadataFiles names ${key}, a key of the metadata the provider writes itself"
+  && lib.assertMsg (shaped metadataKey key) (
+    refused "metadataFiles" key "a key of small and large letters, digits, hyphens and underscores"
+  )
+  && lib.assertMsg (lib.isStringLike file && shaped wholePath "${file}") (
+    refused "metadataFiles.${key}" file
+      "a file by its whole path, with no comma, = or space, which gcloud would read a word apart at"
+  )
+) (builtins.attrNames metadataFiles);
 assert lib.assertMsg (!roomReadsCache || roomAccount != null)
   "gcp-provider's roomReadsCache is set with no roomAccount, the account a room reading the cache is made as";
 # A name that doesn't end at a hyphen would run into the asker's, and one
@@ -242,6 +419,12 @@ assert lib.assertMsg (builtins.match "[a-z][a-z0-9-]{0,30}-" namePrefix != null)
 # its name and one word after it, and would pass over a disk of two.
 assert lib.assertMsg (builtins.match "[a-z][a-z0-9]{0,15}" dataDisk != null)
   "gcp-provider's dataDisk is ${builtins.toJSON dataDisk}, not one short word of small letters and digits";
+# A read names its copies by a disk's name and `-read`, so a data disk
+# of that name would be passed over as a copy and then stand in the way
+# of the boot disk's.
+assert lib.assertMsg (
+  dataDisk != "read"
+) "gcp-provider's dataDisk is \"read\", the word a read ends its copies' names with";
 # Compute Engine names nothing past 63 characters, and would refuse the
 # disk at a make or its copy at a read, for an asker of a long name alone.
 assert lib.assertMsg (longestDisk <= 63)
@@ -251,22 +434,28 @@ assert lib.assertMsg (longestDisk <= 63)
 # made and billed that nothing then reaches.
 assert lib.assertMsg (builtins.match "[a-z0-9][a-z0-9-]*" from != null)
   "gcp-provider's from is ${builtins.toJSON from}, not a plain name of small letters, digits and hyphens, which a made machine keeps its maker by";
-# The field is read into jq as a name, and the image's make holds it to
-# this shape where it writes it.
-assert lib.assertMsg (builtins.match "[a-z0-9_-]{1,32}" imageLandedAs != null)
-  "gcp-provider's imageLandedAs is ${builtins.toJSON imageLandedAs}, not a field's name of small letters, digits, hyphens and underscores";
+# The field is read into jq as a name, and held to the one shape the
+# image's make is built to write it in (gcp-image's shapes.nix): a field
+# the make refuses is one no line carries, and a make then finds no
+# image to fall back to though every one is logged. The images' names
+# open with this provider's own and `node-`, held the same way.
+assert lib.assertMsg (imageShapes.isLandedField imageLandedAs)
+  "gcp-provider's imageLandedAs: ${imageShapes.notALandedField imageLandedAs}";
+assert lib.assertMsg (imageShapes.isPrefix "${namePrefix}node-")
+  "gcp-provider's namePrefix and node-: ${imageShapes.notAPrefix "${namePrefix}node-"}";
 assert lib.assertMsg
   (builtins.match "[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*" stateFolder != null)
   "gcp-provider's stateFolder is ${builtins.toJSON stateFolder}, not a folder's path from the top of the account's state";
 assert lib.assertMsg (
   withKeep != provider
-) "provider.sh has no dispatch to read keep.sh and list.sh in before";
+) "provider.sh has no dispatch to read keep.sh, list.sh and api.sh in before";
 writeShellApplication {
   name = "gcp-provider";
   # systemd-run gives each ssh master a scope of its own (provider.sh's
   # own_scope); a Mac has none, and dials its masters bare.
   runtimeInputs = [
     coreutils
+    curl
     findutils
     gawk
     gnugrep
@@ -278,7 +467,7 @@ writeShellApplication {
   ++ lib.optional stdenv.hostPlatform.isLinux systemd;
   text = ''
     ${told}
-    ${lib.optionalString (gcloudPath != null) ''PATH="${gcloudPath}:$PATH"''}
+    ${lib.optionalString (gcloudPath != null) ''PATH='${gcloudPath}':"$PATH"''}
     ${withKeep}
   '';
 }

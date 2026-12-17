@@ -7,10 +7,11 @@
 //! to be them. The kernel says which process is at a client's end; on
 //! Linux its control group says which unit of the person's service
 //! manager runs it, and the machine runs its agents in units of their own:
-//! pi's hosts, each held session's scope, and the queues their commands
-//! wait in. A process with pi among its forebears is an agent's too, as a
-//! session started in a terminal rather than held is, and on a Mac, which
-//! has no control groups, that is all there is to tell.
+//! pi's hosts, each held session's scope, the scope that holds each run
+//! an agent laid, and the queues their commands wait in. A process with
+//! pi among its forebears is an agent's too, as a session started in a
+//! terminal rather than held is, and on a Mac, which has no control
+//! groups, that is all there is to tell.
 //!
 //! This is a fence against habit and mistakes, not a boundary. Within one
 //! account every check a process could make of another is forged by one
@@ -43,20 +44,8 @@ mod persons;
 pub(super) mod surface;
 mod unit;
 
-pub use persons::{agents_own, persons_own, persons_own_or_agents, unnamed};
-
-/// How the names of the units the machine runs its agents in begin, below
-/// the person's service manager's own unit: pi's hosts, the scope each
-/// held session runs in, and the queues agents' commands wait their turn
-/// in, here or for a builder elsewhere. The rest of `agents.slice` is the
-/// person's as much as theirs: their own terminals, the node and its
-/// links run there.
-const AGENTS_UNITS: [&str; 4] = [
-    "agents.slice/pi-host-",
-    "agents.slice/mycelium-pi-",
-    "jobs.slice/",
-    "offload.slice/",
-];
+pub use persons::{agents_own, persons_own, persons_own_or_agents, signed_in, unnamed};
+use unit::agents_unit;
 
 /// The name pi's own process goes by.
 const PI: &str = "pi";
@@ -3236,9 +3225,8 @@ fn told_as_listed(pid: i32, listed: Asked) -> Told {
 /// itself while `ps` is in good health; and every asker while `ps`
 /// is missing, ends badly or is cut off at its time (`ran`), which a
 /// loaded machine can bring on and a process of the account can at
-/// will. So
-/// there an agent's say marked as the person's can reach a session
-/// of that machine. It stands as a habit of a Mac's, not a fence:
+/// will. So there an agent's say marked as the person's can reach a
+/// session of that machine. It stands as a habit of a Mac's, not a fence:
 /// refusing it would refuse the person's own words while `ps` is
 /// slow, and stop no agent, since one left behind by its pi already
 /// reads there as the person (`Processes::tell`).
@@ -3263,7 +3251,7 @@ pub fn may_say(asker: Option<i32>, processes: &Processes, said: &Value) -> Resul
                 .to_owned(),
         );
     };
-    says_as(processes.tell(pid))
+    says_as(processes.tell(pid)).and_then(|seen| persons::speaks(seen, pid, processes))
 }
 
 /// Whether what claims the person may be said by an asker `told` so,
@@ -3605,18 +3593,6 @@ fn forebears(pid: i32, process: impl Fn(i32) -> Option<(String, i32)>) -> Told {
         at = parent;
     }
     Told::Untold
-}
-
-/// The agent's unit a process runs in, as its `cgroup` file tells it, by
-/// the unit's own name, or none for any other.
-fn agents_unit(cgroup: &str) -> Option<String> {
-    cgroup.lines().find_map(|line| {
-        let below = unit::below_manager(line)?;
-        AGENTS_UNITS
-            .iter()
-            .any(|unit| below.starts_with(unit))
-            .then(|| below.rsplit('/').next().unwrap_or(below).to_owned())
-    })
 }
 
 /// A process's name and its parent's id, as its `status` file tells them.
@@ -4019,8 +3995,7 @@ mod tests {
 
     #[test]
     fn a_session_a_node_holds_runs_where_agents_are_told() {
-        let command =
-            crate::hold::start::Scope::Apart.command(std::path::Path::new("/bin/mycelium"), "f00d");
+        let command = crate::hold::start::Scope::Apart.command(Path::new("/bin/mycelium"), "f00d");
         let words: Vec<String> = command
             .get_args()
             .map(|word| word.to_string_lossy().into_owned())
@@ -9769,5 +9744,6 @@ mod tests {
         );
     }
 
+    mod run_units;
     mod spoken;
 }

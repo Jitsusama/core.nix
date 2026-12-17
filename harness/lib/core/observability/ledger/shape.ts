@@ -20,6 +20,18 @@ import type { TurnRecord } from "./types.ts";
 const SCHEMA = sqlFile(new URL("./schema.sql", import.meta.url));
 
 /**
+ * What keeps a shed row from being written again, made once the
+ * column the turns' guard reads is there.
+ */
+const SHED_GUARDS = sqlFile(new URL("./shed-guards.sql", import.meta.url));
+
+/**
+ * How many turns a row stands for, where a shedding rolled a day's
+ * into it (roll-turns.sql); null on a turn that is itself.
+ */
+export const ROLLED_COLUMNS = [{ column: "rolled", type: "INTEGER" }] as const;
+
+/**
  * Columns added to `turns` after its first shape, each with the record
  * field it holds. Declared once, because the migration that adds them,
  * the insert that writes them and the fill that back-dates them onto a
@@ -197,11 +209,34 @@ const VIEWS = sqlFile(new URL("./views.sql", import.meta.url), {
  * columns added since, and the views, made again on every open.
  */
 export async function shapeLedger(db: Db): Promise<void> {
+	await firstTables(db);
+	await db.exec(SHED_GUARDS);
+	await remakeViews(db);
+}
+
+/** The first shape's tables and indexes at this version, made where missing. */
+export async function firstTables(db: Db): Promise<void> {
 	await db.exec(SCHEMA);
 	await migrate(db);
-	// Dropped and made again as one step: two openers doing so across
-	// each other had the second told a view already exists, and a
-	// reader between a drop and its making told there is no such view.
+}
+
+/**
+ * The first shape's guards and views, for a file being written that
+ * nothing else holds open: made in no step of their own, which would
+ * take the lock of every ledger attached beside it.
+ */
+export async function firstGuardsAndViews(db: Db): Promise<void> {
+	await db.exec(SHED_GUARDS);
+	await db.exec(VIEWS);
+}
+
+/**
+ * Make the views a query is written against again. Dropped and made
+ * as one step: two openers doing so across each other had the second
+ * told a view already exists, and a reader between a drop and its
+ * making told there is no such view.
+ */
+export async function remakeViews(db: Db): Promise<void> {
 	await asOneStep(db, VIEWS);
 }
 
@@ -214,36 +249,121 @@ export async function shapeLedger(db: Db): Promise<void> {
  */
 async function migrate(db: Db): Promise<void> {
 	await addColumns(db, "turns", FACT_COLUMNS);
+	await addColumns(db, "turns", ROLLED_COLUMNS);
 	await addColumns(db, "days_said_elsewhere", ELSEWHERE_COLUMNS);
 }
 
-/** Add to a table each of these columns it lacks. */
-async function addColumns(
+/** Add to a table each of these columns it lacks, answering whether it added any. */
+export async function addColumns(
 	db: Db,
-	table: "turns" | "days_said_elsewhere",
+	table: "turns" | "turn_rows" | "days_said_elsewhere",
 	added: ReadonlyArray<{ readonly column: string; readonly type: string }>,
-): Promise<void> {
+): Promise<boolean> {
 	const held = await columnsOf(db, table);
+	let any = false;
 	for (const { column, type } of added) {
 		// Another opener may add it first, which is no failure of this one.
-		if (!held.has(column)) await addedColumn(db, table, column, type);
+		if (held.has(column)) continue;
+		any = (await addedColumn(db, table, column, type)) || any;
 	}
+	return any;
 }
 
-/** Write one turn, its first nineteen columns and then each fact's. */
-export const INSERT_TURN = `INSERT OR IGNORE INTO turns (
-	digest, entry_id, session_id, timestamp, kind, model,
-	tokens_input, tokens_output, tokens_cache_read,
-	tokens_cache_write, tokens_total, cache_write_1h,
-	cost_input, cost_output, cost_cache_read, cost_cache_write,
-	cost_total, dropped_before, first_kept_entry_id,
-	${FACT_COLUMNS.map((f) => f.column).join(", ")}
-) VALUES (${Array.from({ length: 19 + FACT_COLUMNS.length }, () => "?").join(", ")})`;
+/** A turn's first nineteen columns, as the table was first made. */
+const FIRST_COLUMNS = [
+	"digest",
+	"entry_id",
+	"session_id",
+	"timestamp",
+	"kind",
+	"model",
+	"tokens_input",
+	"tokens_output",
+	"tokens_cache_read",
+	"tokens_cache_write",
+	"tokens_total",
+	"cache_write_1h",
+	"cost_input",
+	"cost_output",
+	"cost_cache_read",
+	"cost_cache_write",
+	"cost_total",
+	"dropped_before",
+	"first_kept_entry_id",
+] as const;
+
+/** What a turn's insert binds, in the order of its columns. */
+export function turnValues(t: TurnRecord): unknown[] {
+	return [
+		t.digest,
+		t.entryId,
+		t.sessionId,
+		t.timestamp,
+		t.kind,
+		t.model,
+		t.tokens.input,
+		t.tokens.output,
+		t.tokens.cacheRead,
+		t.tokens.cacheWrite,
+		t.tokens.total,
+		t.cacheWrite1h,
+		t.cost?.input ?? null,
+		t.cost?.output ?? null,
+		t.cost?.cacheRead ?? null,
+		t.cost?.cacheWrite ?? null,
+		t.cost?.total ?? null,
+		t.droppedBefore,
+		t.firstKeptEntryId,
+		...FACT_COLUMNS.map((f) => f.value(t)),
+	];
+}
+
+/**
+ * The two columns a ledger whose sessions are numbers (numbered.ts)
+ * keeps as a number: what each is named there, and the number of the
+ * text a statement binds in its place.
+ */
+export const NUMBERED_AS: Readonly<
+	Record<string, { readonly column: string; readonly hole: string }>
+> = {
+	session_id: {
+		column: "session",
+		hole: "(SELECT id FROM sessions WHERE session_id = ?)",
+	},
+	served_account: {
+		column: "account",
+		hole: "(SELECT id FROM accounts WHERE account = ?)",
+	},
+};
+
+/** A turn's column and what its value is bound through, in a ledger of either shape. */
+function written(
+	column: string,
+	numbered: boolean,
+): { readonly column: string; readonly hole: string } {
+	return (numbered ? NUMBERED_AS[column] : undefined) ?? { column, hole: "?" };
+}
+
+/**
+ * Write one turn, its first nineteen columns and then each fact's,
+ * binding what {@link turnValues} gives in either shape.
+ */
+export function insertTurn(numbered = false): string {
+	const columns = [...FIRST_COLUMNS, ...FACT_COLUMNS.map((f) => f.column)].map(
+		(column) => written(column, numbered),
+	);
+	return `INSERT OR IGNORE INTO ${numbered ? "turn_rows" : "turns"} (
+	${columns.map((each) => each.column).join(", ")}
+) VALUES (${columns.map((each) => each.hole).join(", ")})`;
+}
 
 /**
  * Give a held turn every fact a later scan learned that it lacks. A fact
  * already known is left alone, since the same entry cannot have two.
  */
-export const FILL_FACTS = `UPDATE turns SET ${FACT_COLUMNS.map(
-	(f) => `${f.column} = COALESCE(${f.column}, ?)`,
-).join(", ")} WHERE digest = ?`;
+export function fillFacts(numbered = false): string {
+	const sets = FACT_COLUMNS.map((f) => written(f.column, numbered)).map(
+		({ column, hole }) => `${column} = COALESCE(${column}, ${hole})`,
+	);
+	return `UPDATE ${numbered ? "turn_rows" : "turns"} SET ${sets.join(", ")} WHERE digest = ?`;
+}

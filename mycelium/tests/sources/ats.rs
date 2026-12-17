@@ -188,10 +188,6 @@ fn a_sessions_at_is_read_in_what_runs_on_either_side_of_a_files_tests() {
 /// is its writer's and a reader's to judge: nothing here holds it.
 const READS_A_SESSIONS_AT: &[(&str, &str)] = &[
     (
-        "carry/easing.rs",
-        "whether a parked lane was written since the boot a look names",
-    ),
-    (
         "health.rs",
         "whether a presence left saying it runs was written within a day",
     ),
@@ -272,10 +268,6 @@ const READS_A_SESSIONS_AT: &[(&str, &str)] = &[
         "whether a session was heard from since its turn began",
     ),
     (
-        "node/worker/rouse/session_judged.rs",
-        "which end under a name was written last, and what it left",
-    ),
-    (
         "state.rs",
         "which of two sessions under one id was written last",
     ),
@@ -296,6 +288,7 @@ const READS_A_SESSIONS_AT: &[(&str, &str)] = &[
 const READS_ANOTHERS_AT: &[&str] = &[
     "balance/mod.rs",
     "carry/ease.rs",
+    "carry/easing.rs",
     "carry/kept.rs",
     "carry/sleep.rs",
     "carry/through.rs",
@@ -309,9 +302,11 @@ const READS_ANOTHERS_AT: &[&str] = &[
     "node/carried/back.rs",
     "node/carried/failed.rs",
     "node/carried/kept.rs",
+    "node/carried/order_stands.rs",
     "node/comes_back.rs",
     "node/document/cells.rs",
     "node/document/open.rs",
+    "node/ended/asked_there/own_sessions.rs",
     "node/ended/gone.rs",
     "node/joins.rs",
     "node/marks/own.rs",
@@ -323,6 +318,7 @@ const READS_ANOTHERS_AT: &[&str] = &[
     "node/starts.rs",
     "node/stuck.rs",
     "node/tie/mod.rs",
+    "node/waited.rs",
     "node/worker/own/marks.rs",
     "node/worker/unsaid.rs",
     "node/worker/unsaid/notice.rs",
@@ -330,7 +326,6 @@ const READS_ANOTHERS_AT: &[&str] = &[
     "node/woven.rs",
     "store/folders/gone.rs",
     "swarm/steers.rs",
-    "wake.rs",
 ];
 
 // A lead's ruling of 10 December 2026: the places that read a

@@ -435,6 +435,12 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           words = "/usr/bin/find ${../../modules/ripgrep/ignore} /System/Volumes/Data";
         };
         firmware-errors-keep = script "firmware-errors-keep" ../../modules/firmware-errors/keep.sh { };
+        git-upkeep = script "git-upkeep" ../../modules/git-upkeep/upkeep.sh { };
+        git-upkeep-a-build-is-on =
+          script "git-upkeep-a-build-is-on" ../../modules/git-upkeep/a-build-is-on.sh
+            { };
+        git-upkeep-may-start = script "git-upkeep-may-start" ../../modules/git-upkeep/may-start.sh { };
+        git-upkeep-once-free = script "git-upkeep-once-free" ../../modules/git-upkeep/once-free.sh { };
         gnome-keyring-unlock = script "gnome-keyring-unlock" ../../modules/gnome-keyring/unlock.sh { };
         google-opens = script "google-opens" ../../modules/google/opens.sh {
           words = "a-window an-opener";
@@ -468,6 +474,10 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
             { };
         mycelium-way = script "mycelium-way" ../../modules/gcp-node/ways/node-way.sh { };
         mycelium-ways-read = script "mycelium-ways-read" ../../modules/gcp-node/ways/node-ways-read.sh { };
+        room-nix-free = script "room-nix-free" ../../modules/gcp-node/store/room-nix-free.sh { };
+        room-store-collects =
+          script "room-store-collects" ../../modules/gcp-node/store/room-store-collects.sh
+            { };
         mycelium-refs-git = script "mycelium-refs-git" ../../modules/mycelium/readers/refs-git.sh { };
         mycelium-system-since =
           script "mycelium-system-since" ../../modules/mycelium-built-from/since.sh
@@ -477,6 +487,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           script "mycelium-lays-a-commit" ../../modules/mycelium-repositories/lays-a-commit.sh
             { };
         mycelium-says-needed = script "mycelium-says-needed" ../../modules/mycelium/tells/needed.sh { };
+        mycelium-tells-moved = script "mycelium-tells-moved" ../../modules/mycelium/tells/moved.sh { };
         mycelium-tells-paid = script "mycelium-tells-paid" ../../modules/mycelium/tells/paid.sh { };
         mycelium-tells-unlisted =
           script "mycelium-tells-unlisted" ../../modules/mycelium/tells/unlisted.sh
@@ -498,6 +509,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           script "niri-off-cpu-as-root" ../../modules/niri-off-cpu/off-cpu-as-root.sh
             { };
         niri-off-cpu-begun = script "niri-off-cpu-begun" ../../modules/niri-off-cpu/off-cpu-begun.sh { };
+        open-page = script "open-page" ../../modules/desktop-acts/open-page.sh { };
         option-rom-check = script "option-rom-check" ../../modules/lanzaboote/option-rom-check.sh { };
         own-subvolumes = script "own-subvolumes" ../../modules/subvolumes/own-subvolumes.sh { };
         pi-agent-proxy-os-login =
@@ -507,6 +519,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         pi-claude = script "pi-claude" ../../modules/pi/claude/claude.sh { };
         pi-compress-logs = script "pi-compress-logs" ../../modules/pi/timers/compress-logs.sh { };
         pi-host-down = script "pi-host-down" ../../modules/pi/host-down.sh { };
+        pi-journal-pain = script "pi-journal-pain" ../../modules/pi/journal-pain/heard.sh { };
         pi-sweep-room = script "pi-sweep-room" ../../modules/pi/timers/sweep-room.sh { };
         pi-settings = script "pi-settings" ../../modules/pi/settings.sh { };
         pi-unit-pain = script "pi-unit-pain" ../../modules/pi/unit-pain/said.sh { };
@@ -521,6 +534,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         say-back = script "say-back" ../../modules/quickshell/say-back.sh { };
         screen-kept = script "screen-kept" ../../modules/swayidle/screen-kept.sh { };
         se-keys = script "se-keys" ../../modules/secure-enclave-signing/se-keys.sh { };
+        second-copy = script "second-copy" ../../modules/second-copy/second-copy.sh { };
         secure-boot-signed-check =
           script "secure-boot-signed-check" ../../modules/lanzaboote/signed-check.sh
             { };
@@ -609,6 +623,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         google-rows = google;
         google-senses = google;
         guide = pkgs.callPackage ../../modules/guide/package.nix { };
+        hardware-report = pkgs.callPackage ../../modules/hardware-report/package.nix { };
         health = pkgs.callPackage ../../modules/health/package.nix { };
         hibernate-unlock = pkgs.callPackage ../../modules/hibernate/unlock/package.nix { };
         house-report = pkgs.callPackage ../../modules/house-report/package.nix { };
@@ -703,6 +718,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         timers = pkgs.callPackage ../../modules/quickshell/timers/package.nix { };
         to-do = pkgs.callPackage ../../modules/to-do/package.nix { };
         transcripts-people = pkgs.callPackage ../../modules/call-transcripts/package.nix { };
+        try-lines = pkgs.callPackage ../../modules/try-lines/try-lines.nix { };
         tuple-call = pkgs.callPackage ../../modules/tuple/call/package.nix { };
         update-to-main = pkgs.callPackage ../../modules/update-to-main/package.nix { };
         vm-first = pkgs.callPackage ../../modules/nix-daemon/vm-first/package.nix { };

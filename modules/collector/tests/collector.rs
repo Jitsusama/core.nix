@@ -147,6 +147,107 @@ fn what_a_floored_slice_holds_is_kept_as_its_span() {
     assert!(line.contains(r#""floor_bytes":6690131968"#), "{line}");
 }
 
+// One app waits 5,901 µs for memory, far under the tenth of a second a
+// wait is kept from, in a second in which two tasks on the machine
+// reclaimed for themselves, the apps waited 250 µs for the disk and the
+// backup's memory grew 1,312 MiB: the stall is kept as the kernel's
+// span, named by the reclaims and the backup, with each figure. The
+// session's own wait in that second is no stall of the apps. The files
+// are written one after another, so a second the collector reads between
+// two of them sets a figure against the wrong second, and a slow one
+// runs two tries into one stall; neither is the span looked for, and the
+// same is then done again, four times at the most.
+#[test]
+fn a_stall_of_the_apps_however_short_is_kept_named_by_what_stood_beside_it() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let socket = dir.path().join("run/lines.sock");
+    let store = dir.path().join("store");
+    let root = dir.path().join("root");
+    let manager = "user.slice/user-1000.slice/user@1000.service";
+    let says = |file: &str, text: &str| {
+        let path = root.join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    let cgroup = |file: &str| format!("sys/fs/cgroup/{manager}/{file}");
+    let backup = cgroup("background.slice/quest-backup.service/memory.current");
+    let chrome = cgroup("app.slice/app-chrome.scope/memory.pressure");
+    let apps = cgroup("app.slice/memory.pressure");
+    let disk = cgroup("app.slice/io.pressure");
+    let session = cgroup("session.slice/memory.pressure");
+    says(
+        "proc/self/cgroup",
+        &format!("0::/{manager}/background.slice/collector.service\n"),
+    );
+    says("proc/vmstat", "allocstall_movable 343236\n");
+    says(&backup, &format!("{}\n", 88u64 << 20));
+    says(&chrome, &pressure(40));
+    says(&disk, &pressure(9000));
+    says(&session, &pressure(100));
+    says(&apps, &pressure(3_586_827));
+    let _serving = Serving(
+        Command::new(COLLECTOR)
+            .args(["serve", "--socket"])
+            .arg(&socket)
+            .arg("--store")
+            .arg(&store)
+            .arg("--pressure")
+            .arg(&root)
+            .spawn()
+            .expect("collector serves"),
+    );
+    until("the socket", || UnixStream::connect(&socket).ok());
+
+    let wanted = [
+        r#""name":"memory stalls in app.slice""#,
+        r#""service":"kernel""#,
+        r#""named":"direct reclaim behind background.slice/quest-backup.service""#,
+        r#""waited_us":5901"#,
+        r#""stalled":"app.slice/app-chrome.scope 5901 us""#,
+        r#""direct_reclaims":2"#,
+        r#""disk_wait_us":250"#,
+    ];
+    let spans = || {
+        let out = ask(&store, &["spans", "--around", "10m", "--format", "jsonl"]);
+        String::from_utf8(out.stdout).unwrap_or_default()
+    };
+    let kept = (1..=4u64).find_map(|time| {
+        says(
+            "proc/vmstat",
+            &format!("allocstall_movable {}\n", 343_236 + 2 * time),
+        );
+        says(&backup, &format!("{}\n", (88 + 1312 * time) << 20));
+        says(&chrome, &pressure(40 + 5901 * time));
+        says(&disk, &pressure(9000 + 250 * time));
+        says(&session, &pressure(100 + 7000 * time));
+        says(&apps, &pressure(3_586_827 + 5901 * time));
+        // Its three quiet seconds come after the stalled one.
+        let deadline = Instant::now() + Duration::from_secs(8);
+        while Instant::now() < deadline {
+            let found = spans()
+                .lines()
+                .find(|line| wanted.iter().all(|figure| line.contains(figure)))
+                .map(str::to_owned);
+            if found.is_some() {
+                return found;
+            }
+            std::thread::yield_now();
+        }
+        None
+    });
+
+    assert!(
+        kept.is_some(),
+        "no stall kept with {wanted:?} within four times 8 s: {}",
+        spans()
+    );
+    let kept = spans();
+    assert!(
+        !kept.contains("memory stalls in session.slice"),
+        "the session's wait was kept as a stall: {kept}"
+    );
+}
+
 fn request(now: u128) -> String {
     let start = now - 2_000_000_000;
     format!(

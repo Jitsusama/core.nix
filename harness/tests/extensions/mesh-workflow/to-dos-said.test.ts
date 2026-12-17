@@ -168,12 +168,7 @@ describe("what a session has waiting on its person, in its presence", () => {
 		const waits = (signal: string, machine?: string) =>
 			raise({ ...TO_DO, doneWhen: { signal }, machine });
 
-		for (const signal of [
-			"file:/tmp/flag",
-			"device:key",
-			"switch:0123abc",
-			"signin:eero",
-		]) {
+		for (const signal of ["file:/tmp/flag", "device:key", "signin:eero"]) {
 			expect(await waits(signal, "osprey"), signal).toMatch(
 				/^Nothing was kept: nothing hears .* for an item raised on this machine/,
 			);
@@ -193,7 +188,19 @@ describe("what a session has waiting on its person, in its presence", () => {
 		).toMatch(/^Nothing was kept: /);
 		expect(waitingOf(waiting(), QUEST), "none of them kept").toEqual([]);
 
-		expect(await waits("boot", "osprey")).toMatch(/^Kept eero-login /);
+		// A switch to a commit is its own session's to hear, of any machine
+		// the person works at or of the one it names.
+		for (const machine of [undefined, "osprey"]) {
+			expect(await waits("switch:0123abc", machine), machine).toMatch(
+				/^Wrote eero-login on this machine .* this session asks its node /s,
+			);
+			await raise({ id: TO_DO.id, done: true });
+		}
+
+		// Written, and never said kept where nothing confirms it.
+		expect(await waits("boot", "osprey")).toMatch(
+			/^Wrote eero-login on this machine /,
+		);
 		expect(await raise({ id: TO_DO.id, done: true })).toMatch(
 			/no longer waits/,
 		);

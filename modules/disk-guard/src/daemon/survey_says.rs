@@ -38,7 +38,8 @@ pub(super) struct Said {
     /// Of what a pass left only for a session that lives, each change
     /// of how many on a disk and in which band.
     pub(super) sessions: SessionsKept,
-    /// Of the sessions' records that won't list, each change of them.
+    /// Of what says which sessions go on and won't read, each change
+    /// of it.
     pub(super) records: Unlisted,
     /// Of the quests a carry's marks hold, each change of what they
     /// come to.
@@ -46,12 +47,20 @@ pub(super) struct Said {
 }
 
 impl Said {
-    /// Keeps what a survey's reading of the quests' `trees` found
-    /// to say: the quests unread, the entries refused and the
-    /// sessions' records that won't list.
-    pub(super) fn surveyed(&mut self, trees: &super::quest_trees::Trees) {
+    /// Keeps what a survey's reading of the quests' `trees` and of
+    /// the trees `held` found to say: the quests unread, the entries
+    /// refused, and the sessions' records, the hosts' rosters, the
+    /// markers of the parked and the brokers' records that won't
+    /// read whole.
+    pub(super) fn surveyed(
+        &mut self,
+        trees: &super::quest_trees::Trees,
+        held: &super::quest_trees::Held,
+    ) {
         self.quests.found(&trees.unread, &trees.refused);
-        self.records.found(trees.unlisted.clone());
+        let unheld = held.as_ref().err().cloned();
+        self.records
+            .found(trees.unlisted.iter().cloned().chain(unheld).collect());
     }
 }
 
@@ -90,8 +99,9 @@ impl SessionsKept {
     }
 }
 
-/// Why each folder of sessions' records that won't list doesn't, in
-/// order: as last said, and as the last survey found them.
+/// Why each folder that says which sessions go on and won't read
+/// doesn't, in order: as last said, and as the last survey found
+/// them.
 #[derive(Default)]
 pub(super) struct Unlisted {
     said: Vec<String>,
@@ -107,24 +117,26 @@ impl Unlisted {
         self.found = whys;
     }
 
-    /// The line the guard's log wants of the sessions' records the
-    /// last survey found unlisted, and none while they are as last
-    /// said. It asks for a hand while any won't list: until each
-    /// lists, every quest going keeps its trees' builds as a live
-    /// session's, and the line of what a pass left for sessions
-    /// counts builds no session may want. It says so once more when
-    /// all list again.
+    /// The line the guard's log wants of the folders the last
+    /// survey found unread, and none while they are as last said:
+    /// the sessions' records, a host's rosters, the markers of the
+    /// parked and a broker's records. It asks for a hand while any
+    /// won't list, or holds a file that won't open: until each
+    /// reads, builds are kept as a live session's, every quest
+    /// going's or, with a broker's records unread, every tree's, and
+    /// the line of what a pass left for sessions counts builds no
+    /// session may want. It says so once more when all read again.
     pub(super) fn changed(&mut self) -> Option<String> {
         if self.found == self.said {
             return None;
         }
         let line = match self.found.as_slice() {
-            [] => "disk-guard: the sessions' records list again, so only a quest a session \
-                   lives on keeps its trees' builds as a live session's"
+            [] => "disk-guard: what says which sessions go on reads again, so a build is \
+                   kept as a live session's only where one lives"
                 .to_owned(),
             whys => format!(
-                "{WARNING_LEVEL}disk-guard: sessions' records won't list ({}), so every quest \
-                 still going keeps its trees' builds as a live session's until they do",
+                "{WARNING_LEVEL}disk-guard: what says which sessions go on won't read ({}), \
+                 so builds are kept as a live session's until it does",
                 whys.join("; ")
             ),
         };
@@ -224,9 +236,9 @@ impl Unread {
         };
         said.extend(anew);
         Some(format!(
-            "disk-guard: a quest lists {}{more}, no tree to clear by: an entry that lies in \
-             no folder walked for builds, or holds one, clears no build as its quest's, and \
-             a build goes with its quest where the README lists its tree itself, inside \
+            "disk-guard: a hypha lists {}{more}, no tree to clear by: an entry that lies in \
+             no folder walked for builds, or holds one, clears no build as its hypha's, and \
+             a build goes with its hypha where the README lists its tree itself, inside \
              such a folder",
             names.join(", ")
         ))
@@ -250,8 +262,8 @@ impl Unread {
             return None;
         }
         let line = match self.found.as_slice() {
-            [] => "disk-guard: every quest's README reads again, so a tree's builds are \
-                   cleared as nobody's or as an idle quest's once more"
+            [] => "disk-guard: every hypha's README reads again, so a tree's builds are \
+                   cleared as nobody's or as an idle hypha's once more"
                 .to_owned(),
             [first, more @ ..] => {
                 let more = match more.len() {
@@ -260,7 +272,7 @@ impl Unread {
                 };
                 format!(
                     "{WARNING_LEVEL}disk-guard: {first}{more}, so no tree's builds are cleared \
-                     as nobody's or as an idle quest's until every quest's README reads and \
+                     as nobody's or as an idle hypha's until every hypha's README reads and \
                      every folder of them lists"
                 )
             }
@@ -485,7 +497,7 @@ mod tests {
         assert_eq!(changed(vec![two, one]), None, "in any order");
         let again = changed(Vec::new()).expect("that all read again is said");
         assert!(
-            again.starts_with("disk-guard: every quest's README reads again"),
+            again.starts_with("disk-guard: every hypha's README reads again"),
             "{again}"
         );
     }
@@ -502,11 +514,11 @@ mod tests {
         };
         assert_eq!(anew(&[]), None, "with nothing refused");
         let both = anew(&["/b", "/a"]).expect("two unsaid");
-        let named = "disk-guard: a quest lists \"/a\", \"/b\", no tree to clear by: an";
+        let named = "disk-guard: a hypha lists \"/a\", \"/b\", no tree to clear by: an";
         assert!(both.starts_with(named), "{both}");
         assert_eq!(anew(&["/a", "/b"]), None, "both said");
         let third = anew(&["/b", "/c"]).expect("one more, unsaid");
-        let alone = "disk-guard: a quest lists \"/c\", no tree to clear by: an entry";
+        let alone = "disk-guard: a hypha lists \"/c\", no tree to clear by: an entry";
         assert!(
             third.starts_with(alone),
             "said with those said before: {third}"
@@ -589,7 +601,7 @@ mod tests {
         assert!(said.changed().is_some(), "one fewer went unsaid");
         said.found(Vec::new());
         let line = said.changed().expect("listing again went unsaid");
-        assert!(line.contains("list again"), "{line}");
+        assert!(line.contains("reads again"), "{line}");
         assert_eq!(said.changed(), None, "listing again said twice");
     }
 }

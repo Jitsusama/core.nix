@@ -4,7 +4,15 @@
 //!
 //! - `ordered.rs`: a carry an orchestrator orders, or a session asks
 //!   of itself, judged once and put into the session's inbox.
+//! - `shared_from.rs`: where a carry shares its quest from, and the
+//!   refusal of one whose quest this machine couldn't share.
 //! - `on.rs`: a carry carried on in the background, and how it ended.
+//! - `moved.rs`: what such a carry's line says of each session it
+//!   carried, and the copy of the line laid for this machine's maker.
+//! - `owed_home.rs`: a carry a made machine's node made to a worker
+//!   beside it, owed the machine that made it past its day: which
+//!   that machine heard, and those laid apart for the end that tells
+//!   it, until it has heard them and a day after.
 //! - `together.rs`: the sessions of one quest a program's asking
 //!   carries together, judged all first, then each kept and told.
 //! - `told.rs`: who is told of a carry: the cell that orchestrates its
@@ -13,6 +21,8 @@
 //!   says in the handover of each session's done file.
 //! - `dated_before.rs`: what is told of a told session at rest here
 //!   whose done file is dated before its carry was ordered.
+//! - `judged.rs`: the words a node lays on what a session is told as
+//!   its carry is ordered, its own to say whatever the asker gave.
 //! - `kept.rs`: what is kept beside a failed carry's line, and the
 //!   telling an earlier run of the node left untold.
 //! - `stopped.rs`: a failed carry a stopped run of the node left, done
@@ -29,24 +39,56 @@
 //!   as `back.rs` and `failed.rs` both say it.
 //! - `looked_at.rs`: the carries the node ordered as far back as
 //!   settling looks, and those of the last day, read off its record,
-//!   which a look that finds it past its length trims first.
+//!   which a look that finds it past its length trims first; and
+//!   those shown, each with what settling it came to.
 //! - `counted.rs`: how long that record is, said in the node's log
 //!   once as it starts, and the trim of one past its length.
+//! - `told_beside.rs`: a carry a worker this node made told it of,
+//!   made to a worker beside it: the session on its quest the node
+//!   gives the worker it went to, each minute, by the marks.
+//! - `gave_beside.rs`: a quest a sprout of this node's gave the
+//!   worker beside it, kept and told as a carry that left for it.
+//! - `sworn_beside.rs`: the same gift by the line a worker swore of
+//!   its carry, told by the worker it went to, where the one that
+//!   left is gone before this node heard it.
+//! - `order_stands.rs`: an order that stands through its session's
+//!   refusal: what the session is told, what the node holds of it
+//!   while it carries the carry on, and how it is taken back.
+//! - `settle_asked.rs`: a carry settled now, as the node of the
+//!   machine its session runs on asks over its link, honoured by what
+//!   this node itself keeps of the carry and sees of the session.
+//! - `asks_left.rs`: a session that runs here asks the machine it
+//!   was carried from, through this node, to let go the trees its
+//!   carry left there.
 
 mod arrival_said;
+mod asks_left;
 mod back;
 pub(super) mod counted;
 mod dated_before;
 mod failed;
+mod gave_beside;
+pub(super) mod judged;
 mod kept;
 mod looked_at;
+mod moved;
 mod on;
+pub(super) mod order_stands;
 mod ordered;
+mod owed_home;
 mod own_failed;
 pub(super) mod paced;
+mod settle_asked;
+mod shared_from;
 mod stopped;
+mod sworn_beside;
 pub(super) mod together;
 mod told;
+mod told_beside;
 mod whys;
+
+/// What the node's one answer says of two asks answered elsewhere.
+pub(super) const ANSWERED_BY: &str =
+    "an asked carry is answered by `carry_asked`, an ask to settle by `settle_for_asker`";
 
 pub(super) use own_failed::OwnFailed;

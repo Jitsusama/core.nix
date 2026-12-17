@@ -34,13 +34,14 @@ use crate::cell_spend::{self, Span};
 use crate::realm::{Cell, Realm};
 use crate::row::Words;
 use crate::session::{self, Session};
+use crate::spoken::Spoken;
 use crate::standing::Standing;
 use crate::started_by::{self, Starter};
 use crate::survey::SpendSeen;
 use crate::tally::Tally;
 use crate::{
-    answered, cell_ask, cell_row, cells_place, clock, delivered, drawer, figures, last_spoke,
-    mission, page, ready, surveyed,
+    answered, cell_ask, cell_row, cell_uses, cells_place, clock, delivered, drawer, figures,
+    last_spoke, mission, page, ready, surveyed,
 };
 
 /// The first part of the place's name, ahead of the cell's address.
@@ -116,6 +117,8 @@ const NOT_ROWS: [&str; 3] = ["verb:agent:answer", "verb:details", "verb:more"];
 /// yet, or no word at all, as an amount does on a shared screen.
 enum Says {
     Words(String),
+    /// Words in parts, each said apart and all copied as one line.
+    Each(Vec<String>),
     /// An amount that is a floor, or no words where the floor is of
     /// nothing: what an earlier id of the cell's address spent isn't in
     /// it, which its drawer says.
@@ -191,18 +194,23 @@ impl<'a> Page<'_, 'a> {
         let floor = matches!(says, Says::Floor(_));
         let (side, copy) = match says {
             Says::Floor(said) if said.is_empty() => {
-                (Some(json!({"said": words.agents.word("unread")})), None)
+                (vec![json!({"said": words.agents.word("unread")})], None)
             }
             Says::Words(said) if said.is_empty() => {
                 let none = words.agents.word("none");
-                (Some(json!({ "said": none })), Some(json!(none)))
+                (vec![json!({ "said": none })], Some(json!(none)))
             }
             Says::Words(said) | Says::Floor(said) => {
-                (Some(json!({ "said": said })), Some(json!(said)))
+                (vec![json!({ "said": said })], Some(json!(said)))
             }
-            Says::At(at, form) => (Some(time::at(at, form)), Some(time::at(at, form))),
-            Says::Unread => (Some(json!({"said": words.agents.word("unread")})), None),
-            Says::Unsaid => (None, None),
+            Says::Each(parts) => {
+                let copy = json!(Spoken::dotted(&parts));
+                let side = parts.iter().map(|said| json!({ "said": said }));
+                (side.collect(), Some(copy))
+            }
+            Says::At(at, form) => (vec![time::at(at, form)], Some(time::at(at, form))),
+            Says::Unread => (vec![json!({"said": words.agents.word("unread")})], None),
+            Says::Unsaid => (Vec::new(), None),
         };
         let copy = copy.map(|copy| json!({"key": "verb:copy", "copy": copy}));
         let acts: Vec<Value> = copy.into_iter().chain(floor.then(page::peek)).collect();
@@ -213,7 +221,7 @@ impl<'a> Page<'_, 'a> {
             "kind": "figure",
             "name": name,
             "depth": u8::from(parent.is_some()),
-            "side": side.into_iter().collect::<Vec<Value>>(),
+            "side": side,
             "acts": acts,
         });
         if let Some(parent) = parent {
@@ -287,11 +295,17 @@ impl<'a> Page<'_, 'a> {
             part["graph"] = json!({"shape": "bar", "values": [full / 100.0],
                 "warn": !figures::full(usage, &words.agents).is_empty()});
         }
-        let waits = drawer::line(Some(presence), "waitingOn")
-            .map(|(said, _)| said)
-            .filter(|said| !said.is_empty())
-            .or_else(|| cell_row::held_on(self.realm, self.cell))
+        let waits = cell_row::waits_on(self.realm, self.cell)
             .unwrap_or_else(|| words.agents.word("nothing").to_owned());
+        // When it came to stand as it does, the moment the part's own
+        // lasted counts from, so the two say one reading; unread where
+        // its record writes a time that can't be read, and in words
+        // where it writes none.
+        let stood = match since {
+            Some(at) => Says::At(at, Form::Moment),
+            None if cell_row::says_since(self.cell, self.realm) => Says::Unread,
+            None => Says::words(words.agents.word("notSaid")),
+        };
         let turn = match since {
             Some(at) if moving => Says::At(at, Form::Lasted),
             _ => Says::words(""),
@@ -325,7 +339,7 @@ impl<'a> Page<'_, 'a> {
             figure("rebuilt", "rebuilt", Says::of(rebuilt)),
             figure("model", "model", Says::words(self.usage("model"))),
             figure("hears", "hears", Says::words(hears.join(" \u{b7} "))),
-            figure("since", "since", Says::Unread),
+            figure("since", "since", stood),
         ]
     }
 
@@ -793,46 +807,39 @@ impl<'a> Page<'_, 'a> {
         ]
     }
 
-    /// Footprint: what the cell holds of its machine, the processors
-    /// it keeps busy and its memory, where its hold was read; the holds
-    /// are read only while a place that shows one is watched, so the
-    /// page asks for them. Nothing reads the rest yet, so each of those
-    /// figures says so and keeps its row.
+    /// Footprint: what the cell uses of its machine, as its node says
+    /// it (`cell_uses.rs`): the processor it keeps busy and its memory
+    /// on the part, then each figure, and in the part's drawer why one
+    /// isn't said. What it uses is asked of the node only while a
+    /// place that shows it is watched, so the page asks. Nothing reads
+    /// its trees, its log or its traffic yet, so each says so and keeps
+    /// its row.
     fn footprint(&self) -> Vec<Value> {
         const PART: &str = "footprint";
         let words = self.words();
         self.realm.inputs.measured.wants_holds();
-        let held = self.realm.hold(self.cell).map(|hold| {
-            let cores = words.places.figure(hold.cores);
-            let cores = words.footprint.fill("cores", &[("count", &cores)]);
-            (cores, words.places.bytes(hold.memory))
-        });
-        let side = match &held {
-            Some((cores, memory)) => vec![
-                json!({"said": cores, "keep": 2}),
-                json!({"said": memory, "keep": 1}),
-            ],
-            None => vec![json!({"said": words.agents.word("unread")})],
-        };
-        let says = |id: &str| match (&held, id) {
-            (Some((cores, _)), "processor") => Says::words(cores),
-            (Some((_, memory)), "memory") => Says::words(memory),
-            _ => Says::Unread,
+        let worded = cell_uses::worded(self.realm, self.cell);
+        let side = match worded.side.as_slice() {
+            [only] => vec![json!({ "said": only })],
+            many => {
+                let keeps = (1..=many.len()).rev();
+                let kept = |(said, keep)| json!({"said": said, "keep": keep});
+                many.iter().zip(keeps).map(kept).collect()
+            }
         };
         let mut part = self.part(PART, PART, side);
         part["hue"] = json!("machine");
-        let figures = [
-            "processor",
-            "memory",
-            "disk",
-            "processes",
-            "trees",
-            "log",
-            "traffic",
-        ];
+        if let Some(drawer) = worded.drawer(words, words.names.word(PART)) {
+            part["drawer"] = drawer;
+            if let Some(acts) = part["acts"].as_array_mut() {
+                acts.push(page::peek());
+            }
+        }
+        let read = cell_uses::FIGURES.into_iter().zip(worded.figures);
+        let read = read.map(|(id, parts)| (id, parts.map_or(Says::Unread, Says::Each)));
+        let unread = ["trees", "log", "traffic"].map(|id| (id, Says::Unread));
         std::iter::once(part)
-            .chain(figures.into_iter().map(|id| {
-                let says = says(id);
+            .chain(read.chain(unread).map(|(id, says)| {
                 let id = format!("footprint:{id}");
                 self.figure(Some(PART), &id, &id, says)
             }))
@@ -1074,18 +1081,36 @@ pub fn drawer(realm: &Realm, address: &str) -> Option<Value> {
             *facts = std::mem::take(facts).into_iter().map(fact).collect();
         }
     }
-    // What holds a stuck cell is said among its facts, in words the
-    // row has no room for: the job's label, the carry's whole note.
+    // What holds a stuck cell leads what it waits on among its facts,
+    // as on its page (`cell_row::waits_on`): ahead of its strip's own
+    // line and the time that was said at, which said alone hid why the
+    // cell is stuck (B3QV1X, 2026-12-17).
     let waits = words.names.word("waits-on");
     if let Some(held) = cell_row::held_on(realm, cell)
         && let Some(facts) = drawn["facts"].as_array_mut()
-        && !facts.iter().any(|fact| fact["name"] == waits)
     {
-        facts.push(json!({"name": waits, "said": held}));
+        let strip = drawer::line(cell.session.presence(), "waitingOn").map(|(said, _)| said);
+        match facts.iter_mut().find(|fact| fact["name"] == waits) {
+            Some(_) if strip.as_deref() == Some(held.as_str()) => {}
+            Some(fact) => {
+                let said = fact["said"].as_str().unwrap_or_default().to_owned();
+                fact["said"] = json!(Spoken::dotted(&[held, said]));
+            }
+            None => facts.push(json!({"name": waits, "said": held})),
+        }
     }
     cell_ask::laid(&mut drawn, cell.session, &words.names);
     if let Some(at) = last_spoke::at(cell.session, realm.now_ms) {
         last_spoke::laid(&mut drawn, &words.names, at);
+    }
+    // What it uses is folded away last, as its page's Footprint says
+    // it, and asked of its node while the drawer is watched.
+    inputs.measured.wants_holds();
+    let names = ["footprint", "footprint:processes"].map(|id| words.names.word(id));
+    let used = cell_uses::worded(realm, cell).folded(names[0], names[1]);
+    match drawn["nerd"].as_array_mut() {
+        Some(fold) => fold.extend(used),
+        None => drawn["nerd"] = json!(used),
     }
     // The eyebrow is the word he calls the cell by, then where it runs:
     // its address alone where no machine is known.

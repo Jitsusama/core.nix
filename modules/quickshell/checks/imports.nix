@@ -116,9 +116,12 @@
     "SessionReturns.js"
     "SessionStarts.js"
     "SessionWindows.js"
+    "StartRealm.js"
     "Viewers.js"
     "Waiting.js"
+    "WantMoves.js"
     "WantRaisings.js"
+    "WantTurns.js"
     "WantsLeft.js"
     "launcher/Order.js"
     "launcher/Shows.js"
@@ -169,8 +172,22 @@
   "Waiting.js" = [
     "PiSource.js"
     "QuestId.js"
+    "WaitingWord.js"
   ];
-  "WaitingAfar.js" = [ "Waiting.js" ];
+  "WaitingAfar.js" = [
+    "Waiting.js"
+    "WaitingWord.js"
+  ];
+  "WantMoves.js" = [
+    "SessionLines.js"
+    "Viewers.js"
+    "WantRaisings.js"
+  ];
+  "WantTurns.js" = [
+    "SessionLines.js"
+    "Viewers.js"
+    "WantRaisings.js"
+  ];
   "WantsLeft.js" = [ "WantSums.js" ];
   "launcher/Accessories.qml" = [
     "Devices.js"
@@ -235,7 +252,10 @@
     "launcher/NowDrawers.js"
     "launcher/Zones.js"
   ];
-  "launcher/Cloud.js" = [ "launcher/Sprouting.js" ];
+  "launcher/Cloud.js" = [
+    "launcher/Presented.js"
+    "launcher/Sprouting.js"
+  ];
   "launcher/Displays.qml" = [
     "Fuzzy.js"
     "Hearing.js"
@@ -413,6 +433,7 @@
     "launcher/KeysServed.js"
     "launcher/OnSelection.js"
   ];
+  "launcher/Openings.js" = [ "launcher/Presented.js" ];
   "launcher/Orchestrators.qml" = [
     "launcher/AnswerIds.js"
     "launcher/MeshAddress.js"
@@ -521,6 +542,7 @@
     "launcher/StartsLeft.js"
   ];
   "launcher/StartsStopped.js" = [ "launcher/Sprouting.js" ];
+  "launcher/Sprouting.js" = [ "launcher/Presented.js" ];
   "launcher/Stepped.js" = [ "launcher/Order.js" ];
   "launcher/Subnets.js" = [
     "launcher/Addresses.js"
@@ -531,6 +553,7 @@
     "launcher/Raised.js"
   ];
   "launcher/TalkOn.js" = [ "launcher/Order.js" ];
+  "launcher/TalkReceipts.js" = [ "launcher/TalkAnswers.js" ];
   "launcher/Timers.qml" = [
     "Fuzzy.js"
     "launcher/KeysServed.js"
@@ -560,7 +583,10 @@
     "launcher/NowDrawers.js"
     "launcher/Numbers.js"
   ];
-  "launcher/Wheres.js" = [ "launcher/Sprouting.js" ];
+  "launcher/Wheres.js" = [
+    "launcher/Presented.js"
+    "launcher/Sprouting.js"
+  ];
   "launcher/WindowTargets.qml" = [ "launcher/HeldWindows.js" ];
   "launcher/Windows.qml" = [
     "Fuzzy.js"

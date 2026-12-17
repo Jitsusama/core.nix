@@ -52,9 +52,8 @@
  * the rule can't read; a constant made any way but `const`, or in a
  * script anywhere but its left margin; a script's time named in
  * seconds, minutes, hours or days, which wants no row; and a
- * row's why, which is prose nothing checks. `pnpm check` reaches this
- * rule only through its own files, so after changing a clock run it by
- * name; every gate runs it with the rest of `tests/package`.
+ * row's why, which is prose nothing checks. `pnpm check` and every
+ * gate run it with the rest of `tests/package`.
  */
 
 import { readFileSync } from "node:fs";

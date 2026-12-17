@@ -28,10 +28,14 @@
 //! to be done while the messages are held, each cell and group kept once
 //! and known by its number, and made records after ([`records`]), as
 //! `tests/ties.rs` measures. A node keeps the talk it folded, and has
-//! it hear each message that comes after ([`standing`]).
+//! it hear each message that comes after ([`standing`]). The same talk
+//! heard a span of the day at a time is the day's talk by spans, which
+//! a node folds when asked and never keeps ([`spans`]).
 
 pub(super) mod folded;
 mod named;
+pub(super) mod names;
+pub(super) mod spans;
 mod standing;
 
 use std::collections::{BTreeMap, HashMap, HashSet};

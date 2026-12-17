@@ -11,7 +11,7 @@ import { guardsGitFolder } from "../fence/fence.ts";
 import type { BrokerTrees } from "../fence/fence-broker-trees.ts";
 import type { HeldWorktree, Worktrees } from "../fence/fence-worktrees.ts";
 import type { HeldGit } from "../fence/offload-exemption.ts";
-import { roomWorkFolder, treesFellHome } from "../paths.ts";
+import { roomWorkFolder, treesFellHome } from "../room/place.ts";
 import { cutTreeDir, treeRecordDir, treesHeldBy } from "../work-records.ts";
 import { ownWorktreeFolder, real, treeGit } from "./tree-git.ts";
 

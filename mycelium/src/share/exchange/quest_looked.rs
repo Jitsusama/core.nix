@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 
-use super::{Exchange, Ledger, Ledgers, README, Say, Scanned, Told};
+use super::{Exchange, Ledger, Ledgers, Made, README, Say, Scanned, Told};
 use super::{clones_from, holds_of, scans_for};
 
 /// What a look has gathered of the quests it has looked at so far
@@ -26,10 +26,14 @@ pub(super) struct Gathered {
 impl Exchange {
     /// Looks at quest `id`, one this look serves, as
     /// [`Self::look_quests`] looks at each: it stops one that has
-    /// ended or is spent, which only a look that has to `decide` it
-    /// asks, passes over one withheld or shared again for another
-    /// machine's sake ([`Self::ends_for_another`]), and of any other
-    /// walks what changed and gathers in `look` what is said of it.
+    /// ended, unless a carry on a machine's own word holds that off
+    /// ([`Places::carried_on_a_word`]), or is spent, which only a
+    /// look that has to `decide` it asks, passes over one withheld
+    /// or shared again for another machine's sake
+    /// ([`Self::ends_for_another`]), and of any other walks what
+    /// changed and gathers in `look` what is said of it.
+    ///
+    /// [`Places::carried_on_a_word`]: super::Places::carried_on_a_word
     pub(super) fn looks_at_quest(
         &mut self,
         ledgers: &Ledgers,
@@ -38,7 +42,7 @@ impl Exchange {
         look: &mut Gathered,
     ) -> io::Result<()> {
         let ended = self.ended_as_looked(&id);
-        if ended && self.has_ended_there(&id) {
+        if ended && self.has_ended_at_other(&id) && !self.places.carried_on_a_word(&id) {
             if self.ends_for_another(ledgers, &id) {
                 look.passed_over.insert(id);
                 return Ok(());
@@ -48,7 +52,7 @@ impl Exchange {
             }
         }
         if decide && self.spent_here(ledgers, &id)? {
-            let why = "was shared for the quests under it, and none is shared now";
+            let why = "was shared for the hyphae under it, and none is shared now";
             self.stop(ledgers, &id, why)?;
             return Ok(());
         }
@@ -86,8 +90,18 @@ impl Exchange {
             }
         }
         let reopened = self.told.get(&id).is_some_and(|told| told.ended && !ended);
+        // A worker beside this one is told a quest's scratch only
+        // while it is given the quest, as a carry gives it. Told
+        // none at the last look and some at this, it is said the
+        // quest whole: a look before the gift finds what stands in
+        // the handover and keeps it back, and a look says a file
+        // again only where it changed.
+        let handed = !self.sibling() || self.places.given(&self.other, &id);
+        let untold = |told: &Told| told.folders.is_empty() && !looked.scratch.is_empty();
+        let given_since = self.sibling() && handed && self.told.get(&id).is_some_and(untold);
         let anew = !self.told.contains_key(&id)
             || reopened
+            || given_since
             || self.whole.contains(&id) == carried.readme_alone;
         let (walk, record, due) = self.walks(&id, &looked);
         let record = record || anew;
@@ -101,7 +115,7 @@ impl Exchange {
         // is read here, the ledger unheld ([`scans_for`]).
         let found = quest.clones()?;
         let scans = record || walk.iter().any(|folder| scans_for(&looked, &found, folder));
-        let writes = scans || clones_from(&looked, &walk, &found) != *looked.clones;
+        let writes = scans || *looked.clones != clones_from(&looked, &walk, &found);
         let held = if writes {
             let shape = |ledger: &Ledger| {
                 let quest = self.quest(&id, ledger).walking(&walk);
@@ -132,14 +146,18 @@ impl Exchange {
         // its README changes, so what stayed home for the README's
         // word, or for what the README held, is said once it may be.
         let all = anew || (self.untaken.keeper.is_some() && changed.contains(README));
-        let files = self.files_said(&id, &ledger, (!all).then_some(&changed), &carried);
+        let mut files = self.files_said(&id, &ledger, (!all).then_some(&changed), &carried);
+        // What a worker beside this one wrote is said on by it alone.
+        if self.made == Made::ByTheOther && !ledger.read.is_empty() {
+            files.retain(|key, _| !self.relayed(&ledger, key));
+        }
         if !files.is_empty() || anew {
             look.holds.extend(holds_of(&id, files));
         }
         let reads = self.worker && !self.sent_whole(&id);
         // The machine that keeps copies is told no folder of a
         // quest's scratch, as an end sent its README alone isn't.
-        let bare = carried.readme_alone || self.untaken.keeper.is_some();
+        let bare = carried.readme_alone || self.untaken.keeper.is_some() || !handed;
         let says = self.says_of(&ledger, (bare, reads), ended);
         look.shares.insert(id, says);
         Ok(())
@@ -148,10 +166,13 @@ impl Exchange {
 
 /// What a look says of the quests `shares` holds, as told, and of
 /// the quests in `reached`, which the other end reaches and isn't
-/// served: the machines given each.
+/// served: the machines given each. With them it names `known`, the
+/// quests the other end named that this machine knows and never
+/// gave it.
 pub(super) fn shares_said(
     shares: &BTreeMap<String, Told>,
     reached: &BTreeMap<String, BTreeSet<String>>,
+    known: BTreeSet<String>,
 ) -> Say {
     Say::Shares {
         quests: shares.keys().cloned().collect(),
@@ -189,6 +210,12 @@ pub(super) fn shares_said(
             .iter()
             .filter(|(_, told)| !told.reaches.is_empty())
             .map(|(id, told)| (id.clone(), told.reaches.clone()))
+            .collect(),
+        known,
+        writes: shares
+            .iter()
+            .filter(|(_, told)| !told.writes.is_empty())
+            .map(|(id, told)| (id.clone(), told.writes.clone()))
             .collect(),
     }
 }

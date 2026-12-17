@@ -94,6 +94,28 @@ fn in_pages(
     bounded(asked, found, kept, meets)
 }
 
+/// What a gateway says to `tool` in a case that began when `at` was first
+/// set: its own answer to anything but a search, `phrase`'s to the
+/// phrase's search, and to the tag's what `tag` gives, told the second
+/// the case began.
+fn answered(
+    at: &AtomicU64,
+    tool: &str,
+    asked: &Value,
+    now: u64,
+    phrase: fn() -> String,
+    tag: impl FnOnce(u64) -> String,
+) -> String {
+    let began = began(at, now);
+    if tool != "slack_search_public_and_private" {
+        said(tool, now)
+    } else if asked["query"] == "pineapple" {
+        phrase()
+    } else {
+        tag(began)
+    }
+}
+
 /// Each bound, after and before, the tag's searches were asked between.
 fn bounds(searched: &[Value]) -> Vec<(Value, Value)> {
     let tag = format!("<@{JOEL}>");
@@ -110,17 +132,12 @@ fn a_gap_read_in_pages_back_to_the_last_read_is_read_untold() {
     static BEGAN: AtomicU64 = AtomicU64::new(0);
     let came = hearing(
         |tool, asked, now| {
-            let began = began(&BEGAN, now);
-            if tool != "slack_search_public_and_private" {
-                said(tool, now)
-            } else if asked["query"] == "pineapple" {
-                // Can't be read, so a row is told and the case can stop
-                // waiting; the tag's gap is never told.
-                poisoned()
-            } else {
+            // The phrase's can't be read, so a row is told and the case
+            // can stop waiting; the tag's gap is never told.
+            answered(&BEGAN, tool, asked, now, poisoned, |began| {
                 let stop = stop();
                 in_pages(&TAGS, asked, began, &paged(began, &stop), 3, true)
-            }
+            })
         },
         &Until {
             judging: 6,
@@ -173,15 +190,10 @@ fn a_page_that_doesnt_hold_the_oldest_of_the_one_after_it_is_a_gap() {
     static BEGAN: AtomicU64 = AtomicU64::new(0);
     let came = hearing(
         |tool, asked, now| {
-            let began = began(&BEGAN, now);
-            if tool != "slack_search_public_and_private" {
-                said(tool, now)
-            } else if asked["query"] == "pineapple" {
-                nothing()
-            } else {
+            answered(&BEGAN, tool, asked, now, nothing, |began| {
                 let stop = stop();
                 in_pages(&TAGS, asked, began, &paged(began, &stop), 3, false)
-            }
+            })
         },
         // A round is three searches, then six once there's a gap: five
         // rounds and the next's first, past the read on, as what the pages
@@ -225,24 +237,21 @@ fn a_page_that_cant_be_read_is_a_gap_read_on_once_told() {
     static BEGAN: AtomicU64 = AtomicU64::new(0);
     let came = hearing(
         |tool, asked, now| {
-            let began = began(&BEGAN, now);
-            if tool != "slack_search_public_and_private" {
-                said(tool, now)
-            } else if asked["query"] == "pineapple" {
-                nothing()
-            } else if asked.get("before").is_some() {
-                // The second page, typed into in the gap's first round,
-                // then failing in every round after, which keeps the gap
-                // rather than waiting anew.
-                if TAGS.load(Ordering::SeqCst) <= 2 {
-                    poisoned()
+            answered(&BEGAN, tool, asked, now, nothing, |began| {
+                if asked.get("before").is_some() {
+                    // The second page, typed into in the gap's first round,
+                    // then failing in every round after, which keeps the gap
+                    // rather than waiting anew.
+                    if TAGS.load(Ordering::SeqCst) <= 2 {
+                        poisoned()
+                    } else {
+                        format!("{FAILS}Slack said: ratelimited")
+                    }
                 } else {
-                    format!("{FAILS}Slack said: ratelimited")
+                    let stop = stop();
+                    in_pages(&TAGS, asked, began, &paged(began, &stop), 3, true)
                 }
-            } else {
-                let stop = stop();
-                in_pages(&TAGS, asked, began, &paged(began, &stop), 3, true)
-            }
+            })
         },
         // A round is three searches, then five once there's a gap: four
         // rounds and the next's first, past the read on, as what the
@@ -282,18 +291,15 @@ fn a_page_unanswered_ten_rounds_in_a_row_is_a_gap_while_the_pages_before_it_are_
     static BEGAN: AtomicU64 = AtomicU64::new(0);
     let came = hearing(
         |tool, asked, now| {
-            let began = began(&BEGAN, now);
-            if tool != "slack_search_public_and_private" {
-                said(tool, now)
-            } else if asked["query"] == "pineapple" {
-                nothing()
-            } else if asked.get("before").is_some() {
-                // The second page, rate-limited in every round.
-                format!("{FAILS}Slack said: ratelimited")
-            } else {
-                let stop = stop();
-                in_pages(&TAGS, asked, began, &paged(began, &stop), 3, true)
-            }
+            answered(&BEGAN, tool, asked, now, nothing, |began| {
+                if asked.get("before").is_some() {
+                    // The second page, rate-limited in every round.
+                    format!("{FAILS}Slack said: ratelimited")
+                } else {
+                    let stop = stop();
+                    in_pages(&TAGS, asked, began, &paged(began, &stop), 3, true)
+                }
+            })
         },
         // A round is three searches, then five once the second page is
         // asked: nine rounds waiting, the gap's three, and the next's
@@ -380,28 +386,25 @@ fn a_stop_on_a_page_whose_check_goes_unanswered_is_judged_while_the_search_waits
     static BEGAN: AtomicU64 = AtomicU64::new(0);
     let came = hearing(
         |tool, asked, now| {
-            let began = began(&BEGAN, now);
-            let stop = stop();
-            // The stop lies on the second page, past the first's three,
-            // and newer than the word the first round read last.
-            let found = [
-                (began - 60, "a newer word"),
-                (began - 200, "a word between"),
-                (began - 250, "another word"),
-                (began - 280, stop.as_str()),
-                (began - 330, "a word found late"),
-                (began - 400, "an older word"),
-            ];
-            if tool != "slack_search_public_and_private" {
-                said(tool, now)
-            } else if asked["query"] == "pineapple" {
-                nothing()
-            } else if asked.get("before").is_some() && asked["limit"] == 2 {
-                // The second page's ask for one fewer, in every round.
-                format!("{FAILS}Slack said: ratelimited")
-            } else {
-                in_pages(&TAGS, asked, began, &found, 3, true)
-            }
+            answered(&BEGAN, tool, asked, now, nothing, |began| {
+                let stop = stop();
+                // The stop lies on the second page, past the first's three,
+                // and newer than the word the first round read last.
+                let found = [
+                    (began - 60, "a newer word"),
+                    (began - 200, "a word between"),
+                    (began - 250, "another word"),
+                    (began - 280, stop.as_str()),
+                    (began - 330, "a word found late"),
+                    (began - 400, "an older word"),
+                ];
+                if asked.get("before").is_some() && asked["limit"] == 2 {
+                    // The second page's ask for one fewer, in every round.
+                    format!("{FAILS}Slack said: ratelimited")
+                } else {
+                    in_pages(&TAGS, asked, began, &found, 3, true)
+                }
+            })
         },
         // Its first round's two words and page one's three, over rounds
         // enough to wait twice; a stop no second ask agreed with is
@@ -414,7 +417,7 @@ fn a_stop_on_a_page_whose_check_goes_unanswered_is_judged_while_the_search_waits
     );
     let stopped = came
         .journal
-        .find("<5>a stop, in shadow, in an answer no second ask agreed with: ");
+        .find("<5>a stop, in shadow, in an answer that couldn't be read: ");
     let waits = |rounds: u32| {
         came.journal
             .find(&format!("{rounds} of 10 rounds in a row"))
@@ -433,16 +436,13 @@ fn a_search_that_cant_be_read_is_told_while_the_other_waits_on_a_later_page() {
     static BEGAN: AtomicU64 = AtomicU64::new(0);
     let came = hearing(
         |tool, asked, now| {
-            let began = began(&BEGAN, now);
-            if tool != "slack_search_public_and_private" {
-                said(tool, now)
-            } else if asked["query"] == "pineapple" {
-                poisoned()
-            } else if asked.get("before").is_some() {
-                format!("{FAILS}Slack said: ratelimited")
-            } else {
-                in_pages(&TAGS, asked, began, &paged(began, "a word"), 3, true)
-            }
+            answered(&BEGAN, tool, asked, now, poisoned, |began| {
+                if asked.get("before").is_some() {
+                    format!("{FAILS}Slack said: ratelimited")
+                } else {
+                    in_pages(&TAGS, asked, began, &paged(began, "a word"), 3, true)
+                }
+            })
         },
         // Only until the row is told.
         &Until {
@@ -516,33 +516,28 @@ fn an_answer_cut_then_counting_fewer_is_read_in_pages_rather_than_whole() {
     static BEGAN: AtomicU64 = AtomicU64::new(0);
     let came = hearing(
         |tool, asked, now| {
-            let began = began(&BEGAN, now);
-            if tool != "slack_search_public_and_private" {
-                return said(tool, now);
-            }
-            if asked["query"] == "pineapple" {
-                return nothing();
-            }
-            let stop = stop();
-            let found = [
-                (began - 60, stop.as_str()),
-                (began - 100, "a newer word"),
-                (began - 200, "a word the short answer hides"),
-                (began - 300, "a word"),
-                (began - 400, "an older word"),
-            ];
-            let round = TAGS.load(Ordering::SeqCst) + usize::from(opens(asked));
-            if round <= 1 || asked.get("before").is_some() {
-                return in_pages(&TAGS, asked, began, &found, 20, true);
-            }
-            if opens(asked) {
-                // Counting twenty and giving three, then, asked for the
-                // three, counting and giving only the newest two.
-                TAGS.fetch_add(1, Ordering::SeqCst);
-                tags_answer(20, &found[..3])
-            } else {
-                tags(asked, &found[..2], 2)
-            }
+            answered(&BEGAN, tool, asked, now, nothing, |began| {
+                let stop = stop();
+                let found = [
+                    (began - 60, stop.as_str()),
+                    (began - 100, "a newer word"),
+                    (began - 200, "a word the short answer hides"),
+                    (began - 300, "a word"),
+                    (began - 400, "an older word"),
+                ];
+                let round = TAGS.load(Ordering::SeqCst) + usize::from(opens(asked));
+                if round <= 1 || asked.get("before").is_some() {
+                    return in_pages(&TAGS, asked, began, &found, 20, true);
+                }
+                if opens(asked) {
+                    // Counting twenty and giving three, then, asked for the
+                    // three, counting and giving only the newest two.
+                    TAGS.fetch_add(1, Ordering::SeqCst);
+                    tags_answer(20, &found[..3])
+                } else {
+                    tags(asked, &found[..2], 2)
+                }
+            })
         },
         &Until {
             judging: 5,
@@ -573,24 +568,19 @@ fn five_pages_short_of_the_last_read_are_a_gap_told_then_read_on() {
     static BEGAN: AtomicU64 = AtomicU64::new(0);
     let came = hearing(
         |tool, asked, now| {
-            let began = began(&BEGAN, now);
-            if tool != "slack_search_public_and_private" {
-                return said(tool, now);
-            }
-            if asked["query"] == "pineapple" {
-                return nothing();
-            }
-            // Eight words since the last read, each page cut to two, so
-            // each page past the first adds one and five reach six.
-            let flood: Vec<(u64, String)> = (0..8)
-                .map(|at| (began - 60 - 10 * at, format!("word {at}")))
-                .collect();
-            let flood: Vec<(u64, &str)> = flood
-                .iter()
-                .map(|(at, text)| (*at, text.as_str()))
-                .chain([(began - 300, "a word"), (began - 400, "an older word")])
-                .collect();
-            in_pages(&TAGS, asked, began, &flood, 2, true)
+            answered(&BEGAN, tool, asked, now, nothing, |began| {
+                // Eight words since the last read, each page cut to two, so
+                // each page past the first adds one and five reach six.
+                let flood: Vec<(u64, String)> = (0..8)
+                    .map(|at| (began - 60 - 10 * at, format!("word {at}")))
+                    .collect();
+                let flood: Vec<(u64, &str)> = flood
+                    .iter()
+                    .map(|(at, text)| (*at, text.as_str()))
+                    .chain([(began - 300, "a word"), (began - 400, "an older word")])
+                    .collect();
+                in_pages(&TAGS, asked, began, &flood, 2, true)
+            })
         },
         // A round is three searches, then sixteen once there's a gap:
         // four rounds and the next's first, past the read on, as what the
@@ -626,23 +616,18 @@ fn a_message_slack_finds_late_well_before_the_last_read_is_judged() {
     static BEGAN: AtomicU64 = AtomicU64::new(0);
     let came = hearing(
         |tool, asked, now| {
-            let began = began(&BEGAN, now);
-            if tool != "slack_search_public_and_private" {
-                return said(tool, now);
-            }
-            if asked["query"] == "pineapple" {
-                return nothing();
-            }
-            // Found only after the first round, said three minutes
-            // before the last read.
-            let stop = stop();
-            let found = [
-                (began - 60, stop.as_str()),
-                (began - 300, "a word"),
-                (began - 400, "an older word"),
-                (began - 480, "a word found late"),
-            ];
-            in_pages(&TAGS, asked, began, &found, 20, true)
+            answered(&BEGAN, tool, asked, now, nothing, |began| {
+                // Found only after the first round, said three minutes
+                // before the last read.
+                let stop = stop();
+                let found = [
+                    (began - 60, stop.as_str()),
+                    (began - 300, "a word"),
+                    (began - 400, "an older word"),
+                    (began - 480, "a word found late"),
+                ];
+                in_pages(&TAGS, asked, began, &found, 20, true)
+            })
         },
         &Until {
             judging: 4,
@@ -671,17 +656,13 @@ fn a_whole_answer_of_as_many_as_asked_for_is_read_in_pages() {
     static BEGAN: AtomicU64 = AtomicU64::new(0);
     let came = hearing(
         |tool, asked, now| {
-            let began = began(&BEGAN, now);
-            if tool != "slack_search_public_and_private" {
-                return said(tool, now);
-            }
-            if asked["query"] == "pineapple" {
-                return nothing();
-            }
-            // Twenty-five words since the last read, each answer giving
-            // twenty of twenty, never cut.
-            let found: Vec<(u64, &str)> = (0..25).map(|at| (began - 60 - at, "a word")).collect();
-            in_pages(&TAGS, asked, began, &found, 20, true)
+            answered(&BEGAN, tool, asked, now, nothing, |began| {
+                // Twenty-five words since the last read, each answer giving
+                // twenty of twenty, never cut.
+                let found: Vec<(u64, &str)> =
+                    (0..25).map(|at| (began - 60 - at, "a word")).collect();
+                in_pages(&TAGS, asked, began, &found, 20, true)
+            })
         },
         &Until {
             judging: 0,
@@ -705,25 +686,22 @@ fn a_stop_an_unreadable_page_first_gives_in_the_round_that_reads_on_is_kept() {
     static BEGAN: AtomicU64 = AtomicU64::new(0);
     let came = hearing(
         |tool, asked, now| {
-            let began = began(&BEGAN, now);
-            if tool != "slack_search_public_and_private" {
-                said(tool, now)
-            } else if asked["query"] == "pineapple" {
-                nothing()
-            } else if asked.get("before").is_some() {
-                // The second page: typed into while the gap is told, then
-                // giving more than it counts, a stop among them, in the
-                // round that reads on past it.
-                if TAGS.load(Ordering::SeqCst) <= 3 {
-                    poisoned()
+            answered(&BEGAN, tool, asked, now, nothing, |began| {
+                if asked.get("before").is_some() {
+                    // The second page: typed into while the gap is told, then
+                    // giving more than it counts, a stop among them, in the
+                    // round that reads on past it.
+                    if TAGS.load(Ordering::SeqCst) <= 3 {
+                        poisoned()
+                    } else {
+                        let stop = stop();
+                        tags_answer(1, &[(began - 260, &stop), (began - 270, "hi")])
+                    }
                 } else {
                     let stop = stop();
-                    tags_answer(1, &[(began - 260, &stop), (began - 270, "hi")])
+                    in_pages(&TAGS, asked, began, &paged(began, &stop), 3, true)
                 }
-            } else {
-                let stop = stop();
-                in_pages(&TAGS, asked, began, &paged(began, &stop), 3, true)
-            }
+            })
         },
         // Four rounds and the next's first, as in the case of a page that
         // can't be read.
@@ -741,7 +719,7 @@ fn a_stop_an_unreadable_page_first_gives_in_the_round_that_reads_on_is_kept() {
     );
     assert!(
         came.journal
-            .contains("<5>a stop, in shadow, in an answer no second ask agreed with: "),
+            .contains("<5>a stop, in shadow, in an answer that couldn't be read: "),
         "and the stop the page it reads on past gave is kept: {}",
         came.journal
     );

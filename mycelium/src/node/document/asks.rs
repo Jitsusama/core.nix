@@ -7,7 +7,7 @@ use std::sync::Arc;
 use super::pieces::At;
 use super::{NAMED_MOST, open};
 use crate::forage;
-use crate::node::{Processes, Shared, link_end};
+use crate::node::{Processes, Shared, link_end, worker};
 use crate::record::Session;
 use crate::store::Store;
 use crate::wire::{AskedBy, Chemosense, Chemosensed, Document, Hypha, HyphaPiece, OneMachine};
@@ -25,8 +25,15 @@ impl<S: Store> Shared<S> {
     /// no link's end ([`Self::no_links_end_because`]) they are
     /// dropped, so no session is written of as a link's end is, and
     /// the log says why, once a minute as any line. They are for the
-    /// log alone: who is answered, and what, is the same with them and
-    /// without.
+    /// log, and an ask that says them is answered from this node's
+    /// own store alone, whoever says them.
+    ///
+    /// An ask that says none, for a hypha this node's index doesn't
+    /// hold, is asked of the machines a link here reaches where a
+    /// session here asks it, in a hold or proved the one that asks
+    /// in none, and the node hangs from no machine
+    /// ([`worker::asked_beside`]): the answer then says which
+    /// machine's copy it is.
     pub(in crate::node) async fn hypha(
         &self,
         quest: String,
@@ -57,19 +64,41 @@ impl<S: Store> Shared<S> {
     /// The answer to a client of this node's own socket asking which
     /// of this machine's quests say `asked`'s words
     /// ([`crate::wire::Request::Chemosense`]): this node's own records
-    /// and no other machine's, under its own name, once the ask is
-    /// seen to keep its bounds. The log names the asker as the kernel
-    /// does, as it does of a quest asked for.
+    /// under its own name, once the ask is seen to keep its bounds.
+    /// The log names the asker as the kernel does, as it does of a
+    /// quest asked for.
+    ///
+    /// Where this node hangs from no machine and the asker is a
+    /// session in a hold it keeps, or the one session it proves
+    /// asks in none ([`worker::own_asker`]), each
+    /// machine its links reach is asked the same words at the same
+    /// time, and stands after this one in the answer
+    /// ([`worker::beside_own`]): a record a worker alone keeps is no
+    /// file here. Such an asker is answered as many a minute as a
+    /// hold is on the worker socket, a hold's counted with what it
+    /// asks there, since each ask costs every machine reached a
+    /// reading.
+    /// Any other asker is answered of this machine alone, the end of
+    /// a link among them, and counted as nothing.
     pub(in crate::node) async fn chemosense(&self, asked: Chemosense) -> Reply {
         asked.bounded()?;
+        let session = worker::own_asker(self, &asked).await?;
         let procs = match self.processes.kernel() {
             Processes::Folder(procs) => Some(procs.as_path()),
             _ => None,
         };
         let client = (self.client, self.client_user);
         let by = crate::take::told::Asker::of(client, procs, None).to_string();
-        let said = Arc::clone(&self.documents).chemosensed(by, asked).await?;
-        let machines = vec![OneMachine::said(self.machine.clone(), said)];
+        let own = Arc::clone(&self.documents).chemosensed(by, asked.clone());
+        let far = async {
+            match &session {
+                Some(session) => worker::beside_own(self, session, asked).await,
+                None => Vec::new(),
+            }
+        };
+        let (own, far) = tokio::join!(own, far);
+        let mut machines = vec![OneMachine::said(self.machine.clone(), own?)];
+        machines.extend(far);
         Ok(Response::Chemosense(Chemosensed { machines }))
     }
 
@@ -91,6 +120,9 @@ impl<S: Store> Shared<S> {
         let asker = crate::take::told::Asker::of(client, procs, None).to_string();
         let cut =
             |said: &str| -> String { (forage::one_line(said).chars().take(NAMED_MOST)).collect() };
+        // Only an ask whole and of this socket's own asker is one
+        // other machines are asked for.
+        let its_own = asked_by.is_none() && at.is_none();
         let unbelieved = match &asked_by {
             Some(_) => self.no_links_end_because().await,
             None => None,
@@ -112,6 +144,12 @@ impl<S: Store> Shared<S> {
             let who = (asker.as_str(), named.as_ref());
             return self.cells_asked(who, view, &quest).await;
         }
+        if its_own && viewed.is_none() {
+            let beside = worker::asked_beside(self, &quest, name.as_deref()).await;
+            if let Some(answered) = beside {
+                return answered;
+            }
+        }
         let holding = quest.clone();
         Arc::clone(&self.documents)
             .asked_for_one((asker, named), quest, name, at)
@@ -124,11 +162,15 @@ impl<S: Store> Shared<S> {
     /// view, where it holds one ([`open::holders`]): never of a quest
     /// that keeps its documents home, since a session's own row says
     /// its quest's title, so naming who works on one would name it.
+    /// A session names its quest by its whole id, which the answer's
+    /// record says where the quest was asked for by its tag.
     fn held_by(&self, quest: &str, mut hypha: Hypha) -> Hypha {
-        if let Some(Document::Open(view)) = &mut hypha.document
+        let held = crate::link::hyphae::tagged::id_answered(quest, &hypha.record);
+        let quest = held.map(str::to_owned);
+        if let (Some(Document::Open(view)), Some(quest)) = (&mut hypha.document, quest)
             && !view.home
         {
-            let works_on = |session: &&Session| session.quest.as_deref() == Some(quest);
+            let works_on = |session: &&Session| session.quest.as_deref() == Some(quest.as_str());
             let inner = self.lock();
             let sessions: Vec<&Session> = inner.state.each_session().filter(works_on).collect();
             (view.holders, view.more) = open::holders(&sessions, view.more);

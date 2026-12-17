@@ -14,11 +14,20 @@ const NO_ADDRESS: &str = "the asker a sprout names is a cell's address, 32 lette
                           that asks by its address, or leave the asker out where the person asks";
 
 /// Why a sprout is refused that names its asker and says a word of
-/// the person too: a cell's ask is never told as the person's.
+/// the person too, that its words were typed where it was asked
+/// among them: a cell's ask is never told as the person's.
 const WITH_THE_PERSONS: &str = "a sprout that says a cell asks it says nothing of the person, \
                                 and this one says what they typed or that they are behind it, \
                                 so nothing was started: leave those out, or leave the asker \
                                 out where the person asks";
+
+/// Why a sprout is refused that names its asker and says which
+/// models the person named: a cell's ask is never told as the
+/// person's, and its start keeps nothing its asker says of them.
+const WITH_THEIR_MODELS: &str = "a sprout that says a cell asks it says nothing of the person, \
+                                 and this one says which models they named, so nothing was \
+                                 started: leave `persons_model` out, or leave the asker out \
+                                 where the person asks";
 
 /// Why a sprout is refused that names its asker and is of a link
 /// alone: a link's page is told as others' words already, and nobody
@@ -43,7 +52,8 @@ const WITH_NO_SCREEN: &str = "a sprout that says a cell asks it starts a session
 ///
 /// When the asker is no address ([`crate::forage::is_address`]), is
 /// said with what the person typed or that they are behind the
-/// sprout, or with no screen of pi's, or the sprout is of a link
+/// sprout, or with which models they named, or with no screen of
+/// pi's, or the sprout is of a link
 /// alone (`seed`): each in one line that ends on a way.
 pub(super) fn said<'a>(sprout: &'a Sprout, seed: &Seed) -> Result<Option<&'a str>, Refusal> {
     let Some(cell) = sprout.asker.as_deref() else {
@@ -51,8 +61,10 @@ pub(super) fn said<'a>(sprout: &'a Sprout, seed: &Seed) -> Result<Option<&'a str
     };
     let why = if !crate::forage::is_address(cell) {
         NO_ADDRESS
-    } else if sprout.behind || sprout.typed.is_some() {
+    } else if sprout.behind || sprout.typed.is_some() || sprout.typed_here {
         WITH_THE_PERSONS
+    } else if !sprout.persons_model.unsaid() {
+        WITH_THEIR_MODELS
     } else if sprout.screen.is_absent() {
         WITH_NO_SCREEN
     } else if matches!(seed, Seed::Link(_)) {
@@ -98,10 +110,10 @@ pub fn cells_first(address: &str, from: Option<&str>, quest: Option<&str>, words
     };
     let quested = match quest {
         Some(quest) => works_in("them", quest, Some(address)),
-        None => "Make them a quest of its own now: call quest create with kind quest, priority \
-                 driving, a title of your own drawn from them, and note set to their words as \
-                 they said them. No quest is loaded here, so it is made at the top of the tree \
-                 and loaded."
+        None => "Make them a hypha of its own now: call hypha germinate with kind hypha, \
+                 priority apical, a title of your own drawn from them, and note set to their words \
+                 as they said them. This session extends no hypha, so it is made at the top of the \
+                 tree and extended."
             .to_owned(),
     };
     format!(

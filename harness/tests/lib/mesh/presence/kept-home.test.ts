@@ -324,6 +324,20 @@ describe("this session's peer on a quest that keeps its documents home", () => {
 		expect(ITS_WORDS.filter((word) => row.includes(word))).toEqual([]);
 	});
 
+	// A mark names its landing's ref, which names the quest's plan.
+	it("says no mark of a landing it takes back, as it says none of the landing", () => {
+		loaded("documents: home\n");
+		const at = around();
+		const peer = localPeer(at);
+		saysItsOwn(peer);
+
+		const took = peer.withdrawLanding("PLAN-20261203-AAAAAA#3");
+
+		expect(took.how).toBe("taken");
+		expect(at.presences.of(session)?.landings).toBeUndefined();
+		expect(at.presences.of(session)?.landingsWithdrawn).toBeUndefined();
+	});
+
 	it("says them as any session on a quest with no mark", () => {
 		loaded("");
 		const at = around();
@@ -428,6 +442,37 @@ describe("this session's peer on a quest that keeps its documents home", () => {
 		peer.setStep("quest", "tick the errand for Robin");
 
 		putDown(peer);
+
+		expect(at.presences.of(session), "it still says the step").toMatchObject({
+			step: "quest",
+		});
+		const row = written();
+		expect(ITS_WORDS.filter((word) => row.includes(word))).toEqual([]);
+	});
+
+	// A step waits its time with the words a presence holds
+	// (lib/mesh/presence-pace.ts), so it is taken with no telling.
+	it("says no word of a step taken while its words waited their time, when the quest is put down", () => {
+		loaded("documents: home\n");
+		let clock = Date.now();
+		const meter = (text: string) => ({
+			drawn: true,
+			left: [],
+			right: [{ text, rank: 10 }],
+		});
+		const at = around(undefined, { now: () => clock });
+		const peer = localPeer(at);
+		peer.setBusy(true);
+		peer.setFooter(meter("11%"));
+		peer.setFooter(meter("12%"));
+		clock += 1000;
+		peer.setFooter(meter("13%"));
+		clock += 1000;
+		peer.setStep("quest", "tick the errand for Robin");
+		clock += 1000;
+
+		putDown(peer);
+		peer.dispose();
 
 		expect(at.presences.of(session), "it still says the step").toMatchObject({
 			step: "quest",

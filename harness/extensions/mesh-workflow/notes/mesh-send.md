@@ -23,6 +23,34 @@ presence and said nothing lately: the node takes a presence
 file away and makes it again while its session lives. A send
 that was not sent, for any reason, is the tool's error and
 not its answer, with the same words.
+An address no presence holds that the records know as a
+cell's is said as it stands, not as one nobody goes by: its hypha's
+record in the hyphae's folder on this machine, or one this
+machine's node names for the tag inside the three seconds a
+lost need's refusal waits on the records, or the node's
+record that a session by it went from a linked machine. It
+is left out or refused all the same, and nothing is written
+to be held, since a cell whose machine is only out of reach
+is written to as any peer is while its presence is kept
+here, and past that nothing says a session will read it.
+Its words say what stands: the machine the node's record
+says it went from, or else the one its hypha's newest
+session ran on, said as that since it may be another
+cell's; that the machine is out of reach or stopped as the
+node's `Machines` says, or that its cell ended, where the
+hypha is sealed or the machine it went from is ready, or
+either where no node says; then the hypha with its status,
+or the machine that keeps its record; and the way: the
+address of each other cell showing a presence on that
+hypha, or with none, `hypha show` with its id and
+`mesh_send` to `need`. One the node let go while its work
+was being carried to another machine is said as that
+instead, for an hour from when the carry began: carried
+from which machine to which and since when, to be sent
+again once `mesh_groups` lists it there; past the hour,
+only that it left in a carry and no machine has told of it
+since. A tag no record knows is refused as
+an address nobody in this realm goes by.
 With `realm`, it goes into that realm through the node
 instead, if the node has a flow there (see Flow in [the map](../README.md)): refused
 here, naming the realms it may send to, when it has none,
@@ -53,13 +81,14 @@ for a field that doesn't hold: an id nobody has, another
 peer's message to replace, or what cannot be a group is left
 out and said. Four sends are refused for what they say: one to the home of a
 peer that stopped this one (see [Stop](stop.md)), and a question to the
-orchestrator that asks for the person's hands (a touch, a
+person's steward, by `person` or by its address, that asks
+for the person's hands (a touch, a
 paste, a sign-in, a sitting) without a line "his acts: N;
 the fewest: M", with a reason when N is more
 ([`joels-hands.ts`](../joels-hands.ts)). One sitting on 14
 November spread a paste over four approvals, uncounted.
 And a question to the
-orchestrator asking for an act of his (a post, a review, an
+steward asking for an act of his (a post, a review, an
 approval, a merge) that its record already says is done:
 the pull request or Slack place it names is read, each
 probe within five seconds, and anything unread lets the
@@ -79,23 +108,19 @@ by a replacement where it went, and the machine's group says
 its own refusal
 ([`askedWhole`](../../../lib/mesh/thread.ts)).
 
-One send goes and is said to its sender: an orchestrator's
-question that limits a verdict in the person's
-name (approve, block, request changes, comment-only)
-without its source: his words quoted just after his name, a
-message id, a standing rule on something, a document or a
-skill by its name, or an owner's ruling by address. The
-answer names the sentence, for a second message to mend. A
-question, a draft review and an outright ban on posting are
-left alone
+Until 16 December an orchestrator's question that limited
+a verdict in the person's name (approve, block, request
+changes, comment-only) without its source was said to its
+sender, since its question was an order to the sessions it
+led; on 16 November one told a review cell to post no
+approval or block, which he had never asked. No session
+orders another, so a question goes as any peer's ask and
+is weighed as one. A start's note is still read for such
+a limit
 ([`unasked-limits.ts`](../../../lib/orchestration/unasked-limits.ts)).
-On 16 November one told a review cell to post no approval
-or block, which he had never asked. Until 8 December such a
-send was refused whole; on 7 December that held back an
-order carrying a rule of the person's own, a turn lost
-while he watched.
 
-So does a send that puts work off to a day or an hour
+One send goes and is said to its sender: one that puts
+work off to a day or an hour
 still to come, the sender's or a peer's ("mine by 18:00Z
 Mon 21 Dec", "Friday's head", "due Tue", "tomorrow"): the
 answer names the words and says what an open row is

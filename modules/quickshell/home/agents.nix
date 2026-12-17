@@ -22,6 +22,8 @@
   "SessionTalks.js"
   "SessionStarts.js"
   "SessionWindows.js"
+  # What a start's row draws of its realm and leaves its pi, read by Sessions.qml.
+  "StartRealm.js"
   "TalkAsks.js"
   "TalkColon.js"
   "TalkAttached.qml"
@@ -44,7 +46,12 @@
   "WaitingOnYou.qml"
   "Waiting.js"
   "WaitingAfar.js"
+  "WaitingWord.js"
+  # What a start moved of an ask that went by the bell, read by Sessions.qml.
+  "WantMoves.js"
   "WantRaisings.js"
+  # The one bell of an ask whose answer was turned back, read by Sessions.qml.
+  "WantTurns.js"
   "WantSums.js"
   "WantsLeft.js"
   "launcher/SessionRow.js"

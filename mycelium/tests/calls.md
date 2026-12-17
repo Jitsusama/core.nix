@@ -22,7 +22,7 @@ row of a call no source names, a case no test declares, and a count of
 | `--realm _ stays _` | `stays_asks_this_machines_node_to_lay_a_worker_machines_mark_and_lift_lifts_it` | Said by a worker machine's mark, and by that machine to an asker at its own socket, for the machine that made it. |
 | `--realm _ stays _ --lift` | `stays_asks_this_machines_node_to_lay_a_worker_machines_mark_and_lift_lifts_it` | As the row above. |
 | `--realm _ swarm resume _` | `a_pause_of_a_session_paused_already_names_the_call_that_resumes_it_and_it_does` | Said to whoever pauses a session paused already, with `--socket` and the socket after the realm where its asker named one other than the realm's own, and run so too. |
-| `_` | `an_act_a_node_alone_does_is_refused_saying_whose_the_node_is` | The command a session typed, said back by its own words where its node is another account's and refuses it; the case runs `starts` and `forge push` so refused. |
+| `_` | `an_act_a_node_alone_does_is_refused_saying_whose_the_node_is` | The command a session typed, said back by its own words where its node is another account's and refuses it; the case runs `business` and `forge push` so refused. |
 | `act _ --on _` | `an_act_is_asked_by_name_of_the_node_and_ends_as_it_ended` | |
 | `attach _` | `a_join_of_a_hold_that_counts_nothing_is_counted_until_it_is_killed` | |
 | `attach _ --on _` | `a_join_tells_the_node_here_its_window_for_as_long_as_it_joins` | |
@@ -42,11 +42,15 @@ row of a call no source names, a case no test declares, and a count of
 | `made --by=WORDS -- _ _` | `made_refuses_whose_words_they_are_where_a_flag_of_its_own_follows_by` | Said by the command where the word after `--by` is a flag of its own or there is none; the case runs it with words of `-h` at the realm's own socket, which a stand-in answers. |
 | `node --guards _` | `a_node_started_to_guard_networks_says_them_at_its_socket_and_in_its_journal` | Said to whoever starts a node; the case starts one with the word three times and reads its networks answered. |
 | `node --take-key` | `a_node_given_its_flag_again_takes_mycelium_by_each_key_and_says_which` | |
+| `ran _ --end` | `a_laying_prints_its_one_line_and_an_end_by_name_ends_as_the_run_ended` | Said by a machine that holds its most laid runs, to whoever lays one more; the case runs it at the realm's own socket, which a stand-in answers. |
 | `run --folder _ -- _` | `a_run_refused_at_home_says_the_call_that_names_a_folder_and_it_runs` | Said by the node that would run it, in its own words; the case runs it at the realm's own socket, which a stand-in answers. |
+| `run --lay` | `a_laying_prints_its_one_line_and_an_end_by_name_ends_as_the_run_ended` | Said by the command and by a node to whoever asks of a name that is no laid run's; the case runs it with a command after `--` at the realm's own socket, which a stand-in answers. |
 | `run --need machine=MACHINE -- _` | `a_session_with_no_node_socket_asks_its_run_of_the_worker_socket` | As the carry of itself above. |
 | `run --need machine=MACHINE --commit _ -- _` | `a_run_naming_no_commit_says_the_call_that_names_one_and_it_is_asked` | Said by the command and by the node that would lay the commit, to a run at a commit that says more or less than one does; the case runs it at the realm's own socket, which a stand-in answers. |
 | `run --need machine={machine} --commit _ -- _` | `a_run_at_a_commit_of_no_repository_declared_says_the_call_that_names_one_and_it_runs` | Said by the machine that would lay the commit, naming itself, of a repository it doesn't declare; the case runs it at the realm's own socket, which a stand-in answers. |
 | `said` | `the_persons_words_are_refused_saying_where_they_are_read` | The command refused, said back; no call that reads them is named, since none does there. |
+| `send --from _ --text _ _` | `a_held_process_asks_its_line_of_the_worker_socket_as_a_message` | Said where the node is another account's, to a send for a program, for another realm or that only proposes; the case runs it as a held process told a worker socket, with an intent and what it answers beside, which a stand-in answers. |
+| `send --program _` | `a_programs_send_asks_its_node_to_say_it_naming_no_sender` | Said by the end of a link to whoever a line it let go was signed as, for a program that is no session; the case runs it with its words and a peer's own group after, as its own process, and reads what it asks its node, which a stand-in refuses. |
 | `sessions` | `a_session_with_no_node_socket_reads_the_realm_through_its_worker_socket` | |
 | `share _` | unrun G2E0EI | No case runs a plain share that lifts a person's stop. |
 | `share _ --to _ --wait` | `a_share_takes_the_writing_back_only_when_asked_by_name` | |
@@ -57,6 +61,8 @@ row of a call no source names, a case no test declares, and a count of
 | `ssh --from` | unrun 20JEF4 | No case runs it and reads it answered. |
 | `stands _` | `a_worker_machines_session_asks_the_worker_socket_it_was_told_by_the_same_line` | |
 | `start --folder _ -- _` | `a_start_refused_at_home_says_the_call_that_names_a_folder_and_it_starts` | Said by the machine that would begin it, in its own words; the case runs it at the realm's own socket, which a stand-in answers. |
+| `starts _ _` | `a_machines_starts_by_name_are_asked_of_the_worker_socket_it_was_told` | Said by the command to a session that asked of starts naming no machine, where its node is another account's; the case runs it with `stop` and a machine's name at a worker socket a stand-in answers. |
 | `starts resume` | unrun EBA482F1 | Its one case names a worker machine; said, it names none. |
+| `stood _` | `stood_prints_what_a_machine_says_of_its_take_alone_and_fails_where_none_is_said` | Said by a node at its own socket to whoever asks how sessions stand on a machine from before that ask; the case runs it at a node's socket, which a stand-in answers. |
 | `unshare _ --from _` | `an_unshare_takes_a_quest_back_from_one_machine_or_stops_its_share` | |
 | `vita --follow` | `the_call_no_count_kept_names_keeps_one` | Said to whoever asks for the count kept of a node that holds none. |

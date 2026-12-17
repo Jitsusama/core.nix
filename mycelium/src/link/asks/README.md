@@ -55,13 +55,33 @@ folder for each thing asked.
   each piece without waiting on it, and how a piece out of turn stops
   its run. The node's end of a link the other machine dialled says
   a run's pieces by the same saying (`../carried/feeds.rs`).
+- `given.rs`: a lane a worker machine beside this one sprouts here,
+  of a quest its node says it gives this machine on its own word.
+  When such a lane starts as any start of a machine beside does,
+  when this end first keeps that it holds the quest on that
+  machine's word, with no handover marked as taken, and the one
+  sentence that refuses it, why going to the log alone.
 - `lends.rs`: a lend one machine asks of another. What this end
   lends and through whom, what it was handed to lend from, the
   answering of a lend asked of this machine, and why an end is asked
   none.
+- `measured.rs`: the measure of its machine a node's links share.
+  A measure one link took at a keep, or as the node said a move,
+  stands fifteen seconds for every link the node keeps in its own
+  process; a link that opens, and one its node doesn't keep,
+  measures for itself.
 - `older.rs`: what an end is too old to be asked, by what it said
-  in its hello. The end's file names it still, for the cases there
-  and in `carried.rs` in the folder above.
+  in its hello, and the one ask no end is asked whatever it said:
+  an end for an ended starter's orchestrator, with the words such
+  an end is refused in. The end's file names it still, for the
+  cases there and in `carried.rs` in the folder above.
+- `own_word.rs`: a session's own arrival let on the word of the
+  worker machine that asks it, where the machine that made this one
+  said nothing of that machine and hypha: what holds that word (a
+  quest this machine holds none of, so many held so, none a person
+  took back), what the log says where it lets nothing, and the mark
+  such an arrival is let on. `starting.rs` judges the arrival up to
+  that word and hands it on.
 - `quests.rs`: a quest the other end asks of this machine's node.
   How an end that asks stands to this one, why one is answered no
   quest, and the end's answer, handed on to what answers by what
@@ -73,6 +93,18 @@ folder for each thing asked.
   too, of an end whose asks are refused; that of a machine beside
   this one that waits on a way to bear its name out is in
   `unproved.rs`.
+- `regrows.rs`: a regrow one machine's node asks of another's, of
+  a session that machine keeps the line of. The one ask and its
+  wait, made of no second link; what an end that never said it
+  takes one is told instead; and the handing of one to this
+  machine's node, only for an end something proved and within its
+  bounds, a worker of this machine refused.
+- `relayed_ends.rs`: how the holds a machine's relayed starts began
+  on another ended. When the end on the machine that began them asks
+  its node, at its socket or by the book the node handed its links,
+  which end it tells and what of an answer, and the giving of what
+  the other end tells to this machine's node, which counted the
+  starts. Its tests are in `biddings/tests/ends.rs`.
 - `roads.rs`: what works where an end refuses a worker's start or a
   run a room beside asked, and where the other end is too old for an
   ask. The words each such refusal ends by: what to ask in its
@@ -119,18 +151,41 @@ folder for each thing asked.
   and the look that carries replies back. The rules of a steer and of
   a talk followed are in
   `steers.rs` in the folder above until it moves in.
+- `told_home.rs`: what a machine tells the machine that made it of
+  the carries that left it, and what that machine's end keeps of
+  them: only over a link whose far name a make of its own node
+  booked, and only lines that name that machine as where their
+  session left. Which worker's telling is dropped is here too,
+  and the carries a made machine's node owes that machine past
+  their day, told after the day's and kept as told for its node.
+- `sworn.rs`: the carries a worker swears to, as a link says them:
+  the key the machine that made a worker says it, the lines a worker
+  swears to the worker beside it, and those that worker tells the
+  machine that made it, each said once and again as it changes.
 - `unlike.rs`: the asks an end answers no because the other end is
   a worker's, counted on this machine as refusals a machine made for
-  the person wouldn't meet. Which ask is which kind, and the counting
+  the person wouldn't meet, and the answer each such refusal is:
+  this machine does nothing of the kind for the other end. Which
+  ask is which kind, and the counting
   of one as it is refused, a start refused where gates are answered
-  by why it was, and a run refused a worker this machine dialled;
-  the count itself is the crate's `unlike.rs`.
+  by why it was, and a run refused a worker this machine dialled or
+  a worker machine beside; the count itself is the crate's
+  `unlike.rs`.
 - `unproved.rs`: the words an end nothing proved is told of the
   proof it wants: those of what would prove one a ways-written
   line's place alone reached, where there are any, which each
   refusal that carries them says for itself, and those of which
   proof a start wants, where `start_refused` in `starting.rs` says
   them.
+- `unstarted.rs`: the words that open the refusal of a start this
+  end handed nothing on for, those that promise nothing started,
+  told only to an end whose hello says it reads them. The refusals
+  in `starting.rs` and `given.rs` open by it.
+- `uses.rs`: what sessions use on a machine, both halves. This
+  machine's node asks it of another over the link that reaches it
+  now, dialling nothing and waiting for no link; and an end hands
+  the other end's ask to its own node by its own machine's name,
+  only for an end something proved and within a node's bounds.
 
 The node's own half of a start, a run, a carry and a lend, and the
 asks that have a file of their own in the folder above, move in by

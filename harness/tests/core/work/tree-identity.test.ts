@@ -11,7 +11,7 @@ const world: RepoLocator = {
 	key: "github:Harbour/world",
 	localPath: "/src/github.com/Harbour/world",
 };
-const other: RepoLocator = { key: "meteorite:quay/world" };
+const other: RepoLocator = { key: "elsewhere:quay/world" };
 
 const snapshot = (commit: string, repo = world): TreeRequest => ({
 	intent: "snapshot",

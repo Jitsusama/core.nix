@@ -147,7 +147,7 @@ layers, first match winning:
 
 1. the job itself;
 2. the run's `defaults` parameter;
-3. the loaded quest's entry under `subagent.quests`;
+3. the loaded hypha's entry under `subagent.quests`;
 4. the session checkout's entry under `subagent.projects`,
    keyed the way `review.ask.projects` is;
 5. `subagent.defaults`;
@@ -163,7 +163,9 @@ that model in what they typed to the session, or to the
 session that started this one, where its sprout's seed says
 so and its node says a person is behind its start. A seed is
 whoever started pi's to write, so alone it names nothing.
-No start says it yet. What the config names is the person's
+`mesh_sprout` says it with each start, read from the asking
+session's log and never from the call; `hypha inoculate`
+says none. What the config names is the person's
 choice and always runs
 (`lib/internal/session/asked-models.ts`).
 
@@ -192,7 +194,7 @@ saying what the jobs ran on and which layer chose it.
 
 The file is `~/.config/pi/agentic-harness.pi/config.json`,
 the one `review.ask` lives in. `sizing.ts` holds the layers
-and the checks; `place.ts` works out the quest, project and
+and the checks; `place.ts` works out the hypha, project and
 session model; `fleet-settings.ts` runs the two over a call.
 
 ## Default extensions and skills

@@ -308,6 +308,24 @@ fn stand_ins(folder: &Path, status: u8) {
     fs::write(folder.join("status"), status.to_string()).unwrap();
 }
 
+/// A lender's folder under `folder`, naming the stand-in builder's store.
+fn offload_under(folder: &Path) -> PathBuf {
+    let offload = folder.join("offload");
+    fs::create_dir(&offload).unwrap();
+    fs::write(offload.join("store"), STORE).unwrap();
+    offload
+}
+
+/// A flake in `folder`'s `copy` whose lock is `lock`, as a reference to
+/// its path.
+fn a_copy_locked(folder: &Path, lock: &str) -> String {
+    let copy = folder.join("copy");
+    fs::create_dir(&copy).unwrap();
+    fs::write(copy.join("flake.nix"), "{ }").unwrap();
+    fs::write(copy.join("flake.lock"), lock).unwrap();
+    format!("path:{}", copy.display())
+}
+
 /// `nix-offload there` among its stand-ins: the programs in `bin` first
 /// on its path, `offload` as its lender's folder, `state` as its runtime,
 /// state and config folders, and no second lender or VM lender, whatever
@@ -1773,12 +1791,7 @@ fn a_folder_no_commit_names_goes_as_a_tarball_and_builds_there() {
         command.contains(&format!("{BUILD} -L 'path:/tmp/nix-offload-there-")),
         "{command}"
     );
-    let listed = Command::new("tar")
-        .arg("-tzf")
-        .arg(bin.join("received"))
-        .output()
-        .unwrap();
-    let listed = String::from_utf8_lossy(&listed.stdout);
+    let listed = received_names(&bin);
     assert!(listed.contains("./flake.nix"), "{listed}");
     assert!(
         !listed.contains(".git") && !listed.contains("result"),
@@ -1804,15 +1817,39 @@ fn a_builder_that_stops_answering_is_given_up_on_within_a_minute() {
     );
 }
 
-#[test]
-fn a_folders_ignored_files_stay_here_and_its_size_is_said() {
-    // A Rust tree's target folder held 793 MB that no build reads.
+/// The names in the tarball the stand-in ssh in `bin` was sent.
+fn received_names(bin: &Path) -> String {
+    let listed = Command::new("tar")
+        .arg("-tzf")
+        .arg(bin.join("received"))
+        .output()
+        .unwrap();
+    String::from_utf8_lossy(&listed.stdout).into_owned()
+}
+
+/// A git identity under `folder` and, beside it, a tree of one commit,
+/// its flake: the identity's file and the tree.
+fn a_tree_of_one_commit(folder: &Path) -> (PathBuf, PathBuf) {
+    let config = folder.join("gitconfig");
+    fs::write(&config, "[user]\n  name = t\n  email = t@t\n").unwrap();
+    let tree = folder.join("tree");
+    fs::create_dir(&tree).unwrap();
+    git(&tree, &config, &["init", "-q"]);
+    fs::write(tree.join("flake.nix"), "{ }").unwrap();
+    git(&tree, &config, &["add", "."]);
+    git(&tree, &config, &["commit", "-qm", "one"]);
+    (config, tree)
+}
+
+/// A nearby machine's stand-ins, which pass, and a tree of one commit
+/// that ignores its `target`, with a file built there and one no commit
+/// holds: the folder, its `bin`, the git identity's file and the tree.
+fn a_tree_ignoring_its_target() -> (tempfile::TempDir, PathBuf, PathBuf, PathBuf) {
     let folder = tempfile::tempdir().unwrap();
     let bin = folder.path().join("bin");
     fs::create_dir(&bin).unwrap();
     for (name, script) in [("ssh", NEARBY_SSH), ("nix", NEARBY_NIX)] {
-        let path = bin.join(name);
-        executable(&path, script);
+        executable(&bin.join(name), script);
     }
     fs::write(bin.join("status"), "0").unwrap();
     let config = folder.path().join("gitconfig");
@@ -1826,6 +1863,13 @@ fn a_folders_ignored_files_stay_here_and_its_size_is_said() {
     git(&tree, &config, &["commit", "-qm", "one"]);
     fs::write(tree.join("new.nix"), "{ }").unwrap();
     fs::write(tree.join("target/debug/big"), "built").unwrap();
+    (folder, bin, config, tree)
+}
+
+#[test]
+fn a_folders_ignored_files_stay_here_and_its_size_is_said() {
+    // A Rust tree's target folder held 793 MB that no build reads.
+    let (folder, bin, config, tree) = a_tree_ignoring_its_target();
     let offload = folder.path().join("offload");
     fs::create_dir(&offload).unwrap();
     fs::write(offload.join("store"), STORE).unwrap();
@@ -1837,12 +1881,7 @@ fn a_folders_ignored_files_stay_here_and_its_size_is_said() {
     assert_eq!(ran.status.code(), Some(0), "{ran:?}");
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(said.contains("as a tarball of "), "{said}");
-    let listed = Command::new("tar")
-        .arg("-tzf")
-        .arg(bin.join("received"))
-        .output()
-        .unwrap();
-    let listed = String::from_utf8_lossy(&listed.stdout);
+    let listed = received_names(&bin);
     for kept in ["flake.nix", "new.nix", ".gitignore"] {
         assert!(listed.contains(kept), "{listed}");
     }
@@ -1861,14 +1900,7 @@ fn a_big_folder_stays_here_unless_asked_for() {
         executable(&bin.join(name), script);
     }
     fs::write(bin.join("status"), "0").unwrap();
-    let config = folder.path().join("gitconfig");
-    fs::write(&config, "[user]\n  name = t\n  email = t@t\n").unwrap();
-    let tree = folder.path().join("tree");
-    fs::create_dir(&tree).unwrap();
-    git(&tree, &config, &["init", "-q"]);
-    fs::write(tree.join("flake.nix"), "{ }").unwrap();
-    git(&tree, &config, &["add", "."]);
-    git(&tree, &config, &["commit", "-qm", "one"]);
+    let (config, tree) = a_tree_of_one_commit(folder.path());
     // Bytes gzip can't shrink, untracked as the 4 December folder's were.
     let mut state = 0x9e37_79b9_7f4a_7c15_u64;
     let noise: Vec<u8> = (0..11_000_000)
@@ -2046,11 +2078,8 @@ fn a_folder_taking_a_store_path_sends_it_first_and_never_its_secrets() {
         executable(&bin.join(name), script);
     }
     fs::write(bin.join("status"), "0").unwrap();
-    let copy = folder.path().join("copy");
-    fs::create_dir(&copy).unwrap();
-    fs::write(copy.join("flake.nix"), "{ }").unwrap();
-    fs::write(
-        copy.join("flake.lock"),
+    let flake = a_copy_locked(
+        folder.path(),
         r#"{"nodes": {
             "mint": {"locked": {"type": "path", "path": "/nix/store/x-mint"},
                      "original": {"type": "path", "path": "/nix/store/x-mint"}},
@@ -2058,12 +2087,8 @@ fn a_folder_taking_a_store_path_sends_it_first_and_never_its_secrets() {
                         "original": {"type": "git", "url": "file:///home/me/.secrets"}},
             "copied": {"locked": {"type": "path", "path": "/nix/store/y-secrets"},
                        "original": {"type": "git", "url": "file:///home/me/.secrets"}}}}"#,
-    )
-    .unwrap();
-    let offload = folder.path().join("offload");
-    fs::create_dir(&offload).unwrap();
-    fs::write(offload.join("store"), STORE).unwrap();
-    let flake = format!("path:{}", copy.display());
+    );
+    let offload = offload_under(folder.path());
     let ran = there_command(&bin, &offload, folder.path())
         .args(["-L", flake.as_str(), "packages.x.guide"])
         .output()
@@ -2111,11 +2136,8 @@ fn a_private_repository_this_machine_holds_goes_ahead_as_its_copy() {
         executable(&bin.join(name), script);
     }
     fs::write(bin.join("status"), "0").unwrap();
-    let copy = folder.path().join("copy");
-    fs::create_dir(&copy).unwrap();
-    fs::write(copy.join("flake.nix"), "{ }").unwrap();
-    fs::write(
-        copy.join("flake.lock"),
+    let flake = a_copy_locked(
+        folder.path(),
         r#"{"nodes": {
             "framework": {"locked": {"type": "git", "narHash": "sha256-framework=",
                                       "url": "https://example.com/framework"},
@@ -2123,12 +2145,8 @@ fn a_private_repository_this_machine_holds_goes_ahead_as_its_copy() {
             "unheld": {"locked": {"type": "git", "narHash": "sha256-unheld=",
                                    "url": "https://example.com/unheld"},
                        "original": {"type": "git", "url": "https://example.com/unheld"}}}}"#,
-    )
-    .unwrap();
-    let offload = folder.path().join("offload");
-    fs::create_dir(&offload).unwrap();
-    fs::write(offload.join("store"), STORE).unwrap();
-    let flake = format!("path:{}", copy.display());
+    );
+    let offload = offload_under(folder.path());
     let ran = there_command(&bin, &offload, folder.path())
         .args(["-L", flake.as_str(), "packages.x.guide"])
         .output()
@@ -2300,9 +2318,7 @@ fn a_run_that_gives_its_copy_longer_is_heard_ahead_of_the_cut() {
     // times at 15 s, the run's own ServerAliveCountMax read after the
     // copy's, where ssh keeps the first value it reads.
     let folder = tempfile::tempdir().unwrap();
-    let offload = folder.path().join("offload");
-    fs::create_dir(&offload).unwrap();
-    fs::write(offload.join("store"), STORE).unwrap();
+    let offload = offload_under(folder.path());
     stand_ins(folder.path(), 0);
     fs::write(folder.path().join("says"), "/nix/store/aaaa-x.drv\n").unwrap();
     let ran = there_command(folder.path(), &offload, folder.path())
@@ -2328,9 +2344,7 @@ fn a_copys_ssh_is_told_never_to_ask_and_given_no_askpass() {
     // each copy's ssh, with no tty, asked Joel through his askpass
     // whether to trust the builder: about 22 dialogs in six minutes.
     let folder = tempfile::tempdir().unwrap();
-    let offload = folder.path().join("offload");
-    fs::create_dir(&offload).unwrap();
-    fs::write(offload.join("store"), STORE).unwrap();
+    let offload = offload_under(folder.path());
     stand_ins(folder.path(), 0);
     fs::write(folder.path().join("says"), "/nix/store/aaaa-x.drv\n").unwrap();
     let ran = there_command(folder.path(), &offload, folder.path())
@@ -2419,6 +2433,49 @@ case " $* " in
 esac
 "#;
 
+/// Names a Mac nearby at `address` in the config under `folder`, and
+/// gives the folder's `offload`, made with no builder lent.
+fn a_mac_nearby_at(folder: &Path, address: std::net::SocketAddr) -> PathBuf {
+    let config = folder.join("config/nix-offload");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(
+        config.join("nearby"),
+        format!("{address} mac aarch64-darwin\n"),
+    )
+    .unwrap();
+    let offload = folder.join("offload");
+    fs::create_dir(&offload).unwrap();
+    offload
+}
+
+/// A zone under `folder`, its flake's lock empty, and a Mac named nearby
+/// at a port that was listening and no longer is, which answers nothing:
+/// the zone, and the folder's `offload`.
+fn a_zone_beside_a_mac_away(folder: &Path) -> (PathBuf, PathBuf) {
+    let zone = folder.join("zone");
+    fs::create_dir(&zone).unwrap();
+    fs::write(zone.join("flake.nix"), "{ }").unwrap();
+    fs::write(zone.join("flake.lock"), r#"{"nodes": {}}"#).unwrap();
+    let away = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    (zone, a_mac_nearby_at(folder, away))
+}
+
+/// `there` asked for a check of `zone`'s that only a Mac builds, its
+/// config read from under `state`.
+fn asked_for_a_macs_check(bin: &Path, offload: &Path, zone: &Path, state: &Path) -> Output {
+    there_command(bin, offload, state)
+        .args([
+            &format!("path:{}", zone.display()),
+            "checks.aarch64-darwin.a",
+        ])
+        .env("XDG_CONFIG_HOME", state.join("config"))
+        .output()
+        .unwrap()
+}
+
 #[test]
 fn a_nearby_machine_is_sent_a_folder_flake_and_builds_its_systems() {
     let folder = tempfile::tempdir().unwrap();
@@ -2440,15 +2497,7 @@ fn a_nearby_machine_is_sent_a_folder_flake_and_builds_its_systems() {
     std::os::unix::fs::symlink("/nix/store/built", zone.join("result")).unwrap();
     // Something that answers, as the nearby machine's ssh would.
     let listening = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let config = folder.path().join("config/nix-offload");
-    fs::create_dir_all(&config).unwrap();
-    fs::write(
-        config.join("nearby"),
-        format!("{} mac aarch64-darwin\n", listening.local_addr().unwrap()),
-    )
-    .unwrap();
-    let offload = folder.path().join("offload");
-    fs::create_dir(&offload).unwrap();
+    let offload = a_mac_nearby_at(folder.path(), listening.local_addr().unwrap());
     let flake = format!("path:{}", zone.display());
     let ran = there_command(&bin, &offload, folder.path())
         .args([
@@ -2493,12 +2542,7 @@ fn a_nearby_machine_is_sent_a_folder_flake_and_builds_its_systems() {
             && far.contains(&format!("{bounded}; ended=$?")),
         "the Mac's build ran unbounded or its client wasn't reniced: {given:?}"
     );
-    let sent = Command::new("tar")
-        .arg("-tzf")
-        .arg(bin.join("received"))
-        .output()
-        .unwrap();
-    let sent = String::from_utf8_lossy(&sent.stdout);
+    let sent = received_names(&bin);
     assert!(sent.lines().any(|name| name == "./flake.nix"), "{sent}");
     assert!(
         !sent.contains("result"),
@@ -3146,15 +3190,7 @@ fn a_mac_nearby_that_refuses_ssh_is_said_to_be_out_of_reach_not_quiet() {
     fs::create_dir(&zone).unwrap();
     fs::write(zone.join("flake.nix"), "{ }").unwrap();
     let listening = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let config = folder.path().join("config/nix-offload");
-    fs::create_dir_all(&config).unwrap();
-    fs::write(
-        config.join("nearby"),
-        format!("{} mac aarch64-darwin\n", listening.local_addr().unwrap()),
-    )
-    .unwrap();
-    let offload = folder.path().join("offload");
-    fs::create_dir(&offload).unwrap();
+    let offload = a_mac_nearby_at(folder.path(), listening.local_addr().unwrap());
     let ran = there_command(&bin, &offload, folder.path())
         .args([
             "--here",
@@ -3208,15 +3244,7 @@ fn a_nearby_machine_that_cant_fetch_the_flake_builds_none_of_it() {
         executable(&bin.join(name), script);
     }
     let listening = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let config = folder.path().join("config/nix-offload");
-    fs::create_dir_all(&config).unwrap();
-    fs::write(
-        config.join("nearby"),
-        format!("{} mac aarch64-darwin\n", listening.local_addr().unwrap()),
-    )
-    .unwrap();
-    let offload = folder.path().join("offload");
-    fs::create_dir(&offload).unwrap();
+    let offload = a_mac_nearby_at(folder.path(), listening.local_addr().unwrap());
     let ran = there_command(&bin, &offload, folder.path())
         .args([
             "--here",
@@ -3263,15 +3291,7 @@ fn what_only_a_nearby_machine_builds_waits_for_it_rather_than_go_to_the_lent_bui
         executable(&bin.join(name), script);
     }
     let listening = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let config = folder.path().join("config/nix-offload");
-    fs::create_dir_all(&config).unwrap();
-    fs::write(
-        config.join("nearby"),
-        format!("{} mac aarch64-darwin\n", listening.local_addr().unwrap()),
-    )
-    .unwrap();
-    let offload = folder.path().join("offload");
-    fs::create_dir(&offload).unwrap();
+    let offload = a_mac_nearby_at(folder.path(), listening.local_addr().unwrap());
     fs::write(offload.join("store"), STORE).unwrap();
     let ran = there_command(&bin, &offload, folder.path())
         .args([
@@ -3339,15 +3359,7 @@ fn a_folder_ssh_is_refused_names_ssh_rather_than_tar() {
     }
     fs::write(zone.join("noise"), noise).unwrap();
     let listening = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let config = folder.path().join("config/nix-offload");
-    fs::create_dir_all(&config).unwrap();
-    fs::write(
-        config.join("nearby"),
-        format!("{} mac aarch64-darwin\n", listening.local_addr().unwrap()),
-    )
-    .unwrap();
-    let offload = folder.path().join("offload");
-    fs::create_dir(&offload).unwrap();
+    let offload = a_mac_nearby_at(folder.path(), listening.local_addr().unwrap());
     let ran = there_command(&bin, &offload, folder.path())
         .args([
             &format!("path:{}", zone.display()),
@@ -3398,15 +3410,7 @@ fn printed_from_nearby(signatures: &str) -> (std::process::Output, String) {
     )
     .unwrap();
     let listening = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let config = folder.path().join("config/nix-offload");
-    fs::create_dir_all(&config).unwrap();
-    fs::write(
-        config.join("nearby"),
-        format!("{} mac aarch64-darwin\n", listening.local_addr().unwrap()),
-    )
-    .unwrap();
-    let offload = folder.path().join("offload");
-    fs::create_dir(&offload).unwrap();
+    let offload = a_mac_nearby_at(folder.path(), listening.local_addr().unwrap());
     let ran = there_command(&bin, &offload, folder.path())
         .args([
             "--print-out-paths",
@@ -3481,15 +3485,7 @@ fn a_part_for_a_nearby_machine_ssh_cant_reach_goes_with_the_rest() {
     fs::write(zone.join("flake.nix"), "{ }").unwrap();
     fs::write(zone.join("flake.lock"), r#"{"nodes": {}}"#).unwrap();
     let listening = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let config = folder.path().join("config/nix-offload");
-    fs::create_dir_all(&config).unwrap();
-    fs::write(
-        config.join("nearby"),
-        format!("{} mac aarch64-darwin\n", listening.local_addr().unwrap()),
-    )
-    .unwrap();
-    let offload = folder.path().join("offload");
-    fs::create_dir(&offload).unwrap();
+    let offload = a_mac_nearby_at(folder.path(), listening.local_addr().unwrap());
     let flake = format!("path:{}", zone.display());
     let asked = |extra: &[&str]| {
         there_command(&bin, &offload, folder.path())
@@ -3535,33 +3531,9 @@ fn a_nearby_machine_that_doesnt_answer_is_named_as_its_part_goes_the_other_way()
     for (name, script) in [("ssh", NEARBY_SSH), ("nix", NEARBY_NIX)] {
         executable(&bin.join(name), script);
     }
-    let zone = folder.path().join("zone");
-    fs::create_dir(&zone).unwrap();
-    fs::write(zone.join("flake.nix"), "{ }").unwrap();
-    fs::write(zone.join("flake.lock"), r#"{"nodes": {}}"#).unwrap();
-    // A port that was listening and no longer is answers nothing.
-    let away = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap();
-    let config = folder.path().join("config/nix-offload");
-    fs::create_dir_all(&config).unwrap();
-    fs::write(
-        config.join("nearby"),
-        format!("{away} mac aarch64-darwin\n"),
-    )
-    .unwrap();
-    let offload = folder.path().join("offload");
-    fs::create_dir(&offload).unwrap();
+    let (zone, offload) = a_zone_beside_a_mac_away(folder.path());
 
-    let ran = there_command(&bin, &offload, folder.path())
-        .args([
-            &format!("path:{}", zone.display()),
-            "checks.aarch64-darwin.a",
-        ])
-        .env("XDG_CONFIG_HOME", folder.path().join("config"))
-        .output()
-        .unwrap();
+    let ran = asked_for_a_macs_check(&bin, &offload, &zone, folder.path());
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(
         said.contains("mac nearby doesn't answer, so what it takes goes the other way"),
@@ -3579,14 +3551,7 @@ fn a_nearby_machine_that_doesnt_answer_is_named_as_its_part_goes_the_other_way()
 
     // A run within the minute reads what ssh said, saying again why the
     // Mac is taken as away, rather than asking it again.
-    let again = there_command(&bin, &offload, folder.path())
-        .args([
-            &format!("path:{}", zone.display()),
-            "checks.aarch64-darwin.a",
-        ])
-        .env("XDG_CONFIG_HOME", folder.path().join("config"))
-        .output()
-        .unwrap();
+    let again = asked_for_a_macs_check(&bin, &offload, &zone, folder.path());
     let said = String::from_utf8_lossy(&again.stderr);
     assert!(
         said.contains("mac nearby doesn't answer, so what it takes goes the other way")
@@ -3614,32 +3579,9 @@ fn a_nearby_machine_ssh_reaches_takes_its_part_though_its_address_doesnt_answer(
     }
     fs::write(bin.join("ssh-reaches"), "").unwrap();
     fs::write(bin.join("status"), "0").unwrap();
-    let zone = folder.path().join("zone");
-    fs::create_dir(&zone).unwrap();
-    fs::write(zone.join("flake.nix"), "{ }").unwrap();
-    fs::write(zone.join("flake.lock"), r#"{"nodes": {}}"#).unwrap();
-    let away = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap();
-    let config = folder.path().join("config/nix-offload");
-    fs::create_dir_all(&config).unwrap();
-    fs::write(
-        config.join("nearby"),
-        format!("{away} mac aarch64-darwin\n"),
-    )
-    .unwrap();
-    let offload = folder.path().join("offload");
-    fs::create_dir(&offload).unwrap();
+    let (zone, offload) = a_zone_beside_a_mac_away(folder.path());
 
-    let ran = there_command(&bin, &offload, folder.path())
-        .args([
-            &format!("path:{}", zone.display()),
-            "checks.aarch64-darwin.a",
-        ])
-        .env("XDG_CONFIG_HOME", folder.path().join("config"))
-        .output()
-        .unwrap();
+    let ran = asked_for_a_macs_check(&bin, &offload, &zone, folder.path());
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(!said.contains("doesn't answer"), "{said}");
     assert_eq!(
@@ -3668,33 +3610,8 @@ fn a_nearby_machine_ssh_fails_to_reach_as_it_builds_is_asked_again_by_the_next_r
     }
     fs::write(bin.join("ssh-reaches"), "").unwrap();
     fs::write(bin.join("status"), "255").unwrap();
-    let zone = folder.path().join("zone");
-    fs::create_dir(&zone).unwrap();
-    fs::write(zone.join("flake.nix"), "{ }").unwrap();
-    fs::write(zone.join("flake.lock"), r#"{"nodes": {}}"#).unwrap();
-    let away = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap();
-    let config = folder.path().join("config/nix-offload");
-    fs::create_dir_all(&config).unwrap();
-    fs::write(
-        config.join("nearby"),
-        format!("{away} mac aarch64-darwin\n"),
-    )
-    .unwrap();
-    let offload = folder.path().join("offload");
-    fs::create_dir(&offload).unwrap();
-    let asked = || {
-        there_command(&bin, &offload, folder.path())
-            .args([
-                &format!("path:{}", zone.display()),
-                "checks.aarch64-darwin.a",
-            ])
-            .env("XDG_CONFIG_HOME", folder.path().join("config"))
-            .output()
-            .unwrap()
-    };
+    let (zone, offload) = a_zone_beside_a_mac_away(folder.path());
+    let asked = || asked_for_a_macs_check(&bin, &offload, &zone, folder.path());
 
     let first = asked();
     let given = fs::read_to_string(bin.join("ssh-was-given")).unwrap_or_default();
@@ -3717,25 +3634,7 @@ fn a_nearby_machine_ssh_fails_to_reach_as_it_builds_is_asked_again_by_the_next_r
 #[test]
 fn a_folder_sent_to_a_nearby_machine_leaves_what_its_git_ignores_here() {
     // A working tree's zone held 509 MB, almost all one ignored target.
-    let folder = tempfile::tempdir().unwrap();
-    let bin = folder.path().join("bin");
-    fs::create_dir(&bin).unwrap();
-    for (name, script) in [("ssh", NEARBY_SSH), ("nix", NEARBY_NIX)] {
-        let path = bin.join(name);
-        executable(&path, script);
-    }
-    fs::write(bin.join("status"), "0").unwrap();
-    let config = folder.path().join("gitconfig");
-    fs::write(&config, "[user]\n  name = t\n  email = t@t\n").unwrap();
-    let tree = folder.path().join("tree");
-    fs::create_dir_all(tree.join("target/debug")).unwrap();
-    git(&tree, &config, &["init", "-q"]);
-    fs::write(tree.join(".gitignore"), "/target\n").unwrap();
-    fs::write(tree.join("flake.nix"), "{ }").unwrap();
-    git(&tree, &config, &["add", "."]);
-    git(&tree, &config, &["commit", "-qm", "one"]);
-    fs::write(tree.join("new.nix"), "{ }").unwrap();
-    fs::write(tree.join("target/debug/big"), "built").unwrap();
+    let (folder, bin, config, tree) = a_tree_ignoring_its_target();
     let listening = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let nearby = folder.path().join("config/nix-offload");
     fs::create_dir_all(&nearby).unwrap();
@@ -3756,12 +3655,7 @@ fn a_folder_sent_to_a_nearby_machine_leaves_what_its_git_ignores_here() {
         .output()
         .unwrap();
     assert_eq!(ran.status.code(), Some(0), "{ran:?}");
-    let listed = Command::new("tar")
-        .arg("-tzf")
-        .arg(bin.join("received"))
-        .output()
-        .unwrap();
-    let listed = String::from_utf8_lossy(&listed.stdout);
+    let listed = received_names(&bin);
     for kept in ["flake.nix", "new.nix", ".gitignore"] {
         assert!(listed.contains(kept), "{listed}");
     }
@@ -3788,14 +3682,7 @@ fn a_nearby_machine_builds_nothing_of_a_tree_that_moved_since_the_run_began() {
     }
     fs::write(bin.join("status"), "0").unwrap();
     fs::write(bin.join("move"), "").unwrap();
-    let config = folder.path().join("gitconfig");
-    fs::write(&config, "[user]\n  name = t\n  email = t@t\n").unwrap();
-    let tree = folder.path().join("tree");
-    fs::create_dir(&tree).unwrap();
-    git(&tree, &config, &["init", "-q"]);
-    fs::write(tree.join("flake.nix"), "{ }").unwrap();
-    git(&tree, &config, &["add", "."]);
-    git(&tree, &config, &["commit", "-qm", "one"]);
+    let (config, tree) = a_tree_of_one_commit(folder.path());
     let listening = [(); 2].map(|()| std::net::TcpListener::bind("127.0.0.1:0").unwrap());
     let nearby = folder.path().join("config/nix-offload");
     fs::create_dir_all(&nearby).unwrap();
@@ -3880,9 +3767,7 @@ impl Unpushed {
         .unwrap();
         let tree = folder.path().join("tree");
         fs::create_dir(&tree).unwrap();
-        let offload = folder.path().join("offload");
-        fs::create_dir(&offload).unwrap();
-        fs::write(offload.join("store"), STORE).unwrap();
+        let offload = offload_under(folder.path());
         let mut made = Self {
             folder,
             bin,
@@ -4171,12 +4056,15 @@ fn no_vm_builders(folder: &Path) -> [(&'static str, PathBuf); 3] {
     ]
 }
 
-#[test]
-fn changed_checks_run_on_the_lent_builder_else_an_evaluator_else_nowhere() {
+/// A test's folder with the stand-ins, exiting `status`, in its `bin`, a
+/// git config of its own, and a tree whose one commit, of `file`, is where
+/// origin's main is: the folder, the bin, the config, the tree and that
+/// commit.
+fn pushed_tree(status: u8, file: &str) -> (tempfile::TempDir, PathBuf, PathBuf, PathBuf, String) {
     let folder = tempfile::tempdir().unwrap();
     let bin = folder.path().join("bin");
     fs::create_dir(&bin).unwrap();
-    stand_ins(&bin, 0);
+    stand_ins(&bin, status);
     let config = folder.path().join("gitconfig");
     fs::write(
         &config,
@@ -4188,11 +4076,17 @@ fn changed_checks_run_on_the_lent_builder_else_an_evaluator_else_nowhere() {
     let git = |arguments: &[&str]| git(&tree, &config, arguments);
     git(&["init", "-q", "-b", "main"]);
     git(&["remote", "add", "origin", "https://github.com/o/r.git"]);
-    fs::write(tree.join("flake.nix"), "{ }").unwrap();
-    git(&["add", "flake.nix"]);
+    fs::write(tree.join(file), "{ }").unwrap();
+    git(&["add", file]);
     git(&["commit", "-q", "-m", "pushed"]);
     let head = git(&["rev-parse", "HEAD"]);
     git(&["update-ref", "refs/remotes/origin/main", &head]);
+    (folder, bin, config, tree, head)
+}
+
+#[test]
+fn changed_checks_run_on_the_lent_builder_else_an_evaluator_else_nowhere() {
+    let (folder, bin, config, tree, head) = pushed_tree(0, "flake.nix");
     let offload = folder.path().join("offload");
     fs::create_dir(&offload).unwrap();
     let run_as = |grant: &[(&str, &str)]| {
@@ -4301,27 +4195,24 @@ struct Changed {
 }
 
 impl Changed {
-    fn new() -> Self {
-        let folder = tempfile::tempdir().unwrap();
-        let bin = folder.path().join("bin");
-        fs::create_dir(&bin).unwrap();
-        stand_ins(&bin, 0);
-        let config = folder.path().join("gitconfig");
+    /// The tree with no builder lent and one evaluator named, far, at an
+    /// address that answers while the listener given with it lives.
+    fn with_an_evaluator() -> (Self, std::net::TcpListener) {
+        let changed = Self::new();
+        fs::remove_file(changed.offload.join("store")).unwrap();
+        let answering = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = answering.local_addr().unwrap();
+        fs::create_dir_all(changed.folder.path().join("nix-offload")).unwrap();
         fs::write(
-            &config,
-            "[user]\nname = Tester\nemail = tester@example.com\n",
+            changed.folder.path().join("nix-offload/evaluators"),
+            format!("{address} far o\n"),
         )
         .unwrap();
-        let tree = folder.path().join("tree");
-        fs::create_dir(&tree).unwrap();
-        let git = |arguments: &[&str]| git(&tree, &config, arguments);
-        git(&["init", "-q", "-b", "main"]);
-        git(&["remote", "add", "origin", "https://github.com/o/r.git"]);
-        fs::write(tree.join("flake.nix"), "{ }").unwrap();
-        git(&["add", "flake.nix"]);
-        git(&["commit", "-q", "-m", "pushed"]);
-        let head = git(&["rev-parse", "HEAD"]);
-        git(&["update-ref", "refs/remotes/origin/main", &head]);
+        (changed, answering)
+    }
+
+    fn new() -> Self {
+        let (folder, bin, config, tree, head) = pushed_tree(0, "flake.nix");
         let offload = folder.path().join("offload");
         fs::create_dir(&offload).unwrap();
         fs::write(offload.join("store"), STORE).unwrap();
@@ -6669,16 +6560,7 @@ fn a_gate_kept_to_the_lent_builders_keeps_a_macs_comparison_as_skipped() {
 fn an_evaluator_that_names_nothing_is_left_on_its_clock() {
     // On 8 November six runs sat on one evaluator for up to three hours,
     // having printed nothing. With no other, it's as though none answered.
-    let changed = Changed::new();
-    fs::remove_file(changed.offload.join("store")).unwrap();
-    let answering = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = answering.local_addr().unwrap();
-    fs::create_dir_all(changed.folder.path().join("nix-offload")).unwrap();
-    fs::write(
-        changed.folder.path().join("nix-offload/evaluators"),
-        format!("{address} far o\n"),
-    )
-    .unwrap();
+    let (changed, _answering) = Changed::with_an_evaluator();
     fs::write(changed.bin.join("evaluates-forever"), "").unwrap();
     // Held short of the stand-in evaluator's 120 s sleep, so a run that
     // waits it out fails however busy the machine.
@@ -6704,16 +6586,7 @@ fn an_evaluator_that_names_nothing_is_left_on_its_clock() {
 fn an_evaluator_evaluates_one_run_at_a_time() {
     // On 8 November six runs sat on one evaluator at once for up to three
     // hours, its Nix saying its database was busy.
-    let changed = Changed::new();
-    fs::remove_file(changed.offload.join("store")).unwrap();
-    let answering = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = answering.local_addr().unwrap();
-    fs::create_dir_all(changed.folder.path().join("nix-offload")).unwrap();
-    fs::write(
-        changed.folder.path().join("nix-offload/evaluators"),
-        format!("{address} far o\n"),
-    )
-    .unwrap();
+    let (changed, _answering) = Changed::with_an_evaluator();
     fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
     fs::write(changed.bin.join("evaluates-for"), "2").unwrap();
     // Asked differently, so neither is the other's twin (`running.rs`).
@@ -6745,16 +6618,7 @@ fn an_evaluator_evaluates_one_run_at_a_time() {
 fn the_same_run_twice_in_one_tree_is_evaluated_once() {
     // On 15 November merge-net's ready began starting a change's run
     // again in its author's tree, beside the author's own loop.
-    let changed = Changed::new();
-    fs::remove_file(changed.offload.join("store")).unwrap();
-    let answering = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = answering.local_addr().unwrap();
-    fs::create_dir_all(changed.folder.path().join("nix-offload")).unwrap();
-    fs::write(
-        changed.folder.path().join("nix-offload/evaluators"),
-        format!("{address} far o\n"),
-    )
-    .unwrap();
+    let (changed, _answering) = Changed::with_an_evaluator();
     fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
     fs::write(changed.bin.join("evaluates-for"), "2").unwrap();
     let ran: Vec<Output> = std::thread::scope(|scope| {
@@ -6783,16 +6647,7 @@ fn the_same_run_twice_in_one_tree_is_evaluated_once() {
 fn a_run_that_never_asks_leaves_its_twin_be_and_ends_as_not_taken() {
     // changed-checks' keep of main's head sends --never-ask for an answer
     // at once, and backs off from 75 until it looks again.
-    let changed = Changed::new();
-    fs::remove_file(changed.offload.join("store")).unwrap();
-    let answering = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = answering.local_addr().unwrap();
-    fs::create_dir_all(changed.folder.path().join("nix-offload")).unwrap();
-    fs::write(
-        changed.folder.path().join("nix-offload/evaluators"),
-        format!("{address} far o\n"),
-    )
-    .unwrap();
+    let (changed, _answering) = Changed::with_an_evaluator();
     fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
     fs::write(changed.bin.join("evaluates-for"), "3").unwrap();
     let (first, second) = std::thread::scope(|scope| {
@@ -7300,26 +7155,7 @@ fn changed_checks_on_the_lent_builder_send_their_vm_tests_to_a_builder_of_their_
     // On 2 November nine VM tests of runs sent whole to the lent builder
     // shared it with big builds, at a load of 100 on its 32 cores, while a
     // builder for VM tests stood apart.
-    let folder = tempfile::tempdir().unwrap();
-    let bin = folder.path().join("bin");
-    fs::create_dir(&bin).unwrap();
-    stand_ins(&bin, 0);
-    let config = folder.path().join("gitconfig");
-    fs::write(
-        &config,
-        "[user]\nname = Tester\nemail = tester@example.com\n",
-    )
-    .unwrap();
-    let tree = folder.path().join("tree");
-    fs::create_dir(&tree).unwrap();
-    let git = |arguments: &[&str]| git(&tree, &config, arguments);
-    git(&["init", "-q", "-b", "main"]);
-    git(&["remote", "add", "origin", "https://github.com/o/r.git"]);
-    fs::write(tree.join("flake.nix"), "{ }").unwrap();
-    git(&["add", "flake.nix"]);
-    git(&["commit", "-q", "-m", "pushed"]);
-    let head = git(&["rev-parse", "HEAD"]);
-    git(&["update-ref", "refs/remotes/origin/main", &head]);
+    let (folder, bin, config, tree, _) = pushed_tree(0, "flake.nix");
     let offload = folder.path().join("offload");
     fs::create_dir(&offload).unwrap();
     fs::write(offload.join("store"), STORE).unwrap();
@@ -7541,26 +7377,7 @@ fn a_vm_test_given_as_its_derivation_goes_to_its_own_builder() {
 fn changed_checks_send_their_vm_tests_apart_while_the_vm_lender_restarts() {
     // Decided only while the VM lender ran, a run sent as a switch
     // restarted it ran whole on the lent builder, VM tests and all.
-    let folder = tempfile::tempdir().unwrap();
-    let bin = folder.path().join("bin");
-    fs::create_dir(&bin).unwrap();
-    stand_ins(&bin, 0);
-    let config = folder.path().join("gitconfig");
-    fs::write(
-        &config,
-        "[user]\nname = Tester\nemail = tester@example.com\n",
-    )
-    .unwrap();
-    let tree = folder.path().join("tree");
-    fs::create_dir(&tree).unwrap();
-    let git = |arguments: &[&str]| git(&tree, &config, arguments);
-    git(&["init", "-q", "-b", "main"]);
-    git(&["remote", "add", "origin", "https://github.com/o/r.git"]);
-    fs::write(tree.join("flake.nix"), "{ }").unwrap();
-    git(&["add", "flake.nix"]);
-    git(&["commit", "-q", "-m", "pushed"]);
-    let head = git(&["rev-parse", "HEAD"]);
-    git(&["update-ref", "refs/remotes/origin/main", &head]);
+    let (folder, bin, config, tree, _) = pushed_tree(0, "flake.nix");
     let (offload, vm) = vm_lender_restarting(folder.path());
     fs::write(bin.join("says"), "changed  a\nadded    vm-b\n").unwrap();
     let run = |arguments: &[&str]| {
@@ -7995,22 +7812,26 @@ fn lending(folder: &Path, name: &str, host: &str) -> PathBuf {
     dir
 }
 
+/// Stand-ins in `folder`'s `bin` beside a lent builder and a VM builder
+/// of its own, each with a lender, and `vm_tests` as what goes to the
+/// VM's: the bin, the lent builder's folder and the VM builder's.
+fn lent_a_vm_builder(folder: &Path, vm_tests: &str) -> (PathBuf, PathBuf, PathBuf) {
+    let bin = folder.join("bin");
+    fs::create_dir(&bin).unwrap();
+    stand_ins(&bin, 0);
+    let offload = lending(folder, "offload", "nix-offload");
+    let vm = lending(folder, "offload-vm", "nix-offload-vm");
+    fs::create_dir_all(folder.join("nix-offload")).unwrap();
+    fs::write(folder.join("nix-offload/vm-tests"), vm_tests).unwrap();
+    (bin, offload, vm)
+}
+
 // A VM test goes to a builder of its own beside the rest of its build, and
 // passes no more cheaply there: its pass is kept with the rest's.
 #[test]
 fn a_vm_test_sent_apart_that_passed_at_a_commit_isnt_built_again() {
     let folder = tempfile::tempdir().unwrap();
-    let bin = folder.path().join("bin");
-    fs::create_dir(&bin).unwrap();
-    stand_ins(&bin, 0);
-    let offload = lending(folder.path(), "offload", "nix-offload");
-    let vm = lending(folder.path(), "offload-vm", "nix-offload-vm");
-    fs::create_dir_all(folder.path().join("nix-offload")).unwrap();
-    fs::write(
-        folder.path().join("nix-offload/vm-tests"),
-        "checks.*.vm-*\n",
-    )
-    .unwrap();
+    let (bin, offload, vm) = lent_a_vm_builder(folder.path(), "checks.*.vm-*\n");
     let flake = format!("github:o/r/{}", "a".repeat(40));
     let sent = || {
         let ran = there_command(&bin, &offload, folder.path())
@@ -8095,27 +7916,16 @@ fn run_subtests_there_waits_for_the_vm_builders_room_too() {
 // waited long enough, nothing passes it.
 #[test]
 fn a_run_waiting_for_room_long_enough_isnt_passed_by_one_that_came_after_it() {
-    let tests = |name: &str, count: usize| -> Vec<String> {
-        ["-L", "github:o/r/abc"]
-            .into_iter()
-            .map(str::to_owned)
-            .chain((0..count).map(|test| format!("checks.x.vm-{name}{test}")))
-            .collect()
-    };
-    let (first, waits, later) = (tests("a", 3), tests("b", 4), tests("c", 1));
+    let (first, waits, later) = (
+        vm_tests("a", 3, &[]),
+        vm_tests("b", 4, &[]),
+        vm_tests("c", 1, &[]),
+    );
     let (_, sent, said) = one_after_another_with(
         &[&first, &waits, &later],
         &[("NIX_OFFLOAD_PASSING_FOR", "0")],
     );
-    let order: Vec<&str> = sent
-        .iter()
-        .map(|build| {
-            ["vm-a0", "vm-b0", "vm-c0"]
-                .into_iter()
-                .find(|test| build.contains(*test))
-                .unwrap_or(build)
-        })
-        .collect();
+    let order = order_sent(&sent);
     assert_eq!(order, ["vm-a0", "vm-b0", "vm-c0"], "{said}");
     assert_eq!(said.matches("so this waits for room").count(), 2, "{said}");
 }
@@ -8125,24 +7935,13 @@ fn a_run_waiting_for_room_long_enough_isnt_passed_by_one_that_came_after_it() {
 // builder was empty, so one that fits passes one that doesn't yet.
 #[test]
 fn a_run_that_fits_passes_one_waiting_that_doesnt_yet() {
-    let tests = |name: &str, count: usize| -> Vec<String> {
-        ["-L", "github:o/r/abc"]
-            .into_iter()
-            .map(str::to_owned)
-            .chain((0..count).map(|test| format!("checks.x.vm-{name}{test}")))
-            .collect()
-    };
-    let (first, waits, later) = (tests("a", 3), tests("b", 4), tests("c", 1));
+    let (first, waits, later) = (
+        vm_tests("a", 3, &[]),
+        vm_tests("b", 4, &[]),
+        vm_tests("c", 1, &[]),
+    );
     let (_, sent, said) = one_after_another(&[&first, &waits, &later]);
-    let order: Vec<&str> = sent
-        .iter()
-        .map(|build| {
-            ["vm-a0", "vm-b0", "vm-c0"]
-                .into_iter()
-                .find(|test| build.contains(*test))
-                .unwrap_or(build)
-        })
-        .collect();
+    let order = order_sent(&sent);
     assert_eq!(order, ["vm-a0", "vm-c0", "vm-b0"], "{said}");
     assert_eq!(said.matches("so this waits for room").count(), 1, "{said}");
 }
@@ -8152,30 +7951,13 @@ fn a_run_that_fits_passes_one_waiting_that_doesnt_yet() {
 // bulk run lets any run that isn't, waiting or coming, go before it.
 #[test]
 fn a_bulk_run_waiting_for_room_lets_one_that_isnt_go_first() {
-    let tests = |name: &str, count: usize, flags: &[&str]| -> Vec<String> {
-        flags
-            .iter()
-            .copied()
-            .chain(["-L", "github:o/r/abc"])
-            .map(str::to_owned)
-            .chain((0..count).map(|test| format!("checks.x.vm-{name}{test}")))
-            .collect()
-    };
     let (first, bulk, later) = (
-        tests("a", 3, &[]),
-        tests("b", 4, &["--bulk"]),
-        tests("c", 2, &[]),
+        vm_tests("a", 3, &[]),
+        vm_tests("b", 4, &["--bulk"]),
+        vm_tests("c", 2, &[]),
     );
     let (_, sent, said) = one_after_another(&[&first, &bulk, &later]);
-    let order: Vec<&str> = sent
-        .iter()
-        .map(|build| {
-            ["vm-a0", "vm-b0", "vm-c0"]
-                .into_iter()
-                .find(|test| build.contains(*test))
-                .unwrap_or(build)
-        })
-        .collect();
+    let order = order_sent(&sent);
     assert_eq!(order, ["vm-a0", "vm-c0", "vm-b0"], "{said}");
     assert!(
         said.contains("this run is bulk, so runs that aren't go first"),
@@ -8188,31 +7970,39 @@ fn a_run_sent_first_goes_ahead_of_every_run_waiting_for_room() {
     // On 8 November the net tested nothing for an hour while sessions'
     // runs held the builders, so the net's are sent first, and go ahead
     // of runs that came before them and aren't.
-    let tests = |name: &str, count: usize, flags: &[&str]| -> Vec<String> {
-        flags
-            .iter()
-            .copied()
-            .chain(["-L", "github:o/r/abc"])
-            .map(str::to_owned)
-            .chain((0..count).map(|test| format!("checks.x.vm-{name}{test}")))
-            .collect()
-    };
     let (building, waiting, first) = (
-        tests("a", 3, &[]),
-        tests("b", 2, &[]),
-        tests("c", 2, &["--bulk", "--first"]),
+        vm_tests("a", 3, &[]),
+        vm_tests("b", 2, &[]),
+        vm_tests("c", 2, &["--bulk", "--first"]),
     );
     let (_, sent, said) = one_after_another(&[&building, &waiting, &first]);
-    let order: Vec<&str> = sent
+    let order = order_sent(&sent);
+    assert_eq!(order, ["vm-a0", "vm-c0", "vm-b0"], "{said}");
+}
+
+/// The arguments of a run of `count` VM tests named for `name`, after
+/// `flags`.
+fn vm_tests(name: &str, count: usize, flags: &[&str]) -> Vec<String> {
+    flags
         .iter()
+        .copied()
+        .chain(["-L", "github:o/r/abc"])
+        .map(str::to_owned)
+        .chain((0..count).map(|test| format!("checks.x.vm-{name}{test}")))
+        .collect()
+}
+
+/// Which run each build sent was of, by that run's first VM test, in the
+/// order they were sent; a build of none of them is given whole.
+fn order_sent(sent: &[String]) -> Vec<&str> {
+    sent.iter()
         .map(|build| {
             ["vm-a0", "vm-b0", "vm-c0"]
                 .into_iter()
                 .find(|test| build.contains(*test))
                 .unwrap_or(build)
         })
-        .collect();
-    assert_eq!(order, ["vm-a0", "vm-c0", "vm-b0"], "{said}");
+        .collect()
 }
 
 /// Two `there` runs with `runs`' arguments, the second started while the
@@ -8239,17 +8029,8 @@ fn one_after_another_with(
     told: &[(&str, &str)],
 ) -> (Vec<String>, Vec<String>, String) {
     let folder = tempfile::tempdir().unwrap();
-    let bin = folder.path().join("bin");
-    fs::create_dir(&bin).unwrap();
-    stand_ins(&bin, 0);
-    let offload = lending(folder.path(), "offload", "nix-offload");
-    let vm = lending(folder.path(), "offload-vm", "nix-offload-vm");
-    fs::create_dir_all(folder.path().join("nix-offload")).unwrap();
-    fs::write(
-        folder.path().join("nix-offload/vm-tests"),
-        "checks.*.vm-*\nlegacyPackages.*.subtests\n",
-    )
-    .unwrap();
+    let (bin, offload, vm) =
+        lent_a_vm_builder(folder.path(), "checks.*.vm-*\nlegacyPackages.*.subtests\n");
     fs::write(bin.join("holds-nix-offload-vm"), "2").unwrap();
     // Every VM build is held until the last run has built or waited, so
     // the order they're sent in never hangs on how fast each starts: on
@@ -8768,24 +8549,7 @@ fn a_vm_run_leaves_a_builder_root_doesnt_vouch_for_for_one_it_does() {
 // there and giving up unsent after four minutes.
 #[test]
 fn a_vm_run_waits_for_a_vouched_builders_room_rather_than_an_unvouched_ones() {
-    let rig = TwoVm::new();
-    rig.lend_second();
-    let lent = rig.folder.path().join("lent");
-    fs::write(
-        &lent,
-        "nix-offload lend-1 ssh-ed25519 AAAA\nnix-offload-vm-more vm-2 ssh-ed25519 AAAA\n",
-    )
-    .unwrap();
-    fs::write(
-        rig.more.join("warming"),
-        format!("{} vm-2\n", std::process::id()),
-    )
-    .unwrap();
-    fs::create_dir_all(rig.more.join("sending")).unwrap();
-    let full = rig.more.join(format!("sending/{}.0", std::process::id()));
-    fs::write(&full, "6\n").unwrap();
-    let running = rig.start_with(3, &[("NIX_OFFLOAD_VOUCHED", lent.as_path())]);
-    wait_for_room(&rig);
+    let (rig, _, full, running) = held_off_an_unvouched_builder();
     fs::remove_file(full).unwrap();
     let (built, said) = rig.finish(running);
     assert_eq!(tests_on(&built, "nix-offload-vm"), 0, "{built:?} {said}");
@@ -8800,24 +8564,7 @@ fn a_vm_run_waits_for_a_vouched_builders_room_rather_than_an_unvouched_ones() {
 // off, while the one it waits on stays full, so it goes back there.
 #[test]
 fn a_vm_run_held_off_a_builder_goes_back_once_root_vouches_for_it() {
-    let rig = TwoVm::new();
-    rig.lend_second();
-    let lent = rig.folder.path().join("lent");
-    fs::write(
-        &lent,
-        "nix-offload lend-1 ssh-ed25519 AAAA\nnix-offload-vm-more vm-2 ssh-ed25519 AAAA\n",
-    )
-    .unwrap();
-    fs::write(
-        rig.more.join("warming"),
-        format!("{} vm-2\n", std::process::id()),
-    )
-    .unwrap();
-    fs::create_dir_all(rig.more.join("sending")).unwrap();
-    let full = rig.more.join(format!("sending/{}.0", std::process::id()));
-    fs::write(&full, "6\n").unwrap();
-    let running = rig.start_with(3, &[("NIX_OFFLOAD_VOUCHED", lent.as_path())]);
-    wait_for_room(&rig);
+    let (rig, lent, full, running) = held_off_an_unvouched_builder();
     fs::write(
         &lent,
         "nix-offload lend-1 ssh-ed25519 AAAA\nnix-offload-vm-more vm-2 ssh-ed25519 AAAA\n\
@@ -8914,6 +8661,31 @@ fn a_vm_run_that_never_asks_is_not_held_for_root() {
     );
 }
 
+/// Two VM builders lent, root vouching for the second alone, which is
+/// warm and full, and a run of three VM tests that says it waits for room
+/// there: the rig, root's list, the claim filling the second, the run.
+fn held_off_an_unvouched_builder() -> (TwoVm, PathBuf, PathBuf, std::process::Child) {
+    let rig = TwoVm::new();
+    rig.lend_second();
+    let lent = rig.folder.path().join("lent");
+    fs::write(
+        &lent,
+        "nix-offload lend-1 ssh-ed25519 AAAA\nnix-offload-vm-more vm-2 ssh-ed25519 AAAA\n",
+    )
+    .unwrap();
+    fs::write(
+        rig.more.join("warming"),
+        format!("{} vm-2\n", std::process::id()),
+    )
+    .unwrap();
+    fs::create_dir_all(rig.more.join("sending")).unwrap();
+    let full = rig.more.join(format!("sending/{}.0", std::process::id()));
+    fs::write(&full, "6\n").unwrap();
+    let running = rig.start_with(3, &[("NIX_OFFLOAD_VOUCHED", lent.as_path())]);
+    wait_for_room(&rig);
+    (rig, lent, full, running)
+}
+
 /// Waits until a run held off a builder root doesn't vouch for says it
 /// waits on one root does.
 fn wait_for_room(rig: &TwoVm) {
@@ -8935,26 +8707,7 @@ fn wait_for_room(rig: &TwoVm) {
 fn a_commands_paths_sent_again_after_their_keepalive_went_unanswered_wait_a_minute() {
     // On 17 November a 24 MB base a run sent first was cut at 15 s on
     // each try, behind an uplink that's lossy and full.
-    let folder = tempfile::tempdir().unwrap();
-    let bin = folder.path().join("bin");
-    fs::create_dir(&bin).unwrap();
-    stand_ins(&bin, 0);
-    let config = folder.path().join("gitconfig");
-    fs::write(
-        &config,
-        "[user]\nname = Tester\nemail = tester@example.com\n",
-    )
-    .unwrap();
-    let tree = folder.path().join("tree");
-    fs::create_dir(&tree).unwrap();
-    let git = |arguments: &[&str]| git(&tree, &config, arguments);
-    git(&["init", "-q", "-b", "main"]);
-    git(&["remote", "add", "origin", "https://github.com/o/r.git"]);
-    fs::write(tree.join("package.json"), "{ }").unwrap();
-    git(&["add", "package.json"]);
-    git(&["commit", "-q", "-m", "pushed"]);
-    let head = git(&["rev-parse", "HEAD"]);
-    git(&["update-ref", "refs/remotes/origin/main", &head]);
+    let (folder, bin, config, tree, _) = pushed_tree(0, "package.json");
     let offload = folder.path().join("offload");
     fs::create_dir(&offload).unwrap();
     fs::write(offload.join("store"), STORE).unwrap();
@@ -8988,26 +8741,7 @@ fn a_commands_paths_sent_again_after_their_keepalive_went_unanswered_wait_a_minu
 
 #[test]
 fn a_command_runs_on_the_lent_builder_with_its_paths_sent_first_or_nowhere() {
-    let folder = tempfile::tempdir().unwrap();
-    let bin = folder.path().join("bin");
-    fs::create_dir(&bin).unwrap();
-    stand_ins(&bin, 3);
-    let config = folder.path().join("gitconfig");
-    fs::write(
-        &config,
-        "[user]\nname = Tester\nemail = tester@example.com\n",
-    )
-    .unwrap();
-    let tree = folder.path().join("tree");
-    fs::create_dir(&tree).unwrap();
-    let git = |arguments: &[&str]| git(&tree, &config, arguments);
-    git(&["init", "-q", "-b", "main"]);
-    git(&["remote", "add", "origin", "https://github.com/o/r.git"]);
-    fs::write(tree.join("package.json"), "{ }").unwrap();
-    git(&["add", "package.json"]);
-    git(&["commit", "-q", "-m", "pushed"]);
-    let head = git(&["rev-parse", "HEAD"]);
-    git(&["update-ref", "refs/remotes/origin/main", &head]);
+    let (folder, bin, config, tree, head) = pushed_tree(3, "package.json");
     let offload = folder.path().join("offload");
     fs::create_dir(&offload).unwrap();
     let run = || {
@@ -9081,21 +8815,8 @@ struct RunTree {
 
 impl RunTree {
     fn new() -> Self {
-        let folder = tempfile::tempdir().unwrap();
-        let bin = folder.path().join("bin");
-        fs::create_dir(&bin).unwrap();
-        stand_ins(&bin, 0);
-        let config = folder.path().join("gitconfig");
-        fs::write(
-            &config,
-            "[user]\nname = Tester\nemail = tester@example.com\n",
-        )
-        .unwrap();
-        let tree = folder.path().join("tree");
-        fs::create_dir(&tree).unwrap();
-        let offload = folder.path().join("offload");
-        fs::create_dir(&offload).unwrap();
-        fs::write(offload.join("store"), STORE).unwrap();
+        let (folder, bin, config, tree, _) = pushed_tree(0, "package.json");
+        let offload = offload_under(folder.path());
         let mut made = Self {
             folder,
             bin,
@@ -9104,13 +8825,6 @@ impl RunTree {
             offload,
             head: String::new(),
         };
-        made.git(&["init", "-q", "-b", "main"]);
-        made.git(&["remote", "add", "origin", "https://github.com/o/r.git"]);
-        fs::write(made.tree.join("package.json"), "{ }").unwrap();
-        made.git(&["add", "package.json"]);
-        made.git(&["commit", "-q", "-m", "pushed"]);
-        let pushed = made.git(&["rev-parse", "HEAD"]);
-        made.git(&["update-ref", "refs/remotes/origin/main", &pushed]);
         fs::write(made.tree.join("package.json"), "{ \"name\": \"r\" }").unwrap();
         made.git(&["commit", "-q", "-am", "not pushed"]);
         made.head = made.git(&["rev-parse", "HEAD"]);
@@ -9132,6 +8846,23 @@ impl RunTree {
         git(&hidden, &self.config, &["commit", "-q", "-m", "hidden"]);
         let commit = git(&hidden, &self.config, &["rev-parse", "HEAD"]);
         (hidden, commit)
+    }
+
+    /// Stages a gitlink at `vendored` in the tree, its folder naming the
+    /// `hidden` repository, at that repository's commit `head`.
+    fn vendors(&self, hidden: &Path, head: &str) {
+        fs::create_dir(self.tree.join("vendored")).unwrap();
+        fs::write(
+            self.tree.join("vendored/.git"),
+            format!("gitdir: {}\n", hidden.join(".git").display()),
+        )
+        .unwrap();
+        self.git(&[
+            "update-index",
+            "--add",
+            "--cacheinfo",
+            &format!("160000,{head},vendored"),
+        ]);
     }
 
     /// `there --run -- pnpm test` from the tree, with `vars` set too.
@@ -9199,18 +8930,7 @@ fn a_run_sends_only_whats_committed_and_refuses_a_tree_with_changes() {
     let head = run.git(&["rev-parse", "HEAD"]);
     // A gitlink staged, its folder naming the hidden repository, and a
     // committed file touched, so a diff has to read it again.
-    fs::create_dir(run.tree.join("vendored")).unwrap();
-    fs::write(
-        run.tree.join("vendored/.git"),
-        format!("gitdir: {}\n", hidden.join(".git").display()),
-    )
-    .unwrap();
-    run.git(&[
-        "update-index",
-        "--add",
-        "--cacheinfo",
-        &format!("160000,{hidden_head},vendored"),
-    ]);
+    run.vendors(&hidden, &hidden_head);
     let file = run.tree.join("package.json");
     let text = fs::read_to_string(&file).unwrap();
     fs::write(&file, &text).unwrap();
@@ -9684,18 +9404,7 @@ fn a_run_carries_a_committed_gitlink_as_its_hash_alone() {
         "#!/bin/sh\nhere=$(dirname \"$0\")\n\
          tee -a \"$here/received\" | \"$here/ssh-builder\" \"$@\"\n",
     );
-    fs::create_dir(run.tree.join("vendored")).unwrap();
-    fs::write(
-        run.tree.join("vendored/.git"),
-        format!("gitdir: {}\n", hidden.join(".git").display()),
-    )
-    .unwrap();
-    run.git(&[
-        "update-index",
-        "--add",
-        "--cacheinfo",
-        &format!("160000,{hidden_head},vendored"),
-    ]);
+    run.vendors(&hidden, &hidden_head);
     run.git(&["commit", "-q", "-m", "vendored"]);
     let head = run.git(&["rev-parse", "HEAD"]);
 

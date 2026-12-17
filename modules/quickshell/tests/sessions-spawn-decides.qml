@@ -292,8 +292,16 @@ ShellRoot {
             Object.keys(Sessions.handedBack).length === 0, JSON.stringify(Sessions.handedBack));
         Expect.expect("the config says sessions start in pi's host", Sessions.startsHosted, "");
         Sessions.start("QEST-HOSTED", root.folder, "Kelp Harbour");
+        // With two realms linked a start whose row showed no realm's name
+        // leaves the pi it begins no word that he chose its realm, and one
+        // whose row showed the realm it starts in leaves it; with one, his
+        // press could have meant no other, and it is left it.
+        Sessions.realmsLinked = 2;
         Sessions.start("QEST-AWAY", root.folder);
+        Sessions.start("QEST-DREW", root.folder, "", { noted: "harbour \u00b7 this machine" });
+        Sessions.realmsLinked = 1;
         Sessions.start("QEST-PLAIN", root.folder);
+        Sessions.realmsLinked = 0;
         Sessions.start("QEST-DOTTED", root.folder, "Dotted Reef");
         Sessions.start("QEST-BADHOST", root.folder);
         Sessions.start("QEST-DASHID", root.folder);
@@ -358,8 +366,22 @@ ShellRoot {
         const viewer = Niri.spawns.filter(command => command.includes(
             " mycelium --realm harbour attach --host harbour-attended --session s-begun"));
         if (viewer.length === 0 || startedOn("QEST-AWAY").length === 0
-            || startedOn("QEST-PLAIN").length === 0)
+            || startedOn("QEST-PLAIN").length === 0 || startedOn("QEST-DREW").length === 0)
             return;
+        Expect.expect("one kept out of pi's host says he chose its realm where one is linked",
+            startedOn("QEST-PLAIN").every(command => command.includes(
+                " env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-PLAIN PI_REALM_CHOSEN_BY=launcher "
+                    + "zsh -lic ")),
+            startedOn("QEST-PLAIN").join("\n"));
+        Expect.expect("and says nothing of its realm where two are linked",
+            startedOn("QEST-AWAY").every(command => command.includes(
+                " env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-AWAY zsh -lic ")),
+            startedOn("QEST-AWAY").join("\n"));
+        Expect.expect("but says he chose it where the row he pressed showed that realm",
+            startedOn("QEST-DREW").every(command => command.includes(
+                " env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-DREW PI_REALM_CHOSEN_BY=launcher "
+                    + "zsh -lic ")),
+            startedOn("QEST-DREW").join("\n"));
         // The opening takes the sessions kitty's socket, then the class
         // its window is named by.
         Expect.expect("its viewer is named for it",

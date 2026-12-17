@@ -15,6 +15,10 @@
  * where the step can't go. Set to block, all of them are refused as
  * before.
  *
+ * Git's upkeep (a gc, a prune, a repack) is refused too where it
+ * would act on a store several trees share, and nowhere else
+ * (`upkeep.ts`): no copy can be kept of what it drops there.
+ *
  * Each segment of a chained command is judged on its own, since core
  * reports only the first pattern a whole command matches and a rebase
  * chained before a reset would otherwise hide the reset.
@@ -26,6 +30,7 @@ import {
 	detectDestructiveCommand,
 } from "../../lib/core/internal/guardian/history-gate.ts";
 import { approvalUnder, keepUnder } from "../../lib/guardian/apply.ts";
+import { promptGate } from "../../lib/guardian/gate-prompt.ts";
 import { formatRedirectBlock } from "../../lib/guardian/redirect.ts";
 import { reportGuard } from "../../lib/guardian/report.ts";
 import {
@@ -37,8 +42,13 @@ import { GUARDS } from "../../lib/internal/guardian/guards.ts";
 import { stripHeredocBodies, stripShellData } from "../../lib/shell/index.ts";
 import { renderMarkdown } from "../../lib/ui/content-renderer.ts";
 import { count } from "../../lib/ui/count.ts";
-import { promptSingle } from "../../lib/ui/panel.ts";
 import { type SetAside, setAside } from "./aside.ts";
+import {
+	type StoreUpkeep,
+	storeUpkeep,
+	upkeepNamed,
+	upkeepRefused,
+} from "./upkeep.ts";
 
 const DESTRUCTIVE_ACTIONS = [{ key: "r", label: "Reject" }];
 
@@ -53,6 +63,8 @@ export interface HistoryFindings {
 	readonly matches: readonly DestructiveMatch[];
 	/** Where the session runs it, where that is known. */
 	readonly cwd?: string;
+	/** The upkeep on it that would act on a store several trees share. */
+	readonly upkeep?: StoreUpkeep;
 }
 
 /**
@@ -137,9 +149,11 @@ export const riskyHistoryGuardian: CommandGuardian<HistoryFindings> = {
 		if (approval.kind === "go") return ALLOW;
 		if (approval.kind === "held")
 			return { block: true, reason: approval.reason };
-
+		// Bound with no screen of pi's, it is said to the window its
+		// person reads the session from, and answered there.
+		const gate = { guard: GUARDS.history.name, title, body: () => markdown };
 		const asked = await approval.asked((closer) =>
-			promptSingle(ctx, {
+			promptGate(ctx, gate, {
 				title,
 				content: (theme, width) =>
 					renderMarkdown(`⚠ ${markdown}`, theme, width),
@@ -239,18 +253,22 @@ const keptAhead = new WeakMap<HistoryFindings, number>();
 export const destructiveHistoryGuardian: CommandGuardian<HistoryFindings> = {
 	detect(command) {
 		return (
-			findingsOf(command, "irrecoverable") !== null || MAY_DISCARD.test(command)
+			findingsOf(command, "irrecoverable") !== null ||
+			MAY_DISCARD.test(command) ||
+			upkeepNamed(command).length > 0
 		);
 	},
 
 	parse(command, ctx) {
 		const cwd = ctx?.cwd;
+		const upkeep = storeUpkeep(command, cwd);
 		const found = findingsOf(command, "irrecoverable");
-		if (found) return cwd === undefined ? found : { ...found, cwd };
-		if (setAside(command, [], cwd) === null) return null;
-		return cwd === undefined
-			? { command, matches: [] }
-			: { command, matches: [], cwd };
+		if (!found && !upkeep && setAside(command, [], cwd) === null) return null;
+		return {
+			...(found ?? { command, matches: [] }),
+			...(cwd === undefined ? {} : { cwd }),
+			...(upkeep ? { upkeep } : {}),
+		};
 	},
 
 	async review(
@@ -259,6 +277,17 @@ export const destructiveHistoryGuardian: CommandGuardian<HistoryFindings> = {
 		mode = "block",
 	): Promise<GuardianResult> {
 		const guard = GUARDS.historyDestructive.name;
+		// Upkeep of a shared store comes first, since it refuses the whole
+		// line and no step keeps a copy of what it drops. Off alone lets
+		// it by, the person shown it, and the rest is then read as ever.
+		if (parsed.upkeep) {
+			const { refusal } = keepUnder(
+				guard,
+				upkeepRefused(parsed.upkeep),
+				() => undefined,
+			);
+			if (refusal) return refusal;
+		}
 		// Nothing here that can't be undone: only work a command throws
 		// away in the files it names, which was never refused. The step
 		// keeps it in any mode but off, and nothing is held.

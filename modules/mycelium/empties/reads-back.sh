@@ -25,16 +25,24 @@ carry_said() {
 		'[.Ok.Sessions[]? | select(.id == $id) | (try .presence.carry catch null)][0]'
 }
 
-# Where a session stands by the list: its machines, joined by a comma,
-# and none where the list can't be read this once, which the next read
-# may mend; then a tab and what it says of its own carry (`carry_said`).
+# What the node asked says of the carry of the session of an id, in
+# a list whose word of that session is its own machine's node's
+# (`listed`): `{"carry": …}` on one line, the carry `null` where it
+# says none, and `null` alone where the list is the node's own.
+carry_told() {
+	jq -c --arg id "$1" '[.Ok.Sessions[]? | select(.id == $id) | .told][0]'
+}
+
+# Where a session stands by a list of the node's, read once for every
+# carry out (`looks`): its machines, joined by a comma, and none where
+# that list is empty, as one that couldn't be read is; then a tab and
+# what it says of its own carry (`carry_said`).
 stands_on() {
-	local list on its
-	list=$("${asks[@]}" sessions -o json </dev/null) || list=""
+	local on its
 	on=$(jq -r --arg id "$1" \
 		'[.Ok.Sessions[]? | select(.id == $id) | .machine] | unique | join(",")' \
-		<<<"${list:-null}")
-	its=$(carry_said "$1" <<<"${list:-null}")
+		<<<"${2:-null}")
+	its=$(carry_said "$1" <<<"${2:-null}")
 	printf '%s\t%s\n' "$on" "$its"
 }
 
@@ -45,14 +53,29 @@ stands_on() {
 # the landing machine, or says only what it said BEFORE the asking,
 # which is an earlier carry's word. No time it says is held to this
 # machine's clock.
+# A session's own machine's node says its carry without its why,
+# which stays in the session's record there. So where TOLD, what the
+# node asked says of that carry (`carry_told`), is of a list so
+# laid, the why is the one that node was told of the same carry (to
+# the same machine, in the same state, since the same instant), and
+# where it was told of none such, where the why is to be read.
 of_this_carry() {
-	jq -rn --arg before "$1" --arg now "$2" --arg to "$to" '
+	jq -rn --arg before "$1" --arg now "$2" --arg to "$to" --arg told "${3:-null}" \
+		--arg from "$from" '
 		def plain: (. // "") | tostring | gsub("\\p{Cc}"; " ") | .[0:400];
+		def at: (try (tostring | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) catch null) // .;
 		(try ($before | fromjson) catch null) as $before
 		| (try ($now | fromjson) catch null) as $now
+		| (try ($told | fromjson) catch null) as $told
 		| if ($now | type) != "object" or $now == $before
 			or (($now.to // "" | tostring | ascii_downcase) != ($to | ascii_downcase))
 		then empty
+		elif $now.state == "refused" and $told != null
+		then ($told.carry | if type == "object" and .to == $now.to and .state == $now.state
+				and (.since | at) == ($now.since | at)
+			then .why | plain
+			else "why it refused is in its own record on \($from)" end) as $why
+			| "refused\t" + $why
 		elif $now.state == "refused" then "refused\t" + ($now.why | plain)
 		elif $now.state == "waiting" or $now.state == "carrying"
 		then $now.state + "\t" + ($now.since | plain)
@@ -79,6 +102,14 @@ came_whole() {
 		elif .arriving == true then "still says it is under way since " + .at[0:40]
 		else "says it didn'"'"'t come whole" end' "$file" 2>/dev/null ||
 		echo "holds no record that reads"
+}
+
+# When a session's arrival ended, by its file here, one `came_whole`
+# read as whole: the time the landing machine wrote in it, by that
+# machine's clock, or nothing where it says none in words.
+ended_at() {
+	local file="$arrivals/$1/outbox.from-$to/$2.arrival.json"
+	jq -r '.at | strings | gsub("\\p{Cc}"; " ") | .[0:40]' "$file" 2>/dev/null || true
 }
 
 # What a session's arrival says of its quest's scratch, by its file
@@ -146,6 +177,15 @@ scratch_came() {
 # its asker is to do, and with no control character in it.
 last_of() {
 	printf '%s\n' "$1" | tail -n 1 | jq -Rr 'gsub("\\p{Cc}"; " ")'
+}
+
+# The word a giving that failed says why by, in the answer it printed
+# (`reason`), or nothing where it printed none: `ended` of a quest
+# that ended, which the machine that gives shares no longer, so it is
+# given to no machine. Read from the line of JSON alone, since the
+# words beside it are for a person.
+ungiven_for() {
+	jq -Rr 'fromjson? | objects | .reason | strings' <<<"$1" | tail -n 1
 }
 
 # What a carry that was refused said: its last line and, where that

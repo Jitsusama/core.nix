@@ -26,12 +26,8 @@ import {
 	type AttachmentProblem,
 	attachmentCitations,
 	attachmentProblem,
-	LOOK_COPY_ATTACHMENT,
+	needsNoCitation,
 	questRecordPath,
-	SEAT_SESSIONS_ATTACHMENT,
-	SHARED_CHANGES_ATTACHMENT,
-	SHARED_NOTES_ATTACHMENT,
-	SHARED_RUNS_ATTACHMENT,
 } from "./record.ts";
 
 /** What a quest folder holds that its record should not. */
@@ -44,7 +40,7 @@ export interface RecordAudit {
 	readonly broken: { document: string; target: string }[];
 	/**
 	 * Attachments no document cites, which the backup leaves out, apart
-	 * from each machine's notes for the others, which none need cite.
+	 * from those the harness itself keeps there, which none need cite.
 	 */
 	readonly uncited: string[];
 }
@@ -125,15 +121,7 @@ export function auditQuestRecord(questDir: string): RecordAudit {
 		attachments: problems.sort((a, b) => compare(a.rel, b.rel)),
 		broken,
 		uncited: attachments
-			.filter(
-				(rel) =>
-					!cited.has(rel) &&
-					!SHARED_NOTES_ATTACHMENT.test(rel) &&
-					!SHARED_RUNS_ATTACHMENT.test(rel) &&
-					!SHARED_CHANGES_ATTACHMENT.test(rel) &&
-					!SEAT_SESSIONS_ATTACHMENT.test(rel) &&
-					!LOOK_COPY_ATTACHMENT.test(rel),
-			)
+			.filter((rel) => !cited.has(rel) && !needsNoCitation(rel))
 			.sort(),
 	};
 }

@@ -19,12 +19,14 @@ use crate::clock;
 use crate::named;
 use crate::offers;
 use crate::places;
+use crate::read::{self, Reads};
 use crate::said::Said;
 use crate::sources::Heard;
 use crate::sprout;
 use crate::starts::{self, Keeping, Starts};
 use crate::starts_stopped;
 use crate::void;
+use crate::wants::kept::ungiven;
 
 /// What answers the daemon's own asks that no connection is asked of:
 /// the ask, and the surface a press of a row's is said to the node as
@@ -64,7 +66,9 @@ impl Presses {
 /// The asks answered by the connection each came on: what only the
 /// shell may ask, each press of a row's (acts.rs's `PRESSED`), and
 /// whether the screen is shared, held by who said it.
-pub const PEERED: [&str; 17] = [
+pub const PEERED: [&str; 19] = [
+    read::ASK,
+    ungiven::READ,
     sprout::ASK,
     void::ASK,
     places::ASK,
@@ -312,11 +316,16 @@ impl Pace {
 /// the screen is shared is held as [`Sharing`] says, and the loop told.
 /// A line said into the void is done by the program `line` names, asked
 /// only for the shell (void.rs), on a thread of its own as a sprout is.
+/// That he read a landing is taken only from a connection `reads`
+/// says is the shell's (read.rs), and a read whose asker couldn't be
+/// told is said in the journal at the pace a press unmarked is. That
+/// he cleared an answer of his that reached nobody is held to the
+/// same (wants/kept/ungiven.rs).
 pub fn sprouts_for_the_shell(
     shared: &Shared,
     node: Option<PathBuf>,
     keeping: Keeping,
-    told: mpsc::Sender<Heard>,
+    (told, reads): (mpsc::Sender<Heard>, Reads),
     (stood, words): (Arc<starts_stopped::Told>, Said),
     presses: Presses,
     line: Option<Vec<String>>,
@@ -326,17 +335,20 @@ pub fn sprouts_for_the_shell(
     shared.peered(
         &PEERED,
         Box::new(move |said, stream| {
-            if acts::PRESSED.contains(&said["ask"].as_str().unwrap_or("")) {
-                let journal = |line: String, why: &str| {
-                    // A pace nothing can read says every line.
-                    let paced = match pace.lock() {
-                        Ok(mut pace) => pace.said(line, why, clock::now_ms()),
-                        Err(_) => Some(line),
-                    };
-                    if let Some(line) = paced {
-                        eprintln!("{line}");
-                    }
+            let journal = |line: String, why: &str| {
+                // A pace nothing can read says every line.
+                let paced = match pace.lock() {
+                    Ok(mut pace) => pace.said(line, why, clock::now_ms()),
+                    Err(_) => Some(line),
                 };
+                if let Some(line) = paced {
+                    eprintln!("{line}");
+                }
+            };
+            if [read::ASK, ungiven::READ].contains(&said["ask"].as_str().unwrap_or("")) {
+                return Some(reads.answer(said, stream, &told, journal));
+            }
+            if acts::PRESSED.contains(&said["ask"].as_str().unwrap_or("")) {
                 // A page's words first, whatever they say of a key: the
                 // sites' server is never the shell.
                 let paged = by_page::on(said, || (presses.sites)(stream), journal);

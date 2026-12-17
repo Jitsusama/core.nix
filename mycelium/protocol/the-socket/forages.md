@@ -51,12 +51,12 @@ every double in it. The quest's `purpose` is said on one forage alone,
 its holder's: of the living sessions, one that declares a subject,
 else any, and of several the least by its machine and then its id.
 Each other forage says the holder's cell as `borrows` in its place.
-Each node judges by the sessions it holds, so a worker machine that hears no
-worker machine beside it says fewer doubles than home, and two nodes may name
-different holders: home's reading is the whole one. Both fields move
-as presences do, with nothing asked of anyone. A reader from before
-them passes them over, as it does any field it doesn't know, and draws
-a forage that borrows as one whose quest says no purpose yet.
+Each node judges by the sessions it holds, so a worker machine that
+hears no worker machine beside it says fewer doubles than home, and two
+nodes may name different holders: home's reading is the whole one. Both
+fields move as presences do, with nothing asked of anyone. A reader from
+before them passes them over, as it does any field it doesn't know, and
+draws a forage that borrows as one whose quest says no purpose yet.
 
 A quest's id names a folder in the store, so one that isn't a plain
 name of letters, digits, `-` and `_` is read as nothing, and a file is
@@ -79,7 +79,7 @@ double quotes, where it ends at the closing quote when anything but a
 lower-case letter follows. The first sentence is the purpose, a quote
 in it kept whole, since a quest often opens with its person's own ask.
 A Summary of nothing but guidance gives a `purpose` of null, which
-`mycelium forage` says as "Its quest says no purpose yet." In the
+`mycelium forage` says as "Its hypha says no purpose yet." In the
 front matter, a value left as YAML's null (`null`, `Null`, `NULL` or
 `~`) says nothing, as an empty one does, while a quoted `"null"` is the
 word. A `#` after a space or tab starts a comment, outside quotes.

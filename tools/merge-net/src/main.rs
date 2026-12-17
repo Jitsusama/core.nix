@@ -132,6 +132,8 @@ fn main() -> ExitCode {
         Asked::Ready { commit } => ready::stands::asked(&commit, &ready),
         Asked::Status => Ok(status::say()),
         Asked::RunAgain { commit } => rerun::again(&commit),
+        Asked::Read { commit, id, no } => ready::pull::his_side::write(&commit, &id, no),
+        Asked::Carry { commit, id, from } => ready::pull::his_side::carried(&commit, &id, &from),
     };
     done.unwrap_or_else(|why| {
         // Written: printed to a full log it panicked, ending 101, not failed.
@@ -249,17 +251,8 @@ fn rounds(
 }
 
 /// The recent passed runs that could be `commit`'s change, as
-/// `candidates::could_be` chooses them from what git says of each.
-fn candidates(
-    commit: &str,
-    main: &str,
-    files: &[String],
-    records: &[String],
-) -> Result<Vec<String>, String> {
-    candidates_at(Path::new("."), commit, main, files, records)
-}
-
-/// [`candidates`], asking git in the repo at `repo`.
+/// `candidates::could_be` chooses them from what git says of each in
+/// the repo at `repo`.
 fn candidates_at(
     repo: &Path,
     commit: &str,
@@ -307,14 +300,13 @@ fn ready(commit: &str, main: &str) -> Result<ExitCode, String> {
     if let Some(said) = ready::built::older_than(main) {
         return Ok(ready::handed::on(commit, main, &said));
     }
-    ready::stands::forewarn(commit);
-    if let Some(crosses) = ready::pull::crosses::crossing(Path::new("."), commit, main)? {
-        eprintln!("merge-net: {crosses}");
+    let stood = ready::stands::forewarn(commit);
+    if let Some(refused) = ready::pull::refused(Path::new("."), commit, main)? {
+        eprintln!("merge-net: {refused}");
         return Ok(ExitCode::FAILURE);
     }
-    if let Some(held) = ready::pull::held::told(commit, main)? {
-        eprintln!("merge-net: {held}");
-        return Ok(ExitCode::FAILURE);
+    if let Some(still) = ready::pull::still::stands(commit, main, &stood) {
+        return Ok(still);
     }
     let on_main = |base: &str| holds(base, main);
     if !holds(main, commit) {
@@ -396,12 +388,13 @@ fn may_merge_with(
     };
     if let Err(said) = round_beside(commit, main, files).and_then(|()| {
         // Last, as the one step that builds: a head refused above is
-        // refused without it.
-        ready::merged::weighed(commit, main, also)
+        // refused without it. A pass lent across pages has them read.
+        ready::merged::weighed(commit, main, &ready::writers::lent::with(passes, also))
     }) {
         eprintln!("merge-net: {said}");
         return ExitCode::FAILURE;
     }
+    let said = &ready::writers::lent::beside(said);
     let merges = |marked| ready::stands::merges(commit, files, said, marked);
     let yes = |marked| ready::pull::host::then(commit, || merges(marked));
     ready::stands::yes(commit, &|| draft.then(&own, &yes))
@@ -424,9 +417,9 @@ fn needs_heard(
     let mut asked: Vec<&str> = passes.to_vec();
     asked.push(commit);
     gated::heard(&asked, &speaks).or_else(|| {
-        let records = ready::recent_records();
-        let found = earlier::same::same_change(commit, main, files, &records, gits::patch_id);
-        let earlier = carried_of(Path::new("."), main, commit, found);
+        let (at, records) = (Path::new("."), ready::recent_records());
+        let found = earlier::same::same_change(at, commit, main, files, &records, gits::patch_id);
+        let earlier = carried_of(at, main, commit, found);
         gated::heard(
             &earlier.iter().map(String::as_str).collect::<Vec<_>>(),
             &speaks,
@@ -438,7 +431,9 @@ fn needs_heard(
 /// found, whose `needs` answer is carried to it: as a pass is, only to
 /// the head's own tree (`gits::carried`).
 fn carried_of(repo: &Path, main: &str, commit: &str, mut found: Vec<String>) -> Vec<String> {
-    found.retain(|passed| gits::carried(repo, main, passed, commit));
+    // One with only mycelium's pages apart is carried to as well.
+    let recut = |passed: &str| ready::writers::lent::recut(repo, main, passed, commit);
+    found.retain(|passed| gits::carried(repo, main, passed, commit) || recut(passed));
     found
 }
 
@@ -754,19 +749,7 @@ mod tests {
 
     #[test]
     fn a_needs_answer_is_carried_to_the_same_change_made_again_and_not_to_another() {
-        let repo = scratch("needs-carried");
-        fs::write(repo.join("w"), "a\n").unwrap();
-        git_in(&repo, &["add", "w"]);
-        let base = commit(&repo, "a\n");
-        let passed = commit(&repo, "a\nb\n");
-        git_in(&repo, &["checkout", "-q", &base]);
-        let other = commit(&repo, "a\nc\n");
-        // Main moves another file, and the change is made again on it.
-        git_in(&repo, &["checkout", "-q", &base]);
-        fs::write(repo.join("moved"), "since\n").unwrap();
-        git_in(&repo, &["add", "moved"]);
-        let main = commit(&repo, "a\n");
-        let head = commit(&repo, "a\nb\n");
+        let (repo, [base, passed, other, main, head]) = made_again("needs-carried");
         let kept = carried_of(&repo, &main, &head, vec![other.clone(), passed.clone()]);
         // Told the base as main, the head is read as cut from there,
         // moving main's file itself, and is no one's change made again.
@@ -779,6 +762,27 @@ mod tests {
              moved, was carried to a commit that makes another tree, or each commit's \
              base wasn't read against the main handed on"
         );
+    }
+
+    /// A change made twice and another beside it, in a repository named
+    /// for `name`: the base each is cut from, the change, another
+    /// change, a main that has moved another file since, and the change
+    /// made again on that main.
+    pub(crate) fn made_again(name: &str) -> (PathBuf, [String; 5]) {
+        let repo = scratch(name);
+        fs::write(repo.join("w"), "a\n").unwrap();
+        git_in(&repo, &["add", "w"]);
+        let base = commit(&repo, "a\n");
+        let passed = commit(&repo, "a\nb\n");
+        git_in(&repo, &["checkout", "-q", &base]);
+        let other = commit(&repo, "a\nc\n");
+        // Main moves another file, and the change is made again on it.
+        git_in(&repo, &["checkout", "-q", &base]);
+        fs::write(repo.join("moved"), "since\n").unwrap();
+        git_in(&repo, &["add", "moved"]);
+        let main = commit(&repo, "a\n");
+        let head = commit(&repo, "a\nb\n");
+        (repo, [base, passed, other, main, head])
     }
 
     /// Commits `words` as the file `w` and gives the commit.

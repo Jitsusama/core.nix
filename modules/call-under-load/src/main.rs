@@ -26,7 +26,8 @@
 //! or skipped writes no hour. A run on battery, whatever started it,
 //! makes no call and keeps when it rested, and a machine that has
 //! rested keeps at each run how long it went unrested with no hour
-//! (src/power.rs).
+//! (src/power.rs). A run says the memory free as it begins, and on a
+//! machine that holds it to a least is passed over under it (src/memory.rs).
 //!
 //! `call-under-load watch` watches Joel's own calls as they happen, and
 //! each hour's figures carry the worst of those since the hour before
@@ -48,6 +49,7 @@ mod history;
 mod hour;
 mod launcher;
 mod managed;
+mod memory;
 mod power;
 mod tick;
 mod watch;
@@ -105,7 +107,7 @@ fn help() -> Help {
                 .exit(
                     Exit::Done,
                     "measured, or skipped: a call, a meeting, Joel at the keys, a late tick, \
-                     a battery",
+                     a battery, too little memory free",
                 )
                 .exit(
                     Exit::Unavailable,
@@ -503,16 +505,21 @@ fn run(context: &Context) -> Result<(), Failure> {
     // What a killed run left is looked in before the gates, so an hour
     // skipped for a meeting still finds an enrolment it holds.
     call::swept(&runtime, &cache, &state()).map_err(|why| enrolled(&why))?;
-    let skip = |why: String| {
+    let say = |line: String| {
         context
-            .say(&format!("no test call this hour: {why}\n"))
+            .say(&format!("{line}\n"))
             .map_err(|error| unwritten(&error))
     };
-    // Before anything is asked or started: a run on battery rests, and
-    // a tick made as the timer started lands in a switch's own minute.
-    let stopped = power::stops(Path::new("/"), &folder(), seconds_now(), off_the_tick);
-    if let Some(why) = stopped.map_err(|error| unkept(&error))? {
-        return skip(why);
+    let skip = |why: String| say(format!("no test call this hour: {why}"));
+    // Before anything is asked or started: a run on battery rests, a
+    // tick made as the timer started lands in a switch's own minute,
+    // and a machine may hold a run to a least of memory free.
+    let least = std::env::var(memory::LEAST).ok();
+    let (root, now) = (Path::new("/"), seconds_now());
+    let gate = memory::gate(root, &folder(), now, off_the_tick, least.as_deref());
+    match gate.map_err(|error| unkept(&error))? {
+        memory::Gate::Stops(why) => return skip(why),
+        memory::Gate::Begins(free) => say(free)?,
     }
     // Asked up to three times, as the watch does during the call, since
     // one slow answer under the heaviest load would drop just that hour.

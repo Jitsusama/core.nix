@@ -5,6 +5,9 @@
 //! stuck on where the node knows more; never of one that said it
 //! ended, that parked, or whose hold was ended as asked.
 
+mod by_end_apart;
+mod by_session;
+
 use super::every_end::{began, ends, looks, session};
 use super::told_lost::{ended_here, started};
 use super::*;
@@ -188,7 +191,7 @@ async fn what_it_is_stuck_on_is_cut_to_one_short_line() {
     carried(&skiff, "0a52", "kestrel\nand a second line", 40);
     looks(&skiff);
     let whole =
-        format!("neither it nor its quest seen running on {far} 30 minutes after it was ordered");
+        format!("neither it nor its hypha seen running on {far} 30 minutes after it was ordered");
     assert!(
         whole.chars().count() > 120,
         "the case's line is longer than is said: {whole}"
@@ -201,7 +204,7 @@ async fn what_it_is_stuck_on_is_cut_to_one_short_line() {
     );
     assert_eq!(
         stuck(&skiff, "0a52")["of"],
-        "neither it nor its quest seen running on kestrel",
+        "neither it nor its hypha seen running on kestrel",
         "and one of two lines to its first"
     );
 }

@@ -11,10 +11,20 @@ What `../own.rs` keeps apart from itself:
   presence, marked unfenced always; a steer's mark is answered
   only on the connection that holds a presence going by its
   address; and whether a line was typed is answered to any asker.
+- `settle.rs`: a settling the session of a hold asks of the
+  machine it was carried from, that the trees its carry left there
+  be let go: asked for the one session the node lists in the hold
+  the asking process runs in, and only where the node took that
+  session's presence from a process in that hold.
 - `started.rs`: who started the hold a session runs in, as the
   node's book of starts keeps it, and the answer a session that
   asks is given. Finding the hold a process runs in stays in
   `../own.rs`.
+- `timed.rs`: a parked hold woken at the time its session named as
+  it asked the hold marked parked, kept beside the hold: once, the
+  earliest first, an hour after its park at the soonest, one in
+  five minutes and 24 in a day on a machine. The look for owed
+  lines (`../rouse/wakes.rs`) makes it.
 - `steers.rs`: which steers wake a session parked in a hold, told
   to that hold's holder as the node marks the hold parked: the
   inbox of each address its presence is judged by and the steers

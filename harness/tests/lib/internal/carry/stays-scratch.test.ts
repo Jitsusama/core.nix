@@ -1,15 +1,32 @@
 /**
  * What of a quest's scratch folder stays when a carry packs the rest
- * (lib/internal/carry/stays-scratch.ts), listed from real folders.
+ * (lib/internal/carry/stays-scratch.ts), listed from real folders, and
+ * what a leaving session is told of a temporary folder that lies apart
+ * from it (stays-unsaid.ts).
  */
 
-import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	mkdirSync,
+	symlinkSync,
+	truncateSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { recordOutsideWrites } from "../../../../extensions/quest-workflow/outside-writes.ts";
 import { questCommandEnvironment } from "../../../../extensions/quest-workflow/scratch.ts";
-import { scratchIn } from "../../../../lib/internal/carry/stays-scratch.ts";
-import { folder, removeAll } from "./support/machines.ts";
+import {
+	scratchHere,
+	scratchIn,
+	scratchOf,
+} from "../../../../lib/internal/carry/stays-scratch.ts";
+import {
+	saidOfWhatStays,
+	whatStaysUnsaid,
+} from "../../../../lib/internal/carry/stays-unsaid.ts";
+import { cacheDir } from "../../../../lib/internal/paths.ts";
+import { exec, folder, removeAll } from "./support/machines.ts";
 
 const QUEST = "QEST-20261210-SCRTCH";
 
@@ -41,6 +58,24 @@ describe("what of a quest's scratch folder stays when a carry packs the rest", (
 			folder: at,
 			names: [".env", "clone/", "labs/node_modules/", "latest"],
 			more: 0,
+			tmp: 0,
+		});
+	});
+
+	it("names apart what stays only for its size, which a carry in parts takes", async () => {
+		const at = scratch();
+		written(at, "labs/model.bin");
+		// Sparse, so its size is past a file's bound and its bytes on disk are none.
+		truncateSync(join(at, "labs/model.bin"), 64 * 1024 * 1024 + 1);
+		written(at, "notes.md");
+		written(at, ".env");
+
+		expect(await scratchIn(at, QUEST, [])).toEqual({
+			quest: QUEST,
+			folder: at,
+			names: [".env"],
+			more: 0,
+			sized: { names: ["labs/model.bin"], more: 0 },
 			tmp: 0,
 		});
 	});
@@ -147,6 +182,88 @@ describe("what of a quest's scratch folder stays when a carry packs the rest", (
 			more: 0,
 			tmp: 1,
 		});
+	});
+
+	// A room names a store for its scratches, so a quest's temporary
+	// folder lies apart from it: a carry takes none of that folder
+	// either, so what it holds is counted where it lies.
+	it("counts what its temporary folder holds where that lies apart, less the cache linked there", async () => {
+		const at = scratch();
+		const temps = folder(made, "temps");
+		written(at, "notes.md");
+		written(temps, `${QUEST}/findings.md`);
+		written(temps, `${QUEST}/run/log.txt`);
+		mkdirSync(join(temps, QUEST, "jiti"));
+		const of = scratchOf(join(at, ".."), QUEST, temps);
+
+		expect(of).toEqual({ quest: QUEST, folder: at, temp: join(temps, QUEST) });
+		expect(await scratchIn(at, QUEST, [], of.temp)).toEqual({
+			quest: QUEST,
+			folder: at,
+			names: [],
+			more: 0,
+			tmp: 0,
+			apart: { folder: join(temps, QUEST), held: 2 },
+		});
+	});
+
+	// Root reads a folder whatever its mode says.
+	it.skipIf(process.getuid?.() === 0)(
+		"names a temporary folder apart that can't be listed, with no count",
+		async () => {
+			const at = scratch();
+			const temp = join(folder(made, "temps"), QUEST);
+			written(temp, "findings.md");
+			chmodSync(temp, 0o000);
+			try {
+				expect(await scratchIn(at, QUEST, [], temp)).toEqual({
+					quest: QUEST,
+					folder: at,
+					names: [],
+					more: 0,
+					tmp: 0,
+					apart: { folder: temp },
+				});
+			} finally {
+				chmodSync(temp, 0o700);
+			}
+		},
+	);
+
+	it("says nothing of a temporary folder apart that holds nothing a session made", async () => {
+		const at = scratch();
+		const temps = folder(made, "temps");
+		written(at, "notes.md");
+		mkdirSync(join(temps, QUEST, "jiti"), { recursive: true });
+
+		expect(await scratchIn(at, QUEST, [], join(temps, QUEST))).toBeUndefined();
+		expect(scratchOf(join(at, ".."), QUEST)).toEqual({
+			quest: QUEST,
+			folder: at,
+		});
+	});
+
+	it("reads a quest's scratch on this machine from where the machine keeps each", () => {
+		const named = process.env.PI_QUEST_WORKSPACES;
+		try {
+			delete process.env.PI_QUEST_WORKSPACES;
+			expect(scratchHere(QUEST)).toEqual({
+				quest: QUEST,
+				folder: join(cacheDir("quest-workspace"), QUEST),
+			});
+
+			// A room names a store for its scratches, and keeps each quest's
+			// temporary folder in the cache's own folder apart from it.
+			process.env.PI_QUEST_WORKSPACES = "/store/cache/quest-workspace";
+			expect(scratchHere(QUEST)).toEqual({
+				quest: QUEST,
+				folder: join("/store/cache/quest-workspace", QUEST),
+				temp: join(cacheDir("quest-temp"), QUEST),
+			});
+		} finally {
+			if (named === undefined) delete process.env.PI_QUEST_WORKSPACES;
+			else process.env.PI_QUEST_WORKSPACES = named;
+		}
 	});
 
 	it("names a tmp that is a link as one entry, and counts nothing behind it", async () => {
@@ -257,5 +374,76 @@ describe("what of a quest's scratch folder stays when a carry packs the rest", (
 			folder: at,
 			unread: "it is a link, which isn't followed",
 		});
+	});
+});
+
+describe("what a leaving session is told of a temporary folder apart", () => {
+	it("counts it where it lies, and says where, though all of the scratch goes", async () => {
+		const at = scratch();
+		const temp = join(folder(made, "temps"), QUEST);
+		written(at, "labs/run/out.txt");
+		written(temp, "findings.md");
+		written(temp, "run/log.txt");
+
+		const said = await whatStaysUnsaid({
+			exec,
+			trees: [],
+			to: "skiff",
+			here: "kestrel",
+			folder: at,
+			loose: async () => 0,
+			scratch: { quest: QUEST, folder: at, temp },
+		});
+
+		expect(said).toContain(
+			`- ${QUEST}'s scratch folder, ${at}, outside its handover: 2 entries in ${temp}, the TMPDIR of its commands\n`,
+		);
+	});
+
+	it("says it by where it is, counted or not", () => {
+		const there = {
+			quest: QUEST,
+			folder: `/store/${QUEST}`,
+			names: ["labs/"],
+			more: 0,
+			tmp: 0,
+		};
+		const temp = `/cache/quest-temp/${QUEST}`;
+		const said = (apart: { folder: string; held?: number }) =>
+			saidOfWhatStays({
+				to: "skiff",
+				here: "kestrel",
+				ignored: [],
+				scratch: { ...there, apart },
+			});
+
+		expect(said({ folder: temp, held: 3 })).toContain(
+			`1 entry a carry takes none of: "labs/"; and 3 entries in ${temp}, the TMPDIR of its commands\n`,
+		);
+		expect(said({ folder: temp })).toContain(
+			`; and what is in ${temp}, the TMPDIR of its commands, which couldn't be listed\n`,
+		);
+	});
+});
+
+describe("what a leaving session is told of what stays only for its size", () => {
+	const there = { quest: QUEST, folder: `/cache/${QUEST}`, tmp: 0 };
+	const said = (scratch: Parameters<typeof saidOfWhatStays>[0]["scratch"]) =>
+		saidOfWhatStays({ to: "skiff", here: "kestrel", ignored: [], scratch });
+
+	it("says a carry in parts takes it, after what no carry takes", () => {
+		const sized = { names: ["labs/model.bin"], more: 2 };
+
+		expect(said({ ...there, names: [".env"], more: 0, sized })).toContain(
+			`outside its handover: 1 entry a carry takes none of: ".env"; and 3 entries past what one archive takes, which go where the carry sends the scratch in parts and stay where it doesn't, as the session is told where it arrives: "labs/model.bin" and 2 more\n`,
+		);
+	});
+
+	it("says one as one, where nothing else of the scratch stays", () => {
+		const sized = { names: ["labs/model.bin"], more: 0 };
+
+		expect(said({ ...there, names: [], more: 0, sized })).toContain(
+			`outside its handover: 1 entry past what one archive takes, which goes where the carry sends the scratch in parts and stays where it doesn't, as the session is told where it arrives: "labs/model.bin"\n`,
+		);
 	});
 });

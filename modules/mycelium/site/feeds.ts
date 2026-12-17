@@ -1,8 +1,11 @@
 // The map's watches of the node, over the sites' server: its cells and
 // machines, which the page is never drawn without, and apart from them the
-// ties, the feedings, the forages, the networks, the builders and the
-// balance, each of which only a node new enough, or one where its service
-// runs, serves. His looks are watched apart too, of the to-do daemon's feed. A kind watched apart moves the page as any does, but its
+// ties, the feedings, the forages, the networks, the questions waiting, the
+// builders and the balance, each of which only a node new enough, or one where its service
+// runs, serves. His looks are watched apart too, of the to-do daemon's feed,
+// and his talks, of the agents daemon's, once the page may say one: the server feeds that
+// daemon to no page that may not act, and a watch refused isn't asked again.
+// A kind watched apart moves the page as any does, but its
 // standing and its trouble aren't the page's, so a node that doesn't serve
 // it just says none of it. The web is laid out once the ties have answered, so until then the
 // page says it is reaching; a node that refuses to tell them, as one too old
@@ -14,6 +17,7 @@
 
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
 import type { Held } from "../../local-sites/kit/records.ts";
+import { type Landing, landingsOf } from "./landed.ts";
 import { expiryOf, type Heard, type Now, nowOf } from "./model.ts";
 
 /** The least time between two readings handed over. */
@@ -41,6 +45,13 @@ interface Watches {
    * old to keep them does: the web is laid out by them, so no map will come.
    */
   readonly tieless: () => boolean;
+  /** Begins reading his talks, once: for a page that may say one, which alone is fed them. */
+  readonly spoken: () => void;
+  /**
+   * The work each cell had landed on the day of `at` by then, as the landings held say it:
+   * what a reading of an earlier moment caps (past.ts). None where the node tells none.
+   */
+  readonly landed: (at: string) => readonly Landing[] | null;
 }
 
 /** A kind watched apart from those the page waits on: whether it has answered, or was refused. */
@@ -153,7 +164,10 @@ function watch(heeding: Heeding): Watches {
 
   const [ties, feedings, forages] = [apart("tie"), apart("fed"), apart("forage")];
   const networks = apart("network");
+  const questions = apart("unanswered");
+  const landings = apart("landing");
   const looks = apart("look", "to-do");
+  let talks: Apart | undefined;
   // What each watch holds, filled as its records arrive. A kind watched apart is
   // there only once it has answered, so a node that doesn't serve it reads as
   // one that says nothing of it rather than one with none.
@@ -181,6 +195,15 @@ function watch(heeding: Heeding): Watches {
     get look() {
       return looks.answered() ? looks.held : undefined;
     },
+    get talks() {
+      return talks?.answered() === true ? talks.held : undefined;
+    },
+    get unanswered() {
+      return questions.answered() ? questions.held : undefined;
+    },
+    get landing() {
+      return landings.answered() ? landings.held : undefined;
+    },
   };
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && owed) {
@@ -198,6 +221,10 @@ function watch(heeding: Heeding): Watches {
     // and not for its ties has refused them.
     tieless: () =>
       ties.refused() && drawable() && KINDS.every((kind) => standings.get(kind)?.state === "live"),
+    spoken: () => {
+      talks ??= apart("talks", "agents");
+    },
+    landed: (at) => landingsOf(landings.answered() ? landings.held : undefined, at),
   };
 }
 

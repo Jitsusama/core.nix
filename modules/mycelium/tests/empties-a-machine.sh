@@ -23,8 +23,8 @@ set -euo pipefail
 . "${3:-$(dirname "$0")/empties-a-machine-kit.sh}" "$1" \
 	"${2:-$(dirname "$0")/a-node-an-emptying-asks.sh}"
 
-gives="--to osprey --for-a-session --wait --within 120"
-carries="--to osprey --why emptying a machine"
+gives="--to osprey --for-a-session --wait --within 1"
+carries="--to osprey --why emptying a machine --stands 1200"
 
 # Asked wrongly, it ends 64 and asks the node nothing.
 fresh
@@ -96,7 +96,8 @@ ends 0 "a realm named"
 asked "--realm work machines -o json" "a realm named"
 asked "--realm work sessions -o json" "a realm named"
 asked "--realm work share Q-ONE $gives" "a realm named"
-asked "--realm work carry Q-ONE --to osprey --why the machine is spare" "a realm named"
+asked "--realm work carry Q-ONE --to osprey --why the machine is spare --stands 1200" \
+	"a realm named"
 
 # Two sessions: the second is asked only after the first is read back,
 # the one nobody drives first though the other's id sorts ahead of it,
@@ -336,9 +337,15 @@ closes "passes over skiff: it refused its carry to osprey, and nothing moved: it
 # waits out its bound and stops at 1 as for any carry not read back.
 # CASE, what the list lays over skiff during the first wait, what
 # skiff said from the start, and what the line of the bound ends on.
+# Where `from_before` is set, kestrel's node is from before it
+# answers of its own sessions.
+from_before=""
 waited_out() {
 	local skiff
 	fresh
+	if [[ -n "$from_before" ]]; then
+		echo "mycelium: kestrel's node is from before the ask" >"$WORK/older-there"
+	fi
 	skiff=$(session skiff kestrel Q-ONE "${3:-{\}}")
 	listing "$skiff" "$other"
 	touch "$WORK/carry-lost.Q-ONE"
@@ -381,12 +388,18 @@ waited_out "a carry said to wait" "$lays" '{}' \
 lays=$(carry_said carrying)
 waited_out "a carry said under way" "$lays" '{}' \
 	"the list has it on kestrel; it says its carry is under way since 2026-01-02T03:04:06.000Z"
+# A machine's own node says no carry whose `since` names no instant,
+# so one that does is read only from the list of the node asked,
+# where the machine left runs a node from before it answers of its
+# own sessions.
+from_before=1
 lays=$(carry_said carrying osprey '{"since": "a\u001b[2Jb"}')
 waited_out "a carry under way since a word with an escape" "$lays" '{}' \
 	"the list has it on kestrel; it says its carry is under way since a [2Jb"
 lays=$(carry_said carrying osprey '{"since": null}')
 waited_out "a carry under way that says no since" "$lays" '{}' \
 	"the list has it on kestrel; it says its carry is under way"
+from_before=""
 
 # One read back whose arrival's file says it didn't come whole, is
 # older than the asking, isn't there or holds no record stops the run
@@ -432,10 +445,11 @@ if ((waits != 2)); then
 fi
 
 # Each session is judged again from a list read just before its
-# asking: one that put a command out, took a terminal or began a turn
-# while the one before it was carried, or that left the machine, is passed over and
-# never asked, and so is the first where it changed since the run's
-# first read.
+# asking: one that took a terminal while the one before it was
+# carried, or that left the machine, is passed over and never asked,
+# and so is the first where it changed since the run's first read.
+# One that put a command out or began a turn is asked all the same
+# (empties-a-machine-again.sh).
 # CASE and what it says of tern, then what the list lays over tern
 # once skiff's quest was carried.
 judged_again() {
@@ -450,13 +464,8 @@ judged_again() {
 	closes "moved 1, 1 read back whole by an arrival's file and 0 by the list alone; passed over 1" \
 		"$1"
 }
-judged_again "a command put out since the run began" \
-	"it has a command out: a long build, read again before its asking" \
-	'{"presence":{"waits":[{"label":"a long build"}]}}'
 judged_again "a terminal joined since the run began" \
 	"a terminal is joined to it, read again before its asking" '{"window":"w1"}'
-judged_again "a turn begun since the run began" \
-	"it is in a turn, read again before its asking" '{"state":"busy"}'
 judged_again "gone from the machine since the run began" \
 	"it no longer stands on kestrel by the list" '{"machine":"heron"}'
 fresh
@@ -468,9 +477,9 @@ says "passes over skiff: a terminal is joined to it, read again before its askin
 	"the first changed since the first read"
 asked_nothing "the first changed since the first read"
 
-# And once more when its quest was given, which may take two minutes:
-# one that changed during the giving is passed over, its carry never
-# asked.
+# And once more when its quest was given, which may take minutes
+# where its gift was waited for: one that changed during the giving
+# is passed over, its carry never asked.
 # CASE and what it says of skiff, then what the list lays over skiff
 # once its quest was given.
 judged_once_given() {
@@ -484,8 +493,6 @@ judged_once_given() {
 	closes "moved 0, 0 read back whole by an arrival's file and 0 by the list alone; passed over 1" \
 		"$1"
 }
-judged_once_given "a turn begun during the giving" \
-	"it is in a turn, read again once its quest was given" '{"state":"busy"}'
 judged_once_given "a terminal joined during the giving" \
 	"a terminal is joined to it, read again once its quest was given" '{"window":"w1"}'
 judged_once_given "gone from the machine during the giving" \
@@ -596,7 +603,7 @@ closes "moved 1, 1 read back whole by an arrival's file and 0 by the list alone;
 # after it is given nothing and asked nothing, and is said left, and
 # one passed over for a reason of its own is still said with it.
 fresh
-gull=$(session gull kestrel Q-THREE '{"state": "busy"}')
+gull=$(session gull kestrel Q-THREE '{"window": "w1"}')
 listing "$one" "$other" "$gull"
 kept="Q-OLD holds the turn of kestrel and osprey since 2026-01-02T03:04:05Z, so Q-ONE's \
 carry isn't asked"
@@ -610,7 +617,7 @@ other is asked between them" "a turn the node keeps"
 ordered "share Q-ONE carry Q-ONE" "a turn the node keeps"
 closes "left: tern (Q-TWO): not asked, the node keeps the turn of kestrel and osprey" \
 	"a turn the node keeps"
-closes "passes over gull: it is in a turn" "a turn the node keeps"
+closes "passes over gull: a terminal is joined to it" "a turn the node keeps"
 closes "moved 0, 0 read back whole by an arrival's file and 0 by the list alone; passed over 2" \
 	"a turn the node keeps"
 closes "asked a carry of 1 of 3: 0 refused it themselves, the node refused it of 1; not asked 2" \

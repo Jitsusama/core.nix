@@ -14,7 +14,7 @@ use crate::node::asking_hold;
 use crate::node::starts::Kept;
 use crate::placement::{FenceKind, Need};
 use crate::store::Store;
-use crate::wire::{Asked, Maker, Model, Started, Typed, Unattended};
+use crate::wire::{Asked, Asker, Maker, Model, PersonsModel, Started, Typed, Unattended};
 
 /// A sprout as the worker socket takes it: its words, where it
 /// begins and what a person's sprout may name too, nothing else. Any
@@ -76,9 +76,11 @@ pub(in crate::node::worker) struct Sprouting {
     /// The quest its lane works, where it names one ([`a_quests_id`]):
     /// the lane is told to load that quest and make none, and to say
     /// a load refused to its asker ([`first_words`]). It is told to
-    /// the lane and nothing more: this node shares no quest and judges
-    /// nothing of whose it is, and the start counts toward the asking
-    /// cell and that cell's quest whatever quest is named.
+    /// the lane, and this node judges nothing of whose it is, but
+    /// that its asker's own is given first to a worker machine beside
+    /// this one the lane is asked of ([`super::gives`]). The start
+    /// counts toward the asking cell and that cell's quest whatever
+    /// quest is named.
     #[serde(default)]
     pub(super) quest: Option<String>,
     /// The id its lane's quest is made under, where it names one, as
@@ -111,14 +113,18 @@ pub(in crate::node::worker) struct Sprouting {
     #[serde(default)]
     pub(super) unattended: Unattended,
     /// The fence it asks for its lane, where it says one: the strict
-    /// one alone ([`STRICT`]), so the word tightens a lane and never
-    /// loosens one. Any other is refused ([`super::early`]).
+    /// one alone, so the word tightens a lane and never loosens one.
+    /// Any other is refused ([`crate::node::sprouted::looser_refused`]).
     #[serde(default)]
     pub(super) fence: Option<String>,
+    /// The models its asker says the person named, each with when
+    /// they typed it ([`PersonsModel`]): its word alone, kept and
+    /// dropped as what it says was typed is ([`stood`]), and laid
+    /// in the seed the lane's command hands its session ([`lane`])
+    /// and nowhere else. Any other shape refuses the ask.
+    #[serde(default)]
+    pub(super) persons_model: PersonsModel,
 }
-
-/// The one fence a sprout may ask for.
-pub(super) const STRICT: &str = "strict";
 
 impl Sprouting {
     /// Whether its read kept what it says was typed.
@@ -131,6 +137,7 @@ impl Sprouting {
         asking_hold::Words {
             typed: self.typed.clone(),
             behind: self.behind,
+            models: self.persons_model.clone(),
             ask: asking_hold::Ask::Sprout,
         }
     }
@@ -150,39 +157,62 @@ impl Sprouting {
     }
 }
 
-/// What this node says asked the sprout whose lane's command is
-/// counted as `hashed` ([`lane`]), which the session `id` at
-/// `address` asks from the hold `own`, the one session the node
-/// lists there: that cell, now, that id as the session that asks
-/// ([`Asked::asking_session`]), and that hash, which its session
-/// makes again of what it was handed; and with them how
-/// that hold stood, as its record says, and what the session `says`
-/// of the person, kept only where the process `client` that asks is
-/// its harness's own ([`asking_hold::stood`]), whose line of what
-/// it dropped is said in the node's log here. The start says who
-/// and when again as it counts it and keeps the rest
-/// ([`Shared::sprout_asked`]). How the hold stood is left out where
-/// its record counts no terminals, and who asks is said all the
-/// same: which session that is rests on no count.
+/// How the hold `own` a sprout is asked from stood, as its record
+/// says, and what its session at `address` `says` of the person,
+/// kept only where the process `client` that asks is its harness's
+/// own ([`asking_hold::stood`]), whose line of what it dropped is
+/// said in the node's log here: read before the lane's command is
+/// made, since the models kept go into that command's seed
+/// ([`lane`]). How the hold stood is left out where its record
+/// counts no terminals.
 pub(super) fn stood<S: Store>(
     shared: &Shared<S>,
-    (own, (id, address)): (&Held, (&str, &str)),
-    hashed: String,
+    (own, address): (&Held, &str),
     client: (i32, Option<u64>),
     says: asking_hold::Words,
-) -> Asked {
+) -> Stood {
     let who = format!("{address} in {}", own.id);
-    let (asker, dropped) = asking_hold::stood(own, &who, client, &shared.processes, says);
+    let (asker, dropped, models) = asking_hold::stood(own, &who, client, &shared.processes, says);
     if let Some(dropped) = dropped {
         said!("{dropped}");
     }
-    Asked {
-        by: Maker::Cell(address.to_owned()),
-        at: jiff::Timestamp::now().as_millisecond(),
-        words: Some(hashed),
-        surface: None,
-        asking_session: Some(id.to_owned()),
-        asker: asker.map(Box::new),
+    Stood { asker, models }
+}
+
+/// What this node read of the hold a sprout is asked from
+/// ([`stood`]): how it stood, and the models its session said the
+/// person named, where the node kept that session's words.
+pub(super) struct Stood {
+    asker: Option<Asker>,
+    models: PersonsModel,
+}
+
+impl Stood {
+    /// The models kept of the asking session's word.
+    pub(super) fn models(&self) -> &PersonsModel {
+        &self.models
+    }
+
+    /// What this node says asked the sprout whose lane's command is
+    /// counted as `hashed` ([`lane`]), which the session `id` at
+    /// `address` asks, the one session the node lists in the asking
+    /// hold: that cell, now, that id as the session that asks
+    /// ([`Asked::asking_session`]), and that hash, which its session
+    /// makes again of what it was handed; and with them how that
+    /// hold stood. The start says who and when again as it counts
+    /// it and keeps the rest ([`Shared::sprout_asked`]). Who asks is
+    /// said where how the hold stood is left out too: which session
+    /// that is rests on no count.
+    pub(super) fn asked(self, (id, address): (&str, &str), hashed: String) -> Asked {
+        Asked {
+            by: Maker::Cell(address.to_owned()),
+            at: jiff::Timestamp::now().as_millisecond(),
+            words: Some(hashed),
+            surface: None,
+            asking_session: Some(id.to_owned()),
+            gives: None,
+            asker: self.asker.map(Box::new),
+        }
     }
 }
 
@@ -298,50 +328,72 @@ pub(super) type Named<'a> = (Option<&'a str>, Option<&'a str>, Option<&'a str>);
 /// by `words`, naming what `named` says, and the hash its start says
 /// of what that command hands its session. The lane is told first
 /// that a cell sprouted it ([`first_words`]), and after that that it
-/// has no repository where it is one of its `own`. It runs a bare
-/// `pi` told so here, or a sprout's own command `beside`, and after
-/// either the `model` named, if any: a machine keeps a fence looser
-/// than strict only for a session it can tell, as it can a sprout's
-/// own command word for word, whose guard ends it where it would
-/// begin in that machine's home. Either hands its session no seed,
-/// so the hash is the one a seed of those first words and no link
-/// would have ([`crate::sprout::hash_of`]), which its session makes
-/// of the first words it was handed, parsing nothing.
+/// has no repository where it is one of its `own`.
 ///
-/// A lane that names the id its quest is made under runs a sprout's
-/// own command here as beside, since only that hands its session a
-/// seed: the one a sprout at the node's own socket naming its asker
-/// makes ([`crate::sprout::Sprouted::lane_made_under`]), the id in
-/// its seed, and the hash is that seed's
-/// ([`crate::sprout::seed_hash`]). What the seed leaves out is said
-/// in the node's log here, by who asked; where it leaves the seed
-/// out whole, the id with it, the lane is the lane naming no id.
+/// A lane that names no quest to work makes one, so it runs a
+/// sprout's own command here as beside, since only that hands its
+/// session a seed to make it from: the one a sprout at the node's
+/// own socket naming its asker makes
+/// ([`crate::sprout::Sprouted::lane_made_under`]), in it the id its
+/// quest is made under where it names one and the `models` the
+/// person named where its asker said some, kept of it ([`stood`]).
+/// The hash is that seed's ([`crate::sprout::seed_hash`]). What the
+/// seed leaves out is said in the node's log here, by who asked;
+/// where it leaves the seed out whole, the lane is told its first
+/// words alone, as one that names its quest is.
+///
+/// A lane that names the quest it works makes none, so its session
+/// is handed no seed, and none that holds the models: the log says
+/// so. It runs a bare `pi` told its first words here, or a sprout's
+/// own command where its machine is to tell it apart
+/// ([`told_apart`]): a machine keeps a fence looser than strict only
+/// for a session it can tell, as it can a sprout's own command word
+/// for word, whose guard ends it where it would begin in that
+/// machine's home. Its hash is the one a seed of those first words
+/// and no link would have ([`crate::sprout::hash_of`]), which its
+/// session makes of the first words it was handed, parsing nothing.
+/// After either command comes the `model` named, if any.
 pub(super) fn lane(
     (hold, address): (&str, &str),
     (from, quest, under): Named<'_>,
     words: &str,
-    (own, beside): (bool, bool),
-    model: Option<&Model>,
+    (own, told_apart): (bool, bool),
+    (model, models): (Option<&Model>, &PersonsModel),
 ) -> (Vec<String>, String) {
     let note = own.then_some(crate::sprout::NO_REPOSITORY);
     let mut first = first_words(address, from, quest, words);
     if let Some(note) = note {
         first = format!("{first} {note}");
     }
-    let seeded = under.and_then(|under| {
+    let naming = match (under, models.unsaid()) {
+        (Some(_), _) => " naming an id for its hypha",
+        (None, false) => " naming models the person named",
+        (None, true) => " handed a seed",
+    };
+    // One that names the id names no quest to work ([`made_as`]).
+    let seeds = quest.is_none();
+    if !seeds && !models.unsaid() {
+        said!(
+            "{address} in {hold} sprouts a lane and says which models the person named: its \
+             lane works a hypha the sprout names, and a session started so is handed no seed \
+             to hold them, so its session is told of none"
+        );
+    }
+    let seeded = seeds.then(|| {
         let asks = (address, from);
         let (command, left_out) =
-            crate::sprout::Sprouted::lane_made_under(asks, words, note, under);
+            crate::sprout::Sprouted::lane_made_under(asks, words, note, (under, models));
         for why in left_out {
-            said!("{address} in {hold} sprouts a lane naming an id for its quest: {why}");
+            said!("{address} in {hold} sprouts a lane{naming}: {why}");
         }
         command
     });
+    let seeded = seeded.flatten();
     let hashed = seeded.as_deref().and_then(crate::sprout::seed_hash);
     let hashed = hashed.unwrap_or_else(|| crate::sprout::hash_of(&first, ""));
     let mut command = match seeded {
         Some(seeded) => seeded,
-        None if beside => crate::sprout::command(&first, None),
+        None if told_apart => crate::sprout::command(&first, None),
         None => vec!["pi".to_owned(), first],
     };
     if let Some(model) = model {
@@ -367,3 +419,15 @@ pub(super) fn a_quests_id<'a>(quest: &'a str, realm: &str) -> Result<&'a str, St
 /// asked: the one sentence a sprout at the node's own socket says
 /// too, where its asker says a cell asks it.
 pub(super) use crate::sprout::cells_first as first_words;
+
+/// Whether the lane `session` sprouts is one its machine tells
+/// apart by its command: one begun `beside`, or one begun here whose
+/// asker's presence says a starter chose its realm
+/// ([`crate::node::document::chosen::by_a_starter`]). Only a sprout's
+/// own command says a sprout chose its session's realm, which the
+/// node has it say as it begins here
+/// ([`crate::node::Shared::tells_its_realm`]), so such a lane runs
+/// one here as beside.
+pub(super) fn told_apart<S: Store>(shared: &Shared<S>, session: &str, beside: bool) -> bool {
+    beside || crate::node::document::chosen::by_a_starter(&shared.store.reading(), session)
+}

@@ -125,7 +125,7 @@ async fn a_worker_says_to_a_group_and_never_the_machines_through_the_node() {
             &said_there,
             json!({
                 "v": 1, "id": said_there, "from": "P9R1KI", "to": ["#machine"],
-                "intent": "hold", "text": "a restart",
+                "intent": "fyi", "text": "restarted",
             }),
         );
         let mut answering = message(now + 2, &["@P9R1KI"], "fyi");

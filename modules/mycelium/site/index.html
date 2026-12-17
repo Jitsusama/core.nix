@@ -34,6 +34,7 @@
 <link rel="stylesheet" href="outline.css">
 <link rel="stylesheet" href="marks.css">
 <link rel="stylesheet" href="scale.css">
+<link rel="stylesheet" href="day.css">
 <link rel="stylesheet" href="loads.css">
 <link rel="alternate" type="text/markdown" href="index.md">
 <link rel="describedby" type="text/plain" href="llms.txt">
@@ -70,6 +71,10 @@
     <label class="from" id="sprout-from-line" hidden><input type="checkbox" id="sprout-from" checked><span id="sprout-from-words">From the open cell</span></label>
     <button type="submit" class="go">Start it in the launcher <kbd>Return</kbd></button>
   </form>
+  <form id="talking" class="asking" aria-label="Talk to the open cell" hidden>
+    <label><span class="sr">Your words for it</span><input id="talk" type="text" placeholder="Your words for it" autocomplete="off" enterkeyhint="send"></label>
+    <button type="submit" class="go"><span id="talk-to">Say it</span> <kbd>Return</kbd></button>
+  </form>
   <div id="web" class="web" data-map data-level="cell">
     <canvas id="lines" class="lines" data-lines aria-hidden="true"></canvas>
     <svg id="drawn" class="drawn" role="presentation">
@@ -81,9 +86,10 @@
       <g id="names" class="names" aria-hidden="true"></g>
       <g id="measure" visibility="hidden" aria-hidden="true"></g>
     </svg>
-    <span class="inks" hidden><i class="ink-talk"></i><i class="ink-tint"></i><i class="ink-gold"></i></span>
+    <span class="inks" hidden><i class="ink-talk"></i><i class="ink-tint"></i><i class="ink-gold"></i><i class="ink-wait"></i><i class="ink-strong"></i><i class="ink-ground"></i><i class="ink-muted"></i><i class="ink-person"></i><i class="ink-alert"></i></span>
   </div>
   <div id="scale" class="scale" role="slider" tabindex="0" aria-label="The view" aria-orientation="vertical" aria-valuemin="1" aria-valuemax="6" aria-valuenow="1" aria-valuetext="step 1 of 6" hidden></div>
+  <div id="day" class="day" role="slider" tabindex="0" aria-label="The day" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="192" aria-valuenow="192" aria-valuetext="now" hidden></div>
   <section id="opened" class="opened" hidden></section>
   <div id="outline" class="ol" role="tree" aria-label="Your cells, as an outline" tabindex="0" hidden></div>
   <noscript><p class="empty">The map is drawn in the browser, live from the machine's mycelium node; without scripts, read <a href="index.md">the page as text</a>, or type <code>mycelium networks</code> in a terminal.</p></noscript>
@@ -112,13 +118,14 @@
         <div><dt><kbd>+</kbd></dt><dd>Go a step closer</dd></div>
         <div><dt><kbd>0</kbd></dt><dd>Show the whole web</dd></div>
         <div><dt><kbd>m</kbd></dt><dd>Hide the names, or show them</dd></div>
+        <div><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Play the day back, or on to now</dd></div>
         <div><dt><kbd>.</kbd></dt><dd>As an outline, or the map again</dd></div>
       </dl>
     </section>
     <section>
       <h3>On What Is Open</h3>
       <dl>
-        <div><dt><kbd>o</kbd></dt><dd>Talk to the cell in the launcher</dd></div>
+        <div><dt><kbd>t</kbd> <kbd>o</kbd></dt><dd>Talk here, or in the launcher</dd></div>
         <div><dt><kbd>g</kbd></dt><dd>Go to the cell's own window</dd></div>
         <div><dt><kbd>c</kbd></dt><dd>Open its repository in Code</dd></div>
         <div><dt><kbd>s</kbd></dt><dd>Start new work from it</dd></div>

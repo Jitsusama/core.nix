@@ -3,6 +3,7 @@
 
 mod catching_up;
 pub(in crate::link) mod far_has;
+pub(in crate::link) mod got;
 pub(in crate::link) mod have;
 pub(in crate::link) mod held_back;
 pub(crate) mod leaves;

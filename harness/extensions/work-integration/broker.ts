@@ -51,7 +51,7 @@ import {
 	listTreeProviders,
 	registerTreeProvider,
 } from "../../lib/core/work/register.ts";
-import { roomConfinement, stateDir } from "../../lib/internal/paths.ts";
+import { stateDir } from "../../lib/internal/paths.ts";
 import {
 	QUEUED_LIMIT_MS,
 	queuedExec,
@@ -61,6 +61,7 @@ import {
 import { checkoutFolders } from "../../lib/internal/priority/told.ts";
 import { toldByConfig } from "../../lib/internal/priority/told-workplace.ts";
 import type { SpacedOwner } from "../../lib/internal/process-ticks.ts";
+import { roomConfinement } from "../../lib/internal/room/place.ts";
 import { gitRules } from "../../lib/internal/sandbox/sandbox.ts";
 import type { Staging } from "../../lib/internal/sandbox/staged-back.ts";
 import {
@@ -75,6 +76,7 @@ import {
 	treeRecordDir,
 } from "../../lib/internal/work-records.ts";
 import { createFleetLedger } from "../../lib/subagent/fleet.ts";
+import { repositoryHomesHere } from "./repository-homes.ts";
 import { logSweep } from "./sweep.ts";
 import { useSigns } from "./use-signs.ts";
 
@@ -103,6 +105,7 @@ export function registerBuiltinTreeProviders(_pi: ExtensionAPI): void {
 			execFor: treeExec,
 			stateDir,
 			confined: roomConfinement(stateDir),
+			homes: repositoryHomesHere,
 			// A machine that can't say who stands where keeps the folders.
 			standsIn: async (folders) =>
 				((await useSigns().busyAmong?.(folders.map(resolvedPath)))?.size ?? 1) >

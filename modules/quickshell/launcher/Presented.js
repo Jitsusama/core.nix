@@ -287,7 +287,7 @@ const drawerParts = [["from", "followed", "before it followed"],
 function drawerSaid(one) {
     return `launcher: drawer for ${quoted(one.key)} presented ${Math.round(one.at - one.from)} ms `
         + `from the key${partsSwapped([one], drawerParts)}, ${one.came ?? "the frame after"}`
-        + screensSaid([one]);
+        + (one.before ?? "") + screensSaid([one]);
 }
 
 // How long after its key a drawer is still timed from it. One served apart comes a round trip after
@@ -360,12 +360,12 @@ function ownKind(key) {
 }
 
 // A program's own id, as a power profile's hold names it: whole where `whole`, else where it's
-// shaped as an app's, and otherwise as app, since a program may give any words as its id; bare,
-// with what quoting escapes escaped, as ActsSaid.js's actShown, so a line break can't forge one.
+// shaped as an app's, and otherwise as app, since a program may give any words as its id; its
+// id quoted whole, as ActsSaid.js's actShown quotes a key, and only the launcher's app bare.
 function appShown(app, whole) {
     const text = String(app ?? "");
-    return whole ? quoted(text).slice(1, -1)
-        : KeysSaid.appWord.test(text) && !KeysSaid.appsUnnamed.includes(text) ? text : "app";
+    const named = KeysSaid.appWord.test(text) && !KeysSaid.appsUnnamed.includes(text);
+    return whole || named ? quoted(text) : "app";
 }
 
 // A key's parts up to the first that isn't a kind's word, among its first `kinds`, or an act's,

@@ -1,7 +1,7 @@
 //! The command a sprout runs: how it is made, the model it may end
-//! with, the word that leaves its session no screen of pi's, what
-//! its first words must read as, and how a command is told to be a
-//! sprout's own, word for word.
+//! with, the words it may set just before pi, what its first words
+//! must read as, and how a command is told to be a sprout's own,
+//! word for word.
 
 use super::{FIRST_TEXT, LINGER, SEED_VARIABLE, guards};
 use crate::wire::{Model, Sprout};
@@ -74,32 +74,61 @@ pub(super) fn as_asked(command: &mut Vec<String>, asked: &Sprout) {
     }
 }
 
-/// `words` less the word that leaves a session no screen of pi's,
-/// where they end with it and then pi, as [`as_asked`] has a sprout's
-/// command say it. None where they end otherwise: the word anywhere
-/// else, or with another value, is no sprout's.
-fn less_its_screen(words: &[String]) -> Option<Vec<String>> {
-    match words {
-        [rest @ .., screen, pi] if screen == NO_SCREEN && pi == "pi" => {
-            Some(rest.iter().chain([pi]).cloned().collect())
-        }
-        _ => None,
+/// What a sprout's command may set last before pi: the harness's
+/// variable and a sprout's one word for it, by which the session
+/// started says in its presence that a sprout chose its realm.
+/// A node says it of a sprout asked at its own socket by a session
+/// whose presence says a starter chose its realm ([`says_chosen`]).
+const CHOSEN: &str = "PI_REALM_CHOSEN_BY=sprout";
+
+/// Has `command`, a sprout's own as [`is_a_sprouts`] reads one and
+/// as the node asked for it makes it, say that a sprout chose its
+/// session's realm ([`CHOSEN`]): the word set last before pi, after
+/// the one that leaves it no screen and before any model. A command
+/// that is no sprout's own is left as it is.
+pub fn says_chosen(command: &mut Vec<String>) {
+    if is_a_sprouts(command) {
+        let words = less_its_model(command).map_or(command.len(), <[String]>::len);
+        // Pi is the last of its words, any model aside.
+        command.insert(words.saturating_sub(1), CHOSEN.to_owned());
     }
+}
+
+/// `words` less what a sprout's command may set just before pi, where
+/// they end with it and then pi: the word that leaves a session no
+/// screen of pi's, as [`as_asked`] has a sprout's command say it, then
+/// the one that says a sprout chose its realm ([`CHOSEN`]), either or
+/// both, each once and in that order. None where they end otherwise:
+/// either word anywhere else, or with another value, is no sprout's.
+fn less_what_it_sets(words: &[String]) -> Option<Vec<String>> {
+    let [set @ .., pi] = words else {
+        return None;
+    };
+    let mut rest = set;
+    for word in [CHOSEN, NO_SCREEN] {
+        rest = match rest {
+            [fewer @ .., last] if last == word => fewer,
+            _ => rest,
+        };
+    }
+    (pi == "pi" && rest.len() < set.len()).then(|| rest.iter().chain([pi]).cloned().collect())
 }
 
 /// Whether `asked` is a sprout's own command, as [`command`] makes it,
 /// word for word behind either guard one is known behind
 /// ([`guards::known`]): the guard, then pi told first words that read
 /// as a prompt, and its seed where there is one; just before pi, at
-/// most the one word that leaves its session no screen of pi's
-/// ([`less_its_screen`]), which pi reads to draw nothing and for
-/// nothing else; and after pi, at most the model a sprout names
+/// most the one word that leaves its session no screen of pi's and
+/// the one that says a sprout chose its realm
+/// ([`less_what_it_sets`]), which pi reads to draw nothing and to
+/// say that of its realm, and for nothing else; and after pi, at
+/// most the model a sprout names
 /// ([`Model`]), which chooses nothing pi loads, reads or opens.
 #[must_use]
 pub fn is_a_sprouts(asked: &[String]) -> bool {
     let asked = less_its_model(asked).unwrap_or(asked);
-    let screenless = less_its_screen(asked);
-    let asked = screenless.as_deref().unwrap_or(asked);
+    let unset = less_what_it_sets(asked);
+    let asked = unset.as_deref().unwrap_or(asked);
     let (first, seed) = match asked {
         [.., first, last] if last == "pi" && !first.starts_with(SEED_VARIABLE) => (first, None),
         [.., first, seed, last] if last == "pi" => (first, Some(seed)),

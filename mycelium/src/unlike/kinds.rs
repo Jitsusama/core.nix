@@ -5,10 +5,11 @@
 //! refusal that goes takes its line out with it, so the list is
 //! whole: whoever reads it can say which differences he keeps.
 //!
-//! Most are refused by this crate and counted as they are. The last
-//! few are refused by a session's own harness, where no node stands,
-//! so the harness says each to its node by name ([`Kind::said`]) and
-//! the node counts it as any other.
+//! Most are refused by this crate and counted as they are. Two are
+//! refused the node itself, by its machine's own unit, and counted as
+//! the node hears them. The last few are refused by a session's own
+//! harness, where no node stands, so the harness says each to its
+//! node by name ([`Kind::said`]) and the node counts it as any other.
 
 /// A thing a session on a worker machine is refused that a session on
 /// a machine made for the person is given. Each says what is refused,
@@ -16,33 +17,26 @@
 /// guard, so whoever reads this list can say which he keeps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Kind {
-    /// A message that is a hold or a pivot, or any intent but news, a
-    /// question or a finding. A session on a machine made for the
-    /// person says any: its hold parks every session it names. It
-    /// guards against a session on a shared machine stopping or
-    /// turning the work of others.
+    /// A message that is a pivot, or any intent but news, a question,
+    /// a finding or a hold. A session on a machine made for the person
+    /// says any: its pivot turns every session it names. It guards
+    /// against a session on a shared machine turning the work of
+    /// others.
     SayIntent,
-    /// A message that ends a hold. A session on a machine made for the
-    /// person ends its own hold, and another's on the person's word.
-    /// It guards the same as [`Self::SayIntent`].
-    EndHold,
-    /// A message to the whole machine's group. A session on a machine
-    /// made for the person says there, as before a restart. A worker's
-    /// session hears that group and may only answer by address.
+    /// A message to the whole machine's group that is no hold nor the
+    /// end of one. A session on a machine made for the person says
+    /// any there. A worker's session hears that group and answers
+    /// what else is said there only by address.
     SayToMachine,
-    /// A message to a whole kind of group named alone, as every
-    /// quest's at once. A session on a machine made for the person
-    /// says to it. It guards against one session reaching wider than
-    /// its machine.
-    SayToKind,
     /// A message to the receptors' network, where what is said is
     /// weighed as a fact sensed outside. A session on a machine made
     /// for the person says there too; only a receptor should.
     SayToReceptors,
-    /// A message that answers what the whole machine heard, or is of a
-    /// shape this node's build doesn't know, either of which every
-    /// session of the machine would hear as steering it. A session on
-    /// a machine made for the person answers there.
+    /// A message that answers what the whole machine heard and was no
+    /// hold, ends there a hold it doesn't name, or is of a shape this
+    /// node's build doesn't know, each of which every session of the
+    /// machine would hear as steering it. A session on a machine made
+    /// for the person answers there.
     Steer,
     /// A message that names a program as what says it, for a process
     /// that is no session (`mycelium send --program`). A program a
@@ -72,8 +66,9 @@ pub enum Kind {
     /// its hold.
     RunFence,
     /// A session started on a machine beside this one from such a
-    /// hold, as [`Self::RunFence`] says: its lane would be strict, and
-    /// a strict start that names no folder begins nowhere. A session
+    /// hold, as [`Self::RunFence`] says, or by a sprout that asks for
+    /// the strict fence itself: its lane would be strict, and a
+    /// strict start that names no folder begins nowhere. A session
     /// on a machine made for the person is asked no such word.
     SproutFence,
     /// A session started in a folder that isn't within its asker's
@@ -167,6 +162,18 @@ pub enum Kind {
     /// call, or that the machine has nothing handed it to lend. A
     /// machine made for the person is beside nothing.
     LendBeside,
+    /// A harness the node asked its machine's own unit to take, which
+    /// the unit refused: the machine's sessions go on starting under
+    /// the harness it had, whatever was merged since. A machine made
+    /// for the person has no such unit, and its harness is laid by
+    /// its own update. The unit is root's and takes only a build it
+    /// finds to be the one that was signed, so a session's account
+    /// moves no profile of root's.
+    TakeHarness,
+    /// A pi the node asked the same unit to take, which the unit
+    /// refused: the machine's sessions go on starting the pi it had.
+    /// It guards the same as [`Self::TakeHarness`].
+    TakePi,
     /// A session its harness would start on a cloud machine at the
     /// strict fence, or with any command but pi named bare with plain
     /// words: nothing is started. A session on a machine made for the
@@ -198,9 +205,7 @@ impl Kind {
     /// Every kind, in the order the list above gives them.
     pub const ALL: [Self; 38] = [
         Self::SayIntent,
-        Self::EndHold,
         Self::SayToMachine,
-        Self::SayToKind,
         Self::SayToReceptors,
         Self::Steer,
         Self::SayProgram,
@@ -231,6 +236,8 @@ impl Kind {
         Self::LendDay,
         Self::LendSpendWatch,
         Self::LendBeside,
+        Self::TakeHarness,
+        Self::TakePi,
         Self::HarnessSpawn,
         Self::HarnessGit,
         Self::HarnessCarryGit,
@@ -247,15 +254,13 @@ impl Kind {
     }
 
     /// The name the kind is counted by: where it is refused, the
-    /// worker socket, a link's end, the lend or a session's harness,
-    /// then what, in lower case letters, digits and `:._-` alone and
+    /// worker socket, a link's end, the lend, a take or a session's
+    /// harness, then what, in lower case letters, digits and `:._-` alone and
     /// 64 bytes at the most, since a need is keyed by it.
     pub const fn name(self) -> &'static str {
         match self {
             Self::SayIntent => "socket:say-intent",
-            Self::EndHold => "socket:end-hold",
             Self::SayToMachine => "socket:say-to-machine",
-            Self::SayToKind => "socket:say-to-kind",
             Self::SayToReceptors => "socket:say-to-receptors",
             Self::Steer => "socket:steer",
             Self::SayProgram => "socket:say-program",
@@ -286,6 +291,8 @@ impl Kind {
             Self::LendDay => "lend:day",
             Self::LendSpendWatch => "lend:spend-watch",
             Self::LendBeside => "lend:beside",
+            Self::TakeHarness => "take:harness",
+            Self::TakePi => "take:pi",
             Self::HarnessSpawn => "harness:spawn",
             Self::HarnessGit => "harness:git",
             Self::HarnessCarryGit => "harness:carry-git",
@@ -297,10 +304,8 @@ impl Kind {
     /// need is put about these, so a session of that area takes it.
     pub const fn about(self) -> &'static [&'static str] {
         match self {
-            Self::SayIntent => &["message", "intent", "hold", "pivot"],
-            Self::EndHold => &["message", "hold", "end"],
+            Self::SayIntent => &["message", "intent", "pivot"],
             Self::SayToMachine => &["message", "machine", "group"],
-            Self::SayToKind => &["message", "group", "kind"],
             Self::SayToReceptors => &["message", "receptors", "group"],
             Self::Steer => &["message", "steer", "machine", "answer"],
             Self::SayProgram => &["message", "program", "send", "node"],
@@ -331,6 +336,8 @@ impl Kind {
             Self::LendDay => &["lend", "day", "cap", "spend"],
             Self::LendSpendWatch => &["lend", "spend", "watch", "budget"],
             Self::LendBeside => &["lend", "worker", "beside", "handed"],
+            Self::TakeHarness => &["take", "harness", "unit", "profile", "build"],
+            Self::TakePi => &["take", "pi", "unit", "profile", "build"],
             Self::HarnessSpawn => &["harness", "spawn", "session", "fence"],
             Self::HarnessGit => &["harness", "git", "sandbox", "settings"],
             Self::HarnessCarryGit => &["harness", "carry", "git", "tree"],

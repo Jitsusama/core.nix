@@ -38,6 +38,7 @@ import {
 	waitingOff,
 	withVerdicts,
 } from "../../../lib/mesh/waiting.ts";
+import { everyItemKnown } from "../../../lib/mesh/waiting-known.ts";
 
 let folder: string;
 const QUEST = "QEST-20261025-QCXZEB";
@@ -517,7 +518,7 @@ describe("a sweep of what waits", () => {
 
 		expect(
 			sweptItems(QUEST, [putOff], ready, judge({ carried: false })),
-		).toEqual({ items: [putOff], changed: false });
+		).toEqual({ items: [putOff], changed: false, aside: [] });
 	});
 
 	it("makes it ready again once a session runs on its quest", () => {
@@ -557,5 +558,43 @@ describe("a sweep of what waits", () => {
 
 	it("reads no file at all where there is no folder", async () => {
 		expect(await everyWaitingOff(join(folder, "none"))).toEqual([]);
+	});
+});
+
+describe("every item a folder keeps, or nothing known", () => {
+	it("is every quest's, past a writer's own file and what is no quest's file", () => {
+		addWaiting(folder, item(), at);
+		addWaiting(
+			folder,
+			item({ id: "router-look", quest: "QEST-20261021-5GV2AH" }),
+			at,
+		);
+		writeFileSync(join(folder, ".QCXZEB.1.2.tmp"), "{ half written");
+		writeFileSync(join(folder, "notes.txt"), "not a quest's file");
+
+		const every = everyItemKnown(folder);
+
+		expect(every?.map((one) => one.id).sort()).toEqual([
+			"eero-login",
+			"router-look",
+		]);
+	});
+
+	it("is none where there is no folder: nothing waits there", () => {
+		expect(everyItemKnown(join(folder, "none"))).toEqual([]);
+	});
+
+	it("is nothing known where one file can't be parsed, whatever the rest hold", () => {
+		addWaiting(folder, item(), at);
+		writeFileSync(waitingFile(folder, "QEST-20261021-5GV2AH"), "{ torn");
+
+		expect(everyItemKnown(folder)).toBeUndefined();
+	});
+
+	it("is nothing known where the folder is no folder", () => {
+		const file = join(folder, "a-file");
+		writeFileSync(file, "");
+
+		expect(everyItemKnown(file)).toBeUndefined();
 	});
 });

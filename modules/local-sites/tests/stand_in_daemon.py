@@ -2,15 +2,17 @@
 
 A page's test runs the real sites' server beside this, in place of the daemon
 its feed reads, so the page is read as it will be on the machine without the
-daemon or its machine. It answers hello, list, watch and health on a unix
+daemon or its machine. It answers hello, list, get, watch and health on a unix
 socket from records it is handed by kind, and the test moves it as a real
 daemon moves: `tell` sends a change to every watch of a kind, `leave` closes
 every connection and the socket, as a daemon stopping does, and `start` opens
 it again. `withhold` keeps a kind's first answer back until `answer`, as a
 node slow to read one kind is, and `cut` closes one kind's watches alone, as a
 node dropping them does. `asked` holds what each kind's latest watch asked, so
-a test reads what a feed asks its daemon for. It takes a steer, as the node
-does, and an answer, as the launcher's daemon does, and keeps each in `steers`.
+a test reads what a feed asks its daemon for, and `reads` each list and get it
+was asked, in order. It takes a steer, as the node
+does, and a talk and an answer, as the launcher's daemon does, and keeps each in
+`steers`.
 docs/daemons.md says what each answer holds.
 """
 
@@ -47,6 +49,8 @@ class StandIn:
         self.withheld: dict[str, list[tuple[socket.socket, object]]] = {}
         # What the latest watch of each kind asked, whole, whether it was answered or not.
         self.asked: dict[str, dict[str, object]] = {}
+        # Every list and get it was asked, whole but for its id, the earliest first.
+        self.reads: list[dict[str, object]] = []
         self.connections: list[socket.socket] = []
         self.server: socket.socket | None = None
         # Every steer or answer it was asked, whole but for its id, and why it refuses the
@@ -148,9 +152,7 @@ class StandIn:
 
     def _answer(self, conn: socket.socket, ask: dict[str, object]) -> None:
         ask_id, verb, kind = ask.get("id"), ask.get("ask"), str(ask.get("kind"))
-        if verb == "watch":
-            with self.lock:
-                self.asked[kind] = ask
+        self._keep(ask)
         if verb == "hello":
             kinds: dict[str, dict[str, list[str]]] = {
                 k: {"live": [], "deep": []} for k in self.records
@@ -159,7 +161,7 @@ class StandIn:
             self._send(conn, {"id": ask_id, **hello})
         elif verb == "health":
             self._send(conn, {"id": ask_id, "state": "answering"})
-        elif verb in {"steer", "answer"}:
+        elif verb in {"steer", "talk", "answer"}:
             with self.lock:
                 self.steers.append({key: said for key, said in ask.items() if key != "id"})
                 refuses = self.refuses
@@ -167,6 +169,8 @@ class StandIn:
                 self._send(conn, {"id": ask_id, "steered": {"machine": "kestrel"}})
             else:
                 self._send(conn, {"id": ask_id, "error": {"code": "refused", "message": refuses}})
+        elif verb == "get":
+            self._send(conn, {"id": ask_id, "records": self._named(ask.get("keys"))})
         elif verb in {"list", "watch"} and kind in self.records:
             with self.lock:
                 records = list(self.records[kind].values())
@@ -179,6 +183,20 @@ class StandIn:
         else:
             refused = {"code": "unknown-kind", "message": f"no {kind} here"}
             self._send(conn, {"id": ask_id, "error": refused})
+
+    def _keep(self, ask: dict[str, object]) -> None:
+        """Keep what a watch asked, by its kind, and each list and get, for a test to read."""
+        with self.lock:
+            if ask.get("ask") == "watch":
+                self.asked[str(ask.get("kind"))] = ask
+            elif ask.get("ask") in {"list", "get"}:
+                self.reads.append({key: said for key, said in ask.items() if key != "id"})
+
+    def _named(self, keys: object) -> list[Record]:
+        """Give the records `keys` name, of whatever kind, leaving out a key that names none."""
+        with self.lock:
+            held = {key: r for records in self.records.values() for key, r in records.items()}
+        return [held[key] for key in keys if key in held] if isinstance(keys, list) else []
 
     def _send(self, conn: socket.socket, answer: Mapping[str, object]) -> None:
         try:

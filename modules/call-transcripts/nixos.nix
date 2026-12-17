@@ -39,7 +39,12 @@
 # And a room is begun, root's or the account's own, only with the
 # least memory free the machine names here, one figure given to both
 # programs (summarizerLeastFree says what it was measured on and what
-# it costs; modules/dictation's ask.rs holds the makings to it).
+# it costs; modules/dictation's ask.rs holds the makings to it), and
+# only where the memory free and the share of the idle cache the
+# machine names come to the model (summarizerIdleCounted, given both
+# the same way), and only where the memory free and the file cache
+# the whole machine ranks inactive cover what the load may draw
+# (summarizerLoadCovered, given both the same way too).
 {
   config,
   lib,
@@ -111,6 +116,66 @@ in
     '';
   };
 
+  options.jitsusama.call-transcripts.summarizerIdleCounted = lib.mkOption {
+    type = lib.types.ints.between 0 100;
+    default = 80;
+    description = ''
+      How much of the idle cache above the floors a making of the
+      summarizer's room is counted on to free, in hundredths: a room is
+      begun, by root or by the account's own asks, only where the
+      memory free and that share of the idle cache come to the model,
+      and is otherwise turned back having asked for nothing, to be
+      looked at again in five minutes. On the XPS 14 on 17 December
+      2026 a making by hand begun with 1395 MiB free and 5761 MiB idle,
+      where the model takes 6234, spent its asks 74 MiB short, loaded
+      nothing, wrote 316 MiB to the swap and stalled Joel's programs
+      11,584 millionths of a second; at four fifths it asks for
+      nothing. The share is fitted to that one making: in the other
+      four whose lines are kept the memory free rose by 98, 92, 80 and
+      75 hundredths of the idle cache counted, so it's a margin and no
+      measure, and wrong if makings it turns back would have loaded and
+      cost him little, which a making by hand told 100 shows, since
+      one turned back never runs. 100 counts on all of it, as before
+      this. home.nix gives the account's service the figure from here.
+    '';
+  };
+
+  options.jitsusama.call-transcripts.summarizerLoadCovered = lib.mkOption {
+    type = lib.types.ints.unsigned;
+    default = 8282;
+    description = ''
+      What the memory free and the file cache the whole machine ranks
+      inactive must come to together, in MiB, for the summarizer's
+      room to be begun, by root or by the account's own asks: with
+      less, the making is turned back having asked for nothing, and
+      the summary waits until a look, every five minutes, finds as
+      much. The two are MemFree of /proc/meminfo and the line
+      inactive_file of the memory.stat at the root of the tree of
+      groups. The figure is the most a load of summarizerModel's
+      default may draw: its 6234 MiB in memory no group is charged
+      for, and the 2048 its group may hold of its own file under its
+      bar (barred.nix); a machine that names another model names its
+      own. On the XPS 14 on 17 December 2026 a making by hand begun
+      with 2361 MiB free and 3960 inactive, which the least free and
+      the share both let begin, had its room made whole and its load
+      then took the kernel's Normal zone to 67 MiB, three over its
+      least, and stalled Joel's programs 66,234 millionths of a
+      second; one begun with 1991 free and 8896 inactive stalled them
+      1101. It's a guard until the load lets its own file's pages go
+      as it reads, and goes when that is live and one making under it
+      has been read. It's read on that one making and known wrong on
+      two others: it turns back one that loaded and stalled him 1473
+      (1340 free and 5606 inactive), and it lets begin one whose
+      room came up 74 MiB short and stalled him 11,584 (1395 free
+      and 8605 inactive). What it costs is later
+      summaries: of 163 looks five minutes apart that day the least
+      free alone let 49 begin, and with this 36. A summary owed six
+      hours with this the one refusing is the sign to set 0, which
+      holds no making back. home.nix gives the account's service the
+      figure from here.
+    '';
+  };
+
   config = lib.mkIf (cfg.summarizerDevice != null) {
     systemd.sockets.summarizer-room = {
       description = "Asks the machine to make the call summarizer's room";
@@ -135,9 +200,15 @@ in
       description = "Makes the call summarizer's room out of the machine's idle cache";
       serviceConfig = {
         ExecStart = "${dictation}/bin/call-transcripts room ${cfg.summarizerModel} /run/${state}/asked";
-        # The least memory free a making begins with, as the account's
-        # service is told it (home.nix).
-        Environment = "SUMMARIZER_LEAST_FREE=${toString cfg.summarizerLeastFree}";
+        # The least memory free a making begins with, the share of
+        # the idle cache it's counted on to free and what its load
+        # must be covered by, as the account's service is told them
+        # (home.nix).
+        Environment = [
+          "SUMMARIZER_LEAST_FREE=${toString cfg.summarizerLeastFree}"
+          "SUMMARIZER_IDLE_COUNTED=${toString cfg.summarizerIdleCounted}"
+          "SUMMARIZER_LOAD_COVERED=${toString cfg.summarizerLoadCovered}"
+        ];
         # What it says to whoever connected is the whole of what they get,
         # and what they say is never read.
         StandardInput = "socket";

@@ -16,6 +16,21 @@ use super::*;
 #[path = "main_page_tests.rs"]
 mod page;
 
+/// Cases of who may say he read a landing, in a file of their own for
+/// the same reason.
+#[path = "main_read_tests.rs"]
+mod read;
+
+/// Cases of an answer the node refuses to hand its session, in a file
+/// of their own for the same reason.
+#[path = "main_unreached_tests.rs"]
+mod unreached;
+
+/// Cases of who may clear an answer of his that reached nobody, in a
+/// file of their own for the same reason.
+#[path = "main_ungiven_tests.rs"]
+mod ungiven;
+
 /// An answer and an act pressed on the launcher each say the node that
 /// surface, the answer through wants.rs and the act through acts.rs, and
 /// each says back the surface the node laid.
@@ -144,6 +159,11 @@ struct Stood {
     asks: Arc<asks::Asks>,
     /// What the answers tell the daemon's loop.
     heard: mpsc::Receiver<Heard>,
+    /// The landings it holds as served, none until a case holds some.
+    landings: Landings,
+    /// The asks kept, whose answers that reached nobody its socket
+    /// clears: none until a case lays one.
+    kept_wants: wants::kept::Kept,
 }
 
 /// The daemon's socket stood up under `name`, with `shell` saying whose
@@ -163,17 +183,28 @@ fn stood_with(name: &str, (shell, sites): (Option<Proof>, Proof), wants: Wants) 
     let at_node = folder.join("node.sock");
     let node = UnixListener::bind(&at_node).expect("a node's socket");
     let (told, heard) = mpsc::channel();
+    let landings = Landings::default();
     let answers = own(
         told.clone(),
         Some(at_node.clone()),
         Routes::default(),
-        (Landings::default(), wants),
+        (landings.clone(), wants),
         folder.join("feedback"),
     );
     let kept = folder.join("kept.json");
-    let (shared, asks, answers) = answered_by(answers, (&kept, Some(&at_node)), &told);
+    // The realm's node is named as the daemon's own word of what the
+    // launcher shows dials it (in_view.rs), at a socket nothing listens
+    // on, so a case's node is asked only what the case asks.
+    let realm = folder.join("realm").join("node.sock");
+    let (shared, asks, answers) = answered_by(answers, (&kept, Some(&realm)), &told);
     let keeping = Keeping::read(&folder.join(starts::FILE), clock::now_ms());
     let starts = Arc::new(starts_stopped::Told::new(told.clone()));
+    let kept_wants = wants::kept::Kept::default();
+    let reads = Reads {
+        landings: landings.clone(),
+        ungiven: kept_wants.ungiven(),
+        shell: shell.unwrap_or(agents::asker::the_shell),
+    };
     let presses = match shell {
         Some(shell) => Presses {
             answers,
@@ -189,7 +220,7 @@ fn stood_with(name: &str, (shell, sites): (Option<Proof>, Proof), wants: Wants) 
         &shared,
         Some(at_node),
         keeping,
-        told,
+        (told, reads),
         (starts, Said::default()),
         presses,
         None,
@@ -203,6 +234,8 @@ fn stood_with(name: &str, (shell, sites): (Option<Proof>, Proof), wants: Wants) 
         socket,
         asks,
         heard,
+        landings,
+        kept_wants,
     }
 }
 
@@ -684,7 +717,8 @@ fn what_another_program_said_shared_on_the_socket_stands_until_it_ends() {
 /// His answer kept is handed the node by the answer's own road, held
 /// to the ask kept, and its words, for a session that asks it no more,
 /// as a talk: words are never an answer to what a session asks, and an
-/// answer never a talk.
+/// answer never a talk. A pick kept names the raising the ask kept
+/// says, which the daemon answers for and a press is never given.
 #[test]
 fn a_kept_answers_words_are_steered_as_a_talk_and_an_answer_never_is() {
     let give = |ask: Value| wants::kept::Give {
@@ -728,5 +762,19 @@ fn a_kept_answers_words_are_steered_as_a_talk_and_an_answer_never_is() {
             .as_ref()
             .is_err_and(|why| !why.contains("what is kept of it is no answer")),
         "an answer to no ask kept wasn't refused as an answer is: {steered:?}"
+    );
+    let mut counted = answer;
+    counted.record = json!({"address": "SKIFF", "answers": {"raised": 4,
+        "want": "question@2026-12-15T12:00:00.000Z", "choices": [{"value": "yes"}]}});
+    let raised = |steer: Option<Value>| steer.map(|ask| ask["steer"]["raised"].clone());
+    let pressed = wants::answer_of(&counted.ask, std::slice::from_ref(&counted.record), 7);
+    assert_eq!(
+        (
+            raised(kept_steer(&counted, 7).ok()),
+            raised(pressed.and_then(Result::ok))
+        ),
+        (Some(json!(4)), Some(Value::Null)),
+        "a pick kept wasn't handed naming the raising its ask says, or one pressed \
+         naming none was given it"
     );
 }

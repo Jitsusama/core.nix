@@ -18,9 +18,12 @@ import {
 	type ExtensionAPI,
 } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RESTARTING_ENTRY } from "../../../extensions/reload-workflow/follow.ts";
 import reloadWorkflow from "../../../extensions/reload-workflow/index.ts";
-import { PACKAGE_ROOT } from "../../../extensions/reload-workflow/lifecycle.ts";
+import {
+	PACKAGE_NAME,
+	PACKAGE_ROOT,
+} from "../../../extensions/reload-workflow/lifecycle.ts";
+import { RESTARTING_ENTRY } from "../../../extensions/reload-workflow/start-over.ts";
 import { reloadSlot } from "../../../lib/internal/reload/slot.ts";
 import { PARKED_EXIT } from "../../../lib/internal/session/park.ts";
 import { takeBackExit } from "../../../lib/internal/session/parked-exit.ts";
@@ -64,6 +67,20 @@ vi.mock(
 			askHeldIn: async () => laid.heldIn,
 		};
 	},
+);
+
+// A tree a session reloads onto is loaded in a pi of its own first,
+// which here would be a real pi on a folder that holds no harness.
+vi.mock(
+	"../../../lib/internal/reload/load-check.ts",
+	async (
+		importOriginal: () => Promise<
+			typeof import("../../../lib/internal/reload/load-check.ts")
+		>,
+	) => ({
+		...(await importOriginal()),
+		checkLoad: async () => ({ ok: true, failures: [], commands: 3 }),
+	}),
 );
 
 type Handler = (event: unknown, ctx: unknown) => unknown;
@@ -632,6 +649,109 @@ describe("a room's seat, from its start to its quit", () => {
 
 			expect(said).not.toContain("Nothing is reloaded");
 			expect(reloadSlot().request, "a reload waits").toBeDefined();
+		},
+	);
+});
+
+describe("a room's seat whose session reloads onto a tree of this harness", () => {
+	/** A tree's harness folder, holding what a launcher needs of one. */
+	function harnessTree(): string {
+		const tree = join(dir, "trees", "mine", "harness");
+		for (const file of NEEDED) {
+			mkdirSync(dirname(join(tree, file)), { recursive: true });
+			writeFileSync(join(tree, file), "");
+		}
+		writeFileSync(
+			join(tree, "package.json"),
+			JSON.stringify({ name: PACKAGE_NAME }),
+		);
+		return tree;
+	}
+
+	/** A seat that runs the harness its node laid, a run of its own under way. */
+	async function running(takesTree: boolean) {
+		const heard = await node(taking);
+		vi.stubEnv("MYCELIUM_WORKER_SOCKET", join(nodeDir, "worker.sock"));
+		vi.stubEnv("PI_ROOM_KEEPS_SESSIONS", "1");
+		vi.stubEnv("PI_ROOM_BEGINS_WHERE_HELD", "1");
+		if (takesTree) vi.stubEnv("PI_ROOM_TAKES_HARNESS_TREE", "1");
+		laid.runs = join(dir, "store", "now");
+		const room = seat();
+		await room.fire("session_start", { reason: "startup" });
+		await room.fire("agent_start");
+		return { heard, room };
+	}
+
+	it(
+		"is started again on the tree as its run ends, where its launcher takes one on a start",
+		LANDS,
+		async () => {
+			const tree = harnessTree();
+			const { heard, room } = await running(true);
+
+			const said = await room.reload(tree);
+
+			expect(said).toMatch(
+				/ is queued\. It loads in a pi of its own: 3 commands, no extension failed\. This session starts again on it, /u,
+			);
+			expect(reloadSlot().request, "no reload waits").toBeUndefined();
+			expect(heard.connections, "nothing is asked while it runs").toEqual([]);
+			await room.fire("agent_settled");
+			await until("the seat to quit", () => room.exits.length > 0);
+
+			const asked = heard.connections.at(-1)?.said.at(0) as {
+				AgainOwn: { command: string[] };
+			};
+			expect(asked.AgainOwn.command.slice(0, 3)).toEqual([
+				"pi",
+				"--session",
+				SESSION,
+			]);
+			// The tree as the tool resolved it, through any link on the way.
+			const named = asked.AgainOwn.command.at(-1) ?? "";
+			expect(asked.AgainOwn.command.at(-2)).toBe("--harness-tree");
+			expect(named).toContain(tree.slice(dir.length));
+			expect(room.exits, "the code that says it parked").toEqual([PARKED_EXIT]);
+			expect(room.entries.at(-1)).toEqual({
+				type: RESTARTING_ENTRY,
+				data: expect.objectContaining({
+					laid: named,
+					asked: { reason: "try it", tree: named },
+				}),
+			});
+		},
+	);
+
+	it(
+		"starts nothing where its person stopped the run that asked",
+		LANDS,
+		async () => {
+			const tree = harnessTree();
+			const { heard, room } = await running(true);
+			await room.reload(tree);
+
+			await room.fire("agent_settled", { aborted: true });
+			await quietFor(200);
+
+			expect(heard.connections).toEqual([]);
+			expect(room.exits).toEqual([]);
+		},
+	);
+
+	it(
+		"is refused as before, and nothing queued, where its launcher doesn't say it takes one",
+		LANDS,
+		async () => {
+			const tree = harnessTree();
+			const { heard, room } = await running(false);
+
+			await expect(room.reload(tree)).rejects.toThrow(
+				"so a reload cannot swap a tree in. Try the tree in a pi of its own",
+			);
+			await room.fire("agent_settled");
+			await quietFor(200);
+
+			expect(heard.connections).toEqual([]);
 		},
 	);
 });

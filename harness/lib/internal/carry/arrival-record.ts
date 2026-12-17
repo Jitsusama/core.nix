@@ -24,17 +24,33 @@ import { join, resolve, sep } from "node:path";
 import { readPlain } from "../../core/work/plain-file.ts";
 import { cutWhole } from "../../mesh/one-line.ts";
 import { errnoOf } from "../files/errno.ts";
+import { syncFolder } from "../files/move-file.ts";
 import { headerId } from "../quest/reopening/carried.ts";
+import { isRecord } from "../record.ts";
 import { writeWhole } from "../write-whole.ts";
 import type { ArrivalLine } from "./arrive.ts";
 import type { Listings } from "./listed-here.ts";
 import { KEPT_FIRST_AS } from "./older-logs.ts";
+import type { ParentCame } from "./parent-laid.ts";
 import type { ScratchLaid } from "./scratch-laid.ts";
 import { handoverMade, unlinked } from "./stage.ts";
 import type { TreesLeft } from "./trees-left.ts";
 
 /** The folder of a quest's scratch the arrival records go in. */
 export const ARRIVALS = "arrivals";
+
+/** An archive of a scratch, by its name beside the done file, bytes and sum. */
+interface ArchiveNamed {
+	readonly file: string;
+	readonly bytes: number;
+	readonly sha256: string;
+}
+
+/** One held against its scratch, when, and the files that stood newer there. */
+interface ArchiveHeld extends ArchiveNamed {
+	readonly at: string;
+	readonly newer: readonly string[];
+}
 
 /** One arrival, as its record keeps it. */
 export interface ArrivalRecord {
@@ -73,6 +89,26 @@ export interface ArrivalRecord {
 	readonly scratchTried?: string;
 	/** That a late reading's word is still to be said home, on a room. */
 	readonly scratchOwed?: true;
+	/**
+	 * The archive its scratch came in, once each file it holds was
+	 * found standing in the scratch (scratch-taken.ts), and that it was
+	 * then taken away, written before it was; or why it stays.
+	 */
+	readonly scratchArchive?: ArchiveHeld;
+	readonly scratchTaken?: ArchiveNamed & { readonly at: string };
+	readonly scratchKept?: { readonly at: string; readonly why: string };
+	/**
+	 * The whole log its session's file was rolled from, as its done
+	 * file named it, and where it is laid (parent-laid.ts); absent
+	 * where the file was the whole log. With it, when that log was
+	 * laid whole, by this arrival or a later look (parent-late.ts), or
+	 * when it was read and why it wasn't. Until `parentLaid` says a
+	 * time the machine it left holds the only whole log, which whoever
+	 * lets that machine go reads here.
+	 */
+	readonly parent?: ParentCame["parent"];
+	readonly parentLaid?: ParentCame["parentLaid"];
+	readonly parentTried?: ParentCame["parentTried"];
 	/**
 	 * The trees its done file says its carry left where they stood, on
 	 * the machine it came from (trees-left.ts); absent where it named
@@ -252,6 +288,27 @@ export function recordRead(scratch: string, session: string): unknown {
 	);
 }
 
+/** A scratch as a record says one was laid, as far as it reads as one. */
+export function scratchSaid(scratch: unknown): ScratchLaid | undefined {
+	if (!isRecord(scratch) || typeof scratch.laid !== "boolean") return undefined;
+	const { laid, files, bytes, stayed, more } = scratch;
+	if (typeof files !== "number" || typeof bytes !== "number") return undefined;
+	if (!Array.isArray(stayed)) return undefined;
+	const named = stayed.flatMap((one: unknown) =>
+		isRecord(one) && typeof one.path === "string" && typeof one.why === "string"
+			? [{ path: one.path, why: one.why, needed: one.needed !== false }]
+			: [],
+	);
+	return {
+		laid,
+		files,
+		bytes,
+		stayed: named,
+		stayedNeeded: named.filter((one) => one.needed).length,
+		...(typeof more === "number" ? { more } : {}),
+	};
+}
+
 /**
  * Writes down at once, as untold, the log an arrival kept first at
  * `kept`, with those `carriedOn` from the record before it, each
@@ -424,7 +481,9 @@ export function leaveArrival(
  *
  * A record whose lines would take it past {@link RECORD_LIMIT} is
  * written without the first of them, saying how many, so that what it
- * carries on is still read by the next arrival.
+ * carries on is still read by the next arrival. A `durable` one is
+ * flushed to the disk before it takes its name, and the folder it
+ * takes that name in after, so the name is on the disk too.
  *
  * What it doesn't do: keep a record from being written where such a
  * link led, where the folder was swapped for one between the first
@@ -435,6 +494,7 @@ export function recordArrival(
 	scratch: string,
 	session: string,
 	record: ArrivalRecord,
+	durable = false,
 ): void {
 	const folder = join(scratch, ARRIVALS);
 	mkdirSync(scratch, { recursive: true });
@@ -445,7 +505,8 @@ export function recordArrival(
 		if (errnoOf(error) !== "EEXIST") throw error;
 	}
 	folderStill(folder, "so this arrival isn't recorded through it");
-	writeWhole(arrivalRecordOf(scratch, session), fitting(record));
+	writeWhole(arrivalRecordOf(scratch, session), fitting(record), { durable });
+	if (durable) syncFolder(folder);
 	folderStill(
 		folder,
 		"by the time this arrival's record was written, so where that record lies isn't known",

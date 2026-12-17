@@ -61,16 +61,35 @@
 # tree being the package's in what git made and the id the one git
 # gives main's copy of the rules: a line of its own shape, which no
 # reader of a gate's pass takes for one. It ends 96, weighing
-# nothing, where the two both moved a path of the package that main's
-# scripts/both-moved-by-rules.txt doesn't give to the rules alone (a
-# README.md, a list under tests/package: the result names each one
-# passed so, `by-rules PATH`), where git makes no one tree of them or
-# one holding any other path of the package as
+# nothing, where the two both moved a path of the package that
+# neither of two lists of main's speaks for, where git makes no one
+# tree of them or one holding any other path of the package as
 # neither left it, where main holds the package as the head left it
 # (the head's own run speaks for that), and where main holds no such
-# rules. It doesn't weigh the tests a change on one side reaches
-# through a file the other moved. Like every run it empties ./out
-# first, so it is laid in a folder apart from the head's pass.
+# rules. The lists: scripts/both-moved-by-rules.txt gives a path to
+# the rules alone (a README.md, a list under tests/package: the
+# result names each one passed so, `by-rules PATH`), and
+# scripts/both-moved-by-tests.txt gives one to the tests that reach
+# it (a file among the tests: `by-tests PATH`). Over the paths the
+# second names, once the rules have passed, the run runs in the
+# package
+#
+#   pnpm exec vitest related --run --project unit --project process \
+#     --reporter=default --reporter=json \
+#     --outputFile.json=OUT/related.json PATH...
+#
+# every test that imports one of them, and each of them that is a
+# test, what they said in out/related.log. It ends as they did where
+# one failed, 90 where they judged less than they were given (no
+# word of which ran, no test found, a test that ran no case, every
+# such path taken away by both), and its line is left only where
+# they passed, holding then a line before its last, `tests N rc=0`,
+# N being the test files that passed: the line's reader asks it
+# wherever a path both moved is the tests', so a run that ran none
+# lets no such head by. It doesn't
+# weigh the tests a change on one side reaches through a file of the
+# source the other moved. Like every run it empties ./out first, so
+# it is laid in a folder apart from the head's pass.
 #
 # With MAIN_SHA naming a main, the whole gate runs at what git makes
 # of that main and the head, the join, so a head main has moved past
@@ -653,6 +672,10 @@ fi
 # run ends there. Told a main to join the head with, the head it
 # weighs is that join, and its line names the join's commit.
 weighed=$stands
+# How many paths the tests speak for, and how many test files that
+# failed, the result names, a line each.
+BY_TESTS_NAMED=200
+by_tests=()
 if [[ -n $MERGED ]]; then
   ruled_by=$(git rev-parse --verify --quiet "$laying:scripts/merged-rules.sh" 2>> ../out/clone.log) || {
     say "stopped: main's ${from} holds no scripts/merged-rules.sh among its gate's scripts, so it has no rules to run over a merged tree: $again"
@@ -686,28 +709,33 @@ if [[ -n $MERGED ]]; then
   # that `$2` doesn't hold, each counted.
   alike() { LC_ALL=C comm -z -12 "$1" "$2" > "$3" 2>> ../out/clone.log && counted "$3"; }
   apart() { LC_ALL=C comm -z -23 "$1" "$2" > "$3" 2>> ../out/clone.log && counted "$3"; }
-  # What main moved that main's own list gives to the rules alone,
-  # into `$1`: scripts/both-moved-by-rules.txt, each line a path
-  # under the package as git reads a glob pathspec. A line that could
-  # name a path outside it (one opening with `/`, `:`, `!` or `^`, or
-  # holding `..` as a part) leaves the whole list unread, as
+  # What main moved that a list of main's own names, into `$1`: the
+  # list `$2` among its scripts, each line a path under the package
+  # as git reads a glob pathspec, which gives what it names to `$3`,
+  # the rules or the tests, and nothing under the folder `$4` of the
+  # package where one is said. A line that could name a path outside
+  # the package (one opening with `/`, `:`, `!` or `^`, or holding
+  # `..` as a part) leaves the whole list unread, as
   # judged-by-main.txt is written. The list is main's copy, never the
-  # head's, and a main that keeps none gives the rules nothing.
+  # head's, and a main that keeps none gives nothing by it.
   by_list() {
-    local text line named=()
+    local text line named=() list=scripts/$2
     : > "$1" || return
-    text=$(git cat-file blob "$laying:scripts/both-moved-by-rules.txt" 2>> ../out/clone.log) || return 0
+    text=$(git cat-file blob "$laying:$list" 2>> ../out/clone.log) || return 0
     while IFS= read -r line; do
       line=${line#"${line%%[![:space:]]*}"}
       line=${line%"${line##*[![:space:]]}"}
       [[ -n $line && $line != \#* ]] || continue
       if [[ $line == [/:!^]* || /$line/ == */../* ]]; then
-        say "unlisted: main's scripts/both-moved-by-rules.txt holds the line ${line:0:160}, no path under the package since it opens with /, :, ! or ^ or holds .. as a part, so the list gives the rules nothing"
+        say "unlisted: main's $list holds the line ${line:0:160}, no path under the package since it opens with /, :, ! or ^ or holds .. as a part, so the list gives the $3 nothing"
         return 0
       fi
       named+=(":(top,glob)${PACKAGE:+$PACKAGE/}$line")
     done <<< "$text"
+    # A pathspec that only leaves out names every other path, so the
+    # folder is left out only of what a line names.
     [[ ${#named[@]} -gt 0 ]] || return 0
+    [[ -z ${4-} ]] || named+=(":(top,exclude)${PACKAGE:+$PACKAGE/}$4")
     bare diff --name-only -z --no-renames "$parted" "$main" -- "${named[@]}" > "$1.unsorted" 2>> ../out/clone.log &&
       LC_ALL=C sort -z "$1.unsorted" > "$1" 2>> ../out/clone.log
   }
@@ -719,10 +747,19 @@ if [[ -n $MERGED ]]; then
   # A path both moved that main's list names is the rules' to speak
   # for, where git joins the two: a README.md and a list under
   # tests/package are read by the package's rules alone, which run
-  # whole over the join. Any other path both moved ends the run.
-  { by_list "$T/listed" && alike "$T/both" "$T/listed" "$T/by-rules"; } || unread
+  # whole over the join.
+  { by_list "$T/listed" both-moved-by-rules.txt rules && alike "$T/both" "$T/listed" "$T/by-rules"; } || unread
   by_rules=("${paths[@]}")
-  apart "$T/both" "$T/by-rules" "$T/unspoken" || unread
+  # A path both moved that main's second list names is its tests' to
+  # speak for: a file among the tests, which the tests that load it
+  # judge, and the run runs each of those over the join once the
+  # rules have passed there. A path the rules' list names is the
+  # rules' all the same, and tests/package is given to no test: a
+  # rule both moved is a judge two changes wrote. Any other path
+  # both moved ends the run.
+  { by_list "$T/tested" both-moved-by-tests.txt tests tests/package && alike "$T/both" "$T/tested" "$T/named-tests" && apart "$T/named-tests" "$T/by-rules" "$T/by-tests"; } || unread
+  by_tests=("${paths[@]}")
+  { cat "$T/by-rules" "$T/by-tests" > "$T/spoken.unsorted" && LC_ALL=C sort -z "$T/spoken.unsorted" > "$T/spoken" && apart "$T/both" "$T/spoken" "$T/unspoken"; } 2>> ../out/clone.log || unread
   [[ $shared == 0 ]] || {
     say "stopped: origin's main $main and the head both moved $shared path(s) of the package since the head left main at $parted, such as ${such:0:160}, and the rules alone don't speak for a file two changes made: $again"
     ended 96
@@ -739,9 +776,10 @@ if [[ -n $MERGED ]]; then
     ended 96
   }
   made=${made%%$'\n'*}
-  # A path the rules speak for is as neither left it wherever git
-  # joined what the two wrote, so those are passed over here.
-  { differ "$main" "$made" "$T/of-main" && differ "$weighed" "$made" "$T/of-head" && alike "$T/of-main" "$T/of-head" "$T/of-neither" && apart "$T/of-neither" "$T/by-rules" "$T/neither"; } || unread
+  # A path the rules or its tests speak for is as neither left it
+  # wherever git joined what the two wrote, so those are passed over
+  # here.
+  { differ "$main" "$made" "$T/of-main" && differ "$weighed" "$made" "$T/of-head" && alike "$T/of-main" "$T/of-head" "$T/of-neither" && apart "$T/of-neither" "$T/spoken" "$T/neither"; } || unread
   [[ $shared == 0 ]] || {
     say "stopped: what git makes of origin's main $main and the head holds $shared path(s) of the package as neither left them, such as ${such:0:160}, as where one moved a file over the package's edge and the other wrote to it: $again"
     ended 96
@@ -771,6 +809,15 @@ if [[ -n $MERGED ]]; then
       say "by-rules ${path:0:300}"
     done
     [[ ${#by_rules[@]} -le 40 ]] || say "by-rules and $((${#by_rules[@]} - 40)) more"
+  fi
+  if [[ ${#by_tests[@]} -gt 0 ]]; then
+    say "merged: origin's main $main and the head both moved ${#by_tests[@]} path(s) that main's scripts/both-moved-by-tests.txt gives to the tests that reach them, each on a line below"
+    for path in "${by_tests[@]:0:BY_TESTS_NAMED}"; do
+      path=$(plain <<< "$path")
+      path=${path//[$'\n\t']/ }
+      say "by-tests ${path:0:300}"
+    done
+    [[ ${#by_tests[@]} -le $BY_TESTS_NAMED ]] || say "by-tests and $((${#by_tests[@]} - BY_TESTS_NAMED)) more"
   fi
 fi
 
@@ -944,6 +991,22 @@ fi
 # from a log the tree's own code writes to as well. A file under the
 # line's name is taken out before the rules run and after any end but
 # 0, so one the tree's code wrote doesn't outlast the run.
+#
+# Between the rules and the sum come the tests of the paths both
+# moved that main's list gives to them, where the rules passed: every
+# test that imports such a path, and the path itself where it is a
+# test, run by vitest over the same checkout, in the lanes the rules
+# run tests/package in and with no count of process files to run at
+# once, as they do. What decides is vitest's end. Its report of which
+# files ran is read too, since it ends 0 where it ran none: a run
+# that left no report, that found no test, in which a test it found
+# ran no case (a host's, which a merged run has no runtime for), or
+# that found no test in a path that is itself one (one of the
+# browser's lane), ends 90, having judged less than it was given.
+# A helper no test imports is not told from one a test does, where
+# both moved one of each: vitest says which files ran and not which
+# path led to each. The report is written beside the tree's own
+# code, as the rules' log is.
 if [[ -n $MERGED ]]; then
   line=../out/merged-${weighed:0:8}.log
   rm -f "$line"
@@ -952,6 +1015,123 @@ if [[ -n $MERGED ]]; then
   worst=$?
   ending=$(clock)
   say "part rules rc=$worst began $began ended $ending"
+  found="out/rules.log says what the rules found"
+  # The files vitest's report at `$1` says it ran, each ended by a
+  # NUL: how it ended (`passed`, `failed`, or `skipped` where no case
+  # of it ran), a space, and its path from the checkout's top, which
+  # vitest may name through a link or as the folder it links to.
+  ran_of() {
+    node -e '
+      const { readFileSync, realpathSync } = require("node:fs");
+      const [report, through] = process.argv.slice(1);
+      const tops = [through, realpathSync(through) + "/"];
+      const said = JSON.parse(readFileSync(report, "utf8"));
+      if (!Array.isArray(said.testResults)) process.exit(1);
+      for (const file of said.testResults) {
+        const cases = file.assertionResults;
+        if (typeof file.name !== "string" || !Array.isArray(cases)) process.exit(1);
+        const ended = (how) => cases.some((one) => one.status === how);
+        const broke = ended("failed") || file.status === "failed";
+        const how = broke ? "failed" : ended("passed") ? "passed" : "skipped";
+        const top = tops.find((one) => file.name.startsWith(one)) ?? "";
+        const name = file.name.slice(top.length);
+        process.stdout.write(how + " " + name + "\0");
+      }' "$1" "$here/work/"
+  }
+  # Whether `$1` is among the words after it.
+  among() {
+    local one=$1 other
+    shift
+    for other in "$@"; do [[ $other != "$one" ]] || return 0; done
+    return 1
+  }
+  # Says each path after `$1` on a line of the result that opens with
+  # it, the first BY_TESTS_NAMED of them and how many more there are.
+  each_said() {
+    local opens=$1 path
+    shift
+    for path in "${@:1:BY_TESTS_NAMED}"; do
+      path=$(plain <<< "$path")
+      path=${path//[$'\n\t']/ }
+      say "$opens ${path:0:300}"
+    done
+    [[ $# -le $BY_TESTS_NAMED ]] || say "$opens and $(($# - BY_TESTS_NAMED)) more"
+  }
+  # How many test files passed over the paths the tests speak for:
+  # empty where the run ran none, having none to speak for.
+  tested=
+  if [[ $worst == 0 && ${#by_tests[@]} -gt 0 ]] && grep -q "^merged-rules: passed: " ../out/rules.log; then
+    found="out/related.log says what the tests found"
+    reaching=()
+    for path in "${by_tests[@]}"; do
+      [[ ! -f $here/work/$path ]] || reaching+=("$here/work/$path")
+    done
+    rm -rf ../out/related.json ../out/related.log
+    if [[ ${#reaching[@]} == 0 ]]; then
+      say "related: what git made of the two holds none of the ${#by_tests[@]} path(s) main's scripts/both-moved-by-tests.txt gives to the tests that reach them, both having taken each away, so no test had a file to run over, the line can count none and none is left: $again"
+      worst=90
+    else
+      began=$(clock)
+      (cd "./$PACKAGE" && env -u PI_HOST_WORKERS pnpm exec vitest related --run \
+        --project unit --project process --reporter=default --reporter=json \
+        --outputFile.json="$here/out/related.json" "${reaching[@]}") > ../out/related.log 2>&1
+      worst=$?
+      ending=$(clock)
+      say "part related rc=$worst began $began ended $ending"
+      passed=()
+      failed=()
+      unrun=()
+      unsaid=
+      if [[ -f ../out/related.json && ! -L ../out/related.json ]] && ran_of ../out/related.json > "$T/ran" 2>> ../out/clone.log; then
+        while IFS= read -r -d '' one; do
+          case $one in
+            passed\ *) passed+=("${one#passed }") ;;
+            failed\ *) failed+=("${one#failed }") ;;
+            skipped\ *) unrun+=("${one#skipped }") ;;
+            *) ;;
+          esac
+        done < "$T/ran"
+      else
+        unsaid=1
+      fi
+      # A path that is itself a test, and that the report doesn't name.
+      # Both lanes take a test by the ending `.test.ts` alone, so one
+      # named as a test under another ending is in neither.
+      unreached=()
+      for path in "${by_tests[@]}"; do
+        [[ ${path##*/} == *.test.* && -f $here/work/$path ]] || continue
+        among "$path" "${passed[@]}" "${failed[@]}" "${unrun[@]}" || unreached+=("$path")
+      done
+      each_said related-failed "${failed[@]}"
+      if [[ $worst != 0 && ${#failed[@]} == 0 ]]; then
+        say "related: vitest ended $worst over what git made of the two and its report names no test file that failed, as where an error rose outside every case or it couldn't start: out/related.log says which, and the run is laid again where the machine failed it, else $again"
+      elif [[ $worst != 0 ]]; then
+        say "related: vitest ended $worst over what git made of the two, where ${#failed[@]} test file(s) that reach a path both moved failed, each on a line above opening 'related-failed ', and out/related.log says how: what the two changes make of those files together is broken, so $again"
+      elif [[ ${#failed[@]} -gt 0 ]]; then
+        # The report is the closer word of the two: an end of 0 beside
+        # a file it names as failed is no pass.
+        say "related: vitest ended 0 and its report names ${#failed[@]} test file(s) that reach a path both moved as failed, each on a line above opening 'related-failed ', so its end isn't taken for a pass and no line is left: out/related.log says how they failed, and $again"
+        worst=90
+      elif [[ -n $unsaid ]]; then
+        say "related: vitest ended 0 and left no report of which tests ran (out/related.json), so what ran isn't known and no line is left: out/related.log says what it said, and the run is laid again as it is"
+        worst=90
+      elif [[ ${#unrun[@]} -gt 0 || ${#unreached[@]} -gt 0 ]]; then
+        each_said related-unrun "${unrun[@]}"
+        [[ ${#unrun[@]} == 0 ]] ||
+          say "related: ${#unrun[@]} test file(s) that reach a path both moved ran no case over what git made of the two, each on a line above opening 'related-unrun ', as a host's runs none with no runtime to run on, so they judged nothing of it and no line is left: $again"
+        each_said by-tests-unreached "${unreached[@]}"
+        [[ ${#unreached[@]} == 0 ]] ||
+          say "related: ${#unreached[@]} path(s) both moved are tests that vitest ran in neither lane, each on a line above opening 'by-tests-unreached ', as one of the browser's lane is, so nothing judged them and no line is left: $again"
+        worst=90
+      elif [[ ${#passed[@]} == 0 ]]; then
+        say "related: vitest found no test that reaches any of the ${#by_tests[@]} path(s) both moved, so nothing judged a file two changes made and no line is left: $again"
+        worst=90
+      else
+        say "related: ${#passed[@]} test file(s) that reach the ${#by_tests[@]} path(s) both moved passed over what git made of the two"
+        tested=${#passed[@]}
+      fi
+    fi
+  fi
   after=$(gate_sum)
   awk '/^merged-rules: /{said[n++]=substr($0,1,300)} END{for(i=(n>40?n-40:0);i<n;i++)print said[i]}' ../out/rules.log > "$T/said"
   plain < "$T/said" >> "$R"
@@ -974,8 +1154,11 @@ if [[ -n $MERGED ]]; then
     # Moved over the line's name from one of its own (-T: into no folder),
     # so a link the tree's code laid there is replaced, not written through.
     new=$(mktemp ../out/merged.XXXXXX) || new=
-    if [[ -n $new ]] && printf 'head %s main %s merged %s\nrules %s\nrc=0\n' "$weighed" "$main" "$judging" "$ruled_by" > "$new" && mv -fT "$new" "$line" && [[ -f $line && ! -L $line ]]; then
-      say "merged-${weighed:0:8}.log: head $weighed main $main merged $judging rules $ruled_by"
+    # The tests' own line, which a run that ran none doesn't write.
+    counted=
+    [[ -z $tested ]] || counted="tests $tested rc=0"$'\n'
+    if [[ -n $new ]] && printf 'head %s main %s merged %s\nrules %s\n%src=0\n' "$weighed" "$main" "$judging" "$ruled_by" "$counted" > "$new" && mv -fT "$new" "$line" && [[ -f $line && ! -L $line ]]; then
+      say "merged-${weighed:0:8}.log: head $weighed main $main merged $judging rules $ruled_by${tested:+ tests $tested}"
     else
       [[ -z $new ]] || rm -f "$new"
       say "merged: the line couldn't be written in out/, so the run ends 1 though the rules passed"
@@ -987,7 +1170,7 @@ if [[ -n $MERGED ]]; then
     if [[ -e $line || -L $line ]]; then
       say "merged: a file under the line's name lies in out/ still, which the run didn't write and couldn't take out, though the run ends $worst"
     elif [[ $worst != 90 ]]; then
-      say "merged: no line left in out/, since the run ends $worst; out/rules.log says what the rules found"
+      say "merged: no line left in out/, since the run ends $worst; $found"
     fi
   fi
   ended "$worst"
@@ -1061,6 +1244,18 @@ if [[ -f $log ]]; then
   grep -E "^ (✓|❯|×|↓) \|process\| tests/host/(parity|soak)" "$log" | tail -n 20 | plain | cut -c1-160 >> "$R"
   grep -nE "^ FAIL|^ +× " "$log" | cut -c1-300 > ../out/test-host-failed.txt
   tail -n 300 "$log" > ../out/test-host-tail.log
+  # What each case asked twice failed with at its first asking, whole,
+  # as the run's reporter said it (tests/host/end-to-end/support/
+  # every-case-ran.mts): its block's first line, then every indented
+  # line under it. The tail keeps the run's last lines alone, and the
+  # line that names such a case keeps 160 characters of its failure.
+  awk '
+    /^pnpm test:host kept what [0-9]+ first asking\(s\) failed with, whole:$/ {
+      on = 1; print; next
+    }
+    on && /^  / { print; next }
+    { on = 0 }
+  ' "$log" > ../out/test-host-asked-twice.txt
 elif grep -q "^host-gate: .* touches nothing pi hosts run, so test:host isn't needed" ../out/gate.log; then
   say "part test-host not owed: the gate found no host runs what changed"
 elif [[ $check != 0 ]]; then

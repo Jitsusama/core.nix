@@ -43,14 +43,20 @@ function said(by: UnreadBy): { who: string; way: string } {
  * Block a command whose shape is outside the supported grammar,
  * with a reason that asks for a simpler form and names the guard
  * refusing it when `by` says which, asked only of a shape that is
- * refused. Returns undefined (allow) for a supported shape.
+ * refused. Returns undefined (allow) for a supported shape. `within`
+ * is what the command's substitutions hold, where the guard reads
+ * them: each is held to the same grammar, so a group or a loop inside
+ * a quoted word is refused as it is outside one.
  */
 export function blockIfUnsupported(
 	command: string,
 	by?: () => UnreadBy,
+	within: readonly string[] = [],
 ): GuardianBlock | undefined {
-	const line = tokenize(command);
-	if (line.supported) return undefined;
+	const line = [command, ...within]
+		.map((text) => tokenize(text))
+		.find((read) => !read.supported);
+	if (!line) return undefined;
 	const { who, way } = by ? said(by()) : { who: "", way: "" };
 	return {
 		block: true,

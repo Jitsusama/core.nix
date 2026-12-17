@@ -617,9 +617,13 @@ fn carries_home(session: Session, home: Option<&str>) -> Option<(String, String)
 
 /// Whether `id` is shaped as a quest's id, whole or bare, as the shell
 /// holds one to (modules/quickshell/QuestId.js's shaped): six capitals
-/// or digits, after `QEST-`, eight digits and a hyphen or after nothing.
+/// or digits, after `QEST-` or `HYPH-`, eight digits and a hyphen, or after
+/// nothing.
 fn quest_shaped(id: &str) -> bool {
-    let short = id.strip_prefix("QEST-").map_or(Some(id), |dated| {
+    let long = id
+        .strip_prefix("QEST-")
+        .or_else(|| id.strip_prefix("HYPH-"));
+    let short = long.map_or(Some(id), |dated| {
         let (date, short) = dated.split_at_checked(9)?;
         let dated = date.ends_with('-') && date.bytes().take(8).all(|one| one.is_ascii_digit());
         dated.then_some(short)
@@ -894,6 +898,35 @@ mod tests {
             home: given.home,
         };
         row(Session(record), place, &known, &words())
+    }
+
+    /// The rows of `sessions` where nothing is spent, listed, shared or
+    /// waited on, each has a window when `windowed`, and Joel put off what
+    /// those `put_off` picks want.
+    fn rows_of(
+        sessions: &[Session],
+        given: &Given,
+        windowed: bool,
+        put_off: &dyn Fn(Session) -> bool,
+    ) -> Vec<Shown> {
+        let none = |_: &str| None::<String>;
+        let unlisted = |_: &str| None::<(String, String)>;
+        let windowed = |_: Session| windowed;
+        let known = Known {
+            joel_can: &given.joel_can,
+            jobs: &given.jobs,
+            spent: &none,
+            family: &none,
+            listed: &unlisted,
+            windowed: &windowed,
+            sharing: false,
+            needs: &|_| 0,
+            shape: &|_| None,
+            put_off,
+            map: None,
+            home: None,
+        };
+        rows(sessions, &known, &words())
     }
 
     fn working() -> Value {
@@ -1774,24 +1807,7 @@ mod tests {
         ];
         let sessions: Vec<_> = records.iter().map(Session).collect();
         let given = given();
-        let none = |_: &str| None::<String>;
-        let unlisted = |_: &str| None::<(String, String)>;
-        let windowed = |_: Session| false;
-        let known = Known {
-            joel_can: &given.joel_can,
-            jobs: &given.jobs,
-            spent: &none,
-            family: &none,
-            listed: &unlisted,
-            windowed: &windowed,
-            sharing: false,
-            needs: &|_| 0,
-            shape: &|_| None,
-            put_off: &|_| false,
-            map: None,
-            home: None,
-        };
-        let shown = rows(&sessions, &known, &words());
+        let shown = rows_of(&sessions, &given, false, &|_| false);
         let keys: Vec<_> = shown.iter().map(Shown::key).collect();
         assert_eq!(keys, ["agent:O", "agent:X", "agents:fold:O"]);
         let Shown::Fold(fold) = &shown[2] else {
@@ -1835,24 +1851,7 @@ mod tests {
         ];
         let sessions: Vec<_> = records.iter().map(Session).collect();
         let given = given();
-        let none = |_: &str| None::<String>;
-        let unlisted = |_: &str| None::<(String, String)>;
-        let windowed = |_: Session| false;
-        let known = Known {
-            joel_can: &given.joel_can,
-            jobs: &given.jobs,
-            spent: &none,
-            family: &none,
-            listed: &unlisted,
-            windowed: &windowed,
-            sharing: false,
-            needs: &|_| 0,
-            shape: &|_| None,
-            put_off: &|_| false,
-            map: None,
-            home: None,
-        };
-        let shown = rows(&sessions, &known, &words());
+        let shown = rows_of(&sessions, &given, false, &|_| false);
         let keys: Vec<_> = shown.iter().map(Shown::key).collect();
         assert_eq!(
             keys,
@@ -1884,25 +1883,7 @@ mod tests {
                 "session": "s-1", "wants": {"kind": "approval", "said": "May I push?"}}}),
         ];
         let sessions: Vec<_> = records.iter().map(Session).collect();
-        let given = given();
-        let none = |_: &str| None::<String>;
-        let unlisted = |_: &str| None::<(String, String)>;
-        let windowed = |_: Session| false;
-        let known = Known {
-            joel_can: &given.joel_can,
-            jobs: &given.jobs,
-            spent: &none,
-            family: &none,
-            listed: &unlisted,
-            windowed: &windowed,
-            sharing: false,
-            needs: &|_| 0,
-            shape: &|_| None,
-            put_off: &|one| one.address() == "A",
-            map: None,
-            home: None,
-        };
-        let shown = rows(&sessions, &known, &words());
+        let shown = rows_of(&sessions, &given(), false, &|one| one.address() == "A");
         let keys: Vec<_> = shown.iter().map(Shown::key).collect();
         assert_eq!(
             keys,
@@ -1928,25 +1909,7 @@ mod tests {
                 "questInfo": {"title": "Say It Once"}, "standsAtTop": top}}),
         ];
         let sessions: Vec<_> = records.iter().map(Session).collect();
-        let given = given();
-        let none = |_: &str| None::<String>;
-        let unlisted = |_: &str| None::<(String, String)>;
-        let windowed = |_: Session| true;
-        let known = Known {
-            joel_can: &given.joel_can,
-            jobs: &given.jobs,
-            spent: &none,
-            family: &none,
-            listed: &unlisted,
-            windowed: &windowed,
-            sharing: false,
-            needs: &|_| 0,
-            shape: &|_| None,
-            put_off: &|_| false,
-            map: None,
-            home: None,
-        };
-        let shown = rows(&sessions, &known, &words());
+        let shown = rows_of(&sessions, &given(), true, &|_| false);
         let keys: Vec<_> = shown.iter().map(Shown::key).collect();
         assert_eq!(
             keys,

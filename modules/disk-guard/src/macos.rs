@@ -2,6 +2,8 @@
 //! function takes what Linux's does, so the daemon asks either the same
 //! way; the places Linux reads from mean nothing here.
 
+pub mod fetching;
+
 use crate::band::Space;
 use std::ffi::{CStr, OsStr, c_int};
 use std::mem::{MaybeUninit, size_of};
@@ -122,12 +124,13 @@ pub fn pressure(_proc_pressure: &Path) -> io::Result<crate::moments::Pressure> {
     })
 }
 
-/// Where power comes from, as `pmset` says.
+/// Where power comes from, as `pmset` says, waited for no longer
+/// than the desktop's commands are: each step asks, and a `pmset`
+/// that wedges would hold the step, and every pass of a nearly full
+/// disk with it, for as long as it stays.
 pub fn power(_supplies: &Path) -> io::Result<crate::moments::Power> {
-    let output = std::process::Command::new("/usr/bin/pmset")
-        .args(["-g", "batt"])
-        .output()?;
-    crate::pmset::power(&String::from_utf8_lossy(&output.stdout))
+    let said = crate::desktop::ran(&["/usr/bin/pmset", "-g", "batt"]).map_err(io::Error::other)?;
+    crate::pmset::power(&said)
         .ok_or_else(|| io::Error::other("pmset didn't say where power comes from"))
 }
 

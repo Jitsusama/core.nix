@@ -13,18 +13,40 @@ shopt -s inherit_errexit
 : "${from:?a-machine.sh reads this once it knows the machine left}"
 : "${to:?a-machine.sh reads this once it knows the landing machine}"
 : "${asks[0]:?a-machine.sh reads this once it knows whom it asks}"
-: "${all?}" "${named?}" "${with_waits?}" "${typed?}" "${state?}" "${tab?}"
+: "${all?}" "${named?}" "${typed?}" "${state?}" "${tab?}"
 # Whether the landing machine says a carry onto it lays again what a
 # session has standing to the person, as `unfit` last read it.
 : "${to_wants?}"
 
+# Whose word the sessions of the machine left are judged by, as
+# `asked_there` sets it: `there`, that machine's own node's, asked
+# anew at each read, or `here`, the list of the node asked alone.
+whole=""
+
 # A list of the node's, or, where it can't be read, nothing, and a
 # line saying so. One the node answers well with no list in it is not
 # read either: every reader here would take it as a list of none.
+#
+# The list of sessions is that of the node asked with the sessions
+# of the machine left said as that machine's own node says them
+# (`mycelium sessions --on`), where it is the one judged by: a node
+# is told another machine's sessions cut to what routing reads, and
+# only its own node says each whole. That machine is asked first,
+# and each of its records is laid in place of what the node asked
+# says of that machine, keeping beside it (`told`) what the node
+# asked says of that session's carry, which alone says why one was
+# refused. Where that machine no longer answers, nothing is read.
 listed() {
-	local list key=Sessions
+	local list key=Sessions there=""
 	if [[ "$1" == machines ]]; then
 		key=Machines
+	elif [[ "$whole" == there ]]; then
+		if ! there=$("${asks[@]}" sessions --on "$from" -o json </dev/null) ||
+			! jq -e '.Ok.SessionsOn | type == "array"' >/dev/null 2>&1 <<<"$there"; then
+			say "$from's own node no longer answers of its sessions," \
+				"so nothing more is asked" >&2
+			return
+		fi
 	fi
 	if ! list=$("${asks[@]}" "$1" -o json </dev/null) ||
 		! jq -e --arg key "$key" '.Ok[$key] | type == "array"' \
@@ -32,23 +54,99 @@ listed() {
 		say "the node's list of $1 can't be read, so nothing more is asked" >&2
 		return
 	fi
+	if [[ -n "$there" ]]; then
+		list=$(jq -cn --arg from "$from" '
+			input as $told | input.Ok.SessionsOn as $there
+			| ($told.Ok.Sessions | map(select(.machine? == $from))) as $cut
+			| $told | .Ok.Sessions = (.Ok.Sessions - $cut) + [$there[] | objects | . as $one
+				| .told = {carry: ([$cut[] | select(.id == $one.id)
+					| (try .presence.carry catch null)][0] // null)}]' \
+			<<<"$list"$'\n'"$there")
+	fi
 	printf '%s\n' "$list"
 }
 
+# Reads whose word the sessions of the machine left are judged by
+# (`whole`), asking that machine's own node of them once through the
+# node asked, whose list of machines is handed in, and ends the run
+# 78 where they can be judged by nobody's. The ask's end says which
+# (`mycelium sessions --on`), and none of its words is read for it.
+# Answered, that machine's own word is the one judged by, on any
+# node. Ended 69, a build on the way to that machine is from before
+# the ask and it was asked nothing: a node that is no worker's is
+# told each session whole and judges by its own list, saying that
+# it does, and a worker's, which is told some cut short, judges
+# nothing (`judged_elsewhere`). Ended 64, this machine's mycelium is
+# itself from before the ask and takes no such word: a 64 of this
+# one ask alone, whose words are set here, is read as that, and the
+# run goes as for 69, saying which build is from before the ask.
+# Ended otherwise, that machine refused or is out of reach, and its
+# sessions stay where they are: the run says the last line the ask
+# said (`last_of`).
+asked_there() {
+	local why taken ended=0 before="$from's node is from before it answers of its own sessions"
+	local here="this machine's mycelium is from before it asks a machine of its own sessions"
+	why=$("${asks[@]}" sessions --on "$from" -o json 2>&1 >/dev/null </dev/null) || ended=$?
+	case "$ended" in
+	0) whole=there ;;
+	64 | 69)
+		((ended == 69)) || before=$here
+		taken=$(judged_elsewhere "$before" <<<"$1")
+		if [[ -n "$taken" ]]; then
+			say "$taken"
+			exit 78
+		fi
+		whole=here
+		say "judges $from's sessions by the list of this node, which is told each whole:" \
+			"$before"
+		;;
+	*)
+		why=$(last_of "$why")
+		say "nothing is judged, and $from is left as it is:" \
+			"${why:-its own node said nothing of why it answers none of its sessions}"
+		exit 78
+		;;
+	esac
+}
+
+# Why nothing is judged by the node asked, where the machine left was
+# asked nothing of its own sessions, or nothing, read from the node's
+# list of machines, which is handed in: the line the run says and
+# ends on, which opens on the words handed it ($1), of the build
+# that is from before the ask. The node's own machine is the first
+# that list names, and its line says which machine made it
+# (`made_by`) where its node reads one for itself, so one that says a
+# maker is a worker's. A
+# worker's node is told some sessions of other machines cut short:
+# without `wanting` or when the person spoke, and one on a quest kept
+# from it without `wants` too. A session judged from that would read
+# as holding nothing for the person and be carried onto a machine
+# that lays none of it again. The machines named are no part of it:
+# the one left may be the node's own, and a machine's line may say no
+# maker for a while after its link came back. A maker said in a word
+# that is no machine's name is a maker all the same, and is not said
+# on. A worker whose node reads no maker for itself says none, and is
+# judged.
+judged_elsewhere() {
+	jq -r --arg before "$1" '
+		(.Ok.Machines[0] | if type == "object" then . else {} end) as $own
+		| if $own.made_by == null then empty else
+			($own.made_by | if type == "string" and test("^[A-Za-z0-9][A-Za-z0-9.-]{0,254}$")
+				then . else null end) as $maker
+			| "\($before) and \($own.name), a worker, is told them cut short, "
+				+ "so nothing is judged here; "
+				+ "run this on \($maker // "the machine that made it")"
+			end'
+}
+
 # Why the machine left is one whose sessions this program can't carry
-# and read back, or nothing. One whose system declares neither
+# and read back, or nothing, read from the node's list of machines,
+# which is handed in. One whose system declares neither
 # `arrives_fenced` nor the unit its sessions leave by (`leaves_by`)
 # runs a build older than the carry asked here: a worker machine says
 # the first, and a machine a person works at, whose own node carries a
 # session off it at that unit's asking, the second.
-# `unlisted` where the list of machines can't be read.
 unready() {
-	local list
-	list=$(listed machines)
-	if [[ -z "$list" ]]; then
-		echo unlisted
-		return
-	fi
 	jq -r --arg from "$from" '
 		[.Ok.Machines[] | select(.name == $from)] as $found
 		| ($found[0].declared.leaves_by
@@ -61,7 +159,7 @@ unready() {
 			elif ($found[0].declared.arrives_fenced // false) != true and ($leaves | not)
 			then "its system doesn'"'"'t declare `arrives_fenced`; "
 				+ "switch it to a system that does first"
-			else "" end' <<<"$list"
+			else "" end'
 }
 
 # Three lines of the landing machine, or `unlisted` alone where the
@@ -123,8 +221,7 @@ unfit() {
 }
 
 # Each session on the machine left, a line each: whether it is asked
-# (`ask`), passed over for what a minute may end, a turn or a command
-# out (`wait`), or passed over for the whole run (`pass`), its id,
+# (`ask`) or passed over (`pass`), its id,
 # address, quest, whether the person drives it, whether it is asked
 # after the others, the others of its quest on the machine (`-` or an
 # `ID=ADDRESS` each, a comma between), and why it is passed over;
@@ -132,8 +229,11 @@ unfit() {
 # those not driven first. The node carries every session of a quest
 # on a machine in one carry, so those are judged as one: none is
 # asked unless each is named and fit, one barred or not named bars
-# them all, one a minute may free has them all wait, and all are
-# asked after the others where one of them is.
+# them all, and all are asked after the others where one of them is.
+# One in a turn and one with a command out are asked as any other:
+# a session's harness lets the turn it is on end before it carries,
+# and refuses a carry that would lose a command of its own, so
+# neither is looked for here.
 # One the person spoke to is passed over for that never: it is asked
 # after the others, as one they spoke to inside a day (1), one whose
 # word of when can't be read (2) and, asked for every session, one
@@ -141,39 +241,46 @@ unfit() {
 # is its presence's own word, which only a newer build says. One
 # with something standing to the person is asked only where the
 # landing machine says a carry onto it lays that again (`to_wants`).
+# One that holds a to-do only the person can say is done is asked
+# onto no machine: it stays where the to-do was raised, so that
+# machine goes on telling the person of it.
 # What a presence says under `leases`
 # is what its harness leases, never a lease held, so it is no reason
 # here: a lease a session holds is in no list, and its carry is
-# refused by the session itself. What a session says of its own
-# command is said with no control character in it, since a session's
-# words must reach nobody's terminal as they came.
+# refused by the session itself.
 judged() {
 	local day brought
 	day=$(($(date -u +%s) - 86400))
 	brought=$(brought_there)
 	jq -r --arg from "$from" --argjson all "$all" --argjson only "$named" \
 		--argjson brought "$brought" \
-		--argjson waits "$with_waits" --argjson day "$day" --argjson typed "$typed" \
+		--argjson day "$day" --argjson typed "$typed" \
 		--arg to "$to" --argjson wants "$to_wants" '
-		# The commands a session has out that its harness does not say
-		# it lays again where the session arrives: only `true` says so,
-		# and what is no list is one command not laid again.
-		def kept: (try .presence.waits catch null)
-			| if . == null then []
-				elif type == "array"
-				then map(select((try .laidAgain catch null) != true))
-				else [.] end;
 		# What a session has standing to the person, as its harness lays
-		# it in its presence (`wanting`): a question, an approval or a
-		# block of theirs to answer. `unread` where that is no list or
-		# holds what is no object, since it may be one of those.
-		def stands: (try .presence.wanting catch null)
+		# it in its presence: in a list (`wanting`), or as the one thing
+		# it wants (`wants`), which its record says too: a question, an
+		# approval or a block of theirs to answer, and something where
+		# the one it wants is of another kind. `unread` where the list
+		# is none or holds what is no object, or the one it wants is no
+		# object, since it may be one of those.
+		def kinds: {question: "a question", approval: "an approval", blocked: "a block"};
+		def stands: ((try .presence.wanting catch null)
 			| if . == null then null
 				elif type != "array" or any(.[]; type != "object") then "unread"
-				else [.[] | select(.forPerson == true) | .kind
-					| {question: "a question", approval: "an approval",
-						blocked: "a block"}[tostring] // empty][0]
-				end;
+				else [.[] | select(.forPerson == true) | .kind | kinds[tostring] // empty][0]
+				end) as $listed
+			| ((try .presence.wants catch null) // .wants) as $one
+			| if $listed != null or $one == null then $listed
+				elif ($one | type) != "object" then "unread"
+				else kinds[$one.kind | tostring] // "something" end;
+		# Whether a session holds a to-do only the person can say is done, as
+		# its presence lists them (`toDos`, each with how it will be
+		# known done): `unread` where that is no list or holds what is
+		# no object, since one of those may be theirs to say.
+		def holds: (try .presence.toDos catch null)
+			| if . == null then false
+				elif type != "array" or any(.[]; type != "object") then "unread"
+				else any(.[]; .done == "person") end;
 		# Whether a session is still there to carry: any but one that
 		# ended, and one that ended only where it waits parked for its
 		# holder to start it again. One ended for good is left where it
@@ -198,8 +305,6 @@ judged() {
 				else 0 end;
 		# Whether the run was asked to move a session.
 		def named: $all != 0 or ((.address as $a | $only | index($a)) != null);
-		# Whether what bars a session is what a minute may end.
-		def passing: . == "it is in a turn" or startswith("it has a command out: ");
 		# Whether one of a quest stands apart from those the run moves:
 		# on a machine that is neither the one left nor, for one this
 		# program asked a carry of, the landing machine. A
@@ -217,17 +322,15 @@ judged() {
 			then "its quest has a session on a second machine"
 			elif .presence == null
 			then "its presence isn'"'"'t in the list, so what it is at can'"'"'t be read"
-			elif (.state == "busy") or (.presence.busy // false)
-			then "it is in a turn"
 			elif .window != null then "a terminal is joined to it"
+			elif holds == "unread"
+			then "the to-dos it holds for the person can'"'"'t be read"
+			elif holds then "it holds a to-do only the person can say is done"
 			elif $wants == 0 and stands == "unread"
 			then "what it has standing to the person can'"'"'t be read"
 			elif $wants == 0 and stands != null
 			then "it has \(stands) standing to the person, "
 				+ "which \($to) doesn'"'"'t say it lays again"
-			elif $waits == 0 and (kept | length) > 0
-			then "it has a command out: " + ((try kept[0].label catch null) // "" | tostring
-				| gsub("\\p{Cc}"; " ") | .[0:80])
 			else "" end;
 		.Ok.Sessions as $every
 		| $every[] | select(.machine == $from) | . as $one
@@ -236,20 +339,15 @@ judged() {
 		| alone($kin) as $own
 		| ([$with[] | {address: (.address | tostring), named: named, why: alone($kin)}]) as $theirs
 		| ([$theirs[] | select(.named | not)][0]) as $unnamed
-		| ([$theirs[] | select(.named and .why != "" and (.why | passing | not))][0]) as $barred
-		| ([$theirs[] | select(.named and .why != "")][0]) as $busy
+		| ([$theirs[] | select(.named and .why != "")][0]) as $barred
 		| (if (named | not) then ["pass", "not named"]
-			elif $own != "" and ($own | passing | not) then ["pass", $own]
+			elif $own != "" then ["pass", $own]
 			elif $unnamed != null
 			then ["pass", "its quest goes whole, and \($unnamed.address) of it on this "
 				+ "machine isn'"'"'t named: name it too"]
 			elif $barred != null
 			then ["pass", "its quest goes whole, and \($barred.address) of it is passed "
 				+ "over: \($barred.why)"]
-			elif $own != "" then ["wait", $own]
-			elif $busy != null
-			then ["wait", "its quest goes whole, and \($busy.address) of it isn'"'"'t at "
-				+ "rest: \($busy.why)"]
 			else ["ask", ""] end) as $judged
 		| [$judged[0], .id, .address, (.quest // "-"),
 			((.presence.driven // false) | tostring),
@@ -283,8 +381,8 @@ asked_lately() {
 }
 
 # How the session of an id reads by a list read now: «ask», «gone»
-# where it no longer stands on the machine, else how it is passed
-# over (`wait` or `pass`, as `judged` says), a tab and its why; nothing
+# where it no longer stands on the machine, else that it is passed
+# over (`pass`, as `judged` says), a tab and its why; nothing
 # where the list can't be read. After «ask», a tab and the others of
 # its quest on the machine as `judged` says them, and on a line of its
 # own what the session says of its carry in that same list.

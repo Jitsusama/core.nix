@@ -11,7 +11,9 @@
 -- has stood still a day (dropUnread() in store.ts).
 --
 -- Columns added after a table's first shape are not here: migrate() in
--- store.ts adds them to a ledger made before them.
+-- shape.ts adds them to a ledger made before them. A ledger whose
+-- sessions are numbers (numbered.ts) is not given this file when it is
+-- opened: a table or an index added here is added there too.
 CREATE TABLE IF NOT EXISTS turns (
 	digest TEXT PRIMARY KEY,
 	entry_id TEXT NOT NULL,
@@ -112,4 +114,25 @@ CREATE TABLE IF NOT EXISTS days_said_elsewhere (
 	first_heard TEXT NOT NULL,
 	last_heard TEXT NOT NULL,
 	PRIMARY KEY (session_id, day)
+);
+
+-- How many calls of each tool a day held, left where a shedding took
+-- the calls themselves (shed.ts): `source` is 'tool' for a tool call
+-- and 'inner' for a call one tool made to another. Never shed itself.
+CREATE TABLE IF NOT EXISTS calls_shed (
+	day TEXT NOT NULL,
+	source TEXT NOT NULL,
+	name TEXT NOT NULL,
+	calls INTEGER NOT NULL,
+	errors INTEGER NOT NULL,
+	PRIMARY KEY (day, source, name)
+);
+
+-- The time before which a shedding took rows: 'calls' for tool calls,
+-- inner calls and dropped calls' marks, 'turns' for turns, which stand
+-- rolled. A row older than its mark is not written again, by the
+-- triggers of shed-guards.sql.
+CREATE TABLE IF NOT EXISTS shed_marks (
+	what TEXT PRIMARY KEY,
+	before TEXT NOT NULL
 );

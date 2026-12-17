@@ -6,15 +6,44 @@
 
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import historyGuardianExtension from "../../../extensions/history-guardian/index.ts";
 import {
 	destructiveHistoryGuardian,
 	type HistoryFindings,
 } from "../../../extensions/history-guardian/review.ts";
+import {
+	type GuardReport,
+	setGuardReportSink,
+} from "../../../lib/guardian/report.ts";
 import { withoutGitSettings } from "../../support/git-fixture.ts";
 
 const execFileAsync = promisify(execFile);
 
 type Ctx = Parameters<typeof destructiveHistoryGuardian.review>[1];
+
+/** What a guard answers a tool call it hears: its refusal, or nothing. */
+export type Heard = (
+	event: unknown,
+	ctx: unknown,
+) => Promise<{ block?: boolean; reason?: string } | undefined>;
+
+/** The history guards as the extension registers them, each as it hears a tool call. */
+export function shippedGuards(): Heard[] {
+	const heard: Heard[] = [];
+	historyGuardianExtension({
+		on: (name: string, handler: Heard) => {
+			if (name === "tool_call") heard.push(handler);
+		},
+	} as never);
+	return heard;
+}
+
+/** Every report a guard makes from here on, in the order they come. */
+export function reportsFromHere(): GuardReport[] {
+	const made: GuardReport[] = [];
+	setGuardReportSink((report) => made.push(report));
+	return made;
+}
 
 /** A session with nobody at it. */
 export const headless = { hasUI: false } as unknown as Ctx;

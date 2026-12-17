@@ -20,8 +20,8 @@ comments not yet fixed away, `skips-waiting.txt`, each test file's skips
 not yet taken off (`tests-stay-on.test.ts`), `lint-rules-off.txt`, each
 lint rule Biome's config turns off or lowers beneath its preset's level
 (`lint-rules-stay-on.test.ts`), and `embedded-programs.txt`,
-the programs still written inside another file. Nothing imports the first
-four's rules for `pnpm check` to reach, so `scripts/merge-gate.sh` runs
+the programs still written inside another file. `pnpm check` runs the first
+four's rules as the head has them, so `scripts/merge-gate.sh` runs
 main's copy of them at every merge, with main's `package-files.ts`, which lists the
 package's files for them as code-health does. They judge the tree the
 merge would make, so a line main took off since a branch was cut stays
@@ -42,9 +42,9 @@ counts: vitest's two configs and the plugin they load. So a change
 to those scripts or files that has a name run something else, takes a
 test the digest holds out of the process lane or has a failed case
 asked again is refused, wherever in them it is written. One more test
-named at the end of the process lane's list changes no digest, and
-is free to leave again until a digest is next taken and the entry
-before it has left the rule; any other change
+named at the end of the process lane's list is refused too, and told
+to name itself `NAME.process.test.ts`, which no list holds, so no two
+changes meet at that list's end; any change
 to a line the digest takes in lands in two changes, the first putting
 in the rule the entry the refusal names. Its header says what it
 leaves free, the setup files, a test's own retry, a test's file
@@ -71,6 +71,15 @@ last case keeps, in `gate-lines-naming-main.txt`, every line of those
 scripts that names main by a name the case knows, and fails where one
 changes or a new one comes, so the list is weighed again: a guard
 against forgetting, which a read under another name passes.
+
+`the-tests-list-names-tests-alone.test.ts` holds
+`scripts/both-moved-by-tests.txt`, the paths a merged run passes on
+the word of the tests that reach them where main and a head both
+moved one, to files among the tests: each line opens with `tests/`,
+names nothing under `tests/package` and ends as a file a test can
+import ends, so the list can't hand a file of the source to tests
+that judge half of it. A list with no line passes. Its header says
+what it leaves to a reader, a file no test imports among them.
 
 `hidden-declarations-are-kept-by-session.test.ts` holds a tool that
 hides a declaration to the names its session kept

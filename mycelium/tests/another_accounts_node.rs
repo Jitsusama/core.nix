@@ -230,8 +230,8 @@ fn an_act_a_node_alone_does_is_refused_saying_whose_the_node_is() {
     let home = home();
     let worker = anothers(home.path());
     for (words, word, realm) in [
-        (&["starts"][..], "starts", "work"),
-        (&["starts"][..], "starts", "home"),
+        (&["business"][..], "business", "work"),
+        (&["business"][..], "business", "home"),
         (
             &[
                 "forge",
@@ -269,9 +269,10 @@ fn an_act_a_node_alone_does_is_refused_saying_whose_the_node_is() {
     }
 }
 
-// A share, a carry and a run are each taken by a worker socket in one
-// shape alone. Asked in another, each is refused naming the one call
-// that works, and never sent to a node's socket that isn't there.
+// A share, a carry, a run and an ask of starts are each taken by a
+// worker socket in one shape alone. Asked in another, each is refused
+// naming the one call that works, and never sent to a node's socket
+// that isn't there.
 #[test]
 fn an_act_taken_in_one_shape_alone_is_refused_naming_the_call_that_works() {
     let home = home();
@@ -292,6 +293,11 @@ fn an_act_taken_in_one_shape_alone_is_refused_naming_the_call_that_works() {
             "run",
             "mycelium run --need machine=MACHINE -- COMMAND",
         ),
+        (
+            &["starts", "stop"][..],
+            "starts",
+            "mycelium starts ACT MACHINE",
+        ),
     ] {
         let ran = asked(home.path(), &worker, words);
         assert_eq!(
@@ -299,6 +305,74 @@ fn an_act_taken_in_one_shape_alone_is_refused_naming_the_call_that_works() {
             format!(
                 "{} Of this the worker socket takes only: `{call}`.\n",
                 whose(word, &worker)
+            ),
+            "{words:?} is refused in these words whole"
+        );
+        assert_eq!(
+            ran.status.code(),
+            Some(REFUSED),
+            "{words:?} ends as refused"
+        );
+        assert!(
+            ran.stdout.is_empty(),
+            "{words:?} prints nothing: {:?}",
+            String::from_utf8_lossy(&ran.stdout)
+        );
+    }
+}
+
+// A line said under a session's name is asked of the worker socket,
+// whose node says it as the session of the hold the asker runs in:
+// where nothing answers there it fails on that socket, named by its
+// path, and is refused nothing.
+#[test]
+fn a_sessions_line_is_asked_of_the_worker_socket_and_refused_nothing() {
+    let home = home();
+    let worker = anothers(home.path());
+    let line = ["send", "--from", "HARBOR", "--text", "merged"];
+    let ran = asked(
+        home.path(),
+        &worker,
+        &[&line[..], &["peer.kelp01"]].concat(),
+    );
+    let stderr = said(&ran);
+    assert!(
+        stderr.starts_with(&format!(
+            "mycelium: no node answers at {}: ",
+            worker.display()
+        )),
+        "a session's line is asked of the worker socket it was told: {stderr}"
+    );
+    assert_ne!(
+        ran.status.code(),
+        Some(REFUSED),
+        "it ends as a run that failed, not as one refused: {stderr}"
+    );
+}
+
+// A worker socket's node says a line only as the session of the
+// asker's hold, in this realm, and keeps no proposal as one. A line
+// for a program, for another realm or that only proposes is refused
+// naming the one send that socket takes, and never sent to a node's
+// socket that isn't there.
+#[test]
+fn a_send_no_worker_socket_takes_is_refused_naming_the_one_it_takes() {
+    let home = home();
+    let worker = anothers(home.path());
+    let answered = "1795000000000-KELP01-7-0c0ffee0";
+    for words in [
+        &["--program", "nightly-backup"][..],
+        &["--from", "HARBOR", "--to-realm", "home"][..],
+        &["--from", "HARBOR", "--re", answered, "--proposes"][..],
+    ] {
+        let line = [&["send", "--text", "merged"][..], words, &["peer.kelp01"]].concat();
+        let ran = asked(home.path(), &worker, &line);
+        assert_eq!(
+            said(&ran),
+            format!(
+                "{} Of this the worker socket takes only: `mycelium send --from NAME --text \
+                 TEXT GROUPS`.\n",
+                whose("send", &worker)
             ),
             "{words:?} is refused in these words whole"
         );
@@ -600,4 +674,82 @@ fn a_sessions_entries_are_refused_nothing_where_the_node_is_another_accounts() {
         Some(1),
         "wanted it to fail as any ask no node answers, not as refused: {elsewhere_said}"
     );
+}
+
+// The person's own login, or an agent shown unfenced, has a machine's
+// starts stopped, resumed or listed by name where the person works.
+// A session with no node socket of its own had none of it: the
+// command refused it before any socket was asked. It is asked of the
+// worker socket its node named to it, in the ask a node's own socket
+// takes, and how it ended is printed as a node's own answer is.
+#[test]
+fn a_machines_starts_by_name_are_asked_of_the_worker_socket_it_was_told() {
+    let home = home();
+    let worker = home.path().join("worker.sock");
+    let stopped = "{\"Ok\":{\"StartsOf\":{\"machine\":\"tern\",\"ended\":\
+                   {\"stopped\":{\"newest\":[]}}}}}";
+    let was_asked = answering(&worker, vec![stopped.to_owned()]);
+
+    let ran = asked(home.path(), &worker, &["starts", "stop", "tern"]);
+
+    assert_eq!(
+        was_asked(),
+        "{\"StartsOf\":{\"machine\":\"tern\",\"act\":\"stop\"}}",
+        "wanted the worker socket asked to stop tern's starts, saying no machine it \
+         comes from"
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&ran.stdout),
+        "stopped\n",
+        "wanted the one word of how it ended printed"
+    );
+    assert_eq!(said(&ran), "", "wanted nothing more said");
+    assert_eq!(ran.status.code(), Some(0), "wanted it to end well");
+
+    // Where the node is another account's, as on a worker machine,
+    // it is refused nothing either: asked of the socket it was told.
+    let anothers = anothers(home.path());
+    let ran = asked(home.path(), &anothers, &["starts", "stop", "tern"]);
+    let stderr = said(&ran);
+    assert!(
+        !stderr.contains("which takes no such ask"),
+        "wanted it told of no ask the worker socket doesn't take: {stderr}"
+    );
+    assert_ne!(
+        ran.status.code(),
+        Some(REFUSED),
+        "wanted it to end as no refusal of the command's own: {stderr}"
+    );
+}
+
+// A node started before its worker socket took the ask refuses it
+// as none of that socket's, which the command says as it says a
+// node's own socket from before the ask: too old, in its own word
+// and status.
+#[test]
+fn a_machines_starts_at_a_worker_socket_from_before_the_ask_are_too_old() {
+    let home = home();
+    let worker = home.path().join("worker.sock");
+    let older = "not an ask of the worker socket: unknown variant `StartsOf`, expected one \
+                 of `Presence`, `Send`";
+    let was_asked = answering(&worker, vec![format!("{{\"Err\":\"{older}\"}}")]);
+
+    let ran = asked(home.path(), &worker, &["starts", "list", "tern"]);
+
+    assert_eq!(
+        was_asked(),
+        "{\"StartsOf\":{\"machine\":\"tern\",\"act\":\"list\"}}",
+        "wanted the worker socket asked"
+    );
+    assert_eq!(
+        said(&ran),
+        format!("mycelium: too-old: this machine's node is from before the ask ({older})\n"),
+        "wanted the refusal said as an older node's"
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&ran.stdout),
+        "too-old\n",
+        "wanted the one word of how it ended printed"
+    );
+    assert_eq!(ran.status.code(), Some(76), "wanted the status of too old");
 }

@@ -102,13 +102,13 @@ export function registerWorkTool(pi: ExtensionAPI): void {
 			checkout: Type.Optional(
 				Type.String({
 					description:
-						"For tree and snapshot: a local checkout to cut from. Much cheaper than a remote, and required unless a remote is given.",
+						"For tree and snapshot: a local checkout to cut from. Left out, a repo key that spells its remote, as github:owner/repo does, is cut from the checkout this machine keeps of that repository.",
 				}),
 			),
 			remote: Type.Optional(
 				Type.String({
 					description:
-						"For tree and snapshot: a remote URL, for a repo with no local checkout. Note the git provider refuses to clone rather than spending ten minutes unasked.",
+						"For tree and snapshot: a remote URL, for a repo whose key spells none: the tree is cut from the checkout this machine keeps of it. Note the git provider refuses to clone rather than spending ten minutes unasked.",
 				}),
 			),
 			purpose: Type.Optional(
@@ -135,7 +135,7 @@ export function registerWorkTool(pi: ExtensionAPI): void {
 			tree: Type.Optional(
 				Type.String({
 					description:
-						"Which held tree to act on, by key or path; a path inside a hypha's tree works too, except for release, which is hypha tree-release. Every action but tree, snapshot and trees needs one. Leave it out only when you hold exactly one; holding several, it is refused, since these commit and push.",
+						"Which held tree to act on, by key or path; a path inside a hypha's tree works too, except for release, which is hypha tree-release. Every action but tree, snapshot and trees needs one. Leave it out only when this session itself asked for exactly one worktree (action tree), whatever else the machine holds; having asked for several, it is refused, since these commit and push. A snapshot, a carried tree, a hypha's tree or another session's is always named.",
 				}),
 			),
 			subject: Type.Optional(
@@ -173,7 +173,7 @@ export function registerWorkTool(pi: ExtensionAPI): void {
 			trunk: Type.Optional(
 				Type.String({
 					description:
-						"For restack, sync and tidy: what the bottom of the stack sits on. Required for a restack, which replays every tracked branch, so a guessed base rewrites all of them onto the wrong thing.",
+						"For restack, sync and tidy: what the bottom of the stack sits on. Required for a restack, which replays every tracked branch, so a guessed base rewrites all of them onto the wrong thing. For rebase: what trunk is, in a tree with no remote trunk to judge the branch's own commits by.",
 				}),
 			),
 			order: Type.Optional(

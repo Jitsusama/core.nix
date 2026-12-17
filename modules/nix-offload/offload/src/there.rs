@@ -293,8 +293,9 @@ impl Asked {
     /// a GitHub flake at a whole commit, or a git tree here that's its
     /// commit. Nothing applied, copied back or brought here, whose output
     /// is wanted, and nothing but checks, which are built for their passing.
-    pub fn kept_at(&self) -> Option<passed::At> {
-        self.checks_alone().then(|| self.at()).flatten()
+    /// The tree's files are read in `scratch` ([`clean_at`]).
+    pub fn kept_at(&self, scratch: &Path) -> Option<passed::At> {
+        self.checks_alone().then(|| self.at(scratch)).flatten()
     }
 
     /// Whether what's asked is checks alone, built for their passing.
@@ -310,9 +311,9 @@ impl Asked {
     /// is a VM test's subtests, as run-subtests sends them, with their
     /// pictures copied back: run again at the same commit with the same
     /// words, they pass again and take the same pictures.
-    pub fn subtests_at(&self) -> Option<(passed::At, String)> {
+    pub fn subtests_at(&self, scratch: &Path) -> Option<(passed::At, String)> {
         let run = self.subtests_run()?;
-        Some((self.at()?, run))
+        Some((self.at(scratch)?, run))
     }
 
     /// What's run as one line, when what's asked is a VM test's subtests
@@ -350,11 +351,11 @@ impl Asked {
     /// none for a folder asked for with a query of its own, which may
     /// read another commit than the tree's (`?rev=`) or more than it
     /// holds, so its pass would be kept where it wasn't built.
-    fn at(&self) -> Option<passed::At> {
+    fn at(&self, scratch: &Path) -> Option<passed::At> {
         match folder_of(&self.flake) {
             Some(_) if !as_git_tracks(&self.flake) => None,
             Some(_) if self.pinned.is_some() => self.pinned.as_ref()?.at.clone(),
-            Some(folder) => clean_at(&folder),
+            Some(folder) => clean_at(&folder, scratch),
             None => passed::At::of_github(&self.flake),
         }
     }
@@ -3537,8 +3538,10 @@ const ELSEWHERE: [&str; 6] = [
 /// A run sent from a fenced session reads a tree the fence lets it write,
 /// so nothing in it may start a program or reach outside it: no hook,
 /// such as the reference transaction `update-ref` runs, no file system
-/// monitor, which a diff would start, no replaced object and none from a
-/// caller's alternates. Nor is a missing object fetched: a partial clone's
+/// monitor, which a diff would start, no program to check a signature,
+/// which a `log` or a `show` runs for a signed commit where its config
+/// asks every signature shown, no replaced object, no parent its grafts
+/// file gives a commit, and no object from a caller's alternates. Nor is a missing object fetched: a partial clone's
 /// promisor remote, which the tree's config names, would run its transport
 /// as the person.
 fn git(top: &Path, arguments: &[&str], index: Option<&Path>) -> Option<String> {
@@ -3615,11 +3618,14 @@ fn git_asked(
             "core.hooksPath=/dev/null",
             "-c",
             "core.fsmonitor=false",
+            "-c",
+            "log.showSignature=false",
         ])
         .arg("-C")
         .arg(top)
         .args(arguments)
         .env("GIT_NO_REPLACE_OBJECTS", "1")
+        .env("GIT_GRAFT_FILE", "/dev/null")
         .env("GIT_NO_LAZY_FETCH", "1")
         .envs(vars.iter().copied());
     for name in ELSEWHERE {
@@ -3703,7 +3709,7 @@ fn pinned_at(folder: &Path, scratch: &Path) -> Option<Pinned> {
     let top = PathBuf::from(git(&folder, &["rev-parse", "--show-toplevel"], None)?);
     let commit = committed(&top, scratch).ok()?;
     let tree = git(&top, &["rev-parse", &format!("{commit}^{{tree}}")], None)?;
-    let at = clean_at(&folder).filter(|at| at.commit == commit);
+    let at = clean_at(&folder, scratch).filter(|at| at.commit == commit);
     Some(Pinned { commit, tree, at })
 }
 
@@ -7425,12 +7431,17 @@ pub fn note_already(journal: &Path, at: u64, asked: &Asked, already: &[String]) 
 }
 
 /// Where the flake in `folder` is when its git tree is its commit: none
-/// with any change to what git tracks, which no commit names yet.
-pub fn clean_at(folder: &Path) -> Option<passed::At> {
+/// with any change to what git tracks, which no commit names yet, and
+/// none where its files can't be read in `scratch`, apart from the tree's
+/// own repository: a diff there reads a file whose time moved through
+/// the filter its config and attributes name (`archived/files.rs`).
+pub fn clean_at(folder: &Path, scratch: &Path) -> Option<passed::At> {
     let folder = fs::canonicalize(folder).ok()?;
     let top = PathBuf::from(git(&folder, &["rev-parse", "--show-toplevel"], None)?);
-    git(&top, &["diff", "--quiet", "HEAD"], None)?;
     let head = git(&top, &["rev-parse", "HEAD"], None)?;
+    if archived::unchanged(&top, &head, scratch) != Ok(true) {
+        return None;
+    }
     let dir = folder
         .strip_prefix(&top)
         .ok()
@@ -13299,6 +13310,50 @@ mod tests {
         assert!(
             refused.contains(&blob),
             "a bundle git couldn't pack didn't name the object it lacked: {refused}"
+        );
+    }
+
+    // A run's pass is kept at its tree's commit while the tree's files
+    // are that commit's, and the diff that said so ran in the tree's own
+    // repository: a file whose time moved was read through the filter its
+    // config and its git folder's attributes name, as the person, outside
+    // the fence of the session that wrote them.
+    #[test]
+    fn where_a_trees_pass_is_kept_is_read_with_nothing_of_its_repository_run() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let (top, head) = crate::testing::planted_tree(folder.path());
+        let at = clean_at(&top, &folder.path().join("scratch"));
+        assert_eq!(
+            at.map(|at| at.commit),
+            Some(head),
+            "a tree whose file was only touched isn't at its commit"
+        );
+        crate::testing::ran_only_in_its_own(folder.path(), &top);
+    }
+
+    // A tree's grafts file gives a commit parents it never had, and
+    // nothing said of replaced objects switches it off: a session that
+    // wrote one had its change read as under main's head, so a replay
+    // back was judged a replay forward and passed over its guards.
+    #[test]
+    fn a_trees_history_is_read_whatever_its_grafts_file_says() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let top = folder.path();
+        a_git_tree(top);
+        let start = empty_commit(top, &[], "start");
+        let main = empty_commit(top, &[&start], "main");
+        let change = empty_commit(top, &[&start], "a change");
+        let info = top.join(".git/info");
+        fs::create_dir_all(&info).expect("the git folder's info");
+        fs::write(info.join("grafts"), format!("{main} {change}\n")).expect("a grafts file");
+        let under = ["merge-base", "--is-ancestor", &change, &main];
+        assert!(
+            git(top, &under, None).is_none(),
+            "a commit main never held was read as under it, by the tree's grafts"
+        );
+        assert!(
+            crate::testing::git_does(top, &under),
+            "git in the tree's own repository never read its grafts file"
         );
     }
 }

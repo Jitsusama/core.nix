@@ -41,6 +41,7 @@ import {
 import { sayConcluded } from "../../lib/internal/quest/fields/concluded.ts";
 import { setJournalSession } from "../../lib/internal/quest/fields/structural-journal.ts";
 import { saySessionQuest } from "../../lib/internal/quest/sessions/session-quest.ts";
+import { withAddedHeld } from "../../lib/internal/quest/workspace/added-tree.ts";
 import { sayLanded, sayUnlanded } from "../../lib/internal/session/landings.ts";
 import { askSigning } from "../../lib/internal/session/signing.ts";
 import {
@@ -54,8 +55,14 @@ import type { QuestPriority } from "../../lib/quest/index.ts";
 import { isQuestAction, suggestAction } from "./actions.ts";
 import { refuseIgnoredDryRun, refuseUndoElsewhere } from "./dry-run.ts";
 import { logOf } from "./lifecycle.ts";
+import { ownTreeOf } from "./own-tree.ts";
+import { saidOfTheirLine, takenInLog } from "./sessions/answered-in-log.ts";
 import { sealedNow, withFarParksAsked } from "./sessions/far-parks-asked.ts";
+import { heldAtSweep } from "./sessions/held-by-id.ts";
+import { lookAtHyphaState } from "./sessions/hypha-state.ts";
+import { lettingGo } from "./sessions/put-down.ts";
 import type { QuestState } from "./state.ts";
+import { tie, untie } from "./ties/tie.ts";
 import { addressOf } from "./verbs/address.ts";
 import { aliasAdd, aliasRemove } from "./verbs/alias.ts";
 import { budget } from "./verbs/budget.ts";
@@ -70,7 +77,7 @@ import {
 	section,
 	tick,
 } from "./verbs/document.ts";
-import { asksNode, loadFar, showFar } from "./verbs/far.ts";
+import { asksNode, loadFar, locateFar, readFar, showFar } from "./verbs/far.ts";
 import {
 	create,
 	focus,
@@ -198,6 +205,14 @@ export async function handle(
 					}
 					tellConcluded(pi, params, actedOn, result, kept);
 					tellLanded(pi, params, result);
+					// Not waited on: what the hyphae's state comes to is the
+					// machine's count, and no part of this call's answer.
+					if (LOOKS_AT_HYPHAE.has(params.action)) {
+						void lookAtHyphaState(
+							state.questsRoot,
+							currentSessionId(ctx, undefined),
+						);
+					}
 					if (!sealed) return result;
 					return withFarParksAsked(state, pi, params, actedOn, sealed, result);
 				},
@@ -215,6 +230,19 @@ export async function handle(
 		{ signal },
 	);
 }
+
+/**
+ * The actions that load a hypha or list them, after which the tool
+ * looks, an hour apart at the least, for hyphae left open with nobody
+ * alive (sessions/hypha-state.ts).
+ */
+const LOOKS_AT_HYPHAE: ReadonlySet<string> = new Set([
+	"load",
+	"list",
+	"tree",
+	"sessions",
+	"recent",
+]);
 
 /**
  * On a host, what an action reads decides what it writes, so it reads
@@ -406,7 +434,7 @@ function tellConcluded(
 		// The answer names titles, and this goes to whoever is above the
 		// quest, on any machine: a quest kept home says its ids alone.
 		said: kept
-			? `${how === "concluded" ? "Concluded" : "Retired"} ${ids.join(", ")}.`
+			? `${how === "concluded" ? "Autolysed" : "Regressed"} ${ids.join(", ")}.`
 			: result.message,
 	});
 }
@@ -458,7 +486,9 @@ function idsNamed(id: string | undefined): string[] {
 /**
  * What `here` came to, or, where it was refused for an id this
  * machine's files hold nothing by and the machine has a node to ask,
- * what the node's answer comes to (verbs/far.ts).
+ * what the node's answer comes to (verbs/far.ts), for the verbs that
+ * only read. `locate` answers that no hypha owns an id rather than
+ * refusing it, so it is asked for then.
  */
 async function orOfNode(
 	state: QuestState,
@@ -466,6 +496,11 @@ async function orOfNode(
 	here: QuestResult,
 	signal?: AbortSignal,
 ): Promise<QuestResult> {
+	if (params.action === "locate") {
+		return asksNode(state, params.id ?? params.query)
+			? locateFar(state, params, here, undefined, signal)
+			: here;
+	}
 	if (here.ok || !asksNode(state, params.id)) return here;
 	switch (params.action) {
 		case "load":
@@ -473,6 +508,10 @@ async function orOfNode(
 		case "show":
 		case "status":
 			return showFar(state, params, here, undefined, signal);
+		case "sessions":
+		case "expand":
+		case "ancestors":
+			return readFar(state, params, here, undefined, signal);
 		default:
 			return here;
 	}
@@ -511,9 +550,9 @@ async function dispatch(
 		case "create":
 			return create(state, pi, ctx, params, signal);
 		case "load":
-			return load(state, pi, ctx, params);
+			return lettingGo(state, ctx, () => load(state, pi, ctx, params));
 		case "unload":
-			return unload(state);
+			return lettingGo(state, ctx, () => unload(state));
 		case "show":
 		case "status":
 			// A document, a section or an item is read; a quest is projected.
@@ -548,6 +587,10 @@ async function dispatch(
 			return queueOrder(state, params, false);
 		case "need-add":
 			return needAdd(state, params);
+		case "tie":
+			return tie(state, params);
+		case "untie":
+			return untie(state, params);
 		case "need-remove":
 			return needRemove(state, params);
 		case "budget":
@@ -571,6 +614,11 @@ async function dispatch(
 			return stageTransition(state, params.action, params);
 		case "conclude":
 		case "retire": {
+			const { action } = params;
+			const taken = takenInLog(state, ctx, action, params);
+			if (typeof taken === "object") return taken;
+			const said = (result: QuestResult) =>
+				saidOfTheirLine(result, ctx, action, params, taken);
 			// Asked before anything is counted, and first, since a change its
 			// host says has merged is then held against their machines: only
 			// a change read open now, or one whose host won't say, is open.
@@ -614,17 +662,24 @@ async function dispatch(
 			keepAwaitedAtSeal(state, params.action, held, undelivered);
 			// Whether a row stands for their word is read, not taken from the call.
 			keepAskedAtSeal(state, before, keptRowOf(row));
-			if (held) return held;
+			if (held) return said(held);
+			const session = currentSessionId(ctx, undefined);
 			const sealed = await concludeOrRetire(
 				state,
 				params.action,
 				params,
 				signal,
 				rewordedAtSeal(state, ctx, params.action, params),
+				// Where this session's commands start, so a carried tree's git
+				// runs where they do.
+				session ? { session, cwd: ctx.cwd } : undefined,
+				// Read only where the call comes to a sweep, of each quest it
+				// names that this session doesn't have loaded.
+				() => heldAtSweep(state, pi, ctx, action, params, signal),
 			);
 			// Sealed by its session: what they were asked before holds nothing after.
 			forgetLeftAtSeal(state, sealed.ok && params.dryRun !== true);
-			return saidWithSeal(sealed, undelivered);
+			return said(saidWithSeal(sealed, undelivered));
 		}
 		case "reopen":
 			return reopenQuest(state, params);
@@ -658,28 +713,32 @@ async function dispatch(
 			return reclassify(state, params);
 		case "tree":
 			return tree(state, params);
-		case "tree-add":
-			return withRepoRules(
-				await treeAdd(state, { ...params, cwd: params.cwd ?? ctx.cwd }, signal),
-				ctx,
-			);
-		case "tree-adopt":
-			return withRepoRules(
-				treeAdopt(state, { ...params, cwd: params.cwd ?? ctx.cwd }),
-				ctx,
-			);
+		case "tree-add": {
+			const cwd = params.cwd ?? ctx.cwd;
+			const session = currentSessionId(ctx, undefined);
+			const added = await treeAdd(state, { ...params, cwd }, signal, session);
+			// Written down as this session's adding, so the hypha's last
+			// session to leave this machine takes the tree.
+			return withRepoRules(withAddedHeld(added, session), ctx);
+		}
+		case "tree-adopt": {
+			const cwd = params.cwd ?? ctx.cwd;
+			const asks = state.questDir !== undefined && params.force !== true;
+			const own = asks && (await ownTreeOf(pi, ctx)(cwd));
+			return withRepoRules(treeAdopt(state, { ...params, cwd }, own), ctx);
+		}
 		case "tree-list":
 			return treeList(state);
 		case "tree-release":
 			return treeRelease(state, params, signal, ctx.cwd);
 		case "tree-expand":
-			return treeExpand(state, params);
+			return treeExpand(state, params, ownTreeOf(pi, ctx));
 		case "expand":
 			return expand(state, params);
 		case "session-attach":
 			return sessionAttach(state, ctx, params);
 		case "session-detach":
-			return sessionDetach(state, ctx, params);
+			return lettingGo(state, ctx, () => sessionDetach(state, ctx, params));
 		case "session-rename":
 			return sessionRename(state, ctx, params);
 		case "session-audit":

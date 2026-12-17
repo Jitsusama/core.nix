@@ -21,6 +21,7 @@ import {
 	judgeHeld,
 	laid,
 	QUEST,
+	refHere,
 	SESSION,
 	session,
 	WORDS,
@@ -69,8 +70,14 @@ describe("the node's mark of a line", () => {
 		expect(at >= before && at <= Date.now(), "said as it is read").toBe(true);
 		expect(heard()).toEqual([{ WasTyped: { sha: SUM, session: SESSION } }]);
 		expect(marks).toMatchObject([
-			{ mechanism: "line-mark", fired: 1, session: SESSION, ref: SUM },
+			{
+				mechanism: "line-mark",
+				fired: 1,
+				session: SESSION,
+				ref: await refHere(WORDS),
+			},
 		]);
+		expect(marks[0]?.ref, "the count holds the plain sum").not.toBe(SUM);
 		release();
 		await ends();
 		expect(put, "and the line is carried as before").toHaveLength(1);
@@ -93,7 +100,7 @@ describe("the node's mark of a line", () => {
 			[{ Typed: { session: SESSION, sha: SUM } }],
 			[{ WasTyped: { sha: SUM, session: SESSION } }],
 		]);
-		expect(marks).toMatchObject([{ fired: 1, ref: SUM }]);
+		expect(marks).toMatchObject([{ fired: 1, ref: await refHere(WORDS) }]);
 	});
 
 	it.each([
@@ -112,7 +119,11 @@ describe("the node's mark of a line", () => {
 			{ WasTyped: { sha: SUM, session: SESSION } },
 		]);
 		expect(marks).toMatchObject([
-			{ fired: 0, ref: SUM, why: "the node holds no mark of it" },
+			{
+				fired: 0,
+				ref: await refHere(WORDS),
+				why: "the node holds no mark of it",
+			},
 		]);
 	});
 

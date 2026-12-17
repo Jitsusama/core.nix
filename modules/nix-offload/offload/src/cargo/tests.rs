@@ -605,3 +605,30 @@ fn the_dev_shells_words_are_read_as_cargo_and_its_own() {
         "words with no cargo were taken"
     );
 }
+
+// Whether a suite may go to a lent builder was asked of git's status in
+// the tree's own repository, in whatever tree cargo was asked: it read a
+// file whose time moved through the filter that repository names, asked
+// its watcher, and ran its hook, as whoever asked cargo.
+#[test]
+fn whether_a_tree_is_committed_is_read_with_nothing_of_its_repository_run() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let (top, _) = crate::testing::planted_tree(folder.path());
+    let scratch = folder.path().join("scratch");
+    assert!(
+        committed(&top, &scratch),
+        "a tree whose file was only touched isn't committed"
+    );
+    fs::write(top.join(".git/info/exclude"), "ignored\n").expect("the tree's ignore list");
+    fs::write(top.join("ignored"), "y").expect("a file git ignores");
+    assert!(
+        committed(&top, &scratch),
+        "a file the tree's own list has git ignore read as a change"
+    );
+    fs::write(top.join("new"), "y").expect("a file new to git");
+    assert!(
+        !committed(&top, &scratch),
+        "a file new to git, which a lent builder's copy lacks, read as committed"
+    );
+    crate::testing::ran_only_in_its_own(folder.path(), &top);
+}

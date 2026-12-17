@@ -59,7 +59,6 @@ use std::sync::PoisonError;
 use std::time::Duration;
 
 use rustix::fs::{AtFlags, Mode, OFlags};
-use serde::{Deserialize, Serialize};
 
 use super::comes_back::{Again, Kept, Line};
 use super::{Shared, begins_again, cut};
@@ -70,15 +69,10 @@ use crate::store::Store;
 use crate::wire::{CutTree, Started};
 
 /// The tree the runs of a hold are cut, as its node gave it to the
-/// program that cuts one.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(super) struct Tree {
-    /// The tree's name, which the node made for the hold's first
-    /// start or kept from the hold its session stood in before.
-    pub name: String,
-    /// The zone checked out in it, a path within its checkout.
-    pub zone: PathBuf,
-}
+/// program that cuts one: by the name the node made for the hold's
+/// first start, or kept from the hold its session stood in before,
+/// and what it is cut of, as a start's answer says one.
+pub(super) use crate::wire::CutTree as Tree;
 
 /// The most bytes read of what is kept of a tree: a name and a zone
 /// of plain parts, with room to spare.
@@ -203,9 +197,9 @@ pub(super) struct TreeKept {
 
 /// Why a line naming a tree no node here could have named begins
 /// nothing.
-const UNFIT: &str = "its line says it ran in a tree whose name or zone no node here gives one, \
-                     so it is begun in no tree, and nowhere in its place, where pi would ask \
-                     whether to fork it";
+const UNFIT: &str = "its line says it ran in a tree whose name, or what it was cut of, no node \
+                     here gives one, so it is begun in no tree, and nowhere in its place, where \
+                     pi would ask whether to fork it";
 
 /// Why a line naming a tree that another account could have written
 /// begins nothing.
@@ -224,24 +218,39 @@ const UNENTERED: jiff::SignedDuration = jiff::SignedDuration::from_mins(10);
 /// started in or lies within it, and otherwise that folder: what a
 /// session says of its folder is its own word, and a start here is
 /// held to no folder but the one it names, so a session is begun
-/// nowhere its hold didn't already reach. One that ran in a tree is
+/// nowhere its hold didn't already reach. Where sessions run
+/// `apart`, as an account of their own, that account is what holds
+/// a start and its folder is only where its program begins, which
+/// a launcher may move: a carry's arrival is held in that account's
+/// home and stands in a tree its harness cut, which no line keeps.
+/// So there a line no other account could have written
+/// ([`Kept::own`]), keeping no tree and no mark, is begun in the
+/// folder its session said, whole and with no step upward, wherever
+/// that lies: at its hold's, pi would find its log under another
+/// folder and ask whether to fork it. One that ran in a tree is
 /// begun where its hold's program started, as its first start was,
 /// and the cut enters the tree from there. A line marked as begun
 /// with no tree has none.
 ///
 /// What it gives: a session that ran in a cut tree is begun again
-/// in that tree or not at all.
+/// in that tree or not at all, and one a launcher moved is begun
+/// where it stood.
 ///
 /// # Errors
 ///
 /// Why the session begins nowhere, where its line names a tree
 /// that isn't believed: `kept` holds the line where another account
-/// could have written it, or its name or zone is none a node here
-/// gives a cut.
-pub(super) fn place(kept: &Kept, line: &Line) -> Result<(PathBuf, Option<Tree>), String> {
+/// could have written it, or its name, or what it is cut of, is
+/// none a node here gives a cut.
+pub(super) fn place(
+    kept: &Kept,
+    line: &Line,
+    apart: bool,
+) -> Result<(PathBuf, Option<Tree>), String> {
     let Some(tree) = line.tree.as_ref().filter(|_| !line.treeless) else {
+        let moved = apart && !line.treeless && kept.own(&line.id);
         let within = |cwd: &&PathBuf| {
-            cwd.starts_with(&line.folder)
+            (cwd.starts_with(&line.folder) || (moved && cwd.is_absolute()))
                 && !cwd.components().any(|part| part == Component::ParentDir)
         };
         let folder = (line.cwd.as_ref().filter(within)).map_or_else(|| &line.folder, |cwd| cwd);
@@ -250,7 +259,9 @@ pub(super) fn place(kept: &Kept, line: &Line) -> Result<(PathBuf, Option<Tree>),
     if !kept.own(&line.id) {
         return Err(OPEN.to_owned());
     }
-    if !crate::sprout::is_sprout_id(&tree.name) || !cut::is_a_zone(&tree.zone) {
+    let as_cut = tree.asked().and_then(|asked| cut::of::of(&asked));
+    let as_cut = as_cut.map(|of| of.named(tree.name.clone()));
+    if !crate::sprout::is_sprout_id(&tree.name) || as_cut.as_ref() != Some(tree) {
         return Err(UNFIT.to_owned());
     }
     Ok((line.folder.clone(), Some(tree.clone())))
@@ -294,8 +305,7 @@ impl<S: Store> Shared<S> {
     /// that couldn't be kept, which no line will name, is said by
     /// none, as is that of a hold whose runs are cut none.
     pub(super) fn tree_said(&self, held: &str) -> Option<CutTree> {
-        let Tree { name, zone } = self.kept_holds().tree_of(held)?;
-        Some(CutTree { name, zone })
+        self.kept_holds().tree_of(held)
     }
 
     /// `started`, as a sprout is answered it once a session of it is
@@ -407,7 +417,7 @@ impl<S: Store> Shared<S> {
                     line.session.escape_debug(),
                     again.at.escape_debug(),
                     tree.name.escape_debug(),
-                    tree.zone.display().to_string().escape_debug()
+                    tree.cut_of().escape_debug()
                 );
                 if self.unreadable.first(&unknown) {
                     said!("{unknown}");

@@ -269,6 +269,9 @@ fn what_holds_a_cell_stuck_is_said_on_its_row_its_page_and_its_drawer() {
     let mut inputs = contract::inputs_but(|realm| {
         realm["session"]["s-tide01"]["presence"]["waits"] = json!([{"job": "j7",
             "label": "cargo test --lib", "until": clock::text_of(until)}]);
+        // The node counts a carry stuck half an hour after its order.
+        realm["session"]["s-reef02"]["stuck"] = json!({"why": "carry-stuck",
+            "since": ordered + 1_800_000, "by": "node", "of": "tern never answered"});
     });
     inputs.carries.took(&json!({"records": [
         {"key": "carry:s-reef02:1", "kind": "carry", "at": clock::text_of(ordered),
@@ -296,12 +299,12 @@ fn what_holds_a_cell_stuck_is_said_on_its_row_its_page_and_its_drawer() {
     assert_eq!(
         row("REEF02").map(|row| &row["note"]),
         Some(&json!([{"said": "carried to tern by Tide Tables \u{b7} tern never answered"}])),
-        "a carry stuck is noted as Carried's own row notes it"
+        "a carry the node says is stuck is noted as Carried's own row notes it"
     );
     assert_eq!(
         row("REEF02").map(|row| &row["side"][1]),
         Some(&json!({"as": "lasted", "at": ordered})),
-        "since it was ordered"
+        "since it was ordered, as Carried says, and not since the node counted it stuck"
     );
     assert!(
         row("LAMP02").is_none(),
@@ -309,8 +312,10 @@ fn what_holds_a_cell_stuck_is_said_on_its_row_its_page_and_its_drawer() {
     );
     assert_eq!(
         row("NETS01").map(|row| &row["note"]),
-        Some(&json!([{"said": "waits on Tide Tables's answer"}])),
-        "the node's own reason is said as it words it"
+        Some(&json!([{
+            "said": "a question of its goes unanswered \u{b7} [4c1d09aa] to TIDE01"
+        }])),
+        "its session's own reason is said in the place's words, then what it is stuck on"
     );
     let page = contract::made_of(&inputs, "cell/TIDE01", &["drawer:cell:TIDE01"]);
     assert_eq!(
@@ -322,6 +327,115 @@ fn what_holds_a_cell_stuck_is_said_on_its_row_its_page_and_its_drawer() {
         (facts.as_array().into_iter().flatten())
             .any(|fact| *fact == json!({"name": "Waiting On", "said": "cargo test --lib"})),
         "and so does its drawer: {facts}"
+    );
+    let said = "a question of its goes unanswered \u{b7} [4c1d09aa] to TIDE01";
+    let page = contract::made_of(&inputs, "cell/NETS01", &["drawer:cell:NETS01"]);
+    assert_eq!(
+        page["row:cell/NETS01:waiting-on"]["row"]["side"][0]["said"], said,
+        "a reason its session says is the same sentence on its page, never its key"
+    );
+    let facts = &page["drawer:cell:NETS01"]["drawer"]["facts"];
+    assert!(
+        (facts.as_array().into_iter().flatten())
+            .any(|fact| *fact == json!({"name": "Waiting On", "said": said})),
+        "and in its drawer: {facts}"
+    );
+}
+
+/// What the page of the cell at `address` says it waits on, what its
+/// drawer's Waiting On says, and the side of its Since.
+fn waits_and_since(inputs: &crate::inputs::Inputs, address: &str) -> (Value, Value, Value) {
+    let drawn = format!("drawer:cell:{address}");
+    let page = contract::made_of(inputs, &format!("cell/{address}"), &[&drawn]);
+    let side = |id: &str| page[&format!("row:cell/{address}:{id}")]["row"]["side"].clone();
+    let facts = page[&drawn]["drawer"]["facts"].as_array().cloned();
+    let mut facts = facts.unwrap_or_default().into_iter();
+    let fact = facts.find(|fact| fact["name"] == "Waiting On");
+    (
+        side("waiting-on")[0]["said"].clone(),
+        fact.map_or(Value::Null, |fact| fact["said"].clone()),
+        side("since"),
+    )
+}
+
+// A cell whose session said `peer-silent` read «stuck» on its row while
+// its page and its drawer said only the line its strip waits on, and
+// its Since a bare «…» beside a row that said since when (XY9H5C at
+// Joel's laptop, 2026-12-17).
+#[test]
+fn what_holds_a_stuck_cell_leads_what_its_strip_says_it_waits_on() {
+    let said = "a question of its goes unanswered \u{b7} [4c1d09aa] to TIDE01";
+    let strip = |text: &str| {
+        contract::inputs_but(|realm| {
+            realm["session"]["s-nets01"]["presence"]["strip"] =
+                json!({"waitingOn": {"text": text, "at": "2026-12-14T11:41:00.000Z"}});
+        })
+    };
+    let (page, drawer, since) = waits_and_since(&strip("the tide tables"), "NETS01");
+    assert_eq!(
+        page,
+        json!(format!("{said} \u{b7} the tide tables")),
+        "its page leads with the sentence its row notes, then its strip's own line"
+    );
+    assert_eq!(
+        drawer,
+        json!(format!("{said} \u{b7} the tide tables \u{b7} {{time}}")),
+        "and so does its drawer, ahead of when its strip said that"
+    );
+    assert_eq!(
+        since,
+        json!([{"as": "moment", "at": 1_797_248_880_000_i64}]),
+        "Since says the moment its row's lasted counts from"
+    );
+    let (page, drawer, _) = waits_and_since(&strip(said), "NETS01");
+    assert_eq!(
+        (page, drawer),
+        (json!(said), json!(format!("{said} \u{b7} {{time}}"))),
+        "a strip that says the same thing is said once"
+    );
+}
+
+#[test]
+fn a_stuck_cell_always_says_what_holds_it_and_since_never_guesses() {
+    let until = contract::now_ms() - 7 * 60_000;
+    let late = contract::inputs_but(|realm| {
+        realm["session"]["s-tide01"]["presence"]["waits"] =
+            json!([{"job": "j7", "until": clock::text_of(until)}]);
+    });
+    let (page, drawer, since) = waits_and_since(&late, "TIDE01");
+    assert_eq!(
+        (page, drawer),
+        (
+            json!("a job it waits on is past its time"),
+            json!("a job it waits on is past its time")
+        ),
+        "a late job that has no label is still said, in the place's words"
+    );
+    assert_eq!(
+        since,
+        json!([{"as": "moment", "at": until}]),
+        "and it stands since the job's time ended"
+    );
+    let stuck = |stuck: Value| {
+        let inputs = contract::inputs_but(|realm| {
+            realm["session"]["s-nets01"]["presence"]["stuck"] = stuck;
+        });
+        waits_and_since(&inputs, "NETS01")
+    };
+    let (page, _, since) = stuck(json!({"by": "session", "since": "soon"}));
+    assert_eq!(
+        (page, since),
+        (
+            json!("it says it is stuck, and not why"),
+            json!([{"said": "\u{2026}"}])
+        ),
+        "one that says no reason says so, and a time it writes that can't be read is unread"
+    );
+    let (_, _, since) = stuck(json!({"by": "session", "why": "peer-silent"}));
+    assert_eq!(
+        since,
+        json!([{"said": "not said"}]),
+        "one whose record holds no such time says so in words"
     );
 }
 

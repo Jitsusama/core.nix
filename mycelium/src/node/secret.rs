@@ -46,31 +46,37 @@ pub(super) const fn is_an_ends(handed: &Request) -> bool {
     matches!(
         handed,
         Request::Unbegun(_)
+            | Request::SettleAsked(_)
             | Request::Secret(_)
             | Request::Stops(_)
             | Request::StartsOf(_)
             | Request::RelayedEnded(_)
             | Request::EndedFrom(_)
+            | Request::RegrowFor(_)
     )
 }
 
 impl<S: Store> Shared<S> {
     /// Answers what the end of a link hands this node for the machine
-    /// it links: an ask after an arrival ([`Self::unbegun`]), a
+    /// it links: an ask after an arrival ([`Self::unbegun`]), an ask
+    /// to settle a carry now ([`Self::settle_asked`]), a
     /// secret's value ([`Self::secret`]), a stop's record to keep or
     /// drop ([`Self::stop_kept`]), its starts to stop, resume or
     /// list ([`Self::starts_of`]), the last two asked by the person
     /// of this node too, of another machine; or how the holds of
     /// relayed starts ended, asked ([`Self::relayed_ended`]) or told
-    /// ([`Self::ended_from`]).
+    /// ([`Self::ended_from`]); or a regrow that machine's node asks
+    /// of a session here ([`Self::regrow_for`]).
     pub(super) async fn of_an_end(&self, handed: Request) -> Reply {
         match handed {
             Request::Unbegun(asked) => self.unbegun(asked).await,
+            Request::SettleAsked(asked) => self.settle_asked(asked).await,
             Request::Secret(given) => self.secret(given).await,
             Request::Stops(asked) => self.stop_kept(asked).await,
             Request::StartsOf(asked) => self.starts_of(asked).await,
             Request::RelayedEnded(asked) => self.relayed_ended(asked).await,
             Request::EndedFrom(told) => self.ended_from(told).await,
+            Request::RegrowFor(asked) => self.regrow_for(asked).await,
             _ => Err(
                 "only what the end of a link hands a node for its machine is answered so"
                     .to_owned(),

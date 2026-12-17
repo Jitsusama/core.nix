@@ -57,6 +57,7 @@ import {
 } from "./room-git.ts";
 import { headOf } from "./stays-here.ts";
 import {
+	type ScratchOf,
 	type ScratchThere,
 	type ScratchUnlisted,
 	scratchIn,
@@ -165,10 +166,11 @@ export interface Leaving {
 	readonly folder: string;
 	/** How many facts are remembered in a folder under no quest. */
 	readonly loose: (folder: string) => Promise<number>;
-	/** Its quest and that quest's scratch folder here, where it has one. */
-	readonly scratch?:
-		| { readonly quest: string; readonly folder: string }
-		| undefined;
+	/**
+	 * Its quest and that quest's scratch folder here, where it has one,
+	 * with its temporary folder where that lies apart.
+	 */
+	readonly scratch?: ScratchOf | undefined;
 }
 
 /** Why nothing git ignores is listed of a checkout only a run inside its session's fence reads. */
@@ -319,6 +321,7 @@ export async function whatStaysUnsaid(
 						leaving.scratch.folder,
 						leaving.scratch.quest,
 						leaving.trees,
+						leaving.scratch.temp,
 					),
 	});
 }
@@ -475,8 +478,9 @@ function reasonSaid(reason: string): string {
 
 /**
  * The line for the quest's scratch folder, where it holds what stays
- * or couldn't be listed: the paths its archive leaves out, then how
- * many entries its `tmp` holds. A quest's name and a folder's are written as
+ * or couldn't be listed: the paths its archive leaves out, those it
+ * leaves out only for their size, which a carry in parts takes, then
+ * how many entries its `tmp` holds. A quest's name and a folder's are written as
  * a tree's is, so neither starts a line of its own.
  */
 function scratchLine(scratch: StaysUnsaid["scratch"]): string[] {
@@ -494,13 +498,46 @@ function scratchLine(scratch: StaysUnsaid["scratch"]): string[] {
 					`${counted(entries, "entry", "entries")} a carry takes none of: ${named}${rest}`,
 				]
 			: []),
+		...sizedSaid(scratch.sized),
 		...(scratch.tmp > 0
 			? [
 					`${counted(scratch.tmp, "entry", "entries")} in its tmp/, the TMPDIR of its commands`,
 				]
 			: []),
+		...apartSaid(scratch.apart),
 	];
 	return [`- ${whose}, outside its handover: ${parts.join("; and ")}`];
+}
+
+/**
+ * The paths of a scratch that stay only for their size: said as
+ * going or staying by how the carry sends the scratch, which isn't
+ * known as the note is written, and which its arrival says.
+ */
+function sizedSaid(sized: ScratchThere["sized"]): string[] {
+	if (sized === undefined) return [];
+	const entries = sized.names.length + sized.more;
+	if (entries === 0) return [];
+	const one = entries === 1;
+	const named = sized.names.map(nameSaid).join(", ");
+	const rest = sized.more > 0 ? ` and ${sized.more} more` : "";
+	return [
+		`${counted(entries, "entry", "entries")} past what one archive takes, which ${one ? "goes" : "go"} where the carry sends the scratch in parts and ${one ? "stays" : "stay"} where it doesn't, as the session is told where it arrives: ${named}${rest}`,
+	];
+}
+
+/**
+ * What the quest's temporary folder holds where it lies apart from the
+ * scratch, named by where it is since the scratch's path doesn't say.
+ */
+function apartSaid(apart: ScratchThere["apart"]): string[] {
+	if (apart === undefined) return [];
+	const where = `${codesShown(apart.folder)}, the TMPDIR of its commands`;
+	return [
+		apart.held === undefined
+			? `what is in ${where}, which couldn't be listed`
+			: `${counted(apart.held, "entry", "entries")} in ${where}`,
+	];
 }
 
 /** The line for the facts under no quest, where any stay or went uncounted. */

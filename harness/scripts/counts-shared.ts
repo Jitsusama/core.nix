@@ -46,6 +46,33 @@ import { isRecord } from "../lib/internal/record.ts";
  * named here is written nowhere, whatever it holds.
  */
 const SHARED: Readonly<Record<string, readonly string[]>> = {
+	"asks-reached": [
+		// Its columns: a day's asks, those a cell could have settled, the
+		// person's lines saying he should not have been asked, and the asks
+		// sent back to their session first.
+		"kind",
+		"day",
+		"asks",
+		"settleable",
+		"why-ask-me",
+		"held-first",
+		"went-on",
+		// What he did with an ask.
+		"answered",
+		"bare-yes",
+		"yours-to-settle",
+		"not-understood",
+		"taken-back",
+		"unanswered",
+		"open",
+		// How an ask reached him.
+		"needs-you",
+		"blocked",
+		"closing",
+		"panel",
+		"look",
+		"to-do",
+	],
 	"judge-answers": [
 		// Its columns.
 		"road",
@@ -87,6 +114,7 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
 		"no-end",
 		"counted",
 		"uncounted",
+		"left",
 		// What a row is.
 		"pair",
 		"failed-for",
@@ -106,6 +134,53 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
 		"too-many-going",
 		"no-link",
 		"other",
+		// Why a machine's own node refused one, by the name it counted it under.
+		"asker-strict",
+		"worker-not-given-it",
+	],
+	"waits-on-one": [
+		// Its columns.
+		"kind",
+		"day",
+		"sessions",
+		"needless",
+		"needless-hours",
+		"one-place",
+		"one-place-hours",
+		"questions",
+		"asks",
+		"unanswered",
+		"share-to-most-asked",
+		"median-minutes",
+		"slow-minutes",
+		"cell",
+		"count",
+		"act",
+		"safely",
+		"waits",
+		"hours",
+		"longest-hours",
+		// What a row is.
+		"asked",
+		// A cell asked under an address of other than six characters.
+		"another cell",
+		// The acts a cell or machine is waited on for.
+		"key",
+		"lay",
+		"merge",
+		"restart",
+		"end",
+		"home",
+		"say",
+		"review",
+		"owner",
+		"work",
+		"other",
+		// Whether the waiting cell could safely have done the act itself.
+		"itself",
+		"program",
+		"theirs",
+		"unjudged",
 	],
 };
 

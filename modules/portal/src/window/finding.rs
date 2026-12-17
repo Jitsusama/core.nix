@@ -16,7 +16,7 @@ use crate::finder::{self, Choice, Found, Lists, Shows};
 use crate::frame::{Caret, Frame};
 use crate::keys;
 use crate::looks::offers::Offer;
-use crate::looks::{Look, answer};
+use crate::looks::{self, Look, answer};
 use crate::modes::{Mode, Step};
 use crate::reach::Asked;
 
@@ -561,7 +561,7 @@ impl<Out: Write> Window<Out> {
     /// cell needs him it says so, or that the node isn't answering
     /// where it can't know. The keys stay the window's, so nothing
     /// typed reaches a cell before it's read. A cell that wants him
-    /// only to have seen a look read in that cell is none of them
+    /// only to have seen a look that asks nothing is none of them
     /// (waiting.rs).
     pub(super) fn next(&mut self) {
         // What `:bn` couldn't open is no place of this key's to go on
@@ -753,10 +753,14 @@ impl<Out: Write> Window<Out> {
         // say: its row says why there is none in that place.
         waited.extend(self.unheld_rows());
         // The list of the cells that need him says what each asks,
-        // as the node says it now.
+        // as the node says it now, and of one whose session is only
+        // heard of here where that is answered (looks/elsewhere.rs).
         let asks: Vec<(String, String)> = if self.finding.lists == Lists::Needing {
+            let said = self.finding.lines.as_deref().unwrap_or_default();
+            let asked = |id: &str, asks| looks::elsewhere::asked(said, id, asks);
             let wants = cells::wants(&self.held).into_iter();
-            wants.map(|want| (want.address, want.asks)).collect()
+            let row = |want: cells::Want| (want.address, asked(&want.session, want.asks));
+            wants.map(row).collect()
         } else {
             Vec::new()
         };

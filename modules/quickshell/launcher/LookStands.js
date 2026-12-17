@@ -340,16 +340,27 @@ function clears(one) {
     return !stood(one) || seenSettles(one);
 }
 
-// Whether Return on look `one` is the reading of it and opens nothing: it waits, asks
-// nothing of him, and all it would open is its session's window, where nothing says why he
-// is there. Its side said what happened and why it matters, which is all such a look
-// carries (Joel, 2026-12-11: "it just goes to the pi session, and does nothing, and never
-// goes away"). One that names a page, a pull request or a copy of a file opens that still.
+// Whether look `one` only says news and opens nothing of its own: it waits, asks nothing
+// of him, and all it would open is its session's window, where nothing says why he is
+// there (Joel, 2026-12-11: "it just goes to the pi session, and does nothing, and never
+// goes away"). Such a look is no row (openable). One that names a page, a pull request or
+// a copy of a file opens that still.
 // One a presence says is taken at more than its word: saying it asks nothing while it
-// offers a choice or takes his words, it is no read, and leads to its session as before.
+// offers a choice or takes his words, it is no such look, and leads to its session as before.
 function readsWhole(one) {
     return one?.state === "waiting" && one.asks === false && one.kind === "terminal"
         && (!stood(one) || takesNothing(one, one.offers ?? []));
+}
+
+// A split of looks with each left off `waiting` and `reading` that asks nothing of him
+// and would open only its session's window (readsWhole): a row that asks nothing opens
+// the thing it reports or is no row (WCJQSG, 2026-12-16), since that window says nothing
+// of why he is there (Joel, that day, of four such rows in an hour: "why was i sent to
+// this cell through the look list?"). What he opened before stays in History.
+function openable(split) {
+    const kept = list => list.filter(one => !readsWhole(one));
+    return { waiting: kept(split.waiting), reading: kept(split.reading ?? []),
+        history: split.history ?? [] };
 }
 
 // The looks of `listed` that are look `one`, a session's want, said by that session's

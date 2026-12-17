@@ -8,7 +8,7 @@
  *
  * Providers register over the event bus rather than by importing
  * the registry, so a specialised one can live in another package
- * entirely. World's `dev tree` is the motivating case: it knows
+ * entirely. A heavy checkout's own is the motivating case: it knows
  * how to cut a tree from a repository nobody wants a plain worktree
  * of, and it has no business being in this package. The handshake
  * runs both ways, as the review substrate's does, so neither
@@ -37,6 +37,7 @@ import {
 	treesHeldBySession,
 } from "./broker.ts";
 import { registerTreeSweeps } from "./sweep.ts";
+import { ownWorktrees } from "./tools/held.ts";
 import { registerWorkTool } from "./tools.ts";
 import { tellTakenTrees } from "./tree-taken.ts";
 import { registerTreeTrust } from "./tree-trust.ts";
@@ -71,6 +72,10 @@ export default function workIntegration(pi: ExtensionAPI) {
 		},
 		broker() {
 			return treeBroker();
+		},
+		ownWorktrees(session) {
+			const broker = treeBroker();
+			return ownWorktrees(broker, broker.held(), session);
 		},
 	};
 

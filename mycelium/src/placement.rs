@@ -15,7 +15,9 @@
 //! past a limit of its queue's nor saturated, then past a limit, then
 //! saturated, then those whose room hasn't been said lately, with a
 //! machine its configuration keeps lively after every other heard one
-//! with room or over, and past its ceiling after every heard one. Within a
+//! with room or over, and past its ceiling after every heard one. Of
+//! those heard with room, one whose work disk is filling goes after
+//! every one whose isn't ([`drawn()`]). Within a
 //! tier, machines are ranked by which preferences each meets, earliest
 //! most, then by how new its kit is as the work weighs it, then by
 //! their [`headroom`], where each taint that would rather not is
@@ -59,9 +61,11 @@ use crate::room::{Limit, Room};
 
 mod asked;
 mod disks;
+mod drawn;
 mod fill;
 mod lends;
 mod newest;
+mod runs_alone;
 mod said;
 mod saturation;
 mod taken;
@@ -69,9 +73,11 @@ mod unkept;
 pub use asked::{asked_on, emptied_for};
 pub use disks::a_return_tolerates;
 use disks::costs;
+use drawn::{Drawn, drawn};
 use fill::{fills, tightest};
 use lends::cores_of;
 use newest::kits_weighed;
+pub use runs_alone::refuses_sessions_alone;
 use said::LACK_SAID;
 pub use said::{ending_to, reasons_to, said, said_to};
 pub use saturation::Saturation;
@@ -1062,6 +1068,12 @@ pub struct Judgement {
     /// before it was judged read as not.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub cordoned: bool,
+    /// Whether its work disk was past its first line while it was heard
+    /// with room and the work didn't tolerate [`DISK_FILLING`], so it
+    /// went after every machine heard with room whose wasn't. Records
+    /// kept before it was judged read as not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub work_disk_filling: bool,
     /// How many of the work's preferences it met, each count of cores
     /// or of memory the work needs being one more, met where the
     /// machine had them free of the runs counted there too
@@ -1575,69 +1587,11 @@ fn decide_at(
             judged
         })
         .collect();
-    let newness = kits_weighed(
-        work,
-        machines,
-        &judged,
-        (kits, now),
-        weights.keeps.is_some(),
-    );
-    // Machines that qualify, by their tier first, then by how many
-    // preferences each meets, earliest most, then by how new its kit is
-    // as the work weighs it, then those not cordoned, then by the
-    // headroom it has, then by name. Of the best and those as good
-    // but for headroom within the band, one at random, so asks alike
-    // spread rather than herd.
-    let mut ranked: Vec<usize> = (0..judged.len())
-        .filter(|&at| judged[at].hard.is_empty())
-        .collect();
-    ranked.sort_by(|&one, &other| {
-        let newer = newness[other].cmp(&newness[one]);
-        let (one, other) = (&judged[one], &judged[other]);
-        rank(one)
-            .cmp(&rank(other))
-            .then_with(|| other.preferred.cmp(&one.preferred))
-            .then(newer)
-            .then_with(|| is_cordoned(&one.rather_not).cmp(&is_cordoned(&other.rather_not)))
-            .then_with(|| other.headroom.total_cmp(&one.headroom))
-            .then_with(|| one.name.cmp(&other.name))
-    });
-    // The draw, and where it is among machines being filled the headroom
-    // of the roomiest machine near the best that was passed for them.
-    let (near, passed) = ranked.first().map_or_else(Default::default, |&first| {
-        let best = &judged[first];
-        // Those as good as the best but for headroom, most first.
-        let alike: Vec<usize> = ranked
-            .iter()
-            .copied()
-            .take_while(|&at| {
-                let one = &judged[at];
-                rank(one) == rank(best)
-                    && one.preferred == best.preferred
-                    && newness[at] == newness[first]
-                    && is_cordoned(&one.rather_not) == is_cordoned(&best.rather_not)
-            })
-            .collect();
-        let least = best.headroom - weights.near_best;
-        let near: Vec<usize> = alike
-            .iter()
-            .copied()
-            .take_while(|&at| judged[at].headroom >= least)
-            .collect();
-        // Only where every machine near the best is one to fill, so
-        // one of the person's own keeps the share of the draw it had.
-        let packed = weights
-            .keeps
-            .filter(|_| near.iter().all(|&at| fills(&machines[at])))
-            .map(|keeps| tightest(&alike, machines, &judged, keeps, weights))
-            .filter(|fits| !fits.is_empty());
-        // Those near the best are most first, so the first left out.
-        let passed = packed.as_ref().and_then(|fits| {
-            let roomiest = near.iter().find(|at| !fits.contains(at))?;
-            Some(judged[*roomiest].headroom)
-        });
-        (packed.unwrap_or(near), passed)
-    });
+    let Drawn {
+        near,
+        passed,
+        after,
+    } = drawn(work, machines, &judged, (kits, now), weights);
     #[expect(clippy::cast_precision_loss, reason = "a realm's machines are few")]
     let chance = 1.0 / near.len().max(1) as f64;
     let judgements = judged
@@ -1651,6 +1605,7 @@ fn decide_at(
             saturated: one.saturated,
             kept_lively: !matches!(one.kept, Kept::Not),
             cordoned: is_cordoned(&one.rather_not),
+            work_disk_filling: after[at].is_some(),
             preferred: one.preferred.iter().filter(|&&met| met).count(),
             met: one.preferred.clone(),
             headroom: one.headroom,
@@ -1895,7 +1850,7 @@ fn judge_offer(work: &Work, offer: &Offer) -> Judged {
         unheard: false,
         saturated: false,
         kept: Kept::Not,
-        scarcest: 0.0,
+        spare: (0.0, 0.0),
         unshown: 0,
     }
 }
@@ -1914,18 +1869,6 @@ pub fn taints(machine: &Machine) -> Vec<Taint> {
     let mut taints = apart_from_its_lacks(machine);
     taints.extend(lacked(machine));
     taints
-}
-
-/// Whether all that refuses on `machine` is what its own record says
-/// a session started there would lack: a run is kept off by none of
-/// that ([`as_a_run_meets`]), so runs go there still, which what shows
-/// its refusal says beside it. Not so of a machine that refuses for
-/// any other reason too, a taint declared under such a key among
-/// them, nor of one that carries no taint of a lack.
-#[must_use]
-pub fn refuses_by_its_lacks_alone(machine: &Machine) -> bool {
-    let refuses = |taint: &Taint| taint.effect == Effect::Never;
-    lacked(machine).next().is_some() && !apart_from_its_lacks(machine).iter().any(refuses)
 }
 
 /// Whether `work` is kept off `machine` by a thing its own record says
@@ -2115,9 +2058,9 @@ struct Judged {
     saturated: bool,
     /// Whether it is kept lively, so ranked after machines that aren't.
     kept: Kept,
-    /// The lesser of the share of its processors idle and of its memory
-    /// available, as its room said lately; none unheard.
-    scarcest: f64,
+    /// The share of its processors idle and of its memory available,
+    /// as last heard of it; none of either unheard.
+    spare: (f64, f64),
     /// The starts placed on it that its room doesn't yet show.
     unshown: u32,
 }
@@ -2128,16 +2071,21 @@ impl Judged {
     /// processors free, and fewer than [`PACKS_AT_ONCE`] starts its
     /// record doesn't yet show.
     fn has_space(&self) -> bool {
-        tier(self) == 0 && self.scarcest >= KEEPS_PART && self.unshown < PACKS_AT_ONCE
+        let (processors, memory) = self.spare;
+        tier(self) == 0 && processors.min(memory) >= KEEPS_PART && self.unshown < PACKS_AT_ONCE
     }
 
     /// Whether it may be the tightest machine taken: with space of
-    /// every kind and minding nothing. Its headroom is one sum, which
-    /// idle processors alone lift past what a machine is to keep, and
-    /// which each taint lowers as work would, so neither may make a
-    /// machine the one to fill.
+    /// every kind, minding nothing, and spending less of its
+    /// processors than the share from which the balance says a
+    /// machine takes no more, so the fill and the balance go by one
+    /// share. Its headroom is one sum, which idle processors alone
+    /// lift past what a machine is to keep, and which each taint
+    /// lowers as work would, so neither may make a machine the one
+    /// to fill.
     fn packs(&self) -> bool {
-        self.has_space() && self.rather_not.is_empty()
+        let spent = 1.0 - self.spare.0;
+        self.has_space() && spent < crate::balance::ROOM_PROCESSOR && self.rather_not.is_empty()
     }
 }
 
@@ -2374,10 +2322,7 @@ fn judge(
         unheard: !lately,
         saturated,
         kept,
-        scarcest: {
-            let (cpu, memory) = spare(machine, lately);
-            cpu.min(memory)
-        },
+        spare: spare(machine, lately),
         unshown: load.placed,
     }
 }
@@ -2533,9 +2478,11 @@ fn reaches(
 
 #[cfg(test)]
 pub(crate) mod tests {
+    mod disk_tier;
     mod disks;
     mod disks_as_before;
     mod emptied;
+    mod half_spent;
     mod heard;
     mod judged;
     mod kits_with_space;
@@ -3398,10 +3345,10 @@ pub(crate) mod tests {
                  its key; no run is kept off"
             ),
         };
-        let skiff = lacking(&["tool-gateway", "delta"]);
+        let skiff = lacking(&["tool-gateway", "atoll"]);
         assert_eq!(
             lacks(&skiff),
-            vec![refuses("tool-gateway"), refuses("delta")],
+            vec![refuses("tool-gateway"), refuses("atoll")],
             "it refuses once for each thing it lacks, by the name its room said, and \
              each says it is one of several, since a row of `machines` names the first"
         );
@@ -3441,7 +3388,7 @@ pub(crate) mod tests {
         );
         assert_eq!(
             placed(&place(
-                &tolerating(&["lacks-tool-gateway", "lacks-delta"]),
+                &tolerating(&["lacks-tool-gateway", "lacks-atoll"]),
                 &lone
             )),
             Some("skiff"),
@@ -3601,7 +3548,7 @@ pub(crate) mod tests {
     #[test]
     fn only_what_a_room_lacks_alone_is_worth_a_starts_wait() {
         let mut skiff = machine("skiff", "linux", 30, &[]);
-        skiff.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+        skiff.room.as_mut().expect("a room").lacks = Some(vec!["atoll".to_owned()]);
         let work = needing(vec![Need::Machine("skiff".to_owned())]);
         let misses = |work: &Work, skiff: &Machine| match place(work, std::slice::from_ref(skiff)) {
             Placement::Pending { misses } | Placement::Refused { misses } => misses,
@@ -3615,7 +3562,7 @@ pub(crate) mod tests {
             "a room that lacks a thing, and refuses for nothing else, is worth waiting for"
         );
         let mut tolerant = work.clone();
-        tolerant.tolerates = vec!["lacks-delta".to_owned()];
+        tolerant.tolerates = vec!["lacks-atoll".to_owned()];
         assert!(
             !alone(&tolerant, &skiff),
             "work that tolerates the lack is kept off by nothing"
@@ -3640,7 +3587,7 @@ pub(crate) mod tests {
             "nor is a taint it declares beside the lack"
         );
         assert!(
-            !alone(&work, &declares("lacks-delta")),
+            !alone(&work, &declares("lacks-atoll")),
             "nor one it declares under the room's own key: by source, never by key"
         );
         let mut fed = skiff.clone();
@@ -3659,7 +3606,7 @@ pub(crate) mod tests {
     #[test]
     fn a_machine_the_placer_said_nothing_of_is_worth_no_wait() {
         let mut skiff = machine("skiff", "linux", 30, &[]);
-        skiff.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+        skiff.room.as_mut().expect("a room").lacks = Some(vec!["atoll".to_owned()]);
         let work = needing(vec![Need::Machine("skiff".to_owned())]);
         assert!(
             !kept_off_by_its_lacks_alone(&work, &skiff, &[]),
@@ -3689,7 +3636,7 @@ pub(crate) mod tests {
             fn(&Work, &[Machine], &Loads, &[Miss], &Kits, jiff::Timestamp, &Guarded) -> Decision;
         let mut skiff = machine("skiff", "linux", 30, &[]);
         skiff.room.as_mut().expect("a room").lacks =
-            Some(vec!["tool-gateway".to_owned(), "delta".to_owned()]);
+            Some(vec!["tool-gateway".to_owned(), "atoll".to_owned()]);
         let work = needing(Vec::new());
         let decide = |decide: Decides, realm: &[Machine]| {
             let decision = decide(
@@ -3728,17 +3675,17 @@ pub(crate) mod tests {
 
     // What is set aside for a run is what a room said, at its source,
     // and never a key: lifted by the key, one room's word that it lacks
-    // `delta` let every run past a `lacks-delta` another machine
+    // `atoll` let every run past a `lacks-atoll` another machine
     // declares, or is given by the taints file, for a reason of its own.
     #[test]
     fn a_run_is_kept_off_by_a_taint_a_machine_declares_under_a_rooms_key() {
         let mut skiff = machine("skiff", "linux", 30, &[]);
-        skiff.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+        skiff.room.as_mut().expect("a room").lacks = Some(vec!["atoll".to_owned()]);
         let declares = |mut one: Machine| {
             one.declared.as_mut().expect("declared").taints = vec![Taint {
-                key: "lacks-delta".to_owned(),
+                key: "lacks-atoll".to_owned(),
                 effect: Effect::Never,
-                why: "its keeper keeps Delta's work off it".to_owned(),
+                why: "its keeper keeps Atoll's work off it".to_owned(),
             }];
             one
         };
@@ -3781,7 +3728,7 @@ pub(crate) mod tests {
     fn what_a_machine_away_last_said_it_lacks_is_no_reason_to_pass_it_by() {
         let lacking = |state: Readiness| {
             let mut tern = machine("tern", "linux", 12, &[]);
-            tern.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+            tern.room.as_mut().expect("a room").lacks = Some(vec!["atoll".to_owned()]);
             tern.state = state;
             tern
         };
@@ -5373,15 +5320,15 @@ pub(crate) mod tests {
 
     #[test]
     fn a_burst_fills_the_tightest_paid_machine_only_to_what_it_keeps() {
-        // Its disk counted as empty, tern keeps 1.175: three starts of a
-        // 16th each bring it under the 1.0 it is to keep, and wren, which
-        // keeps 2.25, takes the rest.
-        let realm = [rented("wren", 48), pressed(rented("tern", 24), 70.0)];
+        // Its disk counted as empty, tern keeps 1.15 under its sixteen
+        // sessions: three starts of a 16th each bring it under the 1.0 it
+        // is to keep, and wren, which keeps 2.25, takes the rest.
+        let realm = [rented("wren", 48), pressed(rented("tern", 16), 40.0)];
         let mut starts = Starts::default();
         let mut landed = Vec::new();
         let mut at = now();
         for _ in 0..10 {
-            let loads = starts.loads(&realm, std::iter::empty(), at);
+            let loads = starts.loads(&realm, std::iter::repeat_n("tern", 16), at);
             let chosen = placed(&fill_at(&realm, &loads, at, &mut first))
                 .expect("placed")
                 .to_owned();
@@ -5494,7 +5441,7 @@ pub(crate) mod tests {
             ("tern".to_owned(), 1),
             "a room heard with room takes it, though it keeps too little to be the tightest"
         );
-        let packing = pressed(rented("tern", 16), 50.0);
+        let packing = pressed(rented("tern", 16), 40.0);
         let decision = decided(&needing(Vec::new()), &[wren.clone(), packing]);
         let filled: Vec<(&str, f64, bool)> = decision
             .judged
@@ -5538,17 +5485,11 @@ pub(crate) mod tests {
         let busy = |cpu: f64| pressed(rented("tern", 60), cpu);
         assert_eq!(
             (
-                taken(&[wren.clone(), busy(75.0)], 0),
-                taken(&[wren.clone(), busy(76.0)], 0)
+                taken(&[wren.clone(), busy(49.0)], 0),
+                taken(&[wren.clone(), busy(50.0)], 0)
             ),
             (("tern".to_owned(), 1), ("wren".to_owned(), 1)),
-            "nor is one with under a quarter of its processors idle, saturated or not"
-        );
-        assert_eq!(
-            taken(&[wren.clone(), pressed(rented("tern", 16), 75.0)], 0),
-            ("tern".to_owned(), 1),
-            "one that keeps exactly 1.0, its headroom of 0.75 with its disk counted as \
-             empty, is taken"
+            "nor is one that spends half its processors or more, saturated or not"
         );
         assert_eq!(
             taken(&[pressed(wren, 85.0), pressed(rented("tern", 40), 85.0)], 0),
@@ -5567,11 +5508,11 @@ pub(crate) mod tests {
             one
         };
         let wren = rented("wren", 48);
-        let full = with_free(pressed(rented("tern", 16), 50.0), 1 << 37);
+        let full = with_free(pressed(rented("tern", 16), 40.0), 1 << 37);
         assert_eq!(
             taken(&[wren.clone(), full], 0),
             ("tern".to_owned(), 1),
-            "tern, an eighth of its disk free, keeps the 1.25 it would with none in use"
+            "tern, an eighth of its disk free, keeps the 1.35 it would with none in use"
         );
         let empty = with_free(rented("tern", 48), 1 << 40);
         assert_eq!(
@@ -8645,7 +8586,7 @@ pub(crate) mod tests {
         let cutting = |shape: &str, hourly: &str| {
             let mut one = offer(shape, hourly, None, &["work"]);
             one.facts.declared.as_mut().expect("declared").trees = Some(
-                crate::declared::Trees::cut_by("/nix/store/cut/bin/worker-world-tree"),
+                crate::declared::Trees::cut_by("/nix/store/cut/bin/worker-heavy-tree"),
             );
             one
         };

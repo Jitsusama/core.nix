@@ -3,7 +3,7 @@
 # gathers with every other place's; its opening comment says why each place
 # keeps its own.
 #
-# Long because Agents is the launcher's largest place: its 30 checks are
+# Long because Agents is the launcher's largest place: its 31 checks are
 # declared here, each beside the stand-ins and inputs it runs on.
 {
   account,
@@ -328,6 +328,7 @@ in
       cp ${../tests/mycelium.qml} mycelium.qml
       cp ${../../../tests/lib/Expect.js} Expect.js
       cp ${../../agents/contract/places.json} places.json
+      cp ${../mycelium-link/places.txt} places.txt
       ${copied [ "launcher/Mycelium.js" ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
@@ -614,6 +615,21 @@ in
         touch $out
       '';
 
+  # Every place the harness lets a look name (harness/lib/mesh/looks/target.ts's
+  # LAUNCHER_PLACES) is one mycelium-link lists as opened, and it lists no
+  # other (../mycelium-link/places.txt, a line each in the harness's order),
+  # so a place added on one side alone is seen here and not on Joel's screen:
+  # the launcher's and mycelium-link's own tests hold what they open to that
+  # list. A harness list read as empty fails, so the check can't pass by
+  # having found nothing to compare.
+  the-launcher-opens-each-place-a-look-may-name =
+    pkgs.runCommandLocal "the-launcher-opens-each-place-a-look-may-name" { }
+      ''
+        ${lib.getExe pkgs.bash} ${../tests/the-launcher-opens-each-place-a-look-may-name.sh} \
+          ${../../../harness/lib/mesh/looks/target.ts} ${../mycelium-link/places.txt}
+        touch $out
+      '';
+
   # clippy finds nothing in mycelium-link, its tests included.
   mycelium-link-passes-clippy = passesClippy "mycelium-link-passes-clippy" (
     pkgs.callPackage ../mycelium-link/package.nix { }
@@ -753,7 +769,8 @@ in
     '';
 
   # What Super+S's line sends with Joel's words, the quiet line naming who hears
-  # it, and its talk sent, answered and taken back inside the line, as
+  # it and on which realm, read too from the line's own view copied beside the
+  # cases as text, and its talk sent, answered and taken back inside the line, as
   # modules/quickshell/tests/talk-line.qml holds TalkLine.js to in Qt's own
   # engine, with a session's talk under the launcher's field, which
   # SessionTalks.js says, a line opened as its thread, which TalkThread.js
@@ -780,6 +797,7 @@ in
       cp ${../tests/talk-over.qml} talk-over.qml
       cp ${../tests/talk-where.qml} talk-where.qml
       cp ${../tests/talk-void.qml} talk-void.qml
+      cp ${../TalkLine.qml} talk-line-view.txt
       ${copied [
         "SessionTalks.js"
         "TalkAsks.js"
@@ -895,13 +913,9 @@ in
         doCheck = false;
       } (builtins.readFile ../../../tests/desktop/stand-ins/stand-in-ask.py);
       niri = singleton "Niri.qml" "function spawn(command) {}";
-      sessions = singleton "Sessions.qml" ''
-        readonly property string home: Quickshell.env("HOME")
-        property var running: []
-        property var told: []
-        function tell(words, folder, program) { told = told.concat([[words, folder, program]]); }
-        function talk(address, words) { return true; }
-      '';
+      # Each telling is kept with its press, and a start's row draws the
+      # realm the case says.
+      sessions = ../tests/stand-ins/ask-sessions.qml;
     in
     pkgs.runCommandLocal "the-launcher-asks-a-fresh-pi" { } ''
       mkdir -p launcher runtime && chmod 700 runtime

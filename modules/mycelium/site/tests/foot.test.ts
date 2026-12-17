@@ -234,6 +234,19 @@ it("says nothing of a machine that isn't answering and holds no cell, however ma
   assert.ok(words.endsWith(`${READ} · 1 wants tending`), words);
 });
 
+it("says an earlier moment as it stood then, and who needs him and which looks wait as of now", () => {
+  // The web of a moment says nothing of then that is his to act on: none needs him in it.
+  const quiet = drawn.now.cells.map((cell) => ({ ...cell, standing: "quiet" }));
+  const then = webOf({ ...drawn.now, cells: quiet, looks: [] });
+  assert.ok(then);
+  const foot = footOf(told({ web: then, past: true, live: web }));
+  assert.equal(foot.read, `as it stood at ${clockTime(Date.parse(drawn.now.at))}`);
+  assert.equal(foot.needs, 3, "who needs him now is still said");
+  assert.equal(foot.looks, footOf(told()).looks, "and the looks that wait on him");
+  assert.equal(footOf(told({ web: then, past: true })).needs, 0, "of the web alone, told no other");
+  assert.equal(footOf(told({ live: web })).read, READ, "and now is read by the clock");
+});
+
 it("says the realm is out of balance in one word, only while the balance holds a flag", () => {
   const balance = { measures: "", at: drawn.now.at, imbalance: 0.4, held: [] as unknown[] };
   assert.equal(footOf(told({ now: with_({ balance }) })).unbalanced, false);

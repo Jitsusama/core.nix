@@ -40,8 +40,10 @@
  * says which raising it is (`raised`), and an answer naming one is taken
  * only while the want says that raising: an ask raised over the one the
  * person read, offering the same value, took his answer as its own. An
- * answer naming none goes to whichever ask the want says, as a launcher
- * from before the name sends it. The count begins at the moment its
+ * answer naming none is taken as now only by a want that has said one
+ * ask under its id: where it has said more, nothing shows which the
+ * person read, so none takes it (`unnamed`), and whoever gave it says
+ * so, or hands on their own words. The count begins at the moment its
  * wants were made, since a want kept through a park or a host's restart
  * is said again under its old id by wants made anew: begun at one each
  * time, their raisings would repeat those an answer was written for.
@@ -50,6 +52,19 @@
  * rang for it, put it off or holds an answer to it; any other raising
  * counts anew. What keeps one reads its name as it stands
  * ({@link Wants.namedAs}): its want's start and its count.
+ * Such an ask brings the start its want was kept under too
+ * (`WantMore.through`), since another ask of its kind may stand
+ * before it, raised by whichever extension started first, and the
+ * want began then: until 17 December the kept ask stood under that
+ * start, and the answer that woke its session named a want nothing
+ * had. So the want takes the kept start, and each ask that stood
+ * keeps the start it was said under, the want saying it again under
+ * that start once it is the one said: an ask has one name for as
+ * long as it stands.
+ * An ask its person answered that is put before them again is said a
+ * start's count past the one they answered (`WantMore.past`), as a
+ * later start of its session would say it: the answer they gave is
+ * none to it, and what rang for it reads it as that ask said again.
  * Wants held from before raisings, as a session reloaded onto this keeps
  * until it starts again, say none and read none named.
  *
@@ -77,9 +92,13 @@ import { outsideTargetRefusal } from "../../mesh/looks/target.ts";
 import { headOfText, readsAsLookText } from "../../mesh/looks/text.ts";
 import { oneLine as folded } from "../../mesh/one-line.ts";
 import { scrubSecrets } from "../secrets/secrets.ts";
+import { createAsksSaid } from "./asks-said.ts";
+import { firstSinceOf } from "./first-since.ts";
 import { noPersonHere } from "./no-person.ts";
 import { isSaidNoticeKind, type SaidNoticeKind } from "./notice-kind.ts";
 import { panelSaid, type SaidPanel } from "./said-panel.ts";
+import { type Took, tookAs, UNNAMED } from "./took.ts";
+import { choiceFrom, choiceSaid, type WantChoice } from "./want-choice.ts";
 import { partsOf, sameParts, type WantParts } from "./want-parts.ts";
 
 /** Said on the bus when a want starts, changes or ends. */
@@ -156,14 +175,38 @@ export interface WantMore {
 	/** When the person wrote to it, where no reply has settled it since. */
 	readonly writtenTo?: string;
 	/**
-	 * The count this ask was raised under before, where it is an ask
-	 * kept and raised again, as through a start of its session: it is
-	 * said under that count, so it is the ask it was. One these wants
-	 * have yet to count to, or that a raising standing has, is not
-	 * read, and the raising counts anew.
+	 * The count this ask was raised under before, where it is kept and
+	 * raised again, as through a start: said under it, it is the ask it
+	 * was. One not yet counted to, or a standing raising's, counts anew.
 	 */
 	readonly raised?: number;
+	/** That it is another ask than the one standing: raised anew, never said in place. */
+	readonly anew?: true;
+	/**
+	 * The count this ask was answered under, where it is put before
+	 * its person again after their answer: it is said at least
+	 * {@link START_APART} past that count, and under no count kept.
+	 */
+	readonly past?: number;
+	/**
+	 * That it is kept and raised again through a start, `now` being
+	 * the start its want was kept under: a want of its kind that
+	 * stands, begun at another time by an ask of this process, takes
+	 * that start, and each ask that stood keeps the one it was said
+	 * under. Nothing to a want that such a raising began or moved.
+	 */
+	readonly through?: true;
 }
+
+/**
+ * How far past another count an ask said at a later start of its
+ * session counts, at the least. The bell of the person's shell and
+ * their daemon's putting off read one that says the same this far
+ * past a count they knew as that ask said again
+ * (modules/quickshell/WantRaisings.js and modules/agents/src/wants.rs
+ * keep the same number, each as `START_APART`).
+ */
+const START_APART = 1000;
 
 /** What an ask is known by beside its kind: its want's start and its count. */
 export interface WantName {
@@ -171,30 +214,6 @@ export interface WantName {
 	readonly since: string;
 	/** Which raising it is. */
 	readonly raised: number;
-}
-
-/**
- * When an ask first stood, as a want says it: `first` as an ISO time
- * where it reads as a time earlier than `since`, and nothing where it
- * doesn't, so a reader never takes a later or unreadable one for an
- * age.
- */
-export function firstSinceOf(
-	first: unknown,
-	since: string,
-): string | undefined {
-	if (typeof first !== "string") return undefined;
-	const at = Date.parse(first);
-	return Number.isFinite(at) && at < Date.parse(since)
-		? new Date(at).toISOString()
-		: undefined;
-}
-
-/** One answer an ask offers. */
-export interface WantChoice {
-	readonly value: string;
-	readonly label: string;
-	readonly description?: string;
 }
 
 /**
@@ -265,12 +284,23 @@ export interface WantAsk {
 	/** The look this ask answers, when it was raised for one. */
 	readonly look?: WantLook;
 	/**
+	 * Which lay of its look this ask is of, as the look's record names
+	 * it: an answer kept for one lay meets no later look in the same
+	 * words. Unsaid for a look laid before looks carried one.
+	 */
+	readonly lay?: string;
+	/**
 	 * Which raising of its want this ask is, a count its session keeps:
 	 * an answer naming it is taken only while that raising is the one
 	 * the want says. The wants say it; one given with an ask to raise is
 	 * not read.
 	 */
 	readonly raised?: number;
+}
+
+/** Whether `value` reads as a look's lay: twelve hex. */
+export function isLay(value: unknown): value is string {
+	return typeof value === "string" && /^[0-9a-f]{12}$/u.test(value);
 }
 
 /** The one answer a look asking nothing back offers: that it was seen. */
@@ -392,27 +422,14 @@ export type GivenAnswer =
 /** An ask's choices read from outside, or nothing when they are not. */
 export function askFrom(value: unknown): WantAsk | undefined {
 	if (typeof value !== "object" || value === null) return undefined;
-	const { choices, recommended, allowOther, look, raised } = value as Record<
-		string,
-		unknown
-	>;
+	const { choices, recommended, allowOther, look, lay, raised } =
+		value as Record<string, unknown>;
 	if (!Array.isArray(choices)) return undefined;
 	const read: WantChoice[] = [];
 	for (const one of choices) {
-		if (typeof one !== "object" || one === null) return undefined;
-		const {
-			value: chosen,
-			label,
-			description,
-		} = one as Record<string, unknown>;
-		if (typeof chosen !== "string" || typeof label !== "string") {
-			return undefined;
-		}
-		read.push({
-			value: chosen,
-			label,
-			...(typeof description === "string" ? { description } : {}),
-		});
+		const choice = choiceFrom(one);
+		if (!choice) return undefined;
+		read.push(choice);
 	}
 	// A kind stands only beside the one answer that it was seen: a
 	// record that says one beside a choice, or beside words of the
@@ -424,6 +441,7 @@ export function askFrom(value: unknown): WantAsk | undefined {
 		...(typeof recommended === "string" ? { recommended } : {}),
 		...(typeof allowOther === "boolean" ? { allowOther } : {}),
 		...lookPart(lookFrom(shows ? look : unmarked(look))),
+		...(isLay(lay) ? { lay } : {}),
 		...(isRaising(raised) ? { raised } : {}),
 	};
 }
@@ -659,21 +677,21 @@ export interface Wants {
 	/** Whether a want of this kind stands. */
 	stands?(kind: WantKind): boolean;
 	/**
-	 * Give the want `id` names an answer from away from its panel,
-	 * answering whether a panel took it. Nothing takes one for a want
-	 * that has ended, that is no ask, or whose ask offers no such answer,
-	 * nor one naming a raising the want doesn't say now, nor one naming
-	 * none where the ask says its panel. Wants a copy
-	 * from before raisings still holds after a reload read none named.
+	 * Give the want `id` names an answer from away from its panel, and
+	 * say what became of it. Nothing takes one for a want that has ended,
+	 * that is no ask, or whose ask offers no such answer, nor one naming
+	 * a raising the want doesn't say now, nor one naming none where the
+	 * ask says its panel. One naming none for a want that has said more
+	 * than one ask is `unnamed`. A copy from before raisings read none named.
 	 */
-	answer?(id: string, given: GivenAnswer, raised?: number): boolean | "line";
+	answer?(id: string, given: GivenAnswer, raised?: number): Took;
 	/** Say the wants on this bus from now on, and say those standing on it. */
 	bind(bus: EventBus): void;
 	/** Stop saying anything on this bus, if it is the one bound. */
 	unbind(bus: EventBus): void;
 }
 
-/** An ask's choices, and what takes an answer from away: `line-ask.ts` says what it may answer. */
+/** An ask's choices, and what takes an answer from away: `took.ts` names what it may answer. */
 export interface AskedWant extends WantAsk {
 	take(given: GivenAnswer): unknown;
 	/**
@@ -700,6 +718,11 @@ interface Raising {
 	readonly shows: boolean;
 	/** Which raising it is, among all its session's wants raised. */
 	readonly raised: number;
+	/**
+	 * The start it is said under where that is not its want's: the one
+	 * its want had before an ask kept through a start moved it.
+	 */
+	under?: string;
 }
 
 /**
@@ -715,7 +738,10 @@ interface Raising {
  * raised over a gate's approval hid the gate from him (8 December).
  */
 interface Standing {
-	readonly since: string;
+	/** When it began, or the start an ask kept through a start brought. */
+	since: string;
+	/** Whether an ask kept through a start began it or moved its start. */
+	through?: true;
 	/**
 	 * When an ask was raised over answers nobody had read: the want is
 	 * begun anew then, since a launcher knows a want by its kind and its
@@ -724,13 +750,37 @@ interface Standing {
 	 */
 	anew?: string;
 	/** When its ask first stood, where that was before this want began. */
-	readonly first?: string;
+	first?: string;
 	readonly raisings: Raising[];
 }
 
-/** When `want` began, as it is said: anew, where an ask stands over answers. */
+/**
+ * When `want` began, as it is said while `raising` is the one it
+ * says: anew, where an ask stands over answers, or under the start
+ * that raising kept.
+ */
+function beganAs(want: Standing, raising: Raising | undefined): string {
+	return want.anew ?? raising?.under ?? want.since;
+}
+
+/** When `want` began, as it is said now. */
 function beganOf(want: Standing): string {
-	return want.anew ?? want.since;
+	return beganAs(want, want.raisings.at(-1));
+}
+
+/**
+ * Have `want` begin at `since`, the start an ask kept through a start
+ * brings, each raising of it that stands keeping the start it was
+ * said under. Once for a want, and nothing to one that began then.
+ */
+function beginThrough(want: Standing, since: string): void {
+	if (want.through) return;
+	want.through = true;
+	if (want.since === since) return;
+	for (const one of want.raisings) one.under ??= want.since;
+	want.since = since;
+	// Said as earlier than the start, which it may no longer be.
+	if (firstSinceOf(want.first, since) === undefined) delete want.first;
 }
 
 /** What a standing want says now, or said before a change: a raising's. */
@@ -767,16 +817,11 @@ function sameSaid(one: Said | undefined, other: Said | undefined): boolean {
  */
 function choicesOf(ask: AskedWant, raised: number | undefined): WantAsk {
 	return {
-		choices: ask.choices.map((one) => ({
-			value: one.value,
-			label: one.label,
-			...(one.description === undefined
-				? {}
-				: { description: one.description }),
-		})),
+		choices: ask.choices.map(choiceSaid),
 		...(ask.recommended === undefined ? {} : { recommended: ask.recommended }),
 		...(ask.allowOther === undefined ? {} : { allowOther: ask.allowOther }),
 		...lookPart(unscrubbed(ask.look)),
+		...(ask.lay === undefined ? {} : { lay: ask.lay }),
 		...(raised === undefined ? {} : { raised }),
 	};
 }
@@ -843,6 +888,7 @@ function offers(ask: WantAsk, given: GivenAnswer): boolean {
 export function createWants(from = Date.now()): Wants {
 	const standing = new Map<WantKind, Standing>();
 	let bus: EventBus | undefined;
+	const asks = createAsksSaid();
 	// A session started with no person says no want, since none reads
 	// it; one ending is still said, for a want from before that was learnt.
 	const say = (event: WantEvent) => {
@@ -852,6 +898,8 @@ export function createWants(from = Date.now()): Wants {
 	const sayStanding = (kind: WantKind, want: Standing) => {
 		const now = saidBy(want);
 		if (now === undefined) return;
+		// Said to nobody while bound to no bus, so counted for no answer.
+		if (now.ask && bus) asks.said(wantId(kind, beganOf(want)), now.raised);
 		say({
 			kind,
 			since: beganOf(want),
@@ -878,8 +926,15 @@ export function createWants(from = Date.now()): Wants {
 	// The count a kept raising is said under again: one these wants are
 	// past, from before they began or counted by them, so they never
 	// count to it again, that no raising standing has. Any other counts
-	// anew.
-	const countOf = (kept: number | undefined): number => {
+	// anew. One said again past its answer counts a start past the
+	// count answered, and these wants count on from there: a start
+	// takes seconds, so the clock a later start counts from is past it.
+	const countOf = (more: WantMore | undefined): number => {
+		if (isRaising(more?.past)) {
+			raisings = Math.max(raisings, more.past + START_APART - 1);
+			return ++raisings;
+		}
+		const kept = more?.raised;
 		if (!isRaising(kept) || kept > raisings) return ++raisings;
 		for (const want of standing.values()) {
 			if (want.raisings.some((one) => one.raised === kept)) return ++raisings;
@@ -923,6 +978,7 @@ export function createWants(from = Date.now()): Wants {
 			raisings: [],
 		};
 		const before = saidBy(want);
+		if (more?.through) beginThrough(want, since);
 		// The topmost ask is the one an answer from away goes to.
 		const raising: Raising = {
 			said: line,
@@ -933,7 +989,7 @@ export function createWants(from = Date.now()): Wants {
 			held,
 			answer,
 			shows: onlyShows(kind, ask),
-			raised: countOf(more?.raised),
+			raised: countOf(more),
 		};
 		// Over those that only show, which stand first, and under the rest.
 		// A held call goes there too: nobody can answer it until back, so
@@ -1030,7 +1086,10 @@ export function createWants(from = Date.now()): Wants {
 			if (place === undefined || standing.get(place.kind) !== place.want) {
 				return undefined;
 			}
-			return { since: beganOf(place.want), raised: place.raising.raised };
+			return {
+				since: beganAs(place.want, place.raising),
+				raised: place.raising.raised,
+			};
 		},
 		end,
 		stands: (kind) => standing.has(kind),
@@ -1042,12 +1101,17 @@ export function createWants(from = Date.now()): Wants {
 				// no ask raised since, or said again from beneath, takes it.
 				if (raised !== undefined && said?.raised !== raised) return false;
 				const ask = said?.ask;
+				// One naming none could answer any ask said under the id: where
+				// that is more than one, nothing shows which its writer read. A
+				// pick for a want that says no ask now came for one that is gone.
+				const open = ask !== undefined || "other" in given;
+				if (raised === undefined && open && asks.several(id)) return UNNAMED;
 				// An ask that says its panel has no screen: the want is all
 				// its person was shown, so an answer naming no raising could
 				// be one to a panel said before it, and is refused.
 				if (ask?.panel !== undefined && raised === undefined) return false;
 				if (!(ask && offers(ask, given))) return false;
-				return ask.take(given) === "line" ? "line" : true;
+				return tookAs(ask.take(given));
 			}
 			return false;
 		},
@@ -1200,14 +1264,14 @@ export function createOwnWants(wants: Wants): OwnWants {
 			answer = false,
 			more = undefined,
 		) {
-			// Said in place where it still stands, so it keeps its place under
-			// any newer raising; else raised anew before the old is lowered,
-			// so the want never ends between the two and keeps its start. A
-			// raising is held or not, and an answer to be read or not, for as
-			// long as it stands, so one whose answer to either changes is
-			// raised anew too.
+			// Said in place where it still stands, keeping its place under any
+			// newer raising; else raised anew before the old is lowered, so the
+			// want never ends between and keeps its start. A raising is held
+			// or not, an answer to be read or not, and one ask and no other
+			// while it stands: one that changes in any of these is raised anew.
 			const before = raised.get(kind);
 			if (
+				!more?.anew &&
 				before?.held === held &&
 				before.answer === answer &&
 				wants.resay?.(before.lower, said, asked, more)
@@ -1281,6 +1345,6 @@ export function answerWant(
 	given: GivenAnswer,
 	wants: Wants = sessionWants(),
 	raised?: number,
-): boolean | "line" {
+): Took {
 	return wants.answer?.(id, given, raised) ?? false;
 }

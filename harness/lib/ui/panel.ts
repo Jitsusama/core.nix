@@ -15,6 +15,7 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Key, matchesKey, truncateToWidth } from "@earendil-works/pi-tui";
 import { drawsNothing } from "../internal/session/no-screen.ts";
+import { GONE, TAKEN, UNREAD } from "../internal/session/took.ts";
 import {
 	sessionWants,
 	WANT_AFTER_MS,
@@ -24,7 +25,9 @@ import {
 import { holdsFocus, keysWatched, lastSeenAt } from "./dock.ts";
 import { chord, frameRule, frameTitle } from "./frame.ts";
 import { mountPanel, type PanelFactory } from "./mount.ts";
+import { answering, neverAsked } from "./panel/panel-answered.ts";
 import { pickedOf, promptSaid, UNTITLED_WANT } from "./panel/panel-said.ts";
+import { standingBy } from "./panel/panel-standing.ts";
 import { elsewhereVerdict, showSinglePrompt } from "./prompt/prompt-single.ts";
 import { showTabbedPrompt } from "./prompt/prompt-tabbed.ts";
 import { showWorkspacePrompt } from "./prompt/prompt-workspace.ts";
@@ -90,11 +93,37 @@ function wantAfter(): number {
  * cancelled, but where it is a question whose asker named its choices
  * and its session's host bound it with no screen: there it is said
  * whole with its want, and answered by the want's id
- * (`panel/panel-said.ts`).
+ * (`panel/panel-said.ts`). It is its call's: asked for a call already
+ * stopped it asks nobody, and it comes down, answering as cancelled,
+ * the second its call is stopped or its session takes it back
+ * (`panel/panel-standing.ts`). An approval shown writes one entry in
+ * its session's file as it settles (`panel/panel-answered.ts`).
  */
 export async function promptSingle(
 	ctx: ExtensionContext,
+	asked: SinglePromptConfig,
+): Promise<PromptResult | null> {
+	const standing = standingBy(asked);
+	if (!standing) {
+		if (ctx.hasUI) neverAsked(asked);
+		return null;
+	}
+	const answer = answering(asked, standing, ctx.signal);
+	try {
+		const config = { ...asked, closer: answer.closer };
+		const result = await singleAsked(ctx, config, answer.elsewhere);
+		if (ctx.hasUI) answer.settled(result);
+		return result;
+	} finally {
+		standing.leave();
+	}
+}
+
+/** A single prompt standing, shown or said as its session can. */
+async function singleAsked(
+	ctx: ExtensionContext,
 	config: SinglePromptConfig,
+	elsewhere: () => void,
 ): Promise<PromptResult | null> {
 	const ask = config.want?.ask;
 	if (!ctx.hasUI) {
@@ -115,13 +144,14 @@ export async function promptSingle(
 			asked,
 		);
 	}
-	return askedElsewhereToo(ctx, config, kind, said, ask);
+	return askedElsewhereToo(ctx, config, kind, said, ask, elsewhere);
 }
 
 /**
  * A single prompt whose want carries its choices, so an answer given
  * from outside the window, as the launcher gives one, is taken as if
- * picked here: the prompt comes down and its record says where.
+ * picked here: the prompt comes down and its record says where, and
+ * `elsewhere` is told, for the entry that says the road.
  */
 async function askedElsewhereToo(
 	ctx: ExtensionContext,
@@ -129,6 +159,7 @@ async function askedElsewhereToo(
 	kind: "question" | "approval",
 	said: string,
 	ask: WantAsk,
+	elsewhere: () => void,
 ): Promise<PromptResult | null> {
 	const away = new AbortController();
 	let given: PromptResult | undefined;
@@ -145,9 +176,12 @@ async function askedElsewhereToo(
 		{
 			...ask,
 			take: (answer) => {
-				if (given) return;
+				if (given) return GONE;
 				given = pickedOf(config, answer);
-				if (given) away.abort();
+				if (!given) return UNREAD;
+				elsewhere();
+				away.abort();
+				return TAKEN;
 			},
 		},
 		config.want?.asked,
@@ -157,22 +191,36 @@ async function askedElsewhereToo(
 
 /**
  * Show a tabbed interactive prompt. Returns all decisions
- * or null on cancel (Escape). Waited on as `promptSingle` is.
+ * or null on cancel (Escape). Waited on as `promptSingle` is, and
+ * its call's as that is.
  */
 export async function promptTabbed(
 	ctx: ExtensionContext,
-	config: TabbedPromptConfig,
+	asked: TabbedPromptConfig,
 ): Promise<TabbedResult | null> {
 	if (!ctx.hasUI) return null;
-	return waitedOn(
-		config.want?.kind ?? "approval",
-		config.want?.said ?? config.title ?? UNTITLED_WANT,
-		showTabbedPrompt(ctx, config),
-		sessionWants(),
-		wantAfter(),
-		undefined,
-		config.want?.asked,
-	);
+	const standing = standingBy(asked);
+	if (!standing) {
+		neverAsked(asked);
+		return null;
+	}
+	const answer = answering(asked, standing, ctx.signal);
+	const config: TabbedPromptConfig = { ...asked, closer: answer.closer };
+	try {
+		const result = await waitedOn(
+			config.want?.kind ?? "approval",
+			config.want?.said ?? config.title ?? UNTITLED_WANT,
+			showTabbedPrompt(ctx, config),
+			sessionWants(),
+			wantAfter(),
+			undefined,
+			config.want?.asked,
+		);
+		answer.settled(result);
+		return result;
+	} finally {
+		standing.leave();
+	}
 }
 
 /**

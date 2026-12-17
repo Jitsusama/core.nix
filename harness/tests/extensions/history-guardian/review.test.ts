@@ -1,5 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import historyGuardianExtension from "../../../extensions/history-guardian/index.ts";
+import {
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	onTestFinished,
+} from "vitest";
 import {
 	destructiveHistoryGuardian,
 	findHistoryMatches,
@@ -25,7 +31,13 @@ import {
 	GUARDS,
 } from "../../../lib/internal/guardian/guards.ts";
 import { fakeExec } from "../../support/fake-exec.ts";
+import {
+	answerStanding,
+	hearNoScreen,
+	standingWant,
+} from "../../support/heard-wants.ts";
 import { commandsIn, refusal } from "../../support/index-found.ts";
+import { shippedGuards } from "./guarded.ts";
 
 type Ctx = Parameters<typeof riskyHistoryGuardian.review>[1];
 const ctx = { hasUI: false } as unknown as Ctx;
@@ -166,7 +178,56 @@ describe("a risky command", () => {
 			restoreSessionModes({});
 		}
 	});
+
+	// It answered «User cancelled the command review», of a person who
+	// was shown nothing, and then that it could not ask.
+	it("is put to the person as an approval in a session bound with no screen of pi's, and runs on their yes", async () => {
+		const { heard, reviewed } = rebaseWithNoScreen();
+
+		expect(standingWant(heard)).toMatchObject({
+			kind: "approval",
+			said: "Risky Command",
+			asked: expect.stringContaining("git rebase main"),
+			ask: {
+				choices: [
+					{ value: "approve", label: "Approve" },
+					{ value: "r", label: "Reject" },
+				],
+			},
+		});
+		answerStanding(heard, { value: "approve" });
+
+		await expect(reviewed, "the command runs").resolves.toBeUndefined();
+	});
+
+	it("is not run where the person rejects it from away", async () => {
+		const { heard, reviewed } = rebaseWithNoScreen();
+
+		answerStanding(heard, { value: "r" });
+
+		await expect(reviewed).resolves.toEqual({
+			block: true,
+			reason: "User blocked: git rebase main",
+		});
+	});
 });
+
+/**
+ * A rebase put to the risky guard in a session bound with no screen
+ * of pi's: what the session says, and the guard's ruling.
+ */
+function rebaseWithNoScreen() {
+	declareGuards(GUARDS.history);
+	setSessionMode(GUARDS.history.name, "block");
+	onTestFinished(() => restoreSessionModes({}));
+	const { heard, ctx } = hearNoScreen();
+	const reviewed = riskyHistoryGuardian.review(
+		parsedBy(riskyHistoryGuardian, "git rebase main"),
+		ctx,
+		"block",
+	);
+	return { heard, reviewed };
+}
 
 describe("an irrecoverable command", () => {
 	// Switched as a session switches it, which is where a refusal reads it.
@@ -251,16 +312,7 @@ describe("an irrecoverable command", () => {
 
 describe("a wait's check, as the guards ship", () => {
 	it("refuses a forced push written as one, which a command would have had mended", async () => {
-		type Heard = (
-			event: unknown,
-			ctx: unknown,
-		) => Promise<{ reason?: string } | undefined>;
-		const heard: Heard[] = [];
-		historyGuardianExtension({
-			on: (name: string, handler: Heard) => {
-				if (name === "tool_call") heard.push(handler);
-			},
-		} as never);
+		const heard = shippedGuards();
 		const said = {
 			type: "tool_call",
 			toolCallId: "w",

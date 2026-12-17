@@ -9,6 +9,18 @@
 #   jitsusama.mycelium.realm = "personal";
 #   jitsusama.mycelium.links = [ "other-machine" ];
 #
+# A link written so is proved by that word alone. One written with the
+# name its machine says and the key its SSH host answers with is held to
+# both, the key taken from nowhere else (links/held.nix):
+#
+#   jitsusama.mycelium.links = [
+#     {
+#       to = "other-machine";
+#       named = "other-machine";
+#       hostKey = "ssh-ed25519 AAAA...";
+#     }
+#   ];
+#
 # A machine SSH can't reach, such as one a provider lent, is dialled through
 # that provider's program instead, as `PROGRAM:PLACE`, the program by its store path:
 #
@@ -307,8 +319,9 @@ let
   # the same file, since the node takes the two as one word of his. A
   # desk's `in` is left out where it names no repository, since the node
   # reads one said and empty as a desk out of shape, and refuses the
-  # whole table over it. With no desk the file is as it was, which a
-  # node from before desks still takes.
+  # whole table over it. A desk says `starts` only where it starts its
+  # cells, which a node from before starts refuses. With no desk the
+  # file is as it was, which a node from before desks still takes.
   repoPart = "[A-Za-z0-9._-]*[A-Za-z0-9_-][A-Za-z0-9._-]*";
   # An author a desk may name, as the node takes each: a person's login
   # as GitHub gives one, letters and digits with single dashes between,
@@ -331,6 +344,7 @@ let
         reason = "review-asked";
       }
       // lib.optionalAttrs (desk."in" != [ ]) { inherit (desk) "in"; }
+      // lib.optionalAttrs desk.starts { starts = true; }
     ) cfg.desks;
   };
   stimuliArgs = lib.optionals (cfg.stimuli != [ ]) [
@@ -354,7 +368,7 @@ let
       realms
       ;
   };
-  # The heads of the branches those cells may sense, and the reader that
+  # The heads of the refs those cells may sense, and the reader that
   # reads them, made as the changes reader's rounds are (readers/refs.nix).
   refs = import ./readers/refs.nix {
     inherit
@@ -364,6 +378,7 @@ let
       realms
       ;
     inherit (readers) rounds;
+    mycelium = nodeFrom;
   };
   # That the person typed a line to a session here, and the reader that
   # reads it from the harness's record for the home realm's cells
@@ -374,14 +389,17 @@ let
   };
   sources = import ./sources.nix;
   name = lib.types.strMatching "[a-z0-9-]+";
-  reaches = import ./reaches.nix { inherit lib; };
+  reaches = import ./links/reaches.nix { inherit lib; };
+  # What a link over SSH may be written as, and what a node is given for
+  # those held to a host key (links/held.nix).
+  dials = import ./links/held.nix { inherit lib; };
   lend = import ./lend.nix { inherit lib; };
   further = lib.types.submodule (
     { name, ... }:
     {
       options = {
         links = lib.mkOption {
-          type = lib.types.listOf lib.types.str;
+          type = lib.types.listOf dials.link;
           default = [ ];
           description = "The machines of this realm this machine dials, as `links` names them.";
         };
@@ -453,6 +471,14 @@ let
     ++ stimuliArgs
     ++ senses.args
     ++ flowsOf realm
+    # What holds each dial to its link's host key comes before every
+    # other option, since SSH takes the first it is told of each. Linux's
+    # unit doubles the `%` of SSH's `%n`, which systemd would otherwise
+    # read as its own; a Mac's agent is given its words as written.
+    ++ lib.concatMap (option: [
+      "--ssh-option"
+      option
+    ]) (dials.holds (linkKeys realm) (if isLinux then "%%n" else "%n") links)
     ++ lib.optionals (isDarwin && signer != null) (
       lib.concatMap (option: [
         "--ssh-option"
@@ -462,7 +488,16 @@ let
     ++ lib.concatMap (machine: [
       "--ssh"
       machine
-    ]) links
+    ]) (dials.bareOf links)
+    # The links held to a host key go in a file the node reads again as
+    # it does the vias', each line with the name of the machine it
+    # reaches, so the node holds the far end to that name before it says
+    # one. A realm's first such link adds the words, so it takes hold at
+    # the node's next start.
+    ++ lib.optionals (dials.heldOf links != [ ]) [
+      "--ssh-file"
+      (linksFile realm)
+    ]
     # The vias go in a file the node reads again every 30 seconds, so a
     # switch that adds one changes only the file and the node dials it
     # without starting again. A realm's first via still adds the words,
@@ -510,6 +545,17 @@ let
     ${cfg.realm} = cfg.vias;
   }
   // lib.mapAttrs (_: joined: joined.vias) cfg.alsoJoins;
+  # Where a realm's node reads the links held to a host key, and the
+  # folder of their key files, one named for each host dialled
+  # (links/held.nix). home-manager links each into the store, as it does
+  # the vias' file, and they widen nothing the account's own
+  # configuration couldn't.
+  linksFile = realm: "${config.xdg.configHome}/mycelium/links-${realm}";
+  linkKeys = realm: "${config.xdg.configHome}/mycelium/link-keys-${realm}";
+  linksOf = {
+    ${cfg.realm} = cfg.links;
+  }
+  // lib.mapAttrs (_: joined: joined.links) cfg.alsoJoins;
   realms = lib.optional serving cfg.realm ++ lib.attrNames cfg.alsoJoins;
   builders = import ./builders.nix;
   # What the home realm's node may do to ease the machine (eases.nix).
@@ -733,14 +779,35 @@ in
       '';
     };
     links = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
+      type = lib.types.listOf dials.link;
       default = [ ];
-      example = [ "other-machine" ];
+      example = lib.literalExpression ''
+        [
+          {
+            to = "other-machine";
+            named = "other-machine";
+            hostKey = "ssh-ed25519 AAAA...";
+          }
+        ]
+      '';
       description = ''
-        The machines of the realm this machine dials and keeps linked, as SSH
-        destinations. Two machines link once, so only one of each pair names
-        the other. With none, the machine's node answers links and dials
-        nothing.
+        The machines of the realm this machine dials and keeps linked. Two
+        machines link once, so only one of each pair names the other. With
+        none, the machine's node answers links and dials nothing.
+
+        Each is an SSH destination alone, or a set of `to`, that
+        destination, `named`, the name the machine's node says, and
+        `hostKey`, the public key its SSH host answers with. A destination
+        alone is proved by its name and no key, as far as the account's and
+        the system's SSH configuration hold it to one. A set is dialled
+        held to its key, taken from nowhere but here, and to its name: its
+        lines go in a file the node reads again every 30 seconds, so a
+        switch that adds one links it without the node starting again,
+        while a realm's first takes hold when its node next starts. A realm
+        names its links one way or the other, never both, since what holds
+        one dial to its key holds every dial of the realm's node. A key
+        that is wrong, or that the machine has changed, is a refused
+        login, which the node dials no more until its record is removed.
       '';
     };
     inherit (reaches) vias providers;
@@ -825,6 +892,18 @@ in
                 The repositories, as owner/name, the desk takes those
                 authors' changes in, or none for every repository the
                 machine's receptors read.
+              '';
+            };
+            starts = lib.mkOption {
+              type = lib.types.bool;
+              default = false;
+              description = ''
+                Whether the node starts a cell for the desk where it
+                holds changes and none of its quest's cells runs, one
+                ask in ten minutes at the most. A node from before
+                starts refuses a table naming it and says nothing at
+                all, so set it only once every node of this machine
+                runs a mycelium that takes it.
               '';
             };
           };
@@ -1179,7 +1258,7 @@ in
     { inherit (guards) assertions warnings; }
     { inherit (senses) assertions; }
     { inherit (readers) assertions warnings; }
-    { inherit (refs) assertions; }
+    { inherit (refs) assertions warnings; }
     { jitsusama.mycelium.senses.sources = refs.source; }
     { inherit (typed) warnings; }
     { jitsusama.mycelium.senses.sources = typed.source; }
@@ -1269,6 +1348,23 @@ in
           assertion = linking -> cfg.realm != null;
           message = "jitsusama.mycelium.links, vias and providers need jitsusama.mycelium.realm, the realm they link in.";
         }
+      ]
+      ++ lib.concatMap (realm: [
+        {
+          # The words that hold a dial to its key are the node's for
+          # every dial it makes over SSH (links/held.nix), so a bare name
+          # beside a held link would be refused as it is dialled.
+          assertion = !(dials.mixes linksOf.${realm});
+          message = "jitsusama.mycelium's links in the realm ${realm} name a machine held to its host key beside one that is a destination alone, which that realm's node would be refused at: what holds one dial to its key holds every dial of the node. Give each of that realm's links its key, as a set of to, named and hostKey.";
+        }
+        {
+          assertion = dials.twice linksOf.${realm} == [ ];
+          message = "jitsusama.mycelium's links in the realm ${realm} name the host ${
+            lib.concatStringsSep ", " (dials.twice linksOf.${realm})
+          } more than once, where each host has the one key file. Name each machine once.";
+        }
+      ]) realms
+      ++ [
         {
           assertion = cfg.alsoJoins != { } -> cfg.realm != null;
           message = "jitsusama.mycelium.alsoJoins needs jitsusama.mycelium.realm, the home realm.";
@@ -1416,6 +1512,17 @@ in
           ++ map (
             realm: lib.nameValuePair "mycelium/vias-${realm}" { text = lib.concatLines viasOf.${realm}; }
           ) (lib.filter (realm: viasOf.${realm} != [ ]) realms)
+          # Each realm's links held to a host key, and the key file of
+          # each (links/held.nix).
+          ++ map (
+            realm: lib.nameValuePair "mycelium/links-${realm}" { text = dials.file linksOf.${realm}; }
+          ) (lib.filter (realm: dials.heldOf linksOf.${realm} != [ ]) realms)
+          ++ lib.concatMap (
+            realm:
+            lib.mapAttrsToList (
+              host: text: lib.nameValuePair "mycelium/link-keys-${realm}/${host}" { inherit text; }
+            ) (dials.keys linksOf.${realm})
+          ) realms
         )
         # The pace every realm's node reads again as it runs (pace.nix).
         // pace.files;
@@ -1510,6 +1617,25 @@ in
       };
       systemd.user.timers.${tells.unneeded.unit} = {
         Unit.Description = "Tells when the ${cfg.realm} realm's paid machines outnumber its work, each hour";
+        Timer.OnCalendar = "hourly";
+        Install.WantedBy = [ "timers.target" ];
+      };
+      # Each hour too, its moves, each a session carried from one machine
+      # to another, told to the same groups in a line of their own and
+      # nothing where there were none (tells/moved.sh). It reads this
+      # machine's folders and sends a line, so it is stopped at a minute
+      # as the first is.
+      systemd.user.services.${tells.moved.unit} = {
+        Unit.Description = "Tells the ${cfg.realm} realm's moves over the hour";
+        Service = {
+          Type = "oneshot";
+          ExecStart = lib.escapeShellArgs tells.moved.start;
+          TimeoutStartSec = "1min";
+          Slice = "agents.slice";
+        };
+      };
+      systemd.user.timers.${tells.moved.unit} = {
+        Unit.Description = "Tells the ${cfg.realm} realm's moves, each hour";
         Timer.OnCalendar = "hourly";
         Install.WantedBy = [ "timers.target" ];
       };

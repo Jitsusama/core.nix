@@ -123,8 +123,8 @@ fn a_roots_owner_is_the_quest_its_link_names_else_its_tree_else_its_folder() {
         ),
         // A folder deeper than five parts is cut there.
         (
-            "/home/u/.local/state/tec/cache/area/name/sha/0f".to_owned(),
-            folder("/home/u/.local/state/tec"),
+            "/home/u/.local/state/tex/cache/area/name/sha/0f".to_owned(),
+            folder("/home/u/.local/state/tex"),
         ),
         (
             "/home/u/.local/state/nix/profiles/profile-5-link".to_owned(),
@@ -366,14 +366,14 @@ pub(crate) mod said {
     /// The sentence of one quest unread for `why`, and of `many`.
     pub(crate) fn one_unread(why: &str) -> String {
         format!(
-            "One of this account's quests couldn't be read, so it isn't said to have \
+            "One of this account's hyphae couldn't be read, so it isn't said to have \
              ended, nor is any tree: {why}."
         )
     }
 
     fn many_unread(many: usize, why: &str) -> String {
         format!(
-            "{many} of this account's quests couldn't be read, so none of them is said to \
+            "{many} of this account's hyphae couldn't be read, so none of them is said to \
              have ended, nor is any tree: the first, {why}."
         )
     }
@@ -598,7 +598,7 @@ pub(crate) mod said {
         );
         let more = machine.root.join("more");
         let why = format!(
-            "A folder of this account's quests couldn't be listed, so no owner is said to \
+            "A folder of this account's hyphae couldn't be listed, so no owner is said to \
              have ended: \"{}\": ",
             more.display()
         );
@@ -654,9 +654,9 @@ pub(crate) mod said {
     fn a_folder_of_quests_not_there_is_unread_where_a_quest_was_made_in_it() {
         let machine = keeping(&kept(&owners()));
         let lost = format!(
-            "A folder of this account's quests couldn't be listed, so no owner is said to \
-             have ended: {}: it isn't there, where a quest was made once: mount what holds \
-             it, or make it again, empty, where its quests are gone for good.",
+            "A folder of this account's hyphae couldn't be listed, so no owner is said to \
+             have ended: {}: it isn't there, where a hypha was made once: mount what holds \
+             it, or make it again, empty, where its hyphae are gone for good.",
             quoted(&machine, "volume/more")
         );
         let adrift = [
@@ -733,7 +733,7 @@ pub(crate) mod said {
             }
             let said = account(&machine);
             let why = format!(
-                "This account's quests couldn't be read, so no owner is said to have ended \
+                "This account's hyphae couldn't be read, so no owner is said to have ended \
                  or not: {}: ",
                 machine.env.config.display()
             );
@@ -760,7 +760,7 @@ pub(crate) mod said {
         write_file(&machine.env.system_state.join(FILE), &text);
         let said = account(&machine);
         assert!(said.contains("OWNER OF OTHER ROOTS"), "{said}");
-        assert!(said.contains("quests couldn't be read"), "{said}");
+        assert!(said.contains("hyphae couldn't be read"), "{said}");
     }
 
     // In a terminal a long owner's name took the room, and the last

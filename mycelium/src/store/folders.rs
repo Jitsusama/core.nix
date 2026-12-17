@@ -45,16 +45,20 @@ use super::{Carried, Change, Changes, Claim, LetGo, Presence, Reading, Store};
 use crate::facts::Machine;
 use crate::link::tally::Tally;
 
+mod cases;
 mod gone;
 mod held;
+mod held_pair;
 mod laid;
 mod leaves;
 pub(super) mod links;
 mod listed;
 mod marked;
+mod measured;
 mod moved;
 pub(crate) mod plain;
 pub(crate) mod rows;
+pub(crate) mod together;
 
 use plain::{plain_at, read_plain};
 
@@ -80,11 +84,18 @@ impl Drop for Held {
 struct Claimed {
     machine: String,
     among: Arc<Mutex<BTreeSet<String>>>,
+    /// The store, where it writes what moved in its claims together.
+    writes: Option<Folders>,
     _held: Held,
 }
 
 impl Drop for Claimed {
     fn drop(&mut self) {
+        // A link ends with its claim, and a node that stops ends each:
+        // what its keeps left unwritten is written before it is let go.
+        if let Some(store) = &self.writes {
+            store.unclaimed(&self.machine);
+        }
         (self.among.lock().unwrap_or_else(PoisonError::into_inner)).remove(&self.machine);
     }
 }
@@ -316,6 +327,12 @@ pub struct Folders {
     /// The machine rows last read of the claims folder, which every
     /// clone of this store reads and keeps between asks.
     rows: Arc<rows::Rows>,
+    /// What this store last wrote whole of each machine's record
+    /// ([`measured`]).
+    measured: Arc<measured::Wholes>,
+    /// What moved in the claims since each record was written whole
+    /// ([`together`]).
+    together: Arc<together::Together>,
     /// What the files of the claims folder read by their path last
     /// held, kept between asks as the rows are ([`plain`]).
     plain: Arc<plain::Files>,
@@ -799,6 +816,8 @@ impl Folders {
             listing: Arc::default(),
             claimed: Arc::default(),
             rows: Arc::default(),
+            measured: Arc::default(),
+            together: Arc::new(together::Together::of(&claims.canonicalize()?)),
             plain: Arc::default(),
             gone: Arc::default(),
             watched: super::left::Watched::default(),
@@ -2128,9 +2147,14 @@ impl Store for Folders {
         };
         let among = Arc::clone(&self.claimed);
         (among.lock().unwrap_or_else(PoisonError::into_inner)).insert(machine.to_owned());
+        let writes = self.together.writes().then(|| self.clone());
+        if let Some(store) = &writes {
+            store.claimed(machine);
+        }
         Ok(Some(Box::new(Claimed {
             machine: machine.to_owned(),
             among,
+            writes,
             _held: held,
         })))
     }
@@ -2185,13 +2209,13 @@ impl Store for Folders {
     }
 
     fn linked_until(&self, machine: &str) -> Option<i64> {
-        let file = self.claims.join(format!("{}.linked", safe(machine).ok()?));
-        self.plain.mark(&file)
+        let mark = self.small_now(&format!("{}.linked", safe(machine).ok()?))?;
+        std::str::from_utf8(&mark).ok()?.trim().parse().ok()
     }
 
     fn mark_linked(&self, machine: &str, at: i64) -> io::Result<()> {
         let file = format!("{}.linked", safe(machine)?);
-        write_whole(&self.claims, &file, &Value::from(at))
+        self.keep_small(&file, &Value::from(at))
     }
 
     fn told_whole_until(&self, machine: &str) -> Option<i64> {
@@ -2374,12 +2398,12 @@ impl Store for Folders {
     fn put_tally(&self, machine: &str, tally: &Tally) -> io::Result<()> {
         let file = format!("{}.sent", safe(machine)?);
         let body = serde_json::to_value(tally).map_err(io::Error::other)?;
-        write_whole(&self.claims, &file, &body)
+        self.keep_small(&file, &body)
     }
 
     fn tally(&self, machine: &str) -> Option<Tally> {
-        self.plain
-            .read(&self.claims.join(format!("{}.sent", safe(machine).ok()?)))
+        let tally = self.small_now(&format!("{}.sent", safe(machine).ok()?))?;
+        serde_json::from_slice(&tally).ok()
     }
 
     fn put_presence_stuck(
@@ -2887,11 +2911,11 @@ impl Store for Folders {
     }
 
     fn machines(&self) -> Vec<Machine> {
-        self.marked(|_, _| true)
+        self.marked(None, |_, _| true)
     }
 
-    fn machines_staying(&self, but: &str, now: jiff::Timestamp) -> Vec<Machine> {
-        self.marked(|row, left| row.name != but && !super::left_by(row, left, now))
+    fn machines_staying(&self, asked: &super::Staying<'_>) -> Vec<Machine> {
+        self.marked(asked.named, |row, left| asked.keeps(row, left))
     }
 
     fn machine_said(&self, machine: &str) -> io::Result<bool> {
@@ -2911,51 +2935,11 @@ impl Store for Folders {
     }
 
     fn put_machine(&self, machine: &Machine) -> io::Result<()> {
-        let file = format!("{}{SAID}", safe(&machine.name)?);
-        // The mark moves first, so a watch the record's write wakes reads
-        // the machine as its link now says it, and a record that can't be
-        // written still leaves the mark the room gate reads as said.
-        let moved = self.mark(&machine.name, machine.worker);
-        let written = serde_json::to_value(machine)
-            .map_err(io::Error::other)
-            .and_then(|mut body| {
-                // Whether it is a worker is never read back from the record,
-                // which a session may write, so the record doesn't say it;
-                // one an older node wrote saying it still reads, its word
-                // passed over.
-                if let Some(record) = body.as_object_mut() {
-                    record.remove("worker");
-                }
-                write_whole(&self.claims, &file, &body)
-            });
-        // The mark's move is told once the write is done, not as it moves:
-        // a watch woken between the two would read the new mark beside the
-        // old record, or beside none for a machine new here. Told though
-        // the write failed, since the mark moved all the same.
-        if moved {
-            self.tell_machine(&machine.name);
-        }
-        written
+        self.put_measured(machine)
     }
 
     fn remove_machine(&self, machine: &str) -> io::Result<bool> {
-        // A name no record is kept by is no machine's, as
-        // `machine_said` answers it.
-        let Ok(name) = safe(machine) else {
-            return Ok(false);
-        };
-        let record = self.claims.join(format!("{name}{SAID}"));
-        match fs::remove_file(&record) {
-            // Told by the watch of the claims folder, which sees the
-            // file go and so tells it only once it is gone; the marks
-            // in memory stand, and nothing of them moved to tell.
-            Ok(()) => Ok(true),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
-            Err(error) => Err(io::Error::new(
-                error.kind(),
-                format!("{}: {error}", record.display()),
-            )),
-        }
+        self.remove_measured(machine)
     }
 
     fn mark_worker(&self, machine: &str, worker: bool) {
@@ -3071,6 +3055,7 @@ impl Store for Folders {
     }
 
     fn changes(&self) -> io::Result<Changes> {
+        cases::run_in_a_runtime();
         let (sender, changes) = mpsc::unbounded_channel();
         // Before the watch is asked for, so one made now tells this
         // reader from its first change.
@@ -3123,6 +3108,7 @@ impl Folders {
         };
         watching(None);
         let (reading, crossing) = (Arc::clone(&self.reading), Arc::clone(&self.leased));
+        let together = Arc::clone(&self.together);
         let mut watcher = crate::watching::watcher(move |event: notify::Result<notify::Event>| {
             // Before any change is told, so no link told reads presence,
             // or the leases held, as they stood before it.
@@ -3137,7 +3123,10 @@ impl Folders {
                     event.paths.iter().filter(here).filter_map(name).collect()
                 },
             );
-            let seen: Vec<Change> = match event {
+            // What moved in the claims together, as another's store
+            // wrote it out, may be of any machine it speaks of.
+            let laid = together.tells(&event);
+            let mut seen: Vec<Change> = match event {
                 // A failed or overflowing watch may have missed something.
                 Err(_) => vec![Change::Rescan],
                 Ok(event) if event.need_rescan() => vec![Change::Rescan],
@@ -3181,6 +3170,7 @@ impl Folders {
                     })
                     .collect(),
             };
+            seen.extend(laid);
             // Only a presence written may name a new process; a watch
             // that missed something has every one read again.
             if seen.contains(&Change::Rescan) {
@@ -3776,15 +3766,26 @@ fn ways(
 /// Writes `body` to `dir/file` whole: staged under a name no other write
 /// shares, then renamed into place.
 fn write_whole(dir: &Path, file: &str, body: &Value) -> io::Result<()> {
+    let bytes = serde_json::to_vec(body).map_err(io::Error::other)?;
+    write_staged(dir, file, &bytes, |_| Ok(()))
+}
+
+/// Writes `bytes` to `dir/file` so, and answers what `of` says of the
+/// staged file before it is renamed into place.
+fn write_staged<T>(
+    dir: &Path,
+    file: &str,
+    bytes: &[u8],
+    of: impl FnOnce(&Path) -> io::Result<T>,
+) -> io::Result<T> {
     let staged = dir.join(format!(
         ".{file}.{}.{}.mycelium.tmp",
         std::process::id(),
         STAGED.fetch_add(1, Ordering::Relaxed)
     ));
-    let written = serde_json::to_vec(body)
-        .map_err(io::Error::other)
-        .and_then(|bytes| fs::write(&staged, bytes))
-        .and_then(|()| fs::rename(&staged, dir.join(file)));
+    let written = fs::write(&staged, bytes)
+        .and_then(|()| of(&staged))
+        .and_then(|said| fs::rename(&staged, dir.join(file)).map(|()| said));
     if written.is_err() {
         // A staged file left behind is only clutter, which the mesh's own
         // sweep clears; the write's own error is the one worth telling.
@@ -4133,8 +4134,6 @@ fn stat(pid: i32) -> Option<Stat> {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
-
     use serde_json::json;
 
     use super::*;

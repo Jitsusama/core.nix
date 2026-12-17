@@ -21,7 +21,7 @@
  * where` says which, for mycelium's shell to enter before pi starts.
  */
 
-import { existsSync, mkdirSync, realpathSync } from "node:fs";
+import { mkdirSync, realpathSync } from "node:fs";
 import { basename, isAbsolute, join, relative, sep } from "node:path";
 import type { Exec } from "../../core/exec/index.ts";
 import { reasonWords } from "../../core/exec/spawn.ts";
@@ -29,14 +29,17 @@ import type { FenceKind } from "../../mesh/presence.ts";
 import { cutTreeDir, treeRecordDir } from "../work-records.ts";
 import { arrivalMemory, carryOf, holdArrived } from "./arrival-holds.ts";
 import { layBeside } from "./arrival-lays.ts";
+import { looksAgainIn } from "./arrival-looks.ts";
 import {
 	arriveTree,
 	CATCHING_UP,
 	ownInRoom,
 	secondsLeft,
 	type TreeLine,
+	type TreesArriving,
+	treesHere,
 } from "./arrive-tree.ts";
-import { lacksScratchAlone, namedIn, owedFor, waitsUntil } from "./crossing.ts";
+import { comesWithout, lackingIn, owedFor, waitsUntil } from "./crossing.ts";
 import { notOwnEarlier, type Working } from "./earlier-tree.ts";
 import {
 	doneFileOf,
@@ -45,6 +48,7 @@ import {
 	readHandover,
 	underHome,
 } from "./handover.ts";
+import { parentNamedIn } from "./log-rolled.ts";
 import { messageOf } from "./message.ts";
 import type { CarriedNote } from "./notes.ts";
 import {
@@ -53,9 +57,10 @@ import {
 	olderLogsAside,
 	putBackBefore,
 } from "./older-logs.ts";
+import { type ParentCame, parentArrives } from "./parent-laid.ts";
 import { isReadForm, type Placing, placeSession } from "./place-session.ts";
-import type { Room } from "./room-tree.ts";
 import type { ScratchLaid } from "./scratch-laid.ts";
+import type { TakenSaid } from "./scratch-taken.ts";
 import {
 	inTurnByName,
 	oneAfterAnother,
@@ -74,9 +79,6 @@ export const ARRIVAL_WAIT_MS = 10 * 60_000;
 
 /** How often waiting says it still waits. */
 export const WAITING_SAID_MS = 30_000;
-
-/** How often the handover folder is looked at while waiting. */
-const LOOK_MS = 1000;
 
 /** A tree the done file names, and the line arriving says of it. */
 interface Brought {
@@ -143,7 +145,7 @@ export type ArrivalLine =
 	  };
 
 /** What arriving needs; its scratch, sessions and unzip bound place the session. */
-export interface Arriving extends Placing {
+export interface Arriving extends Placing, TreesArriving {
 	readonly exec: Exec;
 	/** The handover folder the carrying machine wrote: `handover/<machine>/`. */
 	readonly from: string;
@@ -185,6 +187,10 @@ export interface Arriving extends Placing {
 	 * named.
 	 */
 	readonly scratchLaid?: (laid: ScratchLaid, from: string) => void;
+	/** Hears what an earlier arrival's record says of that archive taken away since. */
+	readonly archiveTaken?: (taken: TakenSaid) => void;
+	/** Hears what became of the whole log its done file says its file was rolled from (parent-laid.ts). */
+	readonly parentCame?: (came: ParentCame) => void;
 	/**
 	 * Hears the trees its done file says its carry left on `from`
 	 * (trees-left.ts); not asked where it names none.
@@ -211,12 +217,6 @@ export interface Arriving extends Placing {
 	readonly turns?: TreeTurn;
 	/** The work broker's records; its own folder unless a test names one. */
 	readonly records?: string;
-	/**
-	 * On a room, the trees folder its sessions share and the store they
-	 * borrow, where a tree placed in that folder is made; left out on any
-	 * other machine, which takes no tree there.
-	 */
-	readonly room?: Room;
 	/**
 	 * What works in a folder, asked before a returning session's earlier
 	 * tree on a room is put aside; what the machine says unless a test
@@ -321,12 +321,13 @@ async function arriveTimed(
 					// only the records that changed since the last.
 					memory: arrivalMemory(records, handover.session),
 				};
-	// Trees made together ask the machine's store for a branch of
-	// origin in turn: two fetches of one name into it refuse.
-	const here = { home, trees, room: arriving.room, inTurn: inTurnByName() };
 	// One record is written at a time, however many trees are made
 	// together: each writing opens the records the one before it wrote.
 	const written = oneAfterAnother();
+	// Trees made together ask the machine's store for a branch of
+	// origin in turn: two fetches of one name into it refuse.
+	const made = treesHere(arriving, handover.fence, holding, written);
+	const here = { home, trees, inTurn: inTurnByName(), ...made };
 	// Every arrival on the machine makes its trees among the same few.
 	const turn = arriving.turns ?? machinesTurns(arriving.clock, arriving.signal);
 	const bring = (tree: HandedTree) => async (): Promise<Brought> => {
@@ -371,7 +372,7 @@ async function arriveTimed(
 	};
 	await severalAtOnce(
 		handover.trees.map((tree) => ({
-			together: ownInRoom(tree, here),
+			together: ownInRoom(tree, here, from),
 			work: () => turn(bring(tree)),
 		})),
 		TREES_AT_ONCE,
@@ -485,6 +486,7 @@ async function placeArrived(
 				});
 				stood = path;
 			},
+			parentNamedIn(handover) !== undefined,
 		);
 	} catch (error) {
 		// Nothing was placed, so the log kept under a second name for it
@@ -514,6 +516,12 @@ async function placeArrived(
 		return false;
 	}
 	if (before !== undefined) arriving.kept?.(before);
+	const now = arriving.clock.now();
+	const came = await parentArrives(from, handover, placed, {
+		...arriving,
+		now,
+	});
+	if (came !== undefined) arriving.parentCame?.(came);
 	const older = whole
 		? await olderAside(arriving, handover, placed)
 		: NONE_OLDER;
@@ -729,7 +737,7 @@ async function waitForHandover(
 			...(names ?? []).map((name) => join(from, name)),
 		];
 		most = Math.max(most, owed ?? 0);
-		const alone = read !== undefined && lacksScratchAlone(read, names ?? []);
+		const alone = read !== undefined && comesWithout(read, names ?? []);
 		const waited = { start, known, came, least: ARRIVAL_WAIT_MS, most, alone };
 		const wait =
 			names === undefined
@@ -759,7 +767,7 @@ async function waitForHandover(
 				...(owed === undefined ? {} : { owed }),
 			});
 		}
-		await clock.sleep(LOOK_MS);
+		await clock.sleep(looksAgainIn(now - start));
 	}
 }
 
@@ -788,9 +796,4 @@ export function lackingOf(from: string, session: string): string[] {
 	const file = doneFileOf(from, session);
 	const handover = readHandover(file);
 	return handover === undefined ? [basename(file)] : lackingIn(handover, from);
-}
-
-/** Each file `handover` names that isn't in `from`, by name. */
-function lackingIn(handover: Handover, from: string): string[] {
-	return namedIn(handover).filter((name) => !existsSync(join(from, name)));
 }

@@ -21,7 +21,7 @@ const EVERY_MACHINE: &str = "";
 
 /// The taint every machine is given while the taints file has never been
 /// read, so a node can't tell which machines it keeps work off.
-const UNREAD: &str = "taints-unread";
+pub const UNREAD: &str = "taints-unread";
 
 /// The file `--vias-taints` names, if any, and what is held of it.
 pub(super) struct Taints {
@@ -44,12 +44,24 @@ struct Held {
     taken: bool,
 }
 
+/// The word that, as a line's third, says its taint only prefers not.
+const PREFERS_NOT: &str = "prefer_not";
+
+/// The first word of `words` and what follows it, trimmed.
+fn parted(words: &str) -> (&str, &str) {
+    words
+        .split_once(char::is_whitespace)
+        .map_or((words, ""), |(first, rest)| (first, rest.trim()))
+}
+
 /// What the taints file says, `said`, as each machine it names and its
 /// taints: a line `MACHINE KEY WHY` each, WHY optional, which keeps work
-/// off MACHINE unless it tolerates KEY. Each refuses outright (`never`),
-/// since the file only narrows where work goes; it can't widen it. Blank
-/// lines and lines starting `#` are passed over, as is a line naming a
-/// machine alone.
+/// off MACHINE unless it tolerates KEY. Each refuses outright (`never`)
+/// but a line whose third word is [`PREFERS_NOT`], its WHY what follows
+/// that word: its taint only prefers not, so MACHINE is refused nothing
+/// and is chosen after the others. Either narrows where work goes; the
+/// file can't widen it. Blank lines and lines starting `#` are passed
+/// over, as is a line naming a machine alone.
 #[must_use]
 pub fn taints_said(said: &str) -> Tainted {
     let mut tainted = Tainted::new();
@@ -58,10 +70,11 @@ pub fn taints_said(said: &str) -> Tainted {
         let Some((machine, rest)) = line.split_once(char::is_whitespace) else {
             continue;
         };
-        let rest = rest.trim_start();
-        let (key, why) = rest
-            .split_once(char::is_whitespace)
-            .map_or((rest, ""), |(key, why)| (key, why.trim()));
+        let (key, why) = parted(rest.trim_start());
+        let (effect, why) = match parted(why) {
+            (PREFERS_NOT, why) => (Effect::PreferNot, why),
+            _ => (Effect::Never, why),
+        };
         let why = if why.is_empty() {
             "the taints file names it"
         } else {
@@ -69,7 +82,7 @@ pub fn taints_said(said: &str) -> Tainted {
         };
         tainted.entry(machine.to_owned()).or_default().push(Taint {
             key: key.to_owned(),
-            effect: Effect::Never,
+            effect,
             why: why.to_owned(),
         });
     }
@@ -265,6 +278,63 @@ mod tests {
             declared: Some(said_nothing()),
             ..heard(name)
         }
+    }
+
+    /// The taints `name` carries, each as its key, effect and why,
+    /// once it is given what a taints file saying `said` gives it.
+    fn given(said: &str, name: &str) -> Vec<(String, Effect, String)> {
+        let mut machine = declaring(name);
+        taint(&mut machine, &taints_said(said));
+        (machine.declared.into_iter())
+            .flat_map(|declared| declared.taints)
+            .map(|taint| (taint.key, taint.effect, taint.why))
+            .collect()
+    }
+
+    /// The why of a line that gives none.
+    const NAMED: &str = "the taints file names it";
+
+    #[test]
+    fn a_line_that_says_prefer_not_anywhere_but_third_refuses_as_before() {
+        let said = "wren unshown not prefer_not yet\nwren prefer_not\nwren proof never again\n";
+        let never = |key: &str, why: &str| (key.to_owned(), Effect::Never, why.to_owned());
+        assert_eq!(
+            given(said, "wren"),
+            [
+                never("unshown", "not prefer_not yet"),
+                never("prefer_not", NAMED),
+                never("proof", "never again"),
+            ],
+            "each refuses, its why whole: the word later in a why is the why's, as a \
+             line's second it is a key, and a why may open with any other word"
+        );
+    }
+
+    #[test]
+    fn a_line_whose_third_word_is_prefer_not_orders_and_refuses_nothing() {
+        assert_eq!(
+            given(
+                "wren cordoned prefer_not  it holds many sessions \n",
+                "wren"
+            ),
+            [(
+                "cordoned".to_owned(),
+                Effect::PreferNot,
+                "it holds many sessions".to_owned()
+            )],
+            "the machine named would only rather not have the work, for the why that \
+             follows the word, so no work is refused it"
+        );
+    }
+
+    #[test]
+    fn a_line_that_prefers_not_and_gives_no_why_says_the_file_names_it() {
+        assert_eq!(
+            given("wren cordoned prefer_not\n", "wren"),
+            [("cordoned".to_owned(), Effect::PreferNot, NAMED.to_owned())],
+            "the word is the line's effect and never its why, so the why is the one a \
+             line with none is given"
+        );
     }
 
     #[test]

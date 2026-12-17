@@ -7,8 +7,12 @@
 // Joel, as what it asks (launcher/Now.qml's wantRow). A session stopped on
 // his keys, the newest the bell rang for (Sessions.qml's ringing), is said
 // as a notice too, Go To its window first, so Super+N and Return take him
-// to it; it's taken back once he's there or the want ends, so it never
-// takes him to a session that has moved on (WCJQSG's pivot, 2026-11-12).
+// to it; it's taken back once he's there, once he goes to it or answers
+// it from the launcher, or the want ends, so it never takes him to a
+// session that has moved on (WCJQSG's pivot, 2026-11-12). Where the bell
+// was for an ask standing again because its session took nothing of his
+// answer, the notice says so, with that session's why, in the place of
+// what it asks, which he has read (Sessions.qml's turnSaid).
 // One whose want only shows him something, a look to read, isn't one that
 // wants him here (Sessions.qml's needing). With no pi running there's
 // nothing to show.
@@ -80,6 +84,7 @@ Piece {
     // the session's presence has let it go: a presence read then said
     // nothing (the net, 14 November).
     readonly property var rung: ringing === null ? null : Sessions.rang(ringing)
+    readonly property string back: ringing === null ? "" : Sessions.turnSaid(ringing, said)
     summary: rung === null ? hint : `${ringing.title} ${Sessions.wanted(rung.wants)}`
-    message: rung === null ? context : String(rung.said ?? "")
+    message: rung === null ? context : back !== "" ? back : String(rung.said ?? "")
 }

@@ -14,8 +14,10 @@ pub(in crate::link) enum Beside {
     /// It is this machine's worker, or a machine its node made, and
     /// is answered by what this machine gave it.
     Given,
-    /// It is a machine beside this one, answered by what the machine
-    /// that made this one said both were given.
+    /// It is a worker beside this one, a worker too: answered by
+    /// what the machine that made this one said both were given,
+    /// and past that, where its ask names a hold, by this machine's
+    /// book of starts.
     Is,
     /// It would be one beside, once this machine's own node has
     /// said whether it is a worker: what it declares, and for one
@@ -26,7 +28,21 @@ pub(in crate::link) enum Beside {
     /// proves its far end ([`End::proved`]): its name is its hello's
     /// word alone, or a ways line's place alone reached it.
     Unproven,
-    /// It is neither, and is answered no quest.
+    /// It is none of those, and its link proved it ([`End::proved`]):
+    /// the machine that made this one, or any machine where this one
+    /// or that one is a lasting machine. Only machines of one realm
+    /// link, and the realm bounds a read, so it is answered by this
+    /// machine's book of starts, for the session its ask names, by
+    /// its hold or, where it runs in none, by its id alone, and no
+    /// ask that names neither. That book says yes of a
+    /// hold it holds no start of, so what keeps a strict session
+    /// out is the asking node, which names no hold it holds strict,
+    /// and this machine's book only for a hold it began itself.
+    /// Whether this end takes the other's word of a hold isn't
+    /// asked here (`Sensing::untaken`): [`End::proved`] is the
+    /// stronger proof of the name.
+    Proved,
+    /// It is none of those, and is answered no quest.
     Neither,
 }
 
@@ -34,7 +50,7 @@ impl Beside {
     /// Why `other` is answered no quest by `here`, where it isn't.
     pub(in crate::link) fn refusal(self, here: &str, other: &str) -> Option<String> {
         match self {
-            Self::Given | Self::Is => None,
+            Self::Given | Self::Is | Self::Proved => None,
             Self::NotYet => Some(format!(
                 "{here} answers {other}, a machine beside it, once {here}'s node has said \
                  whether {here} is a worker; ask again"
@@ -45,8 +61,8 @@ impl Beside {
                  one with {other} is neither"
             )),
             Self::Neither => Some(format!(
-                "{here} answers a quest only for its workers and the machines it made, and \
-                 {other} is neither"
+                "{here} answers {other} a hypha only over a link it proves, for a session \
+                 the ask names: ask from a session its node holds"
             )),
         }
     }
@@ -79,8 +95,8 @@ pub(in crate::link) fn no_quest_beside(
 /// whether the other is `proven` to be its machine. Only a machine
 /// that declared itself a worker, and didn't make this one, is one
 /// beside it, and only a machine that declares itself a worker
-/// answers one: a lasting machine was made by none, so no record it
-/// holds is its maker's word. The record is read under the asker's
+/// answers one as that: a lasting machine was made by none, so no
+/// record it holds is its maker's word. The record is read under the asker's
 /// name, so that name must be more than its hello's word: the link
 /// came in by a key pinned to it, or this node dialled it by a line
 /// of its SSH file ([`End::proved`]), which on a room its maker told
@@ -96,19 +112,31 @@ pub(in crate::link) fn no_quest_beside(
 /// (our council 000075; KP0L6A 5eb7aa43 lands it so). What closes it
 /// is a dialled name proven only where the way kept under that name
 /// holds the address dialled.
+///
+/// Any other end that is `proven` stands as one proved alone
+/// ([`Beside::Proved`]): the machine that made this one, a lasting
+/// machine a worker links, and any machine a lasting one links. No
+/// record is read for it, so nothing rests on the name it said but
+/// what the log calls it: its session is judged by this machine's
+/// own book, and the answer goes back over the link that asked, to
+/// the place a key or this node's own SSH file holds it to. Whether
+/// the other `made` this machine only keeps it from standing as a
+/// worker beside; it proves no maker, and none is needed. An end
+/// behind which no node stands is judged of nothing.
 pub(in crate::link) const fn stands_beside(
     (here, there): (Here, There),
     made: bool,
     proven: bool,
 ) -> Beside {
-    if made || !matches!(there, There::Worker) {
-        return Beside::Neither;
-    }
+    let worker = !made && matches!(there, There::Worker);
     match here {
-        Here::Worker if proven => Beside::Is,
-        Here::Worker => Beside::Unproven,
-        Here::Asking | Here::Unsaid | Here::Held => Beside::NotYet,
-        Here::Unjudged | Here::Lasting => Beside::Neither,
+        Here::Worker if worker && proven => Beside::Is,
+        Here::Worker if worker => Beside::Unproven,
+        Here::Asking | Here::Unsaid | Here::Held if worker => Beside::NotYet,
+        Here::Worker | Here::Asking | Here::Unsaid | Here::Held | Here::Lasting if proven => {
+            Beside::Proved
+        }
+        _ => Beside::Neither,
     }
 }
 
@@ -122,11 +150,16 @@ impl<S: Store> End<S> {
     /// that made this one said both were given
     /// ([`hyphae::Answering::answer_beside`]). A worker of this machine,
     /// or a machine it made, whose node says which hold the asking
-    /// session runs in (`reader`), is answered as that session would
+    /// session runs in, or the session it proved asks in none
+    /// (`reader`), is answered as that session would
     /// be here where this machine's book of starts reads it so
-    /// ([`hyphae::Answering::answer_held`]): a machine beside this one
-    /// never is, nor one whose said fences this end hands its node
-    /// none of ([`Sensing::untaken`]), which the log says.
+    /// ([`hyphae::Answering::answer_held`]), and so is a machine
+    /// beside this one, whose name its link proved; never a worker
+    /// whose said fences this end hands its node none of
+    /// ([`Sensing::untaken`]), which the log says. Any other end its
+    /// link proved ([`Beside::Proved`]) is answered so too, by the
+    /// book alone, and only an ask that names one so: the machine
+    /// that made this one, and any machine where either is lasting.
     ///
     /// [`Sensing::untaken`]: crate::link::asks::senses::Sensing::untaken
     pub(in crate::link) fn hypha_here(
@@ -151,6 +184,12 @@ impl<S: Store> End<S> {
         } else {
             Beside::Given
         };
+        // An end proved alone is answered for a session, and so no
+        // ask that names neither a hold nor a session proved.
+        let stands = match stands {
+            Beside::Proved if !reader.judged() => Beside::Neither,
+            stands => stands,
+        };
         let beside = matches!(stands, Beside::Is);
         // One a ways line's place alone reached is told what would
         // prove it, and not that no line of this node's dialled it.
@@ -172,7 +211,7 @@ impl<S: Store> End<S> {
             ""
         };
         let waits = waits.map(|waits| {
-            format!("{here} answers {other}, a machine beside it, no quest: {waits}{again}")
+            format!("{here} answers {other}, a machine beside it, no hypha: {waits}{again}")
         });
         let held = matches!(self.homed.here, Here::Held);
         let hands = if let Some(why) = waits.or_else(|| no_quest_beside(stands, held, here, other))
@@ -192,9 +231,17 @@ impl<S: Store> End<S> {
             let _ = answering.send((ask, reply));
         };
         let hyphae = self.hyphae.counting(self.unlike_kept());
-        if beside {
+        if matches!(stands, Beside::Proved) {
+            let reach = hyphae::Reach::Proved(reader);
+            hyphae.answer_by(reach, hands, between, asked, reply);
+        } else if beside && reader.judged() {
+            // Its name is proved, and its node says where a session
+            // runs of no hold it holds strict.
+            let reach = hyphae::Reach::BesideHeld(reader);
+            hyphae.answer_by(reach, hands, between, asked, reply);
+        } else if beside {
             hyphae.answer_beside(hands, between, asked, reply);
-        } else if reader.hold().is_some() {
+        } else if reader.judged() {
             let untaken = self.sensing.untaken().map(str::to_owned);
             let held = (asked, untaken.map_or(Ok(reader), Err));
             hyphae.answer_held(hands, between, held, reply);

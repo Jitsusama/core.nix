@@ -6,8 +6,10 @@
 // head going after her; and once she's whole on her new top it wags
 // once and goes by the legs MarginCatHops.js found: a run along a top, a hop down
 // or up beside a window's side, an arc to a window that floats, and the
-// run to the bag's place beside her. It can't climb as she does, and it
-// never leaves the screen to come back in. Imported as Leaps.
+// run to the bag's place beside her. It can't climb as she does;
+// between the rows of its own column it goes round by the screen's
+// edge where both tops reach it (Comes.rounds), and hops only where
+// they don't. Imported as Leaps.
 .pragma library
 .import "MarginCatFollows.js" as Follows
 .import "MarginCatHops.js" as Hops
@@ -27,7 +29,17 @@
 const LONG = 500;
 const INS = 6;
 const OUTS = 6;
+// The frames it takes in under the window over a lower top, at the
+// foot of a fall, and out from under it as it springs, no higher over
+// that top meanwhile than its drawing has rows clear: over six frames
+// its head was behind that window's corner for five of them (a real
+// niri, 2026-12-17), since it's drawn under the windows.
+const UNDER = 2;
 const SQUATS = { backs: 6, springs: 10 };
+// The fewest and the most frames it's off the glass as it goes round by
+// the screen's edge (skirts()): out at the foot and in at the head a
+// fifth of a second later is two dogs, and gone a second is a dog lost.
+const HIDES = { least: 18, most: 48 };
 // The rows each of a hop's drawings has clear over its ink, as
 // Follows.LEAPS.clear has its jump's: under a screen's top with no room
 // over its square each rises that far, its head never cut off: the
@@ -64,8 +76,12 @@ function hop(to, leg, bears) {
     // Out as it leaves and in as it lands, beside a side.
     const over = Array.from({ length: frames }, (_, nth) => nth)
         .filter(nth => time(nth + 1) >= ups || high(nth + 1) >= on.up + Hops.CLEAR)[0] ?? 0;
-    let ins = falls ? INS : Math.max(INS, frames - over);
-    let outs = falls ? Math.max(OUTS, Math.round(120 * ups)) : OUTS;
+    const sided = leg.hops !== "arcs";
+    let ins = falls ? (sided ? UNDER : INS) : Math.max(INS, frames - over);
+    let outs = falls ? Math.max(OUTS, Math.round(120 * ups)) : sided ? UNDER : OUTS;
+    // Part under the window over the lower top, on its way in or out.
+    const under = count => sided && (falls ? count > frames - ins && count < frames
+        : count < outs);
     if (outs + ins > frames) {
         outs = Math.floor(frames / 2);
         ins = frames - outs;
@@ -104,9 +120,10 @@ function hop(to, leg, bears) {
         const name = part(time(nth + 0.5));
         const now = drawn[name];
         const arc = nth + 1 === frames ? on.up : Math.round(high(nth + 1));
+        const low = Math.min(off.up, on.up) + CLEAR[name];
         return Rounds.held(to, 1, { pose: now.pose, facing: -1, jaws: now.jaws,
             x: Math.round(across(nth + 1)),
-            y: Math.min(arc, ceiling + CLEAR[name]) });
+            y: Math.min(arc, ceiling + CLEAR[name], under(nth + 1) ? low : arc) });
     });
     const settles = far.falls ? [Rounds.held(to, Rounds.AIRS.settles,
         { pose: air.settles, x: on.x, y: on.up, facing: -1 })] : [];
@@ -155,12 +172,78 @@ function quits(to) {
     Object.assign(to.now, { puppy: null, held: null, seen: to.now.seen + (bears ? 1 : 0) });
 }
 
+// Its run out along a top `how.up` over her ground by a `way` out
+// (Comes.exits, or a leg of Comes.rounds): from its stand into its
+// gallop, over each gap in a jump as it came in over them, and off over
+// the screen's edge; `how.turned` out of a turn through a step, and at
+// its bolt by `how.within` of its start where that's said. Its jumps
+// are those of its way in (Follows.jumps), which is told a way toward
+// her, so this one is turned about for it and back.
+function outward(to, way, how) {
+    const bears = to.now.held !== null;
+    const from = to.now.puppy.x;
+    const flip = x => from + way.out - x - Letters.SQUARE;
+    const flipped = run => run.map(step => Object.assign({}, step, { x: flip(step.x) }));
+    const paced = Object.assign(Rounds.gaited(bears, to), { stops: false, slowdown: to.slow,
+        turned: how.turned, trails: { from: Trots.HURRIES, pace: way.pace, within: how.within } });
+    const shim = Object.assign({}, to, {
+        now: Object.assign({}, to.now,
+            { puppy: Object.assign({}, to.now.puppy, { x: flip(from) }) }),
+        screen: Object.assign({}, to.screen, { top: to.screen.top - how.up }) });
+    const gaps = way.gaps.map(gap => ({ from: flip(gap.to) + Letters.SQUARE,
+        to: flip(gap.from) + Letters.SQUARE, falls: gap.falls }));
+    return flipped(Follows.jumps(shim, flipped(Trots.way(from, way.out, paced)), gaps, bears))
+        .map(step => Object.assign({}, step, { y: step.y + how.up }));
+}
+
+// Round by the screen's edge between two rows of its own column, by the
+// legs Comes.rounds found, from where it waited on a top `up` over her
+// ground: turned out through a step, at its gallop off its own top's
+// end and over the edge, seen no further than whole past it; off the
+// glass for as long as its bolt would take over the height between
+// where it went out and where it comes in, within HIDES; and in over
+// the edge at her top's level as on any way in (Comes.arrives), landed
+// running, to the bag's place, where it halts, its hail.
+function skirts(to, told, up) {
+    const [end, out, back] = told.legs;
+    const bears = to.now.held !== null;
+    const begun = to.steps.length;
+    const { pace } = told.her;
+    const turned = to.now.puppy.faces < 0;
+    if (turned) {
+        Rounds.about(to, Mail.TURNED.away);
+    }
+    const way = outward(to, { out: out.out, gaps: out.gaps, pace },
+        { turned, within: end.runs - to.now.puppy.x, up });
+    const past = way.findIndex(step => step.x >= out.edge);
+    const seen = past < 0 ? way : way.slice(0, past + 1);
+    Rounds.stood(to, out.edge, 1);
+    to.steps.push({ ms: Trots.lasts(seen), beat: "follows", way: seen, bears, past: 1,
+        stands: Mail.copied(to.now), rest: false });
+    Waits.lifts(to, begun, up);
+    Rounds.stood(to, back.from, -1);
+    Mail.show(to, HIDES.least, "follows", {});
+    const hid = to.steps[to.steps.length - 1];
+    hid.stands.puppy.past = 1;
+    Waits.strides(to, back.up, back.runs, { gaps: back.gaps, lands: pace,
+        within: back.bound ? back.gaps[0].from - Letters.SQUARE - back.runs : undefined });
+    const [first] = to.steps[to.steps.length - 1].way;
+    const bolt = Math.round((Trots.BOLTS * pace) / Trots.STEP);
+    const high = Math.abs(seen[seen.length - 1].y - first.y);
+    hid.ms = Math.max(HIDES.least, Math.min(HIDES.most, Math.round(high / bolt)))
+        * Trots.TICK * to.slow;
+    Rests.halts(to, "hails", {});
+}
+
 // Its legs played from where it stands, after watching her go `wait`
 // frames more: up from its seat, each run turned to first where it
-// faces the other way, with a jump over each gap (Follows.jumps), and
-// at the end it's to turn at, turned to face the window; each hop
-// (hop()); and on her top its run after her to the bag's place as on
-// any top (Follows.runs), by where her plan has her as it lands.
+// faces the other way, through a step into its trot (Mail.TURNED),
+// with a jump over each gap (Follows.jumps), and at the end it's to
+// turn at, turned to face the window and straight down into its squat,
+// no stand either side of that turn where it sat there (Joel,
+// 2026-12-16: "natural flow of what it does"); each hop (hop()); and
+// on her top its run after her to the bag's place as on any top
+// (Follows.runs), by where her plan has her as it lands.
 function plays(to, chase, wait) {
     let up = Waits.levels(to);
     let mark = to.steps.length;
@@ -172,15 +255,25 @@ function plays(to, chase, wait) {
     };
     const spent = () => to.steps.slice(begun).reduce((ms, step) => ms + step.ms, 0)
         / chase.tick;
-    const trots = (out, gaps, hurries) => Waits.strides(to, up, out, { gaps, hurries });
-    const faced = way => {
-        if (to.now.puppy.faces !== way) {
-            Rounds.about(to);
+    const trots = (out, gaps, turned, rounds) => Waits.strides(to, up, out,
+        { gaps, turned, rounds, hurries: { out: 0, back: 0, pace: chase.her.pace } });
+    const faced = (way, on) => {
+        const turns = to.now.puppy.faces !== way;
+        if (turns) {
+            Rounds.about(to, on);
         }
+        return turns;
     };
+    const [first] = chase.legs;
     Waits.hails(to);
-    Waits.rouses(to);
+    Waits.rouses(to, wait === 0 && Boolean(first.turns) && to.now.puppy.faces > 0
+        && to.now.puppy.x >= first.runs - Mail.TURNS);
     Waits.still(to, wait);
+    if (first.leaves) {
+        flush();
+        skirts(to, chase, up);
+        return;
+    }
     for (const leg of chase.legs) {
         if (leg.hops) {
             flush();
@@ -200,26 +293,22 @@ function plays(to, chase, wait) {
             mark = to.steps.length;
             return;
         }
-        const hurries = { out: 0, back: 0, pace: chase.her.pace };
+        let turned = false;
         if (leg.turns) {
-            const turned = to.steps.length;
-            // Out to the end, less the turn's own step, and about there.
+            // Out to the end, less the turn's own step, and about there,
+            // its trot whole into the turn where there's ground for it.
+            const [, , on] = Mail.TURNED.round;
+            const rounds = from < leg.runs - Mail.TURNS - on;
             if (from < leg.runs - Mail.TURNS) {
-                faced(1);
-                trots(leg.runs - Mail.TURNS, [], hurries);
+                trots(leg.runs - Mail.TURNS - (rounds ? on : 0), [],
+                    faced(1, Mail.TURNED.away), rounds);
             }
-            faced(-1);
-            // Stood a moment facing the window, so its turn is over
-            // before it squats; turned there already as it waited, it
-            // has stood its moment.
-            if (to.steps.length > turned) {
-                Mail.show(to, Mail.HELD.stands, "follows", {});
-            }
+            faced(-1, rounds ? Mail.TURNED.round : Mail.TURNED.spot);
         } else if (leg.runs !== from) {
-            faced(leg.runs > from ? 1 : -1);
+            turned = faced(leg.runs > from ? 1 : -1, Mail.TURNED.away);
         }
         if (to.now.puppy.x !== leg.runs) {
-            trots(leg.runs, leg.gaps, hurries);
+            trots(leg.runs, leg.gaps, turned);
         }
     }
 }

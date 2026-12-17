@@ -2,6 +2,11 @@
 
 What `../folders.rs` keeps apart from itself, each a module of it:
 
+- `cases.rs`: what the store asks of the crate's own cases on every
+  machine, where one machine's read alone would refuse them: a case
+  that asks for the store's changes runs in a runtime, which a Mac's
+  read needs and a Linux's, the gate's, would let by. In a node's
+  build it does nothing.
 - `gone.rs`: the sessions another machine ran whose presence was let
   go here, kept a week beside the claims, so one that ended there is
   still known by who ran it. They are kept between asks as the
@@ -13,6 +18,12 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   none of the hour with it; a record whose hour's messages can't be
   listed is said, answers what could be, and is written over by no
   keep until one has read it.
+- `held_pair.rs`: that record and what is older beside it, as a
+  store that writes what moved in its claims together keeps the
+  two: left in memory by a keep, and at each write-out said by what
+  moved since the whole this store wrote, or written whole where
+  that can't be said, what is older first. Both are written whole
+  as the machine's claim is taken and as it is let go.
 - `laid.rs`: messages where another account may write in `messages/`.
   What the node's account put is read from its own copy; a file with
   no copy is judged once, taken by a message's mark where it is the
@@ -41,7 +52,13 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   judged where it lies kept, by the node's word that its machine
   left as that word stands, so only a row that is answered is copied
   and marked: the rows of machines that left are copied for nobody
-  who asks for those that stay.
+  who asks for those that stay. An asker that names the machines it
+  asks of has those rows alone read.
+- `measured.rs`: a machine's record written, and taken away. A
+  store that writes what moved in its claims together writes it
+  whole only where something moved that hadn't when it was last
+  written whole, and says what moved then alone, since that whole.
+  No key is named as one that moves.
 - `moved.rs`: a look at the presence folder that reads only what
   moved. Each write of the store's and each event of its watch names
   its file, whoever wrote it, and a look takes the names and looks at
@@ -55,7 +72,8 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   names at the stamp found by the next whole listing, is counted, and
   the log says the first, the tenth and each ten times as many. Looks
   beside each other are numbered, and the later look's word of a file
-  stands. Its cases are in `tests/moved.rs`.
+  stands; a look by name looks too at the files a look under way
+  beside it took. Its cases are in `tests/moved.rs`.
 - `plain.rs`: the plain files of a folder that are read by their
   path, and the names a folder holds: how a file is opened, and what
   each file and each folder last held, kept between asks by its
@@ -68,9 +86,21 @@ What `../folders.rs` keeps apart from itself, each a module of it:
 - `rows.rs`: the machine rows of the claims folder, kept between asks.
   The names are listed again only where the folder's stamp moved, and
   a row is opened again only where its file's did; either is read
-  again where it was read too soon after a change to be sure of. The
-  node's marks are laid on what is answered, never on what is kept.
+  again where it was read too soon after a change to be sure of. Rows
+  asked for by their files' names are read with no listing and
+  nothing asked of the rest. The node's marks are laid on what is
+  answered, never on what is kept.
   The files of another ending are kept by the same reading, each
   ending by a keeping of its own: the sessions gone are kept so.
+  Its cases are in `rows/tests.rs`.
+- `together.rs`: what moved in the claims folder since each record
+  there was written whole, held by the node's own store and written
+  out in one file, `moved.together`, once the oldest of it has
+  stood unwritten 30 seconds, as a claim is let go, and never where
+  nothing moved. Every reader lays what the file says of a record
+  over the whole it follows; the node writes a machine's records
+  whole, and says nothing more of them, as its claim is taken and
+  as it is let go. The file is held to 192 KiB: past that the
+  records it says most of are written whole, most first.
 - `tests/`: the cases of `../folders.rs` kept apart from it, whose
   own note says each file.

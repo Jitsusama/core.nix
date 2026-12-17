@@ -6,7 +6,9 @@ pragma ComponentBehavior: Bound
 // it is one of what he can do now, it is said once as a notice, and his
 // word on it is written at his side before its row goes and asked of the
 // to-do daemon with the record's own ask, again whenever the daemon tells
-// it as waiting still. The `for-you-holds-to-dos-said-on-other-machines`
+// it as waiting still. One he answered waits again only once its ask
+// reads otherwise, silent, or its owner raised it anew, which rings once
+// a raising, across a restart. The `for-you-holds-to-dos-said-on-other-machines`
 // check runs it twice over one state folder, `RUN` saying which: first,
 // where the daemon's to-dos are heard for the first time ever, and again,
 // as a shell and a daemon started again find what the first left.
@@ -79,9 +81,18 @@ ShellRoot {
         owner: { session: "s-reef", address: "REEF22" } })
     // The first end hold as its session raises it anew, under the same
     // id, set as it is told.
-    property var anew: null
-    // One raised after those, whose bell is the last heard.
-    readonly property var next: far("next", { minutes: 5 })
+    property var endsAnew: null
+    // One he puts off, as its session then says it in other words, and
+    // as it then asks something else of him.
+    readonly property var edit: far("edit", { minutes: 6 })
+    readonly property var editReworded: far("edit", { minutes: 9, said: 4,
+        why: "Said another way." })
+    readonly property var editAsksMore: far("edit", { minutes: 9, said: 5,
+        why: "Said another way.", steps: ["Open it", "Sign it"] })
+    // One he says done, and as its session raises it anew after.
+    readonly property var anew: far("anew", { minutes: 7 })
+    readonly property var anewRaised: far("anew", { minutes: 7, said: 4,
+        raisedAt: "2026-12-16T09:00:00.000Z" })
 
     // What the node serves: one to-do of the folder's own, of no quest,
     // and the one quest of the two its index holds.
@@ -93,7 +104,7 @@ ShellRoot {
     // record among them, which For You never reads from it.
     readonly property var toDoRecords: [{ key: "to-do:slack:home", kind: "to-do", state: "now",
         order: 0, ready: true, item: { id: "home", quest: "slack", title: "Home" } }]
-        .concat(again ? [sign, review, fresh] : [sign, wait, third, ends, unrung])
+        .concat(again ? [sign, review, fresh, anewRaised] : [sign, wait, third, ends, unrung])
 
     property var nodeWatches: ({})
     property var toDoWatch: null
@@ -315,27 +326,114 @@ ShellRoot {
                 [ids(WaitingOnYou.now), drawn.slice(5)],
                 [["home", ends.item.id, unrung.item.id], [drawnOf(ends), drawnOf(unrung)]]);
             root.waiting = "the same end hold raised anew to be drawn again";
-            root.anew = far(ends.item.id, { minutes: 4, said: 4,
+            root.endsAnew = far(ends.item.id, { minutes: 4, said: 4,
                 raisedAt: new Date(Date.now() + 60000).toISOString() });
-            tell(toDoWatch, [anew]);
+            tell(toDoWatch, [endsAnew]);
             return true;
         },
         "the same end hold raised anew to be drawn again": () => {
             if (drawn.length < 8)
                 return false;
             Expect.same("raised anew under the same id, it is said as drawn again",
-                drawn[7], drawnOf(anew));
-            root.waiting = "the next one raised to ring";
-            tell(toDoWatch, [next]);
+                drawn[7], drawnOf(endsAnew));
+            root.waiting = "one more to ring and be put off";
+            tell(toDoWatch, [edit]);
             return true;
         },
-        "the next one raised to ring": () => {
-            if (!notices.includes("Do next"))
+        "one more to ring and be put off": () => {
+            if (!notices.includes("Do edit"))
                 return false;
             Expect.same("the end hold whose session's ask had no bell here rang once as it rose;"
                 + " the one whose ask had rang nothing then, that ask being its one notice, and"
                 + " rang once its session raised it anew; then the next to-do rang",
-                notices.slice(2), [`Do ${unrung.item.id}`, `Do ${ends.item.id}`, "Do next"]);
+                notices.slice(2), [`Do ${unrung.item.id}`, `Do ${ends.item.id}`, "Do edit"]);
+            root.waiting = "his put-off on it to be kept";
+            root.answers = [{ done: true, tells: [told(edit, "later", { said: "not now", at: 1,
+                current: true })] }];
+            WaitingOnYou.settle(item("edit"), "notNow");
+            return true;
+        },
+        "his put-off on it to be kept": () => {
+            if (acts.length < 6 || served("edit")?.far.putOff !== true)
+                return false;
+            root.waiting = "his put-off to stand through other words";
+            root.answers = [{ done: true, tells: [told(editReworded, "later",
+                { said: "not now", at: 1, current: true })] }];
+            // A daemon that held his word to every word would tell it as
+            // waiting again, so the shell is held to its own judgement.
+            tell(toDoWatch, [editReworded]);
+            return true;
+        },
+        "his put-off to stand through other words": () => {
+            if (acts.length < 7 || served("edit")?.far.putOff !== true)
+                return false;
+            Expect.same("said in other words, asking the same, it stays put off, and his word is"
+                + " asked of the daemon again by the record as it then reads",
+                [ids(WaitingOnYou.later).includes("edit"), ids(WaitingOnYou.now).includes("edit"),
+                    acts[6].act, acts[6].said.startsWith("4 ")], [true, false, "notNow", true]);
+            root.waiting = "one that asks otherwise to come back";
+            tell(toDoWatch, [editAsksMore]);
+            return true;
+        },
+        "one that asks otherwise to come back": () => {
+            if (!ids(WaitingOnYou.now).includes("edit"))
+                return false;
+            const back = item("edit").back;
+            Expect.same("asking otherwise than he put it off on, it waits again and says what of"
+                + " its ask changed", [back?.how, back?.anew, back?.changed],
+                ["notNow", false, ["steps"]]);
+            root.waiting = "his done on it to be kept";
+            root.answers = [{ done: true, tells: [told(editAsksMore, "done")] }];
+            WaitingOnYou.settle(item("edit"), "done");
+            return true;
+        },
+        "his done on it to be kept": () => {
+            if (served("edit")?.far.done !== true)
+                return false;
+            root.waiting = "another to ring and be said done";
+            tell(toDoWatch, [anew]);
+            return true;
+        },
+        "another to ring and be said done": () => {
+            if (notices.length < 6)
+                return false;
+            Expect.same("the one back for a changed ask rang nothing: the next bell is the next"
+                + " to-do's", notices.slice(4), ["Do edit", "Do anew"]);
+            root.waiting = "his done on that one to be kept";
+            root.answers = [{ done: true, tells: [told(anew, "done")] }];
+            WaitingOnYou.settle(item("anew"), "done");
+            return true;
+        },
+        "his done on that one to be kept": () => {
+            if (served("anew")?.far.done !== true)
+                return false;
+            root.waiting = "one raised anew after his done to ring";
+            tell(toDoWatch, [anewRaised]);
+            return true;
+        },
+        "one raised anew after his done to ring": () => {
+            if (notices.length < 7)
+                return false;
+            const back = item("anew").back;
+            Expect.same("raised anew since his done, it waits again, says so, and rings once more",
+                [ids(WaitingOnYou.now).includes("anew"), back?.how, back?.anew, notices[6]],
+                [true, "done", true, "Do anew"]);
+            root.waiting = "the folder's own raised anew after his done to ring";
+            WaitingOnYou.settle(item("home"), "done");
+            Expect.same("the folder's own goes at his done", ids(WaitingOnYou.now).includes("home"),
+                false);
+            tell(nodeWatches.waiting, [{ key: "waiting:slack:home", kind: "waiting", heard: 3,
+                raisedAt: "2099-01-01T00:00:00.000Z" }]);
+            return true;
+        },
+        "the folder's own raised anew after his done to ring": () => {
+            if (notices.length < 8)
+                return false;
+            const back = item("home").back;
+            Expect.same("the folder's own, raised anew since his done, waits again, says so, and"
+                + " rings once more, though it was said as a notice before",
+                [ids(WaitingOnYou.now).includes("home"), back?.how, back?.anew, notices[7]],
+                [true, "done", true, "Home"]);
             root.waiting = "";
             console.info("every case holds");
             Qt.callLater(() => Qt.exit(0));
@@ -344,19 +442,20 @@ ShellRoot {
     })
 
     // A shell and a daemon started again: the daemon has forgotten his
-    // words and tells both to-dos as waiting, beside one new.
+    // words and tells both to-dos as waiting, beside one new and the one
+    // raised anew after his done, which rang in the run before.
     readonly property var againStages: ({
         "the node and the daemon to be heard": () => {
-            if (acts.length < 2 || notices.length < 1 || drawn.length < 2)
+            if (acts.length < 2 || notices.length < 1 || drawn.length < 3)
                 return false;
             Expect.same("a daemon heard anew is told each one that stands drawn, and not the one"
-                + " his done hides", drawn, [drawnOf(fresh), drawnOf(review)]);
+                + " his done hides", drawn, [drawnOf(fresh), drawnOf(anewRaised), drawnOf(review)]);
             Expect.same("each word of his is asked of the daemon again, by the record's own ask",
                 acts, [askOf(review, "notNow"), askOf(sign, "done")]);
             Expect.same("neither row came back", [ids(WaitingOnYou.now), ids(WaitingOnYou.later)],
-                [["home", "fresh"], ["review"]]);
-            Expect.same("and only the new one rang: one bell a key, across a restart",
-                notices, ["Do fresh"]);
+                [["home", "fresh", "anew"], ["review"]]);
+            Expect.same("and only the new one rang: one bell a key, and one a raising, across a"
+                + " restart", notices, ["Do fresh"]);
             root.waiting = "";
             console.info("every case holds");
             Qt.callLater(() => Qt.exit(0));

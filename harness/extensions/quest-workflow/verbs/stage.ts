@@ -6,6 +6,7 @@
  */
 
 import { nowYmd } from "../../../lib/internal/quest/dates.ts";
+import { splitAtBody } from "../../../lib/internal/quest/documents/body-edits.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
 import {
 	type DocumentFrontMatter,
@@ -48,6 +49,32 @@ function pinPrimaryPlanIfUnset(questDir: string, planId: string): void {
 	mutateQuestFrontMatter(questDir, (fm) =>
 		fm.primaryPlanId ? undefined : { ...fm, primaryPlanId: planId },
 	);
+}
+
+/**
+ * What a draft says of the document it made: every line under its
+ * title, and the verbs that write and read it. A draft that said only
+ * where the file was had it printed from the shell seconds later, to
+ * see what it held: on 17 December 2026 two of one machine's five
+ * refused shell reads of a document were a `cat` within five seconds
+ * of its draft, each then read again through `show`.
+ */
+function draftedSaid(
+	kind: DocumentKind,
+	id: string,
+	path: string,
+	scaffold: string,
+): string {
+	const sections = splitAtBody(scaffold)
+		.body.replace(/^\s*#[ \t]+.*\n/, "")
+		.trim();
+	return [
+		`Drafted ${kind} ${id} at ${displayPath(path)}. It holds its title and these sections, each a placeholder to replace:`,
+		"",
+		sections,
+		"",
+		"That is all of it, so nothing in its file is left to read. Write a section with `section` (its `title`, and its text as `body`), and read the document back with `show`.",
+	].join("\n");
 }
 
 /**
@@ -216,7 +243,7 @@ export function stageTransition(
 		}
 		refreshProgress(state);
 		appendJourneyEntry(state, `Drafted ${kind} ${id}.`);
-		return ok(`Drafted ${kind} ${id} at ${displayPath(path)}.`, {
+		return ok(draftedSaid(kind, id, path, body), {
 			stage: "draft",
 			id,
 			path,
@@ -236,11 +263,11 @@ export function stageTransition(
 	if (action === "build") {
 		appendJourneyEntry(state, `Building against ${documentNamed(state)}.`);
 	} else if (action === "conclude") {
-		appendJourneyEntry(state, `Concluded ${documentNamed(state)}.`);
+		appendJourneyEntry(state, `Sporulated ${documentNamed(state)}.`);
 	} else if (action === "retire") {
 		appendJourneyEntry(
 			state,
-			`Retired ${documentNamed(state)}: ${params.reason ?? "no reason given"}.`,
+			`Aborted ${documentNamed(state)}: ${params.reason ?? "no reason given"}.`,
 		);
 	}
 	if (state.questDir) stampQuestUpdated(state);

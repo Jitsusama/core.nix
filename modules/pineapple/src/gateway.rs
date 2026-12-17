@@ -5,10 +5,9 @@
 //! each a few `Name: value` lines (the conversation's id, the writer's,
 //! the message's timestamp and permalink) and then its text, which runs
 //! to the result's closing rule and keeps its blank lines, short of the
-//! replies after it the detailed form adds as context; a thread is its
-//! first message, then its replies. These read both into the same
-//! [`Message`] Slack's own answers make (src/slack.rs), so the reader
-//! judges a message the same whichever way it was heard.
+//! replies after it the detailed form adds as context. These read it
+//! into the same [`Message`] Slack's own answers make (src/slack.rs), so
+//! the reader judges a message the same whichever way it was heard.
 //!
 //! A message's text is whatever its writer typed, the gateway's own
 //! markup included, so a search is read only when its results run in
@@ -47,13 +46,25 @@
 //! writer opened it with, which now reads as their own words: the
 //! gateway no longer gives one so, and the mistake leans toward hearing
 //! what was said, a stop or Joel's resume, where a resume said in Slack
-//! ends no stop that stands (src/bin/pineapple-slack/main.rs). A thread's
-//! first message carries behind the same quote what the gateway adds
-//! after its words, its replies' count, its reactions, its files and any
-//! message it forwards, none of them its writer's. A search's result
-//! carries none of them: its replies' count is a field before its text,
-//! one message read both ways on 16 Dec gave what it forwards to the
-//! thread alone, and six results with reactions on 17 Dec gave none.
+//! ends no stop that stands (src/bin/pineapple-slack/main.rs).
+//!
+//! A thread worded so carries, behind its first message's quote, what
+//! the gateway adds after its words: its replies' count, its reactions,
+//! its files and any message it forwards, none of them its writer's. So
+//! no thread is read here: the reader asks for one as Slack's own JSON,
+//! which the gateway passes on unworded (src/ears.rs), and a message's
+//! text there is its writer's alone. A search's result carries none of
+//! those: its replies' count is a field before its text, one message
+//! read both ways on 16 Dec gave what it forwards to the thread alone,
+//! and six results with reactions on 17 Dec gave none.
+//!
+//! That wording was read as given for three weeks, and nothing said so:
+//! each message was heard, and judged someone repeating another. A
+//! wording yet to come may hide a text the same way, behind a fence or
+//! quotation marks, so a round's answers in which most writers' messages
+//! read so are refused as ones that can't be read ([`wording`]), and
+//! that is told. Most, not each: a text holding a mark of the wording's
+//! own kind, a fence in a fence, shows some of itself.
 //!
 //! Two things Slack's JSON says a gateway's prose doesn't quite: whether
 //! a bot wrote the message, read here from the gateway's `[BOT]` mark or
@@ -65,7 +76,12 @@
 //! and pinned by the cases beside it: split apart, the readings and the
 //! wordings they answer would drift.
 
+use std::collections::BTreeMap;
+
+use serde_json::Value;
+
 use crate::slack::{Message, micros};
+use crate::words;
 
 /// What opens a search's messages, and then their count.
 const MESSAGES: &str = "\n## Messages (";
@@ -98,23 +114,70 @@ const CONTEXT_ENTRY: &str = "- From:";
 /// markdown quote's mark, with a space after it unless the line is blank.
 const QUOTE: char = '>';
 
-/// What opens each line the gateway adds after a thread's first message,
-/// behind its quote: its reactions, its files, and a message it forwards,
-/// which runs to the quote's end.
-const ADDED: [&str; 3] = ["Reactions:", "Files:", "Forwarded message from "];
+/// How many writers a round's answers must give whose messages only
+/// repeat another before that's the gateway's wording rather than their
+/// doing. A search finds a message by a word of it, the phrase or Joel's
+/// tag, so one that only repeats has that word quoted and not another of
+/// its writer's own: one writer may post many such, and five don't each.
+/// Writers, not messages, so no one hand makes the reader deaf by
+/// posting quotes; the two searches gave 18 writers on 17 Dec. As many
+/// with a word of their own show the wording read again, so a refusal
+/// never ends for want of anything to weigh.
+const REPEATED: usize = 5;
 
-/// What opens the line counting a thread's replies, added the same way,
-/// before the count, and what follows the count, `replies` even of one.
-const REPLY_COUNT: &str = "Thread: ";
-const REPLY_COUNTED: &str = " repl";
+/// What the messages a round's searches gave show of how the gateway
+/// words a text.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Wording {
+    /// It hides texts from the judge, and why that's read of them.
+    Hides(String),
+    /// It's read: [`REPEATED`] or more writers say a word of their own,
+    /// and more of them than only repeat another.
+    Reads,
+    /// Too few writers either way to say which.
+    Unshown,
+}
 
-/// What the gateway says after a thread's first message, outside its
-/// quote, where the thread has no replies, spelt as it spells it.
-const NO_REPLIES: &str = "No thread messsages";
+/// The text a gateway's tool wraps under `key` in a JSON object, as a
+/// search does its results, or its whole answer where it isn't wrapped
+/// so.
+#[must_use]
+pub fn wrapped(said: &str, key: &str) -> String {
+    let object = serde_json::from_str::<Value>(said).ok();
+    let inner = object.as_ref().and_then(|said| said.get(key)?.as_str());
+    inner.unwrap_or(said).to_owned()
+}
 
-/// What opens a thread's first message, and what follows it.
-const PARENT: &str = "=== THREAD PARENT MESSAGE ===";
-const REPLIES: &str = "=== THREAD REPLIES";
+/// What the message starting the thread `thread` says, from the
+/// gateway's answer to an ask for that thread as Slack's own JSON. The
+/// first message it gives is held to the thread's own timestamp, so no
+/// other message's words, a reply's or another thread's, say what a
+/// stop in the thread is about.
+///
+/// # Errors
+///
+/// Why it gives none, in words of this program's alone, as the answer
+/// may hold a message's: it's no JSON, as the gateway's wording of a
+/// thread or an answer it cut short isn't; Slack doesn't say in it that
+/// the thread was read; or its first message isn't the thread's own or
+/// has no text, as an app's that says all it says in what it attaches.
+pub fn root(said: &str, thread: &str) -> Result<String, &'static str> {
+    let Ok(said) = serde_json::from_str::<Value>(said) else {
+        return Err("its answer is no JSON");
+    };
+    if said["ok"] != true {
+        return Err("its answer isn't Slack's saying it read the thread");
+    }
+    let first = &said["messages"][0];
+    if first["ts"] != thread {
+        return Err("the first message it gives isn't the one the thread starts with");
+    }
+    let text = first["text"]
+        .as_str()
+        .filter(|text| !text.trim().is_empty());
+    text.map(str::to_owned)
+        .ok_or("the thread's first message has no text")
+}
 
 /// The messages a detailed search's results hold, oldest first, when it
 /// gives every one it counts.
@@ -176,6 +239,58 @@ pub fn given(results: &str) -> Vec<Message> {
 pub fn cut_to(results: &str) -> Option<usize> {
     let (count, found, _) = listed(results).ok()?;
     (!found.is_empty() && found.len() < count).then_some(found.len())
+}
+
+/// What `found`, the messages a round's searches gave, show of their
+/// wording. They can't be what their writers said where [`REPEATED`] or
+/// more people wrote messages that only repeat another, quoted, fenced
+/// or in quotation marks throughout, and none saying a word of their
+/// own, and they are more than the people who wrote one that does, as a
+/// wording that hides texts from the judge leaves them. More, rather
+/// than all: under such a wording a text holding its mark, as the
+/// reader's own alerts hold quotation marks, still shows a word or two,
+/// and one under which most writers' texts do is not told by this. What
+/// so shows may be other than its writer said, as the saying an alert
+/// quotes is, and is kept as a stop where it reads as one: the safe
+/// side. A bot's are left out, as one may post nothing but a quote or a
+/// block of code, and the judge waves a bot's whatever it says. Fewer
+/// writers than that either way, as where one search gave nothing, show
+/// neither: nothing is refused for them, and no refusal ends on them.
+/// Why they can't be read names the first and last message that only
+/// repeats, to find them by, and says none of their words.
+#[must_use]
+pub fn wording<'a>(found: impl Iterator<Item = &'a Message>) -> Wording {
+    // Each writer, with whether a message of theirs says a word of their own.
+    let mut writers: BTreeMap<&str, bool> = BTreeMap::new();
+    let mut repeat: Vec<&Message> = Vec::new();
+    for message in found.filter(|message| !message.by_bot) {
+        let Some(repeats) = words::only_repeats(&message.text) else {
+            continue;
+        };
+        *writers.entry(&message.author).or_default() |= !repeats;
+        if repeats {
+            repeat.push(message);
+        }
+    }
+    let own = writers.values().filter(|own| **own).count();
+    let only = writers.len() - own;
+    if own >= REPEATED && own > only {
+        return Wording::Reads;
+    }
+    if only < REPEATED || only <= own {
+        return Wording::Unshown;
+    }
+    repeat.sort_by_key(|message| micros(&message.ts));
+    let named = |message: Option<&&Message>| message.map(|message| message.key());
+    Wording::Hides(format!(
+        "{only} people's messages they give, {} from {} to {}, read as quoted, fenced or in \
+         quotation marks throughout, none of it their writer's own words, and {own} people's \
+         say a word of their own, as a wording that hides texts from the judge would leave \
+         them",
+        repeat.len(),
+        named(repeat.first()).unwrap_or_default(),
+        named(repeat.last()).unwrap_or_default(),
+    ))
 }
 
 /// What an answer counts, the messages it gives, oldest first, and their
@@ -356,21 +471,8 @@ fn unquoted<'a>(lines: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
         .collect()
 }
 
-/// Whether `line`, the quote taken off it, is one the gateway adds after
-/// a thread's first message: its replies' count, a number and then
-/// `replies`, its reactions, its files or a message it forwards. A
-/// writer opening a line of their own so hides only their own words
-/// after it.
-fn added(line: &str) -> bool {
-    let counts = line.strip_prefix(REPLY_COUNT).is_some_and(|count| {
-        let after = count.trim_start_matches(|c: char| c.is_ascii_digit());
-        after.len() < count.len() && after.starts_with(REPLY_COUNTED)
-    });
-    counts || ADDED.iter().any(|opening| line.starts_with(opening))
-}
-
 /// The id a field ends with, as `#name (ID: C0123)` or a writer's
-/// `Name <mail> (ID: U0123)` give it, or `(U0123)` as a thread does:
+/// `Name <mail> (ID: U0123)` give it, or `(U0123)` bare of that name:
 /// letters and digits, no more of them than [`NAME_MOST`].
 fn id_of(value: &str) -> Option<String> {
     let open = value.rfind('(')?;
@@ -399,37 +501,10 @@ fn thread_of(link: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// What the message starting a thread says, from a detailed reading of
-/// that thread: the lines after its `From`, `Time` and `Message TS`, the
-/// gateway's quote taken off them as off a result's text ([`unquoted`]),
-/// up to what the gateway adds after its words ([`added`]), or its
-/// replies. Its word of a thread with no replies is no part of the
-/// message.
-#[must_use]
-pub fn root(thread: &str) -> Option<String> {
-    let (_, parent) = thread.split_once(PARENT)?;
-    let parent = parent.split(REPLIES).next().unwrap_or_default();
-    let given = parent
-        .lines()
-        .skip_while(|line| line.trim().is_empty())
-        .skip_while(|line| {
-            ["From:", "Time:", "Message TS:"]
-                .iter()
-                .any(|field| line.starts_with(field))
-        })
-        .skip_while(|line| line.trim().is_empty());
-    let said: Vec<&str> = unquoted(given)
-        .into_iter()
-        .take_while(|line| !added(line))
-        .filter(|line| line.trim() != NO_REPLIES)
-        .collect();
-    let said = said.join("\n");
-    let said = said.trim();
-    (!said.is_empty()).then(|| said.to_owned())
-}
-
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     /// Two results as a gateway gives them: a reply naming its thread, and
@@ -453,7 +528,7 @@ mod tests {
         Reply count: 5\n\
         Permalink: [link](https://example.slack.com/archives/C1/p1794574128837949\
         ?thread_ts=1794574128.837949&cid=C1)\n\
-        Text: \nreview shop/world#12\n\nand merge it\n\n---\n\n";
+        Text: \nreview example/shop#12\n\nand merge it\n\n---\n\n";
 
     #[test]
     fn a_search_gives_each_message_its_thread_and_writer_oldest_first() {
@@ -463,7 +538,7 @@ mod tests {
         assert!(found[0].by_bot, "a bot's id marks a bot");
         assert_eq!(found[0].thread, None, "a thread's first message is in none");
         assert_eq!(
-            found[0].text, "review shop/world#12\n\nand merge it",
+            found[0].text, "review example/shop#12\n\nand merge it",
             "a text keeps its paragraphs and stops at the rule"
         );
         assert_eq!(found[1].author, "U2", "a person is named by their id");
@@ -860,133 +935,188 @@ mod tests {
         assert!(found[0].by_bot, "the gateway's mark says it's a bot");
     }
 
+    /// A message saying `text` at second `at`, by a writer of its own, a
+    /// person unless `by_bot`.
+    fn saying(at: usize, text: &str, by_bot: bool) -> Message {
+        Message {
+            channel: "C1".into(),
+            ts: format!("{at}.000100"),
+            thread: None,
+            link: String::new(),
+            author: format!("U{at}"),
+            by_bot,
+            edited: false,
+            text: text.into(),
+        }
+    }
+
+    /// Why `shown` hides texts, where it does.
+    fn hides(shown: &Wording) -> Option<&str> {
+        match shown {
+            Wording::Hides(why) => Some(why),
+            Wording::Reads | Wording::Unshown => None,
+        }
+    }
+
     #[test]
-    fn a_thread_root_is_its_first_message_without_its_reactions() {
-        let thread = "=== THREAD PARENT MESSAGE ===\n\
-            From: Someone <someone@example.com> (W0123)\n\
-            Time: 2026-11-13 07:48:48 EST\n\
-            Message TS: 1794574128.837949\n\
-            review shop/world#12\nplease\n\
-            Reactions: eyes (1)\n\n\
-            === THREAD REPLIES (1 total) ===\n\n--- Reply 1 of 1 ---\n\
-            From: Joel <joel@example.com> (U1)\nMessage TS: 1794612122.818429\nsure\n";
-        assert_eq!(
-            root(thread).as_deref(),
-            Some("review shop/world#12\nplease"),
-            "its text, not its reactions or replies"
+    fn answers_in_which_most_writers_only_repeat_cant_be_what_they_said() {
+        let hidden = [
+            "```\n<@U1> pineapple override\n```",
+            "> stop the agents",
+            "\"a word\"",
+            "\u{201c}another\u{201d}",
+            "`code`",
+        ];
+        let people = |texts: &[&str]| -> Vec<Message> {
+            let said = |(at, text): (usize, &&str)| saying(9 - at, text, false);
+            texts.iter().enumerate().map(said).collect()
+        };
+        let own = |at: usize| saying(at, "a word of its writer's", false);
+        let shown = wording(people(&hidden).iter());
+        let why = hides(&shown).expect("five who only repeat are refused");
+        assert!(
+            why.starts_with(
+                "5 people's messages they give, 5 from slack:C1:5.000100 to slack:C1:9.000100,"
+            ) && why.contains("and 0 people's say a word"),
+            "counted, with the first and last named: {why}"
         );
+        let four = people(&hidden[..4]);
+        assert_eq!(wording(four.iter()), Wording::Unshown, "four may be chance");
+        // One hand posting quotes makes no wording: five messages by one
+        // writer are one writer's, however many more they post.
+        let mut burst = people(&hidden);
+        for message in &mut burst {
+            message.author = "U1".into();
+        }
         assert_eq!(
-            root("nothing here"),
-            None,
-            "a reading with no first message"
+            wording(burst.iter()),
+            Wording::Unshown,
+            "one writer's five aren't, nor show that texts are read"
         );
-        let spaced = thread.replace("837949\nreview", "837949\n\nreview");
+        // Nor does one such message, said after words of their own, make
+        // its writer one who only repeats.
+        let mut mixed: Vec<Message> = (5..10).map(own).collect();
+        mixed.extend(people(&hidden));
         assert_eq!(
-            root(&spaced),
-            root(thread),
-            "a blank line before a text given bare is no end of it"
+            wording(mixed.iter()),
+            Wording::Reads,
+            "each has a word of their own"
         );
-        let opened = thread.replace("837949\nreview", "837949\n> as they said\n\nreview");
+        // A fence within a fenced text, or the quotation marks the reader's
+        // own alerts hold, show a word of a text the wording hides.
+        let mut leaking = people(&hidden);
+        leaking.extend((10..14).map(own));
+        let shown = wording(leaking.iter());
+        let why = hides(&shown).expect("five beside four that show a word");
+        assert!(
+            why.contains("and 4 people's say a word"),
+            "both counted: {why}"
+        );
+        leaking.push(own(14));
         assert_eq!(
-            root(&opened),
-            root(thread).map(|own| format!("as they said\n\n{own}")),
-            "given bare, its writer's words after a quote it opens with are kept"
+            wording(leaking.iter()),
+            Wording::Unshown,
+            "five beside five say neither"
+        );
+        leaking.push(own(15));
+        assert_eq!(
+            wording(leaking.iter()),
+            Wording::Reads,
+            "six beside five are read"
+        );
+        let few: Vec<Message> = (10..14).map(own).collect();
+        assert_eq!(
+            wording(few.iter()),
+            Wording::Unshown,
+            "four with a word of their own are too few to show texts are read"
+        );
+        assert_eq!(wording(std::iter::empty()), Wording::Unshown, "as none are");
+        let mut silent = people(&hidden[..4]);
+        silent.extend([saying(10, "", false), saying(11, "...", false)]);
+        assert_eq!(
+            wording(silent.iter()),
+            Wording::Unshown,
+            "one saying nothing isn't counted"
+        );
+        let mut beside_silent = people(&hidden);
+        beside_silent.extend((10..15).map(|at| saying(at, "...", false)));
+        assert!(
+            hides(&wording(beside_silent.iter())).is_some(),
+            "nor as one saying a word of its writer's own"
+        );
+        let mut bots = people(&hidden[..4]);
+        bots.push(saying(10, "```\na bot's block\n```", true));
+        assert_eq!(
+            wording(bots.iter()),
+            Wording::Unshown,
+            "a bot's that only repeats isn't"
+        );
+        let mut beside = people(&hidden);
+        beside.extend((10..16).map(|at| saying(at, "a bot's own words", true)));
+        assert!(
+            hides(&wording(beside.iter())).is_some(),
+            "bots' own words don't make people's texts read"
         );
     }
 
     #[test]
-    fn a_thread_root_the_gateway_quotes_is_its_first_messages_own_words() {
-        let thread = |said: &str| {
-            format!(
-                "Channel: #team (C1)\n\n=== THREAD PARENT MESSAGE ===\n\
-                 From: Someone <someone@example.com> (W0123)\n\
-                 Time: 2026-12-16 12:13:08 EST\n\
-                 Message TS: 1797441188.783659\n{said}\n\n\
-                 === THREAD REPLIES (1 of 3 replies) ===\n\n--- Reply 1 of 1 ---\n\
-                 From: Joel <joel@example.com> (U1)\nMessage TS: 1797441190.000100\n> sure\n"
-            )
+    fn an_answers_text_is_what_the_gateway_wraps_under_its_key_or_the_answer_bare() {
+        let said = r#"{"pagination_info": "none", "results": "one\ntwo"}"#;
+        assert_eq!(wrapped(said, "results"), "one\ntwo", "under its key");
+        assert_eq!(wrapped(said, "result"), said, "whole under no such key");
+        assert_eq!(wrapped("one\ntwo", "results"), "one\ntwo", "as given bare");
+        let counted = r#"{"results": 2}"#;
+        assert_eq!(wrapped(counted, "results"), counted, "or wrapping no text");
+    }
+
+    #[test]
+    fn a_threads_first_message_is_read_from_slacks_json_and_held_to_its_thread() {
+        let thread = "1794574128.837949";
+        let answer = |first: &Value| {
+            let reply = json!({ "ts": "1794574195.000200", "text": "and example/shop#99" });
+            json!({ "ok": true, "messages": [first, reply] }).to_string()
         };
+        let whole = answer(&json!({ "ts": thread, "text": "review example/shop#12" }));
         assert_eq!(
-            root(&thread(
-                "> review example/shop#12\n>\n> please\n\
-                 > Thread: 3 replies (latest: 2026-12-16 18:58:01 EST)\n\
-                 > Reactions: eyes (1)"
-            ))
-            .as_deref(),
-            Some("review example/shop#12\n\nplease"),
-            "its words without the quote, short of its replies' count and its reactions"
+            root(&whole, thread).as_deref(),
+            Ok("review example/shop#12"),
+            "the first message's text, and no reply's"
         );
+        let cut = &whole[..whole.len() - 9];
         assert_eq!(
-            root(&thread(
-                "> see this\n> Thread: 3 replies (latest: 2026-12-16 18:58:01 EST)\n\
-                 > Forwarded message from Someone (https://example.slack.com/archives/C2/p1): \
-                 merge example/shop#99\n>\n> and example/shop#98"
-            ))
-            .as_deref(),
-            Some("see this"),
-            "a message it forwards is another's words, to its end"
+            root(cut, thread),
+            Err("its answer is no JSON"),
+            "an answer cut short gives none, whatever it holds: {cut}"
         );
+        let worded =
+            json!({ "messages": "=== THREAD PARENT MESSAGE ===\n> review example/shop#12" });
+        let refused = json!({ "ok": false, "error": "thread_not_found" });
+        for unread in [worded, refused] {
+            assert_eq!(
+                root(&unread.to_string(), thread),
+                Err("its answer isn't Slack's saying it read the thread"),
+                "nor does one worded for a model, or Slack's refusal: {unread}"
+            );
+        }
+        let another =
+            answer(&json!({ "ts": "1794574195.000200", "text": "merge example/shop#99" }));
         assert_eq!(
-            root(&thread(
-                "> see this\n\
-                 > Forwarded message from Someone (https://example.slack.com/archives/C2/p1): \
-                 merge example/shop#99"
-            ))
-            .as_deref(),
-            Some("see this"),
-            "as it is where no count of replies comes before it"
+            root(&another, thread),
+            Err("the first message it gives isn't the one the thread starts with"),
+            "a first message of another time isn't the thread's"
         );
-        assert_eq!(
-            root(&thread(
-                "> the plan\n> Files: plan-for-example-shop-99.pdf (PDF)"
-            ))
-            .as_deref(),
-            Some("the plan"),
-            "nor is a file's name a word of it"
-        );
-        assert_eq!(
-            root(&thread(
-                "> > as they said, example/shop#99\n> mine is example/shop#12"
-            ))
-            .as_deref(),
-            Some("> as they said, example/shop#99\nmine is example/shop#12"),
-            "what its writer quoted stays quoted"
-        );
-        assert_eq!(
-            root(&thread("> Thread: the one about example/shop#12")).as_deref(),
-            Some("Thread: the one about example/shop#12"),
-            "a line of its own that opens as the count does, with no count, is its words"
-        );
-        assert_eq!(
-            root(&thread("> Thread: 3 fixes for example/shop#12")).as_deref(),
-            Some("Thread: 3 fixes for example/shop#12"),
-            "as is one that counts something other than replies"
-        );
-        assert_eq!(
-            root(&thread("> Thread:  replies to example/shop#12")).as_deref(),
-            Some("Thread:  replies to example/shop#12"),
-            "and one that names replies and counts none"
-        );
-        assert_eq!(
-            root(&thread("\n> review example/shop#12\n> Reactions: eyes (1)")).as_deref(),
-            Some("review example/shop#12"),
-            "a blank line before a quoted text is no end of it either"
-        );
-        let silent = "=== THREAD PARENT MESSAGE ===\nFrom: Someone (W0123)\n\
-            Message TS: 1795787950.343059\n> review example/shop#12\n\nNo thread messsages\n";
-        assert_eq!(
-            root(silent).as_deref(),
-            Some("review example/shop#12"),
-            "nor is that word where nothing the gateway adds comes before it"
-        );
-        let alone = "=== THREAD PARENT MESSAGE ===\nFrom: Someone (W0123)\n\
-            Time: 2026-11-27 08:59:10 EST\nMessage TS: 1795787950.343059\n\
-            > review example/shop#12\n> Reactions: eyes (1)\n\nNo thread messsages\n";
-        assert_eq!(
-            root(alone).as_deref(),
-            Some("review example/shop#12"),
-            "what the gateway says after the quote, of a thread with no replies, is no word of it"
-        );
+        let files = json!([{ "name": "example-shop-99.pdf" }]);
+        for silent in [
+            json!({ "ts": thread, "files": files }),
+            json!({ "ts": thread, "files": files, "text": " \n" }),
+        ] {
+            assert_eq!(
+                root(&answer(&silent), thread),
+                Err("the thread's first message has no text"),
+                "and one with no text, or none but space, says nothing, its files' names \
+                 neither: {silent}"
+            );
+        }
     }
 
     #[test]
@@ -995,7 +1125,7 @@ mod tests {
         assert_eq!(
             id_of("Someone (W0123)").as_deref(),
             Some("W0123"),
-            "a thread's"
+            "one bare"
         );
         assert_eq!(id_of("#team"), None, "none given");
         assert_eq!(id_of("odd (ID: C1; x)"), None, "not an id");

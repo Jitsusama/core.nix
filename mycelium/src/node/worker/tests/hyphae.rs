@@ -16,8 +16,14 @@ use super::presence;
 use super::reads::{client_of, worker_below, worker_machine};
 use crate::store::memory::Memory;
 
+mod any_machine;
+mod by_tag;
 mod cell_view;
 mod chemosense;
+mod held_none;
+mod in_no_hold;
+pub(super) mod older;
+mod own_socket;
 mod viewed;
 
 const KESTRL: &str = "QEST-20261116-KESTRL";
@@ -32,7 +38,7 @@ const HOVERS: &str = "# Hover Over the Field\n\n- [x] lift\n- [ ] the plan's own
 const PATIENCE: Duration = Duration::from_secs(30);
 
 /// What a reader is told where the last look couldn't read the store.
-const CANT_READ: &str = "this node can't read its quest store now; ask again";
+const CANT_READ: &str = "this node can't read its store of hyphae now; ask again";
 
 /// Writes `text` at `relative` in `store`, making its folders.
 fn write(store: &Path, relative: &str, text: &str) {
@@ -220,14 +226,14 @@ async fn a_document_is_read_through_the_worker_socket_on_the_terms_the_node_send
             &kept_home["Ok"]["Hypha"]["record"]["id"]
         ),
         (&json!({"Kept": "Home"}), &json!(home)),
-        "a quest marked to keep its documents home is answered by its record alone"
+        "a hypha marked to keep its documents home is answered by its record alone"
     );
     let unheld = answered(
         &machine,
         json!({"Hyphae": {"quest": "QEST-20261116-MADEUP", "document": "README.md"}}),
     )
     .await;
-    assert_eq!(unheld, json!({"Err": "this node holds no such quest"}));
+    assert_eq!(unheld, json!({"Err": "this node holds no such hypha"}));
 }
 
 // One record's ask said the node held no such quest of one its store
@@ -237,7 +243,7 @@ async fn a_document_is_read_through_the_worker_socket_on_the_terms_the_node_send
 async fn a_record_the_index_doesnt_hold_is_refused_in_the_indexs_name_and_not_the_stores() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let machine = worker_sharing(dir.path(), Some("\"fence\""));
-    let no_such = json!({"Err": "this node's index holds no such quest"});
+    let no_such = json!({"Err": "this node's index holds no such hypha"});
     let none = answered(
         &machine,
         json!({"Hyphae": {"quest": "QEST-20261116-MADEUP"}}),
@@ -262,7 +268,7 @@ async fn a_record_the_index_doesnt_hold_is_refused_in_the_indexs_name_and_not_th
     .await;
     assert_eq!(
         readme,
-        json!({"Err": "this node's store holds that quest and its index doesn't; ask again"}),
+        json!({"Err": "this node's store holds that hypha and its index doesn't; ask again"}),
         "and the store's, where a document is asked for"
     );
 }
@@ -348,7 +354,7 @@ async fn a_page_of_the_index_holds_so_many_records_and_says_how_many_follow() {
     let no_id = answered(&machine, json!({"Hyphae": {"after": "../N00000"}})).await;
     assert_eq!(
         no_id,
-        json!({"Err": "the index is listed from after a quest's id"})
+        json!({"Err": "the index is listed from after a hypha's id"})
     );
 }
 
@@ -506,11 +512,11 @@ async fn an_ask_of_the_quests_is_a_connections_first_and_only_one() {
     let misnamed = [
         (
             json!({"Hyphae": {"document": PLAN}}),
-            "a document is asked for by its quest and its name",
+            "a document is asked for by its hypha and its name",
         ),
         (
             json!({"Hyphae": {"quest": KESTRL, "after": OSPREY}}),
-            "the index is listed from after an id, and of no one quest",
+            "the index is listed from after an id, and of no one hypha",
         ),
         (
             json!({"Hyphae": {"quest": KESTRL, "body": true}}),
@@ -614,7 +620,7 @@ fn readers_asking_at_once_hold_two_looks_and_the_rest_are_answered_with_what_is_
             .expect("an answer");
         assert_eq!(
             first,
-            json!({"Err": "this node hasn't read its quest store yet; ask again"}),
+            json!({"Err": "this node hasn't read its store of hyphae yet; ask again"}),
             "the reader past two looks waits on none, and nothing is held to answer it with"
         );
         drop(release);
@@ -647,7 +653,7 @@ async fn the_log_says_which_hold_read_which_quest_and_never_what_it_held() {
     .await;
     let said = crate::lines::said();
     for line in [
-        "the worker's session in 5e551011 read the index of quests: 3 records",
+        "the worker's session in 5e551011 read the index of hyphae: 3 records",
         "the worker's session in 5e551011 read the record of QEST-20261116-LOGGED",
     ] {
         assert!(
@@ -695,7 +701,7 @@ async fn the_log_names_so_many_reads_of_one_hold_in_a_minute_and_then_says_only_
     let more = said
         .iter()
         .filter(|line| {
-            **line == format!("{reader} more of the quests than the log names in a minute")
+            **line == format!("{reader} more of the hyphae than the log names in a minute")
         })
         .count();
     assert_eq!(

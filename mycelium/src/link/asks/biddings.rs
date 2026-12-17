@@ -28,7 +28,7 @@ use tokio::sync::{mpsc, watch};
 
 mod told;
 
-pub(in crate::link) use told::{Woke, wakes_of};
+pub(in crate::link) use told::{SaidLast, Woke, wakes_of};
 
 /// How many biddings heard wait on this machine's node at once. One
 /// heard while as many wait is let go, so an end that tells them
@@ -45,8 +45,8 @@ pub(in crate::link) const LONGEST: usize = 4096;
 const WHY_SHOWN: usize = 200;
 
 /// What the other end says that this machine's node takes, as the
-/// link's end holds it to give: the lend it handed last, and each
-/// bidding and each arrangement it told.
+/// link's end holds it to give: the lend it handed last, each
+/// bidding and each arrangement it told, and how holds ended on it.
 pub(in crate::link) struct ForNode {
     /// What the other end handed this machine last.
     pub(in crate::link) hands: watch::Sender<Option<Hands>>,
@@ -60,9 +60,19 @@ pub(in crate::link) struct ForNode {
     telling: told::Telling,
     /// Whether the other machine dialled this link, so that this end
     /// runs apart from its machine's node.
-    dialled: bool,
+    pub(in crate::link::asks) dialled: bool,
     /// Each arrangement it told, as each bidding is held.
     pub(super) arranged: super::arrangements::Told,
+    /// What this end holds of how the holds of relayed starts
+    /// ended: its asking of its own node, and what the other end
+    /// tells.
+    pub(in crate::link) ended: super::relayed_ends::Ends,
+    /// What this end holds of naming to the other end the sessions
+    /// this machine's viewers show.
+    pub(in crate::link) naming: crate::link::presence::told::shown::Naming,
+    /// What wakes this end where the other machine dialled the
+    /// link: each move its node writes it ([`FromEnd::woke`]).
+    woken: watch::Receiver<Woke>,
 }
 
 /// What [`ForNode`] gives, as what hands it to the node reads it.
@@ -73,6 +83,10 @@ pub(in crate::link) struct FromEnd {
     pub(in crate::link) biddings: mpsc::Receiver<Value>,
     /// Each arrangement it told, in the order told.
     pub(in crate::link) arrangements: mpsc::Receiver<Value>,
+    /// Where a move of its machine goes that its node writes the
+    /// end of a link the other machine dialled, which wakes that
+    /// end as its node wakes one it keeps ([`Woke::heard`]).
+    pub(in crate::link) woke: watch::Sender<Woke>,
 }
 
 /// What a link's end gives its machine's node and what reads it,
@@ -81,6 +95,7 @@ pub(in crate::link) fn for_node() -> (ForNode, FromEnd) {
     let (hands, handed) = watch::channel(None);
     let (biddings, told) = mpsc::channel(WAITING_MOST);
     let (arranged, arrangements) = super::arrangements::told();
+    let (woke, woken) = watch::channel(Woke::default());
     let for_node = ForNode {
         hands,
         biddings,
@@ -88,11 +103,15 @@ pub(in crate::link) fn for_node() -> (ForNode, FromEnd) {
         telling: told::Telling::default(),
         dialled: false,
         arranged,
+        ended: super::relayed_ends::Ends::default(),
+        naming: crate::link::presence::told::shown::Naming::default(),
+        woken,
     };
     let from_end = FromEnd {
         hands: handed,
         biddings: told,
         arrangements,
+        woke,
     };
     (for_node, from_end)
 }
@@ -111,6 +130,7 @@ pub(in crate::link) fn for_end(
     for_node.telling = told::Telling::opening(other, releases);
     let asking = starting.and_then(|starting| starting.asking.as_ref());
     for_node.dialled = matches!(asking, Some(Asking::Dialled));
+    for_node.ended = super::relayed_ends::Ends::opening(other);
     (for_node, from_end)
 }
 

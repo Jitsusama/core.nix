@@ -611,12 +611,12 @@ async fn a_carrys_line_keeps_no_starter_its_caller_hands_it() {
     );
 }
 
-// A seat's start on the room beside is let by that room's own end, on
-// the word of the machine that made it. A carry that room would
-// refuse is refused here, before the seat is told and ends: it would
-// have ended on skiff and started nowhere.
+// A session's start on the machine beside is let by that machine's
+// own end, on its maker's word or on skiff's own. A carry that can go
+// on neither is refused here, before the session is told and ends:
+// it would have ended on skiff and started nowhere.
 #[tokio::test]
-async fn a_session_is_carried_only_where_its_machines_maker_gave_the_machine_beside_its_quest() {
+async fn a_sessions_own_carry_that_goes_on_no_word_is_refused_before_its_session_is_told() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let here = weighed::skiff_given_a_session(dir.path(), &store).await;
@@ -629,13 +629,13 @@ async fn a_session_is_carried_only_where_its_machines_maker_gave_the_machine_bes
     let other = "QEST-20261115-HARBOR";
     let long = "y".repeat(1025);
     for (quest, to, why, refused) in [
-        // Heron is a room in reach that kestrel gave another quest.
-        (QUEST, "heron", WHY, "that \"heron\" was given"),
-        // Kestrel made skiff, and is its home and no room beside it.
-        (QUEST, "kestrel", WHY, "that \"kestrel\" was given"),
-        (QUEST, "skiff", WHY, "that \"skiff\" was given"),
-        (QUEST, "../tern", WHY, "was given"),
-        (other, "tern", WHY, "a quest this node doesn't hold it in"),
+        // Heron is in reach, and nothing here shows the quest its realm's.
+        (QUEST, "heron", WHY, "nothing shows its words may leave"),
+        // Kestrel made skiff, and is no worker machine beside it.
+        (QUEST, "kestrel", WHY, "worker machine \"kestrel\" beside"),
+        (QUEST, "skiff", WHY, "no worker machine \"skiff\" beside"),
+        (QUEST, "../tern", WHY, "worker machine \"../tern\" beside"),
+        (other, "tern", WHY, "a hypha this node doesn't hold it in"),
         (QUEST, "tern", " ", "says why in a line of 1024 bytes"),
         (
             QUEST,
@@ -743,12 +743,8 @@ async fn a_sessions_node_carries_on_one_carry_of_it_at_a_time_and_says_how_it_en
 
     // Its session refuses, as the harness writes it: whole, beside
     // its name, and renamed into place.
-    let host = rustix::system::uname()
-        .nodename()
-        .to_string_lossy()
-        .into_owned();
     let scratch = dir.path().join("places").join("scratch");
-    let handover = through::handover(&scratch, QUEST, &host);
+    let handover = through::handover(&scratch, QUEST, "skiff");
     fs::create_dir_all(&handover).expect("its handover");
     let refusal = json!({"session": "01b2", "why": "it holds a lease",
                          "at": jiff::Timestamp::now().to_string()});

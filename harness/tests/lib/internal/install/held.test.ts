@@ -12,12 +12,13 @@ import {
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	realpathSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	addRootWithNixStore,
 	faultsInto,
@@ -350,17 +351,57 @@ describe("sweepHeld", () => {
 
 const nixStore = spawnSync("nix-store", ["--version"]).status === 0;
 
+/**
+ * Give every `nix-store` this process starts a store of the test's own
+ * under `root`, opened by `nix-store` itself, and no daemon to ask in
+ * its place. Returns where a store path of it lies on the disk.
+ *
+ * These tests once asked the machine's own store, so each run added a
+ * path to it, rooted it and asked its daemon three times to collect
+ * it, and each ask stood in the one line every collection of that
+ * store waits in, reading every root on the machine at its turn. A
+ * test proves the same against a store nobody else waits on.
+ */
+function storeOfItsOwn(root: string): (storePath: string) => string {
+	// Nix takes no store under a folder that is a link, as a temp folder is.
+	const store = join(realpathSync(root), "store");
+	vi.stubEnv("NIX_REMOTE", `local?root=${store}`);
+	// An ask that went to a daemon all the same finds none, and fails.
+	vi.stubEnv("NIX_DAEMON_SOCKET_PATH", join(store, "no-daemon"));
+	return (storePath) => join(store, storePath);
+}
+
+/**
+ * A store path nothing roots, as an old install is after a switch, in
+ * the store `nix-store` asks; undefined where this Nix can make no
+ * store here, which can't show a collection either.
+ */
+function unrootedPath(): string | undefined {
+	const source = join(folder, "..", `pi-held-${randomUUID()}`);
+	writeFileSync(source, randomUUID());
+	const added = spawnSync("nix-store", ["--add", source], {
+		encoding: "utf8",
+	});
+	return added.status === 0 ? added.stdout.trim() : undefined;
+}
+
+/**
+ * A floor no disk keeps free, and what a store under it collects to:
+ * a store set so collects by itself whenever it is asked to build.
+ */
+const COLLECTS_BY_ITSELF = `min-free = ${2n ** 60n}\nmax-free = ${2n ** 61n}`;
+
 describe.skipIf(!nixStore)("a collection after a switch", () => {
+	afterEach(() => {
+		vi.unstubAllEnvs();
+	});
+
 	it("keeps a running pi's install, and takes it once nothing holds it", async () => {
-		// A store path nothing roots, as an old install is after a switch.
-		const source = join(folder, "..", `pi-held-${randomUUID()}`);
-		writeFileSync(source, randomUUID());
-		const added = spawnSync("nix-store", ["--add", source], {
-			encoding: "utf8",
-		});
-		// A store this user can't add to can't show a collection either.
-		if (added.status !== 0) return;
-		const storePath = added.stdout.trim();
+		const onDisk = storeOfItsOwn(join(folder, ".."));
+		const storePath = unrootedPath();
+		if (storePath === undefined) return;
+		expect(existsSync(onDisk(storePath)), "added to its own store").toBe(true);
+		expect(existsSync(storePath), "and not to the machine's").toBe(false);
 		const collect = () =>
 			spawnSync("nix-store", ["--delete", storePath], { encoding: "utf8" });
 		try {
@@ -376,15 +417,36 @@ describe.skipIf(!nixStore)("a collection after a switch", () => {
 			expect(missed).toEqual([]);
 			const held = collect();
 			expect(held.status, held.stderr).not.toBe(0);
-			expect(existsSync(storePath), "a held install survives").toBe(true);
+			expect(existsSync(onDisk(storePath)), "a held install survives").toBe(
+				true,
+			);
 			rmSync(link ?? "", { force: true });
 			const freed = collect();
 			expect(freed.status, freed.stderr).toBe(0);
-			expect(existsSync(storePath), "a freed install is taken").toBe(false);
+			expect(existsSync(onDisk(storePath)), "a freed install is taken").toBe(
+				false,
+			);
 		} finally {
 			rmSync(join(folder), { recursive: true, force: true });
-			collect();
 		}
-		// Each collection reads every root on the machine: tens of seconds.
-	}, 300_000);
+		// Each collection reads what every process the test can see holds
+		// open, though its own store's roots are the one link.
+	}, 60_000);
+
+	it("roots an install with no collection started, where the store collects by itself", async () => {
+		const onDisk = storeOfItsOwn(join(folder, ".."));
+		const install = unrootedPath();
+		const neighbour = unrootedPath();
+		if (install === undefined || neighbour === undefined) return;
+		vi.stubEnv("NIX_CONFIG", COLLECTS_BY_ITSELF);
+		const { missed } = await holdInstall(
+			[install],
+			folder,
+			{ pid: process.pid, started: startOf(process.pid) ?? "0" },
+			addRootWithNixStore,
+		);
+		expect(missed).toEqual([]);
+		// A collection started by the rooting would take what nothing roots.
+		expect(existsSync(onDisk(neighbour)), "nothing was collected").toBe(true);
+	}, 60_000);
 });

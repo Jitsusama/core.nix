@@ -3,7 +3,7 @@
 # whoever runs it: the machine that made both machines has its own, in
 # the realm the run names, and a build pinned here would ask an older
 # node's words. The program reads its parts from its own folder, so the
-# command runs it where it is kept with them, a folder of the seven in
+# command runs it where it is kept with them, a folder of the nine in
 # the store.
 {
   bash,
@@ -13,6 +13,7 @@
   gnused,
   jq,
   lib,
+  util-linux,
   writeShellApplication,
 }:
 let
@@ -21,7 +22,9 @@ let
     fileset = lib.fileset.unions [
       ./a-machine.sh
       ./a-quest.sh
+      ./gives.sh
       ./carries.sh
+      ./cordons.sh
       ./ends.sh
       ./judges.sh
       ./laid-late.sh
@@ -37,6 +40,7 @@ writeShellApplication {
     gnugrep
     gnused
     jq
+    util-linux
   ];
   text = ''
     exec ${lib.getExe bash} ${kept}/a-machine.sh "$@"

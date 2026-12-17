@@ -17,10 +17,12 @@
 //! `lens/costliest` holds every cell that hasn't ended, the one that
 //! spent the most today first, each saying what it spent after how it
 //! stands; it shows its first twelve whatever they do. `lens/heaviest`
-//! is the same by what each holds of its machine: the one keeping the
+//! is the same by what each uses of its machine: the one keeping the
 //! most processors busy first, then by the memory it holds, each saying
-//! both. The holds are read only while something that shows them is
-//! watched, so the lens asks for them as it's made.
+//! both as its page's Footprint does (`cell_uses.rs`), the unread mark
+//! where its figure can't be said yet, and in words that nothing counts
+//! it where it has none. What each uses is asked of its node only while
+//! something that shows it is watched, so the lens asks as it's made.
 //!
 //! `lens/budget/<name>` holds the cells that draw on one budget, as
 //! spend-watch's budgets say which each session draws on, costliest
@@ -39,6 +41,7 @@ use ready_rows::time::{self, Form};
 use serde_json::{Value, json};
 
 use crate::cell_row;
+use crate::cell_uses;
 use crate::cells_place::step;
 use crate::clock;
 use crate::ready::{self, Made};
@@ -52,6 +55,22 @@ pub const PLACE: &str = "lens";
 /// The part that names a lens's fold.
 const REST: &str = "rest";
 
+/// The lens of every live cell ordered by what each uses of its
+/// machine: `lens/heaviest`.
+const HEAVIEST: &str = "heaviest";
+
+/// Whether the place `name` is that lens or its fold: the lists whose
+/// rows say what a cell uses, of cells on other machines too.
+#[must_use]
+pub fn shows_uses(name: &str) -> bool {
+    let parts = ready::parts(name);
+    let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
+    matches!(
+        parts.as_slice(),
+        [PLACE, HEAVIEST] | [PLACE, HEAVIEST, REST]
+    )
+}
+
 /// The kind of holder a budget is: `lens/budget/<name>`.
 const BUDGET: &str = "budget";
 
@@ -59,6 +78,10 @@ const BUDGET: &str = "budget";
 fn is(holder: &[String], parts: &[&str]) -> bool {
     holder.iter().map(String::as_str).eq(parts.iter().copied())
 }
+
+/// How much a cell of whom nothing is read has of a figure, as a lens
+/// orders by it: less than any that is read.
+const UNREAD: (f64, u64) = (-1.0, 0);
 
 /// A figure of a cell's own that a lens of every live cell orders by.
 #[derive(Clone, Copy)]
@@ -74,7 +97,7 @@ impl By {
     fn of(holder: &[String]) -> Option<Self> {
         match holder {
             [only] if only == "costliest" => Some(Self::Spent),
-            [only] if only == "heaviest" => Some(Self::Held),
+            [only] if only == HEAVIEST => Some(Self::Held),
             [kind, _] if kind == BUDGET => Some(Self::Spent),
             _ => None,
         }
@@ -83,10 +106,9 @@ impl By {
     /// What `cell` has of this figure: how much, as the lens orders by
     /// it and then by what breaks a tie, and what its row says of it
     /// after how it stands. None where nothing reads it: what it spent
-    /// where its row says none ([`cell_row::spent`]), and what it
-    /// holds where no reading is of it.
+    /// where its row says none ([`cell_row::spent`]). What it uses is
+    /// always said, and where no reading says how much it comes last.
     fn figure(self, realm: &Realm, cell: &Cell) -> Option<((f64, u64), Vec<Value>)> {
-        let inputs = realm.inputs;
         match self {
             Self::Spent => {
                 // The money every row ends with, held longer here, where
@@ -96,16 +118,13 @@ impl By {
                 Some(((dollars, 0), vec![said]))
             }
             Self::Held => {
-                let hold = realm.hold(cell)?;
-                let words = &inputs.words;
-                let cores = words.places.figure(hold.cores);
-                let cores = words.footprint.fill("cores", &[("count", &cores)]);
-                let memory = words.places.bytes(hold.memory);
-                let said = vec![
-                    json!({"said": cores, "keep": 3}),
-                    json!({"said": memory, "keep": 1}),
-                ];
-                Some(((hold.cores, hold.memory), said))
+                let worded = cell_uses::worded(realm, cell);
+                // The processor is kept longest, then the memory, as
+                // one figure alone is.
+                let keeps = [3, 1].into_iter().skip(2 - worded.side.len().min(2));
+                let said = worded.side.iter().zip(keeps);
+                let said = said.map(|(said, keep)| json!({"said": said, "keep": keep}));
+                Some((worded.much.unwrap_or(UNREAD), said.collect()))
             }
         }
     }
@@ -391,7 +410,7 @@ pub fn made(realm: &Realm, rest: &[String]) -> Option<Made> {
         }
         // Those with the same, and those of whom nothing is read, who
         // come last, keep the one order among themselves.
-        let much = |cell: &Cell| by.figure(realm, cell).map_or((-1.0, 0), |(much, _)| much);
+        let much = |cell: &Cell| by.figure(realm, cell).map_or(UNREAD, |(much, _)| much);
         let mut each: Vec<_> = cells.iter().map(|cell| (much(cell), *cell)).collect();
         each.sort_by(|(one, _), (other, _)| other.0.total_cmp(&one.0).then(other.1.cmp(&one.1)));
         cells = each.into_iter().map(|(_, cell)| cell).collect();

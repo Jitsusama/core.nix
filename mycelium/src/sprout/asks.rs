@@ -40,7 +40,10 @@ pub(super) fn start_as(
     (from, note, quest): (Option<&str>, Option<&str>, Option<&str>),
     id: &str,
 ) -> Sprouted {
-    let Seeded { data, mut left_out } = seeded(seed, from.or(asker), quest, id);
+    // A cell that names itself names no other, in whatever case it
+    // says its letters, so its seed names it as its asker is proved.
+    let other = from.filter(|from| asker.is_none_or(|asker| !from.eq_ignore_ascii_case(asker)));
+    let Seeded { data, mut left_out } = seeded(seed, other.or(asker), quest, id);
     let mut start = Start {
         title: None,
         owner: None,
@@ -81,6 +84,7 @@ pub(super) fn start_as(
         left_out: LeftOut {
             id: id.to_owned(),
             reasons: left_out,
+            asked_by: None,
         },
         kept_here: false,
         cut: None,

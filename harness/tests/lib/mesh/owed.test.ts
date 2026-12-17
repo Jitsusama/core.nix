@@ -48,21 +48,17 @@ describe("whether a message owes its sender an answer", () => {
 		);
 	});
 
-	it.each(["mycelium@osprey", "MYCELIUM@room_7", "machine"])(
-		"doesn't as one its machine's node signed as %s, which no cell goes by",
-		(from) => {
-			expect(owesAnswer(question({ from })), from).toBe(false);
-		},
-	);
+	it("doesn't as one its machine's node vouched for as its own, which no cell answers", () => {
+		expect(
+			owesAnswer(question({ from: "mycelium@osprey", saidByNode: true })),
+			"the node's own question is owed an answer",
+		).toBe(false);
+	});
 
-	it.each([
-		"MACHIN",
-		"machines",
-		"xmycelium@osprey",
-		"mycelium@osprey and more",
-		"mycelium@",
-	])(
-		"does as one signed %s, a name that only holds or looks like the node's",
+	// HBZALA, 16 December: a name is only what its sender wrote, so one
+	// shaped as a node's says nothing of who asked.
+	it.each(["mycelium@osprey", "MYCELIUM@room_7", "machine"])(
+		"does as one merely signed %s, a node's name any sender can write",
 		(from) => {
 			expect(owesAnswer(question({ from })), from).toBe(true);
 		},
@@ -349,6 +345,49 @@ describe("answers awaited", () => {
 		expect(awaiting.stuck(asked + ASK_AGAIN_MS)).toEqual([
 			{ message: other, waitingOn: ["SS241B"] },
 		]);
+	});
+
+	// What a session says of itself stands while it holds, so the
+	// questions out are read as often as asked and none is used up.
+	it("names the questions out past their time, as often as asked, oldest first", () => {
+		const awaiting = createAwaiting();
+		const one = question({ from: "FZ9MFJ", to: ["@ZYT5ZL", "@SS241B"] });
+		const later = question({ id: "2", from: "FZ9MFJ", to: ["@SS241B"] });
+		awaiting.asked(later, ["FZ9MFJ"], asked + 1000);
+		awaiting.asked(one, ["FZ9MFJ"], asked);
+		expect(awaiting.silent(asked + ASK_AGAIN_MS - 1)).toEqual([]);
+		awaiting.stuck(asked + ASK_AGAIN_MS + 1000);
+
+		const silent = awaiting.silent(asked + ASK_AGAIN_MS + 1000);
+
+		expect(silent).toEqual([
+			{ message: one, waitingOn: ["ZYT5ZL", "SS241B"], sent: asked },
+			{ message: later, waitingOn: ["SS241B"], sent: asked + 1000 },
+		]);
+		expect(awaiting.silent(asked + ASK_AGAIN_MS + 1000)).toEqual(silent);
+	});
+
+	it("names a question out no more once it is answered, withdrawn or an hour old", () => {
+		const awaiting = createAwaiting();
+		const one = question({ from: "FZ9MFJ", to: ["@ZYT5ZL"] });
+		const other = question({ id: "2", from: "FZ9MFJ", to: ["@SS241B"] });
+		const third = question({ id: "3", from: "FZ9MFJ", to: ["@P9R1KI"] });
+		for (const each of [one, other, third]) {
+			awaiting.asked(each, ["FZ9MFJ"], asked);
+		}
+		awaiting.stuck(asked + ASK_AGAIN_MS);
+
+		awaiting.answered(one.id, () => ["ZYT5ZL"]);
+		awaiting.asked(
+			question({ id: "4", intent: "fyi", supersedes: other.id }),
+			["FZ9MFJ"],
+			asked + ASK_AGAIN_MS,
+		);
+
+		expect(
+			awaiting.silent(asked + ASK_AGAIN_MS).map(({ message }) => message),
+		).toEqual([third]);
+		expect(awaiting.silent(asked + OWED_FOR_MS)).toEqual([]);
 	});
 
 	it("looks up who answered only for a question it awaits", () => {

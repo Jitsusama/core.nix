@@ -106,6 +106,9 @@
  * `sweep.lock.sweeper` from the work state folder hands them back at
  * once. A run by hand rests after no sweep and, where it can stand
  * down, judges past a run's minutes (`sweepMinutes`) to take a backlog.
+ *
+ * Given `--folders` it sweeps nothing, takes no turn at the lock and
+ * lists every folder under the trees (work-integration/sweep-folders.ts).
  */
 
 import { readFileSync } from "node:fs";
@@ -119,6 +122,7 @@ import {
 	whyQuestsUnread,
 } from "../extensions/quest-workflow/claims.ts";
 import { questsRootNow } from "../extensions/quest-workflow/config.ts";
+import { livingHyphae } from "../extensions/quest-workflow/sessions/living-hyphae.ts";
 import { sessionlessHyphaTrees } from "../extensions/quest-workflow/sessions/sessionless-claims.ts";
 import {
 	judgedProviders,
@@ -135,8 +139,14 @@ import {
 	sweepCallWatch,
 	sweepMinutes,
 } from "../extensions/work-integration/sweep-call.ts";
+import { foldersFor } from "../extensions/work-integration/sweep-folders.ts";
+import {
+	noteAsides,
+	takeKeptWorkAndLog,
+} from "../extensions/work-integration/sweep-kept-work.ts";
 import { saySweepPain } from "../extensions/work-integration/sweep-pain.ts";
 import { endRowsAndLog } from "../extensions/work-integration/sweep-rows.ts";
+import { sandboxPassLine } from "../extensions/work-integration/sweep-sandbox.ts";
 import {
 	enginePassLine,
 	storeLines,
@@ -460,8 +470,10 @@ export async function sweepOutside({
 			...liveQuestClaims(questsRoot),
 			idleMayTakePinned: await sessionlessHyphaTrees(questsRoot),
 		}),
-		swept: (paths, branchesGone, asides) =>
-			forgetTrees(questsRoot, paths, branchesGone, asides),
+		swept: (paths, branchesGone, asides) => {
+			noteAsides(asides);
+			return forgetTrees(questsRoot, paths, branchesGone, asides);
+		},
 		fencedGit: true,
 		...readsAsked(env, { told: (why) => tell(`sweep ${why}`) }),
 		...(restsAfterASweep(env) ? { restMs: SWEEP_REST_MS } : {}),
@@ -483,10 +495,26 @@ export async function sweepOutside({
 		lockWaitMs: OUTSIDE_LOCK_WAIT_MS,
 		listsMerged: true,
 		told: (why) => tell(`sweep ${why}`),
-	}).finally(() => call.stop());
+	}).catch((error: unknown) => {
+		call.stop();
+		throw error;
+	});
+	const hadItsTurn = end === "ran" || end === "partly";
+	// Work kept for ended sessions goes once past its days, paced as an
+	// idle take is and under the same watch for a call, which stops
+	// only after it (sweep-kept-work.ts), however it ends.
+	const kept = hadItsTurn
+		? await takeKeptWorkAndLog({
+				living: () => livingHyphae(questsRoot),
+				between: () => pauseBetweenIdleTakes(ioPressure),
+				standsDownFor: () => standsDownNow(call, env),
+			}).finally(() => call.stop())
+		: [];
+	call.stop();
+	for (const line of kept) tell(line);
 	// Last, once every take of a run that had its turn is made, so no
 	// tree goes by a row ended this run (sweep-rows.ts).
-	if (end === "ran" || end === "partly") {
+	if (hadItsTurn) {
 		const rows = await endRowsAndLog();
 		for (const line of rows.lines) tell(line);
 		if (rows.trouble !== undefined) troubles.push(rows.trouble);
@@ -713,6 +741,14 @@ function said(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
 
+/** The quests' claims as a sweep here reads them; throws why a store can't be read. */
+async function claimsNow(): Promise<ReadonlyMap<string, readonly string[]>> {
+	const questsRoot = await questsRootNow();
+	const unseen = whyQuestsUnread(questsRoot);
+	if (unseen !== undefined) throw new Error(unseen);
+	return liveQuestClaims(questsRoot).claimedBy;
+}
+
 /**
  * The code a run exits with: 1 after a sweep that failed or left trees
  * unjudged, or any trouble beside it, so its unit shows it, and 0
@@ -725,6 +761,8 @@ export function exitCodeOf({ end, troubles }: SweptOutside): number {
 }
 
 if (import.meta.main) {
+	const listing = foldersFor(process.argv.slice(2), claimsNow, tell);
+	if (listing !== undefined) process.exit(await listing);
 	// Before any provider module loads, which is all it binds.
 	registerHooks({ resolve: harnessFromHere(dirname(import.meta.dirname)) });
 	// Exits outright, so a handle a provider module left open can't keep
@@ -736,22 +774,22 @@ if (import.meta.main) {
 	// and says what it took or why it took none; the rest reads dates
 	// and stamps, removes none, and stops at its half minute.
 	if (swept.end !== "skipped") {
-		tell(
-			await enginePassLine({
-				began,
-				env: process.env,
-				onCall: async () => {
-					// One look, and nothing where it couldn't ask: the
-					// pass's line then says it took unable to see a call.
-					let unasked = false;
-					const watch = sweepCallWatch(() => {
-						unasked = true;
-					});
-					const on = await watch.look();
-					return unasked ? undefined : on;
-				},
-			}),
-		);
+		// A look of its own for each pass, as it comes to take, and
+		// nothing where it couldn't ask: a pass's line then says it
+		// took unable to see a call. One look for the two would let
+		// the second remove through a call begun while the first ran.
+		const onCall = async () => {
+			let unasked = false;
+			const watch = sweepCallWatch(() => {
+				unasked = true;
+			});
+			const on = await watch.look();
+			return unasked ? undefined : on;
+		};
+		tell(await enginePassLine({ began, env: process.env, onCall }));
+		// The strict sandbox's folders of sessions gone, at the same
+		// moments and under a look of its own.
+		tell(await sandboxPassLine({ began, env: process.env, onCall }));
 		const until = Date.now() + 30_000;
 		for (const line of await storeLines(until, await questStatusesNow())) {
 			tell(line);

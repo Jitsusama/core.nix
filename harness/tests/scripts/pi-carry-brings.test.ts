@@ -19,6 +19,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { createTreeMemory } from "../../lib/core/work/memory.ts";
 import {
 	bareOrigin,
 	cloneAt,
@@ -182,7 +183,44 @@ describe("pi-carry brings", () => {
 		const said = await piCarrySaid(env, "brings", tree);
 
 		expect(said.stdout).toContain(
-			"and its changes, 1 file never added among them, go as a tree",
+			"and its changes, 1 file never added among them, go as a tree of that session's own, and the checkout stays",
+		);
+	});
+
+	// A session that holds its start checkout by a record takes it by
+	// that, whole, and weighs no file in it by age: a mover that lets a
+	// session leave on the word that its carry leaves an older file must
+	// not read this line as the one it knows.
+	it("says files never added go whole by the work tool's record of a checkout one names, and as before of one with none", async () => {
+		const { env, home, tree } = await machine();
+		const records = join(
+			home,
+			".local",
+			"state",
+			"pi",
+			"agentic-harness.pi",
+			"work",
+			"cut",
+		);
+		createTreeMemory(records).remember({
+			identity: { key: "app", shareable: false },
+			path: tree,
+			providerId: "git",
+			sessions: ["s-holds"],
+		});
+		mkdirSync(join(tree, "deep"));
+
+		const said = await piCarrySaid(env, "brings", join(tree, "deep"));
+
+		expect(said.code, said.stderr).toBe(0);
+		expect(said.stdout).toContain(
+			"and its changes, 1 file never added among them, go whole by the work tool's record of it where that session or its hypha holds one, each file never added with them, and else as a tree of that session's own, and the checkout stays",
+		);
+
+		await git(tree, "add", "draft.txt");
+		const added = await piCarrySaid(env, "brings", tree);
+		expect(added.stdout, "none never added").toContain(
+			"and its changes go as a tree of that session's own",
 		);
 	});
 
@@ -263,6 +301,38 @@ describe("pi-carry reads and pi-carry packs, which a session's carry runs inside
 			"unread",
 		);
 	});
+
+	// The session's own carry tells the run when its session began.
+	// What stays for its age is said as a count: thousands of names
+	// would pass what the carry takes of a line.
+	it.each([
+		["after every file there", () => String(Date.now() + 60_000)],
+		["at no moment anything says", () => "unknown"],
+	])(
+		"reads: told its session began %s, it says how many files never added stay, names none, and packs none",
+		async (_when, word) => {
+			const { env, tree } = await machine();
+			const began = word();
+
+			const read = await wrote(env, "reads", tree, began);
+			const packed = await wrote(env, "packs", tree, began);
+
+			expect([read.code, packed.code], "each said").toEqual([0, 0]);
+			expect(JSON.parse(read.stdout.toString())).toMatchObject({
+				kind: "brought",
+				added: 0,
+				older: 1,
+			});
+			expect(read.stdout.toString(), "no name of it").not.toContain(
+				"draft.txt",
+			);
+			const patch = packed.stdout.toString("latin1");
+			expect(patch, "the change to a file git tracks").toContain(
+				"+changed, never committed",
+			);
+			expect(patch, "and no older file").not.toContain("+never added");
+		},
+	);
 
 	it("packs: one JSON line, then the bundle and the patch at the sizes it gives, and nothing after", async () => {
 		const { env, tree } = await machine();
@@ -374,6 +444,10 @@ describe("pi-carry reads and pi-carry packs, which a session's carry runs inside
 		["reads", ["projects/app"]],
 		["packs", ["/a", "/b"]],
 		["packs", ["/a", "--session", "s-1"]],
+		// A start that is neither a count of milliseconds nor `unknown`.
+		["reads", ["/a", "yesterday"]],
+		["packs", ["/a", "1e9"]],
+		["reads", ["/a", "12", "13"]],
 	])(
 		"exits 64 with a JSON line when %s is asked wrongly",
 		async (form, words) => {

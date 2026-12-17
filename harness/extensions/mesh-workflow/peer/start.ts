@@ -30,6 +30,7 @@ import { createReadFront } from "../../../lib/mesh/reading.ts";
 import { markCarriedStill } from "../carrying.ts";
 import { type Entry, leftToIn } from "../glances.ts";
 import { keptOffIn, quietIn } from "../quiet.ts";
+import { hearTypedSay } from "../tools/end-typed.ts";
 import { uncountedToldIn } from "../uncounted-told.ts";
 import { tellBegunAgain } from "./again.ts";
 import { carryLooks, carryOwnChanges } from "./bus.ts";
@@ -40,7 +41,7 @@ import { isEphemeral, MESH_ENV, type MeshState } from "./mesh.ts";
 import type { SensingLoad } from "./sensing.ts";
 import { catchUpAtStart } from "./start-catch-up.ts";
 import { hearAfresh } from "./start-hearing.ts";
-import { pickUpKept } from "./start-kept.ts";
+import { handedText, pickUpKept, vouchStart } from "./start-kept.ts";
 import { keepLooksClock } from "./start-looks.ts";
 import { presenceAtStart } from "./start-presence.ts";
 import type { Steerer } from "./steerer.ts";
@@ -101,6 +102,8 @@ export function onSessionStart(
 	m: MeshState,
 	f: Waits & Handing & Steerer & Hearing & HeavyWork & SensingLoad,
 ) {
+	// Read as this load begins, before a start takes the variable away.
+	const handed = handedText(m.env);
 	m.pi.on("session_start", async (event, started) => {
 		if (isEphemeral(started.sessionManager) || m.env[MESH_ENV] === "off") {
 			return;
@@ -122,6 +125,8 @@ export function onSessionStart(
 		// it over the old log.
 		if (carriedAway(m.env, started, event.reason === "reload")) return;
 		m.ctx = started;
+		// A plain yes they type is their done on the row its own end laid.
+		hearTypedSay(m, started, event.reason === "reload");
 		// A front of its own before anything here waits, so a catch-up an
 		// earlier start left reading knows itself overtaken from now on,
 		// and neither takes nor says it caught up for this one.
@@ -209,6 +214,8 @@ export function onSessionStart(
 		// up again is said before the hearing forgets what was seen and
 		// keeps a hub anew.
 		pickUpKept(m, f, started, branch, peer, event.reason === "reload");
+		// Its presence is said: its node may be asked of its start's words.
+		void vouchStart(m, started, branch, peer, handed);
 		hearAfresh(m, f, started, branch);
 		keepLooksClock(m, peer, handing);
 		catchUpAtStart(m, f, started, peer);

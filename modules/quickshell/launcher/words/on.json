@@ -413,6 +413,7 @@
         "answer": "needs your answer \u00b7 {count} choices",
         "answerOne": "needs your answer \u00b7 1 choice",
         "answerOwn": "needs your answer \u00b7 in your own words",
+        "answerThere": "needs your answer \u00b7 in its window",
         "answeredWaiting": "answered \u00b7 waiting for its session",
         "anHour": "for an hour",
         "untilAnew": "until it asks something new",
@@ -440,6 +441,19 @@
         "due": "due {time}",
         "overdue": "overdue since {time}",
         "waitedFor": "waiting {span}",
+        "back": "back \u00b7 {why}",
+        "backAnewDone": "asked again since you said done",
+        "backAnewPutOff": "asked again since you put it off",
+        "backChangedDone": "{changed} changed since you said done",
+        "backChangedPutOff": "{changed} changed since you put it off",
+        "backUnreadDone": "what it asked when you said done can't be read",
+        "backUnreadPutOff": "what it asked when you put it off can't be read",
+        "askTitle": "its title",
+        "askSteps": "its steps",
+        "askAt": "its time",
+        "askDeadline": "its deadline",
+        "askDone": "how it's known done",
+        "askAnd": "{all} and {last}",
         "spanMinutes": "{count} min",
         "spanHours": "{count} h",
         "spanDays": "{count} d",
@@ -447,7 +461,7 @@
         "look": "to look at",
         "try": "to try",
         "ended": "session ended",
-        "concluded": "quest concluded",
+        "concluded": "hypha autolysed",
         "takes": "{minutes} min",
         "history": "{how} {time}",
         "opened": "opened",
@@ -485,6 +499,11 @@
         "ownWordsKept": "your answer \u00b7 kept until its session is heard again",
         "answerLost": "answered {clock} \u00b7 lost before its session got it \u00b7 answer again",
         "answerLostWhole": "given {clock} \u00b7 lost when the agents daemon stopped, before its session got it \u00b7 answer again",
+        "answerRefused": "your answer could not be given: {why}",
+        "answerRefusedWhole": "given {clock} \u00b7 could not be given: {why}",
+        "wordsLaid": "what you typed before is laid in",
+        "wordsLaidMaybe": "what you typed before is laid in \u00b7 it may not be all of it",
+        "wordsLaidCut": "what you typed before is laid in \u00b7 it was cut short",
         "followsUnsaid": "it doesn't say what follows",
         "heldBack": "{count} worded as the launcher's own acts, so not offered",
         "heldUnvouched": "{count} with a character the launcher can't vouch for, so not offered",
@@ -495,9 +514,9 @@
         "copyUnwritten": "its file's copy couldn't be written here, so nothing opened",
         "notGoneTo": "its session couldn't be gone to, so nothing opened",
         "opensStart": "the start of its file, cut short where it was sent",
-        "opensWhole": "its whole file once its quest has brought it here, else its start",
-        "opensPicture": "its picture, once its quest has brought it here",
-        "opensFile": "its file, once its quest has brought it here",
+        "opensWhole": "its whole file once its hypha has brought it here, else its start",
+        "opensPicture": "its picture, once its hypha has brought it here",
+        "opensFile": "its file, once its hypha has brought it here",
         "wholeAway": "its file isn't on this machine yet; its session is told, and Open tries again",
         "wholeUnopened": "its file couldn't be opened here; its session is told why",
         "startAway": "only its start opened, since its whole file isn't on this machine yet",
@@ -589,6 +608,21 @@
       "name": "Last Checked"
     },
     {
+      "id": "on:waiting:back",
+      "in": "on:waiting",
+      "name": "Back"
+    },
+    {
+      "id": "on:waiting:saidDone",
+      "in": "on:waiting",
+      "name": "You Said Done"
+    },
+    {
+      "id": "on:waiting:putOff",
+      "in": "on:waiting",
+      "name": "You Put It Off"
+    },
+    {
       "id": "on:waiting:resolved",
       "in": "on:waiting",
       "name": "Resolved"
@@ -603,6 +637,16 @@
       "id": "on:waiting:answeredBefore",
       "in": "on:waiting",
       "name": "Your Answer"
+    },
+    {
+      "id": "on:waiting:answeredWords",
+      "in": "on:waiting",
+      "name": "What You Typed"
+    },
+    {
+      "id": "on:waiting:sendAgain",
+      "in": "on:waiting",
+      "name": "Send What You Typed Again"
     },
     {
       "id": "on:waiting:asked",
@@ -884,7 +928,7 @@
         "reach:pr": "pull request {repo}#{number}",
         "reach:branch": "branch {branch} of {repo}",
         "reach:repo": "the {repo} repository",
-        "reach:quest": "quest {quest}",
+        "reach:quest": "hypha {quest}",
         "reach:realm": "the {realm} realm",
         "reach:named": "{name}"
       }
@@ -968,17 +1012,6 @@
       "name": "Open",
       "verb": "open",
       "glyph": "link"
-    },
-    {
-      "id": "verb:on:look:read",
-      "act": "do",
-      "in": "on",
-      "name": "Read It",
-      "verb": "read",
-      "glyph": "done",
-      "said": {
-        "outside": "a look is read only by Return on it in the launcher \u00b7 nothing asked from outside reads one"
-      }
     },
     {
       "id": "verb:on:look:pick",

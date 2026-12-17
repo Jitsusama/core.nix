@@ -31,10 +31,11 @@ function sketch(shapes: string): string {
 }
 
 /**
- * The mark of each kind of row inside a cell but a cell's, which wears its own: a look
- * that waits on him, a document, more of them.
+ * The mark of each kind of row inside a cell but a cell's, which wears its own: what he
+ * last said to it, a look that waits on him, a document, more of them.
  */
 const ROW_MARKS: Readonly<Record<Exclude<Row["kind"], "cell">, string>> = {
+  talk: sketch('<path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/>'),
   look: sketch(
     '<path d="M1.5 8c2-3 4.1-4.5 6.5-4.5S12.5 5 14.5 8c-2 3-4.1 4.5-6.5 4.5S3.5 11 1.5 8z"/><circle class="dot" cx="8" cy="8" r="1.7"/>',
   ),
@@ -46,6 +47,7 @@ const ROW_MARKS: Readonly<Record<Exclude<Row["kind"], "cell">, string>> = {
 const ASIDE_MARKS: Readonly<Record<Aside["kind"], string>> = {
   made: sketch('<path class="m" d="M2 13c1-7 5-10 12-10"/>'),
   talk: sketch('<path class="v" d="M2 8h12"/>'),
+  wait: sketch('<path class="v" d="M2 8h6"/><circle class="w" cx="11.5" cy="8" r="2.5"/>'),
   heard: sketch('<path class="v" d="M2 8h12" stroke-dasharray="1.5 2"/>'),
   place: sketch('<path d="M3 13C3 7 7 3 13 3c0 6-4 10-10 10zM3 13 9 7"/>'),
 };

@@ -22,13 +22,20 @@
  * ran on, and each reason one failed or was refused, and last how
  * many cells a cell started that day, by the hyphae the machine
  * keeps, and how many of them on the telling that a session's work
- * had outgrown one cell (splits-on-sign.ts), and after it how many of
+ * had outgrown one cell (splits-on-sign.ts), then that day's
+ * overlaps between cells: the hyphae sessions were told they share
+ * and whether each said what it holds, who found what was settled and
+ * how long it took (overlaps-day.ts), and after it how many of
  * that day's recalls here named a record another machine keeps, with
  * how long this machine's node took over each (recalls-elsewhere.ts).
  * It then writes the counts a run asked from another machine may
  * read, a file a section, into the `counts` folder of the package's
  * state, and says which it wrote and which it left out
- * (counts-shared.ts). A
+ * (counts-shared.ts). Run by its timer, a day's measure then ends
+ * on the realm's waits on one named cell or machine for that day
+ * and the asks that reached the person on it, each machine its node
+ * lists as ready asked for its own count (waits-of-realm.ts,
+ * asks-of-realm.ts). A
  * week's measure is the audit's week and the sensor over the same
  * seven days, by ISO week.
  *
@@ -104,15 +111,17 @@ import {
 import { stateDir } from "../lib/internal/paths.ts";
 import { toldLedgerTools } from "../lib/ledger/index.ts";
 import { renderReport as renderAsks, senseAsks } from "./ask-sensor.ts";
+import { asksOffered, asksRealmSection } from "./asks-of-realm.ts";
 import { type Ask, ask, section as behindGreen } from "./behind-green.ts";
 import { loadSection } from "./cell-load.ts";
 import { contextSection } from "./context-count.ts";
-import { shareCounts } from "./counts-shared.ts";
+import { type Counted, type LeftOut, shareCounts } from "./counts-shared.ts";
 import { declaredCalled, formatDeclaredCalled } from "./declared-called.ts";
 import { countHere, formatIdleCells } from "./idle-cells.ts";
 import { renderReport, sense } from "./learning-sensor.ts";
 import { missionsSection } from "./missions.ts";
 import { formatOneCall, oneCallTurns } from "./one-call.ts";
+import { overlapsSection } from "./overlaps-day.ts";
 import { painsSection } from "./own-pain.ts";
 import { formatPurposeCount, purposeCountHere } from "./purpose-count.ts";
 import { recallsSection } from "./recalls-elsewhere.ts";
@@ -120,7 +129,8 @@ import { receptorsSection } from "./receptors-fed.ts";
 import { runsOfDay } from "./runs-by-pair.ts";
 import { lastWholeDay, splitsSection } from "./splits-on-sign.ts";
 import { formatVoidCost, voidCost } from "./void-cost.ts";
-import { waitsSection } from "./waits-on-one.ts";
+import { realmSection } from "./waits-of-realm.ts";
+import { waitsOfSpan } from "./waits-on-one.ts";
 import { leftOfDay } from "./what-left.ts";
 
 /** How far back a day's sensor looks, so each day reads beside six more. */
@@ -149,6 +159,12 @@ export async function measure(opts: {
 	 * figures waits on no machine.
 	 */
 	nodes?: Ask;
+	/**
+	 * What reads a day's waits on one named cell or machine from every
+	 * machine of the realm; a day's measure ends on it only where given,
+	 * so a measure made for its other figures asks no machine a run.
+	 */
+	realm?: (day: string) => Promise<string>;
 	/** How long to wait for a pass holding the lease; ten minutes unless given. */
 	leaseWaitMs?: number;
 	/** How often to look whether the lease is free; fifteen seconds unless given. */
@@ -235,10 +251,8 @@ export async function measure(opts: {
 	}
 	// The asks that reached the person, a row a day, so a change to how a
 	// session asks shows the day after it lands on the machine.
-	const asked = renderAsks(senseAsks(opts.now, SENSED_DAYS).days).replace(
-		/^#/gm,
-		"##",
-	);
+	const asks = senseAsks(opts.now, SENSED_DAYS).days;
+	const asked = renderAsks(asks).replace(/^#/gm, "##");
 	// A week senses the audit's seven days to the minute; a day senses
 	// the seven days before it, day by day.
 	const sensedFrom =
@@ -252,6 +266,7 @@ export async function measure(opts: {
 		new Date(opts.now - DAY_MS).toISOString().slice(0, 10),
 		opts.now,
 	);
+	const waits = waitsOfSpan(opts.now, SENSED_DAYS, lastWholeDay(opts.now));
 	const title =
 		opts.span === "week"
 			? `# Weekly Measure, ${from} to ${to}`
@@ -285,11 +300,17 @@ export async function measure(opts: {
 			: []),
 		idle.trimEnd(),
 		"",
-		waitsSection(opts.now, SENSED_DAYS).trimEnd(),
+		waits.section.trimEnd(),
 		"",
 		sensed.trimEnd(),
 		"",
-		...(opts.span === "day" ? await daysEnd(opts.now) : []),
+		...(opts.span === "day"
+			? await daysEnd(
+					opts.now,
+					[waits.counted, asksOffered(asks, lastWholeDay(opts.now))],
+					opts.realm,
+				)
+			: []),
 	].join("\n");
 	const name = opts.span === "week" ? `${to}-week.md` : `${to}.md`;
 	const out = opts.out ?? join(stateDir("measure"), name);
@@ -301,11 +322,19 @@ export async function measure(opts: {
 /**
  * What a day's measure ends on: each cell's load, the runs across
  * machines, what each node's judge let leave the machine, the cells
- * started, the recalls that named a record another machine keeps,
+ * started, the overlaps between cells, the recalls that named a record another machine keeps,
  * and the counts written where a run from another machine may read
- * them, each section offered there by the count it is of.
+ * them, each section offered there by the count it is of: `above`
+ * are the waits on one named cell or machine and the asks that
+ * reached the person, counted further up. Where `realm` is given it
+ * ends on the realm's day, read after this machine's own counts are
+ * written, so its own day is among them.
  */
-async function daysEnd(now: number): Promise<string[]> {
+async function daysEnd(
+	now: number,
+	above: readonly (Counted | LeftOut)[],
+	realm?: (day: string) => Promise<string>,
+): Promise<string[]> {
 	const day = lastWholeDay(now);
 	const runs = runsOfDay(now);
 	const left = leftOfDay(day);
@@ -318,10 +347,17 @@ async function daysEnd(now: number): Promise<string[]> {
 		"",
 		splitsSection(day).trimEnd(),
 		"",
+		overlapsSection(day).trimEnd(),
+		"",
 		recallsSection(day).trimEnd(),
 		"",
-		shareCounts(day, [runs.counted, left.counted], runs.machines).trimEnd(),
+		shareCounts(
+			day,
+			[runs.counted, left.counted, ...above],
+			runs.machines,
+		).trimEnd(),
 		"",
+		...(realm === undefined ? [] : [(await realm(day)).trimEnd(), ""]),
 	];
 }
 
@@ -472,6 +508,16 @@ export function strayArguments(args: readonly string[]): string[] {
 	return stray;
 }
 
+/**
+ * The realm's `day`, each count read from every machine: the waits
+ * on one named cell or machine, then the asks that reached the
+ * person.
+ */
+async function realmOfDay(day: string): Promise<string> {
+	const waits = await realmSection(day);
+	return `${waits.trimEnd()}\n\n${await asksRealmSection(day)}`;
+}
+
 async function main(): Promise<void> {
 	const args = process.argv.slice(2);
 	const stray = strayArguments(args);
@@ -490,6 +536,7 @@ async function main(): Promise<void> {
 			now: Date.now(),
 			span,
 			nodes: ask,
+			realm: realmOfDay,
 			...(option("--out") ? { out: option("--out") } : {}),
 			...(top ? { top: Number(top) } : {}),
 		}),

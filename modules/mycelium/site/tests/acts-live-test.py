@@ -8,11 +8,15 @@ from a browser proven as his alone.
 Held here: that the map opened under a plain name goes to the acting name once, to the same
 cell; that in a browser not proven it draws no act and asks none at a key, says it is
 proving the browser and follows the server's link for that once; that once the server's
-prover has proven the browser the map draws what he can do to the cell by itself; that p asks
+prover has proven the browser the map draws what he can do to the cell by itself, and says so
+even where it was proven before the node told enough to lay the web out; that p asks
 the node to pause the session the open cell is, as a steer from him for its address and
 nothing more, and the foot says it was done and where; that x and w each ask nothing at a
 first press but a second, and stop it and close it at the second; that a press with the
-pointer acts as its key does; that what the node
+pointer acts as its key does; that a cell at work is offered a talk first, whose line names
+it, says what he types to its session at Return as a talk from him, asked of the launcher's
+daemon and never the node, and is shown back on the cell as that daemon tells how it stands;
+that Escape on the line says nothing and its letters press no key; that what the node
 refuses is said in the node's own words; that a cell whose record names a want and its
 choices is offered each by its place's digit before its acts, that a digit asks nothing at
 a first press, which says the choice whole and that the launcher has the question whole,
@@ -47,8 +51,13 @@ if TYPE_CHECKING:
 # A session of node.json's realm, on kestrel, which asks something of him.
 CELL = "TERN02"
 
-# The acts drawn on a cell that runs, each with its key, as the page reads to him.
+# The acts drawn on a cell that runs, each with its key, as the page reads to him. It asks
+# him something, so it is offered no talk.
 OFFERED = ["Pause p", "Park z", "Stop x", "Close w"]
+
+# A session of the same realm at work on kestrel, which asks nothing, and what he says to it.
+WORKING = "TERN01"
+WORDS = "Is the jib stitched?"
 
 
 # What the node says the cell asks is answered by: its want, which raising, and its choices.
@@ -108,6 +117,25 @@ def test_a_map_in_a_browser_not_proven_draws_no_act_and_has_it_proven(
     assert node.steers == [], "a key asked an act of a browser not proven"
 
 
+def test_a_map_proven_before_it_lays_out_its_web_still_says_so(
+    browser: Browser, acting_served: Served, node: StandIn, tmp_path: Path
+) -> None:
+    node.withhold("tie")
+    address = home(acting_served, f"#cell={CELL}")
+    with visiting(browser, address, before=follows_the_proving_link) as tab:
+        proves(tmp_path, tab.page)
+        expect(foot(tab.page), "the foot never said the browser is proven").to_contain_text(
+            "This browser is proven as yours."
+        )
+        node.answer("tie")
+        expect(
+            tab.page.locator("#opened .ways .acts button"), "the cell named never opened"
+        ).to_have_text(OFFERED)
+        expect(foot(tab.page), "opening the cell named took what the page said").to_contain_text(
+            "This browser is proven as yours."
+        )
+
+
 def test_a_map_on_a_plain_name_goes_where_it_acts_and_keeps_its_cell(
     acting: Page, acting_served: Served
 ) -> None:
@@ -153,6 +181,73 @@ def test_a_press_with_the_pointer_acts_as_its_key_does(acting: Page, node: Stand
     # A park says when it was asked too, which is the page's own clock: any time is taken.
     said = [dict(each["steer"], at="") for each in node.steers if isinstance(each["steer"], dict)]
     assert said == [{"act": "park", "from": "joel", "at": ""}], f"a press asked {node.steers}"
+
+
+@pytest.fixture
+def working(agents: StandIn, acting: Page) -> Page:
+    """Hand over the proven map opened on the cell at work, beside the launcher's daemon."""
+    assert agents.path.exists(), "the launcher's daemon never stood"
+    acting.evaluate(f"location.hash = '#cell={WORKING}'")
+    expect(
+        acting.locator('#opened button[data-act="talk"]'), "a cell at work is offered no talk"
+    ).to_be_visible()
+    return acting
+
+
+def talked(stage: str, reply: str = "") -> dict[str, object]:
+    """Give what the agents daemon says of his one talk with the cell at work, at `stage`."""
+    talk = {"id": "talk-1", "at": "2026-11-16T12:00:00Z", "words": WORDS, "stage": stage}
+    talks = [{**talk, "after": "", "reply": reply, "why": "", "came": ""}]
+    return {"key": f"talks:agents:{WORKING}", "kind": "talks", "address": WORKING, "talks": talks}
+
+
+def test_a_line_he_types_is_said_to_the_open_cell_and_shown_back_as_it_stands(
+    working: Page, node: StandIn, agents: StandIn
+) -> None:
+    acts = working.locator("#opened .ways .acts button")
+    expect(acts, "a cell at work isn't offered a talk first").to_have_text(["Talk t", *OFFERED])
+    working.keyboard.press("t")
+    line = working.locator("#talking")
+    expect(line, "t opened no line to type on").to_be_visible()
+    name = working.locator("#opened .name").inner_text()
+    expect(line.locator("button"), "the line doesn't say whom it is for").to_contain_text(
+        f"Say it to {name}"
+    )
+    working.keyboard.type(WORDS)
+    working.keyboard.press("Enter")
+    expect(foot(working), "the foot never said the words were said").to_contain_text(
+        "Said on kestrel."
+    )
+    expect(line, "the line stayed open once its words were said").to_be_hidden()
+    talk = {"ask": "talk", "address": WORKING, "text": WORDS, "page": True}
+    assert agents.steers == [talk], "his words went otherwise than as a page's talk"
+    assert node.steers == [], "a talk was asked of the node, which marks no steer a page's"
+    row = working.locator("#opened .kid.talk")
+    agents.tell("talks", changed=[talked("delivered")])
+    expect(row.locator(".what"), "his words aren't shown on the cell").to_have_text(WORDS)
+    expect(row.locator(".says"), "his words aren't said to have arrived").to_have_text("Delivered")
+    agents.tell("talks", changed=[talked("replied", "It is, twice over.")])
+    expect(row.locator(".says"), "what the session said back isn't shown").to_have_text(
+        "It is, twice over."
+    )
+
+
+def test_escape_on_the_line_says_nothing_and_its_letters_press_no_key(
+    working: Page, node: StandIn, agents: StandIn
+) -> None:
+    working.keyboard.press("t")
+    line = working.locator("#talking")
+    expect(line, "t opened no line to type on").to_be_visible()
+    working.keyboard.type("x x w w p")
+    working.keyboard.press("Escape")
+    expect(line, "Escape left the line open").to_be_hidden()
+    working.keyboard.press("t")
+    working.keyboard.press("Enter")
+    expect(foot(working), "words left on the line weren't said at the next Return").to_contain_text(
+        "Said on kestrel."
+    )
+    assert [each.get("text") for each in agents.steers] == ["x x w w p"], "Escape said words"
+    assert node.steers == [], "a letter typed on the line pressed a key"
 
 
 def test_what_the_node_refuses_is_said_in_its_own_words(acting: Page, node: StandIn) -> None:

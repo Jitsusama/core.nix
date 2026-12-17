@@ -3,18 +3,53 @@
 # place's; its opening comment says why each place keeps its own.
 {
   account,
+  bareNixos,
   copied,
   graphical,
+  holds,
   lib,
   machine,
   noFonts,
   pkgs,
   qs,
   shellFolderLint,
+  self,
   singleton,
   ...
 }:
 {
+  # The shell's unit is told how many realms its account joins, the count
+  # of the list Machines reads, by which a start of Joel's from the launcher
+  # says he chose its realm where one is linked, and where two or more are
+  # only if its row drew that realm (Sessions.qml's chose): none for an
+  # account in no realm, one for a realm of its own, and one more for each
+  # it also joins.
+  the-shell-is-told-how-many-realms-it-links =
+    let
+      told =
+        settings:
+        lib.filter (lib.hasInfix "REALMS_LINKED=") (
+          lib.toList (
+            (account (bareNixos [
+              self.nixosModules.workstation
+              self.nixosModules.graphical
+              { home-manager.users.someone.jitsusama.mycelium = settings; }
+            ])).systemd.user.services.quickshell.Service.Environment or [ ]
+          )
+        );
+    in
+    holds "the-shell-is-told-how-many-realms-it-links"
+      "Quickshell's unit doesn't say how many realms its account joins, so a start from the launcher says he chose its realm where two are linked, or never says it."
+      (
+        told { } == [ "REALMS_LINKED=0" ]
+        && told { realm = "home"; } == [ "REALMS_LINKED=1" ]
+        &&
+          told {
+            realm = "home";
+            alsoJoins.other = { };
+          } == [ "REALMS_LINKED=2" ]
+      );
+
   # Machines says every machine of the realms this one links, this one
   # first, each in words with how it stands, and its drawer from what
   # moves most to the model's identifier, leaving out what no node said, as
@@ -43,12 +78,9 @@
   # realm's node, with the launcher and pi's sessions stood in.
   machines-remake-only-the-machine-that-changed =
     let
-      sessions = singleton "Sessions.qml" ''
-        readonly property string machine: "anchor"
-        readonly property string realm: "personal"
-        property var startedOn: null
-        function startOn(on, quest, folder, realm) { startedOn = [on, quest, folder, realm]; }
-      '';
+      # A start asked is kept, and a start's row draws its realm once the
+      # case says two are linked.
+      sessions = ../tests/stand-ins/machines-sessions.qml;
     in
     # Kept in Nix because each line copies a file Nix gives it beside the
     # cases, or sets what Quickshell runs them with.

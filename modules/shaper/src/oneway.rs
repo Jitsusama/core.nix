@@ -2558,9 +2558,10 @@ mod tests {
         assert_eq!(Ours::from_reads((0, 0), (5, 5), 0, true, (0, 0)), None);
     }
 
-    #[test]
-    fn a_replayed_queue_is_cut_with_cause_and_an_idle_connection_isnt_held_low() {
-        let second = |t: u64, down_ms: f64, down_kbit: f64| replay::Second {
+    /// A second of a recorded stay whose download carried `down_kbit` with
+    /// its own delay at `down_ms`, the upload near idle and its delay nil.
+    fn second(t: u64, down_ms: f64, down_kbit: f64) -> replay::Second {
+        replay::Second {
             t_s: crate::rate::float(t),
             up_kbit: 300.0,
             down_kbit,
@@ -2571,7 +2572,11 @@ mod tests {
             up_ours: None,
             vpn_ms: None,
             ceiling: None,
-        };
+        }
+    }
+
+    #[test]
+    fn a_replayed_queue_is_cut_with_cause_and_an_idle_connection_isnt_held_low() {
         // Two seconds full with a queue standing, as a cut drains it, then
         // five minutes idle.
         let seconds = (0..2)
@@ -2610,18 +2615,6 @@ mod tests {
         // air's, then 15 Mbit/s with none. Cut to under the 737 and taught
         // it as the connection, the controller held the download under half
         // the connection for the next five minutes.
-        let second = |t: u64, down_ms: f64, down_kbit: f64| replay::Second {
-            t_s: crate::rate::float(t),
-            up_kbit: 300.0,
-            down_kbit,
-            up_delay_ms: Some(0.0),
-            down_delay_ms: Some(down_ms),
-            gateway_ms: Some(3.0),
-            gateway_most_ms: Some(3.0),
-            up_ours: None,
-            vpn_ms: None,
-            ceiling: None,
-        };
         let seconds = (0..60)
             .map(|t| second(t, 1.0, 100_000.0))
             .chain((60..62).map(|t| second(t, 39.0, 737.0)))
@@ -2641,6 +2634,18 @@ mod tests {
         assert_eq!(report.down.held_idle_s, 0, "{:?}", report.down);
     }
 
+    /// A controller partway through a stay whose download's base is `base`
+    /// kbit/s, its upload having learned nothing.
+    fn with_a_download_of(base: f64) -> Controller {
+        Controller::from_learned(
+            Learned::default(),
+            Learned {
+                base: Some(base),
+                plateau: None,
+            },
+        )
+    }
+
     #[test]
     fn a_download_carrying_a_sliver_under_another_s_queue_is_left_alone() {
         // As on 12 November from 20:53: the download's own delay stood at
@@ -2648,13 +2653,7 @@ mod tests {
         // of an 85 Mbit/s connection. Halved under it to 5 Mbit/s, the
         // senders kept sending, and what arrived waited 100 to 300 ms in
         // our own CAKE, behind the queue it couldn't drain.
-        let mut c = Controller::from_learned(
-            Learned::default(),
-            Learned {
-                base: Some(85_000.0),
-                plateau: None,
-            },
-        );
+        let mut c = with_a_download_of(85_000.0);
         let mut under_s = 0.0;
         let mut at = 0.0;
         while at < 120.0 {
@@ -2759,13 +2758,7 @@ mod tests {
         // before the cut, 35 during it and 34 after, so the queue was the
         // access point's air, and what the cut held waited up to a second
         // more in our own CAKE.
-        let mut c = Controller::from_learned(
-            Learned::default(),
-            Learned {
-                base: Some(85_000.0),
-                plateau: None,
-            },
-        );
+        let mut c = with_a_download_of(85_000.0);
         let mut under_s = 0.0;
         let mut at = 0.0;
         while at < 120.0 {
@@ -3492,6 +3485,16 @@ mod tests {
 
     fn near(limit: Option<u64>, kbit: f64) -> bool {
         limit.is_some_and(|l| (crate::rate::float(l) - kbit).abs() <= kbit * 0.02)
+    }
+
+    /// A rate in kbit/s as the whole number our queues count theirs in.
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a positive rate far under u64's range"
+    )]
+    fn kbit(k: f64) -> u64 {
+        k as u64
     }
 
     #[test]
@@ -4293,13 +4296,7 @@ mod tests {
     fn a_vpn_s_flows_backing_off_with_its_round_trip_clear_keep_the_plateau() {
         const PLATEAU: f64 = 10_000.0;
         const LINE: f64 = 10_500.0;
-        let mut c = Controller::from_learned(
-            Learned {
-                base: None,
-                plateau: Some(PLATEAU),
-            },
-            Learned::default(),
-        );
+        let mut c = under_a_plateau(PLATEAU);
         let (mut least, mut at) = (f64::INFINITY, 0.0);
         while at < 180.0 {
             let rate = c.up.limit().map_or(f64::INFINITY, crate::rate::float);
@@ -4504,12 +4501,6 @@ mod tests {
                 0.0
             };
             let dropped = rate * cake_drops;
-            #[expect(
-                clippy::cast_possible_truncation,
-                clippy::cast_sign_loss,
-                reason = "a positive rate far under u64's range"
-            )]
-            let kbit = |k: f64| k as u64;
             limits = c.step(&Seen {
                 at_s: at,
                 up_kbit: rate,
@@ -4612,6 +4603,16 @@ mod tests {
         );
     }
 
+    /// A line of 8500 kbit/s that carries 7000 from a second and a half in
+    /// until three.
+    fn dipping_line(at: f64) -> f64 {
+        if (1.5..3.0).contains(&at) {
+            7_000.0
+        } else {
+            8_500.0
+        }
+    }
+
     // A dip of a second and a half, the air or another machine taking the
     // link, is shorter than a queue elsewhere is taken back after. Read by
     // a probe's few moments as the line, it would bring the plateau down.
@@ -4622,14 +4623,7 @@ mod tests {
             plateau: Some(8_000.0),
         };
         let mut c = Controller::from_learned(learned, Learned::default());
-        let line = |at: f64| {
-            if (1.5..3.0).contains(&at) {
-                7_000.0
-            } else {
-                8_500.0
-            }
-        };
-        let held = many_flows_heard_late(&mut c, 10.0, line, 0.03, 0, 0.1);
+        let held = many_flows_heard_late(&mut c, 10.0, dipping_line, 0.03, 0, 0.1);
         assert!(near(held, 7_600.0), "held off the plateau: {held:?}");
         assert_eq!(c.up.plateau, Some(8_000.0), "a dip was learned as the line");
     }
@@ -4647,14 +4641,7 @@ mod tests {
             plateau: Some(8_000.0),
         };
         let mut c = Controller::from_learned(learned, Learned::default());
-        let line = |at: f64| {
-            if (1.5..3.0).contains(&at) {
-                7_000.0
-            } else {
-                8_500.0
-            }
-        };
-        many_flows_heard_late(&mut c, 10.0, line, 0.03, 10, 0.1);
+        many_flows_heard_late(&mut c, 10.0, dipping_line, 0.03, 10, 0.1);
         let plateau = c.up.plateau.unwrap_or_default();
         assert!(
             plateau > 8_000.0 && plateau < 8_500.0,
@@ -4815,12 +4802,6 @@ mod tests {
             let at = f64::from(moment) * 0.1;
             let rate = c.up.limit().map_or(16_000.0, crate::rate::float);
             let wanted = rate * crate::qdisc::VPN_SHARE;
-            #[expect(
-                clippy::cast_possible_truncation,
-                clippy::cast_sign_loss,
-                reason = "a positive rate far under u64's range"
-            )]
-            let kbit = |k: f64| k as u64;
             c.step(&Seen {
                 at_s: at,
                 up_kbit: wanted,
@@ -5066,12 +5047,6 @@ mod tests {
         while at < to {
             let rate = c.up.limit().map_or(16_000.0, crate::rate::float);
             let carried = sends(rate, at);
-            #[expect(
-                clippy::cast_possible_truncation,
-                clippy::cast_sign_loss,
-                reason = "a positive rate far under u64's range"
-            )]
-            let kbit = |k: f64| k as u64;
             limits = c.step(&Seen {
                 at_s: at,
                 up_kbit: carried + beside + home,
@@ -5550,6 +5525,20 @@ mod tests {
         assert_eq!(c.up.plateau, None, "late acks taught a line");
     }
 
+    /// What an upload carries behind a router that passes 12000 kbit/s,
+    /// and whether our CAKE holds a queue: `share` of its rate with a
+    /// queue while its acks come late, and else what the router passes,
+    /// with a queue only under that.
+    fn late_acks_carrying(share: f64) -> impl Fn(f64, bool) -> (f64, bool) + Copy {
+        move |rate: f64, late: bool| {
+            if late {
+                (rate * share, true)
+            } else {
+                (rate.min(12_000.0), rate < 12_000.0)
+            }
+        }
+    }
+
     // Late acks with the link carrying its rate and our CAKE holding a
     // queue find the router passing all it's sent: they end the count,
     // as any such moment does, rather than put it off.
@@ -5560,13 +5549,7 @@ mod tests {
             plateau: Some(14_000.0),
         };
         let mut c = Controller::from_learned(learned, Learned::default());
-        let up = |rate: f64, late| {
-            if late {
-                (rate, true)
-            } else {
-                (rate.min(12_000.0), rate < 12_000.0)
-            }
-        };
+        let up = late_acks_carrying(1.0);
         beside(&mut c, 0.0, 1.0, quick, up);
         beside(&mut c, 1.0, 2.0, wandering, up);
         beside(&mut c, 2.0, 3.5, quick, up);
@@ -5585,13 +5568,7 @@ mod tests {
             plateau: Some(14_000.0),
         };
         let mut c = Controller::from_learned(learned, Learned::default());
-        let up = |rate: f64, late| {
-            if late {
-                (rate * 0.94, true)
-            } else {
-                (rate.min(12_000.0), rate < 12_000.0)
-            }
-        };
+        let up = late_acks_carrying(0.94);
         beside(&mut c, 0.0, 1.0, quick, up);
         beside(&mut c, 1.0, 2.0, wandering, up);
         beside(&mut c, 2.0, 3.5, quick, up);
@@ -5984,14 +5961,20 @@ mod tests {
         assert!(c.why().contains("under 8.4 Mb/s"), "{}", c.why());
     }
 
-    fn anchored(plateau: f64) -> Controller {
-        let mut c = Controller::from_learned(
+    /// A controller partway through a stay whose upload is held under
+    /// `plateau`, its download having learned nothing.
+    fn under_a_plateau(plateau: f64) -> Controller {
+        Controller::from_learned(
             Learned {
                 base: None,
                 plateau: Some(plateau),
             },
             Learned::default(),
-        );
+        )
+    }
+
+    fn anchored(plateau: f64) -> Controller {
+        let mut c = under_a_plateau(plateau);
         c.anchor(Some(12_000.0));
         c
     }
@@ -6030,12 +6013,6 @@ mod tests {
             let rate = c.up.limit().map_or(f64::INFINITY, crate::rate::float);
             let line = line(at);
             let carried = (rate * share).min(line * 1.1);
-            #[expect(
-                clippy::cast_possible_truncation,
-                clippy::cast_sign_loss,
-                reason = "a positive rate far under u64's range"
-            )]
-            let kbit = |k: f64| k as u64;
             let limits = c.step(&Seen {
                 at_s: at,
                 up_kbit: carried,
@@ -6677,12 +6654,6 @@ mod tests {
             let delivered = 7_500.0;
             queued_bits = (queued_bits + (cake - delivered) * 1_000.0 * DT).max(0.0);
             let carried = cake.min(delivered);
-            #[expect(
-                clippy::cast_possible_truncation,
-                clippy::cast_sign_loss,
-                reason = "a positive rate far under u64's range"
-            )]
-            let kbit = |k: f64| k as u64;
             let limits = c.step(&Seen {
                 at_s: at,
                 up_kbit: carried,
@@ -7350,13 +7321,7 @@ mod tests {
     fn a_vpn_s_flows_backing_off_with_its_round_trip_near_the_probes_keep_the_plateau() {
         const PLATEAU: f64 = 10_000.0;
         const LINE: f64 = 10_500.0;
-        let mut c = Controller::from_learned(
-            Learned {
-                base: None,
-                plateau: Some(PLATEAU),
-            },
-            Learned::default(),
-        );
+        let mut c = under_a_plateau(PLATEAU);
         let (mut least, mut at) = (f64::INFINITY, 0.0);
         while at < 180.0 {
             let rate = c.up.limit().map_or(f64::INFINITY, crate::rate::float);

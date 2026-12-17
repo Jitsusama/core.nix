@@ -44,17 +44,30 @@ import {
 	isQuest,
 	readmeFor,
 } from "../../../lib/internal/quest/workspace/above.ts";
+import { ROOM_BEFORE } from "../../../lib/internal/room/layout-told-before.ts";
+import { HOST_TOKEN_BEFORE } from "../../../lib/internal/sandbox/host-token-told-before.ts";
 import { SANDBOX_NAMES } from "../../../lib/internal/sandbox/sandbox.ts";
 import {
 	settledChangeHost,
 	whyNoChangeHost,
 } from "../../../lib/internal/workplace/change-host.ts";
+import {
+	HOST_TOKEN_FOLDER,
+	type HostTokenTold,
+	settledHostToken,
+	whyNoHostToken,
+} from "../../../lib/internal/workplace/change-host-token.ts";
 import { settledHeavy } from "../../../lib/internal/workplace/heavy.ts";
 import {
 	ownConfig,
 	STRAYED,
 	strayed,
 } from "../../../lib/internal/workplace/own-config.ts";
+import {
+	type RoomTold,
+	settledRoom,
+	whyNoRoom,
+} from "../../../lib/internal/workplace/room.ts";
 import {
 	commandNamed,
 	settledTokenCommand,
@@ -609,23 +622,28 @@ function hiddenSaid(
 }
 
 /**
- * The host this machine's changes live on and the command its launcher
- * resolves a gateway key by, as the config tells them, so the person
- * who set them can see they took. One told nothing says what the
- * machine then does without; a config that tried to tell one and
+ * The host this machine's changes live on, how that host's token is
+ * asked for and handed to a fenced command, the command its
+ * launcher resolves a gateway key by and where a cloud machine keeps
+ * what its sessions share, as the config tells them, so the
+ * person who set them can see they took. One told nothing says what
+ * the machine then does without; a config that tried to tell one and
  * can't be read says so, in the reader's fixed words, rather than pass
- * for one that never named any. Both are read from the home folder's
+ * for one that never named any. Each is read from the home folder's
  * own config (`own`), as the fence and a host read them, whatever
  * config home pi was started with, so the lines say what those two go
  * by; a host told a command as it starts keeps it until it restarts,
- * and one told none reads it at its next request. The command is
- * said by its program and how many words follow, never the words.
+ * and one told none reads it at its next request. A command is said
+ * by its program and how many words follow, never the words.
  */
 function launcherFactsSaid(own: ConfigLoadResult): string[] {
 	const host = settledChangeHost(own);
+	const token = settledHostToken(own);
 	const command = settledTokenCommand(own);
+	const room = settledRoom(own);
 	const why = (unread: string | false | undefined) =>
 		strayed(own) ? STRAYED : unread || undefined;
+	const whyNoToken = why(token.unread && whyNoHostToken(token.unread));
 	const said = (
 		label: string,
 		told: string | undefined,
@@ -644,13 +662,66 @@ function launcherFactsSaid(own: ConfigLoadResult): string[] {
 			"a fenced command is handed no token for one",
 			why(host.unread && whyNoChangeHost(host.unread)),
 		),
+		hostTokenSaid(token.value, whyNoToken, host.value !== undefined),
 		said(
 			"The launcher's key command",
 			command.value && commandNamed(command.value),
 			"a host with no key in its environment resolves none",
 			why(command.unread && whyNoTokenCommand(command.unread)),
 		),
+		roomSaid(room.value, why(room.unread && whyNoRoom(room.unread))),
 	];
+}
+
+/**
+ * Where a cloud machine keeps what its sessions share, on its line:
+ * its root, the bare repository that marks it and how many further
+ * folders of repositories it tells. Untold, or unread for `why`, it
+ * says the layout held before a config could tell one
+ * (`lib/internal/room/layout-told-before.ts`), since that is what the
+ * machine then goes by.
+ */
+function roomSaid(told: RoomTold | undefined, why: string | undefined): string {
+	const label = "Where a cloud machine keeps what its sessions share";
+	const further = (count: number) => {
+		if (count === 0) return "no further folder";
+		return count === 1 ? "1 further folder" : `${count} further folders`;
+	};
+	const where = ({ root, store, repositories }: RoomTold) =>
+		`under ${root}, marked by ${store} there, with ${further(repositories.length)} of repositories`;
+	if (told !== undefined) return `${label}: ${where(told)}`;
+	const before = `so as it was before a config could say, ${where(ROOM_BEFORE)}`;
+	return why === undefined
+		? `${label}: none told, ${before}`
+		: `${label}: none read, since ${why}, ${before}`;
+}
+
+/**
+ * How the change host's token is asked, on its line: the program,
+ * never its words, the one folder it is looked for in and the two
+ * names a command is handed. Untold, it says so of what was asked
+ * before a config could say
+ * (`lib/internal/sandbox/host-token-told-before.ts`), since that is
+ * what then runs as the person; unread for `why`, that no token is
+ * handed on; and where the machine isn't `hosted`, no change host
+ * read, that nothing is asked whatever is told.
+ */
+function hostTokenSaid(
+	told: HostTokenTold | undefined,
+	why: string | undefined,
+	hosted: boolean,
+): string {
+	const label = "How the change host's token is asked";
+	const how = ({ command, variables }: HostTokenTold) =>
+		`by ${commandNamed(command)}, looked for in ${HOST_TOKEN_FOLDER} alone, and handed on as ${variables.token} and ${variables.host}`;
+	const unasked = hosted
+		? ""
+		: ", though nothing is asked while no change host is read";
+	if (told !== undefined) return `${label}: ${how(told)}${unasked}`;
+	if (why !== undefined) {
+		return `${label}: none read, since ${why}, so a fenced command is handed no token for one`;
+	}
+	return `${label}: none told, so as it was before a config could say, ${how(HOST_TOKEN_BEFORE)}${unasked}`;
 }
 
 /** Report the resolved config path and effective values. */

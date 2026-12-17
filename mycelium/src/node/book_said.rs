@@ -8,7 +8,7 @@ use crate::hold::{self, start::Ends};
 use crate::store::{Presence, Store};
 use crate::wire::{ReadsAs, ReadsAsHere, Response};
 
-mod relayed;
+pub(super) mod relayed;
 
 impl<S: Store> Shared<S> {
     /// The cell this node's book says started each session held here
@@ -137,7 +137,10 @@ impl<S: Store> Shared<S> {
     /// machine, or that brought in or back the session said to run
     /// in it, and by the strictest fence among them
     /// ([`super::starts::Starts::strictest`]). The book is this node's
-    /// own writing; no word of the other machine's is weighed.
+    /// own writing; no word of the other machine's is weighed. An ask
+    /// that says a session and no hold, as of a conversation a pi
+    /// host runs, is read with its hold blank, so the starts that
+    /// brought that session in or back are what judge it.
     ///
     /// A hold the book holds no start of reads as here. The link's
     /// end asks only of a machine whose name was proved, so the

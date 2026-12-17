@@ -19,11 +19,11 @@ from real data rather than by re-parsing CLI args.
   summarize one run; omit it for a recent-runs digest plus
   the weekly per-model and per-persona trend rollups. No
   slash command; the agent calls the tool when asked.
-- Adds each run a session records for its quest to the table
-  this machine keeps beside the quest's record,
+- Adds each run a session records for its hypha to the table
+  this machine keeps beside the hypha's record,
   `attachments/runs-from-<machine>.json`
   (`lib/internal/carry/shared-runs.ts`), which rides the
-  record to the quest's other machines as a machine's notes
+  record to the hypha's other machines as a machine's notes
   do. A session writes the table once in 60 s at the most
   (`KEEP_EVERY_MS` in `beside.ts`), the runs recorded
   meanwhile in the one write, and once more as it ends: the
@@ -38,15 +38,15 @@ from real data rather than by re-parsing CLI args.
   The record rides one way to a room: home takes nothing a
   worker writes into it, so until 4 December a room's table
   still never reached home. A room now puts its table in its
-  node's outbox as well, each time it writes it (the quest's
+  node's outbox as well, each time it writes it (the hypha's
   scratch, `handover/outbox/runs-from-<room>.json`,
   `lib/internal/carry/runs-outbox.ts`), which home's node
-  takes into its own scratch for the quest,
+  takes into its own scratch for the hypha,
   `outbox.from-<room>/`, for a room home's config lists.
   Home reads that one file there and nothing else, as the
   table of the room its folder names, marked as sent home.
   The folder is believed by its name, and more than the node
-  writes a quest's scratch, so such a table only adds a
+  writes a hypha's scratch, so such a table only adds a
   claim: it never stands in place of a table of that name
   beside the record, both are read where both are there, a
   run both hold is summarized from the one beside the record,
@@ -72,7 +72,7 @@ from real data rather than by re-parsing CLI args.
   sits at writes none, since its table goes out to rooms. A
   file
   holds 2,000 rows at most, the oldest dropped and counted,
-  and one that isn't a machine's table for the quest is left
+  and one that isn't a machine's table for the hypha is left
   out whole and named; what one reading takes no more of (64
   files opened, 16 tables, 8 unread named) is counted and
   said, so a run found nowhere isn't taken for unrecorded.
@@ -81,11 +81,11 @@ from real data rather than by re-parsing CLI args.
   last are named. A machine keeps the rows of its own file
   that are runs however else it reads, and writes the rows
   recorded while a write is under way together, under a lock
-  of its own. A run goes to the quest its session was on as
+  of its own. A run goes to the hypha its session was on as
   it was recorded, and a link or a file too large in this
   machine's place is written over, following nothing, while
   a file that can't be opened is left as it lies. Keeping
-  a run fails nothing: what went wrong is logged to the quest
+  a run fails nothing: what went wrong is logged to the hypha
   once per change and said in the digest until a run is kept,
   a run no file may hold said apart from a record that takes
   none, and a lock this machine can't take apart from a
@@ -132,7 +132,12 @@ from real data rather than by re-parsing CLI args.
   writes the day as a few sums to `idle-day/<day>.json` in
   this package's state: numbers, a date, a time and the
   machine's name, under 2 KB, from where a machine's day is
-  taken home and summed by home's count. A marker beside the
+  taken home and summed by home's count. The same run then
+  writes the machine's waits on one named cell or machine,
+  over the seven days ending with that day, to
+  `counts/<day>/waits-on-one.json`, and the asks that reached
+  the person on that day to `counts/<day>/asks-reached.json`,
+  where a run asked from another machine reads them. A marker beside the
   file claims a count under way, so sessions ending together
   start one; one half an hour old was left by a count that
   died and is taken over by one session alone, and after

@@ -17,7 +17,7 @@
  * a file beside the ledger, for whoever reads a machine's disk.
  */
 
-import { readFileSync, statfsSync } from "node:fs";
+import { existsSync, readFileSync, statfsSync } from "node:fs";
 import { join } from "node:path";
 import {
 	type LedgerPages,
@@ -38,6 +38,15 @@ export const SHRUNK_NAME = "ledger-shrunk.json";
  * writes to it meanwhile.
  */
 export const SHRINK_SPARE_BYTES = 256 * 1024 * 1024;
+
+/**
+ * The file beside the ledger that holds the keeper's shrink back: no
+ * shrink runs by itself while it stands. Nothing writes it now; a
+ * shrink at a shedding's end did, before a shedding wrote the ledger
+ * anew, and one left from then holds until whoever read why has
+ * removed it.
+ */
+export const SHRINK_HELD_NAME = "ledger-shrink-held.json";
 
 /** The ledger a shrink is settled on. */
 export interface ShrinkableLedger {
@@ -85,7 +94,7 @@ export interface ShrinkDeps {
 }
 
 /** The bytes an account may still write on the disk that holds `dir`. */
-function freeBeside(dir: string): number {
+export function freeBeside(dir: string): number {
 	const disk = statfsSync(dir);
 	return disk.bavail * disk.bsize;
 }
@@ -159,6 +168,7 @@ async function settled(
 	if (deps.stop?.aborted) return { kind: "stopped" };
 	const { pages, free, pageBytes } = await ledger.pages();
 	if (free * 2 <= pages) return { kind: "none" };
+	if (existsSync(join(dir, SHRINK_HELD_NAME))) return { kind: "none" };
 	const needs = 2 * (pages - free) * pageBytes + SHRINK_SPARE_BYTES;
 	const has = (deps.room ?? freeBeside)(dir);
 	if (has < needs) {

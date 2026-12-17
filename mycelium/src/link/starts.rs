@@ -24,7 +24,7 @@ use crate::hold::end::Asker;
 use crate::lend::{Lend, Lent};
 use crate::link::at_rest::AtRest;
 use crate::link::dial::{Dial, Ssh};
-pub use crate::link::hyphae::reader::{AskedFor, Reader};
+pub use crate::link::hyphae::reader::{AskedFor, NONE_HELD, Reader};
 use crate::link::node_away::no_node_there;
 use crate::placement::Need;
 use crate::run::fed::Pieces;
@@ -33,15 +33,17 @@ use crate::steer::Steer;
 use crate::take::{Kind, RESTARTING, Take, Taken};
 use crate::wire::{
     CarryAsked, Entered, Entries, Ran, Reply, Request, Response, Run, Secret, Start, Started, Stay,
-    Unbegun, View,
+    View,
 };
 
 pub mod chemosense;
 mod run_asked;
+mod settle;
+mod steer_asked;
 
 /// How long a run, a lend, a steer or a session's entries asked of
 /// another machine have to be answered.
-const ANSWERED_WITHIN: Duration = Duration::from_secs(30);
+pub(super) const ANSWERED_WITHIN: Duration = Duration::from_secs(30);
 
 /// How long an arrival weighed before its carry has to be answered:
 /// the other end answers from what it keeps, handing its node
@@ -222,8 +224,8 @@ pub(super) enum Asked {
     /// Keep the record of a stop the person said in that machine's
     /// stops folder, or drop one there.
     Stops(crate::stop_kept::Act),
-    /// Stop, resume or list that machine's agents' starts.
-    StartsOf(crate::wire::StartsAct),
+    /// Stop, resume or list agents' starts, that machine's or one's it names.
+    StartsOf(crate::starts_of::Of),
     /// Say whether the arrival of `session` a carry of this machine
     /// asked there, held there as `held` where this machine kept
     /// that, began no session there.
@@ -231,11 +233,29 @@ pub(super) enum Asked {
         session: String,
         held: Option<String>,
     },
+    /// Regrow `session`, which that machine's node keeps the line
+    /// of, for `by` and the cell `asker` as this machine's node
+    /// judged who asks ([`super::asks::regrows`]).
+    Regrow {
+        session: String,
+        by: crate::wire::By,
+        asker: Option<String>,
+    },
     /// Say whether the arrival `start` asks would be let there as
     /// it is asked, marking, handing on and starting nothing.
     Weigh { start: Box<Start> },
     /// Say how each of `sessions` stands there, by its id.
     Stands { sessions: Vec<String> },
+    /// Say what each of `sessions` uses there, by its id.
+    Uses { sessions: Vec<String> },
+    /// Say its own sessions, as its node says them to another's.
+    Sessions,
+    /// Let go there the trees a carry left of `session`, which runs
+    /// here, or the one `tree` alone.
+    Settle {
+        session: String,
+        tree: Option<String>,
+    },
     /// Have that machine take a signed build.
     Take(Take),
     /// Have that machine take a signed build this machine's node
@@ -512,7 +532,7 @@ impl Unsent {
 /// What `machine` answered an ask put to its link, waited on no longer
 /// than `within` if that says how long: nothing where the link dropped
 /// it unanswered.
-async fn waited(
+pub(super) async fn waited(
     machine: &str,
     within: Option<Duration>,
     answered: oneshot::Receiver<Reply>,
@@ -538,7 +558,7 @@ pub(super) type Moved = super::asks::biddings::Woke;
 /// What tells a link begun with `starting` that what its machine
 /// says of itself moved ([`Asks::machine_moved`]): none but for a
 /// link the node keeps in its own process, the one kind the node
-/// can wake.
+/// wakes by this.
 pub(super) fn moves_of(starting: Option<&Starting>) -> Option<watch::Receiver<Moved>> {
     match starting?.asking.as_ref()? {
         Asking::Kept(asks, _) => Some(asks.moves()),
@@ -561,16 +581,16 @@ pub(super) async fn moved(moves: &mut Option<watch::Receiver<Moved>>) -> Moved {
 }
 
 impl Asks {
-    /// Tells each link the node keeps in its own process that what
-    /// this machine says of itself moved, so each says its machine
-    /// again now rather than at its next keep: one frame a link, and
-    /// nothing dialled. The node says it as the file that marks
-    /// whether the person is here changes
-    /// ([`super::here_watch`]), which paces it and reads the file
-    /// once for them all: `here` is the word it holds now, or none,
-    /// and a link that said that word last measures nothing. So it
-    /// is no way to have a link say its machine for another reason:
-    /// what moved is that word alone.
+    /// Tells each link of the node that what this machine says of
+    /// itself moved, so each says its machine again now rather than
+    /// at its next keep: one frame a link, and a line to the end of
+    /// each link another machine dialled that reads one. The node
+    /// says it as the file that marks whether the person is here
+    /// changes ([`super::here_watch`]), which paces it and reads the
+    /// file once for them all: `here` is the word it holds now, or
+    /// none, and a link that said that word last measures nothing.
+    /// So it is no way to have a link say its machine for another
+    /// reason: what moved is that word alone.
     pub fn machine_moved(&self, here: Option<Here>) {
         self.moves_said().send_modify(|woke| woke.moved(here));
     }
@@ -809,13 +829,6 @@ impl Asks {
         Ok(said)
     }
 
-    /// Asks `machine` to put `steer` into its session's inbox, through the
-    /// link reaching it, answering as that end does, or why no answer came.
-    pub async fn steer(&self, machine: &str, steer: Steer) -> Reply {
-        self.send(machine, Asked::Steer(steer), Some(ANSWERED_WITHIN))
-            .await?
-    }
-
     /// Asks `machine` to update itself to its configuration's main,
     /// through the link reaching it, answering how that ended. An update
     /// takes minutes, so the answer is waited on for as long as the link
@@ -910,11 +923,11 @@ impl Asks {
     pub async fn starts_of(
         &self,
         machine: &str,
-        act: crate::wire::StartsAct,
+        of: impl Into<crate::starts_of::Of>,
     ) -> Result<Reply, Unsent> {
         // Said so no way takes a rest of it until this is answered.
         let _asked = self.at_rest().asked_of(machine);
-        let (_, answered) = self.put(machine, Asked::StartsOf(act), Some(ANSWERED_WITHIN))?;
+        let (_, answered) = self.put(machine, Asked::StartsOf(of.into()), Some(ANSWERED_WITHIN))?;
         let answered = waited(machine, Some(ANSWERED_WITHIN), answered).await?;
         answered.ok_or_else(|| Unsent {
             why: format!("the link to {machine} dropped before it answered"),
@@ -964,24 +977,6 @@ impl Asks {
             start: Box::new(start),
         };
         self.send(machine, asked, Some(WEIGHED_WITHIN)).await
-    }
-
-    /// Asks `machine`, through the link reaching it, how each of
-    /// `sessions` stands there, by its id
-    /// ([`Frame::Stands`](super::Frame::Stands)), waiting
-    /// [`ANSWERED_WITHIN`] for its answer: [`Response::Stands`], its
-    /// node's own reading, or why that can't be said. Asked once: it
-    /// is made of no second link where the first dropped it, since
-    /// its asker tells a silence as one and asks of a lane no second
-    /// time.
-    ///
-    /// # Errors
-    ///
-    /// When `machine` answered nothing, and whether it was asked
-    /// first.
-    pub async fn stands(&self, machine: &str, sessions: Vec<String>) -> Result<Reply, Unsent> {
-        let asked = Asked::Stands { sessions };
-        self.send(machine, asked, Some(ANSWERED_WITHIN)).await
     }
 
     /// Asks `machine` to take the signed build `take` names, through the
@@ -1205,7 +1200,7 @@ impl Asks {
 
 /// How an ask for a machine's copy of a quest's view says it went to
 /// no link, before that machine's name ([`Asks::hypha_of_copy`]).
-const NO_ONE_COPY: &str = "no link that alone says its machine keeps copies of the quests shared \
+const NO_ONE_COPY: &str = "no link that alone says its machine keeps copies of the hyphae shared \
                            with it reaches";
 
 /// What `machine` said to an ask for `quest`, with its `document`
@@ -1215,14 +1210,14 @@ const NO_ONE_COPY: &str = "no link that alone says its machine keeps copies of t
 fn hypha_said(machine: &str, (quest, document): (&str, Option<&str>), said: Reply) -> Reply {
     match said {
         Ok(Response::Hypha(answer)) => {
-            let named = answer.record.get("id").and_then(|id| id.as_str());
+            let named = crate::link::hyphae::tagged::id_answered(quest, &answer.record).is_some();
             // A cell's view is of no quest, so it is its own
             // answer only beside no record.
             let of_cells = match document.and_then(View::named) {
                 Some(view @ (View::Cell | View::Cells)) => Some(view.answers(&answer)),
                 Some(View::Open) | None => None,
             };
-            let asked = named == Some(quest) && document.is_some() == answer.document.is_some();
+            let asked = named && document.is_some() == answer.document.is_some();
             match of_cells {
                 Some(true) => Ok(Response::Hypha(answer)),
                 Some(false) => Err(format!(
@@ -1230,12 +1225,12 @@ fn hypha_said(machine: &str, (quest, document): (&str, Option<&str>), said: Repl
                 )),
                 None if asked => Ok(Response::Hypha(answer)),
                 None => Err(format!(
-                    "{machine} answered another quest or document than was asked"
+                    "{machine} answered another hypha or document than was asked"
                 )),
             }
         }
         Ok(_) => Err(format!(
-            "{machine} answered a quest's ask as no quest is answered"
+            "{machine} answered a hypha's ask as no hypha is answered"
         )),
         Err(why) => Err(why),
     }
@@ -1367,7 +1362,7 @@ impl Asks {
     /// nothing begun, and so places the start elsewhere or runs a
     /// carried session again where it left, reads none here, where
     /// until 9 December 2026 it could have run one session twice.
-    async fn send(
+    pub(super) async fn send(
         &self,
         machine: &str,
         asked: Asked,
@@ -1421,7 +1416,7 @@ impl Asks {
     /// link that is and where its answer comes, or why it went to none.
     /// Its asker waits for the answer no longer than `within`, where
     /// that says how long, counted from here.
-    fn put(
+    pub(super) fn put(
         &self,
         machine: &str,
         asked: Asked,
@@ -1607,9 +1602,9 @@ impl Asks {
             };
             said!(
                 "mycelium: {machine}'s link here says it was started with the word that \
-                 {machine} keeps copies of the quests shared with it, for as long as this \
+                 {machine} keeps copies of the hyphae shared with it, for as long as this \
                  link stands: a node that hangs from a machine other than {machine} asks \
-                 {machine} for a quest's open view where the one it hangs from gives no \
+                 {machine} for a hypha's open view where the one it hangs from gives no \
                  answer, and asks none where the link of a second machine, other than the \
                  one it hangs from, says the word{too}"
             );
@@ -1949,24 +1944,9 @@ pub(super) struct NoNode(pub(super) String);
 /// Hands the end the other end, the machine `from`, asks of the session
 /// held here as `held`, for `cell`, whose start it is by `from`'s book,
 /// to this machine's node at `node`, which ends it only where it booked
-/// that start as relayed from `from`; where `orphaned` says
-/// `cell` has ended, for the orchestrator it names, as that node judges.
-pub(super) async fn end_start(
-    node: PathBuf,
-    from: String,
-    held: String,
-    (cell, orphaned): (String, Option<crate::hold::end::Orphaned>),
-) -> Reply {
-    // An orphan's end is a request of its own, which a node too old to
-    // bar it refuses rather than taking as the starter's own end.
-    let ending = match orphaned {
-        Some(orphaned) => Request::EndOrphan {
-            held,
-            from,
-            orphaned,
-        },
-        None => Request::EndStart { held, from, cell },
-    };
+/// that start as relayed from `from`.
+pub(super) async fn end_start(node: PathBuf, from: String, held: String, cell: String) -> Reply {
+    let ending = Request::EndStart { held, from, cell };
     let asked = tokio::task::spawn_blocking(move || Client::connect(&node)?.ask(&ending)).await;
     match asked {
         Ok(Ok(reply)) => reply,
@@ -2014,21 +1994,6 @@ pub(super) async fn update(node: PathBuf, here: String) -> Reply {
              and its `updated` fact says how it ended: {error}"
         )),
         Err(error) => Err(format!("its update stopped: {error}")),
-    }
-}
-
-/// Asks this machine's node at `node` how the take of the build
-/// `here` runs went, for the other end of a link, and answers as it
-/// does.
-pub(super) async fn stood(node: PathBuf, here: String) -> Reply {
-    let asked = tokio::task::spawn_blocking(move || {
-        Client::connect(&node)?.ask(&Request::Stood { machine: here })
-    })
-    .await;
-    match asked {
-        Ok(Ok(reply)) => reply,
-        Ok(Err(error)) => Err(format!("its node couldn't be asked: {error}")),
-        Err(error) => Err(format!("the ask of its node stopped: {error}")),
     }
 }
 
@@ -2218,63 +2183,6 @@ pub(super) async fn starts_of(
         },
     };
     Ok(Response::StartsOf(Answered { machine, ended }))
-}
-
-/// Hands the other end's ask how each of `sessions` stands here to
-/// this machine's node at `node`, as any asker at its socket asks
-/// it, and answers what the node says. A node that couldn't be
-/// reached, or went before it answered, is said so: neither says
-/// how a session stands.
-pub(super) async fn stands(node: PathBuf, sessions: Vec<String>) -> Reply {
-    let asked = tokio::task::spawn_blocking(move || {
-        let mut client = Client::connect(&node)?;
-        client.ask(&Request::Stands(sessions))
-    })
-    .await;
-    match asked {
-        Ok(Ok(reply)) => reply,
-        Ok(Err(error)) => Err(format!(
-            "its node couldn't be asked, or went before it answered, so nothing is known of \
-             how the sessions stand: {error}"
-        )),
-        Err(error) => Err(format!(
-            "the ask of its node stopped, so nothing is known of how the sessions stand: \
-             {error}"
-        )),
-    }
-}
-
-/// Hands the ask of the machine `from`, whether the arrival of
-/// `session` held here as `held` began no session here, to this
-/// machine's node at `node`, which judges for itself who hands it and
-/// answers from its own holds and sessions. A node that couldn't be
-/// reached, or went before it answered, is said so: neither is a yes,
-/// and it may be asked again.
-pub(super) async fn unbegun(
-    node: PathBuf,
-    from: String,
-    session: String,
-    held: Option<String>,
-) -> Reply {
-    let asked = tokio::task::spawn_blocking(move || {
-        let mut client = Client::connect(&node)?;
-        client.ask(&Request::Unbegun(Unbegun {
-            session,
-            held,
-            from: Some(from),
-        }))
-    })
-    .await;
-    match asked {
-        Ok(Ok(reply)) => reply,
-        Ok(Err(error)) => Err(format!(
-            "its node couldn't be asked, or went before it answered, so nothing is known of \
-             the arrival: {error}"
-        )),
-        Err(error) => Err(format!(
-            "the ask of its node stopped, so nothing is known of the arrival: {error}"
-        )),
-    }
 }
 
 /// Hands a take the other end, `from`, asks of `here` to this machine's
@@ -3373,7 +3281,7 @@ mod tests {
     // read and the ask put in one step, of the link that says it.
     #[tokio::test]
     async fn a_copy_is_asked_of_the_link_that_says_the_word_and_of_no_link_that_took_its_name() {
-        const NONE: &str = "no link that alone says its machine keeps copies of the quests \
+        const NONE: &str = "no link that alone says its machine keeps copies of the hyphae \
                             shared with it reaches tern now";
         let asks = Asks::default();
         let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
@@ -3418,7 +3326,7 @@ mod tests {
             answered = &mut copied => panic!("tern was asked nothing: {answered:?}"),
         };
         let open = matches!(&ask.asked, Asked::Hypha { document, .. } if document.as_deref() == Some("open"));
-        assert!(open, "for the quest's open view");
+        assert!(open, "for the hypha's open view");
         let (mut later, _taking) = asks.reach_said("tern", there.clone(), true);
         drop((ask, said, going));
         let unsent = copied.await.expect_err("the link dropped it");

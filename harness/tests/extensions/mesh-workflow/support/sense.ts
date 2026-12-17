@@ -47,6 +47,8 @@ export interface Answers {
 	gone?: TrayAnswer;
 	/** A wait past the last of these finds the time passed. */
 	waits?: (TrayAnswer | Promise<TrayAnswer>)[];
+	/** A tray of the test's own, in place of one that answers in turn. */
+	tray?: Tray;
 }
 
 /** A tray that answers what a test gives it, keeping what it was asked. */
@@ -106,7 +108,9 @@ export function cell(
 	const stewarded = steward
 		? Object.create(peer, { stewardedBy: { value: steward } })
 		: peer;
-	const { tray, asked, signals } = trayOf(answers);
+	const { tray, asked, signals } = answers.tray
+		? { tray: answers.tray, asked: [], signals: [] }
+		: trayOf(answers);
 	const jobs = jobsOf();
 	const labels: string[] = [];
 	const carries: JobCarry[] = [];
@@ -184,6 +188,23 @@ export const record = (over: Partial<Sensed> = {}): Sensed => ({
 	unread: 0,
 	...over,
 });
+
+/**
+ * How the first want's unit stands at `seq`, as a node tells a sense
+ * it took: its checks as said, and nothing named as changed.
+ */
+export const stands = (seq: number, checks = "passing"): Sensed =>
+	record({
+		seq,
+		told: [
+			{
+				unit: UNIT,
+				at: "2026-12-04T23:39:00Z",
+				changed: [],
+				fields: { checks: [checks] },
+			},
+		],
+	});
 
 /** A record of the first want the node took and has told nothing yet. */
 export const taken = (seq: number): Sensed => record({ seq, told: [] });

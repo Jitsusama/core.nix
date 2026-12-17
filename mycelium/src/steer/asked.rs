@@ -154,6 +154,18 @@ impl Steer {
         }
         Ok(steer)
     }
+
+    /// Why `said` is no steer for `address` by what it says alone,
+    /// or nothing where it is one: what [`Self::new`] refuses, and
+    /// `typed` said of what isn't the person's bare words or other
+    /// than as `true`. Who asks is weighed nowhere here, so a steer
+    /// this passes may still be refused its asker ([`Self::seen`],
+    /// [`Self::crossed`]), and one it names no asker has told.
+    #[must_use]
+    pub fn not_one(address: &str, said: &Value) -> Option<String> {
+        let read = Self::new(address, said).and_then(|_| says_typed(said));
+        read.err()
+    }
 }
 
 /// Whether `said` says the person typed its words, or why it may

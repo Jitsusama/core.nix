@@ -110,7 +110,7 @@ describe("the words mesh_sense is found by", () => {
 		const always = started.tools.get("mesh_send")?.promptSnippet ?? "";
 
 		expect(always).toMatch(
-			/mesh_sense sets up a receptor that watches \(monitors\) a pull request \(PR\), Slack, a meeting on the calendar, a call or a main branch's head/u,
+			/mesh_sense sets up a receptor that watches \(monitors\) a pull request \(PR\), Slack, a meeting on the calendar, a call or a branch's head, main's or one by its name,/u,
 		);
 	});
 });
@@ -164,16 +164,17 @@ describe("the review skill, read by a session handed a change", () => {
 // The person, 13 December, of a session on a worker machine that was
 // refused a Slack thread and told him it wasn't watched: "We can't have
 // things fucking blocking cloud sessions from connecting to receptors."
+// And 17 December, of one refused his mail and sent to his steward to
+// hold the watch for it: "how many times do I need to say that cloud
+// machines need the same level of access?!"
 describe("a want the node refuses", () => {
 	const STEWARD = "5GV2AH";
-	/** What a refusal ends on where the session has a steward to ask. */
-	const ASKS = `Where the unit is spelt as its source spells it, another machine's node may sense what this one's refused. Ask the person's steward, ${STEWARD}, once, to hold this watch and pass each move on to you: mesh_send as a question to ${STEWARD} that carries the want's line as you said it. Until it says it holds the watch, read what the unit names yourself when its news is needed, and tell the person it isn't watched only where ${STEWARD} says no machine can sense it.`;
-	/** And where it has none, as the steward's own session has none. */
-	const ALONE =
-		"Nobody stands as the person's steward above this session to hold the watch in its place, so read what the unit names yourself when its news is needed, and tell whoever asked, in one line, that this machine's node doesn't sense it and that you read it yourself meanwhile.";
-	/** What a wait ends on: it runs with no peer to name the steward by. */
+	/** What a refusal ends on, with a steward above the session or none. */
+	const OPENED =
+		"A unit is opened to a realm's cells in the table of senses a machine's node starts with, a cloud machine's as the person's own, and no cell holds a watch in another's place. First check the unit is spelt as this tool's words spell it: its second part is the word the machine's table gives the source, never a realm's name. If it is, and a cell of this realm should be told of it, say so once to the network as a need (mesh_send to need, about `table of senses` and the unit's source), naming the unit and this machine, so whoever keeps that table opens it. Until it is open, read what the unit names yourself when its news is needed.";
+	/** What a wait ends on: where the way on is said. */
 	const READ_SAYS =
-		"A refused want may be watched all the same: action read says how.";
+		"A refused want is opened in a table of senses: action read says how.";
 	const THREAD = "slack/acme/channels/C0123ABCD/1796497200.000200";
 	const refusedFor = (why: string) =>
 		holding(record({ seq: 3, state: "refused", told: [], why }));
@@ -187,7 +188,7 @@ describe("a want the node refuses", () => {
 		[THREAD, "no such workspace"],
 		[UNIT, "no such host"],
 	])(
-		"ends the want on asking its steward, for %s refused for %s",
+		"ends the want on where a unit is opened, for %s refused for %s",
 		async (unit, why) => {
 			const { call } = stewarded({ read: refusedFor(why) }, 45);
 
@@ -195,20 +196,21 @@ describe("a want the node refuses", () => {
 
 			expect(said).toMatch(/^⊘ Not taken: /u);
 			expect(said).toContain(why);
-			expect(said.endsWith(ASKS), said).toBe(true);
-			// A question to `person` is kept as waiting on the person.
-			expect(said, "asked of the steward by its address").not.toMatch(
-				/question to person|Never tell/u,
+			expect(said.endsWith(OPENED), said).toBe(true);
+			// No session is the road for a refused unit: the steward is
+			// not named, by address or as `person`, and holds no watch.
+			expect(said, "sent to nobody to hold the watch").not.toMatch(
+				new RegExp(`steward|${STEWARD}|question to person|Never tell`, "u"),
 			);
 		},
 	);
 
-	it("ends it, with no steward to ask, on reading it itself", async () => {
+	it("ends it the same with no steward above the session", async () => {
 		const { call } = cell({ read: refusedFor("no Slack here") }, {}, 45);
 
 		const said = await call({ action: "want", said: THREAD });
 
-		expect(said.endsWith(ALONE), said).toBe(true);
+		expect(said.endsWith(OPENED), said).toBe(true);
 	});
 
 	it("ends a read on it where the refusal came after the want", async () => {
@@ -221,7 +223,7 @@ describe("a want the node refuses", () => {
 		const said = await call({ action: "read" });
 
 		expect(said).toContain("refused: no Slack here");
-		expect(said.endsWith(ASKS), said).toBe(true);
+		expect(said.endsWith(OPENED), said).toBe(true);
 	});
 
 	it("ends a wait's word, and a wait on wants that can't change, on where it is said", async () => {
@@ -253,7 +255,7 @@ describe("a want the node refuses", () => {
 			const said = await call({ action: "read" });
 
 			expect(said).toContain(UNIT);
-			expect(said).not.toMatch(/steward|yourself/u);
+			expect(said).not.toMatch(/table of senses|yourself/u);
 		},
 	);
 });

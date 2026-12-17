@@ -51,6 +51,7 @@ import {
 	makeScratches,
 	makeShares,
 	questScratch,
+	questTemp,
 } from "../sandbox/quest-folders.ts";
 import {
 	keptOnlyExec,
@@ -90,6 +91,7 @@ import {
 	machineHidden,
 } from "./fence-hidden.ts";
 import { repositoryHomes } from "./fence-home.ts";
+import { machineDoors } from "./fence-machine-doors.ts";
 import { layNest, NEST_JOURNAL_FD } from "./fence-nest.ts";
 import { agentsNixDoor, noNixDoorBecause } from "./fence-nix-door.ts";
 import {
@@ -446,7 +448,7 @@ export function fenceRunText(
 		});
 	}
 	// fence-child.ts hands the text to bash in a variable, never as its
-	// argument, since it can hold Delta's token (`delta-token.ts`).
+	// argument, since it can hold a change host's token (`host-token.ts`).
 	const sandbox = place.sandbox ?? sandboxFor(env);
 	if (sandbox.kind !== "fence") {
 		return {
@@ -493,6 +495,10 @@ export function fenceRunText(
 	// A run that took a door to Nix shows its nested programs that door.
 	const nest = layNest(grants, runtimeDir, {
 		home,
+		// A strict run takes no door of the machine's, and its nest hides each.
+		doors: (sandbox.doors ?? machineDoors)(grantPlace(home, runtimeDir)).map(
+			(door) => door.folder,
+		),
 		...place.nest,
 		...(nixAgents ? { nixDoor: nixAgents } : {}),
 	});
@@ -782,6 +788,8 @@ function macFenceText(
 	makeScratches();
 	const scratch = questScratch(place.env.TMPDIR);
 	const share = makeShares(scratch);
+	// And every quest's temporary folder, where those lie apart.
+	const temp = questTemp(scratch);
 	// A broker's tree is laid from its root, whichever folder in it the
 	// run starts in, so its .git stays read-only as the fence keeps it.
 	const fencePlace: FencePlace = {
@@ -792,6 +800,7 @@ function macFenceText(
 		...sessionWorktrees(tree ?? folder, undefined, treesRoot),
 		scratch,
 		share,
+		...(temp ? { temp } : {}),
 		...(npmrc ? { npmrc } : {}),
 		docker: dockerHoldsCredentials(home),
 		tempCaches: caches,
@@ -828,6 +837,7 @@ function macFenceText(
 			home: onDisk(real(home)),
 			scratch: asOnDisk(scratch),
 			share: asOnDisk(share),
+			...(temp ? { temp: asOnDisk(temp) } : {}),
 		},
 		place.disk,
 	);

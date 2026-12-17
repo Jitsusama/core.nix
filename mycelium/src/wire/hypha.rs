@@ -1,5 +1,10 @@
 //! A quest as the node that holds it answers an ask for it, and who
-//! asked for it over a link.
+//! asked for it over a link; where a node keeps the hyphae it shares;
+//! and the hyphae a node took up from the workers that began them,
+//! as it answers whoever asks for them.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
@@ -16,6 +21,29 @@ pub struct Hypha {
     /// the record alone was asked for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub document: Option<Document>,
+}
+
+/// One hypha as a machine beside the node answered it, said at the
+/// node's own socket to a session in a hold there: what that machine
+/// answered, and `from`, the machine, by the name the link that
+/// answered knows it by. It is written as a hypha the node holds is,
+/// with `from` beside the record, and never read back: where an
+/// answer came from is the word of the node that asked for it, and
+/// no line's.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct HyphaFrom {
+    #[serde(flatten)]
+    hypha: Hypha,
+    from: String,
+}
+
+impl super::Response {
+    /// What a node's own socket says of `hypha`, which the machine
+    /// `from` answered for it ([`HyphaFrom`]).
+    #[must_use]
+    pub fn hypha_from(hypha: Hypha, from: String) -> Self {
+        Self::HyphaFrom(Box::new(HyphaFrom { hypha, from }))
+    }
 }
 
 /// What a refusal of a piece ends with wherever it is said, at a node's
@@ -61,7 +89,7 @@ pub struct HyphaPiece {
     /// says, read and logged as [`super::Request::Hypha`]'s is.
     #[serde(
         default,
-        deserialize_with = "super::asked_by",
+        deserialize_with = "asked_by",
         skip_serializing_if = "Option::is_none"
     )]
     pub asked_by: Option<AskedBy>,
@@ -75,6 +103,16 @@ pub struct AskedBy {
     pub machine: String,
     /// Who asked that machine's node, in its words.
     pub by: String,
+}
+
+/// Reads who asked ([`AskedBy`]), or nobody where it is said as JSON
+/// of a shape this build doesn't read: it is for the log alone, so an
+/// ask is never refused for its shape.
+pub(super) fn asked_by<'de, D: serde::Deserializer<'de>>(
+    said: D,
+) -> Result<Option<AskedBy>, D::Error> {
+    let said = crate::heard::word(said)?;
+    Ok(serde_json::from_value(said).ok())
 }
 
 /// A document asked of the node that holds it, or a view asked for by
@@ -151,4 +189,55 @@ pub enum Kept {
     /// For a reason this reader doesn't know.
     #[serde(other)]
     Otherwise,
+}
+
+/// Where a node keeps the quests it shares.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Shares {
+    /// The quest store: a folder a quest.
+    pub quests: PathBuf,
+    /// The quests' scratch folders: one a quest, by its id.
+    pub scratch: PathBuf,
+    /// The account's home folder.
+    pub home: PathBuf,
+}
+
+/// The hyphae a node took up from the workers that began them
+/// ([`crate::wire::Request::TakenUp`]), by id. A hypha a worker's
+/// session made stands on the machine that took it up as its README
+/// says, whether any session works on it still or not, and nothing
+/// in the hypha says which: this is what a reader that lists hyphae
+/// tells one left behind by. The node judges none of them so. A
+/// hypha it names none of is one it made itself or was given by a
+/// person's act, and a later node may say more of each, which a
+/// reader passes over.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TakenUp {
+    /// When the answer was made, in whole seconds: what the times in
+    /// it are old by.
+    pub made: String,
+    /// Each hypha taken up whole, by its id; one whose taking up
+    /// failed part way is not among them.
+    pub quests: BTreeMap<String, Taken>,
+}
+
+/// One hypha a node took up from a worker that began it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Taken {
+    /// The worker that began it, by the name its link says.
+    pub began_on: String,
+    /// When the node took it up, in whole seconds.
+    pub taken_up: String,
+    /// When the node's ledger of it last moved, in whole seconds:
+    /// the last time it or a machine it is shared with wrote in the
+    /// hypha and the node heard. None where the node keeps no ledger
+    /// of it, as of a hypha it shares no longer.
+    pub last_write: Option<String>,
+    /// The address of each session the node knows that names the
+    /// hypha as the one it works on and lives or is parked, in
+    /// order; none where no such session does. Always written, and
+    /// read as none where a node says no word of it, as its last
+    /// write is.
+    #[serde(default)]
+    pub named_by: Vec<String>,
 }

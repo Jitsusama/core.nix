@@ -42,6 +42,46 @@ loads the install and the install is `main`.
     that list others and not this one keep the usual rule. On
     16 December five sessions on one such machine were told to
     reload onto their tree and each was refused (`rules.ts`).
+  - On a room whose launcher says it takes a harness tree on a
+    start (`takes-harness-tree` in the file it lays), a reload onto
+    a tree is answered by a start: the seat asks its node, as the
+    run that called ends, to start it again with
+    `--harness-tree` and the tree's harness folder named last, by
+    the checks and steps a start for a harness laid goes by
+    (`room.ts`, `tree-start.ts`). The launcher takes the pair out
+    and starts pi on the tree; nothing is kept between starts, so
+    one made for any other reason, a park and a wake included,
+    runs the harness laid again, and a session last told it runs a
+    tree is then told, quietly, that it no longer does.
+    - Before it is queued the tree must hold what the launcher
+      needs of a harness and load in a pi of its own; a seat kept
+      for good (no conversation kept across a start, a record its
+      start wouldn't find) is told so as it calls.
+    - It is the session's order, so it waits out nobody at its
+      window. It is tried once: where something keeps the seat (a
+      command out that a start can't carry, text typed and unsent,
+      a node that refuses), the session is told why as a turn,
+      since it ended its run to be started again. A run its person
+      stopped drops it.
+    - The pi the start makes says, as a turn, that it runs the
+      tree, or that its launcher did not take it and why, by the
+      two variables the launcher sets (`PI_ROOM_HARNESS_TREE`,
+      `PI_ROOM_HARNESS_TREE_REFUSED`) and, where it set neither,
+      by the folder it loaded from. A launcher that refuses a tree
+      starts the harness laid, so the conversation is kept.
+    - `installed`, called by a pi its launcher started on a tree,
+      starts it again with no tree named.
+    - The harness's guards inside pi are the tree's from that
+      start until the next: what a tree may be is the launcher's
+      to judge, outside pi, and this side adds only the two checks
+      above. A session whose commands run in pi's own fence is
+      refused before any of this, as above.
+    - Not held: a node from before a start could name a tree
+      refuses the command, and the session is told so with the
+      command that tries the tree in a pi of its own. Not proved
+      by a test: a real launcher taking the pair; the tests stand
+      in for the node and the quit, and no room's launcher says
+      the word yet.
   - The reload waits for the run to end, then runs. When it lands, a
     turn says what was asked, which code now runs, from where and at
     which commit, and the agent carries on. Away mode keeps going
@@ -134,8 +174,9 @@ loads the install and the install is `main`.
     on the code it runs, refused for nothing, with why kept in
     its journal. A runtime that ends takes its answer back, and
     the next one's follower leaves its own. A room's seat answers
-    the same ask by starting again, whatever it is told
-    (`room.ts`).
+    the same ask by its own follower's reading of that bar, since
+    a store folder has no installer's record for the carry to read
+    (`room-now.ts`, below).
   - It does not wait for the cache: pi sends tool and section
     changes without rewriting it, now that no hook forces the system
     prompt (agentic-harness.pi#641).
@@ -460,12 +501,53 @@ loads the install and the install is `main`.
     entry naming the time, and its session is told nothing, since
     the rest passes by itself. Not held: a run's end, an ordered
     carry's ask and an ask from outside to begin again.
+  - An ordered carry asks the seat to start again first
+    (`room-now.ts`), and the seat does only past the quarter hour
+    an install's session carries inside. Until 17 December 2026 it
+    started again whatever it was told: an idle session 2.6
+    minutes behind a lay spent 7 seconds of its move starting
+    again on the machine it was leaving. The time is the follower's
+    own record (`lib/internal/reload/lacked.ts`): the link's time
+    at the first look that found another harness laid, after a
+    look that found the seat on the one laid, which a later lay
+    leaves, as does a look that finds no link or less than a
+    harness laid. Inside the bar the seat stays, with nothing to say,
+    and the carry goes on the code it runs, naming both harnesses
+    in its done file. Past it the seat starts again by the checks
+    any start passes, and the start takes the order up. A follower
+    that never saw its seat on the harness laid has only the link's
+    time, the latest the seat's code can have been left: past the
+    bar by that it starts again, and inside it, or where the link
+    says no time, its lag is unread and it starts again as before.
+    A start already on its way is waited for all the same. A seat
+    at rest between the quarter hour and its hour is past the bar,
+    and starts again for its carry. Known wrongs: a follower made
+    anew in the same pi, by a reload in place or a new
+    conversation, forgets what the last one saw, so its seat
+    starts again first though inside the bar; and a pi stopped
+    through two lays reads the later one's time at its next look,
+    so it may go as inside the bar though past it.
   - A `reload-restarting` entry names the harness it went for. A
     seat that finds itself started for the harness still laid, and
     not running it, stays as it is rather than start again each look.
     A seat whose quit didn't hold says so in a second entry, takes
     its parked exit, its bus ask and its node's naming back, and
     follows again ten minutes later.
+  - The pi that comes up answers that entry with one of its own,
+    `reload-came-up`, naming the harness asked for and the one it
+    runs (`came-up.ts`, `lib/internal/reload/came-up.ts`): the pi
+    that went can't say whether another came. It writes none where
+    it began before the ask, as the pi that asked did, or where the
+    entry is answered or says the session stayed.
+    `scripts/restarts-came-up.ts` counts a machine's logs by the
+    two, for each harness laid: starts begun, came up, and what
+    became of the rest, with the starts asked onto a tree counted
+    apart from any harness. Known wrongs: a harness from before the
+    mark writes none, so starts onto it are said as not read; and
+    a session that asks and then takes a turn in the same pi, as
+    one did on 17 December 2026 in the instant a compaction
+    resumed it, is counted as having gone on, and nothing here
+    mends it.
   - It says the start on the bus (`session:restart-ask:v1`, already
     `restarting`) so the mesh keeps its talks for the start to carry
     on with, as for a restart in place, and says it as a park too
@@ -630,6 +712,37 @@ that starts with such links came up through a reload, so it asks for
 the same restart once idle, whether or not the install moved: that is
 how the first swap after this change reaches pis whose follower
 predates it.
+
+A reload keeps the process, and with it much of what the code before
+held. On 2026-12-17, in one folder on one harness over the same
+minutes, a pi begun that day held about 400 MB and rested at 1.33% of
+a core, while two whose processes had taken a week of lays held 782
+and 987 MB and rested at 4.80 and 4.67%: each heap collection costs by
+what the process holds. So at a lay, a plain pi whose process holds
+more than 600 MB resident and has reloaded in place since it began
+asks for the same restart where it would have reloaded once more
+(`lib/internal/reload/grown.ts`, `start-over.ts`): the same
+conversation, session id and window, in a new process. All that holds
+the restart above holds this one. Refused, with no log to start on,
+or with a turn put off for its reload, it reloads as before and says
+why once in a `reload-waiting` entry; nothing is shown. The measure is
+the process's own and no clock's: a restart in place keeps the pid and
+the time the process began, so its age says nothing of its image. One
+that never reloaded in place is left, however large, and what a
+process holds at the first lay it takes is kept with it: it starts
+again only once it holds 128 MB more, so a pi that is large from its
+start doesn't start again at every second lay with nothing given
+back. A process this first reaches by a reload has no such first lay,
+and the bound alone decides it. A reload somebody asked for while the
+follower read what came in is left to run.
+The lay that brings this to a pi reloads it in place, since the code
+before hands that one on. Not a hosted conversation, which its host
+reloads in the host's own process and nothing starts again alone; and
+a room's seat is started again by its node at every lay already.
+Known wrong: the bound comes from that one read; a pi whose person
+is at its window within ten minutes of every lay, or whose desktop
+can't say which window is focused, reloads in place each time and
+keeps what it holds.
 
 Each process holds the pi install it started on from a switch's
 collection (`lib/internal/install/held.ts`), so its subagents and

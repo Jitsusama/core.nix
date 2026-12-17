@@ -1,9 +1,18 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createIssueGuardian } from "../../../extensions/issue-guardian/review.ts";
+import {
+	type GuardReport,
+	setGuardReportSink,
+} from "../../../lib/guardian/report.ts";
 import { fakePi } from "../../support/fake-pi.ts";
+import {
+	answerStanding,
+	hearNoScreen,
+	standingWant,
+} from "../../support/heard-wants.ts";
 
 // Derive the context type from the factory, so it stays whatever the
 // guardian's review step is handed.
@@ -36,6 +45,8 @@ async function review(title: string, body: string, ctx: Ctx) {
 		ctx,
 	);
 }
+
+afterEach(() => setGuardReportSink(undefined));
 
 describe("issue guardian parse", () => {
 	it("reads a body the command names by path, so the gates see it", () => {
@@ -75,7 +86,10 @@ describe("issue guardian review gate", () => {
 		expect(result).toMatchObject({ block: true });
 	});
 
-	it("allows a well-formed issue headlessly without stalling", async () => {
+	it("allows a well-formed issue headlessly without stalling, and reports nothing where nobody reads it", async () => {
+		const seen: GuardReport[] = [];
+		setGuardReportSink((r) => seen.push(r));
+
 		const result = await review(
 			"Add Rate Limiting to Prevent API Abuse",
 			VALID_BODY,
@@ -83,5 +97,31 @@ describe("issue guardian review gate", () => {
 		);
 
 		expect(result).toBeUndefined();
+		expect(seen).toEqual([]);
+	});
+
+	it("puts the issue to the person as an approval in a session bound with no screen of pi's, and goes ahead on their yes", async () => {
+		const { heard, ctx } = hearNoScreen({
+			sessionManager: { getEntries: () => [] },
+		});
+		const seen: GuardReport[] = [];
+		setGuardReportSink((r) => seen.push(r));
+
+		const reviewed = review(
+			"Add Rate Limiting to Prevent API Abuse",
+			VALID_BODY,
+			ctx,
+		);
+		await vi.waitFor(() => standingWant(heard));
+
+		expect(standingWant(heard)).toMatchObject({
+			kind: "approval",
+			said: expect.stringContaining("Add Rate Limiting to Prevent API Abuse"),
+			asked: expect.stringContaining("The thing is broken."),
+		});
+		answerStanding(heard, { value: "approve" });
+
+		await expect(reviewed).resolves.toBeUndefined();
+		expect(seen.map((report) => report.kind)).toEqual(["asked", "approved"]);
 	});
 });

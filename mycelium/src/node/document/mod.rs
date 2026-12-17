@@ -58,15 +58,16 @@ use rustix::io::Errno;
 use serde_json::Value;
 use tokio::sync::Semaphore;
 
-use super::hyphae::{self, Hyphae};
+use super::hyphae::{Holding, Hyphae};
+use crate::forage;
+use crate::link::hyphae::tagged;
 use crate::wire::{AskedBy, Document, Hypha, Kept, Open, Piece, View};
-use crate::{daemon, forage};
 
 mod asks;
 mod attached;
 pub(super) mod cells;
 mod chemosense;
-mod chosen;
+pub(super) mod chosen;
 mod folders;
 mod front;
 mod judged;
@@ -85,7 +86,7 @@ use front::lines_taken;
 use front::marked_home;
 pub(crate) use front::{OnDisk, kept_home, readme_says_home, text_says_home};
 pub(in crate::node) use leaves::Road;
-pub(crate) use leaves::says_anothers;
+pub(crate) use leaves::says_it_is_of;
 pub(crate) use marked::{Mark, mark_here};
 use pieces::{At, MOST_WHOLE, Unsent};
 pub(in crate::node) use shapes::shape_of;
@@ -116,7 +117,7 @@ const TURN_WAIT: Duration = Duration::from_secs(10);
 const BUSY: &str = "this node is reading as many documents as it reads at once; ask again";
 
 /// What an ask is told whose read didn't end within [`TURN_WAIT`].
-const SLOW: &str = "the quest store is slow to answer; ask again";
+const SLOW: &str = "the store of hyphae is slow to answer; ask again";
 
 /// How long the log leaves a line unsaid once it has said it, so an
 /// asker repeating one ask fills no log.
@@ -266,7 +267,7 @@ impl Documents {
         let reading = tokio::task::spawn_blocking(read);
         let Ok(read) = tokio::time::timeout(self.patience, reading).await else {
             self.told(format!(
-                "mycelium: {asker} asked for {what} the quest store was slow to give, and \
+                "mycelium: {asker} asked for {what} the store of hyphae was slow to give, and \
                  was told to ask again"
             ));
             return Err(SLOW.to_owned());
@@ -330,6 +331,10 @@ impl Documents {
         at: Option<&At>,
     ) -> Result<Hypha, String> {
         let answered = self.read(quest, name, at);
+        // The log names a quest answered by the id its record says,
+        // whichever word it was asked for by.
+        let held = answered.as_ref().ok().and_then(Sent::id);
+        let (word, quest) = (quest, held.as_deref().unwrap_or(quest));
         let most = if at.is_some() { MOST_WHOLE } else { MOST_SENT };
         let (what, alone, name) = (asked_for(name), name.is_none(), name.unwrap_or_default());
         // What an asker names is said only once the node is known to
@@ -337,17 +342,20 @@ impl Documents {
         // hypha names it. A shape is the node's own word for what
         // it found, never what it found.
         let which = match &answered {
-            Err(Missing::Quest) => "a quest this node doesn't hold",
+            Err(Missing::Quest) => "a hypha this node doesn't hold",
             // The store may fold case, so the id is as the asker spelt
             // it and no word of the store's.
-            Err(Missing::Index) if alone => "the record of a quest its index doesn't hold",
-            Err(Missing::Index) => "a document of a quest its index doesn't hold",
+            Err(Missing::Index) if alone => "the record of a hypha its index doesn't hold",
+            Err(Missing::Index) => "a document of a hypha its index doesn't hold",
+            Err(Missing::Many(found, _)) => {
+                &format!("a hypha by a tag that {found} of the ids held here end in")
+            }
             Err(Missing::Document) => &format!("a document {quest} doesn't name"),
             Err(Missing::Text | Missing::Attached) => {
                 &format!("{quest}'s {name}, which isn't text")
             }
             Err(Missing::Store(error)) => {
-                &format!("{what} while the quest store can't be read: {error}")
+                &format!("{what} while the store of hyphae can't be read: {error}")
             }
             Ok(Sent::Record(_)) => &format!("{quest}'s record, which was sent"),
             Ok(Sent::Open(_, open)) if open.home => {
@@ -377,7 +385,8 @@ impl Documents {
         answered
             .map(Sent::answer)
             .map_err(|missing| match &missing {
-                Missing::Piece(why) => format!("{}: {}", why.of(quest, name), missing.said()),
+                Missing::Piece(why) => format!("{}: {}", why.of(word, name), missing.said()),
+                Missing::Many(_, named) => named.clone(),
                 _ => missing.said().to_owned(),
             })
     }
@@ -430,21 +439,26 @@ impl Documents {
     /// The quest `quest`'s record, with its document `name` where one
     /// is named, or what is missing. The store is looked at first, as
     /// a get of the kind looks at it. With `at`, the piece of the
-    /// document that begins there.
+    /// document that begins there. A quest named by its tag is read
+    /// as the one the index holds whose id ends in it
+    /// ([`Hyphae::named`]), from the folder of that id.
     fn read(&self, quest: &str, name: Option<&str>, at: Option<&At>) -> Result<Sent, Missing> {
         let store = self.store.as_deref().ok_or(Missing::Quest)?;
         if !forage::is_quest_id(quest) {
             return Err(Missing::Quest);
         }
         self.hyphae.ready(Instant::now());
-        let record = self
-            .hyphae
-            .records()
-            .remove(&daemon::key(hyphae::KIND, quest))
-            .map(|record| record.value());
+        let record = match self.hyphae.named(quest) {
+            Holding::Held(record) => Some(record.value()),
+            Holding::Many(found, named) => return Err(Missing::Many(found, named)),
+            Holding::Unheld | Holding::LeftOut => None,
+        };
+        let held = record.as_ref();
+        let held = held.and_then(|record| tagged::id_answered(quest, record));
+        let quest = held.unwrap_or(quest).to_owned();
         match (name, at) {
-            (Some(name), Some(at)) => pieces::sent(store, record, quest, name, at),
-            _ => sent(store, record, quest, name),
+            (Some(name), Some(at)) => pieces::sent(store, record, &quest, name, at),
+            _ => sent(store, record, &quest, name),
         }
     }
 }
@@ -453,11 +467,11 @@ impl Documents {
 /// record, in the log's words.
 fn asked_for(name: Option<&str>) -> &'static str {
     match name.map(View::named) {
-        Some(Some(View::Open)) => "a quest's open view",
+        Some(Some(View::Open)) => "a hypha's open view",
         Some(Some(View::Cell)) => "the view of a cell",
         Some(Some(View::Cells)) => "the view of a machine's cells",
         Some(None) => "a document",
-        None => "a quest's record",
+        None => "a hypha's record",
     }
 }
 
@@ -485,6 +499,18 @@ enum Sent {
 }
 
 impl Sent {
+    /// The id its quest's record says, where it is beside one.
+    fn id(&self) -> Option<String> {
+        let (Self::Record(record)
+        | Self::Open(record, _)
+        | Self::Whole(record, _)
+        | Self::Home(record)
+        | Self::Piece(record, _)
+        | Self::Long(record)
+        | Self::Token(record, _)) = self;
+        record.get("id")?.as_str().map(str::to_owned)
+    }
+
     /// It as the wire says it.
     fn answer(self) -> Hypha {
         let (record, document) = match self {
@@ -655,6 +681,10 @@ enum Missing {
     /// The quest's hypha: the store holds the quest and the index
     /// doesn't, yet or at all.
     Index,
+    /// The one quest meant: it was asked for by a tag more than one
+    /// quest's id ends in: how many, and what its asker is told,
+    /// which names them.
+    Many(usize, String),
     /// The document: the quest's hypha names none by that name, or it
     /// went since the hypha was read.
     Document,
@@ -674,15 +704,17 @@ impl Missing {
     /// What the asker is told.
     const fn said(&self) -> &'static str {
         match self {
-            Self::Quest => "this node holds no such quest",
-            Self::Index => "this node's store holds that quest and its index doesn't; ask again",
-            Self::Document => "the quest's hypha names no such document",
+            Self::Quest => "this node holds no such hypha",
+            Self::Index => "this node's store holds that hypha and its index doesn't; ask again",
+            // Said in the words that name them ([`Hyphae::named`]).
+            Self::Many(..) => "more than one hypha's id ends in that tag",
+            Self::Document => "the hypha's record names no such document",
             Self::Text => "the document isn't text",
             Self::Attached => {
                 "the attachment isn't text, and no ask sends one that isn't: tell your \
                  orchestrator, as a finding"
             }
-            Self::Store(_) => "the quest store can't be read now; ask again",
+            Self::Store(_) => "the store of hyphae can't be read now; ask again",
             // Said after why, which names the document ([`Unsent::of`]).
             Self::Piece(_) => crate::wire::FROM_ITS_START,
         }

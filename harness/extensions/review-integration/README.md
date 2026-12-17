@@ -5,6 +5,13 @@ owns the provider registry, registers the providers this package
 ships, and exposes reviewing as tools rather than as shell
 commands.
 
+Many entries because each file here is one rule or reader the tools
+share and changes for its own reason (who may post, the merge gate,
+the queue, a round's reading, what a run recorded); the parts that
+grew files of their own have folders: `tools/` for each tool's
+steps, `personas/` for the council's lenses and `bidden/` for what
+the person said of a post.
+
 ## The Tools
 
 | Tool | For |
@@ -129,6 +136,217 @@ the change, it can't be told from the person's own and nothing
 is posted; the refusal carries the host's own reason, so a
 passing fault isn't read as the rule.
 
+Before the list, on a change that is not the person's own, their
+machine's node is asked what they said of this very post
+(`bidden/bidden-for.ts`, `lib/mesh/biddings.ts`,
+`lib/core/review/posting/bidden.ts`). A
+node keeps two says of theirs, each only of a press at a surface it
+proves, so no session and no peer can make one: a bidding on one
+change, and an arrangement with one author for one repository,
+narrowed to paths or not. The node of the machine they pressed at
+tells each bidding to the machines it made, so a session on a
+machine made for agents reads at its own node what they pressed at
+their desk (Joel, 10 December: "cloud machines and non cloud
+machines need to be treated the same").
+
+- A bidding that says `show` holds a review, a remark on a line, a
+  reply and a reaction (Joel, 14 December: "if i say it should give
+  me an overview before posting, it should wait on me"). One that
+  says `decline` holds them too, and tells the session to write for
+  the person alone.
+- A bidding that says `post` lets go one thing, once: a
+  `review_draft` publish of the draft their press was made on,
+  item for item, with its verdict and summary, none added and none
+  taken away (`lib/core/review/posting/shown.ts`). The press says
+  which: the row's choices carry one mark of what the row shows,
+  `showing`, their node keeps it with the bidding, and the draft
+  of that mark goes and no other. A bidding that names none, from
+  a launcher or a node before the mark, is read by its time, as
+  the newest draft shown before they pressed. A
+  publish it lets go keeps what was left of the draft once it
+  ended, and the press then lets that remainder go and nothing
+  else, so the rest of a review that landed in part still goes and
+  a press whose review has landed whole lets nothing more go,
+  however long the bidding stands. A draft that changed since, or
+  was cut down, is held and shown again; a reply, a remark or a
+  reaction outside a draft never goes by it. A press made before
+  anything was shown lets nothing go by itself: a start they asked
+  at a surface already puts them behind that session.
+- With no bidding that decides, an arrangement that stands for the
+  change's host, author and repository, the names read in any case,
+  lets them go where it says `post` and holds them where it says
+  `show`, where every path the change touches lies in or under one
+  of the arrangement's paths. A change one of whose files shows no
+  path is covered by no narrowed arrangement. The host is the one
+  the change's page names, and the repository its key after its
+  provider's prefix. Where the node keeps none for the repository,
+  one its machine's own list declared for every repository of the
+  host (`repository` `*`, `by` `declared`, no paths) is read the
+  same way; one kept for the repository, standing or ended,
+  decides alone, so a press of theirs still ends one repository. A
+  node from before that list serves none, and a `*` one a press
+  made is never read. Where the change's host numbers its accounts
+  (GitHub's pull request says its author's), the `*` one is read
+  only where its `author` is that number, written `id:` and the
+  number, which no login can spell: a login there grants nothing,
+  since another account can take one given up, and a change of
+  GitHub's that says no number reads no `*` one at all. A host that
+  numbers no accounts, as one that names an author by address, is
+  read by the author's name.
+- What holds a post gives way to a newer say of theirs on that
+  post: a line of their own in the session's log dated later that
+  asks for the post, or the words of a start they asked themselves,
+  counted later (`postAskedFor` in
+  `lib/core/review/posting/asked-acts.ts`). It is read narrower
+  than a comment's line: only "post" said of it or of the review,
+  with nothing it waits on ("post it after I read it" lifts
+  nothing), and a newer line that says not to stands over it. One
+  that names the change lifts any hold. One that names none ("post
+  it") lifts a hold that waits on a showing, and only where this
+  change's review is the one the session showed them last and the
+  line came after that showing; it lifts no decline. The line that
+  asks for the review lifts nothing, nor does one that asks for a
+  comment, names the change or speaks of anything else, and a
+  start a cell asked, saying they were behind it, is the cell's
+  word. A bidding they spoke past holds no more, and what they
+  arranged is read after it.
+- Their own change is never asked about. A session whose commands
+  run in the strict sandbox reads neither say: it reads strangers'
+  text, so what it would post is not theirs to have bid on, and a
+  node lists neither to it.
+- A say that lets a post go, a press to post or an arrangement that
+  posts, is read only from a listener that stands apart from the
+  session's own account (`lib/mesh/stands-apart.ts`): a worker
+  machine's socket, in a folder of the node's own account. At home
+  the node serves in the person's own runtime folder, where any
+  command of a session could listen in its place and say they let a
+  post go; what is listed there may hold a post back and never lets
+  one go, and no row is laid there, since a press could post
+  nothing. A post there goes by the list and by the person behind
+  the session, as before.
+
+A node that lists no biddings, by not answering in time, by knowing
+no such kind or by a record for the change that doesn't read whole,
+may hide a decline: nothing they arranged lets a post go then, and
+the rule is the one below. So is it with no node, and with no
+record. A session whose commands are fenced asks the worker socket
+alone, whose folder its commands can't write; one that runs
+unfenced asks the machine's node's own socket after it. A post
+their say lets go is written down as going on it (`bidding` or
+`arrangement`, with its surface and its time), and an approval it
+lets go is told as a landing, as one the person behind a session
+lets go is, since no line of theirs was typed for it.
+
+A review held for want of their say is shown to them, and they
+answer it with a press (Joel, 14 December, of a request he did not
+expect: "i will want for us to internally review it but then i
+should be prompted before posting"). A publish refused because they
+bid or arranged to be shown first, or because the list doesn't
+cover the change and nobody is behind the session, writes the
+draft out as a document and asks the mesh to lay its row
+(`tools/draft-shown.ts`, `lib/internal/session/held-review.ts`).
+The document says first what posting sends, each thread it
+resolves or reopens and each reaction with it, since the press
+lets all of that go. It is written in the harness's own state
+folder, which a fenced session's commands can't write, and is
+taken away thirty days on.
+The row's words and its two choices, Post It and Don't Post It, are
+the harness's own, and each choice carries what a press on it bids
+of the change and the mark of the review the row shows; the
+person's surface asks that of their node and
+then tells the session, which publishes again and is let go by the
+gate's own read of the node. Nothing the session is told opens the
+gate. One row stands for a change, the same review is shown once
+while its row is fresh (a day), or once more for a press that
+could not be read as made on it, and none is laid for a change they
+declined, for a plan, in the strict sandbox, in a session started
+with no person, or where no node that stands apart lists their
+biddings, since no press could come back. Where no row is laid the
+refusal says what it said before. A row that comes back says why in
+its own words:
+their press to post could not be matched to the review, the review
+changed since it was shown, or its row left their list unanswered.
+The same review is laid no row again while its first still stands
+on their list, or where the list can't be read: the mesh, which
+keeps the list, says so, and the review waits on its row as before.
+
+The person's surface asks their node to keep a press before it
+tells the session, and tells no session of a press the node did not
+keep. A session told they pressed to post, whose own node holds no
+such press when it publishes, is held as before, says so once, and
+keeps a `review-press-unkept` entry in its log naming the change
+(`bidden/press-unkept.ts`), once for each telling: an answer of
+theirs the session did not get. A row they pressed on is never said
+to have gone unanswered. Tried again a day on, the same review comes
+back after such a press to post as one whose press could not be
+matched; after a press not to post that the session was told of, no
+row is laid for the change's review again, changed or not, and the
+session is told to leave it a draft.
+
+Known wrong, 17 December. A worker machine's node serves a session
+neither kind until it runs the node's change of 16 December, so a
+session there reads nothing said and lays no row. At home, and on
+any machine whose node runs as the person's own account, no press
+and no arrangement posts and no row is laid, until the node there
+runs as an account of its own as a worker machine's does. No
+surface asks a node to keep an arrangement; the list root declares
+is the one maker of a standing say with no press. A press kept at
+the person's own node that a worker machine's node hears late finds
+the session's publish held: nothing publishes again by itself, so
+the review waits until the session next tries. A row leaves the
+list as its session ends, as any look does, and a press after that
+reaches no session. A press that
+names no showing, which a press is where their launcher or their
+node is from before the mark, is read
+as made after a showing by two machines' clocks, the node's that
+kept the press and the session's that dated the showing; where
+they disagree by more than the time they took to press, the
+review is shown again, once; where the session's clock runs
+behind, a draft changed and shown again just after such a press
+can read as shown before it. A row laid by a harness that says
+the mark, pressed at a launcher from before it, keeps no bidding:
+that launcher can't read the bid and refuses the pick. A press
+that names a showing lets go the draft of that mark in whichever
+session's log holds a showing of it, made before the press or
+after, and what one session's publish left is kept in that
+session's log alone. So a press posts by one session of a
+machine: the gate reads the machine's record of posts
+(`lib/core/review/posting/posted.ts`), and where another session
+there posted a review of the change by that press, this one's is
+held. Two sessions on two machines that each showed the same
+review of one change can still each post it on the one press,
+since no record is shared between them. A line
+is read as
+typed after a hold by the same two clocks. The later line, the
+showing and what a press's publish left are read from the
+session's own log, which the session's shell can write, as whether
+they are behind it is; and on a machine made for agents no command
+is fenced, so the document can be rewritten there. A line typed
+before the session's log was rolled is not read. On a machine made
+for agents the node's file of biddings lies where sessions hold
+root, so there a bidding is that machine's own word. A session
+whose commands run unfenced asks the node's own socket, which lies
+in the account's folder: a command of that session can listen there
+in the node's place, so no say that lets a post go is read from
+it, and a line forged in its log is the one such road. A fenced session
+asks the worker socket alone, which its commands can't replace. A
+node that is there and answers late is read as one that lists nothing, so a
+decline it holds is not heard and the list and the person behind
+the session decide as before. And a change whose label holds a
+word of six capitals is laid no row, since no look may say one.
+
+The clocks and bounds these reads hold to:
+
+| What                                      | Held to     | Where                  |
+| ----------------------------------------- | ----------- | ---------------------- |
+| A node's list of what they bid            | 2 s         | `BIDDINGS_PATIENCE_MS` |
+| A node's list of what they arranged       | 2 s         | `BIDDINGS_PATIENCE_MS` |
+| The mesh laying a held review's row       | 20 s        | `SHOWN_WAIT_MS`        |
+| A showing standing for its row            | 1 day       | `SHOWN_STANDS_MS`      |
+| A shown review's document kept            | 30 days     | `SHOWN_KEPT_MS`        |
+| A change's spelling on a choice's bid     | 300 letters | `CHANGE_MOST`          |
+| An author's name in a row's sentence      | 24 letters  | `AUTHOR_MOST`          |
+
 Where the list refuses, one thing is asked before anything else:
 whether the person is behind the session
 (`lib/internal/session/person-behind.ts`). They are where its log
@@ -155,8 +373,8 @@ they spoke in the log it left. A start its node says has no person
 is nobody's ask. Where a node can be asked of the start, a log
 from before starts were kept has its first line left out, and a
 roll from before says nothing. A session nobody is behind is held
-to the list; its refusal tells it to say what it would post to its
-orchestrator or to the session that started it, and never to have
+to the list; its refusal tells it to say what it would post to the cell
+that asked for its work or to the session that started it, and never to have
 the person type; where they read the session themselves it posts
 once they have said anything there. Each review and
 remark that lands is written to `<state>/review/posted.jsonl`
@@ -359,6 +577,20 @@ their own line that says not to is held for no yes. Nothing is
 held in a session with no window: no yes can be typed there, so
 none is promised.
 
+A session that no longer wants an act it holds takes it back
+itself. On 16 December six sessions held rows asking for a yes
+to acts they no longer wanted, one an edit since done by
+another road, and none had a call that lowered its row. So
+each refusal that holds an act quotes the name it is held
+under, and the away tool's `withdraw` given that name takes it
+back (`takeBackWanted` in `lib/guardian/wanted.ts`): the row
+leaves their list and the session's file, so no start raises
+it again, and nothing else happens. The act is not done,
+nothing is closed, no yes of theirs is given or undone, an act
+they left on its row stays left, and only the calling
+session's own acts are in reach. Tried again, the act is held
+and asked anew.
+
 The words of a start the person asked, where the session's node
 says so, are read as a line typed in its window is, dated when
 they asked, for an act that lands and posts nothing. A merge and
@@ -460,7 +692,11 @@ their return and refused until then, a remark, a review and an act
 alike. Otherwise, where the session has no screen to ask on, as
 inside a subagent, a remark or a review is refused, never sent,
 since it goes out in the person's name (`confirmBatch`), and an act
-of `review_offer` goes ahead (`confirmWrite`).
+of `review_offer` goes ahead (`confirmWrite`). A session its host
+bound with no screen of pi's has a person, reading it from a window
+that is not pi's: there the refusal says the session could not ask
+and sends the agent to its own reply, and the act that goes ahead
+is reported to the transcript as its panel would have shown it.
 
 Each gate belongs to a guard: `review-offer` for proposing,
 editing and merging a change, `review-say` for replies, comments
@@ -654,7 +890,7 @@ id it had, on the `jobs:take-up:v1` bus (`lib/jobs/take-up.ts`).
   reviewers named, still holds a move, as "a review watch".
 
 A checks watch goes to another machine too, with less. A log
-arrives there through a quest's handover, which a fenced command
+arrives there through a hypha's handover, which a fenced command
 may write, and the watch is run again with no call of the model's,
 so what is taken up is closed:
 
@@ -827,11 +1063,28 @@ who names a command the merge runs, so it is read narrowly
   runs outside it, and a fenced command can write the refs and
   objects the file is read from; a reload onto a tree is refused
   there for the same reason. Such a merge says why no gate ran.
-- As the checkout last fetched that branch: the branch is not
-  fetched, only the file itself where a clone keeps no file it
-  hasn't checked out. Each sentence that says what was read names
-  the commit, so a checkout behind the commit that names the gate
-  shows as one.
+- Believed only as origin has it now. A fenced command, one of
+  another session that shares the clone too, can write the clone's
+  refs and objects: a commit that holds the file, and the clone's
+  copy of origin's branch at it. So that copy says only whether a
+  file is there to ask about. Where it shows one, origin is asked
+  which branch is its own and where it stands, and the file is read
+  at that commit, the branch fetched first where the clone lacks
+  it; where origin's branch holds none there, none is run, and the
+  merge says so. Where origin can't be asked or fetched, nothing
+  merges: a gate skipped whenever it can't be read guards nothing.
+  The fetch has two minutes, since one stopped part way keeps
+  nothing.
+- With each object held to its name. Git hashes no object again
+  as it reads one, so a pack, a loose file or a replacement written
+  into the clone could answer the commit origin named with other
+  bytes. Each object on the way from the commit to the file is read
+  once and hashed by the merge itself, replacements not followed,
+  and one whose bytes aren't its name's refuses the merge.
+- With nothing asked of origin where the clone's copy shows no
+  file: the branch is not fetched, and the sentence that says none
+  ran names the commit last fetched, so a checkout behind the
+  commit that names the gate shows as one.
 
 A file there that names no gate that can be read refuses the merge,
 naming the file, the commit and the branch to mend it on. It came of
@@ -845,8 +1098,9 @@ the commit it merged at or the word that a queue took it: "No merge
 gate is named for `github:Jitsusama/core.nix` in this machine's
 config, and none was read from the repository (...), so none ran.",
 the brackets holding why: the branch as last fetched holds no such
-file, the folder is another repo's checkout or none, or the session
-is fenced. Its details carry `mergeGate: "none"`. Where the host
+file, origin's branch holds none though the clone's copy shows one,
+the folder is another repo's checkout or none, or the session is
+fenced. Its details carry `mergeGate: "none"`. Where the host
 then refuses the merge for a status it wants on the head (GitHub's
 "Required status check ... is expected"), the refusal says which
 status, on which head, and why no gate ran that might have earned
@@ -885,7 +1139,9 @@ the merge with the gate not run again where a yes stands
   twelve characters of a commit, for a change bound for `main`.
 - That commit is where the base stands on origin now, or an ancestor
   of it with no path moved since that the change moves too. The
-  checkout is asked this of its own objects, nothing fetched.
+  checkout is asked this of its own objects, and fetches the base
+  from origin first (`git fetch origin` of that one branch, whole)
+  where it doesn't hold where the base stands now.
 
 The answer then says the gate was not run again here, with the
 status's own words and the minute it was written, and its details
@@ -893,7 +1149,8 @@ carry `mergeGate: "standing"`. The host still judges the merge, and
 the base is read once more after the merge is approved, as for any
 gate. Anything else runs the gate as before: no such status, a
 failure or a pending one, a yes past its minutes, a base that moved
-a path of the change's, a checkout that lacks one of the commits, a
+a path of the change's, a base that couldn't be fetched, a checkout
+that still lacks one of the commits, a
 host that can't be read or reads no statuses, or a file that can't
 be read as one. Where the gate then refuses, the refusal opens with
 why the yes wasn't taken. It reads paths alone, not what a moved
@@ -962,12 +1219,38 @@ refusal like any other. Once the gate passes, the head and where
 the base is on origin (`git ls-remote` in the checkout) are read
 again, and a merge whose head or base moved while the gate ran is
 refused: two gated merges overlapping would otherwise land a pair
-nothing built. A backend that doesn't report the head can't be
+nothing built. One move of the base goes on to the merge, since a
+busy base moves under nearly every read: a base that still holds
+the commit the gate read it at and has moved no path the change
+moves, asked of the checkout's own objects as a standing yes's base
+is, fetched the same way, and the answer says the move. A move that
+couldn't be read, as where that fetch fails, is refused in words of
+its own: merge again as it stands, with no word of a rebase, which
+would cost the head its gate. A backend that doesn't report the head can't be
 gated, and says so before the gate runs. A push during the
 confirmation after the gate is left to the backend's own guard:
 the merge is held to the head the gate was handed. No backend
-guards the base, so it is read once more after the merge is
-approved, and one that moved meanwhile is refused too.
+guards the base but in the moment it merges, so it is read once
+more after the merge is approved, and one that moved meanwhile is
+refused too.
+
+GitHub does guard the base in that moment, and refuses a merge
+whose base took another commit just then ("Base branch was
+modified"). That no is not passed on at once: the head is held to
+its gate again, as at the merge's start, and the merge is asked
+again, three askings in all (`tools/offer-merge-again.ts`). So a
+yes still standing at the host is taken, a base that moved a path
+of the change's has the gate read the head again, and a head that
+moved, or one its gate now refuses, ends the merge with that
+refusal, said after why the merge was not asked again. The person
+is not asked again, since their yes was to the head, which the
+host is held to at every asking. A merge that then goes through
+says how often its host refused it first, and its details carry
+`askedAgain`; after a third such no the host's words are passed
+on with the count, and the word to merge again as it stands. Any
+other no of the host's is passed on at the first. It came of
+17 December, when a merge refused so went through seconds later,
+asked again unchanged.
 
 A forge that lands a change through a queue puts it onto main's
 newest tip itself and runs its own checks there, so comparing the
@@ -981,8 +1264,12 @@ compared, while its head is read again as any gate's is:
   { "command": "zone-gate ready", "base": "queued" } } } }
 ```
 
-Only a forge known here to land every change through a queue may
-say it, and today that is `delta` alone. On any other the gate is
+Only a gate on a repo whose provider says a queue lands every
+change may say it: `landsByQueue`, among what a provider can author
+(`queueLands` in `merge-gate.ts`), since the package holds no
+forge's name for it. A forge read so before a provider could say it
+is read so still, from the one list that file keeps until that
+provider says it on every machine. On any other the gate is
 refused as unreadable when a merge is asked, since the base its
 gate read may be the one the change lands on. A queued change that
 names no base is still refused.
@@ -1225,7 +1512,7 @@ tell it. A queued change keeps its line, its kind and any such
 words with its note, and the person is told when the queue lands
 it, not when it is asked. The note is its session's own, so where
 that session has ended before the change lands, a session still
-running on its quest says the landing with the line the note kept
+running on its hypha says the landing with the line the note kept
 (`lib/mesh/looks/untold.ts`).
 
 A merge typed in the shell says no landing, so on github.com, the
@@ -1234,7 +1521,7 @@ sent here (the
 [GitHub CLI interceptor](../github-cli-interceptor/README.md)).
 A merge made by any other road, as a push, a comment a queue
 reads or the host's own page, is heard by the read of what the
-quest proposed, and said landed as one that told the person
+hypha proposed, and said landed as one that told the person
 nothing (the mesh workflow's `peer/own-landed.ts`).
 
 A change another merges, as a keeper's loop does the second a
@@ -1318,7 +1605,7 @@ chosen in layers, first match winning:
 | Layer | Chosen when |
 |---|---|
 | The round's `set` | The call names one; `built-in` names the package's own |
-| `quests` | The session has that quest loaded |
+| `quests` | The session has that hypha loaded |
 | `projects` | The change belongs to that repository |
 | `reviewers` and `judge` | Written straight under `ask` |
 | Built-in | Nothing above applies |

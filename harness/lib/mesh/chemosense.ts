@@ -16,7 +16,7 @@
  * reads as a word of work.
  */
 
-import { isId, prefixOf } from "../internal/quest/creation/id.ts";
+import { isHyphaId, isId } from "../internal/quest/creation/id.ts";
 import { isRecord } from "../internal/record.ts";
 import { looksLikeSecret } from "../internal/secrets/words.ts";
 import { hearAt } from "./node.ts";
@@ -124,8 +124,7 @@ function countIn(value: unknown): number {
 function rowIn(value: unknown): ChemosenseRow | undefined {
 	if (!isRecord(value)) return undefined;
 	const { quest, title, document, passage } = value;
-	if (typeof quest !== "string" || !isId(quest)) return undefined;
-	if (prefixOf(quest) !== "QEST") return undefined;
+	if (typeof quest !== "string" || !isHyphaId(quest)) return undefined;
 	if (typeof document !== "string" || document.length > 255) return undefined;
 	if (!DOCUMENT_NAME.test(document)) return undefined;
 	if (typeof passage !== "string") return undefined;

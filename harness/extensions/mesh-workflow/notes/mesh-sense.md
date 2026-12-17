@@ -77,14 +77,40 @@ session can be named the command is handed none. `wait` runs `mycelium sensed --
 says the record that changed as the job's result, since a
 receptor's word starts no turn unasked. What is shown is held to
 the grammar's letters and framed as outside data. Where no node
-keeps a tray the tool says so, and that the cell must look itself.
+answers for the tray the tool says so, and that the cell must look
+itself. A wait whose node stops answering under it, as a node that
+restarts does, reads the tray a minute apart until the node answers
+and is then asked again from what the node holds, each restart
+counted anew. Where the node answers none of sixteen reads running,
+leaves sixteen waits running unanswered, or the wait's own time
+passes first, the session is told once that the wait is gone and how
+to lay it again
+([`extensions/mesh-workflow/tools/sense-cut.ts`](../tools/sense-cut.ts)).
 Where a node keeps the tray and can't yet wait on it (a wait
-refused beside a read that answers), the wait reads again every
-quarter minute until there is word or its time passes.
+refused twice running, each at once beside a read that answers),
+the wait reads again every quarter minute until there is word or its
+time passes.
 A `wait` that names no `seconds` has no end: it asks its node an
 hour at a time under the one job, an hour passing starts no turn,
 and a move carries it as `still`. One that names `seconds` ends
 then and says so, for a session with something to do at that time.
+It lasts 55 minutes at most: one asked for longer, up to the hour
+its node allows, is cut to that and its answer says so, since a
+wait that ended at the hour woke its session a moment after the
+model's cache of it had gone, to write its whole context again
+([`extensions/mesh-workflow/tools/sense-words.ts`](../tools/sense-words.ts)).
+A wait keeps, for each want it has read, what each unit held in the
+fields the want asks of, as a digest, and a move or a start again
+carries that with it. A node that takes a want anew, as after its
+session's pi began again or the node lost what it held, tells how
+each unit stands and names nothing as changed: that ends the wait
+only where a unit holds something else, so a start costs no turn
+and no move made meanwhile is missed
+([`extensions/mesh-workflow/tools/sense-carried.ts`](../tools/sense-carried.ts)).
+The session's log keeps the same digests, written when they differ
+from what it last kept, so a wait laid after a start that carried
+none, as when the last ended on word just before, says nothing
+either where nothing moved (`keepStood`, in the same file).
 A watch another extension runs, as of a change's checks, asks
 through the session's sense watcher ([`peer/sensing.ts`](../peer/sensing.ts),
 `lib/mesh/sense-watch.ts`), which says a sense of its own, marked
@@ -121,13 +147,15 @@ December that he found it "very hard to tell cells to setup
 receptors": a search for "monitor a PR" had loaded another tool.
 The review skill names it too, so a session handed a change loads
 it by reading the skill. Every want the node refuses, a change's or
-Slack's, ends at `want` and at `read` on the way to have it
-watched all the same: ask the person's steward, once, as a question
-to its address carrying the want's line, to hold the watch and pass
-each move on, and read the unit itself until it does. The steward
-is named by address since a question to `person` is kept as an ask
-that waits on the person. A session with no steward above it, the
-steward's own among them, is told to read the unit itself and to
-say that its machine's node doesn't sense it. A wait runs with no
-peer to name the steward by, so its word of a refusal ends on
-saying that `read` says the way on.
+Slack's, ends at `want` and at `read` on where a unit is opened: the
+table of senses a machine's node starts with, a cloud machine's as
+the person's own. The session is told to check the unit's spelling,
+to say once to the network, as a need, that the realm's cells should
+be told of it, so whoever keeps the table opens it, and to read the
+unit itself until then. It once sent the session to the person's
+steward to hold the watch in its place, which made one session the
+road for every refused unit; Joel, 17 December, of a cloud session
+refused his mail and sent there: "how many times do I need to say
+that cloud machines need the same level of access?!". A wait's word
+is kept short, so its word of a refusal ends on saying that `read`
+says the way on.

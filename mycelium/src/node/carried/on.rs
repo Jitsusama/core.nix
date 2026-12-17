@@ -8,7 +8,7 @@ use super::super::{
     CARRIED_ON_WITHIN, CarryStarts, FailedHere, ForWhom, Shared, Vouched, answered, asks_in,
     carries_whole,
 };
-use super::paced;
+use super::{moved, paced};
 use crate::carry::{ease, easing, through};
 use crate::record::Session;
 use crate::share::exchange::Places;
@@ -26,8 +26,7 @@ impl<S: Store> Shared<S> {
     /// holder with no start at all; until this was asked nothing
     /// bounded how often an agent could have that done to one
     /// session. A session's own carry asks it
-    /// ([`Self::carry_its_own`]), an agent's order of one does
-    /// ([`Self::ordered_carried_on`]), and so does the carry a
+    /// ([`Self::carry_its_own`]), and so does the carry a
     /// program on a room's maker asks of its seat
     /// ([`Self::carry_asked`]), each of the one session it names;
     /// the look ahead of a carry said ordered asks it of every
@@ -60,8 +59,7 @@ impl<S: Store> Shared<S> {
     /// asker told a minute asks at it and is let for every one;
     /// of those whose waits end at one minute, the one whose id
     /// sorts last. A command orders a quest's sessions one after
-    /// another, each asked the count as it is ordered
-    /// ([`Self::ordered_carried_on`]), so until the look asked it
+    /// another, each asked the count as it was ordered, so until the look asked it
     /// too, one at its count ordered after one below its own left
     /// those before it told and carried without it. The look is
     /// asked before any session is told, so the order is then told
@@ -216,6 +214,7 @@ impl<S: Store> Shared<S> {
         // own asks are answered: as who asked it.
         let (starting, again) = (node.clone(), runtime.clone());
         let guarded = self.guarded.word().clone();
+        let standing = self.run.orders.of(&quest, began);
         // Whether a start not seen to run still arrives is the other
         // machine's node's to say, and its arrival that node's to
         // end, each asked through this node's link.
@@ -241,13 +240,17 @@ impl<S: Store> Shared<S> {
         });
         tokio::task::spawn_blocking(move || {
             let _going = going;
+            let by_when = (ordered.by.as_str(), began);
+            let mut moves = moved::Moves::of(&places, (&quest, &here, &to), &sessions, by_when);
             let mut hands =
                 through::Through::new(socket, (*places).clone(), &quest, CARRIED_ON_WITHIN)
+                    .filed_under(&here)
                     .asking(asking)
                     .arriving(arriving)
                     .guarding(guarded)
                     .stopping(stopped)
-                    .since(began);
+                    .since(began)
+                    .standing(standing);
             let names = sessions
                 .iter()
                 .map(|one| one.address.as_str())
@@ -262,6 +265,12 @@ impl<S: Store> Shared<S> {
                 &ordered,
                 &mut |line| {
                     heard.hear(line);
+                    moves.heard(line, || {
+                        let now = jiff::Timestamp::now();
+                        let took = now.duration_since(began).unsigned_abs();
+                        let carry = (crate::timings::Act::Carry, quest.as_str());
+                        (heard.clone()).record(carry, (&here, Some(&to)), (now, took))
+                    });
                     let last = crate::carry::failed_at(line);
                     // Where its failure arose is kept as the line
                     // says it, in its own word, never from its prose.
@@ -293,11 +302,11 @@ impl<S: Store> Shared<S> {
             // task, never the node's own thread.
             let now = jiff::Timestamp::now();
             let took = now.duration_since(began).unsigned_abs();
-            timings.keep_today(&heard.record(
-                (crate::timings::Act::Carry, &quest),
-                (&here, Some(&to)),
-                (now, took),
-            ));
+            let carry = (crate::timings::Act::Carry, quest.as_str());
+            moves.ended(
+                &timings,
+                heard.record(carry, (&here, Some(&to)), (now, took)),
+            );
         });
     }
 
@@ -312,10 +321,8 @@ impl<S: Store> Shared<S> {
     /// carried itself knows it arrived, and one started again here was
     /// asked to go on, once, and is told nothing more. Where it failed
     /// and a session it carried doesn't run here again, the cell that
-    /// orchestrates the quest hears too ([`Self::tell_orchestrator`]),
-    /// unless it was told as one of those, and so does the cell that
-    /// started that session ([`Self::tell_starters`]); and once those
-    /// are told,
+    /// started that session hears too ([`Self::tell_starters`]),
+    /// unless it was told as one of those; and once those are told,
     /// the record keeps that they were ([`Self::keep_failed_told`]), so
     /// a node started again tells only of a failure a stop left untold
     /// ([`Self::tell_failed_untold`]). What it keeps
@@ -370,8 +377,6 @@ impl<S: Store> Shared<S> {
         }
         if let Err(failed) = ended {
             let told = [Some(by), asked_as.as_deref()];
-            let carry = (quest, names.as_str(), to);
-            telling.tell_orchestrator(sessions, carry, told, (failed, &here_again));
             telling.tell_starters((quest, to), told, (failed, &here_again));
             // Whoever answers for it has been told, or nobody does: a
             // node started again says nothing more of it, but of one

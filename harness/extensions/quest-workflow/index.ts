@@ -23,7 +23,10 @@ import { BUDGET_ENTRY } from "../../lib/budget/record.ts";
 import { registerBuiltinTreeProviders } from "../../lib/core/tree/register.ts";
 import { declareGuards, GUARDS } from "../../lib/internal/guardian/guards.ts";
 import { registerBuiltinUrlFetchers } from "../../lib/internal/quest/creation/url-fetchers.ts";
-import { cacheWorkspacesRoot } from "../../lib/internal/quest/workspace/workspace-root.ts";
+import {
+	cacheWorkspacesRoot,
+	questTempsRoot,
+} from "../../lib/internal/quest/workspace/workspace-root.ts";
 import { offerShellEnvironment } from "../../lib/internal/shell/environment.ts";
 import { registerBuiltinHandleTypes } from "../../lib/people/register.ts";
 import { registerBuiltinPersonResolvers } from "../../lib/people/resolve.ts";
@@ -34,14 +37,14 @@ import { budgetEntryView, keepQuestBudget } from "./budget.ts";
 import { answerTreeClaims, forgetSweptTrees } from "./claims.ts";
 import { budgetWhenCappedSetting, questWorkflowNow } from "./config.ts";
 import { QUEST_CONTEXT, renderQuestContext } from "./context.ts";
-import { settleLaunchedSpawn } from "./launched-spawn.ts";
-import { keepOrchestrationClaimed } from "./orchestration/claim.ts";
 import {
 	STANDING_RULES,
 	standingRules,
 } from "./orchestration/standing-rules.ts";
 import { questCommandEnvironment } from "./scratch.ts";
 import { answerSessionlessClaims } from "./sessions/sessionless-claims.ts";
+import { settleLaunchedSpawn } from "./starts/launched-spawn.ts";
+import { settleNoScreenStart } from "./starts/no-screen-start.ts";
 import { createQuestState } from "./state.ts";
 import { watchToolCalls } from "./wiring/calls.ts";
 import { registerQuestCommands } from "./wiring/commands.ts";
@@ -56,7 +59,11 @@ export default async function questWorkflow(pi: ExtensionAPI) {
 	// First, before pi draws: a plain spawn the launcher started goes to
 	// the host spawnHost names, whatever code its spawner ran, and this pi
 	// ends; one that stays says why once it is up.
-	const stayedBecause = await settleLaunchedSpawn();
+	const stayedBecause =
+		(await settleLaunchedSpawn()) ??
+		// And one started to run with no screen of pi's goes to its realm's
+		// host, leaving its tender in this process's place.
+		(await settleNoScreenStart());
 	declareGuards(
 		GUARDS.questRecord,
 		GUARDS.questOwnedFields,
@@ -113,6 +120,7 @@ export default async function questWorkflow(pi: ExtensionAPI) {
 			state.questId,
 			undefined,
 			cacheWorkspacesRoot(),
+			questTempsRoot(),
 		),
 	);
 
@@ -122,10 +130,6 @@ export default async function questWorkflow(pi: ExtensionAPI) {
 	keepTurnsCurrent(pi, state, budgets);
 	followSessionLife(pi, state, budgets, stayedBecause);
 
-	// The node routes to an orchestrator by the quests its session claims,
-	// so a session heading one tells it what it orchestrates.
-	keepOrchestrationClaimed(pi, state);
-
 	// Tell the model which quest the conversation is on, which document
 	// is focused and at what stage, without re-deriving it from disk on
 	// every step. A standing context: frozen into the system prompt, with
@@ -133,10 +137,9 @@ export default async function questWorkflow(pi: ExtensionAPI) {
 	// the cached conversation.
 	registerStandingContext(pi, QUEST_CONTEXT, () => renderQuestContext(state));
 
-	// The Context of the quest this one names as the one it works to,
-	// or of an orchestrator above it while that road stands, so a
-	// session starts with it rather than reading that quest's whole
-	// README.
+	// The Context of the hypha this one names as the one it works to,
+	// so a session starts with it rather than reading that hypha's
+	// whole README.
 	const rulesFor = standingRules(() => state.questsRoot, defaultWorkspaceRoot);
 	registerStandingContext(pi, STANDING_RULES, () => rulesFor(state.questId));
 

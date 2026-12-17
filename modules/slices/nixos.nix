@@ -196,6 +196,9 @@ let
   plainDisk = disk: builtins.match "[a-z0-9]+" disk != null;
   throttled = lib.filterAttrs (disk: _: plainDisk disk) writebackThrottle;
   writebackGoal = pkgs.callPackage ./writeback-goal.nix { };
+  # A word the sorter takes as an evaluator's program or verb: no space,
+  # slash, comma or equals sign in it, and no dash at its start.
+  plainWord = word: builtins.match "[^-/=,[:space:]][^/=,[:space:]]*" word != null;
 
   # The programs Joel works in, and agents' sessions beside them, keep their
   # memory while a build fills the rest. With a build taking all but 2 GiB
@@ -563,6 +566,26 @@ in
     type = lib.types.attrsOf (lib.types.ints.between 1 100);
   };
 
+  options.jitsusama.slices.evaluators = lib.mkOption {
+    description = ''
+      The programs of a place's own that evaluate or build as Nix's do,
+      each by its name with the verbs it does so by. jobs-sorter holds a
+      new start of one at its door while memory is short, as it holds
+      Nix's own (jobs-sorter/src/door.rs), and knows no program but Nix's
+      and those named here. A program is a name, never a path, and a verb
+      a plain word: any other is refused as the machine is evaluated. A
+      machine that names none has the door hold Nix's programs alone.
+    '';
+    default = { };
+    example = {
+      dex = [
+        "eval"
+        "build"
+      ];
+    };
+    type = lib.types.attrsOf (lib.types.nonEmptyListOf lib.types.str);
+  };
+
   options.jitsusama.slices.writebackThrottle = lib.mkOption {
     description = ''
       The kernel's writeback throttle's latency goal on each disk named, by
@@ -618,6 +641,17 @@ in
           "jitsusama.slices.callBrake names ${slice}, which no call brakes: "
           + "it's jobs.slice, build.slice or agents.slice.";
       }) config.jitsusama.slices.callBrake
+      # The sorter refuses an evaluator it can't know a command by as it
+      # starts, as it refuses a slice no call brakes: so a program and each
+      # verb is what door.rs's `Evaluator::told` takes, a word with no
+      # space, slash, comma or equals sign that doesn't open with a dash.
+      ++ lib.mapAttrsToList (program: verbs: {
+        assertion = lib.all plainWord ([ program ] ++ verbs);
+        message =
+          "jitsusama.slices.evaluators names ${program} with the verbs "
+          + "${lib.concatStringsSep " " verbs}: a program is a name, never a path, "
+          + "and a verb a plain word, as dex with eval and build.";
+      }) config.jitsusama.slices.evaluators
       # The name goes into units' names and a path under /sys/block, so it's
       # a plain name, never a pattern or a path; and it's never a disk
       # io.cost shares, whose throttle the unit's stop would turn back on.
@@ -1404,6 +1438,19 @@ in
                   "--brake"
                   "${slice}=${toString share}"
                 ]) config.jitsusama.slices.callBrake
+              )
+            )
+          )
+          # The programs of a place's own the door holds as it holds Nix's,
+          # which only the machine can name.
+          + lib.optionalString (config.jitsusama.slices.evaluators != { }) (
+            " "
+            + lib.escapeShellArgs (
+              lib.concatLists (
+                lib.mapAttrsToList (program: verbs: [
+                  "--evaluator"
+                  "${program}=${lib.concatStringsSep "," verbs}"
+                ]) config.jitsusama.slices.evaluators
               )
             )
           )

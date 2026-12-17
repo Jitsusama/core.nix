@@ -23,9 +23,9 @@
 //! tell two changes to a binary file apart, so it only finds the
 //! commits worth asking of. Whether one of them is the head's own
 //! change is asked of the trees ([`same_tree`]). The merge that asks
-//! them heeds its asker's rename settings, which can cost a pass and
-//! never give one: whatever they are, a pass is carried only to the
-//! very tree that merge makes.
+//! them is the plain one ([`plain`]), and what that leaves to its
+//! asker can cost a pass and never give one: a pass is carried only
+//! to the very tree that merge makes.
 //!
 //! A git started here still heeds `GIT_DIR` and its kin. A hook's
 //! leftovers would have it answer for another repository than the
@@ -68,12 +68,49 @@ use crate::state::short;
 /// what a path asked of it says of its own kind, too: an asker whose
 /// shell has git read every path as written would have it find no
 /// file by a pattern, and refuse one named as written.
+/// `GIT_CONFIG` goes too, by which `git config` reads one file for the tree's config.
 pub fn git() -> Command {
     let mut git = Command::new("git");
     git.args(["-c", "diff.relative=false"]);
-    git.env_remove("GIT_DIFF_OPTS");
+    git.env_remove("GIT_DIFF_OPTS").env_remove("GIT_CONFIG");
     git.env("GIT_LITERAL_PATHSPECS", "0");
     git
+}
+
+/// The tree with no file in it, by the name a repository whose
+/// objects are named by SHA-1 gives it, as the one merge-net
+/// watches is: git knows it there with nothing written.
+pub const NO_FILE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+
+/// Git set to merge two commits in the repository at `repo` by the plain merge, the one the
+/// host is taken to make, or why none is made there. Each merge `ready` weighs a head by
+/// starts here, but the harness's join, made by its run's own words
+/// (`ready/harness/join.rs`): read by one call as a clash and by another as a tree, a pair
+/// would be weighed at a tree the host never makes.
+///
+/// Pinned, whatever a tree, its asker's config or the machine says: attributes are read from
+/// a tree with no file in it, and neither the asker's list of them, its default driver nor
+/// the machine's list is heeded, so a file marked to merge by union clashes as on the host,
+/// and one marked `-merge` or `binary` merges by lines, which is what that gives up; renames
+/// are followed and line ends left as they are; and a file one side adds in a folder the
+/// other renamed is a clash, since git told to follow such a rename carries the file into a
+/// folder whose gate never read it.
+///
+/// No pin reaches a driver the asker's config names `text` or the repository's own
+/// `info/attributes`, so where either stands no merge is made (`earlier/unpinned.rs`). Not
+/// pinned, and the asker's still: how many renames git looks for and the repository's
+/// replace refs. No head writes those.
+pub fn plain(repo: &Path) -> Result<Command, String> {
+    crate::earlier::unpinned::refused(repo)?;
+    let mut git = git();
+    git.env("GIT_ATTR_NOSYSTEM", "1")
+        .args(["-c", "merge.renames=true", "-c", "merge.renormalize=false"])
+        .args(["-c", "merge.directoryRenames=conflict"])
+        .args(["-c", "merge.default=text", "-c", "core.attributesFile="])
+        .arg("-C")
+        .arg(repo)
+        .arg(format!("--attr-source={NO_FILE}"));
+    Ok(git)
 }
 
 /// What names the folder a repository's config, hooks, refs and
@@ -196,13 +233,13 @@ pub fn same_tree(
     })
 }
 
-/// What is said where git couldn't say, for `why`, whether `head` holds
-/// the change at `candidate`. What stood there is a pass in one caller
+/// What is said where git couldn't say or made no plain merge, for `why`,
+/// whether `head` holds `candidate`'s change. What stood there is a pass in one caller
 /// and an answer from `needs` in another, so the line names neither
 /// and says what is lost either way: the head stands on its own.
 fn unsaid(candidate: &str, head: &str, why: &str) -> String {
     format!(
-        "git couldn't say whether {} holds the change at {}, so nothing that stood at {} \
+        "whether {} holds the change at {} couldn't be told, so nothing that stood at {} \
          is carried to it, and what {} lacks is run or asked at it again: {}",
         short(head),
         short(candidate),
@@ -225,9 +262,7 @@ pub fn asked_tree(
         return Ok(true);
     }
     let from = format!("--merge-base={base}");
-    let merged = git()
-        .arg("-C")
-        .arg(repo)
+    let merged = plain(repo)?
         .args(["merge-tree", "--write-tree", &from, candidate, branched])
         .output()
         .map_err(|error| format!("running git: {error}"))?;
@@ -652,11 +687,110 @@ mod tests {
         );
     }
 
+    // Councils 000054, F24, and 000058, F4: a pass is carried where
+    // the plain merge of the change and its new base makes the
+    // head's tree. Each head here is the tree the asker's own git
+    // makes or refuses of the two, so each row turns on one word of
+    // [`plain`]; its word on line ends is held where a tree is weighed.
+    #[test]
+    fn a_pass_is_carried_by_the_plain_merge_whatever_the_tree_or_its_asker_says() {
+        let repo = scratch("plain-merge");
+        let lines = |lines: &str| lines.replace(' ', "\n") + "\n";
+        let put = |file: &str, text: &str| {
+            fs::create_dir_all(repo.join(file).parent().unwrap()).unwrap();
+            fs::write(repo.join(file), text).unwrap();
+            git_in(&repo, &["add", "-A"]);
+            git_in(&repo, &["commit", "-qm", file]);
+            git_in(&repo, &["rev-parse", "HEAD"])
+        };
+        put(".gitattributes", "u.txt merge=union\nb.txt -merge\n");
+        put("u.txt", &lines("a b c d e f g"));
+        put("b.txt", &lines("a b c d e f g"));
+        put("d/one", "one\n");
+        let base = put("d/two", "two\n");
+        git_in(&repo, &["config", "merge.directoryRenames", "true"]);
+        // A change and main's move beside it, each cut from the base.
+        let pair = |file: &str, change: &str, beside: &str| {
+            git_in(&repo, &["checkout", "-q", &base]);
+            let gated = put(file, change);
+            git_in(&repo, &["checkout", "-q", &base]);
+            (gated, put(file, beside))
+        };
+        let from = format!("--merge-base={base}");
+        // The head the asker's own git makes of a pair, on main.
+        let made = |gated: &str, main: &str| {
+            let tree = git_in(&repo, &["merge-tree", "--write-tree", &from, gated, main]);
+            git_in(&repo, &["commit-tree", &tree, "-p", main, "-m", "w"])
+        };
+        let asked = |gated: &str, (main, head): (&str, &str)| {
+            asked_tree(&repo, (&base, gated), (main, head))
+        };
+        let (gated, main) = pair(
+            "u.txt",
+            &lines("a b x c d e f g"),
+            &lines("a b z c d e f g"),
+        );
+        let union = asked(&gated, (&main, &made(&gated, &main)));
+        // A file marked to merge by no line: the asker's git refuses
+        // the two, and the head is made by hand.
+        let (gated, main) = pair("b.txt", &lines("a b x c d e f g"), &lines("a b c d e f G"));
+        let refused = git()
+            .arg("-C")
+            .arg(&repo)
+            .args(["merge-tree", "--write-tree", &from, &gated, &main])
+            .output()
+            .unwrap()
+            .status
+            .code();
+        let by_hand = put("b.txt", &lines("a b x c d e f G"));
+        let unmerged = asked(&gated, (&main, &by_hand));
+        // A file added in a folder main renamed, which the asker's
+        // git is set to carry along.
+        git_in(&repo, &["checkout", "-q", &base]);
+        let gated = put("d/new", "new\n");
+        git_in(&repo, &["checkout", "-q", &base]);
+        git_in(&repo, &["mv", "d", "e"]);
+        let main = commit(&repo, "main renames the folder");
+        let renamed = asked(&gated, (&main, &made(&gated, &main)));
+        // Council 000061, F8: a file the change takes away and main
+        // renames, under an asker whose git follows no rename and so
+        // makes a tree of the two.
+        git_in(&repo, &["config", "merge.renames", "false"]);
+        let gone = |how: &[&str]| {
+            git_in(&repo, &["checkout", "-q", &base]);
+            git_in(&repo, how);
+            commit(&repo, "one goes")
+        };
+        let gated = gone(&["rm", "-q", "d/one"]);
+        let main = gone(&["mv", "d/one", "d/uno"]);
+        let unfollowed = asked(&gated, (&main, &made(&gated, &main)));
+        // F10: the machine's list is read from a path built into
+        // git, so no row can show it unheeded: the word is held.
+        let unlisted = plain(&repo)
+            .unwrap()
+            .get_envs()
+            .any(|(name, set)| name == "GIT_ATTR_NOSYSTEM" && set == Some("1".as_ref()));
+        fs::remove_dir_all(&repo).unwrap();
+        assert_eq!(
+            refused,
+            Some(1),
+            "the asker's own git merges a file marked `-merge`, so the case shows nothing"
+        );
+        assert_eq!(
+            [union, unmerged, renamed, unfollowed, Ok(unlisted)],
+            [Ok(false), Ok(true), Ok(false), Ok(false), Ok(true)],
+            "a pass was carried to a head only a union of lines, a folder's rename \
+             followed or a rename not followed makes, which the host's merge refuses, \
+             wasn't carried to one the host merges by lines for a mark of the tree's \
+             that it doesn't heed, or git is left to read the machine's attributes"
+        );
+    }
+
     #[test]
     fn a_git_that_cant_say_is_said_with_what_is_lost_and_its_words_on_one_line() {
         assert_eq!(
             unsaid(&"a".repeat(40), &"b".repeat(40), "fatal: bad\nobject"),
-            "git couldn't say whether bbbbbbbbbbbb holds the change at aaaaaaaaaaaa, so \
+            "whether bbbbbbbbbbbb holds the change at aaaaaaaaaaaa couldn't be told, so \
              nothing that stood at aaaaaaaaaaaa is carried to it, and what bbbbbbbbbbbb \
              lacks is run or asked at it again: fatal: bad object",
             "a git that couldn't say whether a head holds an earlier change wasn't said \

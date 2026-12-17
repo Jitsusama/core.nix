@@ -6,6 +6,7 @@
  */
 
 import {
+	appendFileSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -26,11 +27,14 @@ import {
 	type LeftTurn,
 	takeLeftQuests,
 } from "../../../extensions/mesh-workflow/peer/left-quests.ts";
+import { automatedText } from "../../../lib/internal/automated.ts";
+import { sessionsDir } from "../../../lib/internal/paths.ts";
 import { readJourneyFile } from "../../../lib/internal/quest/documents/journey.ts";
 import {
 	journalSession,
 	setJournalSession,
 } from "../../../lib/internal/quest/fields/structural-journal.ts";
+import { sessionFileName } from "../../../lib/internal/session/rollover.ts";
 import type { BuiltFrom } from "../../../lib/mesh/built-from.ts";
 import {
 	keepConcludeAwaits,
@@ -208,7 +212,7 @@ describe("a hypha no session is left on, whose merge is on their machine", () =>
 		expect(took?.concluded).toEqual([HYPHA]);
 		expect(status(made)).toBe("concluded");
 		expect(readJourneyFile(made).join("\n")).toContain(
-			"Concluded by delivery, on no session's word: sprockets#1 is on kestrel, built from d3049eb44b15. No session was on this hypha and nothing else of it was open; `reopen` opens it again.",
+			"Autolysed by delivery, on no session's word: sprockets#1 is on kestrel, built from d3049eb44b15. No session was on this hypha and nothing else of it was open; `reopen` opens it again.",
 		);
 		expect(told, "nobody is told of a hypha that closed").toEqual([]);
 	});
@@ -277,7 +281,7 @@ describe("a hypha whose merge was undone on trunk", () => {
 		expect(told).toEqual([
 			{
 				to: ASKER,
-				text: `The hypha ${HYPHA} (Calm Water), which you asked for, has no session on it, and sprockets#1 was merged and then undone on trunk. What is undone is never read as delivered, so the hypha stays open and nothing concludes it by itself. This is said once.`,
+				text: `The hypha ${HYPHA} (Calm Water), which you asked for, has no session on it, and sprockets#1 was merged and then undone on trunk. What is undone is never read as delivered, so the hypha stays open and nothing autolyses it by itself. This is said once.`,
 			},
 		]);
 	});
@@ -373,7 +377,7 @@ describe("a delivered hypha that is not delivery's to conclude", () => {
 		expect(told).toEqual([
 			{
 				to: ASKER,
-				text: `The hypha ${HYPHA} (Calm Water), which you asked for, has no session on it, and what it merged is delivered: sprockets#1 is on kestrel, built from d3049eb44b15. It stays open, since it has 1 thing open beside what it merged, and nothing concludes it by itself. This is said once.`,
+				text: `The hypha ${HYPHA} (Calm Water), which you asked for, has no session on it, and what it merged is delivered: sprockets#1 is on kestrel, built from d3049eb44b15. It stays open, since it has 1 thing open beside what it merged, and nothing autolyses it by itself. This is said once.`,
 			},
 		]);
 	});
@@ -606,6 +610,133 @@ describe("a hypha the person asked for, whose conclude was held for delivery", (
 		await turn();
 
 		expect(status(made)).toBe("active");
+		expect(told).toEqual([]);
+	});
+});
+
+// A cell's hypha they took up by writing in a session on it is theirs
+// to close: no session is left whose own log a seal would read.
+describe("a cell's delivered hypha whose record names a session that has ended", () => {
+	/** What the harness says to a session under its own header. */
+	const HARNESS_SAID = automatedText("a peer answered", "the gate is green");
+	const THEIRS = "and mend the far gate too";
+
+	beforeEach(() => {
+		vi.stubEnv("HOME", join(root, "home"));
+	});
+
+	/** The hypha, asked for by a cell, its record naming the ended session. */
+	function mergedWithASession(): string {
+		const made = seedQuest(questState(), "Calm Water", {
+			id: HYPHA,
+			sessions: [{ id: ON_IT }],
+			_extra: { asker: ASKER },
+		});
+		landed(HYPHA, 1);
+		return made;
+	}
+
+	/** Keep on this machine the ended session's log, holding `lines` as its user's. */
+	function logged(lines: readonly string[]): void {
+		const path = join(sessionsDir(), sessionFileName(ON_IT, new Date(NOON)));
+		mkdirSync(sessionsDir(), { recursive: true });
+		const said = lines.map((content, at) =>
+			JSON.stringify({
+				type: "message",
+				id: `m${at}`,
+				message: { role: "user", content, timestamp: at },
+			}),
+		);
+		appendFileSync(path, `${said.join("\n")}\n`);
+	}
+
+	const leftOpenFor = (why: string) => [
+		{
+			to: ASKER,
+			text: `The hypha ${HYPHA} (Calm Water), which you asked for, has no session on it, and what it merged is delivered: sprockets#1 is on kestrel, built from d3049eb44b15. It stays open, since it has ${why}, and nothing autolyses it by itself. This is said once.`,
+		},
+	];
+
+	it("concludes by itself where that session's log holds no line of theirs", async () => {
+		const made = mergedWithASession();
+		logged([HARNESS_SAID, HARNESS_SAID]);
+		const { turn, told } = passing(kestrel(NOON));
+
+		await turn();
+
+		expect(status(made)).toBe("concluded");
+		expect(told).toEqual([]);
+	});
+
+	it("stays open where they wrote in that session, and the cell that asked for it is told once", async () => {
+		const made = mergedWithASession();
+		logged([HARNESS_SAID, THEIRS]);
+		const { turn, told, builtNow } = passing(kestrel(NOON));
+
+		await turn();
+		builtNow(kestrel(NOON + MINUTE, NEXT_BUILD));
+		await turn([TAKERS], NOON + LEFT_TURN_MS);
+
+		expect(status(made)).toBe("active");
+		expect(told).toEqual(
+			leftOpenFor("a line of the person's in one of its sessions"),
+		);
+	});
+
+	it("stays open where this machine has no log of that session, which may hold a line of theirs", async () => {
+		const made = mergedWithASession();
+		const { turn, told } = passing(kestrel(NOON));
+
+		await turn();
+
+		expect(status(made)).toBe("active");
+		expect(told).toEqual(
+			leftOpenFor(
+				"a session this machine can't read, which the person may have written in",
+			),
+		);
+	});
+
+	it("says what is open beside what it merged and their line together", async () => {
+		const made = mergedWithASession();
+		logged([HARNESS_SAID, THEIRS]);
+		waitsOnThem();
+		const { turn, told } = passing(kestrel(NOON));
+
+		await turn();
+
+		expect(status(made)).toBe("active");
+		expect(told).toEqual(
+			leftOpenFor(
+				"1 thing open beside what it merged and a line of the person's in one of its sessions",
+			),
+		);
+	});
+
+	it("stays open where they wrote in that session while its host was asked", async () => {
+		const made = mergedWithASession();
+		logged([HARNESS_SAID, HARNESS_SAID]);
+		const { turn } = passing(kestrel(NOON), false, () => logged([THEIRS]));
+
+		await turn();
+
+		expect(status(made)).toBe("active");
+	});
+
+	it("concludes a hypha they asked for, held for delivery, whatever they wrote in its session", async () => {
+		const made = seedQuest(questState(), "Calm Water", {
+			id: HYPHA,
+			sessions: [{ id: ON_IT }],
+			_extra: { asker: "person" },
+		});
+		landed(HYPHA, 1);
+		keepConcludeAwaits(dir, HYPHA, [pull(1)]);
+		logged([HARNESS_SAID, THEIRS]);
+		const { turn, told } = passing(kestrel(NOON));
+
+		await turn();
+
+		expect(status(made)).toBe("concluded");
 		expect(told).toEqual([]);
 	});
 });

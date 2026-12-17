@@ -199,10 +199,10 @@ mod tests {
             post(&asking(None), reply, &[reach.to_owned()], &kept).map(|post| post.text)
         };
         assert_eq!(
-            said(Reply::WhatStopped, "pr:shop/world#12").as_deref(),
+            said(Reply::WhatStopped, "pr:quay/wharf#12").as_deref(),
             Some(
                 "Automated reply, not Joel: his agents have stopped work on pull request \
-                 shop/world#12. Only he can restart them, and he's been told."
+                 quay/wharf#12. Only he can restart them, and he's been told."
             ),
             "what stopped is said in his words, naming the narrowest thing stopped"
         );

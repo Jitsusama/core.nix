@@ -23,22 +23,27 @@
 //! a unit of any other word or shape is read by nothing here.
 //!
 //! Or it is `calendar/WORD-near`, whether a meeting is near and nothing
-//! else, for a cell that may be told that much and no count, id or
-//! other time, as one on a machine the person's own made: `near`, `yes`
+//! else, for a cell that wants or may be told that much and no count,
+//! id or other time: `near`, `yes`
 //! while a meeting counted above is on or starts within ten minutes and
 //! `no` otherwise, and `since`, when that last turned by the calendar
 //! as it stands, which is ten minutes before the first of the meetings
 //! that run together into now, or the end of the last one over. Its
 //! second part is a word of its own, the account's with `-near` after
-//! it, since a machine's table keeps units from the machines it made
-//! by that part and no finer: a table that keeps `calendar/WORD` at
-//! home can still let this one unit leave. It reads and keeps no mark.
+//! it, since a machine's table opens units, and keeps them from the
+//! machines it made, by that part and no finer: a table that opens no
+//! meeting to a cell can still open it this one unit. It keeps one mark, when
+//! Google was last heard.
 //! Where the calendar can't be told, `near` is `unknown` with no
 //! `since`: the daemon last heard Google more than fifteen minutes ago,
 //! so a meeting made or moved since isn't held, or the calendar
-//! couldn't be read at all ([`untold`]). A cell holding off for a
-//! meeting would else go on reading the last `no` said, and it is on
-//! another machine, where it can't see that the reader has stopped.
+//! couldn't be read at all and what the round before read is as old
+//! ([`untold`]). A cell holding off for a meeting would else go on
+//! reading the last `no` said, and it is on another machine, where it
+//! can't see that the reader has stopped. Inside those fifteen minutes
+//! a round that can't read says nothing, so the last word stands: a
+//! daemon that is starting, as at each update of the machine, would
+//! else turn every such cell to `unknown` and back a minute later.
 //!
 //! Only times, counts, those words and the units' own ids leave: a line
 //! is built from a meeting's id, its two times, its count of people and
@@ -145,6 +150,11 @@ pub struct Marks {
     /// told from one that was never there.
     #[serde(default)]
     pub said: BTreeMap<String, i64>,
+    /// When the daemon had last heard Google as the round before read,
+    /// in milliseconds: how old what that round said is, for a round
+    /// that can't read.
+    #[serde(default)]
+    pub heard: Option<i64>,
 }
 
 /// What a wanted unit names.
@@ -291,9 +301,10 @@ fn moved(was: &Marks, held: &BTreeMap<String, Kept>, now: i64) -> bool {
 /// lately, as read at `heard`, and `marks` what the round before kept,
 /// left as this round keeps it. A unit nothing here reads, and a
 /// meeting that was never held, is left unsaid. A round that is asked
-/// only whether a meeting is near leaves the marks as they were, since
-/// it is run apart from the round that reads the calendar and would
-/// otherwise forget which meetings that one had said.
+/// only whether a meeting is near leaves the marks of meetings as they
+/// were, since it is run apart from the round that reads the calendar
+/// and would otherwise forget which meetings that one had said. Every
+/// round marks when Google was heard.
 pub fn lines(
     events: &[Event],
     units: &[String],
@@ -356,6 +367,7 @@ pub fn lines(
             lines.push(json!({"unit": unit, "fields": fields}));
         }
     }
+    marks.heard = Some(heard);
     if marked {
         marks.at = Some(now);
         marks.held = held;
@@ -426,8 +438,14 @@ fn near(events: &[Event], now: i64, heard: i64) -> Value {
 /// whether a meeting is near is unknown, for each unit wanted that asks
 /// only that. None where a unit of the calendar itself is wanted too,
 /// or nothing read here is: that round says nothing and fails, as the
-/// node counts on to say the source is failing.
-pub fn untold(units: &[String], word: &str) -> Option<Vec<Value>> {
+/// node counts on to say the source is failing. None too while Google
+/// was heard, as `marks` say the round before read, within [`STALE`]
+/// of `now`: what that round said still stands, and the reader gives a
+/// daemon that is starting its time before it fails.
+pub fn untold(units: &[String], word: &str, marks: &Marks, now: i64) -> Option<Vec<Value>> {
+    if marks.heard.is_some_and(|heard| now - heard <= STALE) {
+        return None;
+    }
     let read: Vec<(&String, Wanted)> = units
         .iter()
         .filter_map(|unit| Some((unit, wanted(unit, word)?)))

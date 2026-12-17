@@ -68,9 +68,10 @@ onLinux {
   # the VM test of calls summed up runs around a stand-in; it ends
   # where it's named no cache folder, and a load lets go of whatever
   # else its folder holds, so the service must name each model its own.
-  # And the least memory free a room's making begins with is the
+  # And the least memory free a room's making begins with, and the
+  # share of the idle cache it's counted on to free, are each the
   # machine's one figure, told to root's unit and to the account's
-  # service alike, as it stands and where a machine names another.
+  # service alike, as they stand and where a machine names others.
   the-model-is-run-held-to-its-bar =
     let
       xps = [
@@ -96,21 +97,35 @@ onLinux {
       has = words: lib.hasInfix (builtins.unsafeDiscardStringContext words);
       another = {
         jitsusama.call-transcripts.summarizerLeastFree = 2048;
+        jitsusama.call-transcripts.summarizerIdleCounted = 90;
+        jitsusama.call-transcripts.summarizerLoadCovered = 9000;
       };
-      # What each program is told of the least free, on a machine of
-      # `modules`: root's unit names it alone, the service among others.
+      # What each program is told of the least free, of the idle cache
+      # counted on and of what a load must be covered by, on a machine
+      # of `modules`: root's unit names the three alone, the service
+      # among others.
       toldTheLeast =
         modules:
         let
           machine = bareNixos modules;
           figure = machine.config.jitsusama.call-transcripts.summarizerLeastFree;
           least = "SUMMARIZER_LEAST_FREE=${toString figure}";
+          share = machine.config.jitsusama.call-transcripts.summarizerIdleCounted;
+          counted = "SUMMARIZER_IDLE_COUNTED=${toString share}";
+          cover = machine.config.jitsusama.call-transcripts.summarizerLoadCovered;
+          covered = "SUMMARIZER_LOAD_COVERED=${toString cover}";
         in
-        machine.config.systemd.services."summarizer-room@".serviceConfig.Environment == least
-        && lib.elem least (serviceOf modules).Environment;
+        machine.config.systemd.services."summarizer-room@".serviceConfig.Environment == [
+          least
+          counted
+          covered
+        ]
+        && lib.elem least (serviceOf modules).Environment
+        && lib.elem counted (serviceOf modules).Environment
+        && lib.elem covered (serviceOf modules).Environment;
     in
     holds "the-model-is-run-held-to-its-bar"
-      "The XPS 14's call-transcripts isn't given barred.nix's program around Gemma 4 E4B's command and no other, or a machine that names a larger model and a smaller isn't given the larger's and then barred-smaller.nix's around the smaller's, or the service doesn't name each a cache folder of its own, or the room the machine makes isn't sized by the model the service asks first, or root's unit and the service aren't told the machine's one least memory free to begin a room with."
+      "The XPS 14's call-transcripts isn't given barred.nix's program around Gemma 4 E4B's command and no other, or a machine that names a larger model and a smaller isn't given the larger's and then barred-smaller.nix's around the smaller's, or the service doesn't name each a cache folder of its own, or the room the machine makes isn't sized by the model the service asks first, or root's unit and the service aren't told the machine's one least memory free to begin a room with, its one share of the idle cache to count on and its one figure a load must be covered by."
       (
         has "${barred smallerModel} %h/" (given xps)
         && has "${barred larger} ${smaller} %h/" (given (xps ++ [ both ]))
@@ -121,6 +136,10 @@ onLinux {
         && toldTheLeast xps
         && toldTheLeast (xps ++ [ another ])
         && lib.elem "SUMMARIZER_LEAST_FREE=2048" (serviceOf (xps ++ [ another ])).Environment
+        && lib.elem "SUMMARIZER_IDLE_COUNTED=80" service.Environment
+        && lib.elem "SUMMARIZER_IDLE_COUNTED=90" (serviceOf (xps ++ [ another ])).Environment
+        && lib.elem "SUMMARIZER_LOAD_COVERED=8282" service.Environment
+        && lib.elem "SUMMARIZER_LOAD_COVERED=9000" (serviceOf (xps ++ [ another ])).Environment
       );
 
   # The calls are read for cells only where the machine says a realm and
@@ -195,11 +214,9 @@ onLinux {
           source sensing == said && source strayed == said;
         "one opening no unit of the word doesn't say the source, or has a reader" =
           source shut == said && !(reads shut);
-        "the machine's word isn't the one word of the calls that stays on it, or one saying no source says one stays" =
-          sensing.jitsusama.mycelium.stays == {
-            calls = [ "desk" ];
-          }
-          && shut.jitsusama.mycelium.stays == { calls = [ "desk" ]; }
+        "a machine says a word of the calls stays on it, which would shut them to the realm's cells on a machine it made" =
+          sensing.jitsusama.mycelium.stays == { }
+          && shut.jitsusama.mycelium.stays == { }
           && wordless.jitsusama.mycelium.stays == { }
           && realmless.jitsusama.mycelium.stays == { };
         "one without the word or a realm says the calls, or has a reader" =

@@ -1,4 +1,20 @@
-# A Carry's Settling: Its Cases Kept Apart
+# A Carry's Settling, in Parts
 
-`tests/` holds the cases of `../settle.rs` kept apart from it, as
-modules of its tests, since that file is long and takes no line more.
+What `../settle.rs` keeps apart from itself, since that file is long
+and takes no line more:
+
+- `asked.rs`: a carry settled now, as its session asks of the
+  machine it left: the whole carry or one tree of it, refused where
+  the carry is kept for good or a settling of it is under way, with
+  what `pi-carry` said of each tree and scratch folder answered and
+  the line the day's settling would keep kept for a whole carry.
+- `asks.rs`: `pi-carry` asked to settle a carry, run to its end
+  with what it says beside sent to the node's log, and how it ended;
+  and what the day's settling makes of each way it can end.
+- `seen.rs`: what the node keeps, at its own look, of where it saw a
+  carried session, waiting on the lines' lock only a little, since a
+  look is made on the node's loop: a carry kept for good once its
+  session is seen back, and a carry kept as arrived by the first look
+  that finds it so with no line of it, which a node started afresh
+  reads, so it settles a carry whose session was carried on since.
+- `tests/`: the cases of `../settle.rs`, as modules of its tests.

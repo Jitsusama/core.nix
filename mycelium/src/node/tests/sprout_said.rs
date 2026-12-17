@@ -6,6 +6,10 @@
 
 use super::*;
 
+mod alone;
+mod fenced;
+mod its_cell;
+mod off_home;
 pub(super) mod surface;
 
 /// Keeps what `skiff` logs from here on in memory, and answers what
@@ -35,7 +39,17 @@ async fn answered(skiff: &Shared<Memory>, asked: Sprout) -> Answer {
 /// the case if the node left them running, and what its asker is
 /// answered once the one second it is waited on is spent.
 pub(super) async fn never_present(skiff: &Shared<Memory>, dir: &Path) -> (String, LetGo, Answer) {
-    let sprouting = skiff.sprouted_within(sprout_on_skiff(dir), Duration::from_secs(1));
+    never_present_of(skiff, dir, sprout_on_skiff(dir)).await
+}
+
+/// As [`never_present`] says of a sprout that names skiff, of the
+/// sprout `asked`.
+async fn never_present_of(
+    skiff: &Shared<Memory>,
+    dir: &Path,
+    asked: Sprout,
+) -> (String, LetGo, Answer) {
+    let sprouting = skiff.sprouted_within(asked, Duration::from_secs(1));
     tokio::pin!(sprouting);
     let given = holder_given(dir, &mut sprouting).await;
     let held = given_after(&given, "--id").to_owned();
@@ -462,13 +476,13 @@ async fn a_sprout_refused_for_its_quest_says_one_line_and_no_letter_of_the_word(
     assert!(
         refused
             .why
-            .starts_with("\"Typed;By its asker\" isn't a quest's id"),
+            .starts_with("\"Typed;By its asker\" isn't a hypha's id"),
         "its asker is told the word back: {}",
         refused.why
     );
     assert_eq!(
         logged(),
-        "a sprout is refused at the node's socket: the quest it names isn't a quest's id\n",
+        "a sprout is refused at the node's socket: the hypha it names isn't a hypha's id\n",
         "the log says one line, the socket and a clause, and no letter of the word"
     );
 }
@@ -480,12 +494,12 @@ async fn a_sprout_refused_for_its_quest_says_one_line_and_no_letter_of_the_word(
 // a clause in the refusal's place.
 #[tokio::test]
 async fn a_sprout_refused_for_the_id_its_quest_is_made_under_says_one_line_and_no_letter_of_it() {
-    let line = "a sprout is refused at the node's socket: the id it names for its quest to be \
+    let line = "a sprout is refused at the node's socket: the id it names for its hypha to be \
                 made under isn't one it may name\n";
     for (more, opens) in [
         (
             json!({"quest_as": "Typed;By its asker"}),
-            "skiff makes no quest under \"Typed;By its asker\", so nothing was started: ",
+            "skiff makes no hypha under \"Typed;By its asker\", so nothing was started: ",
         ),
         (
             json!({"quest_as": "QEST-20261207-K3STR1", "quest": "QEST-20261116-42P0R4"}),
@@ -638,7 +652,11 @@ async fn a_sprout_naming_a_forge_unknown_here_says_one_line_and_not_the_word() {
 #[tokio::test]
 async fn an_agents_sprout_whose_folders_cant_be_read_says_one_line_in_the_refusals_words() {
     let agent = By::Agent(crate::declared::Kind::Strict);
-    let (answered, said) = answered_and_said(agent, sprout_on_skiff).await;
+    let from_a_cell = |dir: &Path| Sprout {
+        from: Some("HARBOR".to_owned()),
+        ..sprout_on_skiff(dir)
+    };
+    let (answered, said) = answered_and_said(agent, from_a_cell).await;
     let Answer::Err(why) = answered else {
         panic!("an agent's sprout whose folders can't be read is refused: {answered:?}");
     };
@@ -671,7 +689,8 @@ fn an_asker_in(procs: &Path, cwd: &Path) -> (i32, u64) {
 
 /// What a sprout by `by`, asked from a checkout under `home` by a
 /// process that sees the whole disk, is judged as on osprey, where
-/// what osprey declares is `known`.
+/// what osprey declares is `known` and a cloud machine is in its
+/// reach.
 fn judged_on_osprey(
     by: By,
     home: &Path,
@@ -681,7 +700,7 @@ fn judged_on_osprey(
     fs::create_dir_all(rows.join(".git")).expect("a checkout");
     let connected = Some(an_asker_in(&procs, &rows));
     let (asked, processes) = (sprout_here(Some(&rows)), Processes::Folder(procs));
-    let known = (known, &Guarded::of(&[]));
+    let known = (known, &Guarded::of(&[]), true);
     sprouted::sprouted_known(&asked, by, connected, &processes, home, "osprey", known)
 }
 

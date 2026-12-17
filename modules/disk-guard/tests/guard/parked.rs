@@ -7,11 +7,12 @@
 #[cfg(target_os = "linux")]
 use crate::daemon::{CALM, Home, held_tree, owned_trees, tick, tick_at, touch};
 use crate::discover::{dir, file};
+use crate::parked_boot::read;
 use crate::survey::{DAY, config, now, offers, real, written_ago};
 use disk_guard::clock::{Awake, Tick};
 #[cfg(target_os = "linux")]
 use disk_guard::config::Config;
-use disk_guard::parks::{Parks, read};
+use disk_guard::parks::Parks;
 use disk_guard::workspaces::{Quests, held_trees, idle_trees, unheld_trees};
 use std::collections::HashSet;
 use std::ffi::OsStr;
@@ -20,7 +21,8 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 /// The marker session `name` leaves in `parked` as it parks with `quest`
-/// loaded, as the harness writes one.
+/// loaded, as the harness writes one where it reads no token for its
+/// boot.
 pub(crate) fn marker(parked: &Path, name: &str, quest: &str) -> PathBuf {
     let path = parked.join(format!("{name}.json"));
     let said = format!(
@@ -64,7 +66,8 @@ pub(crate) fn set(names: &[&str]) -> HashSet<String> {
 // who is at work, and take nothing from a quest they don't name. A marker
 // that says nothing of its quest holds it by its session's record, which
 // is the one named for the session, whatever it says of its session. A
-// quest a host's roster holds is held with or without the records.
+// quest a host's roster holds is held with or without the records, and
+// rosters that won't list may hold any.
 #[test]
 fn a_quest_whose_session_is_parked_keeps_what_it_left() {
     let home = tempfile::tempdir().unwrap();
@@ -146,6 +149,17 @@ fn a_quest_whose_session_is_parked_keeps_what_it_left() {
             );
         }
     }
+    // Rosters that are there and won't list may hold a conversation
+    // on any quest, so with no records named none gives anything up.
+    fs::remove_dir_all(&rosters).unwrap();
+    file(&rosters, "a file\n");
+    let found = offers(&source(""), &[], &|_| false);
+    let offered = |path: &&PathBuf| found.iter().any(|offer| &offer.candidate.path == *path);
+    let given: Vec<_> = forgotten.iter().chain(&ended).filter(offered).collect();
+    assert!(
+        given.is_empty(),
+        "with rosters that won't list, a quest nobody is parked on gave up {given:?}"
+    );
 }
 
 // A marker holds from the boot it was written in and for a week awake.
@@ -244,6 +258,7 @@ fn a_marker_holds_for_its_boot_and_a_week_and_is_counted_where_it_tells_less() {
             sessions: set(&held),
             quests: set(&quests_held),
             untold: vec![ahead, large, listed, lost, odd, torn],
+            short: None,
         },
         "the markers of this boot and week weren't read as they say"
     );
@@ -292,6 +307,7 @@ fn a_marker_is_read_only_as_a_small_object_named_in_words() {
             sessions: set(&["s-most", "s-over", "s-list", "s-null", "s-seven"]),
             quests: set(&["QEST-20200101-LARGEA"]),
             untold,
+            short: None,
         },
         "markers of the largest size read, a byte more, no object and no name in words \
          weren't read as they say"
@@ -340,7 +356,8 @@ fn a_marker_ages_only_while_the_machine_is_awake() {
 }
 
 // No folder of markers is a machine whose sessions never park; one that
-// can't be read holds what a guard that read none held, and is counted.
+// can't be read names no session and says why (`Parks::short`), by
+// which no session is ruled out as parked, and is counted.
 // One that lists its markers and lets none be looked at holds each by
 // its name, since nothing says which are of this boot and week, and
 // counts each.
@@ -365,6 +382,7 @@ fn a_folder_of_markers_that_cannot_be_read_is_counted_and_one_not_there_is_not()
     fs::set_permissions(&parked, fs::Permissions::from_mode(0o755)).unwrap();
     let untold = Parks {
         untold: vec![parked.clone()],
+        short: Some(disk_guard::quoted(&parked) + ": Permission denied (os error 13)"),
         ..Parks::default()
     };
     assert_eq!(
@@ -434,7 +452,7 @@ fn a_parked_sessions_trees_and_its_quests_are_held() {
     let resting = Parks {
         sessions: set(&["s-parked", "s-named"]),
         quests: set(&["QEST-20261115-AAA111"]),
-        untold: Vec::new(),
+        ..Parks::default()
     };
     let ended = |_: u32, _: f64| false;
     assert_eq!(
@@ -449,7 +467,7 @@ fn a_parked_sessions_trees_and_its_quests_are_held() {
     );
     assert_eq!(
         held_trees(&records, (None, &resting), ended),
-        [PathBuf::from("/t/resting")],
+        Ok(vec![PathBuf::from("/t/resting")]),
         "a parked session's tree wasn't held"
     );
     assert_eq!(
@@ -685,41 +703,6 @@ fn a_guard_holds_a_parked_sessions_tree_for_a_week_awake_and_no_longer() {
             kept,
             "eight days on, asleep {asleep} of them, its marker written again ({rewritten}), \
              a parked session's tree kept or lost its build wrongly"
-        );
-    }
-}
-
-// What would wake a parked session goes with the machine, so a marker
-// from before this boot holds no tree, and one written a minute into it
-// does. The guard's clock is an hour past the boot, so both are within
-// their week however long the machine has been up, and only the boot
-// tells them apart.
-#[cfg(target_os = "linux")]
-#[test]
-fn a_marker_from_before_this_boot_holds_no_tree() {
-    let boot = disk_guard::sys::boot(Path::new("/proc/stat")).unwrap();
-    let hour_in = |monotonic: f64| Tick {
-        wall: boot.wall + 3600.0 + (monotonic - 3600.0),
-        ..tick_at(monotonic)
-    };
-    for (written, held) in [(60, true), (-60, false)] {
-        let home = Home::new();
-        let built = held_tree(&home, 400);
-        let mut guard = home.guard(parking(&home));
-        guard.step(&hour_in(3600.0), &CALM).unwrap();
-        cut_for(&home, "s-parked");
-        let parked = marker(
-            &home.root.join("parked"),
-            "s-parked",
-            "QEST-20200101-ABSENT",
-        );
-        touch(&parked, crate::whole_seconds(boot.wall) + written);
-        fs::remove_dir_all(home.root.join("proc/400")).unwrap();
-        guard.step(&hour_in(3661.0), &CALM).unwrap();
-        assert_eq!(
-            built.exists(),
-            held,
-            "a marker written {written} seconds after this boot held its session's tree wrongly"
         );
     }
 }

@@ -106,6 +106,7 @@
 
 import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
+import { basename } from "node:path";
 import { type ProcessFacts, systemFacts } from "../../core/process/index.ts";
 import type { HeldTree } from "../../core/work/broker.ts";
 import { createTreeMemory } from "../../core/work/memory.ts";
@@ -358,6 +359,69 @@ export async function holdArrived(
 	} catch (error) {
 		return `The work tool's records couldn't be written to say this session holds it, so a carry onward from here leaves it behind: ${checkoutSaid(messageOf(error))}`;
 	}
+}
+
+/**
+ * What names the arriving session on a folder its arrival made before
+ * any git writes there. A fence grants a session the trees the
+ * records name it on, and on a room no other, not even the one a
+ * command stands in (fence-broker-trees.ts): so a tree whose git runs
+ * inside the session's fence (fenced-git.ts) is written down first,
+ * under the name it is cloned at and again at its place.
+ */
+export interface Grants {
+	/** Writes the session down on the folder this arrival made at `path`; why not, or nothing. */
+	readonly hold: (path: string) => Promise<string | undefined>;
+	/** Forgets the record of a folder held so that is gone from `path`. */
+	readonly drop: (path: string) => Promise<void>;
+	/**
+	 * Each path a carry's own record names the session on whose last
+	 * name is `named`: a folder an arrival of its was cloning into
+	 * when it was killed, with the record nothing came back to forget.
+	 * Never one the work tool wrote down, whose folder a session names.
+	 */
+	readonly strays: (named: (name: string) => boolean) => readonly string[];
+}
+
+/**
+ * The {@link Grants} of an arrival that writes its trees down as
+ * `holding` says, each writing in its turn as `written` orders
+ * them; nothing where it writes none down, as for a done file that
+ * names another session than the one asked to arrive.
+ */
+export function grantsOf(
+	holding: Holding | undefined,
+	written: <T>(work: () => Promise<T>) => Promise<T>,
+): Grants | undefined {
+	if (holding === undefined) return undefined;
+	return {
+		hold: (path) => written(() => holdArrived(holding, path, true)),
+		drop: (path) =>
+			written(async () => {
+				try {
+					memoryOf(holding).forget(path);
+				} catch {
+					// A record left of a folder that is gone grants nothing
+					// that stands, and the next arrival's name is another.
+				}
+			}),
+		strays: (named) => {
+			try {
+				return memoryOf(holding)
+					.recall()
+					.filter(
+						(tree) =>
+							tree.providerId === CARRIED &&
+							named(basename(tree.path)) &&
+							tree.sessions?.includes(holding.session) === true,
+					)
+					.map((tree) => tree.path);
+			} catch {
+				// Records that can't be read name no stray to take out.
+				return [];
+			}
+		},
+	};
 }
 
 /**

@@ -22,6 +22,11 @@
  * stamped more than a minute before the newest of them is an older
  * carry's. The minute is for two clocks that differ, a worker's and
  * this one's.
+ *
+ * How it ended also says how long each step of it took (timings.ts's
+ * `timedAs`), whole or not: the arrival's own timings log stays on the
+ * worker, which home never reads, and this word is the one its node
+ * takes home.
  */
 
 import {
@@ -45,9 +50,11 @@ import {
 import { isMissing, namesAFile } from "./beside-record.ts";
 import { sameMachine } from "./carried-join.ts";
 import { doneFileOf, HANDOVER, handoverOf } from "./handover.ts";
+import { scratchSaidHome } from "./parent-owed.ts";
 import { noneThere } from "./record-reads.ts";
 import { OUTBOX, TAKEN_FROM } from "./runs-outbox.ts";
 import { handoverMade } from "./stage.ts";
+import { type Timed, type TimedSaid, timedAs } from "./timings.ts";
 import { unreadAt } from "./unread.ts";
 
 /** What an arrival says home: that it is under way, or how it ended. */
@@ -88,8 +95,24 @@ type ArrivalHome =
 			 * changed in one, and any commit of one that no remote holds.
 			 */
 			readonly treesLeft?: ArrivalRecord["treesLeft"];
+			/**
+			 * The whole log its session's file was rolled from and where
+			 * it is laid, and when it was laid whole, each where its done
+			 * file named one (parent-laid.ts): with a `parent` and no
+			 * `parentLaid`, the machine it left holds the only whole log,
+			 * and `scratch` names that log among what stayed and is
+			 * needed (parent-owed.ts).
+			 */
+			readonly parent?: ArrivalRecord["parent"];
+			readonly parentLaid?: ArrivalRecord["parentLaid"];
+			readonly timed?: HowLong;
 	  }
-	| ArrivalLeft;
+	| (ArrivalLeft & { readonly timed?: HowLong });
+
+/** How long each step of an arrival took, as its word home says it. */
+interface HowLong {
+	readonly arrive?: TimedSaid;
+}
 
 /**
  * A name a node takes home from an outbox: letters, digits, dots,
@@ -138,8 +161,9 @@ const MOST_UNLAID = 600;
  * session started outside its lead's orchestration, which home would
  * otherwise learn only by asking it. One that reads READMEs above its
  * quest from carried copies names those quests, which home cures by
- * sharing each with that machine by name. Throws as
- * {@link sayArriving} does.
+ * sharing each with that machine by name. Either says how long each
+ * step took, where `timed` is given. Throws as {@link sayArriving}
+ * does.
  */
 export function sayArrivalHome(
 	scratch: string,
@@ -155,9 +179,13 @@ export function sayArrivalHome(
 		| "scratch"
 		| "scratchLate"
 		| "treesLeft"
+		| "parent"
+		| "parentLaid"
 	>,
 	lacking: readonly string[],
+	timed?: Timed,
 ): void {
+	const howLong = timed === undefined ? {} : timedAs("arrive", timed);
 	put(
 		scratch,
 		session,
@@ -172,9 +200,11 @@ export function sayArrivalHome(
 					...(arrival.copied === undefined || arrival.copied.length === 0
 						? {}
 						: { copied: arrival.copied }),
+					// With a whole log still owed named among what stayed, so
+					// that a reader older than `parent` keeps the machine left.
 					...(arrival.scratch === undefined
 						? {}
-						: { scratch: arrival.scratch }),
+						: { scratch: scratchSaidHome(arrival) }),
 					// When a scratch that landed late was laid (scratch-late.ts),
 					// which whoever emptied the machine left reads beside it.
 					...(arrival.scratchLate === undefined
@@ -183,8 +213,13 @@ export function sayArrivalHome(
 					...(arrival.treesLeft === undefined
 						? {}
 						: { treesLeft: arrival.treesLeft }),
+					...(arrival.parent === undefined ? {} : { parent: arrival.parent }),
+					...(arrival.parentLaid === undefined
+						? {}
+						: { parentLaid: arrival.parentLaid }),
+					...howLong,
 				}
-			: leftOf(session, arrival, lacking),
+			: { ...leftOf(session, arrival, lacking), ...howLong },
 	);
 }
 

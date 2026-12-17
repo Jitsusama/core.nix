@@ -6,7 +6,9 @@
  * words, so a mycelium node never moves a session out from under it
  * (5HJZ8Z, 16 November), unless it only waits and reads
  * (lib/internal/priority/only-waits.ts): on 23 November seven ordered
- * carries were refused, each on the session's own poll loop. A command
+ * carries were refused, each on the session's own poll loop. A wait
+ * on a program the machine's setting names, with reads after it, is
+ * one too, handed off or taken up. A command
  * known only by a label cut short ("...") still claims, since what was
  * cut can't be read. The jobs judged waits by their whole command are
  * kept by call, so a carry names them as stopped though their labels
@@ -142,6 +144,19 @@ export interface HeavyCalls {
 	held(): readonly HeavyCall[];
 }
 
+/**
+ * Whether `command` only waits as this machine reads one, so it
+ * claims no heavy work in the background. A sleep until a clock time
+ * works a sum on names, which the wider reader refuses, and it waits
+ * as surely as any other. Either reader takes a program the machine's
+ * setting names.
+ */
+export function waitsHere(command: string): boolean {
+	return (
+		onlyWaits(command, waitProgramHere) || isTimedWait(command, waitProgramHere)
+	);
+}
+
 /** A call still running, and the heavy work it claimed. */
 export type HeavyCall = readonly [toolCallId: string, subject: string];
 
@@ -220,11 +235,7 @@ export function createHeavyCalls(
 			const jobId = handedOffAs(content);
 			if (jobId === undefined) ended(toolCallId);
 			else if (!calls.has(toolCallId) && command !== undefined) {
-				// A sleep until a clock time works a sum on names, and a
-				// program the machine's setting names is a script: the wider
-				// reader refuses both, and each waits as surely as any other.
-				if (onlyWaits(command) || isTimedWait(command, waitProgramHere))
-					waiting.set(toolCallId, bareJob(jobId));
+				if (waitsHere(command)) waiting.set(toolCallId, bareJob(jobId));
 				else background(toolCallId, jobId, command);
 			}
 		},
@@ -244,7 +255,8 @@ export function createHeavyCalls(
 			// projects, which nothing here was handed: a timed run taken up
 			// is leased as work in the background, not by its kind.
 			if (ofKind(toolCallId, label, heavyNow()) !== undefined) return;
-			if (wholeWait(label)) waiting.set(toolCallId, bareJob(jobId));
+			if (wholeWait(label, waitProgramHere))
+				waiting.set(toolCallId, bareJob(jobId));
 			else if (!waiting.has(toolCallId)) background(toolCallId, jobId, label);
 		},
 		clear: () => {

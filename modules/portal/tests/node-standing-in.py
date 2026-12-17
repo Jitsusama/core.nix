@@ -192,6 +192,7 @@ STANDS = [
     "presence.unreachableSince",
     "returning",
     "presence.worksOn",
+    "presence.began",
     "address",
 ]
 # The one cell whose session's log is on another machine, where a reader the
@@ -630,8 +631,9 @@ def states() -> list[dict[str, object]]:
 
 
 # The fields the portal asks a session's lines by (src/node.rs's LINES): its
-# three lines, what it did, and what it points him at by a want or in its
-# presence, which no session here does. Said whole, so an ask that changes is
+# three lines, what it did, what it points him at by a want or in its
+# presence, which no session here does, and the machine its presence says it
+# was relayed from, which none here says. Said whole, so an ask that changes is
 # answered as no lines at all and the walk says so, rather than passing on a
 # list nobody asked for.
 WANTS = [
@@ -647,7 +649,7 @@ WANTS = [
     "panel",
 ]
 FIELDS = ["here", "presence.strip", "presence.looks", "events"]
-LINES = [*FIELDS, *(f"wants.{field}" for field in WANTS)]
+LINES = [*FIELDS, *(f"wants.{field}" for field in WANTS), "presence.relayedFrom"]
 
 
 def listed(fields: object, *, needing: bool) -> list[dict[str, object]]:

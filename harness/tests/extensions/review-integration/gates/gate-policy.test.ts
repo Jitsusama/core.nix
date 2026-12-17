@@ -29,6 +29,7 @@ import {
 	forgetNoPerson,
 	learnNoPerson,
 } from "../../../../lib/internal/session/no-person.ts";
+import { bindNoScreen } from "../../../support/heard-wants.ts";
 
 const GUARD = "review-say";
 let reports: GuardReport[];
@@ -118,7 +119,7 @@ describe("a review gate under the policy", () => {
 		await confirmWrite(context(), "Reply", "Thanks, fixed.", GUARD);
 
 		expect(panels).toBe(1);
-		expect(reports).toEqual([]);
+		expect(reports.map((one) => one.counted)).toEqual([true]);
 	});
 
 	it("asks when no guard is named", async () => {
@@ -182,6 +183,30 @@ describe("a review gate whose guard blocks, with no panel to show", () => {
 			proceed: false,
 			rejected: [0],
 			redirect: expect.stringContaining("no one is at this session"),
+		});
+		expect(reports).toEqual([]);
+	});
+
+	// Its person reads it from a window that is not pi's: the act they
+	// would have been shown is reported, and the remark's refusal says
+	// the session could not ask, not that nobody is there.
+	it("reports the act it lets go, and says it can't ask of a remark, in a session bound with no screen of pi's", async () => {
+		bindNoScreen();
+
+		const act = await confirmWrite(noScreen, "Mark Ready", "#1", GUARD);
+		const remark = await confirmBatch(noScreen, "Post", REMARK, GUARD);
+
+		expect(act).toEqual({ approved: true });
+		expect(reports).toMatchObject([
+			{ guard: GUARD, kind: "shown", title: "Mark Ready" },
+		]);
+		expect(reports[0]?.body).toContain("#1");
+		expect(remark).toMatchObject({
+			proceed: false,
+			rejected: [0],
+			redirect: expect.stringContaining(
+				"this session has no screen of pi's to ask it on",
+			),
 		});
 	});
 });

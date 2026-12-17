@@ -22,6 +22,11 @@ import {
 	type VerificationScope,
 } from "../../../lib/internal/verification/signal.ts";
 import { fakePi } from "../../support/fake-pi.ts";
+import {
+	answerStanding,
+	hearNoScreen,
+	standingWant,
+} from "../../support/heard-wants.ts";
 
 /** A verification check that finds `problems`, keeping each scope asked. */
 function failingWith(problems: string[]): VerificationScope[] {
@@ -53,6 +58,26 @@ async function review(
 	const guardian = createCommitGuardian(fakePi());
 	if (!guardian.review) throw new Error("guardian has no review step");
 	return guardian.review({ message, isAmend: false }, ctx, mode);
+}
+
+/**
+ * A clean commit put to the gate in a session bound with no screen of
+ * pi's: what the session says, what the guard reports and the gate's
+ * ruling.
+ */
+function reviewedWithNoScreen() {
+	declareGuards(GUARDS.commit);
+	setSessionMode(GUARDS.commit.name, "block");
+	const { heard, ctx } = hearNoScreen({
+		sessionManager: { getEntries: () => [] },
+	});
+	const seen: GuardReport[] = [];
+	setGuardReportSink((r) => seen.push(r));
+	const reviewed = review(
+		"docs: clarify setup\n\nThis explains the steps.",
+		ctx,
+	);
+	return { heard, seen, reviewed };
 }
 
 afterEach(() => {
@@ -233,12 +258,56 @@ describe("commit guardian review gate", () => {
 		);
 	});
 
-	it("allows a clean commit headlessly without stalling", async () => {
+	it("allows a clean commit headlessly without stalling, and reports nothing where nobody reads it", async () => {
+		setSessionMode(GUARDS.commit.name, "block");
+		const seen: GuardReport[] = [];
+		setGuardReportSink((r) => seen.push(r));
+
 		const result = await review(
 			"docs: clarify setup\n\nThis explains the steps.",
 			fakeCtx(false),
 		);
 
 		expect(result).toBeUndefined();
+		expect(seen).toEqual([]);
+	});
+
+	// Its person reads the session from another window, and would have
+	// been shown this commit on pi's screen: it went through reported.
+	it("puts the commit to the person as an approval in a session bound with no screen of pi's", async () => {
+		const { heard, seen, reviewed } = reviewedWithNoScreen();
+		await vi.waitFor(() => standingWant(heard));
+
+		expect(standingWant(heard)).toMatchObject({
+			kind: "approval",
+			said: "Commit",
+			asked: expect.stringContaining("docs: clarify setup"),
+		});
+		answerStanding(heard, { value: "r" });
+
+		await expect(reviewed).resolves.toMatchObject({
+			block: true,
+			reason: expect.stringContaining("User rejected the commit"),
+		});
+		expect(seen.map((report) => report.kind)).toEqual(["asked", "rejected"]);
+	});
+
+	// Nothing there watches keys or lines, so the ten minutes are its own.
+	it("makes no commit when nobody answers that approval in ten minutes, and takes its row back", async () => {
+		vi.useFakeTimers();
+		const { heard, seen, reviewed } = reviewedWithNoScreen();
+		await vi.advanceTimersByTimeAsync(TAKEN_BACK_AFTER_MS);
+
+		await expect(reviewed, "refused, never let through").resolves.toEqual({
+			block: true,
+			reason: expect.stringContaining(
+				"nobody answered its panel in ten minutes",
+			),
+		});
+		expect(heard.at(-1), "the row leaves").toEqual({
+			kind: "approval",
+			said: null,
+		});
+		expect(seen.map((report) => report.kind)).toEqual(["asked", "unanswered"]);
 	});
 });

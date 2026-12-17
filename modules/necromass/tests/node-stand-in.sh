@@ -22,10 +22,23 @@
 # `--tolerate` for each, after `run`, is refused in the node's words for a
 # machine that takes only work tolerating them, as one being emptied does,
 # the cause said last, past where a line's first four hundred letters end.
+# The key `cordoned` among them is refused as the node refuses for a machine
+# being emptied: it names no flag, and takes a run that says the key.
+# Where it left `minds.there` beside it, the refusal is the machine's own
+# node's, as one kept for trials of a node's build refuses: in the words of
+# a run refused and of what it minds at once.
 # Where it left `complaint` there, the run fails saying that, as a run does
 # whose last words were the machine's. Where it left `machines.fails` or
 # `sessions.fails` under $STAND_IN, that is answered as a node that isn't
 # there answers, as many times as the file says, and then taken away.
+# Where it left files in a folder `machines.then` there, the first of them
+# becomes what `machines` answers, one at each ask until none is left, as a
+# node's list changes between asks.
+# `stands --on <name> <session>... -o json` is answered as the node asked how
+# sessions stand on another machine answers: with what the test left as
+# `stands.says` in that machine's folder, and where it left none refused, in
+# the words of `stands.refuses` there or as a node no link of which reaches
+# that machine refuses. Each such ask is written to `stands.asked` there.
 set -eu
 : "${STAND_IN:?the test says where its realm is}"
 
@@ -41,7 +54,31 @@ case "$1" in
       echo "mycelium: no node answers" >&2
       exit 1
     fi
+    for next in "$STAND_IN/$1.then"/*; do
+      if [ -e "$next" ]; then
+        mv "$next" "$STAND_IN/$1.json"
+      fi
+      break
+    done
     cat "$STAND_IN/$1.json"
+    ;;
+  stands)
+    there="$STAND_IN/far/$3"
+    if [ -d "$there" ]; then
+      echo "$*" >> "$there/stands.asked"
+    fi
+    if [ -e "$there/stands.says" ] && [ ! -e "$there/stands.refuses" ]; then
+      cat "$there/stands.says"
+      exit 0
+    fi
+    if [ -e "$there/stands.refuses" ]; then
+      why=$(cat "$there/stands.refuses")
+      echo "mycelium: $why" >&2
+    else
+      dials="is reached by no link here now, and this ask dials none"
+      echo "mycelium: $3 $dials; ask again once \`mycelium machines\` says a link reaches it" >&2
+    fi
+    exit 1
     ;;
   run)
     shift
@@ -85,9 +122,25 @@ case "$1" in
       while read -r key; do
         case "$tolerated" in
           *" $key "*) ;;
-          *) flags="$flags --tolerate $key" ;;
+          *)
+            if [ "$key" = cordoned ]; then
+              emptied="refuses: being emptied on its keeper's ruling; taken out only if"
+              meanwhile="work that names no machine goes wherever one takes it"
+              echo "mycelium: $machine $emptied the emptying is called off; $meanwhile" >&2
+              exit 1
+            fi
+            flags="$flags --tolerate $key"
+            ;;
         esac
       done < "$STAND_IN/far/$machine/minds"
+      if [ -n "$flags" ] && [ -e "$STAND_IN/far/$machine/minds.there" ]; then
+        minds="takes only work that tolerates stepping, since kept for trials of a node's"
+        placed="build, so no session or carry is placed on it; a trial's run asks with"
+        lifts="--tolerate stepping, and whoever keeps this machine lifts it"
+        echo "mycelium: $machine refused the run: nowhere: $machine" \
+          "$minds $placed $lifts: ask again with$flags" >&2
+        exit 1
+      fi
       if [ -n "$flags" ]; then
         sent="the person's run naming a room made for agents is sent there as an agent's,"
         since="since no booking on this node says the room is the person's (each node"

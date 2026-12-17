@@ -31,6 +31,19 @@ describe("mesh_wait", () => {
 		);
 	});
 
+	// 17 December: a to-do the person had put off came back each time
+	// its session reworded why it waits, as if it asked something new.
+	// The launcher holds their word to what the item asks now (core's
+	// modules/quickshell/WaitingWord.js), so a session is told what
+	// brings one back, and that other words bring nothing.
+	it("says what brings an item the person answered back to them", async () => {
+		const started = await startSession();
+
+		expect(started.tools.get("mesh_wait")?.description).toContain(
+			" An item the person answered comes back to them only by what it asks: one they put off, once its title, steps, at, deadline or doneWhen changes; one they said done, once it is settled and said anew. Rewording why or when brings nothing back. Not for a push",
+		);
+	});
+
 	// A council, 8 December: put after the first sentence, the words
 	// made "It shows in the launcher's Needs You" read as the draft.
 	it("keeps what it says of the item together", async () => {

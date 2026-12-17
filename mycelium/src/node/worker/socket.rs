@@ -89,7 +89,8 @@ pub(in crate::node) fn bind(worker: &Worker) -> io::Result<Listening> {
     let placed = fs::set_permissions(&staged, fs::Permissions::from_mode(0o666))
         .and_then(|()| fs::hard_link(&staged, path).map_err(|error| in_use(error, path)));
     let _ = fs::remove_file(&staged);
-    placed.map(|()| Listening {
+    placed?;
+    Ok(Listening {
         socket: Socket {
             listener,
             path: path.clone(),

@@ -1,0 +1,7 @@
+{
+	"name": "FETCH_MS",
+	"where": "extensions/review-integration/repo-gate.ts",
+	"number": 2,
+	"unit": "min",
+	"why": "How long a merge may fetch origin's own branch where the clone shows a gate file and lacks the commit origin says that branch stands at. A fetch of a branch an hour behind took 17 seconds on a cloud machine on 17 December, and one stopped part way keeps nothing, so held to a read's 30 seconds it would be refused again at every try on a slow line. Past it the merge is refused and says to fetch the branch first."
+}

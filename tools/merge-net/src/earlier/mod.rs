@@ -6,14 +6,17 @@
 //! say they read (`seen`), and which
 //! heads only pin repos those rounds already review (`pins`), and
 //! whether one left a critical finding nobody decided (`critical`),
-//! and the lines a change's patch adds that set a pin (`patch`).
+//! and the lines a change's patch adds that set a pin (`patch`), and
+//! what `needs` reads of one's run for a head (`reads`).
 
 pub mod critical;
 mod patch;
 mod pins;
+pub mod reads;
 pub mod same;
 mod seen;
 mod under;
+pub mod unpinned;
 
 pub use pins::caches_swept as pin_caches_swept;
 
@@ -24,21 +27,6 @@ use crate_reach::Crates;
 
 use crate::gits::{patch_id, same_tree};
 use crate::{git_at, ready, stands, touched_in};
-
-/// The record of the run that passed at an earlier commit of `commit`'s
-/// change and speaks for it on `main` as `ready` takes one, since main
-/// hasn't moved its files or the crates beside them, so `needs` at a
-/// rebased head reads what that run named rather than evaluating again.
-pub fn pass(commit: &str, main: &str) -> Option<String> {
-    let on_main = |base: &str| {
-        crate::gits::git()
-            .args(["merge-base", "--is-ancestor", base, main])
-            .status()
-            .is_ok_and(|status| status.success())
-    };
-    let before = judged(commit, main, &on_main).ok()?.before;
-    Some(ready::record(before.speaker()?))
-}
 
 /// What `ready` knows of a head's change from its earlier commits: where
 /// the head stands, whether it's behind main, its files, and which earlier
@@ -181,13 +169,17 @@ pub fn judged_among(
         Some(judged_too(shared, &files, &since))
     };
     let same = |candidate: &str| {
-        ready::when_same(candidate, change.as_deref()?, base_of, id_of, |base| {
+        let whole = ready::when_same(candidate, change.as_deref()?, base_of, id_of, |base| {
             // The id only finds it: its pass speaks for the head where
-            // it makes the head's own tree.
-            same_tree(repo, (&base, candidate), (&branched, commit))
-                .then(|| shared_since(candidate, base))
-                .flatten()
-        })
+            // it makes the head's own tree, or one that differs from it
+            // in mycelium's pages alone (`ready/writers/lent.rs`).
+            let carried = same_tree(repo, (&base, candidate), (&branched, commit))
+                || ready::writers::lent::recut(repo, main, candidate, commit);
+            carried.then(|| shared_since(candidate, base)).flatten()
+        });
+        // Or its id is the head's once the notes are left out of both.
+        let noteless = || ready::writers::lent::unnoted(repo, main, candidate, commit);
+        whole.or_else(|| shared_since(candidate, noteless()?))
     };
     let candidates = ready::speakers(
         commit,
@@ -217,23 +209,47 @@ fn judged_too(mut shared: Vec<String>, change: &[String], since: &[String]) -> V
     shared
 }
 
+/// Said once: that no plain merge is made here ([`merged_tree`]).
+static UNMADE: std::sync::Once = std::sync::Once::new();
+
 /// The tree merging `commit` into `main` in the repository at `folder`
 /// makes, which a head behind main lands as; none where they conflict.
+/// The merge is the plain one the host makes (`gits.rs`): a page
+/// marked to merge by union would else read as merged here where
+/// the host's merge clashes, and a yes stands past a page both
+/// moved on this answer alone. None too where no plain merge is made
+/// here (`unpinned.rs`): that is the same for every commit asked of
+/// until what it names is out, so it is said once, as what it is,
+/// where a merge that failed is said each time.
 pub(crate) fn merged_tree(folder: &Path, main: &str, commit: &str) -> Option<String> {
-    let merged = crate::gits::git()
-        .arg("-C")
-        .arg(folder)
-        .args(["merge-tree", "--write-tree", main, commit])
-        .output()
-        .ok()?;
+    let unmade = |why: &str| {
+        eprintln!("merge-net: merging {commit} into {main} to judge it apart failed: {why}");
+    };
+    let mut git = match crate::gits::plain(folder) {
+        Ok(git) => git,
+        Err(why) => {
+            UNMADE.call_once(|| {
+                eprintln!(
+                    "merge-net: no plain merge is made here, so each merge that judges a \
+                     head apart reads as one that clashes: {why}"
+                );
+            });
+            return None;
+        }
+    };
+    let asked = git.args(["merge-tree", "--write-tree", main, commit]);
+    let merged = match asked.output() {
+        Ok(merged) => merged,
+        Err(error) => {
+            unmade(&format!("running git: {error}"));
+            return None;
+        }
+    };
     // A conflict exits 1 and writes a tree with its markers in, which no
     // file of the change would land as. Any other failure reads the same,
     // the head's own copy, and is said, since it looks like a clash.
     if !matches!(merged.status.code(), Some(0 | 1)) {
-        eprintln!(
-            "merge-net: merging {commit} into {main} to judge it apart failed: {}",
-            String::from_utf8_lossy(&merged.stderr).trim()
-        );
+        unmade(String::from_utf8_lossy(&merged.stderr).trim());
     }
     let said = String::from_utf8_lossy(&merged.stdout);
     let tree = said.lines().next().unwrap_or_default();

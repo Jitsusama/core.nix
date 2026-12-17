@@ -171,6 +171,30 @@ export interface SinglePromptConfig {
 	want?: PromptWant;
 	/** What may close it from outside, with what its record then says. */
 	closer?: PromptCloser;
+	/** What an approval's gate says of itself, for the entry its answer writes. */
+	gated?: PromptGated;
+}
+
+/**
+ * What a gate says of itself and of what it asks leave for, which the
+ * one entry its panel's answer writes names (`panel/panel-answered.ts`):
+ * never the call's arguments, nor anything the panel shows.
+ */
+export interface PromptGated {
+	/** The gate that asks, by its own name. */
+	readonly gate: string;
+	/** The kind of thing gated, such as a tool. */
+	readonly kind?: string;
+	/** That thing's name. */
+	readonly name?: string;
+	/**
+	 * Whether the call runs on `result`, asked once as a single prompt
+	 * settles on an answer, so the entry says a pass or a refusal by
+	 * the gate's own reading. Unsaid, Enter reads as a pass, another
+	 * key of the panel as a refusal and a choice the gate named as
+	 * neither.
+	 */
+	readonly runs?: (result: PromptResult) => boolean;
 }
 
 /**
@@ -192,6 +216,15 @@ export interface PromptCloser {
 	 * behind another, so the time it stands is counted from there.
 	 */
 	readonly shown?: () => void;
+	/**
+	 * Whether its asker lists the prompt among its session's panels
+	 * standing and follows its call itself, as a guard's gate does to
+	 * say why it was taken back; the prompt then does neither
+	 * (`panel/panel-standing.ts`).
+	 */
+	readonly listed?: boolean;
+	/** The guard whose gate asks, which the answer's entry is filed under. */
+	readonly guard?: string;
 }
 
 /** What an unanswered prompt is waiting for, and the line saying it. */
@@ -239,6 +272,8 @@ export interface TabbedPromptConfig {
 	want?: PromptWant;
 	/** As for a single prompt. */
 	closer?: PromptCloser;
+	/** As for a single prompt, though whether a call runs is never asked. */
+	gated?: Omit<PromptGated, "runs">;
 }
 
 /** Configuration for a read-only content view (no actions or options). */

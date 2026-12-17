@@ -19,6 +19,9 @@
   /* Talk is leaf green, away from the page's own teal; a making is gold. */
   --talk: color-mix(in oklab, var(--success) 72%, var(--strong));
   --gold: var(--action);
+  /* A question waiting is ember, between the alert's red and a making's gold:
+     held up, never stuck, and never mistaken for a making. */
+  --wait: color-mix(in oklab, var(--alert) 60%, var(--action));
   /* Text clears 7:1 where it is drawn small, so a hue set as words is
      deepened toward the strong ink, as the other sites' tints are. */
   --tint-words: color-mix(in oklab, var(--tint) 80%, var(--strong));
@@ -175,6 +178,12 @@ kbd {
   cursor: grab;
 }
 
+/* A mark that is painted has no element to say it can be pressed, so the
+   map says it while the pointer is on one. */
+.web[data-pointed] {
+  cursor: pointer;
+}
+
 /* The ground thins out under the foot's line, so no mark runs behind its words. */
 @supports (mask-image: linear-gradient(black, black)) {
   .web {
@@ -204,6 +213,32 @@ kbd {
 
 .ink-gold {
   color: var(--gold);
+}
+
+.ink-wait {
+  color: var(--wait);
+}
+
+/* The marks' inks, read the same way where a web's marks are painted
+   (painted.ts): what marks.css sets a mark's element in. */
+.ink-strong {
+  color: var(--strong);
+}
+
+.ink-ground {
+  color: var(--background);
+}
+
+.ink-muted {
+  color: var(--muted);
+}
+
+.ink-person {
+  color: var(--person);
+}
+
+.ink-alert {
+  color: var(--alert);
 }
 
 /* A name and the hair to one take no press: what lies under them does. */

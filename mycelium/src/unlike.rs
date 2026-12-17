@@ -8,8 +8,9 @@
 //! session gets, and nothing is counted that isn't on it. Whatever
 //! refuses so counts it as it refuses ([`count_in`]): the node at its
 //! worker socket, where a session's harness says what it refused
-//! itself, its lend, and each end of a link, a process of its
-//! own where another machine dialled it, all into one file of their
+//! itself, its lend, each end of a link, a process of its own where
+//! another machine dialled it, and the node as its machine's own unit
+//! refuses it a take ([`crate::take`]), all into one file of their
 //! realm's in mycelium's own folder ([`kept_in`]), which the nodes of
 //! a machine's realms share. A refusal is rare beside all a node
 //! does, so each is written as it is made, under a lock, and no clock
@@ -33,8 +34,10 @@ use rustix::fs::FlockOperation;
 use serde::{Deserialize, Serialize};
 
 mod kinds;
+mod left;
 
 pub use kinds::Kind;
+pub use left::{LEFT_MOST, Left};
 
 /// How many refusals of one kind in one UTC day, on one machine, are a
 /// strain: he wants the two kinds of machine treated the same, so the
@@ -130,6 +133,11 @@ pub struct Unlike {
     /// The day before's count, where this machine counted then.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub before: Option<Before>,
+    /// What each machine that has left counted, by its name, where
+    /// the node that leaves it out of an answer says it there
+    /// ([`Unlike::says_left`]): read as it answers and never kept.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub left: BTreeMap<String, Left>,
 }
 
 /// The UTC day `at`, in seconds since the epoch, falls in, as
@@ -148,6 +156,7 @@ impl Unlike {
             bar: BAR,
             kinds: BTreeMap::new(),
             before: None,
+            left: BTreeMap::new(),
         }
     }
 
@@ -179,6 +188,7 @@ impl Unlike {
                 day: yesterday,
                 kinds,
             }),
+            left: BTreeMap::new(),
         }
     }
 }
@@ -275,6 +285,7 @@ pub(crate) fn heard<'de, D: serde::Deserializer<'de>>(
         day(&unlike.day)
             && fit(&unlike.kinds)
             && (unlike.before.as_ref()).is_none_or(|before| day(&before.day) && fit(&before.kinds))
+            && left::known(&unlike.left, day)
     };
     match heard {
         Some(unlike) if !known(&unlike) => {
@@ -375,6 +386,23 @@ fn write(file: &Path, kept: &Unlike) -> io::Result<()> {
 /// Whether this process has said that a count couldn't be kept.
 static UNKEPT_SAID: AtomicBool = AtomicBool::new(false);
 
+#[cfg(test)]
+thread_local! {
+    /// The name of each kind counted on this thread, in order. A test
+    /// runs on a thread of its own, as does each task its runtime
+    /// spawns on the current thread, so no test reads another's.
+    static COUNTED: std::cell::RefCell<Vec<&'static str>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The name of each kind counted on this thread so far, in order,
+/// for a case whose end keeps its count in a folder the case never
+/// holds.
+#[cfg(test)]
+pub fn counted_here() -> Vec<&'static str> {
+    COUNTED.with_borrow(Clone::clone)
+}
+
 /// Counts one refusal of `kind`, made now to the session `by` where
 /// the refusal knows its name, in the file `kept`, a realm's own in
 /// mycelium's folder ([`kept_in`]). `by` is a session's name alone,
@@ -390,7 +418,12 @@ pub fn count_in(kept: &Path, kind: Kind, by: Option<&str>) {
         return;
     }
     let now = jiff::Timestamp::now().as_second();
-    if let Err(error) = add(kept, kind, by, now)
+    let added = add(kept, kind, by, now);
+    #[cfg(test)]
+    if added.is_ok() {
+        COUNTED.with_borrow_mut(|counted| counted.push(kind.name()));
+    }
+    if let Err(error) = added
         && !UNKEPT_SAID.swap(true, Ordering::Relaxed)
     {
         said!(
@@ -431,6 +464,7 @@ mod tests {
     #[test]
     fn each_kind_has_a_name_a_need_can_be_keyed_by_and_words_it_is_about() {
         let mut names = std::collections::BTreeSet::new();
+        let places = ["socket", "link", "lend", "take", "harness"];
         for kind in Kind::ALL {
             let name = kind.name();
             assert!(names.insert(name), "{name} names two kinds");
@@ -446,7 +480,7 @@ mod tests {
             );
             let (place, what) = name.split_once(':').expect("where, then what");
             assert!(
-                ["socket", "link", "lend", "harness"].contains(&place) && !what.is_empty(),
+                places.contains(&place) && !what.is_empty(),
                 "{name} says where it is refused, then what"
             );
             let about = kind.about();
@@ -462,14 +496,18 @@ mod tests {
             }
         }
         assert_eq!(names.len(), Kind::ALL.len(), "every kind is listed once");
+        for place in places {
+            let at = |name: &&str| name.split_once(':').is_some_and(|(at, _)| at == place);
+            assert!(names.iter().any(at), "{place} refuses something counted");
+        }
     }
 
     #[test]
     fn a_refusal_is_counted_by_its_kind_with_when_and_whom() {
         let dir = tempfile::tempdir().expect("a folder");
         let state = dir.path();
-        add(state, Kind::EndHold, Some("7WRKR1"), NOW).expect("the first is counted");
-        add(state, Kind::EndHold, Some("P9R1KI"), NOW + 60).expect("the second is counted");
+        add(state, Kind::LinkStop, Some("7WRKR1"), NOW).expect("the first is counted");
+        add(state, Kind::LinkStop, Some("P9R1KI"), NOW + 60).expect("the second is counted");
         add(state, Kind::LinkStart, None, NOW + 90).expect("another kind is counted");
         let kept = read(state, NOW + 120);
         assert_eq!(kept.day, "2026-12-16");
@@ -481,12 +519,12 @@ mod tests {
         assert_eq!(kept.bar, BAR, "the bar rides with the count");
         assert_eq!(kept.before, None, "nothing was counted the day before");
         assert_eq!(
-            kept.kinds.get("socket:end-hold"),
+            kept.kinds.get("link:stop"),
             Some(&Counted {
                 count: 2,
                 first: NOW,
                 last: NOW + 60,
-                about: vec!["message".to_owned(), "hold".to_owned(), "end".to_owned()],
+                about: vec!["link".to_owned(), "stop".to_owned(), "record".to_owned()],
                 by: Some("P9R1KI".to_owned()),
             }),
             "both, from the first to the last, and the session last refused"
@@ -612,6 +650,7 @@ mod tests {
                 bar: BAR,
                 kinds: BTreeMap::new(),
                 before: None,
+                left: BTreeMap::new(),
             }
         );
         assert_eq!(

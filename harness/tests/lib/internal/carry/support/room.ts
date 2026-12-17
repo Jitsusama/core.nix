@@ -59,7 +59,7 @@ export async function roomOf(
 	const root = folder(made, "room");
 	const trees = join(root, "trees");
 	mkdirSync(trees);
-	const store = join(root, "world.git");
+	const store = join(root, "wharf.git");
 	await run("git", ["clone", "-q", "--bare", origin, store]);
 	await git(store, "remote", "set-url", "origin", "https://example.com/x.git");
 	await git(store, "remote", "add", "upstream", origin);

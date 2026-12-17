@@ -16,8 +16,10 @@ no machine made is told none by any link: it reads one only once one
 is laid at it, and nothing holds the two to the same words. A
 machine made before its maker's node kept a bearing reads none until
 both nodes keep one. A machine whose record of its maker was kept on
-an end's own first word takes none until a hand that knows the maker
-takes that mark away.
+an end's own first word takes none until a hand that knows its maker
+checks the name in `made-by` and takes the mark `said-made-by` beside
+it away, with the node stopped; the maker's link tells the bearing
+again as it next opens.
 
 It is laid whole with `{"LayBearing": {"text"}}`: `text` takes the
 place of the bearing kept, and nothing is added to it. The ask names
@@ -40,14 +42,20 @@ machine's name and `lays no bearing`, and ends on a way that works:
   machine, and a realm's bearing is laid where no machine made the
   node; lay it at the person's own machine, whose link brings it
   here`;
-- of a fenced asker: `skiff lays no bearing: a fenced agent asks it,
-  and only the person's own login or an unfenced agent lays one; lay
-  it from a session begun outside every fence, or at the person's
-  own login`, and so of `a strictly fenced agent`;
-- of an asker that says it runs unfenced where the kernel doesn't
-  show it: `skiff lays no bearing: its asker says it runs unfenced,
-  which the kernel doesn't show; lay it from a session begun outside
-  every fence, or at the person's own login`;
+- of a strictly fenced asker: `skiff lays no bearing: a strictly
+  fenced agent asks it, and only the person's own login or an
+  unfenced agent lays one; lay it from a session begun outside every
+  fence, or at the person's own login`;
+- of any other agent that isn't shown unfenced: `skiff lays no
+  bearing: an agent asks it that isn't shown unfenced, by each
+  session claiming it and by the kernel; lay it from a session begun
+  outside every fence, or at the person's own login`. The node's
+  judge names every agent as in the agent's fence at the least, one
+  begun outside every fence too, so the fence it names decides
+  nothing here short of the strict one: an agent is shown unfenced
+  where every session claiming it says it runs unfenced and was
+  never seen stricter, and the kernel shows the asker's process and
+  each of those sessions' so;
 - `skiff lays no bearing: who asks it can't be told (WHY); lay it
   from a session begun outside every fence, or at the person's own
   login`;
@@ -149,9 +157,9 @@ Every other is refused and nothing is kept, each refusal opening
 
 - `: one is taken from the machine that made this one alone; lay it
   here where no machine made this one, or at the machine that did`;
-- `: its record of the machine that made it was kept on an end's own
-  first word, which a machine beside it may have said; it is kept
-  once a hand that knows the maker takes that mark away`;
+- ``: its record of its maker was kept on an end's own first word,
+  which a machine beside may have said; it is kept once the mark
+  `said-made-by` is taken from its state, the node stopped``;
 - `: it reads as no bearing (WHY); it is kept when a node tells one
   whole`, of one with a field left out or a field this node doesn't
   know;

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { QUEST_PARAMETERS } from "../../../../extensions/quest-workflow/wiring/parameters.ts";
+import {
+	HYPHA_ACTIONS,
+	RANK_ACTIONS,
+} from "../../../../extensions/quest-workflow/actions.ts";
+import {
+	KEPT_PARAMETERS,
+	QUEST_PARAMETERS,
+} from "../../../../extensions/quest-workflow/wiring/parameters.ts";
 
 /**
  * The most characters the quest tool's parameters may declare. Every
@@ -7,9 +14,12 @@ import { QUEST_PARAMETERS } from "../../../../extensions/quest-workflow/wiring/p
  * characters on 11 November 2026, when they ran to 8,411, the largest
  * of the 31 tools a session declares. What a parameter says beyond what
  * the agent acts on belongs in the tool's answers, which say it only
- * when it applies. Lower this as the declaration shrinks.
+ * when it applies. Lower this as the declaration shrinks. It rose
+ * by 130 on 16 December for `answered`, a parameter of its own since
+ * no other says the person answered: how to use it is said by the
+ * refusal that holds a close, where it applies.
  */
-const MOST_DECLARED = 6_300;
+const MOST_DECLARED = 6_430;
 
 /** What the declaration says of the argument `name`. */
 function said(name: keyof typeof QUEST_PARAMETERS.properties): string {
@@ -41,6 +51,25 @@ describe("the quest tool's declaration", () => {
 		);
 	});
 
+	// A cell that read the declaration to add a section to a README read
+	// only «the heading to replace or add», gave a heading of its own and
+	// learned the four a README gains by being refused, on 17 December
+	// 2026.
+	it("says which headings a README gains", () => {
+		expect(said("title")).toContain(
+			"a README adds only Milestones, Spirit, Outcomes, Context.",
+		);
+	});
+
+	// A cell that read «retitle: `id`'s new H1» beside an `id` that
+	// defaults for every other act gave a title alone and was refused: 5
+	// times in 5 sessions on one machine in the day to 17 December 2026.
+	it("says what a retitle with no id renames", () => {
+		expect(said("title")).toContain(
+			"retitle: `id`'s new H1, else this session's hypha's.",
+		);
+	});
+
 	it("says what a spawn, a forced release and a conclude risk", () => {
 		expect(said("command")).toContain("past every guard");
 		expect(said("force")).toContain(
@@ -51,5 +80,30 @@ describe("the quest tool's declaration", () => {
 		);
 		expect(said("dryRun")).toContain("doing nothing");
 		expect(said("id")).toContain("trees pruned");
+	});
+
+	it("offers no act that ranks one hypha above another", () => {
+		const offered = RANK_ACTIONS.filter((act) => HYPHA_ACTIONS.includes(act));
+
+		expect(offered).toEqual([]);
+		expect(Object.keys(QUEST_PARAMETERS.properties)).not.toContain("target");
+	});
+
+	it("takes a rank's acts under the name the tool had", () => {
+		const action: object = KEPT_PARAMETERS.properties.action;
+
+		expect(action).toMatchObject({
+			enum: expect.arrayContaining([...RANK_ACTIONS]),
+		});
+		expect(Object.keys(KEPT_PARAMETERS.properties)).toContain("target");
+	});
+
+	it("offers the acts that tie hyphae, and says how a tie is named", () => {
+		const ref: object = QUEST_PARAMETERS.properties.ref;
+
+		expect(HYPHA_ACTIONS).toEqual(expect.arrayContaining(["tie", "untie"]));
+		expect(ref).toMatchObject({
+			description: expect.stringContaining("fuses, nourishes or draws"),
+		});
 	});
 });

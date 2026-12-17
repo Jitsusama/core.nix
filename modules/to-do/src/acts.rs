@@ -31,6 +31,11 @@
 //! handed over a minute on is told as his word no longer: its to-do
 //! waits again, its record saying the done is `owed`, and a done there
 //! sends it anew.
+//!
+//! The launcher says here, too, each row of such a to-do it drew
+//! (`drawn`), by the same names its acts bear, and only on that word is
+//! the to-do's session told that it is laid at the person's side
+//! (laid.rs): never as the to-do is read or told, which draws nothing.
 
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
@@ -42,12 +47,13 @@ use daemon_serve::asks::error;
 use daemon_serve::serve::Own;
 use serde_json::{Value, json};
 
-use crate::interface::{Act, DOMAIN, LookSettled, act_of, look_settled_of};
+use crate::interface::{Act, DOMAIN, Drawn, LookSettled, act_of, drawn_of, look_settled_of};
+use crate::laid::Lays;
 use crate::looked::{iso, settle_look};
 use crate::owed::Done;
 use crate::sends::{self, Sends};
-use crate::settle::{field_of, settle};
-use crate::stream::{SAID, Settled, said};
+use crate::settle::{Saying, field_of, settle};
+use crate::stream::{SAID, Settled, done_word, said};
 
 /// What wakes the daemon's loop to tell the shell again.
 pub type Wake = Box<dyn Fn() + Send + Sync>;
@@ -73,6 +79,22 @@ impl Far {
             at: self.at,
         }
     }
+}
+
+/// His done on a to-do a session on another machine said, as it is kept
+/// beside that to-do on this machine's disk (far/kept.rs), so it holds
+/// through the daemon starting again: which saying it was given on, in
+/// what words, when, and whether it is still `owed` its session and
+/// `rests`, that session having ended.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Answered {
+    pub key: String,
+    pub of: String,
+    pub raised: u64,
+    pub said: String,
+    pub at: u64,
+    pub owed: bool,
+    pub rests: bool,
 }
 
 /// Owes `done` its session through `sends`, resting where that session
@@ -112,6 +134,12 @@ pub struct Acts {
     /// What hands his done on a far to-do to its session, where the
     /// daemon follows a node.
     sends: OnceLock<Arc<Sends>>,
+    /// What tells a far to-do's session that the launcher drew its
+    /// row, where the daemon follows a node.
+    lays: OnceLock<Arc<Lays>>,
+    /// Which session has each hypha loaded, as last given
+    /// (acts/passed.rs): a done isn't laid to rest while one does.
+    holds: Mutex<Holds>,
     wake: Wake,
 }
 
@@ -223,8 +251,16 @@ impl Acts {
             far: Mutex::new(BTreeMap::new()),
             journal: Mutex::default(),
             sends: OnceLock::new(),
+            lays: OnceLock::new(),
+            holds: Mutex::default(),
             wake,
         })
+    }
+
+    /// Has the session of a far to-do whose row the launcher says it
+    /// drew told so by `lays` from now on; the first given stays.
+    pub fn laying(&self, lays: Arc<Lays>) {
+        let _ = self.lays.set(lays);
     }
 
     /// Has a done kept on a far to-do handed to its session by `sends`
@@ -234,10 +270,94 @@ impl Acts {
     }
 
     /// Takes that the node said the session going by `address` again,
-    /// so a done owed it is sent sooner.
+    /// so a done owed it is sent sooner, and a word that its to-do is
+    /// laid.
     pub fn reached(&self, address: &str) {
         if let Some(sends) = self.sends.get() {
             sends.reached(address);
+        }
+        if let Some(lays) = self.lays.get() {
+            lays.reached(address);
+        }
+    }
+
+    /// Each done of his on a to-do a session elsewhere said, as it
+    /// stands now, for far/kept.rs to keep beside its to-do.
+    pub fn answered(&self) -> Vec<Answered> {
+        let owed = self.sends.get().map(|sends| sends.owed());
+        let owed = owed.unwrap_or_default();
+        let far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
+        let dones = far.iter().filter(|(_, word)| word.field == "done");
+        let answered = dones.map(|((key, of), word)| {
+            let its = |(done, _): &&(Done, bool)| (&done.key, &done.of) == (key, of);
+            let rests = owed.iter().find(its).map(|(_, rests)| *rests);
+            Answered {
+                key: key.clone(),
+                of: of.clone(),
+                raised: word.raised,
+                said: word.said.clone(),
+                at: word.at,
+                owed: rests.is_some(),
+                rests: rests.unwrap_or(false),
+            }
+        });
+        answered.collect()
+    }
+
+    /// Takes his dones kept from before the daemon started: each is his
+    /// word again, and one that was still owed its session is owed it
+    /// again, resting until the to-dos are next told, which says whose
+    /// session has ended and whose is sent to.
+    pub fn restore(&self, answered: &[Answered]) {
+        let mut far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
+        for one in answered {
+            let word = Far {
+                raised: one.raised,
+                field: "done",
+                said: one.said.clone(),
+                at: one.at,
+            };
+            let done = word.done(&one.key, &one.of);
+            far.insert((one.key.clone(), one.of.clone()), word);
+            if let Some(sends) = self.sends.get().filter(|_| one.owed) {
+                owe(&mut far, sends, done, true);
+            }
+        }
+    }
+
+    /// Hands each done that rests for a session that has ended to the
+    /// session that says that saying of its to-do as its own in `afar`:
+    /// the same key, the same count and the same words, by a session
+    /// with a name and an address that hasn't ended. His answer was to
+    /// those words, and the session they were first said by takes
+    /// nothing any more. No other done changes hands: one handed over,
+    /// or owed a session that runs, is that session's alone.
+    pub fn inherit(&self, afar: &Afar) {
+        let Some(sends) = self.sends.get() else {
+            return;
+        };
+        let mut far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
+        for (done, _) in sends.owed().into_iter().filter(|(_, rests)| *rests) {
+            let says = |says: &&Sayer| {
+                says.of != done.of && says.named && !says.gone && says.raised == done.raised
+            };
+            let Some(heir) = afar.get(&done.key).filter(says) else {
+                continue;
+            };
+            let at = (done.key.clone(), done.of.clone());
+            let same =
+                |word: &Far| word.field == "done" && steady(&word.said) == steady(&heir.said);
+            if far.get(&at).is_none_or(|word| !same(word)) {
+                continue;
+            }
+            let Some(word) = far.remove(&at) else {
+                continue;
+            };
+            sends.keep(|one| one != &done);
+            let owed = word.done(&done.key, &heir.of);
+            sends.say(&sends::inherited(&done, &owed.address));
+            far.insert((done.key.clone(), heir.of.clone()), word);
+            owe(&mut far, sends, owed, false);
         }
     }
 
@@ -254,15 +374,18 @@ impl Acts {
     /// acts to come.
     pub fn tell(&self, records: &mut [Value], afar: &Afar) {
         marked(records, afar);
-        self.owing(records);
+        self.owing(records, afar);
         self.told(records, afar);
     }
 
     /// Marks each record whose done is owed its session and late with
     /// `owed`: since when he gave it, and on which machine that session
     /// runs where the node says one, so its row says his done hasn't
-    /// reached its session. A done there sends it anew.
-    fn owing(&self, records: &mut [Value]) {
+    /// reached its session. A done there sends it anew. One whose
+    /// session has ended is never marked: his done on it is owed the
+    /// session that has its hypha loaded (acts/passed.rs), which he
+    /// never pressed it for, so nothing of it comes back to him.
+    fn owing(&self, records: &mut [Value], afar: &Afar) {
         let late = self.late();
         if late.is_empty() {
             return;
@@ -275,6 +398,9 @@ impl Acts {
             let (Some(key), Some(of)) = (key, record["of"].as_str()) else {
                 continue;
             };
+            if afar.get(key).is_some_and(|says| says.gone && says.of == of) {
+                continue;
+            }
             let at = (key.to_owned(), of.to_owned());
             let word = far.get(&at).filter(|word| word.field == "done");
             let Some(word) = word.filter(|_| late.contains(&at)) else {
@@ -293,8 +419,10 @@ impl Acts {
     /// machines say now with who says each, and for those what he said
     /// here of that very saying of that very one's to-do: a done only
     /// while the to-do still says the words it was given on, ready or
-    /// not, and not while it is owed its session and late; and a
-    /// put-off as the file's is told, current while it says the same.
+    /// not, and not while it is owed its session and late, unless that
+    /// session has ended, whose to-do stays done however long his done
+    /// is owed the session that has its hypha loaded; and a put-off as
+    /// the file's is told, current while it says the same.
     pub fn word(&self, file: &Settled, afar: &Afar) -> Settled {
         let late = self.late();
         let far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
@@ -305,7 +433,8 @@ impl Acts {
             let says = afar.get(key);
             let same = |says: &&Sayer| &says.of == of && says.raised == word.raised;
             let read = |says: &Sayer| !done || steady(&says.said) == steady(&word.said);
-            if says.filter(same).is_some_and(read) && !(done && late.contains(at)) {
+            let back = |says: &Sayer| done && late.contains(at) && !says.gone;
+            if (says.filter(same)).is_some_and(|says| read(says) && !back(says)) {
                 here.say(word.field, key, &word.said, word.at);
             }
         }
@@ -349,23 +478,87 @@ impl Acts {
             // A session that has ended takes nothing: what is owed it
             // rests, sent nowhere and still his word, as a done given
             // once it had ended does, and is sent as before once that
-            // session runs again under the saying he answered.
-            sends.rest(|done| says(done).is_some_and(|says| says.gone));
+            // session runs again under the saying he answered. One whose
+            // hypha another session has loaded is owed that session
+            // (acts/passed.rs) and doesn't rest.
+            let holds = self.holds.lock().unwrap_or_else(PoisonError::into_inner);
+            sends.rest(|done| {
+                says(done).is_some_and(|says| says.gone) && passed::holder(&holds, done).is_none()
+            });
+            drop(holds);
             drop(far);
+        }
+        // A word that a to-do is laid is owed only while its session
+        // still says the saying the launcher drew, and rests while that
+        // session has ended.
+        if let Some(lays) = self.lays.get() {
+            let says = |laid: &Done| {
+                let says = afar.get(&laid.key);
+                says.filter(|says| says.of == laid.of && says.raised == laid.raised)
+            };
+            lays.keep(|laid| says(laid).is_some());
+            lays.rest(|laid| says(laid).is_some_and(|says| says.gone));
         }
         let afar = afar.clone();
         *self.told.lock().unwrap_or_else(PoisonError::into_inner) = Told { to_dos, afar };
     }
 
     /// What answers the daemon's own asks for daemon-serve: an act on a
-    /// to-do or a look settled, and no other.
+    /// to-do, a look settled or a row drawn, and no other.
     pub fn own(self: &Arc<Self>) -> Own {
         let acts = Arc::clone(self);
         Box::new(move |said| {
             act_of(said)
                 .map(|act| acts.acted(&act))
                 .or_else(|| look_settled_of(said).map(|settled| acts.looked(&settled)))
+                .or_else(|| drawn_of(said).map(|drawn| acts.drawn(&drawn)))
         })
+    }
+
+    /// What the launcher's word that it drew a far to-do's row is
+    /// answered with: taken, where the to-do told under that key is
+    /// still the one named and still shows what the row did, or why
+    /// not. Its session is then owed the word that the to-do is laid
+    /// at the person's side (laid.rs), once for that saying, where it
+    /// gives an address and a name to be told by and a count of the
+    /// saying, which a harness takes no such word without.
+    fn drawn(&self, drawn: &Drawn) -> Value {
+        let item = &drawn.item;
+        let told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
+        if !told.to_dos.contains_key(&format!("to-do:{item}")) {
+            let gone = format!(
+                "no to-do {item} is told here now, so its session is told nothing: say its \
+                 row drawn again where it still stands once the list is read again"
+            );
+            return error(&Value::Null, "unknown-item", &gone);
+        }
+        if drawn.of.is_empty() || drawn.said.is_empty() {
+            let unread = format!(
+                "the word that {item} is drawn named who says the to-do, or what its row \
+                 shows, in no words, so its session is told nothing: send both as the \
+                 to-do's record gives them in its acts' asks"
+            );
+            return error(&Value::Null, "bad-ask", &unread);
+        }
+        let says = told.afar.get(item).filter(|says| says.of == drawn.of);
+        let Some(says) = says.filter(|says| says.shown() == drawn.said) else {
+            let changed = format!(
+                "{item} is no longer the to-do that was drawn, so its session is told \
+                 nothing: say its row drawn as it reads now"
+            );
+            return error(&Value::Null, "changed", &changed);
+        };
+        if let Some(lays) = self.lays.get().filter(|_| says.named && says.raised > 0) {
+            let laid = Done {
+                key: item.clone(),
+                of: says.of.clone(),
+                address: says.of.split('/').next().unwrap_or_default().to_owned(),
+                raised: says.raised,
+                at: 0,
+            };
+            lays.drawn(laid, says.gone);
+        }
+        json!({"drawn": true})
     }
 
     /// What a look settled is answered with, once its file is renamed into
@@ -400,7 +593,13 @@ impl Acts {
             if act.said.is_some() {
                 return self.unread(item);
             }
-            return self.filed(act, &now, told.afar.contains_key(item));
+            let done = done_word(&record["item"]);
+            let done = done.as_deref();
+            return self.filed(
+                act,
+                Saying { said: &now, done },
+                told.afar.contains_key(item),
+            );
         };
         let shown = act.said.as_deref().unwrap_or_default();
         if of.is_empty() || shown.is_empty() {
@@ -459,7 +658,7 @@ impl Acts {
     /// folder's to-do, by whoever lists it, and goes in the file. Its key
     /// may still be told as a session's elsewhere (`afar`), the folder's
     /// not yet read, which the journal is told of, once a run.
-    fn filed(&self, act: &Act, now: &str, afar: bool) -> Value {
+    fn filed(&self, act: &Act, now: Saying, afar: bool) -> Value {
         let item = &act.item;
         let Some(path) = &self.settled else {
             return error(&Value::Null, "refused", "nowhere to keep Joel's word");
@@ -522,6 +721,9 @@ fn now_ms() -> u64 {
             u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
         })
 }
+
+mod passed;
+pub use passed::Holds;
 
 #[cfg(test)]
 mod tests;

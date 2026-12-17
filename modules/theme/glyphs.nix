@@ -1770,9 +1770,10 @@ in
     pixels = animals.puppyCarryingDOn;
   };
   # Square to him between facing one way and the other while it carries, its head up
-  # and its tail behind. Here too the letter is laid OVER it, the middle of its top
-  # edge at column 16, row 19, under its nose: from the front its chest is behind what
-  # it holds.
+  # and its tail behind, its top ink the veers' either side of it (row 7), so he doesn't
+  # dip as he turns. Here too the letter is laid OVER it, the middle of its top edge at
+  # column 16, row 19, right under its chin: from the front its chest is behind what it
+  # holds.
   puppyCarryingFacing = {
     glyph = nerd "f0a43";
     console = "d";
@@ -1934,9 +1935,10 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyPostingDOn;
   };
-  # Turning about with his pack on: his seat down as he settles, three quarters round,
-  # the pack's end seen past him on the side his trunk is still on, shown as drawn and
-  # then mirrored between a stride one way and a stride the other.
+  # Turning about with his pack on, stood square on to him as puppyWaiting is, the pack
+  # seen end on behind him with an end at each flank on the rows he wears it (21 to 28),
+  # his tail behind him: his top ink is the veers' either side of it, row 11, so he
+  # neither dips nor loses his pack as he turns.
   puppyPostingAbout = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2033,10 +2035,11 @@ in
     pixels = animals.puppyUnslingingB;
   };
   # Turning about with both: square to him between a stride one way and a stride the
-  # other, as puppyCarryingFacing is, whose head and jaws these are, so the letter is
-  # laid OVER him where that one has it (the middle of its top edge at column 16, row
-  # 19). The pack's end is seen behind his tail, on the side his trunk is still on and
-  # clear of the letter, so neither is lost as he turns: shown as drawn, then mirrored.
+  # other, puppyCarryingFacing's head and jaws, his top ink the veers' either side of
+  # it (row 7), and the letter laid OVER him where that one has it (the middle of its
+  # top edge at column 16, row 19), right under his chin. The pack is seen end on
+  # behind him, three columns of it clear of the letter at each flank, so neither is
+  # lost as he turns.
   puppyBearingAbout = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2353,9 +2356,8 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppySweepingB;
   };
-  # The breath in his nosing, his tail eased a row; stood with his head lifted
-  # to her; and his forelegs down with his rump still half up, between
-  # puppyCrouchingC and puppyLying.
+  # The breath in his nosing, his tail eased a row; and stood with his head lifted
+  # to her.
   puppyNosingEasing = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2367,12 +2369,6 @@ in
     console = "d";
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyLookingOver;
-  };
-  puppyDowning = {
-    glyph = nerd "f0a43";
-    console = "d";
-    means = "the margin's puppy, in one of its own poses";
-    pixels = animals.puppyDowning;
   };
   # His way onto her top where its end is out in the screen's middle, and off it
   # (Joel, 2026-12-16 06:19Z: "i see things like balls and butterflies
@@ -2396,6 +2392,37 @@ in
     console = "d";
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyLanding;
+  };
+  # Fallen with the letters as the top they lie on goes from under them (Joel,
+  # 2026-12-16 06:19Z: "the puppy needs more attention on the quality of its
+  # animations and natural flow of what it does"), his bag laid by: off his sit,
+  # side on or facing, his ears and tail flown up and a fore paw out, his head
+  # where his sit has it, so a letter in his jaws lies as it lay; then down on
+  # his haunches, his head two rows low, his ears still up behind it and his tail
+  # flat along the ground. Sat and level through a fall he hung as if on a wire.
+  puppySettlingFalling = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppySettlingFalling;
+  };
+  puppySettlingLanding = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppySettlingLanding;
+  };
+  puppyWaitingFalling = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyWaitingFalling;
+  };
+  puppyWaitingLanding = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyWaitingLanding;
   };
   puppySpringing = {
     glyph = nerd "f0a43";
@@ -2505,6 +2532,27 @@ in
     console = "d";
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyPostingReaching;
+  };
+  # Two more for a long bound, up from under a top over the screen's edge and away
+  # down over it, where one of the three held twenty frames and more read as a glide
+  # (Joel, 2026-12-16 19:24Z: "he still needs a lot of refinement"). Rising stands
+  # ahead of Leaping: his head and chest two rows up, his ear streaming back, his
+  # tail level, his pack's far end a row down, his fore paws tucked and a hind leg
+  # driving down behind. Falling stands after Reaching: his rump and pack's far end
+  # up, his ear and tail lifted, his hind paws trailing high and his fore legs down
+  # ahead. Twelve and thirteen rows are clear over them, fewer than over the three:
+  # they're shown only well under a top's level, so nothing lifts him by them.
+  puppyPostingRising = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingRising;
+  };
+  puppyPostingFalling = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingFalling;
   };
   # The same three with a letter in his jaws too, its top edge at row 21, 21 and 22 in
   # turn, riding his head, which is up as he carries here, 11 rows clear over him.

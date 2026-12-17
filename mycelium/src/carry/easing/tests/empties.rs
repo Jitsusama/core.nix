@@ -137,7 +137,6 @@ fn would_go(id: &str, to: &str) -> Value {
     json!({
         "session": id, "address": id.to_uppercase(), "would_carry_to": to,
         "driven": false, "spoken_at": null, "joined": null, "on_screen": false,
-        "orchestrates": false,
     })
 }
 
@@ -188,11 +187,10 @@ fn a_machine_told_to_empty_says_where_each_session_would_go_or_why_it_stays() {
 }
 
 #[test]
-fn the_persons_sessions_and_an_orchestrator_would_go_too_each_said_as_it_is() {
+fn the_persons_sessions_would_go_too_each_said_as_it_is() {
     let mut theirs = Cell {
         on_screen: Some(true),
         driven: Some(true),
-        orchestrates: Some(true),
         ..cell("s1")
     };
     theirs.session.joined = Some(2);
@@ -200,7 +198,6 @@ fn the_persons_sessions_and_an_orchestrator_would_go_too_each_said_as_it_is() {
     let mut untold = Cell {
         on_screen: None,
         driven: None,
-        orchestrates: None,
         ..cell("s2")
     };
     untold.session.presence = json!({"spoken_at": "lately"}).into();
@@ -214,12 +211,10 @@ fn the_persons_sessions_and_an_orchestrator_would_go_too_each_said_as_it_is() {
             {
                 "session": "s1", "address": "S1", "would_carry_to": "tern", "driven": true,
                 "spoken_at": "2026-11-16T08:00:00Z", "joined": 2, "on_screen": true,
-                "orchestrates": true,
             },
             {
                 "session": "s2", "address": "S2", "would_carry_to": "tern", "driven": null,
                 "spoken_at": null, "joined": null, "on_screen": null,
-                "orchestrates": null,
             },
             would_go("s3", "tern"),
         ]),
@@ -415,7 +410,7 @@ fn what_keeps_a_session_wherever_it_would_go_is_said_alone() {
         ..cell("s1")
     };
     let kept = json!([
-        stays("s1", "S1's quest runs on other machines too"),
+        stays("s1", "S1's hypha runs on other machines too"),
         stays("s2", "S2 is in a turn"),
     ]);
     let mut wordless = worker("tern", 4.6);

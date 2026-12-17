@@ -29,6 +29,16 @@ pub(super) enum Asked {
         #[serde(deserialize_with = "written")]
         message: Value,
     },
+    /// A message said as the session present in the hold the asking
+    /// process runs in, as the kernel names it
+    /// ([`super::Holdings::said_from_a_hold`]): the first ask of a
+    /// connection, or one after a presence, so a command a session
+    /// runs says a line though it holds no presence.
+    SendOwn {
+        /// The message, as `Send` takes one.
+        #[serde(deserialize_with = "written")]
+        message: Value,
+    },
     /// The leases its session holds, the whole of them, as the harness
     /// writes them in its holding: on the connection that holds its
     /// presence, and again whenever they change.
@@ -65,7 +75,15 @@ pub(super) enum Asked {
     /// ([`own::named`]), naming none, as `EndOwn` names none.
     UnnameOwn {},
     /// The asker's own hold marked parked by the node ([`own::park`]).
-    ParkOwn {},
+    ParkOwn {
+        /// When its node wakes the parked hold, where nothing woke
+        /// it before (`own/timed.rs`): an RFC 3339 time, acted on
+        /// no sooner than an hour after the park. Left out, no time
+        /// wakes it. One that can't be read is passed over and said
+        /// in the node's log, and the park goes on.
+        #[serde(default, deserialize_with = "crate::heard::word")]
+        wakes_at: Value,
+    },
     /// That hold marked as begun with no tree ([`own::stood`]).
     StoodOwn {},
     /// Who its book says started the asker's hold ([`own::started`]),
@@ -105,6 +123,10 @@ pub(super) enum Asked {
     /// quest the asking process's session says it works on, on a
     /// connection of its own: the kernel names its hold, its presence.
     Lend(lend::Lending),
+    /// A machine's starts asked stopped, resumed or listed, as the
+    /// node's own socket takes the ask, on a connection of its own
+    /// ([`super::starts_of`]).
+    StartsOf(crate::starts_of::Asked),
     /// The cover: the units this machine's cells are taken to sense of
     /// outside sources, as the first and only ask of a connection of
     /// its own, answered only by a node started to say it. It names
@@ -153,6 +175,11 @@ pub(super) enum Asked {
     /// How each session named stands here, as the node's own socket
     /// answers it ([`crate::wire::Request::Stands`]), to any asker.
     Stands(Vec<String>),
+    /// The trees the asker's own session left on the machine it was
+    /// carried from let go there, as the node's own socket takes it
+    /// ([`crate::wire::Request::Settle`]), as the first and only ask
+    /// of a connection of its own ([`super::own::settle`]).
+    Settle(crate::wire::Settle),
     /// A session of this machine begun again on its own conversation
     /// under a new hold, as the node's own socket takes it
     /// ([`crate::wire::Request::Regrow`]), as the first and only ask
@@ -175,6 +202,9 @@ pub(super) enum Asked {
     /// Whether the node saw the person ask a steer sent to an address
     /// the session this connection holds goes by, answered once.
     WasSteered(marked::Said<marked::WasSteered>),
+    /// Whether the node began for the person the start of the
+    /// session this connection holds, answered once.
+    WasStarted(marked::Said<marked::WasStarted>),
     /// The messages its session hears ([`Holding::hears`]), on a
     /// connection of its own.
     ///
@@ -321,6 +351,9 @@ pub(super) enum Said {
     Wanted { units: Vec<String> },
     /// How each session asked of stands here, by its id.
     Stands(BTreeMap<String, crate::wire::Stands>),
+    /// What became of the trees its session left on the machine it
+    /// asked, as that machine said it.
+    Settled(crate::wire::Settled),
     /// The session asked for, regrown, and present.
     Regrew(Box<crate::wire::Regrew>),
     /// What a glimpse read of a daemon, as it wrote it.
@@ -340,6 +373,8 @@ pub(super) enum Said {
     /// The mark of the steer asked of, dropped as it is answered, or
     /// none where none is held.
     WasSteered(Option<marked::SteerMark>),
+    /// The mark of the start asked of, as a steer's is answered.
+    WasStarted(Option<marked::SteerMark>),
 }
 
 /// A worker socket, as a line of the node's log names it.

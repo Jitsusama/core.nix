@@ -36,7 +36,42 @@ export interface StoodIn {
 	 * quest it is: the tree isn't taken from under one.
 	 */
 	readonly live: boolean;
+	/**
+	 * Set where every session's record, roster and presence was read
+	 * whole and names nobody there, and the one thing unread is this
+	 * machine's processes, which can't be read at all from a pid
+	 * namespace of its own. A provider is still withheld the word that
+	 * a tree's work has ended; a seal that gives back only a tree with
+	 * nothing uncommitted or unpushed passes it.
+	 */
+	readonly unseen?: true;
 }
+
+/** Where a session's commands start: its id and the folder it was started in. */
+export interface SessionPlace {
+	readonly session: string;
+	readonly cwd: string;
+}
+
+/** The runs a seal makes inside a session's fence. */
+export interface FenceRuns {
+	/**
+	 * Runs `command` there, taking no more of what it writes than
+	 * `size` bytes and stopping it at `clockMs` or as `ending` aborts;
+	 * answers how it ended and, only where it ended 0, what it wrote.
+	 */
+	readonly said: (
+		command: string,
+		limits: {
+			readonly size: number;
+			readonly clockMs: number;
+			readonly ending?: AbortSignal;
+		},
+	) => Promise<{ readonly code: number; readonly said: string }>;
+}
+
+/** The runs inside the fence of the session at `place`, or nothing where none is laid. */
+export type FenceOf = (place: SessionPlace) => Promise<FenceRuns | undefined>;
 
 /** Runtime state for the loaded quest and focused document. */
 export interface QuestState {
@@ -90,6 +125,13 @@ export interface QuestState {
 		path: string,
 		own?: string,
 	) => Promise<StoodIn | undefined>;
+
+	/**
+	 * The runs inside the fence the commands of the session at `place`
+	 * run in, or nothing where they run as the person. Only a suite
+	 * sets this: unset, the session's own fence is asked.
+	 */
+	readonly fenceOf?: FenceOf;
 
 	/** Absolute path to the loaded quest's directory. */
 	questDir: string | null;
@@ -194,6 +236,13 @@ export interface QuestState {
 	 * there, which a document's id alone doesn't say.
 	 */
 	shownElsewhere?: Map<string, { quest: string; name: string }>;
+
+	/**
+	 * The long ids of the quests this session was shown through its
+	 * machine's node, and of the one each sits under, by the tag each
+	 * ends in, which alone names no quest to a node.
+	 */
+	taggedElsewhere?: Map<string, string>;
 }
 
 /**
@@ -210,12 +259,14 @@ export function createQuestState(opts: {
 	inUse?: WorkspaceUsers;
 	sessionRuns?: (session: QuestSession) => string | undefined;
 	standsWithin?: (path: string, own?: string) => Promise<StoodIn | undefined>;
+	fenceOf?: FenceOf;
 }): QuestState {
 	return {
 		questsRoot: opts.questsRoot,
 		...(opts.inUse ? { inUse: opts.inUse } : {}),
 		...(opts.sessionRuns ? { sessionRuns: opts.sessionRuns } : {}),
 		...(opts.standsWithin ? { standsWithin: opts.standsWithin } : {}),
+		...(opts.fenceOf ? { fenceOf: opts.fenceOf } : {}),
 		autoloadFromCwd: opts.autoloadFromCwd ?? true,
 		sessionRetentionDays:
 			opts.sessionRetentionDays ?? DEFAULT_SESSION_RETENTION_DAYS,

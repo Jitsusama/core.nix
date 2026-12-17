@@ -119,7 +119,7 @@ pub(super) fn said_to(skiff: &Shared<Memory>, address: &str) -> Vec<Message> {
 /// it left one.
 pub(super) fn word_left(skiff: &Shared<Memory>, session: &str) -> Option<Value> {
     let scratch = skiff.scratch.as_ref().expect("it shares a scratch");
-    let handover = through::handover(scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(scratch, QUEST, &skiff.machine);
     let word = fs::read(handover.join(format!("{session}.carry-failed.json"))).ok()?;
     Some(serde_json::from_slice(&word).expect("the word is JSON"))
 }
@@ -197,7 +197,7 @@ async fn a_session_whose_own_carry_fails_at_its_push_runs_here_again_and_is_aske
     );
     let scratch = skiff.scratch.clone().expect("it shares a scratch");
     let done =
-        fs::read(through::handover(&scratch, QUEST, &skiff.hostname).join("s-harbour.done.json"))
+        fs::read(through::handover(&scratch, QUEST, &skiff.machine).join("s-harbour.done.json"))
             .expect("its done file stands");
     let done: Value = serde_json::from_slice(&done).expect("a done file");
     assert!(
@@ -703,7 +703,7 @@ fn rests(
     (left, started): (Option<jiff::Timestamp>, bool),
 ) {
     let scratch = skiff.scratch.as_ref().expect("it shares a scratch");
-    let handover = through::handover(scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(scratch, QUEST, &skiff.machine);
     if let Some((at, failed)) = carry {
         let line = json!({"at": at.to_string(), "by": "WCJQSG", "session": rested,
                           "address": rested, "quest": QUEST, "from": "skiff",
@@ -744,7 +744,7 @@ fn newest_began(skiff: &Shared<Memory>) -> jiff::Timestamp {
 /// its done file written afresh, saying now.
 fn left_again(skiff: &Shared<Memory>) {
     let scratch = skiff.scratch.as_ref().expect("it shares a scratch");
-    let handover = through::handover(scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(scratch, QUEST, &skiff.machine);
     let done = json!({"session": "s-harbour", "at": jiff::Timestamp::now().to_string()});
     fs::write(handover.join("s-harbour.done.json"), done.to_string()).expect("it left");
 }
@@ -841,7 +841,7 @@ async fn a_session_started_from_as_the_node_waits_is_started_by_nobody_and_its_w
     word_seen(&skiff, &mut failing).await;
     // A start is made from its done file, and its join ends.
     let scratch = skiff.scratch.clone().expect("it shares a scratch");
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::write(handover.join("s-harbour.started"), "s-harbour\n").expect("its start is marked");
     fs::remove_file(dir.path().join("held").join("5e551011.json")).expect("its hold goes");
     drop(join);
@@ -1148,7 +1148,7 @@ async fn a_session_whose_word_is_taken_away_as_the_node_waits_is_started_by_nobo
     word_seen(&skiff, &mut failing).await;
     // A carry of all that rests gathers, and the join ends.
     let scratch = skiff.scratch.clone().expect("it shares a scratch");
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::remove_file(handover.join("s-harbour.carry-failed.json")).expect("its word goes");
     fs::remove_file(dir.path().join("held").join("5e551011.json")).expect("its hold goes");
     drop(join);
@@ -1243,7 +1243,7 @@ async fn a_record_of_carries_that_cant_be_read_is_told_as_that_and_starts_nothin
 /// where another holds it.
 pub(super) fn holds_done(skiff: &Shared<Memory>, session: &str) -> Option<fs::File> {
     let scratch = skiff.scratch.as_ref().expect("it shares a scratch");
-    let handover = through::handover(scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(scratch, QUEST, &skiff.machine);
     through::held(&handover, session, through::HELD_ASKED).expect("its hold is asked")
 }
 
@@ -1290,7 +1290,7 @@ async fn a_session_whose_done_file_a_carry_takes_hold_of_as_the_node_waits_is_st
     let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
     let join = joined(dir.path(), "5e551011");
     let scratch = skiff.scratch.clone().expect("it shares a scratch");
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::create_dir(handover.join(".s-harbour.carry-held")).expect("a folder at the hold's name");
     let failing = carry_fails(&skiff, (&session, began), "WCJQSG", ("share", "it failed"));
     tokio::pin!(failing);
@@ -1332,7 +1332,7 @@ async fn a_session_brought_back_has_its_done_file_kept_from_a_carry_as_its_log_o
         "it is started here again: {given:?}"
     );
     let scratch = skiff.scratch.clone().expect("it shares a scratch");
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     assert_eq!(
         through::unstarted_in(&handover),
         Vec::<String>::new(),
@@ -1429,7 +1429,7 @@ async fn a_session_its_own_holder_takes_back_has_its_done_file_kept_from_a_later
         .await
         .expect("it ends once the session runs here again");
     let scratch = skiff.scratch.clone().expect("it shares a scratch");
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     assert!(
         handover.join("s-harbour.done.json").exists(),
         "its done file stands"
@@ -1460,7 +1460,7 @@ async fn a_done_file_written_afresh_as_its_session_is_taken_back_stays_a_carrys(
         .await
         .expect("it ends once the session runs here again");
     let scratch = skiff.scratch.clone().expect("it shares a scratch");
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     assert_eq!(
         through::unstarted_in(&handover),
         ["s-harbour"],
@@ -1484,7 +1484,7 @@ async fn a_done_file_started_from_before_the_node_holds_it_has_no_word_left() {
                          "said": jiff::Timestamp::now().to_string()});
     ordered::keep(&skiff.carries, &failure).expect("its failure is kept");
     let scratch = skiff.scratch.clone().expect("it shares a scratch");
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     let carries = kept::read(&skiff.carries, jiff::Timestamp::MIN).expect("they read");
     let nowhere = HashMap::new();
     let judged = |skiff: &Shared<Memory>| {
@@ -1514,7 +1514,7 @@ async fn a_session_whose_done_file_cant_be_held_is_brought_back_as_before_any_wa
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
     let scratch = skiff.scratch.clone().expect("it shares a scratch");
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::create_dir(handover.join(".s-harbour.carry-held")).expect("a folder at the hold's name");
     let failing = carry_fails(&skiff, (&session, began), "WCJQSG", ("push", "it failed"));
     let (given, _let_go) = given_and_held(dir.path(), Box::pin(failing)).await;
@@ -1584,139 +1584,6 @@ fn orchestrated(skiff: &mut Shared<Memory>, dir: &Path) {
         .expect("their claims are kept");
 }
 
-// A session that carried itself and wasn't brought back rested closed
-// with why told to its own address, which nobody read: the cell that
-// orchestrates its quest, by this node's own record and never the
-// session's word, hears why and what was done here (a lead's row of
-// 8 December 2026).
-#[tokio::test]
-async fn a_session_left_closed_by_the_carry_it_asked_has_its_orchestrator_told_why() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut skiff, mut session, began) = carried_on(dir.path(), "HARBOR");
-    orchestrated(&mut skiff, dir.path());
-    // Its own presence names another cell, which picks nobody.
-    session.orchestrated_by = Some("OSPREY".to_owned());
-    let why = "the link to tern dropped before it answered";
-    tokio::time::timeout(
-        PATIENCE,
-        carry_fails(&skiff, (&session, began), "HARBOR", ("start", why)),
-    )
-    .await
-    .expect("it ends, nothing to wait for");
-    let said = said_to(&skiff, "WCJQSG");
-    let [told] = said.as_slice() else {
-        panic!("its orchestrator is told once: {said:?}");
-    };
-    assert_eq!(told.intent, Some(Intent::Finding), "as a finding");
-    for words in [
-        "The carry of HARBOR (QEST-20261115-HARBOR, which you orchestrate) to tern, ordered \
-         by HARBOR, failed at its start step, and skiff's node carries it no further: \
-         the link to tern dropped before it answered",
-        "A start may have been asked on tern by that step, so skiff's node starts nothing \
-         again: `mycelium sessions` shows where each runs.",
-    ] {
-        assert!(told.text.contains(words), "{words}: {}", told.text);
-    }
-    assert!(
-        said_to(&skiff, "OSPREY").is_empty(),
-        "and the cell its presence names, which orchestrates another quest, is told nothing"
-    );
-}
-
-// And one its node carried to ease the machine, ordered by no session:
-// its failure was told to nobody at all.
-#[tokio::test]
-async fn a_session_left_closed_by_a_carry_its_node_made_has_its_orchestrator_told_why() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut skiff, session, began) = carried_on(dir.path(), "node@skiff");
-    orchestrated(&mut skiff, dir.path());
-    tokio::time::timeout(
-        PATIENCE,
-        carry_fails(
-            &skiff,
-            (&session, began),
-            "node@skiff",
-            ("start", "it failed"),
-        ),
-    )
-    .await
-    .expect("it ends, nothing to wait for");
-    let said = said_to(&skiff, "WCJQSG");
-    let [told] = said.as_slice() else {
-        panic!("its orchestrator is told once: {said:?}");
-    };
-    let words = "The carry of HARBOR (QEST-20261115-HARBOR, which you orchestrate) to tern, \
-                 ordered by skiff's node, failed at its start step";
-    assert!(told.text.contains(words), "{words}: {}", told.text);
-}
-
-// A node keeps only what an orchestrator's session told it over its
-// own connection, so of a quest the person alone heads, or one whose
-// orchestrator runs on another machine, its record names nobody: that
-// nobody more was told is in the log, never silence.
-#[tokio::test]
-async fn a_session_left_closed_whose_quest_no_cell_here_claimed_has_that_said_in_the_log() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let (skiff, mut session, began) = carried_on(dir.path(), "HARBOR");
-    session.orchestrated_by = Some("OSPREY".to_owned());
-    let before = crate::lines::said().len();
-    tokio::time::timeout(
-        PATIENCE,
-        carry_fails(&skiff, (&session, began), "HARBOR", ("start", "it failed")),
-    )
-    .await
-    .expect("it ends, nothing to wait for");
-    assert!(
-        said_to(&skiff, "OSPREY").is_empty(),
-        "the cell its presence names is told nothing"
-    );
-    let logged = crate::lines::said();
-    let words = "no cell that orchestrates QEST-20261115-HARBOR is told that its carry to tern \
-                 failed and left a session of it closed here: this node's record of \
-                 orchestrations names none";
-    assert!(
-        logged[before..].iter().any(|line| line.contains(words)),
-        "the log says nobody more was told, and why: {:?}",
-        &logged[before..]
-    );
-}
-
-// What held before the orchestrator of a session left closed was told,
-// and must hold after: one that ordered the carry itself is told once,
-// as its orderer, and one whose session runs here again is told
-// nothing, since that session was asked to go on.
-#[tokio::test]
-async fn an_orchestrator_is_told_once_and_nothing_of_a_session_that_runs_here_again() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut skiff, session, began) = carried_on(dir.path(), "WCJQSG");
-    orchestrated(&mut skiff, dir.path());
-    tokio::time::timeout(
-        PATIENCE,
-        carry_fails(&skiff, (&session, began), "WCJQSG", ("start", "it failed")),
-    )
-    .await
-    .expect("it ends, nothing to wait for");
-    let told = told_orderer(&skiff);
-    assert!(
-        told.contains("that you ordered failed at its start step"),
-        "the orchestrator that ordered it is told once, as its orderer: {told}"
-    );
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut skiff, session, began) = carried_on(dir.path(), "HARBOR");
-    orchestrated(&mut skiff, dir.path());
-    let failing = carry_fails(&skiff, (&session, began), "HARBOR", ("push", "it failed"));
-    let (given, _let_go) = given_and_held(dir.path(), Box::pin(failing)).await;
-    assert_eq!(
-        given[given.len() - 3..],
-        ["pi", "--session", "s-harbour"],
-        "it is started here again: {given:?}"
-    );
-    assert!(
-        said_to(&skiff, "WCJQSG").is_empty(),
-        "and its orchestrator is told nothing of a session that runs here again"
-    );
-}
-
 /// Keeps in skiff's record, as a node that stopped there left it, that
 /// the carry of HARBOR's session ordered at `began` failed at its push
 /// step, which said `why` where a node that keeps why kept it, and
@@ -1743,49 +1610,14 @@ pub(super) fn told_kept(skiff: &Shared<Memory>, began: jiff::Timestamp) -> usize
 }
 
 // A node tells of a failed carry in the one task that carried it on,
-// and a take stops that task: one stopped between keeping the failure
-// and telling of it told nobody, ever, so a session closed here and
-// started nowhere went unsaid across a take (a lead's row of 9
-// December 2026). The node started again tells of it at its next look,
-// once, and keeps that it did.
-#[tokio::test]
-async fn a_failed_carry_a_stopped_node_told_nobody_of_is_told_by_the_node_started_again() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut skiff, _session, began) = carried_on(dir.path(), "HARBOR");
-    orchestrated(&mut skiff, dir.path());
-    let said = failed_and_stopped(&skiff, began, Some("it failed"));
-    skiff.settle_carries();
-    skiff.settle_carries();
-    let told = said_to(&skiff, "WCJQSG");
-    let [told] = told.as_slice() else {
-        panic!("its orchestrator is told once, however many looks follow: {told:?}");
-    };
-    assert_eq!(told.intent, Some(Intent::Finding), "as a finding");
-    let words = format!(
-        "skiff's node was stopped before it told of a carry it kept as failed at \
-         {said}, and tells of it now that it runs again. The carry of HARBOR \
-         ({QUEST}, which you orchestrate) to tern, ordered by HARBOR, failed at its push \
-         step, and skiff's node carries it no further: it failed.{UNBROUGHT}"
-    );
-    assert_eq!(told.text, words);
-    assert!(
-        said_to(&skiff, "HARBOR").is_empty(),
-        "the session carried, which may be closed, is told nothing"
-    );
-    assert_eq!(
-        told_kept(&skiff, began),
-        1,
-        "and the record keeps that it told"
-    );
-}
-
-// Whoever ordered such a carry, where it is a cell other than the
-// session carried, hears with the quest's orchestrator, each once.
+// and a stop of the node ends that task: one stopped between keeping
+// the failure and telling of it told nobody. The node started again
+// tells of it at its next look: whoever ordered it, where that is a
+// cell other than the session carried, hears once.
 #[tokio::test]
 async fn whoever_ordered_a_failed_carry_a_stopped_node_told_nobody_of_hears_too() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut skiff, _session, began) = carried_on(dir.path(), "OSPREY");
-    orchestrated(&mut skiff, dir.path());
+    let (skiff, _session, began) = carried_on(dir.path(), "OSPREY");
     failed_and_stopped(&skiff, began, Some("it failed"));
     skiff.settle_carries();
     skiff.settle_carries();
@@ -1804,15 +1636,6 @@ async fn whoever_ordered_a_failed_carry_a_stopped_node_told_nobody_of_hears_too(
         "it says the node was stopped: {}",
         told.text
     );
-    let told = said_to(&skiff, "WCJQSG");
-    assert_eq!(told.len(), 1, "and its orchestrator once: {told:?}");
-    assert!(
-        told[0]
-            .text
-            .contains("which you orchestrate) to tern, ordered by OSPREY,"),
-        "naming who ordered it: {}",
-        told[0].text
-    );
 }
 
 // A node that tells of a failed carry as it fails keeps why the step
@@ -1822,8 +1645,8 @@ async fn whoever_ordered_a_failed_carry_a_stopped_node_told_nobody_of_hears_too(
 #[tokio::test]
 async fn a_failed_carry_told_of_as_it_fails_keeps_why_and_that_it_was_told() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut skiff, session, began) = carried_on(dir.path(), "HARBOR");
-    orchestrated(&mut skiff, dir.path());
+    let (skiff, session, began) = carried_on(dir.path(), "HARBOR");
+    started_by(&skiff, "KESTRL");
     tokio::time::timeout(
         PATIENCE,
         carry_fails(&skiff, (&session, began), "HARBOR", ("start", "it failed")),
@@ -1839,9 +1662,9 @@ async fn a_failed_carry_told_of_as_it_fails_keeps_why_and_that_it_was_told() {
     assert_eq!(told_kept(&skiff, began), 1, "and that it told of it");
     skiff.settle_carries();
     assert_eq!(
-        said_to(&skiff, "WCJQSG").len(),
+        said_to(&skiff, "KESTRL").len(),
         1,
-        "a look after tells its orchestrator nothing more"
+        "a look after tells its starter nothing more"
     );
 }
 
@@ -1854,41 +1677,41 @@ async fn a_failed_carry_told_of_as_it_fails_keeps_why_and_that_it_was_told() {
 #[tokio::test]
 async fn a_look_tells_nobody_of_a_failed_carry_told_of_or_kept_before_why_or_still_this_runs() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut skiff, _session, began) = carried_on(dir.path(), "HARBOR");
-    orchestrated(&mut skiff, dir.path());
+    let (skiff, _session, began) = carried_on(dir.path(), "HARBOR");
+    started_by(&skiff, "KESTRL");
     failed_and_stopped(&skiff, began, None);
     skiff.settle_carries();
     assert!(
-        said_to(&skiff, "WCJQSG").is_empty(),
+        said_to(&skiff, "KESTRL").is_empty(),
         "one kept before any kept why is told of by no look"
     );
 
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut skiff, _session, began) = carried_on(dir.path(), "HARBOR");
-    orchestrated(&mut skiff, dir.path());
+    let (skiff, _session, began) = carried_on(dir.path(), "HARBOR");
+    started_by(&skiff, "KESTRL");
     let said = failed_and_stopped(&skiff, began, Some("it failed"));
     let told = json!({"told": format!("s-harbour:{began}"), "said": said});
     ordered::keep(&skiff.carries, &told).expect("that it told is kept");
     skiff.settle_carries();
     assert!(
-        said_to(&skiff, "WCJQSG").is_empty(),
+        said_to(&skiff, "KESTRL").is_empty(),
         "one the record says was told of is told of by no look"
     );
 
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut skiff, session, began) = carried_on(dir.path(), "HARBOR");
-    orchestrated(&mut skiff, dir.path());
+    let (skiff, session, began) = carried_on(dir.path(), "HARBOR");
+    started_by(&skiff, "KESTRL");
     let join = joined(dir.path(), "5e551011");
     let failing = carry_fails(&skiff, (&session, began), "HARBOR", ("share", "it failed"));
     tokio::pin!(failing);
     word_seen(&skiff, &mut failing).await;
     skiff.settle_carries();
     assert!(
-        said_to(&skiff, "WCJQSG").is_empty(),
+        said_to(&skiff, "KESTRL").is_empty(),
         "one this run keeps failed and still waits on is told of by no look"
     );
     let scratch = skiff.scratch.clone().expect("it shares a scratch");
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::remove_file(handover.join("s-harbour.carry-failed.json")).expect("its word goes");
     fs::remove_file(dir.path().join("held").join("5e551011.json")).expect("its hold goes");
     drop(join);
@@ -1897,44 +1720,9 @@ async fn a_look_tells_nobody_of_a_failed_carry_told_of_or_kept_before_why_or_sti
         .expect("it ends once no hold names the session");
     skiff.settle_carries();
     assert_eq!(
-        said_to(&skiff, "WCJQSG").len(),
+        said_to(&skiff, "KESTRL").len(),
         1,
-        "its orchestrator is told once, by the carry's own end"
-    );
-}
-
-// Where whoever ordered such a carry orchestrates its quest too, it
-// hears once, as who ordered it. And a line of a carry another
-// machine's node carried on, should this record keep one, is that
-// node's to tell of: skiff says nothing of it.
-#[tokio::test]
-async fn who_ordered_and_orchestrates_a_carry_left_untold_hears_once_and_of_none_from_elsewhere() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut skiff, _session, began) = carried_on(dir.path(), "WCJQSG");
-    orchestrated(&mut skiff, dir.path());
-    failed_and_stopped(&skiff, began, Some("it failed"));
-    let far = jiff::Timestamp::now();
-    let carry = json!({"at": far.to_string(), "by": "OSPREY", "session": "s-reef",
-                       "address": "REEF01", "quest": QUEST, "from": "heron",
-                       "to": "tern", "why": "heron is short of memory",
-                       "fence": "none"});
-    ordered::keep(&skiff.carries, &carry).expect("heron's carry is kept");
-    let failure = json!({"failed": format!("s-reef:{far}"), "step": "push",
-                         "said": far.to_string(), "why": "it failed"});
-    ordered::keep(&skiff.carries, &failure).expect("its failure is kept");
-    skiff.settle_carries();
-    let told = said_to(&skiff, "WCJQSG");
-    let [told] = told.as_slice() else {
-        panic!("who ordered and orchestrates it is told once, of skiff's alone: {told:?}");
-    };
-    let words = format!(
-        "The carry of HARBOR ({QUEST}) to tern that you ordered failed at its push step, and \
-         skiff's node carries it no further: it failed.{UNBROUGHT}"
-    );
-    assert!(told.text.ends_with(&words), "{words}: {}", told.text);
-    assert!(
-        said_to(&skiff, "OSPREY").is_empty(),
-        "who ordered heron's carry hears nothing of it from skiff"
+        "its starter is told once, by the carry's own end"
     );
 }
 
@@ -2007,20 +1795,18 @@ async fn the_cell_that_started_a_session_hears_of_a_failed_carry_a_stop_left_unt
 }
 
 // What held before a session's starter was told, and must hold after:
-// a starter that ordered the carry, one that orchestrates its quest
-// here and one that is the session carried each hear once, as that;
+// a starter that ordered the carry and one that is the session
+// carried each hear once, as that;
 // what a line names that could be no cell's address is told nothing;
 // and nobody is told of a session that runs here again.
 #[tokio::test]
 async fn a_starter_told_already_or_no_cell_or_of_a_session_back_here_hears_nothing_more() {
     for (by, starter, hears) in [
         ("OSPREY", "OSPREY", "OSPREY"),
-        ("HARBOR", "WCJQSG", "WCJQSG"),
         ("HARBOR", "HARBOR", "HARBOR"),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (mut skiff, session, began) = carried_on(dir.path(), by);
-        orchestrated(&mut skiff, dir.path());
+        let (skiff, session, began) = carried_on(dir.path(), by);
         started_by(&skiff, starter);
         tokio::time::timeout(
             PATIENCE,
@@ -2067,33 +1853,27 @@ async fn a_starter_told_already_or_no_cell_or_of_a_session_back_here_hears_nothi
     );
 }
 
-// And of a carry a stop left untold: a starter that ordered it, and
-// one that orchestrates its quest here, each hear once from the node
-// started again, as that and not as its starter too.
+// And of a carry a stop left untold: a starter that ordered it hears
+// once from the node started again, as that and not as its starter
+// too.
 #[tokio::test]
 async fn a_starter_told_of_a_carry_left_untold_as_another_hears_once() {
-    for (by, starter, hears) in [
-        ("OSPREY", "OSPREY", "OSPREY"),
-        ("HARBOR", "WCJQSG", "WCJQSG"),
-    ] {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (mut skiff, _session, began) = carried_on(dir.path(), by);
-        orchestrated(&mut skiff, dir.path());
-        started_by(&skiff, starter);
-        failed_and_stopped(&skiff, began, Some("it failed"));
-        skiff.settle_carries();
-        let told = said_to(&skiff, hears);
-        assert_eq!(
-            told.len(),
-            1,
-            "{hears}, told as {by} ordered it, hears once: {told:?}"
-        );
-        assert!(
-            !told[0].text.contains("as the cell that started"),
-            "and not as its starter: {}",
-            told[0].text
-        );
-    }
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _session, began) = carried_on(dir.path(), "OSPREY");
+    started_by(&skiff, "OSPREY");
+    failed_and_stopped(&skiff, began, Some("it failed"));
+    skiff.settle_carries();
+    let told = said_to(&skiff, "OSPREY");
+    assert_eq!(
+        told.len(),
+        1,
+        "OSPREY, told as who ordered it, hears once: {told:?}"
+    );
+    assert!(
+        !told[0].text.contains("as the cell that started"),
+        "and not as its starter: {}",
+        told[0].text
+    );
 }
 
 // The cell that started a session is read off the carry's own line.
@@ -2153,7 +1933,6 @@ async fn a_session_the_nodes_own_carry_left_closed_across_a_stop_is_brought_back
     let (mut skiff, _session, began) = carried_on(dir.path(), "node@skiff");
     runs_commands(&mut skiff, dir.path());
     declares_agent_fence(&skiff.declared, |_| {});
-    orchestrated(&mut skiff, dir.path());
     started_by(&skiff, "KESTRL");
     failed_and_stopped(&skiff, began, Some("it failed"));
     skiff.settle_carries();
@@ -2185,8 +1964,8 @@ async fn a_session_the_nodes_own_carry_left_closed_across_a_stop_is_brought_back
         assert!(asked.text.contains(words), "{words}: {}", asked.text);
     }
     assert!(
-        said_to(&skiff, "WCJQSG").is_empty() && said_to(&skiff, "KESTRL").is_empty(),
-        "its orchestrator and its starter hear nothing of a session that runs here again"
+        said_to(&skiff, "KESTRL").is_empty(),
+        "its starter hears nothing of a session that runs here again"
     );
     assert_eq!(told_kept(&skiff, began), 1, "and the record keeps it once");
 }
@@ -2230,15 +2009,15 @@ async fn a_carry_a_cell_ordered_left_untold_across_a_stop_brings_none_back_and_s
 #[tokio::test]
 async fn a_carry_left_untold_that_failed_at_its_start_brings_none_back_at_the_look() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut skiff, _session, began) = carried_on(dir.path(), "node@skiff");
-    orchestrated(&mut skiff, dir.path());
+    let (skiff, _session, began) = carried_on(dir.path(), "node@skiff");
+    started_by(&skiff, "KESTRL");
     let failure = json!({"failed": format!("s-harbour:{began}"), "step": "start",
                          "said": jiff::Timestamp::now().to_string(), "why": "it failed"});
     ordered::keep(&skiff.carries, &failure).expect("its failure is kept");
     skiff.settle_carries();
-    let told = said_to(&skiff, "WCJQSG");
+    let told = said_to(&skiff, "KESTRL");
     let [told] = told.as_slice() else {
-        panic!("its orchestrator is told once: {told:?}");
+        panic!("its starter is told once: {told:?}");
     };
     let words = "failed at its start step, and skiff's node carries it no further: it \
                  failed. A start may have been asked on tern by that step, so skiff's node \
@@ -2258,10 +2037,10 @@ async fn a_carry_left_untold_that_failed_at_its_start_brings_none_back_at_the_lo
 #[tokio::test]
 async fn a_session_started_from_since_the_stop_is_brought_back_by_no_look() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut skiff, _session, began) = carried_on(dir.path(), "node@skiff");
-    orchestrated(&mut skiff, dir.path());
+    let (skiff, _session, began) = carried_on(dir.path(), "node@skiff");
+    started_by(&skiff, "KESTRL");
     let scratch = skiff.scratch.clone().expect("it shares a scratch");
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::write(handover.join("s-harbour.started"), "s-harbour\n").expect("its start is marked");
     failed_and_stopped(&skiff, began, Some("it failed"));
     skiff.settle_carries();
@@ -2272,9 +2051,9 @@ async fn a_session_started_from_since_the_stop_is_brought_back_by_no_look() {
         !dir.path().join("given").exists(),
         "no holder is given anything to start"
     );
-    let told = said_to(&skiff, "WCJQSG");
+    let told = said_to(&skiff, "KESTRL");
     let [told] = told.as_slice() else {
-        panic!("its orchestrator is told once: {told:?}");
+        panic!("its starter is told once: {told:?}");
     };
     assert!(
         told.text
@@ -2305,7 +2084,7 @@ async fn a_kept_line_that_names_no_quest_brings_none_back_at_the_look() {
         panic!("its starter is told once: {told:?}");
     };
     let words = " Nothing was started on tern, and HARBOR doesn't run again on skiff: \
-                 the line skiff's node keeps of its carry names no quest or no session it \
+                 the line skiff's node keeps of its carry names no hypha or no session it \
                  can look for.";
     assert!(told.text.ends_with(words), "{words}: {}", told.text);
     assert!(
@@ -2321,26 +2100,26 @@ async fn a_kept_line_that_names_no_quest_brings_none_back_at_the_look() {
 #[tokio::test]
 async fn a_look_that_finds_nothing_to_do_here_says_the_session_may_rest_closed() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut skiff, _session, began) = carried_on(dir.path(), "node@skiff");
-    orchestrated(&mut skiff, dir.path());
+    let (skiff, _session, began) = carried_on(dir.path(), "node@skiff");
+    started_by(&skiff, "KESTRL");
     let scratch = skiff.scratch.clone().expect("it shares a scratch");
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::remove_file(handover.join("s-harbour.done.json")).expect("it never left");
     let said = failed_and_stopped(&skiff, began, Some("it failed"));
     skiff.settle_carries();
     tokio::time::timeout(PATIENCE, told_of(&skiff, began))
         .await
         .expect("it tells once it has looked");
-    let told = said_to(&skiff, "WCJQSG");
+    let told = said_to(&skiff, "KESTRL");
     let [told] = told.as_slice() else {
-        panic!("its orchestrator is told once: {told:?}");
+        panic!("its starter is told once: {told:?}");
     };
     let words = format!(
         "skiff's node was stopped before it told of a carry it kept as failed at \
-         {said}, and tells of it now that it runs again. The carry of HARBOR ({QUEST}, which \
-         you orchestrate) to tern, ordered by skiff's node, failed at \
-         its push step, and skiff's node carries it no further: it failed. HARBOR may \
-         rest closed here, on skiff: `mycelium sessions` shows where it runs."
+         {said}, and tells of it now that it runs again. You are told this as the cell \
+         that started HARBOR, whose carry ({QUEST}) to tern, ordered by skiff's node, \
+         failed at its push step, and skiff's node carries it no further: it failed. \
+         HARBOR may rest closed here, on skiff: `mycelium sessions` shows where it runs."
     );
     assert_eq!(told.text, words);
     assert!(
@@ -2475,8 +2254,7 @@ async fn a_carry_whose_every_start_this_node_answered_nowhere_brings_its_session
 #[tokio::test]
 async fn a_session_whose_harness_never_said_it_knows_an_unsent_start_is_started_by_nobody() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut skiff, session, began) = carried_on(dir.path(), "OSPREY");
-    orchestrated(&mut skiff, dir.path());
+    let (skiff, session, began) = carried_on(dir.path(), "OSPREY");
     started_by(&skiff, "KESTRL");
     harness_believes(&skiff, &["push", "share"]);
     // Another session's harness knows it, as its own carry's line
@@ -2496,7 +2274,7 @@ async fn a_session_whose_harness_never_said_it_knows_an_unsent_start_is_started_
         !dir.path().join("given").exists(),
         "no holder is given a start its harness would refuse"
     );
-    for cell in ["OSPREY", "WCJQSG", "KESTRL"] {
+    for cell in ["OSPREY", "KESTRL"] {
         let said = said_to(&skiff, cell);
         let [told] = said.as_slice() else {
             panic!("{cell} is told once: {said:?}");
@@ -3133,7 +2911,7 @@ async fn a_cells_line_that_names_no_quest_brings_none_back_whatever_judgement_is
         panic!("its orderer is told once: {told:?}");
     };
     let words = " Nothing was started on tern, and HARBOR doesn't run again on skiff: \
-                 the line skiff's node keeps of its carry names no quest or no session it \
+                 the line skiff's node keeps of its carry names no hypha or no session it \
                  can look for.";
     assert!(told.text.ends_with(words), "{words}: {}", told.text);
     assert!(
@@ -3200,7 +2978,7 @@ fn locks_listed(procs: &Path, locks: &str, programs: &[(u32, &str)]) {
 /// two numbers and its inode.
 fn hold_stands(skiff: &Shared<Memory>) -> (u32, u32, u64) {
     let scratch = skiff.scratch.as_ref().expect("it shares a scratch");
-    let handover = through::handover(scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(scratch, QUEST, &skiff.machine);
     // Read as the system types a device, which isn't one width on
     // every system these build on.
     let hold = rustix::fs::stat(handover.join(".s-harbour.carry-held")).expect("the hold's file");
@@ -3304,7 +3082,7 @@ async fn a_done_file_another_program_takes_hold_of_as_the_node_waits_is_started_
     let procs = processes_in(&mut skiff, dir.path());
     let join = joined(dir.path(), "5e551011");
     let scratch = skiff.scratch.clone().expect("it shares a scratch");
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::create_dir(handover.join(".s-harbour.carry-held")).expect("a folder at the hold's name");
     let failing = carry_fails(&skiff, (&session, began), "WCJQSG", ("share", "it failed"));
     let mut failing = Box::pin(failing);
@@ -4429,6 +4207,8 @@ async fn a_session_brought_back_begins_on_a_machine_marked_against_new_work() {
 mod both;
 // And the node every case here begins on, its carry's lines laid.
 mod begun;
+// And whom a failed carry that left a session closed is told to.
+mod told;
 // And what a case waits on as its node fails a carry.
 mod waits;
 pub(super) use waits::{judged_as_told, word_seen};

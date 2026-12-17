@@ -1,7 +1,7 @@
 /**
  * What the cases of a row a session raises share: a home of their
- * own for each case, and the rows heard as the person's launcher
- * hears them.
+ * own for each case, the rows heard as the person's launcher hears
+ * them, and the name a refusal quotes for taking its act back.
  */
 
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
@@ -45,6 +45,16 @@ export function aHomeEachCase(prefix: string): void {
 }
 
 /**
+ * The name a refusal quotes for the door that takes its held act
+ * back, as a session reads it there, or nothing where it names none.
+ */
+export function doorIn(refused: string): string | undefined {
+	return /take it back with the away tool \(withdraw: "([^"]+)", sent alone\)/u.exec(
+		refused,
+	)?.[1];
+}
+
+/**
  * End the session's process, as a start of it on a new harness
  * does: what it held in memory for the person's word goes, and its
  * wants with it, lowered by nobody. What it kept on disk stays. Some
@@ -64,8 +74,9 @@ export function processEnds(): void {
 /**
  * Hear the rows this session raises from here on, its wants `shown`
  * to the person as the mesh shows them, or not: the row that stands,
- * and a pick of the answer it offers as `label`, which answers
- * nothing where no row offers it.
+ * and a pick of the answer it offers as `label`, naming the count
+ * the row showed as a launcher's pick does, which answers nothing
+ * where no row offers it.
  */
 export function rowsHeard(shown = true) {
 	if (shown) showWants();
@@ -81,9 +92,12 @@ export function rowsHeard(shown = true) {
 		const standing = row();
 		const choice = standing?.ask?.choices.find((one) => one.label === label);
 		if (standing === undefined || choice === undefined) return false;
-		return answerWant(wantId("approval", standing.since), {
-			value: choice.value,
-		});
+		return answerWant(
+			wantId("approval", standing.since),
+			{ value: choice.value },
+			undefined,
+			standing.ask?.raised,
+		);
 	};
 	return { row, picks };
 }

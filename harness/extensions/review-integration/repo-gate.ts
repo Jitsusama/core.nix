@@ -35,11 +35,25 @@
  *   command can write the refs and objects the file is read from, and
  *   the settings git itself runs by. A reload onto a tree is refused
  *   there for the same reason.
- * - As the checkout last fetched it. Nothing is fetched here: a merge
+ * - Believed only as origin has it now. A clone's refs and objects
+ *   are what a fenced command may write, one of another session that
+ *   shares the clone too: it could write a commit that holds the file
+ *   and put the clone's copy of origin's branch at it, for the next
+ *   unfenced merge to run as the account. So the clone's copy says
+ *   only whether a file is there to ask about. Where it shows one,
+ *   origin is asked which branch is its own and where that stands,
+ *   and the file is read at that commit, the branch fetched first
+ *   where the clone lacks it; where origin can't be asked, nothing
+ *   merges, since a gate skipped whenever it can't be read guards
+ *   nothing. The name of a commit is no more than a name where the
+ *   clone's objects are another's to write, since git hashes no
+ *   object again as it reads one: so each object on the way from the
+ *   commit to the file is read once, hashed here, and refused where
+ *   its bytes aren't the ones its name is of (`trueObject`). Where it shows none, origin is asked nothing: a merge
  *   that pulled a large repository's history over a person's own line
- *   is what a gate's own reads were kept from (merge-gate.ts). Every
- *   sentence that says what was read names the commit it was read at,
- *   so a checkout behind the commit that names the gate shows as one.
+ *   is what a gate's own reads were kept from (merge-gate.ts), and the
+ *   sentence that says none ran names the commit last fetched, so a
+ *   checkout behind the commit that names the gate shows as one.
  *
  * Where no gate ran and the host refuses the merge for a status it
  * wants, the refusal says which status, on which head, and why no
@@ -54,6 +68,7 @@
  * a gate read here carries for it.
  */
 
+import { createHash } from "node:crypto";
 import { repoElsewhere } from "../../lib/core/review/index.ts";
 import {
 	type Gate,
@@ -69,17 +84,29 @@ export const REPO_GATE_FILE = ".pi/merge-gate.json";
 
 /**
  * How long each read of the checkout may take: git reading its own
- * objects, and at most one small file fetched where a clone keeps none.
+ * objects, at most one small file fetched where a clone keeps none,
+ * and origin asked where its own branch stands.
  */
 export const READ_MS = 30_000;
 
-/** Origin's own branch as a checkout last fetched it. */
+/**
+ * How long the fetch of origin's own branch may take, where the clone
+ * lacks the commit origin says it stands at: a fetch stopped part way
+ * keeps nothing, so one held to a read's seconds would be refused at
+ * every try on a slow line.
+ */
+const FETCH_MS = 120_000;
+
+/**
+ * Origin's own branch as a checkout holds it: as origin said it stands
+ * where a gate was read there, as last fetched where none was found.
+ */
 export interface OriginsOwn {
 	/** The checkout it was read in. */
 	readonly cwd: string;
 	/** The branch, as the checkout tracks it: `origin/main`. */
 	readonly tracking: string;
-	/** The commit the checkout last fetched it at, in full. */
+	/** The commit it is read at, in full. */
 	readonly at: string;
 }
 
@@ -117,15 +144,24 @@ export function ended(ran: GateRun): string {
 
 /**
  * The gate `repo` names for itself, read in the checkout at `cwd` from
- * the file as origin's own branch holds it there, or as origin's
- * `base` does where the clone doesn't say which branch is origin's own.
+ * the file as origin's own branch holds it. Whether one is there to
+ * ask about is read from the clone's copy of that branch, or of
+ * origin's `base` where the clone doesn't say which branch is origin's
+ * own; one that is there is believed only as origin has it now.
  * A session whose commands run in `sandbox` reads none, and that is
- * said as the reason none ran.
+ * said as the reason none ran. `queueLands` says whether a queue lands
+ * the repo's changes, as its provider tells it, so the file may say
+ * its base is queued.
  */
 export async function repoGate(
 	repo: string,
 	base: string,
-	{ cwd, run, sandbox }: { cwd: string; run: RunGate; sandbox?: string },
+	{
+		cwd,
+		run,
+		sandbox,
+		queueLands = false,
+	}: { cwd: string; run: RunGate; sandbox?: string; queueLands?: boolean },
 ): Promise<RepoGate> {
 	const none = (why: string): RepoGate => ({ kind: "none", why });
 	if (sandbox !== undefined) {
@@ -169,11 +205,8 @@ export async function repoGate(
 	if (tip.code !== 0 || at === "") {
 		return none(`the checkout at ${cwd} has no ${tracking}`);
 	}
-	const origins: OriginsOwn = { cwd, tracking, at };
-	const fetched = `${tracking} in ${cwd}, last fetched at ${at.slice(0, 12)},`;
-
-	const where = `${REPO_GATE_FILE} on ${tracking}`;
-	const held = await heldAt(origins, REPO_GATE_FILE, run);
+	const shown: OriginsOwn = { cwd, tracking, at };
+	const held = await heldAt(shown, REPO_GATE_FILE, run);
 	if (held.kind === "unread") {
 		return {
 			kind: "malformed",
@@ -181,10 +214,85 @@ export async function repoGate(
 		};
 	}
 	if (held.kind === "absent") {
-		return none(`${fetched} holds no ${REPO_GATE_FILE}`);
+		return none(
+			`${tracking} in ${cwd}, last fetched at ${at.slice(0, 12)}, holds no ${REPO_GATE_FILE}`,
+		);
 	}
-	const mend = `It is read as ${fetched} holds it: mend it on ${tracking.replace(/^origin\//, "")} and fetch that, then merge again.`;
-	if (held.kind === "no-file") {
+	return await asOriginHas(repo, shown, held, { run, queueLands });
+}
+
+/**
+ * The gate `repo` names, where the clone's copy of origin's branch,
+ * `shown`, holds a gate file, `held`: read again at the commit origin
+ * now says its own branch stands at, where that is another, since the
+ * clone's copy is what a fenced command may have written.
+ */
+async function asOriginHas(
+	repo: string,
+	shown: OriginsOwn,
+	held: Exclude<Held, { kind: "absent" | "unread" }>,
+	{ run, queueLands }: { run: RunGate; queueLands: boolean },
+): Promise<RepoGate> {
+	const { cwd } = shown;
+	const unread = (what: string, how: string): RepoGate => ({
+		kind: "malformed",
+		problem: `Whether ${repo} names a merge gate couldn't be read in ${cwd}: ${what} ${how}. Merge again once it can be.`,
+	});
+	const read = (line: string) => run(line, cwd, READ_MS);
+
+	const asked = await read("git ls-remote --symref origin HEAD");
+	if (stopped(asked) || asked.code !== 0) {
+		return unread("asking origin where its own branch stands", ended(asked));
+	}
+	// Only the lines that name HEAD itself: ls-remote matches a name as
+	// a path's tail, so a branch called x/HEAD is listed beside it.
+	const branch = /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(asked.stdout)?.[1];
+	const at = /^([0-9a-f]{40}|[0-9a-f]{64})\tHEAD$/m.exec(asked.stdout)?.[1];
+	if (branch === undefined || at === undefined) {
+		return {
+			kind: "none",
+			why: `${shown.tracking} in ${cwd} holds a ${REPO_GATE_FILE}, which is believed only as origin's own branch holds it, and origin names no branch as its own`,
+		};
+	}
+	const origins: OriginsOwn = { cwd, tracking: `origin/${branch}`, at };
+	const has = `origin's ${branch}, which origin has at ${at.slice(0, 12)},`;
+
+	let theirs: Held = held;
+	if (at !== shown.at) {
+		// Asked of what the clone holds alone: one that keeps only part
+		// of its history would otherwise fetch the commit by itself.
+		const there = await read(
+			`git --no-lazy-fetch cat-file -e ${quoted(`${at}^{commit}`)}`,
+		);
+		if (stopped(there)) return unread(`looking for ${has}`, ended(there));
+		if (there.code !== 0) {
+			const fetched = await run(
+				`git fetch --quiet origin ${quoted(`refs/heads/${branch}`)}`,
+				cwd,
+				FETCH_MS,
+			);
+			if (stopped(fetched) || fetched.code !== 0) {
+				return unread(
+					`fetching ${branch} from origin`,
+					fetched.killed
+						? `took more than ${FETCH_MS / 60_000} minutes, and a fetch stopped part way keeps nothing: fetch ${branch} in ${cwd} first`
+						: ended(fetched),
+				);
+			}
+		}
+		theirs = await heldAt(origins, REPO_GATE_FILE, run);
+	}
+	if (theirs.kind === "unread") return unread(theirs.what, theirs.how);
+	if (theirs.kind === "absent") {
+		return {
+			kind: "none",
+			why: `${has} holds no ${REPO_GATE_FILE}, whatever ${shown.tracking} in ${cwd} holds`,
+		};
+	}
+
+	const where = `${REPO_GATE_FILE} on ${origins.tracking}`;
+	const mend = `It is read as origin has ${branch} now, at ${at.slice(0, 12)}: mend it on ${branch}, then merge again.`;
+	if (theirs.kind === "no-file") {
 		return {
 			kind: "malformed",
 			problem: `${where} is no file, so it names no gate. ${mend}`,
@@ -192,48 +300,122 @@ export async function repoGate(
 	}
 	let named: unknown;
 	try {
-		named = JSON.parse(held.text);
+		named = JSON.parse(theirs.text);
 	} catch {
 		return {
 			kind: "malformed",
 			problem: `${where} isn't JSON, so the gate it names can't be read. ${mend}`,
 		};
 	}
-	const gate = gateNamed(named, repo, where);
+	const gate = gateNamed(named, repo, where, queueLands);
 	if (gate.kind === "malformed") {
 		return { kind: "malformed", problem: `${gate.problem} ${mend}` };
 	}
 	return gate.kind === "gate"
 		? { ...gate, own: origins }
-		: none(`${where} names none`);
+		: { kind: "none", why: `${where} names none` };
+}
+
+/** An object of the clone's whose bytes hash to the name asked, or why not. */
+type TrueObject = { readonly bytes: Buffer } | { readonly how: string };
+
+/**
+ * The object `name`, a `type`, of the clone at `cwd`, read once and
+ * held to its name. Git hashes no object again on an ordinary read,
+ * and a clone's objects and refs are a fenced command's to write: a
+ * pack, a loose file or a replacement could answer a true name with
+ * other bytes. So the bytes are hashed here as git names an object,
+ * and whoever asks reads on from those bytes alone, never from a
+ * second read of the same name. Replacements are not followed.
+ */
+async function trueObject(
+	type: "commit" | "tree" | "blob",
+	name: string,
+	cwd: string,
+	run: RunGate,
+): Promise<TrueObject> {
+	const ran = await run(
+		`set -o pipefail; git --no-replace-objects cat-file ${type} ${quoted(name)} | base64`,
+		cwd,
+		READ_MS,
+	);
+	if (stopped(ran) || ran.code !== 0) return { how: ended(ran) };
+	const bytes = Buffer.from(ran.stdout, "base64");
+	const hashed = createHash(name.length === 64 ? "sha256" : "sha1")
+		.update(`${type} ${bytes.length}\0`)
+		.update(bytes)
+		.digest("hex");
+	if (hashed === name) return { bytes };
+	return {
+		how: `gave bytes that hash to ${hashed.slice(0, 12)}, not to ${name.slice(0, 12)}, the name asked`,
+	};
+}
+
+/**
+ * The entry called `wanted` in a tree's bytes, as git writes one: its
+ * mode, a space, its name, a zero byte, then its object's name as
+ * `width` raw bytes.
+ */
+function entryOf(
+	tree: Buffer,
+	wanted: string,
+	width: number,
+): { mode: string; name: string } | undefined {
+	let at = 0;
+	while (at < tree.length) {
+		const space = tree.indexOf(0x20, at);
+		const end = space < 0 ? -1 : tree.indexOf(0, space);
+		if (end < 0) return undefined;
+		const next = end + 1 + width;
+		if (tree.toString("utf8", space + 1, end) === wanted) {
+			return {
+				mode: tree.toString("latin1", at, space),
+				name: tree.toString("hex", end + 1, next),
+			};
+		}
+		at = next;
+	}
+	return undefined;
 }
 
 /**
  * The file at `path`, from the checkout's top, as the commit `own`
- * names holds it: read from git's objects, never the working tree.
+ * names holds it: read from git's objects, never the working tree,
+ * each object on the way down held to its name (`trueObject`).
  */
 export async function heldAt(
 	own: OriginsOwn,
 	path: string,
 	run: RunGate,
 ): Promise<Held> {
-	const read = (line: string) => run(line, own.cwd, READ_MS);
 	const where = `${path} on ${own.tracking}`;
+	const unread = (how: string, what = `looking for ${where}`): Held => ({
+		kind: "unread",
+		what,
+		how,
+	});
+	const commit = await trueObject("commit", own.at, own.cwd, run);
+	if ("how" in commit) return unread(commit.how);
+	let tree = /^tree ([0-9a-f]+)\n/.exec(commit.bytes.toString("latin1"))?.[1];
+	if (tree === undefined) return unread("read a commit that names no tree");
 	// From the top whatever folder of the checkout the merge runs in.
-	const listed = await read(
-		`git ls-tree --full-tree ${quoted(own.at)} -- ${quoted(path)}`,
-	);
-	if (stopped(listed) || listed.code !== 0) {
-		return { kind: "unread", what: `looking for ${where}`, how: ended(listed) };
+	const parts = path.split("/");
+	for (const [depth, part] of parts.entries()) {
+		const folder = await trueObject("tree", tree, own.cwd, run);
+		if ("how" in folder) return unread(folder.how);
+		const entry = entryOf(folder.bytes, part, own.at.length / 2);
+		if (entry === undefined) return { kind: "absent" };
+		if (depth < parts.length - 1) {
+			if (entry.mode !== "40000") return { kind: "absent" };
+			tree = entry.name;
+			continue;
+		}
+		if (!entry.mode.startsWith("100")) return { kind: "no-file" };
+		const file = await trueObject("blob", entry.name, own.cwd, run);
+		if ("how" in file) return unread(file.how, `reading ${where}`);
+		return { kind: "text", text: file.bytes.toString("utf8") };
 	}
-	const entry = /^\d+ (\w+) ([0-9a-f]+)\t/.exec(listed.stdout);
-	if (entry === null) return { kind: "absent" };
-	if (entry[1] !== "blob") return { kind: "no-file" };
-	const file = await read(`git cat-file blob ${quoted(entry[2] ?? "")}`);
-	if (stopped(file) || file.code !== 0) {
-		return { kind: "unread", what: `reading ${where}`, how: ended(file) };
-	}
-	return { kind: "text", text: file.stdout };
+	return { kind: "absent" };
 }
 
 /** A host's refusal of a merge for a status the head lacks. */

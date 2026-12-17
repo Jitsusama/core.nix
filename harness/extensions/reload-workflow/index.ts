@@ -44,7 +44,8 @@ import {
 	sayHeldOnce,
 } from "../../lib/internal/install/held.ts";
 import { stateDir } from "../../lib/internal/paths.ts";
-import { askHeldIn } from "../../lib/internal/reload/laid.ts";
+import { askHeldIn, TAKES_TREE } from "../../lib/internal/reload/laid.ts";
+import { launcherSays } from "../../lib/internal/reload/launcher-says.ts";
 import {
 	describeLoaded,
 	type Loaded,
@@ -66,6 +67,7 @@ import { workerSocket } from "../../lib/mesh/worker-socket.ts";
 import { meansPresence } from "../../lib/ui/terminal-reports.ts";
 import { asText, drawInto, renderToolCall } from "../../lib/ui/tool-call.ts";
 import { firstText } from "../../lib/ui/tool-result.ts";
+import { sayCameUp } from "./came-up.ts";
 import {
 	type Follower,
 	follow,
@@ -106,6 +108,7 @@ import {
 	takeStill,
 	treeToLoad,
 } from "./transitions.ts";
+import { askOnto, sayStartedOnto, startInPlaceOfReload } from "./tree-start.ts";
 
 /**
  * The entry a reload leaves when pi said the session was still while a
@@ -274,6 +277,12 @@ export default function reloadWorkflow(pi: ExtensionAPI) {
 		// meanwhile follows nothing: entering the follower now would stop
 		// the live runtime's and take its place.
 		if (mine !== starts) return;
+		// Said by the pi its session asked its node for, and by no other;
+		// first, so the mark stands whatever the start then says or runs.
+		sayCameUp(pi, ctx, running.root);
+		// A start its session asked for, on a tree or back on the harness
+		// laid, is answered by the pi that start made.
+		sayStartedOnto(pi, ctx, running);
 		const following = await follow(pi, ctx, settings, () => running);
 		const heldIn = await asksHeldIn;
 		if (mine !== starts) return;
@@ -321,6 +330,10 @@ export default function reloadWorkflow(pi: ExtensionAPI) {
 		// The session's own reload waits for a settle, whoever stopped the
 		// run, and for anything else it is waiting on.
 		if (reloadSlot().request === undefined) {
+			// A start the run asked for goes with a run its person stopped.
+			if (settledAborted(event) && laid?.drop()) {
+				ctx.ui.notify("Start called off: you stopped the run.", "info");
+			}
 			follower?.consider(true);
 			laid?.consider(true);
 			return;
@@ -371,7 +384,11 @@ export default function reloadWorkflow(pi: ExtensionAPI) {
 			"Reload the session onto a harness worktree, or its install, and carry on.",
 		// By whether this pi's settings name an install to swap a tree for:
 		// where they name none, the rules say what tries a tree instead.
-		promptGuidelines: reloadRules(settingsNameAPackage(), INSTALLED),
+		promptGuidelines: reloadRules(
+			settingsNameAPackage(),
+			INSTALLED,
+			workerSocket() !== undefined && launcherSays(TAKES_TREE),
+		),
 		parameters: Type.Object({
 			reason: Type.String({
 				description:
@@ -412,16 +429,19 @@ export default function reloadWorkflow(pi: ExtensionAPI) {
 				askedSandbox(process.env, SANDBOX_NAMES).name,
 			);
 			if (fenced !== undefined) throw new Error(fenced);
-			const text = await requestReload(
-				params.reason,
-				tree,
-				settings,
-				(progress) =>
-					onUpdate?.({
-						content: [{ type: "text", text: progress }],
-						details: {},
-					}),
-			);
+			const progress = (said: string) =>
+				onUpdate?.({ content: [{ type: "text", text: said }], details: {} });
+			// On a room no settings entry is there to swap a tree in for:
+			// where its launcher takes a tree on a start, the seat is started
+			// again on it, and back on the harness laid the same way.
+			const start =
+				laid === undefined
+					? undefined
+					: startInPlaceOfReload(params, tree, settings);
+			const text =
+				laid === undefined || start === undefined
+					? await requestReload(params.reason, tree, settings, progress)
+					: await askOnto(laid, start, progress);
 			return {
 				content: [{ type: "text", text }],
 				details: { tree: tree ?? null },

@@ -329,9 +329,9 @@ connection to it: the node hands it as `{"ask", "asked": {"Lend":
 lend}}`, and the link answers `{"ask", "reply"}` once it is asked, then
 `{"ask", "lent"}` a line a piece. The node never waits on a lend's
 reader: it holds at most 1024 pieces, 16 MiB at most, for one that
-has stopped taking them, and past that, or once the reader hangs up, it writes
-`{"unlend": ask}`, the link lets the lend go, and what was handed on
-ends short.
+has stopped taking them, and past that, or once the reader hangs up, it
+writes `{"unlend": ask}`, the link lets the lend go, and what was handed
+on ends short.
 
 A `"Hands"` line on a `"Carry"` connection is taken only where the
 node judges the client that opened it a link's end, as it judges a
@@ -496,8 +496,8 @@ upstream not answering is 503. The node reads the file once as it
 starts too, so a lend not taken is in the log before any lend is
 asked, as is where one that is taken says a key twice in one object
 (`this machine's lend, FILE, says a key a second time at line L,
-column C, and is read with only the last saying of it`), which no ask says;
-and its `health` names a source `lend`, read afresh at each
+column C, and is read with only the last saying of it`), which no ask
+says; and its `health` names a source `lend`, read afresh at each
 ask: `refused` with that why while the file isn't taken or isn't a
 plain file, its cuts can't be read, every machine is cut off, a
 machine it lends to names a budget it doesn't keep, more than
@@ -515,9 +515,9 @@ otherwise. The lend file, its cuts, the day's tally and spend-watch's
 word are each read only as a plain file, opened without waiting, so
 a pipe or a device at one's name never holds the lender, and of 16
 MiB at most: a longer file is refused as what is no plain file is,
-unread where it says it is longer. A feeds file is read so too. A key that
-can't be had is 502. An interim head the upstream sends, 1xx but 101,
-is passed over for the one after it, and a 204 or 304 has no body.
+unread where it says it is longer. A feeds file is read so too. A key
+that can't be had is 502. An interim head the upstream sends, 1xx but
+101, is passed over for the one after it, and a 204 or 304 has no body.
 An upstream that answers 421, its connection misdirected, is asked
 once more on a fresh connection before anything of its answer goes to
 the borrower, and the second answer is handed on, 421 or not; one
@@ -535,9 +535,9 @@ can't be read cut every machine off, saying why in the lender's log,
 until `--all` writes them anew. Each lend that reaches a lender,
 refused or not, is written to the node's log as one line,
 `mycelium-lend:`, a space and JSON of its `time`, `lender`, `vm`,
-`hand_of`, `service`, `budget`, `model`, `upstream` host, `request_bytes`,
-`response_bytes`, `status`, `asked`, the times it was asked whole of
-its upstream, `duration_ms` and `outcome`, and never its
+`hand_of`, `service`, `budget`, `model`, `upstream` host,
+`request_bytes`, `response_bytes`, `status`, `asked`, the times it was
+asked whole of its upstream, `duration_ms` and `outcome`, and never its
 body, headers or key. `upstream` is null where the lend was refused
 before it was sent there, so a line naming one is one that was. A
 model's line says `charged_usd` and `spent_usd_today` besides, once
@@ -681,9 +681,9 @@ fed as it is handed, nothing. A feed follows being
 named, by one entry alone, whatever that entry lends: a machine
 whose entry lends it no requests a day is fed all the same, and
 only a cut, or a name only said, stops both. None is carried either
-to an end that isn't a worker, and an end of an older build reads none. Feeds
-ride a hand said, so while none can be made, its key not had or its
-lend file unread, none is fed. A token is minted as a hand is made,
+to an end that isn't a worker, and an end of an older build reads none.
+Feeds ride a hand said, so while none can be made, its key not had or
+its lend file unread, none is fed. A token is minted as a hand is made,
 when none is held, the one held runs out within two hours, or half
 its life where that is less, or its feed's `every_s` has passed
 since its mint: with tokens that last a day and no `every_s` each is
@@ -742,8 +742,8 @@ hand that carries a token and lacks this one, or a budget's that
 carries none, as one from a lender whose file or mint failed,
 leaves it standing. So a feed dropped from a lender's file is taken
 from no worker before its time, unless it was the last and a
-take-back tells the worker. Each minute the node takes away what ran out,
-so a worker its lender no longer reaches keeps no token past its
+take-back tells the worker. Each minute the node takes away what ran
+out, so a worker its lender no longer reaches keeps no token past its
 end. The log says each taken away, its folder and why. A folder no
 longer given is out of the node's reach, so what it wrote there is
 left to run out where it is. Without `--feeds-dir` nothing is

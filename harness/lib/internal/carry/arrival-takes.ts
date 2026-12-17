@@ -13,22 +13,37 @@
  * (room-takes.ts).
  *
  * The line is JSON: `takes`, the number 1, the shape this reader
- * knows; `roomTrees`, whether an arrival here makes a tree in a
- * room's shared trees, which it does only on a room's disk; and
- * `wants`, that an arrival here lays again what the session it
- * brings had standing to its person, a question or a block
- * (arrived-wants.ts). The key is there for whatever picks a machine
- * for a session with one standing, since a pi-carry older than the
- * key says none; nothing in this package reads it. And
+ * knows; `sharedTrees`, whether an arrival here makes a tree in a
+ * room's shared trees, which it does only on a room's disk, said
+ * under `roomTrees` too, its older key, which is all that a harness
+ * from before the newer one and the program that empties a machine
+ * read; and `wants`, that an arrival here lays again what the
+ * session it brings had standing to its person, a question or a
+ * block (arrived-wants.ts). That key is there for whatever picks a
+ * machine for a session with one standing, since a pi-carry older
+ * than the key says none; nothing in this package reads it. And
  * `scratchParts`, that an arrival here lays a scratch that came in
  * parts (scratch-parts-laid.ts): it is this harness's word of what
  * it lays and never of a road, so a node passes it on unread, and a
  * machine a session leaves packs parts only where its node says of
- * its own road that it reaches here as well. A pi-carry older than
- * the key says none, and lays one archive. Whatever else the
+ * its own road that it reaches here as well
+ * ({@link scratchPartsSaid}, scratch-parts-packed.ts). A pi-carry
+ * older than the key says none, and lays one archive. And
+ * `scratchPartsAwaited`, that an arrival here starts its session
+ * ahead of such parts and lays them once they have landed
+ * (scratch-late-parts.ts), as a node sends them: a pi-carry that
+ * says `scratchParts` alone reads its parts as it comes on, and
+ * would call ones still on their way missing. And `sessionParent`,
+ * that an arrival here starts its session on a rolled log and lays
+ * the whole log that follows it (parent-laid.ts): a machine a
+ * session leaves rolls its log only for one that says so
+ * ({@link sessionParentSaid}), since a pi-carry older than the key
+ * would place the rolled log and leave the whole one where it
+ * landed, read by nothing. Whatever else the
  * line holds is passed over, so a later pi-carry may say more. A
- * reader vouches for nothing it can't read: a word of another number,
- * one that is no such line, and one longer than any pi-carry prints
+ * reader vouches for nothing it can't read: a word of another
+ * number, one that is no such line, one longer than any pi-carry
+ * prints and one whose two keys for such a tree disagree
  * are none that says such a tree is made. They are told apart from
  * the word a node writes for a room that declared none
  * ({@link UNSAID}), and from an empty line, since what mends them
@@ -42,7 +57,7 @@
  * session running where it is.
  */
 
-import { type RoomDisk, roomShared } from "../paths.ts";
+import { type RoomDisk, roomShared } from "../room/place.ts";
 
 /** What stands for a room that declared nothing of its pi-carry. */
 export const UNSAID = "unsaid";
@@ -62,12 +77,33 @@ export type RoomTreesSaid = "made" | "not made" | "unsaid" | "unread";
  * there.
  */
 export function takesSaid(disk?: Pick<RoomDisk, "isFolder">): string {
+	const made = roomShared(disk) !== undefined;
+	// The older key goes once no harness that leaves a machine, and
+	// nothing that empties one, reads it alone.
 	return JSON.stringify({
 		takes: 1,
-		roomTrees: roomShared(disk) !== undefined,
+		roomTrees: made,
+		sharedTrees: made,
 		wants: true,
 		scratchParts: true,
+		scratchPartsAwaited: true,
+		sessionParent: true,
 	});
+}
+
+/**
+ * Whether `line` says an arrival makes a tree in the trees a room's
+ * sessions share: by its newer key, `sharedTrees`, or its older,
+ * `roomTrees`, whichever it holds. Nothing where it holds neither,
+ * one that is no boolean, or two that disagree.
+ */
+function madeIn(line: object): boolean | undefined {
+	const said = ["sharedTrees", "roomTrees"]
+		.filter((key) => key in line)
+		.map((key) => (line as Record<string, unknown>)[key]);
+	const [first] = said;
+	if (typeof first !== "boolean") return undefined;
+	return said.every((one) => one === first) ? first : undefined;
 }
 
 /**
@@ -91,18 +127,62 @@ export function takesKept(takes: unknown): string {
 export function roomTreesSaid(said: string): RoomTreesSaid {
 	const word = said.trim();
 	if (word === UNSAID || word === "") return "unsaid";
-	if (said.length > MOST) return "unread";
+	const line = lineIn(said);
+	if (line === undefined) return "unread";
+	const made = madeIn(line);
+	if (made === undefined) return "unread";
+	return made ? "made" : "not made";
+}
+
+/**
+ * Whether `said`, a room's word as an order holds it, says its
+ * arrival lays a scratch that came in parts: only a line this reader
+ * reads that says so in as many words. No word, the word for none,
+ * one unread and a line from before the key all say it doesn't.
+ */
+export function scratchPartsSaid(said: string | undefined): boolean {
+	return saysYes(said, "scratchParts");
+}
+
+/**
+ * Whether `said`, a room's word as an order holds it, says its
+ * arrival starts its session ahead of a scratch's parts and lays
+ * them once they have landed, as a node sends them: read as
+ * {@link scratchPartsSaid} reads its word, and no more vouched for.
+ */
+export function scratchPartsAwaitedSaid(said: string | undefined): boolean {
+	return saysYes(said, "scratchPartsAwaited");
+}
+
+/**
+ * Whether `said`, a room's word as an order holds it, says its
+ * arrival starts a session on a rolled log and lays the whole log
+ * that follows it: read as {@link scratchPartsSaid} reads its word,
+ * and no more vouched for.
+ */
+export function sessionParentSaid(said: string | undefined): boolean {
+	return saysYes(said, "sessionParent");
+}
+
+/** Whether `said` is a line this reader reads whose `key` is true. */
+function saysYes(said: string | undefined, key: string): boolean {
+	const line = said === undefined ? undefined : lineIn(said);
+	return (
+		line !== undefined &&
+		(line as Readonly<Record<string, unknown>>)[key] === true
+	);
+}
+
+/** `said` as a line of the shape this reader knows, or nothing. */
+function lineIn(said: string): object | undefined {
+	if (said.length > MOST) return undefined;
 	let line: unknown;
 	try {
 		line = JSON.parse(said);
 	} catch {
 		// No JSON is no line, as the word for one an order couldn't keep.
-		return "unread";
+		return undefined;
 	}
-	if (typeof line !== "object" || line === null) return "unread";
-	if (!("takes" in line) || line.takes !== 1) return "unread";
-	if (!("roomTrees" in line) || typeof line.roomTrees !== "boolean") {
-		return "unread";
-	}
-	return line.roomTrees ? "made" : "not made";
+	if (typeof line !== "object" || line === null) return undefined;
+	return "takes" in line && line.takes === 1 ? line : undefined;
 }

@@ -170,7 +170,7 @@ fn left_for_a_carry<S: Store>(shared: &Shared<S>, session: &str, body: &Value) -
     }
     let now = jiff::Timestamp::now();
     let since = now.checked_sub(LEFT_WITHIN).unwrap_or(now);
-    let handover = through::handover(scratch, &quest, &shared.hostname);
+    let handover = through::handover(scratch, &quest, &shared.machine);
     through::left(&handover, session, since)
 }
 

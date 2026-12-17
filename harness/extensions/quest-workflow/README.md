@@ -1,116 +1,118 @@
 # quest-workflow
 
-The quest extension: one hierarchy of quests. Replaces the
+The hypha extension: one hierarchy of hyphae. Replaces the
 old asks/sidequests/issues/PR-notes substrate with a single
-quest model: campaigns (quests), subquests under them and
-free-standing sidequests, with plan, research, brief and
+hypha model: campaigns (hyphae), rami under them and
+free-standing anastomoses, with plan, research, brief and
 report documents living underneath.
 
 ## Tool
 
-One tool, `quest`, with action verbs. Every verb below is
+One tool, `hypha`, with action verbs. Every verb below is
 shipped and tested.
 
-- **Lifecycle**: `create`, `load`, `unload`, `show`, `list`,
-  `tree`, `expand`, `reopen`, `reclassify`. `reopen` returns a
-  concluded or retired quest to active: the loaded one, or with an
+- **Lifecycle**: `germinate`, `extend`, `retract`, `show`, `list`,
+  `tree`, `expand`, `regrow`, `reclassify`. `regrow` returns a
+  concluded or retired hypha to active: the loaded one, or with an
   `id` another where it lies, the session staying on its own.
   A reopen by id is one `undo` takes back, and its answer names
   the priority the seal left, which it doesn't restore.
-  A `create` on a cloud room asks the room's node to share the
-  new quest, the quests above it first and the top one first
+  A `germinate` on a cloud room asks the room's node to share the
+  new hypha, the hyphae above it first and the top one first
   (`mycelium share` with the id alone), so the machine that made
-  the room takes it up and a file of the quest opens there. It
+  the room takes it up and a file of the hypha opens there. It
   asks once the create's turn has ended, so a slow node holds no
-  other conversation's quest calls, and its answer is said after
+  other conversation's hypha calls, and its answer is said after
   the create's own: shared, with the node's sentence; shared
-  only as a quest above another, its README alone, where a node
+  only as a hypha above another, its README alone, where a node
   new enough says so in its word for how the share stands, with
   who to tell; not yet,
   where the room's mycelium is from before a session could ask;
   not known, where the node gave no answer in ten seconds or the
   call was stopped; or what came back, quoted last and in marks,
-  beside the command that asks again. The quest is made whatever
+  beside the command that asks again. The hypha is made whatever
   the node says, off a room nothing is asked, and
   `PI_QUEST_SHARE=off` asks nothing anywhere
-  (`verbs/shared-where-made.ts`). A quest a sprout's start makes
+  (`verbs/shared-where-made.ts`). A hypha a sprout's start makes
   is asked for the same way, once its marks are written,
   and its first words say what came of it, naming what stands in
-  marks a report. Its own quest replayed is asked for again, since
-  the start that made it may have ended first; a live quest it
+  marks a report. Its own hypha replayed is asked for again, since
+  the start that made it may have ended first; a live hypha it
   joined is not asked for by that start, being its maker's. A
-  quest made on a room before either asked is asked for by the
+  hypha made on a room before either asked is asked for by the
   first start of a session on it, on screen or hosted, a sprout's
   later starts among them: off the start's own path, with nothing
   said in the conversation, and kept in the session's log, with
-  the room, once it and every quest above it are heard shared, so
+  the room, once it and every hypha above it are heard shared, so
   no later start of that session on that room asks again
   (`sessions/shared-at-start.ts`). A room from before a session
   could ask is asked again at the next start; a refusal is one
   line, in a host's log or as a notice on a screen; the session's
   end stops an ask under way.
-- **Document stage**: `think`, `draft`, `build`,
-  `conclude`, `retire`, `focus`, `unfocus`. `draft` accepts a
+- **Document stage**: `forage`, `colonise`, `fruit`,
+  `sporulate`, `abort`, `focus`, `unfocus`. `colonise` accepts a
   `kind` override to correct a document kind before its id is
   minted.
-- **Priority and rank**: `promote`, `demote`, `drive`,
+- **Priority and rank**: `feed`, `starve`, `drive`,
   `park`, `defer`, `top`, `bottom`, `bump`, `sink`,
-  `before`, `after`, `renumber`.
-- **The machine's queue**: `queue-first` marks the quest `id`
+  `before`, `after`, `renumber`. The hypha tool offers none
+  of the seven that rank one hypha above another, since a
+  hypha keeps a growth and no place in a queue; the name the
+  tool had still takes them.
+- **Ties**: `tie` keeps on a hypha's front matter the hyphae
+  it is tied to, each by its cause (`fuses`, `nourishes` or
+  `draws`), `untie` takes one off, and `tie` with no `ref`
+  reads the web around a hypha from both ends
+  (`ties/tie.ts`).
+- **The machine's queue**: `queue-first` marks the hypha `id`
   names with `queue: first`, so its sessions' builds and checks go
   ahead of other agents' bulk work; `queue-normal` takes it off.
-  Either works on any quest, loaded or not, and journals it.
-  Priority could not say this: 14 quests sat at driving on 25
+  Either works on any hypha, loaded or not, and journals it.
+  Priority could not say this: 14 hyphae sat at driving on 25
   October when one lab's builds were to go ahead.
-- **Structural edits**: `reparent` (single or comma-
-  separated batch), the `conclude` / `retire` sweep (an
-  `id` naming quests not loaded here), and `undo`. All
+- **Structural edits**: `rebranch` (single or comma-
+  separated batch), the `autolyse` / `regress` sweep (an
+  `id` naming hyphae not loaded here), and `undo`. All
   structural edits are atomic and journalled so `undo` can
-  reverse them, but for the sweep's removal of each quest's
+  reverse them, but for the sweep's removal of each hypha's
   scratch folder: its `undo` restores status and priority
   only, and both its answer and its dry run name each
-  folder that goes. `reparent` and the sweep take a `dryRun`
+  folder that goes. `rebranch` and the sweep take a `dryRun`
   preview; `undo` has none, and given one it refuses and
   says what it would reverse. Every session shares the one
   journal, and each entry says whose it is, so `undo`
   reverses only the calling session's own newest change.
   It refuses when the session has none, or when another
-  session has changed one of its quests since; an `id`, if
+  session has changed one of its hyphae since; an `id`, if
   given, must be one that change touched.
 - **Dry runs**: an action that can't preview refuses
   `dryRun: true` and does nothing, rather than dropping it
-  and acting for real. That includes `conclude` and
-  `retire` of the loaded quest or a document, which only
+  and acting for real. That includes `autolyse` and
+  `regress` of the loaded hypha, and `sporulate` and `abort`
+  of a document, which only
   the sweep previews. The list of actions that preview is
   in `dry-run.ts`.
 - **Aliases**: `alias-add`, `alias-remove`.
-- **Orchestration**: nothing writes the `orchestrator` mark:
-  `orchestrate` refuses and names `works-to` (Works to, below),
-  and `unorchestrate` clears a mark the quest `id` names, else
-  the loaded one, still carries from before 16 December. While
-  one carries it, the session with that quest loaded
-  orchestrates every quest below it, up to the next marked one;
-  those sessions name it in presence as `orchestratedBy`, with
-  nothing else wired. Each
-  of those sessions starts with the marked quest's Context
-  section in its prompt, as its standing rules, and is told
-  once when that section changes, unless its own quest names
-  a Context to work to (Works to, below), which it reads in
-  their place. One that names none is told, after the rules,
-  that they are there by the mark, a road being taken out,
-  and how to keep them by naming that quest itself. A quest
-  whose README says `context-stands: true` adds its own
-  Context after them. No
-  marked quest is listed for the desktop: an
+- **Orchestration**: nothing writes the `orchestrator` mark and
+  no session answers to one: `orchestrate` refuses and names `works-to`
+  (Works to, below), and `unorchestrate` clears a mark the
+  hypha `id` names, else the loaded one, still carries from
+  before 16 December. A marked hypha's session leads nobody:
+  presence names no session above another, and a session
+  reads a Context as its standing rules only from the hypha
+  its own README names (Works to, below), with its own after
+  it where its README says `context-stands: true`. A mark
+  hands none down. No
+  marked hypha is listed for the desktop: an
   `orchestrators.json` an earlier install left in
-  quest-workflow's state folder is emptied at the next quest
+  quest-workflow's state folder is emptied at the next hypha
   action or session start, kept in its place for whoever
   watches it, and written never after.
-- **Mission**: `mission` states what the cell of the quest `id`
+- **Mission**: `mission` states what the cell of the hypha `id`
   names, else the loaded one, is for and what ends it, in the
-  quest's README: `note` is the purpose in one sentence, `until`
+  hypha's README: `note` is the purpose in one sentence, `until`
   what ends it, or `role` keeper, owner or lead for a cell that
-  stands with no end. The session with the quest loaded states
+  stands with no end. The session with the hypha loaded states
   it as its cell, any other as its starter; the newest statement
   is the one read, each one stated anew is counted, and a half
   not said again is kept. Each text is one line of at most 240
@@ -118,7 +120,7 @@ shipped and tested.
   ends at once or a fourth standing is refused with why, since a
   node says a mission whole or not at all. With none of the three
   it reads what is stated and says how to state one. It asks
-  nothing of a quest that states none, and takes parameters the
+  nothing of a hypha that states none, and takes parameters the
   tool already declared, which every session sends each turn.
   A cell's own mission resists change: the cell that stated one
   changes it only with `reason` the new word that changes it, as
@@ -131,32 +133,32 @@ shipped and tested.
   with who said it, or as one this session's log does not
   hold. Nothing is refused on a word not found, since one
   really said can lie where the look doesn't reach. A session
-  the quest's record doesn't name states it freely, and a cell
+  the hypha's record doesn't name states it freely, and a cell
   takes one so stated as its own once. One that holds a name
   its cell coined (an id, an address, a path, code) is said
   again in words that read cold on no word, once, since what
-  it is said into reads cold. A `create` that
-  puts its session on the new quest answers with how to state
+  it is said into reads cold. A `germinate` that
+  puts its session on the new hypha answers with how to state
   its mission before other work, and a peer's works-on line
   says the stated purpose in the summary's place.
 - **Lines**: `lines` reads the lines the person typed that the
-  quest `id` names, else the loaded one, holds whole
+  hypha `id` names, else the loaded one, holds whole
   (`lib/internal/quest/documents/person-lines-said.ts`): how many, how
   many have nothing live against them, and each as he typed it,
   those with nothing live first (`limit`, default 10). The
   harness keeps them as each is read
-  (`extensions/line-needs-workflow`); the quest's cell sets only
+  (`extensions/line-needs-workflow`); the hypha's cell sets only
   what stands against one, named by `query`, the start of its
   sha256, with `status`: live, which is refused unless it names
   the `machine` a behaviour was read on, when (`since`) and the
   check that read it (`note`), or dropped, with why (`reason`)
   and whose word (`name`). Merged is no state. A state is
   journaled by the line's sum, never its words, and `show` says
-  the count under the quest's page. It takes parameters the tool
+  the count under the hypha's page. It takes parameters the tool
   already declared.
-- **Told its mission**: a session with a quest loaded is told
-  what the quest's cell is for and what ends it, or that the
-  quest states neither and how to state it, as a standing
+- **Told its mission**: a session with a hypha loaded is told
+  what the hypha's cell is for and what ends it, or that the
+  hypha states neither and how to state it, as a standing
   context (`wiring/mission-told.ts`): in its prompt where it has not
   yet talked, once as a message at its next turn where it has,
   and once more when the mission is stated or stated anew. It
@@ -165,114 +167,93 @@ shipped and tested.
   or a need asks beyond it goes to the network as a need, a line
   of the person's beyond it too, done here where no cell takes
   it. Only the session whose own work
-  the quest is is asked to state one; one stated from outside
-  the quest is said as that session's ask. Each text is quoted,
+  the hypha is is asked to state one; one stated from outside
+  the hypha is said as that session's ask. Each text is quoted,
   and a character nobody sees is said by its number. A session
-  on no quest, on one that is concluded or retired, or whose
+  on no hypha, on one that is concluded or retired, or whose
   README can't be read hears nothing; one already told keeps
   what it was told while the README can't be read, and hears
-  that there is none to work to once its quest is put down or
+  that there is none to work to once its hypha is put down or
   over.
 - **Steward**: `config` with `ref` `steward=true` makes the
-  quest `id` names the person's steward, and `steward=false`
+  hypha `id` names the person's steward, and `steward=false`
   clears it. Its session carries what needs the person from
-  every quest below it, up to the next steward, apart from who
+  every hypha below it, up to the next steward, apart from who
   orders their work; while a live session signs with its
   address, each of those sessions names it in presence as
   `stewardedBy`, and the mesh's `person` reaches it.
 - **Works to**: `config` with `ref` `works-to=QEST-…` names,
-  in the README of the quest `id` names, the quest whose
+  in the README of the hypha `id` names, the hypha whose
   Context section its sessions read in their prompt as
   standing rules (`orchestration/standing-rules.ts`), and
-  `works-to=` clears it. Any quest may be named, marked or
-  not, above it or not: it is the quest's own pull, the
-  quest it names is told nothing and orders nothing by it,
+  `works-to=` clears it. Any hypha may be named, marked or
+  not, above it or not: it is the hypha's own pull, the
+  hypha it names is told nothing and orders nothing by it,
   and it stands whatever mark is set or cleared. One this
   machine holds no README of is refused, and a carry takes
-  that README with the quest's own.
+  that README with the hypha's own.
 
-- **The node's record of an orchestration**: a session with an
-  open marked quest loaded tells the mycelium node it heads that
-  quest and orchestrates each open quest it is nearest above
-  (`mycelium orchestrates`, `orchestration/claim.ts`), at session
-  start, after each quest action, and at a turn's start once the
-  quest changed, or five minutes after it last sent a claim or a forget, by
-  a turn or a timer that looks each minute, when it says the claim
-  again in case the node let it lapse. Between those, a claim the node last recorded for
-  this session is not asked again, and one it refused or never
-  answered waits five minutes, each ask on its own wait. Loading a
-  quest that orchestrates nothing forgets the claim, so does a
-  conversation ending by a quit or a swap (not a reload or a park),
-  whose end sends that forget at once, beside any ask still in
-  flight, and waits up to 1.5 s for its answer, and a session that
-  starts with nothing to claim forgets once, for a claim made before
-  a reload. A refusal leaves the node holding what it held, so a
-  quest headed before, or one an earlier session claimed, is then
-  forgotten, and the claim asked again once an earlier session's is.
-  A keeper's first claim, refused, forgets what it held before and
-  is asked once more at the first turn or tick from half a minute
-  on, so within about a minute and a half, since a swap's successor
-  can reach the node ahead of its predecessor's forget. The node
-  refuses a quest another session heads or lists, and each refusal
-  is logged once, on one line, as a warning in the system journal,
-  tagged `pi`. The node takes the session from the asking process's
-  `PI_SESSION_ID`, so any process of the account, an agent's shell
-  among them, could claim or forget for another session: the claim
-  routes messages, and is no lock. Asks run one at a time with the
-  session's own environment, from `/` rather than the session's
-  folder, at most one waiting, and none after the session shuts
-  down. Without a node socket nothing is asked.
-- **What a session is doing**: after each quest action, each
+- **The node is told of no orchestration**: until 16 December a
+  session with a marked hypha loaded told the mycelium node which
+  hyphae it headed (`mycelium orchestrates`), every five minutes.
+  Nothing asks it now, and a claim a node still holds lapses there.
+- **What a session is doing**: after each hypha action, each
   write to the focused plan and each start, it says (through
   `lib/internal/quest/sessions/doing.ts`)
-  the focused plan's next item and the quest's newest Journey
+  the focused plan's next item and the hypha's newest Journey
   line in `doing/<session>.json` under the state folder,
   rewritten only when either changes, removed with no focused
   plan or at the session's end. The mesh puts it on the
   session's presence as `doing`, for the map.
-- **Quest index**: every open quest is listed the same way in
+- **Hypha index**: every open hypha is listed the same way in
   `quests.json` beside it, for the launcher's Agents place:
   its id, address, short name, title, Summary, kind, status,
   priority, rank, parent, its
   documents with their stages, its attached sessions, `resume`
-  (the session a closed quest reopens in, its folder, and `at`,
+  (the session a closed hypha reopens in, its folder, and `at`,
   when it was last live by its log or its presence), `start`
-  (the folder `spawn` would open it in) and `updated`. A quest
+  (the folder `inoculate` would open it in) and `updated`. A hypha
   a worker machine left behind also says `leftBehind`: the machine it
   was found `on`, when it was last `written` where the node
   still says, and when home's node had it `takenUp`. It is one
   that began on a worker machine, that no living session names
   and that went a day with no write, by the node's one read of
-  the quests it took up (`lib/internal/quest/discovery/left-behind.ts`),
+  the hyphae it took up (`lib/internal/quest/discovery/left-behind.ts`),
   asked once a pass; its priority stands, no file of it changes,
-  and where the node gives no answer no quest says `leftBehind`. What a
+  and a pass the node gives no answer to keeps the `leftBehind` the
+  list holds, except on a hypha a session runs on here. What a
   session is doing stays in presence. A session started with
   `QUEST_WORKFLOW_ORCHESTRATE=1` beside
-  `QUEST_WORKFLOW_AUTOLOAD_ID` loads its quest and marks
+  `QUEST_WORKFLOW_AUTOLOAD_ID` loads its hypha and marks
   nothing, as any start does: the variable is taken out of its
   environment and read by nothing. The launcher's Orchestrate
   still sets it until the launcher drops that entry.
 - **Sessions**: `session-attach`, `session-detach`,
   `session-rename`, `session-audit` (report any session active on
-  more than one quest). Loading a quest, and each start on one,
-  detaches the session from every other quest it still reads active
+  more than one hypha). Loading a hypha, and each start on one,
+  detaches the session from every other hypha it still reads active
   on, as a straggler of an earlier run. A `session-attach` marks its
   record `deliberate`, so that one stays active beside the loaded
-  quest through a reload or resume, and the audit doesn't count it;
+  hypha through a reload or resume, and the audit doesn't count it;
   any detach clears the mark. A session that detaches itself from
-  the quest it has loaded, or still waits to load, puts that quest
-  down too, since each start attaches a session to the quest it has
-  loaded. Its log then says which quest it left, so a later start
-  standing in that quest's folder or tree leaves it down; loading
-  any quest, or a spawn for that one, takes the word back.
+  the hypha it has loaded, or still waits to load, puts that hypha
+  down too, since each start attaches a session to the hypha it has
+  loaded. Its log then says which hypha it left, so a later start
+  standing in that hypha's folder or tree leaves it down; loading
+  any hypha, or a spawn for that one, takes the word back.
 - **Working trees**: `tree-add`, `tree-adopt`, `tree-list`,
   `tree-release`, `tree-expand`. `tree-add` scaffolds a fresh
-  worktree the quest owns and auto-prunes on conclude; `tree-adopt`
-  registers an existing tree the quest only references and never
-  auto-prunes. A session's record that is detached blocks neither
+  worktree the hypha owns and auto-prunes on conclude; `tree-adopt`
+  registers an existing tree the hypha only references and never
+  auto-prunes. `tree-add` names its tree by `name`, else for the
+  hypha; where the hypha's own-named tree stands here and another
+  session added it, a call naming none is cut a tree beside it,
+  named for the hypha and the asking session, and one that can't
+  be is told to pass `name`.
+  A session's record that is detached blocks neither
   a prune nor a `tree-release`, unless a pi on this machine still
   runs that session or may, as one does whose session loaded
-  another quest, was swapped for another or is held parked (asked
+  another hypha, was swapped for another or is held parked (asked
   by the process its record names and by the session's id, as a
   carry's arrival asks; what can't be told keeps the tree); one
   still attached within the tree blocks both, the sealing
@@ -280,31 +261,45 @@ shipped and tested.
   road that takes the tree: once each such session has ended,
   `tree-release` from a session outside it, and `session-detach`
   for an attached record whose session is already gone. A
-  `tree-release` reads every quest afresh, so on a host whose disk
-  is slow it is refused until the read answers. A conclude or a retire of the
-  loaded quest tells the provider of each tree it prunes that the
+  `tree-release` reads every hypha afresh, so on a host whose disk
+  is slow it is refused until the read answers. A `tree-release`
+  of a tree whose folder is already gone also clears the entry its
+  repository still keeps for it, that one alone, where the tree's
+  repository, the one the session stands in or that of another
+  tree of the hypha lists it; its branch stays, and the hypha need
+  hold no record of the tree (`verbs/tree-ended.ts`). An entry
+  locked by hand, or by a cut within the hour, stays. Short of
+  cutting a tree at the same path again, nothing else a session
+  may run clears one: a prune takes every gone tree's entry in the
+  repository and is refused. Gone is the folder not standing at
+  that path, as git judges it, so a tree moved by hand and never
+  repaired, or one on a disk not mounted, loses its entry and the
+  staged work that entry holds, as a prune would take it; an entry
+  at a commit on no branch has that commit said whole in the
+  answer, since the entry was its only name. A conclude or a retire of the
+  loaded hypha tells the provider of each tree it prunes that the
   tree's work has `ended`, and so does a `tree-release` with no
-  force of a tree whose quest reads sealed (`verbs/tree-ended.ts`):
+  force of a tree whose hypha reads sealed (`verbs/tree-ended.ts`):
   a provider that would refuse a tree holding uncommitted work may
   then keep that work whole somewhere of its own and remove the
   tree. Every `tree-release` hands its provider a way to say what it
-  did beyond removing the tree (`say`), forced or of a live quest
+  did beyond removing the tree (`say`), forced or of a live hypha
   too. What it says is written to the Journey as it
   is said, at most eight lines a tree, and repeated in the answer;
   `say` throws where the Journey can't take a line, on a ninth,
   and on one that says nothing. That its work has `ended` is said
   only to the provider the tree's record names, of a tree no other
-  live quest tracks, with the quest's sessions read whole, and only
+  live hypha tracks, with the hypha's sessions read whole, and only
   once the machine says nothing else stands within the tree,
-  whoever's quest it is (`verbs/tree-stood-in.ts`). A live session
-  there keeps the tree, as one of the quest's own does: one, of any
+  whoever's hypha it is (`verbs/tree-stood-in.ts`). A live session
+  there keeps the tree, as one of the hypha's own does: one, of any
   realm, whose record names a folder in it and that a pi here runs,
   a holder keeps parked or a host keeps on its roster, or one of
   this machine on the mesh with its folder there. So a cell
-  sprouted into a tree another quest cut keeps its folder and the
+  sprouted into a tree another hypha cut keeps its folder and the
   work it holds there, and the answer names it. The word alone is
   withheld, and the tree goes as it always did where it holds no
-  work, for a session of another quest that has ended and that a
+  work, for a session of another hypha that has ended and that a
   restore or a wake brings back (nobody closed it, or it was lost
   or parked within a day of the later of that and the boot; the
   answer says until when); for a process of this account that works
@@ -318,66 +313,76 @@ shipped and tested.
   harness doesn't read withholds the word only for a tree it names
   a folder in, or for every tree where it doesn't say its folder,
   until the file is mended or removed. The asking walks every
-  process, so the quest's own record and the stop are read again
-  once it has answered. A live quest's `tree-release`, and a
+  process, so the hypha's own record and the stop are read again
+  once it has answered. A live hypha's `tree-release`, and a
   forced one, hand over `say` alone, and the built-in provider
   reads neither. `tree-adopt`'s
   answer says that adopting wrote no tree record,
   so unless a tree record names this session on the tree, a carry
   of the session to another machine is to be counted on leaving
   it behind; that its branch is pushed first; and that what stays
-  goes only with a carry of the whole quest, where it is on a
+  goes only with a carry of the whole hypha, where it is on a
   branch and has an origin. Both accept a `cwd` parameter, so you
   scaffold or adopt from any session without changing its
   directory: point
   `cwd` at the repo to scaffold from, or at a path inside the tree
   to adopt. `tree-release` and `tree-expand` take `cwd` the same way,
   as a path inside the tree to act on; with several trees on the
-  quest they refuse rather than pick one, and a path that names
+  hypha they refuse rather than pick one, and a path that names
   none of them is refused with the list. A tree whose record names
   another machine is that machine's to release or expand, with one
-  exception: a tree the quest cut whose folder stands on this
+  exception: a tree the hypha cut whose folder stands on this
   machine, with no record of this machine's at its path, is
   released here. A tree moved between machines stands so wherever
   its path is the same on both, since only cutting or adopting one
   writes a record. It gets a plain release and no more
   (`verbs/tree-ended.ts`), since only its path says the folder
-  here is the tree the quest cut: force isn't taken for it, its
+  here is the tree the hypha cut: force isn't taken for it, its
   provider is never told its work has ended, and one its provider
   refuses is answered with what to do that needs nobody's word.
   No record is dropped, and the answer names the machines whose
   records stay and says the folder each names may no longer stand
   there. `tree-expand` pointed at
-  a git tree the quest has no record of adopts it first, as
-  `tree-adopt` would, refusing one another quest holds or a
+  a git tree the hypha has no record of adopts it first, as
+  `tree-adopt` would, refusing one another hypha holds or a
   repository's main checkout, since adding a zone changes nothing
-  already checked out.
-- **Terminal spawn**: `spawn`, `spawn-tab`, `spawn-pane`,
+  already checked out. Neither verb asks force for a main checkout
+  the session asked the work tool for, which is what that tool's
+  tree is wherever it is a clone of its own, as on a cloud machine:
+  nobody shares it, and the guard cost such sessions 5 refusals in
+  2 of them in a day, to 17 December. The working layer says whose
+  a tree is, over the bus (`own-tree.ts`), by the reading a
+  `work` call that names no tree chooses among; a snapshot, a
+  carried tree, another session's tree and any other main checkout
+  are refused unforced as before, and so is one another hypha
+  holds. The write gate's own adoption does not ask, so a write
+  into such a tree the hypha has not adopted goes ahead untracked.
+- **Terminal spawn**: `inoculate`, `spawn-tab`, `spawn-pane`,
   `spawn-window`, and `reopen-sessions` with `force`. Each takes
   `terminal`, `layout` and `nesting` for the call and
   `dryRun` to see the decision without opening anything;
   otherwise the person's `terminal` settings decide, by
-  quest, by project or by default, and the answer names the
+  hypha, by project or by default, and the answer names the
   layer that chose. The command is typed into a login shell
   so the person's startup files put the right pi on PATH.
   A spawn that reopens a session (`pi --session`, given or
   picked) opens where that session ran, even over a `cwd`
   the call names, since pi finds a session by id only among
-  the logs of the folder it starts in. Any other opens in the quest's newest tree, else its latest
+  the logs of the folder it starts in. Any other opens in the hypha's newest tree, else its latest
   live session's folder, else a tree's repo, else the
-  checkout a parent quest's newest tree was cut from, else
+  checkout a leading hypha's newest tree was cut from, else
   the spawning session's folder when it is in a repo (its
   checkout, when that is a linked worktree), and only then
-  home. It never opens in the quest store or inside a parent
-  quest's tree, which is that quest's alone, and says which
+  home. It never opens in the hypha store or inside a parent
+  hypha's tree, which is that hypha's alone, and says which
   chose: pi loads a repo's
   AGENTS.md only when it starts inside it, and a new builder
-  subquest has nothing of its own yet.
+  ramus has nothing of its own yet.
   `reopen-sessions` gathers tabs with no window to hold them into one
   new window, and counts a session reopened only once its pi
   has started. A lost session pi never saved, since it was
   lost before its first message, has nothing to resume:
-  it starts a fresh pi on its quest in its folder
+  it starts a fresh pi on its hypha in its folder
   instead, says so, and stops offering it once a session is
   running in its place. See the terminal library's README for
   the settings.
@@ -388,7 +393,7 @@ shipped and tested.
   Until 8 December it opened none past sixteen and handed
   every line back.
 - **Replaces a window, never adds one**: before `reopen-sessions`
-  with `force`, or a `spawn` that resumes a session, opens anything,
+  with `force`, or a `inoculate` that resumes a session, opens anything,
   it asks the machine's node what it holds (`mycelium held`). A
   session a holder still runs is left alone; one held parked is
   woken in its own window, and one a running pi host holds parked,
@@ -412,11 +417,11 @@ shipped and tested.
   one, or with `PI_LAUNCHER=off`, as the tests set. What the
   launcher doesn't take, every one when it doesn't answer, and
   a session pi never saved open as above, two seconds apart.
-- **Spawn through the launcher**: a `spawn` the settings would
+- **Spawn through the launcher**: a `inoculate` the settings would
   open as a kitty window of plain pi, on this machine, goes to
   the launcher the same way, so it places that window too: a
   resumed session by its id, a new one marked fresh with an id
-  minted for it and its quest, which the launcher starts with
+  minted for it and its hypha, which the launcher starts with
   `pi --session-id`. A restart's `command`, `pi --session <id>`
   alone or with `--model <model>`, goes too, with that model, and
   so does a new `pi --model <model>`.
@@ -430,18 +435,18 @@ shipped and tested.
   machine; a launcher that doesn't take it leaves the window to
   open as above. A dry run asks it nothing.
 - **Without taking focus**: every session reopen-sessions and
-  spawn hand the launcher goes with `focus: false`, its quest and
+  spawn hand the launcher goes with `focus: false`, its hypha and
   the session that asked, so its window opens unfocused where its
-  quest's sessions are. A session reopened or resumed also says
+  hypha's sessions are. A session reopened or resumed also says
   `replaces`, its own id, so it opens where its window was; one
   they open themselves leaves focus where it is (lib/terminal). Only the person's own press focuses a window.
 - **Sets to work by itself**: a session a spawn starts running
   pi, fresh, resumed or with flags the call's `command` gives it
   (`pi --model ...`), or behind a holder's `--`
-  (`mycelium --realm work hold -- pi ...`), is told first to carry on with its quest
+  (`mycelium --realm work hold -- pi ...`), is told first to carry on with its hypha
   from its README and focused plan, and, when the spawn gives
   `note`, what it was started for. The spawn leaves the words in
-  the quest workflow's state folder, named by the session's id for
+  the hypha workflow's state folder, named by the session's id for
   the launcher and by a token in the new pi's environment
   otherwise; the session takes them as it starts and sends them
   as an automated turn, unless its command line already gave pi a
@@ -454,7 +459,7 @@ shipped and tested.
   names the session, its pi is taken to be starting, and it looks
   again each minute for up to 5 minutes. When there is none it
   starts its own turn,
-  naming the session, the quest and what the records show; when
+  naming the session, the hypha and what the records show; when
   the session ran, it says nothing.
 - **Says when trust waits**: a pi started in a folder pi will ask
   to trust (resources its trust gates, no saved decision, the
@@ -467,7 +472,7 @@ shipped and tested.
 - **Behind a lock**: a session handed to the launcher while the
   screen is locked starts behind the lock and goes to its place
   once the lock is gone.
-- **Spawn on a machine**: `spawn` with `machine` asks this
+- **Spawn on a machine**: `inoculate` with `machine` asks this
   machine's mycelium node to start the session held on that
   machine, through that machine's own node when it is another,
   then opens the usual terminal here on the words the node
@@ -495,7 +500,7 @@ shipped and tested.
   a stranger's text. Nor does a spawn that asks no
   node: one that opens a window, and one a pi host takes, as
   asked or where the node was not reached.
-- **Held by default**: a plain `spawn` naming no machine or needs
+- **Held by default**: a plain `inoculate` naming no machine or needs
   asks the node where work needing nothing goes, and starts held
   there, this machine included, so a session runs as a cell of the
   node rather than in a bare window or a pi host (Joel, 1 December:
@@ -519,17 +524,17 @@ shipped and tested.
   may still land; a start the node refuses in its own words, such as
   no seat being free, is refused, naming `host` and `command` as the
   spawns that go as they say.
-- **Spawn into a host**: `spawn` with `host` set to `attended` or
+- **Spawn into a host**: `inoculate` with `host` set to `attended` or
   `background` asks this realm's shared pi host, over its control
   socket, to hold the session rather than opening a terminal. The
   realm and socket come from the asking conversation's environment,
-  never the host process's. A fresh session is opened with its quest,
+  never the host process's. A fresh session is opened with its hypha,
   the spawner's model and its first words in the one request; a
   resumable one is adopted from its log and told nothing, so a note
   beside it is refused, as is adopting a session still live. It goes
   alone: `terminal`, `layout`, a `spawn-*` verb, `nesting`,
   `machine`, `needs` and `command` are refused beside it, and so is a
-  quest whose needs place it on another machine. A host that refuses
+  hypha whose needs place it on another machine. A host that refuses
   names its code; one that never answers, or answers something
   unreadable, leaves the outcome unknown, and nothing is retried or
   opened in its place. A dry run calls nothing. `reopen-sessions`
@@ -538,19 +543,19 @@ shipped and tested.
   --session <id>`.
 - **Spawn into a host by default**: `spawnHost` in the config's
   `quest-workflow` section (`off`, the default, `attended` or
-  `background`) sends a plain `spawn` to that host as if it named
+  `background`) sends a plain `inoculate` to that host as if it named
   `host`, read at each spawn, so it takes with no reload. A spawn
   naming a host, `terminal`, `layout`, `nesting`, `machine`, `needs`
   or `command`, or a `spawn-*` verb, goes as it says. A spawn the
   node placed here starts held instead, and says why. It opens in a
-  terminal, and says why, when the quest's needs place it on another
+  terminal, and says why, when the hypha's needs place it on another
   machine, the realm starts an agent other than pi (a personal realm's
   pi-claude), or no host of the kind is there: no realm, no socket, or
   nothing listening, which a `list` asks, in a dry run too. A host
   that is there and refuses opens nothing else, as with `host`. A
   setting it can't read is said and left off. The pi the desktop's
   launcher starts for a spawn reads the setting again before it draws
-  (`launched-spawn.ts`), so a spawner that hasn't reloaded since the
+  (`starts/launched-spawn.ts`), so a spawner that hasn't reloaded since the
   setting came still lands in the host: the pi opens the conversation
   there with the spawn's first words and ends, and its window closes
   with no frame drawn, after a blink while the window's shell starts.
@@ -560,6 +565,27 @@ shipped and tested.
   away, the pi stays in its window, says why, and starts as usual;
   each one leaves a line in `launched-spawns.log` in the extension's
   state folder.
+- **Start with no screen of pi's**: a pi its node starts in a hold
+  with `PI_SCREEN=none`, for a person whose window isn't pi's, hands
+  its session to the realm's background host before it draws
+  (`starts/no-screen-start.ts`): the host opens it in the same folder, on the
+  same model and hypha, told the same first words and sprout seed, and
+  binds it with no screen. A pi started again on a log (`--session
+  FILE`) has the host tend the conversation it holds on that log, or
+  adopt the log. The pi then becomes the session's tender
+  (`host/tender/`), the same process, so its hold lasts as long as the
+  session and stopping the hold closes it. Only a pi with a terminal
+  of its own that isn't told to print is taken, since a run inside a
+  session inherits the variable. A pi that can't be handed over (no
+  host listening, a host that refuses, a start given a flag past
+  `--model`, `--thinking` and `--session` or words to say first, a
+  node that can't replace its process) keeps pi's screen, drops the
+  variable so nothing it starts or carries asks again, and says why
+  once it is up. The tender is handed the pi to become should the
+  session leave its host for plain pi: this pi's own program and its
+  `--model` and `--thinking`, and the variables that pi starts
+  without, `PI_SCREEN` and what the first start alone was given
+  (`host/tender/` has the way back).
 - **Decide before any window opens**: to take out that blink, the
   launcher first runs `scripts/spawn-decide.ts --session-id ID
   [--model M]` headless, in the spawn's folder and environment. It
@@ -581,17 +607,17 @@ shipped and tested.
   to the attended host, apart from `spawnHost`, since a
   person's own sessions move only by their choice. The launcher asks
   `scripts/spawn-decide.ts --start [--model M]` in the
-  quest's folder with the quest to load, with the same lines and exits
+  hypha's folder with the hypha to load, with the same lines and exits
   as a spawn's. Its Orchestrate entry asks the same with
   `--orchestrate`, which the script takes and reads nowhere until
   the launcher drops the entry. A start goes to the host only with the setting on and
-  the host listening; the conversation opens idle on its quest,
+  the host listening; the conversation opens idle on its hypha,
   marked as nothing whichever started it, told nothing, since the
   person types first. On `hosted <host> <session>` the launcher opens its viewer at
   once (`mycelium --realm <realm> attach --host <host> --session
   <session>`). Otherwise it opens the window as ever.
 - **Resume in a host**: `/quest-resume <id>` switches pi to a
-  session attached to the loaded quest. A hosted conversation can't
+  session attached to the loaded hypha. A hosted conversation can't
   switch its log, which its host owns, so there it asks the realm's
   attended host what it holds: a session already held is only
   pointed at, and any other is adopted from its log with spawn's
@@ -615,8 +641,8 @@ shipped and tested.
   words. A session joined again in a window now drops out.
   A session pi never saved is offered too, marked `fresh`, which
   the launcher starts afresh under its id with `pi --session-id`,
-  its quest autoloaded, since there is no file to resume.
-- **Spawn where it fits**: `spawn` with `needs`, each in
+  its hypha autoloaded, since there is no file to resume.
+- **Spawn where it fits**: `inoculate` with `needs`, each in
   mycelium's own words (`reach=home`, `system=macos`,
   `tool=gcloud`, or `cloud` alone for any machine a provider
   made), asks the node where such work goes before
@@ -628,35 +654,35 @@ shipped and tested.
   taking it. `machine` beside `needs` is one more need. A
   refusal gives the node's reasons for each machine; a dry run
   asks only where it would go.
-- **What a quest needs of a machine**: `need-add` and
-  `need-remove` keep a quest's `needs` in its front matter, in
+- **What a hypha needs of a machine**: `need-add` and
+  `need-remove` keep a hypha's `needs` in its front matter, in
   the same words (`kind=value`, or `cloud`), each checked as
-  the node reads it, on the quest `id` names or the loaded one. `spawn` given
-  neither `machine` nor `needs` places by the spawned quest's
-  own needs; either one named replaces them. A quest with none
+  the node reads it, on the hypha `id` names or the loaded one. `inoculate` given
+  neither `machine` nor `needs` places by the spawned hypha's
+  own needs; either one named replaces them. A hypha with none
   asks the node for a `cloud` machine, since a node weighs how
   new a machine's kit is only for work that needs one; where
   none takes it, it goes wherever the node places work needing
   nothing, this machine included, and the answer says the
   node's reasons whole and the machine it fell to. An idle
   session it would reopen is placed as work needing nothing. A
-  subquest takes no needs from its parent.
+  ramus takes no needs from its parent.
 - **The fence a spawn declares**: every spawn tells the node
   the fence it runs in, which the node judges where it may go
-  by: `fence` on the spawn, else the quest's own, else what
+  by: `fence` on the spawn, else the hypha's own, else what
   it truly runs, which the node never trusts to lower
   anything. `need-add` and `need-remove` given `fence` (never
-  with `ref`) keep the quest's as `fence` beside its `needs`.
+  with `ref`) keep the hypha's as `fence` beside its `needs`.
   A fresh session starts with `PI_SANDBOX` set to a declared
   fence, here or on a host, and an undeclared spawn made from
   inside a sandbox, fence or strict, is handed its spawner's,
   or the stricter of that and what was declared for it;
   a reopened one gets only that, and any other is left to the
   fence's stage. From inside a sandbox a spawn that lands on
-  another machine is refused unless it is for the quest the session
+  another machine is refused unless it is for the hypha the session
   was started on (`sessions/started-on.ts`; never the one it has
   loaded, which is its own to move), since landing there gives that
-  machine the quest, from outside the sandbox. From inside a sandbox a spawn starts pi alone,
+  machine the hypha, from outside the sandbox. From inside a sandbox a spawn starts pi alone,
   by its name and no path, on one plain line, with no word but
   its model, its thinking level and the session it carries on:
   any other command is refused, since a command word runs outside every
@@ -687,7 +713,7 @@ shipped and tested.
   `/world/trees` the call itself chose (the folder it named,
   or the one the session it reopens ran in), or else a folder
   of the lane's own, made first through `mycelium run` and
-  named for the quest and the start, for work in a repository
+  named for the hypha and the start, for work in a repository
   too, whose checkout the room may not hold. A lane spawn
   resolved by itself is the asker's own on the room it asks
   from, which no other machine holds, so it is named to none:
@@ -697,15 +723,17 @@ shipped and tested.
   the folder left out and says a folder given as `cwd` is
   named as it is. One that can't be made
   leaves the start in `/world/trees`, said in the answer, and
-  the lane is told to make its own. Its quest is shared to the
-  room with `mycelium share --seat`, so what the lane writes
-  of its record comes home and no more than a read share's
-  files go out; a mycelium that doesn't know the word shares
-  it to read alone, and the answer says so. It is never asked
-  for `--write`, which sends the quest's whole scratch. Where
-  the share lifted a taking back of the quest from that
+  the lane is told to make its own. Its hypha is shared to the
+  room with `mycelium share --for-a-session`, so what the lane
+  writes of its record comes home and no more than a read
+  share's files go out; a mycelium that doesn't know the word
+  is asked by its older one, `--seat`, and one that knows
+  neither shares it to read alone, and the answer says so. A
+  plan names both words. It is never asked
+  for `--write`, which sends the hypha's whole scratch. Where
+  the share lifted a taking back of the hypha from that
   machine, as the node's line says, the answer says so and
-  when it was made, and so does the quest's journal. Where the
+  when it was made, and so does the hypha's journal. Where the
   line gives no time for a lift, as an older node's gives none,
   mycelium's words to the person on its stderr are quoted, and
   so is why a share failed: each between two marks drawn after
@@ -719,22 +747,22 @@ shipped and tested.
   shows and between two such marks. A line that names none, or
   nothing that reads as a list of names, adds no line and
   refuses nothing.
-- **What a quest's model calls draw on**: `budget` with `ref`
-  names a quest's budget (`none` for the session's default,
+- **What a hypha's model calls draw on**: `budget` with `ref`
+  names a hypha's budget (`none` for the session's default,
   `inherit` to take its own away), and without `ref` says what
-  it draws on and which quest named it. A subquest draws on its
+  it draws on and which hypha named it. A ramus draws on its
   nearest ancestor's. The workflow hosts the budget providers
-  (`lib/budget/`): when the session starts, after each quest
+  (`lib/budget/`): when the session starts, after each hypha
   action and at each turn's end, it asks them what the loaded
-  quest's budget means and lays the variables they answer over
+  hypha's budget means and lays the variables they answer over
   the session's own environment, keeping what they replaced and
-  putting it back when the quest draws on none or is put down.
+  putting it back when the hypha draws on none or is put down.
   Model providers read their keys as each request is made, so
   the next one draws on it, and the commands and subagents the
   session starts afterwards inherit it. A session spawned for
-  another quest does not: its terminal starts with the
+  another hypha does not: its terminal starts with the
   environment as it was before any budget, and it draws on its
-  own quest's. The footer says the budget drawn on, through
+  own hypha's. The footer says the budget drawn on, through
   spend-workflow, which hears it on the bus (`budget:settled:v1`)
   each time it settles. A name no provider knows, or one it can't
   draw on yet, leaves the session on what it inherited (the budget
@@ -742,7 +770,7 @@ shipped and tested.
   budget and what's missing: in a notice once a name, in the
   system's journal at warning, and in the log's `budget` entry
   (`"unresolved": {"budget": "delta", "missing": ...}`), which
-  draws a line in the session. Started on the very budget the quest
+  draws a line in the session. Started on the very budget the hypha
   names, with its keys listed in `PI_BUDGET_KEYS`, nothing is missed
   and nothing is said; its name alone bills the host's key, so that
   is a miss. A missed budget is
@@ -762,7 +790,7 @@ shipped and tested.
   budget's variables. So whatever prices the log (spend-watch,
   the ledger) gives each request the budget of the nearest entry
   before it on its branch, and a session started under a budget
-  with no quest of its own records the one it inherited.
+  with no hypha of its own records the one it inherited.
   A provider has 5 s to answer before it counts as unavailable,
   and the session waits on it only before a model call, never at
   start. Switching budgets mid-session costs one full cache
@@ -771,40 +799,40 @@ shipped and tested.
   answer still on its way when it lands is dropped, laying and
   writing nothing, rather than read with a context that now
   throws, and the next load asks again.
-  A quest made, or spawned, with no budget named anywhere above
+  A hypha made, or spawned, with no budget named anywhere above
   it (`none` counts as named) takes the one a provider's
   optional `budgetFor` says the folder's work draws on: the
-  creating session's folder for `create`, the folder a spawn
-  starts in for `spawn`, which names it before the session
+  creating session's folder for `germinate`, the folder a spawn
+  starts in for `inoculate`, which names it before the session
   starts. The answer's first line says which budget and whose
-  word it was, and the Journey says it too; `quest budget`
+  word it was, and the Journey says it too; `hypha budget`
   names another. A dry run names nothing, and a provider that
   fails or takes more than 5 s is passed over.
-  A `create` no folder names one for either is judged: a
+  A `germinate` no folder names one for either is judged: a
   provider's optional `budgetForWork` is handed its title,
   summary, folder and seeded link, with the session's classifier
   (the first Jev with credentials, or the one
   `PI_BUDGET_CLASSIFIER` names as `provider/model`, `off` for
   none). A sure judgement names the budget; a sure `none` names
-  nothing, so the quests under it still ask their folders; an
+  nothing, so the hyphae under it still ask their folders; an
   unsure one names nothing. The first line and the Journey say
   which, whose and why either way. A provider has 20 s to judge.
-  `budget-sweep` does the same for every live quest with nothing
+  `budget-sweep` does the same for every live hypha with nothing
   named on or above it, from the folder its newest session ran
   in, four at a time, and says what it named, judged personal
   and was unsure of; with `dryRun` it writes nothing. Its
   judging is the sweeping session's classifier calls, so it
   bills the budget that session draws on, and the answer says
   which.
-  A session on no quest draws on what its folder names, else on
+  A session on no hypha draws on what its folder names, else on
   what a sure judgement of its folder and first prompt names,
   asked before that prompt's model call, and says so once. Only a
   person's words are judged, in an interactive or hosted
   conversation: a print or JSON run, as a subagent is, keeps the
-  budget it inherited or its folder's, and one started by a quest
+  budget it inherited or its folder's, and one started by a hypha
   whose budget is `none` keeps to none. A session that has been on
-  a quest isn't judged once it leaves it, since its first words
-  were the quest's. A judged session's first prompt, up to 1,500
+  a hypha isn't judged once it leaves it, since its first words
+  were the hypha's. A judged session's first prompt, up to 1,500
   characters, goes to the classifier the session lends.
 - **The realm's own agent**: a spawn that runs pi, fresh or
   resuming, runs instead the command the chosen machine's node
@@ -815,7 +843,7 @@ shipped and tested.
   none, and a node that doesn't answer keep plain pi.
 - **Queries**: `find`, `who`, `links`, `locate` (the inverse
   index: resolve a document id, alias ref or session id to the
-  quest that owns it), `ancestors` (trace a quest's parent chain
+  hypha that owns it), `ancestors` (trace a hypha's parent chain
   up to the root), `sessions` (the sessions at work right now,
   one row each, live first; `workspace`, its old name, is still
   taken).
@@ -833,81 +861,87 @@ its old name, so a skill or habit that says `tree-prune` gets
 The `note` parameter is plain prose attached to a Journey
 entry; it never triggers behaviour.
 
-Quest calls run one at a time, even when pi runs a batch of
-tool calls concurrently: every verb reads the quest, waits on
+Hypha calls run one at a time, even when pi runs a batch of
+tool calls concurrently: every verb reads the hypha, waits on
 something, then writes it back, and two interleaved calls would
 each act on what the other had already changed. A call stopped
 while it waits its turn leaves without running.
 
 ## What It Owns
 
-- The loaded quest and focused document state.
+- The loaded hypha and focused document state.
 - The stage machine for the focused document (subsumes the
   prior plan-workflow's stage machine, generalised across
   document kinds).
 - Discipline: a classification gate over every write, edit
   and bash redirect. While a focused plan is in `think` or
   `draft`, only edits to already-tracked code in the
-  quest's trees defer to build, or in any tree while the
-  quest tracks none. In `build`, writes flow inside any tree
-  the quest tracks, into any quest's record and into any
-  quest's scratch folder; a write inside an untracked git tree
+  hypha's trees defer to build, or in any tree while the
+  hypha tracks none. In `build`, writes flow inside any tree
+  the hypha tracks, into any hypha's record and into any
+  hypha's scratch folder; a write inside an untracked git tree
   adopts that tree and goes ahead, and a homeless write goes
-  ahead and is noted for the quest. Across stages, `/dev` nodes
+  ahead and is noted for the hypha. Across stages, `/dev` nodes
   always flow. The agent's commands run with `TMPDIR` set
   to `$XDG_RUNTIME_DIR/pi-quest-<ID>` on Linux, where that folder
   is the account's alone, and to `/tmp/pi-quest-<ID>` elsewhere: a
-  link to the loaded quest's scratch folder's `tmp/`, out of a
+  link to the loaded hypha's scratch folder's `tmp/`, out of a
   `/tmp` anything may empty, and laid alone in the fence's runtime
-  folder, so nothing fenced plants another. `GOCACHE` and
+  folder, so nothing fenced plants another. Where `PI_QUEST_WORKSPACES`
+  names another store for the scratches, as a cloud room does, that
+  store is its node's group's to write, so the link leads to
+  `quest-temp/<ID>/` in the cache folder instead: a folder of the
+  account's alone that no group can write, nor any folder above it,
+  which conclude and retire remove with the scratch and a carry
+  takes nothing of. `GOCACHE` and
   `GOMODCACHE` lie in the scratch folder's `cache/`. Conclude and retire remove the whole scratch
   folder, unless a process still works in it, which leaves it to the
   disk guard; a path named in system temp is refused with that remedy. Bash targets resolve as the shell
   would, so `~` is the home directory and a `cd` counts.
-- A retired quest's drafts: a retire closes each draft the
-  quest's own record names that the account signed in to its host
+- A retired hypha's drafts: a retire closes each draft the
+  hypha's own record names that the account signed in to its host
   wrote and nobody else reviewed or commented on, and names each
   one closed, with what opens it again, in its answer and its
   Journey (`lib/mesh/looks/own-drafts.ts`). A change out of
   draft, one another account wrote or spoke on, one another live
-  quest's record keeps as open, one an open change is stacked on,
+  hypha's record keeps as open, one an open change is stacked on,
   and one whose host can't say which it is stay open and are
-  named with why. Where any change the quest proposed can't be
+  named with why. Where any change the hypha proposed can't be
   read, none is closed, since the row that holds a retire for
   the person's word says how many drafts close with it and no
   count then stands. A close its host refuses is said, and the
   retire goes on. The first close a retire makes from a machine
   tells its session to send the person's steward the change's
-  link and how its host reads it before another quest is
+  link and how its host reads it before another hypha is
   retired. A conclude closes nothing, and the branch of a draft
   so closed stays.
-- Sharing the machine by quest: the agent's commands and
-  subagents carry `PI_QUEST`, the loaded quest's id, and on
+- Sharing the machine by hypha: the agent's commands and
+  subagents carry `PI_QUEST`, the loaded hypha's id, and on
   Linux every session keeps `$XDG_RUNTIME_DIR/jobs/quests.json`,
-  each open quest's id to a cgroup weight by its priority
+  each open hypha's id to a cgroup weight by its priority
   (driving 400, active 200, queued 100, bench 50, someday 25),
-  rewritten at session start and after a quest action when it
+  rewritten at session start and after a hypha action when it
   would change. A machine that sorts work into a cgroup per
-  quest reads both; elsewhere nothing reads them. Beside it,
-  `first.json` lists the open quests marked `queue: first`, which
+  hypha reads both; elsewhere nothing reads them. Beside it,
+  `first.json` lists the open hyphae marked `queue: first`, which
   the machine's queue reads (see priority-workflow), and
-  `parents.json` maps each open subquest to its parent's id, so
-  a sorter placing work by tier walks a quest up to the nearest
+  `parents.json` maps each open ramus to its parent's id, so
+  a sorter placing work by tier walks a hypha up to the nearest
   ancestor its tier map names.
 - Edits to a document's body: `journal` adds a dated
-  Journey entry, to the quest `id` names or else the loaded
+  Journey entry, to the hypha `id` names or else the loaded
   one, in this machine's file for the day under
   `attachments/journey/` (the README's Journey section only
   points there, and every Journey writer, core's verbs
   included, writes that file alone),
   `tick` and `untick` set a checkbox item by
   its number, its text or a unique start of it, and `section` replaces
-  one `##` section. Each reads and writes under the quest
+  one `##` section. Each reads and writes under the hypha
   lock and leaves the front matter byte for byte, since the
   workflow rewrites these files between a hand edit's read
   and its write. A hand edit that changes a field the
   workflow owns (a document's `stage`, `id`, `kind` or
-  `quest`, a quest's `id`, `kind` or `status`) is refused
+  `quest`, a hypha's `id`, `kind` or `status`) is refused
   with the verb that changes it.
 - Reads of a document's body: `show` given a document's id
   answers its outline (each `##` section with its size, the
@@ -919,38 +953,94 @@ while it waits its turn leaves without running.
   in `query` that no item reads list the lines holding them
   instead (`a|b` for either), each with its section and its
   number in the file for a `read` with an offset; a bare
-  number is only ever an item. With
+  number is an item wherever the document has any, and words
+  to find in one with none. The search reads the front
+  matter too, said as what a line found there sits under. A
+  README's search reads its
+  hypha's Journey too, file by file under
+  `attachments/journey/` and the two whole files from
+  before, since a README's Journey section only points
+  there: each line found is listed under its file with its
+  number there, its entry's stamp and the part of the entry
+  that holds the words. Where no line holds the words as
+  written, the search lists the lines holding the most of
+  those of three letters or more, in any order: at least
+  two, and more than half of them
+  (`lib/internal/quest/documents/sought.ts`). A session
+  remembers a row of its record by a few of its words, in
+  another order or form than the record says them. A search
+  that finds nothing says so in a line, without the list of
+  items a `tick` that names none is given. A search of a
+  plan that finds no
+  line names the call that searches the Journey. With
   neither an id nor either of those, `show` projects the
-  quest as before. Plans grow past 400 KB, mostly as notes
+  hypha as before. Plans grow past 400 KB, mostly as notes
   under done items, and sessions hunted them with grep and
   sed instead. A shell command that searches or prints a
   document, or a `read` of a whole one, is refused with the
   `show` call that answers it (`quest-document-read`, in
   redirect: asked again, it goes through). A codemode
   script's read goes through at once, since only what the
-  script returns reaches the context.
-- A quest a room wasn't given (`verbs/far.ts`): a room's own
-  files are the quests it was given, and any other is kept by
+  script returns reaches the context. The tool's own answers
+  say the road where they name a document, so a session meets
+  it before the refusal: `colonise` answers every line of the
+  document it made with the verbs that write and read it, an
+  outline says how to search for either of two words, and a
+  hypha's list of its documents says each is read by `show`
+  with its id.
+- A hypha a room wasn't given (`verbs/far.ts`): a room's own
+  files are the hyphae it was given, and any other is kept by
   the machine the room hangs from. Where the machine names a
   node's worker socket and its files hold nothing by an id,
-  `show` asks the node for that one quest
+  `show` asks the node for that one hypha
   (`lib/mesh/hyphae.ts`, mycelium's hyphae ask), which asks
-  that machine in turn: it answers the quest's record, its
+  that machine in turn: it answers the hypha's record, its
   documents by name and its README's outline, one section or
-  item with `title` or `query`, and a document of a quest
-  shown this way by that document's id. Nothing is laid on the
+  item with `title` or `query`, and a document of a hypha
+  shown this way by that document's id. A tag no folder here
+  ends in is given the one long id ending in it that the
+  session holds, asking nothing: a hypha it was shown this
+  way, the one such a record sits under, or the one a cell
+  the mesh shows is on. With two, the refusal names them.
+  With none, the node is asked by the tag itself, and its
+  record says the long id; where it names none, its no is
+  said and the refusal says to give the long id.
+  Nothing is laid on the
   room's disk and no verb that edits takes such an id; `load`
-  keeps its own refusal and says where such a quest is read,
+  keeps its own refusal and says where such a hypha is read,
   asking nothing, and names word for word the share that lets
   a session work on it there (`mycelium share ID --to MACHINE
-  --seat`), since a share without `--seat` gives it to read
+  --for-a-session`, and `--seat` for a mycelium that knows
+  only that), since a share without it gives it to read
   only. The ask is made after the tool's shared
   turn, since a node may wait a minute and three quarters on
-  the machine it hangs from, and a stopped call ends it. A
+  the machine it hangs from, and a stopped call ends it.
+  Words searched in such a hypha's README are searched in its
+  Journey too (`lib/internal/quest/documents/far-journey.ts`):
+  the node lists the
+  hypha's attachments under the name `attachments` and
+  answers each file by name, so the Journey's files are asked
+  for one by one, the newest day first, 40 at the most and
+  none after an ask that failed. Where the node gives no
+  list, a list that leaves files unnamed, no text of a file
+  or more files than are asked for, the answer counts what
+  was not read and names `mesh_recall` with the words sought,
+  and says only of the part that was read that it holds
+  nothing. A
   refusal says the node's own words, on one line; a node from
   before the ask leaves the room's own refusal as it was. A
-  list or a `find` is still the room's own files alone. On a
-  machine that names no worker socket nothing is asked.
+  list or a `find` is still the room's own files alone. A
+  machine that names no worker socket, as a person's laptop,
+  asks its realm's node at that node's own socket instead, the
+  same way, and its words say this machine and no room. Where
+  the node says which machine's copy it read, `show` names it.
+  The verbs that only read say of such a hypha where it is
+  kept: `locate` answers it with the
+  call that reads it, `ancestors` the hypha its record names
+  above it, and `sessions` and `expand`, which read what only
+  the keeping machine's files say, are refused in words that
+  name that machine and `hypha show ID`. On a machine that
+  names neither a worker socket nor a realm nothing is asked.
 - The gates are guards under the guard policy:
   `quest-record`, `quest-owned-fields` and
   `quest-plan-stage` block. `quest-document-read` and
@@ -961,11 +1051,11 @@ while it waits its turn leaves without running.
   session, since nearly every write it refused was made
   again; `/guards quest-homeless block` restores the refusal.
   Each path those let
-  through, outside every tree, is noted in the quest's
-  scratch folder (`outside-writes.jsonl`), and `conclude` names
-  them in its message and Journey, so a quest accounts for
+  through, outside every tree, is noted in the hypha's
+  scratch folder (`outside-writes.jsonl`), and `autolyse` names
+  them in its message and Journey, so a hypha accounts for
   everything it touched. A path already noted there flows
-  from then on, since the quest has accounted for it.
+  from then on, since the hypha has accounted for it.
   `quest-untracked-tree`
   redirects by adopting the tree. A
   main checkout cannot be adopted without force, so a write
@@ -973,45 +1063,53 @@ while it waits its turn leaves without running.
   `/guards quest-untracked-tree block` restores the refusal
   with `tree-adopt` guidance. See
   [guard-policy-workflow](../guard-policy-workflow/README.md).
-- The quest's one line above the editor: its kind and status
+- The hypha's one line above the editor: its kind and status
   glyphs, its title, the focused document's stage, the step
-  count and the next item, with the quest id right-aligned and
+  count and the next item, with the hypha id right-aligned and
   dimmed. Short of room, the next item goes first, then the
   document, then the title shortens; the glyphs, the step count
   and the id always stay.
 - Auto-load on session start when the cwd is inside a
-  quest's directory tree.
-- The first quest a session makes on a machine with a worker
-  socket, with no quest loaded, says in its front matter's
+  hypha's directory tree.
+- A hypha says in its front matter the realm it was made in, its
+  parent's where that names one, else its session's, and beside
+  it, as `realm-chosen-by`, the word of the starter that chose that
+  realm: its parent's own line, or what its session's presence on
+  disk says where a starter chose that same realm for it
+  (`sessions/realm-at-birth.ts`). A hypha whose maker only took
+  the realm its machine starts in says no such line, and nothing
+  writes one after.
+- The first hypha a session makes on a machine with a worker
+  socket, with no hypha loaded, says in its front matter's
   `split-from` the cell its node counted the session's start
-  toward (`sessions/split-at-birth.ts`), as a quest made from a
+  toward (`sessions/split-at-birth.ts`), as a hypha made from a
   sprout's seed says the cell the seed names. A lane a cell
-  sprouts there is handed no seed and makes its quest by calling
+  sprouts there is handed no seed and makes its hypha by calling
   create. It says none where the node names no cell or doesn't
   answer within three seconds, and in a conversation a host runs.
-  Beside it the quest says `split-at`, when the node counted the
+  Beside it the hypha says `split-at`, when the node counted the
   start, as a UTC time. Where the node's answer names no word of
   the person's (none asked it, none stands behind it, none was
   typed), it also says `split-told`: when the cell it split from
   was last told that its work had outgrown one cell, as that
   cell's presence says on this machine, taken only where it is no
   later than the start and no more than a day before it. Home
-  keeps every quest's folder, so a day's count of cells a cell
-  started on that telling, with no person's word, is the quests
+  keeps every hypha's folder, so a day's count of cells a cell
+  started on that telling, with no person's word, is the hyphae
   at home whose `split-at` is in the day and that say a
   `split-told`, each pair of `split-from` and `split-at` taken
-  once, since a session that makes a second quest with none
+  once, since a session that makes a second hypha with none
   loaded says the same start again. It counts short otherwise: a cell told again
-  between the start and the quest's making, one that ended or
-  moved before then, and a started session that makes no quest
+  between the start and the hypha's making, one that ended or
+  moved before then, and a started session that makes no hypha
   of its own leave no `split-told`; and a lead's word is told
   from no record, so a start a lead asked for counts.
 
   Only the first: a `split-said` entry of the session's log keeps
-  that it was said, written once the quest is, so a quest made
+  that it was said, written once the hypha is, so a hypha made
   once that one was let go counts the start no second time and a
-  create that was refused leaves the next quest the first. On a machine with both a seed
-  and a worker socket the node's word is written as the quest is
+  create that was refused leaves the next hypha the first. On a machine with both a seed
+  and a worker socket the node's word is written as the hypha is
   made, and the seed's cell is kept only where the node named none.
 - The hypha a sprout's start made from its seed is retired when
   its session quits with nothing written under it
@@ -1029,11 +1127,11 @@ while it waits its turn leaves without running.
   signal that takes the session away close nothing, nor does a
   session with no record of how it ended; a pi that is killed
   runs none of this, and no sweep takes what it leaves.
-- A quest the person asked for closes with something open only
-  on their word (`verbs/seal-asked.ts`). A quest says who asked
+- A hypha the person asked for closes with something open only
+  on their word (`verbs/seal-asked.ts`). A hypha says who asked
   for it as it is made, in its front matter's `asker`: `person`
   where a line of theirs stands in the session that makes it,
-  else the address of the quest that session is on, else the
+  else the address of the hypha that session is on, else the
   cell its node says asked the session's start
   (`sessions/cell-asked-at-birth.ts`), else nothing. The cell is
   named also where it said the person was behind it, which says
@@ -1047,8 +1145,8 @@ while it waits its turn leaves without running.
   sprout's seed says the session came from, as `split-from`
   takes it: the word of whoever started pi, which no node
   vouches for.
-  A quest is theirs where it says `person`, or says
-  nothing and no quest above it names an address. A hypha made
+  A hypha is theirs where it says `person`, or says
+  nothing and no hypha above it names an address. A hypha made
   before its record named a cell says no `asker`, so the cell
   its `split-from` names is read as its asker
   (`lib/internal/quest/fields/asker.ts`), and the session's own
@@ -1060,19 +1158,43 @@ while it waits its turn leaves without running.
   two readings. And a hypha a cell asked for is held as theirs
   where a line of their own stands in the log of the session
   that closes it, so work they took up after it was made is not
-  closed without them. One whose record names nobody at all is
-  theirs too, but a row for it rings them, and on a worker
-  machine a cell begun for another cell's need makes such a
-  record. So there its node is asked, as it closes, whether
-  they asked the session's start or stood behind it: where it
-  says so, or a line of theirs stands in the session's log, the
-  close is held for their word; else it neither closes nor
-  raises a row, and its session is told to write who asked
-  into the record, or to say what is open to the cell that
-  started it. With no worker socket it is held as before. Where a
-  session concludes its own quest of theirs with items of its
-  plan unchecked, child quests live, changes it proposed open
-  (each asked of its host as the quest concludes, so one merged
+  closed without them. The logs of the hypha's other sessions
+  are read for one too
+  (`lib/internal/quest/sessions/wrote-in-another.ts`): each
+  its record lists and each another machine keeps beside its
+  README. A line that only answered what its session asked them
+  takes nothing up and holds no close: an answer picked from
+  their look list, and a plain yes or a plain no said while an
+  ask of the session's stood, which a reply marked `Needs you:`
+  or a run ended `Blocked:` is
+  (`lib/internal/quest/sessions/only-answered.ts`). Each line
+  so left out is written in the hypha's Journey as it closes, by
+  its session and the second it was written, never its words.
+  Any other words after an ask are their writing: they hold the
+  close on a row that says they wrote there after it asked, and
+  the second of that line. A plain yes no ask stood before is a
+  line like any other. One whose
+  log this machine can't read may hold a line of theirs, and a
+  maybe is no reason to ask them: the hypha neither closes nor
+  raises a row, and its session is told to have it closed by a
+  cell on the machine that keeps that log, or to say what is
+  open to the cell that asked for the work. A log is read
+  whole once a process, and again only once it has grown. One
+  whose record names nobody at all is theirs too, but a row for
+  it rings them, and on a worker machine a cell begun for
+  another cell's need makes such a record. So there its node is
+  asked, as it closes, whether they asked the session's start or
+  stood behind it: where it says so, or a line of theirs stands
+  in a log of its sessions that can be read, the close is held
+  for their word; else it neither closes nor raises a row, and
+  its session is told to write who asked into the record, or to
+  say what is open to the cell that started it. A session that
+  closes it by id and is none of its own asks no node, so there
+  only a line of theirs holds it. With no worker socket it is
+  held as before. Where a
+  session concludes its own hypha of theirs with items of its
+  plan unchecked, child hyphae live, changes it proposed open
+  (each asked of its host as the hypha concludes, so one merged
   since it was last read holds nothing, and what holds is named
   as read open or as given no answer by its host;
   `lib/mesh/looks/own-open.ts`),
@@ -1090,12 +1212,50 @@ while it waits its turn leaves without running.
   row. With a
   `reason`, as a retire always has, the act is held on a row of
   the session's own, which says what is open and that reason,
-  a later reason in place of an earlier, answered
+  answered
   Autolyse It (or Regress It) or Keep It Open, and the session
-  is told the answer. The row is kept in a file of its session
+  is told the answer. It is one ask: a close tried again keeps
+  its row, its start and the reason first said, and is raised in
+  place only where what is open, or what a retire closes, has
+  changed, since on 17 December a retire raised three rows in
+  four minutes. A line they type that is no yes is kept as their
+  answer, as Keep It Open is, for half a day: the same call
+  raises no row and is told they wrote. Their word still reaches
+  it (`sessions/left-close.ts`): the first refusal has the
+  session tell them a yes as their next line closes it, and their
+  next line once that run has ended on a reply, where a yes,
+  takes it with no row (after a run stopped or failed no yes is
+  awaited); and a close tried
+  inside a run a line of theirs began puts the row they left
+  back as it was, with no bell, for their press: one a line
+  lowered under the count it had, and one they answered Keep It
+  Open a start's count past that, so the press they gave is no
+  answer to it. Their Keep It Open still holds the hypha open
+  against a delivery's close until they answer the row that came
+  back, and a session that takes that row back leaves it as they
+  answered it. A row that came back, either way, says what its
+  close asks at that moment: where what is open changed since
+  they left it, it says the new words, and first that it changed
+  since their press or their typing, under the count it had, so
+  nothing rings, and the Journey says it was asked anew. In a
+  run no line of theirs began it is lowered instead, as they
+  left it, which the Journey says too. Their yes closes only
+  what they were shown or told: one pressed on that row, typed
+  while it stands, or typed as their next line after the session
+  told them, is let go where the close asks another thing at
+  the call. A close whose row was lowered so, or whose yes was
+  let go, is told that, awaits no typed yes, and is back for
+  their press at their next line.
+  Each
+  such line of theirs is written whole in the hypha's Journey.
+  The row is kept in a file of its session
   (`lib/guardian/kept-rows.ts`), so it stands through a start of
   that session, as when a new harness is laid on its machine:
   raised again dated and worded as it was, and answered once.
+  Where the session parks, the row is named in its presence and
+  lowered (`heldAsks`, `lib/internal/session/held-asks.ts`), so
+  it stays on their list, and their answer wakes the session,
+  which raises the row before it takes the answer.
   Where the changes it merged that no machine of theirs holds
   are all that is open, no row is raised, with a `reason` or
   without, since no word of theirs puts a change on a machine,
@@ -1109,8 +1269,8 @@ while it waits its turn leaves without running.
   word of theirs and lowers the row; where items of its plan
   left by an edit and not a tick since a conclude was refused,
   its Journey line counts them ("Autolysed the hypha, with 2
-  items of its plan reworded, not ticked."). A session's quest, and
-  any quest where nothing shows the session's rows to the
+  items of its plan reworded, not ticked."). A session's hypha, and
+  any hypha where nothing shows the session's rows to the
   person, seals as before. A conclude held with nothing open
   but a merge that is not yet on their machines is kept beside
   the hypha's record of what it proposed
@@ -1118,21 +1278,44 @@ while it waits its turn leaves without running.
   so its session need not wait to ask again: once it has gone
   and the merge is delivered, the machine's turn at hyphae
   nobody is on concludes it
-  (`../mesh-workflow/peer/delivery-closes.ts`).
-- A session on screen ends itself once its quest has ended
+  (`../mesh-workflow/peer/delivery-closes.ts`). A hypha closed
+  by id from a session that doesn't have it loaded is read the
+  same way, under the same act (`sessions/held-by-id.ts`): on
+  16 December a session put its hypha down and concluded it by
+  id, round a row that stood on over it. The rest of a list is
+  swept and the answer names each one held; one whose close
+  another session holds on a row is not closed from there, and
+  no second row is raised. The rows one such call raises ring
+  them once between them: each after the first is said a
+  start's count past the one before it, which the bell of
+  their shell reads as that ask said again
+  (`sessions/one-ring.ts`). A session that puts a hypha down, or
+  takes up another in its place, lowers the row it raised and
+  is told so, and a row they answered Keep It Open stays
+  (`sessions/put-down.ts`). A session with no window has no typed
+  yes, so where they answer it in a line of their own, it says
+  the close again with `answered: true`. Their newest line in
+  its log since the row rose is then read, the launcher's frame
+  taken off, as a window reads a typed line: a plain yes closes,
+  a plain no is kept as Keep It Open, and any other line answers
+  nothing, so the call is refused and the row stands, as where
+  no line of theirs does. The answer and the hypha's Journey
+  quote their yes and say when it was written
+  (`sessions/answered-in-log.ts`).
+- A session on screen ends itself once its hypha has ended
   (`ends-with-quest.ts`), as Joel asked on 4 November: "make
   sure we are closing any pi processes and/or kitty windows
   that are no longer needed". Once a minute it reads its loaded
-  quest's status afresh, since another session may have
-  concluded it; when the quest is concluded or retired and, at
+  hypha's status afresh, since another session may have
+  concluded it; when the hypha is concluded or retired and, at
   two looks in a row, no turn runs, no message waits and nothing
   is typed in the prompt, it shuts pi down and its window closes
   with it. In a host, the host closes it, and its journal names
   the hypha that ended it and the session that sealed it, where this
-  machine's journal of such changes says which did. A session with no quest loaded, or one that loaded
-  another, is left running. Concluding or retiring a quest wakes each
+  machine's journal of such changes says which did. A session with no hypha loaded, or one that loaded
+  another, is left running. Concluding or retiring a hypha wakes each
   session parked with it loaded, which then ends itself the same way,
-  and a session whose quest has ended may not park again first.
+  and a session whose hypha has ended may not park again first.
   That wake is a file the session's marker names, which reaches
   only one parked on this machine under a holder that watches it.
   One parked on a worker machine, whose marker names no file, or
@@ -1143,37 +1326,37 @@ while it waits its turn leaves without running.
   nothing reached. Only a hypha the call itself sealed is asked of.
   Before it ends, the session is asked once to write its
   necromass line, `necromass: {"learnt": [...], "undone": [...]}`
-  alone on a line of its reply, for the next cell on its quest,
+  alone on a line of its reply, for the next cell on its hypha,
   unless its log already ends on one. The ask starts a turn, and
   the session ends only at two quiet looks after it, line or none,
-  so words typed meanwhile still keep it; a quest reopened
+  so words typed meanwhile still keep it; a hypha reopened
   meanwhile ends nothing, and its next end asks afresh.
-- A session starting on a quest with no turns yet reads, as one
+- A session starting on a hypha with no turns yet reads, as one
   message shown to the person, the newest necromass core's sweep
-  keeps for that quest in this machine's humus
+  keeps for that hypha in this machine's humus
   (`sessions/first-read.ts`): how and when the last cell ended, its
   tip, what it learnt and left undone, held to the sweep's limits
   and framed as that cell's notes rather than instructions.
   `necromass` lists every one from the humus's newest 14 days,
   newest first (`limit`, default 5), as `omni necromass show`
   does.
-- Telling the model which quest and document it is on. The
+- Telling the model which hypha and document it is on. The
   line is frozen into the system prompt the first time a
   session renders it, and a later load, focus or stage change
-  is said once as an appended message, so a quest action
+  is said once as an appended message, so a hypha action
   never rewrites the cached conversation. What was frozen and
   last said is persisted, so a reload renders the same bytes;
   a compaction resets it so a changed state is said again.
-- What's on top: a few quests the person put first, why in
+- What's on top: a few hyphae the person put first, why in
   their words, and until when, read from
   `$XDG_STATE_HOME/mission/top.json` (`wiring/on-top.ts`). Nothing
   here writes it yet: the orchestrator writes it by hand until a
-  `quest top` action lands, as `{"quests": [{"id", "title"}],
+  `hypha top` action lands, as `{"hyphae": [{"id", "title"}],
   "why", "until": "YYYY-MM-DD" or null, "at", "by"}`, and every
   session hears it as a standing context at its next turn, so
   telling them costs no turn of its own. It lapses after its
   `until` day, and a file that doesn't parse leaves the last
-  one standing, while a whole file naming no quest takes it
+  one standing, while a whole file naming no hypha takes it
   down. Each session that reads a top leaves its id under
   `mission/top-reads/<at>/`, so the count is the receipt; a new
   top takes the older tops' reads away.
@@ -1190,7 +1373,7 @@ while it waits its turn leaves without running.
 
 ## Storage
 
-Quest directories live under the `questsRoot`. The default
+Hypha directories live under the `questsRoot`. The default
 is `~/.local/share/pi/agentic-harness.pi/quest-workflow/quests/`
 (per XDG); override it by setting `questsRoot` in the
 `quest-workflow` section of the package config file at
@@ -1234,17 +1417,17 @@ says the same role and which it was. A config that won't load at all
 refuses the spawn before any of this, in the loader's own words, as
 it did before; the reader keeps fixed words for it all the same, for
 a config that breaks between the two reads and for readers other
-than a spawn. `quest config` says the machine the config names and
+than a spawn. `hypha config` says the machine the config names and
 whether this machine, by the name it goes by, is that one, or why
 the config names none, so whoever set it can see it took: the
 guards on work there (`extensions/priority-workflow`) refuse nothing
 on a machine the name isn't, a label's case apart.
 
 The same section tells the projects whose runs the queue times, as
-`timedProjects` (`extensions/priority-workflow`), and `quest config`
+`timedProjects` (`extensions/priority-workflow`), and `hypha config`
 says them on a line of their own, that none is told, or why none is
 read. It tells the heavy builders and heavy checkouts too, as
-`heavyBuilders` and `heavyCheckouts`, and `quest config` says each on
+`heavyBuilders` and `heavyCheckouts`, and `hypha config` says each on
 a line (`lib/internal/priority/heavy-said.ts`): what is told, or that none is, or
 why none is read, with what the queue reads in its place. It says the
 places the machine hides of its own on a line after those,
@@ -1268,44 +1451,61 @@ neither does a section named `workplace` in another case or with its
 letters parted. The fence reads them from the home folder's own
 config alone, whatever config home pi was started with. A strict pi
 started where its folder lies in or holds such a place opens in its
-quest's workspace, as for any place the fence hides; where the rows
+hypha's workspace, as for any place the fence hides; where the rows
 can't be read its folder stays, and its own sandbox says why.
 
-Two more keys name what the package holds no name of, and
-`quest config` says each on a line of its own. `changeHost` is the
+Four more keys name what the package holds no name of, and
+`hypha config` says each on a line of its own. `changeHost` is the
 host the machine's changes live on
 (`lib/internal/workplace/change-host.ts`): a host's name in lower
-case, with no scheme, port or path. The fence asks mint for that
-host's token and hands it to fenced commands. `tokenCommand` is the
+case, with no scheme, port or path. The fence asks for that host's
+token outside and hands it to fenced commands. `changeHostToken` is
+how (`lib/internal/workplace/change-host-token.ts`): the program
+that prints the token, as a bare name looked for in `/usr/local/bin`
+alone, with the words before the host, the word after it that asks
+for a fresh one, and the two variables a fenced command reads the
+token and the host from, one ending `_TOKEN` and one `_HOST`,
+neither a name the fence itself sets or leaves out. The program
+must print a JWT that names its expiry. Untold, the token is asked
+as it was before a config could say, and the report says by which
+program; unread, none is handed on. `tokenCommand` is the
 launcher's command that prints a host's gateway key
 (`lib/internal/workplace/token-command.ts`): a list of 1 to 16 plain
 words, its program first, as a bare name or a path from the root,
 which `host/service` runs as written, by no shell, where its
 environment holds no key. The report says that command by its
-program and how many words follow it, never the words.
+program and how many words follow it, never the words. `room` is
+how the place's cloud machines are laid out
+(`lib/internal/workplace/room.ts`): the root each keeps what its
+sessions share under, the bare repository there that marks one, and
+any further folders under the root whose repositories pi's git
+accepts, each of plain parts. Untold or unread, a machine goes by
+the layout the package held before a config could say
+(`lib/internal/room/layout-told-before.ts`), and the report says
+which.
 
-Both are read from the home folder's own config alone
+All four are read from the home folder's own config alone
 (`lib/internal/workplace/own-config.ts`), as `hidden` is, and only
 where no link on the way to the file strays from the home's
 `.config`, which the fence keeps read-only, by the rule the fence's
-own reader of that file holds to: one names a host a token is asked for and the
-other a program run as the person outside every fence, so neither
-comes from a config home the process names or from a file reached
-through a link out of the settings, and the report says so of one
-that is. Neither is refused for: a machine told no host, or one that
-can't be read, is handed no token, and a host told no command
+own reader of that file holds to: one names a host a token is asked
+for, two a program run as the person outside every fence, and the
+last the folders a fence keeps and pi's git runs in, so none comes from a config home the process names or from a
+file reached through a link out of the settings, and the report says
+so of one that is. None is refused for: a machine told no host, or
+one that can't be read, is handed no token, and a host told no command
 resolves no key and says which setting names one. A host told a
 command as it starts keeps it, so a changed one waits for the host's
 restart; a host told none reads the config again at each request
 until a command it names prints a key, and again once that command
 fails or the gateway refuses that key, so a first one needs no
-restart. A changed host
-is heard at the fence's next ask of mint, within a quarter hour.
+restart. A changed host, or a changed way of asking for its token,
+is heard at the fence's next ask, within a quarter hour.
 
 ### A Room's Sessions Lie Beside the README
 
 On a room (a machine whose environment names mycelium's worker
-socket) a quest is a copy shared from the machine that holds it,
+socket) a hypha is a copy shared from the machine that holds it,
 and a file changed on both ends is kept aside rather than taken
 (mycelium's PROTOCOL.md). A seat that attached itself in the
 README's `sessions:` changed its copy in its first minute, while
@@ -1313,15 +1513,15 @@ home's moves on all day, so the node kept the room's copy aside
 and the ticks and sections a seat wrote never showed at home
 (seen on 5 December). So on a room
 the sessions a seat attaches, renames or detaches are written to
-`attachments/sessions-from-<machine>.json` in the quest's folder
+`attachments/sessions-from-<machine>.json` in the hypha's folder
 (`lib/internal/quest/sessions/seat-sessions.ts`), and the README is
 written only when something else in it changes, with the sessions
 it already held. The file holds the room's `sessions`, in the
 README's own shape, and `gone`, the ids the README names that the
 room took out. Every read lays it over the README's list: the
-index, which feeds the record the node reads for which quest a
+index, which feeds the record the node reads for which hypha a
 session is on, the tree verbs' own read, `pi-carry`'s read of what
-a quest has here, and the mesh's search for the quests a session
+a hypha has here, and the mesh's search for the hyphae a session
 answered to before. The file is opened as any machine's file beside
 a record is (`lib/internal/carry/beside-record.ts`): a link or a
 pipe under its name reads as none kept, and nothing is written

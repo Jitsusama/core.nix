@@ -14,15 +14,19 @@
 //   too (far.rs's `beside`), so one item never stands twice in the moment
 //   the two sources disagree.
 // - Joel's word on one, done or put off, is kept at his side by its key
-//   with the saying it was given on: when its session first raised it and
-//   what it says, whether it's ready apart. It holds for as long as the
-//   record under that key is that saying, whoever says it and however its
-//   session counts it, so a daemon started again, a record away and back,
-//   or a session carried to another machine brings no row back; only one
-//   raised anew or said in other words waits on him again (DM2UB0,
+//   with the saying it was given on: when its session first raised it,
+//   what it says, whether it's ready apart, and how it is known done. It
+//   holds for as long as the record under that key was raised then and
+//   asks the same of him (WaitingWord.js), whoever says it,
+//   however its session counts it and in whatever words it says why, so
+//   a daemon started again, a record away and back, a session carried
+//   to another machine or a why reworded brings no row back; only one
+//   raised anew or asking something else waits on him again (DM2UB0,
 //   2026-12-17: "his word is recorded at his side and nothing puts the
-//   row back"). The daemon keeps his word in memory alone, so it is asked
-//   again for each word its record doesn't say (`owed`).
+//   row back"), and its word is kept, so its row says what it is back
+//   under (`backOf`). The daemon keeps his word in memory alone, by its
+//   session's count, which moves each time the to-do is said: so it is
+//   asked again for each word its record doesn't say (`owed`).
 // - The daemon is told each one For You draws, once a saying (`shown`):
 //   it tells that session its to-do is laid at his side only on this
 //   word, never for having served it (0AC8C136 and DM2UB0, 2026-12-17).
@@ -46,6 +50,7 @@
 // check runs it in Qt's own engine (tests/waiting-afar.qml).
 .pragma library
 .import "Waiting.js" as Waiting
+.import "WaitingWord.js" as Word
 
 // The front of a to-do's key, as the to-do daemon gives them.
 const TO_DO = "to-do:";
@@ -63,11 +68,6 @@ const ADDRESS = /^[A-Za-z0-9]+$/;
 // The front of the id of the to-do a session raises as it ends with its
 // work unfinished, as the harness names it.
 const END_HOLD = "ends-unfinished-";
-
-// A key the journal may be told: a quest's id and an item's, of letters,
-// digits and the marks an id is made with. Any other is its session's
-// own words.
-const PLAIN_KEY = /^[A-Za-z0-9._:-]{1,120}$/;
 
 // The ask of one of a record's acts, as the daemon laid it, or null
 // where the record bears no such act: one served without the launcher's
@@ -116,30 +116,50 @@ function served(held) {
 
 // The saying of an item his word is given on: when its session first
 // raised it, which stays as it says it again and moves once it is settled
-// and raised anew, and what it says, whether it's ready apart, since its
-// session turns that under one saying.
+// and raised anew; what it says, whether it's ready apart, since its
+// session turns that under one saying; and how it is known done, in one
+// word, where it says.
 function saying(item) {
-    return {
+    const done = Word.doneWord(item);
+    return Object.assign({
         raised: typeof item.raisedAt === "string" ? item.raisedAt : "",
         steady: Waiting.said(Object.assign({}, item, { ready: null }))
-    };
+    }, done === null ? {} : { done });
 }
 
-// Whether his `word` was given on the saying `item` is now.
+// Which of what `item` asks reads otherwise than when his `word` was
+// given, by name: none while it asks the same, null where what was kept
+// can't be read.
+function otherwise(word, item) {
+    return Word.asksOtherwise({ said: word.steady, done: word.done }, item);
+}
+
+// Whether his `word` holds on `item` as it is now: raised when his word
+// was given and asking the same of him, in whatever words it says the
+// rest.
 function stands(word, item) {
     if (word === undefined || word === null) {
         return false;
     }
-    const now = saying(item);
-    return word.raised === now.raised && word.steady === now.steady;
+    const moved = otherwise(word, item);
+    return word.raised === saying(item).raised && moved !== null && moved.length === 0;
+}
+
+// What a row back under his `word` says of it, as WaitingWord.js's
+// wordOn says the folder's: { how, at, anew, changed }, which word and when he
+// gave it, whether its session raised it anew since, and else what of its
+// ask changed.
+function backOf(word, item) {
+    const anew = word.raised !== saying(item).raised;
+    return { how: word.how, at: word.at, anew,
+        changed: anew ? [] : otherwise(word, item) ?? [] };
 }
 
 // His word `how`, "done" or "notNow", on `item` at `at`, added to the
 // words kept.
 function worded(words, item, how, at) {
-    const now = saying(item);
     return Object.assign({}, words, {
-        [item.far.key]: { how, raised: now.raised, steady: now.steady, at }
+        [item.far.key]: Object.assign({ how }, saying(item), { at })
     });
 }
 
@@ -153,8 +173,9 @@ function unworded(words, key) {
 // Everything that waits, the folder's own as Waiting.js sorted them
 // (`home`) with those said on other machines (`afar`) among them, in the
 // order he does them. `asked` is every item the folder holds, whose keys
-// are the folder's. One his word (`words`) was given on is as his word
-// says, done or put off; any other is as the daemon tells it.
+// are the folder's. One his word (`words`) holds on is as his word says,
+// done or put off; any other is as the daemon tells it, and one that
+// waits again under a word of his that holds no longer says so (`back`).
 function weighed(home, asked, afar, words) {
     const folders = {};
     for (const one of asked) {
@@ -173,7 +194,8 @@ function weighed(home, asked, afar, words) {
             continue;
         }
         const putOff = kept ? word.how === "notNow" : one.far.putOff;
-        const item = Object.assign({}, one, { listed, verdict: null, putOff });
+        const back = word === undefined || kept || putOff ? null : backOf(word, one);
+        const item = Object.assign({}, one, { listed, verdict: null, putOff, back });
         listed += 1;
         (item.ready && !putOff ? now : later).push(item);
     }
@@ -244,28 +266,26 @@ function owed(words, afar, refused) {
 }
 
 // His words as they stand once `afar` is heard, at `now`: one whose
-// record is another saying is his word no longer, and its to-do waits
-// again (`returned`); one whose record is told no longer, once the
-// daemon's answer is `whole`, is marked as gone since then (`left`) and
-// forgotten a week on, kept until then should its record come back.
-// `words` is given back itself where nothing moved.
+// record is told is kept, holding or not, since a to-do back under his
+// word says which word (`backOf`) until he answers it again; one whose
+// record is told no longer, once the daemon's answer is `whole`, is
+// marked as gone since then (`left`) and forgotten a week on, kept until
+// then should its record come back. `words` is given back itself where
+// nothing moved.
 function tended(words, afar, whole, now) {
     const held = {};
     for (const item of afar) {
         held[item.far.key] = item;
     }
     const next = {};
-    const returned = [];
     const left = [];
     let moved = false;
     for (const key of Object.keys(words)) {
         const word = words[key];
         const item = held[key];
-        if (item !== undefined && !stands(word, item)) {
-            returned.push({ key, how: word.how, item });
-            moved = true;
-        } else if (item !== undefined && word.gone !== undefined) {
-            next[key] = { how: word.how, raised: word.raised, steady: word.steady, at: word.at };
+        if (item !== undefined && word.gone !== undefined) {
+            // Unset rather than taken out: written down, it is the same.
+            next[key] = Object.assign({}, word, { gone: undefined });
             moved = true;
         } else if (item !== undefined || !whole) {
             next[key] = word;
@@ -279,7 +299,33 @@ function tended(words, afar, whole, now) {
             next[key] = word;
         }
     }
-    return { words: moved ? next : words, returned, left };
+    return { words: moved ? next : words, left };
+}
+
+// Each of `afar` his word holds on though it is said in other words than
+// it was given on, as Waiting.js's reworded gives the folder's: its key,
+// which word, and what it says now, whether it's ready apart.
+function reworded(afar, words) {
+    return afar.filter(item => stands(words[item.far.key], item)
+        && words[item.far.key].steady !== saying(item).steady)
+        .map(item => ({ id: item.far.key, how: words[item.far.key].how,
+            says: saying(item).steady, item }));
+}
+
+// His word on each far to-do he has one on, by its key, as Waiting.js's
+// wordNow gives the folder's: when he gave it and whether it stands on
+// that to-do as the daemon tells it now (`afar`).
+function wordNow(afar, words) {
+    const now = {};
+    for (const key of Object.keys(words)) {
+        now[key] = { at: words[key].at, stands: false };
+    }
+    for (const item of afar) {
+        if (stands(words[item.far.key], item)) {
+            now[item.far.key].stands = true;
+        }
+    }
+    return now;
 }
 
 // How many are served and how many of them For You draws, now and later,
@@ -328,8 +374,7 @@ function gone(drawn, afar, words) {
 // key where that is a plain one, and by its session's address.
 function heldTold(told, held, lists, afar) {
     const before = told.held;
-    const named = item => `a to-do ${PLAIN_KEY.test(item.far.key) ? item.far.key
-        : "whose key is no plain name"} of ${sayer(item)}`;
+    const named = item => Word.named(item.far.key, sayer(item));
     const now = {};
     const lines = [];
     for (const item of held) {

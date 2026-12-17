@@ -19,7 +19,7 @@ rustPlatform.buildRustPackage rec {
   sourceRoot = "${src.name}/quickshell/asker-says";
   cargoLock.lockFile = ./Cargo.lock;
   meta = {
-    description = "Says the quest and session a process asking for a password says it runs under";
+    description = "Says the hypha and session a process asking for a password says it runs under";
     license = lib.licenses.mit;
     mainProgram = "asker-says";
     platforms = lib.platforms.linux;

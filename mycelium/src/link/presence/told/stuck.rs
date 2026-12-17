@@ -32,6 +32,14 @@
 //! elsewhere: what its node heard of one stays in the node's process,
 //! so such an end relays none.
 //!
+//! What such an end hears goes the other way too. The word its far
+//! end says of a session is kept in the end's own store, which its
+//! node reads nothing of, so the end says to its node all it holds
+//! of its far machine's sessions ([`End::stuck_read`]), with how its
+//! lines fared ([`crate::link::fared`]), and the node keeps that in
+//! its own memory, for its records, for as long as the end keeps
+//! saying it.
+//!
 //! The same connection asks the node's watch of what its judge lets
 //! leave the machine, which is kept in the node's memory alone as
 //! well, and each answer of that watch is said into the end's store
@@ -100,6 +108,36 @@ impl<S: Store> End<S> {
         let moved = (self.sent.iter())
             .filter(|(session, sent)| sent.stuck.as_ref() != reading.stuck.get(*session));
         moved.map(|(session, _)| session.clone()).collect()
+    }
+
+    /// What `reading` holds of sessions stuck, read for both ways it
+    /// goes: each session due by [`Self::stuck_moved`], once an end
+    /// that runs apart from its node has what that node is to hear
+    /// of the other machine's ([`Self::hears_stuck`]).
+    pub(in crate::link) fn stuck_read(&mut self, reading: &Reading) -> Vec<String> {
+        self.hears_stuck(reading);
+        self.stuck_moved(reading)
+    }
+
+    /// Has an end that runs apart from its node say to it what
+    /// `reading` holds each of the other machine's sessions stuck
+    /// on, as that machine said it: of each whose presence that
+    /// machine says and that isn't read out of reach. A reading
+    /// that came up short says nothing of the sessions it leaves
+    /// out, so what was last read stands.
+    fn hears_stuck(&mut self, reading: &Reading) {
+        let Some(fared) = self.fared.as_mut().filter(|_| reading.whole) else {
+            return;
+        };
+        let theirs = (reading.presences.iter()).filter(|presence| {
+            presence.elsewhere.as_deref() == Some(self.other.as_str())
+                && presence.unreachable_since.is_none()
+        });
+        let said = theirs.filter_map(|presence| {
+            let stuck = reading.stuck.get(&presence.session)?;
+            Some((presence.session.clone(), Value::clone(stuck)))
+        });
+        fared.hears(said.collect());
     }
 }
 

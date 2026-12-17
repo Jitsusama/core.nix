@@ -17,8 +17,8 @@
  * What a call does, loaded on its first call; the registration is
  * `offer-tool.ts`. This file checks a call and takes it to its action.
  * Proposing is in `offer-propose.ts`, a stack's actions in
- * `offer-stack.ts`, editing in `offer-edit.ts`, merging in
- * `offer-merge.ts`, what the checkout says in `offer-checkout.ts`, the
+ * `offer-stack.ts`, editing in `offer-edit.ts`, marking ready in
+ * `offer-ready.ts`, merging in `offer-merge.ts`, what the checkout says in `offer-checkout.ts`, the
  * gates in `offer-gates.ts`, and what a call passes in
  * `offer-request.ts`.
  */
@@ -44,8 +44,10 @@ import { usesDepth } from "../../../lib/core/sections/shape.ts";
 import { sessionCwd, sessionKeyOf } from "../../../lib/core/session/index.ts";
 import { askedSandbox } from "../../../lib/internal/fence/fence-stage.ts";
 import { GUARDS } from "../../../lib/internal/guardian/guards.ts";
+import { isRecord } from "../../../lib/internal/record.ts";
 import { SANDBOX_NAMES } from "../../../lib/internal/sandbox/sandbox.ts";
 import { sayClosed } from "../../../lib/internal/session/landings.ts";
+import { mendPlainSpellings } from "../../../lib/prose/index.ts";
 import { everyTouchedPath } from "../changed-paths.ts";
 import { REVIEW_COMMANDS, reviewExec } from "../commands.ts";
 import { gateRunner } from "../merge-gate.ts";
@@ -55,16 +57,15 @@ import { GLYPH } from "../render.ts";
 import { councilFirst, OWN_REVIEW_FIRST } from "../reviewed-first.ts";
 import { awaitingAsk } from "../runs-yet.ts";
 import { toldOfLine } from "../typed.ts";
-import { hostedSize, type ReadySize, readySize } from "./change-size.ts";
+import { hostedSize } from "./change-size.ts";
 import {
+	checkoutEnds,
 	proposalSize,
 	proposingElsewhere,
-	withCheckoutEnds,
 } from "./offer-checkout.ts";
 import { endClosedBranchOf, restoreBranchOf } from "./offer-close.ts";
-import { edit } from "./offer-edit.ts";
+import { edit, judgedRevision } from "./offer-edit.ts";
 import {
-	cautioned,
 	closePanel,
 	confirmWrite,
 	missingMethod,
@@ -72,6 +73,7 @@ import {
 } from "./offer-gates.ts";
 import { merge, reviewSection } from "./offer-merge.ts";
 import { propose } from "./offer-propose.ts";
+import { setReady } from "./offer-ready.ts";
 import {
 	draftOf,
 	inTitleCase,
@@ -135,7 +137,7 @@ const ASKED_AS: Record<
  * `edit` is the interesting one and is decided per call by
  * {@link intentFor} rather than here, because an edit is only a retarget
  * when it moves the base. Mapping every edit to `retarget` made a title
- * change ask Meteorite whether it could retarget, which it answers by
+ * change ask a provider whether it could retarget, which one answers by
  * explaining that retargeting is a stack operation there: a true
  * sentence, and no reason at all to refuse a new title.
  */
@@ -178,6 +180,36 @@ export async function runOffer(
 	pi: ExtensionAPI,
 	params: OfferParams,
 	ctx: ExtensionToolContext,
+	signal?: AbortSignal,
+): Promise<Answer> {
+	const mended: { said?: string } = {};
+	const answer = await offered(pi, params, ctx, mended, signal);
+	const [first, ...rest] = answer.content;
+	// Said only of a description that went: a call refused further on
+	// sent nothing, so nothing of it was mended anywhere.
+	if (
+		mended.said === undefined ||
+		first?.type !== "text" ||
+		(isRecord(answer.details) && "error" in answer.details)
+	) {
+		return answer;
+	}
+	return {
+		...answer,
+		content: [{ ...first, text: `${first.text}\n   ${mended.said}` }, ...rest],
+	};
+}
+
+/**
+ * {@link runOffer}'s work, writing into `mended` what it changed in a
+ * description on its way out, for the answer to say.
+ */
+async function offered(
+	pi: ExtensionAPI,
+	params: OfferParams,
+	ctx: ExtensionToolContext,
+	mended: { said?: string },
+	signal: AbortSignal | undefined,
 ): Promise<Answer> {
 	// Held outside the try so a failure can say which provider was
 	// asked. Most of what fails here fails against a backend, and the
@@ -222,11 +254,23 @@ export async function runOffer(
 				deep && params.action === "propose"
 					? await proposalSize(params, sessionCwd(ctx))
 					: undefined;
-			const complaint = proposalComplaint(
+			let complaint = proposalComplaint(
 				params.title,
 				deferredBody ? undefined : params.body,
 				size,
 			);
+			// A description refused for nothing but characters with one plain
+			// spelling is mended and goes on, since a refusal there costs a
+			// second call carrying it whole and asks no judgement of its writer.
+			const plain =
+				complaint?.broke.join() === "prose" && params.body !== undefined
+					? mendPlainSpellings(params.body)
+					: undefined;
+			if (plain !== undefined) {
+				params = { ...params, body: plain.text };
+				mended.said = plain.said;
+				complaint = undefined;
+			}
 			if (complaint) {
 				const said = sayRefusal(
 					sessionKeyOf(ctx),
@@ -244,13 +288,12 @@ export async function runOffer(
 			}
 		}
 
-		bound = await boundFor(
-			pi,
+		const ends =
 			params.action === "propose"
-				? await withCheckoutEnds(params, sessionCwd(ctx))
-				: params,
-			sessionCwd(ctx),
-		);
+				? await checkoutEnds(params, sessionCwd(ctx))
+				: { params };
+		if (ends.unread !== undefined) return refuse(ends.unread);
+		bound = await boundFor(pi, ends.params, sessionCwd(ctx));
 		const authoring = bound.provider.authoring;
 
 		// Proposing takes its repo from the checkout whenever the call
@@ -351,7 +394,7 @@ export async function runOffer(
 		// the gate that shows them.
 
 		if (params.action === "propose") {
-			return propose(ctx, bound, authoring, params, pi.events);
+			return propose(ctx, bound, authoring, params, pi, signal);
 		}
 
 		if (params.action === "propose-stack") {
@@ -411,8 +454,7 @@ export async function runOffer(
 				}
 				const next = revised(current.body, revising);
 				if ("refusal" in next) return refuse(next.refusal);
-				const complaint = proposalComplaint(
-					undefined,
+				const judged = judgedRevision(
 					next.body,
 					usesDepth(next.body, PR_SHAPE)
 						? await hostedSize(
@@ -422,16 +464,18 @@ export async function runOffer(
 							)
 						: undefined,
 				);
-				if (complaint) {
+				if ("complaint" in judged) {
+					const { complaint } = judged;
 					return refuse(
 						sayRefusal(sessionKeyOf(ctx), complaint, undefined, next.body),
 					);
 				}
+				if (judged.said !== undefined) mended.said = judged.said;
 				return edit(
 					ctx,
 					change,
 					authoring,
-					{ ...params, body: next.body },
+					{ ...params, body: judged.body },
 					caution,
 				);
 			}
@@ -452,35 +496,14 @@ export async function runOffer(
 					);
 					if (waits) return refuse(await withOwnListUnread(waits));
 				}
-				// Read as it is put before people, which is when its size is
-				// theirs to read, and before it is marked: a change whose other
-				// lines outweigh its program says why first, on the change.
-				// The why is its writer's to say, so asked of the person's own
-				// alone: on another's, marked on a line they typed, it would be
-				// a comment under a colleague's change in their name. Its size
-				// is said either way.
-				const sized = wanted ? undefined : await sizedForReady(bound, change);
-				if (sized?.asks !== undefined && acting.onLine === undefined) {
-					return refuse(`${change.label} isn't marked ready: ${sized.asks}`);
-				}
-				const decision = await confirmWrite(
-					ctx,
-					`Move ${change.label} to ${wanted ? "Draft" : "Ready"}`,
-					cautioned(`${GLYPH.target} ${change.label}`, caution),
-				);
-				if (!decision.approved) return declined(decision, "Left as it was.");
-				if (authoring.setDraft === undefined) {
-					return refuse(
-						missingMethod(
-							bound.provider.id,
-							"move a change between draft and ready",
-						),
-					);
-				}
-				await authoring.setDraft(change, wanted);
-				return say(
-					`${GLYPH.lands} ${change.label} is now ${wanted ? "a draft" : "ready for review"}.${sized === undefined ? "" : `\n   ${sized.line}`}`,
-				);
+				return setReady(pi, ctx, {
+					bound,
+					change,
+					authoring,
+					params,
+					own: acting.onLine === undefined,
+					...(caution === undefined ? {} : { caution }),
+				});
 			}
 			case "close": {
 				const decision = await confirmWrite(
@@ -636,26 +659,6 @@ function peopleComplaint(
 	return complaint === undefined
 		? undefined
 		: `${complaint} Name them the way ${bound.provider.id} does.`;
-}
-
-/**
- * The size of a change being marked ready, and what that asks of its
- * writer: a why among the change's remarks, where its host keeps any.
- */
-function sizedForReady(
-	bound: BoundTarget,
-	change: NonNullable<ReturnType<typeof hostedChange>>,
-): Promise<ReadySize> {
-	const remarks = bound.provider.conversation;
-	return readySize(
-		() => bound.diffModel(),
-		remarks && {
-			head: async () =>
-				(await bound.provider.changes?.fetch(change))?.headCommit,
-			remarks: async () =>
-				(await remarks.messages(change)).map((said) => said.body),
-		},
-	);
 }
 
 /**

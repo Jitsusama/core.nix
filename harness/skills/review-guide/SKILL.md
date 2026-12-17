@@ -18,8 +18,8 @@ writing the review rather than reading the change.
 Six tools cover the whole arc, from a branch to a merge. They
 speak one vocabulary
 regardless of what hosts the change, so the same phrasing
-works on a GitHub pull request, a Meteorite change and a
-stack of local branches.
+works on a GitHub pull request, a change on another host and
+a stack of local branches.
 
 They are split by what you are trying to do, not by what you
 are doing it to. The subject is nearly always the change, so
@@ -254,16 +254,32 @@ so do not read an uncontested finding as a corroborated one.
 ## Putting Work Up
 
 `review_offer propose` turns a branch into a change. From a checkout,
-`review_offer propose draft:false` is usually the whole call: the head
-comes from the branch you are on, the base from the repo's trunk, and
-the title from the last commit's subject, with a conventional type
+`review_offer propose` with `draft` said is usually the whole call: the
+head comes from the branch you are on, the base from the repo's trunk,
+and the title from the last commit's subject, with a conventional type
 and scope taken off and the rest put in Title Case. A title you give
 is held to the same form, so never give a commit's subject as one.
+`draft:false` asks people to look, so outside the person's own
+repositories it waits on a council of ours having read the change,
+as below. Where none has, the proposal starts one itself in the
+background, over the range as the checkout reads it, and goes on: its
+answer names the round, so call no `review_ask start` before it. It
+is still refused, with no round started, where the wait is for
+something no round mends, as a branch not pushed; where the person's
+list of their own repositories didn't read; and where that list keeps
+the repository to folders and the proposal names no reviewers, since
+a change wholly under them goes up with `draft:true` and is marked
+ready with no council. It is refused after the start where the start
+was, or where the round it started doesn't count for the change. Put
+it up with `draft:true`, which needs no council unless it names
+reviewers, when no round is wanted yet.
 
 **Our own council reads it first.** A proposal that isn't a draft, a
-move to ready and a request for reviewers are each refused until a
+move to ready and a request for reviewers each wait until a
 council of ours has read one of the change's own commits, from its
-base to its head, or was started on one within two hours. Start one
+base to its head, or was started on one within two hours. A proposal
+starts that council itself; a move to ready, a request for reviewers
+and a stack are refused until one is. For those, start one
 at the head with `review_ask start` and go on: the change may go ready
 and merge at its green gate, and what the council finds that holds
 lands as the next change. A council read before a last fix counts, and so
@@ -297,11 +313,15 @@ first, since nobody is asked to look at one. The same moves through
 **A change that outweighs its program says why.** `ready` says the
 change's size by what its lines are. Where its tests, comments and
 documents are five times its program and a hundred lines or more, or
-past eight hundred lines, it is refused until a remark on the change
-says why in one line, opening as the refusal names: `Size at` and
-the head's short commit. Say it with `review_say comment`, then mark
-it ready again; a head that moves is asked again. Cut the lines down
-before saying why: a row in a standing table over a new test.
+past eight hundred lines, it is marked only once a remark on the
+change says why in one line, opening `Size at` and the head's short
+commit. Give the why as `comment` on the `ready` call itself: the
+tool says it on the change as that remark, the head filled in, and
+marks the change in the same call. A `comment` given where no why is
+asked, or where one stands at the head, is not said. The remark goes
+as any `review_say comment` does, and one it refuses marks nothing.
+A head that moves is asked again. Cut the lines down before saying
+why: a row in a standing table over a new test.
 
 **Give the description as its four sections**: `problem`,
 `solution`, `validation` and `tldr`, written in that order. The tool
@@ -625,7 +645,8 @@ A round's roster is chosen in layers, and the first that applies wins:
 
 1. The set the round names with `set`, from `review.ask.sets`, or
    `built-in` for the package's own.
-2. The set `review.ask.quests` names for the loaded quest.
+2. The set `review.ask.quests` names for the hypha the session
+   extends.
 3. The set `review.ask.projects` names for the change's repository,
    keyed like `github:Jitsusama/agentic-harness.pi`.
 4. The roster written straight under `review.ask`.
@@ -1023,9 +1044,9 @@ That caution is not decoration. `changed` comes from the
 backend saying an anchor no longer describes the change, and
 the backends do not mean the same thing by its absence.
 GitHub's flag tracks whether the diff hunk is still there, so
-absence does correlate with unchanged code. Meteorite reports
-it absent **always**, because its server keeps the witness
-commit reachable and an anchor there can never strand. So a
+absence does correlate with unchanged code. A backend whose
+server keeps the witness commit reachable reports it absent
+**always**, since an anchor there can never strand. So a
 positive signal is evidence and its absence is not evidence of
 the opposite, which is why the reception never claims nothing
 moved and the wording says which backend you are looking at.
@@ -1184,7 +1205,16 @@ addresses exist.
 A post on somebody else's change is held by one thing, the
 posting rule: it goes where the person is behind your session,
 or where they keep the change's author on their list, and is
-refused otherwise in words that say what to do. Nothing else
+refused otherwise in words that say what to do. What they
+pressed at their own machine comes first, on any machine: a
+post on a change they bid to be shown first, or declined, is
+held until they say otherwise, and a post on a change whose
+author they arranged to post for goes. A review you publish
+that waits on their say is shown to them by the publish
+itself, on a row with a press to post it and a press to
+decline: finish it whole, publish it, and where the refusal
+says it is shown, lay no look of your own for it; publish
+again when you are told they pressed. Nothing else
 waits on the person for a post. So a review they asked for is
 published as soon as you are confident in it; you never hold
 one for a word of theirs. Only the person's own line asking to

@@ -30,6 +30,28 @@ import { RecordUnread } from "./unread.ts";
 /** The folder of a quest's scratch a handover is put in. */
 export const HANDOVER = "handover";
 
+/** One other local branch of a carried checkout, and the commit it stood at. */
+export interface OtherBranch {
+	readonly branch: string;
+	readonly head: string;
+}
+
+/**
+ * The local branches of a checkout of its own beside the one it was
+ * on, as its carry took them (branches-along.ts).
+ */
+export interface OtherBranches {
+	/**
+	 * The bundle of what they hold that the tree's own branch and no
+	 * remote does, beside the done file; absent when that is nothing.
+	 */
+	readonly bundle?: string;
+	/** Each an arrival makes where no branch of its name stands. */
+	readonly branches: readonly OtherBranch[];
+	/** Which stayed on the machine it left, and why; absent when none did. */
+	readonly stayed?: string;
+}
+
 /** One tree in a handover, as the other machine takes it up. */
 export interface HandedTree {
 	/** Where it is, within home: `~/src/...`. */
@@ -54,6 +76,8 @@ export interface HandedTree {
 	readonly patch?: string;
 	/** The sparse checkout it stood in; absent when it had none, or an older harness carried it. */
 	readonly sparse?: Sparse;
+	/** Its other local branches; absent where it had none, it is no checkout of its own, or an older harness carried it. */
+	readonly others?: OtherBranches;
 	/**
 	 * Set where it is a checkout of the session's own, carried by its
 	 * folder (start-placed.ts): an arrival makes it apart from a
@@ -74,6 +98,15 @@ export interface Handover {
 	readonly title?: string;
 	/** Its file, beside the done file; absent for trees no session held. */
 	readonly sessionFile?: string;
+	/**
+	 * The whole log its file was rolled from, beside the done file,
+	 * with its bytes and their sum (log-rolled.ts); absent from older
+	 * harnesses and where its file is the whole log. It follows the
+	 * session and nothing waits for it. It is not judged with the rest,
+	 * so one that doesn't hold up never turns the done file away: read
+	 * it through log-rolled.ts's `parentNamedIn`.
+	 */
+	readonly sessionParent?: unknown;
 	/** Each tree it held. */
 	readonly trees: readonly HandedTree[];
 	/** The fence its commands ran under, which it arrives under; absent from older harnesses. */
@@ -132,6 +165,15 @@ export interface Handover {
 	 * the machine it lands on reads it through `treesLeftIn`.
 	 */
 	readonly treesLeft?: unknown;
+	/**
+	 * How long packing it took up to this file's writing, step by step,
+	 * under `handover` (timings.ts's `timedAs`), for the node that
+	 * ordered the carry to say in its one line of the move; absent from
+	 * older harnesses. Nothing here reads it, and it is not judged with
+	 * the rest, so one that doesn't hold up never turns the done file
+	 * away.
+	 */
+	readonly timed?: unknown;
 }
 
 /**
@@ -188,6 +230,24 @@ export function handoverOf(
 /** The done file named for `name` (a session's id, or the quest's) in `dir`. */
 export function doneFileOf(dir: string, name: string): string {
 	return join(dir, `${name}${DONE}`);
+}
+
+/**
+ * The done file the machine `from` wrote of `session` under `quest`,
+ * with the folder it lies in; nothing where none is there or the one
+ * there names another session or quest.
+ */
+export function doneOf(
+	workspaces: string,
+	quest: string,
+	from: string,
+	session: string,
+): { readonly dir: string; readonly handover: Handover } | undefined {
+	const dir = handoverOf(workspaces, quest, from);
+	const handover = readHandover(doneFileOf(dir, session));
+	return handover?.session === session && handover.quest === quest
+		? { dir, handover }
+		: undefined;
 }
 
 /** The names of the done files in a handover folder's listing. */
@@ -299,9 +359,36 @@ export function isHandedTree(value: unknown): value is HandedTree {
 		(tree.bundle === undefined || isPlain(tree.bundle)) &&
 		(tree.patch === undefined || isPlain(tree.patch)) &&
 		(tree.sparse === undefined || isSparse(tree.sparse)) &&
+		(tree.others === undefined || isOthers(tree.others)) &&
 		(tree.own === undefined || tree.own === true) &&
 		Array.isArray(tree.needs) &&
 		tree.needs.every(isNeeded)
+	);
+}
+
+/** Whether `value` holds up as a tree's other branches: each name one a ref may have, each commit one. */
+function isOthers(value: unknown): value is OtherBranches {
+	if (typeof value !== "object" || value === null) return false;
+	const others = value as Record<string, unknown>;
+	return (
+		(others.bundle === undefined || isPlain(others.bundle)) &&
+		(others.stayed === undefined || typeof others.stayed === "string") &&
+		Array.isArray(others.branches) &&
+		others.branches.every(
+			(one: Record<string, unknown> | null) =>
+				typeof one === "object" &&
+				one !== null &&
+				isBranch(one.branch) &&
+				typeof one.head === "string" &&
+				COMMIT.test(one.head),
+		)
+	);
+}
+
+/** Each file `tree` names beside its done file: its bundle, its patch and its other branches' bundle. */
+export function treeFiles(tree: HandedTree): string[] {
+	return [tree.bundle, tree.patch, tree.others?.bundle].filter(
+		(name): name is string => name !== undefined,
 	);
 }
 
@@ -333,13 +420,13 @@ export function isPlace(value: unknown): value is string {
 	return !value.split("/").includes("..");
 }
 
-/** A branch's name, as git could take it, climbing nowhere. */
-function isBranch(value: unknown): value is string {
+/** A branch's name, as git could take it, climbing nowhere and holding no control character. */
+export function isBranch(value: unknown): value is string {
 	return (
 		typeof value === "string" &&
 		value !== "" &&
 		!value.split("/").includes("..") &&
-		!/[\s~^:?*[\\]/.test(value)
+		!/[\s~^:?*[\\\p{Cc}]/u.test(value)
 	);
 }
 

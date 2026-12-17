@@ -220,7 +220,7 @@ let
   # succeed replaces that notice with when it backed up again (notice.sh),
   # as a Mac's notifications can't be replaced. A run that waits for him
   # to be away says so there too, once nothing has landed for two hours.
-  failed = "The quest backup failed";
+  failed = "The hypha backup failed";
   notice = pkgs.writeShellApplication {
     name = "quest-backup-notice";
     runtimeInputs = [
@@ -354,7 +354,7 @@ in
 
     systemd.user.services.quest-backup = lib.mkIf isLinux {
       Unit = {
-        Description = "Back up the quest records";
+        Description = "Back up the hyphae's records";
         OnFailure = [ "quest-backup-failed.service" ];
         # A switch leaves a run going, and the next hour's starts on the new
         # program: one restarted part way drops the piece it was sending and
@@ -406,11 +406,23 @@ in
         # shares a group with it, which his apps don't.
         CPUQuota = "100%";
         CPUWeight = 50;
+        # A run reads the records and its repository through this unit as
+        # file pages, which came out of everyone's free memory: at 13:28Z on
+        # 17 December one grew background.slice's file pages by 895 MiB in a
+        # minute, of a peak of 1.3 GiB, free memory fell to 501 MiB, kswapd
+        # took 490,482 pages, and Joel's apps waited 5.9 ms on memory in
+        # that minute with nothing else to name it. Past this mark the
+        # kernel takes those pages back from the run instead, as it does
+        # from cadence's hour. What the run holds of its own that hour is
+        # not on record: one that needs more is slowed and swaps, and shows
+        # as a run twice as long or one ended at its two hours. No hard
+        # limit: a kill gives git no chance to take its lock files away.
+        MemoryHigh = "512M";
       };
     };
 
     systemd.user.services.quest-backup-failed = lib.mkIf isLinux {
-      Unit.Description = "Say that the quest backup failed";
+      Unit.Description = "Say that the hypha backup failed";
       Service = {
         Type = "oneshot";
         Slice = "background.slice";
@@ -424,7 +436,7 @@ in
     # push when its wait ends, so either can still meet another timer's
     # start, whatever minute the calendar names.
     systemd.user.timers.quest-backup = lib.mkIf isLinux {
-      Unit.Description = "Back up the quest records every hour";
+      Unit.Description = "Back up the hyphae's records every hour";
       Timer = {
         OnCalendar = cfg.calendar;
         Persistent = true;

@@ -621,8 +621,10 @@ pub fn waits(node: &Node) -> Result<Vec<Value>, Failure> {
 /// of dotted steps the node keeps whole: what a look is read from
 /// is among them, and its test holds that nothing it reads isn't.
 /// Whether the session runs `here` is the node's own word of it,
-/// by which a file it points at is one of this machine's.
-pub const LINES: [&str; 14] = [
+/// by which a file it points at is one of this machine's; the
+/// machine its presence says it was relayed from is said of one
+/// this machine only hears of, whose asks are answered there.
+pub const LINES: [&str; 15] = [
     "here",
     "presence.strip",
     "presence.looks",
@@ -637,6 +639,7 @@ pub const LINES: [&str; 14] = [
     "wants.ask.allowOther",
     "wants.ask.recommended",
     "wants.panel",
+    "presence.relayedFrom",
 ];
 
 /// Every session the node holds, each with the three lines it keeps
@@ -699,13 +702,15 @@ pub fn holds(node: &Node) -> Option<Vec<Value>> {
 /// machine hasn't been reached (`presence.unreachableSince`),
 /// whether its machine's node brings it back after a boot
 /// (`returning`, which a node from before 11 December 2026 leaves
-/// out), what it says it is for (`presence.worksOn`), the address
-/// its cell went by (`address`) and nothing else of it but its key:
+/// out), what it says it is for (`presence.worksOn`), the word it
+/// says of when its run began (`presence.began`, which a host from
+/// before 16 December 2026 leaves out), the address its cell went
+/// by (`address`) and nothing else of it but its key:
 /// what tells a buffer whose session ended from one whose machine
 /// isn't reached and from one that is to come, what such a buffer
 /// was about, the node holding a session's record after it holds no
-/// cell for it, and which sessions answered to the name a line
-/// waits on. None where the node isn't answering or won't list them
+/// cell for it, which sessions answered to the name a line waits
+/// on, and whether a session waited for is in another run. None where the node isn't answering or won't list them
 /// so, which isn't that no session ended.
 pub fn states(node: &Node) -> Option<Vec<Value>> {
     let fields = [
@@ -715,6 +720,7 @@ pub fn states(node: &Node) -> Option<Vec<Value>> {
         "presence.unreachableSince",
         "returning",
         "presence.worksOn",
+        "presence.began",
         "address",
     ];
     let list = json!({"id": 2, "ask": "list", "kind": "session", "fields": fields});

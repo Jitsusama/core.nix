@@ -547,10 +547,6 @@ async fn a_sprout_beside_is_refused_what_it_may_not_name_and_asks_nothing() {
         ("wren", "a room no link here reaches"),
         ("kestrel", "the machine that made this one, though a room"),
         ("osprey", "a machine that declares itself no room"),
-        (
-            "skiff",
-            "this machine, though a link reached one saying its name",
-        ),
         ("gull", "a machine nothing here knows"),
     ] {
         let asked = json!({"words": ["hello"], "on": on, "zone": "areas/rows"});
@@ -566,7 +562,9 @@ async fn a_sprout_beside_is_refused_what_it_may_not_name_and_asks_nothing() {
     assert!(refused.contains("no folder"), "{refused}");
     let no_zone = json!({"words": ["hello"], "on": "tern"});
     let refused = sprouts(&shared, no_zone).await.expect_err("no zone");
-    assert!(refused.contains("names a zone"), "{refused}");
+    // The harness reads the refusal by these words.
+    let read = " names a zone, a path of plain parts within its checkout";
+    assert!(refused.contains(read), "{refused}");
     for zone in [
         "../rows",
         "/abs/rows",
@@ -579,11 +577,21 @@ async fn a_sprout_beside_is_refused_what_it_may_not_name_and_asks_nothing() {
         let refused = sprouts(&shared, asked)
             .await
             .expect_err("no zone a cut is given");
-        assert!(refused.contains("names a zone"), "{zone:?}: {refused}");
+        assert!(refused.contains(read), "{zone:?}: {refused}");
     }
-    let here = json!({"words": ["hello"], "zone": "areas/rows"});
-    let refused = sprouts(&shared, here).await.expect_err("a zone, here");
-    assert!(refused.contains("only on a room beside"), "{refused}");
+    // Its own machine named is this machine, though a link reached
+    // one saying its name: it is asked over no link, and here cuts
+    // no tree.
+    for here in [
+        json!({"words": ["hello"], "on": "skiff", "zone": "areas/rows"}),
+        json!({"words": ["hello"], "zone": "areas/rows"}),
+    ] {
+        let refused = sprouts(&shared, here).await.expect_err("a zone, here");
+        assert!(
+            refused.contains("skiff declares no way to cut a tree"),
+            "a zone here, where no tree is cut, is refused saying so: {refused}"
+        );
+    }
     // Which machine made this one can't be read, so no room is told
     // from it.
     let made_by = dir.path().join("state").join("made-by");

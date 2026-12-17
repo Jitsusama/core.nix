@@ -31,6 +31,19 @@ the record. A provider without the method is asked of the folder
 alone, and a record nobody can speak for, its provider not loaded or
 its folder unreadable, stays on disk and out of every listing.
 
+## A Repo Named by Its Key Alone
+
+A request whose repo names no checkout is cut from the one the
+machine keeps of it (`kept-checkout.ts`): the git provider is told
+the folders the machine's settings name as homes of repositories,
+walks them only then, and takes a checkout as the repository's by
+its origin's URL, read from git's config with no git run, never by
+its folder's name. The remote compared is the one the request
+names, else the one its key spells, as `github:owner/repo` does.
+Nothing is cloned: with no checkout kept, the refusal says the
+clone and the `work` call that then cuts the tree, and a key that
+spells no remote is refused with that call and a checkout to name.
+
 ## Hosted Holders
 
 Tree memory records the calling conversation's session owner in a host,
@@ -111,6 +124,9 @@ says why each exists and shows the section written out.
   `git.ts` is the general case, a git worktree of a checkout on
   disk, so the broker works before anything else registers; a
   downstream provider that knows a repo is more specific and wins.
+- `kept-work/`: when the work kept for an ended session goes (a
+  ref under `refs/pi-aside/`, a folder moved out of a tree set
+  aside): thirty days from its making, and the listing of each.
 - `set-aside/`: what a sweep counts of the trees set aside whole,
   the read with no git by which it takes one back, and the folders
   in the work state folder that the harness never wrote.

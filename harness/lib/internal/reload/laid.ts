@@ -94,6 +94,30 @@ export const BEGINS_CARRIED: LauncherWord = {
 	began: BEGINS_CARRIED_ENV,
 };
 
+/**
+ * That it starts a session on a harness tree of the session's own, in
+ * place of the harness its node laid, where the start names one
+ * (`--harness-tree` and the tree's harness folder), and on the laid
+ * harness again at the next start that names none. Only a launcher
+ * that says so is asked: any other refuses a word it doesn't know.
+ */
+export const TAKES_TREE: LauncherWord = {
+	laid: "takes-harness-tree",
+	began: "PI_ROOM_TAKES_HARNESS_TREE",
+};
+
+/** The word a start names a harness tree after. */
+const HARNESS_TREE_FLAG = "--harness-tree";
+
+/**
+ * Whether `why` holds a node's refusal of a command it doesn't take,
+ * as one from before it took a harness tree answers a start that
+ * names one.
+ */
+export function fromBeforeTree(why: string): boolean {
+	return why.includes("a command named for a hold is pi");
+}
+
 /** What a seat on such a room puts the launcher's question with. */
 export interface BeginsCarried {
 	/** The id the start made again will name its session by. */
@@ -115,6 +139,11 @@ const NEEDED = [
 	"extensions/shell-workflow/index.ts",
 	"extensions/secret-scrub-interceptor/index.ts",
 ];
+
+/** The first of those that the harness at `root` lacks, or nothing. */
+export function lacksNeeded(root: string): string | undefined {
+	return NEEDED.find((file) => !existsSync(join(root, file)));
+}
 
 /**
  * The harness `link` leads to, when it is another than the one
@@ -396,6 +425,25 @@ export async function endOwn(
 	return answer.ok ? { ok: true } : answer;
 }
 
+/**
+ * Ask the node at `socket` to mark the hold this process runs in
+ * parked and to wake it at `wakesAt`, an RFC 3339 time, where nothing
+ * woke it before: the time a session names as its quiet will have run
+ * its mission's stretch (lib/mesh/own-wake.ts), which only its node
+ * can act on where the session may write no wake file. It answers
+ * `{"Ok": "Parked"}`. A node from before the time parks the hold and
+ * passes the time over; one from before the ask refuses it.
+ */
+export async function parkOwn(
+	socket: string,
+	wakesAt: string,
+	withinMs: number = ANSWERS_WITHIN_MS,
+): Promise<EndAnswer> {
+	const ask = { ParkOwn: { wakes_at: wakesAt } };
+	const answer = await asked(socket, ask, "Parked", withinMs);
+	return answer.ok ? { ok: true } : answer;
+}
+
 /** What the node answered an ask of who started the hold a process runs in. */
 export type StartedAnswer =
 	| { readonly ok: true; readonly said: unknown }
@@ -547,13 +595,14 @@ function oneLine(why: string): string {
 
 /**
  * One ask on a connection of its own, its only line, answered in one:
- * the hold's id under `{"Ok": {<ok>: {"held": id}}}`, an ending as
- * `{"Ok": "Ending"}` with no id, or why not.
+ * the hold's id under `{"Ok": {<ok>: {"held": id}}}`, an ending or a
+ * park as `{"Ok": "Ending"}` or `{"Ok": "Parked"}` with no id, or why
+ * not.
  */
 function asked(
 	socket: string,
 	ask: Record<string, unknown>,
-	ok: "Named" | "Unnamed" | "Ending",
+	ok: Done,
 	withinMs: number,
 ): Promise<AgainAnswer> {
 	return said<AgainAnswer>(socket, ask, withinMs, (line) => answered(line, ok));
@@ -610,11 +659,11 @@ function said<T>(
 	});
 }
 
+/** The word a node answers an ask done with. */
+type Done = "Named" | "Unnamed" | "Ending" | "Parked";
+
 /** One line of the node's, read as an answer to the ask. */
-function answered(
-	line: string,
-	ok: "Named" | "Unnamed" | "Ending",
-): AgainAnswer {
+function answered(line: string, ok: Done): AgainAnswer {
 	let said: unknown;
 	try {
 		said = JSON.parse(line);
@@ -622,8 +671,9 @@ function answered(
 		return { ok: false, why: "its node answered what doesn't read" };
 	}
 	const done = field(said, "Ok");
-	if (ok === "Ending" && done === ok) return { ok: true, held: "" };
-	const held = ok === "Ending" ? undefined : field(field(done, ok), "held");
+	const bare = ok === "Ending" || ok === "Parked";
+	if (bare && done === ok) return { ok: true, held: "" };
+	const held = bare ? undefined : field(field(done, ok), "held");
 	if (typeof held === "string") return { ok: true, held };
 	const why = field(said, "Err");
 	return {
@@ -655,11 +705,14 @@ const NAMED_FLAGS = new Set([
  * session's bare id, then each model flag at most once with its value
  * as a word of its own. `carried` is those flags as this pi was started
  * with them (`restartCommand`'s), where one may be said twice or as
- * `--flag=value`: the last said wins, as pi reads them.
+ * `--flag=value`: the last said wins, as pi reads them. A harness
+ * `tree` the start is to load is named last, where the node's screen
+ * takes it and from where the launcher takes it out ({@link TAKES_TREE}).
  */
 export function againCommand(
 	session: string,
 	carried: readonly string[],
+	tree?: string,
 ): string[] {
 	const flags = new Map<string, string>();
 	for (let at = 0; at < carried.length; at += 1) {
@@ -675,7 +728,13 @@ export function againCommand(
 			at += 1;
 		}
 	}
-	return ["pi", "--session", session, ...[...flags].flat()];
+	return [
+		"pi",
+		"--session",
+		session,
+		...[...flags].flat(),
+		...(tree === undefined ? [] : [HARNESS_TREE_FLAG, tree]),
+	];
 }
 
 /** Whether a refusal is a node's from before it took the ask. */

@@ -189,6 +189,32 @@ pub(crate) fn socket_dir() -> tempfile::TempDir {
     tempfile::tempdir().unwrap()
 }
 
+/// A socket for the system daemon and the places of a guard that asks it
+/// there, where process 300 is another account's and can't be read. The
+/// socket's folder lasts as long as the first of what's returned.
+fn asking_the_system_about_300(home: &Home) -> (tempfile::TempDir, PathBuf, Places) {
+    home.hidden(300, 77);
+    let sockets = socket_dir();
+    let socket = sockets.path().join("system.socket");
+    let places = Places {
+        system: Some(socket.clone()),
+        ..home.places()
+    };
+    (sockets, socket, places)
+}
+
+/// A build whose holder has ended, which a guard keeps only for process
+/// 300, that it can't read: the build, then what
+/// `asking_the_system_about_300` returns.
+pub(crate) fn a_build_only_the_system_vouches_for(
+    home: &Home,
+) -> (PathBuf, tempfile::TempDir, PathBuf, Places) {
+    let built = held_tree(home, 400);
+    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
+    let (sockets, socket, places) = asking_the_system_about_300(home);
+    (built, sockets, socket, places)
+}
+
 /// A system daemon at `socket` that vouches for process 300, says it
 /// collects on every filesystem watched when `collects`, and collects
 /// whenever asked, telling what it heard.
@@ -881,7 +907,7 @@ fn a_producer_that_ran_is_not_run_again_within_the_hour_even_by_the_next_guard()
     guard.step(&at(3600.0), &CALM).unwrap();
     assert_eq!((runs(), passes()), (1, 1));
     // News within the hour waits too, in its own pass or a pressed one: on
-    // a workstation tec's cache gained a build every 12 minutes or so, and
+    // a workstation one build cache gained a build every 12 minutes or so, and
     // most of the runs each set off freed nothing.
     fs::write(&watched, "a build").unwrap();
     // Past the rest that pass earned, and within the hour; past the band's
@@ -2192,6 +2218,14 @@ fn passes(home: &Home) -> usize {
         .count()
 }
 
+/// How many of those passes were for upkeep.
+fn upkeeps(home: &Home) -> usize {
+    home.journal()
+        .iter()
+        .filter(|line| line["event"] == "pass" && line["why"] == "upkeep")
+        .count()
+}
+
 /// A step `monotonic` seconds on, the wall clock as far past `begun` less
 /// the hour a guard's first step is dated at.
 fn dated(begun: f64, monotonic: f64) -> Tick {
@@ -2501,18 +2535,12 @@ fn a_filling_rest_kept_ends_once_the_disk_is_nearly_full() {
     // The band kept is the one the rest was given in, so a worse band
     // still ends it after a restart, as it would have before one.
     let home = Home::new();
-    let passes = || {
-        home.journal()
-            .iter()
-            .filter(|line| line["event"] == "pass")
-            .count()
-    };
     let (_, at) = emptied_by_a_first_guard(&home);
-    assert_eq!(passes(), 2, "the first guard didn't pass twice");
+    assert_eq!(passes(&home), 2, "the first guard didn't pass twice");
     let mut next = home.guard(nearly_full(&home));
     next.step(&at(130.0, 3730.0), &CALM).unwrap();
     assert_eq!(
-        passes(),
+        passes(&home),
         3,
         "a filling disk's rest kept across a restart held it once it read nearly full"
     );
@@ -2525,14 +2553,8 @@ fn a_band_kept_with_another_rest_is_read_as_filling_s() {
     // band left from an earlier rest mustn't hold the disk once it reads
     // nearly full again.
     let home = Home::new();
-    let passes = || {
-        home.journal()
-            .iter()
-            .filter(|line| line["event"] == "pass")
-            .count()
-    };
     let (_, at) = emptied_in_a_band_by_a_first_guard(&home, nearly_full);
-    assert_eq!(passes(), 2, "the first guard didn't pass twice");
+    assert_eq!(passes(&home), 2, "the first guard didn't pass twice");
     let mut kept = home.memory();
     for until in kept["emptied"].as_object_mut().unwrap().values_mut() {
         *until = serde_json::json!(until.as_f64().unwrap() - 1.0);
@@ -2541,7 +2563,7 @@ fn a_band_kept_with_another_rest_is_read_as_filling_s() {
     let mut next = home.guard(nearly_full(&home));
     next.step(&at(130.0, 3730.0), &CALM).unwrap();
     assert_eq!(
-        passes(),
+        passes(&home),
         3,
         "a band kept with another rest held a nearly full disk after a restart"
     );
@@ -2552,14 +2574,8 @@ fn a_bare_band_the_guard_before_kept_is_read_as_filling_s() {
     // The guard before kept bare bands, tied to no rest, so one it left
     // may be an earlier rest's, and mustn't hold a nearly full disk.
     let home = Home::new();
-    let passes = || {
-        home.journal()
-            .iter()
-            .filter(|line| line["event"] == "pass")
-            .count()
-    };
     let (_, at) = emptied_in_a_band_by_a_first_guard(&home, nearly_full);
-    assert_eq!(passes(), 2, "the first guard didn't pass twice");
+    assert_eq!(passes(&home), 2, "the first guard didn't pass twice");
     let mut kept = home.memory();
     let bare: serde_json::Map<String, serde_json::Value> = kept["emptied"]
         .as_object()
@@ -2575,7 +2591,7 @@ fn a_bare_band_the_guard_before_kept_is_read_as_filling_s() {
     let mut next = home.guard(nearly_full(&home));
     next.step(&at(130.0, 3730.0), &CALM).unwrap();
     assert_eq!(
-        passes(),
+        passes(&home),
         3,
         "a bare band the guard before kept held a nearly full disk after a restart"
     );
@@ -2593,14 +2609,8 @@ fn a_band_this_guard_does_not_know_leaves_the_rest_kept() {
     // A newer guard may name a band this one doesn't know; going back a
     // release must still read the rest it kept, as filling's.
     let home = Home::new();
-    let passes = || {
-        home.journal()
-            .iter()
-            .filter(|line| line["event"] == "pass")
-            .count()
-    };
     let (_, at) = emptied_by_a_first_guard(&home);
-    assert_eq!(passes(), 2, "the first guard didn't pass twice");
+    assert_eq!(passes(&home), 2, "the first guard didn't pass twice");
     let mut kept = home.memory();
     assert_eq!(
         kept["emptied_bands"].as_object().map(serde_json::Map::len),
@@ -2614,7 +2624,7 @@ fn a_band_this_guard_does_not_know_leaves_the_rest_kept() {
     let mut next = home.guard(filling(&home));
     next.step(&at(130.0, 3730.0), &CALM).unwrap();
     assert_eq!(
-        passes(),
+        passes(&home),
         2,
         "a band this guard doesn't know lost the rest kept beside it"
     );
@@ -2906,15 +2916,7 @@ fn an_upkeep_unheard_twice_in_a_row_is_done_until_the_next() {
     // another walk. A healthy disk's upkeep keeps a build whose holder it
     // can't tell from root's unseen process.
     let home = Home::new();
-    let built = held_tree(&home, 400);
-    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
-    home.hidden(300, 77);
-    let sockets = socket_dir();
-    let socket = sockets.path().join("system.socket");
-    let places = Places {
-        system: Some(socket.clone()),
-        ..home.places()
-    };
+    let (built, _sockets, socket, places) = a_build_only_the_system_vouches_for(&home);
     let mut guard = Guard::new(crate::unpaced(owned_trees(&home)), &places).unwrap();
     let _heard = fake_system_vouching_nothing(&socket);
     let begun = wall();
@@ -2933,12 +2935,7 @@ fn an_upkeep_unheard_twice_in_a_row_is_done_until_the_next() {
             ..tick()
         };
         guard.step(&at, &CALM).unwrap();
-        seen.push(
-            home.journal()
-                .iter()
-                .filter(|line| line["event"] == "pass" && line["why"] == "upkeep")
-                .count(),
-        );
+        seen.push(upkeeps(&home));
     }
     assert!(
         built.exists(),
@@ -2960,15 +2957,7 @@ fn an_upkeep_made_due_anew_after_an_unheard_one_comes_back_too() {
     // fourth boot comes while the third's unheard upkeep waits on its
     // retry, so its own upkeep is the first unheard, not the second.
     let home = Home::new();
-    let built = held_tree(&home, 400);
-    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
-    home.hidden(300, 77);
-    let sockets = socket_dir();
-    let socket = sockets.path().join("system.socket");
-    let places = Places {
-        system: Some(socket.clone()),
-        ..home.places()
-    };
+    let (built, _sockets, socket, places) = a_build_only_the_system_vouches_for(&home);
     let mut guard = Guard::new(crate::unpaced(owned_trees(&home)), &places).unwrap();
     let _heard = fake_system_vouching_nothing(&socket);
     let begun = wall();
@@ -2992,12 +2981,7 @@ fn an_upkeep_made_due_anew_after_an_unheard_one_comes_back_too() {
             ..tick()
         };
         guard.step(&at, &CALM).unwrap();
-        seen.push(
-            home.journal()
-                .iter()
-                .filter(|line| line["event"] == "pass" && line["why"] == "upkeep")
-                .count(),
-        );
+        seen.push(upkeeps(&home));
     }
     assert!(
         built.exists(),
@@ -3025,25 +3009,13 @@ fn passes_kept_short_by_an_unheard_system_daemon_never_rest_a_filling_disk_an_ho
     // in that they couldn't ask.
     let home = Home::new();
     home.cold_scratch("run-1");
-    home.hidden(300, 77);
-    let sockets = socket_dir();
-    let socket = sockets.path().join("system.socket");
-    let places = Places {
-        system: Some(socket.clone()),
-        ..home.places()
-    };
+    let (_sockets, socket, places) = asking_the_system_about_300(&home);
     let mut guard = Guard::new(crate::unpaced(home.config("100%", "100%")), &places).unwrap();
     let _heard = fake_system_vouching_nothing(&socket);
-    let passes = || {
-        home.journal()
-            .iter()
-            .filter(|line| line["event"] == "pass")
-            .count()
-    };
     let mut seen = Vec::new();
     for at in [3600.0, 3670.0, 3800.0] {
         guard.step(&tick_at(at), &CALM).unwrap();
-        seen.push(passes());
+        seen.push(passes(&home));
     }
     assert_eq!(
         seen,
@@ -3059,16 +3031,10 @@ fn passes_that_find_nothing_far_apart_are_not_two_in_a_row() {
     let home = Home::new();
     fs::create_dir_all(home.root.join("scratch")).unwrap();
     let mut guard = home.guard(home.config("100%", "100%"));
-    let passes = || {
-        home.journal()
-            .iter()
-            .filter(|line| line["event"] == "pass")
-            .count()
-    };
     let mut seen = Vec::new();
     for at in [3600.0, 5000.0, 5130.0] {
         guard.step(&tick_at(at), &CALM).unwrap();
-        seen.push(passes());
+        seen.push(passes(&home));
     }
     assert_eq!(
         seen,
@@ -3090,17 +3056,11 @@ fn passes_that_find_nothing_are_in_a_row_only_within_a_filling_disk_s_longest_re
         let home = Home::new();
         fs::create_dir_all(home.root.join("scratch")).unwrap();
         let mut guard = home.guard(home.config("100%", "100%"));
-        let passes = || {
-            home.journal()
-                .iter()
-                .filter(|line| line["event"] == "pass")
-                .count()
-        };
         let second = 3660.0 + gap;
         let mut seen = Vec::new();
         for at in [3600.0, second, second + 600.0] {
             guard.step(&tick_at(at), &CALM).unwrap();
-            seen.push(passes());
+            seen.push(passes(&home));
         }
         assert_eq!(
             seen,
@@ -3219,13 +3179,7 @@ fn a_pass_kept_short_by_an_unheard_system_daemon_looks_again_once_it_answers() {
     // disk's cache and an idle build target a full minute's rest.
     let home = Home::new();
     let cold = home.cold_scratch("run-1");
-    home.hidden(300, 77);
-    let sockets = socket_dir();
-    let socket = sockets.path().join("system.socket");
-    let places = Places {
-        system: Some(socket.clone()),
-        ..home.places()
-    };
+    let (_sockets, socket, places) = asking_the_system_about_300(&home);
     let mut guard = Guard::new(crate::unpaced(home.config("100%", "100%")), &places).unwrap();
     guard.step(&tick_at(3600.0), &CALM).unwrap();
     assert!(cold.exists(), "kept while no one vouches for process 300");
@@ -3244,25 +3198,13 @@ fn a_pass_kept_short_twice_by_an_unheard_system_daemon_rests() {
     // failing would otherwise have every step survey again.
     let home = Home::new();
     let cold = home.cold_scratch("run-1");
-    home.hidden(300, 77);
-    let sockets = socket_dir();
-    let socket = sockets.path().join("system.socket");
-    let places = Places {
-        system: Some(socket.clone()),
-        ..home.places()
-    };
+    let (_sockets, socket, places) = asking_the_system_about_300(&home);
     let mut guard = Guard::new(crate::unpaced(home.config("100%", "100%")), &places).unwrap();
     let _heard = fake_system_vouching_nothing(&socket);
-    let passes = || {
-        home.journal()
-            .iter()
-            .filter(|line| line["event"] == "pass")
-            .count()
-    };
     let mut seen = Vec::new();
     for at in [3600.0, 3605.0, 3610.0, 3615.0] {
         guard.step(&tick_at(at), &CALM).unwrap();
-        seen.push(passes());
+        seen.push(passes(&home));
     }
     assert!(cold.exists());
     assert_eq!(seen, [1, 2, 2, 2], "looked at once more, then rested");
@@ -5211,15 +5153,7 @@ fn upkeep_the_system_daemon_could_not_vouch_for_comes_again_soon() {
     // 3,036 temp entries for a process of root's it couldn't read, and
     // would have left them for six hours.
     let home = Home::new();
-    let built = held_tree(&home, 400);
-    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
-    home.hidden(300, 77);
-    let sockets = socket_dir();
-    let socket = sockets.path().join("system.socket");
-    let places = Places {
-        system: Some(socket.clone()),
-        ..home.places()
-    };
+    let (built, _sockets, socket, places) = a_build_only_the_system_vouches_for(&home);
     let mut guard = Guard::new(crate::unpaced(owned_trees(&home)), &places).unwrap();
     guard.step(&tick(), &CALM).unwrap();
     assert!(built.exists(), "kept while nothing vouches for process 300");

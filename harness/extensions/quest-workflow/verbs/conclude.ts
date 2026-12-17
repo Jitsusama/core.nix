@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { saidId } from "../../../lib/core/quest/said.ts";
+import type { SessionPlace } from "../../../lib/core/quest/state.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { parseDocumentFrontMatter } from "../../../lib/internal/quest/documents/frontmatter.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
@@ -14,6 +15,7 @@ import { displayPath } from "../../../lib/ui/path.ts";
 import { refuseSealingDryRun } from "../dry-run.ts";
 import { focusDocument, writeDocumentStage } from "../lifecycle.ts";
 import { transition } from "../machine.ts";
+import type { HeldForWord } from "../sessions/held-by-id.ts";
 import type { QuestState } from "../state.ts";
 import { type Address, addressOf } from "./address.ts";
 import { subdirForDocumentId } from "./queries.ts";
@@ -121,8 +123,8 @@ function concludeElsewhere(
 	}
 	const said =
 		action === "conclude"
-			? `Concluded ${kind} ${id}.`
-			: `Retired ${kind} ${id}: ${params.reason ?? "no reason given"}.`;
+			? `Sporulated ${kind} ${id}.`
+			: `Aborted ${kind} ${id}: ${params.reason ?? "no reason given"}.`;
 	appendJourneyByPath(target.questDir, said);
 	// An identity transform: the write stamps `updated` and nothing else.
 	mutateQuestFrontMatter(target.questDir, (fm) => fm);
@@ -139,7 +141,11 @@ function concludeElsewhere(
  * document and no explicit scope, delegates to
  * stageTransition. Otherwise concludes or retires the
  * whole quest and auto-prunes its trees. A seal of the loaded
- * quest says how many items of its plan were `reworded`.
+ * quest says how many items of its plan were `reworded`, and runs
+ * what it runs of a carried tree where the commands of the session
+ * at `place` run. Quests named by id that aren't loaded go by the
+ * sweep, which leaves open each that `heldForWord` answers is held
+ * for the person's word.
  */
 export async function concludeOrRetire(
 	state: QuestState,
@@ -147,6 +153,8 @@ export async function concludeOrRetire(
 	params: QuestToolParams,
 	signal?: AbortSignal,
 	reworded = 0,
+	place?: SessionPlace,
+	heldForWord?: () => Promise<HeldForWord[]>,
 ): Promise<QuestResult> {
 	// An explicit id targets that id rather than the loaded quest, so
 	// naming an id never silently falls through to the loaded quest.
@@ -171,7 +179,7 @@ export async function concludeOrRetire(
 				params,
 				action,
 				`the hypha this session extends ${targetId}`,
-			) ?? sealLoadedQuest(state, action, params, signal, reworded)
+			) ?? sealLoadedQuest(state, action, params, signal, reworded, place)
 		);
 	}
 	if (targetId.length > 0) {
@@ -197,7 +205,7 @@ export async function concludeOrRetire(
 			);
 		}
 		if (declaredScope === "quest") {
-			return sweepQuests(state, action, params);
+			return sweepQuests(state, action, params, heldForWord);
 		}
 		if (subdir) {
 			return (
@@ -205,7 +213,7 @@ export async function concludeOrRetire(
 				concludeDocumentById(state, action, params, targetId, subdir)
 			);
 		}
-		return sweepQuests(state, action, params);
+		return sweepQuests(state, action, params, heldForWord);
 	}
 	if (!state.questDir) {
 		return refuse("Extend a hypha before ending anything.");

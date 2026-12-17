@@ -15,13 +15,21 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { spawnExec } from "../../../../../lib/core/exec/index.ts";
+import { type Exec, spawnExec } from "../../../../../lib/core/exec/index.ts";
+import type { HandedTree } from "../../../../../lib/internal/carry/handover.ts";
+import {
+	gitIn,
+	type ViewGit,
+} from "../../../../../lib/internal/carry/origin-view.ts";
 import { freshRepo, git } from "../../../../support/git-fixture.ts";
 
 const run = promisify(execFile);
 
 /** git as the library runs it: unattended, never prompting. */
 export const exec = spawnExec();
+
+/** The git an arrival runs in the tree at `path`. */
+export const viewOf = (path: string): ViewGit => gitIn(exec, path);
 
 /** A folder of its own, at its real path; `made` keeps it for removal. */
 export function folder(made: string[], name: string): string {
@@ -101,6 +109,53 @@ export async function cloneAhead(
 	await git(tree, "checkout", "-q", "-b", `topic-${name}`);
 	await commit(tree, "work.txt", `made in ${name}\n`);
 	return tree;
+}
+
+/**
+ * A tree to hand an arrival, placed at `path` within the home it
+ * arrives in: its bundle, in the handover's folder `from`, holds what
+ * a checkout elsewhere has on `topic-app` that no remote has.
+ */
+export async function handedAhead(made: string[], path: string) {
+	const origin = await bareOrigin(made);
+	const leaving = await cloneAhead(
+		origin,
+		join(folder(made, "leaving"), "app"),
+		"app",
+	);
+	const head = await git(leaving, "rev-parse", "HEAD");
+	const from = folder(made, "handover");
+	await git(
+		leaving,
+		"bundle",
+		"create",
+		"-q",
+		join(from, "app.bundle"),
+		"origin/main..topic-app",
+	);
+	const home = folder(made, "arriving");
+	const tree: HandedTree = {
+		path,
+		origin,
+		branch: "topic-app",
+		head,
+		needs: [],
+		bundle: "app.bundle",
+		own: true,
+	};
+	return { origin, head, from, home, tree };
+}
+
+/** The arrival's own git, and each command it was asked for, in `outside`. */
+export function ranAsItself(): { outside: string[]; asItself: Exec } {
+	const outside: string[] = [];
+	return {
+		outside,
+		asItself: (command, args) => {
+			outside.push([command, ...args].join(" "));
+			return exec(command, args);
+		},
+	};
 }
 
 /**

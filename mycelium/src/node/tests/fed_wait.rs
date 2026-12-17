@@ -10,11 +10,11 @@ mod starts;
 mod unfed;
 
 /// What the log is told as a start begins to wait for osprey
-/// to be handed Delta's token, and that and GitHub's sign-in.
-const WAITS_FOR_DELTA: &str =
-    "osprey linked, its own record saying a session there would lack delta, so the start";
+/// to be handed Atoll's token, and that and GitHub's sign-in.
+const WAITS_FOR_ATOLL: &str =
+    "osprey linked, its own record saying a session there would lack atoll, so the start";
 const WAITS_FOR_BOTH: &str =
-    "osprey linked, its own record saying a session there would lack delta and github, so";
+    "osprey linked, its own record saying a session there would lack atoll and github, so";
 
 /// What the log is told as such a wait ends, the machine fed, and as
 /// its time runs out.
@@ -36,14 +36,14 @@ async fn until_told(words: &str) {
 }
 
 /// Whether a start of osprey asked of `skiff` now, osprey stopped
-/// again and woken for it, osprey lacking Delta's token,
+/// again and woken for it, osprey lacking Atoll's token,
 /// waits for the machine to be fed, the whole time a node gives.
-async fn waits_to_be_fed_delta(
+async fn waits_to_be_fed_atoll(
     skiff: &Shared<Memory>,
     dials: &mut mpsc::UnboundedReceiver<(Made, Arc<Notify>)>,
 ) -> bool {
     osprey_is_stopped_again(skiff);
-    let (refused, waits) = woken_lacking(skiff, dials, &["delta"]).await;
+    let (refused, waits) = woken_lacking(skiff, dials, &["atoll"]).await;
     refused.is_none() && waits
 }
 

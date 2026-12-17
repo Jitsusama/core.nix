@@ -52,8 +52,8 @@ describe("by folder", () => {
 		expect(setQuestParent(dir, null)).toEqual({ ok: true });
 		expect(questOnDisk(dir).parent).toBeNull();
 		const journey = readJourneyFile(dir).join("\n");
-		expect(journey).toContain(`Reparented to ${parent}.`);
-		expect(journey).toContain("Reparented to top level.");
+		expect(journey).toContain(`Rebranched to ${parent}.`);
+		expect(journey).toContain("Rebranched to top level.");
 	});
 
 	it("sets a field through its lens, refusing a word outside its vocabulary", () => {

@@ -66,6 +66,7 @@ nixpkgs.lib.nixosSystem {
           core.homeModules.chrome
           core.homeModules.code-health
           core.homeModules.gcp-provider
+          core.homeModules.git-upkeep
           core.homeModules.health
           core.homeModules.local-sites
           core.homeModules.lock-follows
@@ -76,14 +77,33 @@ nixpkgs.lib.nixosSystem {
           core.homeModules.people
           core.homeModules.pineapple
           core.homeModules.quest-backup
+          core.homeModules.rtk
+          core.homeModules.second-copy
           core.homeModules.secret-asks
           core.homeModules.session-backup
           core.homeModules.slack
           core.homeModules.sudo
           core.homeModules.trial
+          core.homeModules.try-lines
           core.homeModules.wifid
           core.homeModules.zoom
         ];
+        # The roots whose repositories git's clean-up is run in each night, and
+        # those only counted, as a machine names its own.
+        jitsusama.git-upkeep = {
+          keep = [
+            {
+              under = "src";
+              down = 4;
+            }
+          ];
+          name = [
+            {
+              under = ".local/state";
+              down = 2;
+            }
+          ];
+        };
         # A throwaway item made for trying the release line, as a machine names its own.
         jitsusama.secret-asks.item = "op://Private/Release Test/password";
         # Where its quest records are backed up and who can open them, as a

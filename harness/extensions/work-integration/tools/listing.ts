@@ -57,7 +57,8 @@ import { treeDir } from "../broker.ts";
 import { GLYPH, treeLine } from "../render.ts";
 import { sweepLockPath } from "../sweep.ts";
 import { useSigns } from "../use-signs.ts";
-import { CLAIMED_PROVIDER } from "./held.ts";
+import { BEGUN_IN_PROVIDER, begunInStays } from "./begun-in.ts";
+import { CLAIMED_PROVIDER, carriedThere } from "./held.ts";
 import { type Answer, refuse, say } from "./shared.ts";
 
 /**
@@ -228,6 +229,12 @@ export async function releaseTree(
 		);
 	}
 
+	// The checkout a session was begun in is its starter's, who cut
+	// it or chose it, and no record here says how it would come back.
+	if (found.providerId === BEGUN_IN_PROVIDER) {
+		return refuse(`${GLYPH.refused} ${begunInStays(found)}`);
+	}
+
 	// A carried tree's record is what its session's return finds the
 	// tree by, and no provider is registered for one: before this it
 	// was refused as waiting on a provider to load, or, where git
@@ -297,21 +304,6 @@ export async function releaseTree(
 		ok: true,
 		released: found.identity.key,
 	});
-}
-
-/**
- * Whether any record filed of the folder at `path` is a carry's,
- * by the path as followed, which is the path as written where it
- * can't be. Asked for the branch a
- * carried tree stands on among its own trees, the tool hands the
- * folder over as already cut and files it under its own key, and a
- * release by that key would take the folder and every record of it.
- */
-function carriedThere(broker: Pick<TreeBroker, "filed">, path: string) {
-	const folder = real(path);
-	return broker
-		.filed()
-		.some((one) => one.providerId === CARRIED && real(one.path) === folder);
 }
 
 /** Why a tree this tool cut is one git won't run in for itself. */

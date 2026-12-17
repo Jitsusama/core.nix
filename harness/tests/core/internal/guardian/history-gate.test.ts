@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { detectDestructiveCommand } from "../../../../lib/core/internal/guardian/history-gate.ts";
+import {
+	detectDestructiveCommand,
+	detectStoreUpkeep,
+} from "../../../../lib/core/internal/guardian/history-gate.ts";
 
 describe("detectDestructiveCommand", () => {
 	it("detects each irrecoverable form", () => {
@@ -54,6 +57,73 @@ describe("detectDestructiveCommand", () => {
 		expect(detectDestructiveCommand("git reset --hard")?.command).toBe(
 			"git reset --hard",
 		);
+	});
+});
+
+describe("git upkeep that drops objects from a store", () => {
+	it("finds each upkeep word, by the words git knows it by", () => {
+		for (const [command, words] of [
+			["git gc", "git gc"],
+			["git gc --auto", "git gc"],
+			["git prune", "git prune"],
+			["git prune-packed", "git prune-packed"],
+			["git repack -a -d", "git repack"],
+			["git maintenance run", "git maintenance run"],
+			["git maintenance start", "git maintenance start"],
+			["git maintenance register", "git maintenance register"],
+			["git reflog expire --expire=now --all", "git reflog expire"],
+			["git multi-pack-index expire", "git multi-pack-index expire"],
+			["git multi-pack-index repack", "git multi-pack-index repack"],
+			[
+				"git multi-pack-index --object-dir=objects repack",
+				"git multi-pack-index repack",
+			],
+		] as const) {
+			expect(detectStoreUpkeep(command), command).toBe(words);
+		}
+	});
+
+	it("finds one behind options of git's own", () => {
+		for (const command of [
+			"git -C ../store gc",
+			"git -c gc.auto=0 gc --auto",
+			"git -C a -c x=y --no-pager gc",
+			// A quoted folder, as a line's skeleton holds it.
+			'git -C "" gc',
+			"git --git-dir=/srv/store.git gc",
+			"git --git-dir /srv/store.git gc",
+			"/usr/bin/git gc",
+		]) {
+			expect(detectStoreUpkeep(command), command).toBe("git gc");
+		}
+	});
+
+	it("leaves every other word of git's alone", () => {
+		for (const command of [
+			"git worktree list",
+			"git worktree prune",
+			"git fetch",
+			"git fetch --prune",
+			"git pack-refs --all",
+			"git remote prune origin",
+			"git maintenance stop",
+			"git maintenance unregister",
+			"git reflog show",
+			"git multi-pack-index write",
+			"git log --grep gc",
+			"git -c gc.auto=0 fetch",
+			"git commit -m gc",
+			"git checkout gc",
+			"git status",
+		]) {
+			expect(detectStoreUpkeep(command), command).toBeNull();
+		}
+	});
+
+	it("is none of the commands that throw work away", () => {
+		// Whether one is refused turns on the repository it runs in, which
+		// the patterns can't know, so it is no match of theirs.
+		expect(detectDestructiveCommand("git gc --prune=now")).toBeNull();
 	});
 });
 

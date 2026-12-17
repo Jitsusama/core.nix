@@ -50,7 +50,8 @@
 		".irb_history",
 		".local/state/portal/history/",
 		".local/state/portal/searches/",
-		".local/state/local-sites-word/"
+		".local/state/local-sites-word/",
+		".local/state/call-transcripts/voices/"
 	],
 	"sshKept": [
 		"^(config|known_hosts(\\.old)?|google_compute_known_hosts(\\.old)?|.*\\.pub)$"

@@ -67,13 +67,18 @@ afterEach(() => {
 	clearDiscoveryCache();
 });
 
+// What such a presence still says of the role. A presence has neither
+// field now, so each is spread in as a file's untyped words.
+const saysItLeads: object = { orchestrates: "LEADER" };
+const saysItIsLed: object = { orchestratedBy: "LEADER" };
+
 const lead = presence("s-lead", "π - Lead - core.nix", {
 	addresses: ["LEADER"],
-	orchestrates: "LEADER",
+	...saysItLeads,
 });
 const worker = presence("s-work", "π - Work - old", {
 	addresses: ["WORKER"],
-	orchestratedBy: "LEADER",
+	...saysItIsLed,
 });
 
 describe("a session's window", () => {

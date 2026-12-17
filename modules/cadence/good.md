@@ -205,7 +205,10 @@ holding a space, as one broken across two lines does, is counted too.
   back, so a session that never leaves one file has another piece for every fifteen, the
   oldest holding what is left over.
   The files unlike changes move join none: a lock file, `Cargo.toml`, `package.json`,
-  `checks.nix`, `AGENTS.md`, a `README.md`, `flake.nix`, a program's `good.md`, and anything
+  `checks.nix`, `AGENTS.md`, a `README.md`, `flake.nix`, the three lists of modules it
+  reads (`home-modules.nix`, `darwin-modules.nix`, `nixos-modules.nix`) and its `lib`
+  outputs (`lib-outputs.nix`), a program's
+  `good.md`, and anything
   in a `docs` or `check-descriptions` folder. A file many unlike changes move that is none
   of those still joins them, which is why the line says each piece's landings and how long
   ago it began.
@@ -710,6 +713,16 @@ holding a space, as one broken across two lines does, is counted too.
 - Over costs him: nothing judged. It shows what a count of idle sessions is made of: those
   between turns, waiting, holding a step, a day without a turn, parked, or on a benched quest.
 
+## Idle Sessions Asked
+
+- Measures: `idle-asked`
+- Target: none, shown and never judged.
+- Joel, 16 Dec 20:22Z: "work should be constantly moving towards done. we need flow, not
+  scheduling"
+- Over costs him: nothing judged. It shows how many idle sessions each machine's tick asked
+  in the last whole hour and how each ended: at work, parked, answered and sat, or
+  unanswered, a row a machine.
+
 ## Open Work Nobody Carries
 
 - Measures: `open-work-uncarried`, `asks-uncarried`
@@ -743,9 +756,14 @@ holding a space, as one broken across two lines does, is counted too.
 ## Reports Nobody Put to Him
 
 - Measures: `reports-unasked`
-- Target: 0 finished reports and reviews no look on his list asks him about.
+- Target: 0 finished reports and reviews no look on his list asks him about. One whose
+  own "Needed from you:" line says only "nothing" or "none" lays no look and isn't
+  counted: a row that only reports, he said on 16 and 17 Dec, wastes his time. Only the
+  bare word, on that line under "For the Reader", is read so: a line left empty, as the
+  template laid it, or with any word more is counted. The hour says which reports it
+  left off, the first three by name and the rest by their count.
 - Joel, 22 Nov 18:10: "don't wait till monday to ask on shit."
-- Over costs him: work finished for him that he never hears about.
+- Over costs him: a decision a finished report waits on that he never hears about.
 
 ## Clean Zones
 

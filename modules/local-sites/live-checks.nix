@@ -294,13 +294,41 @@ onLinux {
   # the acting name: the map opened under a plain name gone there once
   # with its cell, none drawn or asked in a browser not proven, a key
   # pausing the open cell as a steer from him, a stop and a close each
-  # asked at its second press, a press with the pointer, the node's
-  # refusal in its own words, a pick of a choice the open cell offers
-  # asked of the launcher's daemon at a digit's second press, and no act
-  # drawn or asked where none may be.
+  # asked at its second press, a press with the pointer, a line typed to
+  # a cell at work said as a talk from him through the launcher's daemon
+  # and shown back as that daemon tells it, Escape on that line saying
+  # nothing, the node's refusal in its own words, a pick of a choice the
+  # open cell offers asked of the launcher's daemon at a digit's second
+  # press, and no act drawn or asked where none may be.
   # And his looks (looks-live-test.py), beside a stand-in to-do daemon:
   # the foot counting one that waits and leading to its cell, the cell
   # opening to it as words that lead nowhere, and it gone once opened.
+  # And a question waiting between two cells (waits-live-test.py): one
+  # ring painted for it and none for a hold, a screen reader told whom
+  # the cell owes and that the asker waits, the opened cell saying aside
+  # whom it owes and how long ago it was asked, what the question says
+  # kept off the page, and the ring gone once the node lets it go.
+  # And work a cell landed today (landed-live-test.py): the newest
+  # landings asked, cut to when and by whom, one cap for a landing today
+  # and none for an older one, a screen reader told how many, the opened
+  # cell saying when the last landed, what and where kept off the page,
+  # and the cap gone once the node lets the landing go.
+  # And a cell just made (buds-live-test.py): one bud with its round tip
+  # for a cell begun a minute ago and none for one begun long ago, a
+  # screen reader told it was just made, and the opened cell saying when.
+  # And a cell overloaded (strains-live-test.py): chevrons painted on the
+  # ties into it once five cells sent it fifteen each this hour, a screen
+  # reader and the opened cell told by how much, and none once it quietens.
+  # And the day played back (day-plays-live-test.py), the page's clock
+  # held just past noon: the node's `talked` read asked once, as the day
+  # is first played, cut to the fields node-kinds.nix names; a bracket
+  # going ten minutes and a brace an hour; the cells that were there
+  # drawn, one ended since among them, with the pairs that had talked, a
+  # ring, a bud and a cap as they stood; the moment said in the title
+  # and the foot; no mark moved as the day plays or once it is now
+  # again; the scale of the day one slider a drag and its keys move,
+  # gone while a cell is open, in the outline and on a phone; a cell
+  # opened at now alone; and a node that tells no day's talk said so.
   # The node's feed is the one home.nix declares for a machine in a realm, so
   # the server under test passes the page exactly what a machine's does, and
   # dropping a field of a forage the map draws (its cell, purpose, documents
@@ -330,6 +358,7 @@ onLinux {
         NODE_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.kinds;
         NODE_ACTS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.acts;
         TO_DO_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.to-do.kinds;
+        AGENTS_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.agents.kinds;
         FLEET = "${fleet}";
         # What stands the page up, map_live.py, is beside the test, which
         # imports it by name and takes its fixtures from it as a plugin,
@@ -337,7 +366,7 @@ onLinux {
         PYTHONPATH = "${./tests}:${tests}";
         PYTEST_ADDOPTS = "-p live_page -p map_live";
       }
-      "${tests}/map-reads-live-test.py ${tests}/fleet-reads-live-test.py ${tests}/list-reads-live-test.py ${tests}/names-rest-live-test.py ${tests}/view-steps-live-test.py ${tests}/lets-go-live-test.py ${tests}/listens-live-test.py ${tests}/out-of-reach-live-test.py ${tests}/one-network-live-test.py ${tests}/acts-live-test.py ${tests}/looks-live-test.py";
+      "${tests}/map-reads-live-test.py ${tests}/fleet-reads-live-test.py ${tests}/list-reads-live-test.py ${tests}/names-rest-live-test.py ${tests}/view-steps-live-test.py ${tests}/lets-go-live-test.py ${tests}/listens-live-test.py ${tests}/out-of-reach-live-test.py ${tests}/one-network-live-test.py ${tests}/acts-live-test.py ${tests}/looks-live-test.py ${tests}/waits-live-test.py ${tests}/landed-live-test.py ${tests}/buds-live-test.py ${tests}/strains-live-test.py ${tests}/day-plays-live-test.py";
   # The disk's page, built on the theme's own web kit as a machine builds it,
   # read in headless Chromium through the server beside a stand-in
   # disk-account daemon (modules/disk-guard/site/tests/disk-reads-live-test.py):

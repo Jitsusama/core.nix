@@ -11,6 +11,12 @@
  * would be written where nothing reads it while its sender took it as
  * sent. Read only for an address no presence holds, so the files' size
  * is paid only then.
+ *
+ * A session being carried to another machine is let go the same way:
+ * the machine it leaves stops telling of it minutes before the one it
+ * lands on tells of it. Its last presence says that its work was being
+ * carried and where to (presence-carry.ts), so that is read here too,
+ * and a sender is told of a carry rather than of an end.
  */
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -18,6 +24,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { sessionRealm } from "../internal/machine/realm.ts";
 import { isRecord } from "../internal/record.ts";
+import { carrySaid } from "./presence-carry.ts";
 
 /** The ending a gone session's file names, after its linked machine. */
 const GONE = ".gone";
@@ -28,6 +35,13 @@ export interface GoneElsewhere {
 	readonly machine: string;
 	/** When the node was told, in ms since the epoch. */
 	readonly at: number;
+	/**
+	 * The carry its last presence said its work was in: the machine it
+	 * was going to, as that presence named it, and since when, as an ISO
+	 * string. None where it said no carry, or one only waited on or
+	 * refused, which never left.
+	 */
+	readonly carrying?: { readonly to: string; readonly since: string };
 }
 
 /**
@@ -79,7 +93,8 @@ export function goneElsewhere(
 		for (const gone of goneIn(join(claims, name), link)) {
 			if (!gone.addresses.includes(address)) continue;
 			if (latest === undefined || gone.at > latest.at) {
-				latest = { machine: gone.machine, at: gone.at };
+				const { machine, at, carrying } = gone;
+				latest = { machine, at, ...(carrying ? { carrying } : {}) };
 			}
 		}
 	}
@@ -147,7 +162,12 @@ function goneIn(file: string, link: string): GoneSession[] {
 		);
 		const machine =
 			textOr(presence.relayedFrom) ?? textOr(presence.machine) ?? link;
-		return [{ addresses, machine, at: entry.at }];
+		const { carry } = carrySaid(presence.carry);
+		const carrying =
+			carry?.state === "carrying"
+				? { carrying: { to: carry.to, since: carry.since } }
+				: {};
+		return [{ addresses, machine, at: entry.at, ...carrying }];
 	});
 }
 

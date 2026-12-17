@@ -92,7 +92,7 @@ import { boundConfigHome, within } from "./fence-config-home.ts";
 import { DEV_SETTINGS, type DevCopies } from "./fence-dev.ts";
 import { DISK, type Disk } from "./fence-disk.ts";
 import { DOCKER_CONFIG, dockerArgs } from "./fence-docker.ts";
-import { GCLOUD_DOOR } from "./fence-gcloud-door.ts";
+import { doorArgs, type MachineDoor, socketsElsewhere } from "./fence-doors.ts";
 import {
 	GCLOUD_KEY,
 	GCLOUD_KNOWN_HOSTS,
@@ -109,7 +109,8 @@ import {
 	readOnlyPaths,
 	repositoryHomes,
 } from "./fence-home.ts";
-import { CLONE_HOMES, homeClones } from "./fence-home-clones.ts";
+import { CLONE_PLACES, homeClones } from "./fence-home-clones.ts";
+import { heldByEachName, spellings } from "./fence-home-names.ts";
 import { COVERED_AFTER_GRANTS, LET_THROUGH } from "./fence-let-through.ts";
 import { NPMRC } from "./fence-npmrc.ts";
 import { inOthersFolder, type OwnFolders, ownArgs } from "./fence-own.ts";
@@ -229,7 +230,7 @@ const FENCE_DISPLAY = "pi-fence-display/wayland";
  * The shell then covers it with the command's own cgroup alone, once it
  * knows which that is (`fence-cgroup.ts`); this bind holds wherever it
  * can't. Every move pi makes (its children's work slice, a queue's turn,
- * a World walk's shared slice) happens outside the fence, before the
+ * a heavy walk's shared slice) happens outside the fence, before the
  * command starts, and a command's own scope goes through the broker.
  */
 const CGROUPS = "/sys/fs/cgroup";
@@ -245,21 +246,6 @@ const JOBS_BROKER = "daemons/jobs-broker.sock";
 
 /** Where the system's SSH settings are, which the fence's copy stands in for. */
 export const SYSTEM_SSH_CONFIG = "/etc/ssh/ssh_config";
-
-/** Name lookups' socket, which every fence reaches. */
-const NAME_LOOKUPS = "/run/nscd/socket";
-
-/**
- * Sockets outside the runtime folder `place` may reach: name lookups,
- * and a room's gcloud door (`fence-gcloud-door.ts`), where none is laid
- * passed over by landrun's --ignore-missing. A language server's fence
- * never reaches the door, since the door acts as the person; the strict
- * fence draws its own sockets (`strict-rules.ts`), and it is not among
- * them; a run laying the nest hides it (`fence-nest.ts`).
- */
-function socketsElsewhere(place: FencePlace): readonly string[] {
-	return place.served ? [NAME_LOOKUPS] : [NAME_LOOKUPS, GCLOUD_DOOR];
-}
 
 /**
  * What must never be reachable inside, as paths from the runtime folder
@@ -366,6 +352,8 @@ export interface FencePlace extends Worktrees {
 	readonly runtimeDir: string | undefined;
 	/** Drawn for a language server: of `LET_THROUGH`, only Nix's door. */
 	readonly served?: boolean;
+	/** The doors the machine lays, each at its name (`fence-doors.ts`). */
+	readonly doors?: readonly MachineDoor[];
 	/** Where quests' scratch folders live, and this session's quest's own. */
 	readonly scratch?: OwnFolders;
 	/**
@@ -373,6 +361,12 @@ export interface FencePlace extends Worktrees {
 	 * kept as the scratch folders are.
 	 */
 	readonly share?: OwnFolders;
+	/**
+	 * Where quests' temporary folders lie apart from their scratches, on
+	 * a machine where they do, and this session's quest's own, kept as
+	 * the scratch folders are; its `TMPDIR` link leads there.
+	 */
+	readonly temp?: OwnFolders;
 	/**
 	 * A copy of the system's SSH settings with the files they include
 	 * written in, bound over them (`fence-ssh.ts`): ssh refuses an
@@ -616,8 +610,8 @@ export function fenceArgs(place: FencePlace, disk: Disk = DISK): string[] {
 	if (place.runtimeDir) {
 		args.push("--perms", "0700", "--tmpfs", place.runtimeDir);
 		// Straight after the emptying, so every door laid below goes over
-		// a grant that would reach it.
-		args.push(...granted);
+		// a grant that would reach it, and over a machine's door.
+		args.push(...granted, ...doorArgs(place, disk));
 		// Read-only, which a connect doesn't need written: bound writable,
 		// the proxy's folder could be emptied and a command listen in the
 		// proxy's place for every other session's signing (JMJ7J4).
@@ -626,7 +620,7 @@ export function fenceArgs(place: FencePlace, disk: Disk = DISK): string[] {
 			if (exists(path)) args.push("--ro-bind", path, path);
 		}
 		args.push(...questLockArgs(place.runtimeDir, disk));
-		args.push(...questTempArgs(place.runtimeDir, place.scratch));
+		args.push(...questTempArgs(place.runtimeDir, place.scratch, place.temp));
 		args.push(...githubDoorArgs(place.githubDoor));
 		// Read-only: written from outside, unfenced, so nothing inside may
 		// put a link in its place for that write to follow.
@@ -655,6 +649,7 @@ export function fenceArgs(place: FencePlace, disk: Disk = DISK): string[] {
 		...sshArgs(place.home, disk, place.gcloudSsh),
 		...ownArgs(place.scratch, disk),
 		...ownArgs(place.share, disk),
+		...ownArgs(place.temp, disk),
 		// After the quests' folders, whose own is bound writable whole, so a
 		// clone in it keeps its git folder as any other repository does.
 		...gitArgs(place, disk),
@@ -692,9 +687,12 @@ export function fenceArgs(place: FencePlace, disk: Disk = DISK): string[] {
 		...named,
 		...configKept.filter((kept) => !within(kept, homeLed)),
 	]);
+	// The home's mounts again by each other name the mount table gives
+	// it, after all of them, so the whole disk's bind opens none by it.
+	const held = heldByEachName(pinned, place.home, disk);
 	// Last, so a folder the fence makes there for a mount of its own is
 	// made first; what is mounted inside stays as it was laid.
-	return [...pinned, ...loginRemountArgs(logins, pinned)];
+	return [...held, ...loginRemountArgs(logins, held)];
 }
 
 /**
@@ -997,12 +995,6 @@ function laidPlaces(args: readonly string[], disk: Disk): Laid[] {
 	});
 }
 
-/** `path` as spelt and, where the disk resolves it otherwise, as resolved. */
-function spellings(path: string, disk: Disk): string[] {
-	const real = disk.real?.(path);
-	return real === undefined || real === path ? [path] : [path, real];
-}
-
 /**
  * Whether a link at a hidden path may lead the fence to empty `target`:
  * only where the rest of the fence, `laid`, mounts nothing on it or in
@@ -1204,7 +1196,7 @@ export function guardsGitFolder(
  * The bare repositories the fence keeps as a repository home's: those
  * below the working folder (`keptUnder`), and every one the machine's
  * grants name wherever it lies, since a lane working in its own tree
- * sits beside `world.git`, not above it, and a hook it planted there
+ * sits beside that repository, not above it, and a hook it planted there
  * would run at every other lane's next commit. Not those a repository
  * home or another quest's folder already keeps, so `gitArgs` and
  * `fenceRefusesWrite` judge the same ones.
@@ -1230,15 +1222,16 @@ function keptBeneath(place: FencePlace, disk: Disk): string[] {
 					homeGits.includes(git) ||
 					homes.some((top) => git.startsWith(`${top}/`)) ||
 					inOthersFolder(place.scratch, git) ||
-					inOthersFolder(place.share, git)
+					inOthersFolder(place.share, git) ||
+					inOthersFolder(place.temp, git)
 				),
 		);
 }
 
 /**
  * What makes git run code (`GIT_CODE`) in each clone a program keeps
- * in the home folder's state or data (`homeClones`), which the fence
- * keeps read-only: a unit of the person's runs git there later, outside
+ * in the home folder's state or data, or by name (`homeClones`), which
+ * the fence keeps read-only: a unit of the person's runs git there later, outside
  * every fence. Not one in the session's own quest folders, left as
  * writable as they are.
  */
@@ -1261,7 +1254,7 @@ function homeCloneCode(place: FencePlace, disk: Disk): string[] {
  * one of `GIT_CODE`, so a write elsewhere walks nothing.
  */
 function inHomeCloneCode(path: string, place: FencePlace, disk: Disk): boolean {
-	const under = CLONE_HOMES.some((top) =>
+	const under = CLONE_PLACES.some((top) =>
 		path.startsWith(`${join(place.home, top)}/`),
 	);
 	const names: readonly string[] = GIT_CODE;
@@ -1316,9 +1309,9 @@ function inHomeGitCode(path: string, place: FencePlace, disk: Disk): boolean {
  * tree's `.git` file; so is each other worktree it holds.
  *
  * A bare repository a level or two below the working folder is kept as
- * a repository home's is, wherever it lies: a World node starts its lanes
- * in `/world`, beside `world.git` (ISXEG8's
- * R-strict-cwd-above-world-git), and a fence that writes everything
+ * a repository home's is, wherever it lies: a cloud machine starts its
+ * lanes in its root, beside its bare repository (ISXEG8's rule on a
+ * strict folder above a bare one), and a fence that writes everything
  * would otherwise let a command write that repository's settings and
  * hooks, which git runs at the next commit outside the fence. A working
  * clone there, and a bare repository in the session's own quest
@@ -1382,8 +1375,8 @@ function gitArgs(place: FencePlace, disk: Disk): string[] {
 
 /**
  * What the machine grants a command write to inside `git`, a repository
- * the fence keeps, but for what runs code (`GIT_CODE`): a World node
- * grants its lanes `world.git`'s `worktrees`, which they cut trees in,
+ * the fence keeps, but for what runs code (`GIT_CODE`): a cloud machine
+ * grants its lanes its bare repository's `worktrees`, to cut trees in,
  * and keeping the repository must not take back what the machine gave.
  * A language server runs no one's ask, so takes none. On a room, whose
  * lanes share one `worktrees`, none of it is granted whole: each git
@@ -1602,7 +1595,7 @@ export function nixDoor(
 /**
  * Whether an absolute path lies where the fence keeps pi's own file
  * tools from writing: a read-only path, the runtime folder, another
- * quest's scratch or shared folder, `src` and `world` but the session's own tree
+ * quest's scratch, shared or temporary folder, `src` and `world` but the session's own tree
  * there (its `.git` file aside), the work broker's trees and records
  * but the trees the session may write (their `.git` files aside), a
  * browsed entry of the home folder but the one the session works in, or
@@ -1620,7 +1613,12 @@ export function fenceRefusesWrite(
 	place: FencePlace,
 	disk: Disk = DISK,
 ): boolean {
-	const path = pastQuestTempLink(named, place.runtimeDir, place.scratch);
+	const path = pastQuestTempLink(
+		named,
+		place.runtimeDir,
+		place.scratch,
+		place.temp,
+	);
 	const kept = [
 		...readOnlyPaths(place.home),
 		...(place.runtimeDir ? [place.runtimeDir] : []),
@@ -1647,7 +1645,7 @@ export function fenceRefusesWrite(
 		return true;
 	}
 	if (inBuildersFolder(path)) return true;
-	for (const folders of [place.scratch, place.share]) {
+	for (const folders of [place.scratch, place.share, place.temp]) {
 		if (folders && inside(folders.root)) {
 			return !(folders.own && inside(folders.own));
 		}

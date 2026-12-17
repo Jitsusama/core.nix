@@ -19,11 +19,16 @@ import {
 	laid,
 	lineNeedsWorkflow,
 	QUEST,
+	refHere,
 	SESSION,
 	SESSIONS,
 	session,
 	WORDS,
 } from "./wired.ts";
+
+const { firingsFolder, keepHeld } = await import(
+	"../../../lib/internal/firings/kept.ts"
+);
 
 const { lineNeedIn, lineNeedText, lineSha } = await import(
 	"../../../lib/mesh/line-need.ts"
@@ -137,6 +142,38 @@ describe("a line typed to a session on the workflow", () => {
 
 		expect(put).toHaveLength(1);
 		expect(counted).toHaveLength(2);
+	});
+
+	it("is named in the count and in its log by its sum under the machine's key, never its plain sum", async () => {
+		answers["deep-1"] = BEYOND;
+		const { pi, counted, reads, ends } = session();
+
+		await reads(WORDS);
+		await ends();
+
+		const ref = await refHere(WORDS);
+		expect(counted.map((row) => row.ref)).toEqual([ref, ref]);
+		expect(pi.recorded.entries).toMatchObject([{ data: { ref } }]);
+		const said = JSON.stringify([counted, pi.recorded.entries]);
+		expect(said).not.toContain(lineSha(WORDS));
+	});
+
+	it("goes nowhere where the machine's count holds a need another session sent for the same words", async () => {
+		answers["deep-1"] = BEYOND;
+		await keepHeld(firingsFolder(), {
+			at: new Date().toISOString(),
+			mechanism: "line-need",
+			fired: 1,
+			session: "019b2f1e-0000-7000-8000-00000000000b",
+			ref: await refHere(WORDS),
+		});
+		const { put, counted, reads, ends } = session();
+
+		await reads(WORDS);
+		await ends();
+
+		expect(put).toEqual([]);
+		expect(counted.map((row) => row.mechanism)).toEqual(["line-judge"]);
 	});
 
 	it("is read by the session without waiting on its road", async () => {
@@ -276,6 +313,70 @@ describe("a quest's record of the lines that are its own", () => {
 			},
 		]);
 		expect(asked, "a carried line judged again").toEqual([]);
+	});
+
+	/** The need as the mesh keeps it, sent by `from`. */
+	const need = (from = "0SPR3Y") => ({
+		v: 1,
+		id: "1797492734081-0SPR3Y-1-77aa01bc",
+		at: "2026-12-16T04:00:02.000Z",
+		from,
+		to: ["@K3STRL"],
+		intent: "finding" as const,
+		text: frame(),
+		pid: 1,
+		bears: "typed-line" as const,
+	});
+
+	// On 17 December a rig's taker was handed two needs at rest: pi put
+	// each in its log and told no extension, and its hypha kept neither.
+	it("holds a carried line the mesh hands its session at rest, which pi tells no extension of", async () => {
+		const { hands, starts } = session();
+		await starts();
+
+		hands([need()]);
+
+		expect(held()).toMatchObject([
+			{
+				words: WORDS,
+				sentBy: "0SPR3Y",
+				came: { need: "77aa01bc" },
+				typedTo: { session: "session-b", address: "T3RN01" },
+			},
+		]);
+		expect(asked, "a carried line judged again").toEqual([]);
+	});
+
+	it("holds one the mesh handed before pi said the session had started, once it has", async () => {
+		const { hands, starts } = session();
+
+		hands([need()]);
+		const before = held().length;
+		await starts();
+
+		expect(before, "lines held before the session's start").toBe(0);
+		expect(held()).toMatchObject([{ words: WORDS, sentBy: "0SPR3Y" }]);
+	});
+
+	it("holds it once where pi tells of its message as well, as it does of one a run reads", async () => {
+		const { hands, reads, starts, ends } = session();
+		await starts();
+
+		hands([need()]);
+		await reads(carried(), "custom", { messages: [need()] });
+		await ends();
+
+		expect(held()).toHaveLength(1);
+	});
+
+	it("holds nothing of what the mesh hands that carries no line", async () => {
+		const { hands, starts, ends } = session();
+		await starts();
+
+		hands([{ ...need(), text: "the tide table is posted" }]);
+		await ends();
+
+		expect(held()).toEqual([]);
 	});
 
 	it("holds a line said into the void, as typed to no session", async () => {

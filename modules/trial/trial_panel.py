@@ -2,10 +2,13 @@
 
 Three rules are kept in the counting, not left to whoever reads the tables. A reading of a
 piece by a reader of that piece's own maker is never counted, and a pair is decided only by
-readers whose maker wrote neither side, unless the trial argued otherwise. A reader who meets
-the pieces in an order and its mirror decides a pair only where both orders agree: a verdict
-that flips with the order is a tie. And the item is what a result rests on: an interval draws
-whole items again, and a pair says how many items each side won beside how many readings.
+readers whose maker wrote neither side, unless the trial argued otherwise. Where a panel
+names the readers whose marks are tabled, every arm is marked by those alone, so one arm's
+mean isn't another set of readers' strictness; its pairs are still every reader's. A reader
+who meets the pieces in an order and its mirror decides a pair only where both orders agree:
+a verdict that flips with the order is a tie. And the item is what a result rests on: an
+interval draws whole items again, and a pair says how many items each side won beside how
+many readings.
 """
 
 from __future__ import annotations
@@ -70,6 +73,15 @@ class Cell:
         """Say whether a reading counts for these arms: its reader's maker wrote none of them."""
         return self.trial.judges(self.measure, reading.maker, reading.item, *arms)
 
+    def marks(self, reading: Reading, arm: str) -> bool:
+        """Say whether a reading's marks of an arm's piece are tabled.
+
+        Its reader may judge the piece and, where the panel names whose marks are tabled,
+        is one of them.
+        """
+        named = self.measure.marks_by
+        return self.judges(reading, arm) and (not named or reading.reader in named)
+
     def items_read(self) -> set[str]:
         """Give the items the cell holds a reading of, which may be fewer than it declares."""
         return {reading.item for reading in self.readings}
@@ -129,7 +141,7 @@ def marks_rows(cell: Cell) -> list[dict[str, object]]:
         counted = [
             reading
             for reading in cell.readings
-            if arm in reading.marks and cell.judges(reading, arm)
+            if arm in reading.marks and cell.marks(reading, arm)
         ]
         got = [reading.marks[arm] for reading in counted]
         by_item: dict[str, list[float]] = {}
@@ -142,12 +154,12 @@ def marks_rows(cell: Cell) -> list[dict[str, object]]:
             values = [value for one in got if (value := records.number_in(one, name)) is not None]
             row[name] = statistics.mean(values) if values else None
         row["overall_interval"] = mean_interval(by_item, cell.trial.seed)
-        row["lost_the_thread"] = _of(sum(1 for one in got if one.get("lost_at")), len(got))
-        row["unexplained"] = (
-            statistics.mean(len(records.list_in(one, "unexplained")) for one in got)
-            if got
-            else None
-        )
+        # A reading that was never asked for them says nothing of them, which isn't none.
+        asked = [one for one in got if "lost_at" in one]
+        lost = sum(1 for one in asked if one["lost_at"])
+        row["lost_the_thread"] = _of(lost, len(asked)) if asked else None
+        listed = [len(records.list_in(one, "unexplained")) for one in got if "unexplained" in one]
+        row["unexplained"] = statistics.mean(listed) if listed else None
         rereads = [value for one in got if (value := records.number_in(one, "reread")) is not None]
         row["reread"] = statistics.mean(rereads) if rereads else None
         for name in cell.measure.checks:
@@ -192,8 +204,9 @@ def sign_test(won: int, lost: int) -> float | None:
 
 
 def _words(cell: Cell, item: str, arm: str, repeat: int) -> int:
-    """Count a piece's words, none where it isn't made."""
-    return len((makes.piece_text(cell.trial, item, arm, repeat) or "").split())
+    """Count the words of what the panel read of a piece, none where it isn't made."""
+    read = makes.read_text(cell.trial, cell.measure, makes.Of(item, arm, repeat))
+    return len((read or "").split())
 
 
 def _longer_won(cell: Cell, pair: tuple[str, str], said: dict[tuple[str, int, str], float]) -> str:

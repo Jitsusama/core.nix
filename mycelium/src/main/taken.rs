@@ -37,6 +37,13 @@ const CARRY: &str = "`mycelium carry QUEST --to MACHINE --itself --why WHY`";
 /// The one run a worker socket takes, written as [`SHARE`] is.
 const RUN: &str = "`mycelium run --need machine=MACHINE -- COMMAND`";
 
+/// The one send a worker socket takes, written as [`SHARE`] is.
+const SEND: &str = "`mycelium send --from NAME --text TEXT GROUPS`";
+
+/// The one ask of starts a worker socket takes, written as
+/// [`SHARE`] is.
+const STARTS: &str = "`mycelium starts ACT MACHINE`";
+
 /// What becomes of an act where the socket a process was told is a
 /// worker socket.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,6 +58,9 @@ pub(super) enum Taken {
     /// Of the holds: asked of the worker socket by the arms `run`
     /// reads a tree by, or refused there in words of its own.
     Held,
+    /// A line said as the session of the hold the process runs in,
+    /// asked of the worker socket where a read is.
+    Sent,
     /// Taken in one shape alone, the call this names whole, in its
     /// backticks.
     Only(&'static str),
@@ -72,13 +82,14 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Machines { .. }
         | Action::Machine { name: Some(_) }
         | Action::Stood { .. }
-        | Action::Stands { .. }
+        | Action::Stands(_)
         | Action::Health { .. }
         | Action::Hyphae(_)
         | Action::Entries { .. }
         | Action::Messages { .. }
         | Action::Unanswered(_)
         | Action::Vita(_)
+        | Action::TakenUp(_)
         | Action::Forage(_) => Taken::Read,
         Action::Receptors(ReceptorsAsked { act }) => match act {
             // The list of them is read as the cells are.
@@ -91,6 +102,7 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Regrow(_)
         | Action::Cells(_)
         | Action::Networks(_)
+        | Action::Ran(_)
         | Action::Act(_) => Taken::Begun,
         Action::Share(sharing) => match sharing.to {
             None => Taken::Begun,
@@ -104,6 +116,15 @@ pub(super) fn of(action: &Action) -> Taken {
             Some(_) => Taken::Begun,
             None => Taken::Only(RUN),
         },
+        // A machine's starts by name are asked of the machine that
+        // made this one, which its node does through its link. This
+        // machine's own, naming none, are its node's account's.
+        Action::Starts { machine, .. } => match machine {
+            Some(_) => Taken::Begun,
+            None => Taken::Only(STARTS),
+        },
+        Action::Send(sending) if sending.is_a_sessions_own() => Taken::Sent,
+        Action::Send(_) => Taken::Only(SEND),
         Action::Held => Taken::Held,
         Action::Holds(holds) => of_holds(holds),
         Action::Attach(asked) => of_attach(asked),
@@ -137,10 +158,8 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Stops { .. }
         | Action::Take { .. }
         | Action::Follow { .. }
-        | Action::Starts { .. }
         | Action::Rooms { .. }
         | Action::Made(_)
-        | Action::Send(_)
         | Action::Flows(_)
         | Action::Start(_)
         | Action::Fork(_)
@@ -157,6 +176,7 @@ pub(super) fn of(action: &Action) -> Taken {
         // going on where nothing answers. The rest ask no node's
         // socket.
         Action::Holder { .. }
+        | Action::RunHolder(_)
         | Action::Again { .. }
         | Action::Node(_)
         | Action::Ssh { .. }
@@ -225,19 +245,25 @@ fn of_attach(asked: &Attaching) -> Taken {
 /// was told, where it asks one: a read of the realm or of what cells
 /// sense, a machine's cells or the networks drawn of them, a sprout
 /// below its own hold, a run on a machine beside its own, a session's
-/// carry of itself, or its share of a quest to no machine by name.
+/// carry of itself, its share of a quest to no machine by name, or a
+/// line said as its hold's session.
 pub(super) fn asks_worker(action: &Action) -> bool {
     match of(action) {
-        Taken::Read | Taken::Begun => true,
+        Taken::Read | Taken::Begun | Taken::Sent => true,
         Taken::Held | Taken::Only(_) | Taken::Nodes | Taken::Said | Taken::Apart => false,
     }
 }
 
 /// Whether `action` is one asked of a worker socket where the process
 /// is held in the realm it asks of, and of a node's own socket where
-/// it isn't.
+/// it isn't: a read, or a line said as its hold's session.
 pub(super) fn read_where_held(action: &Action) -> bool {
-    of(action) == Taken::Read
+    match of(action) {
+        Taken::Read | Taken::Sent => true,
+        Taken::Begun | Taken::Held | Taken::Only(_) | Taken::Nodes | Taken::Said | Taken::Apart => {
+            false
+        }
+    }
 }
 
 /// Why `action` is refused where no socket stands at its realm's
@@ -316,7 +342,7 @@ fn words(taken: Taken, word: &str, machine: &str, worker: &Path) -> Option<Strin
              no such ask. No call of a session's on {machine} reads them; they are read on \
              the person's own machine."
         )),
-        Taken::Read | Taken::Begun | Taken::Held | Taken::Apart => None,
+        Taken::Read | Taken::Begun | Taken::Held | Taken::Sent | Taken::Apart => None,
     }
 }
 

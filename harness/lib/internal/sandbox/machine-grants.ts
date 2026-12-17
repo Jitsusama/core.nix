@@ -2,8 +2,8 @@
  * What a machine's owner adds to the strict profile, for a machine whose
  * work lives outside the folder a session starts in.
  *
- * A World cloud node keeps its World git folder and trees on a disk of
- * their own, and its Delta token, package token and signing key in
+ * A cloud machine keeps its bare repository and trees on a disk of
+ * their own, and its change host's token, package token and signing key in
  * memory, all outside the working folder, so a strict command reaches
  * none of them and no lane can fetch, build, sign or push. Only the
  * machine knows those paths, so the machine says them, in a file only
@@ -222,8 +222,8 @@ export function rootSeenAsIn(
 	return Number.isInteger(overflow) ? overflow : DEFAULT_OVERFLOW;
 }
 
-/** The disk as it is. */
-const DISK: GrantDisk = {
+/** The disk as it is, which the fence's doors are read from too. */
+export const GRANT_DISK: GrantDisk = {
 	lstat(path) {
 		try {
 			const found = lstatSync(path);
@@ -249,7 +249,7 @@ const DISK: GrantDisk = {
 		}
 	},
 	say: sayingOnce((text) => process.stderr.write(text)),
-	rootSeenAs: () => rootSeenAsIn((path) => DISK.read(path)),
+	rootSeenAs: () => rootSeenAsIn((path) => GRANT_DISK.read(path)),
 	searchable(folder) {
 		try {
 			accessSync(folder, constants.X_OK);
@@ -316,7 +316,7 @@ export function grantPlace(
 export function machineGrants(
 	place: GrantPlace,
 	path: string | Unnamed = grantsFile(),
-	disk: GrantDisk = DISK,
+	disk: GrantDisk = GRANT_DISK,
 ): MachineGrants {
 	if (typeof path !== "string") {
 		disk.say(
@@ -324,7 +324,6 @@ export function machineGrants(
 		);
 		return NAMED_AND_NOT_TAKEN;
 	}
-	const file = disk.lstat(path);
 	const named = path !== MACHINE_GRANTS;
 	const refused = (why: string): MachineGrants => {
 		disk.say(
@@ -332,15 +331,8 @@ export function machineGrants(
 		);
 		return named ? NAMED_AND_NOT_TAKEN : NO_GRANTS;
 	};
-	const folder = disk.lstat(dirname(path));
-	if (file === undefined) {
-		// A folder this account can't search hides the file either way.
-		const hidden = folder?.kind === "folder" && !disk.searchable(dirname(path));
-		if (hidden) {
-			return refused(
-				"its folder can't be searched, so whether it grants anything can't be told",
-			);
-		}
+	const taken = rootOnlyJson(path, disk);
+	if (taken === undefined) {
 		// A machine with no grants file is most machines, and says nothing;
 		// a file a launcher named is one its session was meant to have.
 		return named
@@ -349,19 +341,8 @@ export function machineGrants(
 				)
 			: NO_GRANTS;
 	}
-	const root = disk.rootSeenAs();
-	const unsafe =
-		unsafeBecause(file, "file", root) ?? unsafeBecause(folder, "folder", root);
-	if (unsafe) return refused(unsafe);
-	const text = disk.read(path);
-	if (text === undefined) return refused("it can't be read");
-	let given: unknown;
-	try {
-		given = JSON.parse(text);
-	} catch {
-		// Said below: a grant that isn't JSON grants nothing.
-		return refused("it isn't JSON");
-	}
+	if ("refused" in taken) return refused(taken.refused);
+	const { given } = taken;
 	if (typeof given !== "object" || given === null || Array.isArray(given)) {
 		return refused('it isn\'t {"read": [...], "write": [...]}');
 	}
@@ -401,6 +382,42 @@ export function machineGrants(
 		...(nest ? { nest } : {}),
 		...(network ? {} : { network: false as const }),
 	};
+}
+
+/**
+ * What the file at `path` says, as JSON, where nothing but root could
+ * have put it there: its value, why it can't be taken, or none where it
+ * isn't there. The one check of who wrote it, which the grants and the
+ * fence's doors (`../fence/fence-machine-doors.ts`) both stand on.
+ */
+export function rootOnlyJson(
+	path: string,
+	disk: GrantDisk = GRANT_DISK,
+): { readonly given: unknown } | { readonly refused: string } | undefined {
+	const file = disk.lstat(path);
+	const folder = disk.lstat(dirname(path));
+	if (file === undefined) {
+		// A folder this account can't search hides the file either way.
+		const hidden = folder?.kind === "folder" && !disk.searchable(dirname(path));
+		return hidden
+			? {
+					refused:
+						"its folder can't be searched, so whether it grants anything can't be told",
+				}
+			: undefined;
+	}
+	const root = disk.rootSeenAs();
+	const unsafe =
+		unsafeBecause(file, "file", root) ?? unsafeBecause(folder, "folder", root);
+	if (unsafe) return { refused: unsafe };
+	const text = disk.read(path);
+	if (text === undefined) return { refused: "it can't be read" };
+	try {
+		return { given: JSON.parse(text) };
+	} catch {
+		// A file that isn't JSON says nothing, and its reader says so.
+		return { refused: "it isn't JSON" };
+	}
 }
 
 /** The keys a grant may have. */

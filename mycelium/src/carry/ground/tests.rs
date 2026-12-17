@@ -53,39 +53,55 @@ fn a_session_claiming_a_looser_fence_than_its_process_shows_is_refused() {
     );
 }
 
+// Each system's strict fence reads and writes its own way, a Mac's
+// more of the home folder than Linux's, and a node's own carry of a
+// strict session was refused between the two for it.
 #[test]
-fn a_strict_session_is_carried_by_a_node_only_within_its_system() {
+fn a_strict_session_is_carried_by_a_node_between_systems_that_each_say_theirs() {
+    let strict = Some(Kind::Strict);
+    let (linux, mac) = (Some("linux"), Some(MAC));
+    assert_eq!(
+        alike(strict, ("skiff", linux), ("tern", mac)),
+        None,
+        "wanted a strict session carried from Linux to a Mac that says its system"
+    );
+    assert_eq!(
+        alike(strict, ("tern", mac), ("skiff", linux)),
+        None,
+        "wanted a strict session carried from a Mac to Linux that says its system"
+    );
+}
+
+// A node that can't say its system is a node from before this, and
+// what can't be told can't be judged.
+#[test]
+fn a_strict_session_is_carried_by_no_node_where_a_system_cant_be_told() {
     let strict = Some(Kind::Strict);
     let linux = Some("linux");
     assert_eq!(alike(strict, ("skiff", linux), ("osprey", linux)), None);
     assert_eq!(
-        alike(strict, ("skiff", linux), ("tern", Some(MAC))).as_deref(),
-        Some(
-            "tern runs macos, whose strict fence reads and writes other than linux's, so \
-                 only the person carries a strict session there"
-        )
-    );
-    assert_eq!(
         alike(strict, ("skiff", linux), ("tern", None)).as_deref(),
         Some("tern doesn't say its system, so only the person carries a strict session there"),
-        "a node too old to say is taken as another system"
+        "a node too old to say its system can't be judged"
     );
-    for theirs in [None, linux] {
+    for theirs in [None, linux, Some(MAC)] {
         assert_eq!(
             alike(strict, ("skiff", None), ("tern", theirs)).as_deref(),
             Some(
                 "skiff can't say its own system, so only the person carries a strict \
                      session from it"
             ),
-            "where this machine can't say, none is its own, whatever tern says"
+            "where this machine can't say, none is judged, whatever tern says"
         );
     }
     for kind in [None, Some(Kind::None), Some(Kind::Fence)] {
-        assert_eq!(
-            alike(kind, ("skiff", linux), ("tern", Some(MAC))),
-            None,
-            "only a strict session is held to its system, so {kind:?} isn't"
-        );
+        for theirs in [None, Some(MAC)] {
+            assert_eq!(
+                alike(kind, ("skiff", linux), ("tern", theirs)),
+                None,
+                "only a strict session is held to what is told, so {kind:?} isn't"
+            );
+        }
     }
 }
 
@@ -112,10 +128,7 @@ fn doors(builders: &[&str], forges: &[&str], secrets: &[&str]) -> Doors {
         builders: names(builders),
         forges: names(forges),
         secrets: names(secrets),
-        runs: Vec::new(),
-        runs_beside: None,
-        accepts: BTreeMap::new(),
-        holds_no_agent: false,
+        ..Doors::default()
     }
 }
 

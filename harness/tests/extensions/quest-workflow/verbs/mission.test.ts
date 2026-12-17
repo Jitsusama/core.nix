@@ -644,16 +644,15 @@ describe("the stretch of quiet a mission states", () => {
 });
 
 describe("a mission that can't be said whole", () => {
+	const BOTH = "states no mission yet, so give both";
+
 	it.each([
+		["a purpose with no end where none stands", { note: PURPOSE }, BOTH],
+		["an end with no purpose where none stands", { until: UNTIL }, BOTH],
 		[
-			"a purpose with no end where none stands",
-			{ note: PURPOSE },
-			"states no mission yet, so give both",
-		],
-		[
-			"an end with no purpose where none stands",
-			{ until: UNTIL },
-			"states no mission yet, so give both",
+			"an end given as the word a change is let on, where none stands",
+			{ note: PURPOSE, reason: UNTIL },
+			" states no mission yet: give `note` what its cell is for, and beside it `until` what ends it or `role` keeper, owner or lead. `reason` is left out, since it is never what ends one.",
 		],
 		[
 			"an end both said and standing",
@@ -668,7 +667,7 @@ describe("a mission that can't be said whole", () => {
 		[
 			"a purpose past the bound",
 			{ note: "x".repeat(241), until: UNTIL },
-			"The purpose can't be kept: it is 241 bytes on one line, and the most a node reads is 240; say it in one shorter sentence.",
+			"The purpose can't be kept: it is 241 bytes on one line, and the most a node reads is 240; say it in one shorter sentence, and give what ends it apart in `until`.",
 		],
 		[
 			"an end past the bound",
@@ -678,12 +677,12 @@ describe("a mission that can't be said whole", () => {
 		[
 			"a purpose left blank beside an end",
 			{ note: " \n ", until: UNTIL },
-			"states no mission yet, so give both",
+			BOTH,
 		],
 		[
 			"a purpose of nothing a line keeps",
 			{ note: "\u0007\u0001", until: UNTIL },
-			"The purpose can't be kept: it says nothing; say it in one sentence.",
+			"The purpose can't be kept: it says nothing; say it in one sentence, and give what ends it apart in `until`.",
 		],
 	])(
 		"is refused with why, and nothing is written: %s",

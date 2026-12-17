@@ -194,8 +194,8 @@ fn started(folder: &Path, socket: &Path) -> (Child, u16) {
         "documents": documents,
         "mounts": {"kit": kit},
         "feeds": {
-            "agents": {"socket": folder.join(acts::AGENTS), "kinds": {}},
-            "node": {"socket": socket, "kinds": {"session": {"fields": ["title"], "latest": 20}}},
+            "agents": {"socket": folder.join(acts::AGENTS), "kinds": {"session": {"fields": ["title"]}}},
+            "node": {"socket": socket, "kinds": {"session": {"fields": ["title"], "limit": 20}}},
             "prompt": {"socket": socket, "kinds": {"session": {}}, "silent": LATER},
             "away": {"socket": nobody, "kinds": machine},
             "held": {"socket": nobody, "kinds": machine, "silent": SOON},
@@ -586,9 +586,9 @@ fn pages_share_one_watch_and_each_hears_every_change_trimmed() {
         "the daemon is asked only what's shown"
     );
     assert_eq!(
-        watch["latest"],
+        watch["limit"],
         json!(20),
-        "the daemon is asked for only as many of the latest as the feed names"
+        "the daemon is asked for only as many records as the feed names"
     );
 }
 

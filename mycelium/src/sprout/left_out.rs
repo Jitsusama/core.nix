@@ -8,6 +8,20 @@ use crate::flow::Code;
 use crate::lines::RefusalLine;
 use crate::wire::{Reply, Response, Started};
 
+/// The most letters a refusal that ends on the way to begin its work
+/// where it was asked runs to ([`LeftOut::begun_where_named`]).
+const MOST_TOLD: usize = 240;
+
+/// The way a sprout nobody named a machine for, asked of the cloud by
+/// `machine` and begun nowhere, is begun there all the same, as it
+/// ends that sprout's refusal.
+fn way_named(machine: &str) -> String {
+    format!(
+        ". No machine was named for this work, which {machine}, one of the person's own \
+         machines, asks of the cloud alone: name that machine to begin it there."
+    )
+}
+
 /// What a sprout's seed leaves out, kept to be said once its start has
 /// answered, since only then is the session it is about known.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,9 +31,46 @@ pub struct LeftOut {
     /// Each thing left out, with why, and after them what else its
     /// judging keeps to be said then ([`Self::judged_unruled`]).
     pub(super) reasons: Vec<String>,
+    /// The machine that asked it of the cloud, where one did
+    /// ([`Self::asked_of_the_cloud`]).
+    pub(super) asked_by: Option<String>,
 }
 
 impl LeftOut {
+    /// `why` a sprout nobody named a machine for went unbegun, asked
+    /// on `machine`, one of the person's own outside the cloud, as
+    /// its asker is told it: with the way to begin it there after
+    /// ([`way_named`]), since such work is asked of the cloud alone
+    /// and a refusal that says why no cloud machine took it speaks
+    /// of what its asker never asked for. Whole, it runs to no more
+    /// than [`MOST_TOLD`] letters: the refusal's own words give way
+    /// where it would, cut at the last clause of theirs that fits,
+    /// and the way is never cut.
+    #[must_use]
+    pub fn begun_where_named(why: &str, machine: &str) -> String {
+        let way = way_named(machine);
+        let own = why.trim_end_matches('.');
+        let spare = MOST_TOLD.saturating_sub(way.chars().count());
+        let fits = match own.char_indices().nth(spare) {
+            Some((past, _)) => {
+                let fits = &own[..past];
+                fits.rfind([';', ',', ':'])
+                    .map_or(fits, |clause| &fits[..clause])
+            }
+            None => own,
+        };
+        format!("{fits}{way}")
+    }
+
+    /// Whether `why` ends on the way a sprout `machine` asked of the
+    /// cloud is begun there all the same
+    /// ([`Self::begun_where_named`]): nothing but being asked of the
+    /// cloud left such a sprout unbegun.
+    #[must_use]
+    pub fn ends_on_the_way(why: &str, machine: &str) -> bool {
+        why.ends_with(&way_named(machine))
+    }
+
     /// Keeps to be said once its start has answered, by its id and
     /// where it is held as each reason is ([`Self::told`]), that it
     /// was judged while what `machine`, the node's own, declares
@@ -32,6 +83,31 @@ impl LeftOut {
             "what {machine} declares wasn't known as this was judged, the reading of its file \
              having given no answer, so no rule it declares moved this work"
         ));
+    }
+
+    /// Keeps that `machine`, one of its person's own outside the
+    /// cloud, asked it of the cloud, since nothing named a machine
+    /// for its work: said once its start has answered, as each
+    /// reason is ([`Self::told`]), and added as a way to the words
+    /// of a start that began nowhere, for its asker
+    /// ([`Self::unbegun`]) and for the log ([`Self::began`]).
+    pub fn asked_of_the_cloud(&mut self, machine: &str) {
+        self.reasons.push(format!(
+            "nothing named a machine for this work, so {machine}, one of the person's own \
+             machines, asked it of the cloud"
+        ));
+        self.asked_by = Some(machine.to_owned());
+    }
+
+    /// `why` its start began nowhere, as its asker is told it: with
+    /// the way to begin it on the machine that asked it of the
+    /// cloud, where one did ([`Self::begun_where_named`]).
+    #[must_use]
+    pub fn unbegun(&self, why: String) -> String {
+        match &self.asked_by {
+            Some(machine) => Self::begun_where_named(&why, machine),
+            None => why,
+        }
     }
 
     /// What is said of it, given what its start answered: each reason
@@ -72,7 +148,9 @@ impl LeftOut {
     /// judged, before any start is asked, says none. A start whose answer
     /// was lost on its way back from another machine says it began
     /// nowhere, though it may have started there, since the node holds
-    /// no machine and no hold to say of it.
+    /// no machine and no hold to say of it. One the node asked of the
+    /// cloud ([`Self::asked_of_the_cloud`]) says the way to begin it
+    /// after its refusal's own words, which the log keeps whole.
     #[must_use]
     pub fn began(&self, reply: &Reply) -> String {
         match reply {
@@ -81,7 +159,15 @@ impl LeftOut {
                 "sprout {} began nowhere: its start answered with no session",
                 self.id
             ),
-            Err(why) => format!("sprout {} began nowhere: {why}", self.id),
+            Err(why) => match &self.asked_by {
+                Some(machine) => format!(
+                    "sprout {} began nowhere: {}{}",
+                    self.id,
+                    why.trim_end_matches('.'),
+                    way_named(machine)
+                ),
+                None => format!("sprout {} began nowhere: {why}", self.id),
+            },
         }
     }
 
@@ -265,13 +351,13 @@ impl RefusedAt {
 
     /// What a line says in place of a refusal that says back the
     /// quest a sprout named, which is no quest's id.
-    pub const NO_QUEST: &str = "the quest it names isn't a quest's id";
+    pub const NO_QUEST: &str = "the hypha it names isn't a hypha's id";
 
     /// What a line says in place of a refusal of the id a sprout
     /// named for its quest to be made under, which says that id back
     /// or says it beside a quest that stands.
     pub const NOT_MADE_AS: &str =
-        "the id it names for its quest to be made under isn't one it may name";
+        "the id it names for its hypha to be made under isn't one it may name";
 
     /// What a line says in place of a refusal by `code`: the code's
     /// own clause, since such a refusal says back the folder, the

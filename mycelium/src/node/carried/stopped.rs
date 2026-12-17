@@ -65,7 +65,7 @@ impl<S: Store> Shared<S> {
         let here = &self.machine;
         let why = if !named {
             format!(
-                "the line {here}'s node keeps of its carry names no quest or no session it can \
+                "the line {here}'s node keeps of its carry names no hypha or no session it can \
                  look for"
             )
         } else if carry.said("by") == ease::by(&self.machine) {
@@ -205,9 +205,8 @@ impl<S: Store> Shared<S> {
     }
 
     /// Tells whoever ordered the failed carry `one`, where that is a
-    /// cell other than the session carried, the cell its line names
-    /// as the session's starter ([`Self::tell_starter`]) and the cell
-    /// that orchestrates its quest ([`Self::tell_orchestrating`]), each
+    /// cell other than the session carried, and the cell its line
+    /// names as the session's starter ([`Self::tell_starter`]), each
     /// once, what the node would have told as the carry failed, behind
     /// `before`, the words of why it tells only now (that it was
     /// stopped before it did, or that the machine the carry went to
@@ -215,8 +214,8 @@ impl<S: Store> Shared<S> {
     /// it did `here` of it since
     /// ([`crate::carry::failed_here_said`]), or, where that is
     /// nothing, that the session may rest closed here. As when a
-    /// carry fails, the starter and the orchestrator hear nothing of a
-    /// session that runs here again. What it reads of the record it
+    /// carry fails, the starter hears nothing of a session that runs
+    /// here again. What it reads of the record it
     /// says escaped, since a line there is whatever was written to
     /// the file.
     pub(in crate::node) fn tell_stopped(
@@ -257,11 +256,7 @@ impl<S: Store> Shared<S> {
         if here.told(one.carry.said("address")) {
             return;
         }
-        let orchestrator = self.orchestrator_of(one.carry.said("quest"));
-        let known = orchestrator.as_ref().ok().and_then(Option::as_deref);
-        let heard: Vec<&str> = (known.into_iter())
-            .chain([by, one.carry.said("address")])
-            .collect();
+        let heard = [by, one.carry.said("address")];
         let starter = one.carry.said("starter");
         self.tell_starter(
             starter,
@@ -270,15 +265,5 @@ impl<S: Store> Shared<S> {
             Some(&failed),
             (before, &after),
         );
-        if matches!(orchestrator, Ok(None)) {
-            said!(
-                "no cell that orchestrates {quest} is told of its carry to {to} that failed \
-                 before this node was stopped: this node's record of orchestrations names none"
-            );
-            return;
-        }
-        let heard = [by, one.carry.said("address")];
-        let told = &heard[usize::from(!ordered)..];
-        self.tell_orchestrating(places, (Some(by), told), Some(&failed), (before, &after));
     }
 }

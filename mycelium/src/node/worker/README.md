@@ -6,6 +6,10 @@ session asks of its node or to what the node keeps of that session.
 the serving of one connection. A file's folder of the same name holds
 what that file keeps apart for its length, under a note of its own.
 
+Many entries because each ask of the socket has a file by the ask's
+name, so an ask is found by its name, and one that grows several
+files gets a folder, as `run`, `sprout` and `own` have.
+
 The socket and who speaks on it:
 
 - `socket.rs`: where the socket is bound, whose sessions it answers
@@ -17,7 +21,9 @@ The socket and who speaks on it:
 - `message.rs`: a session's message, written again by the node before
   it is kept, each field judged, and which refusal of one is a
   difference from a machine made for the person, which the socket
-  counts as it refuses.
+  counts as it refuses. A line a process in a hold says is kept by
+  it as the session present in that hold, judged as that session's
+  own message is.
 - `watch.rs`: the watch a session keeps of the messages within its
   reach.
 - `leases.rs`: the leases a session holds, written by the node as
@@ -51,7 +57,8 @@ What a session does with the hold it runs in:
   worker's session and one on a machine made for the person, in the
   file of the node's realm, which kind a machine named and refused
   is, and the ask a session's harness says a refusal of its own by,
-  each hold held to two of a kind a day.
+  each hold held to two of a kind a day; and what the node says, as
+  it answers the realm's machines, of the counts of those that left.
 - `unsaid.rs`, `unsaid/`: a seat whose program hung up and that
   nothing said again, judged not presenting inside a minute, said
   in its record and told once to its own web.
@@ -83,6 +90,8 @@ What a session asks the node to start or carry:
 - `lend.rs`: a builder borrowed of the machine that made it.
 - `share.rs`: a share of a quest made on a room.
 - `carry.rs`: a carry a room's seat asks of itself.
+- `starts_of.rs`: a machine's starts stopped, resumed or listed,
+  asked of the machine that made its own.
 
 Its tests:
 

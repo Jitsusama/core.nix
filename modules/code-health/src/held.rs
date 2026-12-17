@@ -182,6 +182,20 @@ mod tests {
             counted, taken,
             "the measures held reads as none when left out aren't those counted"
         );
+        // The merge net reads a count over its figure by its name here,
+        // and one of any other make as a check that failed another way:
+        // the make is `plain` and `NAMED` in
+        // `tools/merge-net/src/watch/over.rs`, and this moves with them.
+        let made = |letter: char| letter.is_ascii_lowercase() || letter.is_ascii_digit();
+        let plain = |name: &&str| name.chars().all(|letter| made(letter) || letter == '-');
+        assert!(
+            counted
+                .iter()
+                .all(|name| !name.is_empty() && name.len() <= 64 && plain(name)),
+            "a measure is named outside lower-case letters, digits and hyphens, or past 64 \
+             bytes, so the merge net would hold main for a count `ready` merged over: \
+             {counted:?}"
+        );
     }
 
     #[test]

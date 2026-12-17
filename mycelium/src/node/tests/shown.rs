@@ -33,6 +33,16 @@ pub(super) fn storeless(socket: PathBuf) -> PathBuf {
     socket
 }
 
+/// Where a machine keeps the quests it shares, under `places`.
+pub(in crate::node::tests) fn shares_in(places: &Path) -> Places {
+    Places {
+        quests: places.join("quests"),
+        scratch: places.join("scratch"),
+        home: places.join("home"),
+        state: places.join("state"),
+    }
+}
+
 /// `places`, each of [`QUESTS`] that has no README there laid one
 /// that names `realm`, so the sessions on them are shown to be
 /// that realm's work, as a carry asks of them; a README a case
@@ -78,7 +88,7 @@ pub(in crate::node::tests) fn work(mut given: Given, socket: &Path) -> Given {
 /// says which.
 fn not_carried(address: &str, way: &str) -> String {
     format!(
-        "skiff doesn't carry {address}: its node finds it on no quest its realm shares, so \
+        "skiff doesn't carry {address}: its node finds it on no hypha its realm shares, so \
          nothing shows its words may leave: {way}"
     )
 }
@@ -170,37 +180,29 @@ async fn a_node_eases_itself_of_no_session_not_shown_to_be_its_realms_work() {
     }
 }
 
-// An orchestrator's order is a carry the node keeps and tells, so it
+// A session's own asking is a carry the node keeps and tells, so it
 // passes the same judge: refused where the quest's README names
-// another realm and where the node keeps no store to show it by, and
-// made, and counted as one that may leave, where the README names
-// the node's realm.
+// another realm, and made, and counted as one that may leave, where
+// the README names the node's realm.
 #[tokio::test]
 async fn an_ordered_carry_takes_only_a_session_shown_to_be_its_realms_work() {
-    let rows = [
-        (Some(UNSHOWN[1].0), false, "not-shown"),
-        (None, true, "no-store"),
-        (None, false, "may-leave"),
-    ];
-    for (readme, keeps_no_store, answer) in rows {
+    let rows = [(Some(UNSHOWN[1].0), "not-shown"), (None, "may-leave")];
+    for (readme, answer) in rows {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let mut socket = dir.path().join("skiff").join("work.sock");
-        if keeps_no_store {
-            socket = storeless(socket);
-        }
+        let socket = dir.path().join("skiff").join("work.sock");
         if let Some(readme) = readme {
             harbours_readme(&socket, readme);
         }
         let (_stop, _node, _client) = orchestrated(&socket, &orchestrations(), &[]).await;
         steward_claims(&socket).await;
-        asks_below(&socket, P7001);
-        let order = json!({"act": ordered::ACT, "to": "tern", "why": "it needs the camera"});
+        asks_below(&socket, P7003);
+        let order = json!({"act": "self-carry", "to": "tern", "why": "it needs the camera"});
         let asked = ask(socket.clone(), Request::Steer(Tell::to("harbor", order))).await;
         let goes = answer == "may-leave";
         assert_eq!(
             asked.as_ref().err().cloned(),
             (!goes).then(|| stays("HARBOR")),
-            "ordered where its record says {answer}: {asked:?}"
+            "asked where its record says {answer}: {asked:?}"
         );
         assert_eq!(
             (

@@ -78,7 +78,9 @@ let
   # where a builder has a second core; each suite of that run is said as
   # it is asked, so a red there names the suite and how to ask it again.
   # The layout script's cases run once: it reads no repository, so where
-  # the crate lies in one changes nothing it does.
+  # the crate lies in one changes nothing it does. So do those of the
+  # script that holds a head's counts to its base, which lay the crate
+  # both ways themselves.
   # The rise cases, the cases of the lists and of the files no head
   # lengthens and the red-first check's run again under the one true
   # awk, a Mac's own, since the gate weighs a rise, the counts read each
@@ -107,7 +109,9 @@ let
         scripts/red-first-reads-rust.sh scripts/red-first-laid-cases.sh \
         scripts/writers-gate-stale-test.sh scripts/writers-gate-address.sh \
         scripts/writers-gate-format-test.sh scripts/rust-is-formatted.sh \
-        scripts/rust-is-formatted-test.sh scripts/writers-gate-watched.sh
+        scripts/rust-is-formatted-test.sh scripts/writers-gate-watched.sh \
+        scripts/head-keeps-counts.sh scripts/head-keeps-counts-test.sh \
+        scripts/writers-gate-stands-test.sh
       under() {
         echo "GATE_TEST_UNDER='held in/the crate' bash $*"
         GATE_TEST_UNDER='held in/the crate' bash "$@"
@@ -123,6 +127,7 @@ let
           under scripts/writers-gate-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-address-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-silent-test.sh scripts/writers-gate.sh &&
+          under scripts/writers-gate-stands-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-stale-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-pins-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-held-test.sh scripts/writers-gate.sh &&
@@ -139,11 +144,13 @@ let
       bash scripts/writers-gate-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-address-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-silent-test.sh scripts/writers-gate.sh
+      bash scripts/writers-gate-stands-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-stale-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-pins-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-held-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-format-test.sh scripts/writers-gate.sh
       bash scripts/rust-is-formatted-test.sh scripts/rust-is-formatted.sh
+      bash scripts/head-keeps-counts-test.sh scripts/head-keeps-counts.sh nix/counts.sh
       mkdir "$TMPDIR/bwk"
       ln -s ${pkgs.nawk}/bin/nawk "$TMPDIR/bwk/awk"
       [[ $(PATH="$TMPDIR/bwk:$PATH" awk --version) == "awk version "* ]]
@@ -218,6 +225,16 @@ let
   # `count` how many they are and `whose` their name in words. It
   # builds once from an empty target, thrown away, so it writes no
   # incremental cache for nothing to read: 266 s where it took 318 s.
+  # What clippy is asked is a program of the check's own, `lints`,
+  # named for the check and carried on it, so that whatever lints a
+  # tree of the crate's outside this build asks it in these words and
+  # holds no copy of them: the crate's shell has the one of
+  # `mycelium-passes-clippy` on its path (outputs.nix), and `merge-net
+  # ready` runs it there on the tree a head merges with main as
+  # (tools/merge-net/src/ready/which/past/check.rs). What the program
+  # is handed goes to cargo, ahead of clippy's own words. What the
+  # check does as it builds is lints-then-runs.sh, which runs that
+  # program and holds no word of clippy's.
   lintsThenRuns =
     {
       name,
@@ -228,56 +245,24 @@ let
       whose,
     }:
     let
+      lints = pkgs.writeShellScriptBin "lints-as-${name}" ''
+        exec cargo clippy ${lint} --offline "$@" -- -D warnings
+      '';
       made = from.overrideAttrs (old: {
         pname = name;
-        nativeBuildInputs = old.nativeBuildInputs ++ old.nativeCheckInputs ++ [ pkgs.clippy ];
+        passthru = (old.passthru or { }) // {
+          inherit lints;
+        };
+        nativeBuildInputs =
+          old.nativeBuildInputs
+          ++ old.nativeCheckInputs
+          ++ [
+            pkgs.clippy
+            lints
+          ];
         buildPhase = ''
-          set -o pipefail
-          export CARGO_INCREMENTAL=0
-          say() { echo "${name}: $*"; }
-          built=$TMPDIR/tests-built
-          CARGO_TARGET_DIR=$TMPDIR/tests CARGO_PROFILE_DEV_DEBUG=0 \
-            cargo test ${run} --offline --no-run > "$built" 2>&1 &
-          building=$!
-          found=$TMPDIR/clippy-found
-          lints=0
-          cargo clippy ${lint} --offline -- -D warnings 2>&1 | tee "$found" || lints=1
-          ran=$TMPDIR/tests-ran
-          : > "$ran"
-          tests=0
-          if wait "$building"; then
-            cat "$built"
-            CARGO_TARGET_DIR=$TMPDIR/tests CARGO_PROFILE_DEV_DEBUG=0 \
-              cargo test ${run} --offline --no-fail-fast 2>&1 | tee "$ran" || tests=1
-          else
-            cat "$built"
-            tests=2
-          fi
-          if [ "$lints" = 1 ]; then
-            grep -E '^(error|warning)' "$found" | sed -n '1,8p' || true
-            say "clippy did not end clean; its first error lines are said again above," \
-              "the rest in this build's log"
-          fi
-          if [ "$tests" = 2 ]; then
-            say "${whose} did not all build, as cargo's lines above say"
-          elif [ "$tests" = 1 ]; then
-            grep -E '^test .* \.\.\. FAILED$' "$ran" | sed -n '1,8p' || true
-            grep -E '^test result: ' "$ran" || true
-            say "the run of ${whose} did not end clean; those that failed, eight at" \
-              "most, and each result line cargo said are said again above"
-          else
-            counted=$(grep -Ec '^test result: ok\. [1-9][0-9]* passed; 0 failed' "$ran" || true)
-            if [ "$counted" != ${toString count} ]; then
-              grep -E '^test result: ' "$ran" || true
-              say "$counted of cargo's result lines count a test passed, each it said" \
-                "being said again above, where ${whose} make ${toString count}, which" \
-                "proves nothing of them"
-              tests=1
-            fi
-          fi
-          if [ "$lints" != 0 ] || [ "$tests" != 0 ]; then
-            exit 1
-          fi
+          bash ${./lints-then-runs.sh} ${name} ${toString count} \
+            ${pkgs.lib.escapeShellArg whose} ${run}
         '';
         doCheck = false;
         installPhase = "touch $out";
@@ -378,6 +363,7 @@ let
       assert builtins.pathExists "${tested.src}/tests";
       assert !builtins.pathExists "${tested.src}/PROTOCOL.md";
       assert !builtins.pathExists "${tested.src}/protocol";
+      assert !builtins.pathExists "${tested.src}/tests/frames_written";
       assert !builtins.pathExists "${tested.src}/tests/written.rs";
       assert !builtins.pathExists "${tested.src}/tests/mission_written.rs";
       assert !builtins.pathExists "${tested.src}/tests/idle_written.rs";
@@ -535,6 +521,7 @@ let
       # Its source holds the pages, the three that read them and no other program under tests/.
       assert builtins.pathExists "${paged.src}/PROTOCOL.md";
       assert builtins.pathExists "${paged.src}/protocol";
+      assert builtins.pathExists "${paged.src}/tests/frames_written/mod.rs";
       assert builtins.pathExists "${paged.src}/tests/written.rs";
       assert builtins.pathExists "${paged.src}/tests/mission_written.rs";
       assert builtins.pathExists "${paged.src}/tests/idle_written.rs";
@@ -687,7 +674,7 @@ let
 
     # Every folder says what it holds, and every file is read by a linter.
     tree-keeps-its-rules = inTree "tree-keeps-its-rules" [ pkgs.shellcheck ] ''
-      shellcheck --enable=all nix/tree.sh
+      shellcheck --enable=all nix/tree.sh nix/lints-then-runs.sh
       bash nix/tree.sh
     '';
   }

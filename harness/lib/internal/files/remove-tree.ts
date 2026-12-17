@@ -32,11 +32,14 @@
  * `rm`, and what won't go stays and is said, as it did for Node's walk:
  * a sweep keeps such a tree aside and reports it. A caller that wants
  * one gone all the same, as a quest's workspace does, asks `evenReadOnly`;
- * the system's `chmod` then makes its folders writable by their owner,
- * walking by descriptor and passing links by as `rm` does, and `rm` goes
- * again. That holds where `chmod` takes `-P`, as BSD's and GNU's from
- * coreutils 9.5 do; an older GNU one refuses it, and the tree is left,
- * its error saying so (`writableArgs`).
+ * the system's `chmod` then makes its folders their owner's to write,
+ * read and enter, walking by descriptor and passing links by as `rm`
+ * does, and `rm` goes again. A folder its owner closed to itself, as a
+ * test's fixture of mode 0 is, refuses `rm` as a read-only one does: on
+ * 17 December 2026 five such kept an ended hypha's scratch of 40.6 GB
+ * on a cloud machine. That holds where `chmod` takes `-P`, as BSD's
+ * and GNU's from coreutils 9.5 do; an older GNU one refuses it, and the
+ * tree is left, its error saying so (`writableArgs`).
  *
  * What needs no walk needs no `rm`: a file, a link or an empty folder is
  * removed straight away, by a call that never follows its last name, so
@@ -146,9 +149,12 @@ function rmArgs(path: string): string[] {
 }
 
 /**
- * The arguments that make every folder in `path` writable by its owner,
+ * The arguments that make every folder in `path` its owner's to write,
+ * read and enter, and every file its owner's to write and read,
  * following no link, under it or as `path` itself: `-P` says so to GNU's
- * chmod and BSD's alike. `-h` isn't used: BSD's refuses it beside `-R`,
+ * chmod and BSD's alike. `X` opens folders, and makes a file its
+ * owner's to run only where it was somebody's to run. A folder is changed before it is read, so one
+ * closed to its owner is opened and then walked. `-h` isn't used: BSD's refuses it beside `-R`,
  * and GNU's, given it, follows a link named as `path`. Options end
  * before the mode, as BSD's reads anything after it as a file.
  *
@@ -159,7 +165,7 @@ function rmArgs(path: string): string[] {
  * There the read-only tree is left, and the error says chmod's refusal.
  */
 export function writableArgs(path: string): string[] {
-	return ["-R", "-P", "--", "u+w", path];
+	return ["-R", "-P", "--", "u+rwX", path];
 }
 
 /**
@@ -339,19 +345,29 @@ export function removeTree(
  * open folder's own path, as `/proc/self/fd/N` is, which leads to that
  * folder wherever its name has gone since. Nothing under the name is
  * no error; a name that is more than one, or none, is refused, since
- * `rm` would walk out of the folder by it.
+ * `rm` would walk out of the folder by it. Asked `evenReadOnly`, what
+ * `rm` left is made writable by `chmod`, started in that folder and
+ * told the name alone as `rm` is, and `rm` goes again.
  */
 export function removeNamedIn(
 	folder: string,
 	name: string,
 	folders?: readonly string[],
+	way: RemovalWay = {},
 ): void {
 	if (name === "" || name === "." || name === ".." || name.includes("/")) {
 		throw new Error(`${JSON.stringify(name)} is no one name in a folder`);
 	}
-	const rm = systemTool("rm", folders ?? removerFolders());
-	const said = runSync(rm, rmArgs(`./${name}`), folder);
-	if (said !== undefined) throw leftBecause(name, said, undefined);
+	const kept = folders ?? removerFolders();
+	const rm = systemTool("rm", kept);
+	let said = runSync(rm, rmArgs(`./${name}`), folder);
+	let chmodSaid: Said | undefined;
+	if (said !== undefined && way.evenReadOnly === true) {
+		const chmod = systemTool("chmod", kept);
+		chmodSaid = runSync(chmod, writableArgs(`./${name}`), folder);
+		said = runSync(rm, rmArgs(`./${name}`), folder);
+	}
+	if (said !== undefined) throw leftBecause(name, said, chmodSaid);
 }
 
 /**

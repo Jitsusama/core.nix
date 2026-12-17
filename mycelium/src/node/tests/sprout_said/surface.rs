@@ -100,7 +100,8 @@ pub(in crate::node::tests) fn hearing<Dir, Kept>(
 /// tern, which no link reaches, so it is refused once its asker is
 /// judged.
 async fn said_of(skiff: &Shared<Memory>, dir: &Path, surface: Option<&str>) -> Vec<String> {
-    let mut asked = json!({"words": ["make tea"], "folder": dir.join("harbour"), "on": "tern"});
+    let mut asked = json!({"words": ["make tea"], "folder": dir.join("harbour"), "on": "tern",
+                           "from": "HARBOR"});
     if let (Some(surface), Some(asked)) = (surface, asked.as_object_mut()) {
         asked.insert("surface".to_owned(), json!(surface));
     }
@@ -407,15 +408,15 @@ async fn a_surface_named_in_no_lowercase_word_is_dropped_and_never_said_back() {
     }
 }
 
-/// What skiff's book of starts under `dir` keeps of who asked, of
-/// each line that keeps it, once skiff has begun there, by a holder
-/// that runs for real, a sprout that says `surface` asks it, and has
-/// waited a moment for a session of it, which is never present.
-async fn kept_of(skiff: &Shared<Memory>, dir: &Path, surface: Option<&str>) -> Vec<Value> {
-    let asked = Sprout {
-        surface: surface.map(str::to_owned),
-        ..sprout_on_skiff(dir)
-    };
+/// What a holder under `dir` that runs for real was handed of the
+/// start `skiff` begins there for the sprout `asked`, with what lets
+/// its hold go, once skiff has waited a moment for a session of it,
+/// which is never present, and answered.
+pub(in crate::node::tests) async fn handed(
+    skiff: &Shared<Memory>,
+    dir: &Path,
+    asked: Sprout,
+) -> (Vec<String>, LetGo) {
     let sprouting = skiff.sprouted_within(asked, Duration::from_millis(20));
     tokio::pin!(sprouting);
     let given = holder_given(dir, &mut sprouting).await;
@@ -425,6 +426,19 @@ async fn kept_of(skiff: &Shared<Memory>, dir: &Path, surface: Option<&str>) -> V
     let _never_present = tokio::time::timeout(PATIENCE, sprouting)
         .await
         .expect("it answers once its patience is spent");
+    (given, let_go)
+}
+
+/// What skiff's book of starts under `dir` keeps of who asked, of
+/// each line that keeps it, once skiff has begun there, by a holder
+/// that runs for real, a sprout that says `surface` asks it, and has
+/// waited a moment for a session of it, which is never present.
+async fn kept_of(skiff: &Shared<Memory>, dir: &Path, surface: Option<&str>) -> Vec<Value> {
+    let asked = Sprout {
+        surface: surface.map(str::to_owned),
+        ..sprout_on_skiff(dir)
+    };
+    let _held = handed(skiff, dir, asked).await;
     let book = fs::read_to_string(dir.join("starts.jsonl")).expect("a book of starts");
     book.lines()
         .map(|line| serde_json::from_str::<Value>(line).expect("the book's line"))
@@ -708,5 +722,72 @@ async fn a_sprout_the_command_asks_keeps_the_word_on_its_starts_line() {
         (asked.get("surface"), asked.get("by")),
         (Some(&json!("command")), Some(&json!("person"))),
         "wanted the command's word kept beside who asked: {asked}"
+    );
+}
+
+/// Has the stand-in kernel under `dir` tell that [`ASKER`] runs the
+/// command in `unit`, a service of the person's manager, which
+/// keeps it among what a command had it start where `commanded`.
+fn in_a_service(dir: &Path, unit: &str, commanded: bool) {
+    let manager = "/user.slice/user-1000.slice/user@1000.service";
+    grouped(dir, &format!("{manager}/app.slice/{unit}"));
+    running(dir, "mycelium-in-the-store");
+    let kept = dir.join("run/user/1000/systemd/transient");
+    fs::create_dir_all(&kept).expect("the manager's folder is made");
+    if commanded {
+        fs::write(kept.join(unit), "").expect("the unit is kept");
+    }
+}
+
+// A session starts a run that must outlive it as a service of the
+// person's manager, which that manager starts itself, so no pi
+// stands above its processes and the node judges them the person's.
+// The command run from one is asked by a session all the same: the
+// word is dropped of it, the log naming the unit.
+#[tokio::test]
+async fn the_word_command_is_dropped_of_a_service_a_command_started_naming_its_unit() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    in_a_service(&dir, "lane-run.service", true);
+    let said = said_of(&skiff, &dir, Some("command")).await;
+    assert_eq!(
+        said,
+        [format!(
+            "a sprout says the surface command asks it, and the word is dropped: its asker \
+             runs in lane-run.service, a unit a command started{GOES_ON}"
+        )],
+        "wanted the word dropped of a service a command started, naming the unit"
+    );
+}
+
+// So the session that sprout begins is told of no surface: its
+// start's line keeps nothing more of who asked.
+#[tokio::test]
+async fn a_sprout_the_command_asks_from_a_service_a_command_started_keeps_no_word_of_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    in_a_service(&dir, "lane-run.service", true);
+    assert_eq!(
+        kept_of(&skiff, &dir, Some("command")).await,
+        Vec::<Value>::new(),
+        "wanted no line keeping who asked of a service a command started"
+    );
+}
+
+// A service the machine declares is the person's to run the command
+// from, as a timer of theirs does: their manager keeps it among
+// nothing a command had it start, and the word stays proved of it.
+#[tokio::test]
+async fn the_word_command_stays_proved_of_a_service_the_machine_declares() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    in_a_service(&dir, "tidy.service", false);
+    assert_eq!(
+        said_of(&skiff, &dir, Some("command")).await,
+        [COMMANDED],
+        "wanted the word proved of a service the machine declares"
     );
 }

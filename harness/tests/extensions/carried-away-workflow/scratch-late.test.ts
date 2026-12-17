@@ -14,6 +14,7 @@ import {
 	LAID_LATE_TOLD,
 	laysLate,
 } from "../../../lib/internal/carry/scratch-late.ts";
+import { takesLaid } from "../../../lib/internal/carry/scratch-taken.ts";
 import { turnAway } from "../../../lib/internal/session/turned-away.ts";
 import { cameWithout } from "../../lib/internal/carry/support/came-without.ts";
 import {
@@ -24,6 +25,7 @@ import {
 	putBack,
 	QUEST,
 	SESSION,
+	sent,
 } from "./support/pi.ts";
 
 afterEach(putBack);
@@ -41,8 +43,9 @@ const cameOnWithout = () =>
 
 /**
  * What stands in for `pi-carry lays` in a pi under test: the same
- * laying, in this process, off no room, with how often it was asked;
- * it ends once `ends` does where one is given.
+ * laying and then the same taking away, in this process, off no
+ * room, with how often it was asked; it ends once `ends` does where
+ * one is given.
  */
 function laying(workspaces: string, ends?: Promise<void>) {
 	const asked: string[] = [];
@@ -50,6 +53,7 @@ function laying(workspaces: string, ends?: Promise<void>) {
 		asked.push(session);
 		await ends;
 		laysLate({ workspaces, session, now: NOW, room: false });
+		takesLaid({ workspaces, session, now: NOW });
 	};
 	return { asked, lays };
 }
@@ -60,7 +64,7 @@ interface Given {
 		customType: string;
 		content: string;
 		display: boolean;
-		details: { late: string };
+		details: { late?: string };
 	};
 }
 
@@ -70,6 +74,20 @@ async function begins(handlers: ReturnType<typeof loaded>, ctx: unknown) {
 	if (handler === undefined) throw new Error("nothing hears a run begin");
 	return (await handler({ messageType: "user" }, ctx)) as Given | undefined;
 }
+
+/** A turn of a run under way beginning in `handlers`' pi, after its first. */
+async function goesOn(handlers: ReturnType<typeof loaded>, ctx: unknown) {
+	const handler = handlers.get("turn_start");
+	if (handler === undefined) throw new Error("nothing hears a turn begin");
+	await handler({ turnIndex: 1, timestamp: NOW }, ctx);
+}
+
+/** What the session was steered, by the type of each. */
+const steered = () =>
+	sent.map(({ message, how }) => ({
+		type: (message as Given["message"]).customType,
+		how,
+	}));
 
 describe("a session that came on without its scratch's archive", () => {
 	it("has it laid as the first run begins after it landed, and is told in that run, once", async () => {
@@ -93,7 +111,7 @@ describe("a session that came on without its scratch's archive", () => {
 			late: new Date(NOW).toISOString(),
 		});
 		expect(given?.message.content).toContain(
-			`landed after the session started here and was laid at ${new Date(NOW).toISOString()}: 1 file, 4 bytes.`,
+			`wasn't laid as the session started here and was laid at ${new Date(NOW).toISOString()}: 1 file, 4 bytes, those that stood there the same among them.`,
 		);
 		expect(readFileSync(join(one.scratch, "labs/out.txt"), "utf8")).toBe(
 			"ran\n",
@@ -105,7 +123,7 @@ describe("a session that came on without its scratch's archive", () => {
 		expect(asked, "it is asked for once").toEqual([SESSION]);
 	});
 
-	it("holds a run's beginning no longer than it is given, and tells the run after the laying ended", async () => {
+	it("holds a run's beginning no longer than it is given, tells that run its scratch is being laid, and the run after the laying ended what was", async () => {
 		const one = await cameOnWithout();
 		let ends: () => void = () => undefined;
 		const ended = new Promise<void>((done) => {
@@ -116,23 +134,94 @@ describe("a session that came on without its scratch's archive", () => {
 		const { ctx } = context("tui");
 		one.lands();
 
+		const during = await begins(handlers, ctx);
+
+		expect(during?.message.customType).toBe("carry-scratch-laying");
+		expect(during?.message.display, "it is shown").toBe(true);
+		expect(during?.message.details, "it names no late reading").toEqual({});
+		expect(during?.message.content).toContain(
+			"The archive of this session's scratch has landed and is being laid into it now, which this run wasn't held for: ",
+		);
 		expect(
 			await begins(handlers, ctx),
-			"a run that begins while it is laid is given nothing",
-		).toBeUndefined();
-		expect(
-			await begins(handlers, ctx),
-			"nor is the next, with the laying still under way",
+			"the next is given nothing more, with the laying still under way",
 		).toBeUndefined();
 
 		ends();
 		await ended;
 		const given = await begins(handlers, ctx);
 
-		expect(given?.message.content).toContain("1 file, 4 bytes.");
+		expect(given?.message.content).toContain("1 file, 4 bytes, ");
 		expect(asked, "it is asked for once, however many runs began").toEqual([
 			SESSION,
 		]);
+	});
+
+	it("has it laid inside a run that was under way as it landed, at the next turn that run begins, and steers the run of it then and once the laying ended", async () => {
+		const one = await cameOnWithout();
+		let ends: () => void = () => undefined;
+		const ended = new Promise<void>((done) => {
+			ends = done;
+		});
+		const { asked, lays } = laying(one.workspaces, ended);
+		const handlers = loaded({ workspaces: one.workspaces, lays, lookMs: 5 });
+		const { ctx } = context("tui");
+
+		expect(
+			await begins(handlers, ctx),
+			"the run begins before it landed and is given nothing",
+		).toBeUndefined();
+		await goesOn(handlers, ctx);
+		expect(asked, "a turn before it landed asks nothing").toEqual([]);
+		expect(steered()).toEqual([]);
+
+		one.lands();
+		await goesOn(handlers, ctx);
+
+		expect(asked, "the first turn after it landed asks for it").toEqual([
+			SESSION,
+		]);
+		expect(steered(), "and the run is told it is being laid").toEqual([
+			{ type: "carry-scratch-laying", how: { deliverAs: "steer" } },
+		]);
+		await goesOn(handlers, ctx);
+		expect(
+			steered(),
+			"a turn with the laying still under way is told nothing more",
+		).toHaveLength(1);
+
+		ends();
+		await ended;
+		await goesOn(handlers, ctx);
+
+		expect(steered()[1]).toEqual({
+			type: LAID_LATE_TOLD,
+			how: { deliverAs: "steer" },
+		});
+		const told = sent[1]?.message as Given["message"];
+		expect(told.details).toEqual({ late: new Date(NOW).toISOString() });
+		expect(told.content).toContain("1 file, 4 bytes, ");
+		await goesOn(handlers, ctx);
+		expect(
+			await begins(handlers, ctx),
+			"the next run is given nothing more",
+		).toBeUndefined();
+		expect(steered(), "nor is a later turn").toHaveLength(2);
+		expect(asked, "it is asked for once").toEqual([SESSION]);
+	});
+
+	it("steers nothing at a turn in a pi that turned the session away", async () => {
+		const one = await cameOnWithout();
+		const { asked, lays } = laying(one.workspaces);
+		const handlers = loaded({ workspaces: one.workspaces, lays });
+		const { ctx } = context("tui");
+		one.lands();
+		turnAway(SESSION, "it runs on kestrel");
+
+		await goesOn(handlers, ctx);
+
+		expect(asked).toEqual([]);
+		expect(steered()).toEqual([]);
 	});
 
 	it("is told by a pi that laid nothing, from the record, unless its log holds that telling", async () => {
@@ -167,7 +256,11 @@ describe("a session that came on without its scratch's archive", () => {
 			told,
 			"a session whose log holds it is told no more",
 		).toBeUndefined();
-		expect(asked, "nothing is asked for an archive laid already").toEqual([]);
+		expect(
+			asked,
+			"the first pi asks for the archive laid already, to be taken away, and the second finds none",
+		).toEqual([SESSION]);
+		expect(existsSync(one.archive), "the archive").toBe(false);
 	});
 
 	it("asks nothing in a pi that turned the session away, whose copy runs elsewhere", async () => {

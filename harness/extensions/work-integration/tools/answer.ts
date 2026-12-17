@@ -8,6 +8,7 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
+import { sessionCwd } from "../../../lib/core/session/identity.ts";
 import { createGitHistory } from "../../../lib/core/work/history.ts";
 import { chooseTree, treeInPlay } from "../../../lib/core/work/inplay.ts";
 import { createGitRebaser } from "../../../lib/core/work/rebase.ts";
@@ -17,9 +18,10 @@ import { unattendedExec } from "../../../lib/internal/sandbox/unattended-exec.ts
 import { treeBroker, treeExec } from "../broker.ts";
 import { GLYPH } from "../render.ts";
 import { makeBranch, record } from "./author.ts";
+import { begunIn } from "./begun-in.ts";
 import { carryHome } from "./carry.ts";
 import { cutTree } from "./cut.ts";
-import { claimedTree, heldByName } from "./held.ts";
+import { claimedTree, heldByName, ownWorktrees } from "./held.ts";
 import { datedHeld, listHeld, releaseTree } from "./listing.ts";
 import { publish } from "./push.ts";
 import { replay } from "./replay.ts";
@@ -101,10 +103,14 @@ export async function answerWork(
 		// Several stay a question rather than resolving by recency, which is
 		// where this parts company with the change version: these actions
 		// commit, push and replay, and nothing here states which tree you
-		// meant the way attaching a change does.
+		// meant the way attaching a change does. Its own worktrees only: the
+		// broker holds every session's, and a named tree is found among all.
+		const session = ctx.sessionManager?.getSessionId?.();
+		const own =
+			args.tree === undefined ? await ownWorktrees(broker, held, session) : [];
 		const inPlay = treeInPlay(
 			args.tree,
-			held.map((h) => h.identity.key),
+			own.map((h) => h.identity.key),
 		);
 		if ("candidates" in inPlay) {
 			return refuse(`${GLYPH.refused} ${chooseTree(inPlay.candidates)}`);
@@ -113,7 +119,7 @@ export async function answerWork(
 		// where a listing names every one and uses none. Only this
 		// session's own: dating holds a tree, and another session's or a
 		// quest's is theirs to hold.
-		const named = heldByName(held, inPlay.key);
+		const named = heldByName(args.tree === undefined ? own : held, inPlay.key);
 		if (
 			named !== undefined &&
 			(await datedHeld(broker, [named])).length === 0
@@ -122,7 +128,12 @@ export async function answerWork(
 				`${GLYPH.refused} ${inPlay.key} isn't where it was: a sweep may have taken it after it went unused. Ask for it again with action 'tree' or 'snapshot', which finds it if it stands.`,
 			);
 		}
-		const found = named ?? (await claimedTree(pi, inPlay.key, signal));
+		// A claim first, so a checkout a hypha has since taken in is
+		// its hypha's to give back, and then the session's own folder.
+		const found =
+			named ??
+			(await claimedTree(pi, inPlay.key, signal)) ??
+			begunIn(sessionCwd(ctx), inPlay.key);
 		if (!found) {
 			// Naming what is held turns a typo into a correction
 			// rather than a second guess.
@@ -158,7 +169,7 @@ export async function answerWork(
 			case "rebase":
 			case "resume":
 			case "abandon":
-				return await replay(exec, found, action, args.onto, signal);
+				return await replay(exec, found, action, args, signal);
 			case "stack":
 			case "track":
 			case "untrack":

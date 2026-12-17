@@ -10,6 +10,7 @@ use super::super::sprout::tests::unlike::{counted as summed, keeps_in};
 use super::asker::{asked, present};
 use super::*;
 use crate::unlike::Unlike;
+use crate::wire::{Request, Response};
 
 /// The first second of a UTC day, as the epoch counts them.
 const MIDNIGHT: i64 = 1_797_379_200;
@@ -83,8 +84,9 @@ fn counts(counted: &Unlike) -> Vec<(&str, u64)> {
 }
 
 /// What a message to the whole machine's group is refused in.
-const MACHINES: &str = "#machine is the whole machine's, which a worker hears and can't say to: \
-                        answer what is said there with a message of its own, by address";
+const MACHINES: &str = "#machine is the whole machine's, where a worker says only a hold or the \
+                        end of one: answer what is said there, or say anything else, with a \
+                        message of its own, by address";
 
 /// A hold another session said to the whole machine, as a store keeps
 /// it.
@@ -100,7 +102,10 @@ fn machines_hold() -> Value {
 // session that trips on one tells of it late, once, or never.
 #[tokio::test]
 async fn a_refusal_a_session_meets_because_it_is_a_workers_is_counted_on_its_machine() {
-    let (answered, counted) = counted_for(Some(machines_hold()), |now| {
+    // News the whole machine heard, which is no hold.
+    let mut news = machines_hold();
+    news["intent"] = json!("fyi");
+    let (answered, counted) = counted_for(Some(news), |now| {
         let mut answering = message(now + 5, &["@P9R1KI"], "fyi");
         answering["re"] = machines_hold()["id"].clone();
         vec![
@@ -108,7 +113,7 @@ async fn a_refusal_a_session_meets_because_it_is_a_workers_is_counted_on_its_mac
             message(now + 1, &["#peer/p9r1ki"], "fyi"),
             message(now + 2, &["#machine"], "fyi"),
             message(now + 3, &["#machine"], "fyi"),
-            message(now + 4, &["@P9R1KI"], "hold"),
+            message(now + 4, &["@P9R1KI"], "pivot"),
             answering,
         ]
     })
@@ -125,7 +130,7 @@ async fn a_refusal_a_session_meets_because_it_is_a_workers_is_counted_on_its_mac
                 "#peer/p9r1ki is no group of the mesh's, nor a peer by address",
                 MACHINES,
                 MACHINES,
-                "a worker can't say a hold",
+                "a worker can't say a pivot",
             ][..]
         ),
         "each refused in its own words, whole"
@@ -163,21 +168,64 @@ async fn a_refusal_a_session_meets_because_it_is_a_workers_is_counted_on_its_mac
     );
 }
 
+// A hold said to the whole machine parks its sessions and stays on
+// it, on a worker machine as on one made for the person: a session
+// there says one, answers one another said and ends its own. Any
+// other word to that group is still no worker's.
+#[tokio::test]
+async fn a_worker_holds_its_machine_answers_a_hold_said_there_and_ends_its_own() {
+    let (answered, counted) = counted_for(Some(machines_hold()), |now| {
+        let hold = message(now, &["#machine"], "hold");
+        let mut answering = message(now + 1, &["@P9R1KI"], "fyi");
+        answering["re"] = machines_hold()["id"].clone();
+        let mut ending = message(now + 2, &["#machine"], "fyi");
+        ending["re"] = hold["id"].clone();
+        ending["endsHold"] = json!(true);
+        let mut answers_there = message(now + 3, &["#machine"], "fyi");
+        answers_there["re"] = hold["id"].clone();
+        let mut ends_none = message(now + 4, &["#machine"], "fyi");
+        ends_none["endsHold"] = json!(true);
+        vec![hold, answering, ending, answers_there, ends_none]
+    })
+    .await;
+    let sent: Vec<_> = (answered.iter().take(3))
+        .map(|one| &one["Ok"]["Sent"])
+        .map(|sent| (&sent["to"], &sent["intent"], sent["endsHold"].as_bool()))
+        .collect();
+    assert_eq!(
+        sent,
+        [
+            (&json!(["#machine"]), &json!("hold"), None),
+            (&json!(["@P9R1KI"]), &json!("fyi"), None),
+            (&json!(["#machine"]), &json!("fyi"), Some(true)),
+        ],
+        "the hold, the answer to another's and the end of its own are kept: {answered:?}"
+    );
+    assert_eq!(answered[3]["Err"], json!(MACHINES), "an answer said there");
+    let unended = answered[4]["Err"]
+        .as_str()
+        .and_then(|why| why.split_once(" is "));
+    assert_eq!(
+        unended.map(|(_, steers)| steers),
+        Some("what is the whole machine's alone, which a worker can't say"),
+        "nor an end said there of no hold it names: {answered:?}"
+    );
+    assert_eq!(
+        counts(&counted),
+        [("socket:say-to-machine", 1), ("socket:steer", 1)],
+        "and only what was refused is counted"
+    );
+}
+
 #[tokio::test]
 async fn a_message_refused_because_its_sender_is_a_workers_is_counted_as_the_difference_it_is() {
     let (answered, counted) = counted_for(None, |now| {
-        let mut ending = message(now + 2, &["@P9R1KI"], "fyi");
-        ending["endsHold"] = json!(true);
         let mut named = message(now + 9, &["@P9R1KI"], "fyi");
         named["program"] = json!("backup");
         vec![
-            message(now, &["@P9R1KI"], "hold"),
             message(now + 1, &["#quest/wcjqsg"], "pivot"),
-            ending,
             message(now + 3, &["#machine"], "fyi"),
             message(now + 4, &["#repo/mycelium", "#All"], "fyi"),
-            message(now + 5, &["#quest"], "fyi"),
-            message(now + 6, &["#peer"], "question"),
             message(now + 7, &["#outside"], "fyi"),
             message(now + 8, &["#Outside/github"], "fyi"),
             named,
@@ -191,10 +239,8 @@ async fn a_message_refused_because_its_sender_is_a_workers_is_counted_as_the_dif
     assert_eq!(
         counts(&counted),
         [
-            ("socket:end-hold", 1),
-            ("socket:say-intent", 2),
+            ("socket:say-intent", 1),
             ("socket:say-program", 1),
-            ("socket:say-to-kind", 2),
             ("socket:say-to-machine", 2),
             ("socket:say-to-receptors", 2),
         ]
@@ -345,4 +391,61 @@ async fn a_saying_of_no_harness_kind_or_of_more_than_a_name_is_refused_and_count
         "a key beside the name is no ask at all: {whys:?}"
     );
     assert!(counted.kinds.is_empty(), "and none is counted: {counted:?}");
+}
+
+// A made machine that left before anything read the machines took its
+// day's refusals out of every answer with it: the node lists it no
+// more, though its record, with the count its link last carried,
+// stays in the node's store. The node says that count on its own
+// machine's line. The day is read off the machine's clock by both the
+// count laid here and the answer, so the kinds are asked of the day
+// and the day before together, wherever midnight falls between.
+#[tokio::test]
+async fn a_machine_that_left_is_said_on_this_machines_line_with_what_it_last_counted() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _given, _book) = skiff_beside_machines(dir.path());
+    let state = dir.path().join("state");
+    fs::create_dir_all(&state).expect("the node's own folder");
+    skiff.builds.kept = state.join("taken.json");
+    skiff.counts_busy = true;
+    let now = jiff::Timestamp::now().as_second();
+    let day = jiff::Timestamp::now().to_string();
+    let counted = json!({
+        "day": day.get(..10), "bar": 3,
+        "kinds": {"socket:run-there": {"count": 2, "first": now - 7_200, "last": now - 7_000}},
+    });
+    let counted: Unlike = serde_json::from_value(counted).expect("a count");
+    let left_at = jiff::Timestamp::from_second(now - 3_600).expect("an hour ago");
+    for (name, leaves_at) in [("gull", Some(left_at)), ("heron", None)] {
+        let mut one = crate::placement::tests::machine(name, "linux", 32, &["basin"]);
+        one.declared.as_mut().expect("declared").leaves_at = leaves_at;
+        one.unlike = Some(Box::new(counted.clone()));
+        skiff.store.put_machine(&one).expect("its record is kept");
+    }
+    let Ok(Response::Machines(machines)) = skiff.answer(Request::Machines) else {
+        panic!("the node says its machines");
+    };
+    let named = |name: &str| machines.iter().find(|one| one.name == name);
+    assert!(named("gull").is_none(), "one that left is listed no more");
+    assert!(
+        named("heron").is_some_and(|heron| heron.unlike.is_some()),
+        "one that stays says its own count on its own line"
+    );
+    let left = named("skiff")
+        .and_then(|skiff| skiff.unlike.as_ref())
+        .map(|own| own.left.clone())
+        .unwrap_or_default();
+    let said: Vec<_> = (left.iter())
+        .map(|(name, gone)| {
+            let before = gone.before.iter().flat_map(|before| &before.kinds);
+            let kinds = gone.kinds.iter().chain(before);
+            let kinds = kinds.map(|(name, kind)| (name.as_str(), kind.count));
+            (name.as_str(), gone.at, kinds.collect::<Vec<_>>())
+        })
+        .collect();
+    assert_eq!(
+        said,
+        [("gull", now - 3_600, vec![("socket:run-there", 2)])],
+        "the machine that left, when it left and what it counted, and no machine listed"
+    );
 }

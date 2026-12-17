@@ -29,7 +29,7 @@
 # after the program changes reads every file again: every open quest's
 # first, then the documents of the quests that ended lately, and what it
 # has no time for it counts and reads the next hour.
-# Where `jitsusama.open-quests.into` names no folder, nothing is written
+# Where `jitsusama.open-work.into` names no folder, nothing is written
 # and no timer is laid; on a Mac, which has no such timers, the option is
 # taken and nothing is written either.
 #
@@ -50,7 +50,9 @@
 # a reading of the machine's own state, which no session has to keep.
 # What whoever answers for a quest said of it, which no file of the
 # quest's holds, is read from `open-work-words.json` there where one is
-# kept. The unit is given no fence of its own, since the node takes a
+# kept; a cell that carries a hypha beside its own needs no such file,
+# since the hypha's record seats its session and the list passes that
+# on. The unit is given no fence of its own, since the node takes a
 # program in one for an agent's; the program itself reads every file
 # through no link, under a bound and against the index, and writes the
 # two files it lays and nothing else. A pass that can't read the list
@@ -90,7 +92,7 @@
   ...
 }:
 let
-  inherit (config.jitsusama.open-quests) into;
+  inherit (config.jitsusama.open-work) into;
   package = pkgs.callPackage ./package.nix { };
   node = lib.getExe mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
   joined = config.jitsusama.mycelium or { };
@@ -330,24 +332,29 @@ let
 in
 {
   # The launcher's providers, declared for an account without the shell
-  # too, where what's set below is left unread.
-  imports = [ ../quickshell/providers.nix ];
+  # too, where what's set below is left unread. The folder's option was
+  # named for quests, a word the glossary replaces; a machine that still
+  # sets the old name reaches the new one, told to rename it.
+  imports = [
+    ../quickshell/providers.nix
+    (lib.mkRenamedOptionModule [ "jitsusama" "open-quests" "into" ] [ "jitsusama" "open-work" "into" ])
+  ];
 
-  options.jitsusama.open-quests.into = lib.mkOption {
+  options.jitsusama.open-work.into = lib.mkOption {
     type = lib.types.nullOr (lib.types.strMatching "/[A-Za-z0-9._/+-]+");
     default = null;
     example = "/home/me/.local/share/ledger";
     description = ''
-      The folder the list of what every open quest leaves open is written
+      The folder the list of what every open hypha leaves open is written
       into each hour: `open-quests.json`, which names each part with its
       size and SHA-256, `open-quests-a-00.json` and on, each a list of
-      quests under 200 KiB, and `open-quests-ended-a.json`, the ids of
-      the quests that have ended. A quest that ended in the last three
+      hyphae under 200 KiB, and `open-quests-ended-a.json`, the ids of
+      the hyphae that have ended. A hypha that ended in the last three
       weeks also goes out, in `open-quests-left-a-00.json` and on,
       named by the index's `left`: its title, when it ended and every
       line it left unticked, in its ended documents too, the last to
       end first and ten parts at the most, the rest counted; one
-      that ended before that goes by its id alone. A quest marked
+      that ended before that goes by its id alone. A hypha marked
       `documents: home` gets its id and a count alone, ended or not.
       A line holding something shaped like a
       secret, or more of a terminal's control codes than are weighed, or
@@ -356,11 +363,11 @@ in
       `open-quests-lines-a-00.json` and on, named by the index's
       `lines`: what the person said to sessions on this machine these
       last three days, as the harness records it, each with when, its
-      session, quest and machine and its words, cut and withheld as a
-      plan's are. Only what was said to an open quest listed with its
-      own lines is written whole; what was said to a quest marked
+      session, hypha and machine and its words, cut and withheld as a
+      plan's are. Only what was said to an open hypha listed with its
+      own lines is written whole; what was said to a hypha marked
       `documents: home` or to one that has ended is counted, and what
-      was said to a session with no quest is written as when and to
+      was said to a session with no hypha is written as when and to
       which session, with none of its words.
       The folder must be there already. Left unset, nothing is written and no timer is
       laid; set and then unset, the last list stays where it was, its
@@ -373,7 +380,7 @@ in
       what each of its realms' nodes says of its cells, with its
       figures beside it as `open-work-counts.json`, the file a program
       that judges them is pointed at (as `jitsusama.cadence.openWork`),
-      reading `open-work-words.json` there for what was said of a quest
+      reading `open-work-words.json` there for what was said of a hypha
       by whoever answers for it, where one is kept. Another machine that
       wrote the record into this folder stops before this one starts,
       since both lay it under one name. On an account whose

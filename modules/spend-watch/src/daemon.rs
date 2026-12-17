@@ -40,6 +40,10 @@ use beats::{Beat, Lapse, said_again, until_next};
 #[path = "daemon_pace.rs"]
 mod pace;
 
+#[cfg(target_os = "linux")]
+#[path = "daemon_folders.rs"]
+mod folders;
+
 /// What wakes the loop.
 enum Wake {
     Line(String, String),
@@ -377,7 +381,7 @@ fn watch(config: Config, wake: Sender<Wake>) -> Option<Arc<Watches>> {
         std::thread::spawn(move || poll(&config, &wake));
         return None;
     }
-    let roots: Vec<PathBuf> = std::iter::once(config.sessions.clone())
+    let roots = std::iter::once(config.sessions.clone())
         .chain(config.machines.iter().map(|machine| {
             // Unmade, it's found by the passes as it appears, a little
             // later than a watch would.
@@ -385,6 +389,7 @@ fn watch(config: Config, wake: Sender<Wake>) -> Option<Arc<Watches>> {
             machine.sessions.clone()
         }))
         .collect();
+    let mut projects = folders::Projects::under(roots);
     let watches = match inotify::init(CreateFlags::CLOEXEC) {
         Ok(fd) => Some(Watches::new(fd)),
         Err(error) => {
@@ -393,7 +398,7 @@ fn watch(config: Config, wake: Sender<Wake>) -> Option<Arc<Watches>> {
         }
     };
     if let Some(watches) = &watches {
-        watches.follow(projects(&roots));
+        watches.follow(projects.all());
     }
     // A sessions folder that couldn't be watched: polling notices its
     // logs, and the passes are handed no watch to feed.
@@ -411,7 +416,7 @@ fn watch(config: Config, wake: Sender<Wake>) -> Option<Arc<Watches>> {
                 shared.give_up();
                 return poll(&config, &wake);
             };
-            shared.follow(projects(&roots));
+            projects.heard(&touched, &shared);
             if wake.send(Wake::Touched(touched)).is_err() {
                 return;
             }
@@ -430,25 +435,6 @@ fn private_folder(path: &Path) -> std::io::Result<()> {
         .recursive(true)
         .mode(0o700)
         .create(path)
-}
-
-/// The roots and each project folder in them, looked at again after each
-/// batch heard, so a new project's first log is read at once.
-#[cfg(target_os = "linux")]
-fn projects(roots: &[PathBuf]) -> Vec<PathBuf> {
-    roots
-        .iter()
-        .flat_map(|root| {
-            std::iter::once(root.clone()).chain(
-                std::fs::read_dir(root)
-                    .into_iter()
-                    .flatten()
-                    .flatten()
-                    .map(|entry| entry.path())
-                    .filter(|path| path.is_dir()),
-            )
-        })
-        .collect()
 }
 
 /// What the watch has heard since it last asked: each watched folder
@@ -584,22 +570,16 @@ pub fn ask(socket: &Path, what: &str) -> Result<String, String> {
     Ok(said.trim().to_owned())
 }
 
-/// Reads the harness's runs and quests into the history.
-pub fn harness(history: &History, config: &Config) {
-    match crate::runs::read(&config.runs) {
-        Ok(runs) => {
-            // Brought up to date in one transaction, so a report never
-            // sees them half changed.
-            if let Err(error) = history.within(|| crate::runs::store(history, &runs)) {
-                eprintln!("keeping runs: {error}");
-            }
-        }
-        Err(error) => eprintln!("reading runs: {error}"),
+/// Reads the harness's runs and quests into the history: the runs only
+/// where `runs` finds they moved since it last brought them.
+pub fn harness(history: &History, config: &Config, runs: &mut crate::runs::Kept) {
+    if let Err(error) = runs.bring(history, &config.runs) {
+        eprintln!("{error}");
     }
     match crate::quests::read(&config.quests) {
         Ok(quests) => {
             if let Err(error) = history.within(|| crate::quests::store(history, &quests)) {
-                eprintln!("keeping quests: {error}");
+                eprintln!("keeping hyphae: {error}");
             }
         }
         Err(error) => eprintln!("{error}"),
@@ -1223,7 +1203,8 @@ pub fn run(config: &Config) -> Result<(), String> {
     listen(&config.socket(), wake.clone(), Arc::clone(&hub))?;
     let watches = watch(config.clone(), wake.clone());
     tick(wake.clone());
-    harness(&history, config);
+    let mut runs = crate::runs::Kept::default();
+    harness(&history, config, &mut runs);
     start.ended("setup");
     let journal = |line: &str| eprintln!("{line}");
     let (mut walks, start) = walked(&history, config, watches.as_deref(), start, journal);
@@ -1248,7 +1229,7 @@ pub fn run(config: &Config) -> Result<(), String> {
         pace = logs.repace(&history, &mut feeds, pace, now);
         start_due(&history, &mut feeds, &wake, pace);
         if last_harness.elapsed() >= HARNESS {
-            harness(&history, config);
+            harness(&history, config, &mut runs);
             last_harness = Instant::now();
         }
         if due(&refresh, next.left(Instant::now(), now), Instant::now()) {

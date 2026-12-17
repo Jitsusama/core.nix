@@ -47,9 +47,9 @@ and the item, command and why are this machine's text. The node at home
 files it there, where Joel answers it in his launcher's Asks as any
 other, and carries the line the script printed back as the want's
 answer: the one act a session takes from the machine rather than the
-person (`lib/mesh/steer.ts`), and only for a want of this kind. The command runs at home, in an empty folder with Joel's home
-out of reach, never on the asking machine, so such an ask names no
-folder and needs no fence around the asker. The want is lowered when
+person (`lib/mesh/steer.ts`), and only for a want of this kind. The
+command runs on the asking machine, never at home (the next section
+says how). The want is lowered when
 its answer comes, when it's stopped or when its time runs out, which is
 home's sign to take the ask back. It's never shown among what waits on
 Joel, since the ask itself is.
@@ -71,8 +71,9 @@ read by nothing and may be deleted.
 
 Home reads the body as a stranger's all the same, and asks one thing
 of it that a local ask has no body to ask of
-(`lib/internal/secrets/machine-ask.ts`): it holds its kind and the five
-fields and no other.
+(`lib/internal/secrets/machine-ask.ts`): it holds its kind, the five
+fields, and the folder and key of the next section, which go together
+or not at all, and no other.
 
 Two bounds on the road stand, neither a judgement of the command: the
 asking machine's want holds an ask of at most 4,000 characters
@@ -84,17 +85,58 @@ runs it, so a machine whose configuration starts the old path files
 an ask from a harness of either age. The old path goes once no
 configuration names it, and no sooner than 4 January 2027.
 
-What one yes hands such a command is less than a local ask's, by
-core's passwords daemon (`modules/passwords/src/asks.rs` in core.nix,
-read on 10 December at `c862442b`): it runs in bubblewrap with the
-value as its one variable, in a folder made for it that is its home
-too, the account's own home, its runtime folder, `/tmp` and `/dev/shm`
-emptied and the rest of the disk read-only. So it reads no key,
-settings, cache or tree of Joel's, and what it reaches is the network,
-abstract sockets and what the machine keeps outside his home. Its
-output goes back to the asking machine with the value masked. So the
-command still can't use the asking machine's files: one that needs
-them waits on a runner there that the session can't read.
+### Where Such a Command Runs
+
+On the asking machine, in the session's own tree (the person, 17
+December 2026, of a cloud cell given less than one at home: a cloud
+machine is given the same). Until then it ran at home, in an empty
+folder with none of the asking machine's files, so a cell there could
+use a secret only on the network.
+
+- **The row.** The body says `tree`, the folder on the asking machine
+  the command runs in (the session's own unless the call names one),
+  and `sealedTo`, a key the session makes for the one ask. Home files
+  the ask with both and with the machine as home's node names it,
+  never as the body does. The row the person reads names that
+  machine and folder beside the item, the why and the whole command,
+  and its yes is to exactly that, by its digest.
+- **The crossing.** On a yes the daemon runs nothing at home. It
+  seals the value to the key and answers `state: sealed` with
+  `sealed`, which goes back as the want's answer. The sealing is
+  HPKE (RFC 9180, base mode, DHKEM(X25519, HKDF-SHA256), HKDF-SHA256,
+  ChaCha20Poly1305), which the daemon takes whole from a library;
+  node holds only its parts, so the opening side is written to the
+  RFC and held to the RFC's own vector
+  (`lib/internal/secrets/hpke.ts`). The key's private half stays in
+  the asking pi's memory and is let go at the first opening, so what
+  the node carried and what lay in the session's inbox opens for
+  nobody after. The sealing is bound to the item, the variable, the
+  folder and each word of the command, so it opens only for the
+  command the row showed (`lib/internal/secrets/sealed.ts`).
+- **The run.** pi opens the value and runs the command as its words,
+  in the folder, inside the wrap the session's own commands run in,
+  for as long as the ask said (`lib/internal/secrets/given-run.ts`).
+  The value goes to the command's shell over its standard input and
+  stands in its one variable: it is on no command line, in no file
+  and no log on either machine, and never in pi's environment. What
+  the command prints comes back with the value masked in the forms
+  the daemon masks, cut at 64 KiB (`lib/internal/secrets/masked.ts`).
+- **What a yes trusts.** The command runs in a tree the session
+  writes, so the tree's own code runs with the value, as it does for
+  an ask made at home, where the row says so. The mask keeps the
+  value out of a session by accident, not by force.
+
+A home that doesn't yet take such an ask refuses it unseen: an older
+harness there for a field no ask has, an older passwords daemon for a
+tree named by an ask from another machine. The session is told so,
+and that the person's own machine doesn't take such an ask yet.
+Nothing falls back to running at home. An asking machine with an
+older harness still sends the five fields alone, and its command
+runs at home as before, in a folder made for it with nothing of the
+person's account in reach (`modules/passwords/src/asks.rs` in
+core.nix).
+
+### What Home Holds a Machine To
 
 Home also holds a machine to the two bounds a session holds itself to
 below, one ask waiting at a time and none for the same item and command
@@ -120,9 +162,16 @@ as any ask is, and ends saying no answer came back.
 
 - Any ask filed on this machine while the session's commands run outside
   the agent fence, since the fence is what keeps an agent's command from
-  the asks folder and the daemon's socket. An ask sent home is held to no
-  fence here: this machine has no asks to keep, and its command runs at
-  home in a home of its own, with nothing of Joel's account in reach.
+  the asks folder and the daemon's socket. An ask sent home is held to
+  that by nothing here, since this machine has no asks to keep: its
+  command runs inside whatever wrap the session's own commands run in.
+- An ask sent home from a session whose commands run strict, or were
+  asked to where the machine can't lay that. Such a session reads what
+  strangers wrote, and the command would run on its machine beside
+  that text. The fence a session runs under is the only record of
+  what it reads, so the tool's guideline also tells a fenced session
+  never to call it once it has read a stranger's text. A session whose
+  machine runs none of its commands is refused too.
 - A call from inside a script, which can't hand the wait off.
 - A second ask while one waits, so a looping agent can't stack lines on
   Joel's screen.
@@ -146,7 +195,7 @@ as any ask is, and ends saying no answer came back.
   filler, a variation selector). Its item, why, variable and folder
   are held to it, and each word of its command, where a line's end
   and a tab are let by, as a script needs them. The refusal names the
-  part and the character. A quest's title is said as one short line
+  part and the character. A hypha's title is said as one short line
   with such characters taken out. So no mark changes what the line
   shows of the ask; how the launcher draws a word of many lines or a
   very long one is core's to say. Until 10 December only an ask sent
@@ -155,5 +204,6 @@ as any ask is, and ends saying no answer came back.
   until it is started again.
 - Any ask on a machine where neither daemon answers asks, unless the
   session is a worker of a node elsewhere, whose ask goes home.
-- An ask sent home that names a folder, runs past what a want's whole
-  ask may hold, or holds words that read as a credential.
+- An ask sent home that names a folder by no whole path, runs past
+  what a want's whole ask may hold, or holds words that read as a
+  credential.

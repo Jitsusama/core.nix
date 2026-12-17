@@ -201,8 +201,8 @@ impl Watch {
     #[must_use]
     pub fn new(scratch: PathBuf, records: PathBuf) -> Self {
         Self::watched_by(scratch, records, |hears| {
-            let watcher: Box<dyn Watcher + Send> = Box::new(crate::watching::watcher(hears)?);
-            Ok(watcher)
+            let watcher = crate::watching::watcher(hears)?;
+            Ok(super::remade::Remade::boxed(watcher))
         })
     }
 
@@ -419,7 +419,7 @@ impl Watch {
             Stream::Runs => {
                 self.deaf = None;
                 said!(
-                    "shared quests' watch started again, so each quest is walked once \
+                    "shared hyphae's watch started again, so each hypha is walked once \
                      more and then as it is heard to change"
                 );
             }
@@ -445,7 +445,7 @@ impl Watch {
         if self.deaf.is_none() {
             self.deaf = Some(Deaf::default());
             said!(
-                "shared quests' watch didn't start, so it hears nothing: each quest is \
+                "shared hyphae's watch didn't start, so it hears nothing: each hypha is \
                  walked once in {DEAF_WALKS_EVERY} looks instead, and the watch asked \
                  for again as often, until it starts: {why}"
             );
@@ -1374,7 +1374,7 @@ mod tests {
         let said: Vec<String> = crate::lines::said()
             .into_iter()
             .skip(said_before)
-            .filter(|line| line.contains("shared quests' watch"))
+            .filter(|line| line.contains("shared hyphae's watch"))
             .collect();
         assert_eq!(said.len(), 2, "{said:?}");
         assert!(

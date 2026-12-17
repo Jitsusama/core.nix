@@ -27,6 +27,12 @@
 //! and only where the ask judged the head: one that learnt nothing
 //! of it (`stands.rs`, `unjudged`) leaves the yes.
 //!
+//! A later ask of the same head reads back the main its yes names
+//! too, and lets that yes stand with nothing weighed again where
+//! main has since moved no path of the head's but pages
+//! (`pull/still.rs`). It takes the status at its word, which the third
+//! point below says any login that may push can write.
+//!
 //! What the status doesn't say:
 //!
 //! - That the yes still holds. A main that moved after it leaves it
@@ -58,17 +64,28 @@ pub const CONTEXT: &str = "merge-net/ready";
 /// twice on a GitHub that doesn't answer.
 const WITHIN: u32 = 20;
 
+/// What a status says before the main its answer was said at, which
+/// a later ask reads back ([`mained`], `pull/still.rs`).
+const AT: &str = ", with main at ";
+
 /// What `gh` is asked, to write `answer`, a yes or a no, on the
 /// commit `full` of the repository `slug`: `read` is where main
-/// stood when it was said, where the ask read one.
+/// stood when it was said, where the ask read one. A yes that stands
+/// on a pass another head earned says so after it, in what room
+/// GitHub's description leaves (`writers/lent.rs`).
 fn mark(slug: &str, full: &str, answer: bool, read: Option<&str>) -> Vec<String> {
-    let main = read.map_or_else(String::new, |main| {
-        format!(", with main at {}", short(main))
-    });
+    let main = read.map_or_else(String::new, |main| format!("{AT}{}", short(main)));
     let (state, said) = if answer {
         ("success", "ready said yes to")
     } else {
         ("failure", "ready has since said no to")
+    };
+    let described = format!("{said} {}{main}", short(full));
+    let lent = if answer {
+        let room = super::writers::lent::DESCRIBED.saturating_sub(described.chars().count());
+        super::writers::lent::stamped(room)
+    } else {
+        String::new()
     };
     [
         "api",
@@ -80,7 +97,7 @@ fn mark(slug: &str, full: &str, answer: bool, read: Option<&str>) -> Vec<String>
         "-f",
         &format!("context={CONTEXT}"),
         "-f",
-        &format!("description={said} {}{main}", short(full)),
+        &format!("description={described}{lent}"),
     ]
     .map(str::to_owned)
     .to_vec()
@@ -109,12 +126,29 @@ pub enum Stood {
     /// Never read: no status is sent from this checkout, which
     /// wrote no yes and writes no no.
     Unsent,
-    /// A yes, as the newest status under that name.
-    Yes,
+    /// A yes, as the newest status under that name, with the main
+    /// its words say it was said at, where they name one.
+    Yes(Option<String>),
     /// No yes: another answer, or none.
     Nothing,
     /// It couldn't be read, as this says why.
     Unread(String),
+}
+
+/// The main the newest status under [`CONTEXT`] in `listed` says its
+/// yes was said at, as [`mark`] writes one: twelve to forty letters
+/// of a commit's name, with no letter or figure joined after them.
+/// None where that status is no yes or its words name no main so.
+fn mained(listed: &str) -> Option<String> {
+    let statuses: serde_json::Value = serde_json::from_str(listed).ok()?;
+    let mut named = statuses.as_array()?.iter();
+    let newest = named.find(|status| status["context"] == CONTEXT)?;
+    let (_, after) = newest["description"].as_str()?.split_once(AT)?;
+    let hex = |letter: &char| letter.is_ascii_digit() || ('a'..='f').contains(letter);
+    let main: String = after.chars().take_while(hex).collect();
+    let joined = after[main.len()..].starts_with(|next: char| next.is_ascii_alphanumeric());
+    let yes = newest["state"] == "success" && !joined && (12..=40).contains(&main.len());
+    yes.then_some(main)
 }
 
 /// Whether the newest status under [`CONTEXT`] in `listed`, GitHub's
@@ -141,7 +175,7 @@ pub fn forewarned(head: &str, stood: &Stood) -> Option<String> {
     let head = short(head);
     match stood {
         Stood::Unsent | Stood::Nothing => None,
-        Stood::Yes => Some(format!(
+        Stood::Yes(_) => Some(format!(
             "GitHub holds ready's yes on {head}, as the commit status {CONTEXT}: where \
              this ask refuses the head a no is written over it, and an ask that learns \
              nothing of the head leaves it"
@@ -217,9 +251,9 @@ fn stands_by(
     }
     let asked = standing(&slug, head);
     let asked: Vec<&str> = asked.iter().map(String::as_str).collect();
-    match gh(&asked).and_then(|listed| stands(&listed)) {
-        Ok(true) => Stood::Yes,
-        Ok(false) => Stood::Nothing,
+    match gh(&asked).and_then(|listed| Ok((stands(&listed)?, mained(&listed)))) {
+        Ok((true, main)) => Stood::Yes(main),
+        Ok((false, _)) => Stood::Nothing,
         Err(why) => Stood::Unread(why),
     }
 }
@@ -479,6 +513,67 @@ mod tests {
         );
     }
 
+    /// GitHub's answer for a commit whose one status under ready's
+    /// name is `state`, in the words `described`.
+    fn worded(state: &str, described: &str) -> String {
+        let status = serde_json::json!({
+            "context": CONTEXT, "state": state, "description": described,
+        });
+        serde_json::Value::Array(vec![status]).to_string()
+    }
+
+    #[test]
+    fn a_yes_read_back_names_the_main_it_was_said_at_and_other_words_name_none() {
+        const YES: &str = "ready said yes to 0123456789ab";
+        let yes = |after: &str| mained(&worded("success", &format!("{YES}{after}")));
+        for after in [
+            ", with main at fedcba987654",
+            ", with main at fedcba987654, on a pass lent by 0a1b2c3d4e5f",
+        ] {
+            assert_eq!(
+                yes(after).as_deref(),
+                Some(short(MAIN)),
+                "a yes whose words end {after:?} wasn't read as said at the main they name"
+            );
+        }
+        assert_eq!(
+            yes(&format!(", with main at {MAIN}")).as_deref(),
+            Some(MAIN),
+            "a main named whole wasn't read whole"
+        );
+        for after in [
+            "",
+            ", with main at ",
+            ", with main at fedcba9",
+            ", with main at fedcba987654z",
+            ", with main at FEDCBA987654",
+            ", with main at fedcba9876543210fedcba9876543210fedcba980",
+        ] {
+            assert_eq!(
+                yes(after),
+                None,
+                "a yes whose words end {after:?} was read as naming a main: none, one too \
+                 short or too long for a commit's name, or one with more joined to it"
+            );
+        }
+        let no = "ready has since said no to 0123456789ab, with main at fedcba987654";
+        let newer_no = listed(&[
+            ("merge-net/ready", "failure"),
+            ("merge-net/ready", "success"),
+        ]);
+        assert_eq!(
+            [
+                mained(&worded("failure", no)),
+                mained(&newer_no),
+                mained("[]"),
+                mained("{\"message\": \"Not Found\"}"),
+            ],
+            [None, None, None, None],
+            "a no's main, the main of a yes a newer no stands over, or an answer that \
+             lists no status of ready's was read as the main a yes was said at"
+        );
+    }
+
     /// What GitHub is asked by, in a case.
     type Gh<'a> = &'a dyn Fn(&[&str]) -> Result<String, String>;
 
@@ -509,8 +604,12 @@ mod tests {
         let yes = listed(&[("merge-net/ready", "success")]);
         assert_eq!(
             called(&read(WATCHED), Ok("owner/name"), Ok(&yes)),
-            (Stood::Yes, vec![standing("owner/name", HEAD)]),
-            "a yes GitHub holds wasn't read by one call for the head's statuses"
+            (
+                Stood::Yes(Some(short(MAIN).to_owned())),
+                vec![standing("owner/name", HEAD)]
+            ),
+            "a yes GitHub holds wasn't read by one call for the head's statuses, or \
+             lost the main its words name"
         );
         let (stood, asked) = called(&read(WATCHED), Ok("owner/name"), Err("gh api: HTTP 502"));
         assert_eq!(
@@ -543,7 +642,7 @@ mod tests {
             "a head GitHub holds no yes on, or one no status is sent for, was spoken \
              of before it was weighed"
         );
-        let yes = forewarned(HEAD, &Stood::Yes).unwrap_or_default();
+        let yes = forewarned(HEAD, &Stood::Yes(None)).unwrap_or_default();
         assert!(
             yes.starts_with("GitHub holds ready's yes on 0123456789ab")
                 && yes.contains("a no is written over it")

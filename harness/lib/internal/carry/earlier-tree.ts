@@ -113,10 +113,12 @@
  * that names no open file as a path, the renames go by the place's
  * name as before, and one that led elsewhere by the second is said.
  *
- * What it doesn't do: remove a tree put aside, ever, so each return
- * with work since costs the room one more checkout's files until
- * someone takes them out, and one put aside carries no name of whose
- * it was beyond its place and time; see a process that works in the
+ * A tree put aside is kept thirty days and then removed by the sweep
+ * outside every host ([`earlier-kept.ts`](earlier-kept.ts)), which the
+ * session is told as it arrives.
+ *
+ * What it doesn't do: say whose a tree put aside was beyond its place
+ * and time; see a process that works in the
  * tree from another pid namespace, or one that enters it between the
  * look and the rename, which then works on in the tree put aside; put
  * aside a tree the records don't name, as one the room's node seated a
@@ -137,6 +139,7 @@
 import { lstatSync, mkdirSync, renameSync } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { workingIn } from "../../core/internal/quest/workspace.ts";
+import { SWEEP_NUMBERS } from "../../core/work/sweep-numbers.ts";
 import { FROM_MACHINE, sessionAddress } from "../../mesh/address.ts";
 import { giveSteer } from "../../mesh/steer.ts";
 import { CARRIED } from "../work-records.ts";
@@ -513,7 +516,7 @@ export function tellEarlier(
 		...(aside.length === 0
 			? []
 			: [
-					`This session was carried back to a machine it had left a tree on. Each tree that still stood at its place there was put aside whole for the carried one: ${aside.join("; ")}. The carried trees hold what this session was carried with; anything else it wants from one put aside is read there. Nothing removes a tree put aside.`,
+					`This session was carried back to a machine it had left a tree on. Each tree that still stood at its place there was put aside whole for the carried one: ${aside.join("; ")}. The carried trees hold what this session was carried with; anything else it wants from one put aside is read there. A tree put aside is kept ${SWEEP_NUMBERS.keptWorkDays} days; after that a sweep removes it once no hypha it was kept for has a session living on this machine, so take from it what is to be kept.`,
 				]),
 		...(astray.length === 0
 			? []

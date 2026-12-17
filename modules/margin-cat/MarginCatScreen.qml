@@ -376,7 +376,8 @@ PanelWindow {
         moving: moving !== null,
         resting: resting.running,
         holding,
-        ranging
+        ranging,
+        scouting: ledge.scouts
     })
     property string wantsAs: ""
     // Wanted once the change is done: niri's windows notify as they're
@@ -395,6 +396,21 @@ PanelWindow {
             Niri.wantTiles(wantsAs, false);
             wantsAs = "";
         }
+    }
+    // The window it sits over, wanted by a name of this screen's own beside
+    // the one the keys are in (MarginCat.qml's `over`): the shell hears a
+    // tile only while something wants it and lets go one nothing follows
+    // (Niri.forgetTiles), so as the keys went to another window its seat
+    // read as no tile until its rest wanted them all, and what lay beside
+    // it took its ground as gone (a real niri, 2026-12-17, nine of eleven
+    // window changes: her puppy came back by a drop from the screen's top).
+    // None while it's away for a share or the overview, as `over` is; said
+    // once the change is done, as its tiles are (wantsTiles).
+    readonly property var seatWanted: window.scene.shared || Niri.overview ? null : sat
+    onSeatWantedChanged: Qt.callLater(wantsSeat)
+    function wantsSeat(): void {
+        if (!gone)
+            Niri.wantTile(`cat ${named} seat`, seatWanted);
     }
 
     // Where the keys' column now has it: nowhere, once it's held
@@ -870,16 +886,26 @@ PanelWindow {
     // by a binding, which would read that clock every frame. With it go that seat's tile
     // (`column`, as her own is said) and the tops her walk crosses (`tops`, Shown.tops, as
     // her plan had them; null on a workspace's move), for a puppy that follows her in sight,
-    // and every tile of her workspace whole on the glass (`tiles`, Shown.glass), for one that
+    // and every tile of her workspace, as seen on the glass (`tiles`, Shown.glass), for one that
     // goes by other tops where her own way is a climb.
     property var bound: null
     property var crossed: null
     // Those tiles whatever she does, sat too, where `bound` is null, and never null: her
     // puppy's first coming goes along the tops from the screen's edge (Joel, 2026-12-16
     // 19:24Z: "the puppy is not racing across the screen, he jumps up and down from the
-    // top"). A binding of its own, so it's worked out as a tile moves and not as she does.
-    readonly property var glass: Shown.glass(Paths.columns(tilesOf(space?.id), 0),
-        modelData?.width ?? 0)
+    // top"). A binding of its own, so it's worked out as a tile moves and not as she does;
+    // niri's windows change in place, so it's the scene's `settled` and `Niri.revision` that say
+    // one did (as `seatedOn` reads them): without them these were the tiles of her workspace as
+    // she came to it, and a way by a window opened, moved or resized since was none (the first
+    // real pictures of it, 2026-12-17: a first coming dropped and a going sprang beside a top
+    // that reached the edge). At rest the shell hears her own tile and the keys' alone, so the
+    // ledge asks for the rest as its puppy means to come or go (`travels`), and `doing.heard`
+    // says once they're here.
+    readonly property var glass: {
+        void window.scene.settled;
+        void Niri.revision;
+        return Shown.glass(Paths.columns(tilesOf(space?.id), 0), modelData?.width ?? 0);
+    }
     function binds(): void {
         const walks = moving === null;
         const said = !walks ? (movingTo === null ? null
@@ -1408,6 +1434,7 @@ PanelWindow {
             window.scene.placedOn -= 1;
         if (wantsAs !== "")
             Niri.wantTiles(wantsAs, false);
+        Niri.wantTile(`cat ${named} seat`, null);
     }
 
     // Every frame of a walk, a move or a play is asked of as it begins,
@@ -2009,7 +2036,10 @@ PanelWindow {
         id: leaving
         interval: MarginCat.LEAVES
         onTriggered: {
-            if (window.there !== null || window.emptied)
+            // Held, not gone, while its column is only told at the screen's
+            // foot (Carried.footed): niri's next word seats or restarts it.
+            if (window.there !== null || window.emptied
+                || Carried.footed(window.column, window.present?.height))
                 return;
             window.halt();
             window.closedOn = null;
@@ -2215,7 +2245,12 @@ PanelWindow {
 
     // Nowhere over no column, or on a screen going away, whose width
     // is null (vm-screens-keep-the-launcher, "Cannot read property
-    // 'width' of null", 4 runs of 4 on 2026-11-12).
+    // 'width' of null", 4 runs of 4 on 2026-11-12); nor over a tile
+    // niri tells at the screen's foot, as it tells a window taken into
+    // a column for a moment, the row over it not shrunk yet (Joel,
+    // 2026-12-16 06:19Z: "i still see the cat climbing up the side of
+    // the screen instead of the window often": it rode that word to
+    // the floor and climbed back by the column's side at the edge).
     function seat(over: var): var {
         if (!over || present === null)
             return null;
@@ -2223,6 +2258,7 @@ PanelWindow {
             column: over,
             // The screen's, since the window's own is 0 until it's shown.
             across: present.width,
+            down: present.height,
             corner: ledge.corner,
             wide: size,
             tall: size,
@@ -2255,10 +2291,17 @@ PanelWindow {
 
         anchors.fill: parent
         // What lies beside her goes aside with her as a gesture drags her
-        // window's view.
+        // window's view, and rides her window with her as niri scrolls it,
+        // her lag short of where it's laid and rounded as she's drawn, so
+        // it's a piece with her to the pixel (Letters.reads; Joel,
+        // 2026-12-16 06:19Z: "same with the dog & mail &etc").
         transform: Translate {
-            x: window.snapped(window.aside)
-            y: window.snapped(window.lifted + window.rodeOff)
+            x: window.snapped(window.aside) + (window.place
+                ? window.snapped(window.place.x + window.lag.x) - window.snapped(window.place.x)
+                : 0)
+            y: window.snapped(window.lifted + window.rodeOff) + (window.place
+                ? window.snapped(window.place.y + window.lag.y) - window.snapped(window.place.y)
+                : 0)
         }
         pixel: window.pixel
         ratio: window.ratio
@@ -2281,12 +2324,24 @@ PanelWindow {
             });
         }
         column: window.seatedOn
+        // The tile of the window its seat is counted from, as niri's layout
+        // says it with its id, null where `seatedOn` is: `sat` read once
+        // and the tile taken from it, so the two are never read apart.
+        sat: {
+            void window.scene.settled;
+            void Niri.revision;
+            const id = window.sat;
+            if (window.scene.shared || Niri.overview || window.tile(id) === null)
+                return null;
+            return window.tilesOf(Niri.windows[id].workspace_id).find(one => one.id === id) ?? null;
+        }
         doing: ({
             place: window.place,
             sitting: window.going === null,
             departing: window.departing,
             bound: window.bound,
             tiles: window.glass,
+            heard: window.wantsAs !== "" && Niri.tilesReady,
             moving: window.moving !== null,
             held: window.holding,
             landed: window.landedOn !== null,

@@ -39,6 +39,7 @@ use crate::receipts;
 use crate::session::{Lives, Session};
 
 mod bid;
+mod gave_way;
 pub mod kept;
 mod own_words;
 pub(crate) mod parts;
@@ -105,6 +106,9 @@ impl Wants {
     ) -> Option<Value> {
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let steer = answer_of(said, &held.records, now_ms)?;
+        if let Some(line) = gave_way::line(said, &held.records, &steer) {
+            eprintln!("{line}");
+        }
         let bid = steer.as_ref().ok().and_then(|steer| {
             let address = steer["address"].as_str().unwrap_or("");
             bid_of(&held.records, address, said, &steer["steer"]["value"])
@@ -157,6 +161,59 @@ impl Wants {
         })
     }
 
+    /// His answer `said` to what a session that is heard asks, as
+    /// [`Self::kept_answer`] gives one to a session unheard: that
+    /// session's address and the `{ want, value | other }` to keep.
+    /// For one the node wouldn't hand its session (unreached.rs),
+    /// which `answer_by` had steered, so it is held to its ask as
+    /// that steer was (`answer_of`); none where it answers nothing
+    /// held so. It bears the raising it was pressed on (`raised`),
+    /// where its ask counts one: the count the press named, else the
+    /// one its ask stood at as that steer was made. The steer itself
+    /// went with only what the press named (`answer_of`); here the
+    /// daemon keeps, and what it keeps it answers for, as it does
+    /// where it hands one on (`handed_of`). The keep takes it a turn
+    /// of the loop later, and holds it for that raising alone
+    /// (kept/unreached.rs).
+    ///
+    /// His own words bear none where their ask says no `raised`: a
+    /// line that lists no choice says its count for his words alone
+    /// (`ownRaised`, `own_words::offered`), which the keep holds no
+    /// ask by. Bearing the count they named, they read there as
+    /// pressed on another raising than their ask stands at and were
+    /// let go, his words turned back for a count.
+    #[must_use]
+    pub fn answer_told(&self, said: &Value, now_ms: u128) -> Option<(String, Value)> {
+        let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let ask = answer_of(said, &held.records, now_ms)?.ok()?;
+        let address = ask["address"].as_str()?.to_owned();
+        let stood = held
+            .records
+            .iter()
+            .find(|one| {
+                one["address"]
+                    .as_str()
+                    .is_some_and(|own| capitals(own) == address)
+            })
+            .and_then(|record| raising(&offered(record, &said["want"])["raised"]));
+        drop(held);
+        let mut answer = json!({});
+        for field in ["want", "value", "other", "raised"] {
+            if !ask["steer"][field].is_null() {
+                answer[field] = ask["steer"][field].clone();
+            }
+        }
+        let words = answer.get("value").is_none();
+        match (answer.get("raised"), stood) {
+            (None, Some(stood)) => answer["raised"] = json!(stood),
+            (Some(_), None) if words => {
+                answer.as_object_mut()?.remove("raised");
+            }
+            _ => {}
+        }
+        Some((address, answer))
+    }
+
     /// His answer to what a session asks while it is unheard, as
     /// `{ want, value | other }`, with that session's address: kept
     /// for when it says the ask again (kept.rs), never steered at a
@@ -182,6 +239,12 @@ impl Wants {
                     .is_some_and(|own| capitals(own) == address)
         })?;
         let steer = answer_of(said, std::slice::from_ref(record), now_ms)?;
+        // Only one refused: his words naming an earlier raising are kept
+        // here, sent nowhere yet, and say how they went as they are handed.
+        let told = gave_way::line(said, std::slice::from_ref(record), &steer);
+        if let Some(line) = told.filter(|_| steer.is_err()) {
+            eprintln!("{line}");
+        }
         // What the thing it names offers, the first or one beside it.
         let chose = |ask: &Value| {
             let choices = &offered(record, &ask["steer"]["want"])["choices"];
@@ -1693,15 +1756,23 @@ fn raising(said: &Value) -> Option<u64> {
 /// yes to whatever its session led with, an `Allow bash?` among them
 /// (a council, 2026-12-12). None for any other ask.
 ///
-/// One naming the raising he was shown, `raised`, is refused the same way
-/// where its session's ask now counts another, and is steered with the
+/// One naming the raising he was shown, `raised`, is steered with the
 /// count it named, which the session checks against the one standing as
 /// the answer arrives: the id alone held his answer to a session's first
-/// ask to be one to its next. One naming none goes with the count its
-/// ask says here, where it says one: with none the session took it for
-/// whatever stood under the id as it arrived (the harness's `answer`,
-/// read at 659a251e), an ask raised since among them (the same
-/// council). One naming a `raised` that's no count is refused here, saying
+/// ask to be one to its next. A pick naming one is refused the same way
+/// here where its session's ask now counts another. His own words are
+/// not: a raising moves where what is asked does not, as at a session's
+/// start, and which ask his words answer is the session's to read, by
+/// the count beside what it asked then, so none of his words are turned
+/// back for a count (VV0WMB's ruling, 2026-12-17). One naming none goes
+/// naming none: which
+/// raising he read is its asker's to say, the row that drew it, and the
+/// count this ask says here by the time he presses is only what stands
+/// now. Filled in here, as it was, it told the session he had read a
+/// raising no row had shown him, so the session could refuse no pick for
+/// naming none (F31DTY's read, 2026-12-17). Only an answer the daemon
+/// kept goes with the count held here ([`handed_of`]). One naming a
+/// `raised` that's no count is refused here, saying
 /// so: left out, as it was, it went as an answer to whatever its session
 /// asked by then, the very thing a count is named to stop (#9167's
 /// round).
@@ -1759,9 +1830,16 @@ pub fn answer_of(said: &Value, wants: &[Value], now_ms: u128) -> Option<Result<V
     };
     let standing = raising(&offered["raised"]);
     let other_want = named.is_some_and(|named| named != want);
-    let other_raising = raised
-        .zip(standing)
-        .is_some_and(|(named, now)| named != now);
+    // Only a pick is held to the raising standing: his words go on
+    // with the count they name, and its session reads which ask they
+    // answer.
+    let picks = said["value"]
+        .as_str()
+        .is_some_and(|value| !value.is_empty());
+    let other_raising = picks
+        && raised
+            .zip(standing)
+            .is_some_and(|(named, now)| named != now);
     if other_want || other_raising {
         return Some(Err(format!("{address} asks something else now")));
     }
@@ -1777,7 +1855,7 @@ pub fn answer_of(said: &Value, wants: &[Value], now_ms: u128) -> Option<Result<V
         "from": "joel",
         "at": clock::text_of(i64::try_from(now_ms).unwrap_or(0)),
     });
-    if let Some(raised) = raised.or(standing) {
+    if let Some(raised) = raised {
         steer["raised"] = json!(raised);
     }
     if let Some(talk) = talk {
@@ -1797,6 +1875,25 @@ pub fn answer_of(said: &Value, wants: &[Value], now_ms: u128) -> Option<Result<V
     Some(Ok(
         json!({"ask": "steer", "address": address, "steer": steer}),
     ))
+}
+
+/// [`answer_of`] for an answer the daemon kept and hands now, `said`
+/// what is kept of it as an ask (kept.rs's `to_give`) and `record` the
+/// ask its session says again: steered with the count that record says,
+/// where it says one. What is kept names no raising, and no row is
+/// pressed as it goes; the keep hands it only where the ask said again
+/// shows him what the one he answered did (kept.rs's `said_again`), so
+/// the count is one the daemon answers for (DM2UB0's ruling,
+/// 2026-12-17), where at a press it would be a guess at what he read.
+pub fn handed_of(said: &Value, record: &Value, now_ms: u128) -> Option<Result<Value, String>> {
+    let mut ask = answer_of(said, std::slice::from_ref(record), now_ms)?;
+    let standing = raising(&offered(record, &said["want"])["raised"]);
+    if let (Ok(ask), Some(standing)) = (&mut ask, standing)
+        && ask["steer"].get("raised").is_none()
+    {
+        ask["steer"]["raised"] = json!(standing);
+    }
+    Some(ask)
 }
 
 #[cfg(test)]
@@ -4286,9 +4383,10 @@ mod tests {
     /// something else, and the bell rang for a thing nothing here could
     /// answer (a council, 2026-12-12). An answer naming a want served
     /// beside the first is steered to it, held to the raising that
-    /// thing says, which it goes with where it names none; one naming
-    /// no want, where more than one thing can be answered, is refused,
-    /// as is one naming a want the session doesn't ask.
+    /// thing says where it names one, and naming none where it names
+    /// none; one naming no want, where more than one thing can be
+    /// answered, is refused, as is one naming a want the session
+    /// doesn't ask.
     #[test]
     fn an_answer_reaches_a_thing_asked_beside_the_first() {
         let question = json!({"id": "question@2026-12-12T01:06:10.000Z", "kind": "question",
@@ -4346,7 +4444,7 @@ mod tests {
             ],
             [
                 steer("approval@2026-12-12T01:26:11.000Z", "yes", json!(6)),
-                steer("approval@2026-12-12T01:26:11.000Z", "no", json!(6)),
+                steer("approval@2026-12-12T01:26:11.000Z", "no", json!(null)),
                 other(),
                 steer("question@2026-12-12T01:06:10.000Z", "high", json!(4)),
                 which(),
@@ -4779,6 +4877,25 @@ mod tests {
             ))),
             "his own words to an unheard line that offers no answers weren't kept"
         );
+        // Words naming the raising their row drew are kept as any are: a row
+        // drawn while its session was heard names one (own_words.rs), and
+        // one beside choices may name a raising the ask counts no more.
+        let mut counted = said("other");
+        counted["raised"] = json!(2);
+        let mut listed = skiff_raised(&json!(3));
+        listed[0]["unheard"] = json!(true);
+        let beside = Wants::default();
+        let _ = beside.hold(listed.iter(), 0);
+        for wants in [&held, &beside] {
+            assert_eq!(
+                wants.kept_answer(&counted, 0),
+                Some(Ok((
+                    "SKIFF".to_owned(),
+                    json!({"want": want, "other": "the blue key"})
+                ))),
+                "his words naming a raising weren't kept, or were kept naming it"
+            );
+        }
         assert_eq!(
             held.kept_answer(&said("value"), 0),
             Some(Err(
@@ -4900,8 +5017,9 @@ mod tests {
             answer_of(&named(json!(null)), &counted, 0)
                 .and_then(Result::ok)
                 .map(|ask| ask["steer"].get("raised").cloned()),
-            Some(Some(json!(1_796_800_000_007_u64))),
-            "an answer naming no raising is steered with the one its ask says here"
+            Some(None),
+            "an answer naming no raising was steered naming one, which only its asker \
+             can say he was shown"
         );
         assert_eq!(
             answer_of(&named(json!(null)), &skiff_asks(), 0)
@@ -4909,6 +5027,22 @@ mod tests {
                 .map(|ask| ask["steer"].get("raised").cloned()),
             Some(None),
             "and with none where its ask says none"
+        );
+        let handed = |record: &[Value]| {
+            handed_of(&named(json!(null)), &record[0], 0)
+                .and_then(Result::ok)
+                .map(|ask| ask["steer"].get("raised").cloned())
+        };
+        assert_eq!(
+            (handed(&counted), handed(&skiff_asks())),
+            (Some(Some(json!(1_796_800_000_007_u64))), Some(None)),
+            "an answer the daemon kept wasn't handed with the count the ask it is kept \
+             for says, or was handed one where that ask says none"
+        );
+        assert_eq!(
+            handed_of(&named(json!(1_796_800_000_006_u64)), &counted[0], 0),
+            Some(Err("SKIFF asks something else now".to_owned())),
+            "one handed naming a raising since replaced wasn't refused as one pressed is"
         );
         assert_eq!(
             answer_of(&named(json!(1_796_800_000_007_u64)), &counted, 0)
