@@ -35,83 +35,20 @@ import {
 	SLOW,
 	told,
 } from "./support/hgate-run.ts";
+import {
+	bothWrote,
+	LONG,
+	lay,
+	line,
+	parted,
+	ruled,
+	rules,
+	rulesOf,
+	weighed,
+	wrote,
+} from "./support/merged-run.ts";
 
 afterEach(keptGone);
-
-const MERGED = { MERGED: "1" };
-
-/**
- * merged-rules.sh's stand-in: whose rules ran, the folder they ran in
- * and the tree checked out there, what lay in that folder, and an end
- * the checkout's `ends` file names, said as a pass where it is 0.
- */
-const rulesOf = (whose: string): string =>
-	`#!/bin/sh\necho "merged-rules: ${whose} rules ran in $(basename "$PWD") over $(git rev-parse 'HEAD^{tree}')"\nls > "$FAKE_RULES"\nends=$(cat ends 2> /dev/null || echo 0)\n[ "$ends" != 0 ] || echo "merged-rules: passed: the stand-in's"\nexit "$ends"\n`;
-
-/** A dozen lines, enough for git to know the file again once moved. */
-const LONG = `${Array.from({ length: 12 }, (_, at) => `line ${at}`).join("\n")}\n`;
-
-/** What one side brings: files by their paths, or what it does there. */
-type Brought = Record<string, string> | ((checkout: string) => Promise<void>);
-
-/** Does in `on`'s checkout what `brought` is, and names what to write. */
-async function bring(
-	on: Kept,
-	brought: Brought,
-): Promise<Record<string, string>> {
-	if (typeof brought !== "function") return brought;
-	await brought(on.checkout);
-	return {};
-}
-
-/** A kept machine whose main holds the rules beside its gate. */
-const ruled = (more: Record<string, string> = {}) =>
-	kept({
-		"scripts/lent-check.sh": CHECK,
-		"scripts/merged-rules.sh": rulesOf("main's"),
-		host: "unowed\n",
-		...more,
-	});
-
-/** Where the stand-in rules say what lay in the folder they ran in. */
-const lay = (on: Kept): string => join(on.bin, "rules-lay");
-
-/**
- * A head off `on`'s main that holds `mine`, and a main that has moved
- * on from where the head left it by `theirs`: the head, that main,
- * where the head left main, and the tree git makes of the two.
- */
-async function parted(
-	on: Kept,
-	mine: Brought = { "change.txt": "a change\n" },
-	theirs: Brought = { "main.txt": "main's own\n" },
-) {
-	const left = await git(on.checkout, "rev-parse", "HEAD");
-	const head = await pushed(on, await bring(on, mine));
-	await git(on.checkout, "checkout", "-q", "--detach", left);
-	const main = await landed(on, await bring(on, theirs));
-	const made = await git(
-		on.checkout,
-		"merge-tree",
-		"--write-tree",
-		"--name-only",
-		main,
-		head,
-	).catch(() => "");
-	return { head, main, left, tree: made.split("\n")[0] ?? "" };
-}
-
-/** How a run of the merged tree at `head` ended on `on`. */
-const weighed = (on: Kept, head: string, given: NodeJS.ProcessEnv = {}) =>
-	ran(on, head, { ...MERGED, FAKE_RULES: lay(on), ...given });
-
-/** The id git gives the copy of the rules `main` holds under `folder`. */
-const rules = (on: Kept, main: string, folder = ""): Promise<string> =>
-	git(on.checkout, "rev-parse", `${main}:${folder}scripts/merged-rules.sh`);
-
-/** The line a run leaves for the repository's gate, or nothing. */
-const line = (on: Kept, head: string): string =>
-	read(join(on.run, "out", `merged-${head.slice(0, 8)}.log`));
 
 describe(
 	"hgate-run.sh weighing what git makes of main and a head",
@@ -313,18 +250,6 @@ describe(
 				[LIST]: `# what the rules alone speak for\n\n${lines.join("\n")}\n`,
 				...Object.fromEntries(paths.map((path) => [path, LONG])),
 			});
-		/** Every one of `paths` with `line` written over by `whose`. */
-		const wrote = (paths: string[], line: string, whose: string) =>
-			Object.fromEntries(
-				paths.map((path) => [path, LONG.replace(line, `${whose} line`)]),
-			);
-		/** A head and a main that each wrote a line of its own to each path. */
-		const bothWrote = (on: Kept, ...paths: string[]) =>
-			parted(
-				on,
-				wrote(paths, "line 2", "the head's"),
-				wrote(paths, "line 9", "main's"),
-			);
 		const stoppedAt = (main: string, left: string, such: string): string =>
 			`stopped: origin's main ${main} and the head both moved 1 path(s) of the package since the head left main at ${left}, such as ${such}, and the rules alone don't speak for a file two changes made: `;
 
