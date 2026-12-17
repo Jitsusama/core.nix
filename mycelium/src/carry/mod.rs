@@ -62,7 +62,6 @@ use serde_json::{Value, json};
 
 pub use self::answer::Arriving;
 pub(crate) use self::answer::HOLD_RUNS;
-use self::answer::answered;
 pub(crate) use self::arrival::arriving;
 pub use self::asked::Asked;
 pub use self::ground::Lent;
@@ -1239,38 +1238,8 @@ fn rest<F: FnMut(&Value)>(
         );
     }
 
-    said.line(
-        Step::Answer,
-        Stood::Doing,
-        format!("waiting for each session started on {to} to run there"),
-    );
-    // A close that waited out a long turn leaves the starts there no
-    // less to do, so they get a wait of their own.
-    hands.wait_afresh();
     let watched = first.then_some((done.as_slice(), sessions));
-    let seen = (arrived.as_slice(), watched);
-    let answering = answered(hands, (quest, here, to), seen, &mut |waiting| {
-        said.line(Step::Answer, Stood::Doing, waiting);
-    });
-    let parks = said.or_failed(Step::Answer, answering)?;
-    if arrived.is_empty() {
-        said.line(
-            Step::Answer,
-            Stood::Skipped,
-            format!("no session started on {to}"),
-        );
-    } else {
-        let running = plural(arrived.len() - parks, "session");
-        said.line(
-            Step::Answer,
-            Stood::Done,
-            if parks == 0 {
-                format!("{running} running on {to}")
-            } else {
-                format!("{running} running on {to}, {parks} parked there")
-            },
-        );
-    }
+    answer::step(hands, (quest, here, to), (&arrived, watched), said)?;
     Ok(arrived)
 }
 
