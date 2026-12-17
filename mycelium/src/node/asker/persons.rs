@@ -112,6 +112,9 @@ fn commanded(pid: i32, processes: &Processes) -> Option<String> {
     let Processes::Folder(procs) = processes else {
         return None;
     };
+    // A process whose control group can't be read is found in no
+    // service: the kernel shows each live process its own, so one
+    // unread has ended, or the folder read keeps none of it.
     let groups = fs::read_to_string(procs.join(pid.to_string()).join("cgroup")).ok()?;
     let (user, unit) = groups.lines().find_map(unit::service)?;
     let run = procs.parent()?.join("run");
