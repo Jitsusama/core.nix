@@ -512,7 +512,7 @@
     name = "the-puppy-bound-pictured-on-niri";
     tests = ../tests/puppy-pictured-on-niri-test.py;
     size = "2880x1800";
-    slowdown = "4";
+    slowdown = "32";
     inputs = [ pkgs.imagemagick ];
     shell.cat = {
       dozes = 3600;
@@ -523,8 +523,8 @@
       "QT_QUICK_BACKEND=rhi"
       "QSG_RHI_BACKEND=opengl"
       "WLRCTL=${lib.getExe pkgs.wlrctl}"
-      "PICTURED_SLOWDOWN=4"
-      "PICTURED_ONLY=middle"
+      "PICTURED_SLOWDOWN=32"
+      "PICTURED_ONLY=bound"
     ];
   };
 
