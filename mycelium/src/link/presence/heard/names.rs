@@ -11,7 +11,7 @@ use crate::link::presence::heard::unkept::{
 use crate::link::tally::Counted;
 use crate::link::{
     End, Frame, LOOK_EVERY, Refused, carried_in, kept_standing, millis, names, now, refusal_said,
-    stands, stub_naming, woken_here,
+    stands, stub_naming, usable, woken_here,
 };
 use crate::store::{Reading, Store};
 use crate::{forage, store};
@@ -190,9 +190,18 @@ impl<S: Store> End<S> {
     /// It is judged by `standing`, the presences the store holds, and
     /// `carried`, whether this node carried a session to it, and can't
     /// be where `carried` can't say.
+    ///
+    /// Who goes by each of its names is asked first of what the
+    /// node's links keep of that reading ([`usable::known`]): a
+    /// working lane says its presence every few seconds, nearly
+    /// always with names no session but the worker's own goes by,
+    /// and held against every session standing each cost the more
+    /// for every session the node knows of. Only where a session
+    /// the worker didn't send goes by one of them are the sessions
+    /// standing asked which, and whether it is one passed over.
     pub(in crate::link) fn taken_names(
         &self,
-        standing: &[store::Presence],
+        standing: &Reading,
         session: &str,
         body: &Value,
         carried: impl Fn(&str) -> io::Result<bool>,
@@ -200,7 +209,13 @@ impl<S: Store> End<S> {
         let its = names(session, body);
         let mut taken: Vec<String> = Vec::new();
         let now = now();
-        for presence in standing.iter().filter(|presence| {
+        let known = usable::known(standing, now);
+        let gone_by =
+            |name: &String| known.goes_by_apart_from(&name.to_ascii_uppercase(), &self.other);
+        if !its.iter().any(gone_by) {
+            return Ok(taken);
+        }
+        for presence in standing.presences.iter().filter(|presence| {
             kept_standing(presence) && presence.elsewhere.as_deref() != Some(self.other.as_str())
         }) {
             if presence.session == session
@@ -241,7 +256,7 @@ impl<S: Store> End<S> {
         let Frame::Presence { session, body, .. } = frame else {
             return None;
         };
-        let taken = match self.taken_names(&reading.presences, session, body, |session| {
+        let taken = match self.taken_names(reading, session, body, |session| {
             self.carried_to_it(session)
         }) {
             Ok(taken) => taken,
@@ -362,7 +377,7 @@ impl<S: Store> End<S> {
             let Frame::Presence { body, .. } = frame else {
                 continue;
             };
-            let Ok(taken) = self.taken_names(&reading.presences, session, body, |session| {
+            let Ok(taken) = self.taken_names(&reading, session, body, |session| {
                 self.carried_to_it(session)
             }) else {
                 continue;

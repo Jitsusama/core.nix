@@ -268,6 +268,9 @@ pub struct Known {
     /// How many sessions standing go by each name, upper case
     /// ([`Self::standing_as`]).
     standing: Counted,
+    /// How many of them each other machine sent go by each name,
+    /// by the machine's name ([`Self::goes_by_apart_from`]).
+    standing_sent: HashMap<Arc<str>, Counted>,
     /// Which count of them this is ([`Self::named`]).
     named: u64,
     /// Whether the reading it is of came up short, so none read
@@ -318,6 +321,10 @@ impl Known {
     fn count(&mut self, share: &Share, gives: bool) {
         for name in &share.goes_by {
             self.standing.count(name, gives);
+            if let Some(machine) = &share.machine {
+                let sent = self.standing_sent.entry(Arc::clone(machine)).or_default();
+                sent.count(name, gives);
+            }
         }
         for address in &share.held {
             self.held.count(address, gives);
@@ -353,6 +360,7 @@ impl Known {
         self.sent_by.retain(|_, sent| !sent.is_empty());
         self.beyond.retain(|_, shown| !shown.0.is_empty());
         self.held_on.retain(|_, held| !held.0.is_empty());
+        self.standing_sent.retain(|_, sent| !sent.0.is_empty());
     }
 
     /// Those of every presence this machine holds, its own included.
@@ -392,6 +400,19 @@ impl Known {
     /// a lane kept with a name is told with it.
     pub(in crate::link) fn standing_as(&self, address: &str) -> usize {
         self.standing.given(address)
+    }
+
+    /// Whether a session standing that `there` didn't send goes by
+    /// `name`, upper case: one of this machine's own, or one another
+    /// machine sent. A worker's presence is held against those and
+    /// no others ([`crate::link`]'s `taken_names`), and they go by
+    /// a name exactly where they hold it against a worker's word,
+    /// so where this says no of each name of a presence heard, no
+    /// session standing need be asked what it answers to. It counts
+    /// what the reading holds, short or whole, as that walk does.
+    pub(in crate::link) fn goes_by_apart_from(&self, name: &str, there: &str) -> bool {
+        let sent = (self.standing_sent.get(there)).map_or(0, |sent| sent.given(name));
+        self.standing.given(name) > sent
     }
 
     /// Which count of who goes by what this is: the same number for

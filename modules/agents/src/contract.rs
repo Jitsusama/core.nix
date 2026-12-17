@@ -198,9 +198,8 @@ fn inputs_of(realm: &Value) -> Inputs {
 
 /// What the nodes said the sessions of `realm` use: its `uses`, each
 /// answer in turn as a node says a session's, the earlier first, heard
-/// now. No ask reaches another machine's node yet, so what the realm
-/// says of a cell elsewhere is what an answer brought from there will
-/// say once one does.
+/// now. What the realm says of a cell elsewhere is what an answer
+/// brought from its machine's node says, though no case asks one.
 pub fn uses(realm: &Value) -> uses::Told {
     let mut told = uses::Told::default();
     for answer in realm["uses"].as_array().into_iter().flatten() {
@@ -212,6 +211,7 @@ pub fn uses(realm: &Value) -> uses::Told {
             machine: String::new(),
             heard: Instant::now(),
             said: Some(said.collect()),
+            refused: None,
         });
     }
     told

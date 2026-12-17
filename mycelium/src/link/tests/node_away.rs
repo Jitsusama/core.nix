@@ -17,6 +17,7 @@
 //! make them again; a case of what comes next goes in a file beside.
 
 use super::*;
+use makers::greeted;
 
 /// When kestrel's node heard each start relayed to it, on the link's
 /// clock.
@@ -105,29 +106,8 @@ async fn dialled_by_skiff(
     dir: &std::path::Path,
     node: PathBuf,
 ) -> (FarLines, WriteHalf<DuplexStream>) {
-    let (near, far) = tokio::io::duplex(1 << 16);
-    let (reading, writing) = tokio::io::split(near);
     let starting = dialled_starting(dir, node);
-    tokio::spawn(async move {
-        let end = connection(reading, writing);
-        run(
-            Memory::default(),
-            &realm("kestrel"),
-            end,
-            None,
-            Some(starting),
-        )
-        .await
-        .map(|_| ())
-    });
-    let (far_reading, mut far) = tokio::io::split(far);
-    let lines = BufReader::new(far_reading).lines();
-    let have = Frame::Have {
-        messages: Vec::new(),
-        living: Some(Vec::new()),
-    };
-    says(&mut far, &[Frame::Hello(realm("skiff").hello()), have]).await;
-    (lines, far)
+    greeted("kestrel", starting, realm("skiff").hello()).await
 }
 
 /// Skiff asks kestrel each of `asks` as a start, one that names

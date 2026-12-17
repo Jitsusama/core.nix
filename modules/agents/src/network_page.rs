@@ -247,7 +247,9 @@ impl<'s, 'a> Page<'s, 'a> {
             .iter()
             .try_fold((0.0, 0), |(cores, memory), cell| {
                 let hold = self.survey.holds.get(cell.session)?;
-                Some((cores + hold.cores, memory + hold.memory))
+                // A count another machine said is that machine's word,
+                // and is held to what a sum holds.
+                Some((cores + hold.cores, hold.memory.saturating_add(memory)))
             })
     }
 
