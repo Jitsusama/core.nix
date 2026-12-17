@@ -105,6 +105,16 @@ pub(super) enum Held {
     },
 }
 
+/// Whether `error`, which connecting to this machine's node ended
+/// in, says that no node is there: its socket is gone, or nothing
+/// listens at it, as while a node restarts. Any other end of a
+/// connect, a socket this account may not open among them, is a
+/// refusal no wait mends.
+pub(super) fn no_node_there(error: &std::io::Error) -> bool {
+    use std::io::ErrorKind::{ConnectionRefused, NotFound};
+    matches!(error.kind(), NotFound | ConnectionRefused)
+}
+
 /// How long a start no node was there to take may be held, or why
 /// it is not: one whose asker stops waiting at `until`, as its
 /// frame said, until [`BEFORE_ASKER`] that and no longer than
@@ -227,6 +237,13 @@ impl Away {
         if let Some(left) = &self.left {
             left.leaves();
         }
+    }
+
+    /// What this link's asking of its node last knew of it, where
+    /// the link asks one: whether it is gone, which an end says the
+    /// far end ([`super::presence::told::going`]).
+    pub(super) fn node(&self) -> Option<Node> {
+        self.node.as_ref().map(|node| *node.borrow())
     }
 
     /// How often a node has answered this link's asking so far, read

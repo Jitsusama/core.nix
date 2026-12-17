@@ -214,6 +214,8 @@ async function start(
 		prose?: string;
 		/** What sharing the quest it made came to, where the case says. */
 		shared?: (quest: string) => Promise<string>;
+		/** Each address a cell answers to; none unless the case says. */
+		live?: readonly string[];
 	} = {},
 ) {
 	if (seed) process.env[SEED] = JSON.stringify({ v: 1, ...seed });
@@ -224,7 +226,7 @@ async function start(
 	const source = resolveStartup(state, pi, ctx).source;
 	// A link's page is fetched over the network, so a test makes the
 	// quest from its title alone and keeps what it was asked.
-	const make: Create = (params) => {
+	const make: Create = (params, under) => {
 		options.asked?.push(params);
 		if (options.createFails === "throws") throw new Error("no disk");
 		if (options.createFails === "refused") {
@@ -239,11 +241,12 @@ async function start(
 		if (options.linkFails && params.url && !params.title) {
 			return Promise.resolve({ ok: false, guidance: "no page there" });
 		}
-		return create(state, pi, ctx, {
+		const titled = {
 			...params,
 			url: undefined,
 			title: params.title ?? "From the link's page",
-		});
+		};
+		return create(state, pi, ctx, titled, undefined, under);
 	};
 	let threw: unknown;
 	try {
@@ -252,6 +255,7 @@ async function start(
 			load: (id) => load(state, pi, ctx, { action: "load", id }),
 			...(options.personAsked ? { asked: options.personAsked } : {}),
 			...(options.shared ? { shared: options.shared } : {}),
+			answering: () => Promise.resolve(options.live ?? []),
 		});
 	} catch (error) {
 		// Only a case that makes the start throw reads what it left.
@@ -1636,6 +1640,10 @@ describe("a sprouted session's start", () => {
 			entry?.doc.frontMatter._extra?.["split-from"],
 			"the sprouting cell, by address",
 		).toBe("TERN02");
+		expect(
+			entry?.doc.frontMatter._extra?.asker,
+			"and as who asked for it, where no node can be asked",
+		).toBe("TERN02");
 	});
 
 	it("records no split for a sprout no cell asked for, as the person's from the launcher", async () => {
@@ -2328,5 +2336,90 @@ describe("a sprouted session's start", () => {
 		const { state, words } = await start(undefined);
 		expect(state.questId, "a start with no seed made a quest").toBeFalsy();
 		expect(startsWords(words)).toBe("the node's prose");
+	});
+});
+
+// A seed that names the id for its hypha has it made under that id, so
+// whoever started it can say the cell's address before the session is
+// up. An id no start would mint is minted over, and the first words say
+// so; one that stands, or that a cell answers to, makes nothing; and
+// nothing but a seed can name one.
+describe("a sprouted session's start, where its seed names its hypha's id", () => {
+	/** An id a start of now would mint, ending in `tag`. */
+	const minted = (tag: string): string =>
+		`QEST-${new Date().toISOString().slice(0, 10).replaceAll("-", "")}-${tag}`;
+
+	it("makes its hypha under that id, and says nothing of it", async () => {
+		const id = minted("KESTR1");
+		const { state, words } = await start({
+			words: "tea",
+			id: "S1",
+			quest_as: id,
+		});
+		expect(state.questId).toBe(id);
+		expect(questIds()).toEqual([id]);
+		expect(startsWords(words)).toContain(`quest ${id} is made and loaded`);
+		expect(words).not.toMatch(/was not used/u);
+	});
+
+	it("makes nothing, and says so, where a cell answers to that tag", async () => {
+		const id = minted("KESTR1");
+		const { state, words } = await start(
+			{ words: "tea", id: "S1", quest_as: id, from: "TERN02" },
+			{ live: ["OSPRE2", "KESTR1"] },
+		);
+		expect(state.questId).toBeNull();
+		expect(questIds()).toEqual([]);
+		const said = startsWords(words);
+		expect(said).toContain("a cell already answers to its tag");
+		expect(said).toContain("Say so to cell TERN02 with mesh_send");
+	});
+
+	it("works under no hypha that stands with that tag, whatever its date", async () => {
+		const first = await start({
+			words: "tea",
+			id: "S1",
+			quest_as: minted("KESTR1"),
+		});
+		const again = await start(
+			{ words: "more tea", id: "S2", quest_as: minted("KESTR1") },
+			{ sessionId: "sess-2" },
+		);
+		expect(again.state.questId).toBeNull();
+		expect(questIds()).toEqual([first.state.questId]);
+		const said = startsWords(again.words);
+		expect(said).toContain("a hypha of that id or tag stands already");
+		expect(said).toContain("Say so in your first answer");
+	});
+
+	it("mints its own for an id no start would mint, quoting it", async () => {
+		const { state, words } = await start({ words: "tea", quest_as: "KESTR1" });
+		expect(state.questId).toMatch(/^QEST-\d{8}-[0-9A-Z]{6}$/u);
+		expect(words).toContain('"KESTR1"');
+		expect(words).toContain("it isn't an id as a start mints one");
+	});
+
+	it("joins the hypha it made before on a start of the same seed", async () => {
+		const id = minted("KESTR1");
+		const seed = { words: "tea", id: "S1", quest_as: id };
+		await start(seed);
+		const again = await start(seed, { sessionId: "sess-2" });
+		expect(again.state.questId).toBe(id);
+		expect(questIds()).toEqual([id]);
+		expect(again.words).not.toMatch(/was not used/u);
+	});
+
+	it("takes no id from the tool's own words, only from a seed", async () => {
+		const id = minted("KESTR1");
+		const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
+		const params = { action: "create", title: "Tea", id, quest_as: id };
+		const made = await create(
+			state,
+			fakePi(),
+			{ cwd: tmpRoot } as unknown as Parameters<typeof create>[2],
+			params as unknown as Parameters<typeof create>[3],
+		);
+		expect(made.ok ? made.details?.id : made.guidance).not.toBe(id);
+		expect(questIds()).not.toContain(id);
 	});
 });

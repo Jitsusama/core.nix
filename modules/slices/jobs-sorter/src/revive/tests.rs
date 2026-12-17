@@ -7,6 +7,7 @@ use std::path::PathBuf;
 
 mod alone;
 mod cache;
+mod counted;
 mod floors;
 mod held;
 mod listed;
@@ -16,6 +17,7 @@ mod own;
 mod reads;
 mod rows;
 mod stops;
+mod told;
 mod walk;
 mod wide;
 

@@ -8,7 +8,8 @@ What `../facts.rs` keeps apart from itself for its length:
 - `misread.rs`: which keys of a machine's record its node said and
   this build read as none said: how they are kept with the record
   as it is read, and the one line in ten minutes the end of the
-  machine's link tells its log of them.
+  machine's link tells its log of them, which names the keys that
+  fit it and counts the rest.
 - `kit.rs`: a realm's kit on one machine, with how its folder is
   listed and how one heard from another node is read.
 - `attended.rs`: whether a person works at a machine, as its node
@@ -67,6 +68,10 @@ What `../facts.rs` keeps apart from itself for its length:
   looked, and how another machine's node reads it; what a node
   keeps, in memory alone, of each such word it saw change; and
   whether it is then the one to act.
+- `takes.rs`: what a machine's node's build takes that an older
+  build doesn't, asked of the reader itself by the node alone as it
+  gathers what it measures from: whether it reads a hypha's id
+  under `HYPH`, and how another machine's node reads that word.
 - `talked.rs`: how much a machine's cells talked, as another
   machine's node reads it.
 - `unplaced.rs`: the runs a machine holds for placing on others,

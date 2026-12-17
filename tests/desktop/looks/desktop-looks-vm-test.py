@@ -954,7 +954,7 @@ def figures_in_the_drawer(desktop: Desktop, title: str, shot: str) -> None:
     # with no sessions of its own, it stops at four, what its quest is about the prose under
     # them (a2101591). The rest is folded under z a.
     glance = ["Doing", "Last Turn", "Spent Today", "Context"]
-    folded = ["Model", "Session", "Context Rebuilt", "Quest", "Machine"]
+    folded = ["Model", "Session", "Context Rebuilt", "Hypha", "Machine"]
     desktop.launcher_until(
         lambda shown: (
             shown["drawer"]["shown"]
@@ -1136,11 +1136,11 @@ def after_the_sessions(desktop: Desktop, shot: str) -> None:
     """Shoot what Agents holds beside its cells: the closed, Landed and Start New Work."""
     closed_stand_at_rest(desktop, shot)
     landed_lists_what_sessions_landed(desktop, shot)
-    a_quest_offers_to_orchestrate(desktop, shot)
+    a_quest_steps_in_to_start_here(desktop, shot)
 
 
-def a_quest_offers_to_orchestrate(desktop: Desktop, shot: str) -> None:
-    """Shoot a quest's step in from Start New Work's On a Quest: Start Here, then Orchestrate.
+def a_quest_steps_in_to_start_here(desktop: Desktop, shot: str) -> None:
+    """Shoot a quest's step in from Start New Work's On a Quest: Start Here, then its facts.
 
     Normal's foot keeps : and Space ?, since the mode's word holds room only for what it
     says in normal, never for visual's count (VKCF3Z, 2026-11-07: held for "N chosen", it
@@ -1149,14 +1149,14 @@ def a_quest_offers_to_orchestrate(desktop: Desktop, shot: str) -> None:
     desktop.down_to("Start New Work")
     desktop.step_in()
     desktop.launcher_until(
-        lambda shown: shown["rows"] == ["From a Link", "With No Repository", "On a Quest"]
+        lambda shown: shown["rows"] == ["From a Link", "With No Repository", "On a Hypha"]
     )
-    desktop.down_to("On a Quest")
+    desktop.down_to("On a Hypha")
     desktop.step_in()
     desktop.launcher_until(lambda shown: UNSTARTED in shown["rows"])
     desktop.down_to(UNSTARTED)
     desktop.follow()
-    desktop.launcher_until(lambda shown: shown["rows"][:2] == ["Start Here", "Orchestrate"])
+    desktop.launcher_until(lambda shown: shown["rows"][:2] == ["Start Here", "ID"])
     hints = desktop.showing()["hints"]
     assert {": commands", "Space ? keys"} <= set(hints), f"at {shot}: {hints}"
     desktop.shoot(f"launcher-agents-start-quest-at-{shot}")
@@ -1676,7 +1676,7 @@ def test_the_budgets_stand_behind_one_row_at_each_scale(
                 "Ends Near",
                 "Read From",
                 "Rebuilding Context",
-                "Most by Quest",
+                "Most by Hypha",
                 "Most by Model",
             ], facts
             desktop.step_in()

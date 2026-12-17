@@ -17,9 +17,9 @@ QtObject {
     function cases() {
         const quests = [{ folder: "/home/j/src/core", name: "~/src/core" }];
         const pond = { folder: "/home/j/big/src/areas/system/pond",
-            name: "//system/pond", kind: "zone", out: false };
+            name: "//strait/pond", kind: "zone", out: false };
         const unchecked = { folder: "/home/j/big/src/areas/system/reef",
-            name: "//system/reef", kind: "zone", out: true };
+            name: "//strait/reef", kind: "zone", out: true };
         const harness = { folder: "/home/j/src/harness", name: "~/src/harness",
             kind: "checkout", out: false };
 
@@ -28,12 +28,12 @@ QtObject {
         Expect.same("the quests' folders, then the node's places, in its order",
             Wheres.wheres(quests, [pond, harness]), [
                 { folder: "/home/j/src/core", name: "~/src/core", start: "/home/j/src/core" },
-                { folder: pond.folder, name: "//system/pond", start: "//system/pond" },
+                { folder: pond.folder, name: "//strait/pond", start: "//strait/pond" },
                 { folder: harness.folder, name: "~/src/harness", start: harness.folder }
             ]);
         Expect.same("a zone not checked out is listed, started by its name",
             Wheres.wheres([], [unchecked]),
-            [{ folder: unchecked.folder, name: "//system/reef", start: "//system/reef" }]);
+            [{ folder: unchecked.folder, name: "//strait/reef", start: "//strait/reef" }]);
         Expect.same("a place at a quest's folder is listed once, as the quest's",
             Wheres.wheres(quests, [{ folder: "/home/j/src/core", name: "core checkout" }]),
             [{ folder: "/home/j/src/core", name: "~/src/core", start: "/home/j/src/core" }]);
@@ -42,11 +42,11 @@ QtObject {
                 .map(one => one.name), ["~/src/harness"]);
         Expect.same("a quest's folder that is a zone is started by the zone's name",
             Wheres.wheres([{ folder: unchecked.folder, name: "~/big/reef" }], [unchecked]),
-            [{ folder: unchecked.folder, name: "~/big/reef", start: "//system/reef" }]);
+            [{ folder: unchecked.folder, name: "~/big/reef", start: "//strait/reef" }]);
         // Its act is keyed by its folder (Agents.qml's newWorkAct), so Joel stays on it
         // when a list landing changes how it starts.
         Expect.same("each row's folder is its own, however the places say to start",
-            [[], [unchecked], [unchecked, Object.assign({}, unchecked, { name: "//system/lake" })],
+            [[], [unchecked], [unchecked, Object.assign({}, unchecked, { name: "//strait/lake" })],
                 [pond, Object.assign({}, pond, { folder: "/home/j/big2/src/areas/system/pond" })]]
                 .map(places => Wheres.wheres(quests.concat([{ folder: unchecked.folder,
                     name: "~/big/reef" }]), places).map(one => one.folder))
@@ -66,9 +66,9 @@ QtObject {
             unchecked.folder);
         const landed = Wheres.wheres(reefQuest, [unchecked, pond]);
         Expect.same("a field entered before places land starts as its row says after",
-            Wheres.startAt(landed, unchecked.folder, madeAs), "//system/reef");
+            Wheres.startAt(landed, unchecked.folder, madeAs), "//strait/reef");
         Expect.same("and the other row as its own says",
-            Wheres.startAt(landed, pond.folder, "made"), "//system/pond");
+            Wheres.startAt(landed, pond.folder, "made"), "//strait/pond");
         Expect.same("and the folder holding them as its own",
             Wheres.startAt(landed, system.folder, "made"), system.folder);
         Expect.same("and as its own where a row under it is listed first",
@@ -88,7 +88,7 @@ QtObject {
         Expect.same("and as made where its folder is no longer listed, whatever is near it",
             Wheres.startAt(around, unchecked.folder, "//made/start"), "//made/start");
         Expect.same("and its own folder's start where another row starts as it was made",
-            Wheres.startAt(landed, pond.folder, "//system/reef"), "//system/pond");
+            Wheres.startAt(landed, pond.folder, "//strait/reef"), "//strait/pond");
         Expect.same("what the node calls it decides, not how its name opens",
             Wheres.wheres([], [Object.assign({}, pond, { kind: "checkout" }),
                 Object.assign({}, harness, { kind: "zone" })])
@@ -110,7 +110,7 @@ QtObject {
         // checkout of that zone lands, so the node can't pick the other.
         const madeByName = Wheres.wheres([], [big, pond]).find(one => one.folder === pond.folder)
             .start;
-        Expect.same("one checkout's zone starts by its name", madeByName, "//system/pond");
+        Expect.same("one checkout's zone starts by its name", madeByName, "//strait/pond");
         Expect.same("and by its folder at Return once another checkout holds it too",
             Wheres.startAt(Wheres.wheres([], [big, pond, big2, otherPond]), pond.folder,
                 madeByName), pond.folder);
@@ -121,13 +121,13 @@ QtObject {
             Wheres.wheres([], [pond, otherPond]).map(one => one.name),
             [pond.folder, otherPond.folder]);
         Expect.same("a folder the node calls two zones is the first's, named and started alike",
-            Wheres.wheres([], [pond, Object.assign({}, pond, { name: "//system/lake" })]),
-            [{ folder: pond.folder, name: "//system/pond", start: "//system/pond" }]);
+            Wheres.wheres([], [pond, Object.assign({}, pond, { name: "//strait/lake" })]),
+            [{ folder: pond.folder, name: "//strait/pond", start: "//strait/pond" }]);
         Expect.same("a checked-out zone's name padded by blanks is started by its folder",
-            Wheres.wheres([], [Object.assign({}, pond, { name: " //system/pond" })])
+            Wheres.wheres([], [Object.assign({}, pond, { name: " //strait/pond" })])
                 .map(one => one.start), [pond.folder]);
         Expect.same("one not checked out that can't be started by its name isn't listed",
-            Wheres.wheres([], [Object.assign({}, unchecked, { name: "//system/reef now" }),
+            Wheres.wheres([], [Object.assign({}, unchecked, { name: "//strait/reef now" }),
                 Object.assign({}, unchecked, { name: "reef" })]), []);
         Expect.same("but a quest's folder there still is, as the quest's",
             Wheres.wheres([{ folder: unchecked.folder, name: "~/big/reef" }],
@@ -137,10 +137,10 @@ QtObject {
             { folder: "/home/j/big2/src/areas/system/reef" });
         Expect.same("one not checked out that two share is one row, started by name",
             Wheres.wheres([], [unchecked, otherReef]).map(one => one.start),
-            ["//system/reef"]);
+            ["//strait/reef"]);
         Expect.same("a zone the node names twice at one folder is still started by its name",
             Wheres.wheres([], [pond, Object.assign({}, pond)]).map(one => one.start),
-            ["//system/pond"]);
+            ["//strait/pond"]);
 
         // The node's words are drawn, so only plain ones are.
         for (const [why, place] of [
@@ -175,7 +175,7 @@ QtObject {
         // leaves to the node to judge (a council, 2026-12-10).
         const most = Array.from({ length: 2000 }, (_, at) => at === 7
             ? { folder: "not/whole", name: "left out" }
-            : { folder: `/home/j/world/zone-${at}`, name: `//zone/${at}` });
+            : { folder: `/home/j/wharf/zone-${at}`, name: `//zone/${at}` });
         Expect.same("a list as long as any is read is cut, whatever of it can't be listed",
             [Wheres.heard("", { places: most }).cut,
                 Wheres.heard("", { places: most }).places.length,
@@ -203,7 +203,7 @@ QtObject {
             Wheres.differs([pond, unchecked], [pond, Object.assign({}, unchecked, { out: false })]),
             true);
         Expect.same("and so is a place renamed",
-            Wheres.differs([pond], [Object.assign({}, pond, { name: "//system/lake" })]), true);
+            Wheres.differs([pond], [Object.assign({}, pond, { name: "//strait/lake" })]), true);
         Expect.same("no quests' folders list the node's alone",
             Wheres.wheres(null, [harness]).map(one => one.name), ["~/src/harness"]);
 
@@ -264,13 +264,13 @@ QtObject {
         Expect.same("a place gone is let go, so one listed again is made anew",
             [made.length, back[0] === first[0], back[1] === first[1]], [5, true, false]);
         const renamed = again();
-        renamed[1].name = "//system/lake";
+        renamed[1].name = "//strait/lake";
         renamed[2].start = "//src/harness";
         const third = Wheres.acts(kept, renamed.slice().reverse(), [words, 1], make);
         Expect.same("a place renamed or started otherwise is made anew, the rest kept, in order",
             [made.slice(5).join(" "), third[2] === back[0], third[1] === back[1],
                 third[0] === back[2], third[1].name],
-            [`${harness.folder} ${pond.folder}`, true, false, false, "//system/lake"]);
+            [`${harness.folder} ${pond.folder}`, true, false, false, "//strait/lake"]);
         // Whatever else a place comes to say, its act is made from it or reads it when
         // run, so one kept on its name and start alone would start where it used to.
         const elsewhere = renamed.slice().reverse();

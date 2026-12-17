@@ -57,6 +57,16 @@ to an area, each a module of `tests.rs` that shares its helpers:
   asked; one that tolerates the mark, one on a machine that would
   only rather not, and one on a worker that costs nothing are left
   to the judge that places every start.
+- `placed.rs`: where a sprout that names no machine, no folder and
+  no zone begins. From a hold that stands in its sessions' home on
+  a cloud machine, the node places it among that machine and the
+  cloud machines beside it that a sprout may name: one placed
+  beside begins in a tree cut there for the zone its asker's tree
+  was cut for, or with no repository where its hold was cut none.
+  It is answered on its asker's machine where that hold stands in a
+  folder of its work, where the ask names that machine, where the
+  hold may sprout nothing looser than strict, where that machine
+  costs nothing, and where no machine beside may be named.
 - `behind.rs`: what a sprout's line keeps of its asker's word that
   the person is behind it. Kept beside the node's count of the
   asking hold's terminals, at a worker socket and at the node's own,
@@ -210,7 +220,23 @@ to an area, each a module of `tests.rs` that shares its helpers:
   at its worker socket shows: none the judge counts nothing of, a
   session presents in, parked or inside its bound, and the one run
   not presenting for that bound, its session begun by its line in
-  the line's fence and told what was ended and who asked.
+  the line's fence and told what was ended and who asked. And the
+  regrow the node asks of itself past a judgement: of a program
+  that has used no processor for thirty seconds, never of one that
+  used some within them; of one the kernel says nothing of only
+  once it is shown still, however long that takes; of one that
+  works past its judgement only once it stands still; refused,
+  once, of a session that ended itself and of a hold that holds
+  its session no longer.
+- `regrows_refused.rs`: what such a regrow is refused in and what
+  a refusal leaves. The refusal of a hold still counted is one
+  line under 240 characters where its session's name is 128
+  letters, said by its two ends. A hold whose session the node
+  before this one left is ended for no regrow until thirty seconds
+  past its judgement, and for the first asked from then. And where
+  a regrow ended a hold and its begin was then refused, the look
+  after keeps the line and lays it aside two minutes on, and the
+  regrow asked again goes by it.
 - `shown.rs`: which sessions such a lane shows as its own, by what
   each presence says of itself. One busy by its flag is counted as
   any that lives is, and one parked is passed over wherever it is

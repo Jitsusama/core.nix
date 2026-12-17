@@ -71,7 +71,11 @@ import {
 	type Stated,
 	withMission,
 } from "../../../lib/internal/quest/fields/mission.ts";
-import { readsCold } from "../../../lib/internal/quest/fields/mission-cold.ts";
+import {
+	coinedByHalf,
+	coinedSaid,
+	readsCold,
+} from "../../../lib/internal/quest/fields/mission-cold.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
 import { wordCameIn } from "../../../lib/internal/session/word-came-in.ts";
@@ -237,6 +241,29 @@ function heldSaid(id: string, held: Mission) {
 }
 
 /**
+ * Why a cell's restating of the mission `held` as `stated`, with no
+ * word, is not yet one in plain words, and what to give; nothing
+ * where the mission that stands read cold, so no such restating was
+ * asked for. It names one half, the purpose first: a cell asked to
+ * say its mission again cold that left a coined name in a half was
+ * told only that it lacked a word, and could not tell what was wrong.
+ */
+function stillCoinedSaid(
+	id: string,
+	held: Mission,
+	stated: Stated,
+): string | undefined {
+	if (readsCold(held)) return undefined;
+	const still = coinedByHalf(stated);
+	const [kinds, half, giving] =
+		still.purpose.length > 0
+			? [still.purpose, "its purpose", "note"]
+			: [still.end, "what ends it", "until"];
+	if (kinds.length === 0) return undefined;
+	return `${id}'s mission as given still holds ${coinedSaid(kinds)} in ${half}. Say it plainly with \`${giving}\` and no \`reason\`, or give \`reason\` a new word from who asked for this cell.`;
+}
+
+/**
  * What a Journey says of what a cell's change was let on. A word its
  * log holds reads apart from one it doesn't, so whoever reads the
  * Journey, or counts from it, tells a word found from one only said
@@ -341,6 +368,12 @@ function stateIt(
 			held = before;
 			return undefined;
 		}
+		// Said cold, it is the mission it was: a session counts what its
+		// quest landed from when the mission was stated, and a rewording
+		// the harness asked for would otherwise start that count over.
+		if (on !== "free" && on.on === "cold" && before !== undefined) {
+			next["mission-at"] = before.at;
+		}
 		changes = Number(next["mission-changes"]);
 		return { ...fm, _extra: next };
 	});
@@ -351,7 +384,11 @@ function stateIt(
 		);
 	}
 	if (held !== undefined) {
-		return refuse(heldSaid(target.questId, held));
+		const still =
+			word.quote === undefined
+				? stillCoinedSaid(target.questId, held, stated)
+				: undefined;
+		return refuse(still ?? heldSaid(target.questId, held));
 	}
 	if (changes === undefined) {
 		return ok(

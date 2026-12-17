@@ -28,9 +28,11 @@ import {
 	queuedIn,
 } from "../../../lib/internal/session/queued-notes.ts";
 import { keepLanding, kept } from "../../../lib/mesh/landing-history.ts";
+import { keepCarried } from "../../../lib/mesh/looks/carried.ts";
 import {
 	keepProposed,
 	ownChangesBeside,
+	saidElsewhereBeside,
 } from "../../../lib/mesh/looks/own-changes.ts";
 import {
 	keepStands,
@@ -65,9 +67,9 @@ afterEach(() => {
 	rmSync(root, { recursive: true, force: true });
 });
 
-/** The quest's change, found merged onto trunk as `stands` says. */
-function merged(stands: Partial<Stands> = {}): void {
-	keepProposed(dir, QUEST, [PULL]);
+/** The quest's change, kept in `into`, found merged onto trunk as `stands` says. */
+function merged(stands: Partial<Stands> = {}, into = dir): void {
+	keepProposed(into, QUEST, [PULL]);
 	const [change] = ownChanges(dir, QUEST);
 	if (change === undefined) throw new Error("the change is not kept");
 	keepStands(change, {
@@ -154,6 +156,21 @@ describe("a change found on trunk that nobody said landed", () => {
 
 		expect(second.landings).toEqual([]);
 		expect(second.told).toEqual([]);
+	});
+
+	// Its own machine says it landed; said from every machine that reads
+	// its file, one landing would be told as many times as it has readers.
+	it("is never said from here where another machine said it proposed the change", async () => {
+		merged({}, saidElsewhereBeside(dir));
+		const { pass, landings, told } = passing();
+
+		await sayUntold(pass);
+
+		expect([
+			ownChanges(dir, QUEST).map((one) => [one.url, one.stands?.onTrunk]),
+			landings,
+			told,
+		]).toEqual([[[PULL, true]], [], []]);
 	});
 
 	it("is left unsaid until ten minutes have passed since it merged", async () => {
@@ -325,5 +342,43 @@ describe("a change a keeper's loop merged for its writer", () => {
 			}),
 		]);
 		expect(told, "its reply says what the line would have").toHaveLength(1);
+	});
+});
+
+// A done file names a carried change, and a fenced command can write
+// one: its title stands on their list only where their own account
+// wrote the change in a repository of its own, and its session is
+// told its name alone, always.
+describe("a change a carry brought here that merged after it came", () => {
+	/** The change as `stands` says, carried in a minute before it merged. */
+	function carriedIn(stands: Partial<Stands>): void {
+		merged(stands);
+		const [change] = ownChanges(dir, QUEST);
+		keepCarried(change?.file ?? "", MERGED_AT - MINUTE);
+	}
+
+	it("is said by its title where it is their own account's own, its session told its name alone", async () => {
+		carriedIn({ author: "acme", own: true });
+		const { pass, landings, told } = passing();
+
+		await sayUntold(pass);
+
+		expect(landings.map((one) => one.what)).toEqual([
+			"Count the Widgets Twice",
+		]);
+		expect(told).toHaveLength(1);
+		expect(told[0]).toContain("widgets#7, widgets#7 merged, which");
+		expect(told[0]).not.toContain("Count the Widgets Twice");
+	});
+
+	it("is said by its name alone, to their list and its session, where another account wrote it", async () => {
+		carriedIn({ author: "others" });
+		const { pass, landings, told } = passing();
+
+		await sayUntold(pass);
+
+		expect(landings.map((one) => one.what)).toEqual(["widgets#7 merged"]);
+		expect(told).toHaveLength(1);
+		expect(told[0]).toContain("widgets#7, widgets#7 merged, which");
 	});
 });

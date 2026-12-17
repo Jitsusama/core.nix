@@ -1,0 +1,7 @@
+{
+	"name": "HOST_PATIENCE_MS",
+	"where": "extensions/mesh-workflow/peer/left-quests.ts",
+	"number": 15,
+	"unit": "s",
+	"why": "How long one ask of a change's host may take in the turn that concludes a hypha nobody is on once what it merged is delivered: which point of a trunk a machine's build holds, or whether a commit there reverts a merge. A host that hasn't answered by then concludes nothing, and the hypha is held again at the next turn."
+}

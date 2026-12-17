@@ -3,7 +3,20 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{Keys, OrNone, is_a_hash, once, text};
+use super::words::Word;
+use super::{Keys, OrNone, once, text};
+
+/// Whether `said` is a SHA-256 as these words write one: 64 lowercase
+/// hex digits.
+pub(super) fn is_a_hash(said: &str) -> bool {
+    said.len() == HASH_DIGITS
+        && said
+            .bytes()
+            .all(|digit| matches!(digit, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// How many hex digits a SHA-256 is written in.
+const HASH_DIGITS: usize = 64;
 
 /// What a session asking a start says the person typed to it, which
 /// the start comes of: `{"line": HASH, "at": MILLISECONDS, "changes":
@@ -86,7 +99,7 @@ impl Keys for TypedSaid {
         key: &str,
         said: &mut A,
     ) -> Result<(), A::Error> {
-        let value = said.next_value::<serde_json::Value>()?;
+        let Word(value) = said.next_value()?;
         match key {
             "line" => self.line.push(text(value)),
             "at" => self.at.push(value.as_i64()),

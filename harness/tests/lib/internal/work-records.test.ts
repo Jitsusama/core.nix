@@ -980,8 +980,11 @@ describe("the work broker's records", () => {
 			existsSync(record),
 			"the reading off the thread removes nothing",
 		).toBe(true);
-		createTreeMemory(dir).recall();
-		expect(existsSync(record), "the reading on the thread does").toBe(false);
+		createTreeMemory(dir, { stands: () => false }).recall();
+		expect(
+			existsSync(record),
+			"the reading on the thread does, on its provider's no",
+		).toBe(false);
 	});
 
 	it("drop at once a tree this process cut and then took by its key or pruned", async () => {
@@ -997,7 +1000,7 @@ describe("the work broker's records", () => {
 		);
 		expect(taken?.path, "the sweep took it").toBe(two);
 		rmSync(three, { recursive: true });
-		createTreeMemory(dir).recall();
+		createTreeMemory(dir, { stands: () => false }).recall();
 
 		expect(treesHeldBy("s-1", dir)).toEqual([one]);
 	});

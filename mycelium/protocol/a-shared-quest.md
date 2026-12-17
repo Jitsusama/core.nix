@@ -38,7 +38,9 @@ lines taken away: where it has no whole that names a number, or
 one that names a file beside it for two of its parts; where the
 shared folders of its scratch moved, which the disk guard
 reads from the whole alone, or its journey, the machines carrying
-its README alone, or what it waits on or was ended by, or a
+its README alone, or what it waits on or was ended by, or whether
+it is shared only as a quest above another or its own record still
+waits to move aside, or a
 machine is first named as holding some of the quest or as having
 changed a file of its record or of its scratch; where its lines
 would pass the larger of half the whole's bytes and 65,536 bytes;
@@ -218,12 +220,7 @@ so, and a large file meant for one goes a folder deeper, as
 `handover/<name>/out/<file>`, where each goes as any scratch file
 does. A folder there is judged so whatever it is named, a
 machine's or one a session made beside those, since the name
-doesn't tell them apart. Until 10 December 2026 a carry with no
-mark of its start, and a file of up to 16 MiB that no done file
-names, went to every worker given the quest to write: a worker machine given
-one quest that day was owed eleven such files two weeks old, the
-log of a carry no mark placed and ten tars of about 8 MB in folders
-named for runs, 133 MB up the line of the machine that kept them.
+doesn't tell them apart.
 Nothing is taken away by this. What stays is kept where it is; a
 carry made to the worker marks its done file and so brings its
 files; a file the worker says it holds as this end does is said to
@@ -279,7 +276,12 @@ not, is answered from its first piece, so none but the record's own
 places are made portable, is read whole to be sent. A file crossing
 in pieces is still read whole to be hashed: as it starts to cross,
 at most twice a minute while its size and time stand, and at each
-`Want` of it while they change. A worker older than `at`, if one is
+`Want` of it while they change. One longer than 10,000,000 bytes is
+named in the log, with its quest, its length and the machine it
+goes to, as it begins to cross: at its first piece where the node
+keeps no crossing of it at that length, and where it begins again
+from its start, which it does twice at most at one length until it
+has crossed whole. A worker older than `at`, if one is
 linked, is so sent a `Piece` of such a file where it was sent the
 file whole.
 At most 16 paths a link are named so, and one named again is said
@@ -706,11 +708,7 @@ taken away again where the write fails. The node's log says where the
 copy lies at each such taking, and the quest's sessions are told once
 a link a file, in words that say a session on this machine can read
 it. A write into a file the worker never held cut keeps nothing, as
-any change does. On
-10 December 2026 a worker machine held copies cut to nothing there after it had
-said it held this machine's: once it was given the quest to write 58
-of them were taken, four more of its copies went beside, and each
-machine sharing the quest cut its own.
+any change does.
 What a worker hands over for a carry is taken as it differs, as
 before, and an empty file where this machine holds none or an empty
 one settles as it did.
@@ -849,13 +847,7 @@ change of its own, so a worker machine that reads a quest and writes nothing has
 nothing told of it; nor has the copy of this machine's that the worker
 last said it held, whatever count of its own it comes under, unless
 its version follows this machine's, when it was written on this
-machine's copy; nor has a quest this machine shares no longer. On 7
-December 2026 a mark that gave a worker machine its seat's quest to
-write was written again empty, and three days of the seat's journal
-stayed on that machine, said only by the line the log says of every
-reader; a copy by hand on 10 December brought 1,025 journey files, under
-419 quests, from 31 worker machines to the machine that made them, and
-how many of those it lacked was not counted.
+machine's copy; nor has a quest this machine shares no longer.
 
 A quest a worker began is taken up, so what a lane on a worker machine makes
 reaches the machines this one shares with. One a worker names in
@@ -1574,11 +1566,28 @@ folder is named and walked as any other.
 Each end looks at its shared quests as its link opens, and again a
 second after each look ended, and says what changed, as `Share` frames.
 The second counts from a look's end so that a look which runs long
-still leaves the link that second to hear and to send in: until 7
-December 2026 it counted from a look's start, and an end whose looks
-ran past a second heard about one frame a look. It is a second of
+still leaves the link that second to hear and to send in. It is a
+second of
 time and no measure of work: hearing one share that takes as long
-spends it. A look walks a quest's
+spends it. A look that finds nothing moved rests: it asks nothing
+of the disk and says nothing. Each machine keeps, for its state
+folder, what moved of the quests it shares, in order: each ledger
+and each mark of who was given what as any program writes it,
+heard by one watch of the folders that hold them. Where that
+watch can't hear them all, no look rests and the log says so
+once. A look rests where its link's last whole
+look said nothing, nothing was heard on the link since, nothing it
+asked, owes or put off is left, no ledger is held back unwritten,
+both that watch and the watch of the quests' files hear, the
+machines the node's links reach are the same, and nothing moved
+since that the link minds: a link with a worker minds any mark
+and the ledgers of the quests it said to that worker or passed
+over, those given to it and those it began; a link with another
+machine minds every ledger. A
+whole look comes a minute after the last whole one all the same,
+and where it finds something to say that a rest would have kept
+back, the log says so once a link, since something moved that
+told nothing. A look that does not rest walks a quest's
 record, or a named scratch folder, only when a watch heard it change,
 when it is first looked at or newly named, or when it can't be watched;
 a watch that fails or overflows has every record and folder walked.
@@ -2152,9 +2161,9 @@ A change found while hearing the other end is said at the next look:
   where the file merges, else kept beside the other machine's copy,
   and never taken away at that machine's word. A record with no folder
   yet is looked at under no lock. KNOWN WRONG: the node and a session
-  are held apart only where the session takes this lock. By the
-  harness's main as read on 11 December 2026, from its commit f682842d
-  on, a session takes it where another account can write the quest's
+  are held apart only where the session takes this lock. From the
+  harness's commit f682842d on, a session takes it where another
+  account can write the quest's
   folder, as on a worker machine, whose node runs under another account than its
   sessions. Elsewhere, as where the node and the sessions are one
   account, a session locks a quest by a file of its own, which this
@@ -2164,13 +2173,11 @@ A change found while hearing the other end is said at the next look:
   five seconds and then gives up, so on a worker machine, whose sessions run
   among processes of their own, a lock a node left by dying holds a
   session's writes of that quest off for up to thirty seconds. A node
-  from before 11 December 2026 named no namespace, and a session on a
-  worker machine, which could not see its process, moved its lock aside at once.
-  Before 11 December 2026 no file was flushed: by its journal's
-  reading a worker machine was reset on 4 December 2026 seconds after files were
-  laid there, and held at least 58 of one quest under their names with
-  no bytes, which its node, started again, said as the worker machine's own
-  change.
+  from before this names no namespace, and a session on a worker
+  machine, which can't see its process, moves its lock aside at once;
+  and it flushes no file, so a machine reset seconds after files were
+  laid there holds them under their names with no bytes, which its
+  node, started again, says as the worker machine's own change.
 
 A node started with `--pace-shares FILE` sends the bytes of the files
 it shares, a `Piece` or a `File` with a body, only as one allowance
@@ -2194,8 +2201,8 @@ they are away, so a FILE of `bytesPerMinute` alone sends unpaced.
 The node reads FILE again as it runs, two seconds after each read,
 so a rate changed there takes hold within a few seconds on the links
 it already keeps, with no restart, and its log says the rates it
-then goes at. Until 5 December 2026 a node read it only as it
-started. A link whose next share was already told how long to wait
+then goes at. A link whose next share was already told how long to
+wait
 sends no file's bytes until then, whatever the rate has become. So a
 rate set far too low by mistake holds such a link for the wait it
 was told, and only that link made anew, or the node started again,
@@ -2240,10 +2247,7 @@ running node only says. It opens the
 file without waiting, so it waits on no pipe, though a read from a
 mount that hangs is waited on, at a start and by the task that reads
 again, which then tells the pace nothing more. So a file a running
-node refuses, or finds gone, stops that node's next start. Until the
-change after 5 December 2026's a start took a file that was these
-settings whoever owned it or might write it, and waited on a pipe
-until something was written to it.
+node refuses, or finds gone, stops that node's next start.
 
 A file changed on one end is taken by the other. One changed on both is
 settled by the machine whose name sorts first, so the two never chase

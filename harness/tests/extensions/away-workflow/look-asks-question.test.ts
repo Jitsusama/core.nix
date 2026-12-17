@@ -226,7 +226,7 @@ interface Session {
 	 */
 	wakes(at: number, dated?: number, early?: boolean): void;
 	/** He picks `label` on the look that stands. */
-	picks(label: string): boolean | undefined;
+	picks(label: string): boolean | "line" | undefined;
 	/** Whether the session is told a question of its own still stands. */
 	asksStill(): boolean;
 	/** What the session's file keeps. */

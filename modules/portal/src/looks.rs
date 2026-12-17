@@ -32,6 +32,7 @@ pub mod asked;
 mod here;
 mod kind;
 pub mod offers;
+pub mod shows;
 mod web;
 pub mod whole;
 

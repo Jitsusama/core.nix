@@ -31,6 +31,14 @@ import {
 	setPendingPrune,
 } from "../../../lib/internal/quest/workspace/trees.ts";
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
+import {
+	type DraftsAsked,
+	draftHost,
+	draftsEndedSaid,
+	draftsToClose,
+	endOwnDrafts,
+	ownDraftsRead,
+} from "../../../lib/mesh/looks/own-drafts.ts";
 import { openLeftSaid } from "../../../lib/mesh/looks/own-open.ts";
 import { clearWaiting, waitingFolder } from "../../../lib/mesh/waiting.ts";
 import type { QuestSession } from "../../../lib/quest/index.ts";
@@ -293,6 +301,64 @@ export function openChangesLeft(quest: string): string | undefined {
 	return openLeftSaid(ownChangesBeside(stateDir("looks")), quest);
 }
 
+/** How long a host may take to read or to close one draft as a quest is retired. */
+const DRAFT_PATIENCE_MS = 15_000;
+
+/**
+ * Who is asked of a retiring quest's drafts now: their hosts, and the
+ * quests under `questsRoot` for which of them are live. A quest with
+ * no record here counts as live, since nothing says it ended.
+ */
+function draftsAsked(questsRoot: string): DraftsAsked {
+	const { quests } = discoverQuests(questsRoot).index;
+	return {
+		host: draftHost(DRAFT_PATIENCE_MS),
+		live: (id) => {
+			const status = quests.get(id)?.doc.frontMatter.status;
+			return status === undefined || !isSealedStatus(status);
+		},
+		now: Date.now(),
+	};
+}
+
+/**
+ * Close the drafts a quest being retired proposed that are its alone
+ * to end (lib/mesh/looks/own-drafts.ts), and say what became of each
+ * change of its that may be open: closed, left open and why, or not
+ * closed and why. None where it proposed none that may be open. It
+ * never throws, so no host fails a retire.
+ */
+export async function ownDraftsEnded(
+	quest: string,
+	questsRoot: string,
+): Promise<string | undefined> {
+	return draftsEndedSaid(
+		await endOwnDrafts(
+			ownChangesBeside(stateDir("looks")),
+			quest,
+			draftsAsked(questsRoot),
+		),
+	);
+}
+
+/**
+ * How many drafts a retire of `quest` would close, read on their
+ * hosts and closing none: nothing where a change it proposed can't be
+ * read, and then a retire closes none.
+ */
+export async function ownDraftsToClose(
+	quest: string,
+	questsRoot: string,
+): Promise<number | undefined> {
+	return draftsToClose(
+		await ownDraftsRead(
+			ownChangesBeside(stateDir("looks")),
+			quest,
+			draftsAsked(questsRoot),
+		),
+	);
+}
+
 /**
  * Conclude or retire the loaded quest, once it has been named. Its
  * Journey line and its answer say how many items of its plan were
@@ -379,10 +445,13 @@ export async function sealLoadedQuest(
 	if (questId) clearWaiting(waitingFolder(), questId);
 	// Journal the seal so undo restores the status and the prior
 	// priority bucket, not just the bulk path's version of the same.
+	// A seal found on disk already is another session's, and the journal
+	// is what says whose it is (ends-with-quest.ts), so only a status
+	// this session wrote is journalled as its own.
 	if (questId) {
-		const changes: JournalChange[] = [
-			{ id: questId, field: "status", old: priorStatus, new: target },
-		];
+		const changes: JournalChange[] = result.changed
+			? [{ id: questId, field: "status", old: priorStatus, new: target }]
+			: [];
 		if (priorPriority !== "someday") {
 			changes.push({
 				id: questId,
@@ -391,7 +460,9 @@ export async function sealLoadedQuest(
 				new: "someday",
 			});
 		}
-		recordStructuralOp(state.questsRoot, action, changes);
+		if (changes.length > 0) {
+			recordStructuralOp(state.questsRoot, action, changes);
+		}
 	}
 	// Reap any scratch dir recorded before workspaces existed; the
 	// workspace itself goes at the end, once what it records is read.
@@ -474,8 +545,14 @@ export async function sealLoadedQuest(
 	if (outside) message += ` ${outside}`;
 	// The changes it proposed that still stand open go with nobody once
 	// it is sealed, so they are said here, where the one sealing reads
-	// them, and kept in its Journey for whoever takes them up.
-	const open = questId ? openChangesLeft(questId) : undefined;
+	// them, and kept in its Journey for whoever takes them up. A retire
+	// closes the drafts among them first, since nothing takes an
+	// abandoned quest's draft up, and says each one it closed.
+	const open = !questId
+		? undefined
+		: action === "retire"
+			? await ownDraftsEnded(questId, state.questsRoot)
+			: openChangesLeft(questId);
 	if (open) {
 		appendJourneyEntry(state, open);
 		message += ` ${open}`;
