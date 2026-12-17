@@ -24,6 +24,8 @@ a folder.
 | `libvirt.nix`, `-vm-test.py`                     | libvirt's daemon stopping at once while its udev thread waits    |
 | `locked-node-recalls.nix`, `-vm-test.py`         | the locked node answering a recall by the reader pi hands it     |
 | `locked-node-recalls-ask.mjs`                    | one ask of a socket that answers a line of JSON a line, as the portal asks the node: that test's, and `core-alone`'s of the agents daemon |
+| `made-node.nix`, `-vm-test.py`                   | a machine a cloud provider makes, of core's outputs alone, booting to a running node and its lend |
+| `made-node-metadata.py`                          | that test's stand-in for the VM's metadata server, keeping what the machine says back |
 | `memory-tune.nix`, `-vm-test.py`                 | nine memory settings and the root's commit interval set with no password; a busy account's new pipe whole |
 | `memory-tune-pipes.py`                           | that test's stand-in account, holding pipes open and asking for one more |
 | `named-acts.nix`, `-vm-test.py`                  | a node's account doing its machine's named acts as root, no more, and as itself those that say so |

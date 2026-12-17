@@ -16,6 +16,10 @@ set -euo pipefail
 fed=${1:?the node, built to guard a network and write two feeds}
 unfed=${2:?the node, built to guard none and write none}
 keeps=${3:?node-said, over a stand-in metadata server}
+# lend serve as lend-serves.nix builds it over that stand-in mycelium,
+# which starts in the kept realm too and refuses the realms the node
+# refuses.
+serves=${4:?lend serve}
 # As LANG, which is how the machine gives its units their locale, kept
 # through to the node, which holds its shapes in C's order all the same.
 unset LC_ALL LC_COLLATE LC_CTYPE
@@ -52,6 +56,17 @@ started() {
     XDG_RUNTIME_DIR="${work}" said="${work}/$1" kit=/kit \
     senses=/senses workerUid=4242 "${2:-${fed}}" 2>&1) || ended=$?
 }
+# served NAME [BUDGET [LISTEN]]: lend serve started over the folder NAME
+# the same way, its unit naming the budget BUDGET, else asked, and the
+# socket LISTEN, else one of this test's, each unnamed where it is "-".
+served() {
+  local named=()
+  [[ ${2-asked} == - ]] || named+=(budget="${2-asked}")
+  [[ ${3-set} == - ]] || named+=(listen="${work}/lend.sock")
+  ended=0
+  says=$(env -i PATH="${PATH}" LANG="${LANG}" LOCALE_ARCHIVE="${LOCALE_ARCHIVE:?}" \
+    said="${work}/$1" "${named[@]}" "${serves}" 2>&1) || ended=$?
+}
 # With no bar's words, the start ends with the siblings' ways and the
 # ssh options the machine always says.
 last=(--ssh-file /var/lib/mycelium-ways/ssh-file
@@ -76,12 +91,16 @@ meant() {
   want=${want%$'\n'}
 }
 
-# Before root keeps anything, no node starts, and it says why.
+# Before root keeps anything, no node starts, and it says why, and nor
+# does lend serve.
 mkdir "${work}/nothing"
 started nothing
 ((ended == 1)) || fail "a node started before anything was kept, ending ${ended}: ${says}"
 [[ ${says} == *'what the metadata says is not kept yet'* ]] ||
   fail "a node not started before anything was kept didn't say why: ${says}"
+served nothing
+((ended == 1)) && [[ ${says} == *'what the metadata says is not kept yet'* ]] ||
+  fail "lend serve before anything was kept didn't end saying why (${ended}): ${says}"
 
 # Over what node-said kept of a metadata server's words, the very
 # folder, it starts in that realm, lending from that maker, guards the
@@ -101,6 +120,19 @@ started told
 meant work told first=/run/first-feed second=/var/lib/second-feed
 [[ ${says} == "${want}" ]] ||
   fail "a node told its maker started other than meant: ${says}"
+# lend serve starts over that folder in its realm, listening where and
+# asking the budget its unit names, and not at all where it names
+# neither.
+served told
+((ended == 0)) || fail "lend serve over what node-said kept didn't start: ${says}"
+printf -v want '%s\n' --realm work lend serve --listen "${work}/lend.sock" --budget asked
+[[ ${says} == "${want%$'\n'}" ]] || fail "lend serve started other than meant: ${says}"
+served told -
+((ended != 0)) && [[ ${says} == *budget* ]] ||
+  fail "lend serve asking no budget started, or didn't say so (${ended}): ${says}"
+served told asked -
+((ended != 0)) && [[ ${says} == *listen* ]] ||
+  fail "lend serve listening nowhere started, or didn't say so (${ended}): ${says}"
 # Built to write none, it names no feed.
 started told "${unfed}"
 ((ended == 0)) || fail "a node built to write no feed didn't start: ${says}"
@@ -131,6 +163,9 @@ for realm in '' Work 'work else' wörk --machine=else; do
   ((ended == 1)) || fail "a node started in the realm '${realm}', ending ${ended}: ${says}"
   [[ ${says} == *'no realm is named in the metadata'* ]] ||
     fail "a node told the realm '${realm}' didn't say it names none: ${says}"
+  served "realm${made}"
+  ((ended == 1)) && [[ ${says} == *'no realm is named in the metadata'* ]] ||
+    fail "lend serve told the realm '${realm}' started, or didn't say it names none: ${says}"
 done
 for from in '' Home 'home else' höme --machine=else; do
   made=$((made + 1))

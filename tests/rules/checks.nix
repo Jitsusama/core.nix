@@ -457,6 +457,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           script "mycelium-empties-a-machine" ../../modules/mycelium/empties/a-machine.sh
             { };
         mycelium-map-check = script "mycelium-map-check" ../../modules/mycelium/site/map-check.sh { };
+        mycelium-lend = script "mycelium-lend" ../../modules/gcp-node/lend-serves.sh { };
         mycelium-node = script "mycelium-node" ../../modules/gcp-node/node-starts.sh { };
         mycelium-refs-git = script "mycelium-refs-git" ../../modules/mycelium/readers/refs-git.sh { };
         mycelium-system-since =
