@@ -140,9 +140,6 @@ pub enum Stood {
 /// of a commit's name, with no letter or figure joined after them.
 /// None where that status is no yes or its words name no main so.
 fn mained(listed: &str) -> Option<String> {
-    if !listed.is_empty() {
-        return None;
-    }
     let statuses: serde_json::Value = serde_json::from_str(listed).ok()?;
     let mut named = statuses.as_array()?.iter();
     let newest = named.find(|status| status["context"] == CONTEXT)?;

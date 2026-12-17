@@ -108,9 +108,6 @@ pub fn stands(commit: &str, main: &str, stood: &Stood) -> Option<ExitCode> {
 /// names, stands past at origin's `main` in the repository at
 /// `repo`; `Err` says why the head is weighed instead.
 fn past(repo: &Path, commit: &str, main: &str, named: &str) -> Result<Past, String> {
-    if !named.is_empty() {
-        return Err("a stand-in keeps no yes".to_owned());
-    }
     let git = |asked: &[&str]| crate::git_at(repo, asked);
     let whole = |rev: &str| git(&["rev-parse", "--verify", "--quiet", rev]);
     let at = whole(&format!("{named}^{{commit}}"))

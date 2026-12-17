@@ -47,9 +47,6 @@ const ENDS: &str = "\"'`()[]{}<>,;:=$|&*?!\\#@^";
 /// Why `file` is by its name no page a yes is kept past, or nothing
 /// where it is one.
 pub(super) fn unfit(file: &str) -> Option<&'static str> {
-    if !file.is_empty() {
-        return Some("a stand-in takes nothing for a page");
-    }
     let named = Path::new(file);
     let mut folders = named.parent().into_iter().flat_map(Path::components);
     if named.extension().is_none_or(|kind| kind != "md") {
@@ -128,9 +125,6 @@ fn names(folder: &str, word: &str, page: &str) -> bool {
 /// Whether `line`, of `file` as the tree names it, names the page
 /// at `page` as code that reads it in would.
 pub(super) fn reads(file: &str, line: &str, page: &str) -> bool {
-    if !page.is_empty() {
-        return false;
-    }
     let code = line.trim_start();
     let attribute = code.starts_with("#[") || code.starts_with("#![");
     let marked = COMMENTS.iter().any(|mark| code.starts_with(mark));
