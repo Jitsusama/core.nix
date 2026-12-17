@@ -25,7 +25,7 @@
  * is said.
  */
 
-import { processGlobal } from "../process/process-global.ts";
+import { type SessionCell, sessionCell } from "../../core/session/slot.ts";
 import type { Rolled } from "../session/rollover.ts";
 import { sessionParentSaid } from "./arrival-takes.ts";
 import type { LogGoes } from "./log-rolled.ts";
@@ -45,9 +45,19 @@ export type Roller<S extends RolledSession = RolledSession> = (
 	parent: string,
 ) => Rolled | undefined;
 
-/** Each session a pi of this process said how to roll, by its id. */
-const rollers = (): Map<string, Roller> =>
-	processGlobal("pi.carry.rollers", () => new Map<string, Roller>());
+/** How a session's pi said its log is rolled, with the session it said it of. */
+interface Said {
+	readonly id: string;
+	readonly roller: Roller;
+}
+
+/**
+ * What the pi of the session `id` said of rolling it: the session's
+ * own under a host, and on a plain pi the one the process holds,
+ * which names its session since a pi takes up another in its life.
+ */
+const saidOf = (id: string): SessionCell<Said> =>
+	sessionCell<Said>("pi.carry.roller", id);
 
 /**
  * Says how the session `id` is rolled for a carry, over any said
@@ -57,10 +67,11 @@ export function rollsWith<S extends RolledSession>(
 	id: string,
 	roller: Roller<S>,
 ): () => void {
-	const said = roller as unknown as Roller;
-	rollers().set(id, said);
+	const said: Said = { id, roller: roller as unknown as Roller };
+	const cell = saidOf(id);
+	cell.set(said);
 	return () => {
-		if (rollers().get(id) === said) rollers().delete(id);
+		if (cell.get() === said) cell.clear();
 	};
 }
 
@@ -79,7 +90,8 @@ export function rollsFor(
 ): LogGoes {
 	if (takes === undefined) return {};
 	if (!sessionParentSaid(takes)) return { laysNone: to };
-	const roller = rollers().get(sessions.getSessionId());
-	if (roller === undefined) return {};
-	return { rolls: { roll: (parent) => roller(sessions, parent) } };
+	const id = sessions.getSessionId();
+	const said = saidOf(id).get();
+	if (said?.id !== id) return {};
+	return { rolls: { roll: (parent) => said.roller(sessions, parent) } };
 }

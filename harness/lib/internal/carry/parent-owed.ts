@@ -25,7 +25,7 @@ import type { ArrivalRecord } from "./arrival-record.ts";
 
 /** Why a whole log named among what stayed is there. */
 export const PARENT_OWED =
-	"the earlier part of the session's log, no part of its scratch, which has yet to be laid where the session landed";
+	"the session's whole log, no part of its scratch, which has yet to be laid where the session landed";
 
 /**
  * `arrival`'s word of its scratch as it goes home: as it is, or,

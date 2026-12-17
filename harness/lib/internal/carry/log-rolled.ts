@@ -227,12 +227,12 @@ export async function rolledBeside(
 function staysWithout(parent: string, laysNone: string | undefined): void {
 	if (!existsSync(parent)) {
 		throw new Error(
-			`the earlier part of its log, which follows it from the machine it left, hasn't been laid here yet as ${basename(parent)}, so it stays here until that is, or the whole of its log would be on no machine`,
+			`its whole log, which follows it from the machine it left, hasn't been laid here yet as ${basename(parent)}, so it stays here until that is, or that log would be whole on no machine`,
 		);
 	}
 	if (laysNone !== undefined) {
 		throw new Error(
-			`the earlier part of its log lies here as ${basename(parent)}, and ${laysNone} says nothing of laying one where a session lands, so it stays here until that machine's harness does, or the session would land where it can't read its own log`,
+			`its whole log lies here as ${basename(parent)}, and ${laysNone} says nothing of laying one where a session lands, so it stays here until that machine's harness does, or the session would land where it can't read its own log`,
 		);
 	}
 }

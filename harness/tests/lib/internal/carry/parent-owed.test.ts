@@ -61,7 +61,7 @@ describe("an arrival's word home of a whole log", () => {
 			stayedNeeded: 2,
 		});
 		expect(home.parent).toEqual(PARENT);
-		expect("parentLaid" in home).toBe(false);
+		expect(Object.keys(home)).not.toContain("parentLaid");
 	});
 
 	it("says the scratch as it is once the log is laid, and where the session's file was its whole log", () => {
@@ -75,7 +75,7 @@ describe("an arrival's word home of a whole log", () => {
 	it("adds no word of a scratch where the arrival has none, which is read as not saying what stayed", () => {
 		const home = saidHome({ parent: PARENT });
 
-		expect("scratch" in home).toBe(false);
+		expect(Object.keys(home)).not.toContain("scratch");
 		expect(home.parent).toEqual(PARENT);
 	});
 });

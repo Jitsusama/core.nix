@@ -14,7 +14,7 @@
  * laid, and that parent now stands beside its done file with the
  * bytes the done file gives it, it asks `pi-carry lays` for the
  * session. No run is held for it and no run is told: until it is
- * laid, `session_recall` says the earlier log has yet to land
+ * laid, `session_recall` says the whole log has yet to land
  * (../logs/parent-awaited.ts), and after, it reads it.
  *
  * `pi-carry lays` reads the record and the done file afresh, lays
@@ -178,7 +178,7 @@ export async function parentLays(at: {
 		return {
 			...late,
 			unsaid: [
-				`Its arrival's record doesn't say the earlier part of its log was read, since it couldn't be written anew: ${messageOf(error)}`,
+				`Its arrival's record doesn't say its whole log was laid, since it couldn't be written anew: ${messageOf(error)}`,
 			],
 		};
 	}
@@ -189,7 +189,7 @@ export async function parentLays(at: {
 		return {
 			...late,
 			unsaid: [
-				`The machine it left hasn't been told the earlier part of its log was read, since the same couldn't be said home: ${messageOf(error)}`,
+				`The machine it left hasn't been told its whole log was laid, since the same couldn't be said home: ${messageOf(error)}`,
 			],
 		};
 	}
@@ -240,6 +240,8 @@ export function oneAtATime(lays: Lays): Lays {
 	let last: Promise<void> = Promise.resolve();
 	return (session, withinMs) => {
 		const asked = last.then(() => lays(session, withinMs));
+		// How one asking ended is its asker's to hear: the next only waits
+		// for it to end.
 		last = asked.catch(() => {});
 		return asked;
 	};
@@ -269,6 +271,8 @@ export function lateParents(at: {
 			}
 			if (awaited === undefined || !parentLanded(awaited)) return;
 			awaited = undefined;
+			// A laying that failed wrote why in the arrival's record, and a
+			// run isn't failed for it.
 			void at.lays(session).catch(() => {});
 		} catch {
 			// A parent that can't be looked for is no reason to fail a run:

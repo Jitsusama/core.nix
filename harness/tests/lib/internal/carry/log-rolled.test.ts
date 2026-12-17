@@ -230,7 +230,7 @@ describe("a log a carry rolled before, leaving again", () => {
 		await expect(
 			rolledBeside(file, stage, undefined, { laysNone: "skiff" }),
 		).rejects.toThrow(
-			`the earlier part of its log lies here as ${NAME}${PARENT}, and skiff says nothing of laying one where a session lands, so it stays here until that machine's harness does, or the session would land where it can't read its own log`,
+			`its whole log lies here as ${NAME}${PARENT}, and skiff says nothing of laying one where a session lands, so it stays here until that machine's harness does, or the session would land where it can't read its own log`,
 		);
 		expect(readdirSync(stage), "nothing is left staged").toEqual([]);
 	});
@@ -239,7 +239,7 @@ describe("a log a carry rolled before, leaving again", () => {
 		const { file, stage } = rolledLog((at) => `${at}${PARENT}`, []);
 
 		await expect(rolledBeside(file, stage, undefined)).rejects.toThrow(
-			`the earlier part of its log, which follows it from the machine it left, hasn't been laid here yet as ${NAME}${PARENT}, so it stays here until that is, or the whole of its log would be on no machine`,
+			`its whole log, which follows it from the machine it left, hasn't been laid here yet as ${NAME}${PARENT}, so it stays here until that is, or that log would be whole on no machine`,
 		);
 		expect(readdirSync(stage), "nothing is left staged").toEqual([]);
 	});

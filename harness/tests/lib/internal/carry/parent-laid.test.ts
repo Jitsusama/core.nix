@@ -68,7 +68,10 @@ describe("the record a rolled log ends with, as the log is placed", () => {
 		const lines = [HEADER, line("b", null), JSON.stringify(record)];
 		writeFileSync(plain, `${lines.join("\n")}\n`);
 
-		expect(namesParentAt(plain, "/here/log.jsonl.parent")).toBe(true);
+		expect(
+			namesParentAt(plain, "/here/log.jsonl.parent"),
+			"a roll's record was found last and named anew",
+		).toBe(true);
 
 		const after = readFileSync(plain, "utf8").trimEnd().split("\n");
 		expect(after.slice(0, 2)).toEqual(lines.slice(0, 2));
@@ -92,7 +95,10 @@ describe("the record a rolled log ends with, as the log is placed", () => {
 		];
 		writeFileSync(plain, `${lines.join("\n")}\n`);
 
-		expect(namesParentAt(plain, "/here/log.jsonl.parent")).toBe(true);
+		expect(
+			namesParentAt(plain, "/here/log.jsonl.parent"),
+			"a roll's record was found mid-file and named anew",
+		).toBe(true);
 
 		const after = readFileSync(plain, "utf8").split("\n");
 		expect(JSON.parse(after[2] ?? "").data.parentSession).toBe(
@@ -112,7 +118,10 @@ describe("the record a rolled log ends with, as the log is placed", () => {
 		const plain = join(folder(made, "tmp"), NAME);
 		writeFileSync(plain, WHOLE);
 
-		expect(namesParentAt(plain, "/here/log.jsonl.parent")).toBe(false);
+		expect(
+			namesParentAt(plain, "/here/log.jsonl.parent"),
+			"no record of a roll to name anew",
+		).toBe(false);
 
 		expect(readFileSync(plain, "utf8")).toBe(WHOLE);
 	});
@@ -267,7 +276,10 @@ describe("the place a record names for a parent", () => {
 	it("holds where it is a log's name in pi's store with the parent's ending, and that log is the session's", () => {
 		const { sessions, parent } = landed("");
 
-		expect(placeHolds(parent.place, "s-1", sessions)).toBe(true);
+		expect(
+			placeHolds(parent.place, "s-1", sessions),
+			"the place it was laid at holds that session's whole log",
+		).toBe(true);
 	});
 
 	it("doesn't hold for another session's log, a place outside pi's store, one that climbs, or one named otherwise", () => {
@@ -284,6 +296,9 @@ describe("the place a record names for a parent", () => {
 		for (const other of others) {
 			expect(placeHolds(other, "s-1", sessions), String(other)).toBe(false);
 		}
-		expect(placeHolds(parent.place, "s-2", sessions)).toBe(false);
+		expect(
+			placeHolds(parent.place, "s-2", sessions),
+			"another session's whole log",
+		).toBe(false);
 	});
 });

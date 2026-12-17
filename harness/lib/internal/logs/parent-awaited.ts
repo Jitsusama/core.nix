@@ -23,7 +23,7 @@ import type { OnDisk } from "./recall-on-disk.ts";
 
 /** What an answer ends with while a carried session's whole log has yet to be laid. */
 export const PARENT_AWAITED =
-	"The earlier part of this session's log, from before it was moved to this machine, hasn't been laid here yet: it follows the session from the machine it left, and is laid as a run of the session begins once it has landed whole. Until then this answer holds nothing older than the move, so ask again in a later run.";
+	"This session's whole log, which holds what came before it was moved to this machine, hasn't been laid here yet: it follows the session from the machine it left, and is laid as a run of the session begins once it has landed whole. Until then this answer holds nothing older than the move, so ask again in a later run.";
 
 /**
  * {@link PARENT_AWAITED} where the read `disk` ended, with no log

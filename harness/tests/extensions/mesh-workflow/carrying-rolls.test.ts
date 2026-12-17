@@ -87,7 +87,10 @@ describe("a session's own carry of a log its pi rolls", () => {
 		expect(handover && parentNamedIn(handover)?.file).toBe(
 			`${name}${PARENT}.gz`,
 		);
-		expect(existsSync(join(into, `${name}${PARENT}.gz`))).toBe(true);
+		expect(
+			existsSync(join(into, `${name}${PARENT}.gz`)),
+			"the whole log is staged beside the done file",
+		).toBe(true);
 	});
 
 	it("goes whole to a machine that said no such thing, and by a carry no order asked", async () => {
@@ -97,7 +100,7 @@ describe("a session's own carry of a log its pi rolls", () => {
 
 		const handover = readHandover(done);
 		expect(handover?.sessionFile).toBe(name);
-		expect("sessionParent" in (handover ?? {})).toBe(false);
+		expect(Object.keys(handover ?? {})).not.toContain("sessionParent");
 	});
 
 	it("is refused, writing no done file, while the whole log an earlier carry rolled it from has yet to be laid here", async () => {
@@ -106,10 +109,13 @@ describe("a session's own carry of a log its pi rolls", () => {
 		await expect(
 			carryThisSession(ctx, { to: "skiff", takes: LAYS }, { home }),
 		).rejects.toThrow(
-			`the earlier part of its log, which follows it from the machine it left, hasn't been laid here yet as ${name}${PARENT}, so it stays here until that is, or the whole of its log would be on no machine`,
+			`its whole log, which follows it from the machine it left, hasn't been laid here yet as ${name}${PARENT}, so it stays here until that is, or that log would be whole on no machine`,
 		);
 
-		expect(existsSync(join(into, "s-again.done.json"))).toBe(false);
+		expect(
+			existsSync(join(into, "s-again.done.json")),
+			"no done file is written",
+		).toBe(false);
 		expect(existsSync(join(into, `${name}.gz`)), "nothing staged").toBe(false);
 	});
 
@@ -120,9 +126,12 @@ describe("a session's own carry of a log its pi rolls", () => {
 		await expect(
 			carryThisSession(ctx, { to: "skiff", takes: '{"takes":1}' }, { home }),
 		).rejects.toThrow(
-			`the earlier part of its log lies here as ${name}${PARENT}, and skiff says nothing of laying one where a session lands, so it stays here until that machine's harness does, or the session would land where it can't read its own log`,
+			`its whole log lies here as ${name}${PARENT}, and skiff says nothing of laying one where a session lands, so it stays here until that machine's harness does, or the session would land where it can't read its own log`,
 		);
 
-		expect(existsSync(join(into, "s-older.done.json"))).toBe(false);
+		expect(
+			existsSync(join(into, "s-older.done.json")),
+			"no done file is written",
+		).toBe(false);
 	});
 });

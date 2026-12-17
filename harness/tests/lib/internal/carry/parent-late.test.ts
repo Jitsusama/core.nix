@@ -153,7 +153,10 @@ describe("the whole log that lands after its session started", () => {
 			bytes: expect.any(Number),
 			unsaid: [],
 		});
-		expect(existsSync(`${placed}${PARENT}`)).toBe(true);
+		expect(
+			existsSync(`${placed}${PARENT}`),
+			"the whole log is laid beside the session's file",
+		).toBe(true);
 		expect(recordOf(from).parentLaid).toBe(iso(CAME + 60_000));
 		expect(recordOf(from).said, "the arrival's lines stay").toEqual(said);
 		expect(
@@ -181,6 +184,9 @@ describe("the whole log that lands after its session started", () => {
 			readFileSync(arrivalHomeOf(scratchOf(from), SESSION), "utf8"),
 		);
 		expect(home.parentLaid).toBe(iso(CAME + 60_000));
+		expect(home.at, "when the session arrived stays its own time").toBe(
+			iso(CAME),
+		);
 		expect(home.parent.file).toBe(`${LOG}${PARENT}.gz`);
 		expect(recordOf(from).scratchOwed).toBeUndefined();
 	});

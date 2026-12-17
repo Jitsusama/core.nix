@@ -226,7 +226,7 @@ describe("the session recall tool", () => {
 	// A carried session starts on a rolled log whose record names where
 	// its whole log will be laid; a parent gone under any other name is
 	// one no carry is bringing.
-	it("tells a carried session its earlier log has yet to be laid here, and says no such thing of any other parent gone", async () => {
+	it("tells a carried session its whole log has yet to be laid here, and says no such thing of any other parent gone", async () => {
 		const asked = async (parentSession: string) => {
 			const { tool } = activate();
 			const record = {
