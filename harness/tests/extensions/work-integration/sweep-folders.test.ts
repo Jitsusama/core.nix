@@ -14,6 +14,7 @@ import {
 } from "../../../extensions/work-integration/sweep-folders.ts";
 import {
 	readKept,
+	readRemembered,
 	writeKept,
 } from "../../../extensions/work-integration/sweep-kept.ts";
 import { createTreeMemory } from "../../../lib/core/work/memory.ts";
@@ -124,9 +125,50 @@ it("lists a tree this process holds as a live session's, one a sweep kept by its
 		"nothing",
 		"unjudged: the last sweep named it among no tree it kept",
 		expect.stringMatching(/^\d+ bytes$/),
+		expect.stringMatching(/; no record$/),
+		expect.stringMatching(/^newest write \d{4}-/),
 	]);
+	expect(fieldsOf(listed.lines, ours.path)[3], "its record's times").toMatch(
+		/; record last used \d{4}-/,
+	);
 	expect(listed.ending, "the line it ends on").toContain(
 		"It reached everything it reads.",
+	);
+});
+
+it("reads what each of a sweep's memories kept, naming the rule that kept it", () => {
+	const dir = dirname(sweepLockPath());
+	mkdirSync(dir, { recursive: true });
+	writeFileSync(
+		join(dir, "idle-kept.json"),
+		JSON.stringify({ "/trees/a": { stamp: "s", at: 1000, why: "a why" } }),
+	);
+	writeFileSync(
+		join(dir, "ended-kept.json"),
+		JSON.stringify({ "/trees/b": { stamp: "s", at: 2000 } }),
+	);
+
+	expect(readRemembered(dir), "what the memories hold").toEqual([
+		{ path: "/trees/a", by: "the idle rule", at: 1000, why: "a why" },
+		{ path: "/trees/b", by: "the ended rule", at: 2000 },
+	]);
+});
+
+it("lists a folder a sweep's memory holds as kept by that rule", async () => {
+	const idle = cut("idle");
+	const dir = dirname(sweepLockPath());
+	mkdirSync(dir, { recursive: true });
+	writeFileSync(
+		join(dir, "idle-kept.json"),
+		JSON.stringify({
+			[idle.path]: { stamp: "s", at: Date.parse("2026-12-15T03:00:00.000Z") },
+		}),
+	);
+
+	const listed = await listFolders({ withinMs: 60_000, claimedBy: noClaims });
+
+	expect(fieldsOf(listed.lines, idle.path)[1], "a sweep's word of it").toBe(
+		"stays by the idle rule, judged 2026-12-15T03:00:00.000Z, which kept no why",
 	);
 });
 
