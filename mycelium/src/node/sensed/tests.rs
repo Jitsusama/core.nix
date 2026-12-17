@@ -10,8 +10,7 @@ use serde_json::json;
 use super::found::Found;
 use super::*;
 use crate::link::membership::{Membership as _, Realm};
-use crate::sense::changes;
-use crate::sense::{Refused, Sense, Wanted};
+use crate::sense::{Refused, Sense, Wanted, changes};
 use crate::store::memory::Memory;
 
 mod again;
@@ -36,6 +35,7 @@ mod named;
 mod passed;
 mod refusals;
 mod rest;
+mod rest_paced;
 mod rolled;
 mod sources;
 mod taken;

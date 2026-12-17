@@ -1596,7 +1596,21 @@ its spawner's session, whatever it names.
 
 What changes hold, and the count, rest in `sensed.json` in the
 receptors' folder, written whole beside it and moved over it, for the
-node's account alone, one rest at a time. It is written and read as a
+node's account alone, one rest at a time. It is written at most once
+a minute while the node runs: a saying or a gathering within a
+minute of the last rest leaves what moved yet to rest, and the first
+past the minute rests it, which the node's own saying of its cells
+and machines brings inside a second minute where nothing else does.
+A saying that moves nothing moves only when each unit it names was
+last said, and a file that holds the same but for those times is left
+unwritten until something else moves or an hour has passed since it
+was written, so a node at rest writes it once an hour and one that
+starts again reads those times under an hour behind, against the day
+a unit is kept.
+A node that stops rests it whole, whenever it last rested. So a node
+that falls over starts again from a file under two minutes behind
+what its cells were told, as where a rest failed, and one that stops
+from a file that is whole. It is written and read as a
 receptor's own record is: through the folder opened as itself, made
 new under the name it is written by, and read only where it is a file
 of its own, so a link or a pipe planted at either name is neither
