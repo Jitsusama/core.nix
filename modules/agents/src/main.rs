@@ -422,13 +422,14 @@ fn give_kept(inputs: &Inputs, node: Option<&Path>, to: &mpsc::Sender<Heard>, ms:
 /// is his words alone to a line its session says again, and is dated
 /// then: the harness counts a steer from the earliest of its `at`, its
 /// file's name and now, so it ends the want as a line he typed does
-/// and none raised after he wrote. Only what is kept dates a talk: one
-/// asked at the socket is said now (acts.rs's `steer_of`).
+/// and none raised after he wrote. His words kept for another raising
+/// go as his answer naming it, dated the same. Only what is kept
+/// dates a steer: one asked at the socket is said now (`steer_of`).
 fn kept_steer(give: &wants::kept::Give, now: u128) -> Result<Value, String> {
     let mut steer = acts::steer_of(&give.ask, now)
         .or_else(|| wants::handed_of(&give.ask, &give.record, now))
         .unwrap_or_else(|| Err("what is kept of it is no answer".to_owned()))?;
-    if give.ask["ask"] == "talk" && give.ask["at"].is_string() {
+    if give.ask["at"].is_string() {
         steer["steer"]["at"] = give.ask["at"].clone();
     }
     Ok(steer)

@@ -44,7 +44,9 @@ use std::collections::HashMap;
 
 use serde_json::Value;
 
-use super::{BACK_FOR_MS, Kept, Out, Reach, Stood, capitals, let_go, quoted, raised, said_why};
+use super::{
+    BACK_FOR_MS, Kept, Out, Reach, Stood, capitals, let_go, own_words, quoted, raised, said_why,
+};
 
 /// How a yes kept for reach ended: its session heard, raising no
 /// gate of that kind and asking him nothing.
@@ -360,6 +362,15 @@ impl Kept {
     /// and the ask stands saying so (`asked_again`). Before, it was
     /// kept for the ask at whatever raising it stood by then (a
     /// council on the kept answer, 2026-12-17).
+    ///
+    /// Not so his own words to a line that lists no choice, which
+    /// are let go for no count (VV0WMB, 2026-12-17): the count is
+    /// carried for its session to read. Where they name another
+    /// raising than the one that line says for his words by now
+    /// (`ownRaised`), they are kept bearing the count they named,
+    /// the line says so, and they go naming it (`Kept::to_give`).
+    /// Kept without it they went as his line alone, which its
+    /// session read as written to the later asking.
     #[must_use = "its line is the journal's"]
     pub fn laid(&mut self, address: &str, answer: &Value, now_ms: i64) -> (bool, Option<String>) {
         let Some(why) = answer["unreached"].as_str() else {
@@ -398,22 +409,37 @@ impl Kept {
             one.address == address && at.is_some_and(|at| *at == now_ms)
         };
         let to = self.asks.iter().rposition(given);
-        let other = |to: &usize| pressed.is_some_and(|on| on != *raised(&self.asks[*to].record));
+        let typed = kept["value"].is_null();
+        let own = to.is_some_and(|to| typed && own_words(&self.asks[to].record).is_some());
+        let other = |to: &usize| {
+            let on = pressed.as_ref().filter(|_| !own);
+            on.is_some_and(|on| on != raised(&self.asks[*to].record))
+        };
         if let Some(to) = to.filter(other) {
             if let Some((at, heard)) = at.zip(heard) {
                 self.asks[at].unheard = heard;
             }
             return (false, Some(self.asks[to].asked_again(&why, now_ms)));
         }
+        let earlier = to.filter(|_| own).and_then(|to| {
+            let counts = self.asks[to].record["answers"]["ownRaised"].clone();
+            let on = pressed.filter(|on| counts.is_number() && *on != counts)?;
+            self.asks[to].answer.as_mut()?["raised"] = on.clone();
+            Some(format!(
+                ". The person's words were written to raising {on} of it, which counts \
+                 {counts} now, and go naming {on} for its session to read"
+            ))
+        });
         self.beyond(std::slice::from_ref(&address));
         let thing = to.map(|to| &self.asks[to].record);
         let said = |field: &str| quoted(thing.and_then(|one| one[field].as_str()).unwrap_or(""));
         let line = format!(
             "agents: kept for a session out of reach: the person's answer to what {address} \
              asked ({}) at {}, which the node wouldn't hand on ({why}). It is owed, and is \
-             handed the node again as the rows are next made",
+             handed the node again as the rows are next made{}",
             said("wants"),
-            said("since")
+            said("since"),
+            earlier.unwrap_or_default()
         );
         (true, Some(line))
     }
@@ -658,6 +684,79 @@ mod tests {
             Some((&json!("the neap tide"), &json!(false))),
             "the ask doesn't bear his words whole to send again: {shown:?}"
         );
+    }
+
+    /// SKIFF's line that lists no choice and takes his words, at the
+    /// raising `count`, served as its session read heard.
+    fn line_raised(count: u8) -> (Kept, [Value; 1]) {
+        let mut made = [asks("SKIFF", AT, "aa")];
+        made[0]["asked"] = json!("Which key do I use?");
+        made[0]["answers"] = json!({"want": format!("question@{AT}"), "choices": [],
+            "own": true, "ownRaised": count});
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &made, Heard::Held, NOON);
+        (kept, made)
+    }
+
+    /// What is handed the node as SKIFF's line, kept at its third
+    /// raising, is said again once his words `typed` to it were
+    /// laid: whether they were kept, the line, what his row shows
+    /// and the asks handed.
+    fn typed_to_a_line(typed: &Value) -> (bool, String, usize, Vec<Value>) {
+        let (mut kept, made) = line_raised(3);
+        let (laid, line) = kept.laid("SKIFF", typed, NOON + 1_000);
+        let shown = served(&mut kept, &made, Heard::Held, NOON + 2_000).len();
+        let give = kept.to_give(NOON + 2_000);
+        let asks = give.into_iter().map(|one| one.ask).collect();
+        (laid, line.unwrap_or_default(), shown, asks)
+    }
+
+    /// His own words are let go for no count (VV0WMB, 2026-12-17).
+    /// Typed to an earlier raising of a line than the one the keep
+    /// holds as they are laid, its session having raised it again
+    /// before the loop's turn, they are kept all the same, bearing
+    /// the count their row showed: nothing stands on his row, the
+    /// line says which raising they were written to, and they go as
+    /// his answer in words naming the want and that count, dated
+    /// when he wrote, for its session to read which asking they
+    /// answer. Left to go as his line alone, as words typed to the
+    /// raising that stands do, they read as written to the later
+    /// asking, which he was never shown. Typed to the raising that
+    /// stands, or naming none, they are kept and go as they did.
+    #[test]
+    fn words_typed_to_an_earlier_raising_of_a_line_are_kept_and_go_naming_it() {
+        let typed = json!({"want": format!("question@{AT}"), "other": "the blue key",
+            "unreached": OUT});
+        let kept_line = "agents: kept for a session out of reach: the person's answer to what \
+             SKIFF asked (question) at 2026-12-15T12:00:00.000Z, which the node wouldn't \
+             hand on (skiff is out of reach, so SKIFF can't be told now). It is owed, and \
+             is handed the node again as the rows are next made";
+        let at = crate::clock::text_of(NOON + 1_000);
+        assert_eq!(
+            typed_to_a_line(&pressed_on(typed.clone(), 2)),
+            (
+                true,
+                format!(
+                    "{kept_line}. The person's words were written to raising 2 of it, \
+                     which counts 3 now, and go naming 2 for its session to read"
+                ),
+                0,
+                vec![json!({"ask": "answer", "address": "SKIFF",
+                    "want": format!("question@{AT}"), "other": "the blue key",
+                    "raised": 2, "at": at})]
+            ),
+            "words typed to an earlier raising of a line weren't kept, or stand on his row, \
+             or go otherwise than as his answer naming that raising, dated when he wrote"
+        );
+        let alone = json!({"ask": "talk", "address": "SKIFF", "text": "the blue key", "at": at});
+        for standing in [pressed_on(typed.clone(), 3), typed] {
+            assert_eq!(
+                typed_to_a_line(&standing),
+                (true, kept_line.to_owned(), 0, vec![alone.clone()]),
+                "words typed to the raising that stands, or naming none, weren't kept and \
+                 handed as his line alone: {standing}"
+            );
+        }
     }
 
     /// The node's why and what a session says of its ask are their
