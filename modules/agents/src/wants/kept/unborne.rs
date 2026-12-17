@@ -178,6 +178,37 @@ mod tests {
         }
     }
 
+    /// An answer the node wouldn't hand on that finds nothing
+    /// unanswered to be kept for reaches nobody and no ask bears it.
+    /// No record is at hand, so its line ends on what the answer
+    /// itself holds: the want's kind and start, when he answered, and
+    /// the value he chose or how many characters he typed.
+    #[test]
+    fn an_answer_that_finds_nothing_to_be_kept_for_says_what_it_was() {
+        let want = format!("question@{AT}");
+        let chose = json!({"want": want, "value": "yes", "unreached": "skiff is out"});
+        let typed = json!({"want": want, "other": "the blue key", "unreached": "skiff is out"});
+        let says = |answer: &Value| {
+            let (kept, line) = Kept::default().laid("SKIFF", answer, NOON + 2);
+            assert!(!kept, "an answer to nothing asked was kept");
+            line.unwrap_or_default()
+        };
+        let ends = |gave: &str| {
+            format!(
+                "so no row waits on it. It was asked (question) at {AT}. The person \
+                 answered at 2026-12-15T12:00:00.002Z: {gave}"
+            )
+        };
+        let (chosen, own) = (says(&chose), says(&typed));
+        assert!(
+            chosen.ends_with(&ends("chose \"yes\""))
+                && own.ends_with(&ends("typed 12 characters"))
+                && !own.contains("blue"),
+            "an answer that found nothing to be kept for doesn't say what it was, or says \
+             his words: {chosen} / {own}"
+        );
+    }
+
     /// An answered ask let go as the oldest past the most kept says
     /// the same: his answer went with it.
     #[test]
