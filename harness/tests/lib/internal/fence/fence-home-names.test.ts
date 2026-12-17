@@ -11,6 +11,7 @@ import {
 	mkdtempSync,
 	realpathSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,7 +21,7 @@ import {
 	type FencePlace,
 	fenceArgs,
 } from "../../../../lib/internal/fence/fence.ts";
-import type { Disk } from "../../../../lib/internal/fence/fence-disk.ts";
+import { DISK, type Disk } from "../../../../lib/internal/fence/fence-disk.ts";
 import {
 	byHomeName,
 	heldByEachName,
@@ -240,12 +241,75 @@ describe("the home by every name the mount table gives it", () => {
 		]);
 	});
 
+	it("lays a mount a link leads to the other name by every name, after that name's own", () => {
+		const token = ".local/share/other/token";
+		const disk: Disk = { ...twiceNamed(), kind: () => "folder" };
+		// The home's own bind, then a hide laid where the hidden file's link
+		// leads: the home by its other name.
+		const args = [
+			"--ro-bind",
+			HOME,
+			HOME,
+			"--ro-bind",
+			"/dev/null",
+			`${OTHER}/${token}`,
+		];
+		const again = (name: string) => [
+			"--ro-bind",
+			name,
+			name,
+			"--ro-bind",
+			"/dev/null",
+			`${name}/${token}`,
+		];
+		expect(heldByEachName(args, HOME, disk)).toEqual([
+			...args,
+			...again(HOME),
+			...again(OTHER),
+		]);
+	});
+
+	it("reads a mode as no mount, whatever folder its digits name", () => {
+		// A home that holds the folder the cases run in, so a bare word
+		// read as a path would lie in it.
+		const here = process.cwd();
+		const disk: Disk = {
+			kind: () => "folder",
+			mounts: () =>
+				[line(30, "8:16", "/", "/volume"), line(31, "8:16", "/h", here)].join(
+					"\n",
+				),
+			identity: () => "one folder",
+		};
+		const args = ["--perms", "0700", "--tmpfs", "/run/elsewhere"];
+		expect(otherHomeNames(here, disk)).toEqual(["/volume/h"]);
+		expect(heldByEachName(args, here, disk)).toEqual(args);
+	});
+
+	it("reads the machine's own table, and a folder as itself alone", () => {
+		const folder = mkdtempSync(join(tmpdir(), "home-names-disk-"));
+		try {
+			const inner = join(folder, "inner");
+			mkdirSync(inner);
+			expect(DISK.identity?.(folder)).toBe(DISK.identity?.(`${folder}/.`));
+			expect(DISK.identity?.(inner)).not.toBe(DISK.identity?.(folder));
+			expect(DISK.identity?.(join(folder, "absent"))).toBeUndefined();
+			if (process.platform === "linux") {
+				expect(DISK.mounts?.()).toMatch(/^\d+ \d+ \d+:\d+ \S+ \/ /m);
+			}
+		} finally {
+			rmSync(folder, { recursive: true, force: true });
+		}
+	});
+
 	it("reads a path by the other name as the home's, and no other path", () => {
 		const read = (path: string) => byHomeName(path, HOME, [OTHER]);
 		expect(read(`${OTHER}/.config/git/config`)).toBe(
 			`${HOME}/.config/git/config`,
 		);
 		expect(read(OTHER)).toBe(HOME);
+		expect(read(`${OTHER}/`)).toBe(HOME);
+		expect(read(`/volume//homes/someone/.config`)).toBe(`${HOME}/.config`);
 		expect(read(`${OTHER}-else/.config`)).toBe(`${OTHER}-else/.config`);
 		expect(read("/volume/work/notes.md")).toBe("/volume/work/notes.md");
 	});
@@ -309,6 +373,33 @@ describe("pi's file tools, by the home's other name", () => {
 	it("refuses a read of what the fence hides", () => {
 		expect(refusal("read", join(home, HISTORY))).toContain("didn't run");
 		expect(refusal("read", join(other, HISTORY))).toContain("didn't run");
+	});
+
+	it("follows a link from the name it is opened by", () => {
+		// From the other name's folders this climbs to the disk's mount and
+		// comes down on the hidden file; from the home's it leads nowhere.
+		const climbs = join(other, ".cache", "climbs");
+		symlinkSync("../../../homes/someone/.bash_history", climbs);
+		expect(refusal("read", climbs)).toContain("didn't run");
+		const settings = join(other, ".cache", "settings");
+		symlinkSync("../../../homes/someone/.config/settings.json", settings);
+		expect(refusal("write", settings)).toContain("didn't run");
+	});
+
+	it("refuses a read a link leads to what the fence hides by the other name", () => {
+		const leads = join(home, ".cache", "leads");
+		symlinkSync(join(other, HISTORY), leads);
+		expect(refusal("read", leads)).toContain("didn't run");
+	});
+
+	it("refuses a read of a hidden file's own place by the other name", () => {
+		// The hidden file is a link to a file of the home by its other name,
+		// so the fence hides that place, spelt as the link spells it.
+		const kept = join(other, ".cache", "registry");
+		writeFileSync(kept, "a token");
+		symlinkSync(kept, join(home, ".npmrc"));
+		expect(refusal("read", join(home, ".npmrc"))).toContain("didn't run");
+		expect(refusal("read", kept)).toContain("didn't run");
 	});
 
 	it("walks no folder that holds what the fence hides by that name", () => {
