@@ -1,0 +1,219 @@
+/**
+ * mesh_end on a session's own address on a worker machine, where the
+ * row for the person's say is written and said in the session's
+ * presence and nothing confirms it is at their side: the call says
+ * so, holds the session on nobody, ends nothing and leaves the row
+ * standing for their own answer. On 17 December two sessions on worker
+ * machines were each answered «one row for it is laid … It holds this
+ * session» on the strength of a line to the person's steward, one for
+ * 75 minutes, with no row at the person's side.
+ */
+
+import { rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { beforeEach, describe, expect, it } from "vitest";
+import { answerToDo } from "../../../extensions/mesh-workflow/wait.ts";
+import { flowFolder } from "../../../lib/mesh/own-flow.ts";
+import { saidAt } from "../../../lib/mesh/remains.ts";
+import { waitingOf } from "../../../lib/mesh/waiting.ts";
+import {
+	agreed,
+	dir,
+	node,
+	useStandInNode,
+} from "../../support/worker-node.ts";
+import {
+	fixture,
+	noNode,
+	onQuest,
+	ownPresence,
+	session,
+	startSession,
+	stewarded,
+} from "./support/mesh.ts";
+
+useStandInNode();
+
+// Every test's session goes by one id, and the record is kept by it.
+beforeEach(() => rmSync(flowFolder(), { recursive: true, force: true }));
+
+const QUEST = "QEST-20261021-7M6JKG";
+
+/** The row the fixture's session lays for the person's say. */
+const ROW = "ends-unfinished-7m6jkg";
+
+const UNDELIVERED = "The ferry timetable page you asked for is not live.";
+
+/** What every answer on a worker machine says of a row it wrote. */
+const UNCONFIRMED = "Nothing confirms it is at the person's side";
+
+/** The fixture's hypha as one whose record names the person as its asker. */
+function askedByPerson(): void {
+	writeFileSync(
+		join(fixture.paths.quests, QUEST, "README.md"),
+		`---\nid: ${QUEST}\nkind: quest\nparent: QEST-20261021-5GV2AH\nstatus: active\npriority: active\nrank: 1\nstarted: 2026-10-21\nupdated: 2026-10-21\nasker: person\n---\n# ${QUEST}\n`,
+	);
+}
+
+/**
+ * The session on its hypha with what waits on the person kept, and
+ * its mesh_end: on a worker machine, or at home where `home` says so.
+ */
+async function ending(home = false) {
+	fixture.paths = { ...fixture.paths, waiting: join(fixture.root, "waiting") };
+	if (!home) await node(agreed());
+	const quits: number[] = [];
+	const started = await startSession(
+		home
+			? noNode()
+			: { ...noNode(), MYCELIUM_WORKER_SOCKET: join(dir, "worker.sock") },
+	);
+	const ctx = {
+		shutdown: () => quits.push(Date.now()),
+		hasPendingMessages: () => false,
+		hasUI: true,
+		ui: { getEditorText: () => "", notify: () => undefined },
+		sessionManager: { getSessionId: () => session, getBranch: () => [] },
+	};
+	const end = async (params: Record<string, unknown> = {}) =>
+		(
+			await started.tools
+				.get("mesh_end")
+				?.execute(
+					"end",
+					{ peer: "7M6JKG", ...params },
+					undefined,
+					undefined,
+					ctx,
+				)
+		)?.content[0]?.text ?? "";
+	return { ...started, end, quits };
+}
+
+/** The row as the machine's folder holds it, where it stands. */
+const rowNow = () =>
+	waitingOf(fixture.paths.waiting ?? "", QUEST).find((one) => one.id === ROW);
+
+/** The names of the to-dos the session's presence says. */
+const inPresence = () => ownPresence()?.toDos?.map((one) => one.id) ?? [];
+
+describe("a session on a worker machine ending itself on the person's ask", () => {
+	it("says the row it wrote is unconfirmed at their side and holds it on nobody, its steward told", async () => {
+		stewarded();
+		askedByPerson();
+		const { end, fire, quits } = await ending();
+
+		const said = await end({ undelivered: UNDELIVERED });
+
+		expect(said).toMatch(/^Nothing ended: the person has their say first\. /u);
+		expect(said).toContain(
+			"A row for it is written on this machine and said in this session's presence, and the person's steward was told of it.",
+		);
+		expect(said).toContain(UNCONFIRMED);
+		expect(said).toContain("this session is not held on it");
+		expect(said, "kept is said of nothing unconfirmed").not.toMatch(
+			/\bkept\b|\blaid\b|holds this session/iu,
+		);
+		expect(said, "it would reach them by no road").not.toContain(
+			"ask them nothing more",
+		);
+		// What it does: its own road to them, then rest.
+		expect(said).toContain("end this reply on a `Needs you:` line");
+		expect(said).toContain("Then end the turn and rest");
+		expect(said).toContain("carryOn: true");
+		expect(rowNow()?.why).toBe(UNDELIVERED);
+		expect(inPresence()).toEqual([ROW]);
+		await fire("agent_end");
+		expect(quits, "nothing ends").toEqual([]);
+	});
+
+	it("leaves a row its steward was told nothing of standing, and takes their own answer to it", async () => {
+		onQuest();
+		askedByPerson();
+		const { end, fire, quits } = await ending();
+
+		const said = await end({ undelivered: UNDELIVERED });
+
+		// The steward's line failing is a clause, never why nothing ended.
+		expect(said).toMatch(/^Nothing ended: the person has their say first\. /u);
+		expect(said).toContain(
+			"said in this session's presence, and the person's steward was told nothing of it.",
+		);
+		expect(said).toContain(UNCONFIRMED);
+		// Their to-do daemon may read it from the presence: it stands.
+		expect(rowNow(), "the row is not taken back").toBeDefined();
+		expect(inPresence()).toEqual([ROW]);
+
+		const theirs = {
+			folder: fixture.paths.waiting ?? "",
+			quest: () => QUEST,
+			window: () => undefined,
+			owner: () => ({ session, address: "7M6JKG" }),
+		};
+		const taken = answerToDo(theirs, {
+			want: `to-do:${QUEST}:${ROW}`,
+			given: { value: "done" },
+			raised: rowNow()?.said,
+			from: "joel",
+		});
+
+		expect(taken, "their own answer is taken").toBe(true);
+		expect(
+			saidAt(flowFolder(), session),
+			"and kept as their say",
+		).toBeDefined();
+		expect(await end(), "the call goes on past their say").not.toMatch(
+			/the person's say|has their say/u,
+		);
+		await fire("agent_end");
+		expect(quits).toEqual([]);
+	});
+
+	it("answers a later call that the row is unanswered and unconfirmed, holding it on nobody still", async () => {
+		stewarded();
+		askedByPerson();
+		const { end, fire, quits } = await ending();
+		await end({ undelivered: UNDELIVERED });
+
+		const again = await end();
+
+		expect(again).toMatch(
+			/^Nothing ended: the row written for the person's say is still unanswered\. /u,
+		);
+		expect(again).toContain(UNCONFIRMED);
+		expect(again).toContain("end this reply on a `Needs you:` line");
+		expect(again).not.toMatch(/\bkept\b|\blaid\b|holds this session/iu);
+		expect(rowNow(), "one row for one hold").toBeDefined();
+		await fire("agent_end");
+		expect(quits).toEqual([]);
+	});
+
+	it("takes its own row back where it carries on", async () => {
+		stewarded();
+		askedByPerson();
+		const { end } = await ending();
+		await end({ undelivered: UNDELIVERED });
+
+		const said = await end({ carryOn: true });
+
+		expect(said).toContain("the row laid for the person's say is taken back");
+		expect(rowNow()).toBeUndefined();
+		expect(inPresence()).toEqual([]);
+	});
+});
+
+describe("a session at home ending itself on the person's ask", () => {
+	it("is held by the row the launcher reads, as before", async () => {
+		onQuest();
+		askedByPerson();
+		const { end } = await ending(true);
+
+		const said = await end({ undelivered: UNDELIVERED });
+
+		expect(said).toMatch(/^Nothing ended: the person has their say first/u);
+		expect(said).toContain("one row for it is laid");
+		expect(said).toContain("It holds this session");
+		expect(said).not.toContain(UNCONFIRMED);
+		expect(await end()).toMatch(/still waits on the person/u);
+	});
+});

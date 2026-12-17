@@ -13,7 +13,9 @@
  *   takes it back itself only where the row was laid for a record
  *   that named nobody, that record now names a cell as who asked
  *   for the work, and neither its log nor its node says the work may
- *   be theirs: it was then never theirs;
+ *   be theirs: it was then never theirs. On a worker machine nothing
+ *   confirms the row is at their side, so the session is told so and
+ *   is held on nobody, and nothing ends;
  * - its remains go as one question to the cells live on its mission,
  *   three at most, and it waits on one answer: a cell takes them up,
  *   or says it should carry on, which the session then says here;
@@ -139,6 +141,13 @@ export interface OwnEnding {
 	/** The one row the person has their say from. */
 	readonly row: {
 		/**
+		 * Whether a row laid here is known to stand where the person
+		 * reads it. Not on a worker machine, where it is written and said
+		 * in the session's presence and nothing confirms it is at their
+		 * side: such a row holds the session on nobody, and nothing ends.
+		 */
+		readonly confirmed: boolean;
+		/**
 		 * Where the row laid at `since` stands at `now`: it waits, also
 		 * where the rows can't be read; the session was told within the
 		 * day that it settled by another hand than its own; or it is gone
@@ -146,12 +155,12 @@ export interface OwnEnding {
 		 */
 		state(since: number, now: number): "waits" | "settled" | "gone";
 		/**
-		 * Lay it, saying what is `undelivered`; whether it was kept where
-		 * the person can read it, and what to tell.
+		 * Lay it, saying what is `undelivered`; whether it was written,
+		 * and what to tell. Written is kept only where it is `confirmed`.
 		 */
 		lay(
 			undelivered: string,
-		): Promise<{ readonly kept: boolean; readonly said: string }>;
+		): Promise<{ readonly written: boolean; readonly said: string }>;
 		/** Take it back, where the session carries on. */
 		settle(): void;
 	};
@@ -308,6 +317,19 @@ function rowNotTheirs(own: OwnEnding, laid: string, stands: boolean): Said {
 }
 
 /**
+ * What a session does about a row nothing confirms is at the person's
+ * side. On 17 December two sessions on worker machines were answered
+ * that such a row held them, one for 75 minutes, on a line to the
+ * person's steward, and no row stood at the person's side. Kept is
+ * said only of what is confirmed there, so the session is told it is
+ * held on nobody and given the road that is its own: an ask in its
+ * reply. Nothing ends: an end would take its presence and the row with
+ * it, and close what the person asked for with no say of theirs.
+ */
+const UNCONFIRMED =
+	"Nothing confirms it is at the person's side, so this session is not held on it as if they were reading it; nothing ends either, since nothing of theirs is closed without their say. Put it to them by this session's own road: end this reply on a `Needs you:` line (`Blocked:` while they are away) saying what is undelivered and what ending now leaves undone. Then end the turn and rest: call mesh_end again only once this session is told the row was answered or taken back, or with carryOn: true if it carries on, which takes its own row back.";
+
+/**
  * Whether the person had their say, or what the call answers while it
  * is still to come. A row once laid is theirs to settle whatever the
  * web has become since, and one that is gone with no word that they
@@ -343,6 +365,11 @@ async function hisSay(own: OwnEnding, params: OwnEndParams): Promise<Said> {
 				theirs === undefined
 					? ""
 					: ` Its record names a cell as who asked for its work, but ${theirs}, so the work may be theirs and the row stays theirs to settle.`;
+			if (!own.row.confirmed) {
+				return {
+					waits: `Nothing ended: the row written for the person's say is still unanswered.${held} ${UNCONFIRMED}`,
+				};
+			}
 			return {
 				waits: `Nothing ended: the row laid for the person's say at ${clock(Date.parse(laid))} still waits on the person, and it holds this session.${held} Ask them nothing more; end the turn, and call mesh_end again once this session is told they settled it.`,
 			};
@@ -354,7 +381,7 @@ async function hisSay(own: OwnEnding, params: OwnEndParams): Promise<Said> {
 		return { waits: `Nothing ended: ${why} ${UNDELIVERED_ASK}` };
 	}
 	const row = await own.row.lay(undelivered);
-	if (!row.kept) {
+	if (!row.written) {
 		return {
 			waits: `Nothing ended: the row for the person's say is not where they can read it (${row.said}), and nothing of theirs is closed without it.`,
 		};
@@ -363,6 +390,11 @@ async function hisSay(own: OwnEnding, params: OwnEndParams): Promise<Said> {
 	if (!keepRowLaid(own.dir, own.session, at, own.reading.asker.by)) {
 		return {
 			waits: `Nothing ended: the row for the person's say is laid, but that it is could not be kept on this machine, so a later call could not tell it from one never laid. ${row.said}`,
+		};
+	}
+	if (!own.row.confirmed) {
+		return {
+			waits: `Nothing ended: the person has their say first. ${row.said} ${UNCONFIRMED}`,
 		};
 	}
 	return {
@@ -641,23 +673,18 @@ async function putFrom(
 function rowOf(at: Local, quest: string | undefined): OwnEnding["row"] {
 	const waiting = at.waiting;
 	const row = rowName(at.peer.signature);
-	const told = async (outcome: ReturnType<typeof waitOnPerson>) => {
+	// At home the launcher reads the folder the row is written in. On a
+	// worker machine the session's presence carries it and the person's
+	// steward is told, and neither says the person's side holds it.
+	const confirmed = at.onARoom !== true;
+	// Said in its presence, and the steward told as a courtesy: whether
+	// that line went is said, and decides nothing.
+	const told = (outcome: ReturnType<typeof waitOnPerson>) => {
 		if (waiting && outcome.written) sayToDos(waiting, at.peer);
-		const reached = await waitTold(at, outcome);
-		// No launcher reads a room: only the steward's line reaches them.
-		const far = at.onARoom === true ? outcome.far : undefined;
-		const text = far
-			? reached.reached
-				? far.relayed
-				: far.unreached
-			: outcome.text;
-		return {
-			said: text + reached.note,
-			// A row on a room that reached no steward is read by nobody.
-			read: far === undefined || reached.reached,
-		};
+		return waitTold(at, outcome);
 	};
 	return {
+		confirmed,
 		state: (since, now) => {
 			if (waiting === undefined || quest === undefined) return "gone";
 			// Rows that can't be read may hold it: it waits.
@@ -672,7 +699,7 @@ function rowOf(at: Local, quest: string | undefined): OwnEnding["row"] {
 		lay: async (undelivered) => {
 			if (!waiting) {
 				return {
-					kept: false,
+					written: false,
 					said: "this pi keeps no folder for what waits on the person",
 				};
 			}
@@ -690,16 +717,23 @@ function rowOf(at: Local, quest: string | undefined): OwnEnding["row"] {
 						"Or tell the session to carry on",
 					],
 				},
-				at.onARoom === true,
+				!confirmed,
 			);
-			const word = await told(outcome);
-			// A row written that nobody reads is taken back, so it neither
-			// holds this session nor stands for them to find with no end.
-			if (outcome.written && !word.read) {
-				waitOnPerson(waiting, { id: row, done: true });
-				sayToDos(waiting, at.peer);
+			const steward = await told(outcome);
+			if (confirmed || !outcome.written) {
+				return {
+					written: outcome.written,
+					said: outcome.text + steward.note,
+				};
 			}
-			return { kept: outcome.written && word.read, said: word.said };
+			// An unconfirmed row stands whether or not its steward was told:
+			// the person's to-do daemon may read it from this presence, and
+			// their answer to it must still find it to be taken.
+			const mine = outcome.kept?.item.owner?.session === at.peer.session;
+			return {
+				written: true,
+				said: `A row for it is written on this machine${mine ? " and said in this session's presence" : ""}, and the person's steward was told ${steward.reached ? "of it" : "nothing of it"}.${steward.note}`,
+			};
 		},
 		settle: () => {
 			if (!waiting) return;
