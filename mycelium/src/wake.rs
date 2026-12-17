@@ -416,6 +416,7 @@ pub fn wake_for(
 
 #[cfg(test)]
 mod tests {
+    mod boots;
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
 
@@ -766,19 +767,6 @@ mod tests {
             "two woken, one left for its next start"
         );
         assert_eq!(all.iter().filter(|wake| wake.exists()).count(), 2);
-    }
-
-    #[test]
-    fn a_marker_from_before_the_machine_started_wakes_nothing() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (park, wakes) = (dir.path().join("park"), dir.path().join("held"));
-        let wake = park_one(&park, &wakes, "s1", "SAK9FZ");
-        let message = json!({"from": "WCJQSG", "to": ["@SAK9FZ"], "intent": "question"});
-        let later = jiff::Timestamp::now().as_millisecond() + 60_000;
-
-        let (woken, _) = wake_for(&park, Some(later), "m2", &message, &[], |_| None, None);
-        assert_eq!(woken, Vec::<String>::new(), "none is woken before its time");
-        assert!(!wake.exists());
     }
 
     #[test]
