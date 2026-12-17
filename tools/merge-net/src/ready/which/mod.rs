@@ -586,7 +586,7 @@ fn own_lines(repo: &Path, head: (&str, &str), merge: (&str, &str), file: &str) -
 pub(super) fn merge_of(repo: &Path, main: &str, commit: &str) -> Result<Option<String>, String> {
     let asked = ["merge-tree", "--write-tree", main, commit];
     let failed = |why: &str| format!("git {} failed: {why}", asked.join(" "));
-    let ran = crate::gits::plain(repo)
+    let ran = crate::gits::plain(repo)?
         .args(asked)
         .output()
         .map_err(|error| failed(&error.to_string()))?;
