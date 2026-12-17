@@ -330,7 +330,13 @@ mod tests {
         let cases = [
             (unreached(), vec![]),
             (other, vec![("answerLabel", json!("no"))]),
-            (typed, vec![("answerWords", json!("ebb"))]),
+            (
+                typed,
+                vec![
+                    ("answerWords", json!("ebb")),
+                    ("answerWordsCut", json!(false)),
+                ],
+            ),
         ];
         for (second, says) in cases {
             let mut kept = Kept::default();
@@ -342,7 +348,7 @@ mod tests {
             let said: Vec<(&str, Value)> = records
                 .iter()
                 .flat_map(|one| {
-                    ["answerLabel", "answerWords"]
+                    ["answerLabel", "answerWords", "answerWordsCut"]
                         .into_iter()
                         .filter(|field| !one[*field].is_null())
                         .map(|field| (field, one[field].clone()))

@@ -43,7 +43,8 @@ fn answer_in(kept: &mut Kept, record: &Value, mut answer: Value) {
 
 /// The record served of his answer to SKIFF's `ask`, given two
 /// milliseconds past noon and let go at `let_go` for `why`, saying
-/// under `said` what he answered.
+/// under `said` what he answered, and of his own words that they
+/// are not cut.
 fn record(ask: &Value, why: &str, let_go: i64, said: (&str, &str)) -> Value {
     let mut ask = ask.clone();
     // Nothing of such a record rings, the ask it bears least of all.
@@ -59,6 +60,9 @@ fn record(ask: &Value, why: &str, let_go: i64, said: (&str, &str)) -> Value {
         "letGoAt": let_go,
     });
     record[said.0] = json!(said.1);
+    if said.0 == "answerWords" {
+        record["answerWordsCut"] = json!(false);
+    }
     record
 }
 
@@ -118,12 +122,14 @@ fn words_of_his_never_taken_stand_as_a_record_saying_them() {
     );
 }
 
-/// What he typed is cut at six hundred characters in the record.
+/// What he typed stands whole in the record, which says it is not
+/// cut: his own words are dropped for no count (`let_words.rs`),
+/// and this record is the one place left that says them.
 #[test]
-fn words_of_his_are_cut_at_six_hundred_characters() {
+fn words_of_his_stand_whole_and_say_they_are_not_cut() {
     let mut line = asked("question");
     line["answers"] = Value::Null;
-    let long = "é".repeat(601);
+    let long = "é".repeat(2_000);
     let mut kept = answered(&line, json!({"other": long}));
     let _ = served(&mut kept, &[], Heard::Without, NOON + 1_000);
     let _ = served(&mut kept, &[], Heard::Without, NOON + 31_000);
@@ -131,9 +137,11 @@ fn words_of_his_are_cut_at_six_hundred_characters() {
     let _ = kept.given("SKIFF", &Gave::Refused("SKIFF takes no talk".to_owned()));
     let stand = kept.ungiven().records();
     assert_eq!(
-        stand.first().map(|one| &one["answerWords"]),
-        Some(&json!("é".repeat(600))),
-        "what he typed isn't cut at six hundred characters"
+        stand
+            .first()
+            .map(|one| (&one["answerWords"], &one["answerWordsCut"])),
+        Some((&json!(long), &json!(false))),
+        "what he typed is cut, or the record doesn't say it is whole"
     );
 }
 
@@ -350,7 +358,9 @@ fn the_file_keeps_a_record_past_a_start_and_never_what_he_answered() {
         NOON + 31_000,
         ("answerWords", ""),
     );
-    let _ = bare.as_object_mut().map(|said| said.remove("answerWords"));
+    for said in ["answerWords", "answerWordsCut"] {
+        let _ = bare.as_object_mut().map(|fields| fields.remove(said));
+    }
     assert_eq!(
         (again.ungiven().records(), lines),
         (vec![bare], Vec::new()),
@@ -615,17 +625,17 @@ fn what_he_answered_outlasts_a_start_by_the_sealed_hand_over_alone() {
     );
     let after = |answers: Option<&Value>| {
         let (read, lines) = Kept::read_with(&path, answers);
-        let said = |one: &Value| one["answerWords"].clone();
+        let said = |one: &Value| json!([one["answerWords"], one["answerWordsCut"]]);
         (lines, read.ungiven().records().iter().map(said).collect())
     };
     assert_eq!(
         (after(Some(&said)), after(None)),
         (
-            (Vec::new(), vec![json!("the blue key")]),
-            (Vec::new(), vec![Value::Null])
+            (Vec::new(), vec![json!(["the blue key", false])]),
+            (Vec::new(), vec![json!([null, null])])
         ),
         "a daemon started again, handed what he answered back and handed nothing, each \
-         as (the journal's lines, what each record says he typed)"
+         as (the journal's lines, what each record says he typed and of its cut)"
     );
     let key = whole["key"].as_str().unwrap_or("").to_owned();
     assert_eq!(kept.ungiven().cleared(&[key]).ok(), Some(1));
