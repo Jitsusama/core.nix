@@ -11,6 +11,25 @@
 //! who asked, what, when they answered, why that reached nobody and
 //! what they chose or typed (the person, 2026-12-17: "i just don't
 //! like undelivered things being closed without me having a say").
+//!
+//! Only they clear one, by the launcher (`READ`); nothing else lets
+//! one go but the count (`STAND_AT_MOST`), which the journal says. A
+//! record rings no bell, tells no session and leaves their machine
+//! by nothing here.
+//!
+//! What it doesn't do, each known:
+//! - Past a log-out the record says who asked, what, when and why,
+//!   and no more what they answered: the file names no answer, and
+//!   the sealed hand-over that does lasts a restart, not a log-out.
+//! - A shell older than the kind shows none of them; they stand on.
+//! - How many were served is counted in memory, so a daemon started
+//!   again counts each one standing as served anew.
+//! - A record of an answer that found no ask (`made_unasked`) has
+//!   only the address, the want and its time as its `ask`, and says
+//!   the value they chose where a label would stand.
+//! - Where the record of an ended session's answer can't be written
+//!   its ask stands as it did before, and one already taken back is
+//!   said in the journal alone.
 
 use std::fs;
 use std::io;
@@ -64,7 +83,10 @@ pub(super) const PAST_THE_MOST: &str =
     "more than 64 answers were being kept and this was the oldest";
 
 // Two whys say a figure in words he reads, so each holds to its own.
-const _: () = assert!(WORDS_AT_MOST == 5 && AT_MOST == 64);
+const _: () = assert!(
+    WORDS_AT_MOST == 5 && AT_MOST == 64,
+    "NEVER_TAKEN says five and PAST_THE_MOST says 64: change the words with the figure"
+);
 
 /// How long what moved is counted before the journal says it, and
 /// how often it says what stands unread while anything does.
