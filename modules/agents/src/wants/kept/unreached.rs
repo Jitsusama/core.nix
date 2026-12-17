@@ -288,6 +288,28 @@ impl Stood {
 }
 
 impl Kept {
+    /// Whether an answer of his is kept for the thing `answer` names
+    /// under `address`, by any name `Kept::answered` takes for it,
+    /// that says what `answer` says: the same choice and the same
+    /// words typed. An answer that names no thing is held against
+    /// each kept under the address.
+    fn kept_saying(&self, address: &str, answer: &Value) -> bool {
+        let names = |thing: &Value| {
+            let Some(want) = answer["want"].as_str() else {
+                return true;
+            };
+            let own = super::own_words(thing);
+            let served = own.as_ref().and_then(|own| own["want"].as_str());
+            let offered = thing["answers"]["want"].as_str();
+            offered == Some(want) || served == Some(want) || super::id(thing) == want
+        };
+        let alike =
+            |kept: &Value| kept["value"] == answer["value"] && kept["other"] == answer["other"];
+        self.asks.iter().any(|one| {
+            one.address == address && names(&one.record) && one.answer.as_ref().is_some_and(alike)
+        })
+    }
+
     /// Takes the sessions that say a presence under each address at
     /// `now_ms` (`saying`), each by its key in the node's listing,
     /// before what they ask is heard, and starts the wait of each
@@ -348,8 +370,11 @@ impl Kept {
     /// since: another answer of his to that ask was
     /// laid first, or its session asks it no more. It is then kept
     /// nowhere, what is kept standing as it did, and the line says
-    /// so. Any other answer is kept as `answered` keeps it, with no
-    /// line.
+    /// so; it reached nobody with no ask left to say it, so a record
+    /// of it stands (`ungiven.rs`), but for one that says what the
+    /// answer kept for that ask says, which is a second press and
+    /// nothing lost (DM2UB0, 2026-12-17). Any other answer is kept
+    /// as `answered` keeps it, with no line.
     ///
     /// Such an answer names the raising it was pressed on (`raised`,
     /// wants.rs's `answer_told`), which is held nowhere once read:
@@ -381,6 +406,9 @@ impl Kept {
                 // Not the first's: it stands as its session reads.
                 self.asks[at].unheard = heard;
             }
+        }
+        if !laid && !self.kept_saying(&address, &kept) {
+            self.ungiven.made_unasked(&address, &kept, why, now_ms);
         }
         let why = said_why(why);
         if !laid {
@@ -530,6 +558,77 @@ mod tests {
             !unasked.0 && unasked.1.is_some(),
             "an answer to a session that asks nothing was kept, or said no line"
         );
+    }
+
+    /// An answer the node refused that finds no ask to be kept for
+    /// reached nobody, and no ask is left to say so: a record of it
+    /// stands, made of what the answer itself holds, the session, the
+    /// want's kind and start by its id, when he pressed and the
+    /// node's own why, with no words of the ask (DM2UB0, 2026-12-17).
+    #[test]
+    fn an_answer_that_finds_no_ask_stands_as_a_record() {
+        let mut kept = Kept::default();
+        let _ = kept.laid("yawl", &unreached(), NOON + 1_000);
+        assert_eq!(
+            kept.ungiven().records(),
+            vec![json!({
+                "kind": "answer-ungiven",
+                "key": format!("answer-ungiven:agents:YAWL:question@{AT}:{}", NOON + 1_000),
+                "address": "YAWL",
+                "ask": {"address": "YAWL", "wants": "question", "since": AT},
+                "answeredAt": NOON + 1_000,
+                "answerRefused": OUT,
+                "letGoAt": NOON + 1_000,
+                "answerLabel": "yes",
+            })],
+            "an answer the node refused that found no ask stands as no record, or as \
+             another"
+        );
+    }
+
+    /// A second press of the same answer, its first kept already,
+    /// is no answer lost: it makes no record. One that says
+    /// otherwise than the answer kept is, and makes one: what he
+    /// chose or typed the second time reaches nobody.
+    #[test]
+    fn a_second_answer_makes_a_record_only_where_it_says_otherwise() {
+        let want = format!("question@{AT}");
+        let other = json!({"want": want, "value": "no", "unreached": OUT});
+        let typed = json!({"want": want, "value": "yes", "other": "ebb", "unreached": OUT});
+        let cases = [
+            (unreached(), vec![]),
+            (other, vec![("answerLabel", json!("no"))]),
+            (
+                typed,
+                vec![
+                    ("answerWords", json!("ebb")),
+                    ("answerWordsCut", json!(false)),
+                ],
+            ),
+        ];
+        for (second, says) in cases {
+            let mut kept = Kept::default();
+            let made = [asks("SKIFF", AT, "aa")];
+            let _ = served(&mut kept, &made, Heard::Held, NOON);
+            let _ = kept.laid("SKIFF", &unreached(), NOON + 1_000);
+            let (laid, _) = kept.laid("SKIFF", &second, NOON + 3_000);
+            let records = kept.ungiven().records();
+            let said: Vec<(&str, Value)> = records
+                .iter()
+                .flat_map(|one| {
+                    ["answerLabel", "answerWords", "answerWordsCut"]
+                        .into_iter()
+                        .filter(|field| !one[*field].is_null())
+                        .map(|field| (field, one[field].clone()))
+                })
+                .collect();
+            assert_eq!(
+                (laid, records.len(), said),
+                (false, usize::from(!says.is_empty()), says),
+                "a second answer, {second}, to an ask whose first is kept, as (whether it \
+                 is kept, how many records stand, what they say he answered)"
+            );
+        }
     }
 
     /// SKIFF's ask at its second raising, named and worded as a

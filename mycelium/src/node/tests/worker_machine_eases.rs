@@ -1,9 +1,9 @@
 //! A worker machine's node easing its machine. It serves no quests'
 //! record, as a worker machine's node is started serving none, reads
 //! for itself the machine that made it and runs its sessions as
-//! another account: so its look tells who orchestrates by its own
-//! record of claims and its lanes' words alone, and says so on each
-//! line, and its carry takes a session's quest as the session itself
+//! another account: so its look puts no session to sleep and
+//! chooses one whatever another says of who leads it,
+//! and its carry takes a session's quest as the session itself
 //! says it, where the session's hold is the node's own word, as a
 //! carry a program asks of that session does. Until 10 December 2026
 //! such a node's look chose nobody, and its carry refused before any
@@ -16,10 +16,6 @@ use super::carries_itself::{listed, skiff_worker_machine, told_its_session};
 use super::run_whole::QUEST;
 use super::weighed::skiff_given_a_session;
 use super::*;
-
-/// What a worker machine's look says it told who orchestrates by.
-const BY_CLAIMS: &str =
-    "this node's own claims and its lanes' words alone, as it serves no list of hyphae";
 
 /// Why a look lands a session it judges in no fence nowhere.
 const NO_FENCE: &str = "8WRKR2: \"the session doesn't say which fence it runs in, so where it \
@@ -95,64 +91,25 @@ pub(super) fn as_a_machine_beside(dir: &Path) -> impl Fn(&mut facts::Machine) {
     move |one| one.declared = Some(declared.clone())
 }
 
+// A presence may say who leads its session. A look reads no such
+// word: the session one on a machine beside says leads it is chosen
+// as any session is.
 #[tokio::test]
-async fn a_machines_look_chooses_its_session_telling_who_orchestrates_by_its_claims() {
+async fn a_machines_look_chooses_a_session_another_says_leads_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (machine, _holdings, _session) =
         skiff_over_with_a_session_to_choose(dir.path(), &store).await;
+    let mut beside = presence("0a11", "9WRKR3");
+    beside["orchestratedBy"] = json!("7WRKR1");
+    beside["quest"] = json!("QEST-20261106-0THER1");
+    machine.store.start_elsewhere("0a11", "tern", beside);
+    machine.read_sessions();
     let line = last_look_beside(&machine, &[], as_a_machine_beside(dir.path())).await;
     assert_eq!(
         (&line["choice"], &line["session"], &line["to"]),
         (&json!("carry"), &json!("01b2"), &json!("tern")),
-        "a worker machine's look chooses its session for the machine beside with room: {line}"
-    );
-    assert_eq!(
-        (&line["orchestrators_by"], &line["orchestrators_unknown"]),
-        (&json!(BY_CLAIMS), &Value::Null),
-        "and says what it told who orchestrates by, in no doubt of it: {line}"
-    );
-}
-
-// The cost of that rule is said on the page: a session only the
-// quests' record at home names as orchestrating is carried as any
-// session. One that claimed a quest to this node is kept here by
-// its claim.
-#[tokio::test]
-async fn a_machines_look_keeps_a_session_that_claimed_to_orchestrate_a_quest() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let store = Memory::default();
-    let (mut machine, _holdings, _session) =
-        skiff_over_with_a_session_to_choose(dir.path(), &store).await;
-    machine.orchestrations = dir.path().join("orchestrations.json");
-    let record = chain::Orchestrations {
-        sessions: [(
-            "01b2".to_owned(),
-            chain::Claim {
-                address: "7WRKR1".to_owned(),
-                heads: "QEST-20261007-QUAY".to_owned(),
-                quests: ["QEST-20261120-DOCK".to_owned()].into(),
-                at: jiff::Timestamp::now(),
-            },
-        )]
-        .into(),
-    };
-    record
-        .keep(&machine.orchestrations)
-        .expect("its claim is kept");
-    let line = last_look_beside(&machine, &[], as_a_machine_beside(dir.path())).await;
-    assert_eq!(
-        (&line["choice"], &line["why"]),
-        (
-            &json!("nothing"),
-            &json!("7WRKR1 orchestrates other sessions")
-        ),
-        "a session that claimed a quest here stays, the look saying why: {line}"
-    );
-    assert_eq!(
-        line["orchestrators_by"],
-        json!(BY_CLAIMS),
-        "told by its claims, as the line says: {line}"
+        "a session one beside says leads it is chosen as any is: {line}"
     );
 }
 
@@ -174,12 +131,10 @@ pub(super) fn short_of_its_memory(socket: &Path) {
     .expect("written");
 }
 
-// A session only the quests' record at home names as orchestrating
-// is told from no other on a worker machine, and a worker machine's
-// node wakes a parked session for fewer lines than home wakes one.
-// So a worker machine short of memory, with no machine beside that
-// has room, puts no session to sleep: its look chooses none, and its
-// line says why.
+// A worker machine's node wakes a parked session for fewer lines
+// than home wakes one. So a worker machine short of memory, with no
+// machine beside that has room, puts no session to sleep: its look
+// chooses none, and its line says why.
 #[tokio::test]
 async fn a_machines_look_short_of_memory_puts_no_session_to_sleep() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -207,14 +162,9 @@ async fn a_machines_look_short_of_memory_puts_no_session_to_sleep() {
         last["choice"] == "nothing"
             && last["why"].as_str().is_some_and(|why| {
                 why.contains("skiff puts no session to sleep")
-                    && why.contains("its lanes' words alone")
+                    && why.contains("serves no list of hyphae")
             }),
         "and says why it puts none to sleep: {lines:?}"
-    );
-    assert_eq!(
-        last["orchestrators_by"],
-        json!(BY_CLAIMS),
-        "beside what it told who orchestrates by: {last}"
     );
 }
 
@@ -240,8 +190,8 @@ async fn a_machines_look_chooses_no_session_whose_hold_is_not_its_nodes_word() {
     over_its_processor(&dir.path().join("work.sock"));
     let line = last_look_beside(&machine, &[], as_a_machine_beside(dir.path())).await;
     assert_eq!(
-        (&line["choice"], &line["why"], &line["orchestrators_by"]),
-        (&json!("nothing"), &json!(NO_FENCE), &json!(BY_CLAIMS)),
+        (&line["choice"], &line["why"]),
+        (&json!("nothing"), &json!(NO_FENCE)),
         "one in no hold its node started is judged in no fence: {line}"
     );
 }
@@ -304,8 +254,8 @@ async fn a_machines_node_carries_its_session_by_the_quest_the_session_says_it_ru
 
 // A worker machine reads for itself the machine that made it. A node
 // that keeps no name of one and serves no quests' record is one set
-// up short: its look tells nobody as orchestrating and its carry
-// refuses, both as they did.
+// up short: its look chooses nobody, saying why, and its carry
+// refuses.
 #[tokio::test]
 async fn a_node_no_machine_made_that_serves_no_record_eases_nobody() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -316,17 +266,15 @@ async fn a_node_no_machine_made_that_serves_no_record_eases_nobody() {
     fs::remove_file(made_by).expect("the name of its maker is taken away");
     let line = last_look_beside(&machine, &[], as_a_machine_beside(dir.path())).await;
     assert_eq!(
-        (
-            &line["choice"],
-            &line["orchestrators_unknown"],
-            &line["orchestrators_by"]
-        ),
+        (&line["choice"], &line["why"]),
         (
             &json!("nothing"),
-            &json!("this node serves no list of hyphae"),
-            &Value::Null
+            &json!(
+                "this node serves no list of hyphae, so skiff carries no session to ease \
+                 itself"
+            ),
         ),
-        "its look can't tell who orchestrates, and says why: {line}"
+        "its look chooses nobody, and says why: {line}"
     );
     let chosen = easing::Chosen {
         session: "01b2".to_owned(),
@@ -367,7 +315,11 @@ pub(super) fn nothing_told_or_kept(dir: &Path) -> bool {
     untold && !dir.join("carries.jsonl").exists()
 }
 
-/// What a look's line and a carry's refusal open with where a record
+/// What the line of a look opens with where its node, made by a
+/// machine, carries no session at all, before why.
+const CARRIES_NONE: &str = "skiff carries no session to ease itself: ";
+
+/// What a look's reason and a carry's refusal say where a record
 /// names the node's maker and the node reads no maker by it.
 const SAID_FIRST: &str = "this node serves no list of hyphae, and its record of which machine \
                           made it was kept on the first word of an end that said it did";
@@ -375,7 +327,7 @@ const SAID_FIRST: &str = "this node serves no list of hyphae, and its record of 
 // A record of its maker kept on the first word of an end that said it
 // made this machine is one a machine beside says as readily as its
 // maker, and the node reads no maker by it elsewhere. So such a node
-// is no worker machine: its look tells nobody as orchestrating, its
+// is no worker machine: its look chooses nobody, its
 // carry refuses, and each says which record. Until 10 December 2026
 // any name kept made it one.
 #[tokio::test]
@@ -387,12 +339,13 @@ async fn a_maker_kept_on_an_ends_first_word_makes_no_worker_machine() {
     let state = dir.path().join("places").join("state");
     fs::write(state.join("said-made-by"), "kestrel").expect("the mark of a word said first");
     let line = last_look_beside(&machine, &[], as_a_machine_beside(dir.path())).await;
-    let unknown = line["orchestrators_unknown"].as_str().unwrap_or_default();
+    let why = line["why"].as_str().unwrap_or_default();
     assert!(
         line["choice"] == "nothing"
-            && unknown.starts_with(SAID_FIRST)
-            && line["orchestrators_by"].is_null(),
-        "its look can't tell who orchestrates, and says which record: {line}"
+            && why
+                .strip_prefix(CARRIES_NONE)
+                .is_some_and(|why| why.starts_with(SAID_FIRST)),
+        "its look chooses nobody, and says which record: {line}"
     );
     let refused = machine.carry_to_ease(&its_session_to_tern(), None).await;
     assert!(
@@ -409,7 +362,7 @@ async fn a_maker_kept_on_an_ends_first_word_makes_no_worker_machine() {
 // Where sessions run as the node's own account one of them may write
 // what a session says of itself, and what says its hold's fence. A
 // made node that serves no record is no worker machine there: its
-// look tells nobody as orchestrating, so it puts none to sleep
+// look chooses nobody, and it puts none to sleep
 // either, and its carry refuses in the same words. Until 10 December
 // 2026 its look told who orchestrates by its claims and gave every
 // session no fence.
@@ -425,13 +378,12 @@ async fn a_made_node_whose_sessions_run_as_its_own_account_is_no_worker_machine(
     machine.starts_apart = false;
     let line = last_look_beside(&machine, &[], as_a_machine_beside(dir.path())).await;
     assert_eq!(
+        (&line["choice"], &line["why"]),
         (
-            &line["choice"],
-            &line["orchestrators_unknown"],
-            &line["orchestrators_by"]
+            &json!("nothing"),
+            &json!(format!("{CARRIES_NONE}{OWN_ACCOUNT}"))
         ),
-        (&json!("nothing"), &json!(OWN_ACCOUNT), &Value::Null),
-        "its look can't tell who orchestrates, and says why: {line}"
+        "its look chooses nobody, and says why: {line}"
     );
     assert_eq!(
         machine.carry_to_ease(&its_session_to_tern(), None).await,
@@ -470,13 +422,12 @@ async fn a_made_node_whose_machine_declares_no_workers_is_no_worker_machine() {
     );
     let line = last_look_beside(&machine, &[], beside).await;
     assert_eq!(
+        (&line["choice"], &line["why"]),
         (
-            &line["choice"],
-            &line["orchestrators_unknown"],
-            &line["orchestrators_by"]
+            &json!("nothing"),
+            &json!(format!("{CARRIES_NONE}{NO_WORKERS}"))
         ),
-        (&json!("nothing"), &json!(NO_WORKERS), &Value::Null),
-        "its look can't tell who orchestrates, and says why: {line}"
+        "its look chooses nobody, and says why: {line}"
     );
     assert_eq!(
         machine.carry_to_ease(&its_session_to_tern(), None).await,

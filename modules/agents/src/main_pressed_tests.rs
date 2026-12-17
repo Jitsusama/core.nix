@@ -26,6 +26,11 @@ mod read;
 #[path = "main_unreached_tests.rs"]
 mod unreached;
 
+/// Cases of who may clear an answer of his that reached nobody, in a
+/// file of their own for the same reason.
+#[path = "main_ungiven_tests.rs"]
+mod ungiven;
+
 /// An answer and an act pressed on the launcher each say the node that
 /// surface, the answer through wants.rs and the act through acts.rs, and
 /// each says back the surface the node laid.
@@ -156,6 +161,9 @@ struct Stood {
     heard: mpsc::Receiver<Heard>,
     /// The landings it holds as served, none until a case holds some.
     landings: Landings,
+    /// The asks kept, whose answers that reached nobody its socket
+    /// clears: none until a case lays one.
+    kept_wants: wants::kept::Kept,
 }
 
 /// The daemon's socket stood up under `name`, with `shell` saying whose
@@ -191,8 +199,10 @@ fn stood_with(name: &str, (shell, sites): (Option<Proof>, Proof), wants: Wants) 
     let (shared, asks, answers) = answered_by(answers, (&kept, Some(&realm)), &told);
     let keeping = Keeping::read(&folder.join(starts::FILE), clock::now_ms());
     let starts = Arc::new(starts_stopped::Told::new(told.clone()));
+    let kept_wants = wants::kept::Kept::default();
     let reads = Reads {
         landings: landings.clone(),
+        ungiven: kept_wants.ungiven(),
         shell: shell.unwrap_or(agents::asker::the_shell),
     };
     let presses = match shell {
@@ -225,6 +235,7 @@ fn stood_with(name: &str, (shell, sites): (Option<Proof>, Proof), wants: Wants) 
         asks,
         heard,
         landings,
+        kept_wants,
     }
 }
 
