@@ -13,8 +13,13 @@ the node to pause the session the open cell is, as a steer from him for its addr
 nothing more, and the foot says it was done and where; that x and w each ask nothing at a
 first press but a second, and stop it and close it at the second; that a press with the
 pointer acts as its key does; that what the node
-refuses is said in the node's own words; and that on a server that lets no page act the map
-stays where it is, draws no act and asks none at a key.
+refuses is said in the node's own words; that a cell whose record names a want and its
+choices is offered each by its place's digit before its acts, that a digit asks nothing at
+a first press, which says the choice whole and that the launcher has the question whole,
+and at the second asks the launcher's daemon, never the node, for that choice of that want
+at the raising the page was shown; that what the daemon refuses is said in its own words;
+and that on a server that lets no page act the map stays where it is, draws no act and
+asks none at a key.
 """
 
 from typing import TYPE_CHECKING
@@ -44,6 +49,19 @@ CELL = "TERN02"
 
 # The acts drawn on a cell that runs, each with its key, as the page reads to him.
 OFFERED = ["Pause p", "Park z", "Stop x", "Close w"]
+
+
+# What the node says the cell asks is answered by: its want, which raising, and its choices.
+WANT = "question@2026-11-16T09:31:00.000Z"
+ANSWERED_BY = {
+    "key": f"cell:{CELL}",
+    "want": WANT,
+    "raised": 2,
+    "choices": [{"value": "waxed", "label": "The waxed"}, {"value": "plain", "label": "The plain"}],
+}
+
+# The first press of the first choice, said whole: the cell's question says more than its line.
+FIRST = "Press 1 again to answer: The waxed. The launcher has its question whole."
 
 
 def steer(act: str) -> dict[str, object]:
@@ -141,6 +159,40 @@ def test_what_the_node_refuses_is_said_in_its_own_words(acting: Page, node: Stan
     node.refuses = "TERN02 answers no steer while it carries its work to osprey"
     acting.keyboard.press("p")
     expect(foot(acting), "the node's refusal isn't said whole").to_contain_text(node.refuses)
+
+
+@pytest.fixture
+def asked(acting: Page, node: StandIn) -> Page:
+    """Hand over the map once the node has said what the open cell is answered by."""
+    node.tell("cell", [ANSWERED_BY])
+    expect(
+        acting.locator("#opened .ways .acts button"), "the cell's choices aren't drawn first"
+    ).to_have_text(["The waxed 1", "The plain 2", *OFFERED])
+    return acting
+
+
+def test_a_digit_picks_a_choice_at_its_second_press_asked_of_the_launchers_daemon(
+    asked: Page, node: StandIn, agents: StandIn
+) -> None:
+    asked.keyboard.press("1")
+    expect(foot(asked), "a first press didn't say the choice whole").to_contain_text(FIRST)
+    assert agents.steers == [], "an answer was asked at its first press"
+    asked.keyboard.press("1")
+    expect(foot(asked), "the foot never said the answer went").to_contain_text(
+        "Answered on kestrel."
+    )
+    answer = {"ask": "answer", "address": CELL, "want": WANT, "value": "waxed", "raised": 2}
+    assert agents.steers == [answer], "a second press asked something other than that pick"
+    assert node.steers == [], "an answer was asked of the node"
+
+
+def test_what_the_launchers_daemon_refuses_is_said_in_its_own_words(
+    asked: Page, agents: StandIn
+) -> None:
+    agents.refuses = "that answer bids on a change, which only a key of Joel's own bids"
+    asked.keyboard.press("2")
+    asked.keyboard.press("2")
+    expect(foot(asked), "the daemon's refusal isn't said whole").to_contain_text(agents.refuses)
 
 
 def test_a_map_that_may_not_act_stays_draws_no_act_and_asks_none(

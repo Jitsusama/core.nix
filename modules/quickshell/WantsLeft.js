@@ -1,4 +1,5 @@
 .pragma library
+.import "WantSums.js" as Sums
 
 // The asks Joel put off with Not Now, as Sessions.qml keeps them through
 // the shell's restarts, by their session's address in capitals: one
@@ -130,12 +131,6 @@ function isMark(kept) {
     return kept === "" || (typeof kept === "string" && MARK.test(kept));
 }
 
-// Whether `said` is a sum as the daemon serves one of an ask: sixteen
-// hex digits. Anything else, or nothing, is none.
-function isSum(said) {
-    return typeof said === "string" && MARK.test(said);
-}
-
 // One as it's kept, read: null where it's none.
 function entryOf(kept) {
     if (typeof kept === "string") {
@@ -149,7 +144,7 @@ function entryOf(kept) {
     const entry = { known, kind: String(kept.kind ?? ""), visited: kept.visited !== false, at };
     const marked = isMark(kept.mark) ? Object.assign(entry, { mark: kept.mark }) : entry;
     const whole = isMark(kept.whole) ? Object.assign(marked, { whole: kept.whole }) : marked;
-    return isSum(kept.sum) ? Object.assign(whole, { sum: kept.sum }) : whole;
+    return Sums.isSum(kept.sum) ? Object.assign(whole, { sum: kept.sum }) : whole;
 }
 
 // Those kept for one session, read: one, a list of them, or none.
@@ -171,11 +166,11 @@ function askedBy(record) {
 
 // Whether `ask` offers answers and is another than the one put off was:
 // a new ask, whatever its kind. By the daemon's sum of each where both
-// say one; else by their marks, weighed with what each asks in whole
+// say one, the ask's as it is or as it was; else by their marks, weighed with what each asks in whole
 // where the one put off was kept with that.
 function another(entry, ask) {
-    if (isSum(entry.sum) && isSum(ask?.sum) && markOf(ask) !== "") {
-        return entry.sum !== ask.sum;
+    if (Sums.isSum(entry.sum) && Sums.isSum(ask?.sum) && markOf(ask) !== "") {
+        return !Sums.alike(entry, ask);
     }
     if (isMark(entry.whole)) {
         const whole = wholeMarkOf(ask);
@@ -194,8 +189,8 @@ function same(entry, ask) {
         return false;
     }
     if (entry.known === known) {
-        return !isSum(entry.sum) || !isSum(ask?.sum) || entry.sum === ask.sum
-            || markOf(ask) === "";
+        return !Sums.isSum(entry.sum) || !Sums.isSum(ask?.sum)
+            || Sums.alike(entry, ask) || markOf(ask) === "";
     }
     return !entry.visited && entry.kind !== "" && entry.kind === String(ask?.wants ?? "")
         && Date.parse(String(ask?.since ?? "")) < entry.at + OUT_FOR && !another(entry, ask);
@@ -208,7 +203,7 @@ function same(entry, ask) {
 // in Agents' row too (a council, 2026-12-12). One only held keeps the
 // bell quiet, since Agents' row says what is so.
 function shown(entry, ask) {
-    return isSum(entry.sum) && isSum(ask?.sum) ? entry.sum === ask.sum
+    return Sums.isSum(entry.sum) && Sums.isSum(ask?.sum) ? Sums.alike(entry, ask)
         : entry.known === String(ask?.known ?? "");
 }
 
@@ -290,7 +285,7 @@ function left(was, address, ask, at) {
     const unweighed = ask?.withheld === true && String(ask?.whole ?? "") === "";
     const weighed = unweighed ? kept : Object.assign(kept, { whole: wholeMarkOf(ask) });
     next[where] = keptAs(beside.slice(1 - KEPT_EACH).concat([
-        isSum(ask?.sum) ? Object.assign(weighed, { sum: ask.sum }) : weighed]));
+        Sums.isSum(ask?.sum) ? Object.assign(weighed, { sum: ask.sum }) : weighed]));
     return next;
 }
 
@@ -301,7 +296,8 @@ function left(was, address, ask, at) {
 // name stands there the name keeps it, so what else is asked needn't
 // be weighed as it is for which ask is the one put off (sameAmong).
 // One kept with no sum takes that of the ask under its own name where
-// that ask offers answers and the marks kept vouch for it (summedBy).
+// that ask offers answers and the marks kept vouch for it (summedBy),
+// and one kept under the sum its ask had takes the one it has.
 function standing(was, records) {
     const next = {};
     for (const at of Object.keys(was ?? {})) {
@@ -309,7 +305,8 @@ function standing(was, records) {
         const all = askedBy(now);
         const entries = entriesOf(was[at]);
         const stand = entries.filter(entry => now === undefined
-            || all.some(one => same(entry, one))).map(entry => summedBy(entry, all));
+            || all.some(one => same(entry, one)))
+            .map(entry => Sums.summedNow(summedBy(entry, all), all));
         const asWas = stand.length === entries.length
             && stand.every((entry, index) => entry === entries[index]);
         if (asWas && stand.length > 0) {
@@ -331,9 +328,9 @@ function standing(was, records) {
 // other words said under one counted raising: that other ask's sum
 // quieted it under later names (two councils after, that day).
 function summedBy(entry, all) {
-    const stood = entry.visited || isSum(entry.sum) ? undefined
+    const stood = entry.visited || Sums.isSum(entry.sum) ? undefined
         : all.find(one => String(one?.known ?? "") === entry.known);
-    return isSum(stood?.sum) && markOf(stood) !== "" && !another(entry, stood)
+    return Sums.isSum(stood?.sum) && markOf(stood) !== "" && !another(entry, stood)
         ? Object.assign({}, entry, { sum: stood.sum }) : entry;
 }
 

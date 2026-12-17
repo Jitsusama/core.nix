@@ -386,7 +386,7 @@ no address and this one no login: an author is one receptor's alone
 to say, and nothing that keeps an author need keep which said it.
 
 GitHub's receptor may say how a change came to ask the person's
-review, from 15 December 2026, as `--asked OWNER/NAME#N=directly`,
+review, as `--asked OWNER/NAME#N=directly`,
 asked of the person's own login, or `--asked
 OWNER/NAME#N=through:ORG/SLUG`, asked of a team the person is in
 and not of the login, since it says `directly` where both are asked,
@@ -502,8 +502,9 @@ cell hears it once more each 30 days while it stands.
 
 Which cell owns a change is its quest's word, never a session's: the
 quest's README names the change as a `github-pr` alias, exactly
-`owner/name#N` and never by prefix, and lists the session as `active`,
-and the quest's `realm` is the node's. A call is owned the same way, by
+`owner/name#N` and never by prefix, the quest lists the session as
+`active`, as the next paragraph says, and the quest's `realm` is the
+node's. A call is owned the same way, by
 a `calendar-event` alias naming its event's id exactly, and a claim of
 one kind never draws an item of the other. A claim is a notice and
 grants no read: the cell hears that a summary is written, and of which
@@ -530,6 +531,26 @@ quest's README, and every 30 seconds. An items file that is there but
 can't be trusted (a link, too large, another realm's or source's, or
 malformed) leaves that source's feeding as it stood, rather than
 reading as no items.
+
+A quest lists a session as `active` in one of two places, each read
+as this machine holds the quest's record. Its README's `sessions`
+lists it so. Or the session's own machine does, in the file it keeps
+beside the README, `attachments/sessions-from-<machine>.json`, whose
+`sessions` lists it with `status` `active`: a worker machine writes
+that file in the README's place, since a README two machines wrote
+is kept apart, and the quest's share carries it with the record. Only
+the file named for the machine a session's presence says it runs on
+speaks for that session, so a machine a quest is shared with lists
+its own sessions and no other's. A session the README lists that its
+own machine's file names under `gone` is listed no more. The file is
+read never through a link, to 64 KiB, 500 entries of each list and
+the 64 machines' files of a quest that are least by name; one that
+is no JSON lists nobody, and one past its length lists nobody and is
+said in the node's log once, by its name and size. One reading serves
+a claim and a desk's cell alike. No watch hears such a file change,
+so it is read when its quest next is, within five minutes. A node
+from before this reads the README alone, so it finds a session on a
+worker machine listed by nothing.
 
 A fed cell hears an `fyi` from `<source>@<machine>`, as a signal is
 said, but to the cell alone (`@ADDRESS`, held as `peer.<address>`),
@@ -573,10 +594,19 @@ Nor is one GitHub's receptor says was asked through a team, its
 name, so a team's ask reaches no desk, the rest's included, while a
 cell whose quest claims the change is fed it whichever way it was
 asked. A change no desk holds is fed to nobody. The desk's cells are
-fed as a claimant is: each session of this machine, running and not
-ended or out of reach, that says it works on the desk's quest and
-that the quest's README lists as `active`, the README's `realm` the
-node's.
+each session, of this machine or of another the node holds as in
+reach, running and not ended or out of reach, that says it works on
+the desk's quest and that the quest, as this machine holds its
+record, lists as `active`, the README's `realm` the node's. So a desk
+whose quest has no README on this machine has no cell, wherever one
+runs. A cell on this machine is fed as a claimant is. One on another
+machine is said the question that starts its turn and nothing else,
+as below: a link carries a line under a node's name and never a
+receptor's, and the node at the other end takes it, as it holds only
+its own machine's name. A far node from before this takes the
+question as it always did, and a node from before this feeds no cell
+elsewhere. Nothing is said to a cell elsewhere that isn't running,
+parked or not.
 Where none such runs, one cell parked on this machine stands in for
 the desk: a session that ended with its presence saying `parked`, on
 the desk's quest and listed by its README as a running one is, whose
@@ -647,8 +677,7 @@ another address that takes a desk's stand-in's place is fed what
 stands that its own address hasn't been said, and started for it
 unless the same source started a turn at that address in the ten
 minutes before. A desk with a
-cell running on this machine wakes none; a cell of its quest running
-elsewhere is fed nothing and holds no parked cell here back. A
+cell running, on this machine or on another in reach, wakes none. A
 parked cell on a quest no desk names is fed nothing, and so is every
 parked cell where the node's sessions run as an account of their own,
 whose markers aren't the node's to read. Nothing else is started or
@@ -680,7 +709,12 @@ cell's turn. The question names, after its own change, each said
 beside it as an `fyi` in that start, so the turn it starts takes every
 one, since a cell reads an `fyi` as context only. None is dropped. One
 that couldn't be said stays held, an `fyi` for the next start and the
-question for the next pass. A start
+question for the next pass. A cell on another machine is said no
+`fyi`, which would stay on this machine unread: the question alone is
+said, and where the others' words say `Said beside it as fyis` its
+words say `Held beside it and said in this line alone`, before the
+same list. Each change it names counts as fed once the question is
+said, and all stay held where it couldn't be. A start
 the node holds as ahead of its clock, as after the clock is set back,
 holds no turn off.
 
@@ -1339,7 +1373,7 @@ table of what speaks is where it is none or is longer.
 `fenced` or `unfenced` names it or one above it.
 
 A source may say `stays` beside its `units` and `fields`, a list of 1
-to 16 words, none twice (from 16 December 2026):
+to 16 words, none twice:
 
 ```json
 {"unfenced": ["typed/kestrel"],

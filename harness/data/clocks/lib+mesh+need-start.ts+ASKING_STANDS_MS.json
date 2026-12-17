@@ -1,0 +1,7 @@
+{
+	"name": "ASKING_STANDS_MS",
+	"where": "lib/mesh/need-start.ts",
+	"number": 6,
+	"unit": "min",
+	"why": "How long a start only asked for, with no line of how it ended, is taken as one under way: past the longest a sprout is waited for. After it the same words may be asked again, since a session killed while asking leaves such a line for good."
+}

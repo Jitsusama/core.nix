@@ -81,6 +81,8 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Vita(_)
         | Action::Forage(_) => Taken::Read,
         Action::Receptors(ReceptorsAsked { act }) => match act {
+            // The list of them is read as the cells are.
+            ReceptorAct::List { .. } => Taken::Begun,
             // A say is written by the node, since the account's own
             // folder is read by nobody.
             ReceptorAct::Wants(_) | ReceptorAct::Found(_) | ReceptorAct::Say(_) => Taken::Read,

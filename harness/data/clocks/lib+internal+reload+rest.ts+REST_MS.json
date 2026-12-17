@@ -1,0 +1,7 @@
+{
+	"name": "REST_MS",
+	"where": "lib/internal/reload/rest.ts",
+	"number": 1,
+	"unit": "h",
+	"why": "How long a session at rest that has made no run since it last reloaded leaves a laid harness before it takes it, counted from when the first lay it lacks was laid. Every lay reloaded every idle session: on 16 December 2026 a machine with a dozen idle sessions took three lays in an hour, and five of them each cost 5.9 to 10.9% of a core for four minutes after one. So an idle session reloads at most once an hour however many lays land, and is never more than the hour and its place in the spread behind; one that works takes each lay as its run ends."
+}

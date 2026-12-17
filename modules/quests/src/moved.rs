@@ -221,18 +221,38 @@ fn how(ask: &Ask, looked: &Looked) -> Option<How> {
     }
 }
 
-/// Whether a quest is the one an owner names: its id, or its id's last
-/// part, as `QEST-20261023-Y2YBTS` is `Y2YBTS`.
-fn names(quest: Quest, owner: &str) -> bool {
-    quest.id() == owner || quest.id().rsplit('-').next() == Some(owner)
+/// Where each owner's asks are among `asks`, in their order, so a quest
+/// finds its own by its name rather than by reading every ask: read
+/// for each of 728 open quests, the 1,234 asks were a third of what a
+/// making cost (perf, 2026-12-16).
+fn by_owner(asks: &[Ask]) -> BTreeMap<&str, Vec<usize>> {
+    let mut by: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    for (at, ask) in asks.iter().enumerate() {
+        by.entry(ask.owner.as_str()).or_default().push(at);
+    }
+    by
 }
 
-/// The soonest date still owed of any ask, after `now`: when a record made
-/// now would show a date that has passed, so it's made again then, though
-/// nothing else has moved.
+/// A quest's own asks, in the asks' order: those whose owner names its
+/// id, or its id's last part, as `QEST-20261023-Y2YBTS` is `Y2YBTS`.
+fn own<'a>(quest: Quest, asks: &'a [Ask], by_owner: &BTreeMap<&str, Vec<usize>>) -> Vec<&'a Ask> {
+    let id = quest.id();
+    let last = id.rsplit('-').next().unwrap_or(id);
+    let named = |name: &str| by_owner.get(name).into_iter().flatten().copied();
+    let mut at: Vec<usize> = named(id).collect();
+    if last != id {
+        at.extend(named(last));
+        at.sort_unstable();
+    }
+    at.into_iter().filter_map(|at| asks.get(at)).collect()
+}
+
+/// The soonest date a record made at `now` shows as still owed, of any
+/// ask, `now` itself among them: once it passes, that record shows a date
+/// that has passed, so it's made again then, though nothing else has moved.
 #[must_use]
 pub fn next_due(asks: &[Ask], now: i64) -> Option<i64> {
-    soonest(asks.iter(), now.saturating_add(1))
+    soonest(asks.iter(), now)
 }
 
 /// The soonest date of `asks` not landed and not passed by `now`, which
@@ -273,14 +293,12 @@ fn entries<'a>(
     words: &Words,
     now: i64,
 ) -> Vec<(Vec<&'a Ask>, Value)> {
+    let by_owner = by_owner(asks);
     let mut made: Vec<(i64, Vec<&Ask>, Value)> = quests
         .iter()
         .filter(|quest| quest.open())
         .filter_map(|quest| {
-            let own: Vec<&Ask> = asks
-                .iter()
-                .filter(|ask| names(*quest, &ask.owner))
-                .collect();
+            let own = own(*quest, asks, &by_owner);
             let moved: Vec<(&Ask, How)> = own
                 .iter()
                 .filter_map(|ask| Some((*ask, how(ask, looked)?)))
@@ -431,12 +449,19 @@ mod tests {
             line("Y2YBTS, J7XHQN", AT, "two", &json!({})),
             line("XUBK2E/H2VYOB", AT, "three", &json!({})),
             line("QEST-20261115-4S6QRI (JCWNFD)", AT, "four", &json!({})),
+            line("4S6QRI", AT, "first", &json!({})),
         ]
         .join("\n");
         let owners: Vec<String> = asks(&text).into_iter().map(|ask| ask.owner).collect();
         assert_eq!(
             owners,
-            ["QEST-20261115-4S6QRI", "PN2VZC", "XUBK2E", "Y2YBTS"],
+            [
+                "4S6QRI",
+                "QEST-20261115-4S6QRI",
+                "PN2VZC",
+                "XUBK2E",
+                "Y2YBTS"
+            ],
             "each owner as the quest it names, in the asks' order by key"
         );
         let quests = [quest("QEST-20261115-4S6QRI", "active")];
@@ -444,6 +469,10 @@ mod tests {
         let asks = asks(&text);
         let made = entries(&asks, &Looked::new(), &quests, &words(), now());
         assert_eq!(made.len(), 1, "a quest named by its id is its own");
+        assert_eq!(
+            made[0].1["note"], "taken on: first, and 1 more",
+            "and by its id's last part, the two written at once in the asks' order"
+        );
     }
 
     #[test]
@@ -618,13 +647,18 @@ mod tests {
         );
         assert_eq!(
             next_due(&asks, soonest),
-            Some(ms("2026-11-22T18:00:00-05:00")),
-            "once it's here, the one after"
+            Some(soonest),
+            "a record made in its own millisecond still shows it"
         );
         assert_eq!(
-            next_due(&asks, ms(LATER)),
+            next_due(&asks, soonest + 1),
+            Some(ms("2026-11-22T18:00:00-05:00")),
+            "once it's passed, the one after"
+        );
+        assert_eq!(
+            next_due(&asks, ms(LATER) + 1),
             None,
-            "none once the last has come, nor a landed one's"
+            "none once the last has passed, nor a landed one's"
         );
     }
 

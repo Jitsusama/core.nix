@@ -4,11 +4,19 @@ pragma Singleton
 // its card shows or as it's raised, knocks once, softly
 // (jitsusama.quickshell.sounds.addressed): Slack's every other notice
 // comes without a sound, so this is how he knows one's for him (Joel,
-// 2026-11-12: "the slack sound is the only way i notice"). Never while a
-// call is on, and once for a burst, so three lines sent together knock
-// once, as does one behind his safe word's knock. One the daemon says
-// `alarms`, someone stopping his agents with his safe word, knocks
-// whatever holds, and the calls program isn't asked.
+// 2026-11-12: "the slack sound is the only way i notice"). Once for a
+// burst, so three lines sent together knock once, as does one behind his
+// safe word's knock. One the daemon says `alarms`, someone stopping his
+// agents with his safe word, knocks whatever holds, a call too.
+//
+// Never while a call is heard on this machine (CallHeard.qml), which
+// holds it as it holds a card (Joel, 2026-12-15: "silence the bell in
+// calls for sure"). As the call ends one knock is made for all that came
+// in it and still lies unread: nothing told him of those, since a
+// knock held is never made later. The shell holds the knock itself,
+// where it asked the calls program as the sound played, never knew
+// whether one was made and so told the notices daemon of some that
+// program swallowed; so a call on another machine holds none here.
 //
 // It is held by what holds the want bell, read where the bell reads it
 // (Sessions.qml's sounds): held notices, his away mark, his locked screen
@@ -18,6 +26,12 @@ pragma Singleton
 // journal with why, once for a burst as a knock is, and spends no
 // sound's burst. The notices daemon says no chime for one it holds by
 // held notices, so that line is said only of an urgent message.
+//
+// A knock that sounds is told to the notices daemon with the notices it
+// was for, which is how that keeps a conversation to one knock while its
+// letter lies unread (modules/notices' daemon.rs). Sounded is that its
+// player was started, which it is only with nothing holding the knock
+// and no call heard here.
 import qs
 import Quickshell
 import QtQuick
@@ -85,14 +99,24 @@ Singleton {
             SessionLines.shellSays(Sessions.behindTheLock, Sessions.stillAnHour));
     }
 
+    // The notices a call heard here held the knock of, each once, in
+    // the order they came (Knock.js's waitedWith): knocked for once as
+    // the call ends, those of them still unread.
+    property var waited: []
+
     // `ids` are the notices that chime, none where none does, which the
     // journal's line names: whether one chimes is read from them, so the
     // line never names a notice the knock wasn't for, nor none.
-    function chime(alarms, ids) {
+    // `needing` are those of his kind needs that came with them, which
+    // wait for a call's end beside them. His safe word's waits for
+    // none: it knocked.
+    function chime(alarms, ids, needing) {
+        if (CallHeard.on && !alarms)
+            root.waited = Knock.waitedWith(root.waited, ids, needing ?? []);
         const sound = Options.sounds.addressed ?? "";
         if (!Knock.due({ chimes: ids.length > 0, alarms: alarms, sound: sound }))
             return;
-        const became = Knock.knock(alarms, held(sound));
+        const became = Knock.knock(alarms, held(sound), CallHeard.on);
         const kind = Knock.kind(alarms, became);
         const now = root.moment();
         if (!Knock.free(now, kind, root.last))
@@ -106,10 +130,29 @@ Singleton {
         // the side to fail on, and a knock held is held all the same.
         if (now !== undefined)
             root.last = Object.assign({}, root.last, { [kind]: now });
-        const played = 'exec "$2" --volume=0.4 "$3"';
         if (became === "knocked")
-            Niri.spawn(["sh", "-c", alarms ? played : `"$1" || ${played}`, "chime",
-                Options.sounds.calls, Options.sounds.player, sound]);
+            Niri.spawn([Options.sounds.player, "--volume=0.4", sound]);
+        // His safe word's marks no conversation, and one a hold took
+        // made no sound: told of either, the daemon kept quiet a run
+        // of messages he never heard.
+        if (became === "knocked" && !alarms)
+            Notices.knocked(ids);
         console.info(Knock.said(became, alarms, SessionLines.heldSince(became), ids));
+    }
+
+    // As a call heard here ends, one knock for what came in it and
+    // still lies unread, made as any knock is: what holds a knock
+    // holds it, and one held then is never made later.
+    Connections {
+        target: CallHeard
+
+        function onOnChanged() {
+            if (CallHeard.on)
+                return;
+            const ids = Notices.unreadOf(root.waited);
+            root.waited = [];
+            if (ids.length > 0)
+                root.chime(false, ids);
+        }
     }
 }

@@ -1,0 +1,7 @@
+{
+	"name": "NO_SOONER_MS",
+	"where": "lib/mesh/own-wake.ts",
+	"number": 1,
+	"unit": "h",
+	"why": "The least a session rests parked before the time it named wakes it: a park gives its memory back, and a wake inside the hour would spend a start on a session whose quiet no mission's stretch, an hour at the least, can have run."
+}

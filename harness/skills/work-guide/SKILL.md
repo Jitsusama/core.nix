@@ -42,6 +42,13 @@ work trees          # what this session holds
 work release tree:…  # give one back
 ```
 
+A branch another checkout holds, as the main checkout holds
+`main`, can't be checked out twice. Ask at it anyway: the tree
+is cut on a new branch of your own made from it, named by the
+purpose, and the answer's first line says which. To choose the
+name, give `branch` the new name and `from` the branch to start
+at.
+
 Never call `git worktree` yourself. A tree cut by hand is one
 nothing will clean up, and in the large repository at work the
 command is blocked outright.
@@ -412,6 +419,11 @@ judgement call: an uncommitted change exists in one place, and
 removing the tree ends it. A tree whose branch trunk does not
 contain gets both readings named, the same squash-or-lost-work
 call the branch path leaves you.
+
+The repository's main checkout is never offered and never taken,
+whichever tree you ask from. Asked from a worktree beside it,
+`tidy` lists it as kept, since the others hang off it, and the
+tree you asked from stays as well.
 
 One tree git will not give up does not strand the ones behind
 it. Each is reported on its own line, in git's words, and the

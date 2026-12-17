@@ -16,7 +16,13 @@ import { type FSWatcher, watch } from "node:fs";
 import { withSession } from "../../lib/core/session/index.ts";
 import { automatedHeader } from "../../lib/internal/automated.ts";
 import { coalescing } from "../../lib/internal/process/single-flight.ts";
-import { answerWant, SEEN } from "../../lib/internal/session/wants.ts";
+import { LINE } from "../../lib/internal/session/line-ask.ts";
+import {
+	answerWant,
+	HOME_ASK_WANT,
+	SEEN,
+	wantId,
+} from "../../lib/internal/session/wants.ts";
 import {
 	answerLateLook,
 	answerLook,
@@ -41,6 +47,7 @@ import {
 	isFromPerson,
 } from "../../lib/mesh/steer-who.ts";
 import { isTalkId, sayTalk } from "../../lib/mesh/talk.ts";
+import { ownWordsIn } from "../../lib/mesh/words-want.ts";
 
 /** What steering needs from the session it delivers to. */
 export interface SteeringHost {
@@ -263,22 +270,52 @@ export function steerText(steer: Steer, into: SteeredInto): string {
 export const ANSWER_GONE =
 	"An answer from outside this window came for a question it no longer asks, so nothing was answered.";
 
+/** How the id of a want that is a secret ask sent home opens. */
+const HOME_ASK = wantId(HOME_ASK_WANT, "");
+
+/**
+ * Whether `steer` is an answer a want may take: the person's own, or
+ * the machine's to a secret ask sent home, whose ending is the home
+ * node's to say. A want takes an answer as its person's, with no word
+ * of who gave it: a look's tells its session that the person picked
+ * and ends as answered, and a gate's goes ahead. The inbox reads no
+ * answer a cell signed (lib/mesh/steer.ts), so this holds the same
+ * here, should one ever come.
+ */
+function mayAnswerWant(steer: Pick<Steer, "want" | "from">): boolean {
+	if (isFromPerson(steer.from)) return true;
+	return (
+		steer.from === FROM_MACHINE && steer.want?.startsWith(HOME_ASK) === true
+	);
+}
+
 /**
  * Give an `answer` steer to the open ask its want names, in `session`,
  * since a watcher's callback may run outside the session it serves.
  * When the ask has moved on, `tell` says so on screen. Answers whether
- * the ask took it.
+ * the ask took it. One somebody other than the person signed is given
+ * to no ask ({@link mayAnswerWant}), and is said lost in the words a
+ * peer's words to an ask of no choices are, as one that came for an
+ * ask now gone. An ask of no choices takes no words itself and
+ * leaves them to be handed on (`lib/internal/session/line-ask.ts`):
+ * the person's own go to `line`, which hands them to the session as
+ * a line of theirs, and anyone else's are taken by nothing.
  */
 export function answerSteered(
 	steer: Steer,
 	session: string | undefined,
 	tell: (text: string) => void,
+	line?: (words: string) => void,
 ): boolean {
 	const { want, given, raised } = steer;
-	const taken =
+	const took =
+		mayAnswerWant(steer) &&
 		want !== undefined &&
 		given !== undefined &&
 		withSession(session, () => answerWant(want, given, undefined, raised));
+	const words = took === LINE && line ? ownWordsIn(steer) : undefined;
+	if (words !== undefined) line?.(words);
+	const taken = took === true || words !== undefined;
 	if (!taken) tell(ANSWER_GONE);
 	return taken;
 }

@@ -8,9 +8,10 @@
 
 use std::fs;
 use std::os::unix::fs::DirBuilderExt;
+use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
 use std::process::{Child, Stdio};
-use std::sync::mpsc;
+use std::sync::{Arc, OnceLock, mpsc};
 use std::time::{Duration, Instant};
 
 use super::PATIENCE;
@@ -47,7 +48,19 @@ pub fn of_a_late_reading(line: &str) -> bool {
 pub struct Asking {
     runs: Child,
     prints: mpsc::Receiver<std::io::Result<Vec<u8>>>,
+    ended: Ended,
 }
+
+/// How an asking let go was ended, as its `Drop` keeps it for a
+/// case to ask after: the signal its process ended by, once that
+/// `Drop` had told it to stop and waited for it, and no signal
+/// where it had ended by itself before that. Nothing is kept of an
+/// asking left running, or told to stop and never waited for.
+type Ended = Arc<OnceLock<Option<i32>>>;
+
+/// The signal an asking is told to stop by (`Child::kill`): the
+/// same number on Linux and on a Mac.
+const KILLED: i32 = 9;
 
 impl Asking {
     /// Begins an asking of the node under `home`.
@@ -65,7 +78,18 @@ impl Asking {
             let read = out.read_to_end(&mut all);
             let _ = done.send(read.map(|_| all));
         });
-        Self { runs, prints }
+        let ended = Ended::default();
+        Self {
+            runs,
+            prints,
+            ended,
+        }
+    }
+
+    /// Where its `Drop` keeps how the asking was ended: a case
+    /// takes this before it lets the asking go, and asks after.
+    fn ended(&self) -> Ended {
+        Arc::clone(&self.ended)
     }
 
     /// What it prints, or none where it hadn't ended `within`: it
@@ -88,8 +112,10 @@ impl Drop for Asking {
         // One that can't be told to stop is not waited for, which
         // would have its case wait as long as it runs: an asking
         // nothing answers never ends by itself.
-        if self.runs.kill().is_ok() {
-            let _ = self.runs.wait();
+        if self.runs.kill().is_ok()
+            && let Ok(ended) = self.runs.wait()
+        {
+            let _ = self.ended.set(ended.signal());
         }
     }
 }
@@ -104,8 +130,9 @@ impl Drop for Asking {
 /// answer longer than a start has: `mycelium machine` waits with no
 /// bound (`Client::connect` in `src/client.rs`), and the day it is
 /// given one shorter than that it hangs up by itself, so the cases
-/// here that ask whether it was ended need another witness. Why it
-/// tells a no is said where a failed case's reader sees it.
+/// here that ask whether it was ended ask how it ended too
+/// ([`Ended`]). Why it tells a no is said where a failed case's
+/// reader sees it.
 fn deaf(home: &Path) -> mpsc::Receiver<bool> {
     let folder = home.join("r").join("mycelium");
     let mut private = fs::DirBuilder::new();
@@ -124,46 +151,68 @@ fn tells(deaf: &std::os::unix::net::UnixListener, telling: &mpsc::Sender<bool>) 
     // A wait run out is said as what it is: an asking still there.
     let why = |error: &std::io::Error| match error.kind() {
         std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut => {
-            format!("the asking was still there, saying nothing, after {PATIENCE:?}")
+            format!("the asking was still there after {PATIENCE:?}")
         }
         _ => error.to_string(),
     };
-    let taken = deaf.accept().and_then(|(asking, _)| {
+    let took = deaf.accept();
+    let taken = took.map_err(|error| format!("took no asking in: {error}"));
+    let taken = taken.and_then(|(asking, _)| {
         // A Mac refuses a socket its wait once the far end has
         // closed, where Linux takes it (`unset_for_an_end_gone` in
         // `src/client.rs`). The read that follows then ends at
-        // once, so that refusal is passed over.
+        // once, so that refusal is passed over, on a Mac alone:
+        // elsewhere it is a fault and said as its own, of an
+        // asking that was taken in.
         let refused = asking.set_read_timeout(Some(PATIENCE)).err();
-        let passed = |error: &std::io::Error| error.kind() == std::io::ErrorKind::InvalidInput;
+        let passed = |error: &std::io::Error| {
+            cfg!(target_os = "macos") && error.kind() == std::io::ErrorKind::InvalidInput
+        };
         if let Some(error) = refused.filter(|error| !passed(error)) {
-            return Err(error);
+            return Err(format!(
+                "took an asking in and was refused its wait on it: {error}"
+            ));
         }
+        // What the asking had said is kept where its line's read
+        // fails, so a wait run out on half a line is told with
+        // that half.
         let mut asking = std::io::BufReader::new(asking);
         let mut asked = String::new();
-        asking.read_line(&mut asked)?;
-        Ok((asking, asked))
+        let read = asking.read_line(&mut asked).map(drop);
+        Ok((asking, asked, read))
     });
     let whole = match &taken {
-        Ok((_, asked)) if asked.ends_with('\n') => true,
-        Ok((_, asked)) => {
+        Ok((_, asked, Ok(()))) if asked.ends_with('\n') => true,
+        Ok((_, asked, Ok(()))) => {
             eprintln!("a socket that never answers was said no whole line: {asked:?}");
             false
         }
-        Err(error) => {
+        Ok((_, asked, Err(error))) => {
             let said = why(error);
-            eprintln!("a socket that never answers took no line of an asking in: {said}");
+            eprintln!(
+                "a socket that never answers read no whole line of an asking: {said}, having \
+                 said {asked:?}"
+            );
+            false
+        }
+        Err(error) => {
+            eprintln!("a socket that never answers {error}");
             false
         }
     };
     let _ = telling.send(whole);
-    let hung_up = match taken.map(|(mut asking, _)| asking.read_to_end(&mut Vec::new())) {
-        Ok(Ok(_)) => true,
-        Ok(Err(error)) => {
-            let said = why(&error);
-            eprintln!("a socket that never answers saw no asking hang up: {said}");
-            false
-        }
-        Err(_) => false,
+    // An asking whose line's read failed is read no further: it is
+    // told as not hung up, why having been said above.
+    let hung_up = match taken {
+        Ok((mut asking, _, Ok(()))) => match asking.read_to_end(&mut Vec::new()) {
+            Ok(_) => true,
+            Err(error) => {
+                let said = why(&error);
+                eprintln!("a socket that never answers saw no asking hang up: {said}");
+                false
+            }
+        },
+        Ok((_, _, Err(_))) | Err(_) => false,
     };
     let _ = telling.send(hung_up);
 }
@@ -196,15 +245,24 @@ fn unanswered(home: &Path) -> (Asking, mpsc::Receiver<bool>) {
 // long as a start has is let go, so one whose wait was lost, or
 // that wasn't ended as it was let go, fails this case and hangs no
 // run. What ends it is its `Drop`, as in the case below: this one
-// holds that a wait run out is said as none.
+// holds that a wait run out is said as none. How it ended is asked
+// too, which no wait of the asking's own answers for: by the signal
+// its `Drop` stops it with, and waited for.
 #[test]
 fn an_asking_no_node_answers_is_ended_once_its_wait_is_out() {
     let home = tempfile::tempdir().expect("a home");
     let (asking, told) = unanswered(home.path());
+    let ended = asking.ended();
     assert_eq!(
         asking.printed(Duration::ZERO),
         None,
         "an asking never answered prints nothing, its wait out"
+    );
+    assert_eq!(
+        ended.get(),
+        Some(&Some(KILLED)),
+        "and it was told to stop as its wait ran out, and waited for: nothing kept is one \
+         left running or never waited for, and no signal one that ended by itself"
     );
     assert_eq!(
         told.recv_timeout(PATIENCE * 2),
@@ -216,12 +274,21 @@ fn an_asking_no_node_answers_is_ended_once_its_wait_is_out() {
 // An asking let go unread is ended with it: a case that fails
 // before it reads what its asking printed leaves none behind. The
 // socket's own end tells it as in the case above, reading until the
-// asking hangs up, which it does only as its process ends.
+// asking hangs up, which it does only as its process ends, and how
+// it ended is asked first: told to stop as the asking is let go and
+// waited for, by no wait of its own.
 #[test]
 fn an_asking_let_go_unread_is_ended_with_it() {
     let home = tempfile::tempdir().expect("a home");
     let (asking, told) = unanswered(home.path());
+    let ended = asking.ended();
     drop(asking);
+    assert_eq!(
+        ended.get(),
+        Some(&Some(KILLED)),
+        "it was told to stop as it was let go, and waited for: nothing kept is one left \
+         running or never waited for, and no signal one that ended by itself"
+    );
     assert_eq!(
         told.recv_timeout(PATIENCE * 2),
         Ok(true),

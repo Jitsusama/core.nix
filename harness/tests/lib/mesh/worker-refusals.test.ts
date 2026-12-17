@@ -2,13 +2,16 @@ import { describe, expect, it } from "vitest";
 import { quietFor, until } from "../../support/until.ts";
 import {
 	agreed,
+	answersRead,
 	heardAs,
 	link,
 	linked,
 	message,
 	node,
 	presence,
+	RETRY_MS,
 	stamped,
+	tellsUnreachedAfter,
 	useStandInNode,
 } from "../../support/worker-node.ts";
 
@@ -24,8 +27,40 @@ describe("what a worker's link tells of its node", () => {
 
 		expect(session.refused).toHaveLength(1);
 		expect(session.refused[0]?.what).toBe("presence");
-		expect(session.refused[0]?.why).toContain("can't be reached (ENOENT)");
+		expect(session.refused[0]?.why).toMatch(
+			/couldn't be reached for \d+ s \(ENOENT\), so it keeps trying$/,
+		);
 		expect(session.reachedAgain, "nothing was reached").toBe(0);
+	});
+
+	it("says nothing of a node that answers again within its grace", async () => {
+		// Longer than the test may run, so no load on the machine ends it.
+		tellsUnreachedAfter(60_000);
+		const session = linked();
+		link?.present(presence());
+		// Long enough for three connections to fail: the first as the
+		// presence is said, then after the link's first wait and its double.
+		await quietFor(RETRY_MS, 7);
+
+		const held = await node(agreed());
+		await until("the watch opens", () => held.connections.length === 2);
+		await answersRead(session);
+
+		expect(session.refused, "a node starting again is no news").toEqual([]);
+		expect(session.reachedAgain, "nothing was told to take back").toBe(0);
+	});
+
+	it("tells a node out of reach only once its grace has passed", async () => {
+		const graceMs = RETRY_MS * 4;
+		tellsUnreachedAfter(graceMs);
+		const began = performance.now();
+		const session = linked();
+
+		link?.present(presence());
+		await until("the refusal is told", () => session.refused.length === 1);
+
+		expect(performance.now() - began).toBeGreaterThanOrEqual(graceMs);
+		expect(session.refused[0]?.what).toBe("presence");
 	});
 
 	it("says once the node it couldn't reach takes its presence", async () => {

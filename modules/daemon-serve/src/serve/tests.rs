@@ -4,6 +4,7 @@
 
 mod hang_ups;
 mod threads;
+mod told_every;
 
 use std::path::PathBuf;
 use std::sync::Mutex;

@@ -49,7 +49,6 @@ import {
 	askedOnceWithTicks,
 	holderStanding,
 	inItsSpace,
-	type SpacedOwner,
 	tickedOwnerNow,
 	tickedStanding,
 	tickFacts,
@@ -66,8 +65,10 @@ import {
 import { hosted, sessionOwner } from "../session/index.ts";
 import type { HeldTree, TreeProvider } from "./broker.ts";
 import type { GoingMark } from "./going.ts";
+import { holdersBeside, named, rowOf, sameOwner } from "./holders.ts";
 import { lockRuns, type RemovalLock, removalLock } from "./sweep-lock.ts";
 import { saysTreeStands } from "./tree-ended.ts";
+import { recordFile } from "./tree-record-file.ts";
 
 /** Somewhere to write down what was cut. */
 export interface TreeMemory {
@@ -254,8 +255,8 @@ export interface TreeMemory {
 	 * Mark a tree's records going, as {@link holdWhileUnheld} does, whoever
 	 * holds it, but only while no session has asked for it after `since`:
 	 * no record at its path used or written after it, and none already
-	 * marked by another removal. For a snapshot another provider cut that a
-	 * live session pinned and left, which can't be moved aside and whose
+	 * marked by another removal. For a snapshot another provider cut, left
+	 * by a live session or naming no holder, that can't be moved aside and whose
 	 * removal takes longer than a record's lock may be held: marked, a
 	 * session asking for it waits for the removal and cuts afresh. Answers
 	 * and throws as {@link holdWhileUnheld} does.
@@ -1022,20 +1023,6 @@ interface Written {
 }
 
 /**
- * The holders a record names, ignoring anything malformed.
- *
- * Checks that it is an array before filtering it. A record is a file
- * anybody can edit, and `owners: {}` on one of them would otherwise
- * throw out of here and take tidy and reclaim down with it: one bad
- * file, and the whole cleanup path stops for every repo.
- */
-function named(tree: HeldTree): readonly Owner[] {
-	const owners: unknown = tree.owners;
-	if (!Array.isArray(owners)) return [];
-	return owners.filter(isOwner);
-}
-
-/**
  * Whether a record names somebody and every session it names has ended.
  * A record that names nobody is never spent, since nothing can say so.
  * One a removal still runs on is its remover's, whoever else it names,
@@ -1054,20 +1041,6 @@ async function spent(tree: HeldTree, facts: ProcessFacts): Promise<boolean> {
 		owners.map((owner) => holderStanding(owner, once)),
 	);
 	return stands.every((one) => one === "gone");
-}
-
-/** Whether two records name the same conversation or plain pi process. */
-function sameOwner(one: SpacedOwner, two: SpacedOwner): boolean {
-	return (
-		one.pid === two.pid &&
-		sameProcess(one.startedAt, two.startedAt) &&
-		// Two seats started in one second are each pid 2 at that start.
-		(one.pidSpace === undefined ||
-			two.pidSpace === undefined ||
-			one.pidSpace === two.pidSpace) &&
-		one.host === two.host &&
-		one.session === two.session
-	);
 }
 
 /** Keep plain pi fact injection while a host supplies the conversation owner. */
@@ -1427,6 +1400,10 @@ export function createTreeMemory(
 	dir: string,
 	known: {
 		sessions?: () => readonly string[];
+		/** The conversation's own session, never the one that ran it. */
+		own?: () => string | undefined;
+		/** Told a row at `path` read as that session's own earlier pi. */
+		aside?: (path: string, row: Owner) => void;
 		/** The time now, in milliseconds since the epoch; the clock's, by default. */
 		now?: () => number;
 	} = {},
@@ -1444,8 +1421,7 @@ export function createTreeMemory(
 		return after.length > 0 ? { sessions: after } : {};
 	}
 
-	const fileFor = (key: string): string =>
-		join(dir, `${key.replaceAll("/", "-")}.json`);
+	const fileFor = (key: string): string => recordFile(dir, key);
 
 	/** A record file's times, to put back after a write that isn't an ask. */
 	const fileTimes = (
@@ -1973,7 +1949,7 @@ export function createTreeMemory(
 				const filed = asked ? undefined : keptTimes(held, found, usedAt);
 				this.remember({
 					...rest,
-					owners: [...before, us],
+					owners: [...before, rowOf(us, known.own?.())],
 					...sessionsWith(found ?? held),
 					...(usedAt === undefined ? {} : { usedAt }),
 					...arrivedNow(held, own, how.arrived),
@@ -2029,14 +2005,11 @@ export function createTreeMemory(
 			const once = askedOnceWithTicks(
 				facts === systemFacts ? tickFacts : facts,
 			);
-			const us = await holderNow(once);
-			const others: Owner[] = [];
-			for (const owner of trees.flatMap(named)) {
-				if (us !== undefined && sameOwner(owner, us)) continue;
-				if (others.some((one) => sameOwner(one, owner))) continue;
-				if ((await tickedStanding(owner, once)) !== "gone") others.push(owner);
-			}
-			return others;
+			const aside = (row: Owner): void => known.aside?.(path, row);
+			const asking = { us: await holderNow(once), own: known.own?.(), aside };
+			return holdersBeside(trees, asking, (owner) =>
+				tickedStanding(owner, once),
+			);
 		},
 
 		async heldByUs(trees, facts = systemFacts) {

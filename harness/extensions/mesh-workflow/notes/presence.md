@@ -193,7 +193,30 @@ session on the machine. A session ending for good (put
 down or switched away from, never reloaded or parked)
 stamps `ended` with the time as its last word, so the
 presence it leaves for a day reads apart from a crashed
-one's. A pi host that refused its last
+one's. Every presence says `began`
+([`lib/mesh/presence-run.ts`](../../../lib/mesh/presence-run.ts)):
+the instant its run began, as an ISO time in UTC to the
+millisecond, read once as the run's first peer is made. It
+is the same at every write and through a reload in its own
+process, hosted or plain, and another once the session
+begins again: another process takes it up, or a park or an
+end is behind it. A reader compares it as a word, to tell a
+session met in this run from one begun again; where the
+machine names no process, each start says another. A presence
+says `realmChosenBy`
+([`lib/mesh/presence-realm.ts`](../../../lib/mesh/presence-realm.ts))
+where a starter chose its session's realm for this run: the
+starter's kind as one lowercase word (`inoculate`, `reopen`,
+`sprout`, `carry`, `regrow`, `launcher`), which the starter
+leaves in `PI_REALM_CHOSEN_BY` on the pi it starts. The
+session takes the word out of its environment as it reads
+it, so nothing it starts inherits it, says it through a
+reload and reads each new run afresh. It is missing where
+the session only took the realm its shell held, as every
+login shell names the machine's first realm, and where the
+word was out of shape, which its log notes once. A spawn
+hands the choice on under its own word only where its own
+session's realm was chosen. A pi host that refused its last
 wake keeps why beside that file until it next starts, and
 mesh_send, mesh_groups and the unanswered list say so
 ([`refusals.ts`](../refusals.ts)), reading it again only once
