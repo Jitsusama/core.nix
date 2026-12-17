@@ -803,6 +803,7 @@ and keeps sessions its own way:
 - `warm.ts`: warming an idle session's cache, and what stops it.
 - `warm-neighbours.ts`: warming the carries of parked sessions no
   host runs, from every live session on their budget.
+- `warming.ts`: both warmings, registered together.
 - `still.ts`: the still moment a landed compaction offers, held
   until it comes back or its wait is over.
 - `notice.ts`: what the user is told when a compaction fires or fails.
