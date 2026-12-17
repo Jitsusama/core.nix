@@ -1200,15 +1200,27 @@ mod tests {
 
     #[test]
     fn a_program_no_machine_names_is_no_evaluator() {
-        assert!(!heavy_told("dex eval --json //banks/x", &[]));
-        assert!(!heavy_told("dex eval --json //banks/x", &["wharf=eval"]));
+        assert!(
+            !heavy_told("dex eval --json //banks/x", &[]),
+            "a machine that names no evaluator held one"
+        );
+        assert!(
+            !heavy_told("dex eval --json //banks/x", &["wharf=eval"]),
+            "one evaluator named made another program heavy"
+        );
         // Nix's own programs are known whatever the machine names.
-        assert!(heavy_told("nix build .#x", &["wharf=eval"]));
+        assert!(
+            heavy_told("nix build .#x", &["wharf=eval"]),
+            "a build of Nix's own was light beside a named evaluator"
+        );
     }
 
     #[test]
     fn an_evaluator_is_a_programs_name_and_its_plain_verbs() {
-        assert!(Evaluator::told("dex=eval").is_some());
+        assert!(
+            Evaluator::told("dex=eval").is_some(),
+            "a program and one verb named no evaluator"
+        );
         for told in [
             "dex",
             "dex=",
