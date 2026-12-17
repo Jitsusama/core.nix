@@ -28,7 +28,7 @@ use mycelium::guarded::{Guarded, Guards, Kept};
 use mycelium::hold::attach::{ended_line, gone_before_joining};
 use mycelium::hold::environment::ServiceManager;
 use mycelium::hold::journal::{Broke, SystemJournal};
-use mycelium::hold::start::{Scope, Starter, login_shell};
+use mycelium::hold::start::{Scope, Starter};
 use mycelium::lend::lender::{LENDS_DRAIN_WITHIN, Lender};
 use mycelium::link::dial::{Connection, Dial as _, Held, KEYS_MOST, Program, Ssh, Way};
 use mycelium::link::discovery::{Filed, READ_EVERY, SshFile};
@@ -187,6 +187,9 @@ use harness_flags::HarnessFlags;
 #[path = "main/held_own.rs"]
 mod held_own;
 use held_own::own_held;
+#[path = "main/held_within.rs"]
+mod held_within;
+use held_within::{Within, held_through, within};
 #[path = "main/keeps.rs"]
 mod keeps;
 use keeps::{WAYS, keeps};
@@ -8938,34 +8941,6 @@ fn hold_here(
         }),
     };
     be_holder(&holding, first)
-}
-
-/// The words a held program starts inside: a login shell, for a hold a
-/// node starts, or none for a hold from a terminal, which has the
-/// person's environment already. A node's names its realm's `kit`. Each
-/// runs `within` its fence's launcher first, where it names one, so the
-/// login shell's profile runs inside the fence too, as a run's does.
-fn held_through(within: &[String], login: bool, realm: &str, kit: Option<&Path>) -> Vec<String> {
-    let mut through = within.to_vec();
-    if login {
-        through.extend(login_shell(realm, kit));
-    }
-    through
-}
-
-/// A fence's launcher, as the words a held program starts within.
-#[derive(Debug, Clone)]
-struct Within(Vec<String>);
-
-/// The launcher `said` names, a JSON list of its words, the first a
-/// program.
-fn within(said: &str) -> Result<Within, String> {
-    let words: Vec<String> = serde_json::from_str(said)
-        .map_err(|error| format!("{said:?} is no JSON list of words: {error}"))?;
-    if words.first().is_none_or(String::is_empty) {
-        return Err(format!("{said:?} names no launcher"));
-    }
-    Ok(Within(words))
 }
 
 /// Is the holder `hold` starts: in a session of its own, so the window it
