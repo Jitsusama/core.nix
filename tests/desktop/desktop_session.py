@@ -237,18 +237,14 @@ def margin_forgets(mark: str) -> Callable[[str], bool]:
     return forgets
 
 
-def ledge_holds(
-    letters: int, *, offers: bool | None, over: Json | None = None
-) -> Callable[[str], bool]:
+def ledge_holds(letters: int, *, offers: bool | None) -> Callable[[str], bool]:
     """Test the cat's report says this many letters are his to see beside her, and the puppy so.
 
     As many as the margin asks for, so a pile packed as she changes windows, which the
     margin still counts, is never taken for one that went because nothing is for him. The
     puppy offers him one, sits by them holding none out, or with None isn't there, and is
-    at rest, no gesture under way, so a shot taken next isn't of him mid-nudge. With a window
-    given (`over`), she sits on that one, so the pile is seen laid again where she went. Read
-    from what follows "sits cat ": the screen's name, what the cat says of itself, then its
-    column.
+    at rest, no gesture under way, so a shot taken next isn't of him mid-nudge. Read from
+    what follows "sits cat ": the screen's name, what the cat says of itself, then its column.
     """
 
     def holds(rest: str) -> bool:
@@ -256,11 +252,9 @@ def ledge_holds(
         at, _, _ = said.rpartition(" over ")
         if not at.startswith("{"):
             return False
-        sat = json.loads(at)
-        ledge = sat["ledge"]
+        ledge = json.loads(at)["ledge"]
         lies = ledge["asked"] == letters and ledge["letters"] == letters and not ledge["beat"]
-        there = over is None or sat.get("window") == over["id"]
-        return lies and there and (ledge["puppy"] or {}).get("offers") == offers
+        return lies and (ledge["puppy"] or {}).get("offers") == offers
 
     return holds
 
@@ -1246,23 +1240,6 @@ class Desktop:  # The helpers every area shares, as one machine's desktop.
     def close(self, window: Json) -> None:
         """Close a window niri listed."""
         self.as_account(f"niri msg action close-window --id {window['id']}")
-
-    def led_with_a_letter_held_out(self, home: str) -> None:
-        """Lead the cat to a window opened for it and back to the one titled `home`.
-
-        The puppy holds out the letter somebody waits on beside her on each, once she sits
-        there: it packed, went after her with that letter in its jaws and sat again. The
-        window opened is closed only once she's off it, so nothing goes from under her.
-        """
-        following = timedelta(seconds=60)
-        back = self.window_titled(home)
-        moved = self.mark()
-        further = self.opened("Further off")
-        self.reported("sits cat ", ledge_holds(1, offers=True, over=further), moved, following)
-        moved = self.mark()
-        self.as_account(f"niri msg action focus-window --id {back['id']}")
-        self.reported("sits cat ", ledge_holds(1, offers=True, over=back), moved, following)
-        self.close(further)
 
     def focused_kitty(self) -> Json:
         """Give a kitty window, focused, opening one first if there's none."""

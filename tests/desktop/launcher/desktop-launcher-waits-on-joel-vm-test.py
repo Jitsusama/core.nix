@@ -1123,6 +1123,32 @@ WANTS_HEADING = "A quest of its own & whole \u00b7 needs you"
 AGENTS = "Agents"
 
 
+def led_with_a_letter_held_out(desktop: Desktop, home: str) -> None:
+    """Lead the cat to a window opened for it and back to the one titled `home`.
+
+    The puppy holds the waited letter out beside her on each, once she sits there (Joel,
+    2026-12-15: "follow after the kitty when I move windows"). The window opened is closed
+    only once she's off it, so nothing goes from under her.
+    """
+    held_out = ledge_holds(1, offers=True)
+
+    def sat_on(window: Json, rest: str) -> bool:
+        # Kept here, not in the session every desktop VM test shares, so a change to this
+        # one test's steps asks no other test to run again.
+        said = rest.partition(" ")[2].rpartition(" over ")[0]
+        return held_out(rest) and json.loads(said)["window"] == window["id"]
+
+    following = dt.timedelta(seconds=60)
+    back = desktop.window_titled(home)
+    moved = desktop.mark()
+    further = desktop.opened("Further off")
+    desktop.reported("sits cat ", lambda rest: sat_on(further, rest), moved, following)
+    moved = desktop.mark()
+    desktop.as_account(f"niri msg action focus-window --id {back['id']}")
+    desktop.reported("sits cat ", lambda rest: sat_on(back, rest), moved, following)
+    desktop.close(further)
+
+
 def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) -> None:
     """A session wanting Joel is in For You as its Agents row, and Now has no pi row.
 
@@ -1158,10 +1184,7 @@ def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) ->
                 lambda since: desktop.reported("sits cat ", puppy_stands, since),
                 timeout=dt.timedelta(seconds=30),
             )
-        # Wherever she goes he holds it out beside her (Joel, 2026-12-15: "follow after the
-        # kitty when I move windows"): one line here, the rest the harness's, since a VM
-        # test's lines are held (tests/rules/held-counts.nix).
-        desktop.led_with_a_letter_held_out("Elsewhere")
+        led_with_a_letter_held_out(desktop, "Elsewhere")
         stood = desktop.mark()
         desktop.as_account("qs ipc call launcher collection on")
         desktop.launcher_ready()
