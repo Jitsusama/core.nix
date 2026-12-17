@@ -30,7 +30,16 @@ import { isMachineName } from "../internal/machine/machine.ts";
 import { isRealmName } from "../internal/machine/realm.ts";
 import { formerRuntimeDir, runtimeDir } from "../internal/paths.ts";
 import { isRecord } from "../internal/record.ts";
+import { socketName } from "../internal/socket-name.ts";
+import { firstLine } from "./first-line.ts";
 import { type Maker, makerOnTheWire } from "./maker.ts";
+import { askDaemon } from "./node-daemon.ts";
+import {
+	heldAmong,
+	SESSION_KIND,
+	STATE_FIELDS,
+	statesFrom,
+} from "./node-states.ts";
 import {
 	type Need,
 	needOnTheWire,
@@ -59,20 +68,26 @@ export type AskNode = () => Promise<NodeSessions | undefined>;
  */
 export const NODE_PATIENCE_MS = 1000;
 
-const HELD: readonly Held[] = ["busy", "idle", "ended", "unreachable"];
-
 /** Every session the machine's node holds, or nothing when none answers. */
 export const askNode: AskNode = () => sessionsAt(nodeSocket());
 
 /**
  * Every session the node serving `socket` holds, or nothing when none
- * answers there within `patience`.
+ * answers there within `patience`. It is asked for its list of each
+ * one's id and state alone, and for its sessions whole only when it
+ * keeps no such list, in what is left of the same patience.
  */
 export async function sessionsAt(
 	socket: string | undefined,
 	patience: number = NODE_PATIENCE_MS,
 ): Promise<NodeSessions | undefined> {
-	const line = await askAt(socket, "Sessions", patience);
+	const asked = Date.now();
+	const listed = await listAt(socket, SESSION_KIND, STATE_FIELDS, patience);
+	const held = listed === undefined ? undefined : statesFrom(listed);
+	if (held) return held;
+	const left = patience - (Date.now() - asked);
+	if (left <= 0) return undefined;
+	const line = await askAt(socket, "Sessions", left);
 	return line === undefined ? undefined : sessionsFrom(line);
 }
 
@@ -423,10 +438,9 @@ export function hearAt(
 ): Promise<Heard> {
 	if (socket === undefined) return Promise.resolve({ kind: "unreached" });
 	return new Promise((resolve) => {
-		let said = "";
 		let settled = false;
 		let sent = false;
-		const asking = connect(socket);
+		const asking = connect(socketName(socket));
 		const settle = (heard: Heard) => {
 			if (settled) return;
 			settled = true;
@@ -446,11 +460,10 @@ export function hearAt(
 			asking.write(`${JSON.stringify(request)}\n`);
 			sent = true;
 		});
-		asking.on("data", (chunk: string) => {
-			said += chunk;
-			const end = said.indexOf("\n");
-			if (end >= 0) settle({ kind: "answered", line: said.slice(0, end) });
-		});
+		asking.on(
+			"data",
+			firstLine((line) => settle({ kind: "answered", line })),
+		);
 		// No node there, or one that went away before it answered: one that
 		// hung up after taking the ask may still have done it.
 		asking.on("error", () => settle(unanswered(true)));
@@ -523,14 +536,7 @@ export function sessionsFrom(line: string): NodeSessions | undefined {
 	}
 	const sessions =
 		isRecord(reply) && isRecord(reply.Ok) ? reply.Ok.Sessions : undefined;
-	if (!Array.isArray(sessions)) return undefined;
-	const held = new Map<string, Held>();
-	for (const one of sessions) {
-		if (!isRecord(one) || typeof one.id !== "string") continue;
-		const state = HELD.find((each) => each === one.state);
-		if (state) held.set(one.id, state);
-	}
-	return held;
+	return Array.isArray(sessions) ? heldAmong(sessions) : undefined;
 }
 
 /**
@@ -957,65 +963,6 @@ function isCount(said: unknown): said is number {
 }
 
 /**
- * Asks the node serving `socket` one request in its daemon interface,
- * which a client opens with `hello` before any other ask, answering the
- * request's one line, or nothing when none answers within `patience`.
- */
-function askDaemon(
-	socket: string | undefined,
-	request: Record<string, unknown>,
-	patience: number,
-): Promise<string | undefined> {
-	if (socket === undefined) return Promise.resolve(undefined);
-	return new Promise((resolve) => {
-		let said = "";
-		let settled = false;
-		const asking = connect(socket);
-		const settle = (answer: string | undefined) => {
-			if (settled) return;
-			settled = true;
-			clearTimeout(waiting);
-			asking.destroy();
-			resolve(answer);
-		};
-		const waiting = setTimeout(() => settle(undefined), patience);
-		asking.setEncoding("utf8");
-		asking.on("connect", () =>
-			asking.write(`${JSON.stringify({ id: 1, ask: "hello" })}\n`),
-		);
-		asking.on("data", (chunk: string) => {
-			said += chunk;
-			for (let end = said.indexOf("\n"); end >= 0; end = said.indexOf("\n")) {
-				const line = said.slice(0, end);
-				said = said.slice(end + 1);
-				const id = answerId(line);
-				if (id === 1) {
-					asking.write(`${JSON.stringify({ id: 2, ...request })}\n`);
-				} else if (id === 2) {
-					settle(line);
-				} else {
-					// A node that speaks no daemon interface answers no id.
-					settle(undefined);
-				}
-			}
-		});
-		// No node there, or one that went away: either way none answers.
-		asking.on("error", () => settle(undefined));
-		asking.on("close", () => settle(undefined));
-	});
-}
-
-/** The id an answer in the daemon interface carries, or nothing. */
-function answerId(line: string): unknown {
-	try {
-		const answer: unknown = JSON.parse(line);
-		return isRecord(answer) ? answer.id : undefined;
-	} catch {
-		return undefined;
-	}
-}
-
-/**
  * Every machine the node's realm holds, by name, whether or not any
  * session is on it; nothing when no node answers.
  */
@@ -1163,7 +1110,7 @@ export function nodeServes(
 	patience: number = NODE_PATIENCE_MS,
 ): Promise<boolean> {
 	return new Promise((resolve) => {
-		const trying = connect(socket);
+		const trying = connect(socketName(socket));
 		const settle = (serves: boolean) => {
 			clearTimeout(waiting);
 			trying.destroy();

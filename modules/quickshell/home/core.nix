@@ -25,6 +25,8 @@
   # How long the notice and talk lines ask for a frame niri dropped.
   "Asks.js"
   "Reading.js"
+  # How the field's path gives way, by Reading.js's ways of cutting.
+  "Crumbs.js"
   "Measures.js"
   "Marks.js"
   "Crossing.js"
@@ -78,6 +80,7 @@
   "launcher/KeysSaid.js"
   "launcher/KeysServed.js"
   "launcher/ActsSaid.js"
+  "launcher/Ahead.js"
   "launcher/ChangesPresented.js"
   "launcher/Spots.js"
   "launcher/Wanted.js"

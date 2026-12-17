@@ -10,8 +10,10 @@
 import { rmSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import awayWorkflow from "../../../extensions/away-workflow/index.ts";
+import { writtenToText } from "../../../extensions/away-workflow/written-to.ts";
 import { machineAwayPath } from "../../../lib/internal/away/machine.ts";
 import { isAway, resetAway } from "../../../lib/internal/away/state.ts";
+import { PERSON_TALKED } from "../../../lib/internal/priority/typed.ts";
 import {
 	keptWantsDir,
 	readKept,
@@ -29,6 +31,8 @@ const SESSION = "0199aaaa-0000-7000-8000-00000000000a";
 /** When its question first stood, on the machine it left. */
 const FIRST = new Date(Date.now() - 27 * 60_000).toISOString();
 const ASK = "merge it now, or hold it for the release?";
+/** The reply that asked it, kept with it: its mark is what tells it asks. */
+const ASKED = `The head is ready.\n\nNeeds you: ${ASK}`;
 /**
  * What a node starts a session it carried with, letter for letter as
  * mycelium's carry says it (`carry_on`), the machine's name apart.
@@ -75,8 +79,21 @@ function activate() {
 					? `${want.kind} ended`
 					: wantId(want.kind, want.since),
 			),
+		/** What the session was told beside a line of theirs, and how sent. */
+		told: () =>
+			pi.recorded.sentWith
+				.filter((one) => one.message.customType === "away-written-to")
+				.map((one) => [one.message.content, one.options?.deliverAs]),
+		/** The log's entries on what became of an ask they wrote to. */
+		logged: () =>
+			pi.recorded.entries
+				.filter((one) => one.customType === "away-ask-asked-again")
+				.map((one) => one.data),
 		/** A line read the way a typed line comes. */
 		reads: (text: string) => fire("input", { text, source: "interactive" }),
+		/** Their words from the launcher, written now, which end no absence. */
+		talks: () =>
+			pi.events.emit(PERSON_TALKED, { at: new Date().toISOString() }),
 		/** The person says they are leaving. */
 		async leaves() {
 			const tool = pi.recorded.tools.find((one) => one.name === "away");
@@ -111,7 +128,9 @@ beforeEach(() => {
 	resetAway();
 	rmSync(machineAwayPath(), { force: true });
 	// As an arrival keeps it, before the session's log is placed.
-	writeKept(SESSION, [{ kind: "question", said: ASK, since: FIRST }]);
+	writeKept(SESSION, [
+		{ kind: "question", said: ASK, asked: ASKED, since: FIRST },
+	]);
 	session = activate();
 });
 
@@ -132,7 +151,7 @@ describe("a question a session was carried with", () => {
 
 		expect(session.known()).toEqual([wantId("question", FIRST)]);
 		expect(readKept(SESSION)).toEqual([
-			{ kind: "question", said: ASK, since: FIRST },
+			{ kind: "question", said: ASK, asked: ASKED, since: FIRST },
 		]);
 	});
 
@@ -153,16 +172,60 @@ describe("a question a session was carried with", () => {
 		]);
 	});
 
-	it("ends at a line the person types, though it opens as a turn of the harness's once did", async () => {
+	it("is written to by a line the person types, though it opens as a turn of the harness's once did", async () => {
 		await session.fire("session_start");
 
 		await session.reads("Verification found nothing wrong: merge it now");
 
-		expect(session.known()).toEqual([
+		expect(session.known(), "said again, the want it was").toEqual([
 			wantId("question", FIRST),
-			"question ended",
+			wantId("question", FIRST),
 		]);
-		expect(readKept(SESSION)).toEqual([]);
+		expect(readKept(SESSION)).toEqual([
+			{
+				kind: "question",
+				said: ASK,
+				asked: ASKED,
+				since: FIRST,
+				writtenTo: expect.any(String),
+			},
+		]);
+	});
+
+	// On 16 December 2026 a session told by a peer to say its line again
+	// said only that the choice was still its person's, and the choice was
+	// off their list for forty minutes. It is told with their line.
+	it("is said to its session with the line they type, to be read in the turn that answers it", async () => {
+		await session.fire("session_start");
+
+		await session.reads("where are we at overall?");
+
+		expect(session.told()).toEqual([[writtenToText(ASK), "nextTurn"]]);
+	});
+
+	it("is not said with the words its node starts it with, which no person wrote", async () => {
+		await session.fire("session_start");
+
+		await session.reads(CARRIED);
+
+		expect(session.told()).toEqual([]);
+	});
+
+	it("says in its log that the reply to their line ended it unmarked, and when their line came", async () => {
+		await session.fire("session_start");
+		await session.reads("where are we at overall?");
+		const wrote = readKept(SESSION)?.[0]?.writtenTo;
+
+		await session.runEnds("Nine of ten are merged; the choice is still yours.");
+
+		expect(session.logged()).toEqual([
+			{
+				asked: ASK,
+				taken: { said: ASK, since: FIRST, at: wrote, by: "word" },
+				over: expect.any(String),
+				cause: "unmarked",
+			},
+		]);
 	});
 });
 
@@ -174,6 +237,34 @@ describe("a session its person is away from, at a desk", () => {
 		await session.reads(CARRIED);
 
 		expect(isAway(), "nobody typed them").toBe(true);
+	});
+
+	// Their absence judges the reply to their words, which settles the
+	// question those words were written to as a reply read here does.
+	it("ends the question they wrote to from the launcher where the reply asks it no more", async () => {
+		await session.fire("session_start");
+		await session.leaves();
+		session.talks();
+		expect(readKept(SESSION)?.[0]?.writtenTo, "marked").toBeDefined();
+		expect(session.told(), "told with their words").toHaveLength(1);
+
+		await session.runEnds("Merged it, as you said.");
+
+		expect(session.known().at(-1)).toBe("question ended");
+		expect(readKept(SESSION)).toEqual([]);
+	});
+
+	it("keeps the question they wrote to from the launcher where the reply ends on it", async () => {
+		await session.fire("session_start");
+		await session.leaves();
+		session.talks();
+
+		await session.runEnds(`Still ready.\n\nNeeds you: ${ASK}`);
+
+		expect(session.known()).not.toContain("question ended");
+		expect(readKept(SESSION)).toEqual([
+			{ kind: "question", said: ASK, asked: ASKED, since: FIRST },
+		]);
 	});
 
 	it("is back at a line the person types in it", async () => {

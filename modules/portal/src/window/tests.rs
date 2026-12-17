@@ -179,7 +179,7 @@ fn window_on(opens: Opens, size: (u16, u16)) -> Opened {
     // it is read here, once a test says it runs on a desk.
     let (reads, copied) = mpsc::channel();
     window.clipboard.asks = reads;
-    window.clipboard.with = None;
+    window.clipboard.with = Err(clipboard::Unread::Desk);
     let (sends, sent) = mpsc::channel();
     window.clipboard.sends = sends;
     // Nor has its node said which machine it runs on, until a
@@ -578,7 +578,7 @@ impl Opened {
             .iter()
             .map(|(address, since)| ((*address).to_owned(), (*since).to_owned()))
             .collect();
-        let answered = Answered::Waited(asked, Some(since));
+        let answered = Answered::Waited(asked, Some(since), Vec::new());
         self.window.hear(Told::Reach(answered)).expect("it hears");
     }
 }

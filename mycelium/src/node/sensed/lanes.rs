@@ -24,6 +24,7 @@
 //! host's child's is, so it reads what any session of its machine
 //! might: the records of units open to every cell ([`Proof::Named`]).
 
+use std::path::Path;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
@@ -66,6 +67,11 @@ impl Tray {
             held.unrested = true;
         }
     }
+
+    /// The receptors' folder it rests in, none where it rests nowhere.
+    pub(in crate::node) fn receptors(&self) -> Option<&Path> {
+        self.file.as_deref().and_then(Path::parent)
+    }
 }
 
 impl<S: Store> Shared<S> {
@@ -93,6 +99,7 @@ impl<S: Store> Shared<S> {
         // is made.
         self.sensing.tied.said_by_lanes();
         self.tie_fed(&receptor, &found.fed, now);
+        self.keep_fed().await;
         if let Some(line) = unrested {
             said!("{line}");
         }

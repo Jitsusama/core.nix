@@ -256,7 +256,9 @@ so do not read an uncontested finding as a corroborated one.
 `review_offer propose` turns a branch into a change. From a checkout,
 `review_offer propose draft:false` is usually the whole call: the head
 comes from the branch you are on, the base from the repo's trunk, and
-the title from the last commit's subject.
+the title from the last commit's subject, with a conventional type
+and scope taken off and the rest put in Title Case. A title you give
+is held to the same form, so never give a commit's subject as one.
 
 **Our own council reads it first.** A proposal that isn't a draft, a
 move to ready and a request for reviewers are each refused until a
@@ -432,6 +434,23 @@ plainly when you leave it out. Leave `method` alone unless you mean to
 override the repo's own policy. Where you do choose, prefer a merge
 commit: the individual commits carry why a change was made and what
 drove it, and a squash throws that away.
+
+Every merge says `person`: one sentence of what changes for the
+person, which opens with the act they do or the thing they see
+("Type /harness to read which code a session runs"). A merge without
+it, or with one that opens with "Merged", "Landed" or "Nothing", is
+refused before anything merges. Leave out that it merged and whether
+their machine runs it yet: the answer says whether it does, for you
+to tell them beside anything they could type or press. Where the
+change alters nothing they meet, say the one word `nothing`, and no
+line is kept for them. The answer gives what
+undoes the merge, worked out from the commit it made; tell the person
+both in the reply that ends the run, the undoing as what you do at
+their word ("say so and I revert it"), never as a command for them to
+run. Say `undo` yourself only where a revert is not the whole of it.
+A merge typed in the shell on github.com (`gh pr merge`, or `gh api`
+on a pull request's merge) is blocked, since it tells the person
+nothing.
 
 **Never delete the branch as part of merging by hand.** `gh pr merge
 --delete-branch` deletes through a second API call, and GitHub

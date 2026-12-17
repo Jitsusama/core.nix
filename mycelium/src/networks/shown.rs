@@ -25,6 +25,9 @@ use crate::swarm::{
     row, says_again, shell_word, unmarked, without_marks,
 };
 
+mod receptor;
+pub use receptor::receptors;
+
 impl Shape {
     /// What the tree heads its networks with.
     const fn heading(self) -> &'static str {
@@ -136,31 +139,6 @@ fn machine_said(machine: &Cell) -> String {
         .unwrap_or_else(|| "unheard".to_owned());
     if let Some(busy) = machine.busy {
         let _ = write!(said, " · {busy:.0}% busy");
-    }
-    unmarked(&said)
-}
-
-/// How a receptor stands, and what it brought in today, as its line in
-/// the cells says it, on one line.
-fn receptor_said(receptor: &Cell) -> String {
-    let mut said = receptor
-        .state
-        .clone()
-        .unwrap_or_else(|| "unheard".to_owned());
-    if let Some(counts) = receptor.counts {
-        let _ = write!(
-            said,
-            " · {} this hour · {} today, {} to you",
-            counts.hour, counts.today, counts.addressed
-        );
-    }
-    match receptor.wanted {
-        Some(0) => said.push_str(" · wanted by no cell"),
-        Some(1) => said.push_str(" · 1 unit wanted"),
-        Some(wanted) => {
-            let _ = write!(said, " · {wanted} units wanted");
-        }
-        None => {}
     }
     unmarked(&said)
 }
@@ -826,18 +804,7 @@ pub fn cells(mycelium: &Mycelium, look: &Look, all: bool, standing: &[String]) -
         .collect();
     if !receptors.is_empty() {
         lines.extend([String::new(), look.paint(BOLD, "receptors")]);
-        let width = receptors
-            .iter()
-            .map(|cell| drawn_width(&unmarked(&cell.name)))
-            .max()
-            .unwrap_or_default();
-        for receptor in receptors {
-            lines.push(format!(
-                "  {}{GAP}{}",
-                padded(&unmarked(&receptor.name), width),
-                look.paint(FAINT, &receptor_said(receptor))
-            ));
-        }
+        lines.extend(receptor::rows(&receptors, look));
     }
     lines.push(String::new());
     lines.push(look.paint(
@@ -893,7 +860,7 @@ pub fn cell(mycelium: &Mycelium, cell: &Cell, look: &Look) -> String {
         lines.push(said);
     }
     if cell.is == Is::Receptor {
-        lines.push(receptor_said(cell));
+        lines.push(receptor::said(cell));
     }
     let mut place = Vec::new();
     if let Some(machine) = &cell.machine {

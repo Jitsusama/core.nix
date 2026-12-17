@@ -12,8 +12,10 @@
  * folder, moves none of those, so a remembered answer can be out of
  * date, and only a dirty one is ever served: it can keep a tree a day
  * longer, never offer one to a take. A tree that reads clean is asked
- * each sweep, so a take is never begun on a stale answer, whose put-back
- * could find its path cut afresh and leave the work aside.
+ * each sweep, and so is one whose status names only files deleted and
+ * not staged, which offers a snapshot as a clean one does: a take is
+ * never begun on a stale answer, whose put-back could find its path
+ * cut afresh and leave the work aside.
  */
 
 import {
@@ -27,6 +29,7 @@ import {
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import type { Exec, ExecResult } from "../../lib/core/exec/index.ts";
+import { onlyDeleted } from "../../lib/core/work/history.ts";
 import { readPlain } from "../../lib/core/work/plain-file.ts";
 
 /** How long an answer stands for a tree that hasn't changed. */
@@ -98,6 +101,7 @@ export function rememberStatuses(
 				seen !== undefined &&
 				old !== undefined &&
 				old.stdout.trim() !== "" &&
+				!onlyDeleted(old.stdout) &&
 				old.seen === seen &&
 				stillStands(old, now())
 			) {

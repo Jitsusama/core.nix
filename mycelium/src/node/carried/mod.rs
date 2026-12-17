@@ -5,6 +5,8 @@
 //! - `ordered.rs`: a carry an orchestrator orders, or a session asks
 //!   of itself, judged once and put into the session's inbox.
 //! - `on.rs`: a carry carried on in the background, and how it ended.
+//! - `together.rs`: the sessions of one quest a program's asking
+//!   carries together, judged all first, then each kept and told.
 //! - `told.rs`: who is told of a carry: the cell that orchestrates its
 //!   quest and the cell that started each session.
 //! - `failed.rs`: what the node does once a carry failed, and what it
@@ -19,15 +21,19 @@
 //!   memory: its own to tell of, and the minute of each the limits
 //!   paced again.
 //! - `back.rs`: a session brought back here after its carry failed.
+//! - `arrival_said.rs`: what a node says on a carry's arrival it
+//!   relays, and what the node it is relayed to keeps of that.
 //! - `paced.rs`: the count of failed carries each session ran here
 //!   again after, which paces an agent's next carry of it.
 //! - `whys.rs`: why a session whose carry failed isn't started again,
 //!   as `back.rs` and `failed.rs` both say it.
 //! - `looked_at.rs`: the carries the node ordered as far back as
-//!   settling looks, and those of the last day, read off its record.
+//!   settling looks, and those of the last day, read off its record,
+//!   which a look that finds it past its length trims first.
 //! - `counted.rs`: how long that record is, said in the node's log
-//!   once as it starts.
+//!   once as it starts, and the trim of one past its length.
 
+mod arrival_said;
 mod back;
 pub(super) mod counted;
 mod dated_before;
@@ -39,6 +45,7 @@ mod ordered;
 mod own_failed;
 pub(super) mod paced;
 mod stopped;
+pub(super) mod together;
 mod told;
 mod whys;
 

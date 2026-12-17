@@ -7,10 +7,11 @@
 //! same from either (`talk`).
 //!
 //! How the node is asked, and what it says, is read by itself
-//! (`wire`). The record is asked for from its newest, and the talk
-//! before that a block at a time (`newest`). The node is asked to
+//! (`wire`). The record is asked for from its newest (`newest`), and
+//! the talk before that as the log whole (`whole`). The node is asked to
 //! follow it, and says each entry as the log gains it (`follows`);
-//! one that follows nothing is asked every other second.
+//! one that follows nothing is asked every other second. An entry
+//! a node said lean is asked for again by itself, whole (`one`).
 //!
 //! A page had a reader of its own here, which took a node's lines
 //! as they came and made the page of them. It read a whole log
@@ -20,6 +21,7 @@
 
 mod follows;
 mod newest;
+mod one;
 mod talk;
 mod whole;
 mod wire;
@@ -28,6 +30,7 @@ pub(super) use self::talk::Afar;
 
 #[cfg(test)]
 pub(super) mod tests {
+    use std::fs;
     use std::io::{self, BufRead, BufReader, Write};
     use std::os::unix::net::{UnixListener, UnixStream};
     use std::path::{Path, PathBuf};
@@ -41,7 +44,9 @@ pub(super) mod tests {
     use super::newest::tests::answer;
     use super::wire::bytes;
     use super::*;
-    use crate::record::talk::{Before, Entry, Gained, Stretch};
+    use crate::record::Page;
+    use crate::record::talk::{Before, Came, Entry, Gained, Part, Said, Stretch, Talk};
+    use crate::record::tests::said;
     use crate::wrote::{Folder, replied, typed};
 
     /// A node standing in on a socket of one test's own: it answers
@@ -237,6 +242,94 @@ pub(super) mod tests {
             json!({"after": "e2"}),
         ];
         assert_eq!(node.asked(), asked, "its newest, then after the last");
+    }
+
+    /// A made-up session's log as pi writes one, an entry of each
+    /// kind a record holds, and what the harness's reader says of
+    /// it asked for its newest, lean. The harness keeps the two
+    /// side by side and holds the second to be what its reader
+    /// says of the first, so a reader that changes what it says
+    /// changes what is read here. Each side's cases held shapes
+    /// typed from reading the other's source, and a failed call's
+    /// two texts ran together on a far page with every case green.
+    const LOG: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../harness/tests/lib/internal/logs/contract/session.jsonl"
+    ));
+    const LEAN: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../harness/tests/lib/internal/logs/contract/lean.jsonl"
+    ));
+
+    /// The newest stretch a talk says first, read as `begin` starts
+    /// it.
+    fn newest(begin: impl FnOnce(Box<dyn Fn(Said) + Send>) -> Talk) -> Stretch {
+        let (tell, said) = mpsc::channel();
+        // A case that has ended hears nothing more.
+        let _talk = begin(Box::new(move |said| drop(tell.send(said))));
+        match said.recv_timeout(WAITS.0) {
+            Ok(Said::Newest(newest)) => newest,
+            other => panic!("a talk says its newest first, and this said {other:?}"),
+        }
+    }
+
+    /// What a page draws of a talk's newest `stretch`, a line
+    /// each, and under it what a page draws none of and a
+    /// session's own screen does: each thought and each picture's
+    /// place, by its entry.
+    fn drawn(stretch: Stretch) -> Vec<String> {
+        let undrawn = |part: &&Part| matches!(part, Part::Thought(_) | Part::Pictured { .. });
+        let mut kept = Vec::new();
+        for entry in &stretch.entries {
+            let parts = entry.parts.iter().filter(undrawn);
+            kept.extend(parts.map(|part| format!("{}: {part:?}", entry.id)));
+        }
+        let mut page = Page::default();
+        page.says(Said::Newest(stretch));
+        said(&page).into_iter().chain(kept).collect()
+    }
+
+    #[test]
+    fn a_log_read_here_and_what_the_harness_s_reader_says_of_it_are_one_page() {
+        let folder = Folder::of("talk-kept-log");
+        let log = folder.0.join("--src--/2026-12-09T12-00-00-000Z_s1.jsonl");
+        fs::create_dir_all(log.parent().expect("a log is in a folder")).expect("its folder");
+        fs::write(&log, LOG).expect("the log is written");
+        let said = vec![entering(), out(LEAN), ENDED.to_owned()];
+        let node = Node::of("talk-kept-log-node", vec![said]);
+        let (sessions, socket) = (folder.0.clone(), node.socket());
+        let here = newest(|heard| Talk::here(sessions, "s1".to_owned(), heard));
+        let afar = newest(|heard| Talk::afar(socket, "s1".to_owned(), heard));
+        assert_eq!(afar.before, here.before, "what is before each");
+        // An entry the harness's reader says it left whole is the
+        // entry the log holds, part for part: opening it in place
+        // asks for nothing. Each of the rest holds less than the
+        // log does, so none is said short that gains nothing.
+        let mut whole = 0;
+        for entry in &afar.entries {
+            let held = here.entries.iter().find(|held| held.id == entry.id);
+            let held = held.expect("an entry read afar is one read here");
+            if entry.came == Came::Whole {
+                assert_eq!(entry, held, "one said whole, and the log's own");
+                whole += 1;
+            } else {
+                assert_ne!(entry.parts, held.parts, "one said short: {}", entry.id);
+            }
+        }
+        // How many of each is the harness's to move: a reader that
+        // keeps more says more entries whole, and this holds only
+        // that the kept log has both to judge.
+        let short = afar.entries.len() - whole;
+        assert!(whole > 0 && short > 0, "{whole} whole, {short} short");
+        // A lean entry keeps less than the log does of what no
+        // page draws: what a call that passed printed, a summary's
+        // words, an argument that is no text. What is drawn is one.
+        let (afar, here) = (drawn(afar), drawn(here));
+        assert!(here.len() > 20, "the log's talk is drawn: {here:?}");
+        for (far, near) in afar.iter().zip(&here) {
+            assert_eq!(far, near, "a line read afar, and the line read here");
+        }
+        assert_eq!(afar.len(), here.len(), "as many lines");
     }
 
     #[test]

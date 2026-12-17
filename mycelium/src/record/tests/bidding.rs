@@ -13,6 +13,10 @@ fn said() -> Value {
         "at": "2026-12-14T15:00:00Z"})
 }
 
+/// A showing as a harness names one: the sum of what a row showed, in
+/// 64 lowercase hex letters.
+const SHOWN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
 /// `said`, with `word` put in place of what it says under `key`.
 fn saying(key: &str, word: Value) -> Value {
     let mut said = said();
@@ -242,6 +246,61 @@ fn of_two_bid_at_one_instant_the_same_one_stands_whichever_is_heard_first() {
     }
 }
 
+// A press is made on what a row showed, and a review posts only the
+// draft that was shown: so a bidding may say which, in its harness's
+// sum of it, and a node reads its shape and nothing in it. One in
+// another shape is no bidding: a word cut or mended would stand for a
+// draft nobody was shown.
+#[test]
+fn a_bidding_says_the_showing_it_was_pressed_on_whole_or_is_none() {
+    let shown = saying("showing", json!(SHOWN));
+    let whole = serde_json::from_value::<Bidding>(shown.clone());
+    assert_eq!(
+        whole.ok().and_then(|read| serde_json::to_value(read).ok()),
+        Some(shown),
+        "a bidding that names its showing is not written again as it was said"
+    );
+    for (word, what) in [
+        (SHOWN[1..].to_owned(), "a letter short"),
+        (format!("{SHOWN}0"), "a letter long"),
+        (SHOWN.to_uppercase(), "in capitals"),
+        (SHOWN.replace('0', "g"), "with a letter that is no hex"),
+        (SHOWN.replace('0', " "), "with a blank in it"),
+        (String::new(), "of no letters"),
+    ] {
+        let why = serde_json::from_value::<Bidding>(saying("showing", json!(word)))
+            .map_or_else(|why| why.to_string(), |read| format!("read as {read:?}"));
+        assert_eq!(
+            why, "`showing` is 64 lowercase hex letters",
+            "of a showing {what}"
+        );
+    }
+    for word in [json!(null), json!(7), json!([SHOWN])] {
+        assert_eq!(
+            read(&saying("showing", word.clone())),
+            None,
+            "a bidding whose showing is {word} was read"
+        );
+    }
+}
+
+// Two presses at one instant that differ in what was shown alone are
+// still two biddings, and every node that hears both ends holding the
+// same one: the one that names a showing over the one that names
+// none, then the greater by its bytes.
+#[test]
+fn of_two_bid_at_one_instant_on_two_showings_the_same_one_stands_whichever_is_heard_first() {
+    let on = |showing: &str| read(&saying("showing", json!(showing))).expect("it reads");
+    let none = read(&said()).expect("it reads");
+    let (lesser, greater) = (on(SHOWN), on(&SHOWN.replace('0', "f")));
+    for (one, stands) in [(&none, &lesser), (&lesser, &greater), (&none, &greater)] {
+        for heard in [[one, stands], [stands, one]] {
+            let held = held_after(&heard);
+            assert_eq!(&held, stands, "of {heard:?}, whichever was heard first");
+        }
+    }
+}
+
 #[test]
 fn a_field_refused_is_named_with_its_bound() {
     let refused = |said: &Value| {
@@ -261,4 +320,26 @@ fn a_field_refused_is_named_with_its_bound() {
             "an empty {key} is refused in other words: {why}"
         );
     }
+}
+
+// A word a reader couldn't spell again would key, or be judged as,
+// another than the one written, so the bidding is none, never mended.
+#[test]
+fn a_bidding_with_a_word_a_reader_couldnt_spell_again_is_none_naming_the_word() {
+    for key in ["change", "person", "by", "surface"] {
+        for (word, wrong) in [
+            ("press\n", "holds a letter that doesn't show"),
+            ("pre\u{200b}ss", "holds a letter that doesn't show"),
+            (" press", "begins or ends with a blank"),
+            ("press ", "begins or ends with a blank"),
+        ] {
+            let why = serde_json::from_value::<Bidding>(saying(key, json!(word)))
+                .map_or_else(|why| why.to_string(), |read| format!("read as {read:?}"));
+            assert_eq!(why, format!("`{key}` {wrong}"), "of a {key} said {word:?}");
+        }
+    }
+    assert!(
+        read(&saying("by", json!("a press"))).is_some(),
+        "a blank within a word made it no bidding"
+    );
 }

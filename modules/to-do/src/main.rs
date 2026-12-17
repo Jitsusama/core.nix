@@ -682,7 +682,10 @@ impl Daemon {
         // after the read is heard; and before any watch toward a waited
         // file, which adds to these.
         self.watch_its_own();
-        let mut todos = todo::in_folder(&self.paths.waiting);
+        let here = todo::in_folder(&self.paths.waiting).into_iter();
+        let mut todos: Vec<ToDo> = here
+            .map(|todo| todo.judged_at(|named| self.far.judges(named)))
+            .collect();
         let far = far::beside(self.far.todos(), &todos);
         let afar: BTreeSet<String> = far.iter().map(|todo| todo.key.clone()).collect();
         todos.extend(far);

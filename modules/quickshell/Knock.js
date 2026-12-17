@@ -1,8 +1,9 @@
 // What becomes of a notice's knock (Knocks.qml's chime), worked out apart
 // from the sound so tests/notice-line.qml holds it in Qt's own engine, as
-// the arrival line's own choosing is. A call being on is the one thing it
-// can't know here: Knocks.qml asks the calls program first, but for an
-// alarm, and the sound plays only when it says none is on.
+// the arrival line's own choosing is. Whether a call is heard on this
+// machine is told it (CallHeard.qml, by Knocks.qml): a knock made in one
+// is held by the call, and one is made as the call ends for what came in
+// it and still lies unread.
 .pragma library
 
 // The least time between two knocks, so a burst knocks once.
@@ -17,11 +18,31 @@ const SPACES = /\s+/g;
 const WHY_MOST = 120;
 
 // Whether a notice is due a knock: only one the notices daemon says
-// chimes, a message to Joel himself, or alarms, someone stopping his
-// agents with his safe word; and only with a sound set. Asked apart from
+// chimes, which needs Joel, a message to him or a meeting he's in with
+// others starting, or alarms, someone stopping his agents with his safe
+// word; and only with a sound set. Asked apart from
 // what holds one, so what holds it is read only for one that is due.
 function due({ chimes, alarms, sound }) {
     return (chimes || alarms) && sound !== "";
+}
+
+// What a notice just heard asks of the knock, `now` being the notice as
+// the history has it, `was` what it was when last heard, none for one
+// new to the shell, and `came` whether it's first heard open after the
+// daemon's first whole answer, so it came while the shell was hearing.
+// One that came knocks where the daemon says it chimes or alarms. One
+// `raised` since it was last heard knocks where it chimes, as a meeting
+// said in place does when it starts, and never as the shell first hears
+// it, so a restart raises none and knocks for none. It lived in
+// Notices.qml's took, where no check ran it (councils, 2026-12-15 and
+// 2026-12-16).
+function heard(was, now, came) {
+    const raised = Boolean(was && now.raisedAt && now.raisedAt !== was.raisedAt);
+    return {
+        raised,
+        chimes: (came || raised) && Boolean(now.chimes),
+        alarms: came && Boolean(now.alarms)
+    };
 }
 
 // The kind a knock is, by which its burst is kept, `became` being what
@@ -173,19 +194,58 @@ function timeless(moment) {
 // stands. An alarm knocks whatever holds, since it can't wait. Held
 // notices seldom reach here as a hold: the notices daemon says no chime
 // for one it holds by them, so that word is for an urgent message, or a
-// moment the daemon and the shell disagree.
-function knock(alarms, held) {
-    return alarms || held === "rung" ? "knocked" : held;
+// moment the daemon and the shell disagree. While a call is heard on
+// this machine (`calling`) it is "called", held by the call whatever
+// else holds it, as a card is (Joel, 2026-12-15: "silence the bell in
+// calls for sure"): the shell holds it itself, where it asked the calls
+// program and never knew whether its sound was made, so what came in a
+// call can be knocked for once as the call ends (Knocks.qml).
+function knock(alarms, held, calling) {
+    if (alarms) {
+        return "knocked";
+    }
+    if (calling) {
+        return "called";
+    }
+    return held === "rung" ? "knocked" : held;
+}
+
+// What waits for a call's end with `ids` and `needing` come in it:
+// `waited`, then each of them it lacks, once, those that chimed ahead of
+// those of his kind needs that came with them. The second are waited
+// for though none chimes: the notices daemon says no chime for a
+// conversation it knocked for while its letter lies unread, so the
+// lines behind a first one a call held would be knocked for by nothing.
+function waitedWith(waited, ids, needing) {
+    const more = ids.concat(needing)
+        .filter((id, at, all) => !waited.includes(id) && all.indexOf(id) === at);
+    return waited.concat(more);
+}
+
+// Those of `ids`, the notices a call held the knock of, that the shell
+// still holds unread as it ends, `made` being its notices by number: one
+// he read in the call, or that left, is knocked for no more.
+function stillUnread(ids, made) {
+    return ids.filter(id => made[id] !== undefined && made[id].read !== true);
 }
 
 // The journal's line for what became of a knock (`became`, knock's word),
 // `since` being why one was held, in the words the bell's own line says
 // it (SessionLines.js's heldSince). One held is said: with no line, a
-// knock that failed read the same as one held on purpose.
-function said(became, alarms, since) {
-    if (became !== "knocked") {
-        return `notices: held the knock for a message to Joel, ${since}`;
+// knock that failed read the same as one held on purpose. It said "a
+// message to Joel" of every knock, a meeting's too, so a knock at a
+// meeting's start read as a message that never came (a council,
+// 2026-12-16). It says which notices it was for, `ids`, by their
+// numbers and no word of theirs, so a knock is counted by what it was
+// for against each notice's own record.
+// His safe word's line names none and reads none, so it is said
+// whatever came with it.
+function said(became, alarms, since, ids) {
+    if (became === "knocked" && alarms) {
+        return "notices: knocked for Joel's safe word";
     }
-    return alarms ? "notices: knocked for Joel's safe word"
-        : "notices: knocked for a message to Joel";
+    const those = ids.length === 1 ? `notice ${ids[0]}, which needs Joel`
+        : `notices ${ids.join(", ")}, which need Joel`;
+    return became === "knocked" ? `notices: knocked for ${those}`
+        : `notices: held the knock for ${those}, ${since}`;
 }

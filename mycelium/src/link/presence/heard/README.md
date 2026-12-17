@@ -26,8 +26,9 @@ on its machine, a file for each part of it.
   counted against them, and the letting go of those past the few.
 - `kept.rs`: the keeping of a presence the other end sent. What a
   worker's lists that counts, whether the starter it says is kept,
-  the keeping itself, and the sessions held here that the other
-  end's word says live there too. The stamping of the held id and
+  the keeping itself, with what the other end last said its node
+  holds the session stuck on, and the sessions held here that the
+  other end's word says live there too. The stamping of the held id and
   the starter into a presence stays in the end's file: it takes a
   stub's time off, a test of the sources lists the end's file among
   those that read or lay another's `at` (`READS_ANOTHERS_AT` in

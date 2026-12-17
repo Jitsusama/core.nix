@@ -4,8 +4,15 @@
 # that writes each call's words to a file the cases read and answers
 # what the case set in the folder WORK names: the lists from files, a
 # share and a carry by marks a case lays, a carry that lands moving
-# its quest's sessions in the list and writing their arrival files. A
-# share refused says why on stderr, after a line it printed, and one
+# its quest's sessions in the list and writing their arrival files,
+# each saying of the quest's scratch what `scratch.QUEST` holds. A
+# carry marked `carry-slow.QUEST` is taken and lands no session: it
+# writes only the file an arrival writes as it starts, saying it is
+# under way, as an arrival said `arriving` does of a session it moves.
+# One marked `carry-refuses.QUEST` is taken and lands none either: its
+# session says in the list that it refused it, since a time of its own
+# at each asking, as a session in a turn does.
+# A share refused says why on stderr, after a line it printed, and one
 # marked `share-noted.QUEST`
 # says on stderr, after its answer, what of the scratch stays home. A
 # case may say what the list of sessions holds once it was first read
@@ -19,7 +26,21 @@
 # counts, in the words of a machine left that hasn't heard its quest
 # was given, and is made at the asking after those; the refusal names
 # the machine and the quest asked, or those `carry-unheard-of` and
-# `carry-unheard-in` hold.
+# `carry-unheard-in` hold. A carry marked `carry-lands.QUEST` is taken
+# as one under way and lands as many sleeps later as the mark counts
+# (`landings`, which the kit's sleep lands). While as many carries are
+# still to land as `turns-a-pair` counts, one more is refused in the
+# node's words for a pair of machines that holds its most turns, or,
+# counted 1, in an older node's, which kept one turn a pair. A carry
+# marked `carry-lost.QUEST`, taken and never landed, counts among
+# those where turns are counted. A case may say what the list of
+# machines holds once a carry was first taken (`machines-after-carry`,
+# a jq filter over that list). A carry marked `carry-part.QUEST` is
+# made in part, once: the sessions of the quest the mark names, an
+# address a line, are told and land, the rest are told nothing, and
+# the carry is refused in the node's words for one made in part. One
+# marked `carry-handed.QUEST` says after its answer, in the node's
+# line of whom it handed, the addresses the mark names, a line each.
 set -euo pipefail
 : "${WORK:?the folder a case keeps its marks in}"
 echo "$*" >>"$WORK/calls"
@@ -112,12 +133,78 @@ carry)
 		cat "$WORK/carry-refused.$quest" >&2
 		exit 1
 	fi
+	if [[ -s "$WORK/turns-a-pair" && -s "$WORK/landings" ]]; then
+		most=$(cat "$WORK/turns-a-pair")
+		held=$(wc -l <"$WORK/landings")
+		if ((held >= most)); then
+			turn="$(head -n 1 "$WORK/landings" | cut -d ' ' -f 1) holds the turn of kestrel"
+			turn+=" and osprey since 2026-01-02T03:04:05Z"
+			if ((most == 1)); then
+				echo "$turn, an hour at most: ask again once its carry ends or the hour has" \
+					"gone" >&2
+			else
+				echo "$turn, the oldest of $most, a pair's most: ask again once one carry" \
+					"ends or its hour has gone" >&2
+			fi
+			exit 1
+		fi
+	fi
 	if [[ -e "$WORK/carry-refused.$quest" ]]; then
 		echo "its session holds a lease, so it stays" >&2
 		exit 1
 	fi
+	if [[ -s "$WORK/carry-part.$quest" ]]; then
+		told=$(jq -Rsc 'split("\n") | map(select(. != ""))' "$WORK/carry-part.$quest")
+		rm "$WORK/carry-part.$quest"
+		into="$WORK/arrivals/$quest/outbox.from-$to"
+		mkdir -p "$into"
+		at=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
+		for id in $(jq -r --arg quest "$quest" --argjson told "$told" '.Ok.Sessions[]
+			| select(.quest == $quest and (.address as $at | $told | index($at) != null))
+			| .id' "$WORK/sessions"); do
+			echo "{\"at\":\"$at\",\"whole\":true}" >"$into/$id.arrival.json"
+		done
+		rest=$(jq -r --arg quest "$quest" --argjson told "$told" '[.Ok.Sessions[]
+			| select(.quest == $quest and .machine == "kestrel"
+				and (.address as $at | $told | index($at) == null))
+			| .address] | join(", ")' "$WORK/sessions")
+		jq -c --arg quest "$quest" --arg to "$to" --argjson told "$told" '
+			.Ok.Sessions |= map(if .quest == $quest
+					and (.address as $at | $told | index($at) != null)
+				then .machine = $to else . end)' "$WORK/sessions" >"$WORK/sessions.next"
+		mv "$WORK/sessions.next" "$WORK/sessions"
+		went=$(jq -r 'join(", ")' <<<"$told")
+		echo "$rest couldn't be told to hand over: it is in a turn; told by then, and carried" \
+			"on to $to: $went; told nothing, and still on kestrel:" \
+			"$rest; ask the carry again once those told have left, and it takes the rest" >&2
+		exit 1
+	fi
 	echo "{\"Ok\":{\"Carrying\":{\"quest\":\"$quest\",\"to\":\"$to\"}}}"
+	if [[ -s "$WORK/carry-handed.$quest" ]]; then
+		jq -Rsc --arg to "$to" '{step: "handed", state: "done", machine: $to, sessions: [],
+			handed: (split("\n") | map(select(. != "")))}' "$WORK/carry-handed.$quest"
+	fi
+	if [[ -e "$WORK/machines-after-carry" ]]; then
+		jq -c -f "$WORK/machines-after-carry" "$WORK/machines" >"$WORK/machines.next"
+		mv "$WORK/machines.next" "$WORK/machines"
+		rm "$WORK/machines-after-carry"
+	fi
+	if [[ -e "$WORK/carry-refuses.$quest" ]]; then
+		echo asked >>"$WORK/carry-refuses.$quest"
+		nth=$(wc -l <"$WORK/carry-refuses.$quest")
+		jq -c --arg quest "$quest" --arg to "$to" --argjson nth "$nth" '
+			.Ok.Sessions |= map(if .quest == $quest
+				then .presence.carry = {to: $to, at: "2026-01-02T03:04:05.000Z",
+					state: "refused", since: "2026-01-02T03:\($nth + 10):06.000Z",
+					why: "it is in a turn"}
+				else . end)' "$WORK/sessions" >"$WORK/sessions.next"
+		mv "$WORK/sessions.next" "$WORK/sessions"
+		exit 0
+	fi
 	if [[ -e "$WORK/carry-lost.$quest" ]]; then
+		if [[ -s "$WORK/turns-a-pair" ]]; then
+			echo "$quest $to 999999999" >>"$WORK/landings"
+		fi
 		exit 0
 	fi
 	if [[ -e "$WORK/flaky" ]]; then
@@ -126,6 +213,9 @@ carry)
 	arrival=whole
 	if [[ -e "$WORK/arrival.$quest" ]]; then
 		arrival=$(cat "$WORK/arrival.$quest")
+	fi
+	if [[ -e "$WORK/carry-slow.$quest" || -s "$WORK/carry-lands.$quest" ]]; then
+		arrival=arriving
 	fi
 	at=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
 	if [[ "$arrival" == stale ]]; then
@@ -138,7 +228,12 @@ carry)
 	for id in $ids; do
 		case "$arrival" in
 		whole | stale)
-			echo "{\"at\":\"$at\",\"whole\":true}" >"$into/$id.arrival.json"
+			record="{\"at\":\"$at\",\"whole\":true}"
+			if [[ -e "$WORK/scratch.$quest" ]]; then
+				record=$(jq -c --slurpfile said "$WORK/scratch.$quest" \
+					'.scratch = $said[0]' <<<"$record")
+			fi
+			echo "$record" >"$into/$id.arrival.json"
 			;;
 		unwhole)
 			echo "{\"at\":\"$at\",\"whole\":false}" >"$into/$id.arrival.json"
@@ -146,9 +241,21 @@ carry)
 		scrawl)
 			echo "not a record" >"$into/$id.arrival.json"
 			;;
+		arriving)
+			echo "{\"session\":\"$id\",\"at\":\"$at\",\"arriving\":true}" \
+				>"$into/$id.arrival.json"
+			;;
 		*) ;;
 		esac
 	done
+	if [[ -s "$WORK/carry-lands.$quest" ]]; then
+		lands=$(($(wc -l <"$WORK/sleeps") + $(cat "$WORK/carry-lands.$quest")))
+		echo "$quest $to $lands" >>"$WORK/landings"
+		exit 0
+	fi
+	if [[ -e "$WORK/carry-slow.$quest" ]]; then
+		exit 0
+	fi
 	jq -c --arg quest "$quest" --arg to "$to" \
 		'.Ok.Sessions |= map(if .quest == $quest then .machine = $to else . end)' \
 		"$WORK/sessions" >"$WORK/sessions.next"

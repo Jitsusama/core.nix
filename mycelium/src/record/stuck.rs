@@ -24,6 +24,45 @@ pub struct Stuck {
     /// most, where whoever says it has more to say than the word.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub of: Option<String>,
+    /// What hangs on it, where whoever says it counted that, so a
+    /// reader weighs it by the record and guesses nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub weight: Option<Weight>,
+}
+
+/// What hangs on a session that is stuck, as the node that says it
+/// counted it from the sessions it read then: no more than a count
+/// and a word, each the node's own reading. A session counts where
+/// it lives, or is parked with its hypha standing open, so waits on
+/// the stuck one as a living one does.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Weight {
+    /// How many such sessions its node's book of starts says it
+    /// started.
+    pub started: u32,
+    /// How many such sessions name it as their orchestrator.
+    pub orchestrates: u32,
+    /// Its quest's priority, such as `driving`, where the node reads
+    /// that quest.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quest: Option<String>,
+    /// The addresses of the first of those it started or
+    /// orchestrates, [`FIRST_MOST`] at the most, in their order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub first: Vec<String>,
+}
+
+/// The most addresses [`Weight::first`] names.
+pub const FIRST_MOST: usize = 2;
+
+impl Weight {
+    /// Whether anything hangs on its session: a session it started
+    /// or orchestrates is counted, or its quest is the one being
+    /// driven.
+    #[must_use]
+    pub fn bears(&self) -> bool {
+        self.started + self.orchestrates > 0 || self.quest.as_deref() == Some("driving")
+    }
 }
 
 impl Stuck {
@@ -41,7 +80,15 @@ impl Stuck {
             since,
             by: By::Node,
             of,
+            weight: None,
         }
+    }
+
+    /// The same word, saying what hangs on its session.
+    #[must_use]
+    pub fn weighing(mut self, weight: Weight) -> Self {
+        self.weight = Some(weight);
+        self
     }
 }
 
@@ -53,6 +100,9 @@ pub enum Why {
     Gone,
     /// A carry of it neither arrived nor came back in time.
     CarryStuck,
+    /// Its connection closed and the hold it ran in has run a program
+    /// since in which nothing presented.
+    NotPresenting,
 }
 
 /// Whose word it is that a session is stuck.

@@ -110,8 +110,10 @@ pub fn said(reading: &Reading, realm: &str, width: usize, colour: bool) -> Strin
         })
         .count();
     let mut header = format!("  {:named$}  {:STANDS$}", "", "");
+    // A head is in capitals, as every table's is; the line naming what
+    // was left out is a sentence, and says each as it is named.
     for (column, wide) in COLUMNS.iter().zip(&wides).take(shown) {
-        let _ = write!(header, "  {column:>wide$}");
+        let _ = write!(header, "  {:>wide$}", column.to_ascii_uppercase());
     }
     // With no column fitting, the header would be a blank line.
     if shown > 0 {
@@ -337,7 +339,7 @@ fn passed_over(loads: &[Load]) -> Option<String> {
 /// verdict, the machines that don't say their figures and what they
 /// lack ([`lacking`]), one fewer said beside them being said of as
 /// many as do say, and no verdict beside them saying where those
-/// that say lack the overhead among themselves; and last, those that
+/// that say hold more than they may fill alone; and last, those that
 /// refuse work and so aren't weighed ([`unweighed`]). None where none
 /// is weighed. No reason is made up: one more wanted for neither
 /// reason the pack shows is said plainly, and figures it doesn't
@@ -365,7 +367,7 @@ fn packs(pack: &Pack) -> Option<String> {
             let _ = write!(said, ", since {lacking}");
         }
         if pack.short {
-            said.push_str("; those that say haven't the overhead free among themselves");
+            said.push_str("; those that say hold more than they may fill among themselves");
         }
         said.push_str(&unweighed(pack));
         return Some(said);
@@ -396,19 +398,21 @@ fn packs(pack: &Pack) -> Option<String> {
         }
         Verdict::OneMore => {
             let want = if alone { "wants" } else { "want" };
+            let more = pack.more.filter(|many| *many > 1);
+            let more = more.map_or_else(|| "one".to_owned(), |many| many.to_string());
             if let Some(short) = short_of(pack, their) {
                 let memory =
                     memory_of(pack, their).map_or_else(String::new, |memory| format!("; {memory}"));
-                format!("this minute {those} {want} one more, since {short}{memory}")
+                format!("this minute {those} {want} {more} more, since {short}{memory}")
             } else if pack.roomy == 0 {
                 let roomless = if alone {
                     "it has no room"
                 } else {
                     "none of them has room"
                 };
-                format!("this minute {those} {want} one more, since {roomless}{figures}")
+                format!("this minute {those} {want} {more} more, since {roomless}{figures}")
             } else {
-                format!("this minute {those} {want} one more{figures}")
+                format!("this minute {those} {want} {more} more{figures}")
             }
         }
         Verdict::AsIs => {
@@ -428,8 +432,12 @@ fn packs(pack: &Pack) -> Option<String> {
             format!("this minute {those} {stay}{kept}{figures}")
         }
     };
+    said.push_str(&unplaced_of(pack));
     if let Some(held) = &pack.held {
         said.push_str(&watched(held));
+    }
+    if let Some(would) = &pack.would {
+        said.push_str(&would.said(named));
     }
     let lacking = lacking(&pack.unsaid);
     if !lacking.is_empty() {
@@ -437,6 +445,42 @@ fn packs(pack: &Pack) -> Option<String> {
     }
     said.push_str(&unweighed(pack));
     Some(said)
+}
+
+/// What machines say they hold unplaced, as it follows a verdict's
+/// figures: how many runs, of how many cores, and how long the one
+/// held longest has waited, with that it was last said too long ago
+/// to go by where it was, and what their placers' lists are short
+/// of where they say. Nothing where none says it, or none is held
+/// and the word is fresh.
+fn unplaced_of(pack: &Pack) -> String {
+    let Some(held) = &pack.unplaced else {
+        return String::new();
+    };
+    let cores = if held.cores == 1 { "core" } else { "cores" };
+    let (of, waited) = (held.cores, held.longest_seconds);
+    let stale = if held.stale {
+        ", as last said, over ten minutes ago"
+    } else {
+        ""
+    };
+    let listed = |short: u32| match short {
+        0 => ", their lists short of no machine".to_owned(),
+        1 => ", their lists short of 1 machine".to_owned(),
+        short => format!(", their lists short of {short} machines"),
+    };
+    let stale = format!(
+        "{stale}{}",
+        held.machines_short.map_or_else(String::new, listed)
+    );
+    match held.runs {
+        0 if held.stale => "; what is held unplaced was last said over ten minutes ago".to_owned(),
+        0 => String::new(),
+        1 => format!("; 1 run of {of} {cores} is held unplaced, for {waited} s{stale}"),
+        runs => format!(
+            "; {runs} runs of {of} {cores} are held unplaced, the longest for {waited} s{stale}"
+        ),
+    }
 }
 
 /// What ends the pack's sentence where machines that cost money refuse
@@ -523,16 +567,28 @@ fn memory_of(pack: &Pack, their: &str) -> Option<String> {
     ))
 }
 
-/// That fewer cores are free than are kept free, where the pack shows
-/// so: the free ones counted whole, a part of a core being none, so
-/// it never reads as many free as are kept.
+/// That more cores are taken than work may fill, where the pack
+/// shows so: a half of those left once the overhead is set aside
+/// ([`super::pack::may_fill`]), the cores of runs held unplaced
+/// counting beside the taken once one has waited long enough to
+/// ask for a machine. The taken are counted whole, a part
+/// of a core being one, and what may be filled without its part, so
+/// the two never read alike.
 fn short_of(pack: &Pack, their: &str) -> Option<String> {
     let ((cores, taken), overhead) = (pack.cores.zip(pack.cores_taken)).zip(pack.overhead_cores)?;
-    let free = (f64::from(cores) - taken).max(0.0);
-    (free < f64::from(overhead)).then(|| {
+    let fill = super::pack::may_fill(cores.saturating_sub(overhead));
+    let held = super::pack::unplaced::Unplaced::asking(pack.unplaced.as_ref());
+    let wanted = if held > 0.0 {
+        format!(" and runs held unplaced want {held:.0} more")
+    } else {
+        String::new()
+    };
+    (taken + held > fill).then(|| {
         format!(
-            "{:.0} of {their} {cores} cores are free, fewer than the {overhead} kept free",
-            free.floor()
+            "{:.0} of {their} {cores} cores are taken{wanted}, more than {:.0}, \
+             half of those left with {overhead} set aside",
+            taken.ceil(),
+            fill.floor()
         )
     })
 }

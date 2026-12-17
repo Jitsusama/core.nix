@@ -58,6 +58,9 @@ function message(over: Partial<Message> = {}): Message {
 
 const nothing = () => undefined;
 
+/** The session's other address, its own beside its quest's. */
+const OWN = "8859FF67";
+
 /**
  * Put `steer`, as written, in 85PKB2's inbox under `root` as the
  * `nth` written there, whole as it lands; answers its file's name.
@@ -273,14 +276,27 @@ describe("a holder watching the inbox of a parked session its person paused", ()
 		rmSync(root, { recursive: true, force: true });
 	});
 
-	/** Watch 85PKB2's inbox, held as `held` says each time it is asked. */
-	function watched(held: () => Promise<"person" | undefined>) {
+	/**
+	 * Watch 85PKB2's inbox, held as `held` says each time it is asked:
+	 * that inbox alone unless `addresses` names more, with `waiting`
+	 * left in it, in that order, before the watch begins.
+	 */
+	function watched(
+		held: () => Promise<"person" | undefined>,
+		over: {
+			readonly addresses?: readonly string[];
+			readonly waiting?: readonly object[];
+		} = {},
+	) {
 		root = mkdtempSync(join(tmpdir(), "parked-paused-"));
+		(over.waiting ?? []).forEach((steer, at) => {
+			put(root, at + 1, steer);
+		});
 		const said: string[] = [];
 		const reported: unknown[] = [];
 		watching = watchWakingSteers({
 			root,
-			addresses: ["85PKB2"],
+			addresses: over.addresses ?? ["85PKB2"],
 			waking: (file) => said.push(file),
 			report: (error) => reported.push(error),
 			held,
@@ -345,5 +361,29 @@ describe("a holder watching the inbox of a parked session its person paused", ()
 			watching?.close();
 			rmSync(root, { recursive: true, force: true });
 		}
+	});
+
+	it("asks who holds it once for another's words, however many looks find them waiting", async () => {
+		let asks = 0;
+		// Two addresses, as a session has, so two looks begin with the
+		// watch and both find the words; the person's talk brings a third.
+		const { said, reported } = watched(
+			() => {
+				asks += 1;
+				return Promise.reject(new Error("no presence to read"));
+			},
+			{
+				addresses: ["85PKB2", OWN],
+				waiting: [{ text: "look at X", from: "WCJQSG" }],
+			},
+		);
+
+		await until("the words to be said", () => said.length > 0);
+		const theirs = put(root, 2, { text: "carry on", from: "joel" });
+		await until("their own talk to be said", () => said.length > 1);
+
+		expect(said).toEqual(["1-0a1b.json", theirs]);
+		expect(asks, "times who holds it was asked").toBe(1);
+		expect(reported.map(String)).toEqual(["Error: no presence to read"]);
 	});
 });

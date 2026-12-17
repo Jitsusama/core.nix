@@ -7,6 +7,10 @@ use serde_json::json;
 use super::*;
 use crate::record::bidding::Mode;
 
+mod brought;
+mod counted;
+mod shown;
+
 const TIDE: &str = "https://harbour.example/tide/pull/12";
 const OARS: &str = "https://harbour.example/oars/pull/7";
 
@@ -23,6 +27,7 @@ fn bid(change: &str, mode: Mode, at: Timestamp) -> Bidding {
         by: "press".to_owned(),
         surface: "launcher".to_owned(),
         at,
+        showing: None,
     }
 }
 
@@ -46,14 +51,14 @@ fn listed(dir: &Path) -> Vec<Value> {
 
 /// What `kept` says stands for `change` at `now`, as a reader of its
 /// records finds it: by the change its fields say, the interface's
-/// own three taken off.
+/// own three and the machine that told it taken off.
 fn of(kept: &Biddings, change: &str, now: Timestamp) -> Option<Bidding> {
     kept.records(now)
         .into_values()
         .filter_map(|record| {
             let mut fields = record.value();
             let said = fields.as_object_mut()?;
-            said.retain(|name, _| !["key", "kind", "heard"].contains(&name.as_str()));
+            said.retain(|name, _| !["key", "kind", "heard", "from"].contains(&name.as_str()));
             serde_json::from_value::<Bidding>(fields).ok()
         })
         .find(|bid| bid.change == change)
@@ -479,16 +484,20 @@ fn one_a_link_brought_is_kept_only_where_it_was_bid_later_than_the_one_held() {
     let now = at("2026-12-14T15:00:01Z");
     let kept = biddings(dir.path());
     let post = bid(TIDE, Mode::Post, now);
-    assert_eq!(kept.bid(post.clone(), now), Ok(post.clone()), "the first");
+    assert_eq!(
+        kept.bid(post.clone(), "tern", now),
+        Ok(post.clone()),
+        "the first"
+    );
     let told = kept.told();
     let before = bid(TIDE, Mode::Decline, now - SignedDuration::from_secs(1));
     assert_eq!(
-        kept.bid(before, now),
+        kept.bid(before, "tern", now),
         Ok(post.clone()),
         "one bid before the one held took its place"
     );
     assert_eq!(
-        kept.bid(post.clone(), now),
+        kept.bid(post.clone(), "tern", now),
         Ok(post.clone()),
         "the one held, told back, is answered as held"
     );
@@ -497,7 +506,11 @@ fn one_a_link_brought_is_kept_only_where_it_was_bid_later_than_the_one_held() {
         "a watch was told of what changed nothing, so two nodes would tell it for ever"
     );
     let after = bid(TIDE, Mode::Decline, now + SignedDuration::from_secs(1));
-    assert_eq!(kept.bid(after.clone(), now), Ok(after.clone()), "the later");
+    assert_eq!(
+        kept.bid(after.clone(), "tern", now),
+        Ok(after.clone()),
+        "the later"
+    );
     assert!(told.has_changed().expect("it stands"), "no watch was told");
     drop(kept);
     assert_eq!(
@@ -516,7 +529,9 @@ fn one_a_link_brought_from_more_than_300_seconds_ahead_is_not_kept() {
     let kept = biddings(dir.path());
     let told = kept.told();
     let ahead = bid(TIDE, Mode::Post, now + SignedDuration::from_millis(300_001));
-    let refused = kept.bid(ahead, now).expect_err("one bid 300.001 s ahead");
+    let refused = kept
+        .bid(ahead, "tern", now)
+        .expect_err("one bid 300.001 s ahead");
     assert_eq!(refused, Unkept::Ahead);
     assert!(
         refused.to_string().contains("more than 300 seconds past"),
@@ -529,7 +544,7 @@ fn one_a_link_brought_from_more_than_300_seconds_ahead_is_not_kept() {
     );
     let within = bid(TIDE, Mode::Post, now + SignedDuration::from_secs(300));
     assert_eq!(
-        kept.bid(within.clone(), now),
+        kept.bid(within.clone(), "tern", now),
         Ok(within),
         "one bid 300 s ahead, as far as two clocks may differ"
     );
@@ -541,7 +556,11 @@ fn one_a_link_brought_that_lapsed_is_not_kept() {
     let now = at("2026-12-14T15:00:00Z");
     let kept = biddings(dir.path());
     let lapsed = bid(TIDE, Mode::Post, now - STANDS);
-    assert_eq!(kept.bid(lapsed, now), Err(Unkept::Lapsed), "30 days on");
+    assert_eq!(
+        kept.bid(lapsed, "tern", now),
+        Err(Unkept::Lapsed),
+        "30 days on"
+    );
     assert_eq!(of(&kept, TIDE, now), None, "it is held all the same");
     assert!(listed_or_none(dir.path()).is_none(), "a file was written");
 }
@@ -558,7 +577,9 @@ fn one_a_link_brought_while_4096_stand_each_bid_later_is_not_kept() {
     let (kept, change) = full(dir.path(), first);
     let now = first + SignedDuration::from_hours(2);
     let older = bid(OARS, Mode::Post, first - SignedDuration::from_secs(1));
-    let refused = kept.bid(older, now).expect_err("one older than each kept");
+    let refused = kept
+        .bid(older, "tern", now)
+        .expect_err("one older than each kept");
     assert_eq!(refused, Unkept::Crowded);
     assert_eq!(
         refused.to_string(),
@@ -581,7 +602,7 @@ fn one_a_link_brought_that_the_file_cant_take_is_refused_and_the_one_held_stands
     // A folder where the file is first written beside itself: the write fails.
     fs::create_dir(dir.path().join("biddings.json.new")).expect("a folder in its way");
     let refused = kept
-        .bid(bid(TIDE, Mode::Decline, now), now)
+        .bid(bid(TIDE, Mode::Decline, now), "tern", now)
         .expect_err("a decline the file didn't take was answered as kept");
     assert!(
         matches!(&refused, Unkept::Unwritten(why) if why.contains("what it held stands")),
@@ -595,5 +616,88 @@ fn one_a_link_brought_that_the_file_cant_take_is_refused_and_the_one_held_stands
     assert!(
         !told.has_changed().expect("it stands"),
         "a watch was told of one refused"
+    );
+}
+
+/// What `kept` hands on, each time it does, as a case reads it.
+fn handed(kept: Biddings, now: Timestamp) -> (Biddings, Arc<Mutex<Vec<Vec<Value>>>>) {
+    let handed = Arc::new(Mutex::new(Vec::new()));
+    let to = Arc::clone(&handed);
+    let tell = move |standing: Arc<Vec<Value>>| {
+        to.lock().expect("no case panicked").push(standing.to_vec());
+    };
+    (kept.telling(now, tell), handed)
+}
+
+// What tells the node's links is handed every bidding that stands: as
+// the node starts, so a link that opens tells what was bid before it,
+// and each time one is kept, in the order of its change. One that
+// lapsed is handed to nobody; one a link brought that isn't kept, and
+// one refused, hand on nothing.
+#[test]
+fn every_bidding_that_stands_is_handed_on_as_the_node_starts_and_each_time_one_is_kept() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let now = at("2026-12-14T15:00:00Z");
+    let lapsed = bid(
+        "https://harbour.example/keel/pull/1",
+        Mode::Post,
+        at("2026-11-01T00:00:00Z"),
+    );
+    let tide = bid(TIDE, Mode::Post, at("2026-12-14T14:00:00Z"));
+    let (kept, handed) = handed(holding(dir.path(), &[lapsed, tide.clone()]), now);
+    let as_laid = |bid: &Bidding| serde_json::to_value(bid).expect("it writes");
+    let read = || handed.lock().expect("no case panicked").clone();
+    assert_eq!(
+        read(),
+        [vec![as_laid(&tide)]],
+        "what stood as the node started, the lapsed one left out"
+    );
+    let oars = kept
+        .bid_here(bid(OARS, Mode::Decline, now), now)
+        .expect("it is kept");
+    assert_eq!(
+        read().last(),
+        Some(&vec![as_laid(&oars), as_laid(&tide)]),
+        "every one that stands once another is kept, by its change"
+    );
+    let older = kept.bid(
+        bid(TIDE, Mode::Decline, at("2026-12-14T13:00:00Z")),
+        "tern",
+        now,
+    );
+    assert_eq!(
+        older,
+        Ok(tide),
+        "one a link brought, bid before the one held"
+    );
+    let ahead = kept.bid(
+        bid(OARS, Mode::Post, at("2026-12-14T16:00:00Z")),
+        "tern",
+        now,
+    );
+    assert_eq!(ahead, Err(Unkept::Ahead), "one bid an hour past this clock");
+    assert_eq!(read().len(), 2, "one not kept and one refused handed on");
+}
+
+// The node hands its links what it keeps, so one bid at its socket
+// reaches what each link tells.
+#[test]
+fn the_biddings_a_node_keeps_are_handed_to_its_links() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let links = crate::link::starts::Asks::default();
+    let kept = super::super::kept_beside(&dir.path().join("carries.json"), "work", &links);
+    assert_eq!(
+        links.biddings_handed().as_deref(),
+        Some(&Vec::new()),
+        "a node that keeps none hands its links none as it starts"
+    );
+    let now = Timestamp::now();
+    let tide = kept
+        .bid_here(bid(TIDE, Mode::Post, now), now)
+        .expect("it is kept");
+    assert_eq!(
+        links.biddings_handed().as_deref(),
+        Some(&vec![serde_json::to_value(&tide).expect("it writes")]),
+        "what its links are handed once one is bid"
     );
 }

@@ -123,6 +123,21 @@ describe("the sweep's memory of trees' statuses", () => {
 		expect(ran.length, "statuses git ran").toBe(2);
 	});
 
+	it("never answers from memory that a tree holds only files deleted and not staged", async () => {
+		// Such an answer may offer a snapshot to a take, as a clean one
+		// does, and a take is never begun on an answer a day old.
+		const { ran, exec } = counting({
+			code: 0,
+			stdout: " D fixture/node_modules/test_module.js\n",
+			stderr: "",
+		});
+
+		await sweep(exec);
+		await sweep(exec);
+
+		expect(ran.length, "statuses git ran").toBe(2);
+	});
+
 	it("never answers from memory that a tree is clean", async () => {
 		const { ran, exec } = counting({ code: 0, stdout: "", stderr: "" });
 

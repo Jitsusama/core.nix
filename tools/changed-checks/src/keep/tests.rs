@@ -516,3 +516,108 @@ fn a_keep_that_got_no_turn_here_names_no_builder() {
         "a keep sent to builders no longer says none took it: {sent}"
     );
 }
+
+/// What `git` printed, or how it failed.
+fn said(mut git: Command) -> Result<String, String> {
+    let ran = git
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .output()
+        .map_err(|error| error.to_string())?;
+    if ran.status.success() {
+        Ok(String::from_utf8_lossy(&ran.stdout).trim().to_owned())
+    } else {
+        Err(String::from_utf8_lossy(&ran.stderr).trim().to_owned())
+    }
+}
+
+#[test]
+fn a_commondir_planted_in_the_keepers_clone_sends_its_git_to_no_other_folder() {
+    // A fence holds a clone's config and hooks, and can't hold a name not
+    // yet there: a session's command could write `commondir` into the
+    // keeper's clone, and the keeper's next fetch then read another
+    // folder's config and ran its hooks as the account.
+    use crate::scratch::{Scratch, git_in};
+    let scratch = Scratch::new("keep-planted");
+    let (origin, other, clone) = (
+        scratch.join("origin"),
+        scratch.join("other"),
+        scratch.join("state/changed-checks/main"),
+    );
+    for repo in [&origin, &other] {
+        std::fs::create_dir_all(repo).unwrap();
+        git_in(repo, &["init", "-q", "-b", "main"]);
+    }
+    git_in(&origin, &["commit", "-q", "--allow-empty", "-m", "one"]);
+    let first = git_in(&origin, &["rev-parse", "HEAD"]);
+    git_in(&other, &["config", "planted.followed", "yes"]);
+    let url = origin.to_string_lossy().into_owned();
+    let made = check_out(&url, &clone, &first);
+    std::fs::write(
+        clone.join(".git/commondir"),
+        format!("{}\n", other.join(".git").display()),
+    )
+    .unwrap();
+    git_in(&origin, &["commit", "-q", "--allow-empty", "-m", "two"]);
+    let second = git_in(&origin, &["rev-parse", "HEAD"]);
+    // Git as the keeper starts it, in an environment that names the
+    // clone's own git folder, which a case can't change its own to do.
+    let told = |arguments: &[&str]| {
+        let mut git = asking(Some(&clone), arguments);
+        git.env(COMMON, own(&clone));
+        said(git)
+    };
+    let planted = ["config", "--get", "planted.followed"];
+    // Any other git run there follows it, so the plant is one.
+    let followed = said(asking(Some(&clone), &planted));
+    let read = told(&planted);
+    let kept = [
+        told(&[
+            "fetch",
+            "-q",
+            "origin",
+            "+refs/heads/main:refs/remotes/origin/main",
+        ]),
+        told(&["checkout", "-q", "--force", "--detach", &second]),
+        told(&["rev-parse", "HEAD"]),
+    ];
+    assert_eq!(made, Ok(()), "the keeper made no clone to plant in");
+    assert_eq!(
+        followed.as_deref(),
+        Ok("yes"),
+        "the case plants nothing git follows, so it shows nothing"
+    );
+    assert!(
+        read.is_err(),
+        "the keeper's git read the config of the folder a planted commondir names: {read:?}"
+    );
+    assert_eq!(
+        kept,
+        [Ok(String::new()), Ok(String::new()), Ok(second)],
+        "told its own git folder, the keeper's git no longer fetches main into its clone \
+         and puts it at the head"
+    );
+}
+
+#[test]
+fn only_the_git_that_makes_the_clone_isnt_told_the_clones_git_folder() {
+    let untold = |arguments: &[&str]| {
+        asking(None, arguments)
+            .get_envs()
+            .any(|(name, value)| name == COMMON && value.is_none())
+    };
+    assert!(
+        untold(&["clone", "-q", "--no-checkout", "url", "into"]),
+        "the git that makes the clone is told a git folder not yet there, so it makes none"
+    );
+    assert!(
+        !untold(&["ls-remote", "--exit-code", "url", "refs/heads/main"])
+            && !untold(&["fetch", "-q", "origin"]),
+        "a git that reads a remote or the clone isn't told the clone's own git folder"
+    );
+    assert_eq!(
+        own(Path::new("/state/changed-checks/main")),
+        Path::new("/state/changed-checks/main/.git"),
+        "the clone's own git folder isn't the one git makes in it"
+    );
+}

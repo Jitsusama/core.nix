@@ -6,8 +6,12 @@
 //! window, so the launcher runs no command for it and both ask the same
 //! code. Only the shell and a portal may ask (asker.rs), since the node
 //! takes this daemon for Joel, and the node is told which of the two it
-//! was, a word this daemon writes from what it proved of its asker and
-//! never from what the ask says.
+//! was, a word this daemon writes from what it proved of its asker. The
+//! one word an ask may say of its door is the shell's of its own talk
+//! line (`surface`, as the node's key is named); no other is sent. A
+//! start of that line's may also name the id its hypha is made as
+//! (`quest_as`), which the void's program minted for it, so the line
+//! can say the cell's address before the cell is up.
 //!
 //! A portal asks the same ask. What the node says is passed whole:
 //! where it started the work (`sprouted`), and a refusal its judging
@@ -42,6 +46,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
+
+use crate::asker;
 
 /// The launcher's ask for it.
 pub const ASK: &str = "sprout";
@@ -87,6 +93,14 @@ pub const UNSURFACED: &str = "agents: the node here reads no `surface` on a spro
      the word first, so the first after the node is updated keeps it; no more of these are \
      told of until the agents daemon starts again";
 
+/// What the journal is told, once, where the node here read a sprout
+/// only without the id its hypha is made as.
+pub const UNNAMED: &str = "agents: the node here reads no `quest_as` on a sprout, so a cell \
+     started for a line said at the talk line is asked for again without it and its address \
+     is known only once it is up: each such start says the id first, so the first after the \
+     node is updated keeps it; no more of these are told of until the agents daemon starts \
+     again";
+
 /// The codes a sprout that asked no node is refused by, beside
 /// `unsprouted` for one that says no sprout the node could take.
 const UNPROVED: &str = "unproved";
@@ -95,6 +109,12 @@ const OTHER_REALM: &str = "other-realm";
 
 /// Whether the journal was told [`UNSURFACED`] since the daemon began.
 static UNSURFACED_TOLD: AtomicBool = AtomicBool::new(false);
+
+/// Whether the journal was told [`UNNAMED`] since the daemon began.
+static UNNAMED_TOLD: AtomicBool = AtomicBool::new(false);
+
+/// The longest id a node carries for a hypha (mycelium's `quest` key).
+const LONGEST_ID: usize = 40;
 
 /// The node's `Sprout` for what the launcher said, or why it asks for
 /// nothing: no words, or a folder that isn't a whole path.
@@ -134,6 +154,27 @@ pub fn request_of(said: &Value) -> Result<Value, String> {
         sprout["folder"] = json!(folder);
     }
     Ok(json!({"Sprout": sprout}))
+}
+
+/// The id `said` names for the new work's hypha (`quest_as`), none where
+/// it names none: held to the shape the node holds one to, letters,
+/// digits and dashes with no dash first, so an id of no shape is said
+/// here and no node is asked.
+fn made_as(said: &Value) -> Result<Option<&str>, String> {
+    let shaped = |id: &&str| {
+        !id.starts_with('-')
+            && id.len() <= LONGEST_ID
+            && id
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+    };
+    match &said["quest_as"] {
+        Value::Null => Some(None),
+        Value::String(id) if id.is_empty() => Some(None),
+        Value::String(id) => Some(id.as_str()).filter(shaped).map(Some),
+        _ => None,
+    }
+    .ok_or_else(|| "the id named for the new work's hypha isn't one a node carries".to_owned())
 }
 
 /// Whether a sprout asks for work to start elsewhere than here, and so
@@ -224,10 +265,16 @@ fn elsewhere_realm(said: &Value, node: &Path) -> Option<Value> {
 /// (`judged`), or why it wasn't asked: `asker` says which surface asked
 /// (asker.rs), and `node` is the realm's, none where this machine runs no
 /// node. A node from before a sprout said its surface is told of in the
-/// journal once ([`UNSURFACED`]).
+/// journal once ([`UNSURFACED`]), and so is one from before a sprout
+/// named the id its hypha is made as ([`UNNAMED`]).
 pub fn answer(said: &Value, asker: Result<&str, String>, node: Option<&Path>) -> Value {
     answered(said, asker, node, &mut |line| {
-        once(&UNSURFACED_TOLD, || eprintln!("{line}"));
+        let told = if line == UNNAMED {
+            &UNNAMED_TOLD
+        } else {
+            &UNSURFACED_TOLD
+        };
+        once(told, || eprintln!("{line}"));
     })
 }
 
@@ -251,6 +298,9 @@ fn left(patience: Duration, spent: Duration) -> Duration {
 /// same sprout is written once more without the word, and starts as the
 /// launcher's did before. The journal is told only where the node then
 /// read it, since a line it reads neither way says nothing of the word.
+/// A start of the talk line's that names the id its hypha is made as is
+/// written with that first, and without it where the node couldn't read
+/// it, told as [`UNNAMED`] by the same rule, before its surface goes.
 /// No other answer is asked again, a silence least of all, since the
 /// work may have begun.
 fn answered(
@@ -266,11 +316,17 @@ fn answered(
         Ok(surface) => surface,
         Err(why) => return coded(UNPROVED, &why),
     };
+    let surface = door(said, surface);
     if let Some(elsewhere) = elsewhere_realm(said, node) {
         return elsewhere;
     }
     let request = match request_of(said) {
         Ok(request) => request,
+        Err(why) => return refused(&why),
+    };
+    // Only the line's own start names an id: no other door mints one.
+    let id = match made_as(said) {
+        Ok(id) => id.filter(|_| surface == asker::LINE),
         Err(why) => return refused(&why),
     };
     let patience = if elsewhere(&request) {
@@ -279,17 +335,29 @@ fn answered(
         PATIENCE
     };
     let began = Instant::now();
-    let first = asked(node, &surfaced(&request, surface), patience);
-    let replied = match first {
-        Ok(reply) if unread(&reply) => {
-            let again = asked(node, &request, left(patience, began.elapsed()));
-            if again.as_ref().is_ok_and(|reply| !unread(reply)) {
-                told(UNSURFACED);
-            }
-            again
+    let worded = surfaced(&request, surface);
+    // Each way the sprout is written after the first, the fullest
+    // first, with what the journal is told where the node read that one
+    // and not the one before.
+    let mut again = vec![(&request, UNSURFACED)];
+    let named = id.map(|id| {
+        let mut named = worded.clone();
+        named["Sprout"]["quest_as"] = json!(id);
+        named
+    });
+    if named.is_some() {
+        again.insert(0, (&worded, UNNAMED));
+    }
+    let mut replied = asked(node, named.as_ref().unwrap_or(&worded), patience);
+    for (next, line) in again {
+        if !replied.as_ref().is_ok_and(unread) {
+            break;
         }
-        other => other,
-    };
+        replied = asked(node, next, left(patience, began.elapsed()));
+        if replied.as_ref().is_ok_and(|reply| !unread(reply)) {
+            told(line);
+        }
+    }
     match replied {
         Ok(reply) => match (&reply["Ok"]["Started"], &reply["Err"], refusal_of(&reply)) {
             (Value::Object(started), _, _) => json!({"sprouted": started}),
@@ -307,6 +375,19 @@ fn answered(
         },
         Err(Unanswered::Unreached(why)) => refused(&format!("the node couldn't be reached: {why}")),
         Err(Unanswered::Silent) => silent(),
+    }
+}
+
+/// The door a sprout is said to the node as asked from: the surface
+/// `proved` of what asked, or the talk line's where that is the shell
+/// and its ask says so (`surface`). No other word an ask says of its
+/// door is sent, a portal's least of all, so a start names no door its
+/// asker wasn't proved to hold.
+fn door<'a>(said: &Value, proved: &'a str) -> &'a str {
+    if proved == asker::LAUNCHER && said["surface"] == asker::LINE {
+        asker::LINE
+    } else {
+        proved
     }
 }
 
@@ -350,8 +431,9 @@ pub(crate) fn refusal_of(reply: &Value) -> Option<(Option<&str>, &str)> {
     Some((code, why))
 }
 
-/// Why the node gave no answer: it couldn't be reached, so nothing was
-/// asked, or it took the ask and fell silent, so the work may yet start.
+/// Why the node gave no answer: it couldn't be reached, or the ask
+/// couldn't be written to it, so nothing was asked; or it took the ask
+/// and fell silent or hung up, so the work may yet start.
 pub(crate) enum Unanswered {
     Unreached(io::Error),
     Silent,
@@ -380,12 +462,23 @@ pub(crate) fn asked(
     request: &Value,
     patience: Duration,
 ) -> Result<Value, Unanswered> {
-    let mut stream = UnixStream::connect(socket).map_err(Unanswered::Unreached)?;
+    let stream = UnixStream::connect(socket).map_err(Unanswered::Unreached)?;
+    asked_over(stream, request, patience)
+}
+
+/// Asks `request` over `stream`, a line to the node already reached.
+fn asked_over(
+    mut stream: UnixStream,
+    request: &Value,
+    patience: Duration,
+) -> Result<Value, Unanswered> {
     stream
         .set_read_timeout(Some(patience))
         .and_then(|()| stream.set_write_timeout(Some(patience)))
         .map_err(Unanswered::Unreached)?;
-    writeln!(stream, "{request}").map_err(|_| Unanswered::Silent)?;
+    // A line that couldn't be written whole is one the node never read
+    // as an ask, so it began nothing: unreached, not silent.
+    writeln!(stream, "{request}").map_err(Unanswered::Unreached)?;
     let mut line = String::new();
     match BufReader::new(stream).read_line(&mut line) {
         Ok(read) if read > 0 => Ok(serde_json::from_str(&line).unwrap_or(Value::Null)),

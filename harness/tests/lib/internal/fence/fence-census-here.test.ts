@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from "vitest";
+import type { CensusPlace } from "../../../../lib/internal/fence/fence-census.ts";
 import { censusHere } from "../../../../lib/internal/fence/fence-census-here.ts";
 
 describe("the census where the machine's hidden places couldn't be read", () => {
@@ -21,4 +22,34 @@ describe("the census where the machine's hidden places couldn't be read", () => 
 		expect(status).toBe(1);
 		expect(said).toEqual([`No census: ${refused}\n`]);
 	});
+});
+
+describe("the census and sudo's road out of the fence", () => {
+	it.each([true, false])(
+		"is told whether the road stands on this machine: %s",
+		(stands) => {
+			let handed: CensusPlace | undefined;
+
+			censusHere(
+				{ proc: "/a-proc-nothing-reads", stage: false },
+				() => {},
+				() => ({ places: [], from: "a stand-in" }),
+				(place) => {
+					handed = place;
+					// A census that read nothing, so nothing of it is kept.
+					return {
+						rows: [],
+						ownerless: 0,
+						elsewhere: 0,
+						read: false,
+						sightings: {},
+						now: 0,
+					};
+				},
+				() => stands,
+			);
+
+			expect(handed?.sudoAllowed).toBe(stands);
+		},
+	);
 });

@@ -275,7 +275,13 @@ carries four markers, the most a request may, counted after the
 thinking trim has taken its own; for a model that speaks another
 API; and for a summary, a warm or a side call, which are not the
 session's turns. What is kept is the process's, so a reload and
-each conversation's copy in a host share it.
+each conversation's copy in a host share it. A process that starts
+again takes the end from the session's kept request on disk, so the
+first request after a restart is marked too: on 16 December, 23 of
+the 128 first calls after a restart that left the head as it was read
+the head and nothing of the conversation, 18 of them with more than
+20 blocks added since. A session with no kept request, or one past
+its hour, starts unmarked as before.
 
 A marked request the provider refuses may be refused for the marker
 or for another reason, one grown too long among them, and the answer
@@ -757,6 +763,9 @@ and keeps sessions its own way:
 - `PI_COMPACTION_SUMMARY=pi` is shorthand for a chain of `pi` alone,
   which also means nothing is written ahead.
 - `PI_CACHE_RETENTION=long` is what compacting while idle runs under.
+  Where the environment doesn't name it at all, the workflow sets it
+  to `long` as it loads (`lib/internal/cache/retention.ts`); any
+  value the environment gives it, an empty one included, is left.
 - `PI_COMPACTION_KEEP_REQUEST=off` keeps no request on disk across a
   restart.
 - `PI_COMPACTION_SUMMARY_CEILING=off` holds no summary to a ceiling,

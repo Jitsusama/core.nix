@@ -24,7 +24,7 @@ import { within } from "../sandbox/tree-git.ts";
 import { placeJudged, placeRefused } from "./arrival-place.ts";
 import { andLeft, claimed, letGoOf } from "./clone-aside.ts";
 import { type Cut, cutFrom, holderOf, uncut } from "./cut.ts";
-import { flagIn, type HandedTree, underHome } from "./handover.ts";
+import { flagIn, type HandedTree, helperIn, underHome } from "./handover.ts";
 import { messageOf } from "./message.ts";
 import {
 	BOUNDED,
@@ -35,9 +35,11 @@ import {
 	takeView,
 	timed,
 	type ViewGit,
+	wasStopped,
 } from "./origin-view.ts";
 import { type Room, roomTree } from "./room-tree.ts";
 import { standOnBranch, standsAsCarried, takeBundle } from "./settle-tree.ts";
+import type { InTurn } from "./several-at-once.ts";
 import { standSparse } from "./sparse.ts";
 import { cloningAt, guardedCheckoutOf, twinOf } from "./twin.ts";
 
@@ -111,6 +113,8 @@ interface Here {
 	readonly left: () => number;
 	/** On a room, the trees its sessions share and the store they borrow. */
 	readonly room?: Room;
+	/** How trees made together take turns at the store; at once, left out. */
+	readonly inTurn?: InTurn;
 	/**
 	 * Why the tree the records name `named`, standing at `at` in a
 	 * room's shared trees, isn't the arriving session's own to put
@@ -138,6 +142,27 @@ export function secondsLeft(
 /** Why a call to origin isn't made: its tree's time ran out. */
 const OUT_OF_TIME = `the ${CATCHING_UP} seconds its tree had to reach origin all told ran out`;
 
+/**
+ * Whether `tree` arrives as a repository of its own in a worker
+ * machine's shared trees ([`room-tree.ts`](room-tree.ts)), so making
+ * it writes into no checkout another tree arriving with it may share.
+ */
+export function ownInRoom(
+	tree: Pick<HandedTree, "path">,
+	here: Pick<Here, "home" | "trees" | "room">,
+): boolean {
+	if (here.room === undefined) return false;
+	const path = underHome(tree.path, here.home);
+	const placed = placeJudged(
+		path,
+		here.home,
+		here.trees,
+		undefined,
+		here.room.trees,
+	);
+	return !("refused" in placed) && placed.lies === "room";
+}
+
 /** One tree put in place here, or refused with why. */
 export async function arriveTree(
 	exec: Exec,
@@ -154,6 +179,14 @@ export async function arriveTree(
 			...line,
 			did: "refused",
 			why: `Its done file names ${flag}, which git could read as an option, so it isn't given to git.`,
+		};
+	}
+	const helper = helperIn(tree);
+	if (helper !== undefined) {
+		return {
+			...line,
+			did: "refused",
+			why: `Its done file names an origin git would hand to a program named for ${helper}, so it isn't given to git.`,
 		};
 	}
 	const judge = () =>
@@ -184,6 +217,7 @@ export async function arriveTree(
 			notOwn === undefined
 				? undefined
 				: (seen, builtOn) => notOwn(path, placed.at, seen, builtOn),
+			here.inTurn,
 		);
 		return { ...line, ...made };
 	}
@@ -283,13 +317,18 @@ async function readyTree(
 				tree.origin,
 				here.home,
 			);
-			if (checkout !== undefined) {
-				const holder = await holderOf(exec, checkout, tree.branch);
-				if (holder !== undefined) {
-					return no(
-						`Its branch ${tree.branch} is checked out at ${holder}, which shares its branches, so it isn't moved from under it.`,
-					);
-				}
+			const holder =
+				checkout === undefined
+					? undefined
+					: await holderOf(exec, checkout, tree.branch);
+			if (holder !== undefined && tree.own !== true) {
+				return no(
+					`Its branch ${tree.branch} is checked out at ${holder}, which shares its branches, so it isn't moved from under it.`,
+				);
+			}
+			// A checkout of the session's own whose branch is held there
+			// is cloned below, apart, with branches of its own.
+			if (checkout !== undefined && holder === undefined) {
 				const cut = await cutFrom(exec, checkout, path, tree.branch);
 				return "why" in cut ? no(cut.why) : { kind: "cut", ...cut };
 			}
@@ -498,9 +537,10 @@ async function settleTree(
 
 /**
  * Brings the commits the tree needs: what the bundle left out, from the
- * remote branch each was on, within the `left` seconds its tree has,
- * then the bundle's own. Answers why not, or nothing once its head is
- * here.
+ * remote branch each was on, or failing that from that remote by the
+ * commit itself, within the `left` seconds its tree has, then the
+ * bundle's own. Answers why not, as the first asking that failed
+ * went, or nothing once its head is here.
  */
 async function takeCommits(
 	git: TreeGit,
@@ -526,13 +566,22 @@ async function takeCommits(
 		}
 		// Past `--`, so neither reads as a flag, though arrival already
 		// refuses a tree naming one that would.
-		const fetched = await git
-			.within(left())
-			.run(...BOUNDED, "fetch", "-q", "--", remote, branch.join("/"));
+		const asked = (what: string) =>
+			git.within(left()).run(...BOUNDED, "fetch", "-q", "--", remote, what);
+		const fetched = await asked(branch.join("/"));
 		if (await has(need.commit)) continue;
-		return fetched.code === 0
+		// The branch is named by the view the tree left with, and the
+		// remote's may stand elsewhere or be gone since: one that still
+		// holds the commit gives it when asked for the commit itself. A
+		// remote that was stopped unanswered isn't asked again.
+		const again =
+			!wasStopped(fetched) && left() > 0 ? await asked(need.commit) : undefined;
+		if (await has(need.commit)) continue;
+		// Why its branch failed, else why the commit itself did.
+		const failed = [fetched, again].find((one) => one && one.code !== 0);
+		return failed === undefined
 			? `${needs}, which no remote here gave.`
-			: `${needs}, but git couldn't fetch it: ${saidOf(fetched)}`;
+			: `${needs}, but git couldn't fetch it: ${saidOf(failed)}`;
 	}
 	return takeBundle(git, tree, from);
 }

@@ -22,6 +22,10 @@
 //! (lib's `done`). A few more of the conversations he's
 //! read are named each round too, so each one's read mark is said by its
 //! name and Slack's own notices of it are read once he's read past them.
+//! Each direct message named that is a bot's is learned as one, for the
+//! notices daemon to tell its notices from a person's, and kept in the
+//! file `SLACK_BOTS` names, where the service names one, so a restart
+//! knows them from its first round (lib's `bots`).
 //!
 //! While Slack refuses the sign-in, signing in again waits on Joel in
 //! For You, through WAITING, a file of what waits on him as each
@@ -71,13 +75,14 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use slack_people::bots::Bots;
 use slack_people::done::DoneFile;
 use slack_people::messages::Messages;
 use slack_people::receptor::{Crowding, MOST_ITEMS, Receptor, Refusals, Turn};
 use slack_people::rows::Words;
 use slack_people::sense::{self, Listed, Sense, Went};
 use slack_people::unreads::{
-    self, Conversation, Counted, Counts, Kind, Said, State, link, sign_in_waits,
+    self, Conversation, Counted, Counts, Kind, Name, Said, State, link, sign_in_waits,
 };
 use slack_people::{Account, Refused, Slack};
 use terminal_kit::{Exit, Failure, Help};
@@ -153,17 +158,10 @@ fn serve(
     origin: String,
     every: Duration,
 ) -> Result<(), Failure> {
-    let daemon = slack_people::daemon::listen(
-        Path::new(&socket),
-        PathBuf::from(&credentials),
-        origin.clone(),
-    );
-    if let Some(path) = std::env::var_os("LAUNCHER_WORDS") {
-        match vocabulary(Path::new(&path)) {
-            Ok(words) => daemon.words(words),
-            Err(why) => eprintln!("<3>serving no rows, {}: {why}", path.display()),
-        }
-    }
+    // The bots among his direct messages, shared with the daemon's asks
+    // and read before it answers any, so its first says those kept.
+    let bots = Bots::kept_in(std::env::var_os("SLACK_BOTS").map(PathBuf::from));
+    let daemon = listening(socket, credentials, &origin, bots.clone());
     // Cells are read for through a Slack of their own, so a wait it is
     // asked for quiets the reading for cells and never Joel's unreads.
     let for_cells = Slack::new(origin.clone());
@@ -200,15 +198,16 @@ fn serve(
                  read,
                  direct,
              }| {
-                let conversations = named(&slack, &account, &mut names, unread)?;
-                let recent = named(&slack, &account, &mut names, recent)?;
+                let conversations = named(&slack, &account, &mut names, &bots, unread)?;
+                let recent = named(&slack, &account, &mut names, &bots, recent)?;
                 messages.heard(&slack, &account, &conversations, &read, checked)?;
-                name_more(&slack, &account, &mut names, &mut nameless, &read)?;
+                name_more(&slack, &account, &mut names, &bots, &mut nameless, &read)?;
                 let seen = unreads::seen(&read, &names);
                 Ok((conversations, recent, seen, Listed::new(direct)))
             },
         );
         done.keep(&messages.raised());
+        bots.keep();
         // The messages wanting Joel are kept through Slack refusing or out
         // of reach, since none was seen read (lib's `daemon::records`), but
         // not said whole, since what came meanwhile isn't known.
@@ -401,6 +400,7 @@ fn named(
     slack: &Slack,
     account: &Account,
     names: &mut HashMap<String, String>,
+    bots: &Bots,
     counted: Vec<Counted>,
 ) -> Result<Vec<Conversation>, Refused> {
     let mut unnamed = None;
@@ -411,8 +411,9 @@ fn named(
             _ => match names.get(&counted.id) {
                 Some(name) => Some(name.clone()),
                 None => match slack.called(account, &counted.id) {
-                    Ok(name) if !name.is_empty() => {
-                        names.insert(counted.id.clone(), name.clone());
+                    Ok(called) if !called.name.is_empty() => {
+                        let name = called.name.clone();
+                        take_name(names, bots, account, &counted.id, called);
                         Some(name)
                     }
                     Ok(_) => None,
@@ -453,6 +454,7 @@ fn name_more(
     slack: &Slack,
     account: &Account,
     names: &mut HashMap<String, String>,
+    bots: &Bots,
     nameless: &mut HashSet<String>,
     read: &BTreeMap<String, String>,
 ) -> Result<(), Refused> {
@@ -466,8 +468,8 @@ fn name_more(
     .collect();
     for id in next {
         match slack.called(account, &id) {
-            Ok(name) if !name.is_empty() => {
-                names.insert(id, name);
+            Ok(called) if !called.name.is_empty() => {
+                take_name(names, bots, account, &id, called);
             }
             Ok(_) => {
                 nameless.insert(id);
@@ -480,6 +482,40 @@ fn name_more(
         }
     }
     Ok(())
+}
+
+/// The daemon listening on `socket`, which says `bots` when asked what
+/// he set, and its rows in the launcher's words where `LAUNCHER_WORDS`
+/// names their file.
+fn listening(
+    socket: &str,
+    credentials: &str,
+    origin: &str,
+    bots: Bots,
+) -> slack_people::daemon::Daemon {
+    let credentials = PathBuf::from(credentials);
+    let daemon = slack_people::daemon::listen(Path::new(socket), credentials, origin.into(), bots);
+    if let Some(path) = std::env::var_os("LAUNCHER_WORDS") {
+        match vocabulary(Path::new(&path)) {
+            Ok(words) => daemon.words(words),
+            Err(why) => eprintln!("<3>serving no rows, {}: {why}", path.display()),
+        }
+    }
+    daemon
+}
+
+/// Keeps what Slack called the conversation `id` for the run, and
+/// learns who a direct message is with, a bot or a person, in the
+/// workspace signed in to.
+fn take_name(
+    names: &mut HashMap<String, String>,
+    bots: &Bots,
+    account: &Account,
+    id: &str,
+    called: Name,
+) {
+    bots.learn(&account.team, &called);
+    names.insert(id.to_owned(), called.name);
 }
 
 /// Asks Joel to sign in again in For You, or stops asking, writing or

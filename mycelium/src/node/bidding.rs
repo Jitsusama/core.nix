@@ -7,26 +7,43 @@
 //! the instant itself, so no asker says either.
 //!
 //! One bid at another of the person's machines is kept as a link's end
-//! hands it over ([`heard`]), with the person and the instant that
-//! machine's node wrote.
+//! hands it over ([`heard`]), in this node's own process or as the end
+//! of its link with the machine that made it, with the person and the
+//! instant that
+//! machine's node wrote, and is told to no machine; and each bid here
+//! is handed to the node's links to tell the machines they reach
+//! ([`kept_beside`]).
 
 mod heard;
 mod kept;
 
 pub(super) use kept::{Biddings, KIND};
 
+use std::path::Path;
+use std::sync::Arc;
+
 use super::asker::surface::Read;
 use super::{Shared, asker};
+use crate::link::starts as link;
 use crate::record::bidding::Bidding;
 use crate::store::Store;
-use crate::wire::{Bid, Reply, Response, Sprout};
+use crate::wire::{Bid, Reply, Request, Response, Sprout};
 
 /// How every refusal of a bid opens.
 const NONE_KEPT: &str = "no bidding is kept";
 
-/// What answers a bid and an arranging, which the node's plain answers
-/// never reach.
-pub(super) const ANSWERED_BY: &str = "answered by `bid_asked` or `arrange_asked`";
+/// What answers a bid, an arranging and a bearing laid, which the
+/// node's plain answers never reach.
+const ANSWERED_BY: &str = "answered by `of_a_surface`";
+
+/// What the node's plain answers say of one: [`ANSWERED_BY`].
+pub(super) fn elsewhere() -> Reply {
+    Err(ANSWERED_BY.to_owned())
+}
+
+/// What answers a bidding and an arrangement a link heard, which
+/// they never reach either.
+pub(super) const HEARD_ANSWERED_BY: &str = "answered by `of_a_link`";
 
 /// The word a node names its person by: its realm has the one.
 const PERSON: &str = "person";
@@ -52,7 +69,32 @@ const BID: Asks = Asks {
     ask: "a bid",
 };
 
+/// The biddings `realm`'s node keeps, in its own file beside
+/// `carries`, with every one bid here that stands handed to `links`,
+/// the links the node keeps in its own process, as it starts and each
+/// time those change: so each link tells the other end what the
+/// person bid here, and nothing another machine told.
+pub(super) fn kept_beside(carries: &Path, realm: &str, links: &link::Asks) -> Arc<Biddings> {
+    let (links, now) = (links.clone(), jiff::Timestamp::now());
+    let kept = Biddings::beside(carries, realm);
+    Arc::new(kept.telling(now, move |standing| links.biddings_told(standing)))
+}
+
 impl<S: Store> Shared<S> {
+    /// Answers what the person asks at a surface of a post in their
+    /// name: a bid ([`Self::bid_asked`]) or an arranging
+    /// ([`Self::arrange_asked`]); and what is laid as the realm's
+    /// bearing ([`Self::lay_bearing_asked`]), which is kept beside
+    /// what they arrange and asks no surface.
+    pub(super) async fn of_a_surface(&self, asked: Request) -> Reply {
+        match asked {
+            Request::Bid(bid) => self.bid_asked(bid).await,
+            Request::Arrange(arranged) => self.arrange_asked(arranged).await,
+            Request::LayBearing(laid) => self.lay_bearing_asked(laid).await,
+            _ => Err("only a bid, an arranging and a bearing laid are answered so".to_owned()),
+        }
+    }
+
     /// Keeps what the person bids on a change as `asked` says it, and
     /// answers the bidding as kept. Refused, nothing kept, where the
     /// person's own login doesn't ask it, where the surface it names
@@ -63,7 +105,7 @@ impl<S: Store> Shared<S> {
         let now = jiff::Timestamp::now();
         let bid = bidding(&asked, &surface, now)?;
         let kept = self.biddings.bid_here(bid, now);
-        kept.map(Response::Bidding)
+        kept.map(|kept| Response::Bidding(Box::new(kept)))
             .map_err(|why| format!("{NONE_KEPT}: {why}"))
     }
 
@@ -112,11 +154,12 @@ impl<S: Store> Shared<S> {
 }
 
 /// The bidding `asked` makes at `surface`, proved, and `now`, read as
-/// the type reads any, so nothing past a bound is kept; or the
-/// refusal, naming the field and what is wrong with it.
+/// the type reads any, so nothing past a bound is kept and no word a
+/// reader couldn't spell again, and the showing it names, where it
+/// names one, is kept only in a showing's shape; or the refusal,
+/// naming the field and what is wrong with it.
 fn bidding(asked: &Bid, surface: &str, now: jiff::Timestamp) -> Result<Bidding, String> {
-    spelled(&asked.change)?;
-    let said = serde_json::json!({
+    let mut said = serde_json::json!({
         "change": asked.change,
         "person": PERSON,
         "mode": asked.mode,
@@ -124,20 +167,8 @@ fn bidding(asked: &Bid, surface: &str, now: jiff::Timestamp) -> Result<Bidding, 
         "surface": surface,
         "at": now,
     });
+    if let Some(showing) = &asked.showing {
+        said["showing"] = showing.as_str().into();
+    }
     serde_json::from_value(said).map_err(|error| format!("{NONE_KEPT}: {error}"))
-}
-
-/// That `change` is an address a surface and a reader spell alike: no
-/// letter of it unseen, and no blank at either end. Nothing is folded
-/// or cut, since the key is the address whole and as given.
-fn spelled(change: &str) -> Result<(), String> {
-    if change.chars().any(crate::declared::escaped) {
-        return Err(format!(
-            "{NONE_KEPT}: `change` holds a letter that doesn't show"
-        ));
-    }
-    if change.trim() != change {
-        return Err(format!("{NONE_KEPT}: `change` begins or ends with a blank"));
-    }
-    Ok(())
 }

@@ -1,0 +1,193 @@
+Says, over IPC, how far a gesture has moved an output's workspaces up or
+down and how fast, and its letting go. niri says a workspace active once
+a gesture lets go onto it, so workspaces held between two under his
+fingers were said nowhere: the margin cat, her puppy and her mail stayed
+on the glass while the window she sat on went up or down under them
+(Joel, 16 December: "the cat still stays fixed on the screen when moving
+workspaces instead of staying fixed on the window it is perched on, same
+with the dog & mail &etc"). A new event, WorkspaceSwitchDragged, says
+each time the held workspaces move how far below where it rests the
+active one's tiles are drawn, and how fast they move, by the gesture's
+own tracker. As the gesture lets them go it is said a last time, not
+held, with the speed the switch's animation began at, before the
+workspace they come to rest on is said active, so what sits on a window
+can ride on from where it was drawn at the speed it had. A drag-and-drop
+held at the screen's edge scrolls workspaces at a rate of its own and is
+not said. It is a few numbers, said only while workspaces are held. It
+adds no setting. Ours, made on the rest.
+
+diff --git a/niri-ipc/src/lib.rs b/niri-ipc/src/lib.rs
+index 79a0d11..4ec19b7 100644
+--- a/niri-ipc/src/lib.rs
++++ b/niri-ipc/src/lib.rs
+@@ -1729,6 +1729,23 @@ pub enum Event {
+         /// Whether the gesture still holds the view.
+         held: bool,
+     },
++    /// A gesture moved an output's workspaces up or down, or let them go.
++    ///
++    /// A workspace is said active once a gesture lets go onto it, so workspaces held between
++    /// two by a gesture are said here instead: how far below where it rests the active one's
++    /// tiles are drawn, and how fast they move. Once the gesture lets them go this is said a
++    /// last time with `held` false, before the workspace they come to rest on is said active,
++    /// and they then move from where they were drawn, at that speed, by the switch's animation.
++    WorkspaceSwitchDragged {
++        /// Id of the workspace that was the output's active one as the gesture held it.
++        workspace_id: u64,
++        /// How far below where it rests its tiles are drawn, in logical pixels.
++        by: f64,
++        /// How fast its tiles move down, in logical pixels a second of real time.
++        velocity: f64,
++        /// Whether the gesture still holds the workspaces.
++        held: bool,
++    },
+     /// The window configuration has changed.
+     WindowsChanged {
+         /// The new window configuration.
+diff --git a/src/ipc/client.rs b/src/ipc/client.rs
+index 050814d..e185ba4 100644
+--- a/src/ipc/client.rs
++++ b/src/ipc/client.rs
+@@ -459,6 +459,18 @@ pub fn handle_msg(mut msg: Msg, json: bool) -> anyhow::Result<()> {
+                              at {velocity:.1} a second, {state}"
+                         );
+                     }
++                    Event::WorkspaceSwitchDragged {
++                        workspace_id,
++                        by,
++                        velocity,
++                        held,
++                    } => {
++                        let state = if held { "held" } else { "let go" };
++                        println!(
++                            "Workspace {workspace_id}: switch dragged by {by:.1} \
++                             at {velocity:.1} a second, {state}"
++                        );
++                    }
+                     Event::WindowsChanged { windows } => {
+                         println!("Windows changed: {windows:?}");
+                     }
+diff --git a/src/ipc/server.rs b/src/ipc/server.rs
+index 10dabd4..9eab798 100644
+--- a/src/ipc/server.rs
++++ b/src/ipc/server.rs
+@@ -55,6 +55,9 @@ pub struct IpcServer {
+     /// How far and how fast each workspace's view was last said to be dragged, by its id, while
+     /// a gesture holds it, so a drag is said as it changes and its letting go once.
+     view_drags: RefCell<HashMap<u64, (f64, f64)>>,
++    /// The workspace, how far and how fast each output's workspaces were last said to be
++    /// dragged, by its name, while a gesture holds them between two.
++    switch_drags: RefCell<HashMap<String, (u64, f64, f64)>>,
+ }
+ 
+ struct ClientCtx {
+@@ -118,6 +121,7 @@ impl IpcServer {
+             event_stream_state: Rc::new(RefCell::new(EventStreamState::default())),
+             tile_animations_began: RefCell::new(HashMap::new()),
+             view_drags: RefCell::new(HashMap::new()),
++            switch_drags: RefCell::new(HashMap::new()),
+         })
+     }
+ 
+@@ -624,6 +628,7 @@ impl State {
+     }
+ 
+     pub fn ipc_refresh_layout(&mut self) {
++        self.ipc_refresh_switch_drags();
+         self.ipc_refresh_workspaces();
+         self.ipc_refresh_view_drags();
+         self.ipc_refresh_windows();
+@@ -729,6 +734,50 @@ impl State {
+         }
+     }
+ 
++    /// Says each output's workspaces a gesture holds between two as they move, and their letting
++    /// go, before the workspace they come to rest on is said active.
++    fn ipc_refresh_switch_drags(&mut self) {
++        let Some(server) = &self.niri.ipc_server else {
++            return;
++        };
++
++        let mut said = server.switch_drags.borrow_mut();
++        let mut seen = HashSet::new();
++        for mon in self.niri.layout.monitors() {
++            let output = mon.output_name();
++            seen.insert(output.clone());
++
++            let event = match mon.workspace_switch_drag() {
++                Some((by, velocity)) => {
++                    let workspace_id = mon.active_workspace_ref().id().get();
++                    let drag = (workspace_id, by, velocity);
++                    if said.insert(output.clone(), drag) == Some(drag) {
++                        continue;
++                    }
++                    Event::WorkspaceSwitchDragged {
++                        workspace_id,
++                        by,
++                        velocity,
++                        held: true,
++                    }
++                }
++                None => {
++                    let Some((workspace_id, by, _)) = said.remove(output) else {
++                        continue;
++                    };
++                    Event::WorkspaceSwitchDragged {
++                        workspace_id,
++                        by,
++                        velocity: mon.workspace_switch_velocity(),
++                        held: false,
++                    }
++                }
++            };
++            server.send_event(event);
++        }
++        said.retain(|output, _| seen.contains(output));
++    }
++
+     /// Says each view a gesture holds as it moves, and its letting go, before the windows'
+     /// layouts say where it comes to rest.
+     fn ipc_refresh_view_drags(&mut self) {
+diff --git a/src/layout/monitor.rs b/src/layout/monitor.rs
+index bc4da3a..0dd2d12 100644
+--- a/src/layout/monitor.rs
++++ b/src/layout/monitor.rs
+@@ -2032,6 +2032,38 @@ impl<W: LayoutElement> Monitor<W> {
+         true
+     }
+ 
++    /// While a gesture holds its workspaces between two, how far below where it rests the
++    /// active one's tiles are drawn and how fast they move down, in logical pixels and logical
++    /// pixels a second. A drag-and-drop scroll holds none.
++    pub fn workspace_switch_drag(&self) -> Option<(f64, f64)> {
++        let Some(WorkspaceSwitch::Gesture(gesture)) = &self.workspace_switch else {
++            return None;
++        };
++        if gesture.dnd_last_event_time.is_some() {
++            return None;
++        }
++
++        let height = self.workspace_size_with_gap(self.overview_zoom()).h;
++        let total_height = if gesture.is_touchpad {
++            WORKSPACE_GESTURE_MOVEMENT
++        } else {
++            self.workspace_size_with_gap(1.).h
++        };
++        let by = (self.active_workspace_idx as f64 - self.workspace_render_idx()) * height;
++        Some((by, -gesture.tracker.velocity() / total_height * height))
++    }
++
++    /// How fast its workspaces' tiles moved down as the animation now switching them began, in
++    /// logical pixels a second, 0 with none: the speed a gesture let them go at.
++    pub fn workspace_switch_velocity(&self) -> f64 {
++        match &self.workspace_switch {
++            Some(WorkspaceSwitch::Animation(anim)) => {
++                -anim.initial_velocity() * self.workspace_size_with_gap(self.overview_zoom()).h
++            }
++            _ => 0.,
++        }
++    }
++
+     pub fn dnd_scroll_gesture_end(&mut self) {
+         if !matches!(
+             self.workspace_switch,

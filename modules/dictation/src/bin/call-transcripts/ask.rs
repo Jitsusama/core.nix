@@ -3,7 +3,8 @@
 //! once, mid-answer, when a call starts or the laptop sleeps, and so its
 //! leaving frees every buffer the GPU held, which no cgroup is charged
 //! for. A failure in OpenVINO, as when the GPU runs out of memory
-//! (`CL_OUT_OF_RESOURCES`), ends this process, never the daemon.
+//! (`CL_OUT_OF_RESOURCES`), ends this process, never the daemon, and
+//! by abort, so it's told first to leave no core (dumps.rs).
 //!
 //! It reads a prompt a line, as JSON, `{"prompt": ..., "tokens": n}`,
 //! and answers each with a line, `{"answer": ...}`, until its input ends.
@@ -44,6 +45,29 @@
 //! the bar its group is held to, which is lifted if the load outlasts
 //! what the bar was measured over (bar.rs).
 //!
+//! And no room is begun while the memory free is under the least the
+//! machine names (`SUMMARIZER_LEAST_FREE`, in MiB, which
+//! modules/call-transcripts gives from its one setting): the making is
+//! turned back short, having asked for nothing, and looked at again in
+//! minutes. Of four makings by hand up to 17 December 2026, the one
+//! begun with 630 MiB free stalled Joel's programs 17,704 millionths
+//! of a second, with 682 MiB 181,927 in one stretch, with 1340 MiB
+//! 1473 and with 1707 MiB 397. Why isn't known: the memory free
+//! changes what is asked by one step in seven, and the two that
+//! stalled him differ tenfold. So the figure keeps a making from a
+//! machine that is tight and explains nothing, and what it costs is a
+//! summary that waits until a look finds that much free. A summary
+//! still owed hours after its call, every look turned back for it, is
+//! the sign to weigh the figure again.
+//!
+//! On a machine that has root make the room (room.rs, named here by
+//! `SUMMARIZER_ROOM`, its socket), that is asked first, since the
+//! account's own groups hold too little on a full laptop however they
+//! are asked. How it ended is taken as the asks' own ending would be:
+//! short or spent turns the load back, and made goes on to the gates
+//! above, which read the memory themselves. Root's word is never the
+//! load's leave. Where it can't be asked, the account's groups are.
+//!
 //! Long because more than half of it is its cases, each pinning one
 //! way a load is gated, begun or turned back, or one line the journal
 //! says of it.
@@ -57,8 +81,9 @@ use dictation::openvino::Priority;
 use serde_json::{Value, json};
 use terminal_kit::{Exit, Failure};
 
-use crate::bar;
 use crate::freed::{self, Made, Memory, Reclaimed};
+use crate::room::{self, Rooted};
+use crate::{bar, dumps};
 
 /// What this ends with when there's too little memory to load the model,
 /// sysexits' temporary failure, so the daemon knows to wait and ask again.
@@ -81,7 +106,7 @@ const MARGIN: u64 = 10 << 30;
 /// before it loads, in bytes: a step of the room's making, so the load
 /// ends with memory still free rather than at the kernel's floor, where
 /// every program's allocations wait.
-const SPARE: u64 = freed::STEP;
+pub(crate) const SPARE: u64 = freed::STEP;
 
 /// Answers prompts with the model in `dir`, as the module's comment says.
 ///
@@ -164,14 +189,82 @@ pub enum Unloaded {
 /// When there's too little memory available or free, or it fails to
 /// load.
 pub fn load(dir: &Path) -> Result<LanguageModel, Unloaded> {
+    // Before anything of the model is in this process (dumps.rs).
+    if let Err(why) = dumps::leave_none() {
+        eprintln!("call-transcripts: the summarizer may leave a core where it dies: {why}");
+    }
     let size = size_of(dir).map_err(Unloaded::Failed)?;
     let device = std::env::var("SUMMARIZER_DEVICE").unwrap_or_else(|_| "GPU".to_owned());
     let cache = std::env::var_os("SUMMARIZER_CACHE").map(std::path::PathBuf::from);
-    load_into(size, &mut freed::Kernel::here(), |_| {
+    let mut kernel = freed::Kernel::here();
+    let socket = std::env::var_os("SUMMARIZER_ROOM");
+    let machine = socket
+        .as_ref()
+        .map(|socket| || room::asked_at(Path::new(socket)));
+    load_after(size, &mut kernel, machine, |_| {
         bar::within(bar::HELD_FOR, bar::lift_here, || {
             LanguageModel::load(dir, &device, cache.as_deref(), Priority::Background)
         })
     })
+}
+
+/// What `load` gives of a model of `size` bytes, into `memory`: the
+/// machine asked for its room first where `machine` asks it, and then
+/// `load_into` whatever the machine said, so its word that the room is
+/// made is never the load's leave. A load turned back short after the
+/// machine made its room is one whose asks were spent: the machine's
+/// cache went for it, and the next try is as far off.
+fn load_after<M: Memory, T>(
+    size: u64,
+    memory: &mut M,
+    machine: Option<impl FnOnce() -> Rooted>,
+    load: impl FnOnce(&mut M) -> Result<T, String>,
+) -> Result<T, Unloaded> {
+    let made = match machine {
+        Some(ask) => roomed_by(size, memory, ask)?,
+        None => false,
+    };
+    load_into(size, memory, load).map_err(|unloaded| match unloaded {
+        Unloaded::Short(why) if made => Unloaded::Spent(format!(
+            "{why}; the machine's cache had been asked for its room"
+        )),
+        other => other,
+    })
+}
+
+/// Has the machine make a model of `size` bytes its room, by `ask`,
+/// where `memory` has enough available and too little of it free, and
+/// gives whether it made one: the gate first, as before the account's
+/// own asks, so root is asked for no cache a load couldn't follow. A
+/// machine that can't be asked, or that makes none now (a round asked
+/// too lately, or its time can't be kept or read), turns nothing back:
+/// the journal says why, and the account's groups are asked as on a
+/// machine with no such making, within their own bounds.
+fn roomed_by(
+    size: u64,
+    memory: &mut dyn Memory,
+    ask: impl FnOnce() -> Rooted,
+) -> Result<bool, Unloaded> {
+    enough(size + MARGIN, memory, "")?;
+    let free = memory.free().map_err(|why| unmeasured(&why))?;
+    if free >= size + SPARE {
+        return Ok(false);
+    }
+    // Before root is asked, which holds its own makings to the same:
+    // a making turned back here costs the machine no round's rest.
+    free_to_begin(free, memory)?;
+    match ask() {
+        Rooted::Made => Ok(true),
+        Rooted::Short(why) => Err(Unloaded::Short(why)),
+        Rooted::Spent(why) => Err(Unloaded::Spent(why)),
+        Rooted::Unasked(why) | Rooted::Rested(why) => {
+            eprintln!(
+                "call-transcripts: the summarizer's room isn't made by the machine, so its \
+                 account's groups are asked for it: {why}"
+            );
+            Ok(false)
+        }
+    }
 }
 
 /// What `load` gives of a model of `size` bytes, into `memory`: the
@@ -192,6 +285,7 @@ fn load_into<M: Memory, T>(
     if free >= room {
         eprintln!("call-transcripts: {}", room_free(room, free));
     } else {
+        free_to_begin(free, memory)?;
         within_reach(size, free, memory)?;
         let asked = make_room(room, free, memory);
         if asked {
@@ -265,13 +359,34 @@ fn unmeasured(why: &str) -> Unloaded {
     ))
 }
 
+/// Whether a room's making may begin in `memory` with `free` bytes of
+/// it free: short, having asked for nothing, where that is under the
+/// least the machine names for one to begin with, both figures said so
+/// the turns back can be counted; and short as well where what the
+/// machine names isn't read, since a making on no figure is the one
+/// the setting is there to keep from a tight machine.
+pub(crate) fn free_to_begin(free: u64, memory: &mut dyn Memory) -> Result<(), Unloaded> {
+    match memory.least_free() {
+        Ok(least) if free < least => Err(Unloaded::Short(format!(
+            "the summarizer waits for {} MiB free before it makes room, and {} MiB is",
+            mib(least),
+            mib(free)
+        ))),
+        Ok(_) => Ok(()),
+        Err(why) => Err(Unloaded::Short(format!(
+            "the summarizer makes no room, the least memory free one begins with not \
+             read: {why}"
+        ))),
+    }
+}
+
 /// Whether the asks could make a model of `size` bytes its room out of
 /// `memory`, `free` bytes of it free now: short, having asked for
 /// nothing, where what's free and the idle cache above the floors come
 /// to less than the model. Idle cache that can't be read turns nothing
 /// back here: the room's making says why it asked for none, and the
 /// memory then free decides.
-fn within_reach(size: u64, free: u64, memory: &mut dyn Memory) -> Result<(), Unloaded> {
+pub(crate) fn within_reach(size: u64, free: u64, memory: &mut dyn Memory) -> Result<(), Unloaded> {
     match freed::within_reach(memory) {
         Ok(idle) if free.saturating_add(idle) < size => Err(Unloaded::Short(format!(
             "the summarizer waits for {} MiB free to load its model into, and {} MiB is, \
@@ -288,7 +403,7 @@ fn within_reach(size: u64, free: u64, memory: &mut dyn Memory) -> Result<(), Unl
 /// Why no model of `size` bytes loads with `free` bytes free once its
 /// room was to be made: spent where the kernel took an ask for it, and
 /// short where it took none.
-fn short_of_the_model(size: u64, free: u64, asked: bool) -> Unloaded {
+pub(crate) fn short_of_the_model(size: u64, free: u64, asked: bool) -> Unloaded {
     let (unloaded, when): (fn(String) -> Unloaded, _) = if asked {
         (Unloaded::Spent, " after its room's asks")
     } else {
@@ -306,7 +421,7 @@ fn short_of_the_model(size: u64, free: u64, asked: bool) -> Unloaded {
 /// and what it came to, so a room the daemon cut short shows too.
 /// Whether the kernel took an ask, which is what takes time and what
 /// costs other programs their cache, is given back.
-fn make_room(room: u64, before: u64, memory: &mut dyn Memory) -> bool {
+pub(crate) fn make_room(room: u64, before: u64, memory: &mut dyn Memory) -> bool {
     eprintln!("call-transcripts: {}", room_begun(room, before));
     let began = Instant::now();
     let made = freed::make(room, before, memory);
@@ -322,7 +437,7 @@ const fn mib(bytes: u64) -> u64 {
 }
 
 /// What the journal says of a room that needs no making.
-fn room_free(room: u64, free: u64) -> String {
+pub(crate) fn room_free(room: u64, free: u64) -> String {
     format!(
         "the summarizer's room of {} MiB is free already, the memory free {} MiB",
         mib(room),
@@ -415,7 +530,7 @@ fn load_said(
 }
 
 /// The bytes of the files in `dir`, which a linkFarm holds as links.
-fn size_of(dir: &Path) -> Result<u64, String> {
+pub(crate) fn size_of(dir: &Path) -> Result<u64, String> {
     let read = |why: std::io::Error| format!("reading {}: {why}", dir.display());
     let mut size = 0;
     for entry in std::fs::read_dir(dir).map_err(read)? {
@@ -443,6 +558,124 @@ mod tests {
             ends
         });
         (loaded, memory.did.clone())
+    }
+
+    /// What loading a model of 16 GiB into `memory` gives where the
+    /// machine's making of its room ends as `ended` first, and what was
+    /// done with the memory in order.
+    fn loaded_after(
+        memory: &mut Stood,
+        ended: Rooted,
+    ) -> (Result<&'static str, Unloaded>, Vec<&'static str>) {
+        let loaded = load_after(16 * GIB, memory, Some(|| ended), |memory| {
+            memory.did.push("load");
+            Ok("the model")
+        });
+        (loaded, memory.did.clone())
+    }
+
+    /// What having the machine make a 16 GiB model's room in `memory`
+    /// gives where its making ends as `ended`, and whether it was asked.
+    fn roomed(memory: &mut Stood, ended: Rooted) -> (Result<bool, Unloaded>, bool) {
+        let mut asked = false;
+        let gave = roomed_by(16 * GIB, memory, || {
+            asked = true;
+            ended
+        });
+        (gave, asked)
+    }
+
+    #[test]
+    fn the_machine_is_asked_for_a_room_only_where_one_is_short_and_a_load_could_follow() {
+        // Free already: the machine's cache is left where it is.
+        let mut memory = Stood::with(17 * GIB, 0);
+        assert_eq!(roomed(&mut memory, Rooted::Made), (Ok(false), false));
+        // Too little available even were the room made: the gate turns
+        // the load back before root is asked for anything.
+        let mut memory = Stood::with(2 * GIB, 0);
+        memory.available = vec![25 * GIB];
+        let (gave, asked) = roomed(&mut memory, Rooted::Made);
+        assert_eq!(
+            gave,
+            Err(Unloaded::Short(
+                "the summarizer waits for 26 GB available, and 25 GB is".to_owned()
+            ))
+        );
+        assert!(!asked, "root was asked for cache no load could follow");
+        // Short of the room with enough available: asked.
+        let mut memory = Stood::with(2 * GIB, 0);
+        assert_eq!(roomed(&mut memory, Rooted::Made), (Ok(true), true));
+    }
+
+    #[test]
+    fn how_the_machines_making_ended_turns_the_load_back_as_the_asks_own_ending_would() {
+        let short = || "it waits".to_owned();
+        let mut memory = Stood::with(2 * GIB, 0);
+        assert_eq!(
+            roomed(&mut memory, Rooted::Short(short())).0,
+            Err(Unloaded::Short(short()))
+        );
+        assert_eq!(
+            roomed(&mut memory, Rooted::Spent(short())).0,
+            Err(Unloaded::Spent(short()))
+        );
+        // A machine that couldn't be asked, or that makes no round now,
+        // turns nothing back, and the account's own asks and gates
+        // follow as they always did.
+        for ended in [Rooted::Unasked(short()), Rooted::Rested(short())] {
+            let mut memory = Stood::with(15 * GIB, 4 * GIB);
+            let (loaded, did) = loaded_after(&mut memory, ended);
+            assert_eq!(loaded, Ok("the model"));
+            assert_eq!(
+                did.iter().filter(|did| **did == "ask").count(),
+                2,
+                "the account's groups weren't asked for the room: {did:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_machines_word_that_the_room_is_made_is_never_the_loads_leave() {
+        // Made, and the memory is free: the load follows.
+        let mut memory = Stood::with(17 * GIB, 0);
+        assert_eq!(
+            loaded_after(&mut memory, Rooted::Made).0,
+            Ok("the model"),
+            "a room free already wasn't loaded into"
+        );
+        // Made by its word, and the memory free as short as it was: the
+        // gates read it themselves, no load is begun, and the wait is a
+        // spent round's, the machine's cache having gone for it.
+        let mut memory = Stood::with(2 * GIB, 0);
+        let (loaded, did) = loaded_after(&mut memory, Rooted::Made);
+        assert_eq!(
+            loaded,
+            Err(Unloaded::Spent(
+                "the summarizer waits for 16384 MiB free to load its model into, and 2048 MiB \
+                 is, the 0 MiB of idle cache above the floors too little to make it, so none \
+                 is asked for; the machine's cache had been asked for its room"
+                    .to_owned()
+            ))
+        );
+        assert!(!did.contains(&"load"), "the load was begun: {did:?}");
+        // With no machine to ask, the same shortfall is only short.
+        let mut memory = Stood::with(2 * GIB, 0);
+        let unasked = load_after(16 * GIB, &mut memory, None::<fn() -> Rooted>, |_| {
+            Ok("the model")
+        });
+        assert!(
+            matches!(unasked, Err(Unloaded::Short(_))),
+            "a load no machine was asked for ended {unasked:?}"
+        );
+    }
+
+    #[test]
+    fn memory_free_that_cant_be_read_asks_the_machine_for_nothing() {
+        let mut memory = Stood::with(2 * GIB, 0);
+        memory.unread_free = Some((0, "meminfo is gone".to_owned()));
+        let (gave, asked) = roomed(&mut memory, Rooted::Made);
+        assert!(matches!(gave, Err(Unloaded::Failed(_))), "gave {gave:?}");
+        assert!(!asked, "the machine was asked with the memory free unread");
     }
 
     #[test]
@@ -497,6 +730,59 @@ mod tests {
             ],
             "the second try asked again for a room the first had made"
         );
+    }
+
+    #[test]
+    fn a_room_isnt_begun_under_the_least_free_the_machine_names() {
+        // A room the asks could make, begun with too little free.
+        let mut memory = Stood::with(GIB, 20 * GIB);
+        memory.least = 1340 << 20;
+        let (loaded, did) = loaded_into(&mut memory, Ok("the model"));
+        assert_eq!(
+            loaded,
+            Err(Unloaded::Short(
+                "the summarizer waits for 1340 MiB free before it makes room, and 1024 MiB is"
+                    .to_owned()
+            )),
+            "a room was begun with 1024 MiB free on a machine that names 1340, or the \
+             turn back isn't the short one that costs no round"
+        );
+        assert_eq!(did, ["available"], "cache was asked for all the same");
+        // Root isn't asked for it either, so no round of its is rested.
+        let mut memory = Stood::with(GIB, 20 * GIB);
+        memory.least = 1340 << 20;
+        let (gave, asked) = roomed(&mut memory, Rooted::Made);
+        assert_eq!(
+            gave,
+            Err(Unloaded::Short(
+                "the summarizer waits for 1340 MiB free before it makes room, and 1024 MiB is"
+                    .to_owned()
+            ))
+        );
+        assert!(!asked, "root was asked for a room that isn't to be begun");
+        // At the least it names, the room is made as before.
+        let mut memory = Stood::with(1340 << 20, 20 * GIB);
+        memory.least = 1340 << 20;
+        let (loaded, _) = loaded_into(&mut memory, Ok("the model"));
+        assert_eq!(loaded, Ok("the model"));
+        assert!(!memory.asked.is_empty(), "no cache was asked for");
+        // A room free already is no making, and is held to no least.
+        let mut memory = Stood::with(17 * GIB, 0);
+        memory.least = 32 * GIB;
+        assert_eq!(loaded_into(&mut memory, Ok("the model")).0, Ok("the model"));
+        // A figure that can't be read begins none.
+        let mut memory = Stood::with(4 * GIB, 20 * GIB);
+        memory.unread_least = Some("it says \"lots\"".to_owned());
+        let (loaded, did) = loaded_into(&mut memory, Ok("the model"));
+        assert_eq!(
+            loaded,
+            Err(Unloaded::Short(
+                "the summarizer makes no room, the least memory free one begins with not \
+                 read: it says \"lots\""
+                    .to_owned()
+            ))
+        );
+        assert_eq!(did, ["available"]);
     }
 
     #[test]

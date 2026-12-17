@@ -10,7 +10,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::super::super::{Holdings, Said};
-use super::super::leases::{gone, present_as};
+use super::super::leases::present_as;
 use super::super::{Client, alone_with, own_uid, presence, reads, worker_within};
 use super::{connects, left, moded, records, runs_below, says, stands};
 use crate::carry::through;
@@ -70,16 +70,16 @@ pub(super) fn said_of(session: &str, why: &str) -> (usize, usize) {
     (says(&held), says(&written))
 }
 
-// A seat's program that quit unasked is started again at once by
-// its holder, as the session its hold's command names. As it quit,
-// its harness said the session ended and hung up, and the node
-// wrote that end: this machine's link read the session as ended,
-// and every peer refused what was said to it, until the program
-// presented again (the owner's ruling of 11 December 2026). So the
-// end is held and not written: while the connection is open, once
-// it closed, at a look thirty seconds on, and as the program comes
-// back as that session, which takes over what stood. An end taken
-// over is written nowhere, however long the session then lives.
+// A session's program that quit unasked is started again at once
+// by its holder, as the session its hold's command names. As it
+// quits, its harness says the session ended and hangs up. Were
+// that end written, this machine's link would read the session as
+// ended and every peer would refuse what is said to it until the
+// program presents again. So the end is held and not written:
+// while the connection is open, once it closed, at a look thirty
+// seconds on, and as the program comes back as that session, which
+// takes over what stood. An end taken over is written nowhere,
+// however long the session then lives.
 #[tokio::test(start_paused = true)]
 async fn a_session_that_says_its_end_in_a_hold_that_starts_it_again_reads_as_living() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -140,10 +140,10 @@ async fn a_session_that_says_its_end_in_a_hold_that_starts_it_again_reads_as_liv
     );
 }
 
-// The same through the worker socket of a node, as a room's harness
-// asks it: the end is answered as a presence kept, the store keeps
-// the presence as it was said before, and the program that comes
-// back as that session is held anew.
+// The same through the worker socket of a node, as the harness of
+// a worker machine asks it: the end is answered as a presence kept,
+// the store keeps the presence as it was said before, and the
+// program that comes back as that session is held anew.
 #[tokio::test]
 async fn an_end_said_at_a_worker_socket_in_a_hold_that_starts_its_session_again_is_held() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -182,12 +182,12 @@ async fn an_end_said_at_a_worker_socket_in_a_hold_that_starts_its_session_again_
 
 // An end held is written, as it was said, once nothing vouches for
 // a start of its session: until then it reads as living. Each way
-// is said in the log by its own words. A hold that parked or ended
-// lets go what stood for it, as it did, the end written first; one
-// whose command names another session now, and one whose end
-// was first said five minutes ago, keep
-// the presence standing and saying its end, as one written at once
-// stood.
+// is said in the log by its own words. Each leaves the presence
+// standing and saying its end: a hold that parked or ended has the
+// node hold the session no more, so the end stands for its last
+// word (`last_word.rs`); one whose command names another session
+// now, and one whose end was first said five minutes ago, keep it
+// as one written at once stood.
 #[tokio::test(start_paused = true)]
 async fn an_end_held_is_written_once_nothing_vouches_for_a_start_of_its_session() {
     // What a look finds of the hold, the words the log says of it,
@@ -202,14 +202,14 @@ async fn an_end_held_is_written_once_nothing_vouches_for_a_start_of_its_session(
             &parks,
             0,
             "the hold it ran in has ended, parked or been asked to end",
-            false,
+            true,
         ),
         (
             "09c2",
             &ends,
             0,
             "the hold it ran in has ended, parked or been asked to end",
-            false,
+            true,
         ),
         (
             "09c3",
@@ -285,9 +285,10 @@ async fn an_end_held_is_written_once_nothing_vouches_for_a_start_of_its_session(
 }
 
 // Another session that presents in the hold ends the one that
-// stood, as it did, and the end held for that one is written first,
-// said in its own words; and a connection that closes once its hold
-// is gone is let go as it closes, its end written first.
+// stood, as it did, and the end held for that one is written,
+// said in its own words; and the end held on a connection that
+// closes once its hold is gone is written as it closes. Each
+// stands then, saying its end, for its last word.
 #[tokio::test(start_paused = true)]
 async fn an_end_held_is_written_as_another_presents_or_its_connection_closes_unheld() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -305,7 +306,7 @@ async fn an_end_held_is_written_as_another_presents_or_its_connection_closes_unh
     let another = connects(&shared, &holdings, Some(500));
     let answer = another.be(presence("09d2", "3WRKR6"));
     assert!(answer.is_ok(), "another presents there: {answer:?}");
-    gone(&shared.store, "09d1");
+    assert!(says_ended(&shared.store, "09d1"), "its end is written");
     assert_eq!(
         said_of("09d1", "another session presents in the hold it ran in"),
         (1, 1),
@@ -325,7 +326,7 @@ async fn an_end_held_is_written_as_another_presents_or_its_connection_closes_unh
     assert!(lives_to_a_link(&shared.store, "09d3"), "held while open");
     fs::remove_file(&hold).expect("the hold's record is taken away");
     present.leave();
-    gone(&shared.store, "09d3");
+    assert!(says_ended(&shared.store, "09d3"), "its end is written");
     assert_eq!(
         said_of(
             "09d3",
@@ -471,9 +472,9 @@ async fn an_end_said_where_no_hold_starts_its_session_again_is_written_as_it_is_
     );
 }
 
-/// A room in `dir` that shares a scratch, where its sessions hand
-/// over what a carry takes.
-fn carrying_worker_machine(dir: &Path) -> Shared<Memory> {
+/// A worker machine in `dir` that shares a scratch, where its
+/// sessions hand over what a carry takes.
+pub(super) fn carrying_worker_machine(dir: &Path) -> Shared<Memory> {
     let mut shared = machine(dir);
     shared.scratch = Some(dir.join("scratch"));
     shared
@@ -482,7 +483,7 @@ fn carrying_worker_machine(dir: &Path) -> Shared<Memory> {
 /// Writes the done file by which `session`, of the quest its
 /// presence names, says it left for a carry `minutes` ago, as a
 /// session told to carry does before it ends.
-fn left_for_a_carry(shared: &Shared<Memory>, session: &str, minutes: i64) {
+pub(super) fn left_for_a_carry(shared: &Shared<Memory>, session: &str, minutes: i64) {
     let scratch = shared.scratch.as_ref().expect("it shares a scratch");
     let quest = presence(session, "3WRKR5")["quest"]
         .as_str()

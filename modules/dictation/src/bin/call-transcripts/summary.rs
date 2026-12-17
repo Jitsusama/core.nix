@@ -10,8 +10,8 @@
 //! that's kept: it names lines by number, and its copy of a line's words
 //! is kept only where code finds those words, in order, in that line.
 //!
-//! It asks in three narrow passes, as the prototype that held on the
-//! Chad and Mohit calls did (2026-11-03):
+//! It asks for those in three narrow passes, as the prototype that held
+//! on the Chad and Mohit calls did (2026-11-03):
 //!
 //! 1. Pick: a part of the call as numbered lines, and which numbers
 //!    matter for someone who missed it.
@@ -24,6 +24,23 @@
 //! Each part keeps about a quote for every two minutes it lasts, taken
 //! in the order the pick ranks its lines, so a long call reads in a few
 //! minutes and what's cut is what mattered least.
+//!
+//! Before those, each part is asked by itself for the lines where
+//! something is decided or someone is to do something, and a quote
+//! from one that says so stands first in the summary, under words of
+//! its own that say it was said. Read against their transcripts (2026-12-16), five summaries
+//! of Joel's calls held no line that wasn't said and told nobody who
+//! missed the call what was decided or what came next, the larger
+//! model's as the smaller's: of 84 turns in them with words that settle
+//! something, 11 were quoted, and stood unmarked among the rest.
+//! Such a quote stands first only where its words name what they're
+//! about (`summary_names.rs`) and two verdicts bear it out, since with
+//! one, 16 of the 40 lines that stood first on four of his calls said
+//! a decision, a task or what happens next.
+//!
+//! Long because the passes, the words each is asked in and the code
+//! that holds a quote to its line are read against one another: a
+//! prompt's wording is only right beside what takes its answer.
 //!
 //! What a speaker reports someone else saying is dropped by code before
 //! the keep pass, from the words just before the quote, reaching back
@@ -64,6 +81,22 @@ const MOST_QUOTE_WORDS: usize = 20;
 /// one past this is cut short, marked so.
 const MOST_QUOTE_WORDS_TAKEN: usize = 30;
 
+/// How many more words a quote of what comes of the call is asked for
+/// and may keep: its sentence whole, so it says who does what.
+const MORE_WORDS_OF_WHAT_COMES: usize = 10;
+
+/// How many lines of a part are taken as saying what comes of the
+/// call, beside the part's other quotes.
+const MOST_COMES: usize = 3;
+
+/// How many of the lines a part's answer names are asked about for
+/// those, so a model that names every line costs a part no more than
+/// this many lines copied, twice where a copy isn't the line's, and
+/// judged, twice where the first verdict is yes. A line too short to
+/// quote is never asked about and isn't counted: agreement is often
+/// a few words, named before the sentence that says what was agreed.
+const MOST_COMES_TRIED: usize = 5;
+
 /// How many of a line's words a quote may skip between two it keeps, as
 /// filler left out, each skip shown by an ellipsis. Where the model's
 /// copy says it left words out with an ellipsis of its own, any number
@@ -97,8 +130,62 @@ const VERDICT_TOKENS: usize = 3;
 pub const HOW_MADE: &str = "These are the lines a language model on this laptop picked as \
     worth reading, each copied word for word from the transcript.";
 
+/// What a summary made with the smaller model says of itself in place
+/// of [`HOW_MADE`], so nobody reads its picks as the larger one's: on
+/// the one meeting both were read on (2026-12-15) it picked fewer of
+/// the lines where something was settled. It says nothing of why the
+/// larger didn't, which is the journal's to say: it may have had no
+/// memory to load into, or failed.
+pub const HOW_MADE_BY_THE_SMALLER: &str = "These are the lines a smaller language model on this \
+    laptop picked as worth reading, in the larger one's place, each copied word for word \
+    from the transcript.";
+
 /// What a summary with no line picked says.
 const NONE_KEPT: &str = "- No line was picked as worth reading.";
+
+/// What stands over the quotes that say what comes of the call, where
+/// there are some. It says they were said, not that it is so: one
+/// speaker's words and a model's yes, said twice, are all that put a
+/// line here.
+const WHAT_COMES: &str = "Said about what was decided, or who is to do what:";
+
+/// What stands over the other quotes then.
+const THE_REST: &str = "What else was said:";
+
+/// What a quote kept tells its reader: what comes of the call (a thing
+/// decided, or who is to do what) or something else worth knowing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    Comes,
+    Known,
+}
+
+impl Kind {
+    /// How many words a quote of this kind is asked to keep.
+    const fn asked_words(self) -> usize {
+        match self {
+            Self::Comes => MOST_QUOTE_WORDS + MORE_WORDS_OF_WHAT_COMES,
+            Self::Known => MOST_QUOTE_WORDS,
+        }
+    }
+
+    /// How many it may keep.
+    const fn most_words(self) -> usize {
+        match self {
+            Self::Comes => MOST_QUOTE_WORDS_TAKEN + MORE_WORDS_OF_WHAT_COMES,
+            Self::Known => MOST_QUOTE_WORDS_TAKEN,
+        }
+    }
+
+    /// The room its copy is given, in tokens: two more for each word
+    /// more, so a longer copy isn't cut off inside a word and lost.
+    const fn tokens(self) -> usize {
+        match self {
+            Self::Comes => QUOTE_TOKENS + 2 * MORE_WORDS_OF_WHAT_COMES,
+            Self::Known => QUOTE_TOKENS,
+        }
+    }
+}
 
 /// One paragraph of a transcript: who said it, when, and what.
 #[derive(Debug, PartialEq)]
@@ -144,7 +231,8 @@ fn notes(transcript: &str) -> Vec<&str> {
 
 /// The summary of the call `transcript` writes down, titled `title`,
 /// asking `ask` each question with the most tokens its answer may take.
-/// Joel is called `me` where that's known, as it is to the daemon that
+/// It says of itself `how` it was made, [`HOW_MADE`] or what the model
+/// asked has in its place. Joel is called `me` where that's known, as it is to the daemon that
 /// wrote the transcript, so a voice of theirs named by who was in the
 /// Meet is never taken for him; where it isn't, he's guessed. The others
 /// on it are called `them` where the call knows who they are, and Others
@@ -156,6 +244,7 @@ fn notes(transcript: &str) -> Vec<&str> {
 /// then, since a summary of part of a call reads as the whole.
 pub fn summarize_as(
     ask: &mut dyn FnMut(&str, usize) -> Result<String, String>,
+    how: &str,
     title: &str,
     me: Option<&str>,
     them: Option<&str>,
@@ -195,26 +284,46 @@ pub fn summarize_as(
             .map_or(&said[said.len() - 1], |next| &said[next[0]]);
         let lasts = seconds(&end.stamp).saturating_sub(seconds(&said[part[0]].stamp));
         let room = ((lasts + SECONDS_PER_QUOTE / 2) / SECONDS_PER_QUOTE).max(1);
-        let answer = ask(&call.pick_prompt(part), PICK_TOKENS)?;
-        let mut chosen: Vec<usize> = Vec::new();
-        for index in numbers(&answer) {
-            if part.contains(&index) && !chosen.contains(&index) {
-                chosen.push(index);
+        // What comes of the call first, asked for by itself and not
+        // counted against the part's room: a call hands things out in
+        // a few minutes of it, most often its last.
+        let answer = ask(&call.comes_prompt(part), PICK_TOKENS)?;
+        let mut comes = 0;
+        let named = chosen_of(&answer, part).into_iter();
+        for index in named
+            .filter(|&index| call.says_enough(index))
+            .take(MOST_COMES_TRIED)
+        {
+            if comes == MOST_COMES {
+                break;
+            }
+            if let Some(quote) = call.quote(ask, index, Kind::Comes)? {
+                kept.push((index, Kind::Comes, quote));
+                comes += 1;
             }
         }
+        let answer = ask(&call.pick_prompt(part), PICK_TOKENS)?;
+        let chosen = chosen_of(&answer, part);
         let mut taken = 0;
         for index in chosen.into_iter().take(MOST_TAKEN) {
             if taken == room {
                 break;
             }
-            if let Some(quote) = call.quote(ask, index)? {
-                kept.push((index, quote));
+            if kept.iter().any(|(at, _, _)| *at == index) {
+                continue;
+            }
+            if let Some(quote) = call.quote(ask, index, Kind::Known)? {
+                kept.push((index, Kind::Known, quote));
                 taken += 1;
             }
         }
     }
-    kept.sort_unstable_by_key(|(index, _)| *index);
-    let kept: Vec<String> = kept.into_iter().map(|(_, quote)| quote).collect();
+    kept.sort_unstable_by_key(|(index, _, _)| *index);
+    let of = |kind| -> Vec<&str> {
+        let quotes = kept.iter().filter(|(_, its, _)| *its == kind);
+        quotes.map(|(_, _, quote)| quote.as_str()).collect()
+    };
+    let (comes, known) = (of(Kind::Comes), of(Kind::Known));
     let mut summary = String::new();
     // On one line, as the call's file heads it, since a calendar title
     // can hold line breaks, and a line of it left under the Summary
@@ -223,16 +332,24 @@ pub fn summarize_as(
     if !title.is_empty() {
         let _ = write!(summary, "# {title}\n\n");
     }
-    let _ = write!(summary, "{HOW_MADE}\n\n");
+    let _ = write!(summary, "{how}\n\n");
     // Their name is only as sure as where it came from, so the summary
     // says so as the transcript does.
     for note in notes(transcript) {
         let _ = write!(summary, "{note}\n\n");
     }
+    // What comes of the call stands first, under its own words, so a
+    // reader finds it without reading every line; where no quote says
+    // so, the quotes stand as one list with nothing over them.
     if kept.is_empty() {
         summary.push_str(NONE_KEPT);
+    } else if comes.is_empty() {
+        summary.push_str(&known.join("\n"));
     } else {
-        summary.push_str(&kept.join("\n"));
+        let _ = write!(summary, "{WHAT_COMES}\n\n{}", comes.join("\n"));
+        if !known.is_empty() {
+            let _ = write!(summary, "\n\n{THE_REST}\n\n{}", known.join("\n"));
+        }
     }
     Ok(summary)
 }
@@ -291,6 +408,12 @@ impl Call<'_> {
         }
     }
 
+    /// Whether the line `index` has the words to be quoted, so the
+    /// model is asked about it at all.
+    fn says_enough(&self, index: usize) -> bool {
+        self.said[index].text.split_whitespace().count() >= FEWEST_WORDS
+    }
+
     /// The line `index` as a quote to keep, or nothing when the model
     /// finds no point in it, its copy isn't the line's, the words are
     /// someone else's, or they aren't worth keeping.
@@ -298,24 +421,26 @@ impl Call<'_> {
         &self,
         ask: &mut dyn FnMut(&str, usize) -> Result<String, String>,
         index: usize,
+        kind: Kind,
     ) -> Result<Option<String>, String> {
         let line = &self.said[index];
-        if line.text.split_whitespace().count() < FEWEST_WORDS {
+        if !self.says_enough(index) {
             return Ok(None);
         }
-        let answer = ask(&self.quote_prompt(index), QUOTE_TOKENS)?;
-        if none(&answer) {
-            return Ok(None);
-        }
-        let mut quote = quoted(&line.text, &answer);
+        let most = kind.most_words();
+        let answer = ask(&self.quote_prompt(index, kind), kind.tokens())?;
+        // Read as a copy first: a sentence asked for whole starts where
+        // it starts, and one that opens on None (None of this ships
+        // until...) is the line's words, where a refusal's aren't.
+        let mut quote = quoted(&line.text, &answer, most);
         if quote.is_none() {
-            // Asked once more, since the Chad call's review on Thursday
-            // was lost to a copy that left words out unmarked.
-            let again = ask(&self.again_prompt(index, &answer), QUOTE_TOKENS)?;
-            if none(&again) {
+            if none(&answer) {
                 return Ok(None);
             }
-            quote = quoted(&line.text, &again);
+            // Asked once more, since the Chad call's review on Thursday
+            // was lost to a copy that left words out unmarked.
+            let again = ask(&self.again_prompt(index, kind, &answer), kind.tokens())?;
+            quote = quoted(&line.text, &again, most);
         }
         let Some(Quote {
             words,
@@ -328,10 +453,17 @@ impl Call<'_> {
         if self.told_before(index, start) || named(&words, &line.who) {
             return Ok(None);
         }
-        let verdict = ask(&self.keep_prompt(index, &words), VERDICT_TOKENS)?;
-        // Gemma sometimes answers in bold, **NO**.
-        let verdict = verdict.trim().trim_matches('*').trim().to_uppercase();
-        Ok(verdict.starts_with("YES").then(|| {
+        let borne = match kind {
+            // Code first, which costs no question, then the second
+            // verdict only on what the first bore out.
+            Kind::Comes => {
+                names::its_thing(&words)
+                    && yes(ask, &self.comes_of_it_prompt(index, &words))?
+                    && yes(ask, &self.to_come_prompt(index, &words))?
+            }
+            Kind::Known => yes(ask, &self.keep_prompt(index, &words))?,
+        };
+        Ok(borne.then(|| {
             format!(
                 "- {}, to {}: \"{words}\" [{}]",
                 line.who,
@@ -396,27 +528,104 @@ impl Call<'_> {
         shown.join("\n")
     }
 
-    fn quote_prompt(&self, index: usize) -> String {
+    /// Which of a part's lines say what comes of the call, asked apart
+    /// from which matter most: asked together, the lines where
+    /// something was settled or handed out were few among the picks.
+    fn comes_prompt(&self, part: &[usize]) -> String {
+        let numbered: Vec<String> = part.iter().map(|&index| self.shown(index)).collect();
+        format!(
+            "From {}, these are numbered lines.\n\n{}\n\nIn which lines is something decided \
+             or agreed, does someone say what they or another will do, or does someone ask \
+             another to do something? Skip lines about the call itself, such as who speaks \
+             next. Answer with at most {MOST_COMES} line numbers like L12, the clearest \
+             first, separated by commas, and nothing else, or NONE if no line does.",
+            self.between(),
+            numbered.join("\n"),
+        )
+    }
+
+    fn quote_prompt(&self, index: usize, kind: Kind) -> String {
         let speaker = &self.said[index].who;
+        let (wanted, unless) = match kind {
+            Kind::Comes => (
+                format!(
+                    "the whole sentence in which {speaker} says what is decided or who will \
+                     do what"
+                ),
+                "says neither",
+            ),
+            Kind::Known => (
+                format!("the words that carry the point {speaker} makes"),
+                "makes no clear point",
+            ),
+        };
         format!(
             "From {}, the lines before, the marked line, and the line after:\n\n{}\n\nCopy, \
-             word for word from the marked line, the words that carry the point {speaker} \
-             makes, at most {MOST_QUOTE_WORDS} words. You may leave out filler such as you \
-             know, I mean, like or um, but change no word and add none. Answer with the copied \
-             words only, or NONE if the line makes no clear point.",
+             word for word from the marked line, {wanted}, at most {} words. You may leave \
+             out filler such as you know, I mean, like or um, but change no word and add \
+             none. Answer with the copied words only, or NONE if the line {unless}.",
             self.between(),
             self.around(index),
+            kind.asked_words(),
         )
     }
 
     /// The quote question again, after a copy that wasn't the line's.
-    fn again_prompt(&self, index: usize, answer: &str) -> String {
+    fn again_prompt(&self, index: usize, kind: Kind, answer: &str) -> String {
         format!(
             "{}\n\nIt was answered \"{answer}\", which isn't the marked line's words as \
              written. Copy one unbroken run of the marked line's words, exactly as written, \
-             leaving none out, at most {MOST_QUOTE_WORDS} words. Answer with the copied words \
-             only, or NONE.",
-            self.quote_prompt(index),
+             leaving none out, at most {} words. Answer with the copied words only, or NONE.",
+            self.quote_prompt(index, kind),
+            kind.asked_words(),
+        )
+    }
+
+    /// Whether a quote says what comes of the call, asked of the quote
+    /// alone with its line in view, so a line the pick named for a
+    /// word in it (a part that decides, a will that's a wish) is
+    /// dropped: what stands under those words has to be that. It is
+    /// told to answer yes only where the words state it, since asked
+    /// whether they say something is decided, Gemma 4 E4B passed
+    /// nine lines of nineteen that didn't on one meeting. Told as
+    /// well to refuse small talk and a quote that leaves out words
+    /// that turn its line, it refused that meeting's main decision,
+    /// so it isn't told that.
+    fn comes_of_it_prompt(&self, index: usize, quote: &str) -> String {
+        let line = &self.said[index];
+        format!(
+            "From {}, {} said: \"{}\"\n\nQuoted from it: \"{quote}\"\n\nAnswer YES only if \
+             the quoted words alone state a decision that was reached, a task someone takes \
+             on or is given, or what will happen after the call. Answer NO if they only \
+             describe, explain or wonder, if they are about the call itself, such as who \
+             speaks or presents next or moving on, if they are garbled, are about pay, money \
+             or a raise, or can't be understood without the lines around them, such as a \
+             they or that with nothing it points to.",
+            self.between(),
+            line.who,
+            line.text,
+        )
+    }
+
+    /// Whether a quote the verdict before bore out is of something
+    /// still to come, asked of the quote by itself in other words, so
+    /// the two err apart. Of 62 quotes read by hand (a public
+    /// meeting's and ones written as calls are spoken, 2026-12-16),
+    /// 20 said a decision, a task or what happens next, 36 didn't and
+    /// 6 could be read either way. That verdict alone kept 18 of the
+    /// 20 and let 10 of the 36 by; with this one the same 18 are kept
+    /// and 7 let by, 5 of them agreements that name nothing, which
+    /// code drops before either is asked. This one alone let 18 by,
+    /// so it's asked second, and only of what the first passed. Its
+    /// ask refuses a question and not a request: of 4 tasks asked of
+    /// someone as a question it kept all 4.
+    fn to_come_prompt(&self, index: usize, quote: &str) -> String {
+        format!(
+            "On a call, {} said: \"{quote}\"\n\nAnswer YES only if these words are about \
+             something still to be done or something just decided. Answer NO if they tell \
+             of something that already happened, explain how or why something is, give an \
+             opinion, ask or wonder, joke, or say goodbye.",
+            self.said[index].who,
         )
     }
 
@@ -440,6 +649,28 @@ impl Call<'_> {
             line.text,
         )
     }
+}
+
+/// Whether the model answers `prompt` yes.
+fn yes(
+    ask: &mut dyn FnMut(&str, usize) -> Result<String, String>,
+    prompt: &str,
+) -> Result<bool, String> {
+    let verdict = ask(prompt, VERDICT_TOKENS)?;
+    // Gemma sometimes answers in bold, **NO**.
+    let verdict = verdict.trim().trim_matches('*').trim().to_uppercase();
+    Ok(verdict.starts_with("YES"))
+}
+
+/// The lines of `part` an answer names, each once, in the answer's order.
+fn chosen_of(answer: &str, part: &[usize]) -> Vec<usize> {
+    let mut chosen: Vec<usize> = Vec::new();
+    for index in numbers(answer) {
+        if part.contains(&index) && !chosen.contains(&index) {
+            chosen.push(index);
+        }
+    }
+    chosen
 }
 
 /// The lines cut into parts of about `most` characters of what was said,
@@ -469,9 +700,17 @@ fn seconds(stamp: &str) -> u64 {
         .fold(0, |sum, part| sum * 60 + part.parse::<u64>().unwrap_or(0))
 }
 
-/// Whether a quote question was answered that the line makes no point.
+/// Whether an answer that isn't a copy of its line says the line makes
+/// no point: nothing, or the word none first, in bold or quotes as
+/// Gemma sometimes writes it, with or without its reason after.
 fn none(answer: &str) -> bool {
-    answer.is_empty() || answer.to_uppercase().starts_with("NONE")
+    let marks = ['"', '*', '\u{201c}', '\u{201d}'];
+    let answer = answer.trim().trim_start_matches(marks);
+    let word = answer.get(..4);
+    let more = answer.get(4..).unwrap_or_default();
+    answer.is_empty()
+        || word.is_some_and(|word| word.eq_ignore_ascii_case("none"))
+            && !more.starts_with(char::is_alphabetic)
 }
 
 /// Whether a quote calls its own speaker by name, as in "Joel, you keep
@@ -558,8 +797,11 @@ fn plain_words(text: &str) -> Vec<String> {
 /// aren't `text`'s: each must come in the line's order, at most
 /// `MOST_SKIPPED` of its words apart unless the answer marks a gap with
 /// an ellipsis, and words left out between show as an ellipsis, so
-/// nothing reads as said that wasn't.
-fn quoted(text: &str, answer: &str) -> Option<Quote> {
+/// nothing reads as said that wasn't. Past `most` words it is cut short
+/// and marked so, and what the answer says past them isn't looked for:
+/// a copy that ran on until its room ended inside a word was lost whole
+/// for that last piece of one.
+fn quoted(text: &str, answer: &str, most: usize) -> Option<Quote> {
     let answer = answer.trim().trim_matches(['"', '\u{201c}', '\u{201d}']);
     // Each word wanted, and whether the answer left words out before it.
     let mut want: Vec<(String, bool)> = Vec::new();
@@ -575,6 +817,8 @@ fn quoted(text: &str, answer: &str) -> Option<Quote> {
     if want.len() < 3 {
         return None;
     }
+    let ran_on = want.len() > most;
+    want.truncate(most);
     let spans = spans(text);
     let line = plain_words(text);
     // Of every place the words are found, the closest together, so a
@@ -596,12 +840,9 @@ fn quoted(text: &str, answer: &str) -> Option<Quote> {
             Some(picked)
         })
         .min_by_key(|picked| picked[picked.len() - 1] - picked[0])?;
-    let tail = if found.len() > MOST_QUOTE_WORDS_TAKEN {
-        " ..."
-    } else {
-        ""
-    };
-    let found = &found[..found.len().min(MOST_QUOTE_WORDS_TAKEN)];
+    // Marked as cut short only where the line itself goes on.
+    let goes_on = found[found.len() - 1] + 1 < line.len();
+    let tail = if ran_on && goes_on { " ..." } else { "" };
     // Someone else's words told inside the quote count too: on the Chad
     // call a quote ran on into "She's like your 50th percentile".
     let reported = reported(&line[found[0].saturating_sub(REPORT_REACH)..found[0]])
@@ -651,6 +892,10 @@ fn someone_like(words: &[String]) -> bool {
         .windows(2)
         .any(|pair| SOMEONE_LIKE.contains(&pair[0].as_str()) && pair[1] == "like")
 }
+
+/// Whether a quote names what it's about.
+#[path = "summary_names.rs"]
+mod names;
 
 #[cfg(test)]
 #[path = "summary_tests.rs"]

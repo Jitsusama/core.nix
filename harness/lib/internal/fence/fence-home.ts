@@ -86,9 +86,9 @@ export function cachesWithin(home: string): string[] {
  * machine's own rows hide there ride it beside the portal's two, made
  * at a first write outside every fence as well. A
  * hidden folder under a top-level read-only entry (a key ring's, a
- * cloud tool's) is left out and stays open to the same late making:
- * nothing was read of what each of those programs takes an empty
- * folder found there to mean.
+ * cloud tool's, a browser's profile) is left out and stays open to the
+ * same late making: nothing was read of what each of those programs
+ * takes an empty folder found there to mean.
  */
 function hiddenWithin(hidden: readonly string[]): string[] {
 	return hidden.filter(
@@ -122,14 +122,47 @@ export function foldersMadeFirst(
 }
 
 /**
- * The machine's own folder rows that lie where a command may write:
- * those of `hidden` the package's list doesn't name, below a hidden
+ * The package's own folder rows made before the fence as a machine's
+ * are (`rowsMadeFirst`), each lying where a command may write: the
+ * folder the person's sites' server keeps its word in. Absent as a
+ * fence is laid, a command could make it, or a link in its place for
+ * the server to write its word through, and a folder made after a
+ * command began isn't emptied in it. Made first it is emptied and
+ * sealed in each fence laid after, where no command writes, links,
+ * removes or renames it. It rests on what its program does, as a machine's row
+ * does (`fence-hidden.ts`): the server takes a folder found empty as
+ * its own, writes every byte inside it and never removes or renames
+ * it, and names it from the home folder wherever `XDG_STATE_HOME`
+ * points, by its owner's word on 16 December 2026, which nothing
+ * here checks. The cost is an empty folder, the person's alone, on a
+ * machine no such server runs on. Not closed by the making: a file or
+ * a link a command laid at its name before any fence made it stands,
+ * and the row then hides nothing, or what the link leads to; unlike a
+ * machine's row, no reading refuses it, so the server is left to
+ * refuse what isn't a folder there. Nor is it made in a home whose
+ * state, or the folder above that, is a link: there a command may
+ * make it or lay a link at its name at any time, as it writes the
+ * rest of that state. Only the agent fence on Linux and both kinds
+ * on a Mac make it; a strict command on Linux writes no state, so
+ * lays nothing there. Every other folder of the
+ * package's list is left to its program: nothing was read of what
+ * each takes an empty folder found there to mean.
+ */
+const PACKAGE_ROWS_MADE_FIRST: readonly string[] = [
+	".local/state/local-sites-word/",
+];
+
+/**
+ * The folder rows made before the fence, lying where a command may
+ * write: the machine's own, those of `hidden` the package's list
+ * doesn't name, and the package's that `PACKAGE_ROWS_MADE_FIRST`
+ * names, below a hidden
  * entry of the home folder and outside every read-only path. A row at
  * the home's top, or in an entry the person browses, is left: the home
  * is read-only to a command, and a browsed entry to every session but
  * the one working in it. A row's place not yet there is otherwise a
- * command's to make: a file there, or a link, stops every fenced
- * session until it is taken away outside the fence
+ * command's to make: a file there, or a link, at a machine's row
+ * stops every fenced session until it is taken away outside the fence
  * (`fence-hidden.ts`), and a folder made after a command began isn't
  * emptied in it. Each is made before the fence where the folder above
  * it stands, and no higher, so the person who named the row has the
@@ -149,7 +182,8 @@ export function rowsMadeFirst(
 				entry.endsWith("/") &&
 				parts.length > 2 &&
 				top.startsWith(".") &&
-				!FENCE_HIDDEN.home.includes(entry) &&
+				(!FENCE_HIDDEN.home.includes(entry) ||
+					PACKAGE_ROWS_MADE_FIRST.includes(entry)) &&
 				!readOnlyEntry(top) &&
 				!READ_ONLY.some((path) => entry.startsWith(`${path}/`))
 			);

@@ -1,0 +1,7 @@
+{
+	"name": "GATE_SAID_ASK_STALLED_SECONDS",
+	"where": "scripts/gate-here.sh",
+	"number": 30,
+	"unit": "s",
+	"why": "How long origin may send nothing, asked for its branches, before the ask is given up and no commit is taken as moved. It binds an origin reached over http or https alone, by git's http.lowSpeedTime."
+}

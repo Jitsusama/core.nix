@@ -27,7 +27,8 @@ let
   # `within`, as poseFaults reads them), so an animal redrawn says where
   # its feet and tail now are rather than being read as 8 cells, and
   # whether its walk is drawn `whole`, every part of it moving, or a
-  # pair of feet a stride.
+  # pair of feet a stride; and which poses are `laden` by a thing drawn
+  # with them, and by how many pixels, none where it wears nothing.
   readsAsOne =
     {
       check,
@@ -43,6 +44,7 @@ let
       tail,
       within,
       whole,
+      laden,
     }:
     assert lib.assertMsg (lib.isString meant) "${check}: meant must be the words its poses mean";
     let
@@ -57,6 +59,7 @@ let
           tail
           within
           whole
+          laden
           ;
         poses = lib.unique (
           posesOf {
@@ -138,121 +141,16 @@ let
   # what it's for as well as passing, for the two checks that say so.
   refusals = import ./pose-refusals.nix { inherit lib poseFaults posesOf; };
   walkRefusals = import ./walk-refusals.nix { inherit lib walkRead; };
-  # The margin's animals' drawings by name, each list in the order names
-  # sort: the cat's poses, the puppy's, the yarn's and the butterfly's, said
-  # once for the check that each shares one meaning and the one that each
-  # is drawn.
-  catPoses = [
-    "batting"
-    "battingLeft"
-    "battingMid"
-    "battingRight"
-    "blinking"
-    "curled"
-    "earFlick"
-    "eyeing"
-    "eyeingSwish"
-    "falling"
-    "grooming"
-    "halfTurned"
-    "hindRaised"
-    "leaning"
-    "leaningLeft"
-    "leaping"
-    "licking"
-    "lookingAbout"
-    "lookingOut"
-    "lookingOver"
-    "pawRaised"
-    "pouncing"
-    "runningA"
-    "runningB"
-    "runningC"
-    "runningD"
-    "scratchingA"
-    "scratchingB"
-    "scruffed"
-    "shakingA"
-    "shakingB"
-    "sitting"
-    "standing"
-    "stretching"
-    "stretchingA"
-    "stretchingB"
-    "stretchingDeep"
-    "tailSwish"
-    "tucked"
-    "turnedAbout"
-    "walkingA"
-    "walkingAOn"
-    "walkingB"
-    "walkingBOn"
-    "walkingC"
-    "walkingCOn"
-    "walkingD"
-    "walkingDOn"
-    "washing"
-    "washingUp"
-    "yawning"
-  ];
-  puppyPoses = [
-    "puppyBowing"
-    "puppyCarrying"
-    "puppyCarryingA"
-    "puppyCarryingAOn"
-    "puppyCarryingB"
-    "puppyCarryingBOn"
-    "puppyCarryingC"
-    "puppyCarryingCOn"
-    "puppyCarryingD"
-    "puppyCarryingDOn"
-    "puppyCarryingFacing"
-    "puppyCrouchingA"
-    "puppyCrouchingB"
-    "puppyCrouchingC"
-    "puppyLoweringA"
-    "puppyLoweringB"
-    "puppyNosingA"
-    "puppyNosingB"
-    "puppyPlayBowing"
-    "puppySettling"
-    "puppySitting"
-    "puppyStanding"
-    "puppyTrottingA"
-    "puppyTrottingAOn"
-    "puppyTrottingB"
-    "puppyTrottingBOn"
-    "puppyTrottingC"
-    "puppyTrottingCOn"
-    "puppyTrottingD"
-    "puppyTrottingDOn"
-    "puppyWaiting"
-    "puppyWaitingPerked"
-    "puppyWaitingWag"
-  ];
-  yarnDrawings = [
-    "yarn"
-    "yarnRollingA"
-    "yarnRollingB"
-    "yarnRollingC"
-    "yarnThread"
-  ];
-  butterflyDrawings = [
-    "butterfly"
-    "butterflyUp"
-  ];
-  # The marks drawn as a made thing standing in the gap's corner
-  # (things.nix), for the check that each is drawn and the one that they
-  # stand one height. The letter lies beside the cat instead.
-  cornerThings = [
-    "call"
-    "camera"
-    "low"
-    "markedAway"
-    "quiet"
-    "recording"
-    "sharing"
-  ];
+  # The margin's animals' drawings and the corner's made things by name
+  # (drawn.nix), for the check that each shares one meaning and the one
+  # that each is drawn.
+  inherit (import ./drawn.nix)
+    catPoses
+    puppyPoses
+    yarnDrawings
+    butterflyDrawings
+    cornerThings
+    ;
 
 in
 {
@@ -304,7 +202,8 @@ in
   # isn't made to touch the top or sit in the middle. The made things
   # beside them stand on that ground too. The three empty places' marks,
   # the margin's cat's and puppy's poses named below, the cat's yarn, the
-  # corner's things and the letter are drawn, so it can't pass on none.
+  # corner's things, the letter and the puppy's mailbag are drawn, so it can't
+  # pass on none.
   every-pixel-mark-stands-level =
     let
       glyphs = import ./glyphs.nix { inherit lib; };
@@ -333,7 +232,10 @@ in
         ++ yarnDrawings
         ++ butterflyDrawings
         ++ cornerThings
-        ++ [ "letter" ]
+        ++ [
+          "letter"
+          "mailbag"
+        ]
       );
       said = "crooked ${builtins.toJSON crooked}, undrawn ${builtins.toJSON missing}";
     in
@@ -395,6 +297,7 @@ in
     # leap is the same cat stretched thin in profile, and tucked in the
     # air it's smaller still: 385 pixels to sitting's 598.
     within = 40;
+    laden = { };
   };
 
   # Every drawing of the cat's gallop moves all of her, as her walk's must
@@ -441,16 +344,34 @@ in
     meant = "the margin's puppy, in one of its own poses";
     named = "puppy";
     also = [
-      "puppyBowing"
       "puppyPlayBowing"
     ];
     inherit (catShape) legs fore tail;
     whole = true;
     # Its sitting faces him, where its trot is the same puppy in profile
-    # with a letter's room under its chin, a fifth more lit, and the two
-    # drawings the ledge still bows and carries in are a quarter less,
-    # 24 square until the ledge takes up the carry drawn at its size.
-    within = 40;
+    # with a letter's room under its chin, a sixth more lit, and lying
+    # down it's a sixth less.
+    within = 18;
+    # With its bag on its back, or going on or coming off, it may be lit
+    # by as much more as the bag is: the bag is bigger than a letter
+    # (Joel, 2026-12-16 06:19Z: "the mailbag is smaller than the
+    # letters"), and near as big as the puppy.
+    laden =
+      let
+        cells = rows: lib.stringToCharacters (lib.concatStrings rows);
+        lit = rows: lib.length (lib.filter (cell: cell != ".") (cells rows));
+        bag = lit (import ./animals.nix).mailbag;
+        bagged = [
+          "Posting"
+          "Bearing"
+          "Bolting"
+          "Rushing"
+          "Shouldering"
+          "Unslinging"
+        ];
+        wears = name: lib.any (worn: lib.hasPrefix "puppy${worn}" name) bagged;
+      in
+      lib.genAttrs (lib.filter wears puppyPoses) (_: bag);
   };
 
   # The pose rules refuse what they're for: the cat's own strides out of
@@ -463,8 +384,9 @@ in
   # its last column; a pose planted with a pixel two cells from the rest
   # refused, and one joined by a corner held; on the cat's sitting of 37,
   # just under 15% fewer or more held and just over refused, on one of 20,
-  # 15% held and past it refused, and on one of 13, 2 more or fewer
-  # refused; a sitting misnamed, or a pose listed but undrawn, said
+  # 15% held and past it refused, a pose past it and laden by as much
+  # held and one lit less refused though laden, and on one of 13, 2 more
+  # or fewer refused; a sitting misnamed, or a pose listed but undrawn, said
   # undrawn; a stride no pose lists held to the stray and size rules, and
   # one meant otherwise than its animal's poses are picked by refused,
   # the same strides all meant so held, all meant alike but not as asked

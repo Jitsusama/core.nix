@@ -11,8 +11,12 @@
  * ask of the list before it lets a pass made early stand: a path left
  * off is a judge main changed that the pass never met. This holds the
  * list to the scripts as they stand. Every path merge-gate.sh names
- * for main's copy is on it, and every script a kept run lays as main's
- * gate is on it.
+ * for main's copy is on it, and so is every script a kept run runs as
+ * main's gate: the folder's shell scripts, and each program one of
+ * them runs from the folder it lies in. A kept run lays the folder
+ * whole and runs no more of it than that, so a script it only lays,
+ * as one that counts what a week cost, is on no line: main changing
+ * it changes no judge, and a pass made before stands.
  *
  * The last case is a guard against forgetting, and no fence. Every
  * line of the folder's shell scripts that names main, by one of the
@@ -98,14 +102,21 @@ function array(text: string, name: string): string[] {
 		.filter((word) => word !== "");
 }
 
-/** The rules merge-gate.sh swaps for main's, each with its list. */
+/**
+ * The rules merge-gate.sh swaps for main's, each with its list, and
+ * those of them that hold settings and so have none.
+ */
 function counted(): string[] {
 	const gate = script("merge-gate.sh");
 	const code = /^code=(\S+)$/m.exec(gate)?.[1];
 	if (code === undefined) throw new Error("merge-gate.sh names no code=");
-	return [
+	const listed = [
 		...gate.matchAll(/^ {2}"\$code\/(\S+) \$code\/(\S+) \w+"$/gm),
 	].flatMap((found) => [`${code}/${found[1]}`, `${code}/${found[2]}`]);
+	return [
+		...array(gate, "settled").map((word) => word.replace("$code", code)),
+		...listed,
+	];
 }
 
 /**
@@ -116,7 +127,7 @@ function counted(): string[] {
  */
 function namingMain(): string[] {
 	const names =
-		/\$\{?(?:main_id|asked_main|main|laying|began_on)\b|main_index |\bmain=|origin\/main|origin main|refs\/heads\/main|archive "\$from"/;
+		/\$\{?(?:main_id|asked_main|main|laying|began_on|MAIN_SHA)\b|main_index |\bmain=|origin\/main|origin main|refs\/heads\/main|archive "\$from"/;
 	const says = /^(?:say|echo|printf|fail|local out=|")/;
 	return readdirSync(SCRIPTS)
 		.filter((name) => name.endsWith(".sh"))
@@ -130,6 +141,36 @@ function namingMain(): string[] {
 				)
 				.map((line) => `${name}: ${line}`),
 		)
+		.sort();
+}
+
+/** The folder's shell scripts, by name. */
+const shells = (): string[] =>
+	readdirSync(SCRIPTS).filter((name) => name.endsWith(".sh"));
+
+/**
+ * The programs a shell script of the folder runs from the folder it
+ * lies in, which for a kept run is main's laid copy: one named behind
+ * the script's own folder, however the script says that. One named
+ * from the working folder is the head's own copy, run where the head
+ * is checked out, and is no judge of main's.
+ */
+function ranBeside(): string[] {
+	const beside =
+		/(?:\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)|\$here|\$gate)\/([\w-]+\.(?:ts|mts|mjs|js))\b/g;
+	return [
+		...new Set(
+			shells().flatMap((name) =>
+				script(name)
+					.split("\n")
+					.filter((line) => !line.trim().startsWith("#"))
+					.flatMap((line) =>
+						[...line.matchAll(beside)].map((found) => found[1]),
+					),
+			),
+		),
+	]
+		.filter((name) => name !== undefined)
 		.sort();
 }
 
@@ -149,13 +190,18 @@ const samples = (): string[] =>
 		),
 		"plugin.grit",
 		"lib/deep/plugin.grit",
-		"scripts/merge-gate.sh",
-		"scripts/deep/helper.ts",
+		...shells().map((name) => `scripts/${name}`),
+		...ranBeside().map((name) => `scripts/${name}`),
 		"scripts/judged-by-main.txt",
 	].map(fromTop);
 
-/** Paths no line may cover: the package's code, and the top's own. */
+/**
+ * Paths no line may cover: the package's code, a script the gate lays
+ * and never runs, one in a folder under the scripts, and the top's own.
+ */
 const others = (): string[] => [
+	fromTop("scripts/measure.ts"),
+	fromTop("scripts/deep/helper.ts"),
 	fromTop("lib/internal/other.ts"),
 	fromTop("tests/package/code/another.test.ts"),
 	fromTop("notes/biome.md"),
@@ -199,16 +245,27 @@ describe("the list of what main's gate reads of main", () => {
 	});
 
 	it("names every rule, list and helper merge-gate.sh takes from main", () => {
-		const rules = array(script("merge-gate.sh"), "rules").filter((word) =>
-			word.startsWith("$code/"),
-		);
+		const rules = ["rules", "settled"]
+			.flatMap((name) => array(script("merge-gate.sh"), name))
+			.filter((word) => word.startsWith("$code/"));
 		expect(rules.length, "merge-gate.sh's rules").toBeGreaterThan(3);
 		expect(counted().length, "each rule and list, read").toBe(rules.length);
 
 		expect(samples().filter((path) => !covered.has(path))).toEqual([]);
 	});
 
-	it("names nothing of the package's code or of the repository beside it", () => {
+	it("names each program a gate script runs from the folder it lies in", () => {
+		expect(ranBeside(), "what host-gate.sh walks main's tree by").toContain(
+			"host-reach.ts",
+		);
+		expect(
+			ranBeside()
+				.map((name) => fromTop(`scripts/${name}`))
+				.filter((path) => !covered.has(path)),
+		).toEqual([]);
+	});
+
+	it("names nothing of the package's code, of a script the gate only lays, or of the repository beside it", () => {
 		expect(others().filter((path) => covered.has(path))).toEqual([]);
 	});
 

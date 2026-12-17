@@ -37,6 +37,7 @@
 // and a run of its own.
 import QtQuick
 import "ActsSaid.js" as ActsSaid
+import "Ahead.js" as Ahead
 import "Beside.js" as Beside
 import "ChangesPresented.js" as ChangesPresented
 import "Collector.js" as Collector
@@ -848,9 +849,12 @@ QtObject {
                 + " Felt.heard(feltWatch, KeyTimes.lastInputHeard(), otherwise); }"
                 + " Connections { target: KeyTimes enabled: feltTicking.running"
                 + " function onInputArriving() { root.feltHeard(-1); } }",
-            "const acted = !cardUp || KeyTimes.lastInputHeard() > feltWatch.from;"
+            "const longest = feltTicks.stall;"
+                + " const acted = !cardUp || KeyTimes.lastInputHeard() > feltWatch.from;"
                 + " feltWatch = Felt.ticked(feltWatch, now, feltPace,"
                 + " Object.assign(feltClocks(), { acted })); feltTicks = Felt.told(feltWatch);"
+                + " feltStood = Collector.stoodTicked(feltStood, feltTicks.stall > longest,"
+                + " Heap.standing());"
                 + " if (feltWatch.done || !cardUp || now - feltFrom > feltGiveUp)"
                 + " feltSaid(false, now); }",
             "if (feltTicking.running) feltSaid(true, KeyTimes.now());"
@@ -867,7 +871,8 @@ QtObject {
                 + " : Pacing.stallSpent(spans, held.stallAt, held.stallAt + held.stall);"
                 + " const heldBy = heldRan === \"\" ? \"\""
                 + " : heldRan + turned(held.stallAt, held.stallAt + held.stall);",
-            "+ Thread.said(feltTicks.stall, feltTicks.stallThread, \"the stall\")"
+            "+ Collector.beganSaid(feltTicks.stallCollected, feltStood.stall, feltTicks.asked)"
+                + " + Thread.said(feltTicks.stall, feltTicks.stallThread, \"the stall\")"
                 + " + (stalled > 0 ? turned(stallAt, stallAt + feltTicks.stall) : \"\");",
             "console.info(\"launcher: \" + Felt.said(feltWatch, { from: feltFrom,"
                 + " chord: feltFromChord, now, up: cardUp,"
@@ -968,6 +973,40 @@ QtObject {
             + Collector.limitSaid(null), "");
         check(failures, "a tick without a count keeps the last",
             Pacing.feltTicked(Pacing.feltBegun(0, { collected: 5 }), 16, pace).collected, 5);
+        stallBegan(failures, stoodAtAsk);
+    }
+
+    // Where the heap stood as the longest stall began, read at the tick before it: an
+    // opening of Joel's stalled 196 ms a quarter second in, the collector 106 ms of it
+    // in one turn, with 32 MB of room in the chunks and outside them at its ask, and
+    // nothing said which limit that turn met, or whether a collection was already
+    // under way between its slices (2026-12-16). Each tick is whether it made the
+    // longest stall longer and the heap as read at it.
+    function stallBegan(failures, stoodAtAsk) {
+        const kept = ticks => typeof Collector.stoodTicked === "function"
+            ? ticks.reduce((was, [longer, stood]) => Collector.stoodTicked(was, longer, stood),
+                Collector.stoodBegun(stoodAtAsk))
+            : { stall: undefined };
+        const said = (inStall, stood) => typeof Collector.beganSaid === "function"
+            ? Collector.beganSaid(inStall, stood, stoodAtAsk) : "nothing says it";
+        const near = Object.assign({}, stoodAtAsk, { chunks: 306.3, outside: 55.8 });
+        const after = Object.assign({}, stoodAtAsk, { chunks: 309, outside: 30.1 });
+        const later = Object.assign({}, after, { outside: 41.6, collecting: true });
+        const one = kept([[false, near], [true, after], [false, later]]);
+        check(failures, "a stall the collector ran in says where the heap stood at the tick"
+            + " before it", said(30, one.stall),
+            "; as the stall began, chunks 306 of 322 MB and outside 56 of 59 MB");
+        const two = kept([[true, near], [false, after], [false, later], [true, near]]);
+        check(failures, "a longer stall later takes the reading before it, and says a"
+            + " collection was under way then", said(30, two.stall),
+            "; as the stall began, chunks 309 of 322 MB and outside 42 of 59 MB,"
+            + " a collection under way");
+        check(failures, "a stall begun at the ask says nothing over what the ask's reading says",
+            said(30, kept([[true, near], [false, after]]).stall), "");
+        check(failures, "nor does a stall the collector didn't run in",
+            said(0.4, one.stall), "");
+        check(failures, "nor an opening that never stalled, or one with no reading",
+            said(30, kept([[false, near]]).stall) + said(30, undefined) + said(30, {}), "");
     }
 
     // An open launcher collects once nobody's pressed, clicked or scrolled
@@ -1843,6 +1882,48 @@ QtObject {
             }
         }
         check(failures, "every laying put off says what it waits on", unsaid.join(" "), "");
+        // Each chord's place kept with rows is drawn ahead once home is,
+        // while the shut card holds home and nothing may see the screen.
+        const aheadCard = { unable: "", opened: false, shut: true, homeHeld: true,
+            shared: false };
+        const undrawn = change => Ahead.undrawn(Object.assign({}, aheadCard, change));
+        check(failures, "a shut card holding home, unshared, may have its places drawn ahead",
+            undrawn({}), "");
+        check(failures, "none is where home's own frames didn't come, which says frames don't",
+            undrawn({ unable: "home's own frames didn't come", opened: true }),
+            "home's own frames didn't come");
+        check(failures, "nor once an opening has drawn the card", undrawn({ opened: true }),
+            "an opening had drawn the card");
+        check(failures, "nor under a card that isn't shut", undrawn({ shut: false }),
+            "the card wasn't shut");
+        check(failures, "nor where the card doesn't hold home, which it's put back to after",
+            undrawn({ homeHeld: false }), "home wasn't held");
+        check(failures, "nor while the screen may be shared, the card being drawn whole",
+            undrawn({ shared: true }), "the screen may be shared");
+        check(failures, "each place kept with rows is drawn, in the chords' order",
+            Ahead.places([{ name: "on", rows: 7 }, { name: "asks", rows: 0 },
+                { name: "emoji", rows: 9 }]).join(" "), "on emoji");
+        // Each place has a turn, then home, put back and drawn last, and
+        // the turn past home's ends it.
+        check(failures, "each place due has its turn, home the one after, and then it ends",
+            [0, 1, 2, 3].map(at => Ahead.turn(at, 2)).join(" "), "place place home ");
+        check(failures, "cut short on a place, it's said at that place",
+            Ahead.cutAt(1, ["on", "emoji"]), "emoji");
+        check(failures, "and cut short as home is drawn again, at home",
+            Ahead.cutAt(2, ["on", "emoji"]), "home");
+        check(failures, "with none kept with rows, none is drawn and it says that",
+            Ahead.said({ drawn: 0, of: Ahead.places([{ name: "asks", rows: 0 }]).length,
+                at: "", why: "" }),
+            "places drawn ahead after home, none, as no chord's place was kept with rows");
+        check(failures, "every place drawn is said by its count alone",
+            Ahead.said({ drawn: 9, of: 9, at: "home", why: "" }),
+            "places drawn ahead after home, 9 of 9");
+        check(failures, "a drawing cut short says at which place and by what",
+            Ahead.said({ drawn: 4, of: 9, at: "emoji", why: "by an opening" }),
+            "places drawn ahead after home, 4 of 9, cut short at emoji by an opening");
+        check(failures, "and none due says why",
+            Ahead.said({ drawn: 0, of: 0, at: "", why: "the screen may be shared" }),
+            "places drawn ahead after home, none, as the screen may be shared");
         // A run of notices is laid within two seconds and a half of its
         // first, not when it goes quiet: an ask after that leaves the try
         // already waited for to run. Asks come here every 300 ms from

@@ -22,7 +22,8 @@ Piece {
 
     readonly property var missed: Notices.waiting
     readonly property var senders: [...new Set(missed.map(notice => notice.app))]
-    // The chord that opens the notices, beside the action that does.
+    // The chord that opens the notices, beside the action that does: none
+    // where Super+N opens what needs him next instead (`notices.opens`).
     readonly property var opening: Shortcuts.actions
         .find(action => action.opens === "notices") ?? { chord: [] }
 

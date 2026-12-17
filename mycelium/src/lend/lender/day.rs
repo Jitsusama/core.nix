@@ -8,6 +8,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use crate::plain_file;
+use crate::unlike::Kind as Unlike;
 
 use super::refusal::{Refusal, faulted, refused};
 use super::spend::dollars;
@@ -21,23 +22,19 @@ pub(super) fn within_its_day(
     tally: &mut Tally,
 ) -> Result<(), Refusal> {
     if tally.requests >= limits.requests {
-        return Err(refused(
-            429,
-            format!("{machine} has made its {} requests today", limits.requests),
-        ));
+        let why = format!("{machine} has made its {} requests today", limits.requests);
+        return Err(refused(429, why).unlike(Unlike::LendDay));
     }
     if let Some(spending) = limits.spending {
         if tally.spent.saturating_add(spending.reserved) > spending.most {
-            return Err(refused(
-                429,
-                format!(
-                    "{machine} has spent ${} of its ${} today, too little left for \
-                     this request's most, ${}",
-                    dollars(tally.spent),
-                    dollars(spending.most),
-                    dollars(spending.reserved)
-                ),
-            ));
+            let why = format!(
+                "{machine} has spent ${} of its ${} today, too little left for \
+                 this request's most, ${}",
+                dollars(tally.spent),
+                dollars(spending.most),
+                dollars(spending.reserved)
+            );
+            return Err(refused(429, why).unlike(Unlike::LendDay));
         }
         tally.spent += spending.reserved;
     }
@@ -148,7 +145,7 @@ impl Lender {
         let counted = self.counted(machine, &day, |tally| {
             if let Some(why) = kept_from_beside(machine, sibling, limits, tally) {
                 kept_back = Some(why.clone());
-                return Err(refused(429, why));
+                return Err(refused(429, why).unlike(Unlike::LendDay));
             }
             within_its_day(machine, limits, tally)
         });

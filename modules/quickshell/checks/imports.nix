@@ -22,6 +22,7 @@
   "Commands.js" = [ "Ex.js" ];
   "ConnectedKeyboards.qml" = [ "launcher/Keyboards.js" ];
   "Copied.qml" = [ "Copied.js" ];
+  "Crumbs.js" = [ "Reading.js" ];
   "Daemon.qml" = [
     "Hearing.js"
     "Mending.js"
@@ -48,6 +49,7 @@
     "launcher/LookWants.js"
     "pieces/Holding.js"
   ];
+  "CallHeard.qml" = [ "NoticeLine.js" ];
   "HeldListing.js" = [ "SessionStarts.js" ];
   "KeyActs.js" = [ "QueryKeys.js" ];
   "KeyboardLayout.qml" = [ "launcher/Keyboards.js" ];
@@ -76,6 +78,7 @@
   "Prompt.qml" = [
     "Bands.js"
     "Confirm.js"
+    "Crumbs.js"
     "Editing.js"
     "KeyActs.js"
     "KeyNames.js"
@@ -152,6 +155,7 @@
     "TalkHeld.js"
     "TalkLine.js"
   ];
+  "TalkVoid.js" = [ "TalkLine.js" ];
   "TalkThread.qml" = [ "TalkThread.js" ];
   "Taken.qml" = [ "Fuzzy.js" ];
   "Trials.qml" = [
@@ -166,6 +170,7 @@
     "PiSource.js"
     "QuestId.js"
   ];
+  "WantsLeft.js" = [ "WantSums.js" ];
   "launcher/Accessories.qml" = [
     "Devices.js"
     "Fuzzy.js"
@@ -293,6 +298,17 @@
   ];
   "launcher/Laps.js" = [ "launcher/Presented.js" ];
   "launcher/Lately.js" = [ "launcher/Order.js" ];
+  "launcher/Letter.qml" = [
+    "Bands.js"
+    "Reading.js"
+  ];
+  "launcher/LetterPile.qml" = [
+    "launcher/Ago.js"
+    "launcher/ForYouAsks.js"
+    "launcher/Letters.js"
+    "launcher/TalkAnswers.js"
+  ];
+  "launcher/Letters.js" = [ "launcher/Order.js" ];
   "launcher/Light.qml" = [ "launcher/Numbers.js" ];
   "launcher/LookStands.js" = [
     "launcher/LookCopies.js"
@@ -348,6 +364,7 @@
     "launcher/Order.js"
     "launcher/Subnets.js"
   ];
+  "launcher/NotPresenting.js" = [ "launcher/Order.js" ];
   "launcher/NoticeAsks.qml" = [
     "launcher/ActsSaid.js"
     "launcher/Awaited.js"
@@ -370,6 +387,7 @@
     "launcher/Here.js"
     "launcher/Keeping.js"
     "launcher/Lately.js"
+    "launcher/Letters.js"
     "launcher/LookCopies.js"
     "launcher/LookForm.js"
     "launcher/LookStands.js"
@@ -377,6 +395,7 @@
     "launcher/Looks.js"
     "launcher/Moment.js"
     "launcher/NeedsYou.js"
+    "launcher/NotPresenting.js"
     "launcher/NowGroups.js"
     "launcher/Order.js"
     "launcher/PlaceRow.js"
@@ -495,6 +514,10 @@
   "launcher/Spend.qml" = [
     "Fuzzy.js"
     "launcher/SpendNow.js"
+  ];
+  "launcher/StartsLeft.qml" = [
+    "Kept.js"
+    "launcher/StartsLeft.js"
   ];
   "launcher/StartsStopped.js" = [ "launcher/Sprouting.js" ];
   "launcher/Stepped.js" = [ "launcher/Order.js" ];

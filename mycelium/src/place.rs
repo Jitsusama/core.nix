@@ -12,19 +12,23 @@ use crate::share::exchange::Places;
 
 pub(crate) mod harness;
 mod records;
+mod unplaced;
 
 pub use harness::{HARNESS_STATE, hosts, mesh, parked, steer, trees};
+pub(crate) use records::recorded_realm;
 pub use records::{
     joined_realm, machine, node_machine, record_machine, recorded_machine, settle_named,
     settle_realm,
 };
+pub use unplaced::unplaced;
 
 /// The variable naming the login's runtime folder outright, ahead of
 /// `XDG_RUNTIME_DIR`, as a Mac's pi host is started with it.
 const AGENTS_RUNTIME: &str = "AGENTS_RUNTIME_DIR";
 
 /// The socket the node for `realm` serves, in the login's runtime folder
-/// ([`login_runtime`]), or the temporary folder on a system with none.
+/// ([`login_runtime`]), or the temporary folder `TMPDIR` names on a
+/// system with none ([`runtime`]).
 pub fn socket(realm: &str) -> PathBuf {
     runtime().join(format!("{realm}.sock"))
 }
@@ -272,17 +276,27 @@ pub fn reached() -> PathBuf {
     runtime().join("reached.json")
 }
 
-/// The folder every realm's node on this machine serves its socket in.
+/// The folder every realm's node on this machine serves its socket in:
+/// the login's runtime folder ([`login_runtime`]), else the temporary
+/// folder `TMPDIR` names, as a fenced command's does. A login that
+/// names neither is told so before anything is served or looked for
+/// here ([`unplaced`]), since the folder left is one every account of
+/// the machine shares; a command it lets by, for the socket it names,
+/// has that socket's folder.
 pub fn runtime() -> PathBuf {
-    login_runtime()
-        .unwrap_or_else(env::temp_dir)
-        .join("mycelium")
+    login_runtime().map_or_else(unplaced::left, |dir| dir.join("mycelium"))
 }
 
 /// Mycelium's own folder on this machine: the realm it belongs to, and the
 /// claims of the links that carry other machines' sessions here.
 pub fn state() -> PathBuf {
     state_home().join("mycelium")
+}
+
+/// The humus on this machine: the folder its necromass is kept in, a
+/// line for each session that ended, and that of the machines it made.
+pub fn humus() -> PathBuf {
+    state_home().join("humus")
 }
 
 /// The quests' waiting files on this machine, one a quest, where the

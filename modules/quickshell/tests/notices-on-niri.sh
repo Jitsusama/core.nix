@@ -7,7 +7,11 @@
 # time. Then a critical one, which stays until it's dealt with, is put away by
 # what Super+Shift+N runs, and kept in the history unread. And a sender whose
 # notices are missed until seen keeps one that answers what Joel just did,
-# said by the x-answers hint, unmissed, as Google Drive's saves are.
+# said by the x-answers hint, unmissed, as Google Drive's saves are. The
+# critical one is a meeting's, saying as the shell's own does that he's in
+# it with others and that it hasn't begun, a yes and a no after which its
+# words come past `--`, and is kept as important: the one place the two
+# hints cross the real notify-send and the bus to the daemon's judging.
 # usage: notices-on-niri.sh <shell folder> <logs> <shell-says.sh>
 #   <what Super+Shift+N runs>...
 set -euo pipefail
@@ -116,7 +120,8 @@ if [ "$held_apart" != true ]; then
   exit 1
 fi
 
-notify-send --urgency=critical Standup "in five minutes"
+notify-send --urgency=critical --app-name=Calendar --hint=boolean:x-meeting-others:true \
+  --hint=boolean:x-meeting-begun:false -- Standup "in five minutes"
 says "report[shows card Standup]"
 # The cards went once already, when the first two rested, so only their going
 # after Super+Shift+N counts. The critical one keeps them up until then.
@@ -127,11 +132,12 @@ says_again "report[gone notifications]" "$gone"
 shows "" "with every notice put away"
 listed "once it's quiet again"
 # The history is written a moment after the cards go.
-unread='any(.notices[]; .summary == "Standup" and (.read | not))'
+unread='any(.notices[];
+  .summary == "Standup" and (.read | not) and .noticeKind == "important")'
 for _ in $(seq "$saying"); do
   kept=$(cat "$kept_file" 2> /dev/null || true)
   jq -e "$unread" <<< "$kept" > /dev/null 2>&1 && exit 0
   sleep 0.1
 done
-echo "The notice put away isn't kept unread: $kept" >&2
+echo "The notice put away isn't kept unread, as an important meeting's: $kept" >&2
 exit 1

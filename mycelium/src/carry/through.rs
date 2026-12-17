@@ -6,7 +6,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::fs;
 use std::io;
-use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -16,8 +15,12 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
+use self::pi_carry_said::{failed_why, how_ended};
 use super::cell::{self, Brought};
-use super::{Done, Hands, Lent, PI_CARRY, Refused, Told, Uncrossed, Untaken, ground, secrets};
+use super::{
+    Arrived, Arriving, Done, Hands, Lent, PI_CARRY, Refused, Told, Uncrossed, Untaken, ground,
+    secrets,
+};
 use crate::client::Client;
 use crate::guarded::Guarded;
 use crate::placement::Placement;
@@ -27,6 +30,7 @@ use crate::share::tree::content;
 use crate::wire::{Reply, Request, Response, Start, Started, Taking, Tell};
 
 mod may_be_given;
+mod pi_carry_said;
 
 /// How long between looks at what a carry waits for.
 const LOOK_EVERY: Duration = Duration::from_secs(2);
@@ -89,6 +93,9 @@ pub struct Through {
     /// Where the node asks from within itself, what answers its
     /// requests in place of the socket, which still serves its records.
     asking: Option<Asking>,
+    /// Where the node carries on a carry, how it asks after an
+    /// arrival and asks one ended; a command's hands ask neither.
+    arriving: Option<Arriving>,
     /// Where it is set, that whoever carries through these hands has
     /// stopped, so they wait no longer.
     stopped: Option<Arc<AtomicBool>>,
@@ -196,6 +203,7 @@ impl Through {
         Self {
             socket,
             asking: None,
+            arriving: None,
             stopped: None,
             shares,
             quest: quest.to_owned(),
@@ -240,6 +248,14 @@ impl Through {
     #[must_use]
     pub fn since(mut self, began: jiff::Timestamp) -> Self {
         self.began = began;
+        self
+    }
+
+    /// These hands, asking of an arrival by `arriving`: the node's
+    /// own, which alone has a link's end to ask by.
+    #[must_use]
+    pub fn arriving(mut self, arriving: Arriving) -> Self {
+        self.arriving = Some(arriving);
         self
     }
 
@@ -1356,6 +1372,15 @@ impl Hands for Through {
         self.until = (now + ANSWERED_WITHIN).min(most);
     }
 
+    fn arrival_said(&mut self, to: &str, one: &Arrived) -> Option<String> {
+        (self.arriving.as_ref()).and_then(|asks| (asks.said)(to, &one.session, &one.held))
+    }
+
+    fn end_arrival(&mut self, to: &str, one: &Arrived) -> Result<(), String> {
+        let unasked = || format!("this carry has no link to ask {to}'s node by");
+        (self.arriving.as_ref().ok_or_else(unasked)?.end)(to, &one.address, &one.held)
+    }
+
     /// Read from the quest's ledger as last kept, holding and scanning
     /// nothing, so a wait's looks take nothing from the links that
     /// carry it. The pieces it counts are those this process's links
@@ -1530,13 +1555,13 @@ pub fn asked_back(socket: &Path, quest: &str, to: &str) -> Result<Value, String>
     asked_of_its_node(socket, (quest, to), None)
 }
 
-/// Asks the node at `socket` to have the one seat of `quest` carried
-/// to the room `to` by the room it runs on, for the reason `why`, as
-/// a program on the machine that made both rooms asks it over the
-/// daemon interface ([`crate::daemon`]): [`asked_back`]'s ask said
-/// with `why`. The node asks that room once and answers what its
-/// node answered; the carry is that room's node's once its seat is
-/// told, so ending this wait doesn't stop it.
+/// Asks the node at `socket` to have `quest`'s sessions carried to
+/// the machine `to` from the one they run on, for the reason `why`,
+/// over the daemon interface ([`crate::daemon`]): [`asked_back`]'s
+/// ask said with `why`, as a program asks it. The node judges who
+/// asks: it carries them itself where they stand on its machine, and
+/// else asks their machine once and answers what its node answered.
+/// Ending this wait stops no carry a node began.
 ///
 /// # Errors
 ///
@@ -1649,7 +1674,7 @@ pub fn for_a_link(
 /// answering the carry's last line or why it went no further.
 fn carried(mut hands: Through, (quest, here, to): (&str, &str, &str)) -> Result<Value, String> {
     let mut last = None;
-    let asked = super::Asked::Person;
+    let asked = super::Asked::Person(false);
     let carried = super::carry(&mut hands, quest, here, to, asked, &mut |line| {
         last = Some(line.clone());
     });
@@ -3178,49 +3203,6 @@ pub(crate) fn short_host(host: &str) -> &str {
         .next()
         .filter(|short| !short.is_empty())
         .unwrap_or(host)
-}
-
-/// Why `pi-carry` failed: what its `{"kind": "failed", "why"}` lines said
-/// on its output, since it says everything there, else what it wrote to
-/// its errors, else how it `ended` and the last line it printed, so a
-/// failure is never said with no why. Whichever it quotes goes through
-/// [`escaped_and_cut`], since the node's log is where it goes.
-fn failed_why(output: &[u8], errors: &[u8], ended: ExitStatus) -> String {
-    let output = String::from_utf8_lossy(output);
-    let said: Vec<String> = output
-        .lines()
-        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-        .filter(|line| line["kind"] == "failed")
-        .filter_map(|line| line["why"].as_str().map(str::to_owned))
-        .collect();
-    if !said.is_empty() {
-        // Joined as they came and escaped whole, which escapes each line
-        // alike, since "; " holds nothing to escape.
-        return escaped_and_cut(&said.join("; "), WHY_SAID);
-    }
-    let errors = String::from_utf8_lossy(errors);
-    let errors = errors.trim();
-    if !errors.is_empty() {
-        return escaped_and_cut_between(errors, ERRORS_SAID);
-    }
-    let how = how_ended(ended);
-    match output.lines().map(str::trim).rfind(|line| !line.is_empty()) {
-        Some(last) => format!(
-            "{how}, saying nothing of why; its last line was {}",
-            escaped_and_cut(last, LAST_SAID)
-        ),
-        None => format!("{how}, saying nothing"),
-    }
-}
-
-/// How `pi-carry` `ended`, where it failed: the code it exited with,
-/// or the signal that ended it.
-fn how_ended(ended: ExitStatus) -> String {
-    match (ended.code(), ended.signal()) {
-        (Some(code), _) => format!("it exited {code}"),
-        (None, Some(signal)) => format!("it was ended by signal {signal}"),
-        (None, None) => "it ended".to_owned(),
-    }
 }
 
 /// The file in a carry's handover that keeps all `pi-carry` said the

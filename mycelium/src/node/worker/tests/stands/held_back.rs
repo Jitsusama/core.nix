@@ -237,7 +237,7 @@ async fn a_finding_told_at_the_look_counts_toward_its_holds_pace() {
     );
 }
 
-// A seat nothing says again is told at five minutes, and waits its
+// A session nothing says again is told at 45 seconds, and waits its
 // hold's pace out where a finding of that hold was told since it
 // hung up: it is told once that pace is over, saying how long its
 // hold has then lived so.
@@ -265,7 +265,7 @@ async fn a_five_minute_telling_waits_its_holds_pace_out() {
         later(minutes).await;
         holdings.let_go_ended(&shared);
         let said = told_to(&shared);
-        assert_eq!(said.len(), 2, "the last, five minutes unsaid, waits");
+        assert_eq!(said.len(), 2, "the last, long unsaid, waits");
     }
     later(1).await;
     holdings.let_go_ended(&shared);
@@ -276,7 +276,7 @@ async fn a_five_minute_telling_waits_its_holds_pace_out() {
     );
     let text = &told(&shared)[2].1;
     assert!(
-        text.contains("for the last 9 min"),
+        text.contains("has run a program 540 s"),
         "it says how long its hold has lived so: {text}"
     );
 }

@@ -6,8 +6,8 @@
 use terminal_kit::layout::{self, Align, ITEMS, Room};
 use terminal_kit::{Pen, time};
 
-use super::{Control, Kind, Place, entry, line, places, word};
-use crate::model::{Device, Network, Television, Thermostat};
+use super::{Control, Kind, Place, away, entry, ink_low, line, places, word};
+use crate::model::{Device, Network, Printer, Television, Thermostat};
 
 /// When `then` was, for a person: `4 s ago`.
 fn ago(now: u64, then: u64) -> String {
@@ -51,6 +51,40 @@ fn television_now(television: &Television) -> String {
         .flatten()
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+/// What a printer is doing, then each cartridge it judges low: `ready,
+/// black ink low`.
+fn printer_now(printer: &Printer) -> String {
+    let low = printer
+        .ink
+        .iter()
+        .filter(|ink| ink_low(ink))
+        .map(|ink| format!("{} ink low", ink.colour));
+    printer
+        .state
+        .iter()
+        .cloned()
+        .chain(low)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// A printer's figures: what it's doing, each cartridge and what's left in
+/// it, the pages it has printed, and what it is.
+fn printer_figures(printer: &Printer, model: Option<&str>) -> Vec<(String, Option<String>)> {
+    let mut figures = vec![("doing".to_owned(), Some(printer.state.join(", ")))];
+    figures.extend(printer.ink.iter().map(|ink| {
+        let left = ink.left_percent.map(|n| format!("{n}% left"));
+        let said = [left, ink.state.clone()].into_iter().flatten();
+        let said = said.collect::<Vec<_>>().join(", ");
+        let said = Some(said).filter(|said| !said.is_empty());
+        (format!("{} ink", ink.colour), said)
+    }));
+    let pages = printer.pages.as_ref().map(ToString::to_string);
+    figures.push(("pages printed".to_owned(), pages));
+    figures.push(("model".to_owned(), model.map(str::to_owned)));
+    figures
 }
 
 /// What a control stands at now, in a few words.
@@ -103,15 +137,21 @@ const DEVICES: [(&str, Align); 5] = [
 ];
 const DEVICES_GIVE_WAY: [usize; 3] = [4, 1, 3];
 
-/// `home devices`: every device in the house as a line of a table.
+/// `home devices`: every device in the house as a line of a table, those
+/// on the network first, then each game console away from it, saying when
+/// it was last on where it's read.
 pub fn devices(network: &Network, now: u64, pen: &Pen, room: Room) -> String {
-    let rows: Vec<Vec<String>> = places(network)
+    let mut rows: Vec<Vec<String>> = places(network)
         .iter()
         .map(|(place, device)| {
             let said = match (&device.thermostat, &device.television) {
                 (Some(thermostat), _) => thermostat_now(thermostat),
                 (None, Some(television)) => television_now(television),
-                (None, None) => String::new(),
+                (None, None) if place.kind == Kind::GameConsole => "on".to_owned(),
+                (None, None) => device
+                    .printer
+                    .as_ref()
+                    .map_or_else(String::new, printer_now),
             };
             vec![
                 place.name.to_owned(),
@@ -122,10 +162,23 @@ pub fn devices(network: &Network, now: u64, pen: &Pen, room: Room) -> String {
             ]
         })
         .collect();
+    rows.extend(away(network).iter().map(|(place, _)| {
+        let last = place
+            .last_on
+            .map_or_else(String::new, |at| format!("last on {}", ago(now, at)));
+        vec![
+            place.name.to_owned(),
+            place.kind.word().to_owned(),
+            "away".to_owned(),
+            String::new(),
+            last,
+        ]
+    }));
     if rows.is_empty() {
         return layout::joined(vec![vec![
             pen.voice("No device in the house is known yet."),
             pen.voice("A thermostat joins once paired, and a TV once it answers."),
+            pen.voice("A game console joins once eero has seen it on the network."),
         ]]);
     }
     layout::joined(vec![layout::table_in(
@@ -150,8 +203,8 @@ fn known(facts: &[(&str, Option<&str>)], pen: &Pen, room: Room) -> Vec<String> {
 
 /// Each control: where it stands, then what it takes; keys, which stand
 /// nowhere, by what each presses; and a TV's apps by their names, or,
-/// before it owned to any, by the line that asks it which it has, naming
-/// it by `called`, the word that finds it again.
+/// while it has answered as none, by the line that asks it which it has,
+/// naming it by `called`, the word that finds it again.
 fn controls(place: &Place, called: &str, pen: &Pen, room: Room) -> Vec<String> {
     let said: Vec<(&str, String)> = place
         .controls
@@ -260,6 +313,22 @@ pub fn device(
                 .map(|app| app.name.clone());
             vec![("on screen".to_owned(), app)]
         }
+        // An Apple TV says nothing of itself but what it is; its power is
+        // asked only as it's set.
+        (Kind::Television, _, None) => {
+            blocks.push(controls(place, &called, pen, room));
+            vec![("model".to_owned(), device.model.clone())]
+        }
+        // A console holds no control: it says only that it's on, and what
+        // it is.
+        (Kind::GameConsole, _, _) => vec![
+            ("doing".to_owned(), Some("on".to_owned())),
+            ("model".to_owned(), device.model.clone()),
+        ],
+        // A printer holds no control yet: printing waits on Joel's yes.
+        (Kind::Printer, _, _) => device.printer.as_ref().map_or_else(Vec::new, |printer| {
+            printer_figures(printer, device.model.as_deref())
+        }),
         _ => Vec::new(),
     };
     figures.push(("read".to_owned(), Some(read(place, now))));

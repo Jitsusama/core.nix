@@ -8,10 +8,23 @@
   Landed, Start New Work, the Queue, Receptors, Carried, Spec, Asked For, a quest, a repository
   and a budget are the launcher's own; a place nothing serves is no step; a place's parts are
   written with their colon, slash and percent escaped and read back whole; a mycelium: link
-  names the top, Health, Footprint, a cell's page, a quest or a budget and nothing else; the
-  collections that hold a place of the launcher's are named once each, and of the rows made
-  lines for want of one those it now holds are named by place, as are the rows served no act
-  whose making no longer says whether anything is listed under them, with those their place
-  serves no more; and
+  names the top, Health, Footprint, a cell's page, a quest or a budget and nothing else; a row
+  rested on names the place its step leads to, to be watched ahead of the step, by Return or
+  by l where its Return is an act of its own, and that place is watched beside the steps', once,
+  and only while a step holds Agents, by its own row from home, the keyless one of Agents
+  opened straight into, or one leading to a place of its; a rest begins a watch ahead of
+  no place whose rows are held from before and keeps the one it began though its rows came;
+  a step says in one line where its rows stood as it was taken, held ahead, kept from
+  before, asked ahead and not come or asked at the step, naming its place by its kind and
+  never by the name a network, a machine or a cell was given; of
+  the places held lately the one let go is never one watched now, the longest since held
+  first, and none while a place is watched ahead; a place the watch ahead leaves is let go
+  with what it holds unless a step holds it or held it before; the
+  collections that hold a place of the launcher's are named once each, and the rows whose
+  making no longer says whether they hold anything, of those kept as a line or a step, are
+  named by place, with those their place serves no more; a cell's answer is made of whether
+  its session is heard and whether his words answer it, and the rows whose answer would be
+  made of something else now are named once and forgotten as they're named, a place left
+  with none going with them and a key every object has kept as any other is; and
   every step the seam's own rows serve is one of the three
 ''

@@ -87,6 +87,23 @@ fn having_seen_a_look_is_the_steer_his_launcher_s_answer_is() {
 }
 
 #[test]
+fn his_own_words_are_the_steer_s_other_and_never_its_value() {
+    let words = crate::looks::answer::Pick::Words("wait for the tide".to_owned());
+    let answer = Answer {
+        address: "mirror".to_owned(),
+        names: Names::Want("question@2026-12-08T11:00:00.000Z".to_owned()),
+        raised: Some(3),
+        picked: Some(Box::new(words)),
+    };
+    let steer = json!({"act": "answer", "want": "question@2026-12-08T11:00:00.000Z",
+        "from": "joel", "at": "2026-12-08T12:00:00.000Z", "raised": 3,
+        "other": "wait for the tide"});
+    let whole = json!({"id": 2, "ask": "steer", "address": "MIRROR", "steer": steer});
+    let asked = seeing(&answer, 1_796_731_200);
+    assert_eq!(asked, whole, "as his launcher says them");
+}
+
+#[test]
 fn a_line_of_the_machine_s_own_is_a_steer_from_the_machine_to_one_address() {
     let line = "His press opened nothing of \"The plan\".";
     let steer = json!({"at": "2026-12-08T12:00:00.000Z", "from": "machine", "text": line});

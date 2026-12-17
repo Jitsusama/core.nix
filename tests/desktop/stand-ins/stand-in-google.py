@@ -59,6 +59,9 @@ MINUTE = 60_000
 # Design Review nearer or further, in milliseconds, through the user
 # manager's environment, to see it want Joel and be said.
 SOON = int(os.environ.get("GOOGLE_STAND_IN_SOON", str(5 * MINUTE)))
+# Who else Design Review asks, by name with commas between, as a test sets it the same way
+# to see who Joel is in it with said: nobody, left unset, as it's his alone.
+WITH = [name for name in os.environ.get("GOOGLE_STAND_IN_GUESTS", "").split(",") if name]
 # Whether the account is ready, or signed out as a test asks, when it holds
 # nothing, as the program says it (state.rs).
 SIGNED_OUT = os.environ.get("GOOGLE_STAND_IN_ACCOUNT") == "signedOut"
@@ -298,7 +301,21 @@ class Account:
         self.lock = threading.Lock()
         self.watches: list[Watch] = []
         self.meetings = [
-            meeting("review", "Design Review", now + SOON, "pqr-stuv-wxy", reminders=[1]),
+            meeting(
+                "review",
+                "Design Review",
+                now + SOON,
+                "pqr-stuv-wxy",
+                reminders=[1],
+                guests=[
+                    {
+                        "name": name,
+                        "email": f"{name.split()[0].lower()}@example.com",
+                        "answer": "yes",
+                    }
+                    for name in WITH
+                ],
+            ),
             meeting(
                 "standup",
                 "Standup",

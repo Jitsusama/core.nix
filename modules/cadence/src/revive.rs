@@ -17,6 +17,7 @@ use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 
 use crate::mesh::Rosters;
+use crate::said;
 
 /// No second start of one session within this long, so a slow start
 /// isn't doubled.
@@ -230,7 +231,7 @@ pub struct QuestSession {
 /// why, says of a session of it that died: where it may still run.
 fn lack(left: &str) -> String {
     format!(
-        "its quest's record is short, so it may run on a machine whose word is left out \
+        "its hypha's record is short, so it may run on a machine whose word is left out \
          ({left})"
     )
 }
@@ -513,10 +514,10 @@ pub fn judge(
         return Verdict::Left("its id isn't one pi gives".into());
     }
     let Some(quest) = quest else {
-        return Verdict::Left("it has no quest".into());
+        return Verdict::Left("it has no hypha".into());
     };
     if !matches!(quest.status.as_str(), "active" | "paused" | "blocked") {
-        return Verdict::Left(format!("its quest is {}", quest.status));
+        return Verdict::Left(format!("its hypha is {}", said::status(&quest.status)));
     }
     let Some(entry) = quest.sessions.iter().find(|e| e.id == seen.session) else {
         // A session the README never held is listed by a machine's own
@@ -528,10 +529,10 @@ pub fn judge(
         let unsaid = !named && seen.ended.is_none() && seen.this_boot;
         return match quest.short.as_deref().filter(|_| unsaid) {
             Some(left) => Verdict::Stranded(format!(
-                "its quest doesn't list it, and {}: {MEND}, and cadence judges it again",
+                "its hypha doesn't list it, and {}: {MEND}, and cadence judges it again",
                 lack(left)
             )),
-            None => Verdict::Left("its quest doesn't list it".into()),
+            None => Verdict::Left("its hypha doesn't list it".into()),
         };
     };
     if entry.status != "active" {
@@ -551,7 +552,7 @@ pub fn judge(
         .as_deref()
         .filter(|host| bare(host) != bare(here))
     {
-        return Verdict::Left(format!("its quest's record has it on {host}"));
+        return Verdict::Left(format!("its hypha's record has it on {host}"));
     }
     if entry.pid.is_some_and(runs) {
         return Verdict::Alive;
@@ -1390,7 +1391,7 @@ mod tests {
         let done = quest_with("concluded", "active", None);
         assert_eq!(
             judge(&gone, Some(&done), |_| false, false),
-            Verdict::Left("its quest is concluded".into())
+            Verdict::Left("its hypha is autolysed".into())
         );
         let forged = Seen {
             session: "s-A-1; rm -rf ~".into(),
@@ -1501,7 +1502,7 @@ mod tests {
         let done = quest_with("concluded", "active", None);
         assert_eq!(
             judge(&hosted(false, false), Some(&done), |_| false, false),
-            Verdict::Left("its quest is concluded".into()),
+            Verdict::Left("its hypha is autolysed".into()),
             "one that would be left anyway isn't reported"
         );
         let earlier = Seen {
@@ -1516,7 +1517,7 @@ mod tests {
         assert_eq!(
             judge(&hosted(true, false), Some(&q), |pid| pid == 9, false),
             Verdict::Alive,
-            "one its quest's pid still runs is alive, wherever its host is"
+            "one its hypha's pid still runs is alive, wherever its host is"
         );
     }
 
@@ -1999,7 +2000,7 @@ mod tests {
         let away = on("room-7");
         assert_eq!(
             judge(&gone, Some(&away), |pid| pid == 9, false),
-            Verdict::Left("its quest's record has it on room-7".into()),
+            Verdict::Left("its hypha's record has it on room-7".into()),
             "another machine's pid was looked up here, or its session started here"
         );
         assert_eq!(
@@ -2033,7 +2034,7 @@ mod tests {
         );
         assert_eq!(
             judge(&gone, Some(&on("desktop")), |_| false, false),
-            Verdict::Left("its quest's record has it on desktop".into()),
+            Verdict::Left("its hypha's record has it on desktop".into()),
             "a machine whose name only opens as this one's was taken for it"
         );
         // A name that differs from this machine's only past the dot
@@ -2067,7 +2068,7 @@ mod tests {
         assert_eq!(
             judge(&gone, Some(&short), |_| false, false),
             Verdict::Stranded(
-                "its quest's record is short, so it may run on a machine whose word is left \
+                "its hypha's record is short, so it may run on a machine whose word is left \
                  out (/q/attachments/sessions-from-torn.json couldn't be read): mend that, or \
                  remove a file only once the machine it is named for is known not to run this \
                  session, and cadence judges it again"
@@ -2125,7 +2126,7 @@ mod tests {
         assert_eq!(
             judge(&unlisted, Some(&short), |_| false, false),
             Verdict::Stranded(format!(
-                "its quest doesn't list it, and its quest's record is short, so it may run \
+                "its hypha doesn't list it, and its hypha's record is short, so it may run \
                  on a machine whose word is left out ({TORN}): mend that, or remove a file \
                  only once the machine it is named for is known not to run this session, \
                  and cadence judges it again"
@@ -2156,7 +2157,7 @@ mod tests {
         for (one, quest, named) in said_elsewhere {
             assert_eq!(
                 judge(&one, quest, |_| false, named),
-                Verdict::Left("its quest doesn't list it".into()),
+                Verdict::Left("its hypha doesn't list it".into()),
                 "one unlisted on a whole record, named here, ended on purpose or by an \
                  earlier boot was told as left down for a short record: {one:?}"
             );
@@ -2195,7 +2196,7 @@ mod tests {
             "a record short a file took a session from the host that resumes it"
         );
         let lack = format!(
-            "its quest's record is short, so it may run on a machine whose word is left out \
+            "its hypha's record is short, so it may run on a machine whose word is left out \
              ({TORN}): mend that, or remove a file only once the machine it is named for is \
              known not to run this session"
         );
@@ -2284,7 +2285,7 @@ mod tests {
         assert!(
             unnamed.iter().all(Option::is_none),
             "a session on this machine by its record, one naming no machine, one ended, \
-             one not running here or of an earlier boot, or one with no quest was named: \
+             one not running here or of an earlier boot, or one with no hypha was named: \
              {unnamed:?}"
         );
     }

@@ -5,7 +5,7 @@
 # moment; and takes old cores, the build directories Nix left and root's
 # caches. Each account's guard asks it to collect when they share a
 # filesystem, and to vouch for processes the account can't read.
-# AGENTS.md beside this says how it decides.
+# README.md beside this says how it decides.
 #
 # jitsusama.disk-guard.settings is the guard's own config, declared and
 # rendered in system.nix. Each source core gives is a default, replaced whole

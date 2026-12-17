@@ -32,6 +32,26 @@
       touch $out
     '';
 
+  # Super+N opens the next thing that needs Joel as a letter, one at a time:
+  # which opens next, where it is in the pile, where its Return goes and what
+  # it says of itself, as E6N55C ruled each on Joel's words of 2026-12-14;
+  # modules/quickshell/tests/letters.qml holds launcher/Letters.js to it in
+  # Qt's own engine.
+  super-n-opens-the-next-letter =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    pkgs.runCommandLocal "super-n-opens-the-next-letter" { } ''
+      cp ${../tests/letters.qml} letters.qml
+      cp ${../launcher/Letters.js} Letters.js
+      cp ${../launcher/Order.js} Order.js
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml letters.qml
+      touch $out
+    '';
+
   # For You weighs what needs Joel, heaviest first and ties as they came,
   # bands what needs him now apart from To Look At and To Try, the
   # heaviest first and ties the oldest first in each, says each row's
@@ -45,7 +65,7 @@
   # drawer say what each waits for and how long, and History's how many
   # each source keeps, as modules/quickshell/tests/for-you.qml holds
   # ForYou.js, ForYouAsks.js, ForYouDrawers.js, ForYouGone.js, ForYouKeys.js,
-  # LookForm.js and Looks.js to it in Qt's own engine.
+  # LookForm.js, Looks.js and NotPresenting.js to it in Qt's own engine.
   for-you-weighs-what-needs-joel =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -62,6 +82,7 @@
       cp ${../launcher/LookForm.js} LookForm.js
       cp ${../launcher/Looks.js} Looks.js
       cp ${../launcher/MeshAddress.js} MeshAddress.js
+      cp ${../launcher/NotPresenting.js} NotPresenting.js
       cp ${../launcher/Order.js} Order.js
       cp ${../launcher/Raised.js} Raised.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
@@ -342,7 +363,7 @@
   # modules/quickshell/tests/waiting-on-you.qml holds Waiting.js and Rides.js to the agents'
   # own files, as the mycelium node serves them. What he put off, and what
   # the bell rings for, modules/quickshell/tests/wants-left.qml holds
-  # WantsLeft.js to.
+  # WantsLeft.js to, with the WantSums.js it tells one sum from another by.
   needs-you-is-true =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -353,6 +374,7 @@
       ${copied [
         "Rides.js"
         "Waiting.js"
+        "WantSums.js"
         "WantsLeft.js"
       ]}
       cp ${../launcher/NeedsYou.js} NeedsYou.js

@@ -91,6 +91,7 @@ impl Lender {
             from: OnceLock::new(),
             kept,
             unkept: OnceLock::new(),
+            counted_for: OnceLock::new(),
             told_none: std::sync::atomic::AtomicBool::new(false),
             hearing: Mutex::new(()),
             noted: Mutex::default(),

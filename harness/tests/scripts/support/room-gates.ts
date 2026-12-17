@@ -174,12 +174,16 @@ export function gateHome(on: Machine): string {
 	return join(on.state, "pi", "agentic-harness.pi", "merge-gate");
 }
 
-/** What the run of `check` at `sha` said, as the gate kept it. */
+/**
+ * What the run of `check` at `sha` said, as the gate kept it, less the
+ * line the gate opens the file with, which names the run's origin.
+ */
 export function kept(on: Machine, sha: string, check: string): string {
-	return readFileSync(
+	const said = readFileSync(
 		join(gateHome(on), "here", `${sha}.${check}.log`),
 		"utf8",
 	);
+	return said.replace(/^gate-here: a run for origin .*\n/, "");
 }
 
 /** How many times a check ran on `on`. */

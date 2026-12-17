@@ -406,6 +406,14 @@ terminal slot or, under a truecolour terminal, the pigment itself
 (`src/views/text.rs`, `Ink::inked`): text in the text roles, and alert and warning
 only on the marks beside it. The record keeps eero's word, usage, for the
 bytes moved; every page says traffic, the glossary's word.
+A table's heads are the kit's labels (`Role::Label`), in capitals, and a
+unit every row of a column shares sits in its head (SIGNAL dBm, WIDTH
+MHz), leaving the figures bare. Every row of the devices names its
+node, so `grep` keeps a whole record. A name that finds nothing, two
+things or a device not on now is a `Missed` (`src/views/missed.rs`),
+which the command line sets in a failure's three parts: what's wrong,
+the names there are or when it was last on, and the line to type, with
+the nearest name on it where one is near. A watch says it on one line.
 
 zsh completes eero with what `eero completion zsh` writes, the kit's
 script, which asks eero on each Tab. Where a name goes the kit asks

@@ -175,7 +175,7 @@ and nor does one under a key this ask doesn't know, which the node's
 own socket skips in this ask, though not in every one: an answer
 holds a `document` only where one was asked for, so its asker tells
 which it was answered. A node from
-before 5 December 2026 refuses an ask that names none, as one it
+before this refuses an ask that names none, as one it
 can't read. A worker machine's session asks for a document
 of the worker socket, as `Hyphae` with a quest and a document, and
 is answered the same.
@@ -203,7 +203,7 @@ where no turn to read came within ten seconds; and where the read
 didn't end within ten more. A quest the index never holds, as one
 past the most it holds, or one asked for in another case of a store
 that folds case, is answered so each time. These are the terms a
-document is sent on (ISXEG8, 1 December), which hold for every way
+document is sent on, which hold for every way
 one is asked for:
 
 - Only a document the quest's hypha names is ever opened, or a file
@@ -220,7 +220,14 @@ one is asked for:
   or not, is answered `{"Kept": "Home"}` with its record, and its
   record asked alone is answered as any quest's is. Over a link
   such a quest is answered only to an end it was given ([A
-  Link](../a-link.md#a-link)). The
+  Link](../a-link.md#a-link)). A quest whose README says a realm
+  that is not its node's keeps them as one so marked does, whatever
+  it says of the mark, in its node's own answers and in what the
+  node's links and its share read of the store: what follows
+  `realm:` on any line that begins so, in a front matter that opens
+  on the README's first line, closed or not, is read to the letter,
+  and a README that says the key on no such line, or names its
+  node's realm on each, is read by its mark alone. For the mark, the
   front matter is found where a person reading the README sees one:
   it opens at the first line that isn't blank where that line is
   `---`, each read with what can't be seen taken off it: a control
@@ -523,8 +530,8 @@ is not told which. It answers `{"ReadsAsHere": "Yes"}` or
   machine and say `carried`, `resumes` or `reopens` of it, or keep
   it as a `session` that named their hold. A start that failed or
   was refused began no hold, so it is none of them.
-- Where none is found the answer is `No` with `MACHINE's book holds
-  no start of that hold`, MACHINE being this node's own.
+- Where none is found the answer is `Yes`: the machine is the
+  person's whichever book began the hold, and the ask opens a read.
 - Each start found says a fence: its asker's own, which is none
   where the person asked it, or the one the start declared where
   that is stricter, which is what the machine that took the start
@@ -559,10 +566,10 @@ under a session's id, naming a hold started strict, makes that
 session strict in no other hold, and a session begun again by hand
 in a hold started strict is strict while it is asked of in that
 hold and no longer once it has left it.
-And a session's id is its presence's own word, which no
-node proves: a session in a hold this book has no start of, that
-says the id of a session the book brought in or back, or keeps for
-a hold, is answered `Yes`. Where the
+Known wrong: a session found by no start is answered `Yes`, so
+one a start of this book began strict reads here once it runs in
+a hold the book holds no start of and is found by none, where
+its own machine's node doesn't hold it strict. Where the
 hold is in the book the strictest of the hold's starts and the
 session's stands, so no id loosens a hold started strict, and a
 session strict by its own machine's node is refused there before
@@ -571,8 +578,7 @@ this is asked.
 #### A Quest's Open View
 
 A cell that has none of a quest's files can still ask what the quest
-leaves open (Joel, 6 December 2026: "a clean mechanism to grab these
-without having direct file access"). It asks as it asks for a
+leaves open. It asks as it asks for a
 document, with the word `open` where a document's name would stand:
 `{"Hypha": {"quest": "QEST-20261116-KESTRL", "document": "open"}}`.
 The word is no document's name, having no `.md` and no folder, and
@@ -613,7 +619,7 @@ say, and a view of these fields:
   as the bounds below say, or more holders than 64.
 
 Nothing else a document says is in a view. These bounds hold for
-every way one is asked (HBZALA, 7 December 2026):
+every way one is asked:
 
 - Every document read is one the node's own record of the quest
   names, opened inside the quest's folder and never through a link,
@@ -628,7 +634,8 @@ every way one is asked (HBZALA, 7 December 2026):
   with each mark that turns it taken out, so none hides a token
   written around it.
 - A quest that keeps its documents home (`documents: home` in its
-  README's front matter) has none of them opened or named: its view
+  README's front matter, or a realm said there that is not its
+  node's) has none of them opened or named: its view
   says `home` and nothing else, naming no holder, and the record
   beside it says the quest's id alone, with the `key` and `kind`
   that say no more than the id does: no title, status, priority or
@@ -732,7 +739,7 @@ it is of no quest, so no record rides with it. The view holds:
 
 Nothing else of a cell is in the view: not its quest, its log, its
 folder, its fence or the line it tells its peers. These bounds hold
-for every way one is asked (HBZALA, 7 December 2026):
+for every way one is asked:
 
 - A session writes its own presence, so each time is said as the
   node reads it and never as it was written, a cell whose id or

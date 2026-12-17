@@ -17,10 +17,15 @@ use crate::record::{
 use crate::store::Presence;
 use crate::wire::Draft;
 
+mod bears;
 mod crossed;
 pub mod mission;
 mod omni;
+pub mod words;
 
+pub use words::{HELD_AS, HELD_BEFORE_AS, JOINED_AS, RETURNING_AS, STARTED_BY_AS};
+
+pub use bears::{Bears, bears};
 pub use crossed::crossed;
 pub use omni::{OmniRefused, omni, omni_said};
 
@@ -28,24 +33,26 @@ pub use omni::{OmniRefused, omni, omni_said};
 /// a hold before a reboot, means nothing on another machine.
 const MACHINE_TARGETS: [&str; 3] = ["#machine", "#all", "#global"];
 
+/// The key its node keeps a line under that goes no further than the
+/// machine it was said on, and why: `held-elsewhere` or `held-nowhere`.
+pub const NO_FURTHER: &str = "no_further";
+
+/// The key a message says what it bears under ([`bears`]).
+pub const BEARS: &str = "bears";
+/// The one word known under [`BEARS`]: a line its person typed.
+pub const TYPED_LINE: &str = "typed-line";
+
 /// Whether a mesh message is its machine's alone: sent to the machine-wide
 /// group, or answering a message that was, as `earlier` finds it, or said
 /// by one of its receptors, whose signals stay on their machine as the
-/// receptors' records do.
+/// receptors' records do, or kept as one going no further ([`NO_FURTHER`]).
 pub fn stays_here(body: &Value, earlier: impl Fn(&str) -> Option<Value>) -> bool {
-    if body
-        .get("from")
-        .and_then(Value::as_str)
-        .is_some_and(crate::stimuli::speaks_as_receptor)
-    {
+    let said = |key: &str| body.get(key).and_then(Value::as_str);
+    if said("from").is_some_and(crate::stimuli::speaks_as_receptor) || said(NO_FURTHER).is_some() {
         return true;
     }
-    to_machine(body)
-        || body
-            .get("re")
-            .and_then(Value::as_str)
-            .and_then(earlier)
-            .is_some_and(|answered| to_machine(&answered))
+    let answers = || said("re").and_then(earlier);
+    to_machine(body) || answers().is_some_and(|answered| to_machine(&answered))
 }
 
 /// Whether a mesh message is sent to the machine-wide group.
@@ -175,8 +182,7 @@ const WHOLE_KINDS: [&str; 4] = ["#quest", "#repo", "#orchestration", "#peer"];
 /// said as a fact a receptor sensed. Any other group it says to as
 /// every session does, on purpose (ruled on 4 December 2026): a root
 /// quest's, which every quest under it is within, and a group of one
-/// part such as `#harness` among them, since those are where its work
-/// is talked of.
+/// part such as `#harness` among them, where its work is talked of.
 #[must_use]
 pub fn beyond_a_worker(target: &str) -> Option<&'static str> {
     let outside = format!("#{}", crate::receptor::OUTSIDE);
@@ -325,8 +331,7 @@ pub fn message(body: &Value) -> Option<Message> {
 }
 
 /// The fields of a message's file that [`Message`] reads into its own,
-/// or names otherwise (`groups`), so none is said twice when it is
-/// written whole.
+/// or names otherwise (`groups`), so none is said twice written whole.
 const READ: &[&str] = &[
     "v",
     "id",
@@ -493,13 +498,12 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         held_before: far
             .map(|_| held_before_as(&presence.body))
             .unwrap_or_default(),
-        // This machine's holders count the terminals joined to what
-        // they hold; a link writes what another machine's holder
-        // counts into its presence, beside the held id and only with
-        // one; one that names this machine, held by none, is counted
-        // by none.
+        // This machine's holders count the terminals joined to what they hold; a link writes what
+        // another machine's holder counts into its presence, beside the held id and only with one;
+        // one naming this machine, held by none, is counted by none.
         joined: there.as_ref().map(|there| there.0),
         unjoined_since: there.and_then(|there| there.1),
+        uses: None,
         attach: None,
         host,
         conversation,
@@ -519,31 +523,6 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
     })
 }
 
-/// The field of a presence carried from another machine that a link writes
-/// the session's held id into, as that machine's holder keeps it.
-pub const HELD_AS: &str = "heldAs";
-
-/// The field of a presence carried from another machine that a link writes
-/// the session's starter into, as that machine's node's book of starts
-/// names it.
-pub const STARTED_BY_AS: &str = "startedByAs";
-
-/// The field of a presence carried from another machine that the link
-/// which sends it writes what the session's holder counts into: how many
-/// terminals are `joined` to it now and, while none is, the
-/// `unjoined_since` it says.
-pub const JOINED_AS: &str = "joinedAs";
-
-/// The field of a presence carried from another machine that a link
-/// writes the holds its session stood in before into, newest first,
-/// as that machine's node keeps them.
-pub const HELD_BEFORE_AS: &str = "heldBeforeAs";
-
-/// The field of a presence carried from another machine that a link
-/// writes what that machine's node says of its session's return
-/// after a boot into, without that node's own sentence.
-pub const RETURNING_AS: &str = "returningAs";
-
 /// The most holds a row says its session stood in before, and the
 /// most bytes of why its return stands as it does, as a session's
 /// own machine's node bounds both.
@@ -555,8 +534,7 @@ const WHY_MOST: usize = 160;
 /// none where the link named no hold for it, [`BEFORE_MOST`] at the
 /// most, each shaped as a hold's id, the hold it stands in never
 /// among them. What it gives: a window that kept an old hold's id
-/// finds the session on its row, and knowing an old id grants
-/// nothing.
+/// finds the session on its row, and knowing an old id grants nothing.
 fn held_before_as(body: &Value) -> Vec<String> {
     let Some(held) = body.get(HELD_AS).and_then(Value::as_str) else {
         return Vec::new();
@@ -645,8 +623,7 @@ fn joined_as(body: &Value) -> Option<(u32, Option<String>)> {
 /// holds no such end, as once a later end found the number free or a
 /// node started again, and the presence names no start for its process
 /// or the machine tells none of one, as a Mac, a process of this
-/// account that took the number reads as the writer still, and so does
-/// this.
+/// account that took the number reads as the writer still, as does this.
 pub fn held_by<'a>(presence: &Presence, held: &'a [Held]) -> Option<&'a Held> {
     if presence.elsewhere.is_some() || presence.body.get("hosted").is_some_and(Value::is_object) {
         return None;

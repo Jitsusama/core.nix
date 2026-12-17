@@ -29,6 +29,7 @@ const ledges = Ledges.ledges;
 const standing = Ledges.standing;
 const facing = Ledges.facing;
 const onScreen = Ledges.onScreen;
+const hangs = Ledges.hangs;
 const floor = Ledges.floor;
 const near = Ledges.near;
 const floored = Ledges.floored;
@@ -45,7 +46,7 @@ function fromFloor(stop, cols, at, add) {
     for (const [c, column] of cols.entries()) {
         for (const side of [-1, 1]) {
             const x = sideX(column, side, at);
-            if (onScreen(x, at)) {
+            if (hangs(column, side, at)) {
                 add("side", c, { side, x, y: column.bottom - at.tall,
                     row: column.rows.length - 1, how: "springs" },
                     (Math.abs(x - stop.x) / at.cell / WALKS) * 1000 + LEAPS);
@@ -155,7 +156,7 @@ function fromLedge(stop, cols, at, add) {
     const x = sideX(beside, -dir, at);
     const row = beside.rows.findIndex(one => stop.y >= one.top - at.tall
         && stop.y <= one.bottom - at.tall);
-    if (row >= 0 && onScreen(x, at)) {
+    if (row >= 0 && hangs(beside, -dir, at)) {
         add("side", d, { side: -dir, x, y: stop.y, row, how: "leaps" }, LEAPS);
     }
 }
@@ -291,7 +292,7 @@ function blocked(one, other, cols, at) {
 // Whether from `start` it walks along the tops to `goal` with no route:
 // both on them, and no floating window's face across them between.
 function alongTops(start, goal, cols, at) {
-    return start.kind === "ledge" && start.row === 0
+    return start.kind === "ledge" && start.row === 0 && !floored(cols, goal, at)
         && (standing(cols, goal, at)?.row ?? 0) === 0 && !blocked(start.x, goal.x, cols, at);
 }
 
@@ -380,7 +381,7 @@ function up(from, to, cols, at) {
     const sides = cols.reduce((all, column, c) => all.concat([-1, 1].map(side => ({
         kind: "side", c, side, x: sideX(column, side, at), row: column.rows.length - 1,
         y: column.rows[column.rows.length - 1].bottom - at.tall, how: "comes"
-    }))), []).filter(stop => onScreen(stop.x, at));
+    }))), []).filter(stop => hangs(cols[stop.c], stop.side, at));
     const nearest = Math.min(...sides.map(stop => Math.abs(stop.x - from.x)));
     const under = cols.findIndex(column => from.x + at.wide / 2 >= column.left
         && from.x + at.wide / 2 <= column.right);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { surveyTarget } from "../../../lib/core/work/survey.ts";
+import { pinsAt, surveyTarget } from "../../../lib/core/work/survey.ts";
+import { treeIdentity } from "../../../lib/core/work/tree.ts";
 
 const held = [
 	{ key: "world/fix-410", path: "/work/fix-410" },
@@ -9,6 +10,66 @@ const held = [
 /** A repo at /repo; everything under it is inside that working tree. */
 const gitRootOf = (path: string) =>
 	path === "/repo" || path.startsWith("/repo/") ? "/repo" : null;
+
+describe("saying where a snapshot was pinned", () => {
+	it("answers a snapshot's commit by any spelling of its path, and nothing for a worktree", () => {
+		const commit = "a".repeat(40);
+		const repo = { key: "local:repo" };
+		const pinned = pinsAt(
+			[
+				{
+					path: "/link/read",
+					identity: treeIdentity({
+						intent: "snapshot",
+						repo,
+						purpose: "review",
+						commit,
+					}),
+				},
+				{
+					path: "/work/fix",
+					identity: treeIdentity({
+						intent: "worktree",
+						repo,
+						purpose: "fix",
+						branch: "fix",
+					}),
+				},
+			],
+			(path) => path.replace(/^\/link\//, "/work/"),
+		);
+
+		expect(pinned("/work/read")).toBe(commit);
+		expect(pinned("/link/read")).toBe(commit);
+		expect(pinned("/work/fix")).toBeUndefined();
+		expect(pinned("/work/other")).toBeUndefined();
+	});
+
+	it("resolves the path of no record that pins nothing", () => {
+		// A machine files thousands of worktree records, and each path
+		// resolved is a read of the disk on the caller's thread.
+		const resolved: string[] = [];
+		pinsAt(
+			[
+				{
+					path: "/work/fix",
+					identity: treeIdentity({
+						intent: "worktree",
+						repo: { key: "local:repo" },
+						purpose: "fix",
+						branch: "fix",
+					}),
+				},
+			],
+			(path) => {
+				resolved.push(path);
+				return path;
+			},
+		);
+
+		expect(resolved).toEqual([]);
+	});
+});
 
 describe("choosing what a survey looks at", () => {
 	it("uses the only held tree when just one is held", () => {

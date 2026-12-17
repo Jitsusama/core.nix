@@ -9,7 +9,10 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { sessionCwd } from "../../../lib/core/session/index.ts";
 import { whereItRuns } from "../../../lib/internal/priority/send.ts";
-import { timedProjectsFor } from "../../../lib/internal/priority/told-workplace.ts";
+import {
+	heavyOf,
+	toldByConfig,
+} from "../../../lib/internal/priority/told-workplace.ts";
 import { onJobFinished, onJobTakenUp } from "../../../lib/jobs/host.ts";
 import {
 	LEASE_EVENT,
@@ -59,11 +62,23 @@ export function watchHeavyWork(m: MeshState) {
 
 	// The calls a reload carried over from the runtime before this one.
 	for (const [call, job] of takeWaitingCalls()) m.waitingCalls.set(call, job);
+	// The heavy builders and checkouts as the config last told them: a
+	// command carried here is claimed as it is taken up, with no time to
+	// ask, so it is read by the lists the last read left. Until the first
+	// lands they are as the queue knew them before a config told any.
+	let heavyTold = heavyOf({});
+	const toldNow = async () => {
+		const told = await toldByConfig();
+		heavyTold = heavyOf(told);
+		return told;
+	};
+	void toldNow();
 	const heavyCalls = createHeavyCalls(
 		heavy,
 		undefined,
 		takeHeavyCalls(),
 		m.waitingCalls,
+		() => heavyTold,
 	);
 	const callNotes = createCallNotes();
 
@@ -98,14 +113,12 @@ export function watchHeavyWork(m: MeshState) {
 						if (stopped) return stopped;
 					}
 					if (m.own && m.peer) {
-						// A timed run is known by the words this machine's config
-						// tells, read for a command that may be one.
+						// A timed run and a place's own builder are known by what
+						// this machine's config tells, read for each command.
 						heavyCalls.called(
 							event.toolCallId,
 							command,
-							typeof command === "string"
-								? await timedProjectsFor(command)
-								: [],
+							typeof command === "string" ? await toldNow() : {},
 						);
 					}
 					return undefined;
@@ -153,9 +166,16 @@ export function watchHeavyWork(m: MeshState) {
 		// its heavy work again, so its end above lets it go: the session it
 		// left let go of everything as it ended. Its label is its command's
 		// first line, which names its kind of work as the command did, and
-		// one running none still claims its background job.
-		onJobTakenUp(m.pi.events, ({ toolCallId, jobId, kind, label }) => {
+		// one running none still claims its background job. One taken up
+		// as work any machine takes up only waits, whatever a label cut
+		// short reads as, so it claims nothing and a carry reads it as a
+		// wait.
+		onJobTakenUp(m.pi.events, ({ toolCallId, jobId, kind, label, waits }) => {
 			if (toolCallId === undefined || kind !== "shell") return;
+			if (waits === true) {
+				m.waitingCalls.set(toolCallId, jobId);
+				return;
+			}
 			if (m.own && m.peer) heavyCalls.takenUp(toolCallId, jobId, label);
 			else m.takenUnowned.push([toolCallId, jobId, label]);
 		});

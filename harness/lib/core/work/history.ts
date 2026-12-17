@@ -15,6 +15,41 @@ import { oddLockIn, oddLockWords } from "./odd-entries.ts";
 import type { LocalBranch, WorktreeOnDisk } from "./tidy.ts";
 import { checkoutGitFolder } from "./tree-entries.ts";
 
+/**
+ * Whether a porcelain status names something, and each thing it names
+ * is a file deleted and not staged: the index holds each as the commit
+ * does, so a tree at that commit holds nothing the commit doesn't. A
+ * staged deletion, a change, or a file git doesn't track is none.
+ *
+ * On 16 December a Mac kept 30 snapshots of one repository for one
+ * such line each: a file the repository tracks under a folder named
+ * `node_modules`, which the disk guard had emptied as an install.
+ */
+export function onlyDeleted(status: string): boolean {
+	const lines = status.split("\n").filter((line) => line !== "");
+	return lines.length > 0 && lines.every((line) => line.startsWith(" D "));
+}
+
+/**
+ * Whether the tree at `path` stands on no branch at `commit`, read
+ * just before a snapshot's deleted files are passed over: on a branch
+ * such deletions are work begun there, and a HEAD that left the pin
+ * may be a commit only this tree's reflog holds, which goes with it.
+ */
+export async function detachedAt(
+	exec: Exec,
+	path: string,
+	commit: string,
+): Promise<boolean> {
+	const git = (...args: string[]) =>
+		exec("git", ["-C", path, "--no-optional-locks", ...args]);
+	// Git answers 1 and says nothing of a HEAD that names no branch; 0 is
+	// a branch, and anything else a read that failed, which keeps.
+	if ((await git("symbolic-ref", "--quiet", "HEAD")).code !== 1) return false;
+	const head = await git("rev-parse", "HEAD");
+	return head.code === 0 && head.stdout.trim() === commit;
+}
+
 /** One path git reports as changed, and how. */
 export interface ChangedPath {
 	path: string;
@@ -69,6 +104,9 @@ export interface WorkHistory {
 	): Promise<WorktreeOnDisk[]>;
 }
 
+/** A tree as git's listing names it, before it is asked anything. */
+type Listed = Pick<WorktreeOnDisk, "path" | "commit" | "branch" | "main">;
+
 /** What a caller already knows before the trees are read. */
 interface WorktreeAsk {
 	/**
@@ -76,8 +114,9 @@ interface WorktreeAsk {
 	 * path as git names it and every path git listed, its own among
 	 * them: a bare repository's and a tree's whose folder has gone too,
 	 * which the listing answers with leaves out, and the same list at
-	 * each call of one listing. A kept tree is listed with its branch but
-	 * asked nothing more: no status, and no question about its commit.
+	 * each call of one listing. The main checkout's is its first, as git
+	 * lists them. A kept tree is listed with its branch but asked nothing
+	 * more: no status, and no question about its commit.
 	 */
 	readonly kept?: (path: string, listed: readonly string[]) => boolean;
 	/**
@@ -118,16 +157,36 @@ interface WorktreeAsk {
 	 * asked when absent.
 	 */
 	readonly claimed?: (path: string) => boolean;
+	/**
+	 * The commit a snapshot was pinned at, given the path as git names
+	 * it. A detached tree at that commit whose only changes are files
+	 * deleted and not staged ({@link onlyDeleted}) is reported with
+	 * `deletedAt` and not as dirty, and asked what a clean one is. A
+	 * tree on a branch never is, nor one a quest claims, nor any tree
+	 * when absent.
+	 */
+	readonly pinnedAt?: (path: string) => string | undefined;
 }
 
 /**
- * Every status read here goes without git's fsmonitor daemon. Where it
+ * Every status read here, and each read of a tree's index the sweep's
+ * rules and a reclaim ask, goes without git's fsmonitor daemon. Where it
  * is configured on, as dev configures it, a status starts one daemon a
  * tree, which never exits: on 10 November 265 of them held 778 MiB and
  * 60,846 inotify watches, 201 started by one reclaim across World's
  * trees (2AF2DH [c9039904]). Status reads the same without it.
  */
-const NO_FSMONITOR = ["-c", "core.fsmonitor=false"];
+export const NO_FSMONITOR = ["-c", "core.fsmonitor=false"] as const;
+
+/**
+ * A tree's git as the sweep's rules ask it: the file monitor off at
+ * every call, since any read of an index that bears the monitor's mark
+ * asks it, and no optional lock taken, so a read writes nothing.
+ */
+export function quietGit(exec: Exec, path: string) {
+	return (...args: string[]) =>
+		exec("git", ["-C", path, ...NO_FSMONITOR, "--no-optional-locks", ...args]);
+}
 
 /** Porcelain v1 status codes, mapped to what they mean. */
 const KIND: Record<string, ChangedPath["kind"]> = {
@@ -429,11 +488,11 @@ export function createGitHistory(deps: { exec: Exec }): WorkHistory {
 			// blank one: `worktree <path>`, `HEAD <commit>`, then optionally
 			// `branch <ref>` or `detached`, and `prunable <why>` once the
 			// tree's folder has gone.
-			const found: { path: string; commit?: string; branch?: string }[] = [];
+			const found: Listed[] = [];
 			// Every path git named, the ones passed over below among them,
 			// for a caller that asks which paths are git's.
 			const listedPaths: string[] = [];
-			for (const record of listed.split("\n\n")) {
+			for (const [at, record] of listed.split("\n\n").entries()) {
 				let path: string | undefined;
 				let commit: string | undefined;
 				let branch: string | undefined;
@@ -462,6 +521,10 @@ export function createGitHistory(deps: { exec: Exec }): WorkHistory {
 				if (!path || gone || bare) continue;
 				found.push({
 					path,
+					// Git lists the main working tree first, from whichever tree
+					// it is asked: the one its common folder names, as the sweep
+					// reads it (sweep-idle.ts).
+					...(at === 0 ? { main: true as const } : {}),
 					...(commit ? { commit } : {}),
 					...(branch ? { branch } : {}),
 				});
@@ -487,6 +550,7 @@ export function createGitHistory(deps: { exec: Exec }): WorkHistory {
 			// than every file in it: the 733 s tree answered in 46 s so.
 			const statusExec = options.statusExec ?? deps.exec;
 			const dirty = new Set<string>();
+			const deleted = new Map<string, string>();
 			const unread = new Set<string>();
 			const unasked = new Set<string>();
 			/** Whether git never said if the tree at `path` is clean. */
@@ -500,7 +564,7 @@ export function createGitHistory(deps: { exec: Exec }): WorkHistory {
 			// at once across seventeen trees of a very large repository read
 			// 44,731 MiB and the kernel twice gave up reclaiming memory.
 			// Nobody who asks is in that hurry.
-			for (const { path } of asking) {
+			for (const { path, commit, branch } of asking) {
 				// Its caller's time is up: this tree and every one after it
 				// is kept as not asked, which costs no walk of any.
 				if (options.stillAsking?.() === false) {
@@ -519,7 +583,21 @@ export function createGitHistory(deps: { exec: Exec }): WorkHistory {
 					"--untracked-files=normal",
 				]);
 				if (state.code !== 0) unread.add(path);
-				else if (state.stdout.trim() !== "") dirty.add(path);
+				else if (state.stdout.trim() !== "") {
+					// Never of a tree a quest claims, which its session comes
+					// back to: what it deleted there may be work it had begun.
+					const pin =
+						branch || options.claimed?.(path) === true
+							? undefined
+							: options.pinnedAt?.(path);
+					if (
+						pin !== undefined &&
+						pin === commit &&
+						onlyDeleted(state.stdout)
+					) {
+						deleted.set(path, pin);
+					} else dirty.add(path);
+				}
 			}
 			const kept = await held(treePath, [
 				...new Set(
@@ -600,13 +678,15 @@ export function createGitHistory(deps: { exec: Exec }): WorkHistory {
 					.map(([path]) => path),
 			);
 
-			return found.map(({ path, commit, branch }) => ({
+			return found.map(({ path, commit, branch, main }) => ({
 				path,
+				...(main ? { main } : {}),
 				...(stashed(path, commit, branch) ? { stashed: true } : {}),
 				...(leftUnpushed.has(path) ? { leftUnpushed: true } : {}),
 				...(branch ? { branch } : {}),
 				...(commit ? { commit } : {}),
 				...(dirty.has(path) ? { dirty: true } : {}),
+				...(deleted.has(path) ? { deletedAt: deleted.get(path) } : {}),
 				...(unread.has(path) ? { unread: true } : {}),
 				...(unasked.has(path) ? { unasked: true } : {}),
 				...(branch && merged.has(branch) ? { mergedIntoTrunk: true } : {}),

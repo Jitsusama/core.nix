@@ -95,10 +95,17 @@ impl<S: Store> Shared<S> {
                 // here that says so, which was asked above, and a
                 // marker outlives the boot its holder ran in.
                 Some(Stood::Ended(..)) if parked.is_none() => Stands::Unknown,
-                Some(Stood::Ended(since, by)) => Stands::Ended {
-                    since: since.to_string(),
-                    by,
-                },
+                Some(Stood::Ended(since, by)) => {
+                    // How its hold ended and who asked that, as the
+                    // record of the end says them.
+                    let how = self.ends.how_of(id);
+                    Stands::Ended {
+                        since: since.to_string(),
+                        by,
+                        asked_by: how.as_ref().and_then(|how| how.asked_by.clone()),
+                        how: how.map(|how| how.how),
+                    }
+                }
                 Some(Stood::Left(Some(to))) => Stands::Carried { to },
                 Some(Stood::Left(None)) | None => Stands::Unknown,
             }

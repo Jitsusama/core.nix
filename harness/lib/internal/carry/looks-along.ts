@@ -69,7 +69,7 @@ import {
 import { looksToSay, MOST_LOOKS_SAID } from "../../mesh/presence-looks.ts";
 import { stateDir } from "../paths.ts";
 import { isRecord } from "../record.ts";
-import { type KeptWant, standingWants } from "../session/kept-wants.ts";
+import { isSaidNoticeKind } from "../session/notice-kind.ts";
 import { writeWhole } from "../write-whole.ts";
 import type { WaitingHandover } from "./arrived-wants.ts";
 import { messageOf } from "./message.ts";
@@ -129,14 +129,6 @@ export interface ArrivingLooks {
 	readonly wantsLeft?: (why: string) => void;
 }
 
-/** Where what a session has standing is read, each given in tests. */
-export interface StandsFrom {
-	/** Where its kept wants are read; this machine's state by default. */
-	readonly wantsFrom?: string;
-	/** Its machine's looks folder; this machine's own by default. */
-	readonly looksFrom?: string;
-}
-
 /** This machine's looks folder, as the mesh extension names it. */
 const looksDir = (): string => stateDir("looks");
 
@@ -161,20 +153,6 @@ export function looksAlong(
 			JSON.stringify(look).length <= LOOK_CHARS,
 	);
 	return own.length > 0 ? own.slice(0, LOOKS_ALONG) : undefined;
-}
-
-/** What `session` has standing for its person, for its carry to name. */
-export function standsAlong(
-	session: string,
-	from: StandsFrom,
-): {
-	readonly wants: readonly KeptWant[] | undefined;
-	readonly looks: readonly Look[] | undefined;
-} {
-	return {
-		wants: standingWants(session, from.wantsFrom),
-		looks: looksAlong(session, from.looksFrom),
-	};
 }
 
 /** Whether no word anywhere in `value` holds what a list wouldn't draw. */
@@ -258,6 +236,7 @@ const PARTS: Readonly<Record<string, (part: unknown) => boolean>> = {
 	act: (part) => isWords(part) && wordsIn(part) <= ACT_WORDS,
 	wants: isWants,
 	asks: (part) => typeof part === "boolean",
+	noticeKind: isSaidNoticeKind,
 	expiresAt: isTime,
 	thread: isWords,
 	raised: (part) => Number.isInteger(part),
@@ -359,6 +338,9 @@ function ownRecord(look: Look, quest: string | undefined): Look {
 		),
 		...ownAbout(look),
 		...said("asks", look.asks),
+		// Only on a look with no choices, as pointing at one keeps it
+		// (../../mesh/looks/looks.ts).
+		...said("noticeKind", look.choices?.length ? undefined : look.noticeKind),
 		...said("expiresAt", look.expiresAt),
 		...said("thread", look.thread),
 		...said("raised", look.raised),
@@ -401,11 +383,11 @@ const STAYS =
 	"A look not kept here is not on his list here, and his pick of it on the machine it left reaches no session that holds it, until the session points at it again.";
 
 /** `count` with `one` or `many` after it. */
-const counted = (count: number, one: string, many: string): string =>
+export const counted = (count: number, one: string, many: string): string =>
 	`${count} ${count === 1 ? one : many}`;
 
 /** `count why`, or nothing where there is none of it. */
-const reason = (count: number, why: string): string[] =>
+export const reason = (count: number, why: string): string[] =>
 	count > 0 ? [`${count} ${why}`] : [];
 
 /** How one look a done file names fared here: kept, or why it wasn't. */
@@ -464,7 +446,7 @@ function keepOne(
  * brings are (arrive.ts): else it could say another quest and bring
  * a look any session of that quest would take his pick of.
  */
-function questArrivedFor(
+export function questArrivedFor(
 	handover: LookingHandover,
 	scratch: string,
 ): string | undefined {

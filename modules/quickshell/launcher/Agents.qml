@@ -84,7 +84,8 @@ Provider {
 
 
     // Agents as the daemon serves it: eight parts at its top, each stepping
-    // to a place watched while it's held, a cell's page among them
+    // to a place watched while it's held, and ahead of the step once the
+    // selection has rested on its row, a cell's page among them
     // (MyceliumPlaces.qml, modules/agents/contract/README.md). Nothing
     // here sorts, words or lays out a cell (Joel, 2026-11-10: "the daemons
     // need to be the data layer, and they need to serve the launcher").
@@ -103,6 +104,7 @@ Provider {
         worded: (row, ready) => SessionRow.worded(row, provider.topSaid, ready.actsOf)
         read: address => provider.heard(address)
         pressSaid: line => Report.say(line)
+        stepSaid: line => Report.say(line)
     }
     // The launcher's own rows the top stands in are made again as they change.
     onLandedChanged: places.lentMoved()
@@ -283,61 +285,68 @@ Provider {
     // that finds its session as it's pressed and says so where none has come (topGoTo),
     // which is all a Return can do of a session it knows nothing of. Left as served until
     // then, the foot said Answer and a Return stepped into its page (B3QV1X's ruling,
-    // 2026-12-14). The row is owed its Return anew for when its session comes
-    // (answersCome).
+    // 2026-12-14). What it's made of is kept with the row (answersKept), since the
+    // session, what it asks and the row each come to the shell apart, so the row is made
+    // again as any of them comes (answersCome).
     function placeAnswer(ready, key, one, row) {
         if (one.key !== "verb:agent:answer")
             return null;
         const address = String(row?.held?.address ?? "");
-        const asking = sessionAt(address);
-        if (!asking) {
-            answersOwed[address] = answersOwed[address] ?? {};
-            answersOwed[address][ready.place] = answersOwed[address][ready.place] ?? {};
-            answersOwed[address][ready.place][key] = true;
+        const made = answerMade(address);
+        Mycelium.noted(answersKept, ready.place, key, { address: address, line: made });
+        if (made === "unheard")
             return sessionAct({ address: address, unheard: true }, "switch");
-        }
         // One whose ask his words here can't answer, a question with no choices to pick,
         // is gone to, where it asks, its question in sight on its row: one Return answers a
         // session however it asks (Joel, 19 November), and a step into its page answers none.
-        return answerable(asking) ? sessionAct(asking, "talk", one.key)
+        const asking = sessionAt(address);
+        return made === "answers" ? sessionAct(asking, "talk", one.key)
             : sessionAct(asking, "switch");
+    }
+    // What the Return of the cell at `address` is made of now (Mycelium.js's answerMade).
+    function answerMade(address) {
+        const asking = sessionAt(address);
+        return Mycelium.answerMade(asking !== null, asking !== null && answerable(asking));
     }
     // The served act Return does on a cell that leads with its answer and is gone to instead,
     // as placeAnswer makes it, "" for every other row: its drawer's line names that one by
     // ↵, where it said Answer over a foot saying go to (a hand run, 2026-12-14). One whose
-    // session hasn't come is gone to as well, so its line says Go To until it has.
+    // session hasn't come is gone to as well, so its line says Go To until it has. Read
+    // as the Return is made (answerMade), so the two can't say otherwise of one moment.
     function placeReturns(row, acts) {
         if (acts[0]?.key !== "verb:agent:answer")
             return "";
-        const asking = sessionAt(String(row?.held?.address ?? ""));
-        return asking && answerable(asking) ? "" : "verb:agent:switch";
+        return answerMade(String(row?.held?.address ?? "")) === "answers" ? ""
+            : "verb:agent:switch";
     }
-    // The rows whose Return was made a Go To for want of their session (placeAnswer), by
-    // the session's address, then the place and the key each was made at.
-    readonly property var answersOwed: ({})
-    // A session come since has those rows let go with their acts, so each is made again as
-    // it's next read, its Return what the session asks of him and its drawer's line the
-    // same: the sessions' first hearing lets every row go (onHeardChanged), but a session
-    // heard after the rest came to a row nothing made again. One whose row is no longer
-    // served is owed nothing, so a cell that ended unheard is held for no longer than its
-    // row is.
+    // The rows that lead with an answer, by the place and the key each was made at, each
+    // with its session's address and what its Return was made of (placeAnswer).
+    readonly property var answersKept: ({})
+    // Those whose Return would be made of something else now are let go with their acts,
+    // so each is made again as it's next read, its Return what the session asks of him and
+    // its drawer's line the same: the sessions' first hearing lets every row go
+    // (onHeardChanged), but a session heard after the rest came to a row nothing made
+    // again. Only one whose session was unheard was kept, so a row made with its session
+    // heard and what it asks not yet come, which the daemon tells on another link, stood
+    // as a Go To under a drawer saying Answer until the daemon next told the row (a check
+    // on niri, 2026-12-15). One its place holds no more is forgotten, so a cell that
+    // ended unheard is kept for no longer than its row is.
     function answersCome() {
-        for (const address of Object.keys(answersOwed)) {
-            const owed = answersOwed[address];
-            const come = sessionAt(address) !== null;
-            for (const place of Object.keys(owed)) {
-                const keys = Object.keys(owed[place]);
-                if (come)
-                    places.remadeAt(place, keys);
-                else
-                    for (const key of keys.filter(each => !places.serves(place, each)))
-                        delete owed[place][key];
-                if (come || Object.keys(owed[place]).length === 0)
-                    delete owed[place];
-            }
-            if (Object.keys(owed).length === 0)
-                delete answersOwed[address];
-        }
+        const turned = Mycelium.forgot(answersKept, (one, place, key) =>
+            places.holds(place, key) ? provider.answerMade(one.address) : null);
+        let gone = 0;
+        for (const [place, keys] of turned)
+            gone += places.remadeAt(place, keys);
+        if (gone === 0)
+            return;
+        // A row made again for its Return alone says the line it said before, which tells
+        // the launcher nothing (Provider.qml's changedTo), and one found by typing is in
+        // no list of the top's. Said here, or the launcher listed the row it had, its foot
+        // saying go to, until his next key.
+        Report.say(`rows let go as what their answer is made of came: ${gone}`);
+        provider.changedWhy = "its own rows";
+        provider.changed();
+        provider.changedWhy = "";
     }
     function placeWake(one) {
         if (one.key !== "verb:agent:wake")
@@ -411,6 +420,10 @@ Provider {
 
         function onRunningChanged() {
             provider.answersCome();
+        }
+        // He's been to it, by whichever road, so For You holds it no more.
+        function onVisited(address) {
+            startsLeft.visited(address);
         }
 
         function onParkedChanged() {
@@ -853,6 +866,10 @@ Provider {
         }
         if (changed.some(key => String(key).startsWith("start:")))
             sproutsKept(held);
+        // What a session asks comes apart from its row, so a row made before it is made
+        // again as it comes or goes.
+        if (moved.some(key => String(key).startsWith("want:")))
+            answersCome();
         if (!moved.some(rowKey))
             return;
         for (const key of moved) {
@@ -2261,8 +2278,7 @@ Provider {
     // session from the launcher ... it is also a bit non-intuitive"): one
     // row listing the unfinished quests with no session, each the quest's
     // own row, whose Return starts one on it and whose step in holds Start
-    // Here, then Orchestrate (Quests.qml), so whether it orchestrates is
-    // an act, never a question asked first (VKCF3Z, 2026-11-07
+    // Here (Quests.qml), never a question asked first (VKCF3Z, 2026-11-07
     // [9a4b1dd0]).
     function source(name) {
         return (provider.launcher?.sources ?? []).find(one => one.settings.name === name) ?? null;
@@ -2293,9 +2309,9 @@ Provider {
     }
 
     // Start New Work (Joel, 16 November: starting new work was too hard to
-    // do at all): From a Link, On a Quest, then one row for each
-    // repository the open quests work in, each asking for a link or a few
-    // words and asking the agents daemon to sprout them (Sprouting.js), a
+    // do at all): From a Link, With No Repository, On a Hypha, then one row
+    // for each repository the open quests work in, each asking for a link or
+    // a few words and asking the agents daemon to sprout them (Sprouting.js), a
     // quest of its own whose session starts held, its window opened for him
     // once it's up (openSprouted). Folded, found by its name.
     // Its rows are made only when it's stepped into (inside), so it costs
@@ -2307,7 +2323,12 @@ Provider {
         const inside = () => {
             provider.askPlaces();
             const named = Words.name("verb:agents:start-new-work:in");
-            return [newWorkAct("link", "", Words.name("verb:agents:start-new-work:link"))]
+            // A few words alone, which name no place, begin in a folder of their own
+            // that the node makes (mycelium's sprout.rs), so nothing asks him where
+            // (Joel, 10 December: "it is possible that I will sometimes need to sprout
+            // something with no repo associated with it").
+            return [newWorkAct("link", "", Words.name("verb:agents:start-new-work:link")),
+                newWorkAct("words", "", Words.name("verb:agents:start-new-work:words"))]
                 .concat(provider.start !== null ? [provider.start] : [],
                     provider.cloudOffers.length > 0 ? [inTheCloud()] : [])
                 .concat(Wheres.acts(provider.startKept, startWheres(),
@@ -2365,7 +2386,7 @@ Provider {
     readonly property var startKept: ({ rows: new Map(), parts: [] })
     readonly property var cloudKept: ({ rows: new Map(), parts: [] })
 
-    // One of Start New Work's acts: `id` link, in or cloud, at `folder` where
+    // One of Start New Work's acts: `id` link, words, in or cloud, at `folder` where
     // one is given, as `name`, sprouting in `start`, the folder unless said,
     // and `on` where it starts elsewhere: "cloud", or a machine by its name
     // (Cloud.ask). In the Cloud's acts start in the cloud, each at a place's
@@ -2533,8 +2554,13 @@ Provider {
             : [Object.assign({ key: sprouting }, sproutGiven)]).concat(openings);
     }
     // `on` is "" for work started here, or where it starts elsewhere:
-    // "cloud", or a machine by its name (Cloud.ask).
-    function sprout(key, said, folder, on) {
+    // "cloud", or a machine by its name (Cloud.ask). `door` is "line" where the talk
+    // line asked it, which the daemon says to the node as the start's surface where
+    // the shell asks (modules/agents/src/sprout.rs's door), so the cell begun is told
+    // it came of a line said there; left out, it is the launcher's own. `under` is
+    // the id the void's program minted for the hypha of a cell that line starts
+    // (TalkVoid.js's unheld), which the daemon says to the node as `quest_as`.
+    function sprout(key, said, folder, on, door, under) {
         const elsewhere = String(on ?? "");
         const words = Words.of("agents:start-new-work").said ?? {};
         // Asked from outside, or with no launcher to say whose Return it
@@ -2571,6 +2597,7 @@ Provider {
                 sproutPressed = Openings.pressedAt(sproutPressed, key, pressed);
             sproutSays(key, words.busy, "pending");
             sproutReaches({ started: false, why: words.busy });
+            sproutEnded(pressed, { why: words.busy });
             return;
         }
         // A walk's Return, refused above, stamps nothing, so no walk from
@@ -2609,6 +2636,7 @@ Provider {
                 : Cloud.refused(folder, elsewhere, offered, words);
             sproutSays(key, why);
             sproutReaches({ started: false, why: why });
+            sproutEnded(pressed, { why: why });
             return;
         }
         sprouting = key;
@@ -2664,7 +2692,10 @@ Provider {
         };
         // With no daemon to send it to, nothing is kept, so none is to come.
         if (rowsKind && rowsKind.wire !== null)
-            rowsKind.ask(Object.assign({ start: token }, ask), heard);
+            rowsKind.ask(Object.assign({ start: token }, ask,
+                door === "line" ? { surface: door } : {},
+                typeof under === "string" && under !== "" ? { quest_as: under } : {}),
+                heard);
         else
             sprouted(Sprouting.ended(null, sproutWords()));
     }
@@ -2786,6 +2817,7 @@ Provider {
     function lateEnded(how, act) {
         const reach = Sprouting.reach(how, sproutWords());
         sproutJournal(`late, ${reach.journal}`);
+        sproutEnded(act.asked, Openings.endOf(how, false));
         if (how.unanswered === true)
             return;
         if (Openings.saysOnAct(sproutPressed, act.key, act.asked))
@@ -2832,6 +2864,8 @@ Provider {
     // may start from here. One started opens once its session is up.
     function sprouted(how) {
         const key = sprouting;
+        // Ended by this shell's own patience, its answer may yet end it late (lateEnded).
+        const mayYet = Object.keys(sproutUnanswered).includes(sproutToken);
         sprouting = "";
         sproutPatience.stop();
         // Ended here, by its answer or by the patience running out, so the
@@ -2846,6 +2880,7 @@ Provider {
         sproutSays(key, text, how.started ? how.held !== "" ? "running" : "done" : "failed");
         // Told Joel before the daemon is told it's told, so it's kept until he is.
         sproutReaches(how, where ? text : null);
+        sproutEnded(sproutGiven.at, Openings.endOf(how, where || mayYet));
         sproutsKept(rowsKind?.held ?? {});
         Report.say(how.started ? `sprouted new work on ${how.machine}`
             : `couldn't sprout new work: ${how.why}`);
@@ -3084,14 +3119,14 @@ Provider {
     // Each that's up opens and goes, but takes the keys only while Joel
     // still waits on its act in the launcher (Sprouting.waitsOn): once he's
     // at something else, what he types could land in an agent's prompt, so
-    // he's told it's up, by its name, and Go To in Agents opens it. One not
-    // up within the minute is said to be still coming up, and told again as
-    // it comes up, however late, or once it's watched no more
-    // (Sprouting.settled): Joel's at 14:30 on 25 November came up five and a
-    // half minutes after his Return on a loaded machine, and was said
-    // unopened at the minute and never again. What a pass says goes to the
-    // foot for the starts Joel still waits on, and as a notice for the rest
-    // (Openings.toldWhere).
+    // he's told it's up, by its address and its name, as a notice whose Go To
+    // opens it (openOne). One not up within the minute is said to be still
+    // coming up, and told again as it comes up, however late, or once it's
+    // watched no more (Sprouting.settled): Joel's at 14:30 on 25 November came
+    // up five and a half minutes after his Return on a loaded machine, and was
+    // said unopened at the minute and never again. What a pass says of one
+    // still coming up or lost goes to the foot for the starts Joel still waits
+    // on, and as a notice for the rest (Openings.toldWhere).
     function openSprouted() {
         const stood = Sprouting.settled(openings, one => sessionOf(one), Date.now(),
             openingPatience);
@@ -3104,6 +3139,8 @@ Provider {
             `new work held ${one.held} on ${one.machine} is still coming up`));
         stood.gone.forEach(one => {
             sproutJournal(`new work held ${one.held} on ${one.machine} wasn't up in time`);
+            sproutEnded(one.asked,
+                { machine: one.machine, minutes: openingPatience.watch / 60000 });
             // "Lost" answers its "still coming up", as an up word does.
             takeBack(one);
             // Lost, it no longer counts as made, so the same words again start
@@ -3113,11 +3150,7 @@ Provider {
         const told = late.concat(stood.gone.map(one => ({ one, text: said(one, "lost") })));
         told.slice(late.length).forEach(lost => sproutStood(lost.one.key,
             { started: false, why: lost.text, held: lost.one.held }));
-        stood.up.forEach(one => {
-            const text = openOne(one);
-            if (text !== "")
-                told.push({ one, text });
-        });
+        stood.up.forEach(one => openOne(one));
         const where = Openings.toldWhere(told,
             one => Sprouting.waitsOn(launcher, one.key, one.keys, one.letters));
         if (where.foot.length > 0)
@@ -3125,15 +3158,19 @@ Provider {
         if (where.notice.length > 0)
             sproutNoticed(where.notice);
     }
+    // One listed before it has an address isn't up yet to be said by it or gone to.
     function sessionOf(one) {
-        return Sprouting.sproutedOf(Sessions.running, one.held, one.machine);
+        const found = Sprouting.sproutedOf(Sessions.running, one.held, one.machine);
+        return found !== null && String(found.address ?? "") !== "" ? found : null;
     }
     // Says `word` of `one` on its act, unless the act was pressed again
-    // since (Openings.saysOnAct), and gives the words for the foot, its
-    // session named where it's up (footName).
+    // since (Openings.saysOnAct), and gives the words for the foot or a
+    // notice, its session named by its address and what it's for where it's
+    // up (footName).
     function said(one, word) {
         const text = Openings.filled(sproutWords(), word, { machine: one.machine,
-            title: one.session ? footName(one.session) : "",
+            cell: one.session
+                ? Openings.cellSaid(one.session.address, footName(one.session)) : "",
             minutes: String(openingPatience.watch / 60000) });
         // Still coming up, or opening, it's still pending; up, it's done;
         // lost, it failed.
@@ -3143,8 +3180,11 @@ Provider {
             sproutSays(one.key, text, mark);
         return text;
     }
-    // Opens `one`'s session if Joel still waits on its act, giving "", or
-    // gives what the foot says of it left for Go To.
+    // Opens `one`'s session if Joel still waits on its act. One he has left is
+    // told by its address and what it's for, on its act and as a notice whose Go
+    // To opens it (upNoticed): one press wherever he is, where the foot's words
+    // went at his next key and sent him to find it in Agents. The journal says
+    // which of the two ended the start, and how long after his Return.
     function openOne(one) {
         const launcher = provider.launcher ?? null;
         const late = one.late === true ? " late" : "";
@@ -3156,15 +3196,113 @@ Provider {
         sproutStood(one.key, { started: true, up: true, address: one.session.address,
             machine: one.machine, held: one.held });
         const waits = Sprouting.waitsOn(launcher, one.key, one.keys, one.letters);
+        const ended = how => sproutEnded(one.asked,
+            { address: one.session.address, machine: one.machine, how: how });
         if (!Openings.takesKeys(waits, sproutPressed, one)) {
             sproutJournal(`new work held ${one.held} is up${late}; left for Go To`);
-            return said(one, Openings.upWord(one));
+            upNoticed(one.session.address, said(one, Openings.upWord(one)));
+            startsLeft.left({ address: one.session.address, title: footName(one.session),
+                machine: one.machine, at: Date.now() }, sessionsHere());
+            ended(Openings.SAID);
+            return;
         }
         said(one, "opening");
         launcher.open = false;
         Sessions.goTo(one.session);
         sproutJournal(`opening new work held ${one.held}${late}`);
-        return "";
+        ended(Openings.OPENED);
+    }
+    // Journals a start's end, Return at `asked`, where `end` is one this shell can count
+    // (Openings.endLine): once a start, however it ends.
+    function sproutEnded(asked, end) {
+        const line = Openings.endLine(asked, Date.now(), end);
+        if (line !== null)
+            sproutJournal(line);
+    }
+    // Tells Joel a start is up as a notice that Go To is what opening does: a click
+    // on its card, or Return on it among the notices, goes to its cell. `body` says
+    // its address and what it's for. notify-send prints the act he takes, and waits
+    // until the notice goes, so each has a process of its own.
+    function upNoticed(address, body) {
+        upNotice.createObject(provider, { address: address, body: body });
+    }
+    // Goes to the session at `address` as the launcher goes to any cell asked from
+    // outside (Launcher.qml's goToCell): the notice may be taken long after it was
+    // told, so one parked since is woken, and one ended opens Agents saying so.
+    function goToStarted(address) {
+        const went = provider.launcher?.goToCell(address) ?? { done: false, said: "no launcher" };
+        if (!went.done)
+            sproutJournal(`new work ${address} wasn't gone to: ${went.said}`);
+    }
+    // The cells he started and left before they stood (openOne), each a thing For
+    // You holds until he's been to it, among what's To Look At: where no card is
+    // drawn its notice is only counted, then kept in History with no Go To, so it
+    // opened from Agents alone (StartsLeft.js). It asks nothing of him, so it rings
+    // nothing and Needs You never counts it (Y2YBTS and A1OT7J, 2026-12-16).
+    StartsLeft {
+        id: startsLeft
+    }
+    // The addresses of the sessions here, as a start left is judged still to stand.
+    function sessionsHere() {
+        return Sessions.running.concat(Sessions.parked).map(session => session.address);
+    }
+    // One of them as For You lists it: by its address and what it's for, as its
+    // notice said it, where it runs at its side, and Return goes to its cell as its
+    // own row's Go To does (goToFor), which is his visit, so it leaves as he goes.
+    // What it was named as it came up is kept: read live, every session's move
+    // would make For You's rows again while one stood.
+    function leftRow(one) {
+        const goes = thing({
+            key: "verb:agent:switch",
+            verb: Words.verb("verb:agent:switch"),
+            name: Words.name("verb:agent:switch"),
+            glyph: Words.glyph("verb:agent:switch"),
+            hue: "action",
+            later: true,
+            run: () => provider.goToLeft(one.address)
+        });
+        return member({
+            thing: true,
+            key: `on:waiting:started:${one.address}`,
+            name: Openings.cellSaid(one.address, one.title),
+            glyph: Theme.glyph.agent,
+            hue: "action",
+            side: one.machine,
+            forYou: { kind: "look", source: "sessions" },
+            returns: goes,
+            verbs: () => [goes]
+        });
+    }
+    // Goes to the cell at `address`. One that has ended since is said gone, as a Go
+    // To that finds nobody is (Launcher.qml's toldGone), and held no more: a press
+    // must never do nothing, nor the same nothing twice.
+    function goToLeft(address) {
+        if (provider.goToFor(address) !== null)
+            return;
+        provider.launcher?.toldGone?.();
+        startsLeft.visited(address);
+    }
+    Component {
+        id: upNotice
+
+        Process {
+            id: upTelling
+
+            property string address: ""
+            property string body: ""
+
+            running: address !== ""
+            command: address === "" ? [] : ["notify-send", "--app-name=Agents",
+                `--action=default=${Words.name("verb:agent:switch")}`, "--",
+                Words.name("agents:start-new-work"), Sprouting.noticeBody([body])]
+            stdout: SplitParser {
+                onRead: line => {
+                    if (line.trim() === "default")
+                        provider.goToStarted(upTelling.address);
+                }
+            }
+            onExited: upTelling.destroy()
+        }
     }
     // Takes back what the foot said of `one` late (Openings.takenBack),
     // clearing the foot where nothing is left of it.
@@ -3353,6 +3491,11 @@ Provider {
                 provider.startPlacesAsked = false;
                 provider.askOffers();
                 provider.reopenTimed();
+                // A cell he left that has ended since is For You's no more, judged
+                // as he opens the launcher, where he'd meet it, and only once the
+                // sessions are heard: before, none is here, and each would go.
+                if (Sessions.heard)
+                    startsLeft.standingAmong(provider.sessionsHere());
             }
             // Shut, no drawer shows, so none is watched.
             if (!provider.launcher.open) {
@@ -4093,7 +4236,8 @@ Provider {
     // when he read it. Return on either, as its drawer shown, steps into the
     // landing in Agents \u203a Landed, never a copy, and reads it, so one
     // landing is counted once, in For You, and goes from it once read
-    // (VKCF3Z and Y2YBTS, 2026-11-10).
+    // (VKCF3Z and Y2YBTS, 2026-11-10). After them, each cell he started and
+    // left before it stood, To Look At until he's been to it (leftRow).
     // Each row kept while its landing, how it's read and the day read the
     // same, so a landing coming makes its own row alone (Provider.qml's
     // keptOr). The day is Calendars' hourly clock's, which turns at
@@ -4161,8 +4305,13 @@ Provider {
             row: kept(tried.one, { key: `on:waiting:tried:${tried.one.key}`, hue: "muted" }),
             done: { how: String(said.read ?? ""), at: tried.read }
         })));
+        const left = startsLeft.held.map(one => ({
+            row: provider.keptOr(forYouKeeping, `on:waiting:started:${one.address}`,
+                JSON.stringify(one), () => provider.leftRow(one)),
+            thing: { kind: "look", since: one.at }
+        }));
         provider.keptOnly(forYouKeeping);
-        return given;
+        return given.concat(left);
     }
 
     // What each budget the sessions draw on stands at, the last of its

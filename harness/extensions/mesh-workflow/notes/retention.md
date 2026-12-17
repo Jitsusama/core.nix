@@ -32,6 +32,6 @@ given a state folder of its own keeps sweeping it, whatever its
 node says. A sweep at a session's start runs before the answer can
 have come, so it sweeps all of it when it is the machine's first
 of the hour. The rest of the sweep is unchanged there: presences,
-lease files, needs.
+lease files, needs, the starts kept beside them and recalls.
 
 `mesh_read` reads only the newest messages it shows.

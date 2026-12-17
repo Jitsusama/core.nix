@@ -1,0 +1,13 @@
+# node-keys keeps, once on the first boot and as root, the keys sshd lets
+# in on a machine a provider made, from what the VM's metadata says then
+# (src/lib.rs says what it lets in, and why only then).
+[package]
+name = "node-keys"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+# Its help, usage and failures take the shape every command of ours does.
+terminal-kit = { path = "../terminal-kit" }

@@ -177,6 +177,21 @@ describe("the READMEs above a quest, gathered for a carry", () => {
 		]);
 	});
 
+	// Its sessions read that quest's Context in their prompt, so a
+	// session carried without it would arrive reading none of it.
+	it("takes the quest one names as the Context it works to, marked or not, before its parents", () => {
+		const store = {
+			[OUTSIDE]: readme(OUTSIDE, undefined, "", "\nRules.\n"),
+			[HUB]: readme(HUB),
+			[SEAT]: readme(SEAT, HUB, `works-to: ${OUTSIDE}\n`),
+		};
+
+		expect(readmesAbove(SEAT, reader(store))).toEqual([
+			{ quest: OUTSIDE, readme: store[OUTSIDE] },
+			{ quest: HUB, readme: store[HUB] },
+		]);
+	});
+
 	it("takes the orchestrator a quest above it names, and what is above that", () => {
 		const store = {
 			[LEAD]: readme(LEAD),
@@ -501,7 +516,7 @@ describe("laying the READMEs a carry brought", () => {
 			layAbove(workspaces, "../elsewhere", [
 				{ quest: LEAD, readme: readme(LEAD) },
 			]),
-		).toThrow(/is no quest's id/);
+		).toThrow(/is no hypha's id/);
 		expect(existsSync(join(workspaces, ".above")), "nothing was laid").toBe(
 			false,
 		);

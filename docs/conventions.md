@@ -113,6 +113,20 @@ only grew isn't.
 `tests/rules/every-long-file-says-why-waiting/` while they're split, a
 list that only shrinks.
 
+## Rules Can Be Said Whole
+
+A folder's AGENTS.md is read by every session that works there, before it
+does anything else, so a line added to one is paid for by all of them, every
+time. It holds what a session must hold to, in 16 KB at most: that is what
+the harness says to a session whole, and past it a session is told the rules
+are too long to say and left to read them in pieces. What explains how the
+thing works goes in the folder's README.md or under `docs/`, which a session
+reads when its work needs them. Rules grow a correction at a time, so adding
+one to a file at its limit means taking out one whose reason has gone.
+`every-rules-file-can-be-said-whole` holds it, and those over before the rule
+wait in `tests/rules/every-rules-file-can-be-said-whole-waiting/`, each at a
+size in kilobytes that only falls.
+
 ## Applications That Write Their Own Settings
 
 Some applications change their own configuration, and some share a file with

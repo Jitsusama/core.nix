@@ -30,6 +30,7 @@ use crate::config::{Config, Feed};
 use crate::door::Door;
 use crate::files::{self, Found};
 use crate::page::{self, Opened};
+use crate::proof::{self, Proof};
 use crate::upstream::Upstreams;
 
 /// The most a request's head may hold.
@@ -54,6 +55,18 @@ pub struct Server {
     pub config: Config,
     pub door: Door,
     pub upstreams: Arc<Upstreams>,
+    pub proving: Proving,
+}
+
+/// Whether a page's browser must be proven before it acts, and by what.
+pub enum Proving {
+    /// The config names no folder for a word, so none is asked.
+    Unasked,
+    /// Only a browser that says this word in its cookie may act.
+    Held(Proof),
+    /// The word's folder couldn't be trusted, so no browser is proven
+    /// and no page acts.
+    Broken,
 }
 
 /// A request's head, as much of it as the server reads.
@@ -132,9 +145,67 @@ pub fn answer(server: &Server, stream: TcpStream) {
             "text/plain",
             b"a feed is at /feed/<name>, named in its config\n",
         );
+    } else if acting && head.path.split(['?', '#']).next() == Some(PROVEN) {
+        prove(server, &mut stream, &head);
     } else {
         serve_file(server, &mut stream, &head);
     }
+}
+
+/// Where a browser is proven, on the acting name alone.
+const PROVEN: &str = "/proven";
+
+/// What a browser shows once it is proven: one line, in the tab the
+/// prover opened, which the tab he came from needs nothing of. Its one
+/// rule opens on the width, since one opening on a name and a number
+/// reads to the commands' check as a column padded by hand.
+const PROVEN_PAGE: &str = "<!doctype html>\n<html lang=\"en-CA\">\n<meta charset=\"utf-8\">\n\
+    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
+    <meta name=\"color-scheme\" content=\"dark light\">\n<title>This Browser Is Yours</title>\n\
+    <style>body{max-width:34rem;margin:22vh auto 0;padding:0 1.5rem;\
+    font:1.125rem/1.6 ui-serif,Georgia,serif}</style>\n\
+    <p>This browser is proven as yours. Close this tab: the map you came from acts now.</p>\n\
+    </html>\n";
+
+/// Answers `/proven`: the browser is proven where it brings a `ticket` a
+/// prover laid within the last minute, once, and is told so on a page of
+/// one line. Whether it is proven already it reads from a feed's hello.
+fn prove(server: &Server, stream: &mut Asker, head: &Head) {
+    let Proving::Held(proof) = &server.proving else {
+        return send(stream, 404, "Not Found", "text/plain", b"nothing is here\n");
+    };
+    if head.method != "GET" {
+        return send(
+            stream,
+            405,
+            "Method Not Allowed",
+            "text/plain",
+            b"a browser is proven by a GET\n",
+        );
+    }
+    let query = head.path.split_once('?').map_or("", |(_, query)| query);
+    let mut said = query.split('&').filter_map(|pair| pair.split_once('='));
+    let ticket = said.find_map(|(name, ticket)| (name == "ticket").then_some(ticket));
+    if !ticket.is_some_and(|ticket| proof.takes(ticket)) {
+        return send(
+            stream,
+            403,
+            "Forbidden",
+            "text/plain",
+            b"no ticket, or one spent, stale or never laid: open the map again\n",
+        );
+    }
+    let told = Told {
+        kind: "text/html; charset=utf-8",
+        body: PROVEN_PAGE.as_bytes(),
+        sent: true,
+    };
+    write_answer(
+        stream,
+        (200, "OK"),
+        &told,
+        &[("Set-Cookie", &proof.cookie())],
+    );
 }
 
 /// Answers a connection the machine gave no thread for, in words, on the
@@ -166,9 +237,16 @@ pub fn unthreaded(server: &Server, mut stream: TcpStream) {
 
 fn open(server: &Server, asker: Asker, (name, feed): (&String, &Feed)) {
     let door = &server.door;
+    // A server that keeps no word to prove a browser by takes no act
+    // that speaks as the person.
+    let unspoken = matches!(server.proving, Proving::Unasked).then(|| feed.unspoken());
+    let feed = unspoken.as_ref().unwrap_or(feed);
     // Why the page may not act, kept from the origin its handshake says,
     // which is all the gate is told of who asks.
     let mut barred = None;
+    let mut elsewhere = false;
+    let mut prove = None;
+    let mut said = String::new();
     let unframed = |headers: &mut tungstenite::http::HeaderMap| {
         if asker.acting {
             let policy = tungstenite::http::HeaderValue::from_static(UNFRAMED.1);
@@ -186,6 +264,20 @@ fn open(server: &Server, asker: Asker, (name, feed): (&String, &Feed)) {
             .and_then(|origin| origin.to_str().ok());
         if let Some(origin) = origin.filter(|origin| door.admits(origin)) {
             barred = door.bars(origin);
+            elsewhere = barred.is_some();
+            let cookies = request.headers().get("cookie");
+            let cookies = cookies.and_then(|cookies| cookies.to_str().ok());
+            // A page the acting name served acts only in a proven browser,
+            // where the server keeps a word to prove one by.
+            match &server.proving {
+                Proving::Held(proof) if !elsewhere && !proof.proven(cookies) => {
+                    barred = Some(proof::UNPROVEN.to_owned());
+                    prove = Some(proof::LINK);
+                }
+                Proving::Broken if !elsewhere => barred = Some(proof::UNPROVEN.to_owned()),
+                Proving::Held(_) | Proving::Broken | Proving::Unasked => {}
+            }
+            origin.clone_into(&mut said);
             unframed(response.headers_mut());
             Ok(response)
         } else {
@@ -197,7 +289,15 @@ fn open(server: &Server, asker: Asker, (name, feed): (&String, &Feed)) {
         }
     };
     if let Ok(socket) = tungstenite::accept_hdr(asker.stream, admitted) {
-        let opened = Opened { name, feed, barred };
+        let acting = door.origin().filter(|_| elsewhere);
+        let opened = Opened {
+            name,
+            feed,
+            barred,
+            acting,
+            prove,
+            origin: said,
+        };
         page::serve(socket, &opened, &server.upstreams);
     }
 }

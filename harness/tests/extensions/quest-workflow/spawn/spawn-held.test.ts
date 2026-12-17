@@ -374,6 +374,22 @@ describe("spawning on a machine", () => {
 		).toMatchObject({ fence });
 	});
 
+	it("hands on the choice of its realm in the start's words, here and elsewhere", async () => {
+		const kitty = fakeDriver("kitty");
+		const { asked: starts, start } = node(kestrel);
+		const chosen = { PI_REALM_CHOSEN_BY: "inoculate" };
+		const elsewhere = { ...asked(kitty), machine: "osprey", chosen };
+
+		await spawnHeld({ ...asked(kitty), chosen }, start, shares);
+		await spawnHeld(elsewhere, start, shares);
+		await spawnHeld(asked(kitty), start, shares);
+
+		const words = starts.map((one) => one.command.join(" "));
+		expect(words[0], "held here").toContain("PI_REALM_CHOSEN_BY=inoculate");
+		expect(words[1], "elsewhere").toContain("PI_REALM_CHOSEN_BY=inoculate");
+		expect(words[2], "unchosen").not.toContain("PI_REALM_CHOSEN_BY");
+	});
+
 	it("asks the node nothing and opens nothing on a dry run, saying what it would do", async () => {
 		const kitty = fakeDriver("kitty");
 		const { asked: starts, start } = node(kestrel);

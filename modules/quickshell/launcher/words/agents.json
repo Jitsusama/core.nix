@@ -3,8 +3,9 @@
     {
       "id": "agents:task",
       "in": "agents",
-      "name": "Quest",
-      "term": "Agents/quest"
+      "once": ["Quest"],
+      "name": "Hypha",
+      "term": "Agents/hypha"
     },
     {
       "id": "agents:to-reopen",
@@ -146,6 +147,9 @@
         "void": "the void",
         "letGo": "{who} let it go",
         "gone": "{who} ended",
+        "unheld": "no cell has it yet",
+        "unstarted": "no cell started for it: {why}",
+        "unsaid": "nothing came back from sending it, so it may not have gone: look here again before saying it twice",
         "has": "{who} has it",
         "tookUp": "{who} took it up",
         "began": "{who} began from it",
@@ -180,6 +184,7 @@
         "startWhereNone": "starts nothing: {place} names no one repository or zone listed",
         "startWhereUnsaid": "starts nothing: no repository or zone was picked",
         "starting": "starting a cell of your own",
+        "startingAs": "{who} is starting for it",
         "startBusy": "one start at a time: the last is still starting",
         "startUnplaced": "say which repository: right after the cell, as in //zone, over a session's window, or after a start from Start New Work",
         "startUnknown": "{place} isn't listed to start in; Start New Work lists what is",
@@ -315,12 +320,13 @@
     {
       "id": "agents:start",
       "in": "agents",
-      "name": "On a Quest",
+      "name": "On a Hypha",
       "words": ["start a session"],
+      "also": "quest",
       "verb": "more",
       "glyph": "agent",
       "tells": {
-        "holding": "A new session, in one of the quests still open."
+        "holding": "A new session, in one of the hyphae still open."
       }
     },
     {
@@ -331,7 +337,7 @@
       "glyph": "agent",
       "also": "cell sprout quest link new work begin",
       "tells": {
-        "holding": "New work from a link or a few words, as a quest of its own. Its window opens for you as soon as its session is up."
+        "holding": "New work from a link or a few words, as a hypha of its own. Its window opens for you as soon as its session is up."
       },
       "said": {
         "starting": "starting",
@@ -346,10 +352,10 @@
         "onMachine": "on {machine}",
         "started": "started on {machine}; its window opens once it's up",
         "unheld": "started on {machine}; it shows in Agents once it's up",
-        "opening": "started on {machine}; opening it",
-        "up": "{title} started on {machine} and is up; Go To in Agents opens it",
+        "opening": "{cell} started on {machine}; opening it",
+        "up": "{cell} started on {machine} and is up; Go To in Agents opens it",
         "unopened": "started on {machine}, but still coming up; watching for it",
-        "upLater": "{title} is up on {machine} now; Go To in Agents opens it",
+        "upLater": "{cell} is up on {machine} now; Go To in Agents opens it",
         "lost": "started on {machine}, but not up after {minutes} minutes; look for it in Agents",
         "unanswered": "nothing answered in time; it may still start, so look in Agents before asking again",
         "unread": "its node's answer couldn't be read",
@@ -376,6 +382,16 @@
       "verb": "start",
       "glyph": "link",
       "ask": "a link to the work, in a repository you have"
+    },
+    {
+      "id": "verb:agents:start-new-work:words",
+      "command": "new",
+      "argument": "words",
+      "in": "agents:start-new-work",
+      "name": "With No Repository",
+      "verb": "start",
+      "glyph": "agent",
+      "ask": "what's the work? a few words"
     },
     {
       "id": "verb:agents:start-new-work:in",
@@ -522,7 +538,7 @@
         "onMachines": "on {count} machines",
         "shape:ties": "working together",
         "shape:repository": "repository",
-        "shape:quest": "quest",
+        "shape:quest": "hypha",
         "shape:tree": "tree",
         "shape:file": "file",
         "shape:group": "group",
@@ -546,7 +562,8 @@
     {
       "id": "agents:quests",
       "in": "agents",
-      "name": "Quests"
+      "once": ["Quests"],
+      "name": "Hyphae"
     },
     {
       "id": "agents:groups",
@@ -738,7 +755,8 @@
         "eyebrow": "on {realm} \u00b7 cells",
         "toFind": "{count} more \u00b7 type to find",
         "toReopen": "{count} to reopen",
-        "lastAsked": "last asked: {ask}"
+        "lastAsked": "last asked: {ask}",
+        "writtenTo": "written to {time} \u00b7 waiting for its reply"
       }
     },
     { "id": "agents:cells:need-you", "in": "agents:cells", "name": "Need You" },
@@ -755,6 +773,14 @@
         "thisHour": "{spent} this hour",
         "anHour": "{rate} an hour",
         "itsCells": "its cells {spent}",
+        "readOf": "of the cells here, the spend watch has read {read} of {count}",
+        "noReading": "the spend watch has no reading now",
+        "elsewhere": "it vouches only for cells on its own machine",
+        "earlier": "what a cell spent before its session began isn't counted",
+        "unvouched": "nothing says it still runs",
+        "unnamed": "its book doesn't say it names the month's spenders",
+        "unstamped": "it says no read of every log yet",
+        "stale": "its last read of every log isn't of the last 15 minutes",
         "asUsual": "as usual",
         "overUsual": "{share}% over the usual",
         "underUsual": "{share}% under the usual",
@@ -804,7 +830,20 @@
         "busyToday": "{time} today",
         "slice": "{cores} cores \u00b7 {memory}",
         "two": "{first} \u00b7 {second}",
-        "loose": "loose disks {rate}"
+        "loose": "loose disks {rate}",
+        "aMinute": "{size} a minute",
+        "lastHour": "{size} in the last hour",
+        "nodeCore": "{share}% of a core",
+        "nodeMemory": "{size} memory",
+        "nodeRead": "{size} read a minute",
+        "nodeWritten": "{size} written a minute",
+        "nodeSent": "{size} sent in the last hour",
+        "nodeDisk": "{size} on disk",
+        "nodeOver": "{figure}, over its bar of {bar}",
+        "nodeCalls": "{count} a minute \u00b7 {size}",
+        "nodeSpan": "the last {count} seconds",
+        "nodesOver": "{count} over the bar",
+        "nodesRead": "{read} of {all} machines read"
       }
     },
     { "id": "agents:footprint:processors", "in": "agents:footprint", "name": "Processors", "term": "Machine/processor", "glyph": "processor" },
@@ -812,6 +851,7 @@
     { "id": "agents:footprint:memory", "in": "agents:footprint", "name": "Memory", "term": "Machine/memory", "glyph": "memory" },
     { "id": "agents:footprint:disk", "in": "agents:footprint", "name": "Disk", "term": "Disk/disk", "glyph": "disk" },
     { "id": "agents:footprint:traffic", "in": "agents:footprint", "name": "Traffic", "term": "Network/traffic", "glyph": "traffic" },
+    { "id": "agents:footprint:up-since", "in": "agents:footprint", "name": "Up Since" },
     { "id": "agents:footprint:queue", "in": "agents:footprint", "name": "Queue", "term": "Machine/queue", "glyph": "timed" },
     { "id": "agents:footprint:idle", "in": "agents:footprint", "name": "Idle", "glyph": "computer" },
     { "id": "agents:footprint:by-machine", "in": "agents:footprint", "name": "By Machine", "glyph": "computer" },
@@ -821,6 +861,15 @@
     { "id": "agents:footprint:processes", "in": "agents:footprint", "name": "Processes" },
     { "id": "agents:footprint:trees", "in": "agents:footprint", "name": "Its Trees" },
     { "id": "agents:footprint:log", "in": "agents:footprint", "name": "Its Log" },
+    { "id": "agents:footprint:node", "in": "agents:footprint", "name": "The Node Itself", "glyph": "program" },
+    { "id": "agents:footprint:node-read", "in": "agents:footprint", "name": "Read" },
+    { "id": "agents:footprint:node-written", "in": "agents:footprint", "name": "Written" },
+    { "id": "agents:footprint:node-calls", "in": "agents:footprint", "name": "Read Calls" },
+    { "id": "agents:footprint:node-sent", "in": "agents:footprint", "name": "Sent" },
+    { "id": "agents:footprint:node-received", "in": "agents:footprint", "name": "Received" },
+    { "id": "agents:footprint:node-span", "in": "agents:footprint", "name": "Measured Over" },
+    { "id": "agents:footprint:node-busy", "in": "agents:footprint", "name": "Busy Sessions" },
+    { "id": "agents:footprint:node-bar", "in": "agents:footprint", "name": "Bar" },
     {
       "id": "agents:health",
       "in": "agents",
@@ -858,7 +907,12 @@
       "in": "agents:health",
       "name": "Links",
       "term": "Agents/link",
-      "said": { "good": "all up", "down": "{count} down" }
+      "said": {
+        "good": "all up",
+        "down": "{count} down",
+        "refused": "{count} refused",
+        "dropped": "{count} dropped today"
+      }
     },
     { "id": "agents:health:queue", "in": "agents:health", "name": "Queue", "term": "Machine/queue" },
     {
@@ -918,6 +972,10 @@
     { "id": "agents:this-turn", "in": "agents", "name": "This Turn" },
     { "id": "agents:since", "in": "agents", "name": "Since" },
     { "id": "agents:last-spoke", "in": "agents", "name": "Last Spoke" },
+    { "id": "agents:ask-led-to", "in": "agents", "name": "Led to It" },
+    { "id": "agents:ask-options", "in": "agents", "name": "Options" },
+    { "id": "agents:ask-choice", "in": "agents", "name": "Its Choice" },
+    { "id": "agents:ask-holds-up", "in": "agents", "name": "Holds Up" },
     { "id": "agents:mission", "in": "agents", "name": "Mission" },
     { "id": "agents:plan", "in": "agents", "name": "Plan", "term": "Agents/plan" },
     { "id": "agents:tree", "in": "agents", "name": "Tree" },
@@ -927,6 +985,34 @@
     { "id": "agents:talks-with", "in": "agents", "name": "Talks With" },
     { "id": "agents:started-by", "in": "agents", "name": "Started By" },
     { "id": "agents:folder", "in": "agents", "name": "Folder" },
+    { "id": "agents:quest-id", "in": "agents", "name": "Hypha Id", "also": "quest id" },
+    {
+      "id": "agents:delivered",
+      "in": "agents",
+      "name": "Delivered",
+      "said": {
+        "live": "{count} live",
+        "noneLive": "none live",
+        "merged": "{count} merged, not live",
+        "open": "{count} open",
+        "more": "{count} more",
+        "unknown": "{count} merged where no machine's build could be read",
+        "unread": "{count} proposed and not read from their host yet",
+        "asOf": "the last seven days, as of {day}",
+        "noMeasure": "no daily measure of today or yesterday was read",
+        "unnamed": "the daily measure says nothing of this quest",
+        "notOwn": "counted only for a cell on its own quest",
+        "notCounted": "not counted"
+      }
+    },
+    { "id": "agents:delivered:live", "in": "agents:delivered", "name": "Live" },
+    { "id": "agents:delivered:merged", "in": "agents:delivered", "name": "Merged, Not Live" },
+    { "id": "agents:delivered:unknown", "in": "agents:delivered", "name": "Merged, Not Known" },
+    { "id": "agents:delivered:rest", "in": "agents:delivered", "name": "Not Named" },
+    { "id": "agents:delivered:open", "in": "agents:delivered", "name": "Open Changes" },
+    { "id": "agents:delivered:unknown-count", "in": "agents:delivered", "name": "Not Known" },
+    { "id": "agents:delivered:unread", "in": "agents:delivered", "name": "Not Read Yet" },
+    { "id": "agents:delivered:span", "in": "agents:delivered", "name": "Counted Over" },
     { "id": "agents:starts-in", "in": "agents", "name": "Starts In" },
     { "id": "agents:name", "in": "agents", "name": "Name" },
     { "id": "agents:shape", "in": "agents", "name": "Shape" },
@@ -1101,6 +1187,7 @@
         "alsoMore": "and {more} more",
         "choices": "{choices}, or your own words",
         "only": "{choices}",
+        "ownOnly": "your own words",
         "takesOnly": "it takes only {choices}",
         "answered": "answered",
         "answeredTo": "{words} \u00b7 to: {asked}",

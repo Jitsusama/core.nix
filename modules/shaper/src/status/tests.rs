@@ -181,6 +181,7 @@ fn held() -> LinkStatus {
         straight: false,
         capped: Some(true),
         uncapped: None,
+        held_for: Some(HeldFor::Call),
         heard: Some(crate::live::Heard {
             why: Some(
                 "Upload 10.8 Mb/s: the VPN waited 89 ms inside its tunnel, so its own \
@@ -223,7 +224,8 @@ fn a_download_held_for_a_call_says_so() {
     };
     let lines = said(&free, Room::Unbounded);
     assert!(
-        lines.iter().all(|line| !line.contains("a call is on")),
+        // The agents' cap still says it's held while a call is on; the room's line is gone.
+        lines.iter().all(|line| !line.starts_with("  a call is on")),
         "a hold was said with none: {lines:#?}"
     );
 }
@@ -234,6 +236,7 @@ fn agents_download_cap_is_said_as_it_stands() {
         let link = LinkStatus {
             capped,
             uncapped,
+            held_for: None,
             ..held()
         };
         said(&link, Room::Unbounded)
@@ -244,12 +247,36 @@ fn agents_download_cap_is_said_as_it_stands() {
     assert_eq!(
         said_of(Some(true), None),
         ["  agents' downloads here are held to 13.3 Mb/s, a cap shared with any link holding it"],
-        "the cap holding"
+        "a cap from a shaper before its reason was said"
     );
+    // A cap asked off that still stands says what asked it off, whatever
+    // call is heard (the cap's reason round 1's B).
+    let standing = "but it couldn't be taken off here, and is tried again each second";
+    for (off, said_off) in [
+        (Uncapped::SwitchedOff, "the switch asks it off"),
+        (Uncapped::NoCall, "no call is on to hold it"),
+    ] {
+        let link = LinkStatus {
+            uncapped: Some(off),
+            ..held()
+        };
+        let lines = said(&link, Room::Unbounded);
+        assert!(
+            lines.contains(&format!(
+                "  agents' downloads here are held to 13.3 Mb/s: {said_off}, {standing}"
+            )),
+            "a cap asked off for {off:?} that still stands said {lines:#?}"
+        );
+    }
     assert_eq!(
         said_of(Some(false), Some(Uncapped::SwitchedOff)),
         ["  agents' downloads go uncapped: the cap is switched off"],
         "the cap switched off"
+    );
+    assert_eq!(
+        said_of(Some(false), Some(Uncapped::NoCall)),
+        ["  agents' downloads go uncapped while no call is on, and are held to 13.3 Mb/s in one"],
+        "the cap off outside a call"
     );
     assert_eq!(
         said_of(Some(false), Some(Uncapped::Failed)),
@@ -259,6 +286,33 @@ fn agents_download_cap_is_said_as_it_stands() {
         ],
         "a cap that wouldn't go on was said to be switched off"
     );
+    // Why the cap holds is said with it (agents' cap round 2's F25).
+    let held_to = "  agents' downloads here are held to 13.3 Mb/s";
+    for (why, said_why) in [
+        (HeldFor::Call, " while a call is on"),
+        (
+            HeldFor::Silent,
+            ": calls-heard went silent in a call, so one may still be on",
+        ),
+        (
+            HeldFor::Unanswered,
+            ": calls-heard hasn't said whether a call is on, so one may be, until it says none is",
+        ),
+        (
+            HeldFor::Ending,
+            " a few seconds past a call's end, in case it starts again",
+        ),
+    ] {
+        let link = LinkStatus {
+            held_for: Some(why),
+            ..held()
+        };
+        let lines = said(&link, Room::Unbounded);
+        assert!(
+            lines.contains(&format!("{held_to}{said_why}")),
+            "a cap held for {why:?} said {lines:#?}"
+        );
+    }
     assert!(
         said_of(None, None).is_empty(),
         "a shaper from before the cap was said to hold one or not"
@@ -584,6 +638,23 @@ fn no_tins_read_is_said_rather_than_headed() {
 }
 
 /// What a program with no session parses of a link's entry in
+/// A reason for the cap this shaper doesn't know, as a later one may
+/// write, reads as none, so the link is still said rather than the
+/// whole file failing to none at all (the cap's reason round 1's D).
+#[test]
+fn a_cap_s_reason_unknown_here_still_reads_the_link() {
+    let mut written = serde_json::to_value(held()).expect("a link writes");
+    written["held_for"] = serde_json::json!("a-later-reason");
+    written["uncapped"] = serde_json::json!("another-later-reason");
+    let read: Result<LinkStatus, _> = serde_json::from_value(written);
+    let read = read.map(|link| (link.name, link.held_for, link.uncapped));
+    assert_eq!(
+        read.ok(),
+        Some(("wlp0s20f3".to_owned(), None, None)),
+        "a link whose cap's reason is unknown here wasn't read"
+    );
+}
+
 /// `status.json`: the totals under `sent`, by the names it reads, a class
 /// the link has no queue under left out, and no `sent` at all before the
 /// first read.

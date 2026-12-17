@@ -12,6 +12,7 @@ import { recordOutsideWrites } from "../../../../extensions/quest-workflow/outsi
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import { defaultWorkspaceRoot } from "../../../../extensions/quest-workflow/workspace.ts";
+import { clearReviewProviders } from "../../../../lib/core/review/index.ts";
 import { stateDir } from "../../../../lib/internal/paths.ts";
 import {
 	keepProposed,
@@ -22,6 +23,7 @@ import {
 	registerBuiltinRefTypes,
 } from "../../../../lib/refs/index.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
+import { registerDraftProvider } from "../../../support/stub-provider.ts";
 import { createEnvGuard, fakeCtx, journeyOf, succeeded } from "../_helpers.ts";
 
 let tmpRoot: string;
@@ -78,6 +80,7 @@ beforeEach(() => {
 afterEach(() => {
 	rmSync(tmpRoot, { recursive: true, force: true });
 	clearRefTypes();
+	clearReviewProviders();
 	envGuard.leave();
 });
 
@@ -109,7 +112,7 @@ async function loadedAsQuest(
 }
 
 describe("reclassify verb", () => {
-	it("changes the loaded quest's kind", async () => {
+	it("changes the hypha this session extends's kind", async () => {
 		const state = buildState();
 		const { path } = await loadedAsQuest(state);
 
@@ -138,7 +141,7 @@ describe("reclassify verb", () => {
 		expect(readFileSync(path, "utf8")).toMatch(/^kind: quest$/m);
 	});
 
-	it("refuses a subquest with no parent", async () => {
+	it("refuses a ramus with no parent", async () => {
 		const state = buildState();
 		const q = await act(state, {
 			action: "create",
@@ -155,12 +158,12 @@ describe("reclassify verb", () => {
 		});
 		expect(result).toMatchObject({ ok: false });
 		if (result.ok) throw new Error("unreachable");
-		expect(result.guidance).toMatch(/parent/i);
+		expect(result.guidance).toMatch(/leading hypha/i);
 	});
 });
 
 describe("priority verbs", () => {
-	it("promote shifts the loaded quest up one bucket", async () => {
+	it("promote shifts the hypha this session extends up one bucket", async () => {
 		const state = buildState();
 		const a = await loadedQuest(state, "Q");
 		const result = await act(state, {
@@ -171,7 +174,7 @@ describe("priority verbs", () => {
 		expect(text).toMatch(/priority: driving/);
 	});
 
-	it("lands two quests driven into one bucket at distinct ranks", async () => {
+	it("lands two hyphae driven into one bucket at distinct ranks", async () => {
 		const state = buildState();
 		const a = await createQuest(state, "A");
 		const b = await createQuest(state, "B");
@@ -193,7 +196,7 @@ describe("priority verbs", () => {
 		expect(rankA).not.toBe(rankB);
 	});
 
-	it("park jumps the loaded quest to bench", async () => {
+	it("park jumps the hypha this session extends to bench", async () => {
 		const state = buildState();
 		const a = await loadedQuest(state, "Q");
 		const result = await act(state, {
@@ -222,7 +225,7 @@ describe("priority verbs", () => {
 });
 
 describe("conclude / retire scope", () => {
-	it("with nothing focused, refuses to guess the quest and names it", async () => {
+	it("with nothing focused, refuses to guess the hypha and names it", async () => {
 		const state = buildState();
 		const a = await loadedQuest(state, "Q");
 		const result = await act(state, {
@@ -230,27 +233,27 @@ describe("conclude / retire scope", () => {
 		});
 		expect(result).toMatchObject({ ok: false });
 		if (result.ok) throw new Error("expected a refusal");
-		expect(result.guidance).toContain(`id: ${a.id}`);
-		expect(result.guidance).toContain("unload");
+		expect(result.guidance).toContain(`id: ${a.id.slice(-6)}`);
+		expect(result.guidance).toContain("use `retract`");
 		expect(readFileSync(a.path, "utf8")).toMatch(/status: active/);
 	});
 
-	it("concludes the loaded quest when named, and names it back", async () => {
+	it("concludes the hypha this session extends when named, and names it back", async () => {
 		const state = buildState();
-		const a = await loadedQuest(state, "Named Quest");
+		const a = await loadedQuest(state, "Named Hypha");
 		const result = await act(state, {
 			action: "conclude",
 			id: a.id,
 		});
 		expect(result).toMatchObject({ ok: true });
 		if (!result.ok) throw new Error("expected ok");
-		expect(result.message).toContain(`Concluded quest ${a.id} (Named Quest).`);
+		expect(result.message).toContain(`Autolysed hypha ${a.id} (Named Hypha).`);
 		expect(readFileSync(a.path, "utf8")).toMatch(/status: concluded/);
 	});
 
-	it("names what the quest wrote outside its trees, in its message and Journey", async () => {
+	it("names what the hypha wrote outside its trees, in its message and Journey", async () => {
 		const state = buildState();
-		const a = await loadedQuest(state, "Busy Quest");
+		const a = await loadedQuest(state, "Busy Hypha");
 		recordOutsideWrites(defaultWorkspaceRoot(), a.id, ["/etc/a", "/etc/b"]);
 		recordOutsideWrites(defaultWorkspaceRoot(), a.id, ["/etc/a"]);
 
@@ -265,27 +268,76 @@ describe("conclude / retire scope", () => {
 		expect(journeyOf(dirname(a.path))).toContain(said);
 	});
 
-	for (const action of ["conclude", "retire"] as const) {
-		it(`names on ${action} the changes the quest proposed that still stand open`, async () => {
-			const state = buildState();
-			const a = await loadedQuest(state, `Left Open On ${action}`);
-			const left = `https://github.com/acme/widgets/pull/${action === "conclude" ? 41 : 42}`;
-			keepProposed(ownChangesBeside(stateDir("looks")), a.id, [left]);
+	it("names on conclude the changes the hypha proposed that still stand open", async () => {
+		const state = buildState();
+		const a = await loadedQuest(state, "Left Open On conclude");
+		const left = "https://github.com/acme/widgets/pull/41";
+		keepProposed(ownChangesBeside(stateDir("looks")), a.id, [left]);
 
-			const result = await act(state, {
-				action,
-				id: a.id,
-				...(action === "retire" ? { reason: "superseded" } : {}),
-			});
+		const result = await act(state, { action: "conclude", id: a.id });
 
-			const said = `1 change it proposed stood open when last read or was never read, and nothing closes it with the quest: ${left}.`;
-			if (!result.ok) throw new Error(result.guidance);
-			expect(result.message).toContain(said);
-			expect(journeyOf(dirname(a.path))).toContain(said);
+		const said = `1 change it proposed stood open when last read or was never read, and nothing closes it with the hypha: ${left}.`;
+		if (!result.ok) throw new Error(result.guidance);
+		expect(result.message).toContain(said);
+		expect(journeyOf(dirname(a.path))).toContain(said);
+	});
+
+	it("says on retire a change the hypha proposed that no host here reads, and retires it", async () => {
+		const state = buildState();
+		const a = await loadedQuest(state, "Left Open On retire");
+		const left = "https://github.com/acme/widgets/pull/42";
+		keepProposed(ownChangesBeside(stateDir("looks")), a.id, [left]);
+
+		const result = await act(state, {
+			action: "retire",
+			id: a.id,
+			reason: "superseded",
 		});
-	}
 
-	it("says nothing of open changes on concluding a quest that proposed none", async () => {
+		const said = `Couldn't close 1: ${left} (no host here reads it). Close what is abandoned with review_offer close, which ends its branch too.`;
+		if (!result.ok) throw new Error(result.guidance);
+		expect(result.message).toContain(said);
+		expect(journeyOf(dirname(a.path))).toContain(said);
+		expect(state.questStatus).toBe("retired");
+	});
+
+	it("closes on retire a draft the hypha proposed, and names it with what opens it again", async () => {
+		const state = buildState();
+		const a = await loadedQuest(state, "Draft Closed On retire");
+		const draft = "https://github.com/acme/widgets/pull/43";
+		keepProposed(ownChangesBeside(stateDir("looks")), a.id, [draft]);
+		const closed = registerDraftProvider({ writer: "wren" });
+
+		const result = await act(state, {
+			action: "retire",
+			id: a.id,
+			reason: "superseded",
+		});
+
+		const said = `Closed 1 draft it proposed, since nothing takes an abandoned hypha's draft up: ${draft}. review_offer reopen with its link opens one again.`;
+		if (!result.ok) throw new Error(result.guidance);
+		expect(closed.map((one) => one.url)).toEqual([draft]);
+		expect(result.message).toContain(said);
+		expect(journeyOf(dirname(a.path))).toContain(said);
+	});
+
+	it("closes no draft on conclude, and names it as left open", async () => {
+		const state = buildState();
+		const a = await loadedQuest(state, "Draft Left On conclude");
+		const draft = "https://github.com/acme/widgets/pull/44";
+		keepProposed(ownChangesBeside(stateDir("looks")), a.id, [draft]);
+		const closed = registerDraftProvider({ writer: "wren" });
+
+		const result = await act(state, { action: "conclude", id: a.id });
+
+		if (!result.ok) throw new Error(result.guidance);
+		expect(closed).toEqual([]);
+		expect(result.message).toContain(
+			`nothing closes it with the hypha: ${draft}.`,
+		);
+	});
+
+	it("says nothing of open changes on concluding a hypha that proposed none", async () => {
 		const state = buildState();
 		const a = await loadedQuest(state, "Proposed Nothing");
 
@@ -317,7 +369,7 @@ describe("conclude / retire scope", () => {
 		expect(plan).toMatch(/stage: concluded/);
 	});
 
-	it("retire requires a reason in quest scope", async () => {
+	it("retire requires a reason in hypha scope", async () => {
 		const state = buildState();
 		const a = await loadedQuest(state, "Q");
 		const result = await act(state, {
@@ -394,7 +446,7 @@ describe("conclude / retire scope", () => {
 });
 
 describe("tree and expand", () => {
-	it("tree returns top-level quests with their children as listing rows", async () => {
+	it("tree returns top-level hyphae with their children as listing rows", async () => {
 		const state = buildState();
 		const parent = await parentWithChild(state);
 
@@ -432,7 +484,7 @@ describe("tree and expand", () => {
 		expect(childRows.length).toBe(1);
 	});
 
-	it("surfaces orphan subquests under a synthetic orphans group", async () => {
+	it("surfaces orphan rami under a synthetic orphans group", async () => {
 		const state = buildState();
 		// Seed an orphan as legacy drift: a subquest whose parent no longer
 		// exists. create refuses to mint one now, but the tree must still
@@ -471,7 +523,7 @@ describe("tree and expand", () => {
 });
 
 describe("find with extended filters", () => {
-	it("filters by parent=null for top-level quests", async () => {
+	it("filters by parent=null for top-level hyphae", async () => {
 		const state = buildState();
 		const parent = await parentWithChild(state);
 		const result = await act(state, {

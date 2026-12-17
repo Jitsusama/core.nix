@@ -117,7 +117,7 @@ describe("what a carry says in its conversation of what stays unsaid", () => {
 		expect(noted).toEqual([
 			{
 				text: [
-					`[Automated message, no human input: a carry takes none of these.] A carry to skiff takes what git tracks or would add in each tree, and the quest's facts. These stay on ${thisMachine()}, named in nothing that goes:`,
+					`[Automated message, no human input: a carry takes none of these.] A carry to skiff takes what git tracks or would add in each tree, the hypha's facts and its scratch folder but for what is named here. These stay on ${thisMachine()}:`,
 					`- ${tree}: 2 paths git ignores: ".env", "node_modules/"`,
 					`Make again on skiff whatever of these is needed, or have it copied from ${thisMachine()} while that machine stands.`,
 				].join("\n"),
@@ -144,9 +144,8 @@ describe("what a carry says in its conversation of what stays unsaid", () => {
 		expect(noted).toEqual([]);
 	});
 
-	// Of a quest's scratch a carry writes only its own folder of the
-	// handover.
-	it("names what its quest's scratch folder holds, which no carry takes", async () => {
+	// A carry packs a quest's scratch but for what its rules leave out.
+	it("names what of its quest's scratch folder stays, and nothing that goes", async () => {
 		const home = folder(made, "home");
 		const { tree, file } = await holdingTree(
 			made,
@@ -157,6 +156,7 @@ describe("what a carry says in its conversation of what stays unsaid", () => {
 		const at = join(questWorkspacesRoot(), SCRATCHED);
 		mkdirSync(join(at, "labs"), { recursive: true });
 		writeFileSync(join(at, "labs", "out.txt"), "1\n");
+		writeFileSync(join(at, "labs", ".env"), "TOKEN=1\n");
 		const noted: string[] = [];
 
 		await carryThisSession(session("s-scratch", tree, file), "skiff", {
@@ -170,8 +170,8 @@ describe("what a carry says in its conversation of what stays unsaid", () => {
 
 		expect(noted).toEqual([
 			[
-				`[Automated message, no human input: a carry takes none of these.] A carry to skiff takes what git tracks or would add in each tree, and the quest's facts. These stay on ${thisMachine()}, named in nothing that goes:`,
-				`- ${SCRATCHED}'s scratch folder, ${at}, outside its handover: 1 entry a carry takes none of: "labs/"`,
+				`[Automated message, no human input: a carry takes none of these.] A carry to skiff takes what git tracks or would add in each tree, the hypha's facts and its scratch folder but for what is named here. These stay on ${thisMachine()}:`,
+				`- ${SCRATCHED}'s scratch folder, ${at}, outside its handover: 1 entry a carry takes none of: "labs/.env"`,
 				`Make again on skiff whatever of these is needed, or have it copied from ${thisMachine()} while that machine stands.`,
 			].join("\n"),
 		]);
@@ -200,7 +200,7 @@ describe("what a carry says in its conversation of what stays unsaid", () => {
 		expect(asked, "asked of the session's own folder").toEqual([tree]);
 		expect(noted).toHaveLength(1);
 		expect(noted[0]).toContain(
-			`named in nothing that goes:\n- 3 facts remembered in ${tree} while no quest was loaded\nMake again`,
+			`but for what is named here. These stay on ${thisMachine()}:\n- 3 facts remembered in ${tree} while the session extended no hypha\nMake again`,
 		);
 	});
 
@@ -229,9 +229,10 @@ describe("what a carry says in its conversation of what stays unsaid", () => {
 		expect(existsSync(done), "its done file is written").toBe(true);
 	});
 
-	// A tree on no branch stays here whole and is said so by the carry
-	// itself, on the screen and in the journal: its files aren't named.
-	it("names nothing in a tree the carry leaves here whole", async () => {
+	// A tree on no branch stays here whole and is said so in the note
+	// the session reads where it lands, as on the screen and in the
+	// journal of the machine it left: its files aren't named.
+	it("names a tree the carry leaves here whole, and nothing in it", async () => {
 		const home = folder(made, "home");
 		const { tree, file } = await holdingTree(made, QUEST, "s-detached", home);
 		const left = await cloneAt(
@@ -261,7 +262,11 @@ describe("what a carry says in its conversation of what stays unsaid", () => {
 			},
 		});
 
-		expect(noted).toEqual([]);
+		expect(noted).toHaveLength(1);
+		expect(noted[0]).toContain(
+			`- ${left}: it is on no branch, so it stays whole.`,
+		);
+		expect(noted[0]).not.toContain(".env");
 		expect(
 			journal.mock.calls.map(([line]) => String(line)).join(""),
 			"what the carry said of the tree it left",

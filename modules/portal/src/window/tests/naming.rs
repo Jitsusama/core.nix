@@ -204,6 +204,16 @@ pub(super) fn its_join_ends(opened: &mut Opened) {
     notes(opened, &["Rooms Link to Rooms ended", WAITING]);
 }
 
+/// When a join heard by now has lasted `lasts` seconds, and no
+/// sooner than a second past `woken`, when the window last looked
+/// at its wait: counted from this machine's clock, as the window
+/// counts a join's age, and from no instant read before the join
+/// was heard, which a machine that stalled between the two made
+/// too early: a stall of two seconds there failed the case below.
+pub(super) fn has_lasted(woken: Instant, lasts: u64) -> Instant {
+    Instant::now().max(woken) + Duration::from_secs(lasts)
+}
+
 /// Ends the join shown and wakes the window once its session has
 /// been waited for as long as one is, with nothing come of it.
 pub(super) fn its_join_ends_for_good(opened: &mut Opened) -> Option<Ended> {
@@ -288,7 +298,7 @@ fn a_session_shown_that_begins_again_is_joined_again_where_it_was() {
     );
     // The join has lasted: the session began again, and nothing
     // else moved under him.
-    let lasted = soon + Duration::from_secs(2);
+    let lasted = has_lasted(soon, 2);
     assert_eq!(woken_at(&mut opened, lasted), None, "it ended once begun");
     notes(&opened, &["Rooms Link to Rooms began again"]);
     let began = journalled(&heard);

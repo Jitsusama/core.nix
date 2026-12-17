@@ -1,4 +1,4 @@
-//! The reflectors the recorder (src/record.rs) probes, and how they're
+//! The reflectors the recorder (src/record/) probes, and how they're
 //! chosen: on each new network from public resolvers that answer
 //! timestamps, one per operator first, since one operator's outage or a
 //! queue near its servers would otherwise speak for all of them. With

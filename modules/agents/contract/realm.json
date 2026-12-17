@@ -6,6 +6,9 @@
   "spend": {
     "today": "$612 today · usual",
     "agentsToday": "$214",
+    "sessionsOverNames": "month",
+    "machinesRead": ["harbour"],
+    "logsReadAt": "2026-12-14T11:58:30Z",
     "now": [
       {
         "key": "today",
@@ -244,7 +247,7 @@
       },
       "loose": 0.8,
       "seen": "2026-12-14T11:48:10Z",
-      "uncounted": { "today": 0.0, "month": 0.0 },
+      "uncounted": { "today": 0, "month": 0 },
       "from": "2026-12-01T00:00:00Z",
       "said": {
         "rate": "about $4.94 an hour",
@@ -256,6 +259,38 @@
         "A machine that started or stopped between two samples counts half that span."
       ]
     }
+  },
+  "missions": {
+    "v": 2,
+    "at": 1797249600000,
+    "machine": "harbour",
+    "rows": [
+      {
+        "quest": "QEST-20261203-TIDE01",
+        "title": "Chart the Tide Tables",
+        "live": [
+          {
+            "url": "https://example.test/reef/pull/41",
+            "at": 1797240000000,
+            "ref": "reef#41",
+            "title": "Chart the North Channel"
+          },
+          { "url": "https://example.test/reef/pull/38", "at": 1797150000000, "ref": "reef#38" }
+        ],
+        "merged": [
+          {
+            "url": "https://example.test/reef/pull/44",
+            "at": 1797246000000,
+            "ref": "reef#44",
+            "title": "Mark the Shoals at Low Water"
+          }
+        ],
+        "unknown": [],
+        "open": 1,
+        "unread": 0,
+        "whole": true
+      }
+    ]
   },
   "budgets": {
     "v": 1,
@@ -521,6 +556,7 @@
         "busy": true,
         "state": "busy",
         "since": "2026-12-14T11:54:00.000Z",
+        "spoken_at": "2026-12-14T11:40:00Z",
         "changed": "2026-12-14T11:54:00.000Z",
         "step": "thinking",
         "stepDetail": {
@@ -602,9 +638,9 @@
           "status": "active"
         },
         "worksOn": "Reef Survey: surveys the reef for the chart",
-        "orchestratedBy": "TIDE01",
         "groups": ["#repo/kelp"]
-      }
+      },
+      "asked_by": { "cell": "TIDE01" }
     },
     "s-lamp02": {
       "standing": "running",
@@ -661,9 +697,9 @@
           "status": "active"
         },
         "worksOn": "Mend the Nets: mends the nets before the run",
-        "orchestratedBy": "TIDE01",
         "groups": ["#repo/kelp"]
-      }
+      },
+      "asked_by": { "cell": "TIDE01" }
     },
     "s-chan01": {
       "standing": "running",
@@ -1045,6 +1081,24 @@
       "heard": 1797249597000,
       "here": true,
       "name": "harbour",
+      "node": {
+        "since": 1797163200,
+        "seconds": 600,
+        "processor": 0.012,
+        "read": 2404352,
+        "written": 10700000,
+        "read_calls": 99,
+        "read_calls_bytes": 26192,
+        "memory": 56782848,
+        "sent": 3200000,
+        "disk": 16384000,
+        "busy_sessions": 0,
+        "bar": {
+          "processor": 0.05,
+          "read": 10000000,
+          "written": 1000000
+        }
+      },
       "measured_at": "2026-12-14T11:59:57Z",
       "booted": {
         "at": "2026-12-13T11:59:57Z",
@@ -1089,6 +1143,24 @@
       "heard": 1797249597000,
       "here": false,
       "name": "heron",
+      "node": {
+        "since": 1797076800,
+        "seconds": 600,
+        "processor": 0.004,
+        "read": 120000,
+        "written": 40000,
+        "read_calls": 12,
+        "read_calls_bytes": 4096,
+        "memory": 61000000,
+        "sent": 1500000,
+        "disk": 12000000,
+        "busy_sessions": 0,
+        "bar": {
+          "processor": 0.05,
+          "read": 10000000,
+          "written": 1000000
+        }
+      },
       "measured_at": "2026-12-14T11:59:57Z",
       "booted": {
         "at": "2026-12-12T11:59:57Z",
@@ -1126,6 +1198,7 @@
         }
       },
       "worker": true,
+      "link": { "dropped_last_day": 2, "refused": { "at": "2026-12-14T09:15:00Z" } },
       "made_by": "harbour",
       "declared": {
         "costs_money": true
@@ -1136,6 +1209,24 @@
       "heard": 1797249597000,
       "here": false,
       "name": "osprey",
+      "node": {
+        "since": 1797076800,
+        "seconds": 600,
+        "processor": 0.31,
+        "read": 24000000,
+        "written": 5200000,
+        "read_calls": 840,
+        "read_calls_bytes": 9100000,
+        "memory": 88000000,
+        "sent": 41000000,
+        "disk": 15000000,
+        "busy_sessions": 2,
+        "bar": {
+          "processor": 0.07,
+          "read": 10000000,
+          "written": 1500000
+        }
+      },
       "measured_at": "2026-12-14T11:59:57Z",
       "state": "ready",
       "os": "NixOS 26.11 (Zokor)",
@@ -1168,6 +1259,7 @@
         }
       },
       "worker": true,
+      "link": { "dropped_last_day": 0 },
       "made_by": "harbour",
       "declared": {
         "costs_money": true
@@ -1178,6 +1270,18 @@
       "heard": 1797249597000,
       "here": false,
       "name": "tern",
+      "node": {
+        "since": 1797249560,
+        "seconds": 40,
+        "memory": 41000000,
+        "sent": 0,
+        "disk": 16384,
+        "bar": {
+          "processor": 0.05,
+          "read": 10000000,
+          "written": 1000000
+        }
+      },
       "measured_at": "2026-12-14T11:59:57Z",
       "state": "ready",
       "os": "NixOS 26.11 (Zokor)",
@@ -1210,6 +1314,7 @@
         }
       },
       "worker": true,
+      "link": { "dropped_last_day": 0 },
       "made_by": "harbour",
       "declared": {
         "costs_money": true
@@ -1252,6 +1357,7 @@
         }
       },
       "worker": true,
+      "link": { "dropped_last_day": 0 },
       "made_by": "harbour",
       "declared": {
         "costs_money": true
@@ -1294,6 +1400,7 @@
         }
       },
       "worker": true,
+      "link": { "dropped_last_day": 1, "refused": { "at": "2026-12-14T11:40:00Z" } },
       "made_by": "harbour",
       "declared": {
         "costs_money": true
@@ -1335,6 +1442,7 @@
         }
       },
       "worker": true,
+      "link": { "dropped_last_day": 0 },
       "made_by": "harbour",
       "declared": {
         "costs_money": true

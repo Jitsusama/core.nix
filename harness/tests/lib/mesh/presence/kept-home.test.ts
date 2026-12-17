@@ -140,6 +140,10 @@ function saysItsOwn(
 			],
 			recommended: "sooner",
 		},
+		// As a session with no screen says what it would have drawn, and
+		// as a reply's marks make its ask whole.
+		panel: { title: "Robin", body: ["The errand waits.", "Go sooner?"] },
+		parts: { ledTo: "Robin asked about the errand." },
 	});
 	peer.setLooks([
 		{
@@ -216,11 +220,11 @@ describe("this session's peer on a quest that keeps its documents home", () => {
 		["a mark of nothing, the short way", "documents: ~\n"],
 		["a key with no word", "documents:\n"],
 		["another key that ends alike", "my_documents: home\n"],
-	])("says its title and summary as any quest with %s", (_how, front) => {
+	])("says its title and purpose as any quest with %s", (_how, front) => {
 		loaded(front);
 
 		expect(published()).toMatchObject({
-			worksOn: `${TITLE}: Why it should go sooner.`,
+			worksOn: `${TITLE}: Send Robin on the errand sooner`,
 			questInfo: { id: HOME, title: TITLE },
 			title: windowTitle(TITLE, root),
 			doing: { chose: "Robin goes sooner" },
@@ -255,6 +259,8 @@ describe("this session's peer on a quest that keeps its documents home", () => {
 		const want = at.presences.of(session)?.wants;
 		expect(want, "nor the whole of what it asked").not.toHaveProperty("asked");
 		expect(want, "nor the choices it offered").not.toHaveProperty("ask");
+		expect(want, "nor the panel it would draw").not.toHaveProperty("panel");
+		expect(want, "nor what made it whole").not.toHaveProperty("parts");
 	});
 
 	it("keeps what it lands out of the machine's landing history, which the node serves whole", () => {
@@ -517,7 +523,7 @@ describe("this session's peer on a quest that keeps its documents home", () => {
 		const said = at.presences.of(session);
 		peer.dispose();
 		expect(said?.refusesRooms).toBe(
-			"its quest holds ~/src/app, which no room takes, and a carry takes its quest's trees too",
+			"its hypha holds ~/src/app, which no room takes, and a carry takes its hypha's trees too",
 		);
 		expect(said?.worksOn, "and still its id alone").toBe(HOME);
 		for (const word of ITS_WORDS) {

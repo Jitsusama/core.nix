@@ -83,8 +83,10 @@ generations=${HOST_GATE_GENERATIONS:-/nix/var/nix/profiles}
 # suite's reporter reads the runtime's proof through host/service/proof.ts,
 # which imports it, so it shapes how test:host judges its own run. So
 # are the two modules that say which pid namespace a process is in, which
-# the setup pins for every case in the lane.
-hosted='^(host/|lib/ui/|lib/core/session/|lib/core/viewer/|lib/internal/record\.ts$|lib/core/internal/keyring/(secrets\.ts|store\.ts|keychain\.ts|secret-service\.ts|secret-service-call\.mjs)$|tests/host/|tests/setup/(pi-install|xdg-sandbox|held-session|temp-root|scripts-as-text|pid-namespace)\.ts$|lib/internal/process/(pid-namespace|process-global)\.ts$|tests/support/memory-secret-store\.ts$|lib/internal/stripped-source(-start|-sweep|-comments)?\.mjs$|scripts/pi-host|scripts/host-|scripts/spawn-decide\.ts$|package\.json$|pnpm-lock\.yaml$|vitest\.config\.ts$)'
+# the setup pins for every case in the lane, and the reader of what a
+# machine's launcher says with the errors it reads a missing file by,
+# which the setup points away from the machine's own file.
+hosted='^(host/|lib/ui/|lib/core/session/|lib/core/viewer/|lib/internal/record\.ts$|lib/internal/reload/launcher-says\.ts$|lib/internal/files/errno\.ts$|lib/core/internal/keyring/(secrets\.ts|store\.ts|keychain\.ts|secret-service\.ts|secret-service-call\.mjs)$|tests/host/|tests/setup/(pi-install|xdg-sandbox|held-session|temp-root|scripts-as-text|pid-namespace)\.ts$|lib/internal/process/(pid-namespace|process-global)\.ts$|tests/support/memory-secret-store\.ts$|lib/internal/stripped-source(-start|-sweep|-comments)?\.mjs$|scripts/pi-host|scripts/host-|scripts/spawn-decide\.ts$|package\.json$|pnpm-lock\.yaml$|vitest\.config\.ts$)'
 # Every extension, since a host loads every one and its parity cases
 # compare what each one's hooks leave in a hosted conversation with what
 # they leave in pi; and the libraries under the extensions whose tools
@@ -165,14 +167,22 @@ done
 # export-ignore names. A walk that fails, or that names no host
 # program, counts every change as the host's, since nothing then says
 # one isn't.
+#
+# Where main moved the package after the whole gate began, the main
+# of before is walked too, and a module either host loads counts: the
+# pass may name that main (judged_from), and main may yet come back to
+# it, so a landing that had the host load one module fewer, undone
+# after, leaves no pass over a module no host case ran.
 unwalked=""
+walks=("$main_id")
+began_beside=$(gate_began_beside)
+if [[ -n $began_beside && $began_beside != "$main_id" ]]; then walks+=("$began_beside"); fi
 if [[ ${#touched[@]} == 0 && ${#changed[@]} != 0 ]]; then
   # What a gate killed outright left of its walk, three hours on.
   find "$gate_home" -maxdepth 1 -name 'walked.*' -mmin +180 \
     -exec rm -rf {} + 2> /dev/null || true
   walked=$(mktemp -d "$gate_home/walked.XXXXXX")
   trap 'gate_here_clear; rm -rf "$listed" "$walked"' EXIT
-  mkdir "$walked/tree"
   : > "$walked/said"
   walking() {
     clean GIT_ATTR_SOURCE=4b825dc642cb6eb9a060e54bf8d69288fbee4904 GIT_ATTR_NOSYSTEM=1 \
@@ -181,21 +191,30 @@ if [[ ${#touched[@]} == 0 && ${#changed[@]} != 0 ]]; then
       -c core.attributesFile=/dev/null -c core.commitGraph=false -c core.symlinks=false "$@"
   }
   declare -A reached=()
-  if walking read-tree "$main_id" 2>> "$walked/said" &&
-    walking checkout-index -a --prefix="$walked/tree/" 2>> "$walked/said" &&
-    node "$(dirname "${BASH_SOURCE[0]}")/host-reach.ts" "$walked/tree" > "$walked/reached" 2>> "$walked/said"; then
-    mapfile -d '' -t modules < "$walked/reached"
-    for path in ${modules[@]+"${modules[@]}"}; do reached[$path]=1; done
-    # The walk names the host's program first of all, so one that names
-    # none didn't run: a node from before 24.2 loads the script and runs
-    # nothing of it.
-    if [[ -z ${reached[scripts/pi-host.ts]+x} ]]; then
-      unwalked="the walk named no host program; it needs node 24.2 or later"
+  for walk in "${walks[@]}"; do
+    rm -rf "$walked/tree" "$walked/index"
+    mkdir "$walked/tree"
+    if walking read-tree "$walk" 2>> "$walked/said" &&
+      walking checkout-index -a --prefix="$walked/tree/" 2>> "$walked/said" &&
+      node "$(dirname "${BASH_SOURCE[0]}")/host-reach.ts" "$walked/tree" > "$walked/reached" 2>> "$walked/said"; then
+      mapfile -d '' -t modules < "$walked/reached"
+      program=""
+      for path in ${modules[@]+"${modules[@]}"}; do
+        reached[$path]=1
+        [[ $path != scripts/pi-host.ts ]] || program=$path
+      done
+      # The walk names the host's program first of all, so one that
+      # names none didn't run: a node from before 24.2 loads the script
+      # and runs nothing of it.
+      if [[ -z $program ]]; then
+        unwalked="the walk named no host program; it needs node 24.2 or later"
+      fi
+    else
+      unwalked=$(shown < "$walked/said" | tail -n 3)
+      [[ -n $unwalked ]] || unwalked="the walk failed and said nothing"
     fi
-  else
-    unwalked=$(shown < "$walked/said" | tail -n 3)
-    [[ -n $unwalked ]] || unwalked="the walk failed and said nothing"
-  fi
+    [[ -z $unwalked ]] || break
+  done
   if [[ -n $unwalked ]]; then
     touched=("${changed[@]}")
   else

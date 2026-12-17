@@ -35,13 +35,15 @@ use std::time::{Duration, Instant};
 /// stand-in and be printed by any assert of what it heard; the
 /// launcher's words, which change what is said; systemd's watchdog
 /// socket, which would be told each round; and where what's done with
-/// is kept, which would be read and written over. A case wanting the
-/// words, the socket or a file to keep in sets its own.
-const SHUT_OUT: [&str; 4] = [
+/// and the bots known are kept, which would be read and written over.
+/// A case wanting the words, the socket or a file to keep in sets its
+/// own.
+const SHUT_OUT: [&str; 5] = [
     "SIGN_IN_KEYRING",
     "LAUNCHER_WORDS",
     "NOTIFY_SOCKET",
     "SLACK_DONE",
+    "SLACK_BOTS",
 ];
 
 /// Takes from `command` each of `SHUT_OUT` the case hasn't set on it.
@@ -430,7 +432,8 @@ fn slack_unreads_reads_nothing_of_whoever_runs_it_but_what_the_case_sets() {
             ("SIGN_IN_KEYRING", None),
             ("LAUNCHER_WORDS", None),
             ("NOTIFY_SOCKET", None),
-            ("SLACK_DONE", None)
+            ("SLACK_DONE", None),
+            ("SLACK_BOTS", None)
         ],
         "a case setting nothing hands slack-unreads none of these"
     );
@@ -444,7 +447,8 @@ fn slack_unreads_reads_nothing_of_whoever_runs_it_but_what_the_case_sets() {
             ("SIGN_IN_KEYRING", None),
             ("LAUNCHER_WORDS", Some(WORDS.to_owned())),
             ("NOTIFY_SOCKET", Some("notify".to_owned())),
-            ("SLACK_DONE", None)
+            ("SLACK_DONE", None),
+            ("SLACK_BOTS", None)
         ],
         "what a case sets is kept"
     );

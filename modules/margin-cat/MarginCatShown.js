@@ -43,6 +43,49 @@ function entered(route, t) {
     return names.filter((name, at) => at === 0 || name !== names[at - 1]);
 }
 
+// Where a walk or a move between workspaces will sit her and how long till it does, in whole
+// ms, `t` ms into its plan `route`: what her puppy is told as she sets off, so it can land by
+// her as she sits and not a walk's length after (Joel, 2026-12-15: "follow after the kitty
+// when I move windows"). Her clock is as far ahead as the plan was told of late, as her
+// frames are. Nothing with no plan, or one that's done.
+function bound(route, t) {
+    const left = (route?.ends ?? 0) - t - (route?.ahead ?? 0);
+    return route?.to && left > 0
+        ? { x: route.to.x, y: route.to.y, left: Math.round(left) } : null;
+}
+
+// The tops her plan `route` crosses in order, each a tile's { left, top, width }, her own
+// first and her seat's last, over `cols` (MarginCatPaths.js's columns()) for a cat `at`
+// { wide, tall, air }: what her puppy goes along and jumps between as he follows her in
+// sight (Joel, 2026-12-16 16:33Z: "the puppy, when moving across windows, needs to jump
+// like the kitty instead of disappearing and reappearing"). Null where her way is anything
+// but walks along level tops and leaps over the gaps between them: a climb, a fall, a ride,
+// a top at another height, or a stand over no column's top, as on a floating window.
+const LEVEL = ["goes", "leaps", "holds"];
+function tops(route, cols, at) {
+    const under = spot => (cols ?? []).find(one => spot.x + at.wide / 2 >= one.left
+        && spot.x + at.wide / 2 <= one.right
+        && Math.abs(spot.y - (one.top - at.tall - at.air)) < 1) ?? null;
+    const beats = route?.beats ?? [];
+    const stood = beats.map(beat => [beat.from, beat.to])
+        .reduce((all, ends) => all.concat(ends), []).map(under);
+    const level = beats.every(beat => LEVEL.includes(beat.kind)) && !stood.includes(null)
+        && stood.every(one => Math.abs(one.top - stood[0].top) < 1);
+    return !level || stood.length === 0 ? null
+        : stood.filter((one, i) => one !== stood[i - 1])
+            .map(one => ({ left: one.left, top: one.top, width: one.right - one.left }));
+}
+
+// Every tile of her workspace that's whole on a glass `across` wide, each { left, top, width },
+// from the left and down each stack, over `cols` as tops() takes them: the ground her puppy
+// may go by, top to top, where her own way is none of his (a climb, a fall). A column part
+// off the glass, as niri's scroll leaves one, is none.
+function glass(cols, across) {
+    return (cols ?? []).filter(one => one.left >= 0 && one.right <= across)
+        .reduce((all, one) => all.concat(one.rows.map(row =>
+            ({ left: one.left, top: row.top, width: one.right - one.left }))), []);
+}
+
 // How a walk reached the screen, as the journal says it once it sits:
 // `shown`, when niri presented each of its frames, in monotonic ms, so
 // the gaps between them say whether it moved at the screen's rate;

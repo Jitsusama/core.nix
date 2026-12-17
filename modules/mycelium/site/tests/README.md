@@ -10,6 +10,7 @@ What proves the map, each in the cheapest tier that can show it.
 | `fed.test.ts`              | what is kept of a receptor feeding a cell, and how long    | `mycelium-site-holds`      |
 | `lineage.test.ts`          | which cell made which, and a cell two machines list once   | `mycelium-site-holds`      |
 | `forage.test.ts`           | a forage read: a purpose, cut or none, and plans' steps    | `mycelium-site-holds`      |
+| `looks.test.ts`            | a look read whole or not at all, its row, the foot's count | `mycelium-site-holds`      |
 | `cells.test.ts`            | each cell's record read into what the page holds of it     | `mycelium-site-holds`      |
 | `names.test.ts`            | what each cell is called                                   | `mycelium-site-holds`      |
 | `web.test.ts`              | the web: radii, widths, freshness, husks, receptors        | `mycelium-site-holds`      |
@@ -40,6 +41,9 @@ What proves the map, each in the cheapest tier that can show it.
 | `foot.test.ts`             | the foot's words: trouble, and a node too old for a map    | `mycelium-site-holds`      |
 | `outline.test.ts`          | the outline's rows, and its two last: balance and spend    | `mycelium-site-holds`      |
 | `address.test.ts`          | where an address lands, and what it says                   | `mycelium-site-holds`      |
+| `acts.test.ts`             | the acts a cell is offered by how it stands, and drawn     | `mycelium-site-holds`      |
+| `answers.test.ts`          | the choices a cell that asks is offered, drawn and said    | `mycelium-site-holds`      |
+| `acting.test.ts`           | where a page goes to act, a second press, what is said back, a browser proven once | `mycelium-site-holds`      |
 | `reach.test.ts`            | how the map judges whether it reaches every cell           | `mycelium-site-holds`      |
 | `health.test.ts`           | how a machine stands and why, and a balance's held flags   | `mycelium-site-holds`      |
 | `loads.test.ts`            | the balance drawn: its sentence, its lines, its markup     | `mycelium-site-holds`      |
@@ -60,6 +64,8 @@ What proves the map, each in the cheapest tier that can show it.
 | `view-steps-live-test.py`  | names kept closer, the scale of the view's steps, the foot | `mycelium-site-reads-live` |
 | `lets-go-live-test.py`     | a cell let go, names hidden at a key, the balance drawn    | `mycelium-site-reads-live` |
 | `listens-live-test.py`     | a receptor's words on the page: who listens, said aside    | `mycelium-site-reads-live` |
+| `acts-live-test.py`        | a key pausing the open cell, a stop, a close and a pick at a second press, none unproven | `mycelium-site-reads-live` |
+| `looks-live-test.py`       | a look that waits: counted, under its cell, gone once seen | `mycelium-site-reads-live` |
 | `out-of-reach-live-test.py` | a cell out of reach: its mark, its words, where it stands | `mycelium-site-reads-live` |
 | `one-network-live-test.py` | the map opened on one network: fitted, dimmed, let go       | `mycelium-site-reads-live` |
 | `live-reach-test.py`       | the page this machine serves, asked whether it reaches all | `mycelium-map-check`       |

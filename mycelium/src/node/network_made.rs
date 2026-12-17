@@ -3,10 +3,11 @@
 //! view's own records are made from.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 #[cfg(test)]
 use super::MODELS_MADE;
-use super::{Holding, Shared, Standing, standing, worker};
+use super::{Holding, Shared, Standing, standing};
 use crate::daemon;
 use crate::record::Session;
 use crate::store::Store;
@@ -18,15 +19,15 @@ impl<S: Store> Shared<S> {
     /// formed are kept up by, which weaves none and keeps nothing.
     pub(super) fn made_records(
         &self,
-        making: fn(&Holding<'_>, &Standing<'_>) -> BTreeMap<String, daemon::Record>,
+        making: fn(&Holding<'_, Arc<Session>>, &Standing<'_>) -> BTreeMap<String, daemon::Record>,
         woven: &[crate::networks::woven::Woven],
     ) -> BTreeMap<String, daemon::Record> {
         let teams = self.team_records();
         let machines = self.machine_records();
         let receptors = self.receptor_records();
         let builders = self.builder_records();
-        let parked = worker::stands::parked_here(&self.parked, &self.held);
-        let mut sessions = self.lock().state.sessions();
+        let parked = self.parks_here();
+        let mut sessions = self.lock().state.shared_sessions();
         self.arrivals.named(&mut sessions);
         let standing = |session: &Session| {
             let here = session.machine == self.machine;

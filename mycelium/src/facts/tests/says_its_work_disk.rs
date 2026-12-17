@@ -3,6 +3,7 @@
 //! account keeps, where that is another disk than its home's, and
 //! how such a word is read when another node says it.
 
+use std::io::{ErrorKind, Write as _, stderr};
 use std::os::unix::fs::{MetadataExt, symlink};
 use std::path::{Path, PathBuf};
 
@@ -10,6 +11,19 @@ use serde_json::{Value, json};
 
 use super::super::{Sources, measure};
 use super::says_what_it_was_built_from::{heard_from_text, held_first, said_with};
+
+// What holds a read until its case frees it, and gives it up; the
+// cases of a harness's link beside hold their reading by it too.
+pub(super) mod gives_up;
+// How long a measure's sources say it waits for its work disk.
+mod as_sources_say;
+// How long a measure waits for its work disk.
+mod in_time;
+// How often the log is told that a disk's read wasn't done in time.
+mod paced;
+// What measures made at once cost one another: nothing.
+mod side_by_side;
+mod under_a_second;
 
 /// What tells the log of a work disk said in a way that isn't read.
 const WHAT: &str = "a machine's work disk";
@@ -59,6 +73,26 @@ fn says(home: &Path, record: Option<&Path>) -> Option<Value> {
 fn disk_of(folder: &Path) -> (u64, u64) {
     let disk = rustix::fs::statvfs(folder).expect("the disk it is on");
     (disk.f_blocks * disk.f_frsize, disk.f_bavail * disk.f_frsize)
+}
+
+/// Whether a pipe lies at `name`, laid by the system's `mkfifo`:
+/// the library that reads a disk here lays none on a Mac. Where no
+/// such program is on the path the case says aloud, past what a
+/// test's run holds back, that it judged nothing of a pipe.
+fn pipe_laid(name: &Path) -> bool {
+    match std::process::Command::new("mkfifo").arg(name).status() {
+        Err(none) if none.kind() == ErrorKind::NotFound => {
+            let aloud = "a_data_home_is_read_where_a_link_leads_and_nothing_above_it_is judged \
+                         nothing: of a pipe at its name, no `mkfifo` on the path\n";
+            stderr().write_all(aloud.as_bytes()).expect("said aloud");
+            false
+        }
+        made => {
+            let made = made.expect("mkfifo runs");
+            assert!(made.success(), "a pipe is laid at {}", name.display());
+            true
+        }
+    }
 }
 
 /// The size `said`, a machine's word of its work disk, gives it.
@@ -159,16 +193,18 @@ fn a_data_home_is_read_where_a_link_leads_and_nothing_above_it_is() {
         "a data home that doesn't stand: never the folder above it"
     );
     let pipe = shared.path().join("pipe");
-    let made = std::process::Command::new("mkfifo")
-        .arg(&pipe)
-        .status()
-        .expect("mkfifo runs");
-    assert!(made.success(), "a pipe is laid at {}", pipe.display());
-    assert_eq!(
-        says(apart, Some(&record_in(&pipe))),
-        None,
-        "a pipe at its name is no data home, and the read of it comes back"
-    );
+    if pipe_laid(&pipe) {
+        assert_eq!(
+            says(apart, Some(&record_in(&pipe))),
+            None,
+            "a pipe at its name is no data home"
+        );
+        assert_eq!(
+            crate::lines::said_holding("work disk"),
+            [""; 0],
+            "and the read of it comes back at once, never as one not done in time"
+        );
+    }
     // The kernel's own folder holds no file and is given no size on
     // Linux; a Mac has none, and says nothing for want of it.
     assert_eq!(
@@ -223,7 +259,7 @@ fn a_work_disk_said_in_another_shape_is_none_said_and_the_log_is_told_once() {
         (r#"{"size":0,"free":0}"#, "a map"),
         (r#"{"size":984,"free":985}"#, "a map"),
         ("[984,172]", "a list"),
-        (r#""full""#, "`full`"),
+        (r#""full""#, "text"),
         ("null", "null or past reading"),
         ("1e999", "null or past reading"),
     ] {

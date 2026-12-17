@@ -44,7 +44,11 @@ Singleton {
     // Those and what rides its machine's redial, as its standingThrough says them: what
     // the case sets for a session, else what it can act on.
     property var through: ({})
+    // How many times standingThrough was asked, counted in place, which notifies nothing:
+    // a case reads how often a session's move asks what each asks beside its first.
+    readonly property var throughAsked: ({ times: 0 })
     function standingThrough(session) {
+        throughAsked.times += 1;
         return through[String(session?.address ?? "")] ?? standingHere(session);
     }
     // For how many seconds each thing asked beside a first rides its machine's redial, by
@@ -94,6 +98,17 @@ Singleton {
 
     function putOffWant(address, known) {
         putOffAsked = putOffAsked.concat([`${address} ${known}`]);
+    }
+
+    // What sessions asked that the agents daemon keeps while each is unheard, as
+    // Sessions.qml's unheardAsks says its records; the case sets them. Each answer
+    // asked to be kept is listed, and heard as `unheardReply` says the daemon did.
+    property var unheardAsks: []
+    property var unheardAnswered: []
+    property var unheardReply: ({ kept: "" })
+    function answerUnheard(address, fields, heard) {
+        unheardAnswered = unheardAnswered.concat([[address, fields]]);
+        heard(unheardReply);
     }
 
     function putOffLastBoot() {

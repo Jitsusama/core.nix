@@ -14,6 +14,7 @@
 use ready_rows::time::{self, Form};
 use serde_json::{Value, json};
 
+use crate::cell_ask;
 use crate::cell_spend;
 use crate::clock;
 use crate::drawer::{self, Under};
@@ -91,7 +92,7 @@ pub fn since(cell: &Cell, realm: &Realm) -> Option<i64> {
     let said = |path: &str| presence?.pointer(path).and_then(clock::ms_of);
     let changed = || said("/changed");
     let at = match cell.stands {
-        Standing::Needs => said("/wants/since"),
+        Standing::Needs => cell_ask::since(session),
         Standing::Stuck => realm.stuck(cell).and_then(|stuck| stuck.since()),
         Standing::Moving => said("/since").or_else(changed),
         Standing::Unreachable => session
@@ -295,8 +296,10 @@ pub fn spent(realm: &Realm, cell: &Cell) -> Option<(f64, Value)> {
         return None;
     }
     let inputs = realm.inputs;
-    let (said, dollars) =
-        cell_spend::amount(inputs.spend.as_ref(), inputs.sharing, cell.session.id())?;
+    let spend = inputs.spend.as_ref();
+    let short = cell_spend::short(spend, cell.session, realm.now_ms, "today");
+    let who = cell_spend::Who::of(cell.session);
+    let (said, dollars) = cell_spend::amount(spend, inputs.sharing, who, short)?;
     Some((dollars, json!({"said": said, "keep": 1})))
 }
 
@@ -398,6 +401,7 @@ pub fn row(realm: &Realm, cell: &Cell, place: &str, parent: Option<&str>) -> Val
     let address = session.address();
     let name = name_of(realm, address, &old.name);
     let note = held_by(realm, cell)
+        .or_else(|| cell_ask::note(realm, cell))
         .unwrap_or_else(|| vec![json!({"said": noted(realm, cell, &old.name)})]);
     let stands = stood(realm, cell);
     // One ended says when it ended, a moment the shell words as Recent

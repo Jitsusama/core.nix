@@ -26,12 +26,8 @@
  * line.
  */
 
-import { isOwnWordsAsk } from "../../lib/internal/quest/sessions/necromass.ts";
 import { isRecord } from "../../lib/internal/record.ts";
-import {
-	isPersonsOwnText,
-	userTextOf,
-} from "../../lib/internal/session/driven.ts";
+import { userTextOf } from "../../lib/internal/session/driven.ts";
 import {
 	type Landing,
 	namesLanding,
@@ -40,8 +36,8 @@ import {
 	ROLLOVER_RECORD,
 	rolledFrom,
 } from "../../lib/internal/session/rollover.ts";
+import { isSaidLine } from "../../lib/internal/session/said-line.ts";
 import { cutWhole } from "../../lib/mesh/one-line.ts";
-import { RESUMED_TEXT } from "../../lib/mesh/steer.ts";
 import {
 	oneLine,
 	STANDING_PARTS,
@@ -83,20 +79,9 @@ const TITLE_CUT = 120;
  */
 export const STANDING_CARRY = "standing";
 
-/**
- * Whether a user message's words are a line the person said: their
- * own, and not the sentence the harness writes for a bare Resume from
- * the launcher, which is their act and holds no word of theirs, so it
- * neither is answered nor ends the stretch (council 000011, F39), nor
- * the ask a session is sent as its quest ends, which wants one line
- * back and nothing after it (council 000013, F80). An answer picked
- * from their look list is theirs: they chose its words.
- */
-export function isSaidLine(words: string): boolean {
-	return (
-		isPersonsOwnText(words) && words !== RESUMED_TEXT && !isOwnWordsAsk(words)
-	);
-}
+// Read here and by the strip's wiring, as it always was; the rule is
+// the library's, since what carries a line as a need reads it too.
+export { isSaidLine };
 
 /** What has gone by since the person last said a line here. */
 export interface Stretch {

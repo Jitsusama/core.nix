@@ -217,6 +217,7 @@ impl<S: Store> End<S> {
                 return;
             }
         };
+        lender.counted_for(&self.realm);
         let answers = lender::answer_named(&lender, (&self.other, name_booked), lend);
         self.hand_answers(ask, answers);
     }
@@ -234,7 +235,10 @@ impl<S: Store> End<S> {
     /// the next room.
     fn lend_beside(&mut self, ask: u64, lend: Lend) {
         let answers = match (&self.hand, self.node.clone()) {
-            (Some(hand), _) => lender::answer_beside(hand, &self.here, &self.other, lend),
+            (Some(hand), _) => {
+                hand.counted_for(&self.realm);
+                lender::answer_beside(hand, &self.here, &self.other, lend)
+            }
             (None, Some(node)) => lent_by_node(node, (self.here.clone(), self.other.clone()), lend),
             (None, None) => {
                 let why = format!("{} lends nothing over this link", self.here);

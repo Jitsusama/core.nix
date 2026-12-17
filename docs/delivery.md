@@ -83,9 +83,9 @@ It keeps the sessions up too. Given `jitsusama.cadence.revive.restart`,
 the words that start a session, each tick first starts again every
 orchestrator and every orchestrator's session whose pi died, on its own
 log, puts its window back and tells the orchestrator. An orchestrator is one
-named, or one with none above it that hears its own `#orchestration/`
-group or that another session names, gone or running. A session whose pi
-ended on purpose, by quitting or by a signal such as `mesh_end`'s,
+named, or one with none above it whose presence says it heads an
+orchestration or that another session names, gone or running. A session whose pi
+ended on purpose, by quitting, as `mesh_end` on its own address has it do, or by a signal,
 as pi's own record of the session says, or whose quest is done, stays down, and so does one a boot
 ended, its pi last running in an earlier boot: Joel reopens those when he
 asks. On 2026-11-07 a harness
@@ -129,9 +129,18 @@ filled them was runs that told nobody anything new.
   of the commit as a lent builder's shell makes one, and keeps the pass,
   so `merge-net ready` reads it there and the net's evaluations run there.
   What it asks of `nix-offload there` to build, it builds as `--here`
-  would. Four gates run there at once, as a lent builder took four of
-  one machine's: with no turn, a gate that took nine minutes alone took
-  14 to 33 beside three more. A fifth that builds nothing
+  would. Four gates evaluate there at once, as a lent builder took four
+  of one machine's: with no turn, a gate that took nine minutes alone
+  took 14 to 33 beside three more, and each gate's evaluations hold 25
+  to 68 GiB that no slice bounds. A gate gives its turn back once it has
+  evaluated its tree and its base, so what it builds after, which the
+  store's daemon bounds, keeps no gate out. Checks it must then build
+  from the flake, their derivations gone from the store, are evaluated
+  outside any turn: one evaluator over all of them, and one more for
+  each check built alone, six at once, 1.4 to 4 GiB for a VM test and
+  unmeasured for a gate's whole list. A store that collects beside the
+  builds takes those of every gate building then. A gate whose changed-checks
+  says nothing of having evaluated holds its turn to its end. A fifth that builds nothing
   (`--name-only`, as `merge-net needs` and the net's comparison ask)
   isn't run and doesn't wait: it ends 75 at once, saying where to take
   it, which is the first line of the machine's file where it has one.

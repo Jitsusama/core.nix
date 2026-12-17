@@ -1,8 +1,9 @@
 //! Says the record of open work this machine was last sent: how much work
 //! no live cell holds, and where it sits.
 //!
-//! The record is kept on another machine, from the list open-quests
-//! writes it, and comes back as plain text. open-work-page lays that text
+//! The record is made from the list open-quests writes, by this machine
+//! where it runs a node and otherwise by another machine, which sends it
+//! back; either way it is plain text. open-work-page lays that text
 //! as a page and keeps the last whole record, with the time it came, in
 //! its own state (../open-work-page.py). This reads that kept record, so
 //! a terminal shows what the page shows, and it asks no machine anything.
@@ -63,12 +64,12 @@ fn help() -> Help {
                 .example("open-work show --json", "the same, the count as numbers"),
         ))
         .subcommand(unread(
-            Help::new("list", "the same, then each quest and what it leaves open")
+            Help::new("list", "the same, then each hypha and what it leaves open")
                 .example("open-work list", "the whole record, set to the terminal")
                 .example("open-work list | grep -i demo", "its lines as written"),
         ))
         .example("open-work show", "how much is open, and where it sits")
-        .example("open-work list", "each quest and what it leaves open"),
+        .example("open-work list", "each hypha and what it leaves open"),
     )
 }
 

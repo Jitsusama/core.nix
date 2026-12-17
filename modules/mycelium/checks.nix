@@ -23,7 +23,7 @@ let
     ]);
   linux = linking bareNixos self.nixosModules.workstation;
   mac = linking bareDarwin self.darwinModules.workstation;
-  # The links to its kits a home lays among its packages (kits.nix): none
+  # The links to its kits a home lays among its packages (kits/given.nix): none
   # where its nodes are given no link.
   kitLinks = home: lib.filter (build: (build.name or null) == "mycelium-kits") home.home.packages;
 
@@ -337,6 +337,18 @@ let
     in
     builtins.deepSeq words words;
   macNode = (mac links).launchd.agents.mycelium.config.ProgramArguments;
+  # A Mac's node's own words, from its build on: one given its kit by a
+  # link is started through what roots that kit and then becomes the
+  # node (kits/roots-its-kit.sh), whose words come first, up to a `--`.
+  nodesOwn =
+    words:
+    let
+      at = lib.lists.findFirstIndex (word: word == "--") null words;
+    in
+    if at != null && lib.hasSuffix "/bin/roots-its-kit" (lib.head words) then
+      lib.drop (at + 1) words
+    else
+      words;
   # A node's words before its realm's kit, which every node is given last.
   unkitted =
     words:
@@ -373,6 +385,24 @@ let
   );
   tellingStart = toString telling.systemd.user.services.tells-paid-machines.Service.ExecStart;
   tellingUnneeded = toString telling.systemd.user.services.tells-unneeded-machines.Service.ExecStart;
+  # The same machine asking two providers, whose programs its unit asks
+  # each hour which machines they rent, and the words that unit starts
+  # with.
+  asking = linux (
+    both
+    // {
+      tellsPaid = [
+        "peer.kelp01"
+        "quest.reef"
+      ];
+      tellsPaidAs = "FLEET";
+      providers = [
+        "/bin/cell"
+        "/bin/tank"
+      ];
+    }
+  );
+  askingUnlisted = toString asking.systemd.user.services.tells-unlisted-machines.Service.ExecStart;
   # A machine whose cells may sense the main branch of a repository it
   # names.
   refsReading = linux (
@@ -380,6 +410,15 @@ let
     // {
       senses.open = [ "refs/library" ];
       readers.refs.repositories.library = "https://git.example/someone/library.git";
+    }
+  );
+  # A machine whose cells in no fence may sense that the person typed a
+  # line to a session of it, under the word it gives itself.
+  typedReading = linux (
+    both
+    // {
+      senses.unfenced = [ "typed/kestrel" ];
+      readers.typed.word = "kestrel";
     }
   );
   bothLinux = bothOn.systemd.user.services;
@@ -949,6 +988,30 @@ onLinux {
     touch "$out"
   '';
 
+  # A node given its kit by a link roots, as it starts, the folder that
+  # link leads to, since no word of it names that folder and the node
+  # goes on naming it to its runs for as long as it runs: the step
+  # before a Linux node's start, and what a Mac's node is started
+  # through, which then becomes the node (kits/roots-its-kit.sh). The program
+  # a unit runs, over a stand-in store, is held to each case in
+  # tests/roots-its-kit.sh: a kit that can't be rooted never keeps a
+  # node down. That each unit runs it is read where the units are
+  # (mycelium-lends-from-the-store, mycelium-carries-the-realms-kit).
+  mycelium-node-roots-the-kit-its-link-leads-to =
+    let
+      # A store whose nix-store says what it was asked and fails on
+      # request, in the real one's place.
+      store = pkgs.writeShellScriptBin "nix-store" ''
+        echo "$*" > "$STORE_SAID"
+        [[ -z ''${STORE_FAILS:-} ]]
+      '';
+      roots = pkgs.callPackage ./kits/roots-its-kit.nix { nix = store; };
+    in
+    pkgs.runCommandLocal "mycelium-node-roots-the-kit-its-link-leads-to" { } ''
+      bash ${./tests/roots-its-kit.sh} ${lib.getExe roots}
+      touch "$out"
+    '';
+
   # Everything a Mac's node is started from, its declared file and each
   # word and variable of its launch agents, is built reading no build of
   # pi-fence and none of the harness's programs: a Mac starts its node
@@ -1011,6 +1074,18 @@ onLinux {
         touch "$out"
       '';
 
+  # Each provider's program is handed to one read, what it found is
+  # printed, and a machine two hours on no list is sent as a finding to
+  # each group once, and again only once it left that list and came back
+  # (tells/unlisted.sh). The script the unit runs is held to each case in
+  # tests/tells-unlisted.sh, with a stand-in mycelium.
+  mycelium-tells-unlisted-reads-then-tells =
+    pkgs.runCommandLocal "mycelium-tells-unlisted-reads-then-tells" { nativeBuildInputs = [ pkgs.jq ]; }
+      ''
+        bash ${./tests/tells-unlisted.sh} ${lib.head (lib.splitString " " askingUnlisted)}
+        touch "$out"
+      '';
+
   # Each wanted branch is read with one ls-remote of its repository and
   # said with its head, a branch the repository doesn't hold is left
   # unsaid, and a read that fails says nothing and waits twice its last
@@ -1047,12 +1122,124 @@ onLinux {
         touch "$out"
       '';
 
+  # A line the person typed to a wanted session is said once, with when,
+  # how many characters, a sum naming that one line, keyed by a secret
+  # the script keeps and held here to openssl's making of the same,
+  # how it came and its quest, and never a word of it or its plain
+  # sha256; a line that came another way, one
+  # carried back, one typed too long ago or to a session nobody wanted is
+  # passed by; and of two lines to one session the second waits for the
+  # next round (readers/typed-lines.sh). The script is held to each case
+  # in tests/typed-lines.sh over a record made there, which also holds
+  # the marks it knows a carried line by to the harness's own. Then the
+  # program a machine's reader is told for its word is held to reading
+  # the home realm's record under that word, and to the same cases as the
+  # machine packages it (tests/typed-reads-the-record.sh).
+  mycelium-typed-reader-hands-on-what-was-typed =
+    pkgs.runCommandLocal "mycelium-typed-reader-hands-on-what-was-typed"
+      {
+        nativeBuildInputs = [
+          pkgs.jq
+          pkgs.openssl
+        ];
+        reader = toString typedReading.systemd.user.services.sense-reader-typed.Service.ExecStart;
+      }
+      ''
+        bash ${./tests/typed-lines.sh} ${./readers/typed-lines.sh} \
+          ${../../harness/lib/mesh/line-need.ts}
+        bash ${./tests/typed-reads-the-record.sh} "$reader" kestrel \
+          /home/someone/.local/state/pi/agentic-harness.pi/own-lines \
+          ${./tests/typed-lines.sh} ${../../harness/lib/mesh/line-need.ts}
+        touch "$out"
+      '';
+
+  # The table a machine that senses the lines typed gives its node,
+  # handed to the node of the mycelium locked here, started on it, with
+  # a line as typed-lines hands one, typed and from outside, on a quest
+  # and on none, and a line of the one shape with every field, plain and
+  # at the longest address, quest and sum and the largest count. This
+  # is where the grammar meets the mycelium a machine runs: a table the
+  # locked node won't start on, or a field or a word it refuses, fails
+  # here and not on a machine, where a node refusing its table shuts
+  # every unit. Nothing but a time, a count, a sum, an address or a word
+  # of the table's leaves for a cell by the node's own hand too: a line
+  # of a field the table doesn't say, of words where the sum, the quest
+  # or how it came belongs, of a quest's whole id, of another machine's
+  # word or of a session named by no address must be refused, and the
+  # node still take a sound line after
+  # (../slack/tests/locked-node-takes-senses.sh says how it is run, and
+  # what the build's sandbox must allow).
+  mycelium-says-what-was-typed-as-the-locked-node-takes-it =
+    let
+      plain = {
+        id = "3022594A";
+        count = 1;
+        time = "2026-12-16T12:00:00Z";
+        hex = "b1e99324505bd32da0e1f85dcf5e19a09db0481e8a15f62c41eb320304a8e927";
+      };
+      inherit
+        (import ./readers/lines.nix { inherit lib; } {
+          beneath = [
+            "typed"
+            "kestrel"
+          ];
+          grammar = {
+            units = [ [ "id" ] ];
+            inherit (typedReading.jitsusama.mycelium.senses.sources.typed) fields;
+          };
+          inherit plain;
+          longest = {
+            id = lib.concatStrings (lib.replicate 32 "Z");
+            hex = lib.concatStrings (lib.replicate 64 "f");
+          };
+        })
+        said
+        whole
+        ;
+      line = how: quest: {
+        at = plain.time;
+        chars = 12;
+        sha = plain.hex;
+        inherit how quest;
+      };
+      one = said "3022594A";
+    in
+    import ./readers/taken.nix { inherit lib pkgs self; } {
+      name = "mycelium-says-what-was-typed-as-the-locked-node-takes-it";
+      inherit (typedReading.systemd.user) services;
+      source = "typed";
+      reads = "the lines typed";
+      sound = [
+        (one (line "typed" "GVLPL9"))
+        (said "ZJW0VK" (line "outside" "NONE"))
+      ]
+      ++ whole;
+      # Lines no reader may hand on, each alone.
+      unsound = [
+        (one { words = "planted-words"; })
+        (one { sha = "planted words"; })
+        (one { how = "start"; })
+        (one { how = "planted words"; })
+        (one { quest = "QEST-20261216-GVLPL9"; })
+        (one { quest = "planted words"; })
+        (one { chars = "many"; })
+        (said "3022594a" (line "typed" "NONE"))
+        (said "3022594A/more" (line "typed" "NONE"))
+        (builtins.toJSON {
+          unit = "typed/osprey/3022594A";
+          fields = line "typed" "NONE";
+        })
+      ];
+    };
+
   # The link a Linux node is given its kit by leads where the system lays
   # it: the links a home adds to its packages, gathered by the paths the
   # system links as it gathers an account's, hold the realm's kit at
   # share/mycelium/kits, a link into the store whose bin holds mycelium.
-  # That the node's start roots those links is held where its root step
-  # is read (mycelium-lends-from-the-store), and that the system hands
+  # That the node's start roots the folder such a link leads to is held
+  # where its root step is read (mycelium-lends-from-the-store), and by
+  # the program that roots it
+  # (mycelium-node-roots-the-kit-its-link-leads-to), and that the system hands
   # the account's packages to that gathering is home-manager's and
   # NixOS's, read by no check here.
   mycelium-links-the-realms-kit =
@@ -1242,7 +1429,7 @@ onLinux {
             .systemd.user.services.mycelium-other.Service.ExecStart
         ))
         &&
-          lib.drop 1 (unkitted macNode) == [
+          lib.drop 1 (unkitted (nodesOwn macNode)) == [
             "--realm"
             "personal"
             "node"
@@ -1494,7 +1681,7 @@ onLinux {
         lib.hasInfix (word keyedFor) linuxNode
         && lib.hasInfix (word named) apartStart
         && !(lib.hasInfix (word keyedFor) apartStart)
-        && lib.head macApart == lib.getExe named
+        && lib.head (nodesOwn macApart) == lib.getExe named
         && lib.elem keyedFor apart.home.packages
         && !(lib.elem named apart.home.packages)
         && carriesIn easingLinux
@@ -1530,6 +1717,33 @@ onLinux {
           ]
         && !(bothLinux ? mycelium-other-balance)
         && !(apart.systemd.user.services ? mycelium-balance)
+      );
+
+  # A machine in a realm counts each minute its home realm's health, for
+  # its node to serve as one record every surface reads, on Linux in the
+  # agents' slice, on a Mac as an agent; only the home realm is counted,
+  # and a machine in none counts nothing.
+  mycelium-counts-its-vita =
+    holds "mycelium-counts-its-vita"
+      "A machine in a realm doesn't count its home realm's health each minute, counts it outside the agents' slice on Linux, counts a further realm's, or one in no realm counts one."
+      (
+        let
+          linuxVita = bothLinux.mycelium-vita.Service;
+          macVita = (mac both).launchd.agents.mycelium-vita;
+        in
+        lib.hasSuffix "/bin/mycelium --realm home vita --follow" (toString linuxVita.ExecStart)
+        && linuxVita.Slice == "agents.slice"
+        && linuxVita.Restart == "always"
+        && macVita.enable
+        &&
+          lib.drop 1 macVita.config.ProgramArguments == [
+            "--realm"
+            "home"
+            "vita"
+            "--follow"
+          ]
+        && !(bothLinux ? mycelium-other-vita)
+        && !(apart.systemd.user.services ? mycelium-vita)
       );
 
   # A machine naming groups to tell says, each hour, what its home realm's
@@ -1598,6 +1812,58 @@ onLinux {
         && refused (mac (both // named))
       );
 
+  # A machine that asks providers asks each, five minutes before each
+  # hour and only on its charger, which machines it rents, and tells the
+  # groups it names of one on no list, in the agents' slice; it asks with
+  # no group named too, since what it finds is kept for the balance to
+  # say, and one that asks no provider, or is in no realm, has no such
+  # unit or timer.
+  mycelium-asks-its-providers-what-they-rent =
+    holds "mycelium-asks-its-providers-what-they-rent"
+      "A machine that asks providers doesn't ask each of them, five minutes before each hour, on its charger alone and in the agents' slice, which machines it rents, doesn't hand its unit the realm, the sender, each group and, after `--`, each program, doesn't ask where it names no group, or one that asks no provider or is in no realm has a unit or a timer that asks."
+      (
+        let
+          unit = asking.systemd.user.services.tells-unlisted-machines;
+          timer = asking.systemd.user.timers.tells-unlisted-machines;
+          words = lib.splitString " " askingUnlisted;
+          ungrouped = linux (both // { providers = [ "/bin/cell" ]; });
+          unrealmed = linux { providers = [ "/bin/cell" ]; };
+        in
+        lib.hasSuffix "/bin/mycelium-tells-unlisted" (lib.head words)
+        && lib.hasSuffix "/bin/mycelium" (lib.elemAt words 1)
+        &&
+          lib.drop 2 words == [
+            "home"
+            "FLEET"
+            "peer.kelp01"
+            "quest.reef"
+            "--"
+            "/bin/cell"
+            "/bin/tank"
+          ]
+        && unit.Unit.ConditionACPower
+        && unit.Service.Type == "oneshot"
+        && unit.Service.Slice == "agents.slice"
+        && unit.Service.TimeoutStartSec == "2min"
+        && timer.Timer.OnCalendar == "*:55"
+        && !(timer.Timer ? Persistent)
+        && timer.Install.WantedBy == [ "timers.target" ]
+        &&
+          lib.drop 2 (
+            lib.splitString " " (
+              toString ungrouped.systemd.user.services.tells-unlisted-machines.Service.ExecStart
+            )
+          ) == [
+            "home"
+            "BALANCE"
+            "--"
+            "/bin/cell"
+          ]
+        && !(telling.systemd.user.services ? tells-unlisted-machines)
+        && !(telling.systemd.user.timers ? tells-unlisted-machines)
+        && !(unrealmed.systemd.user.services ? tells-unlisted-machines)
+      );
+
   # The pack loop's option went with the loop. A machine still naming
   # it, on or off, is told that and why, where the module system alone
   # would say only that no such option is, and one that never named it
@@ -1630,14 +1896,15 @@ onLinux {
   # reader named by no path is refused, as is a list of no words or a
   # word a unit or a shell would read as more than a word, and a node
   # built from a source that names no such flag isn't told, with the
-  # switch warning of it. A word that names a path outside the store and
-  # the system a switch built, whole or after an `=`, or one that climbs
-  # out of either, is warned of by name and handed all the same. It
+  # switch warning of it. A word that names a path outside the store,
+  # the system a switch built and the accounts' packages as the system
+  # lays them, whole or after an `=`, or one that climbs out of any, is
+  # warned of by name and handed all the same. It
   # proves what the node is handed, not that the reader runs or what it
   # reads.
   mycelium-recalls-only-where-told =
     holds "mycelium-recalls-only-where-told"
-      "A machine told a reader of what its sessions wrote doesn't hand its home realm's node the reader's words as one JSON list, on Linux or on a Mac, a further realm's node is handed one, a machine told none hands one, a reader named by no absolute path isn't refused, a list of no words or a word a unit would rewrite is taken, a node built from a source that names no such flag is told all the same or the switch doesn't warn, a reader's path outside the store and the system a switch built goes unwarned or one inside either is warned of, or the locked mycelium names no such flag."
+      "A machine told a reader of what its sessions wrote doesn't hand its home realm's node the reader's words as one JSON list, on Linux or on a Mac, a further realm's node is handed one, a machine told none hands one, a reader named by no absolute path isn't refused, a list of no words or a word a unit would rewrite is taken, a node built from a source that names no such flag is told all the same or the switch doesn't warn, a reader's path outside the store, the system a switch built and the accounts' packages as the system lays them goes unwarned or one inside any is warned of, or the locked mycelium names no such flag."
       (
         let
           reader = [
@@ -1645,12 +1912,15 @@ onLinux {
             "--a-word=said"
             "--a-file=${builtins.storeDir}/a-harness/a-file"
             "/run/current-system/sw/a-harness/pi-recall.ts"
+            "/etc/profiles/per-user/someone/share/mycelium/readers/recalls"
           ];
           # A reader with words that name a path a session might write,
           # between words that name none.
           strays = [
             "/home/tern/harness/pi-recall.ts"
             "/run/current-system/../../home/tern/reader"
+            "/etc/profiles/per-user/../../../home/tern/reader"
+            "/etc/profiles/a-reader"
             "${builtins.storeDir}-beside/reader"
             "--a-file=/home/tern/a-file"
             "${builtins.storeDir}/a-harness/.."
@@ -1869,7 +2139,7 @@ onLinux {
         let
           asker = [
             "${builtins.storeDir}/a-node/bin/node"
-            "${builtins.storeDir}/a-harness/scripts/pi-room-ask.ts"
+            "${builtins.storeDir}/a-harness/scripts/pi-machine-ask.ts"
             "file"
           ];
           feeds = {
@@ -3414,7 +3684,7 @@ onLinux {
     # Kept in Nix because its flags and node come from this evaluation,
     # and a script of its own would only be handed them back as words.
     pkgs.runCommandLocal "mycelium-node-takes-its-flags" { } ''
-      ${mycelium} node --help > help
+      { ${mycelium} node --help && ${mycelium} --help; } > help # the root's lists what every command takes
       for flag in ${lib.escapeShellArgs flags}; do
         # The whole flag, so one dropped beside a longer one, as --ssh
         # beside --ssh-option, isn't taken as there.
@@ -3992,7 +4262,7 @@ onLinux {
 
   mycelium-serves-the-harness-files =
     holds "mycelium-serves-the-harness-files"
-      "A realm's node doesn't serve its realm's open and ended quests, restore list, runs, landings and talks from that realm's folders, the machine's waiting, verdicts, queue, the void's answers and the balance's latest reading aren't served by the home realm's node alone, a node reads its cells' waits from any folder but the waiting one the home realm's node serves, or a node on a Mac doesn't restart when what it serves changes."
+      "A realm's node doesn't serve its realm's open and ended quests, restore list, runs, landings, needs and talks from that realm's folders, the machine's waiting, verdicts, queue, the void's answers, the balance's latest reading and the vita's latest count aren't served by the home realm's node alone, a node reads its cells' waits from any folder but the waiting one the home realm's node serves, or a node on a Mac doesn't restart when what it serves changes."
       (
         let
           state = "/home/someone/.local/state";
@@ -4023,6 +4293,11 @@ onLinux {
             file = "${state}/pi/agentic-harness.pi/mesh-workflow/landings.json";
             records = "landings";
             key = "key";
+          };
+          need = {
+            file = "${state}/pi/agentic-harness.pi/mesh-workflow/needs.json";
+            records = "needs";
+            key = "need";
           };
           talk.talks = "${state}/pi/agentic-harness.pi/steer";
           waiting = {
@@ -4055,6 +4330,10 @@ onLinux {
             file = "${state}/mycelium/balance/now.json";
             whole = true;
           };
+          vita = {
+            file = "${state}/mycelium/vita/now.json";
+            whole = true;
+          };
         }
         &&
           serves "other" == {
@@ -4082,6 +4361,11 @@ onLinux {
               file = "${state}/pi/agentic-harness.pi/realms/other/mesh-workflow/landings.json";
               records = "landings";
               key = "key";
+            };
+            need = {
+              file = "${state}/pi/agentic-harness.pi/realms/other/mesh-workflow/needs.json";
+              records = "needs";
+              key = "need";
             };
             talk.talks = "${state}/pi/agentic-harness.pi/realms/other/steer";
           }
@@ -4145,15 +4429,19 @@ onLinux {
   # session and run it starts finds first on its path: the shared ones, and
   # whatever the machine adds, as one folder in the store, since its tools go
   # first for agents too and nothing an agent writes may change them. A
-  # Linux node whose system links its account's packages is given the kit
-  # by the link that system writes to the folder, a path only root
-  # repoints: a switch that changes the kit moves the link and no word of
-  # the node, so a session the node holds, which is told the kit by that
-  # path, finds the tools laid since. A Mac's node, and a Linux one whose
-  # home can't ask its system, are given the folder itself.
+  # node whose system links its account's packages, a Mac's as a Linux
+  # machine's, is given the kit by the link that system writes to the
+  # folder, a path only root repoints: a switch that changes the kit
+  # moves the link and no word of the node, so a session the node holds,
+  # which is told the kit by that path, finds the tools laid since, and
+  # a Mac's node, which a switch starts again when a word of it moves, is
+  # started again by no change to a kit. A Mac's node so given is started
+  # through what roots the folder its link leads to, in its own state
+  # folder, and then becomes the node. A node whose home can't ask its
+  # system is given the folder itself.
   mycelium-carries-the-realms-kit =
     holds "mycelium-carries-the-realms-kit"
-      "A machine's node, in its home realm or a further one, isn't given its realm's kit last among its words (a Linux node whose system links its account's packages by the link under /etc/profiles/per-user, and any other by the kit's folder in the store), the system doesn't link the folder the kits' links lie in, a changed kit moves a word of a linked node or leaves its links as they were, the kit lacks the shared tools (a curl speaking wss:// among them) or what the machine adds, it takes git or gh from an account that may wrap its own, or a machine emptying its kit gives one anyway."
+      "A machine's node, in its home realm or a further one, isn't given its realm's kit last among its words (a node whose system links its account's packages, on Linux or on a Mac, by the link under /etc/profiles/per-user, and any other by the kit's folder in the store), the system of either doesn't link the folder the kits' links lie in, a changed kit moves a word of a linked node or leaves its links as they were, a Mac's node given a link isn't started through what roots the folder that link leads to in its own state folder under its agent's name, the kit lacks the shared tools (a curl speaking wss:// among them) or what the machine adds, it takes git or gh from an account that may wrap its own, or a machine emptying its kit gives one anyway."
       (
         let
           stored = realm: "${builtins.storeDir}/[a-z0-9]{32}-mycelium-kit-${realm}";
@@ -4171,18 +4459,32 @@ onLinux {
             untold
           ]);
           holdsMore = linux (links // { kit = [ pkgs.hello ]; });
-          # A Mac whose system links its accounts' packages and the
-          # folder the kits' links would lie in, as one set by hand.
-          macLinking = account (bareDarwin [
-            self.darwinModules.workstation
-            {
-              home-manager.users.someone.jitsusama.mycelium = links;
-              home-manager.useUserPackages = true;
-              environment.pathsToLink = [ "/share/mycelium" ];
-            }
-          ]);
+          macHoldsMore = mac (links // { kit = [ pkgs.hello ]; });
+          macStart = home: agent: home.launchd.agents.${agent}.config.ProgramArguments;
+          # What a Mac's node given its kit by a link is started
+          # through: the program that roots what the link leads to, the
+          # root in the node's state folder under its agent's name, the
+          # link, and then the node's own words.
+          rootsFirst =
+            home: agent: realm:
+            let
+              words = macStart home agent;
+            in
+            lib.hasPrefix "${builtins.storeDir}/" (lib.head words)
+            && lib.hasSuffix "/bin/roots-its-kit" (lib.head words)
+            &&
+              lib.take 3 (lib.tail words) == [
+                "${home.xdg.stateHome}/mycelium/${agent}.kit"
+                (linked realm)
+                "--"
+              ]
+            && lib.hasSuffix "/bin/mycelium" (lib.elemAt words 4);
           linuxSystem = bareNixos [
             self.nixosModules.workstation
+            { home-manager.users.someone.jitsusama.mycelium = links; }
+          ];
+          macSystem = bareDarwin [
+            self.darwinModules.workstation
             { home-manager.users.someone.jitsusama.mycelium = links; }
           ];
           # Tools by name, since the machines here are Linux ones whatever
@@ -4220,18 +4522,19 @@ onLinux {
         in
         kitted (linked "personal") linuxNode
         && kitted (linked "other") otherNode
-        && kitted (stored "personal") (toString macNode)
-        && kitted (stored "other") (
-          toString (mac both).launchd.agents.mycelium-other.config.ProgramArguments
-        )
-        && kitted (stored "personal") (toString macLinking.launchd.agents.mycelium.config.ProgramArguments)
+        && kitted (linked "personal") (toString macNode)
+        && kitted (linked "other") (toString (macStart (mac both) "mycelium-other"))
+        && rootsFirst (mac links) "mycelium" "personal"
+        && rootsFirst (mac both) "mycelium-other" "other"
         && kitted (stored "personal") (start asksNothing)
         && lib.elem "/share/mycelium" linuxSystem.config.environment.pathsToLink
+        && lib.elem "/share/mycelium" macSystem.config.environment.pathsToLink
         && start holdsMore == linuxNode
+        && macStart macHoldsMore "mycelium" == macNode
         && laid (linux links) != [ ]
         && laid holdsMore != laid (linux links)
-        && laid (mac links) == [ ]
-        && laid macLinking == [ ]
+        && laid (mac links) != [ ]
+        && laid macHoldsMore != laid (mac links)
         && laid asksNothing == [ ]
         && shares "x86_64-linux" (linux links).jitsusama.mycelium.kit
         && shares "aarch64-darwin" (mac links).jitsusama.mycelium.kit
@@ -4244,6 +4547,116 @@ onLinux {
           toString
             (linux (links // { kit = lib.mkForce [ ]; })).systemd.user.services.mycelium.Service.ExecStart
         ))
+      );
+
+  # A machine that names a build for its nodes apart from the core its
+  # modules come from (`nodeFrom`) means its nodes to stay as they are
+  # while core moves: a Mac's node is started again by any switch that
+  # moves a word of it, and whatever starts a Linux node again at a
+  # switch reads its unit to tell whether it moved. So a move of the
+  # modules that changes neither the node's build nor what it declares
+  # leaves the unit of each node as it was, whole: here the modules are
+  # built from a mycelium whose command is another build, as every change
+  # to the crate makes it, with a tool more in each kit, and the node is
+  # told pi's reader by the link the system lays, as such a machine says
+  # it. On a Mac no word of the node names the store but what roots its
+  # kit, its own build and what it declares. A machine whose home can't
+  # ask its system is given each by its store path and is moved, which
+  # shows the move is one. What a move of the harness does to the reader
+  # is read from its words alone, which name no store path, and a move
+  # of nixpkgs, which moves the programs a unit runs, is no part of this.
+  mycelium-a-module-move-starts-no-named-node =
+    holds "mycelium-a-module-move-starts-no-named-node"
+      "A machine that names a build for its nodes, built from modules whose own mycelium command is another build and whose kits hold a tool more, has another unit for its home realm's node or a further one's than before, on Linux or on a Mac, though the node's build and what it declares are as they were; a Mac's node there names the store in a word that isn't what roots its kit, its own build or what it declares; the kits laid are no others, so nothing moved; or a machine whose home can't ask its system, given each by its store path, keeps its start."
+      (
+        let
+          # The modules' own mycelium with its command another build on
+          # every system, as a change to the crate leaves it.
+          moved = self.lib.mycelium // {
+            packages = lib.mapAttrs (
+              _: builds:
+              builds
+              // {
+                default = builds.default.overrideAttrs (_: {
+                  MOVED = "1";
+                });
+              }
+            ) self.lib.mycelium.packages;
+          };
+          reader = [ "/etc/profiles/per-user/someone/share/mycelium/readers/recalls" ];
+          # What a machine holding its nodes apart says: the build, and
+          # the reader by the link.
+          named = both // {
+            nodeFrom = self.lib.mycelium;
+            recallsWith = reader;
+            declares = declaring;
+          };
+          # The same with a tool more in each realm's kit.
+          more = named // {
+            kit = [ pkgs.hello ];
+            alsoJoins.other = both.alsoJoins.other // {
+              kit = [ pkgs.cowsay ];
+            };
+          };
+          before = bare: role: account (machineFrom bare role self.lib.mycelium named);
+          after = bare: role: account (machineFrom bare role moved more);
+          linuxBefore = before bareNixos self.nixosModules.workstation;
+          linuxAfter = after bareNixos self.nixosModules.workstation;
+          macBefore = before bareDarwin self.darwinModules.workstation;
+          macAfter = after bareDarwin self.darwinModules.workstation;
+          # A machine whose home asks its system nothing, before and after.
+          alone =
+            input: settings:
+            account (bareNixos [
+              self.nixosModules.workstation
+              {
+                home-manager.users.someone = {
+                  disabledModules = [ (toString ./home.nix) ];
+                  imports = [ (lib.modules.importApply ./home.nix { mycelium = input; }) ];
+                  jitsusama.mycelium = settings;
+                };
+              }
+              untold
+            ]);
+          laid = home: map (build: build.outPath) (kitLinks home);
+          unit = home: name: home.systemd.user.services.${name};
+          agent = home: name: home.launchd.agents.${name}.config;
+          # Each word of a Mac's node that names the store, by what it is.
+          stored =
+            home: name:
+            map (
+              word:
+              if lib.hasSuffix "/bin/roots-its-kit" word then
+                "roots"
+              else if lib.hasSuffix "/bin/mycelium" word then
+                "node"
+              else if lib.hasSuffix "-mycelium-declared.json" word then
+                "declared"
+              else
+                word
+            ) (lib.filter (lib.hasInfix "${builtins.storeDir}/") (agent home name).ProgramArguments);
+        in
+        unit linuxBefore "mycelium" == unit linuxAfter "mycelium"
+        && unit linuxBefore "mycelium-other" == unit linuxAfter "mycelium-other"
+        && agent macBefore "mycelium" == agent macAfter "mycelium"
+        && agent macBefore "mycelium-other" == agent macAfter "mycelium-other"
+        && lib.elem (builtins.toJSON reader) (agent macAfter "mycelium").ProgramArguments
+        && lib.hasInfix " --recalls-with ${lib.escapeShellArg (builtins.toJSON reader)} " (
+          toString (unit linuxAfter "mycelium").Service.ExecStart
+        )
+        &&
+          stored macAfter "mycelium" == [
+            "roots"
+            "node"
+            "declared"
+          ]
+        && laid linuxBefore != [ ]
+        && laid macBefore != [ ]
+        && laid linuxBefore != laid linuxAfter
+        && laid macBefore != laid macAfter
+        &&
+          (unit (alone self.lib.mycelium named) "mycelium").Service.ExecStart
+          != (unit (alone moved more) "mycelium").Service.ExecStart
       );
 
   # The tools of the kit a machine of this system is given build here and
@@ -4408,6 +4821,7 @@ onLinux {
           ];
           costs_money = false;
           inherit (declaring) taints;
+          takes_bulk = true;
         }
         &&
           map baseNameOf (declared linux).probes.call.run == [
@@ -4571,6 +4985,101 @@ onLinux {
         && refusesAgents (saying {
           elsewhere = "an-agent";
         })
+      );
+
+  # A machine says its node takes a bulk stream only where the end a link
+  # key's `bulk` ask reaches lands one: a session carried to a machine
+  # that says so packs its scratch in parts, and a road that ended in a
+  # refusal there would leave them nowhere. So the word is read from the
+  # sources of the two builds, never said by a machine's own option: the
+  # one its nodes start as and the one its link keys run, core's where
+  # it names none. Core's own source is one of the cases, so a change to
+  # the arm declaration.nix looks for fails here rather than leaving
+  # every machine silent.
+  mycelium-declares-that-its-node-takes-a-bulk-stream =
+    let
+      # What a workstation's account declares where its system says
+      # `system` of mycelium.
+      under =
+        bare: role: system:
+        saidBy (
+          account (bare [
+            role
+            { home-manager.users.someone.jitsusama.mycelium.declares = declaring; }
+            { jitsusama.mycelium = system; }
+          ])
+        );
+      nixos = under bareNixos self.nixosModules.workstation;
+      darwin = under bareDarwin self.darwinModules.workstation;
+      # What one declares whose nodes start as `source`.
+      started =
+        bare: source:
+        saidBy (bare {
+          declares = declaring;
+          nodeFrom = source;
+        });
+      says = said: said.takes_bulk or null == true;
+      silent = said: !(said ? takes_bulk);
+      before = [
+        (standIn "asks-no-bulk")
+        (standIn "older")
+      ];
+    in
+    holds "mycelium-declares-that-its-node-takes-a-bulk-stream"
+      "A machine whose nodes and link keys run core's own mycelium doesn't declare that its node takes a bulk stream, on Linux or on a Mac, or one that names for its nodes or for its link keys a source whose ssh.rs lets no bulk ask through, or holds the arm only in a comment, or that has no such file, declares it all the same."
+      (
+        says (declared linux)
+        && says (declared mac)
+        && says (nixos { })
+        && says (nixos {
+          linkEndFrom = self.lib.myceliumNamed;
+        })
+        && says (started linux self.lib.myceliumNamed)
+        && lib.all (
+          source:
+          silent (started linux source)
+          && silent (started mac source)
+          && silent (nixos {
+            linkEndFrom = source;
+          })
+          && silent (darwin {
+            linkEndFrom = source;
+          })
+        ) before
+      );
+
+  # A machine names, with what it declares, the one unit whose asking
+  # carries a session off it. The node compares it letter for letter
+  # with the unit of whoever asks and reads no other shape as a unit
+  # named, so a path, a space or a line break in it, an empty name and
+  # one past 128 characters are refused here, where its writer reads
+  # why, rather than written and passed over there.
+  mycelium-declares-the-unit-its-sessions-leave-by =
+    let
+      left =
+        bare: unit:
+        saidBy (bare {
+          declares = declaring // {
+            leavesBy = unit;
+          };
+        });
+      taken = bare: unit: (builtins.tryEval (builtins.deepSeq (left bare unit) true)).success;
+    in
+    holds "mycelium-declares-the-unit-its-sessions-leave-by"
+      "The unit a machine says its sessions leave by isn't written with what it declares as mycelium reads it, on Linux or on a Mac, is written where the machine names none, or is taken as a path, with a space or a line break in it, empty or past 128 characters, on Linux or on a Mac."
+      (
+        (left linux "mover.service").leaves_by or null == "mover.service"
+        && (left mac "mover.service").leaves_by or null == "mover.service"
+        && !((declared linux) ? leaves_by)
+        && !((declared mac) ? leaves_by)
+        && taken linux (lib.concatStrings (lib.genList (_: "a") 128))
+        && lib.all (unit: !taken linux unit && !taken mac unit) [
+          "jobs.slice/mover.service"
+          "mover .service"
+          "mover\n.service"
+          ""
+          (lib.concatStrings (lib.genList (_: "a") 129))
+        ]
       );
 
   # A machine names the program its node takes for a surface of the
@@ -5746,7 +6255,7 @@ onLinux {
   # its name, since the node takes a table whole or shuts every unit.
   mycelium-node-is-told-the-sources-a-machine-says =
     holds "mycelium-node-is-told-the-sources-a-machine-says"
-      "A node of a machine saying a source isn't given the store file holding it beside the three lists, a machine saying none is given a table with the word in it, a source said with no unit opened gives a node a table, or a source by a name, with a shape or with a field mycelium takes no table with isn't refused by an assertion naming it, or one it takes is."
+      "A node of a machine saying a source isn't given the store file holding it beside the three lists, a machine saying none is given a table with the word in it, a source said with no unit opened gives a node a table, a source by a name, with a shape or with a field mycelium takes no table with isn't refused by an assertion naming it, or one it takes is, or a word said to stay isn't written once into its source in the table alone, one that opens no unit of a said source isn't refused by an assertion naming the source, or a machine saying one whose nodes start as a mycelium that reads none is built."
       (
         let
           opened = {
@@ -5790,6 +6299,53 @@ onLinux {
             ];
           machine = machineOf (opened // { sources = { inherit threads; }; });
           plain = machineOf opened;
+          # A machine saying its source and that the source's first word
+          # stays, twice, as two modules that each say it would.
+          staying = bareNixos [
+            self.nixosModules.workstation
+            {
+              home-manager.users.someone.jitsusama.mycelium = both // {
+                senses = opened // {
+                  sources = { inherit threads; };
+                };
+                stays.threads = [
+                  "harbour"
+                  "harbour"
+                ];
+              };
+            }
+          ];
+          # Whether a machine saying the source and `settings` beside it
+          # is refused by an assertion that opens with `opens` and says
+          # `why`.
+          refusedFor =
+            settings: opens: why:
+            lib.any
+              (check: !check.assertion && lib.hasPrefix opens check.message && lib.hasInfix why check.message)
+              (linux (
+                both
+                // {
+                  senses = opened // {
+                    sources = { inherit threads; };
+                  };
+                }
+                // settings
+              )).assertions;
+          # Whether a machine saying the words `stays` stay is refused,
+          # by the assertion of what stays, saying `why`, which names the
+          # source.
+          strays =
+            stays:
+            refusedFor { inherit stays; } "jitsusama.mycelium.stays says what mycelium takes no table with";
+          # Whether a machine saying `settings` is refused for nodes that
+          # read no `stays`.
+          unread =
+            settings:
+            refusedFor settings "jitsusama.mycelium.stays keeps units of threads on this machine"
+              "(jitsusama.mycelium.nodeFrom) reads no `stays` in a table of senses";
+          kept = {
+            stays.threads = [ "harbour" ];
+          };
           words = service: lib.splitString " " (toString service.Service.ExecStart);
           given =
             said:
@@ -5912,6 +6468,36 @@ onLinux {
             ]
         # A seventeenth source.
         && refused (lib.genAttrs (lettered "source" 17) (_: threads)) [ "more than 16 sources" ]
+        # A word said to stay is written into its source, once however
+        # often it is said, in the table alone, so a machine saying none
+        # is given the table as it was, which a node built before the
+        # word reads.
+        &&
+          given (words (account staying).systemd.user.services.mycelium) == holding staying (
+            opened
+            // {
+              sources.threads = threads // {
+                stays = [ "harbour" ];
+              };
+            }
+          )
+        && !strays kept.stays ""
+        # A word no unit of the source opens with, a later part's word,
+        # no word, what is no word and a source the table doesn't say:
+        # each would leave what should stay told to a made machine, or
+        # shut every unit, and each is refused naming the source.
+        && strays { threads = [ "harbor" ]; } "threads holds a word no unit of threads opens with"
+        && strays { threads = [ "channels" ]; } "threads holds a word no unit of threads opens with"
+        && strays { threads = [ ]; } "threads holds no word"
+        && strays { threads = [ "Harbour" ]; } "threads holds no word, more than 16 or what is no word"
+        && strays { rooms = [ "harbour" ]; } "rooms is no source"
+        # A node built before `stays` takes no table that says it, so a
+        # machine whose nodes start as a mycelium that reads none is
+        # refused where a word stays, and built where none does or its
+        # nodes start as core's own.
+        && unread (kept // { nodeFrom = standIn "without"; })
+        && !unread kept
+        && !unread { nodeFrom = standIn "without"; }
       );
 
   # What reads each host's changes is the machine's to say, in a shape the
@@ -6027,9 +6613,10 @@ onLinux {
   # stands while the reader does and, stopped, says the reader off to
   # every realm's node in the rounds' own words, so a reader taken away
   # isn't read as failing for as long as the login lasts. The rounds and
-  # their timer are part of that unit and ordered after it, so systemd
-  # ends a round in flight before the off is said, and a switch that only
-  # changes the unit keeps it standing, so a reader that stays is never
+  # their timer are part of that unit and the rounds ordered after it
+  # and needing it, so systemd ends a round in flight before the off is
+  # said and starts none after, and a switch that only changes the unit
+  # keeps it standing, so a reader that stays is never
   # said off. That is what systemd and sd-switch do given those words,
   # which nothing here runs (readers/default.nix says where each was read), so
   # the unit is held to what they rest on: no word of its own lets
@@ -6039,7 +6626,7 @@ onLinux {
   # stopped it starts it again.
   mycelium-changes-reader-makes-its-rounds =
     holds "mycelium-changes-reader-makes-its-rounds"
-      "A Linux machine opening a change to its cells' senses has no reader on a timer begun a minute after its units start and counted from its last round's end, the reader isn't told its hosts from the store or doesn't ask every realm's node, runs in a slice agents run in, doesn't load a host's credential by name, no unit started with the account's says the reader off to every realm's node as it stops, the rounds or their timer aren't stopped before that unit is, a switch that changes that unit restarts it or another unit's stop or restart takes it down, its stop is given less time than saying the reader off can take, the timer names a switch method, GitHub's program isn't first for github.com on a machine with the broker or is named on a Mac, a machine opening no change, one with no node, or a Mac, has a reader, or the switch doesn't warn of exactly the hosts it opens that no program reads."
+      "A Linux machine opening a change to its cells' senses has no reader on a timer begun a minute after its units start and counted from its last round's end, the reader isn't told its hosts from the store or doesn't ask every realm's node, runs in a slice agents run in, doesn't load a host's credential by name, no unit started with the account's says the reader off to every realm's node as it stops, the rounds aren't stopped before that unit is or start without it, their timer isn't stopped with it or is ordered after anything, a switch that changes that unit restarts it or another unit's stop or restart takes it down, its stop is given less time than saying the reader off can take, the timer names a switch method, GitHub's program isn't first for github.com on a machine with the broker or is named on a Mac, a machine opening no change, one with no node, or a Mac, has a reader, or the switch doesn't warn of exactly the hosts it opens that no program reads."
       (
         let
           forge = "/run/current-system/sw/bin/forge-changes";
@@ -6214,20 +6801,15 @@ onLinux {
         && !patient (main + "    round.patience.saying = Duration::from_secs(300);\n")
         && stands.Service.Slice == "background.slice"
         && stands.Install.WantedBy == [ "default.target" ]
-        # A round in flight and the timer that would start another stop
-        # before the off is said, whatever begins the stop, and a switch
-        # that only changes the unit leaves it standing.
-        &&
-          lib.all
-            (
-              unit:
-              unit.Unit.PartOf == [ "sense-reader-changes-stands.service" ]
-              && unit.Unit.After == [ "sense-reader-changes-stands.service" ]
-            )
-            [
-              services.sense-reader-changes
-              timers.sense-reader-changes
-            ]
+        # A round in flight stops before the off is said, whatever begins
+        # the stop, and none starts after; the timer stops with it, after
+        # nothing (../readers/ordered.sh); a switch that only changes the
+        # unit leaves it standing.
+        && services.sense-reader-changes.Unit.PartOf == [ "sense-reader-changes-stands.service" ]
+        && services.sense-reader-changes.Unit.After == [ "sense-reader-changes-stands.service" ]
+        && services.sense-reader-changes.Unit.Requisite == [ "sense-reader-changes-stands.service" ]
+        && timers.sense-reader-changes.Unit.PartOf == [ "sense-reader-changes-stands.service" ]
+        && !(timers.sense-reader-changes.Unit ? After)
         && stays stands.Unit
         && !stays (removeAttrs stands.Unit [ "X-SwitchMethod" ])
         && !stays (stands.Unit // { X-SwitchMethod = "restart"; })
@@ -6369,6 +6951,149 @@ onLinux {
         && !refusesWord "library-2"
         && typeRefuses { every = 59; }
       );
+
+  # A machine giving itself a word says the `typed` source to its node,
+  # a unit for each session's address beneath the word with the five
+  # fields a line is said by, none of a kind that holds a sentence, and
+  # reads it with the changes reader's rounds while a cell may sense it:
+  # for the home realm's node alone, since the record read is the home
+  # realm's, a round half a minute after the last ended, so a line is
+  # told inside the minute it was typed in. One giving no word says and
+  # reads nothing, so no machine's units change until it gives one, and
+  # a unit opened beneath another word is warned of, since nothing
+  # reads it. A machine that names another's word says it in the source
+  # beside its own and is not warned of a row opened for it, which holds
+  # what that machine's node asks open, where one unnamed would be
+  # answered shut.
+  mycelium-typed-reader-reads-where-the-machine-says =
+    let
+      named = settings: linux (both // settings);
+      worded.readers.typed.word = "kestrel";
+      strayed = named (
+        worded
+        // {
+          senses.unfenced = [
+            "typed/kestrel/3022594A"
+            "typed/osprey"
+            "typed/kestrels"
+          ];
+        }
+      );
+      # A machine that made another, whose node asks it of `typed/osprey`.
+      making = named {
+        readers.typed = {
+          word = "kestrel";
+          elsewhere = [
+            "osprey"
+            "kestrel"
+            "osprey"
+          ];
+        };
+        senses.unfenced = [
+          "typed/kestrel"
+          "typed/osprey"
+          "typed/tern"
+        ];
+      };
+      wordless = named { senses.unfenced = [ "typed/kestrel" ]; };
+      realmless = linux (worded // { senses.unfenced = [ "typed/kestrel" ]; });
+      onMac = mac (both // worded // { senses.unfenced = [ "typed/kestrel" ]; });
+      warned = at: lib.filter (lib.hasInfix "the lines typed are read for cells only") at.warnings;
+      source = at: at.jitsusama.mycelium.senses.sources.typed or null;
+      hasReader =
+        home:
+        home.systemd.user.services ? sense-reader-typed
+        || home.systemd.user.services ? sense-reader-typed-stands
+        || (home.systemd.user.timers or { }) ? sense-reader-typed;
+      typeRefuses =
+        word:
+        let
+          read = (named { readers.typed.word = word; }).jitsusama.mycelium.readers.typed;
+        in
+        !(builtins.tryEval (builtins.deepSeq read read)).success;
+      inherit (typedReading.systemd.user) services timers;
+      round = services.sense-reader-typed;
+      started = lib.splitString " " (toString round.Service.ExecStart);
+      after = flag: lib.elemAt started (lib.lists.findFirstIndex (word: word == flag) null started + 1);
+      said = {
+        units = [
+          [
+            [ "kestrel" ]
+            "id"
+          ]
+        ];
+        # Each field's kind, the one a word list last.
+        fields = {
+          at = "time";
+          chars = "count";
+          quest = "id";
+          sha = "hex";
+          how = [
+            "typed"
+            "outside"
+          ];
+        };
+      };
+      held = {
+        "a machine that gives itself a word doesn't say the lines typed as the reader hands them" =
+          source typedReading == said && source (named worded) == said && source strayed == said;
+        "one that senses has no reader of the lines typed with a state folder of its own" =
+          lib.hasInfix "/bin/sense-reader typed --hosts /nix/store/" (toString round.Service.ExecStart)
+          && lib.hasInfix "-sense-reader-typed.json --mycelium /nix/store/" (toString round.Service.ExecStart)
+          && round.Service.StateDirectory == "sense-reader/typed"
+          && round.Service.StateDirectoryMode == "0700";
+        "its reader asks another realm's node than the home realm's, whose record it reads" =
+          lib.count (word: word == "--realm") started == 1 && after "--realm" == "home";
+        "its reader isn't said the source's receptor, or has no unit to say it off" =
+          after "--every" == "30" && services ? sense-reader-typed-stands;
+        "its rounds don't come half a minute after the last ended" =
+          timers.sense-reader-typed.Timer.OnUnitInactiveSec == "30s"
+          && lib.elem "timers.target" timers.sense-reader-typed.Install.WantedBy;
+        "a sound machine is refused or warned" =
+          lib.all (check: check.assertion) typedReading.assertions && warned typedReading == [ ];
+        "one giving no word says the source or has a reader" =
+          source bothOn == null && !hasReader bothOn && source wordless == null && !hasReader wordless;
+        "one opening no unit of its word, or with no node, or a Mac, has a reader" =
+          !hasReader (named worded) && !hasReader realmless && !(onMac.launchd.agents ? sense-reader-typed);
+        "one opening a session of its word alone has no reader" = hasReader strayed;
+        "one opening units of the lines typed outside its word isn't warned of exactly those" =
+          map (lib.hasInfix "opens typed/osprey, typed/kestrels, which nothing on") (warned strayed) == [
+            true
+          ]
+          && map (lib.hasInfix "opens typed/kestrel, which nothing on") (warned wordless) == [ true ];
+        "one naming another machine's word doesn't say it once beside its own, is warned of its row" =
+          (source making).units == [
+            [
+              [
+                "kestrel"
+                "osprey"
+              ]
+              "id"
+            ]
+          ]
+          && map (lib.hasInfix "opens typed/tern, which nothing on") (warned making) == [ true ];
+        "one naming another machine's word, with none of its own, says a source" =
+          source (named {
+            readers.typed.elsewhere = [ "osprey" ];
+          }) == null;
+        "a machine's own word isn't the one word of the lines typed that stays on it, or one giving no word says one stays" =
+          typedReading.jitsusama.mycelium.stays == {
+            typed = [ "kestrel" ];
+          }
+          && making.jitsusama.mycelium.stays == { typed = [ "kestrel" ]; }
+          && bothOn.jitsusama.mycelium.stays == { }
+          && wordless.jitsusama.mycelium.stays == { };
+        "a word no table takes isn't refused, or one a table takes is" =
+          typeRefuses "Kestrel"
+          && typeRefuses "kes.trel"
+          && typeRefuses "v2s-machine-name-of-thirty-five-bytes"
+          && !typeRefuses "kestrel-2";
+      };
+      wrong = lib.attrNames (lib.filterAttrs (_: holding: !holding) held);
+    in
+    holds "mycelium-typed-reader-reads-where-the-machine-says"
+      "Of what a machine says of sensing the lines typed: ${lib.concatStringsSep "; " wrong}."
+      (wrong == [ ]);
 
   # The owners a machine names for it are read through gh's own sign-in,
   # by the gh its account holds, and gh is named to the reader nowhere a
@@ -6516,30 +7241,41 @@ onLinux {
             && lib.all (word: !(node.Unit ? ${word})) stoppedWithAnother;
           # A kept node roots what its start names, under its own name in
           # the state folder, from a file holding its start word for word,
-          # so every store path the start names is kept, and on a line
-          # after it, where its words name its kit by a link, the links
-          # HOME lays to its kits, which lead to the kit it checked; a
+          # so every store path the start names is kept; where its words
+          # name its kit by a link, a second step roots the folder that
+          # link leads to then, under its own name too, and names the
+          # link alone, so no kit laid since moves a word of the unit; a
           # failed or stuck root never stops it starting, and its stop
-          # lets the root go.
+          # lets each root go.
           roots =
-            home: services: name:
+            services: name:
             let
               service = services.${name}.Service;
               words = toString service.ExecStart;
-              root = toString (service.ExecStartPre or "");
+              steps = lib.toList (service.ExecStartPre or [ ]);
+              root = if steps == [ ] then "" else lib.head steps;
               free = toString (service.ExecStopPost or "");
               running = "%S/mycelium/${name}.running";
-              led = lib.optionals (lib.hasInfix " --kit /etc/profiles/per-user/" words) (
-                map toString (kitLinks home)
-              );
-              start = machine.pkgs.writeText "${name}-holds" (lib.concatStringsSep "\n" ([ words ] ++ led));
+              kept = "%S/mycelium/${name}.kit";
+              link = builtins.match ".* --kit (/etc/profiles/per-user/[^ ]+)" words;
+              start = machine.pkgs.writeText "${name}-holds" words;
               said = "/bin/nix-store --add-root ${running} --realise ${start}";
+              kit = builtins.match "-${builtins.storeDir}/[a-z0-9]{32}-roots-its-kit/bin/roots-its-kit (.*)" (
+                lib.last steps
+              );
             in
             lib.hasPrefix "-/nix/store/" root
             && lib.hasInfix "/bin/timeout -k 5 30 /nix/store/" root
             && lib.hasSuffix said root
             && lib.hasPrefix "-/nix/store/" free
-            && lib.hasSuffix "/bin/rm -f ${running}" free;
+            && (
+              if link == null then
+                lib.length steps == 1 && lib.hasSuffix "/bin/rm -f ${running}" free
+              else
+                lib.length steps == 2
+                && kit == [ "${kept} ${lib.head link}" ]
+                && lib.hasSuffix "/bin/rm -f ${running} ${kept}" free
+            );
           # The node's service with ITS words over its own, which `roots`
           # must refuse, so it is shown to read each step it is given.
           unrooted =
@@ -6548,7 +7284,7 @@ onLinux {
               services = home.systemd.user.services;
               node = services.mycelium;
             in
-            !roots home (
+            !roots (
               services
               // {
                 mycelium = node // {
@@ -6560,7 +7296,24 @@ onLinux {
           unrootedFrom =
             edit:
             let
-              rooting = node: node // { ExecStartPre = edit (toString node.ExecStartPre); };
+              rooting =
+                node:
+                node
+                // {
+                  ExecStartPre = [ (edit (lib.head node.ExecStartPre)) ] ++ lib.tail node.ExecStartPre;
+                };
+            in
+            unrooted rooting;
+          # The same of the step that roots its kit, the last.
+          unrootedKitFrom =
+            edit:
+            let
+              rooting =
+                node:
+                node
+                // {
+                  ExecStartPre = lib.init node.ExecStartPre ++ [ (edit (lib.last node.ExecStartPre)) ];
+                };
             in
             unrooted rooting;
           # The node's unit with ITS words over its own, which `kept` must
@@ -12474,13 +13227,17 @@ onLinux {
         && kept bothLinux "mycelium-other"
         # Each kept node roots what it starts with, which no generation
         # keeps once five newer ones and a collection have passed.
-        && roots home home.systemd.user.services "mycelium"
-        && roots home home.systemd.user.services "mycelium-other"
-        && roots bothOn bothLinux "mycelium"
-        && roots bothOn bothLinux "mycelium-other"
+        && roots home.systemd.user.services "mycelium"
+        && roots home.systemd.user.services "mycelium-other"
+        && roots bothLinux "mycelium"
+        && roots bothLinux "mycelium-other"
         && unrooted (service: removeAttrs service [ "ExecStopPost" ])
         && unrootedFrom (lib.removePrefix "-")
         && unrootedFrom (lib.replaceStrings [ "-k 5 " ] [ "" ])
+        && unrooted (service: service // { ExecStartPre = lib.init service.ExecStartPre; })
+        && unrootedKitFrom (lib.removePrefix "-")
+        && unrootedKitFrom (lib.replaceStrings [ ".kit " ] [ ".running " ])
+        && unrootedKitFrom (step: "${step}-of-yesterday")
         && unrooted (service: service // { ExecStart = "${toString service.ExecStart} --more"; })
         && unkept (unit: removeAttrs unit [ "X-SwitchMethod" ])
         && unkept (unit: unit // { X-SwitchMethod = "restart"; })
@@ -13117,6 +13874,12 @@ onLinux {
     toString refsReading.systemd.user.services.sense-reader-refs.Service.ExecStart
   );
 
+  # The typed reader asks in the same words of its own source, for the
+  # home realm's node alone.
+  mycelium-takes-the-typed-reader-s-words = readersWordsTaken "typed" (
+    toString typedReading.systemd.user.services.sense-reader-typed.Service.ExecStart
+  );
+
   # What a link key reaches here is what core names below: each ask a
   # linked machine may make, each kind of frame its link may carry and each
   # kind of word of a quest shared over it, as the locked mycelium's
@@ -13210,6 +13973,22 @@ onLinux {
         # mycelium 2ecf2e1c, where it came in, and again at 067520f6, the
         # lock it is named with.
         "ask attach-on"
+        # Another machine sending parts of a carried session's scratch,
+        # raw bytes over a stream of its own that carries nothing else.
+        # The ask holds no word but the realm, and a part's line names a
+        # quest, a session and a file's bare name, never a path: this
+        # machine alone chooses where a part lies, under that quest's
+        # scratch in a folder by the asker's name, opened through no
+        # link. It takes a part only as a done file names it, with those
+        # bytes and that sum, which this machine already holds in the
+        # handover of the machine its key's line names with --from; so a
+        # key drops here no file a share of that quest didn't say first,
+        # and no more of one than its done file says. It reads its disk
+        # before it takes a byte and refuses what would fill it, lands
+        # two such streams at once and one from any machine, and what it
+        # lays is its group's to read. Read at mycelium/src/bulk, where it
+        # came in; mycelium/protocol/the-bulk-road.md says the whole.
+        "ask bulk"
         "frame Hello"
         "frame Have"
         # Another machine saying a message. What this machine's
@@ -15907,10 +16686,10 @@ onLinux {
         # runs went, answered as this machine's node says it. Whoever
         # judges a build good for every room reads each room's own word,
         # from a room beside it as readily as from its maker: so this
-        # machine's end of a link asks its node on either of two grounds,
+        # machine's end of a link asks its node on any of three grounds,
         # whatever the other machine is to this one, and refuses the ask
-        # where neither holds. One is the key the link came in by, which
-        # proves the other machine's name. The other is this node's own
+        # where none holds. One is the key the link came in by, which
+        # proves the other machine's name. Another is this node's own
         # dial, where that dial pins the name of the machine it reaches,
         # goes over no way a provider's program keeps and reaches no
         # machine the node can give back. One dial is so, a line of a
@@ -15918,15 +16697,20 @@ onLinux {
         # and behind that name is no key's proof but the word of the
         # line's writer, with a host key only as far as the options the
         # node dials with hold the far end to one, which it neither sets
-        # nor checks. No module of core passes `--ssh-file`. The dials
-        # core does make are not so. That of an `--ssh` word, one for
-        # each machine `links` names, pins no name. That through a
+        # nor checks. No module of core passes `--ssh-file`. The third
+        # is its dial of an `--ssh` word, one for each machine `links`
+        # names, where the far end says that word as its name: it pins
+        # no name, and behind it is the word of whoever wrote the word,
+        # with a host key only as far as the options the node dials with
+        # hold the far end to one. That through a
         # provider's program does pin a name: of a machine the node made,
         # the one its provider said as it made it, or else, as of a
         # machine a line of the `--vias-file` names, the one its link
         # first says. But it goes over a way the program keeps, to a
-        # machine the node can give back. So on a machine core builds the
-        # ask is answered only over a link that came in by a key, and
+        # machine the node can give back, so it is no ground. So on a
+        # machine core builds the ask is answered over a link that came
+        # in by a key, and over the dial of an `--ssh` word that its far
+        # end says as its name. Otherwise
         # over a link this node dialled it is refused. Whether a room's
         # end so answers its maker rests on how the provider's program
         # brings the link in there, which this list doesn't read. An
@@ -16282,6 +17066,23 @@ onLinux {
         # followed, so who is answered was not
         # read again. The search was not made
         # again.
+        # With the change that brings in the third
+        # ground said above: `stood` of
+        # src/link/stood.rs, by which an end
+        # answers, is the same line for line, and
+        # `proved` of src/link/mod.rs, which it
+        # asks, takes one dial more, a word of the
+        # node's start that its far end says as
+        # its name (`Dialled::Word` of
+        # src/link/dialled.rs, where what a dial
+        # says of its far end now stands). So who
+        # is answered is as it was but for that
+        # dial. `takes_no_word_because` of
+        # src/link/stood.rs changes in one line: this
+        # end asks no such end how its take went,
+        # since the word holds it to no name
+        # before it says one. The search was not
+        # made again.
         "frame Stood"
         # Another machine asking that this machine stay on the build it
         # runs, taking none a room beside it passes on, or stop staying:
@@ -17494,9 +18295,14 @@ onLinux {
         "frame Back"
         # A linked end telling a bidding its machine's node keeps, what
         # the person bid of a post in their name on one change, for
-        # this machine's node to keep beside its own. No end tells one
-        # yet. Each end says `biddings` in its hello (`Realm::hello` of
-        # src/link/membership.rs). One that hears it reads none of it,
+        # this machine's node to keep beside its own. An end its node
+        # keeps tells each that stands, once as it stands, to an end it
+        # tells its carries with or a machine it made (`woken` of
+        # src/link/asks/biddings/told.rs, handed them by `kept_beside`
+        # of src/node/bidding.rs); an end the other machine dialled
+        # tells none. Each end says `biddings` in its hello
+        # (`Realm::hello` of src/link/membership.rs). One that hears it
+        # reads none of it,
         # and gives it to its node only where a key proved the other
         # end and either the two tell each other their carries or that
         # end made this machine: never a worker's, which is passed to
@@ -17525,6 +18331,80 @@ onLinux {
         # Read: src/link/frames/kinds.rs where it is laid out, and the
         # files named here. Not read: the tests.
         "frame Bidding"
+        # A linked end telling an arrangement its machine's node keeps,
+        # what the person arranged with an author for a repository of
+        # a host, under which that author's requests for their review
+        # are answered in their name, for this machine's node to keep
+        # beside its own. It goes as a bidding does and is taken from
+        # the same machines: an end its node keeps tells each made at
+        # its node, an ended one as any, once as it stands, to an end
+        # whose hello says `arrangements` that it tells its carries
+        # with or that it made (`woken` of
+        # src/link/asks/biddings/told.rs, handed them by `kept_beside`
+        # of src/node/arrangements.rs); one that hears it reads none of
+        # it and gives it to its node only where a bidding would be
+        # given (`takes_a_say` of src/link/asks/biddings.rs,
+        # `take_arrangement` of src/link/asks/arrangements.rs), none
+        # longer than 49152 bytes (`LONGEST` there), 64 waiting at the
+        # most. The node reads it as an arrangement and refuses another
+        # person's, one more than 300 s ahead, and one that finds as
+        # many kept as it keeps with none ended (`arranged_asked` of
+        # src/node/arrangements/heard.rs, `arranged` of
+        # src/node/arrangements/kept.rs), and keeps it with the machine
+        # that told it only where it takes the place of the one held.
+        # So by this frame a proven machine that shows carries or made
+        # this one can lay here, for an author and a repository it
+        # names, the person's standing word on whether reviews post in
+        # their name, or end the one kept, where that word is newer
+        # than the one kept. It crosses no link with the machine that
+        # keeps copies (`crosses` of src/link/frames/copies.rs), and a
+        # body that can't be read is let go, said once a link
+        # (`LET_GO_UNREAD` of src/link/frames/unread.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests.
+        "frame Arrangement"
+        # A linked end asking this machine's node which of its quests'
+        # records say a need's words, twelve words at the most, for a
+        # session of its own, and answered at most five rows: a
+        # quest's id, its title, a document's name and a passage of
+        # 360 characters, with how many quests the node read. Each end
+        # says `chemosense` in its hello (`Realm::hello` of
+        # src/link/membership.rs), and one from an end that never
+        # said it is dropped unanswered. It is answered only where
+        # the other end is this machine's worker or a machine its
+        # node made, its ask names the hold the session runs in, this
+        # end takes that word of it, and this machine's node says of
+        # its own book of starts that the hold reads as here, which
+        # one it started strict doesn't (`chemosense_here` of
+        # src/link/asks/chemosense.rs, `lets` and `of_node` of
+        # src/link/hyphae/chemosense.rs): a machine beside this one,
+        # and the machine that made it, are answered none, in words
+        # that are the same whatever this machine holds. A worker's
+        # is weighed there and nowhere ahead of it
+        # (`refused_of_worker` of src/link/mod.rs). The node then
+        # answers as its own socket does, of its own records alone
+        # and of no quest that keeps its documents home
+        # (`chemosensed` of src/node/document/chemosense.rs). One is
+        # answered at a time, in one of the turns quests are answered
+        # in, 30 a minute a link, and the answer crosses whole inside
+        # 32,768 bytes or is refused (`turn`, `A_MINUTE`,
+        # `MOST_WRITTEN` and `crossing` of
+        # src/link/hyphae/chemosense.rs). So by this frame a worker,
+        # or a machine this one made, can read out of every quest
+        # this machine's node would send a document of, given it or
+        # not, five passages an ask that say the words it chose, for
+        # a session this machine started and not strict: which is
+        # the frame's purpose, and more than a quest asked for by its
+        # id reaches. The log says who asked, how many words, how it
+        # went and the ids of the quests an answer named (`naming`
+        # there), never a word, a title or a passage. A machine of an
+        # answer that says both its rows and why it was silent is
+        # refused (`only_said` of src/wire/chemosense.rs). It crosses
+        # no link with the machine that keeps copies (`crosses` of
+        # src/link/frames/copies.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests.
+        "frame Chemosense"
         "share Shares"
         "share Holds"
         "share Want"
@@ -17912,8 +18792,8 @@ onLinux {
     # The words core's own programs hand mycelium, beyond the node's
     # flags, the link key's, the changes reader's and omni's routes, which
     # the checks above and omni's hold, so far as callers.nix lists them:
-    # calls with no row yet (elsewhere's and nix-offload's share, nix-offload's
-    # start, pain-points' sessions and send, system's machines and health)
+    # calls with no row yet (nix-offload's share and its start, pain-points'
+    # sessions and send, system's machines and health)
     # aren't asked. Each call callers.nix lists is asked
     # of the locked mycelium for its help, each caller's apart. Help shows
     # what mycelium's parser refuses (a command, a flag or a value of a

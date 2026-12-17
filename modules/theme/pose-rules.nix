@@ -37,7 +37,10 @@
   # being it; its tail may move anywhere in a box `tail.rows` by
   # `tail.columns` at its top right; and its poses are `within` that many
   # hundredths of its sitting's, since one seen from the front is lit more
-  # than the same animal stretched in a leap.
+  # than the same animal stretched in a leap. A pose drawn with a thing it
+  # wears is `laden` by that thing's pixels, so many more it may be lit by
+  # and no fewer, since the thing is none of the animal: a puppy under a
+  # bag bigger than a letter is still the one puppy.
   # An animal whose walk is drawn `whole` is held to another walk's rule
   # in place of the pairs': every drawing of its walk, each stride and the
   # one between it and the next, in the order they're shown, moves its
@@ -64,6 +67,7 @@
       },
       within ? 15,
       whole ? false,
+      laden ? { },
     }:
     let
       # The sitting is named among the undrawn when it's missing or misnamed,
@@ -92,14 +96,15 @@
       ) drawn;
       sat = lib.length (lit (glyphs.${sitting}.pixels or [ ]));
       # Within 15% of sitting's, or as many hundredths as `within` says, in
-      # whole pixels: 100 times the gap at most that many times sitting's.
+      # whole pixels: 100 times the gap at most that many times sitting's,
+      # and a pose laden as many pixels more as it's laden by.
       unlike = lib.optionals (sat > 0) (
         lib.filter (
           name:
           let
             gap = lib.length (lit glyphs.${name}.pixels) - sat;
           in
-          100 * lib.max gap (-gap) > within * sat
+          100 * lib.max (gap - (laden.${name} or 0)) (-gap) > within * sat
         ) drawn
       );
       steps = lib.imap0 (i: from: {

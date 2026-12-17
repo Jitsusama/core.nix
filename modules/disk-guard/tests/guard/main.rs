@@ -5,6 +5,8 @@ mod account_kept;
 #[cfg(target_os = "linux")]
 mod account_kept_files;
 #[cfg(target_os = "linux")]
+mod account_own_disk;
+#[cfg(target_os = "linux")]
 mod account_short;
 mod accounting;
 mod activity;
@@ -13,15 +15,22 @@ mod anchor;
 mod backing;
 mod band;
 #[cfg(target_os = "linux")]
+mod battery;
+#[cfg(target_os = "linux")]
 mod beats_told;
 mod budgets;
 mod caches;
+mod carried;
+#[cfg(target_os = "linux")]
+mod carried_count;
 #[cfg(target_os = "linux")]
 mod cli;
 #[cfg(target_os = "linux")]
 mod cli_marks;
 #[cfg(target_os = "linux")]
 mod cli_odd;
+#[cfg(target_os = "linux")]
+mod cli_waits;
 mod clock;
 #[cfg(target_os = "linux")]
 mod collecting;
@@ -123,6 +132,8 @@ mod notices_plain;
 #[cfg(target_os = "linux")]
 mod opens;
 mod pace;
+#[cfg(target_os = "linux")]
+mod pain;
 mod parked;
 mod parked_wakes;
 mod pass;
@@ -142,7 +153,9 @@ mod procs;
 #[cfg(target_os = "linux")]
 mod producers;
 mod quest_heard;
+mod quest_live;
 mod quest_temp;
+mod quest_temp_keeps;
 #[cfg(target_os = "linux")]
 mod quests_gone;
 #[cfg(target_os = "linux")]
@@ -203,6 +216,11 @@ mod uses_kept;
 mod variants;
 mod vouch;
 mod waiting;
+mod walked;
+mod walked_bounds;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod walked_here;
+mod walked_twice;
 #[cfg(target_os = "linux")]
 mod watching;
 #[cfg(target_os = "linux")]
@@ -274,6 +292,12 @@ fn assert_exactly(actual: f64, expected: f64) {
 )]
 fn whole_seconds(seconds: f64) -> i64 {
     seconds as i64
+}
+
+/// The wall time `seconds` to its whole second, which a file's time set
+/// by a case and a tick given by it then agree on exactly.
+fn whole(seconds: f64) -> f64 {
+    seconds.floor()
 }
 
 /// The lowest byte of `n`, the rest dropped, as noise is drawn a byte at a

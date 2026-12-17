@@ -17,10 +17,21 @@
 //! a declared act, since no word of theirs reaches what runs. One act
 //! of a name runs here at a time, and no sooner after the last than
 //! this machine declares for it ([`crate::acts::Going`]).
+//!
+//! One road more is a worker's this node dialled. Its session has
+//! one link, to this machine, so an act it asks of the one other
+//! machine it names is handed on over this node's link to that
+//! machine, which runs it as it declares or refuses it in its own
+//! words. It counts among the runs this machine takes for that
+//! worker ([`super::run_dialled`]), and the record here keeps it
+//! from the worker, on the machine named. This is the counted road
+//! through the machine that made a worker, taken where the worker
+//! can name the machine no other way, and no more: an act from any
+//! other machine runs here or nowhere.
 
 use tokio::sync::mpsc;
 
-use super::{Shared, demand, refused};
+use super::{Shared, refused};
 use crate::placement::Need;
 use crate::store::Store;
 use crate::wire::{Act, Acting, By, Ran, Request, Run};
@@ -70,26 +81,30 @@ fn who(asker: Option<&str>, by: By) -> String {
 /// What `said`, an act asked of `machine` over a link, says, as its
 /// asker hears it: all of it as it comes, but for the one refusal a
 /// node from before named acts makes of it ([`NAMES_NO_COMMAND`]),
-/// said as what it is ([`older`]). Dropping what this answers lets
-/// the act go there. It holds `handed`, the act's count as a run
-/// handed on to that machine, until the act says how it ended, says
-/// no more, or its asker lets go.
-fn heard_from(
+/// said as what it is, `older` ([`older`]). Dropping what this
+/// answers lets the act go there. It holds `handed`, the act's count
+/// as a run handed on to that machine, and with it its count among
+/// the runs of a worker this node dialled where one asked it, until
+/// the act says how it ended, says no more, or its asker lets go. A
+/// run at a commit is heard so too, which a node from before its
+/// word refuses alike ([`super::run_at_commit::heard_from`]).
+pub(super) fn heard_from<H: Send + 'static>(
     mut said: mpsc::Receiver<Ran>,
-    machine: String,
-    handed: demand::Running,
+    machine: &str,
+    older: String,
+    handed: H,
 ) -> mpsc::Receiver<Ran> {
     let (ran, heard) = mpsc::channel(run::BACKLOG);
+    let unread = format!("{machine} refused the run: {NAMES_NO_COMMAND}");
     tokio::spawn(async move {
         let _handed = handed;
-        let unread = format!("{machine} refused the run: {NAMES_NO_COMMAND}");
         loop {
             let next = tokio::select! {
                 next = said.recv() => next,
                 () = ran.closed() => return,
             };
             let next = match next {
-                Some(Ran::Failed(why)) if why == unread => Ran::Failed(older(&machine)),
+                Some(Ran::Failed(why)) if why == unread => Ran::Failed(older.clone()),
                 Some(next) => next,
                 None => return,
             };
@@ -118,8 +133,12 @@ impl<S: Store> Shared<S> {
     /// run: this machine runs the words it declares for the name,
     /// another is asked through the link reaching it, as for a run.
     /// One asked from another machine runs here, where its link's end
-    /// pinned it. It is kept in the record of runs on each machine,
-    /// by its name, with who asked it and from where.
+    /// pinned it, but for one a worker this node dialled asks of one
+    /// other machine, which is handed on to it
+    /// ([`Self::act_runs_on`]). It is kept in the record of runs on
+    /// each machine, by its name, with who asked it and from where,
+    /// and one handed on says which worker it is handed on for
+    /// ([`super::run_dialled::where_asked`]).
     pub(super) async fn act(
         &self,
         mut asked: Run,
@@ -135,7 +154,7 @@ impl<S: Store> Shared<S> {
             refused(acts::UNNAMED);
             return Err(acts::UNNAMED.to_owned());
         }
-        let (judged, sessions) = self.judged().await?;
+        let (judged, mut sessions) = self.judged().await?;
         let (judged, kept) = self.run_taken(&mut asked, judged, &sessions);
         // As for a run: only this node's link to another machine says
         // an ask came from there, and it asks as no agent.
@@ -144,6 +163,10 @@ impl<S: Store> Shared<S> {
             refused(&why);
             return Err(why);
         }
+        // A worker's this node dialled is counted as its run is, and
+        // a strictly fenced agent's whatever it said.
+        let lent =
+            (self.takes_its_workers_act(&mut asked, judged)).inspect_err(|why| refused(why))?;
         // Who asks is this node's word where it was asked here, and
         // the asking node's where a link carried it: never the asker's.
         // Here it is the session the kernel and pi's records prove of
@@ -155,12 +178,10 @@ impl<S: Store> Shared<S> {
         let by = judged.max(asked.by.unwrap_or(By::Person));
         let cell = match &asked.from {
             Some(_) => cell.filter(|said| acts::asker_said(said)),
-            None => self.session_alone().await.ok().map(|session| {
-                let listed = self.lock().state.sessions();
-                self.address_of(&listed, &session).to_owned()
-            }),
+            None => self.asks_here(&mut sessions).await,
         };
-        let on = (self.act_runs_on(&asked, &name)).inspect_err(|why| refused(why))?;
+        let dialled = lent.is_some();
+        let on = (self.act_runs_on(&asked, &name, dialled)).inspect_err(|why| refused(why))?;
         let from = asked.from.clone().unwrap_or_else(|| self.machine.clone());
         let id = format!(
             "{}.{}",
@@ -177,6 +198,9 @@ impl<S: Store> Shared<S> {
             "act": name,
             "asker": who(cell.as_deref(), by),
         });
+        // Where the machine it came from says it was asked is kept
+        // beside that machine, and a worker's handed on names it.
+        super::run_dialled::where_asked(&mut asked, dialled, &mut started);
         let said = if on == self.machine {
             let declarers = &self.runs.declarers;
             let declared = acts::asked(&self.declared, &name, declarers, &self.machine)
@@ -189,28 +213,35 @@ impl<S: Store> Shared<S> {
             let (ran, said) = mpsc::channel(run::BACKLOG);
             tokio::spawn(async move {
                 run::declared(words, ran).await;
-                drop(held);
+                drop((held, lent));
             });
             said
         } else {
             // What crosses the link is made of the name and the machine
             // alone, so nothing a run said beside its act, as a quest,
-            // steers the link either.
+            // steers the link either, but for the worker it is handed
+            // on for, which this node says.
             let mut sent = Act {
                 name: name.clone(),
                 on: on.clone(),
             }
             .run();
             sent.by = Some(by);
+            sent.asked_on = asked.asked_on.take();
             sent.act = Some(Box::new(Acting {
                 name: name.clone(),
                 asker: cell.clone(),
             }));
             // Counted as handed on before its machine answers, as a
             // run is, so a room it is on its way to isn't let go.
-            let handed = self.demand.running_on(&on);
-            heard_from(self.asks.run(&on, sent).await?, on.clone(), handed)
+            let handed = (self.demand.running_on(&on), lent);
+            heard_from(self.asks.run(&on, sent).await?, &on, older(&on), handed)
         };
+        if dialled {
+            // Taken, as a worker's run is once its place was counted
+            // and it begins.
+            self.lock().beside.began();
+        }
         run::journal(&self.runs.journal, &started);
         Ok((
             on,
@@ -218,20 +249,43 @@ impl<S: Store> Shared<S> {
         ))
     }
 
+    /// The address of the session that asks an act asked here, as
+    /// this node proves it: the one the kernel and pi's records prove
+    /// of the client, or, where the node itself asks, as for an act
+    /// its worker socket took ([`super::worker`]), the one it vouches
+    /// for, which `sessions` is then made of alone, as the record of
+    /// a run it vouches for keeps it.
+    async fn asks_here(&self, sessions: &mut Vec<String>) -> Option<String> {
+        let session = match &self.vouched {
+            Some(vouched) => {
+                *sessions = vouched.charged.iter().cloned().collect();
+                vouched.charged.clone()
+            }
+            None => self.session_alone().await.ok(),
+        }?;
+        let listed = self.lock().state.sessions();
+        Some(self.address_of(&listed, &session).to_owned())
+    }
+
     /// The machine the act `asked` is, by its `name`, runs on: this
-    /// one where a link's end brought it here, which pins it; else the
-    /// one machine it names, since an act is never placed.
-    fn act_runs_on(&self, asked: &Run, name: &str) -> Result<String, String> {
-        if asked.from.is_some() {
-            return Ok(self.machine.clone());
-        }
+    /// one where a link's end brought it here, which pins it, but
+    /// for one a worker this node `dialled` asks that names one
+    /// machine, which is the machine it runs on; else the one
+    /// machine it names, since an act is never placed.
+    fn act_runs_on(&self, asked: &Run, name: &str, dialled: bool) -> Result<String, String> {
         let mut named = asked.work.needs.iter().filter_map(|need| match need {
             Need::Machine(name) => Some(name),
             _ => None,
         });
-        match (named.next(), named.next()) {
-            (Some(one), None) => Ok(one.clone()),
-            _ => Err(names_no_one_machine(name)),
+        let one = match (named.next(), named.next()) {
+            (Some(one), None) => Some(one.clone()),
+            _ => None,
+        };
+        if asked.from.is_some() {
+            return Ok(one
+                .filter(|_| dialled)
+                .unwrap_or_else(|| self.machine.clone()));
         }
+        one.ok_or_else(|| names_no_one_machine(name))
     }
 }

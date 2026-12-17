@@ -145,8 +145,8 @@ impl Lists {
             Self::Cells => "Cells",
             Self::Needing => "Needs you",
             Self::Changed => "Changed",
-            Self::Quests => "Quests",
-            Self::Quest => "Quest",
+            Self::Quests => "Hyphae",
+            Self::Quest => "Hypha",
             Self::Receptors => "Receptors",
             Self::Said => "Said",
             Self::Outline => "Outline",
@@ -185,8 +185,8 @@ impl Lists {
             Self::Cells => "every cell, what needs you first, then the newest turn",
             Self::Needing => "the cells that wait on you, and what each asks",
             Self::Changed => "the cells you were in that took a turn since",
-            Self::Quests => "each quest with a cell, marked as its worst stands",
-            Self::Quest => "the cells of one quest",
+            Self::Quests => "each hypha with a cell, marked as its worst stands",
+            Self::Quest => "the cells of one hypha",
             Self::Receptors => "what takes in from outside, and how much today",
             Self::Said => "what you said to cells from outside them, newest first",
             Self::Outline => "the parts of the screen of the cell shown, its boxes folded",
@@ -208,7 +208,7 @@ impl Lists {
     fn none(self, typed: &str, holds: usize, unread: bool) -> &'static str {
         match self {
             Self::Needing if typed.trim().is_empty() => "no cell needs you",
-            Self::Quests if typed.trim().is_empty() => "no cell says its quest",
+            Self::Quests if typed.trim().is_empty() => "no cell says its hypha",
             Self::Quest if typed.trim().is_empty() => "no cell works on it now",
             Self::Changed if typed.trim().is_empty() => "no cell you were in took a turn since",
             // A word over a quest's cells is looked for in what they
@@ -216,7 +216,7 @@ impl Lists {
             // that none answers would say it had been read.
             Self::Quest if unread => "no cell goes by that; no lines have come",
             Self::Cells | Self::Needing | Self::Changed | Self::Quest => "no cell answers that",
-            Self::Quests => "no quest answers that",
+            Self::Quests => "no hypha answers that",
             Self::Receptors if typed.trim().is_empty() => "the node says no receptor",
             Self::Receptors => "no receptor answers that",
             // True as well of a node that hasn't answered yet, or
@@ -331,15 +331,15 @@ impl Keyed for Found {
     }
 }
 
-/// The lists a level in that answer what's typed: each whose title
-/// holds every word of it, whatever the case, in the order they're
-/// named in, with how many rows `holds` says each has.
+/// The lists a level in that answer what's typed: each whose title or
+/// name it had holds every word of it, whatever the case, in the order
+/// they're named in, with how many rows `holds` says each has.
 pub fn lists(typed: &str, holds: impl Fn(Lists) -> usize) -> Vec<Found> {
     let words: Vec<String> = typed.split_whitespace().map(str::to_lowercase).collect();
     Lists::WITHIN
         .into_iter()
         .filter(|lists| {
-            let title = lists.title().to_lowercase();
+            let title = format!("{} {}", lists.title(), lists.once()).to_lowercase();
             words.iter().all(|word| title.contains(word))
         })
         .map(|lists| Found::List(lists, holds(lists)))
@@ -2818,7 +2818,7 @@ mod tests {
         assert_eq!(rows[6].trim(), across("Cells", "1,012"));
         assert_eq!(rows[7].trim(), across("Needs you", "2"));
         assert_eq!(rows[8].trim(), across("Changed", "7"));
-        assert_eq!(rows[9].trim(), across("Quests", "3"));
+        assert_eq!(rows[9].trim(), across("Hyphae", "3"));
         assert_eq!(rows[10].trim(), across("Receptors", "4"));
         assert_eq!(rows[11].trim(), across("Said", "5"));
         assert_eq!(rows[12].trim(), across("Outline", "6"));
@@ -2911,7 +2911,7 @@ mod tests {
         // Its row is marked as its worst cell stands and ends in how
         // many cells it has; its preview says that standing and its
         // id, and then the first three of its cells.
-        assert_eq!(rows[3].trim(), format!("Quests{}1 of 1", " ".repeat(48)));
+        assert_eq!(rows[3].trim(), format!("Hyphae{}1 of 1", " ".repeat(48)));
         assert_eq!(
             rows[6].trim(),
             format!("W Gate on a Room{}4", " ".repeat(43))
@@ -2985,13 +2985,13 @@ mod tests {
             ..none
         };
         let (rows, _) = drawn(80, 24, &none);
-        assert_eq!(rows[6].trim(), "no cell says its quest");
+        assert_eq!(rows[6].trim(), "no cell says its hypha");
         let typed = Shows {
             typed: "harbour",
             ..none
         };
         let (rows, _) = drawn(80, 24, &typed);
-        assert_eq!(rows[6].trim(), "no quest answers that");
+        assert_eq!(rows[6].trim(), "no hypha answers that");
     }
 
     #[test]

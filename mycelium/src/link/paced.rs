@@ -35,6 +35,18 @@
 //! So a lease that moved may stand there beside an older step, until
 //! something else the session says moves.
 //!
+//! To an end that is no worker, the same words of a held session no
+//! terminal is joined to are unread as its `at` is, so they lag by
+//! at most about a minute ([`ReadAs::Unjoined`]): nobody shows it,
+//! and each machine that links this one pays to hear every step.
+//! Its holder's count says so, as this end last read it; a count
+//! of none alone does, never a holder that says no count. What it
+//! waits on is read whole there, and a terminal that joins moves
+//! the count, which goes at once with all that was held back. The
+//! model calls its load counts are unread with them ([`CALLS`]),
+//! since one is counted as often as a step moves; what the load
+//! says it was handed is read, which a far sender weighs a line by.
+//!
 //! A presence is written each time anything in it moves, and most moves
 //! are of fields that tick as a session works. Each far reader of another
 //! machine's presences decided what is left out of the comparison:
@@ -89,6 +101,12 @@
 //! what a link last said of it: [`Said::presence`] says a body whole
 //! and [`Said::patch`] what moved of one, each beside the leases,
 //! holder, starter, holds before and return that were said with it.
+//! What its machine's node says a session is stuck on goes beside a
+//! whole body alone, as it comes, moves or is taken back, when the
+//! session's pace allows: at once where the link has said nothing of
+//! it for [`PACE`], as of one stuck, and never twice inside it, so a
+//! word that flaps sends no presence whole more often
+//! ([`crate::link::presence::told::stuck`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -101,6 +119,7 @@ use crate::link::presence::told::patch::Moved;
 use crate::mesh;
 use crate::networks::kept::{self, Kept};
 use crate::record::Returning;
+use crate::store::Store;
 use crate::wire::Returned;
 
 /// The least time between two sends of one session's presence over a
@@ -119,6 +138,21 @@ pub const WORKER_REFRESH: Duration = Duration::from_secs(10 * 60);
 
 /// The fields of a presence no far reader takes as news.
 const UNREAD: [&str; 4] = ["at", "owner", mesh::HELD_AS, mesh::STARTED_BY_AS];
+
+/// How an end reads a session's presence ([`read`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadAs {
+    /// All of it but what no far reader takes as news.
+    Whole,
+    /// As of a held session no terminal is joined to, by an end
+    /// that is no worker: without the words it says for a viewer
+    /// to draw, which nobody there is shown, and without the model
+    /// calls its load counts, which move as often.
+    Unjoined,
+    /// As an end told as a worker is reads it: without those
+    /// words, and of what it waits on only whether there is any.
+    Worker,
+}
 
 /// The fields of a presence that tick as its session works and
 /// whose words nothing on a worker acts on, beside [`UNREAD`]: what
@@ -139,6 +173,13 @@ const UNREAD: [&str; 4] = ["at", "owner", mesh::HELD_AS, mesh::STARTED_BY_AS];
 /// worker's node counts a far session `paused` as stuck, and one
 /// said alone waited ten minutes to reach a sibling.
 const WORKER_UNREAD: [&str; 6] = ["step", "stepDetail", "usage", "strip", FOOTER, "code"];
+
+/// Where a presence's load counts the model calls its session made
+/// this hour, and those of them made for others. One is counted at
+/// each call, and nothing far acts on either: a sender weighs a
+/// line by what the load says its session was handed and by the
+/// runs others started.
+const CALLS: [&str; 2] = ["/load/now/calls", "/load/now/forOthers"];
 
 /// What a session waits on of its own, of which a worker's node reads
 /// only whether there is any, to tell no lane idle that waits: so
@@ -212,6 +253,14 @@ pub struct Said {
     /// What its machine's node says of its return after a boot and of
     /// the holds it stood in before, where it says either.
     pub returned: Option<Returned>,
+    /// What the node that says it says it is stuck on, where it says
+    /// so: this machine's of its own session, and of a stub the
+    /// machine its session lives on. It is compared whole with the
+    /// one last said at each change of the presence, which stays
+    /// cheap by the most a store keeps of one
+    /// ([`crate::store::stuck::MOST`]): a head that lifts that bound
+    /// pays for it here.
+    pub stuck: Option<Arc<Value>>,
     /// Whether its leases moved as it went, so the next change a far end
     /// reads goes at once rather than on the pace.
     leases_moved: bool,
@@ -240,6 +289,7 @@ impl Said {
             started_by,
             joined: None,
             returned: None,
+            stuck: None,
             leases_moved: false,
             judged: None,
         }
@@ -257,6 +307,14 @@ impl Said {
     #[must_use]
     pub fn returned(mut self, returned: Option<Returned>) -> Self {
         self.returned = returned;
+        self
+    }
+
+    /// This, the node that says it saying it is `stuck`, or saying
+    /// nothing of it.
+    #[must_use]
+    pub fn stuck(mut self, stuck: Option<Arc<Value>>) -> Self {
+        self.stuck = stuck;
         self
     }
 
@@ -284,7 +342,7 @@ impl Said {
 
     /// The frame that says `body` whole as `session`'s presence,
     /// beside this one's leases, holder, starter, holds before and
-    /// return.
+    /// return, and what its node says it is stuck on.
     #[must_use]
     pub fn presence(&self, session: String, body: Value) -> Frame {
         let (held_before, returning) = self.returned_as_framed();
@@ -293,7 +351,7 @@ impl Said {
             body,
             leases: Some(self.leases.clone()),
             held: self.held.clone(),
-            stuck: None,
+            stuck: self.stuck.as_deref().cloned(),
             started_by: self.started_by.clone(),
             held_before,
             returning,
@@ -302,7 +360,9 @@ impl Said {
 
     /// The frame that says what `moved` of `session`'s presence
     /// since a link last said it, beside what [`Self::presence`]
-    /// says beside a body.
+    /// says beside a body, but what its node says it is stuck on: a
+    /// patch bears no such word and leaves the one last said
+    /// standing, so a link sends none where that word moved.
     #[must_use]
     pub fn patch(&self, session: String, moved: Moved) -> Frame {
         let (held_before, returning) = self.returned_as_framed();
@@ -348,6 +408,11 @@ impl Said {
         self
     }
 
+    /// Whether a far end reads of this what it read of `before`.
+    fn reads_as(&self, before: &Self) -> bool {
+        Arc::ptr_eq(&before.read, &self.read) || before.read == self.read
+    }
+
     /// How a link sends this, last having sent `before`.
     #[must_use]
     pub fn after(&self, before: Option<&Self>) -> Going {
@@ -368,8 +433,19 @@ impl Said {
             {
                 Going::AtOnce
             }
+            // Its node's word moved: whole, and on the pace, so one
+            // that flaps goes no more often than what it says. Where
+            // what a far end reads moved with it, the first since its
+            // leases did, that goes at once as it would with no word.
+            Some(before) if before.stuck != self.stuck => {
+                if before.leases_moved && !self.reads_as(before) {
+                    Going::AtOnce
+                } else {
+                    Going::Paced
+                }
+            }
             Some(before) if Arc::ptr_eq(&before.body, &self.body) => Going::Not,
-            Some(before) if Arc::ptr_eq(&before.read, &self.read) || before.read == self.read => {
+            Some(before) if self.reads_as(before) => {
                 if before.body == self.body {
                     Going::Not
                 } else {
@@ -391,10 +467,12 @@ pub enum Going {
     /// authorises by, or what a person waits on of it or said in it of
     /// himself, or it is the first change read since its leases moved.
     AtOnce,
-    /// When its pace allows, since only what it says moved.
+    /// When its pace allows, since only what it says moved, or what
+    /// its node says it is stuck on.
     Paced,
     /// When a minute since it last went allows, or ten minutes to a
-    /// worker, since only what no far end reads moved.
+    /// worker, since only what no far end reads moved, or what
+    /// nobody there is shown ([`ReadAs::Unjoined`]).
     Refresh,
     /// Not at all, since nothing moved.
     Not,
@@ -415,19 +493,20 @@ impl Going {
 }
 
 /// What of a presence's `body` far readers read: all but its unread
-/// fields, and of its usage only what the launcher's lists show. Where
-/// the far end is told as a `worker` is, what its step, its usage,
-/// the lines it pins and its footer say is unread too, but for when
-/// the last turn of one not at work ended, and of what it waits on
-/// only whether there is any.
+/// fields, and of its usage only what the launcher's lists show. Read
+/// otherwise than whole ([`ReadAs`]), what its step, its usage, the
+/// lines it pins and its footer say is unread too, but for when the
+/// last turn of one not at work ended; as a worker reads it, of
+/// what it waits on only whether there is any; and of one nobody
+/// is joined to, the calls its load counts are unread too.
 #[must_use]
-pub fn read(body: &Value, worker: bool) -> Value {
+pub fn read(body: &Value, read_as: ReadAs) -> Value {
     let mut read = body.clone();
     if let Some(fields) = read.as_object_mut() {
         for name in UNREAD {
             fields.remove(name);
         }
-        if worker {
+        if read_as != ReadAs::Whole {
             let ended = (!at_work(fields))
                 .then(|| fields.get("usage")?.pointer(LAST_TURN).cloned())
                 .flatten();
@@ -439,12 +518,21 @@ pub fn read(body: &Value, worker: bool) -> Value {
             if let (Some(ended), Some(usage)) = (ended, fields.get_mut("usage")) {
                 *usage = ended;
             }
-            if let Some(waits) = fields.get_mut(WAITS) {
+            if read_as == ReadAs::Worker
+                && let Some(waits) = fields.get_mut(WAITS)
+            {
                 *waits = Value::Bool(waits.as_array().is_some_and(|waits| !waits.is_empty()));
             }
         } else if let Some(usage) = fields.get_mut("usage") {
             let shown = kept::pruned(usage, usage_read());
             *usage = shown;
+        }
+    }
+    if read_as == ReadAs::Unjoined {
+        for counted in CALLS {
+            if let Some(calls) = read.pointer_mut(counted) {
+                *calls = Value::Null;
+            }
         }
     }
     read
@@ -483,36 +571,36 @@ pub struct Pacing {
     /// When each session held back may go.
     held: BTreeMap<String, Instant>,
     /// The body each session's read was last judged from, that read,
-    /// and whether it was judged as a worker reads.
-    reads: BTreeMap<String, (Arc<Value>, Arc<Value>, bool)>,
+    /// and how it was judged as read.
+    reads: BTreeMap<String, (Arc<Value>, Arc<Value>, ReadAs)>,
     /// Each session a viewer on the far end's machine shows, as
     /// that end last named them.
     watched: BTreeSet<String>,
 }
 
 impl Pacing {
-    /// What far ends read of `session`'s `body`, an end told as a
-    /// `worker` is reading less ([`read`]): the read last judged while
-    /// the body is the same one and the end told the same, else judged
-    /// again. A worker whose viewers show the session reads its
-    /// footer as said, so one that moves alone goes on the pace.
-    pub fn read(&mut self, session: &str, body: &Arc<Value>, worker: bool) -> Arc<Value> {
+    /// What far ends read of `session`'s `body`, read as `read_as`
+    /// says ([`read`]): the read last judged while the body is the
+    /// same one and read the same way, else judged again. A worker
+    /// whose viewers show the session reads its footer as said, so
+    /// one that moves alone goes on the pace.
+    pub fn read(&mut self, session: &str, body: &Arc<Value>, read_as: ReadAs) -> Arc<Value> {
         #[cfg(test)]
         super::built::one("judged");
         match self.reads.get(session) {
-            Some((last, read, as_worker)) if Arc::ptr_eq(last, body) && *as_worker == worker => {
+            Some((last, read, last_as)) if Arc::ptr_eq(last, body) && *last_as == read_as => {
                 Arc::clone(read)
             }
             _ => {
-                let mut read = read(body, worker);
-                if worker
+                let mut read = read(body, read_as);
+                if read_as == ReadAs::Worker
                     && self.watched.contains(session)
                     && let (Some(footer), Some(fields)) = (body.get(FOOTER), read.as_object_mut())
                 {
                     fields.insert(FOOTER.to_owned(), footer.clone());
                 }
                 let read = Arc::new(read);
-                let judged = (Arc::clone(body), Arc::clone(&read), worker);
+                let judged = (Arc::clone(body), Arc::clone(&read), read_as);
                 self.reads.insert(session.to_owned(), judged);
                 read
             }
@@ -580,6 +668,24 @@ impl Pacing {
     #[must_use]
     pub fn due(&self) -> Option<Instant> {
         self.held.values().min().copied()
+    }
+}
+
+impl<S: Store> super::End<S> {
+    /// How the other end reads the presence of a session `held` in
+    /// a hold here, or in none, where `lightly` says whether it is
+    /// told as a worker is: unjoined only where its holder, as last
+    /// read, counts no terminal joined, and whole where it says no
+    /// count, so a count nobody could read slows nothing.
+    pub(super) fn read_as(&self, lightly: bool, held: Option<&str>) -> ReadAs {
+        let joined = held
+            .and_then(|held| self.joined.get(held)?.get("joined"))
+            .and_then(Value::as_u64);
+        match (lightly, joined) {
+            (true, _) => ReadAs::Worker,
+            (false, Some(0)) => ReadAs::Unjoined,
+            (false, _) => ReadAs::Whole,
+        }
     }
 }
 

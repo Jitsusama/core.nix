@@ -62,6 +62,7 @@ import {
 	fromSays,
 	pastSays,
 } from "./beside.ts";
+import { countsItsDay } from "./idle-day.ts";
 import { timeCalls } from "./timing.ts";
 
 /** Result payload the observe_runs tool returns. */
@@ -82,6 +83,7 @@ export default function observabilityWorkflow(pi: ExtensionAPI) {
 	const beside = createBeside();
 
 	timeCalls(pi);
+	countsItsDay(pi);
 
 	pi.on("session_start", async (_event, ctx) => {
 		// Held so each record is stamped with the session current when
@@ -115,8 +117,9 @@ export default function observabilityWorkflow(pi: ExtensionAPI) {
 		unregister?.();
 		unregister = null;
 		// Let in-flight writes reach disk before the store closes, so
-		// a run recorded moments before shutdown is not dropped.
-		await Promise.allSettled([...pendingWrites]);
+		// a run recorded moments before shutdown is not dropped: what
+		// waits for its quest's table is written now, not at its pace.
+		await Promise.allSettled([beside.settle(), ...pendingWrites]);
 		const closing = store;
 		store = null;
 		if (closing) {

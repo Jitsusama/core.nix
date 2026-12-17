@@ -168,7 +168,12 @@ describe("carrying a steered session's work", () => {
 				subject: "s-carry",
 				from: thisMachine(),
 				to: "skiff",
-				steps: [{ step: "session" }, { step: "tree" }, { step: "done" }],
+				steps: [
+					{ step: "session" },
+					{ step: "tree" },
+					{ step: "scratch" },
+					{ step: "done" },
+				],
 			},
 		]);
 	});
@@ -445,7 +450,7 @@ describe("carrying a steered session's work", () => {
 					home,
 				},
 			),
-		).rejects.toThrow("no quest is loaded");
+		).rejects.toThrow("this session extends no hypha");
 	});
 
 	it("refuses at once, saying why, while it runs code its install left long ago", async () => {

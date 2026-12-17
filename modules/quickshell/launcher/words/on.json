@@ -412,10 +412,14 @@
         "toTry": "{count} to try",
         "answer": "needs your answer \u00b7 {count} choices",
         "answerOne": "needs your answer \u00b7 1 choice",
+        "answerOwn": "needs your answer \u00b7 in your own words",
+        "answeredWaiting": "answered \u00b7 waiting for its session",
         "anHour": "for an hour",
         "untilAnew": "until it asks something new",
         "recommended": "recommended",
         "answered": "answered {label}",
+        "bidPosts": "posts in your name on {change}",
+        "bidDeclines": "posts nothing in your name on {change}",
         "nobody": "nobody's watching this",
         "boot": "after the next boot",
         "switch": "after the next switch",
@@ -470,6 +474,16 @@
         "outOfReach": "out of reach",
         "notReached": "not reached {seconds} s",
         "notReachedYet": "{name} isn't reached just now \u00b7 try again in a moment",
+        "sessionUnheard": "its session isn't heard just now",
+        "sessionParked": "parked \u00b7 your answer wakes it",
+        "sessionWaking": "its session is waking \u00b7 an answer now reaches it as it wakes",
+        "answerWakes": "{label} kept \u00b7 its session wakes to take it",
+        "ownWordsWake": "your answer \u00b7 its session wakes to take it",
+        "answerKept": "{label} kept \u00b7 it's given once its session is heard again",
+        "answerNotKept": "your answer wasn't kept \u00b7 try again in a moment",
+        "ownWordsKept": "your answer \u00b7 kept until its session is heard again",
+        "answerLost": "answered {clock} \u00b7 lost before its session got it \u00b7 answer again",
+        "answerLostWhole": "given {clock} \u00b7 lost when the agents daemon stopped, before its session got it \u00b7 answer again",
         "followsUnsaid": "it doesn't say what follows",
         "heldBack": "{count} worded as the launcher's own acts, so not offered",
         "heldUnvouched": "{count} with a character the launcher can't vouch for, so not offered",
@@ -585,6 +599,11 @@
       "term": "Agents/session"
     },
     {
+      "id": "on:waiting:answeredBefore",
+      "in": "on:waiting",
+      "name": "Your Answer"
+    },
+    {
       "id": "on:waiting:asked",
       "in": "on:waiting",
       "name": "You Were Asked"
@@ -598,6 +617,16 @@
       "id": "on:waiting:recommended",
       "in": "on:waiting",
       "name": "Recommended"
+    },
+    {
+      "id": "on:waiting:bidPost",
+      "in": "on:waiting",
+      "name": "Post It in Your Name"
+    },
+    {
+      "id": "on:waiting:bidDecline",
+      "in": "on:waiting",
+      "name": "Post Nothing"
     },
     {
       "id": "on:waiting:answers",
@@ -624,6 +653,33 @@
       "id": "on:waiting:item",
       "in": "on:waiting",
       "name": "Item"
+    },
+    {
+      "id": "on:waiting:waiters",
+      "in": "on:waiting",
+      "name": "Waiting on It"
+    },
+    {
+      "id": "on:waiting:node-says",
+      "in": "on:waiting",
+      "name": "Its Node Says"
+    },
+    {
+      "id": "on:waiting:stands",
+      "in": "on:waiting",
+      "name": "Find Out Why It Isn't Answering",
+      "said": {
+        "atHome": "{name} isn't answering",
+        "session": "{count} session",
+        "sessions": "{count} sessions",
+        "andMore": "{names} and {count} more",
+        "untilAnew": "until it stops answering again"
+      },
+      "tells": {
+        "why": "Its program is still running, but the session in it stopped answering. It may be standing at a question only its own terminal shows.",
+        "go": "Press Return to go to its terminal and read what it waits at.",
+        "clears": "Answer it there. This clears by itself once the session answers again."
+      }
     },
     {
       "id": "for-you:kind:do",
@@ -658,6 +714,36 @@
       "name": "To Read",
       "term": "Desktop/to read",
       "glyph": "look"
+    },
+    {
+      "id": "for-you:menu:needs",
+      "in": "on:waiting",
+      "name": "Needs You",
+      "glyph": "ask",
+      "empty": "Nothing needs you.",
+      "said": {
+        "none": "nothing needs you"
+      }
+    },
+    {
+      "id": "for-you:menu:important",
+      "in": "on:waiting",
+      "name": "Important",
+      "glyph": "marked",
+      "empty": "Nothing to read today.",
+      "said": {
+        "none": "nothing to read today"
+      }
+    },
+    {
+      "id": "for-you:menu:interest",
+      "in": "on:waiting",
+      "name": "Might Interest You",
+      "glyph": "look",
+      "empty": "Nothing new.",
+      "said": {
+        "none": "nothing new"
+      }
     },
     {
       "id": "for-you:source:sessions",
@@ -711,6 +797,44 @@
         "count": "{count} on screen"
       },
       "empty": "Nothing on screen."
+    },
+    {
+      "id": "on:waiting:next",
+      "in": "on:waiting",
+      "name": "Next",
+      "verb": "more",
+      "glyph": "forYou",
+      "said": {
+        "count": "{at} of {of}",
+        "onPath": "\u00b7 {count}",
+        "next": "next",
+        "holds": "holds up {name}",
+        "holdsOwn": "holds up its own work",
+        "by": "with {names}",
+        "began": "began {ago}",
+        "ledLeftOut": "{name} didn't say what led to this",
+        "noWay": "nowhere to go for this \u00b7 what you can do is below",
+        "noAct": "nothing to press for this",
+        "first": "nothing waits before this",
+        "last": "nothing waits after this",
+        "past": "that was the last of them",
+        "none": "nothing more needs you"
+      },
+      "tells": {
+        "options": "Options: {part}.",
+        "chooses": "I'd choose: {part}.",
+        "answered": "You answered {part}, {clock} \u00b7 it asks again.",
+        "answeredOwn": "You answered \u201c{part}\u201d, {clock} \u00b7 it asks again."
+      },
+      "empty": "Nothing needs you."
+    },
+    {
+      "id": "on:waiting:goWith",
+      "in": "on:waiting",
+      "name": "Go With Its Choice",
+      "tells": {
+        "yes": "Yes, go with your choice: {part}."
+      }
     },
     {
       "id": "for-you:source:passwords",
@@ -957,7 +1081,8 @@
       "id": "verb:on:waiting:quest",
       "command": "open",
       "in": "on",
-      "name": "Open Its Quest",
+      "name": "Open Its Hypha",
+      "also": "quest",
       "verb": "open",
       "glyph": "agent"
     },

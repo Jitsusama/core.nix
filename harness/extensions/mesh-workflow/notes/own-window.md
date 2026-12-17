@@ -2,8 +2,7 @@
 
 A session the person opened and types in is theirs. An agent that
 puts a question, a hold or a pivot to its address is asking the
-person, and the path for that is the quest's orchestrator or the
-person's steward. So in such a window an agent's ask starts no
+person, and the path for that is the person's steward. So in such a window an agent's ask starts no
 turn: the person's words never wait behind an agent's in the one
 place they are working.
 
@@ -40,10 +39,10 @@ A question it owed from before the window was the person's is not
 asked again there, and its asker is told the window reads it with
 the person's next line.
 
-Its presence says `ownWindow`, and a sender of a question, hold or
-pivot is told at once, by address, that it starts no turn there and
-where to send it for an answer now: the orchestrator and steward
-that presence names, less the sender itself, or `to: person`. A
+Its presence says `ownWindow`, and a sender of a question or hold
+is told at once, by address, that it starts no turn there and
+where to send it for an answer now: `to: person`, naming the steward
+that presence names unless that is the sender itself. A
 sender answering a question that window asked is told nothing,
 since that starts its turn; nor is one whose window says it
 orchestrates.

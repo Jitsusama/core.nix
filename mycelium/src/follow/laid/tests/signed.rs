@@ -296,7 +296,8 @@ fn a_signature_lifted_onto_another_commit_signs_nothing() {
 #[test]
 fn the_way_to_signers_is_held_and_its_links_counted() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let dir = dir.path();
+    // The folder at fault is said as its way leads, past any link.
+    let dir = &dir.path().canonicalize().expect("the folder");
     let builder = key(dir, "builder");
     let (loose, inner) = (dir.join("loose"), dir.join("loose/inner"));
     fs::create_dir_all(&inner).expect("made");

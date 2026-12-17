@@ -6,6 +6,7 @@ a site's compiled imports land.
 
 | File          | What it holds                                                 |
 | ------------- | ------------------------------------------------------------- |
+| `act.ts`      | what a page may ask done of a feed, and one act asked of it   |
 | `ask.ts`      | a look read for its ask row, and the answers it may send      |
 | `borrowed.ts` | the closed alphabet a choice is trusted in, and its widths    |
 | `cell.ts`     | a cell's link to the launcher, and the cell a link names      |
@@ -19,7 +20,7 @@ a site's compiled imports land.
 | `keylist.ts`  | what every list of keys ends with and how its groups stand    |
 | `placed.ts`   | a placed document's own list of keys, given the kit's card    |
 | `outline.ts`  | an outline's rows: each found, the cursor's marked, one opening in place |
-| `pressed.ts`  | a press and the pointer on a row heard, for the pages they act on |
+| `pressed.ts`  | a press and the pointer on a row heard, and the reader's own act |
 | `records.ts`  | a daemon's records, held as its watch tells them              |
 | `status.ts`   | the line saying how live a page is and since when             |
 | `steps.ts`    | stepping a cursor, gg's two presses and an older line's keys pressed by tap |

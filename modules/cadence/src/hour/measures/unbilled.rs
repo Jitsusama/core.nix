@@ -36,6 +36,11 @@ const UNJUDGED: [&str; 3] = [
 /// rewrites only when its text changes is current while the beat is.
 const BEAT_WITHIN: f64 = 15.0 * 60.0;
 
+/// How far ahead of the clock its heartbeat may be and still vouch, in
+/// seconds: as far as a stamp of spend-watch's own may be, its `AHEAD`.
+/// A beat taken a quarter hour either side vouched across half an hour.
+const BEAT_AHEAD: f64 = 300.0;
+
 /// What the measure says.
 const SAYS: &str = "budgets billed under half what their sessions logged (by spend-watch)";
 
@@ -112,22 +117,24 @@ pub(super) fn told(
 }
 
 /// spend-watch's collection where it is its word now: read as JSON, and
-/// its status's heartbeat within `BEAT_WITHIN` of `now`, in seconds.
+/// its status's heartbeat within `BEAT_WITHIN` behind `now`, in seconds,
+/// and `BEAT_AHEAD` ahead of it.
 pub(super) fn current(collection: Option<&str>, status: Option<&str>, now: i64) -> Option<Value> {
     collection
         .filter(|_| beating(status, now))
         .and_then(|text| serde_json::from_str::<Value>(text).ok())
 }
 
-/// Whether spend-watch's `status` says a heartbeat within `BEAT_WITHIN`
-/// of `now`, in seconds, so what it last wrote is its word now.
+/// Whether spend-watch's `status` says a heartbeat no more than
+/// `BEAT_WITHIN` behind `now`, in seconds, and no more than `BEAT_AHEAD`
+/// ahead of it, so what it last wrote is its word now.
 pub(super) fn beating(status: Option<&str>, now: i64) -> bool {
     status
         .and_then(|text| serde_json::from_str::<Value>(text).ok())
         .and_then(|status| status.get("heartbeat")?.as_f64())
-        // A beat ahead of the clock by more than the quarter hour is no
-        // more a sign of life than one behind it.
-        .is_some_and(|beat| (beat - seconds(now)).abs() <= BEAT_WITHIN)
+        // A beat further ahead of the clock than a clock's own slip is no
+        // more a sign of life than one a quarter hour behind it.
+        .is_some_and(|beat| (-BEAT_WITHIN..=BEAT_AHEAD).contains(&(beat - seconds(now))))
 }
 
 /// Whether `key` is the unjudged key `unjudged`, or, for one ending in a

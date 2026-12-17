@@ -158,11 +158,8 @@ impl Ledger {
         if let Some(entry) = self.files.remove(key) {
             versions.push(entry.version);
         }
-        for held in self.theirs.values_mut() {
-            if let Some(theirs) = held.remove(key) {
-                versions.push(theirs.version);
-            }
-        }
+        let theirs = self.theirs.take_from_each(key);
+        versions.extend(theirs.into_iter().map(|theirs| theirs.version));
         if versions.is_empty() {
             return;
         }
@@ -175,12 +172,14 @@ impl Ledger {
     /// Whether the ledger names one of `machines` in what letting it
     /// go drops ([`Self::let_go`]): as sharing the quest or reading
     /// it, or by a copy it was sent ([`Ledger::sent`]) or one it said
-    /// it held ([`Ledger::held_by`]). The bytes it wrote
-    /// ([`Ledger::written`]) name none, since they stay.
+    /// it held ([`Ledger::held_by`]), or as the machine the quest,
+    /// ended here, is shared again for ([`Ledger::ends_for`]). The
+    /// bytes it wrote ([`Ledger::written`]) name none, since they stay.
     #[must_use]
     pub fn names_one_of(&self, machines: &BTreeSet<String>) -> bool {
         let named = self.theirs.keys().chain(self.read.keys());
-        let mut named = named.chain(self.sent.keys()).chain(self.held_by.keys());
+        let named = named.chain(self.sent.keys()).chain(self.held_by.keys());
+        let mut named = named.chain(&self.ends_for);
         named.any(|machine| machines.contains(machine))
     }
 
@@ -188,7 +187,9 @@ impl Ledger {
     /// sharing the quest or reading it, with the copies each was sent
     /// ([`Ledger::sent`]) and those each said it held or cut
     /// ([`Ledger::held_by`], [`Ledger::cut_by`]), so one taking a name let go
-    /// starts with none of them, then forgets each file deleted that
+    /// starts with none of them, and is owed no end
+    /// ([`Ledger::ends_for`]), so the next machine that names the quest
+    /// no more stops its share; then forgets each file deleted that
     /// every machine left holds deleted. The bytes each wrote
     /// ([`Ledger::written`]) stay, as the files do: they say a README
     /// is a worker's word, which no machine is given a quest through,
@@ -207,6 +208,8 @@ impl Ledger {
         self.cut_by.retain(|machine, _| !machines.contains(machine));
         self.readme_alone
             .retain(|machine| !machines.contains(machine));
+        self.ends_for
+            .take_if(|owed| machines.contains(owed.as_str()));
         let deleted: Vec<String> = self
             .files
             .iter()

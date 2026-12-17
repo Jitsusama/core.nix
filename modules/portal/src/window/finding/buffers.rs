@@ -25,7 +25,7 @@ mod fits;
 mod looked;
 mod unlists;
 
-pub(super) use looked::Looked;
+pub(super) use {ended::Stood, looked::Looked};
 
 /// What a cell's place among those that fit what was said goes by:
 /// its address, the address its session began as, its whole name,
@@ -102,7 +102,7 @@ impl<Out: Write> Window<Out> {
             Does::Buffers => self.lists_buffers(),
             Does::Browse => self.browses(),
             Does::Looks => self.lists_looks(),
-            Does::Answers => self.asks_what_it_asks(),
+            Does::Answers(words) => self.asks_what_it_asks(&words),
             Does::Complete { said, back, every } => self.completes(&said, back, every),
             Does::Lists { said, every } => self.lists(&said, every),
             Does::Sprout { words, place } => self.sprouts(words, place),
@@ -149,7 +149,9 @@ impl<Out: Write> Window<Out> {
         }
         self.journal.answers(now);
         self.follows_sessions();
+        let ended = self.ended();
         self.notes_buffers();
+        self.says_began_again(&ended);
         self.asks_what_became(false);
         self.opens_wanted();
     }
@@ -534,11 +536,13 @@ impl<Out: Write> Window<Out> {
     /// Opens a cell he named, where it isn't the one shown already,
     /// as `:b` of the buffer he's in stays in it; over a list that
     /// is to leave the list for it, as his editor leaves one for the
-    /// buffer it was listed over. The keys stay the window's.
+    /// buffer it was listed over. The keys stay the window's. One
+    /// whose session ended under him is asked for again where it
+    /// is (rejoined.rs).
     fn turns_to(&mut self, cell: Cell) {
         if cell.address != self.cell.address {
             self.ask_to_open(cell, By::Back);
-        } else if self.sought().is_some() {
+        } else if !self.asks_for_it_again(&cell) && self.sought().is_some() {
             self.modes.stand(&[]);
             self.modes.note = None;
         }
@@ -782,7 +786,10 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Says a note on the line and leaves the keys whose they are.
+    /// It says nothing of how many need him, whatever one before
+    /// it said, so it isn't old once that changes.
     pub(super) fn notes(&mut self, note: &[&str]) {
+        self.modes.counted();
         let parts = note.iter().map(|part| (*part).to_owned());
         self.modes.note = Some(parts.collect());
     }

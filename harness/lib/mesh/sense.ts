@@ -15,8 +15,9 @@
  * A sense is one entry of the presence's `wanting` list, beside its
  * wants, of kind `sense`. It is no want: it waits on no person, so it
  * is never the presence's `wants` and marks no session as needing its
- * person. Lowering it is taking the entry out, and it ends with the
- * session.
+ * person. Lowering it is taking the entry out. It stands while its
+ * session runs, and a session started again takes up what its
+ * presence, or else its log, last held (senses-kept.ts).
  *
  * The grammar is mycelium's (its `src/sense.rs` at b1224fc5, J181AW,
  * 4 December),

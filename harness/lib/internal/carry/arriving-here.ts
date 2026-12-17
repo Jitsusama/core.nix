@@ -1,11 +1,12 @@
 /**
  * What the machine's pi-carry hands an arrival that only a room ever
  * exercises: the room's shared folders, whether a pi here runs the
- * arriving session by now, and the telling of its trees as they come
- * ([`arrival-tells.ts`](arrival-tells.ts)).
+ * arriving session by now, the telling of its trees as they come
+ * ([`arrival-tells.ts`](arrival-tells.ts)), and the quest's record of
+ * each for this machine ([`listed-here.ts`](listed-here.ts)).
  *
  * No test can stand a room up under the script, whose folders are the
- * machine's own, so each of the three was a line there that could be
+ * machine's own, so each of the first three was a line there that could be
  * dropped or turned with every test green: the session's record
  * counted as no pi running where it couldn't be read, which moves a
  * tree from under one; a moved folder told of only as the arrival
@@ -19,11 +20,18 @@
 
 import { treeTeller } from "./arrival-tells.ts";
 import type { ArrivalLine, Arriving } from "./arrive.ts";
+import { type Listings, listArrived, unlistedSaid } from "./listed-here.ts";
+import { messageOf } from "./message.ts";
 import { runsByRecord } from "./quest-here.ts";
+import { laidSaid, type ScratchLaid } from "./scratch-laid.ts";
+import { scratchLacks, tellScratchLacks } from "./scratch-told.ts";
+import { type TreesLeft, tellTreesLeft, treesLeftSaid } from "./trees-left.ts";
 
 /** The machine's folders an arrival is made from, and how its lines are said. */
 export interface ArrivingHere {
 	readonly session: string;
+	/** The folder of the quest arrived for, among this machine's quests. */
+	readonly quest: string;
 	/** The quest workflow's registry of session records. */
 	readonly registry: string;
 	/** Where sessions' steer inboxes lie. */
@@ -34,21 +42,42 @@ export interface ArrivingHere {
 	readonly room: Arriving["room"];
 	/** Says a line where the arrival's lines go. */
 	readonly say: (line: ArrivalLine) => void;
-	/** Hears of a telling that couldn't be written. */
+	/**
+	 * Hears of a telling that couldn't be written, and of what of the
+	 * quest's scratch stayed.
+	 */
 	readonly warn: (line: string) => void;
 }
 
 /** What {@link arrivingHere} makes for an arrival. */
 export interface ArrivesHere {
 	/** What `arrive` is handed of this machine. */
-	readonly arriving: Pick<Arriving, "room" | "runsHere" | "moved" | "say">;
+	readonly arriving: Pick<
+		Arriving,
+		"room" | "runsHere" | "moved" | "say" | "scratchLaid" | "treesLeft"
+	>;
+	/**
+	 * What of the quest's scratch the arrival laid, the trees its
+	 * carry left where they stood, and the trees it listed in its
+	 * quest's record for this machine or couldn't, as its records say
+	 * them; nothing of each where the arrival was told nothing of it.
+	 */
+	readonly laid: () => {
+		readonly scratch?: ScratchLaid;
+		readonly treesLeft?: TreesLeft;
+		readonly listed?: Listings["listed"];
+		readonly unlisted?: Listings["unlisted"];
+	};
 	/** Every line the arrival said, in order. */
 	readonly said: ArrivalLine[];
 	/**
 	 * Tells what is left to tell once the arrival has said its last
-	 * line; answers the steers' file names.
+	 * line, the trees its carry left and the scratch it lacks among it
+	 * where its log was placed here and `tell` says the session may be
+	 * told; answers the steers' file names. `record` is where the
+	 * arrival's record lies, where one was written.
 	 */
-	readonly ended: () => readonly string[];
+	readonly ended: (tell: boolean, record?: string) => readonly string[];
 }
 
 /**
@@ -59,12 +88,106 @@ export interface ArrivesHere {
  * tree came, before the records are asked of it, which may wait on
  * their locks: an arrival killed after that would otherwise leave
  * what the session left here where nothing says. Each line is kept
- * as it is said, for what is left to tell as the arrival ends.
+ * as it is said, for what is left to tell as the arrival ends. The
+ * trees its carry left, and what of its scratch it lacks
+ * (scratch-told.ts), are told to the session only once its log is
+ * placed here, by the last word the arrival said of it, and only
+ * where whoever ends the arrival says to tell: a steer waits on a
+ * session that starts, an arrival that didn't end whole starts none
+ * and is tried again, which would tell once for each try, and a copy
+ * of the session here that answers its address would take the word
+ * of a carry it never made. The tellings of trees on this machine
+ * beside it hold for whichever copy answers, and go either way. A
+ * telling withheld, or one that can't be written, is said to `warn`,
+ * and its record names the trees and the scratch either way. The
+ * trees that came are listed in their quest's record for this
+ * machine, where the quest lists them on another, as the arrival
+ * first says which sessions stand here: once, after every tree, when
+ * the quest's README is likeliest to have come, and before any pi
+ * starts. A tree the work records weren't told the session holds is
+ * left out, as one that stood here before or that another session's
+ * done file named. An arrival stopped before that line lists none,
+ * and the one made again does. What couldn't be written is said to
+ * `warn`, and kept for the arrival's record, which a held arrival's
+ * reader sees where its stderr is gone.
  */
 export function arrivingHere(here: ArrivingHere): ArrivesHere {
 	const said: ArrivalLine[] = [];
-	const { steers, session, records, warn } = here;
+	const { steers, session, records, warn, quest } = here;
+	let listings: Listings | undefined;
+	const listsOnce = () => {
+		if (listings !== undefined) return;
+		const came = said.flatMap((line) =>
+			line.kind === "tree" &&
+			line.did !== "refused" &&
+			line.unheld === undefined
+				? [line]
+				: [],
+		);
+		listings = listArrived(quest, came);
+		if (listings.unlisted !== undefined) warn(unlistedSaid(listings.unlisted));
+	};
 	const trees = treeTeller(steers, session, records, warn);
+	let scratch: ScratchLaid | undefined;
+	let lacks: { readonly laid: ScratchLaid; readonly from: string } | undefined;
+	let left: { readonly trees: TreesLeft; readonly from: string } | undefined;
+	const placed = () => {
+		// A stop heard while placing says, after the line that named the
+		// session, that none stands here: the last such line is the word.
+		const last = said.filter((line) => line.kind === "sessions").at(-1);
+		return (
+			last?.kind === "sessions" &&
+			last.sessions.some(({ id }) => id === session)
+		);
+	};
+	/**
+	 * Gives the steer `of` something the carry didn't bring, where the
+	 * session's log is placed and it may be told; `kept` says where
+	 * that is read by whoever reads the arrival in its place.
+	 */
+	const toldAtEnd = (
+		tell: boolean,
+		of: string,
+		kept: string,
+		give: () => string,
+	): string[] => {
+		if (!placed()) return [];
+		if (!tell) {
+			warn(
+				`${session} isn't steered of ${of}, since its arrival didn't end whole or a copy of it here may answer its address: ${kept}`,
+			);
+			return [];
+		}
+		try {
+			return [give()];
+		} catch (error) {
+			warn(`couldn't tell ${session} of ${of}: ${messageOf(error)}`);
+			return [];
+		}
+	};
+	const toldOfLeft = (tell: boolean, record?: string): string[] => {
+		const named = left;
+		if (named === undefined) return [];
+		return toldAtEnd(
+			tell,
+			"the trees its carry left",
+			"they are named above, and in its arrival's record where one was written.",
+			() => tellTreesLeft(steers, session, named.trees, named.from, record),
+		);
+	};
+	const toldOfScratch = (tell: boolean, record?: string): string[] => {
+		const lacking = lacks;
+		if (lacking === undefined) return [];
+		return toldAtEnd(
+			tell,
+			"the scratch it lacks",
+			record === undefined
+				? "its arrival's record says what, where one was written."
+				: `its arrival's record says what, at ${JSON.stringify(record)}.`,
+			() =>
+				tellScratchLacks(steers, session, lacking.laid, lacking.from, record),
+		);
+	};
 	return {
 		arriving: {
 			room: here.room,
@@ -75,9 +198,34 @@ export function arrivingHere(here: ArrivingHere): ArrivesHere {
 			say: (line) => {
 				said.push(line);
 				here.say(line);
+				if (line.kind === "sessions") listsOnce();
+			},
+			scratchLaid: (laid, from) => {
+				scratch = laid;
+				lacks = scratchLacks(laid) ? { laid, from } : undefined;
+				const line = laidSaid(laid, from);
+				if (line !== undefined) warn(line);
+			},
+			treesLeft: (named, from) => {
+				left = { trees: named, from };
+				warn(treesLeftSaid(named, from));
 			},
 		},
 		said,
-		ended: () => trees.ended(said),
+		laid: () => ({
+			...(scratch === undefined ? {} : { scratch }),
+			...(left === undefined ? {} : { treesLeft: left.trees }),
+			...(listings === undefined || listings.listed.length === 0
+				? {}
+				: { listed: listings.listed }),
+			...(listings?.unlisted === undefined
+				? {}
+				: { unlisted: listings.unlisted }),
+		}),
+		ended: (tell, record) => [
+			...trees.ended(said),
+			...toldOfLeft(tell, record),
+			...toldOfScratch(tell, record),
+		],
 	};
 }

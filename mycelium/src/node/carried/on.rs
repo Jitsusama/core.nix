@@ -216,6 +216,19 @@ impl<S: Store> Shared<S> {
         // own asks are answered: as who asked it.
         let (starting, again) = (node.clone(), runtime.clone());
         let guarded = self.guarded.word().clone();
+        // Whether a start not seen to run still arrives is the other
+        // machine's node's to say, and its arrival that node's to
+        // end, each asked through this node's link.
+        let (linked, within) = (node.clone(), runtime.clone());
+        let (ending, during) = (node.clone(), runtime.clone());
+        let arriving = crate::carry::Arriving {
+            said: Box::new(move |to, session, held| {
+                within.block_on(linked.arrival_said(to, session, held))
+            }),
+            end: Box::new(move |to, address, held| {
+                during.block_on(ending.end_arrival(to, address, held))
+            }),
+        };
         let asking: through::Asking = Box::new(move |request| {
             if node.stopped.load(std::sync::atomic::Ordering::Relaxed) {
                 return Err(format!("{}'s node stopped", node.machine));
@@ -231,6 +244,7 @@ impl<S: Store> Shared<S> {
             let mut hands =
                 through::Through::new(socket, (*places).clone(), &quest, CARRIED_ON_WITHIN)
                     .asking(asking)
+                    .arriving(arriving)
                     .guarding(guarded)
                     .stopping(stopped)
                     .since(began);

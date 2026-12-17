@@ -79,7 +79,7 @@ pub(in crate::link) fn holds_name(presence: &store::Presence, name: &str, now: i
 /// against a worker's word, on a machine out of reach, will hold them
 /// no longer, by what this node has seen of that machine at `now`:
 /// none where no session stands so.
-fn names_lapse(presences: &[store::Presence], now: i64) -> Option<i64> {
+pub(in crate::link) fn names_lapse(presences: &[store::Presence], now: i64) -> Option<i64> {
     let most = millis(HOLDS_NAMES_OUT_OF_REACH);
     presences
         .iter()
@@ -149,6 +149,24 @@ pub(in crate::link) fn without_names(
     Some(body)
 }
 
+/// Whether `presence` may answer to one of `its`, by what it says
+/// alone: its id is one, or its `addresses` list says one, in either
+/// case. The names it answers to are its id and some of what that
+/// list says ([`forage::judged_by`]), so one this says no of holds
+/// none of `its` and its names needn't be built to know it; one it
+/// says yes of may hold none either, which its names settle. A node
+/// hears a presence every few seconds from each working lane and
+/// holds it against every session it knows of, nearly all of which
+/// share no name with it.
+pub(in crate::link) fn may_answer_to(presence: &store::Presence, its: &[String]) -> bool {
+    let among = |name: &str| its.iter().any(|one| one.eq_ignore_ascii_case(name));
+    let listed = presence.body.get("addresses").and_then(Value::as_array);
+    among(&presence.session)
+        || (listed.into_iter().flatten())
+            .filter_map(Value::as_str)
+            .any(among)
+}
+
 impl<S: Store> End<S> {
     /// The names a worker's presence of `session`, saying `body`, shares
     /// with a session living or parked here or through another link: its
@@ -195,6 +213,13 @@ impl<S: Store> End<S> {
             if presence.session == session && stub_naming(presence, &self.other) {
                 continue;
             }
+            // Asked of what it says before its names are built: nearly
+            // every session standing shares no name with the one heard.
+            if !may_answer_to(presence, &its) {
+                continue;
+            }
+            #[cfg(test)]
+            crate::link::built::one("answers");
             for name in names(&presence.session, &presence.body) {
                 let named = |of: &[String]| of.iter().any(|said| said.eq_ignore_ascii_case(&name));
                 if holds_name(presence, &name, now) && named(&its) && !named(&taken) {
@@ -258,7 +283,9 @@ impl<S: Store> End<S> {
     /// a name, and keeps it as it said it where a name another session
     /// holds was taken off it, to judge again as the sessions here move
     /// ([`Self::names_back`]). What it said its node holds the session
-    /// stuck on is let go first, as an end keeps nothing of one.
+    /// stuck on is taken off the word kept here: the end keeps the one
+    /// last said apart, and puts every keeping of the session with
+    /// that ([`Self::keep_presence`]).
     pub(in crate::link) fn keep_renamed(&mut self, mut frame: Frame, why: &str) {
         said!(
             "{}",

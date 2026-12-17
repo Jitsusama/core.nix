@@ -26,14 +26,15 @@
 //! An item goes from the file once its change closes or its reason no
 //! longer holds, and never stays past [`KEPT_FOR_DAYS`].
 //!
-//! A change no live cell here claims reaches a desk, where the person's
-//! table names one for its author, or the desk for the rest where it
-//! names none ([`Feeder::feed_desks`]): a live cell
-//! of the desk's quest, or one parked here that its node can wake,
-//! listed by its README, once while the change stands, told in fixed
-//! words which quest claims it where one does and lists no live cell
-//! here. Of one source's feedings its turn is started at most once in
-//! ten minutes, and what is read between is held for the next start.
+//! A change no live cell here claims, unless asked through a team
+//! alone, reaches a desk where the person's table names one for its
+//! author, or else the desk for the rest ([`Feeder::feed_desks`]): a
+//! cell of the desk's quest that runs, here or on another machine in
+//! reach, or one parked here that its node can wake, listed by its
+//! README, once while the change stands, told in fixed words which
+//! quest claims it where one does and lists no live cell here. Of one
+//! source's feedings its turn is started at most once in ten minutes,
+//! and what is read between is held for the next start.
 //! What a node fed its desks it keeps beside the items, in
 //! `<state>/receptors/<source>.desked` ([`keep_desks`]), for the node
 //! started after it, which so feeds a desk only what is new. Every
@@ -54,18 +55,22 @@ use crate::receptor::Source;
 use crate::stimuli::{Desk, QUIET_FOR};
 
 mod asked;
+mod claimant;
 mod desked;
 mod ground;
 mod said;
+mod unstaffed;
 
 pub use asked::{Asked, asked_by};
 use asked::{asked_rightly, may_say_asked};
+pub use claimant::Claimant;
 pub use desked::Desked;
 pub use ground::Ground;
 use ground::holding;
 pub use said::{change_by, change_of, event_of, is_missaid};
 pub(crate) use said::{is_address, is_login, is_repo, may_say_by};
 use said::{may_name, said_rightly};
+pub use unstaffed::Unstaffed;
 
 /// The kind of a feeding's records in the daemon interface.
 pub const KIND: &str = "fed";
@@ -762,82 +767,6 @@ pub fn keep_desks(folder: &Path, source: Source, realm: &str, desks: &Desks) -> 
     crate::receptor::placed(&opened, &format!(".{name}"), &name, &body)
 }
 
-/// A cell that may be fed: its address, its session, and what its quest
-/// says of itself.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Claimant {
-    /// The quest its session says it works on, which its README, read
-    /// under that name, has to bear out.
-    pub quest: String,
-    /// Its address.
-    pub address: String,
-    /// Its session's id.
-    pub session: String,
-    /// Whether it runs on this machine, not ended or out of reach:
-    /// only such a cell is fed, and one running elsewhere is held only
-    /// for what its quest claims.
-    pub live: bool,
-    /// The realm its quest's README says it is of.
-    pub realm: Option<String>,
-    /// The changes its quest claims, as `owner/name#N`.
-    pub changes: Vec<String>,
-    /// The calendar events its quest claims, by id.
-    pub events: Vec<String>,
-    /// The sessions its quest lists as active, by id.
-    pub sessions: Vec<String>,
-}
-
-impl Claimant {
-    /// Whether it is to be fed `item` in `realm`: a change only by a
-    /// change it claims, and an event only by an event, so no claim of
-    /// one kind can draw the other.
-    fn claims(&self, item: &Item, realm: &str) -> bool {
-        self.live
-            && self.realm.as_deref() == Some(realm)
-            && self.sessions.contains(&self.session)
-            && self.names(item)
-    }
-
-    /// Whether its quest's README names `item`: a change blind to the
-    /// case of its letters, as its host holds an owner and a name, so
-    /// a claim spelt in another case is still its cell's and never
-    /// falls to a desk; an event letter for letter.
-    fn names(&self, item: &Item) -> bool {
-        let named = item.claim();
-        match item.named() {
-            Named::Change(..) => self
-                .changes
-                .iter()
-                .any(|claim| claim.eq_ignore_ascii_case(&named)),
-            Named::Event(_) => self.events.contains(&named),
-        }
-    }
-
-    /// Whether its quest's README claims `item` in `realm`, wherever
-    /// its cell runs: one on another machine, or unlisted, is fed
-    /// nothing, and its quest's claim stands all the same.
-    fn quest_claims(&self, item: &Item, realm: &str) -> bool {
-        self.realm.as_deref() == Some(realm) && self.names(item)
-    }
-
-    /// Whether it is a desk's cell for `quest` in `realm`, running
-    /// here or not: on that quest, and listed as active by its
-    /// README, which says it is of this realm.
-    fn sits_at(&self, quest: &str, realm: &str) -> bool {
-        self.quest == quest
-            && self.realm.as_deref() == Some(realm)
-            && self.sessions.contains(&self.session)
-    }
-
-    /// Whether it would be a cell of a desk for its own quest in
-    /// `realm` ([`Claimant::sits_at`]): listed as active by that
-    /// quest's README, which says it is of this realm.
-    #[must_use]
-    pub fn listed(&self, realm: &str) -> bool {
-        self.sits_at(&self.quest, realm)
-    }
-}
-
 /// One cell fed one item: who, what, and when.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Fed {
@@ -886,6 +815,9 @@ pub struct Feeder {
     /// them: [`Feeder::reach`] says which of them a desk's feeding
     /// reaches.
     woken: Vec<String>,
+    /// The desks, by quest, it asked a cell started for and hasn't
+    /// heard answered ([`Feeder::asking`]).
+    asking: BTreeSet<String>,
 }
 
 impl Feeder {
@@ -898,15 +830,16 @@ impl Feeder {
     }
 
     /// The cells among `claimants` that a feeding of the desk for
-    /// `quest` in `realm` goes to: each that runs here and
+    /// `quest` in `realm` goes to: each that runs, here or on another
+    /// machine in reach ([`Claimant::runs`]), and
     /// [`Claimant::sits_at`] it; where none does, the first of those
     /// parked here that its node can wake and that sits at it, and no
     /// other, so a desk whose cells all parked has one woken and not
-    /// each. A desk with a cell running wakes none.
+    /// each. A desk with a cell running anywhere wakes none.
     fn reach<'a>(&self, claimants: &'a [Claimant], quest: &str, realm: &str) -> Vec<&'a Claimant> {
         let sits = |each: &&Claimant| each.sits_at(quest, realm);
         let running: Vec<_> = (claimants.iter())
-            .filter(|each| each.live)
+            .filter(|each| each.runs())
             .filter(sits)
             .collect();
         if !running.is_empty() {
@@ -915,7 +848,7 @@ impl Feeder {
         (self.woken.iter())
             .find_map(|parked| {
                 (claimants.iter())
-                    .filter(|each| !each.live && each.session == *parked)
+                    .filter(|each| !each.runs() && each.session == *parked)
                     .find(sits)
             })
             .into_iter()
@@ -1109,7 +1042,10 @@ impl Feeder {
     /// cell is said at once, each but the last as an fyi and the last
     /// as the one that starts its turn, so the cell wakes to all of
     /// it. One `say` couldn't say stays held: an fyi for the next
-    /// start, and the start itself for the next pass.
+    /// start, and the start itself for the next pass. A cell on
+    /// another machine is said the start alone, which names all that
+    /// was held with it ([`Desked::afar`]): each counts as fed once
+    /// that start is said, and all stay held where it couldn't be.
     pub fn feed_desks(
         &mut self,
         items: &[Item],
@@ -1127,28 +1063,30 @@ impl Feeder {
             if let Some(last) = held.last_mut() {
                 last.starts = true;
             }
-            let mut beside = Vec::new();
+            let (mut beside, mut rode) = (Vec::new(), Vec::new());
             for mut feeding in held {
                 if feeding.starts {
                     feeding.beside = std::mem::take(&mut beside);
+                } else if feeding.afar {
+                    beside.push(feeding.fed.item.named().claim());
+                    rode.push(feeding.fed);
+                    continue;
                 }
                 if !say(&feeding) {
                     continue;
                 }
-                if !feeding.starts {
-                    beside.push(feeding.fed.item.named().claim());
-                }
-                let said = (
-                    cell.clone(),
-                    feeding.fed.item.named(),
-                    feeding.fed.item.reason(),
-                );
-                self.desked.insert(said.clone(), feeding.fed.item.since());
-                self.said.insert(said);
                 if feeding.starts {
                     self.started.insert(cell.clone(), now);
+                } else {
+                    beside.push(feeding.fed.item.named().claim());
                 }
-                fed.push(feeding.fed);
+                // What rode is said by the start alone, so by now.
+                for each in rode.drain(..).chain([feeding.fed]) {
+                    let said = (cell.clone(), each.item.named(), each.item.reason());
+                    self.desked.insert(said.clone(), each.item.since());
+                    self.said.insert(said);
+                    fed.push(each);
+                }
             }
         }
         let moved = !fed.is_empty();
@@ -1169,9 +1107,6 @@ impl Feeder {
     ) -> BTreeMap<String, Vec<Desked>> {
         let mut held: BTreeMap<String, Vec<Desked>> = BTreeMap::new();
         for item in items {
-            let (Some(by), Named::Change(repo, _)) = (item.by(), item.named()) else {
-                continue;
-            };
             if claimants.iter().any(|each| each.claims(item, realm)) {
                 continue;
             }
@@ -1181,12 +1116,10 @@ impl Feeder {
                 .map(|each| &each.quest)
                 .filter(|quest| crate::forage::is_quest_id(quest))
                 .min();
-            let cells = holding(desks, item.reason(), by, &repo)
-                .into_iter()
-                .flat_map(|(desk, ground)| {
-                    let cells = self.reach(claimants, desk.quest(), realm);
-                    cells.into_iter().map(move |cell| (cell, ground.clone()))
-                });
+            let cells = holding(desks, item).into_iter().flat_map(|(desk, ground)| {
+                let cells = self.reach(claimants, desk.quest(), realm);
+                cells.into_iter().map(move |cell| (cell, ground.clone()))
+            });
             for (cell, ground) in cells {
                 let said = (cell.address.clone(), item.named(), item.reason());
                 let owed = held.entry(cell.address.clone()).or_default();
@@ -1201,6 +1134,7 @@ impl Feeder {
                         at: now,
                     },
                     session: cell.session.clone(),
+                    afar: cell.afar,
                     claimed_by: claimed_by.cloned(),
                     ground,
                     starts: false,
@@ -1209,16 +1143,6 @@ impl Feeder {
             }
         }
         held
-    }
-
-    /// Whether `cell`'s turn may be started at `now`: none was within
-    /// the [`QUIET_FOR`] before it. A start kept as ahead of the clock,
-    /// as one is once the clock is set back, holds nothing off, since
-    /// it would for as long as the clock was moved and then some.
-    fn start_due(&self, cell: &str, now: Timestamp) -> bool {
-        self.started
-            .get(cell)
-            .is_none_or(|at| !(0..QUIET_FOR).contains(&(now.as_second() - at.as_second())))
     }
 
     /// Lets go of what was fed [`SHOWN_FOR`] or more before `now`, saying
@@ -1314,6 +1238,7 @@ mod tests {
             address: address.to_owned(),
             session: format!("session-{address}"),
             live: true,
+            afar: false,
             realm: Some("work".to_owned()),
             changes: claims.iter().map(|each| (*each).to_owned()).collect(),
             events: Vec::new(),
@@ -3007,6 +2932,7 @@ mod tests {
                 at: at(NOW),
             },
             session: "s-kestrl".to_owned(),
+            afar: false,
             claimed_by: quest.map(str::to_owned),
             ground: Ground::Unarranged,
             starts: true,

@@ -1,23 +1,32 @@
 //! Whose bidding an end takes, how long one may be, how many wait on
 //! the node and what the log says of one let go, the asking of the
-//! node for each with the count of those it keeps none of, and a link
-//! run whole that hears one.
+//! node for each with the count of those it keeps none of, and how a
+//! link is run whole. A link run whole that hears one is in
+//! `tests/heard.rs`, and what an end tells in `tests/told.rs`.
 
 use super::*;
+use crate::facts;
 use crate::link::dial::{self, Connection};
 use crate::link::frames::read_and_sent::send;
 use crate::link::frames::tally::Counted;
-use crate::link::membership::{Membership, Proven, Realm};
+use crate::link::membership::{Hello, Membership, Proven, Realm};
 use crate::link::starts::{self, Asking, Starting};
 use crate::link::tests::makers::dialled_starting;
 use crate::link::{Frame, run};
+use crate::share::exchange::Places;
 use crate::store::memory::Memory;
 use serde_json::json;
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream, WriteHalf};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream, Lines, ReadHalf};
+use tokio::io::{WriteHalf, split};
 use tokio::net::UnixListener;
+
+mod arranged;
+mod heard;
+mod told;
 
 /// How long a case waits on what it expects before it fails.
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -60,48 +69,91 @@ async fn said_of(words: &str, at_least: usize) -> Vec<String> {
 fn a_bidding_is_taken_from_a_proven_machine_that_shows_carries_or_made_this_one() {
     for own in [(true, false), (false, true), (true, true)] {
         assert_eq!(
-            whose(true, false, own, true),
+            whose((true, false), false, own, true),
             Ok(()),
             "a proven end that shows carries or made this machine, {own:?}"
         );
         assert_eq!(
-            whose(false, false, own, true),
+            whose((false, false), false, own, true),
             Err(LetGo::Unproved),
             "the same end over a link no key proved, {own:?}"
         );
         assert_eq!(
-            whose(true, false, own, false),
+            whose((true, false), false, own, false),
             Err(LetGo::Nodeless),
             "the same end where no node takes one, {own:?}"
         );
     }
     assert_eq!(
-        whose(true, false, (false, false), true),
+        whose((true, false), false, (false, false), true),
         Err(LetGo::NotItsOwn),
         "a proven end that neither shows carries nor made this machine"
     );
     assert_eq!(
-        whose(false, false, (false, false), false),
+        whose((false, false), false, (false, false), false),
+        Err(LetGo::Unproved),
+        "what no key proved is said first"
+    );
+}
+
+// An end the other machine dialled runs apart from its node, which
+// takes a bidding such an end hands it only where it is the end of
+// its link with the machine that made this one. So over such a link
+// only that machine is taken from: one that shows its carries and
+// made nothing here is let go as that, and what else lets one go
+// does there as anywhere.
+#[test]
+fn a_bidding_over_a_link_the_other_machine_dialled_is_taken_from_the_maker_alone() {
+    let dialled = (true, true);
+    for maker in [(false, true), (true, true)] {
+        assert_eq!(
+            whose(dialled, false, maker, true),
+            Ok(()),
+            "the machine that made this one, having dialled, {maker:?}"
+        );
+        assert_eq!(
+            whose(dialled, false, maker, false),
+            Err(LetGo::Nodeless),
+            "the same end where no node takes one, {maker:?}"
+        );
+        assert_eq!(
+            whose(dialled, true, maker, true),
+            Err(LetGo::MadeHere),
+            "the same end where this end's way says it made that machine, {maker:?}"
+        );
+    }
+    assert_eq!(
+        whose(dialled, false, (true, false), true),
+        Err(LetGo::Dialled),
+        "a proven end that shows carries, dialled and made nothing here"
+    );
+    assert_eq!(
+        whose(dialled, false, (false, false), true),
+        Err(LetGo::NotItsOwn),
+        "a proven end that is neither, which is said first"
+    );
+    assert_eq!(
+        whose((false, true), false, (true, false), true),
         Err(LetGo::Unproved),
         "what no key proved is said first"
     );
 }
 
 // A machine this one made holds what its sessions hold, so its word
-// of what the person bid is never taken. Today a link whose way
-// releases the other end shows no carries and so is refused as not
-// this machine's own; the refusal is its own all the same, and stands
+// of what the person bid is never taken. A link whose way releases
+// the other end shows no carries, and so is refused as not this
+// machine's own; the refusal is its own all the same, and stands
 // whatever such a link is ever said to show, or to be made by.
 #[test]
 fn a_bidding_is_taken_from_no_machine_this_one_made_whatever_else_is_so_of_it() {
     for own in [(false, false), (true, false), (false, true), (true, true)] {
         assert_eq!(
-            whose(true, true, own, true),
+            whose((true, false), true, own, true),
             Err(LetGo::MadeHere),
             "a proven end this one made, said to show carries or to be the maker as {own:?}"
         );
         assert_eq!(
-            whose(false, true, own, true),
+            whose((false, false), true, own, true),
             Err(LetGo::Unproved),
             "the same end over a link no key proved, {own:?}"
         );
@@ -207,6 +259,12 @@ fn each_reason_a_bidding_is_let_go_for_is_said_in_its_own_words() {
         "of an end this machine made"
     );
     assert_eq!(
+        said(LetGo::Dialled),
+        "tern told a bidding over a link it dialled, which is taken only from the machine \
+         that made this one, so it is dropped",
+        "of an end that dialled and made nothing here"
+    );
+    assert_eq!(
         said(LetGo::Nodeless),
         "tern told a bidding, which no node here takes",
         "where no node is"
@@ -218,9 +276,9 @@ fn each_reason_a_bidding_is_let_go_for_is_said_in_its_own_words() {
     );
     assert_eq!(
         said(LetGo::Uncarried),
-        "tern told a bidding over a link this machine's node doesn't keep, which hands it \
-         none, so it is dropped",
-        "over a link the other end dialled"
+        "tern told a bidding over a link that hands this machine's node nothing, so it is \
+         dropped",
+        "over a link that hands its node nothing"
     );
     assert_eq!(
         said(LetGo::Crowded),
@@ -280,8 +338,20 @@ fn one_the_node_keeps_none_of_is_said_of_its_whys_first_tenth_and_ten_times_as_m
     let forged = format!("one line\nmycelium: another{}", "z".repeat(300));
     let line = (Unkepts::default().heard(Unkept::Refused, "tern", &forged)).expect("its first");
     assert!(
-        line.contains(": one line mycelium: another") && !line.contains('\n'),
-        "what ends a line is a blank in the one line said: {line:?}"
+        line.contains(": one line mycelium: another"),
+        "what ends a line is a blank in the line said: {line:?}"
+    );
+    assert!(!line.contains('\n'), "the line said is one line: {line:?}");
+    let parted = "one line\u{2028}mycelium: a second\u{2029}a third\u{202e}turned";
+    let unparted = Unkepts::default().heard(Unkept::Refused, "tern", parted);
+    assert_eq!(
+        unparted.as_deref(),
+        Some(
+            "mycelium: a bidding tern told this machine isn't kept: one line mycelium: a \
+             second a third turned; the first of this link its node refused, and the next is \
+             said when there are ten"
+        ),
+        "a line or paragraph separator, and a letter that doesn't show, are each a blank"
     );
     let shown = line.matches('z').count();
     assert_eq!(
@@ -296,6 +366,12 @@ fn one_the_node_keeps_none_of_is_said_of_its_whys_first_tenth_and_ten_times_as_m
 /// what it asked. Any other ask, as a link's of what its machine is,
 /// is answered that this node answers none such.
 async fn bidden_next(listener: &UnixListener, answer: &Value) -> Value {
+    asked_next(listener, "Bidden", answer).await
+}
+
+/// As [`bidden_next`], of the ask named `ask`, which is `Bidden`
+/// there.
+async fn asked_next(listener: &UnixListener, ask: &str, answer: &Value) -> Value {
     loop {
         let (stream, _) = tokio::time::timeout(PATIENCE, listener.accept())
             .await
@@ -306,7 +382,7 @@ async fn bidden_next(listener: &UnixListener, answer: &Value) -> Value {
         let line = lines.next_line().await.expect("the ask is read");
         let asked: Value =
             serde_json::from_str(&line.expect("an ask is said")).expect("an ask is JSON");
-        let bidden = asked.get("Bidden").is_some();
+        let bidden = asked.get(ask).is_some();
         let other = json!({"Err": "a node of these cases answers a bidding alone"});
         let says = if bidden { answer } else { &other };
         let wrote = writing.write_all(format!("{says}\n").as_bytes()).await;
@@ -386,25 +462,70 @@ enum Tern {
     Worker,
     /// A machine skiff made: skiff's way in releases it.
     Made,
+    /// The machine that made skiff, as skiff's record of it and
+    /// tern's hello both say, its key proving it.
+    Maker,
+}
+
+/// What a case holds of skiff's end of a link with tern.
+struct Skiff {
+    /// What skiff's node asks of the links it keeps.
+    asks: starts::Asks,
+    /// What skiff's end keeps.
+    store: Memory,
+    /// Whether skiff's machine is measured as one its person is away
+    /// from.
+    away: Arc<AtomicBool>,
+    /// What skiff's end says, as tern reads it, a line a frame.
+    says: Lines<BufReader<ReadHalf<DuplexStream>>>,
+    /// What tern says, kept so the link stands.
+    tern: WriteHalf<DuplexStream>,
+}
+
+/// The hello tern says, as a machine of skiff's realm.
+fn tern_hello() -> Hello {
+    let tern = Realm {
+        name: "work".to_owned(),
+        machine: "tern".to_owned(),
+    };
+    tern.hello()
 }
 
 /// Skiff's end of a link with tern, as `linked` says, its node's
-/// socket in `dir`, tern having said its hello, that it has nothing
-/// and the bidding `told`: tern's writing half, kept so the link
-/// stands.
-async fn tern_tells_skiff(dir: &Path, linked: &Linked, told: Value) -> WriteHalf<DuplexStream> {
+/// socket in `dir` and `asks` what its node asks of its links, tern
+/// having said `hello` and that it has nothing.
+async fn skiff_linked(dir: &Path, linked: &Linked, hello: Hello, asks: starts::Asks) -> Skiff {
     let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
     let asking = if linked.kept {
-        Asking::Kept(starts::Asks::default(), there)
+        Asking::Kept(asks.clone(), there)
     } else {
         Asking::Dialled
     };
+    let away = Arc::new(AtomicBool::new(false));
+    let measure: starts::Measure = Arc::new({
+        let away = Arc::clone(&away);
+        move || {
+            let mut machine = facts::measure("skiff", &facts::Sources::nowhere());
+            let mark = if away.load(Ordering::SeqCst) {
+                facts::Here::Away
+            } else {
+                facts::Here::Here
+            };
+            machine.here_mark = Some(facts::HereMark {
+                mark,
+                written: 0,
+                heard: None,
+            });
+            machine
+        }
+    });
     let starting = Starting {
         asking: Some(asking),
+        measure: Some(measure),
         ..dialled_starting(dir, dir.join("node.sock"))
     };
     let (near, far) = tokio::io::duplex(1 << 16);
-    let (reading, writing) = tokio::io::split(near);
+    let (reading, writing) = split(near);
     let connection = Connection {
         reading: Box::new(reading),
         writing: Box::new(writing),
@@ -425,146 +546,68 @@ async fn tern_tells_skiff(dir: &Path, linked: &Linked, told: Value) -> WriteHalf
         machine: machine.to_owned(),
     };
     let (skiff, proven) = (realm("skiff"), linked.tern != Tern::Unproved);
-    tokio::spawn(async move {
-        let (store, starting) = (Memory::default(), Some(starting));
-        if proven {
-            let by_its_key = Proven {
-                by: skiff,
-                far: "tern".to_owned(),
-            };
-            run(store, &by_its_key, connection, None, starting).await
-        } else {
-            run(store, &skiff, connection, None, starting).await
+    let store = Memory::default();
+    let shares = (linked.tern == Tern::Maker).then(|| {
+        let state = dir.join("state");
+        std::fs::create_dir_all(&state).expect("its state");
+        std::fs::write(state.join("made-by"), "tern").expect("its maker kept");
+        Places {
+            quests: dir.join("quests"),
+            scratch: dir.join("scratch"),
+            home: dir.join("home"),
+            state,
         }
     });
-    let (_far_reading, mut far_writing) = tokio::io::split(far);
+    tokio::spawn({
+        let (store, starting) = (store.clone(), Some(starting));
+        async move {
+            if proven {
+                let by_its_key = Proven {
+                    by: skiff,
+                    far: "tern".to_owned(),
+                };
+                run(store, &by_its_key, connection, shares, starting).await
+            } else {
+                run(store, &skiff, connection, shares, starting).await
+            }
+        }
+    });
+    let (far_reading, mut tern) = split(far);
     let frames = [
-        Frame::Hello(realm("tern").hello()),
+        Frame::Hello(hello),
         Frame::Have {
             messages: Vec::new(),
             living: Some(Vec::new()),
         },
-        Frame::Bidding { bidding: told },
     ];
     for frame in &frames {
-        send(&mut Counted::new(&mut far_writing, 0), frame)
-            .await
-            .expect("tern speaks");
-    }
-    far_writing
-}
-
-/// Whether the node behind `listener` is asked to keep no bidding
-/// for as long as a link takes to give one many times over.
-async fn bidden_nothing(listener: &UnixListener) -> bool {
-    let none = json!({"Err": "no bidding is kept: a node of these cases keeps none"});
-    tokio::time::timeout(Duration::from_millis(300), bidden_next(listener, &none))
-        .await
-        .is_err()
-}
-
-// A machine a key proved, over a link this machine's node dialled and
-// so keeps, tells a bidding: the node is asked to keep it as one that
-// machine told, whole as it was told.
-#[tokio::test]
-async fn a_link_its_node_keeps_asks_the_node_to_keep_a_bidding_a_proven_machine_told() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let listener = UnixListener::bind(dir.path().join("node.sock")).expect("the node listens");
-    let linked = Linked {
-        tern: Tern::Proven,
-        kept: true,
-    };
-    let _tern = tern_tells_skiff(dir.path(), &linked, a_bidding("o/r#7")).await;
-    let kept = json!({"Ok": {"Bidding": a_bidding("o/r#7")}});
-    assert_eq!(
-        bidden_next(&listener, &kept).await,
-        json!({"Bidden": {"from": "tern", "bidding": a_bidding("o/r#7")}}),
-        "what skiff's node is asked"
-    );
-}
-
-// A worker speaks for its own sessions and never for the person, a
-// machine no key proved is whoever it says it is, and a machine this
-// one made holds what its sessions hold: a bidding any of them tells
-// reaches no node, nor does one past its bound from a machine that
-// is believed, and the log says which it was.
-#[tokio::test]
-async fn a_bidding_a_worker_or_a_machine_no_key_proved_tells_reaches_no_node() {
-    let linked = |tern: Tern| Linked { tern, kept: true };
-    let (told, long) = (a_bidding("o/r#8"), a_bidding(&"r".repeat(LONGEST)));
-    let cases = [
-        (Tern::Unproved, &told, "over a link its key didn't prove"),
-        (
-            Tern::Worker,
-            &told,
-            "which is taken only over a link whose two ends",
-        ),
-        (
-            Tern::Made,
-            &told,
-            "which is taken from no machine this one made",
-        ),
-        (Tern::Proven, &long, "longer than 4096 bytes"),
-    ];
-    for (tern, told, why) in cases {
-        let linked = linked(tern);
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let listener = UnixListener::bind(dir.path().join("node.sock")).expect("the node listens");
-        let before = crate::lines::said_holding("tern told a bidding").len();
-        let _tern = tern_tells_skiff(dir.path(), &linked, told.clone()).await;
-        let said = said_of("tern told a bidding", before + 1).await;
-        assert!(
-            said.last().is_some_and(|line| line.contains(why)),
-            "the line said of it, which holds {why:?}: {said:?}"
-        );
-        assert!(
-            bidden_nothing(&listener).await,
-            "the node was asked to keep it, the log having said {why:?}"
-        );
-    }
-}
-
-// A link the other machine dialled runs apart from this machine's
-// node, which takes a bidding from its own process alone: one told
-// over it is let go, and said so once however many are told.
-#[tokio::test]
-async fn a_bidding_told_over_a_link_the_other_machine_dialled_is_let_go_and_said_once() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let linked = Linked {
-        tern: Tern::Proven,
-        kept: false,
-    };
-    let mut tern = tern_tells_skiff(dir.path(), &linked, a_bidding("o/r#9")).await;
-    let again = Frame::Bidding {
-        bidding: a_bidding("o/r#10"),
-    };
-    let sentinel = Frame::Bidding {
-        bidding: json!("unread by a node, and told last"),
-    };
-    for frame in [&again, &sentinel] {
         send(&mut Counted::new(&mut tern, 0), frame)
             .await
             .expect("tern speaks");
     }
-    let said = said_of("tern told a bidding", 1).await;
-    // Heard in the order told, so once tern's next word is heard all
-    // three were.
-    let presence = Frame::presence("tern01".to_owned(), json!({"session": "tern01"}));
-    send(&mut Counted::new(&mut tern, 0), &presence)
-        .await
-        .expect("tern speaks");
-    tokio::time::sleep(Duration::from_millis(200)).await;
-    assert_eq!(
-        crate::lines::said_holding("tern told a bidding"),
-        said,
-        "what is said of three told is what was said of the first"
-    );
-    assert_eq!(
-        said,
-        [
-            "mycelium: tern told a bidding over a link this machine's node doesn't keep, which \
-          hands it none, so it is dropped"
-        ],
-        "the one line"
-    );
+    Skiff {
+        asks,
+        store,
+        away,
+        says: BufReader::new(far_reading).lines(),
+        tern,
+    }
+}
+
+/// Skiff's end of a link with tern, as `linked` says, its node's
+/// socket in `dir`, tern having said its hello, that it has nothing
+/// and the bidding `told`.
+async fn tern_tells_skiff(dir: &Path, linked: &Linked, told: Value) -> Skiff {
+    let hello = Hello {
+        releases: linked.tern == Tern::Maker,
+        ..tern_hello()
+    };
+    let mut skiff = skiff_linked(dir, linked, hello, starts::Asks::default()).await;
+    send(
+        &mut Counted::new(&mut skiff.tern, 0),
+        &Frame::Bidding { bidding: told },
+    )
+    .await
+    .expect("tern speaks");
+    skiff
 }

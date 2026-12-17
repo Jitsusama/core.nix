@@ -31,7 +31,35 @@ pub(in crate::link) fn bare_start() -> Start {
         made_by: None,
         asked: None,
         starter: None,
+        arrival_kept: false.into(),
         unattended: crate::wire::Unattended::Unsaid,
+    }
+}
+
+/// What skiff answers a worker its node dialled that asks a start
+/// it takes none of, which names the one start of a worker's it takes.
+pub(in crate::link) const ONLY_A_SPROUT: &str =
+    "skiff starts only a sprout with no repository for a worker";
+
+/// The start of a lane a session on tern sprouts on skiff with no
+/// repository, as tern's node sends it: a sprout's own command,
+/// declaring the strict fence, begun strictly in a folder of the
+/// sprout's own.
+pub(in crate::link) fn a_sprout() -> Start {
+    use crate::placement::{DeclaredFence, FenceFrom, FenceKind};
+    let fence = DeclaredFence {
+        kind: FenceKind::Strict,
+        from: FenceFrom::Spawn,
+    };
+    Start {
+        work: Work {
+            fence: Some(fence),
+            ..bare_start().work
+        },
+        folder: Some(crate::sprout::own_folder(&crate::sprout::sprout_id())),
+        strict: true,
+        command: crate::sprout::command("hello", None),
+        ..bare_start()
     }
 }
 

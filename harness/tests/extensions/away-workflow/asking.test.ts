@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+	askedOnlyByClosing,
 	askIn,
 	needsNothing,
 	needsYouLine,
@@ -40,6 +41,8 @@ describe("a reply whose last line says nothing is needed", () => {
 	for (const last of [
 		"Needs you: nothing else",
 		"Needs you: nothing more",
+		"Needs you: nothing new",
+		"Needs you: nothing new; the two above stand",
 		"Needs you: nothing further.",
 		"Needs you: nothing yet",
 		"Needs you: none for now",
@@ -64,6 +67,16 @@ describe("a reply whose last line says nothing is needed", () => {
 		"Needs you: nothing from me, but say if the first is wrong",
 		"Needs you: nothing from me; the model choice is on your list from its own session.",
 		"Needs you: nothing from this session",
+		// Each puts off on a yes the reader can't tell is the person's,
+		// and rings nothing: what it must never do is end an ask that
+		// stands.
+		"Needs you: nothing until Joel's approval",
+		"Needs you: nothing pending a decision",
+		"Needs you: nothing pending permission to merge",
+		"Needs you: nothing until it is allowed",
+		"Needs you: nothing pending an OK",
+		"Needs you: nothing until I get the green light",
+		"Needs you: nothing until y\u200bou say go",
 	]) {
 		it(`reads "${last}" as no word that an earlier ask is over`, () => {
 			const reply = `Read the peer's line.\n\n${last}`;
@@ -109,6 +122,20 @@ describe("a reply whose last line says nothing is needed", () => {
 	it("reads none of a reply with no words", () => {
 		expect(needsNothing(""), "said nothing is needed").toBe(false);
 	});
+
+	// A character nobody sees changes nothing a reply says.
+	for (const last of [
+		"Needs y\u200bou: nothing",
+		"\ufeffNeeds you: no\u2060thing, a peer answered it.",
+		"Needs\u00a0you: nothing",
+		"Needs you: nothing\n\u200b",
+	]) {
+		it(`reads ${JSON.stringify(last)} through what nobody sees`, () => {
+			const reply = `It was answered elsewhere.\n\n${last}`;
+
+			expect(needsNothing(reply), "said nothing is needed").toBe(true);
+		});
+	}
 });
 
 describe("a reply marked as needing its person", () => {
@@ -196,12 +223,31 @@ describe("a reply marked as needing its person", () => {
 		"nothing since no decision was made on the first",
 		"nothing because the window is not confirmed",
 		"nothing pending the judge's approval",
+		"nothing pending the council's green light",
+		"nothing until the build is OK",
+		"nothing until the gate is green",
+		// Known wrong, each a yes the reader can't tell is the person's:
+		// their own name reads as the judge's does, and a decision,
+		// permission and allowed are a gate's words as often as theirs.
+		"nothing until Joel's approval",
+		"nothing pending a decision",
+		"nothing pending permission to merge",
+		"nothing until it is allowed",
+		"nothing from me. It needs no permission.",
 		"nothing, waiting on the gate",
 		"nothing yet. Your go comes once the gate ends.",
 		"nothing for now, the gate is still running",
 		"none yet (the council is out)",
 		"Nothing more; it merged.",
 		"nothing else - the rest is mine",
+		// Read from the week to 15 December 2026: six of sixty asks
+		// opened so and went on to list what already stood.
+		"nothing new",
+		"Nothing new.",
+		"nothing new; still open: the merge go and the model choice",
+		"nothing new. Still open: (1) the merge go (2) the model choice",
+		"nothing new - the two asks above stand",
+		"nothing new yet",
 		// 15 December 2026: the next was listed as a question, and rang.
 		"nothing from me; the model choice is on your list from its own session.",
 		"nothing from this session",
@@ -226,6 +272,8 @@ describe("a reply marked as needing its person", () => {
 		"nothing yet, but say go when you want it started",
 		"nothing yet unless the gate fails",
 		"nothing more. Or shall I take the first?",
+		"nothing new, but confirm the window",
+		"nothing new. Or shall I take the first?",
 		"no decision can be made until you log in",
 		"nothing until you say which of the two?",
 		"nothing until you say go",
@@ -240,6 +288,15 @@ describe("a reply marked as needing its person", () => {
 		"nothing until the owner signs off",
 		"nothing pending the go ahead",
 		"nothing pending a yes on the merge",
+		"nothing pending an OK",
+		"nothing until the okay on the plan",
+		"nothing until I get the green light",
+		"nothing pending a green-light on the deploy",
+		"nothing until the deploy is greenlit",
+		// Known wrong: a yes named after the word is somebody else's,
+		// and is read as the person's all the same.
+		"nothing until the OK from the gate",
+		"nothing pending approval from the council",
 		"nothing until it is authorised",
 		"nothing until the gate ends, then please look at it",
 		"nothing, pending approval of the plan",
@@ -266,6 +323,26 @@ describe("a reply marked as needing its person", () => {
 			expect(needsYouLine(`Needs you: ${asks}`)).toBe(asks);
 		});
 	}
+
+	// A character nobody sees hides no ask, in the mark or under it.
+	it("reads its mark and its line through what nobody sees", () => {
+		expect(
+			needsYouLine("Needs you: nothing until y\u200bou say go"),
+			"a put-off that names them",
+		).toBe("nothing until you say go");
+		expect(
+			needsYouLine("Needs y\u200dou: a yes on the merge"),
+			"a mark with a joiner in it",
+		).toBe("a yes on the merge");
+		expect(
+			needsYouLine("\u200bNeeds\u00a0you: a yes on the merge"),
+			"a mark after one, on a space that never breaks",
+		).toBe("a yes on the merge");
+		expect(
+			needsYouLine("Needs you: which face \u{1f469}\u200d\u{1f4bb} wears"),
+			"a joiner that makes one picture of two",
+		).toBe("which face \u{1f469}\u200d\u{1f4bb} wears");
+	});
 
 	it("is the line where its nothing holds an ask back", () => {
 		expect(
@@ -303,6 +380,16 @@ describe("a reply marked as needing its person", () => {
 	});
 });
 
+/** Replies that end on a question, or on choices under one, unmarked. */
+const CLOSING_QUESTIONS = [
+	"Built it.\n\nShall I merge it?\n",
+	"Ready.\n\nOr should I save each as a draft (for you to send)?",
+	"Built it.\n\n**Deploy tonight?**",
+	"Which do you want?\n\n1. Deploy tonight\n2. Wait for the window",
+	"Two ways on:\n1. Deploy tonight?\n2. Or wait for the window.",
+	"1. Deploy tonight?\n\n2. Or wait for the window.",
+];
+
 describe("the line of a reply that asks", () => {
 	it("is what its mark says, though no question mark is in it", () => {
 		const reply =
@@ -317,30 +404,12 @@ describe("the line of a reply that asks", () => {
 		).toBe("a yes on the merge.");
 	});
 
-	it("is the question it ends on", () => {
-		expect(askIn("Built it.\n\nShall I merge it?\n")).toBe("Shall I merge it?");
-		expect(
-			askIn("Ready.\n\nOr should I save each as a draft (for you to send)?"),
-			"a bracket inside it",
-		).toBe("Or should I save each as a draft (for you to send)?");
-		expect(askIn("Built it.\n\n**Deploy tonight?**"), "in bold").toBe(
-			"**Deploy tonight?**",
-		);
-	});
-
-	it("is the question its closing list of choices stands under", () => {
-		expect(
-			askIn("Which do you want?\n\n1. Deploy tonight\n2. Wait for the window"),
-			"a blank line between",
-		).toBe("Which do you want?");
-		expect(
-			askIn("Two ways on:\n1. Deploy tonight?\n2. Or wait for the window."),
-			"an item that asks, over one that doesn't",
-		).toBe("1. Deploy tonight?");
-		expect(
-			askIn("1. Deploy tonight?\n\n2. Or wait for the window."),
-			"a loose list",
-		).toBe("1. Deploy tonight?");
+	// 15 December: each of these listed its session and rang for its
+	// person, with nothing stuck until they answered.
+	it("is none for a reply that merely ends on a question", () => {
+		for (const reply of CLOSING_QUESTIONS) {
+			expect(askIn(reply), reply).toBeUndefined();
+		}
 	});
 
 	// 4 December, as they were sent: what a deploy's go was put to Joel in.
@@ -417,6 +486,49 @@ describe("the line of a reply that asks", () => {
 				askIn(`Needs you: a yes.\n\nWhich one?\n${ending}: is that right?`),
 				ending,
 			).toBe(undefined);
+		}
+	});
+});
+
+// What a question kept from before 15 December is known by, for a
+// start to drop it: the reply it was kept with asked by its closing
+// question alone.
+describe("a reply that asked only by the question it ends on", () => {
+	it("is one that ends on a question, or on choices under one", () => {
+		for (const reply of CLOSING_QUESTIONS) {
+			expect(askedOnlyByClosing(reply), reply).toBe(true);
+		}
+	});
+
+	it("is none that a mark asks in, whatever it ends on", () => {
+		for (const reply of [
+			"Shall I?\n\nNeeds you: a yes on the merge.",
+			"Needs you: a yes on the merge.\n\nShall I?",
+			"Two ways on.\n\nNeeds you: which of the two?",
+			"Needs you:\n- pick A or B?",
+		]) {
+			expect(askedOnlyByClosing(reply), reply).toBe(false);
+		}
+	});
+
+	it("is one whose mark says nothing, over the question it ends on", () => {
+		expect(
+			askedOnlyByClosing("Needs you: nothing yet.\n\nShall I go on?"),
+			"a mark that asks nothing leaves the closing question the only ask",
+		).toBe(true);
+	});
+
+	it("is none that ends on no question, or says how it ended", () => {
+		for (const reply of [
+			"Step 3 of 5, tests green.",
+			"Is it live? Yes, I checked the health page.",
+			"Fixed.\n\n## What changed?\n\n- the token\n- the guard",
+			"Step 3 of 5.\n\n> where are we at?",
+			"Waiting: 09:00, then ask whether B opens or waits?",
+			"Blocked: which of the two?",
+			"",
+		]) {
+			expect(askedOnlyByClosing(reply), reply).toBe(false);
 		}
 	});
 });

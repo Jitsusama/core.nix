@@ -144,7 +144,9 @@ fn held(entry: &talk::Entry) -> Vec<(Kind, String)> {
         // A call that failed as one line: its tool's name and the
         // start of what it printed, which is a gate's refusal or a
         // command's first output.
-        Part::Result { tool, printed, .. } => line(Kind::Failed, &format!("{tool} {printed}")),
+        Part::Result { tool, printed, .. } => {
+            line(Kind::Failed, &format!("{tool} {}", printed.held()))
+        }
         Part::Compacted { tokens, .. } => vec![(Kind::Compacted, compacted(*tokens))],
         Part::Ran { command, code } => ended::ran(command, *code, entry.at),
         Part::Halted { failed, said } => ended::halted(*failed, said),

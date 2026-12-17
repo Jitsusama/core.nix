@@ -12,7 +12,7 @@ import { scopesOf } from "../../../lib/mesh/scope.ts";
 import { sentOut, startSession } from "./support/mesh.ts";
 
 /** A landing of `ref`, now. */
-function landing(ref: string, over: Record<string, string> = {}) {
+function landing(ref: string, over: Record<string, string | true> = {}) {
 	return { at: new Date().toISOString(), ref, what: `${ref} landed`, ...over };
 }
 
@@ -40,6 +40,49 @@ describe("a session's landings", () => {
 		expect(told[0]?.text).toBe(
 			`${told[0]?.from} landed agentic-harness.pi#920, Carry Background Jobs Across a Rollover. For the person: A rollover keeps your background jobs. https://github.com/Jitsusama/agentic-harness.pi/pull/920 Said by the mesh; feedback to ${told[0]?.from}.`,
 		);
+	});
+
+	it("tells it of a merge it found that nobody said, as found", async () => {
+		const { emit } = await startSession();
+
+		emit(
+			SESSION_LANDED,
+			landing("agentic-harness.pi#921", {
+				what: "Count the Widgets Twice",
+				person: "Merged without a word to you.",
+				untold: true,
+				url: "https://github.com/Jitsusama/agentic-harness.pi/pull/921",
+			}),
+		);
+
+		const [told] = sentOut();
+		expect(told?.text).toBe(
+			`${told?.from} found agentic-harness.pi#921, Count the Widgets Twice, merged, and nobody had said it landed. https://github.com/Jitsusama/agentic-harness.pi/pull/921 Said by the mesh; feedback to ${told?.from}.`,
+		);
+	});
+
+	// The person's list keeps no line for such a merge, and the note is
+	// where a count of merges that gave them nothing reads it.
+	it("says nothing for the person where the merge said so", async () => {
+		const { emit } = await startSession();
+		const page = "https://github.com/Jitsusama/agentic-harness.pi/pull/922";
+
+		emit(
+			SESSION_LANDED,
+			landing("agentic-harness.pi#922", {
+				what: "Fold the Widget Counter",
+				nothingForPerson: true,
+				url: page,
+			}),
+		);
+		// One whose merge gave no line at all says none, as before.
+		emit(SESSION_LANDED, landing("agentic-harness.pi#923", { url: page }));
+
+		const [said, unsaid] = sentOut();
+		expect(said?.text).toBe(
+			`${said?.from} landed agentic-harness.pi#922, Fold the Widget Counter. For the person: nothing. ${page} Said by the mesh; feedback to ${said?.from}.`,
+		);
+		expect(unsaid?.text).not.toContain("For the person");
 	});
 
 	it("tells nobody of a plan item ticked", async () => {

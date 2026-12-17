@@ -26,6 +26,13 @@ A line says how its cell ended in the mycelium's words, or says nothing and give
 - `septum`: it laid the wall the next cell starts from. A later log names it as its parent,
   having begun once it stopped writing, as a rebuild's does, or it left words of its own.
 - `landed`: it merged a change.
+- `autolysis`: it ended itself with its work unfinished, on what its own record and the cells
+  on its mission told it, and nobody asked it to. The harness keeps a line of such an end in
+  the machine's fallow record, which the line's `own_end` holds: how many cells what it held
+  was put to and whether as a question to them (`web`) or as a need to the network (`need`),
+  the cell that took it up, and whether the person had their say first. `ended_by` is then
+  the cell's own address. It outranks every word below but a later log carrying it on, since
+  a cell that merged a change and one that left words may each still end unfinished.
 - `ended by tending`: whoever tends ended it and it left no words of its own. Its record
   closed on a quit, which a person's or a peer's word or its hypha's end brings, or its log
   holds the ask that ends a session, whose asker `ended_by` names. It opens with `itself`
@@ -92,7 +99,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, NoReturn
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
     from typing import BinaryIO
 
 HELP = """\
@@ -164,6 +171,7 @@ SEPTUM = "septum"
 TENDED = "ended by tending"
 LOST = "lost"
 DIEBACK = "dieback"
+AUTOLYSIS = "autolysis"
 # Why a record's reason for its close doesn't settle how its cell ended.
 UNSETTLED = {
     "signalled": "a signal took its pi between turns, as its window closing, its machine "
@@ -216,6 +224,13 @@ READING_DAYS = 7
 # and a run reads no day twice. A session with no reading in that much of a longer day
 # has none told.
 READINGS_AT_MOST = 4 << 20
+# The harness's fallow record, kept as the readings are: what it told a session nothing
+# flowed to, and the line of each session that then ended itself.
+FALLOW = "fallow"
+# How long before a log's last write its session's own end may have been written and still
+# be this end: the turn that ends it writes the line, then its last words. One written
+# longer before was followed by more work, so the session carried on and ended otherwise.
+OWN_END_WITHIN = timedelta(minutes=30)
 # The custom messages that bring a session work, as the harness names them: a peer's word,
 # a digest of several, and a background command's result. Any may carry the ask to end, and
 # only a peer's word takes it back: a digest or a result landing in a session's last turn
@@ -638,12 +653,57 @@ def reading_of(raw: bytes) -> tuple[str, datetime, dict[str, object]] | None:
     return session, when, {"at": at, "undelivered": undelivered, "open": left}
 
 
+def own_end_of(raw: bytes) -> tuple[str, datetime, dict[str, object]] | None:
+    """Read one line of the fallow record as a session's own end, with what is kept of it.
+
+    A line that isn't an end a session made of itself, with its session, its cell and a
+    time, says nothing: the readings that record also holds end nobody. A line saying the
+    session carried on after all is read too, as no end, so that the end before it, which
+    the session took back, isn't the last the record says of it.
+    """
+    try:
+        said = json.loads(raw)
+    except ValueError, RecursionError:
+        return None
+    session, cell, at = (
+        words(within(said, "session")),
+        words(within(said, "cell")),
+        within(said, "at"),
+    )
+    when = moment(at)
+    if not session or not cell or when is None:
+        return None
+    if within(said, "kind") == "carried-on":
+        return session, when, {"at": at, "carried_on": True}
+    if within(said, "kind") != "end" or within(said, "by") != "itself":
+        return None
+    put_by = within(said, "put_by")
+    return (
+        session,
+        when,
+        {
+            "at": at,
+            "cell": cell,
+            "put_to": len(each(within(said, "put_to"))),
+            "put_by": put_by if put_by in {"web", "need"} else None,
+            "taken_by": words(within(said, "taken_by")),
+            "his_say": 1 if within(said, "his_say") == 1 else 0,
+        },
+    )
+
+
 @dataclass
 class Readings:
-    """The machine's record of what the harness told each session of its own record."""
+    """The machine's record of what the harness told each session of its own record.
+
+    The fallow record is kept the same way, so it is read by this too, told how a line of
+    it reads.
+    """
 
     # Each realm's folder of it, a file a UTC day.
     folders: list[Path]
+    # How one line reads: its session, when it was said and what is kept of it.
+    read: Callable[[bytes], tuple[str, datetime, dict[str, object]] | None] = reading_of
     # Each day read so far: every session's last reading in what was read of it, and
     # whether the day ran longer than is read.
     days: dict[str, tuple[dict[str, tuple[datetime, dict[str, object]]], bool]] = field(
@@ -658,7 +718,7 @@ class Readings:
             for folder in self.folders:
                 try:
                     with (folder / f"{day}.jsonl").open("rb") as lines:
-                        cut = self.take(lines, last) or cut
+                        cut = self.take(lines, last, self.read) or cut
                 # A day nothing was said on has no file, and one that can't be read says
                 # nothing, which costs a line its reading and nothing else.
                 except OSError:
@@ -667,7 +727,11 @@ class Readings:
         return self.days[day]
 
     @staticmethod
-    def take(lines: BinaryIO, last: dict[str, tuple[datetime, dict[str, object]]]) -> bool:
+    def take(
+        lines: BinaryIO,
+        last: dict[str, tuple[datetime, dict[str, object]]],
+        read_line: Callable[[bytes], tuple[str, datetime, dict[str, object]] | None] = reading_of,
+    ) -> bool:
         """Take each session's last reading from a day's end, saying whether its start is unread.
 
         A line longer than the harness writes one, or cut short, is passed by whole.
@@ -678,7 +742,7 @@ class Readings:
         passing = start > 0
         while piece := lines.readline(READING_AT_MOST):
             whole = piece.endswith(b"\n")
-            read = reading_of(piece) if whole and not passing else None
+            read = read_line(piece) if whole and not passing else None
             passing = not whole
             if read is None:
                 continue
@@ -741,6 +805,24 @@ class Places:
     def readings(self) -> Readings:
         """Give the record of readings, wherever a realm keeps one."""
         return Readings([root / READINGS for root in self.roots])
+
+    @cached_property
+    def own_ends(self) -> Readings:
+        """Give the ends sessions made of themselves, wherever a realm keeps its fallow record."""
+        return Readings([root / FALLOW for root in self.roots], own_end_of)
+
+    def own_end(self, session: str, last: datetime) -> dict[str, object] | None:
+        """Give the end a session made of itself, where it is the end its log stops at.
+
+        One written long before the log's last write, or after it, is of another life of
+        the session: it carried on past the first, and hasn't reached the second. One the
+        session took back, saying after it that it carried on, is no end.
+        """
+        said = self.own_ends.last(session, last)
+        when = moment(within(said, "at"))
+        if said is None or when is None or within(said, "carried_on"):
+            return None
+        return said if when - SLACK <= last <= when + OWN_END_WITHIN else None
 
     def record(self, session: str) -> object:
         """Read the harness's record of a session, if a realm keeps one."""
@@ -966,7 +1048,12 @@ def rebuilt(reading: Reading, session: str, places: Places) -> bool:
 
 
 def manner(
-    reading: Reading, basis: str, asker: str | None, *, carried: bool, own: bool
+    reading: Reading,
+    basis: str,
+    asker: str | None,
+    *,
+    carried: bool,
+    own: bool,
 ) -> tuple[str | None, str]:
     """Say how a cell ended, in the mycelium's words, and the reason given for it.
 
@@ -1111,7 +1198,16 @@ def necromass(
     learnt = own_lines(reading.own, "learnt", LEARNT_AT_MOST)
     undone = own_lines(reading.own, "undone", UNDONE_AT_MOST)
     reason, ended = ending(reading, record, presence, before)
-    asker = told.ended_by or reading.asked or words(within(before, "ended_by"))
+    # The end it made of itself, as the machine's fallow record holds it, and otherwise as
+    # the line the humus held of this end said, since that record is kept a while only.
+    wrote = moment(reading.last) or local(found.st_mtime)
+    own_end = places.own_end(session, wrote) or within(before, "own_end")
+    asker = (
+        told.ended_by
+        or reading.asked
+        or words(within(own_end, "cell"))
+        or words(within(before, "ended_by"))
+    )
     # An address the older line only worked out says nothing a hypha learnt since doesn't.
     was = words(within(before, "cell"))
     worked_out = was == derived(words(within(before, "hypha")), session)
@@ -1124,6 +1220,10 @@ def necromass(
         basis = reason or ("no close" if record is not None else unkept)
         carried = rebuilt(reading, session, places)
         how, why = manner(reading, basis, asker, carried=carried, own=bool(learnt or undone))
+        # One the harness's fallow record says ended itself unfinished did so by autolysis,
+        # whatever it merged or said, unless a later log carries it on.
+        if own_end is not None and not carried:
+            how = AUTOLYSIS
     return {
         "v": VERSION,
         # The address it went by: its presence's, its hypha's, or its id's end.
@@ -1146,6 +1246,8 @@ def necromass(
         # readings still holds it, and otherwise as the line the humus held of this end said.
         "last_reading": places.readings.last(session, moment(reading.last) or local(found.st_mtime))
         or within(before, "last_reading"),
+        # The end it made of itself with its work unfinished, where it made one.
+        "own_end": own_end,
         # The line this session left at an end before this one, which whoever files this
         # names: a session the rule dropped that was reopened, or one resumed.
         "earlier": None,
@@ -1172,7 +1274,7 @@ def necromass(
 # What is held of each line the humus has: what a count and a later line ask of it.
 KEPT_OF_A_LINE = frozenset(
     {"v", "ended", "how", "ended_by", "learnt", "undone", "cell", "hypha", "landings"}
-    | {"ticked", "tip", "title", "trees", "last_reading"}
+    | {"ticked", "tip", "title", "trees", "last_reading", "own_end"}
 )
 
 

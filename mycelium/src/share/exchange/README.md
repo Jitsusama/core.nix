@@ -3,12 +3,23 @@
 What `../exchange.rs` keeps in files of their own: its tests past those
 in its own `tests`, under `tests/`, and:
 
+- `above_kept.rs`: the quests kept above a quest a worker is given
+  to write or as a session, whose README alone it is served: the
+  READMEs here walked up, whoever wrote each, as far as the first
+  quest that says it is none of the realm's; the line kept of them
+  as the gift is made and again as the worker writes the quest's
+  README; and those of them shared for that README alone.
 - `asked_given.rs`: one machine kept as given one quest on the
   asking of the machine that made this one, which asks a carry only
   to a machine it gave the quest and may ask before it says so:
   the mark that word writes, held to the names and the count that
   word is held to, and taken out where that machine next names it
   not.
+- `begun_listed.rs`: the marks of the quests workers began, read:
+  whether any worker began one quest, asked of the disk for that
+  quest alone, and every worker's marks listed once, for a reader
+  that asks of many quests and answers each by the one listing, one
+  worker's listed again where that reader read its gifts since.
 - `carry_named.rs`: what a carry's done file names beside it, which
   is what a worker the carry goes to is sent of a handover's large
   files: its session's file, each tree's bundle and patch, and the
@@ -18,10 +29,19 @@ in its own `tests`, under `tests/`, and:
   be, nothing laid beside it here and nothing over the worker's.
 - `ended_here.rs`: whether a quest has ended on this machine, as its
   README and its ledger say.
+- `ended_owed.rs`: a quest ended here and shared here no longer that
+  the other end names live: what its word brings back, and, where it
+  missed the end, the quest shared again as ended until that end has
+  taken the README that ended it, eight such quests a link at once.
 - `gifts_moved.rs`: when this machine's gifts last moved, said in
   the time of the file they are held by, and which of a link's looks
   read the marks of who was given what: the first after a gift among
   them.
+- `given_kept.rs`: who was given what, read: a mark's bytes, the
+  machines that have a folder of marks and the names in one, each
+  kept between asks by the stamp the system gives it, one keeping a
+  state folder, so a look opens a mark or lists a folder only where
+  it moved.
 - `kept_word.rs`: what a worker says it holds of a quest, kept on its
   link to hear at a later look.
 - `made_here.rs`: the quests a worker machine keeps that nothing
@@ -34,6 +54,11 @@ in its own `tests`, under `tests/`, and:
 - `quest_looked.rs`: a look's walk of one shared quest, what the
   look gathers of each as it goes, and how it says the quests it
   shares.
+- `rests.rs`: a look that rests: one that finds nothing moved
+  since its link's last whole look, and nothing waiting on it,
+  asks nothing of the disk and says nothing; a whole look comes
+  a minute after the last all the same, and says in the log
+  once a link what a rest would have kept back.
 - `session_shared.rs`: how a quest stands once a session of its
   worker asked the worker's node to share it, and what that session
   is told of it.

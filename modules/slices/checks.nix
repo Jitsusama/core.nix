@@ -3,6 +3,7 @@
 # check reads the same few machines it's given, the bare and graphical ones,
 # which a split would have to pass from file to file.
 {
+  account,
   bareNixos,
   graphical,
   holds,
@@ -1458,7 +1459,9 @@
   # start and sort nothing. As it stops the unit lets go of every slice
   # brake.rs brakes, on that slice's own manager, so a sorter stopped
   # mid-call leaves none held: a quota left on agents.slice holds the
-  # sessions back with no call on, and nothing would say so.
+  # sessions back with no call on, and nothing would say so. It lets go
+  # of the slice battery.rs holds too, so a sorter stopped on battery
+  # leaves agents' work no quota the next one would take for a hand's.
   the-call-brake-is-the-machines =
     let
       machine =
@@ -1478,6 +1481,13 @@
         in
         if found == null then [ ] else [ found ]
       ) (lib.splitString "\n" (builtins.readFile ./jobs-sorter/src/brake.rs));
+      # battery.rs's `HELD`, a manager and its slice, read a line at a
+      # time since a dot doesn't cross a line's end on every platform.
+      heldOnBattery = lib.findFirst (found: found != null) null (
+        map (builtins.match ''pub const HELD: \(&str, &str\) = \("(--user|--system)", "([a-z-]+\.slice)"\);'') (
+          lib.splitString "\n" (builtins.readFile ./jobs-sorter/src/battery.rs)
+        )
+      );
       given = "${
         (sorter {
           "agents.slice" = 12;
@@ -1497,6 +1507,13 @@
       claims = {
         "brake.rs names three slices on a line each" = lib.length braked == 3;
         "the unit's stop lets go of each slice a call brakes" = lib.all letGo braked;
+        "battery.rs holds jobs-work.slice on the account's manager" =
+          heldOnBattery == [
+            "--user"
+            "jobs-work.slice"
+          ];
+        "the unit's stop lets go of the slice the battery holds" =
+          heldOnBattery != null && letGo heldOnBattery;
         "a slice a call brakes is taken" = lib.all (found: !(refuses { ${lib.last found} = 50; })) braked;
         "a slice no call brakes is refused" = refuses { "agent.slice" = 25; };
         "a share given reaches the sorter" =
@@ -2024,6 +2041,65 @@
         after "--revive" == [ (lib.escapeShellArg "jobs.slice") ]
         && after "--revive-never" == map (slice: lib.escapeShellArg "${slice}.slice") touched
         && lib.all floored touched
+      );
+
+  # The sorter says each give-up of the kernel's reclaim into the count the
+  # agents' harness keeps of a machine's own pains, by the harness's script
+  # in the account's own install, named from the account's home. Where no
+  # file is at the path it is told, the sorter says nothing and nothing is
+  # wrong (jobs-sorter/src/pain.rs), so a unit that named the harness where
+  # it isn't would count no give-up, with nothing to say so. So the unit is
+  # held to the install the account says once (modules/pi-packages/home.nix),
+  # as it stands and again with the account told another source, and to
+  # the node the unit starts in a scope of its own in background.slice,
+  # off the desktop's own slice, known here by its name alone.
+  a-give-up-is-counted-by-the-accounts-own-harness =
+    let
+      # The word after each `--pain`, as the unit gives it, unquoted.
+      told =
+        machine:
+        map (part: lib.head (lib.splitString " " part)) (
+          lib.drop 1 (
+            lib.splitString " --pain " (
+              lib.replaceStrings [ "'" ] [ "" ]
+                "${machine.config.systemd.user.services.jobs-sorter.serviceConfig.ExecStart} "
+            )
+          )
+        );
+      elsewhere = graphical.extendModules {
+        modules = [
+          {
+            home-manager.users.someone.jitsusama.pi-packages.harness.source =
+              "git:example.org/someone/elsewhere";
+          }
+        ];
+      };
+      # The script in the install `machine`'s account says, from its home.
+      script =
+        machine:
+        let
+          home = account machine;
+          inherit (home.jitsusama.pi-packages.harness) install;
+        in
+        "%h/${lib.removePrefix "${home.home.homeDirectory}/" install}/current/scripts/own-pain.ts";
+      # Whether `machine`'s sorter is told that script alone, with a node
+      # of the name the unit gives the one it starts in that scope.
+      follows =
+        machine:
+        let
+          words = told machine;
+          halves = lib.splitString "=" (lib.head words);
+        in
+        lib.length words == 1
+        && lib.head halves == script machine
+        && lib.hasSuffix "-own-pain-in-the-background" (lib.last halves);
+    in
+    holds "a-give-up-is-counted-by-the-accounts-own-harness"
+      "The sorter isn't told to say a give-up of the kernel's reclaim by the harness's own-pain script in the account's own install, named from its home, so it would say none and nothing would show it; or an account told another source for the harness isn't followed there; or the node isn't the one the unit starts in a scope in background.slice."
+      (
+        follows graphical
+        && follows elsewhere
+        && lib.hasInfix "/pi-packages/example.org/someone/elsewhere/current/" (script elsewhere)
       );
 
   # A real-time thread runs ahead of every cgroup's weight, and what agents

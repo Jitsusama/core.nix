@@ -7,7 +7,10 @@
  */
 
 import { beforeEach, describe, expect, it } from "vitest";
-import { sessionEndingInterceptor } from "../../../extensions/session-ending-interceptor/index.ts";
+import {
+	SESSION_ENDING_RULE,
+	sessionEndingInterceptor,
+} from "../../../extensions/session-ending-interceptor/index.ts";
 import { forgetRedirects } from "../../../lib/guardian/apply.ts";
 import { setSessionMode } from "../../../lib/guardian/policy.ts";
 import {
@@ -701,6 +704,13 @@ describe("the rule", () => {
 
 		expect(prompt).toContain("## Ending a Machine's Sessions");
 		expect(prompt).toContain("Never ask the person");
+	});
+
+	it("sends what needs one to the person's path, never to a cell above", () => {
+		expect(SESSION_ENDING_RULE.replace(/\n/g, " ")).toContain(
+			"send what needs it to person (mesh_send to: person), or wait until the machine is quiet.",
+		);
+		expect(SESSION_ENDING_RULE).not.toContain("orchestrator");
 	});
 
 	it("is left out where no realm is named", async () => {

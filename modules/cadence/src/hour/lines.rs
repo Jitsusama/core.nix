@@ -7,8 +7,8 @@
 use std::collections::BTreeSet;
 
 use super::measures::{
-    BY_CLASS, Class, HELD_BY_A_HOLD, Measure, PAINS_OPEN, SAID_FIXED, SAID_NONE, heavy, queues,
-    rounds, ruled, spent, to_see, uncarried, wear, wifi,
+    BY_CLASS, Class, HELD_BY_A_HOLD, Measure, PAINS_OPEN, SAID_AGAIN, SAID_FIXED, SAID_NONE, heavy,
+    queues, rounds, ruled, spent, to_see, uncarried, wear, wifi,
 };
 use super::owing::RULED_HOURLY;
 
@@ -87,7 +87,10 @@ fn line(m: &Measure) -> String {
 /// is judged, each on a line of its own and none counted away, since
 /// each is a thing of its own kind: the cells that left a pain
 /// unanswered are named there, and a pain said in the void isn't in the
-/// count, so a row within its target can hold one.
+/// count, so a row within its target can hold one. So is what is behind
+/// the pains he had to say again, for the same reason: a day with none
+/// is within its target, and the week's count, its cells and the latest
+/// in his words are only ever seen there.
 /// The claims of his rule are one a message, not one a cell, so only some
 /// senders are named, as [`ruled_named`] picks them, and the rest counted.
 /// A day's writes to the drive name every line they hold, each being of
@@ -98,7 +101,7 @@ fn behind(m: &Measure) -> Vec<String> {
     if each.contains(&m.key.as_str()) {
         return m.behind.iter().map(|line| format!("  {line}")).collect();
     }
-    let pains = m.key == PAINS_OPEN && m.target.is_some();
+    let pains = [PAINS_OPEN, SAID_AGAIN].contains(&m.key.as_str()) && m.target.is_some();
     if m.key == to_see::UNSAID && !m.behind.is_empty() {
         return vec![format!("  {}", m.behind.join("; "))];
     }
@@ -559,23 +562,23 @@ mod tests {
             Class::Cells,
             5.0,
             &[
-                "AAAAAA driving, every cell ended · WM4KSZ",
-                "BBBBBB active, every cell ended · 1GB1PI",
-                "CCCCCC driving, every cell ended · WM4KSZ",
-                "DDDDDD active, every cell ended · 1GB1PI",
-                "EEEEEE active, every cell ended · IHHRPH",
+                "AAAAAA apical, every cell ended · WM4KSZ",
+                "BBBBBB vegetative, every cell ended · 1GB1PI",
+                "CCCCCC apical, every cell ended · WM4KSZ",
+                "DDDDDD vegetative, every cell ended · 1GB1PI",
+                "EEEEEE vegetative, every cell ended · IHHRPH",
             ],
         );
         assert_eq!(
             shown_lines(Class::Cells, &[&ended])[1..],
             [
-                "  BBBBBB active, every cell ended · 1GB1PI",
-                "  DDDDDD active, every cell ended · 1GB1PI",
-                "  EEEEEE active, every cell ended · IHHRPH",
-                "  AAAAAA driving, every cell ended · WM4KSZ",
-                "  CCCCCC driving, every cell ended · WM4KSZ",
+                "  BBBBBB vegetative, every cell ended · 1GB1PI",
+                "  DDDDDD vegetative, every cell ended · 1GB1PI",
+                "  EEEEEE vegetative, every cell ended · IHHRPH",
+                "  AAAAAA apical, every cell ended · WM4KSZ",
+                "  CCCCCC apical, every cell ended · WM4KSZ",
             ],
-            "a cell measure cut its quests short, or didn't group them by owner"
+            "a cell measure cut its hyphae short, or didn't group them by owner"
         );
     }
 
@@ -650,7 +653,7 @@ mod tests {
                 "  $206 today, landed nothing · ZZZZZZ",
                 "  $90 today, landed a#1 · AAAAAA"
             ],
-            "the spend measure hid its quests, or sorted them as if each named an owner"
+            "the spend measure hid its hyphae, or sorted them as if each named an owner"
         );
         let unread = Measure {
             target: None,

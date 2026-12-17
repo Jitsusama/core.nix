@@ -65,7 +65,8 @@ fn slack_people_reads_nothing_of_whoever_runs_it_but_what_the_case_sets() {
             ("SIGN_IN_KEYRING", None),
             ("LAUNCHER_WORDS", None),
             ("NOTIFY_SOCKET", None),
-            ("SLACK_DONE", None)
+            ("SLACK_DONE", None),
+            ("SLACK_BOTS", None)
         ],
         "a case setting nothing hands slack-people none of these"
     );
@@ -77,7 +78,8 @@ fn slack_people_reads_nothing_of_whoever_runs_it_but_what_the_case_sets() {
             ("SIGN_IN_KEYRING", None),
             ("LAUNCHER_WORDS", Some(WORDS.to_owned())),
             ("NOTIFY_SOCKET", None),
-            ("SLACK_DONE", None)
+            ("SLACK_DONE", None),
+            ("SLACK_BOTS", None)
         ],
         "the words a case hands it after are kept"
     );

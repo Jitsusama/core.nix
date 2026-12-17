@@ -1,7 +1,7 @@
 ''
   the words core's other programs hand mycelium in the calls callers.nix lists (from the paid tells,
   the balance unit, receptor-say, call-transcripts, the jobs sorter, sessions-come-back,
-  pineapple, elsewhere's run, the portal, the shell's sessions, cadence and the Slack sense; not
+  pineapple, the portal, the shell's sessions, cadence and the Slack sense; not
   yet every call in the tree) are ones each system's build of the mycelium core locks takes:
   asked for its help with each call's words it answers with that command's usage, each call's
   marks are still in its file, and receptor-say's saying of every source and state runs for

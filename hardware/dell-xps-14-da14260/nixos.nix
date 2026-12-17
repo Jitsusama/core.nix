@@ -212,8 +212,10 @@ in
   # starts, and has its own ready about 1.6 s later, so for that long there's
   # no card at all.
   jitsusama.gpu.path = "pci-0000:00:02.0";
-  # Its 96 compute units, on half of memory, hold Gemma 4 26B-A4B's 16 GB
-  # and sum a 90-minute call up in about seven minutes.
+  # Its 96 compute units, on half of memory, hold Gemma 4 E4B's 6 GB and
+  # summed a call up in 82 seconds (2026-12-15). The 26B first run on
+  # them died mid-answer four loads of four
+  # (modules/call-transcripts/nixos.nix).
   jitsusama.call-transcripts.summarizerDevice = "GPU";
 
   # The panel is 2880 by 1800 at 14 inches, which the desktop draws at twice

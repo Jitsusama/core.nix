@@ -103,6 +103,7 @@ mod moved;
 mod parked;
 pub(super) mod rolled;
 mod rousing;
+mod sensed_by;
 mod shut;
 mod table;
 
@@ -598,10 +599,10 @@ pub(super) struct Sensing {
     held: Mutex<Held>,
     /// Told as the cover changes.
     told: watch::Sender<u64>,
-    /// The fence each process began in and what was said of each
-    /// session raised, kept between the looks of this gathering and of
-    /// the node's own every two seconds (`asker::shown_fences`), so the
-    /// two say a raised session once between them.
+    /// What a look keeps for the next (`asker::looked`): the fence
+    /// each process began in, what each session showed, and what was
+    /// said of each raised. This gathering's looks and the node's own
+    /// every two seconds share it, so they say a raised session once.
     pub(super) began: Arc<asker::Began>,
     /// How much senses may say.
     pace: Pace,
@@ -928,10 +929,10 @@ impl Sensing {
         Arc::clone(&self.serves_more)
     }
 
-    /// As it is, its tray taken up as it rested in `folder`, the
-    /// receptors' folder, and resting there from now on.
+    /// As it is, its tray and the day's feedings taken up as they rested
+    /// in and beside `folder`, the receptors' folder, and kept there on.
     pub(super) fn resting_in(mut self, folder: Option<&Path>) -> Self {
-        (self.tray, self.unrested) = Tray::at(folder);
+        ((self.tray, self.unrested), self.tied) = (Tray::at(folder), Tied::beside(folder));
         self
     }
 
@@ -949,7 +950,7 @@ impl Sensing {
         self.told.subscribe()
     }
 
-    /// Told as what [`Self::wanted_of`] says may have moved.
+    /// Told as what [`Self::counted_of`] says may have moved.
     pub(super) fn counted(&self) -> watch::Receiver<u64> {
         self.counted.subscribe()
     }
@@ -1446,11 +1447,11 @@ impl Sensing {
         }
         paced.retain(|_, said| !said.idle());
         let covered = covering(&cells, cover, now);
-        let changed = covered != *cover;
-        *cover = covered;
+        let changed = std::mem::replace(cover, covered) != *cover;
+        let sensed = sensed_by::moved(was, &cells);
         *was = cells;
         lines.extend(self.tray.stand_asked(was, asked, now));
-        (lines, changed, changed || first)
+        (lines, changed, changed || first || sensed)
     }
 
     /// Tells the cover's watchers where it `changed`, and those of
@@ -1506,28 +1507,6 @@ impl Sensing {
             .collect();
         *said = out;
         lines
-    }
-
-    /// How many units of the cover, and of what rooms ask of beside
-    /// it, are of `source`, for its receptor's record to say: what
-    /// cells of this machine and its rooms want of it, counted here
-    /// and never said by the receptor. None where the node knows
-    /// no count, which isn't that no cell wants it: of a source no
-    /// sense is read for, being neither `changes` nor one the table
-    /// read as the node started says, as most of the seven that count
-    /// for a person are; before a gathering is kept; and once
-    /// gatherings have stopped for a [`STOOD_AT_MOST`].
-    pub(super) fn wanted_of(&self, source: &receptor::Source) -> Option<usize> {
-        let name = source.name();
-        if name != changes::SOURCE && !self.tray.says(name) {
-            return None;
-        }
-        let held = self.lock();
-        held.gathered.then(|| {
-            held.read()
-                .filter(|(unit, _)| unit.source() == name)
-                .count()
-        })
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Held> {
@@ -1770,13 +1749,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         if open.opens_nothing() {
             return shut(&sessions, &self.machine);
         }
-        let claims: Vec<asker::Claim> = standing
-            .iter()
-            .filter_map(|presence| asker::Claim::of(&presence.session, &presence.body))
-            .collect();
-        let began = &self.sensing.began;
-        let mut shown =
-            asker::shown_fences(&claims, &self.processes, &self.hosts, &self.logs, began);
+        let said = standing.iter().map(|one| (&*one.session, &one.body));
+        let (procs, began) = (&self.processes, &self.sensing.began);
+        let mut shown = asker::looked::shown_since(said, procs, &self.hosts, &self.logs, began);
         if self.fences.raise(&shown) {
             self.said.sessions_said();
         }
@@ -1815,8 +1790,11 @@ mod tests {
     use crate::store::memory::Memory;
 
     mod left_out;
+    mod looked_anew;
+    mod looked_once;
     mod marked;
     mod parked;
+    mod sensed_by;
     mod table_again;
     mod waited;
     mod waits;

@@ -2,13 +2,27 @@
  * The node's watch of messages: each message as the node says it, read
  * back as the mesh's file has it, and the watch's lines heard in turn.
  */
-import { describe, expect, it, type Mock, vi } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { createServer, type Server, type Socket } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	type Mock,
+	vi,
+} from "vitest";
 import type { Message } from "../../../lib/mesh/message.ts";
 import {
 	type MessageEvents,
 	messageOfNode,
 	messagesHeard,
+	watchMessages,
 } from "../../../lib/mesh/node-messages.ts";
+import { SOCKET_ROOT } from "../../setup/temp-root.ts";
 
 /** A message as mycelium's `Message` says it on a watch. */
 const said = (fields: Record<string, unknown> = {}) => ({
@@ -100,6 +114,30 @@ describe("the lines a watch of messages says", () => {
 		expect(end, "sessions and newer events end nothing").not.toHaveBeenCalled();
 	});
 
+	it("passes a session's line over unread, whatever it holds", () => {
+		const events = hearing();
+		const end = vi.fn();
+		const hear = messagesHeard(events, end);
+		hear(JSON.stringify({ Ok: "Watching" }));
+		const parse = vi.spyOn(JSON, "parse");
+		try {
+			// A node that sends sessions to every watch says each one whole.
+			hear(JSON.stringify({ SessionsChanged: { sessions: [{ id: "s" }] } }));
+			hear(JSON.stringify({ SessionChanged: { session: { id: "s" } } }));
+			hear(JSON.stringify({ SessionForgotten: { id: "s" } }));
+			hear('{"SessionChanged":{"session":{"id":"cut sho');
+			expect(parse, "no session's line is parsed").not.toHaveBeenCalled();
+		} finally {
+			parse.mockRestore();
+		}
+		expect(end, "nor ends the watch").not.toHaveBeenCalled();
+		hear(JSON.stringify({ Message: { message: said({ id: "3-A-1-c" }) } }));
+		expect(
+			events.heard.mock.calls.map(([message]) => message.id),
+			"a message after them is still heard",
+		).toEqual(["3-A-1-c"]);
+	});
+
 	it("passes over a message it can't read, and ends at a line it can't", () => {
 		const events = hearing();
 		const end = vi.fn();
@@ -118,5 +156,51 @@ describe("the lines a watch of messages says", () => {
 		messagesHeard(events, end)(JSON.stringify({ Err: "no such request" }));
 		expect(end, "a refusal").toHaveBeenCalledTimes(1);
 		expect(events.ready, "never ready").not.toHaveBeenCalled();
+	});
+});
+
+describe("a watch of messages on a node's socket", () => {
+	let dir: string;
+	let server: Server | undefined;
+	let clients: Socket[];
+	beforeEach(() => {
+		// The run's short folder for sockets, where it names one: a socket's
+		// path past 108 bytes, as under a quest's scratch, can't be listened on.
+		dir = mkdtempSync(join(process.env[SOCKET_ROOT] ?? tmpdir(), "nm-"));
+		clients = [];
+	});
+	afterEach(async () => {
+		for (const client of clients) client.destroy();
+		await new Promise<void>((done) => {
+			if (server === undefined) done();
+			else server.close(() => done());
+		});
+		server = undefined;
+		rmSync(dir, { recursive: true, force: true });
+	});
+
+	it("asks for every group's messages, and for messages alone", async () => {
+		const asks: string[] = [];
+		const path = join(dir, "n.sock");
+		server = createServer((client) => {
+			clients.push(client);
+			client.setEncoding("utf8");
+			client.once("data", (ask: string) => {
+				asks.push(ask);
+				client.write(`${JSON.stringify({ Ok: "Watching" })}\n`);
+			});
+		});
+		const listening = server;
+		await new Promise<void>((done) => listening.listen(path, done));
+		const events = hearing();
+
+		const watch = watchMessages(path, events);
+		await vi.waitFor(() => expect(events.ready).toHaveBeenCalledTimes(1));
+		watch.close();
+
+		expect(
+			asks.map((ask) => JSON.parse(ask)),
+			"what the node is asked",
+		).toEqual([{ Watch: { groups: ">", recent: 32, messages_only: true } }]);
 	});
 });

@@ -89,10 +89,6 @@ import {
 import { fenceKindOf } from "../../lib/internal/carry/fence.ts";
 import { handoverOf, readHandover } from "../../lib/internal/carry/handover.ts";
 import { tellOfBehind } from "../../lib/internal/carry/left-behind.ts";
-import {
-	type StandsFrom,
-	standsAlong,
-} from "../../lib/internal/carry/looks-along.ts";
 import { messageOf } from "../../lib/internal/carry/message.ts";
 import {
 	type CarriedNote,
@@ -100,6 +96,8 @@ import {
 } from "../../lib/internal/carry/notes.ts";
 import {
 	alongTaken,
+	startGoesFor,
+	type Taken,
 	type TreeLeft,
 	tellOfLeft,
 	treesTakenBy,
@@ -116,6 +114,7 @@ import {
 	letInHere,
 	type Stood,
 } from "../../lib/internal/carry/set-aside.ts";
+import { goesWith, tellOfStart } from "../../lib/internal/carry/start-taken.ts";
 import {
 	saidOnScreen,
 	saidUnseen,
@@ -137,6 +136,12 @@ import {
 	type HoldTiming,
 	holdForCarry,
 } from "../../lib/internal/carry/under-way.ts";
+import {
+	checksStaying,
+	type StandsFrom,
+	standsAlong,
+	waitingAlong,
+} from "../../lib/internal/carry/waiting-along.ts";
 import { neverLeft } from "../../lib/internal/carry/went.ts";
 import { woundDown } from "../../lib/internal/carry/wind-down.ts";
 import { packageRoot } from "../../lib/internal/fence/installed-only.ts";
@@ -337,9 +342,10 @@ async function carryOut(
 	// Only a room is looked at, so nothing is resolved for any other.
 	const from = isRoom(to) ? leavingFrom(places) : undefined;
 	// Looked at before its run is touched, so a carry that can't go ends
-	// nothing.
+	// nothing: what the room takes, and the checkout it was started in.
 	const untaken = await untakenBy(id, going, from);
 	if (untaken !== undefined) throw new Error(`${untaken}.`);
+	await startGoesFor(id, sessions.getCwd(), leavingFrom(places));
 	// Its run is ended from here, so it takes nothing until the carry
 	// fails or its hold lapses; once it has carried, nothing for as long
 	// as it stays open, unless its node says it never left.
@@ -555,8 +561,8 @@ function standsYet(stood: Stood, next: string | undefined): string {
 	if (stood.unsaid) return ` Of its done file: ${leftUnsaid(stood)}`;
 	const then =
 		next === undefined
-			? `so a later carry of its quest would push it again: ${byHand(stood)}`
-			: `and the carry under way writes its own under that name, so leave it as it is while that carry goes; should that carry be refused before it writes one, a later carry of its quest would push this one again: ${byHand(stood)}`;
+			? `so a later carry of its hypha would push it again: ${byHand(stood)}`
+			: `and the carry under way writes its own under that name, so leave it as it is while that carry goes; should that carry be refused before it writes one, a later carry of its hypha would push this one again: ${byHand(stood)}`;
 	return ` Its done file, ${file}, couldn't be set aside, ${then}. What moving it said: ${why}`;
 }
 
@@ -573,7 +579,7 @@ async function carriedOut(
 	const quest = await questLoadedIn(id);
 	if (quest === undefined) {
 		throw new Error(
-			"no quest is loaded, and a carry goes in its quest's handover.",
+			"this session extends no hypha, and a carry goes in its hypha's handover.",
 		);
 	}
 	// Its handover is timed as pi-carry times a resting session's, so the
@@ -584,7 +590,7 @@ async function carriedOut(
 		from: thisMachine(),
 		to,
 	};
-	const gathered = await gatheredFor(id, quest, places, handover, (tree) =>
+	const gathered = await gatheredFor(ctx, quest, places, handover, (tree) =>
 		roomRefusesOrdered(going, [tree], spawnExec(), from),
 	);
 	// Judged again over the trees it holds, by the room's word too where
@@ -598,13 +604,13 @@ async function carriedOut(
 		from,
 	);
 	if (late !== undefined) throw new Error(`${late}.`);
-	// Before its log is carried, so the session reads it where it
-	// arrives, and taken back where the carry then doesn't go, or is
-	// found later never to have left.
+	// Before its log is carried, so the session reads it where it arrives,
+	// and taken back where the carry doesn't go or is found never to have left.
 	return toldWhatStays(
 		{
 			exec: spawnExec(),
-			trees: [...gathered.trees, ...gathered.along],
+			trees: goesWith(gathered),
+			start: gathered.start,
 			room: roomShared(),
 			to,
 			here: thisMachine(),
@@ -617,6 +623,7 @@ async function carriedOut(
 			file: await carriedOnceTold(ctx, to, places, gathered, handover),
 			didntGo,
 		}),
+		await tellOfStart(gathered.start, leavingFrom(places).home, places.note),
 	);
 }
 
@@ -634,15 +641,13 @@ async function carriedOnceTold(
 ): Promise<string> {
 	const { id, quest } = gathered;
 	await tellOfLeft(gathered.left, places.note);
+	const staying = checksStaying(waitingAlong(id, quest, places.waitingFrom));
+	if (staying !== undefined) await places.note?.(staying);
 	await tellAboveLeft(gathered.aboveLeft, to, places.note);
 	// The repositories under its folders that none of the above names.
 	await tellOfUnnamedBy(
 		{ session: id, cwd: ctx.sessionManager.getCwd(), quest, to },
-		[
-			...gathered.trees,
-			...gathered.along,
-			...gathered.left.map((one) => one.path),
-		],
+		[...goesWith(gathered), ...gathered.left.map((one) => one.path)],
 		places,
 	);
 	// The harness that makes this carry, where another is in its place.
@@ -682,13 +687,14 @@ async function carriedOnceTold(
  * `refuses` gives a reason for is left here.
  */
 async function gatheredFor(
-	id: string,
+	ctx: CarriedContext,
 	quest: string,
 	places: CarryingPlaces,
 	handover: Act,
 	refuses: (tree: string) => Promise<string | undefined>,
 ): Promise<Gathered> {
 	const watch = stopwatch(Date);
+	const id = ctx.sessionManager.getSessionId();
 	try {
 		return await watch.step(GATHER, async () => {
 			const taken = await treesTakenBy(
@@ -696,6 +702,7 @@ async function gatheredFor(
 				quest,
 				places.home ?? homedir(),
 				handoverOf(questWorkspacesRoot(), quest, thisMachine()),
+				{ cwd: ctx.sessionManager.getCwd(), trees: leavingFrom(places).trees },
 			);
 			const along = await alongTaken(taken.along, refuses);
 			const above = (places.above ?? aboveOnThisMachine)(quest);
@@ -703,6 +710,7 @@ async function gatheredFor(
 				id,
 				quest,
 				trees: taken.own,
+				start: taken.start,
 				along: along.go,
 				left: along.left,
 				notes: await (places.notes ?? questNotesHere)(quest),
@@ -729,6 +737,8 @@ interface Gathered {
 	readonly quest: string;
 	/** The trees the session holds: a refused one keeps it here. */
 	readonly trees: readonly string[];
+	/** The checkout it was started in, where its carry takes that by its folder. */
+	readonly start: Taken["start"];
 	/** Its quest's that go along: a refused one stays, and is said. */
 	readonly along: readonly string[];
 	/** Its quest's left here, each with why. */
@@ -746,7 +756,7 @@ interface Gathered {
  */
 async function carryWatched(
 	ctx: CarriedContext,
-	{ id, quest, trees, along, notes, above }: Gathered,
+	{ id, quest, trees, along, notes, above, start }: Gathered,
 	places: CarryingPlaces,
 	watch: Stopwatch,
 	to: string,
@@ -760,13 +770,15 @@ async function carryWatched(
 		into: handoverOf(questWorkspacesRoot(), quest, thisMachine()),
 		home: places.home ?? homedir(),
 		quest,
+		scratch: scratchOf(questWorkspacesRoot(), quest).folder,
 		session: {
 			id,
 			cwd: sessions.getCwd(),
 			...(title ? { title } : {}),
 			...(file !== undefined && existsSync(file) ? { file } : {}),
 		},
-		trees: [...trees, ...along],
+		trees: goesWith({ trees, along, start }),
+		start,
 		optional: along,
 		// On a room a fenced command writes a tree's own settings, which
 		// this git, run outside every fence, puts aside.
@@ -777,7 +789,7 @@ async function carryWatched(
 		notes,
 		above,
 		harness,
-		...standsAlong(id, places),
+		...standsAlong(id, quest, places),
 		// The node closes this session once its done file is written, so a
 		// refused tree it holds throws first and the carry is refused,
 		// saying why.

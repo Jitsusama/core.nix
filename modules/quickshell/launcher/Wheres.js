@@ -6,7 +6,7 @@
 // the places the realm's node says work can begin in (mycelium's Places,
 // asked through the agents daemon's places.rs: a big repository's zones by
 // name, checkouts, folders lately begun in), so typing "pond" finds
-// //system/pond (Joel, 24 November: "the list of things to start in
+// //strait/pond (Joel, 24 November: "the list of things to start in
 // was shit"). The node's words are drawn, and a zone's name is said to
 // the node as where to start, so each is read again here.
 
@@ -182,7 +182,8 @@ function wherever(checkouts, folder) {
 // (Pacing.toWeigh's keysAlike), so the foot weighs one of a run rather
 // than each: its In acts name the same keys whatever their folder, and so
 // do In the Cloud's, and weighing each of Joel's 2,144 took 91 ms of his
-// step into it (6 December). From a Link stands alone. No two of a kind
+// step into it (6 December). From a Link stands alone, and so does With No
+// Repository, each one row. No two of a kind
 // can differ in what the foot weighs: one maker gives each its kind's verb
 // and ask from its id (Agents.qml's newWorkAct); a place gives only its
 // name and start, which the foot never reads, and its folder, which the
@@ -191,7 +192,7 @@ function wherever(checkouts, folder) {
 // says while its start is under way the foot shows only for the
 // selection, which is weighed each time.
 function alike(id) {
-    return id === "link" ? "" : `start-new-work:${id}`;
+    return id === "link" || id === "words" ? "" : `start-new-work:${id}`;
 }
 
 // Whether two places say the same in every field either holds.

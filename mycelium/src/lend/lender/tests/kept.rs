@@ -452,6 +452,44 @@ fn a_kept_lend_that_fails_a_check_is_removed_unread_and_the_log_says_which() {
     assert!(lender.lends(), "though it is held, and lent, all the same");
 }
 
+// What is kept is read as the object it is written as: a lend put as
+// text under the one name the library's reader of a value takes for
+// a word's text is a map of that name, which is no lend, and never
+// the lend that text would read as.
+#[test]
+fn a_kept_lend_put_as_text_under_the_librarys_own_name_is_no_lend() {
+    let runtime = in_memory();
+    let runtime = runtime.path();
+    handed_and_gone(runtime);
+    rewritten(runtime, |said| {
+        let lend = said["lend"].to_string();
+        said["lend"] = json!({"$serde_json::private::RawValue": lend});
+    });
+
+    let again = started(runtime);
+    assert_eq!(
+        again.held().map(|hands| hands.key),
+        None,
+        "wanted nothing held of a lend put as text under that name"
+    );
+    assert_eq!(
+        said("is removed unread"),
+        [format!(
+            "mycelium: what this machine was handed, kept in {}, is removed unread: it is no \
+             lend",
+            kept(runtime).display()
+        )],
+        "wanted the log told once that it is no lend"
+    );
+    assert_eq!(
+        fs::symlink_metadata(kept(runtime))
+            .map_err(|none| none.kind())
+            .err(),
+        Some(io::ErrorKind::NotFound),
+        "wanted what was kept removed"
+    );
+}
+
 #[test]
 fn a_kept_lend_found_where_nothing_is_kept_in_memory_is_removed_unread() {
     let handed = in_memory();

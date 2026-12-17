@@ -10,7 +10,7 @@
 //! to the caller and takes its clock from it, so a case can step the
 //! clock between two tends and see what each says.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::Path;
 
@@ -19,7 +19,9 @@ use super::standing::{
     told_beside, unlooked,
 };
 use super::told::recordless;
-use super::{Minding, Plan, Runs, Tended, named, one_line, refused_again, said, tend_minding};
+use super::{
+    Minding, Plan, Runs, Tended, named, one_line, refused_afresh, refused_again, said, tend_minding,
+};
 
 /// How long a failure that lasts goes untold once told, in milliseconds:
 /// an hour, so a machine gone that still lacks a standing stop, tried
@@ -45,13 +47,18 @@ pub(super) const TELLS_AN_HOUR: usize = 4;
 /// that fails whole, since when each look has been passed over, and
 /// when each stop whose record can't be written last had its starts
 /// asked, and what each resumed stop's undo left where its record
-/// couldn't be written.
+/// couldn't be written. And it holds the realms a look has refused
+/// for as long as each look finds a stop of the look before
+/// standing, and whether in that time a look kept a pause afresh,
+/// under which no record says a press refused agents' starts.
 #[derive(Default)]
 pub struct Tending {
     stood: Vec<String>,
     resuming: BTreeMap<String, Hourly>,
     unheld: BTreeMap<String, Lasting>,
     refused: BTreeMap<String, u64>,
+    ever: BTreeSet<String>,
+    afresh: bool,
     undone: BTreeMap<String, Hourly>,
     found_running: BTreeMap<String, u64>,
     calm: Option<Calm>,
@@ -290,10 +297,16 @@ impl Tending {
             self.unheld.retain(|what, _| outlasts_its_stop(what));
             self.undone.clear();
             self.refused.clear();
+            self.ever.clear();
+            self.afresh = false;
             self.found_running.clear();
             self.starting = Lasting::default();
         }
         self.stood = stops().cloned().collect();
+        // No record says a press refused agents' starts under a pause
+        // a look kept afresh, so from then on only what a look has
+        // refused is said refused again.
+        self.afresh |= !tended.afresh.is_empty();
         // A stop found standing isn't being resumed: what was told of an
         // undo at a look that took it for resumed has ended, as what
         // was minded of that undo has, so its resume is told when it
@@ -330,7 +343,7 @@ impl Tending {
             .cloned()
             .partition(|realm| self.refused.contains_key(realm));
         if !first.is_empty() {
-            lines.push(refused_again(&first));
+            lines.extend(self.first_refused(&first));
         }
         for realm in &first {
             self.unheld.remove(&starts_of(realm));
@@ -356,6 +369,7 @@ impl Tending {
         lines.extend(over.into_iter().map(|(_, line)| line));
         for realm in &tended.refused {
             self.refused.insert(realm.clone(), at);
+            self.ever.insert(realm.clone());
         }
         for unheld in &tended.unheld {
             let told = self.unheld.entry(unheld.what.clone()).or_default();
@@ -365,6 +379,28 @@ impl Tending {
             self.unheld.entry(other.to_owned()).or_default().told = true;
         }
         lines.extend(self.resumes(tended, at));
+        lines
+    }
+
+    /// What is said of the realms in `first`, whose starts a look
+    /// refused that none had within [`LET_GO_MS`]: that they were
+    /// refused again, but for a realm no look has refused, once a
+    /// look has kept a pause afresh, while that is minded.
+    fn first_refused(&self, first: &[String]) -> Vec<String> {
+        if !self.afresh {
+            return vec![refused_again(first)];
+        }
+        let (again, afresh): (Vec<String>, Vec<String>) = first
+            .iter()
+            .cloned()
+            .partition(|realm| self.ever.contains(realm));
+        let mut lines = Vec::new();
+        if !afresh.is_empty() {
+            lines.push(refused_afresh(&afresh));
+        }
+        if !again.is_empty() {
+            lines.push(refused_again(&again));
+        }
         lines
     }
 

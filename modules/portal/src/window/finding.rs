@@ -470,9 +470,12 @@ impl<Out: Write> Window<Out> {
         self.forgets();
         if cell.address == self.cell.address {
             // The cell he is on is chosen with nothing to open: the
-            // list goes, and he stands where he stood before it.
-            self.modes.stand(&[]);
-            self.modes.note = None;
+            // list goes, and he stands where he stood before it,
+            // or one whose session ended is asked for again.
+            if !self.asks_for_it_again(&cell) {
+                self.modes.stand(&[]);
+                self.modes.note = None;
+            }
             return;
         }
         self.ask_to_open(cell, By::Return);
@@ -557,7 +560,9 @@ impl<Out: Write> Window<Out> {
     /// them needs him still. Where no other
     /// cell needs him it says so, or that the node isn't answering
     /// where it can't know. The keys stay the window's, so nothing
-    /// typed reaches a cell before it's read.
+    /// typed reaches a cell before it's read. A cell that wants him
+    /// only to have seen a look read in that cell is none of them
+    /// (waiting.rs).
     pub(super) fn next(&mut self) {
         // What `:bn` couldn't open is no place of this key's to go on
         // from, nor a cell it was refused.
@@ -570,6 +575,7 @@ impl<Out: Write> Window<Out> {
             .iter()
             .filter(|cell| cell.address != self.cell.address)
             .filter(|cell| !self.passed.contains(&cell.address))
+            .filter(|cell| !self.only_shows(&cell.address))
             .collect();
         // From the cell it last couldn't open, as the node names it
         // now, while he has done nothing else since; else the cell

@@ -24,6 +24,7 @@ import { FIRST_TEXT_VARIABLE } from "../../../../lib/internal/quest/sessions/fir
 import { type NodeStart, startedFrom } from "../../../../lib/mesh/node.ts";
 import type { Need } from "../../../../lib/mesh/placement.ts";
 import { fakeDriver } from "../../../lib/terminal/fakes.ts";
+import { useUnlikeSaid } from "../../../support/unlike-said.ts";
 
 vi.mock("node:os", async (actual) => ({
 	...(await actual<typeof import("node:os")>()),
@@ -31,6 +32,9 @@ vi.mock("node:os", async (actual) => ({
 }));
 
 const ROOM = "v2s-gcp-provider-pur3w9-1796385722";
+
+/** The refusals said for a node to count, in each test. */
+const unlikeSaid = useUnlikeSaid();
 const QUEST = "QEST-20261025-85PKB2";
 
 /** A start's name, a session's kind of id, named at 16:21:29 UTC on 4 December. */
@@ -136,7 +140,7 @@ describe("the level a pi starts at on a cloud room", () => {
 		);
 		expect(outcome.ok, "it is refused").toBe(false);
 		expect(!outcome.ok && outcome.refusal).toContain(
-			`Nothing was started: ${ROOM} is a cloud room, which starts every session at its own fence level and none strict: handed strict, it either ends the session as it begins, though its start still answers as started, or starts it at fence all the same. This one would start strict: it was declared so, or nothing was declared and its spawner is strict. Declare fence: "fence" on the spawn, or on its quest with need-add.`,
+			`Nothing was started: ${ROOM} is a cloud room, which starts every session at its own fence level and none strict: handed strict, it either ends the session as it begins, though its start still answers as started, or starts it at fence all the same. This one would start strict: it was declared so, or nothing was declared and its spawner is strict. Declare fence: "fence" on the spawn, or on its hypha with need-add.`,
 		);
 		expect(
 			!outcome.ok && outcome.refusal,
@@ -147,6 +151,9 @@ describe("the level a pi starts at on a cloud room", () => {
 		expect(asked, "the room's node is asked nothing").toEqual([]);
 		expect(shared, "no quest is shared").toEqual([]);
 		expect(made, "no folder is made").toEqual([]);
+		expect(unlikeSaid(), "a refusal only a room makes").toEqual([
+			"harness:spawn",
+		]);
 	});
 
 	// A room's node raises a start handed no fence to its fence, so only
@@ -620,7 +627,7 @@ describe("the quest a room's lane is given", () => {
 			making().make,
 		);
 		expect(outcome.ok && outcome.message).toContain(
-			`Its quest was shared there to read only, since this machine's mycelium has no share --seat, so what the session writes of its record stays on ${ROOM}.`,
+			`Its hypha was shared there to read only, since this machine's mycelium has no share --seat, so what the session writes of its record stays on ${ROOM}.`,
 		);
 	});
 
@@ -636,7 +643,7 @@ describe("the quest a room's lane is given", () => {
 			making().make,
 		);
 		expect(asked[0]?.command).toContain(
-			`${FIRST_TEXT_VARIABLE}=Say hello.\n\nYour quest is shared with this room to read only, since the machine that started you has a mycelium from before share --seat. What you write of its record here, a tick or a journal line, stays on this room and reaches no other machine.`,
+			`${FIRST_TEXT_VARIABLE}=Say hello.\n\nYour hypha is shared with this room to read only, since the machine that started you has a mycelium from before share --seat. What you write of its record here, a tick or a journal line, stays on this room and reaches no other machine.`,
 		);
 	});
 

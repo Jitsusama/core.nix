@@ -7,11 +7,12 @@ use std::io;
 use std::path::Path;
 use std::process::Output;
 
-use crate::unasked;
+use crate::clone;
 
 /// Whether the change `merge` merged, its second parent, changed after a
-/// round read `witness`, asked of a `clone` cadence keeps, made from
-/// `origin` when it has none and fetched from it. `None` where git
+/// round read `witness`, asked of a `clone` cadence keeps its own
+/// ([`clone::kept`]), made from `origin` when it has none and fetched
+/// from it. `None` where git
 /// can't say, which goes to the journal with why. Only full commit names
 /// reach git, so none reads as an option.
 pub(super) fn moved(clone: &Path, origin: &str, merge: &str, witness: &str) -> Option<bool> {
@@ -45,11 +46,7 @@ pub(super) fn moved(clone: &Path, origin: &str, merge: &str, witness: &str) -> O
 /// tick fetches core's main into the same clone and the two can't then
 /// meet on one lock.
 fn changed_since(clone: &Path, origin: &str, merge: &str, witness: &str) -> io::Result<bool> {
-    // A clone is made beside its place and moved in whole, so one there
-    // is one finished.
-    if !clone.exists() {
-        made(clone, origin)?;
-    }
+    clone::kept(clone, origin)?;
     let kept = |name: &str| {
         let commit = format!("{name}^{{commit}}");
         run(clone, &["cat-file", "-e", &commit]).is_ok_and(|out| out.status.success())
@@ -122,35 +119,16 @@ pub(super) fn forget_the_harnesss(clone: &Path) {
 /// Where a fetch puts its origin's main in a clone.
 pub(super) const MAIN: &str = "+refs/heads/main:refs/remotes/cadence/main";
 
-/// Clones `origin` bare into `clone`, by way of a folder beside it, so a
-/// clone killed part way leaves nothing that reads as one, and the next
-/// clears it.
-fn made(clone: &Path, origin: &str) -> io::Result<()> {
-    let making = clone.with_extension("making");
-    if making.exists() {
-        fs::remove_dir_all(&making)?;
-    }
-    let at = clone.parent().unwrap_or(Path::new("."));
-    let into = making.to_string_lossy();
-    git(
-        at,
-        "cloning",
-        &["clone", "--bare", "--quiet", "--no-tags", origin, &into],
-    )?;
-    fs::rename(&making, clone)
-}
-
-/// Runs git in `dir` with no account or system config, so no setting of
-/// Joel's, a rename limit or a diff driver, turns what it judges, and a
-/// link that stalls gives up in half a minute rather than holding the
-/// card. It never asks for a password, as [`unasked::git`] runs it: the
-/// hour runs unattended, so a remote wanting one fails at once rather than
-/// opening a prompt on the desktop. Upkeep is git's own, as cadence owns
-/// its clones.
+/// Runs git on the clone `dir`, named as the repository itself, so git
+/// looks for none in it or above it, with no account or system config, so
+/// no setting of Joel's, a rename limit or a diff driver, turns what it
+/// judges, and a link that stalls gives up in half a minute rather than
+/// holding the card. It never asks for a password and reads each commit
+/// as itself, as [`clone::git`] runs it: the hour runs unattended, so a
+/// remote wanting one fails at once rather than opening a prompt on the
+/// desktop. Upkeep is git's own, as cadence owns its clones.
 fn run(dir: &Path, args: &[&str]) -> io::Result<Output> {
-    unasked::git()
-        .arg("-C")
-        .arg(dir)
+    clone::git(dir)
         .args([
             "-c",
             "http.lowSpeedLimit=1000",
@@ -158,8 +136,6 @@ fn run(dir: &Path, args: &[&str]) -> io::Result<Output> {
             "http.lowSpeedTime=30",
         ])
         .args(args)
-        .env("GIT_CONFIG_GLOBAL", "/dev/null")
-        .env("GIT_CONFIG_NOSYSTEM", "1")
         .output()
         .map_err(|err| io::Error::other(format!("git didn't start: {err}")))
 }
@@ -313,8 +289,9 @@ pub(super) mod tests {
                 }),
             ),
         ];
+        let clone = &root.path().join("core.git");
         for (case, (merge, read)) in &cases {
-            assert_eq!(moved(dir, url, merge, read), Some(false), "{case}");
+            assert_eq!(moved(clone, url, merge, read), Some(false), "{case}");
         }
     }
 
@@ -356,8 +333,9 @@ pub(super) mod tests {
                 }),
             ),
         ];
+        let clone = &root.path().join("core.git");
         for (case, (merge, read)) in &cases {
-            assert_eq!(moved(dir, url, merge, read), Some(true), "{case}");
+            assert_eq!(moved(clone, url, merge, read), Some(true), "{case}");
         }
     }
 
@@ -378,8 +356,9 @@ pub(super) mod tests {
                 settled("kept", &|| drop(commit(dir, "kept", "D\n"))),
             ),
         ];
+        let clone = &root.path().join("core.git");
         for (case, (merge, read)) in &cases {
-            assert_eq!(moved(dir, url, merge, read), None, "{case}");
+            assert_eq!(moved(clone, url, merge, read), None, "{case}");
         }
     }
 
@@ -389,7 +368,7 @@ pub(super) mod tests {
         let (dir, url) = &history(root.path());
         let rebase = || drop(git(dir, &["rebase", "-q", "main"]));
         // A clone made before the merge lacks it and main as it is now.
-        let early = &root.path().join("early");
+        let early = &root.path().join("early.git");
         let at = early.to_string_lossy();
         git(root.path(), &["clone", "-q", "--bare", url, &at]);
         let (merge, read) = &merged(dir, "re", ("re", "re"), ("main", "re"), &rebase);
@@ -404,9 +383,8 @@ pub(super) mod tests {
             "main wasn't fetched with it"
         );
         // A clone of main alone lacks the head the rebased change was read
-        // at, and one not made yet, or killed part way, lacks everything,
-        // until each is fetched.
-        let there = &root.path().join("there");
+        // at, and one not made yet lacks everything, until each is fetched.
+        let there = &root.path().join("there.git");
         let at = there.to_string_lossy();
         git(
             root.path(),
@@ -417,8 +395,27 @@ pub(super) mod tests {
             Some(false),
             "a witness fetched"
         );
-        let fresh = &root.path().join("fresh");
+        let fresh = &root.path().join("fresh.git");
         assert_eq!(moved(fresh, url, merge, read), Some(false), "a clone made");
+        // What git would obey in a clone that stands goes before git is
+        // asked anything of it, each time: here, another's repository
+        // named as this one's own.
+        // The one named is no repository, so git asked before the sweep
+        // would fail, and the read with it.
+        std::fs::write(
+            fresh.join("commondir"),
+            root.path().join("nowhere").as_os_str().as_encoded_bytes(),
+        )
+        .expect("a repository named in the clone");
+        assert_eq!(
+            moved(fresh, url, merge, read),
+            Some(false),
+            "a clone naming another's repository wasn't read"
+        );
+        assert!(
+            !fresh.join("commondir").exists(),
+            "git was asked of a clone that still named another's repository as its own"
+        );
         // The harness's old clone beside core's goes, and nothing else.
         let core = root.path().join("core.git");
         for left in ["harness.git", "harness.making", "harness.kept"] {
@@ -433,15 +430,6 @@ pub(super) mod tests {
         assert!(
             stands("harness.kept") && fresh.exists(),
             "a folder that isn't the harness's old clone was removed with it"
-        );
-        let half = &root.path().join("half");
-        let left = half.with_extension("making");
-        std::fs::create_dir(&left).expect("a folder");
-        std::fs::write(left.join("objects"), "").expect("a stray file");
-        assert_eq!(
-            moved(half, url, merge, read),
-            Some(false),
-            "a clone killed part way made again"
         );
         // Its origin answers, and has no such commit.
         assert_eq!(

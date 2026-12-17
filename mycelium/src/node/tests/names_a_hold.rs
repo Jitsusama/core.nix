@@ -6,8 +6,17 @@
 
 use super::comes_back::{holds, keeping, stands_in};
 use super::names_here::carried;
-use super::reads_as_here::{NO_START, TERN, asked_now, began, no, reads, the_persons, yes};
+use super::reads_as_here::{TERN, asked_now, began, found, no, reads, the_persons, yes};
 use super::*;
+
+// And how a hold the node began ended, as it tells the book.
+mod ended;
+// And the first session to name a hold, told to who asked for it.
+mod first;
+// And what a node's daemon interface lists of the book's starts.
+mod listed;
+// And how the holds of relayed starts ended, as it says and is told.
+mod relayed;
 
 /// The hold on tern the book started, and one it never did.
 const STARTED: &str = "7e4a0b12";
@@ -47,23 +56,25 @@ fn names_it(store: &Memory, session: &str, address: &str) {
 async fn a_session_that_named_a_hold_the_book_started_reads_by_it_in_another_hold() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, store) = skiff_that_started(dir.path());
-    assert_eq!(
-        reads(&skiff, ANOTHER, Some("s-wren")).await,
-        no(NO_START),
+    assert!(
+        !found(&skiff, ANOTHER, Some("s-wren")),
         "before any session names the hold, none is found by its start"
     );
 
     names_it(&store, "s-wren", "WREN01");
     skiff.read_sessions();
 
+    assert!(
+        found(&skiff, ANOTHER, Some("s-wren")),
+        "the session that named the hold is found by its start, from a hold the book never started"
+    );
     assert_eq!(
         reads(&skiff, ANOTHER, Some("s-wren")).await,
         yes(),
-        "the session that named the hold reads by its start, from a hold the book never started"
+        "and reads by it, a start the person asked"
     );
-    assert_eq!(
-        reads(&skiff, ANOTHER, Some("s-reed")).await,
-        no(NO_START),
+    assert!(
+        !found(&skiff, ANOTHER, Some("s-reed")),
         "and a session that named no hold of the book's is found by none"
     );
 }
@@ -93,8 +104,9 @@ async fn a_naming_is_said_in_the_books_file_once_on_a_line_of_its_own() {
 }
 
 // The tests that take a start's line from the book's file pass over
-// a naming's line by how it opens, so the line the node writes must
-// open so: this holds that reader and the node's writer together.
+// a naming's line and a first session's by how each opens, so the
+// lines the node writes must open so: this holds that reader and
+// the node's writer together.
 #[tokio::test]
 async fn the_tests_reader_of_starts_passes_over_a_naming_as_the_node_writes_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -110,16 +122,23 @@ async fn the_tests_reader_of_starts_passes_over_a_naming_as_the_node_writes_it()
         1,
         "wanted one naming in the file, as the node writes it: {book}"
     );
+    let first = |line: &&str| line.contains("\"first\"");
+    assert_eq!(
+        book.lines().filter(first).count(),
+        1,
+        "wanted one first session in the file, as the node writes it: {book}"
+    );
     let read: Vec<&str> = starts_said(&book).collect();
     assert_eq!(
-        read.len() + 1,
+        read.len() + 2,
         book.lines().count(),
-        "wanted one line passed over, the naming's: {book}"
+        "wanted two lines passed over, the naming's and the first's: {book}"
     );
+    let passed_over = |line: &&str| named(line) || first(line);
     assert_eq!(
-        read.iter().copied().filter(named).count(),
+        read.iter().copied().filter(passed_over).count(),
         0,
-        "wanted no naming among the lines read as starts: {read:?}"
+        "wanted neither among the lines read as starts: {read:?}"
     );
 }
 
@@ -140,7 +159,7 @@ async fn a_hold_keeps_eight_sessions_and_the_ninth_is_said_once_in_the_log() {
 
     let mut unkept = Vec::new();
     for session in &sessions {
-        if reads(&skiff, ANOTHER, Some(session.as_str())).await != yes() {
+        if !found(&skiff, ANOTHER, Some(session.as_str())) {
             unkept.push(session.as_str());
         }
     }
@@ -150,8 +169,8 @@ async fn a_hold_keeps_eight_sessions_and_the_ninth_is_said_once_in_the_log() {
     let ninth = *ninth;
     assert_eq!(
         reads(&skiff, ANOTHER, Some(ninth)).await,
-        no(NO_START),
-        "the ninth is found by no start"
+        yes(),
+        "the ninth, found by no start, reads as a session none names"
     );
     let said = crate::lines::said_holding("keeps eight sessions for a hold");
     let owed = format!(
@@ -178,9 +197,8 @@ async fn a_naming_the_file_cant_be_told_is_said_once_with_what_follows_and_kept_
     skiff.read_sessions();
     skiff.read_sessions();
 
-    assert_eq!(
-        reads(&skiff, ANOTHER, Some("s-wren")).await,
-        yes(),
+    assert!(
+        found(&skiff, ANOTHER, Some("s-wren")),
         "the session is found by its start though the file took no line"
     );
     let said = crate::lines::said_holding("naming of a hold isn't kept");
@@ -284,9 +302,13 @@ async fn a_dead_presence_whose_number_a_later_hold_was_given_names_no_hold_to_th
 
     skiff.read_sessions();
 
+    assert!(
+        !found(&skiff, ANOTHER, Some("s-gone")),
+        "no start keeps a session by the number its dead presence names"
+    );
     assert_eq!(
         reads(&skiff, ANOTHER, Some("s-gone")).await,
-        no(NO_START),
-        "no start keeps a session by the number its dead presence names"
+        yes(),
+        "so the strict start of that hold makes the session no stricter"
     );
 }

@@ -72,10 +72,12 @@ UNLISTED = "0b01-unlisted"
 BEGINS_NONE = "this node was started to begin no session again after a boot"
 # What the shell's journal says where the boot before kept no place for any window.
 NO_PLACES = "the boot before this one kept no places, so this start reopens none by itself"
-# Reopen Them All, as the launcher lists it: in Now, where the sessions to reopen wait on
-# him. Agents lists them under Cells' Ended, which its daemon serves and the list leaves out.
+# Reopen Them All, as the launcher lists it: in Now, in For You's Needs You, where the
+# sessions to reopen wait on him. Agents lists them under Cells' Ended, which its daemon
+# serves and the list leaves out.
 REOPEN_ALL = (
-    "collection:on\u203aon:waitingOnYou\u203aagents:to-reopen\u203averb:agents:to-reopen:all"
+    "collection:on\u203aon:waitingOnYou\u203aon:waitingOnYou:menu:needs"
+    "\u203aagents:to-reopen\u203averb:agents:to-reopen:all"
 )
 # What each ostiole that runs says of itself, a line each: the real Ostiole keeps a file
 # under the login's runtime folder for as long as it runs (modules/portal's stands.rs).
@@ -602,7 +604,11 @@ def test_a_node_silent_through_one_start_leaves_that_session_one_pi(desktop: Des
 
     A node left to begin each begins that session itself: the shell asks no start of it and
     begins no holder, saying so, so the node is never stopped, and what is held there is
-    that it has one pi, said in what the case prints.
+    that it has one pi, said in what the case prints. The shell says so one of two ways, by
+    whether the node's hold of that session is listed yet as the shell comes to it: that its
+    node begins it, or that a hold here resumes it already. Only the first was taken, so on a
+    machine whose node began it before the shell looked the case waited out its patience for
+    a line that could not come.
     """
     cleared(desktop)
     windowed = ("0b03-prompt", "0b03-slow")
@@ -620,7 +626,12 @@ def test_a_node_silent_through_one_start_leaves_that_session_one_pi(desktop: Des
 
     def ahead(read: str) -> bool:
         """Say whether the shell left it to its node, which begins it, and asked no start."""
-        return not word and f"sessions: {windowed[1]} not begun and no start asked of" in read
+        left = f"sessions: {windowed[1]} not begun"
+        resumed = any(
+            f"{left}, since the hold " in line and "here resumes it already" in line
+            for line in read.splitlines()
+        )
+        return not word and (f"{left} and no start asked of" in read or resumed)
 
     def begun_alone(last: bool) -> bool:
         read = journalled(desktop)

@@ -1,0 +1,65 @@
+//! What a node keeps going for as long as it runs, beside what it
+//! serves: its probing of the networks it reaches only at times, the
+//! ways it holds, and its counting of what it itself takes.
+
+use std::path::{Path, PathBuf};
+
+use mycelium::facts::Counted;
+use mycelium::link::membership::Realm;
+use mycelium::store::folders::Folders;
+use mycelium::{itself, link, place};
+
+/// The folder of mycelium's own where a node keeps the ways it holds.
+pub(super) const WAYS: &str = "ways";
+
+/// Starts what the node of `realm`, whose store is `store` and whose
+/// state lies in `state`, keeps for as long as it runs: its probing
+/// of what the configuration at `declared` names, the ways it holds
+/// where it is told any (`own`, `told`), and its counting of what it
+/// itself takes. Each ends with the process, when the node does.
+pub(super) fn keeps(
+    declared: PathBuf,
+    (own, told): (Option<PathBuf>, Option<PathBuf>),
+    store: &Folders,
+    realm: &Realm,
+    state: &Path,
+) {
+    tokio::spawn(mycelium::reach::keep(declared, place::reached()));
+    if let Some(ways) = ways_given(own, told, state, &realm.machine) {
+        tokio::spawn(link::ways::keep(ways));
+    }
+    tokio::spawn(itself::keep(counts_itself(store, realm, state)));
+}
+
+/// What the node of `machine` is told of the ways it keeps under
+/// `state`, where it is told its own way in `own` or to write those it
+/// holds to `told`: told neither, it writes none, and its links still
+/// say and keep among those held there, as they are told here.
+fn ways_given(
+    own: Option<PathBuf>,
+    told: Option<PathBuf>,
+    state: &Path,
+    machine: &str,
+) -> Option<link::ways::Given> {
+    let folder = state.join(WAYS);
+    link::ways::keep_in(folder.clone());
+    (own.is_some() || told.is_some()).then(|| link::ways::Given {
+        machine: machine.to_owned(),
+        own,
+        folder,
+        told,
+    })
+}
+
+/// What the node of `realm` counts itself by: the links and presences
+/// of `store`, its `state` folder and its kernel's own word, kept
+/// beside its socket.
+fn counts_itself(store: &Folders, realm: &Realm, state: &Path) -> itself::Given<Folders> {
+    itself::Given {
+        store: store.clone(),
+        machine: realm.machine.clone(),
+        record: Counted::beside(&place::reached(), &realm.name),
+        state: state.to_owned(),
+        procs: "/proc".into(),
+    }
+}

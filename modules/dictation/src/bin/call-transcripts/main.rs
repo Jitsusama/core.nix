@@ -16,19 +16,26 @@
 //! Usage:
 //!
 //! ```text
-//! call-transcripts serve SOCKET MODEL_DIR [SUMMARIZER] CALLS
+//! call-transcripts serve SOCKET MODEL_DIR [SUMMARIZER [SMALLER]] CALLS
 //!     follow calls as they come and go, writing each one's transcript
 //!     and then its summary into a folder of its own in CALLS, and say
 //!     them over SOCKET in the shell's daemon interface (book.rs); the
 //!     summary's model is asked through SUMMARIZER, a program that
 //!     answers as `ask` does (summarizer.rs); with none, a call is only
-//!     written down, and a notice says so; a call ended within the
+//!     written down, and a notice says so; SMALLER, a program of the
+//!     same kind around a smaller model, is asked where SUMMARIZER's
+//!     has no memory to load into or fails; a call ended within the
 //!     week that's written down and has no summary is summed up too,
 //!     and what Joel was told of those is kept in the state folder,
 //!     `call-transcripts/summaries.json` (owed.rs)
 //! call-transcripts ask SUMMARIZER_DIR
 //!     answer prompts a line each, as JSON, with the language model in
 //!     SUMMARIZER_DIR, until the input ends (ask.rs)
+//! call-transcripts room SUMMARIZER_DIR STAMP
+//!     as root, make the room the language model in SUMMARIZER_DIR
+//!     loads into out of the whole machine's idle cache, for whoever is
+//!     on its standing output, and say there how it ended; STAMP keeps
+//!     when a round last asked for cache (room.rs)
 //! call-transcripts transcribe MODEL_DIR MINE.wav THEIRS.wav
 //!     print, as Markdown, the transcript of a call's two sides, each a
 //!     16 kHz mono WAV starting at the call's start
@@ -87,21 +94,25 @@ mod apart;
 mod ask;
 mod bar;
 mod book;
+mod dumps;
 mod filed;
 mod follow;
 mod freed;
 mod hear;
+mod left;
 mod mark;
 mod meet;
 mod meeting;
 mod naming;
 mod notices;
 mod owed;
+mod pain;
 mod pipe;
 mod presence;
 mod private;
 mod receptor;
 mod rings;
+mod room;
 mod said;
 mod score;
 mod split;
@@ -130,18 +141,7 @@ fn help() -> Help {
     Help::new("call-transcripts", "writes down what's said on calls")
         .example("call-transcripts serve S ~/m ~/s ~/c", "what its unit runs")
         .example("call-transcripts hear ~/m a.wav", "what a.wav says")
-        .subcommand(
-            Help::new(
-                "serve",
-                "follows calls, writing each down and summing it up",
-            )
-            .argument("<socket>", "where the shell asks")
-            .argument("<model-dir>", "the speech model's folder")
-            .argument("[summarizer]", "the program answering as ask does")
-            .argument("<calls>", "the folder each call is kept in")
-            .example("call-transcripts serve S ~/m ~/s ~/c", "what its unit runs")
-            .exit(Exit::Failed, "the model or the socket failed"),
-        )
+        .subcommand(serve_help())
         .subcommand(
             Help::new("ask", "answers prompts a line each, as JSON")
                 .argument("<summarizer-dir>", "the language model's folder")
@@ -150,6 +150,7 @@ fn help() -> Help {
                 .exit(SHORT_OF_MEMORY, "too little memory to load it yet")
                 .exit(ASKS_SPENT, "too little yet, after cache was asked for"),
         )
+        .subcommand(room_help())
         .subcommand(
             Help::new("transcribe", "a call's two sides, as Markdown")
                 .argument("<model-dir>", "the speech model's folder")
@@ -228,6 +229,32 @@ fn help() -> Help {
         .exit(ASKS_SPENT, "too little yet, after cache was asked for it")
 }
 
+/// What `serve` is told of, apart for the same cause as `room`'s is.
+fn serve_help() -> Help {
+    Help::new(
+        "serve",
+        "follows calls, writing each down and summing it up",
+    )
+    .argument("<socket>", "where the shell asks")
+    .argument("<model-dir>", "the speech model's folder")
+    .argument("[summarizer]", "the program answering as ask does")
+    .argument("[smaller]", "one for when that has no memory")
+    .argument("<calls>", "the folder each call is kept in")
+    .example("call-transcripts serve S ~/m ~/s ~/c", "what its unit runs")
+    .exit(Exit::Failed, "the model or the socket failed")
+}
+
+/// What `room` is told of, apart since `help` is as long as it may be.
+fn room_help() -> Help {
+    Help::new("room", "as root, makes the summarizer's room")
+        .argument("<summarizer-dir>", "the language model's folder")
+        .argument("<stamp>", "the file kept when a round asks")
+        .example(
+            "call-transcripts room ~/s /run/r/asked",
+            "what its socket's unit runs",
+        )
+}
+
 fn main() -> ExitCode {
     terminal_kit::main(&help(), env!("CARGO_PKG_VERSION"), |context| {
         act(&context.args)
@@ -236,19 +263,29 @@ fn main() -> ExitCode {
 
 fn act(args: &[String]) -> Result<(), Failure> {
     let result = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        ["serve", socket, model, summarizer, smaller, calls] => serve(
+            Path::new(socket),
+            PathBuf::from(model),
+            [summarizer, smaller].map(|program| Some(PathBuf::from(program))),
+            Path::new(calls),
+        ),
         ["serve", socket, model, summarizer, calls] => serve(
             Path::new(socket),
             PathBuf::from(model),
-            Some(PathBuf::from(summarizer)),
+            [Some(PathBuf::from(summarizer)), None],
             Path::new(calls),
         ),
         ["serve", socket, model, calls] => serve(
             Path::new(socket),
             PathBuf::from(model),
-            None,
+            [None, None],
             Path::new(calls),
         ),
         ["ask", summarizer] => return ask::serve(Path::new(summarizer)),
+        ["room", summarizer, stamp] => {
+            room::serve(Path::new(summarizer), Path::new(stamp));
+            return Ok(());
+        }
         ["summarize", summarizer, title, transcript] => {
             summarize(Path::new(summarizer), title, None, Path::new(transcript))
         }
@@ -382,13 +419,33 @@ impl Settings {
     }
 }
 
+/// Removes what a smaller model compiled, where the service names a
+/// folder for it and is given no smaller model to read it (left.rs).
+fn forget_the_smaller() {
+    let Some(cache) = std::env::var_os("SUMMARIZER_SMALLER_CACHE") else {
+        return;
+    };
+    match left::forget(Path::new(&cache)) {
+        Ok(true) => eprintln!(
+            "call-transcripts: no smaller model is named, so what one compiled is removed"
+        ),
+        Ok(false) => {}
+        Err(why) => {
+            eprintln!("call-transcripts: what a smaller model compiled isn't removed: {why}");
+        }
+    }
+}
+
 fn serve(
     socket: &Path,
     model: PathBuf,
-    summarizer: Option<PathBuf>,
+    [summarizer, smaller]: [Option<PathBuf>; 2],
     calls: &Path,
 ) -> Result<(), String> {
     let settings = Settings::read(model);
+    if smaller.is_none() {
+        forget_the_smaller();
+    }
     private::keep_private(calls);
     let book = Arc::new(book::Shared::new(book::Book::read(calls)));
     let listener = dictation::daemon::listen(socket)?;
@@ -402,6 +459,7 @@ fn serve(
     {
         let summarizer = summarizer::Summarizer {
             program: summarizer,
+            smaller,
             calling: Arc::clone(&calling),
             power: PathBuf::from("/sys/class/power_supply"),
             me: own_name(),
@@ -453,6 +511,7 @@ fn summarize(
             eprintln!("call-transcripts: asked, answered {answer:?}");
             Ok(answer)
         },
+        summary::HOW_MADE,
         title,
         Some(&own_name()),
         them,

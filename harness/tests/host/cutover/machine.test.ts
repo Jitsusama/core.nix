@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { machineFacts, releaseFacts } from "../../../host/cutover/machine.ts";
 import { hostSocketPath } from "../../../host/service/address.ts";
 import type { MoveNote } from "../../../lib/internal/session/move.ts";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 import type { MoveOff } from "../../../lib/mesh/moving.ts";
 import type { Presence } from "../../../lib/mesh/presence.ts";
 import { waitingSteers } from "../../../lib/mesh/steer.ts";
@@ -312,7 +313,10 @@ describe("releaseFacts", () => {
 			});
 			served.push(server);
 			await new Promise<void>((listening) =>
-				server.listen(hostSocketPath("work", kind, runtimeDir), listening),
+				server.listen(
+					socketName(hostSocketPath("work", kind, runtimeDir)),
+					listening,
+				),
 			);
 		};
 		const replying =
@@ -331,7 +335,10 @@ describe("releaseFacts", () => {
 			// nothing listens on it.
 			const stale = createServer();
 			await new Promise<void>((listening) =>
-				stale.listen(hostSocketPath("work", "attended", runtimeDir), listening),
+				stale.listen(
+					socketName(hostSocketPath("work", "attended", runtimeDir)),
+					listening,
+				),
 			);
 			await new Promise((closed) => {
 				stale.close(closed);

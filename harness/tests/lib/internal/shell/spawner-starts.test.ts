@@ -15,7 +15,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { spawnedBy } from "../../../../lib/internal/shell/spawner.ts";
-import type { Spawned } from "../../../../lib/internal/shell/spawner-register.ts";
+import type {
+	Spawned,
+	Told,
+} from "../../../../lib/internal/shell/spawner-register.ts";
 import { SPAWNER_VARIABLE } from "../../../../lib/internal/shell/spawner-variable.ts";
 
 const made: string[] = [];
@@ -44,8 +47,8 @@ describe.skipIf(process.platform !== "linux")(
 		it("is the process the node is told serves the load's session", async () => {
 			const program = readsUntilClosed();
 			const register = vi.fn<
-				(spawned: Spawned, session: string) => Promise<void>
-			>(async () => undefined);
+				(spawned: Spawned, session: string) => Promise<Told>
+			>(async () => "taken");
 			const operations = spawnedBy(
 				{ exec: async () => ({ exitCode: 0 }) },
 				{

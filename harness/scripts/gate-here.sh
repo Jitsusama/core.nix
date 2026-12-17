@@ -54,7 +54,23 @@ gate_tools_here() {
 
 # How long a run's checkout and scratch may lie before another run takes
 # them for left behind: past twice the 90 minutes a room's gate is given.
+# What a run said is left that long too, whatever became of its commit,
+# since the run that wrote it, or the kept run that started it
+# (hgate-run.sh), reads it as it ends.
 GATE_LEFT_AFTER_MINUTES=180
+
+# How many days what a run here said lies at the longest, where a
+# branch of origin's still names its commit and main doesn't hold it: a
+# refusal that old was made against a main long gone, and asking again
+# writes the file anew.
+GATE_SAID_KEPT_DAYS=7
+
+# How many seconds origin may send nothing, asked for its branches,
+# before the ask is given up and no commit is taken as moved. It is
+# git's own count and binds an origin reached over http or https; one
+# reached another way is asked with no bound of this gate's, as
+# gate_objects asks it for main a moment before.
+GATE_SAID_ASK_STALLED_SECONDS=30
 
 # The checkout and scratch of the run under way, for gate_here_clear.
 gate_here_tree=""
@@ -76,18 +92,164 @@ gate_here_clear() {
   gate_here_scratch=""
 }
 
-# Removes what a run killed outright left: each checkout under the
-# gate's home and each scratch under /tmp older than
-# GATE_LEFT_AFTER_MINUTES, which no run under way is.
+# Removes what a run killed outright left: each checkout, each list of
+# changed paths (lent-check-gate.sh and host-gate.sh) and each copy
+# merge-gate.sh judges under the gate's home, and each scratch under
+# /tmp, older than GATE_LEFT_AFTER_MINUTES, which no run under way is.
+# Then what the runs here said that no gate's word still needs
+# (gate_said_sweep).
 gate_here_sweep() {
   local each
   command -v find > /dev/null || return 0
   while IFS= read -r -d '' each; do
     chmod -R u+w "$each" 2> /dev/null || true
     rm -rf "$each" 2> /dev/null || true
-  done < <(find "$gate_home" /tmp -maxdepth 1 -user "$(id -u)" \
-    \( -path "$gate_home/tree.*" -o -path '/tmp/gate.*' \) \
+  done < <(find "$gate_home" "$gate_home/scratch" /tmp -maxdepth 1 -user "$(id -u)" \
+    \( -path "$gate_home/tree.*" -o -path "$gate_home/listed.*" \
+    -o -path "$gate_home/scratch/merge-gate.*" -o -path '/tmp/gate.*' \) \
     -mmin "+$GATE_LEFT_AFTER_MINUTES" -print0 2> /dev/null)
+  gate_said_sweep || true
+}
+
+# Fills the array `gate_said_found` with the files under gate_said last
+# written more than $1 minutes ago that a gate wrote: one named for a
+# commit's whole id, then its check. Anything else lying there is
+# somebody else's, and stays. The names are read a line each, and a
+# name holding a newline is none a gate wrote.
+gate_said_older() {
+  local listed name
+  gate_said_found=()
+  listed=$(cd "$gate_said" 2> /dev/null &&
+    find . -maxdepth 1 -type f -name '*.log' -mmin "+$1" 2> /dev/null) || return 0
+  while IFS= read -r name; do
+    name=${name#./}
+    if [[ ${name%%.*} =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then
+      gate_said_found+=("$gate_said/$name")
+    fi
+  done <<< "$listed"
+}
+
+# The line a run's file opens with: the origin the run was for, without
+# a sign-in an https address may hold. The gates of every checkout of an
+# account keep their files in one folder, and a net's kept run names a
+# bare copy of its own clone as its origin (hgate-run.sh), so only the
+# origin a file names can say its commit's branch has moved.
+gate_said_for() {
+  local url=$1
+  if [[ $url =~ ^([A-Za-z][A-Za-z0-9+.-]*://)[^/]*@(.*)$ ]]; then
+    url=${BASH_REMATCH[1]}${BASH_REMATCH[2]}
+  fi
+  printf 'gate-here: a run for origin %s\n' "$url"
+}
+
+# gate_said_take MINUTES FILE...: removes each FILE still last written
+# more than MINUTES ago. Its age is read anew as it goes, since another
+# gate may have begun the file again while origin was asked.
+gate_said_take() {
+  local minutes=$1
+  shift
+  [[ $# -gt 0 ]] || return 0
+  find "$@" -maxdepth 0 -type f -mmin "+$minutes" -delete 2> /dev/null || true
+}
+
+# gate_said_among LIST ID...: says each ID that is a line of LIST, and
+# ends 1 where they couldn't be told apart, which is not the same as
+# none being there.
+gate_said_among() {
+  local list=$1 ended=0
+  shift
+  grep -xF -f <(printf '%s\n' "$@") <<< "$list" || ended=$?
+  ((ended <= 1))
+}
+
+# Whether ID, $2, is a line of LIST, $1.
+gate_said_holds() { [[ $'\n'$1$'\n' == *$'\n'$2$'\n'* ]]; }
+
+# Removes what the runs here said, a file for each commit and check,
+# once no gate's word still needs it. Until 16 December 2026 nothing
+# took one away: a room five days old held 233, and a busy one wrote
+# 11 MB in six hours. A refusal names its file as where the rest of
+# what the check said is, so one is kept while that word may still be
+# read: while a branch of its origin's names the commit and main
+# doesn't hold it. One goes once the commit has landed, once its branch
+# has moved to another head or gone, or at GATE_SAID_KEPT_DAYS,
+# whichever comes first, and none before GATE_LEFT_AFTER_MINUTES, while
+# a run under way may read its own. So the folder holds the last three
+# hours' runs, and beyond them at most a week of the heads still
+# standing unmerged on a branch.
+#
+# It is the gate's own next run that takes them, no timer: a room that
+# runs no more gates writes no more files. Whatever can't be told
+# keeps the file to its days: a file that names another origin or
+# none, as one written before this did, an origin that fails, names
+# no branch or, over http or https, stalls, and a list that couldn't
+# be read. Whose a file is goes by the file and not by its commit,
+# since one commit's files, a check each, may be of different origins'
+# runs; two origins' runs of one check share a file, which names the
+# later.
+#
+# Landed is read from the store, off the main this gate judges
+# against: the commits main gained in a day more than the days kept,
+# by their own dates. So a commit dated older than that, and one
+# landed by a merge that makes it anew, as a squash does, read as not
+# landed. A commit main holds takes its file whatever origin the file
+# names: a net's run is for main's own commits under a stand-in's
+# name, and a file written before origins were named has no other way
+# out short of its days. That read of main names its commits and
+# judges no head, so judged-by-main.txt owes it no line.
+#
+# Origin is asked for its branches once, as gate_objects asks it for
+# main, where a file of its own is old enough to go and not landed: on
+# a busy room that is most runs.
+gate_said_sweep() {
+  local at each id first url mine named tips="" landed="" on_main="" on_branch=""
+  local aged=() ids=() owns=() owned=() doomed=() asks=0
+  local days=$((GATE_SAID_KEPT_DAYS * 24 * 60))
+  local since="$((GATE_SAID_KEPT_DAYS + 1)).days.ago"
+  gate_said_older "$days"
+  gate_said_take "$days" ${gate_said_found[@]+"${gate_said_found[@]}"}
+  gate_said_older "$GATE_LEFT_AFTER_MINUTES"
+  [[ ${#gate_said_found[@]} -gt 0 ]] || return 0
+  aged=("${gate_said_found[@]}")
+  url=$(git remote get-url origin 2> /dev/null) || url=""
+  mine=$(gate_said_for "$url")
+  for each in "${aged[@]}"; do
+    id=${each##*/}
+    id=${id%%.*}
+    ids+=("$id")
+    first=""
+    { IFS= read -r first < "$each"; } 2> /dev/null || true
+    if [[ -n $url && $first == "$mine" ]]; then
+      owns+=(1)
+      owned+=("$id")
+    else
+      owns+=(0)
+    fi
+  done
+  if [[ -n ${asked_main:-} ]]; then
+    landed=$(stored rev-list --since="$since" "$asked_main" 2> /dev/null) || landed=""
+    on_main=$(gate_said_among "$landed" "${ids[@]}") || on_main=""
+  fi
+  for id in ${owned[@]+"${owned[@]}"}; do
+    gate_said_holds "$on_main" "$id" || asks=1
+  done
+  if ((asks)); then
+    named=$(signing_in -c http.lowSpeedLimit=1 \
+      -c http.lowSpeedTime="$GATE_SAID_ASK_STALLED_SECONDS" \
+      ls-remote --heads "$url" 2> /dev/null) || named=""
+    tips=$(awk '$2 ~ /^refs\/heads\// && $1 ~ /^[0-9a-f]+$/ { print $1 }' <<< "$named") ||
+      tips=""
+    [[ -z $tips ]] || on_branch=$(gate_said_among "$tips" "${owned[@]}") || tips=""
+  fi
+  for at in "${!aged[@]}"; do
+    id=${ids[at]}
+    if gate_said_holds "$on_main" "$id"; then
+      doomed+=("${aged[at]}")
+    elif [[ -n $tips ]] && ((owns[at])); then
+      gate_said_holds "$on_branch" "$id" || doomed+=("${aged[at]}")
+    fi
+  done
+  gate_said_take "$GATE_LEFT_AFTER_MINUTES" ${doomed[@]+"${doomed[@]}"}
 }
 
 # gate_here LOG WORDS...: runs WORDS in a checkout of head_id cut from
@@ -134,8 +296,10 @@ gate_here() {
     gate_here_clear
     return 70
   fi
-  (cd "$tree" && env ${inherited[@]+"${inherited[@]}"} TMPDIR="$scratch" "$@") \
-    < /dev/null > "$log" 2>&1 || status=$?
+  {
+    gate_said_for "$url"
+    (cd "$tree" && env ${inherited[@]+"${inherited[@]}"} TMPDIR="$scratch" "$@")
+  } < /dev/null > "$log" 2>&1 || status=$?
   gate_here_clear
   return "$status"
 }

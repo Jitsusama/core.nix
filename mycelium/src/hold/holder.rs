@@ -5,7 +5,10 @@
 //! the latest to join or resize gave. Leaving is closing the connection;
 //! the program runs on.
 
+mod began;
+mod proxy;
 mod record;
+mod twice;
 
 use std::fs;
 use std::io;
@@ -40,7 +43,10 @@ use super::{
 };
 use crate::node;
 use crate::timings::{self, Act, Log, Took, millis};
+use proxy::agents_proxy;
+pub use proxy::agents_proxy_here;
 use record::{Joined, Record, Sat};
+use twice::{keeps, keeps_twice};
 
 /// How many pieces of output a joined terminal may fall behind by before
 /// it misses some; one that does is drawn whole again (`serve`).
@@ -218,14 +224,6 @@ const AGENT: &str = "SSH_AUTH_SOCK";
 /// program is never given: it signs only through the agents' proxy.
 const OTHER_AGENTS: [&str; 1] = ["SSH_TPM_AUTH_SOCK"];
 
-/// The agents' proxy's socket in the person's runtime folder: the one
-/// agent a held program may sign with, which offers only the keys and
-/// machines the person allowed agents, as hosted sessions are given. It
-/// sits in its own folder, else at its old place, a link into that
-/// folder kept for a machine whose proxy hasn't moved, as pi's fence
-/// finds it.
-const PROXY: [&str; 2] = ["pi-agent/agent.sock", "pi-agent.sock"];
-
 /// The variable saying the agent again, for the login shell a node's
 /// start runs through to name once the person's profile has run, since
 /// a profile names the person's own agent ([`super::start`]): the
@@ -257,33 +255,6 @@ pub fn agents(
     }
     said.extend(OTHER_AGENTS.map(|other| (other, None)));
     said
-}
-
-/// The agents' proxy's socket in the runtime folder this process has,
-/// for a start that has no person's environment of its own to read.
-#[must_use]
-pub fn agents_proxy_here() -> Option<PathBuf> {
-    agents_proxy(&[], std::env::var("XDG_RUNTIME_DIR").ok().as_deref())
-}
-
-/// The agents' proxy's socket, in the runtime folder `person` (the
-/// person's environment as it is now) names, else the holder's `own`;
-/// none where neither names one, so a held program is given no agent at
-/// all rather than whichever the person's session has. Of its places,
-/// the first there, else its own folder's, since a proxy not yet started
-/// is started there and naming it grants nothing till it is.
-fn agents_proxy(person: &[(String, String)], own: Option<&str>) -> Option<PathBuf> {
-    let named = person
-        .iter()
-        .find(|(name, _)| name == "XDG_RUNTIME_DIR")
-        .map(|(_, runtime)| runtime.as_str());
-    let runtime = [named, own]
-        .into_iter()
-        .flatten()
-        .find(|runtime| !runtime.is_empty())?;
-    let places = PROXY.map(|place| Path::new(runtime).join(place));
-    let there = places.iter().find(|place| place.symlink_metadata().is_ok());
-    Some(there.unwrap_or(&places[0]).clone())
 }
 
 /// What to hold.
@@ -557,12 +528,18 @@ fn not_started(folder: &Path, error: io::Error) -> io::Error {
 }
 
 /// How `command` starts, as `holding` says, told its wake, next-command
-/// and steers files.
+/// and steers files, and whether nobody is sure to watch it, by what
+/// `woke` it if anything did.
 fn starting(
     holding: &Holding<'_>,
     command: &[String],
     files: &Files,
+    woke: Option<Woke>,
 ) -> io::Result<tokio::process::Command> {
+    // Only the node gives a start words to run through, and its words
+    // end in the person's login shell: a terminal's hold has none.
+    let by_the_node = !holding.through.is_empty();
+    let unwatched = began::said(by_the_node, woke, turn::resumed(command).is_some());
     let words: Vec<&String> = holding.through.iter().chain(command).collect();
     let Some((program, arguments)) = words.split_first() else {
         return Err(io::Error::other("there is nothing to start"));
@@ -600,7 +577,8 @@ fn starting(
     for variable in WINDOW_VARIABLES {
         command.env_remove(variable);
     }
-    for (variable, value) in agents(proxy.as_deref(), !holding.through.is_empty()) {
+    let said = agents(proxy.as_deref(), by_the_node);
+    for (variable, value) in said.into_iter().chain([unwatched]) {
         match value {
             Some(value) => command.env(variable, value),
             None => command.env_remove(variable),
@@ -696,8 +674,8 @@ pub async fn hold(
     let (pty, end, starts) = ChildEnd::open(FIRST_SIZE, first)?;
     // The holder keeps the terminal's other end, so a parked program's
     // terminal outlives it and the program starts again on the same one.
-    let start = |command: &[String], size: Size| {
-        end.start(starting(holding, command, &files)?, size)
+    let start = |command: &[String], size: Size, woke: Option<Woke>| {
+        end.start(starting(holding, command, &files, woke)?, size)
             .map_err(|error| not_started(holding.folder, error))
     };
     let running = |child: &tokio::process::Child| child.id().unwrap_or_default();
@@ -707,7 +685,7 @@ pub async fn hold(
         .and_then(|node| Some((node, turn::resumed(&command)?)));
     let first = match waits {
         Some(_) => None,
-        None => Some(start(&command, FIRST_SIZE)?),
+        None => Some(start(&command, FIRST_SIZE, None)?),
     };
     let since = jiff::Timestamp::now().to_string();
     let held = Held {
@@ -779,7 +757,7 @@ pub async fn hold(
                 Some(()) => {
                     resuming.finished("turn");
                     let drawn = shown.drew.subscribe();
-                    let child = match start(&command, terminal.size()) {
+                    let child = match start(&command, terminal.size(), None) {
                         Ok(child) => child,
                         Err(error) => {
                             resuming.finished("start");
@@ -990,7 +968,7 @@ pub async fn hold(
                 }
                 // Heard from before it starts, so its first drawing is.
                 let drawn = shown.drew.subscribe();
-                let started = start(&command, terminal.size());
+                let started = start(&command, terminal.size(), woke);
                 if let Some(mut resuming) = resuming {
                     resuming.finished("start");
                     let drawn = started.is_ok().then_some(drawn);
@@ -1014,7 +992,7 @@ pub async fn hold(
         None
     };
     let code = last.and_then(|(status, _)| status.code());
-    let mut ended = Outcome {
+    let ended = Outcome {
         id: holding.id.to_owned(),
         command,
         since: held.since,
@@ -1030,30 +1008,20 @@ pub async fn hold(
     // Kept before the record goes, so nobody asking after the hold finds
     // neither, saying its last output unread, and again once that is
     // read, with its last words among it.
-    keeps(holding, &ended);
-    // The terminal's other end goes with the program, so its last output
-    // ends as it did, then whoever is joined is let go.
-    drop(end);
-    drop(socket);
-    // The record goes first, so the node stops naming this hold before
-    // its files go and nothing aims a wake at it in between.
-    record.end();
-    drop(files);
-    if tokio::time::timeout(LAST_WORDS, &mut reader).await.is_err() {
-        reader.abort();
-    }
-    let first = ended.clone();
-    ended.tail = shown.last_words();
-    ended.typed = shown.typed_in();
-    // Only over what it kept first, as a hold started again as its id
-    // since keeps its own; and whether or not the tail moved, since
-    // the file then says it is whole.
-    if let Err(error) = outcome::rewrite(holding.dir, &first, &ended) {
-        logs(&format!(
-            "mycelium: {} ended, but its last words weren't kept: {error}",
-            holding.id.as_bytes().escape_ascii(),
-        ));
-    }
+    let last_output = async {
+        // The terminal's other end goes with the program, so its last
+        // output ends as it did, then whoever is joined is let go.
+        drop(end);
+        drop(socket);
+        // The record goes first, so the node stops naming this hold
+        // before its files go and nothing aims a wake at it in between.
+        record.end();
+        drop(files);
+        if tokio::time::timeout(LAST_WORDS, &mut reader).await.is_err() {
+            reader.abort();
+        }
+    };
+    keeps_twice(holding, ended, &shown, last_output).await;
     // Each window holds what is shown as long as it's joined, so it is
     // told the program is over rather than left to find out, which it
     // never would: a holder told to end would wait out its windows'
@@ -1073,16 +1041,6 @@ pub async fn hold(
 /// started.
 fn asked_of(last: Option<(ExitStatus, bool)>, marked: bool) -> bool {
     last.map_or(marked, |(_, asked)| asked)
-}
-
-/// Keeps how the hold `holding` ended, saying on its log where it can't.
-fn keeps(holding: &Holding<'_>, ended: &Outcome) {
-    if let Err(error) = outcome::write_unread(holding.dir, ended) {
-        logs(&format!(
-            "mycelium: {} ended, but how wasn't kept: {error}",
-            holding.id.as_bytes().escape_ascii(),
-        ));
-    }
 }
 
 /// Waits until the node at `node` gives `session` its turn, or a key typed
@@ -2502,6 +2460,7 @@ mod tests {
     mod kept_twice;
     mod named_again;
     mod resumes;
+    mod unattended;
     mod viewers;
 
     use std::cell::RefCell;

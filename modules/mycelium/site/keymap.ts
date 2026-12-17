@@ -43,6 +43,9 @@ interface Doing {
   readonly find: () => void;
 }
 
+/** The keys that pick a choice of a cell that asks, one for each the map offers. */
+const PICKS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
+
 /** What `key` does among `held`, and nothing where they hold none, which leaves it to the browser. */
 const keyOf = (held: Actions, key: string, pressed?: Pressed): unknown =>
   Object.hasOwn(held, key) ? held[key]?.(pressed) : false;
@@ -83,6 +86,14 @@ function keysOf(doing: Doing): Actions {
     // first row as it does on an outline alone: Home does.
     g: () => doing.way("g"),
     c: () => doing.way("c"),
+    // What he does to the session a cell that is open is, each by its key (acting.ts): a
+    // paused one's p resumes it and a parked one's z wakes it, and x and w ask twice.
+    p: () => doing.way("p"),
+    z: () => doing.way("z"),
+    x: () => doing.way("x"),
+    w: () => doing.way("w"),
+    // A cell that asks is answered by its choice's place, pressed twice; 0 is the map's own.
+    ...Object.fromEntries(PICKS.map((key) => [key, () => doing.way(key)])),
     s: doing.work,
     ".": doing.turn,
     "/": doing.find,

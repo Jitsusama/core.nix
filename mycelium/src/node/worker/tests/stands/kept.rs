@@ -10,7 +10,7 @@ use std::path::Path;
 use serde_json::json;
 
 use super::super::leases::{held_for, lease};
-use super::super::presence;
+use super::on_own_quest as presence;
 use super::{P4242, P4343, connects, records, runs_below, says, stands};
 use crate::node::Shared;
 use crate::node::worker::{Holdings, Present};
@@ -133,7 +133,7 @@ async fn a_session_that_parked_is_kept_until_its_hold_wakes_or_ends() {
         "one that never parked is kept"
     );
 
-    // Nor is one that said it ended as it parked: nothing wakes it.
+    // Nor is one that said it ended as it parked: it stands as no park.
     rests(&hold, false);
     let ended = connects(&shared, &after, Some(500));
     let mut last = presence("05f6", "3WRKR5");
@@ -146,7 +146,7 @@ async fn a_session_that_parked_is_kept_until_its_hold_wakes_or_ends() {
     );
     rests(&hold, true);
     ended.leave();
-    assert!(!stands(&shared.store, "05f6"), "one that ended is kept");
+    assert!(!mark.exists(), "one that ended is kept");
 
     // And one kept goes as an end is asked of its parked hold, which
     // wakes nothing after, and with its hold. A parked hold runs no

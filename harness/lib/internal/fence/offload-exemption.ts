@@ -270,8 +270,11 @@ function runsFromStore(words: readonly string[]): boolean {
 	return words[at] === "--" && storeWord(words[at + 1] ?? "");
 }
 
-/** The only folders on the exemption's `PATH`: the system's own programs. */
-function systemPath(user: string | undefined): string {
+/**
+ * The only folders on the `PATH` of a call let out of the fence: the
+ * system's own programs.
+ */
+export function systemPath(user: string | undefined): string {
 	const own =
 		user && /^[a-z_][a-z0-9_-]*$/.test(user)
 			? [`/etc/profiles/per-user/${user}/bin`]

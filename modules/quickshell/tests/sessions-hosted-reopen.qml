@@ -142,7 +142,8 @@ ShellRoot {
         root.paced = Sessions.relistTimer.interval === Sessions.reopenPace
             && Sessions.askTimer.interval === Sessions.askSpan
             && Sessions.lateTimer.interval === Sessions.reopenPace
-            && Sessions.lateTimer.repeat;
+            && Sessions.lateTimer.repeat
+            && Sessions.endsTimer.interval === Sessions.endsPace && Sessions.endsTimer.repeat;
         Sessions.askTimer.interval = 3600000;
         Sessions.relistTimer.interval = 3600000;
         Sessions.lateTimer.interval = 3600000;
@@ -1363,13 +1364,16 @@ ShellRoot {
         }
     }, {
         // One never saved starts under its own id, on its quest and model.
+        // Kept from before the launcher's Orchestrate left, it says it
+        // orchestrates, and is begun told nothing of it.
         asks() {
             root.startSaid = beganIn("h-fresh");
             root.classed = Sessions.reopened({ id: "s-fresh", fresh: true, quest: "QEST-A",
-                model: "m-1:high" }, "/tmp", "", null);
+                orchestrates: true, model: "m-1:high" }, "/tmp", "", null);
         },
         holds(spawned) {
-            Expect.expect("a fresh one is begun through the node under its id, quest and model",
+            Expect.expect("a fresh one is begun through the node under its id, quest and model, "
+                + "and told nothing of leading its quest though kept saying it does",
                 root.nodeAsks[1] === `${root.startAsked}env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-A `
                     + "pi --session-id s-fresh --model m-1:high"
                 && spawned.length === 1 && spawned[0].endsWith(joins(root.classed, "h-fresh")),

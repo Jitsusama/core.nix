@@ -66,7 +66,7 @@ fn tuple() -> Vec<Message> {
 }
 
 fn stands(entry: &str, held: &[&str], messages: &[Message], on: bool) -> Standing {
-    standing(&heard(entry), "6LU6ZM", held, messages, &mut |_| on)
+    standing(&heard(entry), "6LU6ZM", held, messages, &[], &mut |_| on)
 }
 
 fn taken(by: &str) -> Standing {
@@ -84,7 +84,7 @@ fn a_pain_closes_once_a_switch_carries_the_landing_its_thread_led_to() {
         commit == "255494bb414c"
     };
     assert_eq!(
-        standing(&heard("e1"), "6LU6ZM", &["e1"], &tuple(), &mut on),
+        standing(&heard("e1"), "6LU6ZM", &["e1"], &tuple(), &[], &mut on),
         Standing {
             taken_by: Some("WCJQSG".into()),
             closed_by: Some("255494bb414c".into())
@@ -106,7 +106,9 @@ fn a_landing_no_switch_carries_leaves_it_taken() {
         "taken, not closed"
     );
     assert_eq!(
-        standing(&heard("e1"), "6lu6zm", &["e1"], &tuple(), &mut |_| false),
+        standing(&heard("e1"), "6lu6zm", &["e1"], &tuple(), &[], &mut |_| {
+            false
+        }),
         taken("WCJQSG"),
         "the asker's address in any case"
     );
@@ -126,14 +128,14 @@ fn a_peer_on_its_thread_is_named_over_the_cell_that_answered_him_where_he_said_i
         "I can look at it too",
     ));
     assert_eq!(
-        standing(&answered, "6LU6ZM", &["e1"], &thread, &mut |_| false),
+        standing(&answered, "6LU6ZM", &["e1"], &thread, &[], &mut |_| false),
         taken("WCJQSG"),
         "the first peer on its thread wasn't named over the cell, or a second one was too"
     );
     let mut by_peer = heard("e1");
     by_peer.taken_by = Some("PEER01".into());
     assert_eq!(
-        standing(&by_peer, "6LU6ZM", &["e1"], &tuple(), &mut |_| false),
+        standing(&by_peer, "6LU6ZM", &["e1"], &tuple(), &[], &mut |_| false),
         taken("PEER01"),
         "a peer's take stands"
     );
@@ -188,6 +190,75 @@ fn the_keepers_answer_to_its_note_takes_up_each_pain_the_note_holds() {
         taken("WCJQSG"),
         "a finding whose pain quotes the old note was left out of its thread"
     );
+}
+
+// The closer's word names the pain said again and was sent as the
+// listener's own, so it joined that pain's thread: the closer's answer
+// took the pain from its owner, and one saying where its earlier fix
+// merged closed the pain by the landing that hadn't held (round
+// 20261216T044800, F3, F15, F20). It joins no thread.
+#[test]
+fn the_closers_word_joins_no_thread_so_its_answer_takes_no_pain_and_closes_none() {
+    let mut earlier = heard("e0");
+    earlier.closed_by = Some("255494bb414c".into());
+    let word = crate::hear::closer::word(&heard("e1"), &earlier, "ABC123", &BTreeMap::new(), 0);
+    assert!(
+        names(&word, "e1"),
+        "the closer's word no longer names the pain said again, so this proves nothing: {word}"
+    );
+    let thread = [
+        message("1-6LU6ZM-1-186eeb39", "6LU6ZM", "@FIX001", None, &word),
+        message(
+            "2-FIX001-1-1adf6d68",
+            "FIX001",
+            "@6LU6ZM",
+            Some("1-6LU6ZM-1-186eeb39"),
+            "the fix covered the narrow screen only; it merged at 255494bb414c",
+        ),
+    ];
+    assert_eq!(
+        stands("e1", &["e1"], &thread, true),
+        Standing::default(),
+        "the closer's answer to its word took the pain up, or closed it by a landing"
+    );
+}
+
+// A landing that closed another pain before he said this one ran on
+// the machine as he said it, so it fixed nothing of this one, whoever
+// names it for this pain's entry: a pain said again was closed at once
+// by the fix that hadn't held. One seen to close another after he said
+// this one may have mended both.
+#[test]
+fn a_landing_that_ran_as_he_said_the_pain_closes_it_not() {
+    let mut pain = heard("e1");
+    pain.at = 100;
+    let named = [message(
+        "6-Z-1-cccccccc",
+        "Z",
+        "#orchestration/wcjqsg",
+        None,
+        "Z landed core #7, merged at 3333333abcd, for #e1",
+    )];
+    let closed_by = |ran: &[(String, i64)]| {
+        standing(&pain, "6LU6ZM", &["e1"], &named, ran, &mut |_| true).closed_by
+    };
+    // Kept in full by one pain and named short by the landing's note, or
+    // the other way about: one commit.
+    for ran in ["3333333abcd", "3333333abcdef0123", "3333333"] {
+        assert_eq!(
+            closed_by(&[(ran.to_owned(), 50)]),
+            None,
+            "a landing that closed another pain, as {ran}, before he said this one closed it"
+        );
+    }
+    for (ran, at) in [("3333333abcd", 150), ("4444444abcd", 50)] {
+        assert_eq!(
+            closed_by(&[(ran.to_owned(), at)]).as_deref(),
+            Some("3333333abcd"),
+            "a landing was refused though {ran}, which closed another pain at {at}, wasn't \
+             one that ran as he said this"
+        );
+    }
 }
 
 #[test]

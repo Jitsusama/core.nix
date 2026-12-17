@@ -3,6 +3,20 @@
 Tests of `../../exchange.rs` past those in its own `tests`, one file to
 an area, each a module of that `tests` that shares its helpers:
 
+- `above_named.rs`: the quests above a quest a worker writes, as
+  the READMEs on the machine that made it name them, whoever wrote
+  each. A session on a quest a worker began, a gift under one a
+  worker began or writes, and a gift beside a writer whose mark
+  kept nothing, are each served the README alone of what those
+  READMEs name above; a worker that names a quest above one it
+  writes is served that quest's README and nothing else of it; a
+  quest a worker began is served what it names above once its
+  README is on the machine that made the worker, and what it writes
+  of that README stays on it; a quest a person stopped sharing is
+  shared again by no worker that names it; and a quest that keeps
+  its documents home, as the line was kept or since, or names
+  another realm, or any where the machine records none, ends what
+  is served above.
 - `emptied_then_written.rs`: what stands of a record's file a
   worker's writer emptied and wrote after, the two ends talking
   between the two. Home lets the empty copy be, laying nothing
@@ -17,6 +31,15 @@ an area, each a module of that `tests` that shares its helpers:
   copy can't be kept nothing is written, and where the write fails
   no copy stays; and what is kept so counts toward the size a
   quest's kept files are held to.
+- `ended_owed.rs`: a quest that ended on a machine, which stopped
+  sharing it, while another machine of the person's own missed the
+  end and names it live with a README that lacks a change the one
+  that ended it holds. It is shared again where it ended, as ended,
+  until that machine has taken that README, and then both stop; no
+  other machine's word stops that share first; each of two machines
+  that missed the end takes it; quests named so at once are shared
+  again eight at a time; one a person stopped sharing is shared
+  again for no end; and a machine let go is owed none.
 - `ended_unread.rs`: a quest whose ledger is there and can't be
   read, as text that is no ledger or as a folder at its name. Its
   README is taken to say nothing of the shared quest, as one whose
@@ -30,6 +53,18 @@ an area, each a module of that `tests` that shares its helpers:
   and its record waits, the word waits for the copy's README as a
   live word does; a ledger that isn't there keeps nothing; and an
   id that is no quest's reads no README.
+- `given_read_once.rs`: who was given what is read from what is kept
+  of the marks. A mark is opened once while it stands, by each of
+  its five readers between them; one written again, in place or by
+  a file put in its place, reads as it now says and is opened once
+  more; one just written is opened at each ask until it has settled;
+  one a hand took away opens nothing; and a pipe laid in a mark's
+  place holds its ask until it is written into, and reads as what
+  was written. The gifts' folder and a
+  machine's folder of marks are each listed once while they stand
+  and once more as a machine or a quest is first given; a folder
+  that can't be listed is tried at each ask. Two states keep apart,
+  and a machine past the most kept empties the keeping.
 - `gift_named_next.rs`: a quest given or taken back on the machine
   that made a worker, between two looks of its link to that worker.
   It is named to the worker, or named no longer, on the first look
@@ -43,9 +78,13 @@ an area, each a module of that `tests` that shares its helpers:
   folder's group where it stands, its time of writing unmoved, and
   the log says once on how many, and no look after gives again on
   that link; in a folder its group doesn't work in, and of a file
-  with a second name, a look changes no mode. Where a system
-  refuses the bit that passes a folder's group on, a case that
-  needs it says that it judged nothing.
+  with a second name, a look changes no mode. A file that lacks
+  its group's bits and is left, for a second name or because its
+  account can't open it, is said in the same line with why, and so
+  is a walk that gives none. A named folder of the scratch that is
+  a link is said once, by its name. Where a system refuses the bit
+  that passes a folder's group on or keeps none, or shuts no file to
+  its account, a case that needs it says that it judged nothing.
 - `made_here.rs`: a quest kept on a worker machine that nothing ever
   shared, as the worker's link to the machine that made it looks. It
   reaches that machine whole, said once, once the link heard what
@@ -101,6 +140,10 @@ an area, each a module of that `tests` that shares its helpers:
   comes back. What an end keeps names every other file of the record
   at its state, and outlasts the end of a ledger that names its
   README alone.
+- `rests.rs`: a look that rests: a link whose last whole look said
+  nothing looks whole again only once something it minds moved,
+  something waits on it, or a minute passed; what a rest would
+  have kept back is told the log once a link.
 - `reopened_here.rs`: a quest that ended on a machine, which stopped
   sharing it, and is live there again while another machine names it
   live with a README that holds no change the ended one lacks. Taken

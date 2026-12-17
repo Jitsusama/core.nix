@@ -1,13 +1,8 @@
-import {
-	createReadStream,
-	existsSync,
-	readdirSync,
-	readFileSync,
-	statSync,
-} from "node:fs";
+import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { TurnStore } from "../../lib/core/observability/index.ts";
+import type { RelayTool } from "../../lib/internal/workplace/ledger-tools.ts";
 import { writeWhole } from "../../lib/internal/write-whole.ts";
 import { SCAN_VERSION, startScan } from "../../lib/ledger/index.ts";
 import {
@@ -17,6 +12,7 @@ import {
 	pruneCarried,
 } from "./carried.ts";
 import { type IndexOutcome, READ_WHOLE_SAID } from "./report.ts";
+import { storeLogs } from "./store-logs.ts";
 
 /** Where pi keeps session logs, honouring its own directory override. */
 export function sessionsDir(): string {
@@ -154,12 +150,16 @@ function stopIfAsked(signal: AbortSignal | undefined): void {
  * Logs are streamed a line at a time rather than read whole: the largest
  * here is 1.2 GB, well past the ceiling on a JavaScript string, so
  * anything that reads a file in one piece cannot open it at all.
+ *
+ * `relays` are the tools the machine tells that run another by name,
+ * so a call of one is counted under the tool it ran as well.
  */
 export async function indexSessionLogs(
 	store: TurnStore,
 	watermarkPath: string,
 	root = sessionsDir(),
 	signal?: AbortSignal,
+	relays: readonly RelayTool[] = [],
 ): Promise<IndexOutcome> {
 	const started = Date.now();
 	const marks = loadWatermarks(watermarkPath);
@@ -199,80 +199,69 @@ export async function indexSessionLogs(
 		};
 	}
 
-	for (const dir of readdirSync(root)) {
-		let names: string[];
+	for (const { path, name } of storeLogs(root)) {
+		if (signal?.aborted) {
+			saveWatermarks(watermarkPath, marks);
+			stopIfAsked(signal);
+		}
+		files += 1;
+		let file: ReturnType<typeof statSync>;
 		try {
-			names = readdirSync(join(root, dir));
+			file = statSync(path);
 		} catch {
-			// A session directory that vanished between listing and
-			// reading is simply gone; nothing to account for.
 			continue;
 		}
-		for (const name of names) {
-			if (!name.endsWith(".jsonl")) continue;
-			if (signal?.aborted) {
-				saveWatermarks(watermarkPath, marks);
-				stopIfAsked(signal);
-			}
-			files += 1;
-			const path = join(root, dir, name);
-			let file: ReturnType<typeof statSync>;
-			try {
-				file = statSync(path);
-			} catch {
-				continue;
-			}
-			const size = file.size;
-			if (marks[path] === size) {
-				skipped += 1;
-				continue;
-			}
-
-			const carried = carriedFor(folder, path, file);
-			if (carried && "refused" in carried) refused.push(carried.refused);
-			const from = carried && "state" in carried ? carried : undefined;
-			if (from) resumed += 1;
-			else {
-				// By its name alone, as a refusal names one: its folder is
-				// named for the folder its session worked in. A log the
-				// ledger read before is marked: read whole again, every
-				// row it gives is one the ledger already holds.
-				readWhole.push({
-					log: name,
-					bytes: size,
-					...(marks[path] === undefined ? {} : { again: true as const }),
-				});
-			}
-			bytesRead += Math.max(0, size - (from?.offset ?? 0));
-			const reading = startScan(name, from?.state);
-			const offset = await readLines(
-				path,
-				from?.offset ?? 0,
-				reading.feed,
-				signal,
-			);
-			const scan = reading.take();
-			lines += scan.coverage.lines;
-			unparseable += scan.coverage.unparseable;
-			await store.recordSession(scan.session);
-			const outcome = await store.recordTurns(scan.turns);
-			inserted += outcome.inserted;
-			duplicates += outcome.duplicates;
-			const callOutcome = await store.recordCalls(scan.calls);
-			insertedCalls += callOutcome.inserted;
-			duplicateCalls += callOutcome.duplicates;
-			await store.recordInnerCalls(scan.inner);
-			await store.recordDeclarations(scan.declarations);
-			const droppedOutcome = await store.recordDropped(scan.dropped);
-			insertedDropped += droppedOutcome.inserted;
-			keepCarried(folder, path, file, offset, reading.carry());
-			marks[path] = size;
-			scanned += 1;
-			// Saved after every log, so a pass cut short (its session ended,
-			// a reload, a failure further on) keeps what it read rather than
-			// leaving the next one to read it all again.
-			saveWatermarks(watermarkPath, marks);
+		const size = file.size;
+		if (marks[path] === size) {
+			skipped += 1;
+			continue;
 		}
+
+		const carried = carriedFor(folder, path, file);
+		if (carried && "refused" in carried) refused.push(carried.refused);
+		const from = carried && "state" in carried ? carried : undefined;
+		if (from) resumed += 1;
+		else {
+			// By its name alone, as a refusal names one: where it lies
+			// in a folder, that is named for the folder its session
+			// worked in. A log the ledger read before is marked: read
+			// whole again, every row it gives is one the ledger
+			// already holds.
+			readWhole.push({
+				log: name,
+				bytes: size,
+				...(marks[path] === undefined ? {} : { again: true as const }),
+			});
+		}
+		bytesRead += Math.max(0, size - (from?.offset ?? 0));
+		const reading = startScan(name, from?.state, relays);
+		const offset = await readLines(
+			path,
+			from?.offset ?? 0,
+			reading.feed,
+			signal,
+		);
+		const scan = reading.take();
+		lines += scan.coverage.lines;
+		unparseable += scan.coverage.unparseable;
+		await store.recordSession(scan.session);
+		const outcome = await store.recordTurns(scan.turns);
+		inserted += outcome.inserted;
+		duplicates += outcome.duplicates;
+		const callOutcome = await store.recordCalls(scan.calls);
+		insertedCalls += callOutcome.inserted;
+		duplicateCalls += callOutcome.duplicates;
+		await store.recordInnerCalls(scan.inner);
+		await store.recordDeclarations(scan.declarations);
+		const droppedOutcome = await store.recordDropped(scan.dropped);
+		insertedDropped += droppedOutcome.inserted;
+		keepCarried(folder, path, file, offset, reading.carry());
+		marks[path] = size;
+		scanned += 1;
+		// Saved after every log, so a pass cut short (its session ended,
+		// a reload, a failure further on) keeps what it read rather than
+		// leaving the next one to read it all again.
+		saveWatermarks(watermarkPath, marks);
 	}
 
 	saveWatermarks(watermarkPath, marks);

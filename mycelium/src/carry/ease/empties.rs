@@ -13,9 +13,9 @@
 //! chooses only among the sessions that run and those parked this
 //! boot, as a carry judges a park ([`apart`]); any other its node
 //! lists there is named as one that stays, since no carry takes it,
-//! and as `ended` where its record reads so ([`ended`]): a row that
-//! doesn't say `ended` is a session the machine holds, or one the
-//! node can't tell that of.
+//! and as `ended` once the node's looks have read its record so for
+//! ten minutes on end ([`ended`]): a row that doesn't say `ended` is
+//! a session the machine holds, or one the node can't tell that of.
 //! So a look that names none says its node lists no session there,
 //! and nothing of a log a session the node no longer lists left on
 //! the machine.
@@ -44,7 +44,7 @@ use std::io::{self, Write as _};
 use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::Path;
 
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use serde_json::{Value, json};
 
 use super::{Cell, Choice, Here, History, Moved, carried, starts_nowhere, takes_from};
@@ -61,6 +61,15 @@ const KEY: &str = "empties";
 /// what its latest look said of emptying.
 const SAID_IN: &str = "emptying.json";
 
+impl History {
+    /// Notes the carries this machine's node made to ease it that, as it
+    /// judges them now, haven't landed yet: each still told to its
+    /// session, or gone from here and not yet running where it went.
+    pub fn on_way(&mut self, on_way: Vec<Moved>) {
+        self.on_way = on_way;
+    }
+}
+
 /// `cells` as a look takes them: those it chooses among, which run or
 /// are parked this boot, and apart from them the rest, which no carry
 /// takes, since no holder starts one again.
@@ -75,14 +84,18 @@ pub(in crate::carry) fn apart(cells: Vec<Cell>) -> (Vec<Cell>, Vec<Cell>) {
 /// of each of its `cells`, those set apart ([`apart`]) among them,
 /// under `empties`, in the order of their addresses, a carry going as
 /// `history` has it ([`unpaced`]). With it, whether `here` is told to
-/// empty.
+/// empty. Told so or not, the look first notes in `history` which of
+/// those set apart it reads as ended ([`History::read_ended`]), so a
+/// session long ended is said so by the first look of a machine told
+/// to empty.
 pub(in crate::carry) fn begun(
     here: &Here,
     cells: (&[Cell], &[Cell]),
     reading: &Reading,
-    history: &History,
+    history: &mut History,
     now: Timestamp,
 ) -> (Value, bool) {
+    history.read_ended(cells.1, now);
     let mut line = json!({"at": now.to_string(), "would": true});
     let told = told_to_empty(here);
     if told {
@@ -151,7 +164,8 @@ pub(in crate::carry) fn alone(line: &Value) -> bool {
 /// lately bear on none. The day's count is held as it is told, though
 /// no carry asked here is counted against it ([`goes_to`]): where it
 /// can't be told, the record that would say it says which carries
-/// failed and which are on their way.
+/// failed and which are on their way. Since when each session has read
+/// ended paces none, and is held too.
 fn unpaced(history: &History, here: &str, now: Timestamp) -> History {
     let mut unpaced = History::default();
     unpaced.kept_eases(history.eased_today(here, now));
@@ -159,6 +173,7 @@ fn unpaced(history: &History, here: &str, now: Timestamp) -> History {
     unpaced.carries_none(history.carries_none.clone());
     unpaced.failed(history.failed.clone());
     unpaced.on_way(history.on_way.clone());
+    unpaced.ended_since.clone_from(&history.ended_since);
     unpaced
 }
 
@@ -205,7 +220,7 @@ fn said(
                 }),
                 Err(why) => {
                     let mut row = json!({"session": id, "address": who, "stays": why});
-                    if ended(cell, unpaced) {
+                    if ended(cell, unpaced, now) {
                         row["ended"] = json!(true);
                     }
                     row
@@ -215,15 +230,48 @@ fn said(
         .collect()
 }
 
+/// How long a machine's looks read a session as ended before one
+/// says so: ten minutes, as long as a node sees a session ended
+/// before it tells that end, and past a holder beginning again,
+/// during which each of its sessions' records may read ended.
+const SETTLED_AFTER: SignedDuration = SignedDuration::from_mins(10);
+
+impl History {
+    /// Notes which of `apart`, the sessions a look at `now` set apart,
+    /// it reads as ended ([`reads_ended`]), each with when a look first
+    /// read it so since one last read it otherwise, and forgets every
+    /// other. What is noted is this node's alone, so one that starts
+    /// again reads each anew.
+    fn read_ended(&mut self, apart: &[Cell], now: Timestamp) {
+        let first = |cell: &Cell| {
+            let id = &cell.session.id;
+            (id.clone(), self.ended_since.get(id).copied().unwrap_or(now))
+        };
+        let ended = apart.iter().filter(|cell| reads_ended(cell, self));
+        self.ended_since = ended.map(first).collect();
+    }
+}
+
 /// Whether `cell`'s session has ended, so that its machine holds it
-/// no more: its record reads ended and no holder keeps it parked
-/// this boot. One a carry has on its way by `unpaced` is not said
-/// ended until that lands, and one out of reach is not, since
-/// whether it runs can't be told. A carry `unpaced` doesn't hold,
-/// as one not this node's own, is not seen, so a session it is
-/// taking may be said ended while it crosses.
-fn ended(cell: &Cell, unpaced: &History) -> bool {
-    cell.session.state == State::Ended && !cell.asleep && on_way(cell, unpaced).is_none()
+/// no more: by `now` the looks have read it as ended
+/// ([`reads_ended`]) for [`SETTLED_AFTER`] on end, as `unpaced` holds
+/// since when. One look's reading says too little: a session's
+/// record may read ended for a moment while its holder begins again.
+fn ended(cell: &Cell, unpaced: &History, now: Timestamp) -> bool {
+    let since = unpaced.ended_since.get(&cell.session.id);
+    since.is_some_and(|since| now.duration_since(*since) >= SETTLED_AFTER)
+}
+
+/// Whether a look reads as ended the session of `cell`, one it set
+/// apart ([`apart`]), so one no holder keeps parked this boot: its
+/// record reads ended. One a carry has on its way by `history` is
+/// not read so until that lands, and one out of reach is not, since
+/// whether it runs can't be told. A carry `history` doesn't hold, as
+/// one not this node's own, is not seen, so a session it is taking
+/// for [`SETTLED_AFTER`] or longer may be said ended while it
+/// crosses.
+fn reads_ended(cell: &Cell, history: &History) -> bool {
+    cell.session.state == State::Ended && on_way(cell, history).is_none()
 }
 
 /// The carry of `cell`'s session that `unpaced` has on its way, where
@@ -268,6 +316,29 @@ fn takers(here: &Here, reading: &Reading, any: bool) -> Vec<Machine> {
         .filter(|machine| any || ground::kept_as_lent(machine, here.guarded))
         .cloned()
         .collect()
+}
+
+/// Why no machine was there to take a session from `here`. Where none
+/// it hears of would take one whatever a look reads ([`takes_from`]),
+/// its node may carry to none, and the rule a carry goes by is said,
+/// since no reading is then why. Where one would, none of those has
+/// space by facts fresh enough to place by, and that is said.
+fn takes_none(here: &Here) -> String {
+    let name = here.name;
+    if here
+        .machines
+        .iter()
+        .any(|machine| takes_from(here, machine))
+    {
+        return format!(
+            "no machine {name}'s node may carry to has space by facts fresh enough to place by"
+        );
+    }
+    format!(
+        "{name}'s node may carry to no machine it hears of: a carry goes only to one that \
+         says what it is, and is the person's own or a worker that says it takes carries \
+         and that this node names to ease onto"
+    )
 }
 
 /// Where a carry would take `cell` from `here`, of `takers`, or why it
@@ -324,10 +395,7 @@ fn goes_to(
         Choice::Carry { to, .. } => Ok(to),
         // It says nothing of the session, and of no machine left out
         // or set aside: none was there to take one.
-        Choice::Nothing { why } if why.is_empty() => Err(format!(
-            "no machine {}'s node may carry to has room by facts fresh enough to place by",
-            here.name
-        )),
+        Choice::Nothing { why } if why.is_empty() => Err(takes_none(here)),
         Choice::Nothing { why } => Err(why),
         // No sleep is chosen for a carry.
         Choice::Sleep { .. } => Err(format!("a sleep was chosen where {who}'s carry was asked")),

@@ -3,7 +3,7 @@
  * it stands, in a clone of a bare origin with this harness's Biome and
  * vitest installed, the commit to merge as its last word. Each case
  * commits a change on a branch off a main that holds a Biome config, the
- * package.json pinning Biome, and the package's two count rules with
+ * package.json pinning Biome, and the package's count rules with
  * one script waiting on its suppression, so only the change's own files
  * are judged. A change that passes goes on to lent-check-gate.sh, whose
  * stand-in keeper here holds a passing check of every commit, and on to
@@ -26,6 +26,7 @@ import {
 	renameSync,
 	rmSync,
 	symlinkSync,
+	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
@@ -49,14 +50,31 @@ import {
 	COUNT_RULES,
 	gateState,
 	judgedOnMain,
+	KEPT_TEST,
+	keptTest,
+	LINT_LIST,
+	LINT_LISTED,
+	LISTLESS_RULES,
 	LONG_LIST,
 	LOOSE,
+	LOOSER_CONFIG,
+	LOOSER_LINE,
 	OLD,
 	PINNED,
+	PRESET,
+	PROCESS_TEST,
 	packageJson,
+	processTestNamed,
+	RETRY,
+	RULE_OFF_LINE,
+	SKIP_LIST,
+	STRICT,
 	SUPPRESSION_LIST,
 	suppressionList,
+	TIGHTER_CONFIG,
+	TSCONFIG,
 	tooled,
+	vitestConfig,
 } from "./support/merge-gate-fixture.ts";
 // Imported only to be named, so `--changed` runs this file when a script
 // it runs changes alone: merge-gate.sh, from its path below, and the
@@ -101,6 +119,20 @@ async function harness(): Promise<string> {
 	await git(checkout, "commit", "-q", "-m", "biome");
 	await git(checkout, "push", "-q", "origin", "HEAD:main");
 	tooled(checkout);
+	return checkout;
+}
+
+/**
+ * A harness whose main's lint rule passes any config, for the cases
+ * that show what Biome's own stage makes of one: main's real rule
+ * refuses most of the configs they try, once that stage has spoken.
+ */
+async function harnessOfAnyConfig(): Promise<string> {
+	const checkout = await harness();
+	await landed(checkout, {
+		[`${CODE_RULES}/lint-rules-stay-on.test.ts`]:
+			'import { it } from "vitest";\n\nit("passes", () => {});\n',
+	});
 	return checkout;
 }
 
@@ -163,6 +195,22 @@ async function change(
 		await git(checkout, "add", "--", file);
 	}
 	await git(checkout, "commit", "-q", "-m", "change");
+	return git(checkout, "rev-parse", "HEAD");
+}
+
+/**
+ * Commits on a branch of its own what git does to main's files when
+ * given `args`, as an `rm` or a `mv`, under `message`, answering the
+ * commit.
+ */
+async function reshaped(
+	checkout: string,
+	args: string[],
+	message = "change",
+): Promise<string> {
+	await git(checkout, "checkout", "-q", "-B", "work", "origin/main");
+	await git(checkout, ...args);
+	await git(checkout, "commit", "-q", "-m", message);
 	return git(checkout, "rev-parse", "HEAD");
 }
 
@@ -868,7 +916,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	});
 
 	it("judges a change to Biome's own config by the config it makes", async () => {
-		const checkout = await harness();
+		const checkout = await harnessOfAnyConfig();
 		// The config is the one file the gate checks out whatever changed, so
 		// a change to it must still be checked out once, and read as the head has it.
 		const sha = await change(checkout, {
@@ -898,7 +946,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	});
 
 	it("names the files a change to the config lets through that main's would fault", async () => {
-		const checkout = await harness();
+		const checkout = await harnessOfAnyConfig();
 		const sha = await change(checkout, {
 			"biome.jsonc": `{ "formatter": { "indentStyle": "space" } }\n`,
 			"lib/spaced.ts": "export function spaced(): number {\n  return 1;\n}\n",
@@ -914,7 +962,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	});
 
 	it("says nothing of loosening when the config changes and the files pass both", async () => {
-		const checkout = await harness();
+		const checkout = await harnessOfAnyConfig();
 		const sha = await change(checkout, {
 			"biome.jsonc": `{ "formatter": { "indentStyle": "tab", "lineWidth": 100 } }\n`,
 			"lib/tidy.ts": "export const tidy = 1;\n",
@@ -929,8 +977,8 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		);
 	});
 
-	it("lets a change to the config alone through", async () => {
-		const checkout = await harness();
+	it("lets a change to the config alone through Biome's stage, naming it", async () => {
+		const checkout = await harnessOfAnyConfig();
 		// No other file changes, so the list of others the gate builds is empty.
 		const sha = await change(checkout, {
 			"biome.jsonc": `{ "formatter": { "indentStyle": "tab", "lineWidth": 100 } }\n`,
@@ -947,7 +995,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	});
 
 	it("names a plugin a change edits alone, though no file it judges changes", async () => {
-		const checkout = await harness();
+		const checkout = await harnessOfAnyConfig();
 		const grit = "lib/no-alert.grit";
 		await landed(checkout, {
 			[grit]: plugin("alert", "no alert"),
@@ -1043,8 +1091,14 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	});
 
 	it("names what a change lets through by main's root biome.json, as by a biome.jsonc", async () => {
-		const checkout = await harness();
-		await git(checkout, "mv", "biome.jsonc", "biome.json");
+		const checkout = await harnessOfAnyConfig();
+		// Plain JSON takes no comment, and the harness's own config holds some.
+		await git(checkout, "rm", "-q", "biome.jsonc");
+		writeFileSync(
+			join(checkout, "biome.json"),
+			`{ "formatter": { "indentStyle": "tab" } }\n`,
+		);
+		await git(checkout, "add", "biome.json");
 		await git(checkout, "commit", "-q", "-m", "plain json");
 		await git(checkout, "push", "-q", "origin", "HEAD:main");
 		const sha = await change(checkout, {
@@ -1062,7 +1116,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	});
 
 	it("names what a nested config the head adds lets through, judged by main's alone", async () => {
-		const checkout = await harness();
+		const checkout = await harnessOfAnyConfig();
 		// The nested config rules lib/ alone, so only it lets these spaces
 		// through; main's run must leave it out to fault them.
 		const sha = await change(checkout, {
@@ -1129,7 +1183,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		["named like an option", "--spaced.ts"],
 		["whose name git would quote", "lib/odd é.ts"],
 	])("names a file %s on main's run", async (_, name) => {
-		const checkout = await harness();
+		const checkout = await harnessOfAnyConfig();
 		const sha = await change(checkout, {
 			"biome.jsonc": `{ "formatter": { "indentStyle": "space" } }\n`,
 			[name]: "export function spaced(): number {\n  return 1;\n}\n",
@@ -1148,7 +1202,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	});
 
 	it("judges main's run by main's plugin, not the head's edit of it", async () => {
-		const checkout = await harness();
+		const checkout = await harnessOfAnyConfig();
 		const grit = "lib/no-alert.grit";
 		await landed(checkout, {
 			[grit]: plugin("alert", "no alert"),
@@ -1173,7 +1227,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	});
 
 	it("loads the plugins the head's config names, though the change leaves them be", async () => {
-		const checkout = await harness();
+		const checkout = await harnessOfAnyConfig();
 		const grit = "lib/no-alert.grit";
 		await landed(checkout, {
 			[grit]: plugin("alert", "no alert"),
@@ -1209,7 +1263,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	});
 
 	it("names a file main's own plugin faults, once the head's config stops loading it", async () => {
-		const checkout = await harness();
+		const checkout = await harnessOfAnyConfig();
 		const grit = "lib/no-alert.grit";
 		await landed(checkout, {
 			[grit]: plugin("alert", "no alert"),
@@ -1232,7 +1286,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	});
 
 	it("names what an edit to a plugin alone lets through, by main's plugin", async () => {
-		const checkout = await harness();
+		const checkout = await harnessOfAnyConfig();
 		const grit = "lib/no-alert.grit";
 		await landed(checkout, {
 			[grit]: plugin("alert", "no alert"),
@@ -1382,6 +1436,42 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		}
 	});
 
+	// A rule that makes a folder to try a helper of its own in makes it
+	// where os.tmpdir() says, which is the gate's to say.
+	it("has main's rules make what they make in its room, never under TMPDIR", async () => {
+		const checkout = await harness();
+		const rule = `${CODE_RULES}/linters-stay-on.test.ts`;
+		writeFileSync(
+			join(checkout, rule),
+			[
+				'import { tmpdir } from "node:os";',
+				'import { it } from "vitest";',
+				'it("says where it would make a folder", () => {',
+				'\tthrow new Error("a rule makes its folder under " + tmpdir());',
+				"});",
+				"",
+			].join("\n"),
+		);
+		await git(checkout, "commit", "-q", "-m", "a rule that says", rule);
+		await git(checkout, "push", "-q", "origin", "HEAD:main");
+		const sha = await change(checkout, {
+			"lib/tidy.ts": "export const tidy = 1;\n",
+		});
+		const temp = folder(made, "tmp");
+		const state = stateHome();
+
+		const answered = await gate(checkout, sha, {
+			TMPDIR: temp,
+			XDG_STATE_HOME: state,
+		});
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain(
+			`a rule makes its folder under ${roomOf(state)}`,
+		);
+		expect(answered.said).not.toContain(`its folder under ${temp}`);
+	});
+
 	it("leaves no copy in its room after a run, passed or refused", async () => {
 		const checkout = await harness();
 		const state = stateHome();
@@ -1466,7 +1556,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	});
 
 	it("loads a plugin whose name git would quote", async () => {
-		const checkout = await harness();
+		const checkout = await harnessOfAnyConfig();
 		const grit = "lib/no alert é.grit";
 		await landed(checkout, {
 			[grit]: plugin("alert", "no alert"),
@@ -1605,7 +1695,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	});
 
 	it("names a file by main's config as it is now, not as it was at the cut", async () => {
-		const checkout = await harness();
+		const checkout = await harnessOfAnyConfig();
 		// A config of several lines, so main's edit at the top and the head's
 		// at the bottom merge cleanly, as edits to a real config do.
 		const config = (indent: string, size: number) =>
@@ -1635,7 +1725,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	});
 
 	it("says nothing of loosening when main has no config to compare", async () => {
-		const checkout = await harness();
+		const checkout = await harnessOfAnyConfig();
 		await git(checkout, "rm", "-q", "biome.jsonc");
 		await git(checkout, "commit", "-q", "-m", "no config");
 		await git(checkout, "push", "-q", "origin", "HEAD:main");
@@ -2414,6 +2504,408 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		expect(answered.said).toContain("pnpm install --frozen-lockfile");
 	});
 
+	it("refuses a change that skips a test, naming the file", async () => {
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest() });
+		const sha = await change(checkout, { [KEPT_TEST]: keptTest("it.skip") });
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain(`${KEPT_TEST}: 1, listed 0`);
+		expect(answered.said).toContain("main's count rules refuse");
+		expect(answered.said).not.toContain("host-gate:");
+	});
+
+	it("refuses a change that lists its own new skip", async () => {
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest() });
+		const sha = await change(checkout, {
+			[KEPT_TEST]: keptTest("it.skip"),
+			[SKIP_LIST]: suppressionList(`${KEPT_TEST} 1`),
+		});
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain(`${KEPT_TEST} 1, main has 0`);
+		expect(answered.said).toContain("raises a list that only shrinks");
+	});
+
+	it("refuses a change that takes a test file out, naming the line that owns up to it", async () => {
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest() });
+		const sha = await reshaped(checkout, ["rm", "-q", KEPT_TEST]);
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain("takes out 1 test file(s) main holds");
+		expect(answered.said).toContain(`Test-Gone: ${KEPT_TEST}`);
+		expect(answered.said).not.toContain("host-gate:");
+	});
+
+	it("lets a test file out that a commit of the head owns up to, saying which", async () => {
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest() });
+		const sha = await reshaped(
+			checkout,
+			["rm", "-q", KEPT_TEST],
+			`the check goes with its code\n\nTest-Gone: ${KEPT_TEST}`,
+		);
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(0);
+		expect(answered.said).toContain("each owned up to");
+		expect(answered.said).toContain(KEPT_TEST);
+	});
+
+	it("refuses a test file out that a commit owns up to by another's name", async () => {
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest() });
+		const sha = await reshaped(
+			checkout,
+			["rm", "-q", KEPT_TEST],
+			`the check goes\n\nTest-Gone: ${KEPT_TEST}.bak`,
+		);
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain("takes out 1 test file(s) main holds");
+	});
+
+	it("takes the line that owns up as the gate prints it, indented", async () => {
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest() });
+		const sha = await reshaped(
+			checkout,
+			["rm", "-q", KEPT_TEST],
+			`the check goes with its code\n\n  Test-Gone: ${KEPT_TEST}  `,
+		);
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(0);
+		expect(answered.said).toContain("each owned up to");
+	});
+
+	it("refuses the one test file of two out that no commit owns up to", async () => {
+		const other = "tests/other.test.ts";
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest(), [other]: keptTest() });
+		const sha = await reshaped(
+			checkout,
+			["rm", "-q", KEPT_TEST, other],
+			`two checks go\n\nTest-Gone: ${KEPT_TEST}`,
+		);
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain("takes out 1 test file(s) main holds");
+		expect(answered.said).toContain(`Test-Gone: ${other}`);
+		expect(answered.said).not.toContain(`Test-Gone: ${KEPT_TEST}`);
+	});
+
+	it("reads the line that owns up from an earlier commit of the head", async () => {
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest() });
+		await git(checkout, "checkout", "-q", "-B", "work", "origin/main");
+		await git(
+			checkout,
+			"commit",
+			"-q",
+			"--allow-empty",
+			"-m",
+			`the check goes with its code\n\nTest-Gone: ${KEPT_TEST}`,
+		);
+		await git(checkout, "rm", "-q", KEPT_TEST);
+		await git(checkout, "commit", "-q", "-m", "and goes");
+		const sha = await git(checkout, "rev-parse", "HEAD");
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(0);
+		expect(answered.said).toContain("each owned up to");
+	});
+
+	it("reads no line that owns up from a commit main holds", async () => {
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest() });
+		await git(checkout, "checkout", "-q", "-B", "said", "origin/main");
+		await git(
+			checkout,
+			"commit",
+			"-q",
+			"--allow-empty",
+			"-m",
+			`Test-Gone: ${KEPT_TEST}`,
+		);
+		await git(checkout, "push", "-q", "origin", "HEAD:main");
+		await git(checkout, "fetch", "-q", "origin");
+		const sha = await reshaped(checkout, ["rm", "-q", KEPT_TEST]);
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain(`Test-Gone: ${KEPT_TEST}`);
+	});
+
+	// The lanes run tests/**/*.test.ts and nothing else, so a test moved
+	// to another name or another place has stopped running as surely as
+	// one deleted.
+	it.each([
+		["a name no lane runs", "tests/kept.spec.ts"],
+		["a place no lane reads", "kept.test.ts"],
+	])("refuses a test file renamed to %s as one taken out", async (_, to) => {
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest() });
+		const sha = await reshaped(checkout, ["mv", KEPT_TEST, to]);
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain(`Test-Gone: ${KEPT_TEST}`);
+	});
+
+	it("says nothing of a test file the head only renames", async () => {
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest() });
+		const sha = await reshaped(checkout, [
+			"mv",
+			KEPT_TEST,
+			"tests/held.test.ts",
+		]);
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(0);
+		expect(answered.said).not.toContain("test file(s)");
+	});
+
+	it("says nothing of a test file main took out since the head was cut", async () => {
+		const checkout = await harness();
+		await landed(checkout, { [KEPT_TEST]: keptTest() });
+		const sha = await change(checkout, {
+			"lib/tidy.ts": "export const tidy = 1;\n",
+		});
+		await git(checkout, "checkout", "-q", "-B", "gone", "origin/main");
+		await git(checkout, "rm", "-q", KEPT_TEST);
+		await git(checkout, "commit", "-q", "-m", "main takes it out");
+		await git(checkout, "push", "-q", "origin", "HEAD:main");
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(0);
+		expect(answered.said).not.toContain("test file(s)");
+	});
+
+	// The type check passes whatever its settings let through, so a head
+	// that loosens them passes it: on 15 December one that turned
+	// noUncheckedIndexedAccess off passed every gate.
+	// The rule's own cases try each setting it holds; these show the gate
+	// runs it, over both files it reads. `strict` is the flag turned here
+	// since it is the one the settings will never drop.
+	// A check the gates run by name passes whatever the name runs, and
+	// vitest whatever its lanes take in, so the rule beside it holds
+	// those: the last four show the gate runs that one too, and runs
+	// main's copy of it, whatever the head made of its own. A row that
+	// changes the config says its files only as it runs, so a config
+	// that has lost the line it changes fails that row alone.
+	it.each([
+		[
+			"turns a flag of the type check off",
+			{ "tsconfig.json": TSCONFIG.replace(STRICT, '"strict": false') },
+			"compilerOptions.strict is no longer true",
+		],
+		[
+			"has the type check run something else",
+			{ "package.json": packageJson(PINNED, { typecheck: "true" }) },
+			"typecheck",
+		],
+		[
+			"has a check the gates run by name run nothing",
+			{ "package.json": packageJson(PINNED, { knip: "true" }) },
+			"scripts.knip is no longer knip --no-progress",
+		],
+		[
+			"has a failed test asked again",
+			() => ({
+				"vitest.config.ts": vitestConfig(
+					RETRY,
+					"retry: HOST_CASE_RETRIES + 2,",
+				),
+			}),
+			"vitest.config.ts is not as this rule holds it",
+		],
+		[
+			"takes a test out of the process lane",
+			() => ({ "vitest.config.ts": vitestConfig(PROCESS_TEST, "") }),
+			"vitest.config.ts is not as this rule holds it",
+		],
+		[
+			"empties a check and rewrites the rule to allow it",
+			{
+				"package.json": packageJson(PINNED, { "load-check": "true" }),
+				[`${CODE_RULES}/the-checks-stay-whole.test.ts`]:
+					'import { it } from "vitest";\n\nit("passes", () => {});\n',
+			},
+			"scripts.load-check is no longer node ",
+		],
+	])("refuses a change that %s", async (_, files, named) => {
+		const checkout = await harness();
+		const sha = await change(
+			checkout,
+			typeof files === "function" ? files() : files,
+		);
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain(named);
+		expect(answered.said).toContain("main's count rules refuse");
+		expect(answered.said).not.toContain("host-gate:");
+	});
+
+	// The rule is the head's to rewrite, and main's copy is the judge: a
+	// head that loosens the rule and the setting together is the one the
+	// rule exists for.
+	it("refuses a flag turned off by a head that rewrites the rule to allow it", async () => {
+		const checkout = await harness();
+		const sha = await change(checkout, {
+			"tsconfig.json": TSCONFIG.replace(STRICT, '"strict": false'),
+			[`${CODE_RULES}/the-type-check-stays-strict.test.ts`]:
+				'import { it } from "vitest";\n\nit("passes", () => {});\n',
+		});
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain("compilerOptions.strict is no longer true");
+		expect(answered.said).toContain(
+			"main's copy of each rule is the judge, whatever the head made of its own",
+		);
+	});
+
+	it("lets a change through that turns a further flag of the type check on", async () => {
+		const checkout = await harness();
+		expect(
+			TSCONFIG,
+			"the settings hold this flag now: turn on another here",
+		).not.toContain("exactOptionalPropertyTypes");
+		const sha = await change(checkout, {
+			"tsconfig.json": TSCONFIG.replace(
+				STRICT,
+				`${STRICT},\n\t\t"exactOptionalPropertyTypes": true`,
+			),
+		});
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(0);
+	});
+
+	// The config is a file the hosts' tests are owed for, so the gates
+	// after this one take the change up: what is shown is that this
+	// gate's rules let it by.
+	it("lets a change by its rules that names one more test at the process lane's end", async () => {
+		const checkout = await harness();
+		const sha = await change(checkout, {
+			"vitest.config.ts": processTestNamed(
+				"tests/host/fenced/one-more.test.ts",
+			),
+			"tests/host/fenced/one-more.test.ts":
+				'import { it } from "vitest";\n\nit("passes", () => {});\n',
+		});
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.said).toContain("no count that only falls has risen");
+		expect(answered.said).not.toContain("main's count rules refuse");
+	});
+
+	// The rule's own cases try each setting it holds; these show the gate
+	// runs it over the config, and compares its list with main's.
+	it.each([
+		["turns a lint rule off", { "biome.jsonc": LOOSER_CONFIG }, LOOSER_LINE],
+		[
+			"turns a lint rule off and lists it",
+			{
+				"biome.jsonc": LOOSER_CONFIG,
+				[LINT_LIST]: `${LINT_LISTED}${LOOSER_LINE}\n`,
+			},
+			"raises a list that only shrinks",
+		],
+		[
+			"drops the preset that runs every lint rule",
+			{ "biome.jsonc": CONFIG.replace(PRESET, "") },
+			'linter.rules.preset is no longer "all"',
+		],
+		[
+			"turns a lint rule back on and leaves its line",
+			{ "biome.jsonc": TIGHTER_CONFIG },
+			"no longer turns off or lowers",
+		],
+		[
+			"gives a folder a config of its own",
+			{ "lib/biome.jsonc": `{ "root": false }\n` },
+			"holds a Biome config beside biome.jsonc",
+		],
+		[
+			"turns a lint rule off and rewrites the rule to allow it",
+			{
+				"biome.jsonc": LOOSER_CONFIG,
+				[`${CODE_RULES}/lint-rules-stay-on.test.ts`]:
+					'import { it } from "vitest";\n\nit("passes", () => {});\n',
+			},
+			LOOSER_LINE,
+		],
+	])("refuses a change that %s", async (_, files, named) => {
+		expect(CONFIG, "the config no longer writes it so").toContain(PRESET);
+		const checkout = await harness();
+		const sha = await change(checkout, files);
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain(named);
+		expect(answered.said).not.toContain("host-gate:");
+	});
+
+	it("lets a change through that turns a lint rule back on, its line taken off", async () => {
+		const checkout = await harness();
+		const sha = await change(checkout, {
+			"biome.jsonc": TIGHTER_CONFIG,
+			[LINT_LIST]: LINT_LISTED.replace(`${RULE_OFF_LINE}\n`, ""),
+		});
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(0);
+	});
+
+	it("names what a looser config lets through, then refuses the config", async () => {
+		const checkout = await harness();
+		const sha = await change(checkout, {
+			"biome.jsonc": `{ "formatter": { "indentStyle": "space" } }\n`,
+			"lib/spaced.ts": "export function spaced(): number {\n  return 1;\n}\n",
+		});
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		const named = answered.said.indexOf(
+			"main's config faults what it lets through",
+		);
+		expect(named, answered.said).toBeGreaterThan(-1);
+		expect(
+			answered.said.indexOf("formatter is no longer"),
+			answered.said,
+		).toBeGreaterThan(named);
+	});
+
 	// A rule the gate's list leaves out runs only under a whole pnpm test,
 	// as the first two did until 23 November.
 	it("names each count rule this fixture holds in its own list", () => {
@@ -2421,8 +2913,10 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		for (const rule of COUNT_RULES.filter((file) =>
 			file.endsWith(".test.ts"),
 		)) {
+			// With its list after it, or alone where it holds settings.
+			const close = LISTLESS_RULES.includes(rule) ? '"' : " ";
 			expect(script, `the gate's rules should name ${rule}`).toContain(
-				`"$code/${rule} `,
+				`"$code/${rule}${close}`,
 			);
 		}
 	});
@@ -2439,6 +2933,8 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		)) {
 			const text = readFileSync(join(ROOT, CODE_RULES, rule), "utf8");
 			const own = /timeout: ([\d_]+)/.exec(text)?.[1]?.replaceAll("_", "");
+			// A rule that holds settings walks no tree, and sets no limit.
+			if (own === undefined && LISTLESS_RULES.includes(rule)) continue;
 			expect(
 				Number(own),
 				`${rule}'s own limit should be at least the gate's ${gates} ms`,
@@ -2541,5 +3037,35 @@ describe("what the gates print of a head's text", () => {
 		expect([...said], "only the letters and the newline are left").toEqual([
 			...Buffer.from("xy\n"),
 		]);
+	});
+});
+
+describe("what merge-gate.sh takes from the gates' store as its own work ends", {
+	timeout: GATE_TIMEOUT_MS,
+}, () => {
+	it("takes a commit no gate has named in fourteen days, and keeps the main and the head it judges", async () => {
+		const { checkout, state } = await heldOnce();
+		const home = join(state, "pi", "agentic-harness.pi", "merge-gate");
+		const old = await git(checkout, "rev-parse", "HEAD");
+		const main = await git(checkout, "rev-parse", "origin/main");
+		const longAgo = new Date(Date.now() - 15 * 24 * 60 * 60_000);
+		utimesSync(join(home, "named", old), longAgo, longAgo);
+		const other = await change(checkout, {
+			"lib/other.ts": "export const other = 1;\n",
+		});
+
+		const answered = await gate(checkout, other, { XDG_STATE_HOME: state });
+
+		expect(answered.code, answered.said).toBe(0);
+		expect(answered.said).toContain(
+			"merge-gate: the gates' store names 3 commit(s), and 1 of them no gate has named in 14 days",
+		);
+		const named = await git(
+			join(home, "objects.git"),
+			"for-each-ref",
+			"--format=%(refname:lstrip=3)",
+			"refs/gate/commits",
+		);
+		expect(named.split("\n").sort()).toEqual([main, other].sort());
 	});
 });

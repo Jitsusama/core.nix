@@ -24,7 +24,7 @@ import {
 	removerFolders,
 	removeTreeOff,
 } from "../../../internal/files/remove-tree.ts";
-import { isId, prefixOf } from "../../../internal/quest/creation/id.ts";
+import { isHyphaId } from "../../../internal/quest/creation/id.ts";
 import { conversationsIn } from "../../../internal/session/host-holds.ts";
 
 /** A quest's workspace folder and its `tmp/`. */
@@ -39,8 +39,8 @@ export interface QuestWorkspace {
  * `../x` would reach outside the root.
  */
 export function questWorkspace(root: string, questId: string): QuestWorkspace {
-	if (!isId(questId) || prefixOf(questId) !== "QEST") {
-		throw new Error(`"${questId}" is not a quest ID.`);
+	if (!isHyphaId(questId)) {
+		throw new Error(`"${questId}" is not a hypha ID.`);
 	}
 	const dir = join(root, questId);
 	return { dir, tmp: join(dir, "tmp") };

@@ -28,8 +28,12 @@ import {
 	disposeAll,
 	exec,
 	landed,
+	leftWithWork,
 	settleWork,
 	setUp,
+	UNCOMMITTED_KEPT,
+	UNHELD_KEPT,
+	UNPACED,
 } from "../support/sweep-live.ts";
 
 afterEach(disposeAll);
@@ -37,36 +41,13 @@ afterEach(disposeAll);
 /** A runner that paces its takes, as the one outside every host does. */
 const paced = { betweenIdleTakes: async () => {} };
 
-/** Why an ended tree holding a change is kept. */
-const UNCOMMITTED_KEPT = "it has uncommitted changes, which exist nowhere else";
-
-/** Why an ended tree at a commit nothing else holds is kept. */
-const UNHELD_KEPT =
-	"nothing holds it, but no branch or tag holds the commit it sits at, so the tree may be all that keeps that commit";
-
-/** What a keep says after its reason where the sweep paces no removals. */
-const UNPACED =
-	"; not put aside: this sweep paces no removals, as one inside a session's host doesn't";
-
 /** What it says where a quest claims the tree. */
 const CLAIMED =
-	"; not put aside: a quest claimed it, so its work may be wanted still";
+	"; not put aside: a hypha claimed it, so its work may be wanted still";
 
 /** What it says where the tree's HEAD has not stood still a day. */
 const UNSETTLED =
 	"; not put aside: its HEAD is not known to have stood still a day";
-
-/** A pushed, settled ended tree with a change and a file git doesn't know. */
-async function leftWithWork(
-	cut: Parameters<typeof landed>[0],
-	branch: string,
-): Promise<string> {
-	const tree = await landed(cut, branch);
-	writeFileSync(join(tree, "README.md"), "changed and never committed\n");
-	writeFileSync(join(tree, "notes.txt"), "only here\n");
-	await settleWork(tree, "README.md", "notes.txt");
-	return tree;
-}
 
 /** What a run remembers of the ended trees it kept, by path. */
 const remembered = (state: string): Record<string, unknown> =>
@@ -208,7 +189,7 @@ describe("putting an ended tree's work aside before it goes", () => {
 		expect(await asides(main)).toEqual([]);
 	});
 
-	it("keeps one a quest claims until its work is spent", async () => {
+	it("keeps one a hypha claims until its work is spent", async () => {
 		const { main, cut, sweep } = await setUp();
 		const tree = await leftWithWork(cut, "left-claimed");
 
@@ -234,7 +215,7 @@ describe("putting an ended tree's work aside before it goes", () => {
 		expect(outcome.kept).toEqual([
 			{
 				path: tree,
-				why: `${UNCOMMITTED_KEPT}${UNPACED}; and a quest claimed it, so its work may be wanted still; and its HEAD is not known to have stood still a day`,
+				why: `${UNCOMMITTED_KEPT}${UNPACED}; and a hypha claimed it, so its work may be wanted still; and its HEAD is not known to have stood still a day`,
 			},
 		]);
 		expect(await asides(main)).toEqual([]);

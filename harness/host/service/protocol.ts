@@ -57,6 +57,8 @@ const request = z.discriminatedUnion("op", [
 		model: z.strictObject({ provider: text, id: text }).optional(),
 		thinkingLevel: z.enum(THINKING_LEVELS).optional(),
 		first: text.optional(),
+		// What a sprout seeded it with, as the node wrote it, handed on unread.
+		sprout: text.optional(),
 		// Whether it orchestrates its quest, as the launcher's Orchestrate asks.
 		orchestrate: z.boolean().optional(),
 		env: carried,

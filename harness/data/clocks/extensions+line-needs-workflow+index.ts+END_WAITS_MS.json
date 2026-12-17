@@ -1,0 +1,7 @@
+{
+	"name": "END_WAITS_MS",
+	"where": "extensions/line-needs-workflow/index.ts",
+	"number": 10,
+	"unit": "s",
+	"why": "How long a session's end, or a reload, waits on lines still on their road, so a line still out then leaves its count and its note, and an end is held no longer than this."
+}

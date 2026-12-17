@@ -16,16 +16,18 @@ a folder.
 
 | File                                             | Holds                                                            |
 | ------------------------------------------------ | ---------------------------------------------------------------- |
+| `core-alone.nix`, `-vm-test.py`                  | a machine of core's outputs alone running its node, a harness session, the agents daemon and the portal |
 | `cores-kept-from-their-owner.nix`, `-vm-test.py` | a crash's core kept from its owner, a pi's or a node's removed six hours on |
 | `fenced-runs.nix`, `-vm-test.py`                 | an agent's run reaching no socket, secret or home past its fence |
 | `firmware-asks.nix`, `-vm-test.py`               | writing firmware asking an administrator, even at the seat       |
 | `kswapd-wakes.nix`, `-vm-test.py`                | what kswapd was woken for, over a page, said from its own tracing instance |
 | `libvirt.nix`, `-vm-test.py`                     | libvirt's daemon stopping at once while its udev thread waits    |
 | `locked-node-recalls.nix`, `-vm-test.py`         | the locked node answering a recall by the reader pi hands it     |
-| `locked-node-recalls-ask.mjs`                    | that test's ask of the node's socket, as the portal asks one     |
-| `memory-tune.nix`, `-vm-test.py`                 | nine memory settings set with no password; a busy account's new pipe whole |
+| `locked-node-recalls-ask.mjs`                    | one ask of a socket that answers a line of JSON a line, as the portal asks the node: that test's, and `core-alone`'s of the agents daemon |
+| `memory-tune.nix`, `-vm-test.py`                 | nine memory settings and the root's commit interval set with no password; a busy account's new pipe whole |
 | `memory-tune-pipes.py`                           | that test's stand-in account, holding pipes open and asking for one more |
-| `named-acts.nix`, `-vm-test.py`                  | a node's account doing its machine's named acts as root, no more |
+| `named-acts.nix`, `-vm-test.py`                  | a node's account doing its machine's named acts as root, no more, and as itself those that say so |
+| `named-acts-tries.sh`                            | that test's act that says it only reads, trying to write         |
 | `niri-off-cpu.nix`, `-vm-test.py`                | an account in wheel tracing its own niri, and nobody else        |
 | `offload-lines.nix`, `-vm-test.py`               | root's Nix given only the builders nix-offload's lines trust     |
 | `offload-lines-gcloud.sh`                        | that test's stand-in gcloud, saying what it lent                 |
@@ -59,5 +61,5 @@ a folder.
   model shared by it (`measured-disk.nix`), what the kernel answers an
   account asking its own slices for idle cache (`asked-cache.nix`), and a
   pi host's busy command sent to jobs while a session beside it wakes on
-  time, and builds, jobs and agents braked through a call PipeWire hears
-  (`hosts.nix`).
+  time, builds, jobs and agents braked through a call PipeWire hears, and
+  agents' work held to one processor on battery (`hosts.nix`).

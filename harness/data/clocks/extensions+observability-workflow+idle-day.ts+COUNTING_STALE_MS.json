@@ -1,0 +1,7 @@
+{
+	"name": "COUNTING_STALE_MS",
+	"where": "extensions/observability-workflow/idle-day.ts",
+	"number": 30,
+	"unit": "min",
+	"why": "How old the marker of a worker machine's count of its day is before another session takes the count over. The count of a day of 24 cells and 17,852 model calls took 11 seconds on 16 December, so a marker this old was left by a count that died with its session."
+}

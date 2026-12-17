@@ -39,6 +39,8 @@
 //! - [`title`]: the window title the program set last, for one joining
 //! - [`environment`]: the person's environment now, given to each start
 //! - [`journal`]: where a holder says how each run of its program ended
+//! - [`kept`]: what is held in a folder, listed once and kept while
+//!   nothing it was read of has moved
 //! - [`outcome`]: how a hold ended, and the last its program showed, kept
 //!   once it is gone as `<id>.ended`
 //! - [`named`]: the commands a held session may start again by
@@ -48,6 +50,7 @@
 //! - [`stood`]: the mark that a hold's run began with no tree
 //! - [`turn`]: a resuming program's wait for its node to give it a turn
 //! - [`unheld`]: whether the hold a wake file wakes has lost its holder
+//! - [`uses`]: what a hold's scope uses, as the kernel counts it
 //! - [`viewers`]: what a hold's record says its viewers draw
 //! - `went`: what the node's log says of a hold's starting line going
 //!
@@ -56,12 +59,15 @@
 //! the title it set last, then the program's output as it came.
 
 pub mod attach;
+#[cfg(test)]
+pub mod counted;
 pub mod end;
 pub mod environment;
 pub mod fence;
 pub mod holder;
 pub mod joins;
 pub mod journal;
+pub mod kept;
 pub mod kept_path;
 pub mod kit;
 pub mod listed;
@@ -76,6 +82,7 @@ pub mod stood;
 pub mod title;
 pub mod turn;
 pub mod unheld;
+pub mod uses;
 pub mod viewers;
 mod went;
 
@@ -436,20 +443,36 @@ fn read_whole(path: &Path) -> Option<(Vec<u8>, fs::Metadata)> {
 /// keeps this folder through a boot.
 #[must_use]
 pub fn held(dir: &Path) -> Vec<Held> {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return Vec::new();
-    };
-    let mut all: Vec<Held> = entries
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
+    held_seeing(dir, |_, _| ())
+}
+
+/// What [`held`] lists in `dir`, `sees` shown each record that reads
+/// as it is read, as it was written and with whether its holder
+/// runs: all a listing's keeper ([`kept`]) holds it to past the files.
+fn held_seeing(dir: &Path, mut sees: impl FnMut(&Held, bool)) -> Vec<Held> {
+    #[cfg(test)]
+    counted::listed(dir);
+    let mut all: Vec<Held> = (records(dir).into_iter())
         .filter_map(|path| Some((stamped(&path)?, path)))
-        .filter(|((one, _), _)| socket(dir, &one.id).exists() && runs(one.holder))
+        .filter(|((one, _), _)| {
+            let runs = runs(one.holder);
+            sees(one, runs);
+            runs && socket(dir, &one.id).exists()
+        })
         .filter_map(|((one, stamp), path)| (!passed::boot_left(&path, &stamp)).then_some(one))
         .map(joins::counting(dir))
         .collect();
     all.sort_by(|a, b| a.since.cmp(&b.since));
     all
+}
+
+/// Every path in `dir` named as a record is, whatever lies there;
+/// none where the folder can't be listed.
+fn records(dir: &Path) -> Vec<PathBuf> {
+    let entries = fs::read_dir(dir).into_iter().flatten();
+    (entries.filter_map(Result::ok).map(|entry| entry.path()))
+        .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
+        .collect()
 }
 
 /// Whether what is held in `dir` can be read: the folder lists, and
@@ -490,7 +513,7 @@ pub fn lies(dir: &Path, id: &str) -> io::Result<bool> {
 /// machine's most counts of them ([`crate::facts::Machine::holds`]).
 #[must_use]
 pub fn running(dir: &Path) -> u32 {
-    let running = held(dir).iter().filter(|one| !one.parked).count();
+    let running = kept::held(dir).iter().filter(|one| !one.parked).count();
     u32::try_from(running).unwrap_or(u32::MAX)
 }
 
@@ -556,6 +579,9 @@ mod record_tests;
 #[cfg(test)]
 mod tests {
     mod kit_followed;
+    mod listed_anew;
+    mod listed_once;
+    mod start_ends;
 
     use super::*;
     use notify::event::{AccessKind, AccessMode, CreateKind, EventKind, ModifyKind};

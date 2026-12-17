@@ -1,0 +1,268 @@
+# Line Needs Workflow
+
+A line the person types that asks for something beyond the mission of
+the session it was typed to goes to the mesh as a need, in their words
+whole, sent by the harness and not by a model.
+
+## Why It Exists
+
+A line the person typed lived only in the session it was typed to.
+Where it asked for something that session's quest was not for, the
+session reworded it smaller into a plan line or a message to a peer, a
+compaction cut it again, and the cell that did the work read a summary
+of a summary. On 16 December 2026 Joel asked where his repeated stated
+desires had got lost, and the same day ruled out the mend tried twice
+before, a cell that listens and a ledger for the whole system: "I
+really don't want to have to rely on dedicated cells that the system
+maintains keeping the system in check either. Those won't scale."
+
+So the carrying is a behaviour of what every session runs on. No cell
+listens, and nothing system-wide is kept.
+
+## What Happens to a Line
+
+1. **It is recognised** by the rule the record of the person's lines
+   uses (`lib/internal/session/own-lines.ts`): typed at the session's
+   window or said from outside it. A start's words, a skill's name, an
+   answer picked from a list, a sprout's opening and any text that
+   holds a mark a carried line is framed with are left alone, so a
+   need that comes back as a cell's first words makes no second need.
+   So is every line of a pi with no window and no host, as a script's
+   run is.
+2. **The machine's node is told and asked** (`marks.ts`,
+   `lib/mesh/typed-mark.ts`). Where pi's own terminal's input gave it
+   the line, the harness says so to the node, `Typed`, by the line's
+   sum, its session and the time: never a word of it. A script's
+   prompt, a host's, an extension's and a steer from the inbox each
+   say what they are as pi takes them in, and none is said. Then,
+   for every line on this road, the node is asked `WasTyped` of the
+   sum and the session, and its answer is held only where the mark
+   is this session's and no older than the line. A node that holds
+   none, refuses, isn't there or is from before it kept marks
+   changes nothing of where the line goes: its answer is said in the
+   session's note and counted.
+3. **It is judged** off the session's own loop, so the session reads
+   the line with no delay. The judge is given the session's mission
+   (its quest's title and summary, read then), the end of what the
+   session last said, and the line. The lightest model of the
+   session's provider reads every line; a line it would send is put
+   to the session's own model, and both must say it asks beyond
+   (`judge.ts`; `lib/mesh/line-judge.ts` has the prompt and the
+   measure behind the pair). A model says only whether, and at most
+   six words of what the work is about. Each is asked by name and no
+   other model in its place: the prompt holds the person's line.
+4. **It is carried** where it asks beyond: `lib/mesh/line-need.ts`
+   builds the need's text from the record (the words whole between
+   two marks, when, the session and quest typed to, the machine, how
+   it came, the sha256 of the words) and the need's road
+   (`lib/mesh/need-road.ts`) sends it as a finding to the one live
+   cell that works on what it is about, the road `mesh_send` takes
+   for a need. It goes once: the same words that went already, from
+   this session at any time or from any session of the machine in the
+   last day, are held back, and the session is told to send nothing.
+5. **The session is told**, in a note behind the line: where the need
+   went, or that it asks beyond and nothing took it, so it is the
+   session's to pass on whole, and whether the machine's node holds
+   the line's mark. The note names the line by its time
+   and never says it again. It is steered into a run under way; at
+   rest it starts a turn only where the session has the line to pass
+   on, and never while pi compacts or the session ends.
+
+A line within the session's mission stays there and nothing is said.
+
+The node's word goes in no need and in no entry of the log a peer
+reads: a sender's claim of it would be the sender's to forge. A cell
+that is handed a carried line asks its own machine's node instead,
+and only where the line says it was typed on that machine, since a
+node answers for its own machine's terminals and asks no other. A
+line typed on another machine is kept as «typed on MACHINE, not
+asked here». A line said into the void was typed to no session, so
+no node holds a mark of it: none is asked, and it is kept with no
+word of a node.
+
+## Where Lines May Be Carried
+
+A need carries the person's words to other machines of the session's
+realm, so a machine says which realms' lines travel:
+
+```json
+{ "sections": { "line-needs": { "realms": ["NAME"] } } }
+```
+
+- With `realms`, only a session in a realm it lists is judged.
+- Without it, lines are carried only from a room, a worker machine
+  lent to one realm, where a session's lines already stand on that
+  realm's machine. On a machine a person sits at, nothing is carried
+  until its config names the realms.
+- A session that names no realm sends nothing.
+- A quest that keeps its documents home has none of its lines read
+  for a need.
+- `"off": true` stops it; `"judge": "PROVIDER/MODEL-ID"` names the
+  model that reads every line first.
+- The config is read at each line, so a change holds from the next
+  line typed. A section written beside `sections` rather than in it
+  settles nothing, and nothing is carried.
+- A session whose quest's record can't be read has none of its lines
+  read either: it may be a quest kept home.
+
+None of this settles what the machine's own node is told and asked:
+a line's sum never leaves the machine by it, so every line on the
+road is said and asked of, switched off or in a realm left out too.
+Only a session whose record can't be read says and asks nothing.
+
+That is the harness's own test, and a harness is not what guards a
+machine's edge. So the message a line goes in says it bears one,
+`bears: "typed-line"` (`lib/mesh/message.ts`), set by this road alone
+and never by a model's send, and kept when a need is sent on past a
+cell. A node that reads the word asks its own judge of what leaves a
+machine before it carries the message over a link, and refuses where
+the session isn't shown to be work; the line then stays with its
+session as any need the mesh refused. A node from before the word
+carries the message as any other.
+
+A line that holds what reads as a secret, by the scrub every tool's
+answer passes (`lib/internal/secrets/secrets.ts`), is carried
+nowhere and kept in no quest's record, typed here or carried in: a
+need lands in a mesh message on other machines and in another
+cell's log, and a record travels wherever its quest is read. The
+session is told the line is its own to pass on with the secret left
+out, and the count says why.
+
+One session sends at most 8 lines as needs in an hour, lines on
+their way counted with those sent. A line past that goes nowhere, and
+the session is told to say so to the person and to send nothing.
+
+## Where a Line Is Kept Whole
+
+The quest whose work a line is holds it, in its own record, and
+nothing system-wide does (`held.ts`,
+`lib/internal/quest/documents/person-lines.ts`). The harness writes
+it as the message is read, so no session's summary stands between
+the person's words and the quest:
+
+- **A line that stays** with the session it was typed to is kept in
+  that session's quest: one judged its own, one nothing could judge,
+  and one that asked beyond and went nowhere.
+- **A line that went** is kept by the quest whose cell it reaches,
+  when that cell is handed the need by the mesh or is started with
+  it, read back from the need's own text with its sum checked. A
+  cell started for a need reads the line before it has a quest, so
+  the line waits, eight at the most, until the session has one.
+  Beside it goes the mesh's own word of who sent the message that
+  brought it, and that message's id, read from what the delivery
+  carries and never from the text; `quest lines` says the sender
+  after the session the line names.
+
+Each is an entry in this machine's file for the day beside the
+Journey's, `attachments/journey/lines-DAY-from-MACHINE.md`: its
+sha256, when and to which session it was typed, how, by what it came,
+what the machine's node said of it where one was asked (`node`: its
+mark, that it doesn't vouch and why, or the machine it was typed on)
+and the words in a fence. A line is held once in a quest, by its
+sum. No session writes the file by hand: the record's gate refuses
+it. The quest's cell sets one thing beside a line, a state, with
+`quest lines`: `live`, naming the machine a behaviour was read on,
+when, and the check that read it, or `dropped`, naming why and whose
+word. `quest show` says how many lines the quest holds and how many
+have nothing live against them. `hypha lines` says the node's word
+beside each line and counts them: marked, not marked, not asked.
+
+A line typed to a session with no quest, to a quest kept home, or to
+a session whose lines may not be carried is kept nowhere.
+
+## What Is Counted
+
+Three mechanisms in the machine's firings file
+(`extensions/firings-workflow`), each line named by the sha256 of its
+words in `ref` and never by a word of it:
+
+- **`line-judge`**: held at every line typed to a session whose lines
+  may be carried, and at every line that stayed for want of a realm
+  or a readable config; fired where the models answered.
+- **`line-need`**: held at every line judged to ask beyond; fired
+  where the mesh took the need. A line that went nowhere keeps the
+  mesh's reason, without the words of what the need was about, which
+  are drawn from the person's line. A line held back because its
+  words went already leaves no row: its need has gone.
+- **`line-mark`**: held at every line the machine's node was asked
+  of, before its judge is; fired where the node holds the line's own
+  mark. A line it doesn't vouch for keeps why: it holds none, the
+  mark is another session's or from before the line, it refused,
+  none answered, or it is from before it kept marks. A line with no
+  such row was not asked of.
+
+So the lines the record keeps for a day can be counted against the
+lines judged and carried, and the time between a line and its need
+read from the two `at`s. Each line judged also leaves a `line-judged`
+entry in its session's log: the verdict, the models, the need's id
+and whom it reached.
+
+## Known Wrong
+
+- The judge misses. Measured on 121 lines typed on one cloud machine
+  and 19 moved between missions, the pair sent 13 of 20 that ask
+  beyond and none of 110 that don't; the lines it misses mostly ask
+  where work stands rather than for work. A missed line stays with
+  its session, as every line did before.
+- The need proves nothing of who typed. Any session can send the same
+  frame, and the quest it reaches keeps it among the person's lines;
+  a reader weighs it by who the mesh says sent it, kept beside the
+  session it names. The two differ for a true line too where its
+  session signs with its quest's address, since the line names the
+  one a session always has, and a need passed on shows who passed
+  it. A line a cell was started with has no sender to keep.
+- A need nobody works on is refused by the mesh unless the machine
+  can start a cell for it, and the session is then told the line is
+  its own to pass on.
+- A script that drives a pi with a window, as one over RPC does, has
+  its prompts read for a need still, as a line said from outside is.
+  The node is told `Typed` of none of them, so its answer is what
+  tells them from the terminal's.
+- What reads as the terminal is pi's own word of where its input came
+  from. A program that types at the terminal pi runs in, or a host's
+  viewer that hands a line in as its window's, is the terminal to pi
+  and is said `Typed`. The node's own proof of which process owns a
+  session, and of whether a terminal was joined, is what weighs that.
+- The terminal's line is matched to the message pi reads by its sum.
+  A line an extension rewrites as input, or pi expands from a
+  template's name, is read as other words and never said `Typed`.
+  Its sum, and that of a line that never became a message, is kept,
+  32 at the most, until the same words come by another road in the
+  same load: those would then be said `Typed`.
+- The words pi was started with on its command line are no line of
+  this road, and neither is a line typed later in the same words.
+- A mark is held in the node's memory since its start, 4096 at the
+  most. A line asked of after the node restarted, or past that
+  bound, is not vouched for though it was typed.
+- On a worker machine a mark is never fenced: the worker socket
+  can't say whether the session's commands were fenced away.
+- A cell can't ask of a line typed on another machine, so most
+  carried lines are kept as not asked.
+- A node from before it kept marks refuses both requests. The line
+  goes as it did before, the session is told so once, and every row
+  says why.
+- A carried line typed on this machine is kept once the node has
+  answered, or a second on where it says nothing. A pi killed inside
+  that second keeps none of it; a session that ends waits on it, as
+  below.
+- The node is asked before the judge and whether or not the line
+  goes, so a line within its session's mission costs one more
+  request of the node, a second at the most where none answers.
+- The same words typed to two sessions in the same moment can go
+  twice: each reads the machine's count before the other has written
+  to it.
+- A session's end, a reload among them, waits ten seconds on lines
+  still on their road. A line whose judges take longer leaves no
+  count and no note, and stays with its session as every line did.
+- What the need is about is said to the session in its note, in the
+  judge's words, which are drawn from the line.
+- A quest holds a carried line only where its cell was handed the
+  need whole. One the mesh showed it as a glance, cut short, is not
+  kept, and neither is one that reached a session that never came to
+  have a quest.
+- A cell that passes a need on as not its own holds the line still,
+  until it sets it dropped.
+- A secret is known by its shape or by being one the machine holds.
+  One of a shape the scrub does not know goes as any word does.
+- Live is checked for its three parts, not for its truth: nothing
+  runs the check a state names.

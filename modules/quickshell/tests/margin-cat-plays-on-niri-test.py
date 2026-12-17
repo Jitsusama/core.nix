@@ -121,6 +121,7 @@ YARN = [
     "leaps",
     "lands",
     "pins",
+    "pays",
     "sends",
 ]
 POUNCE = ["notices", "eyes", "crouches", "wiggles", "leaps", "lands", "looks"]
@@ -703,40 +704,40 @@ def test_away_it_wanders_and_walks_back_though_a_key_comes(shell: Shell) -> None
     assert any(walking(at) for at in found), f"it came back over {sat} unwalked"
 
 
-def behind_its_edge(yarn: Json, size: float) -> bool:
-    """Whether some of the yarn, `size` across, is past the edge of the room it's drawn in."""
-    return bool(yarn["x"] < yarn["within"]["left"] or yarn["x"] + size > yarn["within"]["right"])
+def behind_its_edge(it: Json, size: float) -> bool:
+    """Whether some of the yarn or the puppy, `size` across, is past the edge it's drawn within.
 
-
-def came_behind(frames: list[Json], size: float, key: str = "yarn") -> Json | None:
-    """Give where the yarn was as it came, or None where it came from behind its edge.
-
-    The puppy (`key` "puppy") is read the same way, since it too comes on the cat's clock.
-
-    The yarn rolls on the cat's clock, so a frame drawn late finds it a few pixels on: a loaded
-    builder's 50 ms frame showed it first 5 px out from its edge, though it rolled from behind
-    it (2026-11-16, at d6345e9). So where its first frame isn't behind the edge, it rolls the
-    yarn back at its own pace to the frame before it, or to the play's start where it shows
-    from the play's first frame, and only a yarn that wasn't behind the edge then came in open
-    space. Rolled back at its first two frames' pace, an easing yarn lands short of its true
-    start, so one that started in open space stays there. Its going needs no such roll, since
-    a play reports no frame after the yarn's last.
+    The puppy's is its room's, and the yarn's the screen's (MarginCatYarn.js).
     """
-    shown = [at for at, frame in enumerate(frames) if frame["walk"][key]]
+    return bool(it["x"] < it["within"]["left"] or it["x"] + size > it["within"]["right"])
+
+
+def came_behind(frames: list[Json], size: float) -> Json | None:
+    """Give where the puppy was as it came, or None where it came from behind its edge.
+
+    It trots in on the cat's clock, so a frame drawn late finds it a few pixels on: a loaded
+    builder's 50 ms frame showed the yarn, which rolled in so then, first 5 px out from its
+    edge, though it rolled from behind it (2026-11-16, at d6345e9). So where its first frame
+    isn't behind the edge, it trots it back at its own pace to the frame before it, or to the
+    play's start where it shows from the play's first frame, and only one that wasn't behind
+    the edge then came in open space. Trotted back at its first two frames' pace, one easing
+    in lands short of its true start, so one that started in open space stays there.
+    """
+    shown = [at for at, frame in enumerate(frames) if frame["walk"]["puppy"]]
     edge = shown[0]
-    yarn: Json = frames[edge]["walk"][key]
-    if behind_its_edge(yarn, size):
+    puppy: Json = frames[edge]["walk"]["puppy"]
+    if behind_its_edge(puppy, size):
         return None
     after = edge + 1
     if after not in shown:
-        return yarn
+        return puppy
     then = frames[edge - 1]["walk"]["t"] if edge > 0 else 0
     now, later = frames[edge]["walk"]["t"], frames[after]["walk"]["t"]
     if later == now:
-        return yarn
-    pace = (frames[after]["walk"][key]["x"] - yarn["x"]) / (later - now)
-    there = {**yarn, "x": yarn["x"] + pace * (then - now)}
-    return None if behind_its_edge(there, size) else yarn
+        return puppy
+    pace = (frames[after]["walk"]["puppy"]["x"] - puppy["x"]) / (later - now)
+    there = {**puppy, "x": puppy["x"] + pace * (then - now)}
+    return None if behind_its_edge(there, size) else puppy
 
 
 def went_behind(frames: list[Json], size: float) -> Json | None:
@@ -761,10 +762,14 @@ def went_behind(frames: list[Json], size: float) -> Json | None:
 
 
 def test_away_it_bats_a_ball_of_yarn_off_and_walks_back(shell: Shell) -> None:
-    """Away, a ball of yarn rolls in, is batted and pounced on, and goes; it walks back.
+    """Away, a ball of yarn drops in, is batted and pounced on, and goes; it walks back.
 
-    Its beats come in order, the yarn rolling out from behind its room's edge and going back
-    behind it, never appearing or going in open space, and niri shows every frame of it.
+    Its beats come in order, the yarn dropping in from over where it comes to lie and going
+    off the screen's side or under its bottom (Joel, 2026-12-16: "the ball of yarn should drop
+    down from above", and "disappearing at a window edge instead of a screen edge"), never
+    going in open space, and niri shows every frame of it. How it falls, bounces, tips over
+    its window's side and unwinds is the Qt case's (margin-cat-games.qml); here, only that
+    niri draws it in the air as it comes and gone from the screen as it goes.
     """
     plays, _ = drawn_out(shell, "yarn")
     for frames, shown in plays:
@@ -773,11 +778,14 @@ def test_away_it_bats_a_ball_of_yarn_off_and_walks_back(shell: Shell) -> None:
         assert any(at["walk"]["yarn"] for at in frames), f"the yarn was never shown: {frames}"
         assert shown["unseen"] == 0, f"niri never showed {shown['unseen']} of its frames: {shown}"
     frames, _ = plays[-1]
-    seen = [at["walk"]["yarn"] for at in frames if at["walk"]["yarn"]]
-    size = frames[0]["size"]
-    came = came_behind(frames, size)
-    assert came is None, f"the yarn came from nowhere: {came}"
-    assert behind_its_edge(seen[-1], size), f"the yarn went in open space: {seen[-1]}"
+    walks = [at["walk"] for at in frames if at["walk"]["yarn"]]
+    lies = max(at["yarn"]["y"] for at in walks if at["beat"] not in {"pays", "sends"})
+    coming = [at["yarn"] for at in walks if at["beat"] == "waits"]
+    assert any(yarn["y"] < lies for yarn in coming), f"the yarn never dropped in: {coming}"
+    last: Json = walks[-1]["yarn"]
+    high = json.loads(shell.as_account("niri msg --json focused-output"))["logical"]["height"]
+    gone = behind_its_edge(last, frames[0]["size"]) or last["y"] >= high
+    assert gone, f"the yarn went in open space: {last}"
 
 
 def test_away_it_pounces_on_nothing_and_walks_back(shell: Shell) -> None:
@@ -809,7 +817,7 @@ def test_away_a_puppy_visits_and_the_cat_hops_where_it_sits(shell: Shell) -> Non
     lit = max(at.get("puppyLit", 0) for at in frames)
     assert lit > 0, f"the puppy was placed but drawn in no cell: {frames}"
     size = frames[0]["size"]
-    came = came_behind(frames, size, "puppy")
+    came = came_behind(frames, size)
     assert came is None, f"the puppy came from nowhere: {came}"
     went = went_behind(frames, size)
     assert went is None, f"the puppy went in open space: {went}"

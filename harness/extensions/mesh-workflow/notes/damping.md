@@ -22,6 +22,15 @@ afford, so no sender and no conversation wears it out:
   over in full all the same, up to thirty in the hour, and
   starts no turn: it wakes no peer blocked on its sender and
   no idle orchestrator.
+- **Room:** once an hour has handed a peer 15 messages it had
+  not asked for, an fyi that bears on nothing it holds is a
+  glance until the hour ends. Every other limit here is on one
+  sender, and the 99 messages one cell was handed in an hour of
+  15 December came from many, none past its own. What answers
+  the peer, is put to it by address among at most five, or bears
+  on its work is handed over whatever the hour took; so is a
+  finding. More than 6 runs started by others in the hour leave
+  no room either. See Load, below.
 - **Catch-up:** a peer starting with more than 20 messages to
   take in is handed in full only the newest 20, with whatever
   is addressed to it, answers it or holds; the rest are
@@ -33,9 +42,116 @@ afford, so no sender and no conversation wears it out:
 A damped message is never dropped: one that would have started
 a turn is noted instead. The model is never told; the screen
 says what was held back. The hour survives a reload, read back
-from the session's own deliveries.
+from the session's own deliveries, and the room left in it from
+the load the peer's presence says.
 
 The mesh also held a peer to 12 turns an hour, and 6 from any
 one sender, until 2026-11-03. Once a finding stopped starting
 turns, nothing those limits applied to could start one, so
 they went.
+
+## Load
+
+No cell is interrupted past what lets it work. Attention weighs
+one message and damping one sender; load counts the whole of
+what the mesh takes of a cell's hour, where it lands, so the
+cell itself knows when that is too much, sheds what does not
+bear on it, and says so to whoever would send it more.
+
+### What Is Counted
+
+Each note handed into a cell's context, each run it begins and
+each model call of that run is one mark, and an hour's marks
+add up to its load (`lib/mesh/load.ts`):
+
+- **heard:** messages handed over in full, each read whole;
+- **unasked:** those of them the cell had not asked for: all
+  but an answer to what it sent and word from the cell it
+  rests blocked on. This is what interrupts;
+- **beside:** those of them that bear on nothing the cell
+  holds: news or a finding that answers nothing of its own,
+  was not put to it alone or among at most five addresses, and
+  that neither the classifier nor its words tie to its work or
+  the whole machine;
+- **shed:** fyis cut to a glance because the hour had no room;
+- **runs for others**, and the model calls made in them: a run
+  a note of the mesh started. One steered into a run under way
+  begins none, so the share of calls for others is a floor.
+
+An hour is over a bar at more than 15 unasked messages or more
+than 6 runs started by others. In the logs of the 50 cells on
+one cloud machine from 9 to 15 December (2,517 cell-hours), 40
+cells never passed 15 unasked in any hour, the other ten passed
+it in 888, and 37,603 of the 46,451 messages handed over in
+full were unasked. The bars are constants beside those figures.
+
+### Where It Is Said
+
+A cell's presence says its `load`: `now`, the UTC hour under
+way and what it took so far; `today`, the hours of that day
+that ended, with how many were over a bar and its `peak` hour;
+and `last`, the day before, whole. It carries across a reload
+and a restart. It is said with the next presence written, and
+at once when the hour passes a bar or a new hour puts the cell
+back within them. A presence reaches every machine of the
+realm, so any cell reads any other's load there.
+
+A session's log says the same, since it keeps each note: a
+note's details name the messages handed over, why each was,
+and under `beside` the ids of those that bear on nothing the
+cell holds; an entry `mesh-shed` names the ids cut to a glance
+for want of room.
+
+A count that only moved lays no presence. The hour under way
+is said when it tells a reader something it acts on: a cell's
+first word of a load, an hour that turned, its room run out or
+back, a bar passed or come back within. Between those, `now`
+is as it stood at the last record laid, which any other change
+to the presence brings up to the minute. On 16 December a cell
+at rest laid its whole record again for each message it heard,
+and every session on its machine parsed it again: 87 of 225
+records at rest on one machine moved that way in 65 seconds.
+The log holds every mark, so a day read from the logs is whole.
+
+### What Is Shed
+
+Once the hour has no room left, an fyi that bears on nothing
+the cell holds is a glance, by the Room rule above: one line,
+with `mesh_read` holding it whole, so the cell can still know
+what it missed. Nothing else is shed, and nothing of
+what a cell starting catches up on, which is held to its
+newest 20 by its own rule. A cell past a bar
+on what was put to it by address, answers it or bears on its
+work is not helped by reading less of its own work: it has
+outgrown one cell, and its presence says so for whatever
+splits it.
+
+News that names only a repository the cell works in bears on
+nothing it holds, since every cell working there owns that
+name alike: a landing's note to the repository's group is shed
+this way (`attention.md`).
+
+### What a Sender Is Told
+
+`mesh_send` answers an fyi with where it lands as a line: the
+cells it reaches that are past what their hour takes, and, for
+one naming more than five addresses, that each takes it as
+news to a group, with what each address holds, so the sender
+names the few it is for or sends `to: need`, which reaches
+only the cell that holds what it is about. An fyi put by
+address to a cell past a bar is still read whole, and its
+sender is told that the cell has been sent more this hour
+than lets it work, since only its senders can spare it that.
+No message is sent back for a shed one.
+
+### Reading a Day
+
+`scripts/cell-load.ts` reads a UTC day back from the session
+logs on the machine it runs on: per cell and hour, the day's
+worst ten cell-hours, and four counts to read each day: the
+most messages one cell heard in an hour, the cell-hours over a
+bar, the messages handed over that bear on nothing the cell
+holds, and the share of all talk the busiest five cells carry.
+With `--realm` it reads the same day from every presence this
+machine holds instead, so cells on other machines are counted
+too, by what each said of its own day.

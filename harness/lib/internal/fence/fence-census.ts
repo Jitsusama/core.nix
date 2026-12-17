@@ -40,14 +40,32 @@
  * out the pis Joel sits at: a terminal's and the attended host's. One
  * left out as neither is a pi the stage should have taken, so it fails
  * that census rather than hide in its count (ISXEG8, 27 November).
+ *
+ * On a machine whose image lets a fenced session's sudo out of the fence
+ * (`fence-sudo.ts`), a lone sudo call is counted on a road of its own
+ * rather than as unfenced: the relay the fence runs such a call under,
+ * told by the words it was started with, and everything below it, in a
+ * session that asks the fence by name. Only the fence starts that
+ * relay, and only for a call it let out, so a command that reaches sudo
+ * any other way, as one the fence failed to hold would, is a command
+ * unfenced as before. A session seen only there holds, though it is
+ * neither proven nor kept as seen fenced; a strict session, one that
+ * asks no fence or whose `PI_SANDBOX` names none, and every machine
+ * without the road are judged as before.
  */
 
-import { readdirSync, readFileSync, readlinkSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { FenceKind, Presence } from "../../mesh/presence.ts";
-import { ticksOfStat } from "../process-ticks.ts";
 import { SANDBOX_NAMES, STRICT } from "../sandbox/sandbox.ts";
 import { KEEP_VARIABLE, KEEPING_STUB } from "../shell/kept.ts";
+import {
+	childrenOf,
+	entriesOf,
+	kindOf,
+	type Process,
+	processesIn,
+	readText,
+} from "./fence-census-proc.ts";
 import { GCLOUD_KEY, holdsStandIn } from "./fence-gcloud-ssh.ts";
 import { FENCE_HIDDEN } from "./fence-hidden.ts";
 import { liftFence } from "./fence-lifted.ts";
@@ -58,6 +76,7 @@ import {
 	type LeftOut,
 	leftOutUnder,
 } from "./fence-stage.ts";
+import { sudoRelay } from "./fence-sudo.ts";
 
 /** Where the census reads the machine from; tests give their own. */
 export interface CensusPlace {
@@ -85,10 +104,20 @@ export interface CensusPlace {
 	 * read here, so a census judges by the list its caller read once.
 	 */
 	readonly hidden: readonly string[];
+	/**
+	 * Whether sudo's road out of the fence stands on the machine: its
+	 * image allows it and it has the road's programs (`sudoStands`).
+	 * Handed, never read here, and taken as no where it isn't said.
+	 */
+	readonly sudoAllowed?: boolean;
 }
 
-/** How a session's commands are fenced, as the census can show it. */
-export type Judged = "proven" | "claimed" | "unfenced";
+/**
+ * How a session's commands are fenced, as the census can show it; `sudo`
+ * is one whose only commands are sudo calls the machine's image lets
+ * out of the fence.
+ */
+export type Judged = "proven" | "claimed" | "unfenced" | "sudo";
 
 /** One live session, as the census judged it. */
 export interface CensusRow {
@@ -108,6 +137,11 @@ export interface CensusRow {
 	 * census of the stage judges one too many rather than one too few.
 	 */
 	readonly outside?: LeftOut;
+	/**
+	 * The first end of a command of its seen on sudo's road out of the
+	 * fence, by name and pid, whatever its other commands show.
+	 */
+	readonly sudo?: string;
 	/** The pid of the process holding it: its pi, or its host's. */
 	readonly pid: number;
 	/** What that process runs, by the name /proc gives it. */
@@ -138,30 +172,13 @@ export interface Census {
 	readonly sightings: Readonly<Record<string, number>>;
 	/** When it ran, in ms. */
 	readonly now: number;
+	/** Whether sudo's road out of the fence stands on the machine. */
+	readonly sudoAllowed?: boolean;
 	/**
 	 * Once narrowed to the stage (`stageCensus`), the live sessions it
 	 * leaves out, unjudged, each saying why.
 	 */
 	readonly unstaged?: readonly CensusRow[];
-}
-
-/** One process, as the census reads it from its folder under /proc. */
-interface Process {
-	readonly pid: number;
-	readonly parent: number;
-	readonly name: string;
-	readonly startTicks?: number;
-	/** Its controlling terminal's device, 0 where it has none. */
-	readonly tty?: number;
-	/** Its NoNewPrivs flag, or nothing where its status can't be read. */
-	readonly noNewPrivs?: boolean;
-	/** Its mount namespace, or nothing where the link can't be read. */
-	readonly mounts?: string;
-	/** The program it runs, or nothing where the link can't be read. */
-	readonly exe?: string;
-	/** Its environment, or nothing where it can't be read. */
-	readonly env?: NodeJS.ProcessEnv;
-	readonly argv: readonly string[];
 }
 
 /** The program commands start through since #1594, on a session's behalf. */
@@ -261,7 +278,15 @@ export function fenceCensus(place: CensusPlace): Census {
 		if (row.judged === "proven") sightings[presence.session] = place.now;
 		rows.push(row);
 	}
-	return { rows, ownerless, elsewhere, read: true, sightings, now: place.now };
+	return {
+		rows,
+		ownerless,
+		elsewhere,
+		read: true,
+		sightings,
+		now: place.now,
+		...(place.sudoAllowed === true ? { sudoAllowed: true } : {}),
+	};
 }
 
 /** The sightings an earlier census kept that still hold. */
@@ -309,17 +334,37 @@ function judged(
 		pid: owner.pid,
 		command: owner.name,
 	};
-	const ends = commands
+	const running = commands
 		.flatMap((command) => endsOf(command, children, place))
 		.filter((end) => oldEnough(end, startingTicks));
+	// Only a session that asks the fence by name, on a machine where the
+	// road stands, has one for sudo: anywhere else its relay is a
+	// command like any other.
+	const road =
+		place.sudoAllowed === true && asks?.kind === "fence" && !asks.unnamed
+			? new Set(commands.flatMap((command) => onSudosRoad(command, children)))
+			: new Set<number>();
+	const ends = running.filter((end) => !road.has(end.pid));
+	const out = running.find((end) => road.has(end.pid));
+	// Named whatever its other commands show, so each session seen on
+	// the road is said.
+	const seen =
+		out === undefined ? said : { ...said, sudo: `${out.name}, pid ${out.pid}` };
 	for (const end of ends) {
 		const unproven = notProven(end, owner, place);
 		if (unproven !== undefined) {
-			return { ...said, judged: "unfenced", why: unproven };
+			return { ...seen, judged: "unfenced", why: unproven };
 		}
 	}
 	if (ends.length > 0) {
-		return { ...said, judged: "proven", why: "its commands run fenced" };
+		return { ...seen, judged: "proven", why: "its commands run fenced" };
+	}
+	if (out !== undefined) {
+		return {
+			...seen,
+			judged: "sudo",
+			why: "its only commands are sudo calls outside the fence",
+		};
 	}
 	const claim = presence.fence ?? "none";
 	if (asks === undefined) {
@@ -367,6 +412,11 @@ interface Asks {
 	/** Whether its pi lifted `PI_SANDBOX=fence` from itself. */
 	readonly lifted: boolean;
 	/**
+	 * Whether its `PI_SANDBOX` named no sandbox and was read as the
+	 * fence, which is handed no road for sudo (`sessionsSudo`).
+	 */
+	readonly unnamed: boolean;
+	/**
 	 * Why the stage leaves it out, or nothing where it takes it or it
 	 * asks a fence of its own.
 	 */
@@ -410,9 +460,9 @@ function askedOf(
 	// the fence from itself (fence-lifted.ts), so the census lifts it too.
 	const lifted = liftFence(env);
 	const outside = leftOutUnder(env, argv, place.stage, host, onTerminal);
-	const asked = askedSandbox(env, SANDBOX_NAMES, (each) =>
+	const { name: asked, note } = askedSandbox(env, SANDBOX_NAMES, (each) =>
 		inFirstStageUnder(each, argv, place.stage, startedIn),
-	).name;
+	);
 	const kind: FenceKind =
 		asked === STRICT ? "strict" : asked === undefined ? "none" : "fence";
 	// A session the stage takes is staged even set off, so its way back
@@ -421,6 +471,7 @@ function askedOf(
 		env,
 		kind,
 		lifted,
+		unnamed: note !== undefined,
 		...(outside === undefined || kind !== "none" ? {} : { outside }),
 	};
 }
@@ -470,6 +521,27 @@ function endsOf(
 		(end) =>
 			keep === undefined || (end !== command && !teeOf(end, command, keep)),
 	);
+}
+
+/**
+ * The pids of a command's tree on sudo's road: each relay the fence
+ * runs a lone sudo call under (`sudoRelay`), and everything below it,
+ * which is sudo and what sudo started. Sudo under anything else is
+ * none of them, whoever runs it.
+ */
+function onSudosRoad(
+	command: Process,
+	children: ReadonlyMap<number, readonly Process[]>,
+): number[] {
+	const all = (each: Process): number[] => [
+		each.pid,
+		...(children.get(each.pid) ?? []).flatMap(all),
+	];
+	const below = (each: Process): number[] =>
+		sudoRelay(each.argv)
+			? all(each)
+			: (children.get(each.pid) ?? []).flatMap(below);
+	return below(command);
 }
 
 /**
@@ -583,131 +655,6 @@ function hiddenSeen(root: string, place: CensusPlace): string | undefined {
 	return undefined;
 }
 
-/** A folder's entries, sorted, or nothing when it can't be read. */
-function entriesOf(folder: string): string[] | undefined {
-	try {
-		return readdirSync(folder).sort();
-	} catch {
-		// Absent, or not ours to read: the caller says which matters.
-		return undefined;
-	}
-}
-
-/**
- * What is at `path`: a file holding something, or anything else there
- * (an empty file, the null device the fence binds over a file, a
- * folder); nothing when nothing is.
- */
-function kindOf(path: string): "full" | "there" | undefined {
-	try {
-		const stat = statSync(path);
-		return stat.isFile() && stat.size > 0 ? "full" : "there";
-	} catch {
-		// Nothing there, which is what the fence leaves.
-		return undefined;
-	}
-}
-
-/**
- * Every process `proc` holds, by pid in order, one that ends while read
- * left out; nothing where there is no `proc` to read, as on macOS.
- */
-function processesIn(proc: string): Map<number, Process> | undefined {
-	const processes = new Map<number, Process>();
-	let names: string[] = [];
-	try {
-		names = readdirSync(proc);
-	} catch {
-		// Said to the caller, which fails rather than finding no session.
-		return undefined;
-	}
-	const pids = names
-		.filter((name) => /^\d+$/.test(name))
-		.map(Number)
-		.sort((a, b) => a - b);
-	for (const pid of pids) {
-		const read = processAt(join(proc, String(pid)), pid);
-		if (read !== undefined) processes.set(read.pid, read);
-	}
-	return processes;
-}
-
-/** One process's folder, read; nothing when it ended before it was read. */
-function processAt(folder: string, pid: number): Process | undefined {
-	const stat = readText(join(folder, "stat"));
-	if (stat === undefined) return undefined;
-	const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
-	const parent = Number(fields[1]);
-	// stat's seventh field, after the state, parent, group and session.
-	const tty = Number(fields[4]);
-	const flag = /^NoNewPrivs:\s*(\d)/m.exec(
-		readText(join(folder, "status")) ?? "",
-	)?.[1];
-	const mounts = readLink(join(folder, "ns/mnt"));
-	const exe = readLink(join(folder, "exe"));
-	const startTicks = ticksOfStat(stat);
-	return {
-		pid,
-		parent,
-		name: stat.slice(stat.indexOf("(") + 1, stat.lastIndexOf(")")),
-		...(startTicks === undefined ? {} : { startTicks }),
-		...(Number.isInteger(tty) ? { tty } : {}),
-		...(flag === undefined ? {} : { noNewPrivs: flag === "1" }),
-		...(mounts === undefined ? {} : { mounts }),
-		...(exe === undefined ? {} : { exe }),
-		...environment(readText(join(folder, "environ"))),
-		argv: (readText(join(folder, "cmdline")) ?? "")
-			.split("\0")
-			.filter((word) => word.length > 0),
-	};
-}
-
-/** Each process's children, by its pid. */
-function childrenOf(
-	processes: ReadonlyMap<number, Process>,
-): Map<number, Process[]> {
-	const children = new Map<number, Process[]>();
-	for (const each of processes.values()) {
-		const siblings = children.get(each.parent) ?? [];
-		siblings.push(each);
-		children.set(each.parent, siblings);
-	}
-	return children;
-}
-
-/** An environ file's variables, as a process's environment, if it was read. */
-function environment(environ: string | undefined): {
-	readonly env?: NodeJS.ProcessEnv;
-} {
-	if (environ === undefined) return {};
-	const env: NodeJS.ProcessEnv = {};
-	for (const entry of environ.split("\0")) {
-		const equals = entry.indexOf("=");
-		if (equals > 0) env[entry.slice(0, equals)] = entry.slice(equals + 1);
-	}
-	return { env };
-}
-
-/** A file's text, or nothing when it can't be read. */
-function readText(path: string): string | undefined {
-	try {
-		return readFileSync(path, "utf8");
-	} catch {
-		// Gone, or another account's: the census says what it can't read.
-		return undefined;
-	}
-}
-
-/** Where a link points, or nothing when it can't be read. */
-function readLink(path: string): string | undefined {
-	try {
-		return readlinkSync(path);
-	} catch {
-		// A process that isn't dumpable keeps its namespaces to itself.
-		return undefined;
-	}
-}
-
 /**
  * The census narrowed to the sessions the fence's first stage takes,
  * or whose environment asks a fence of its own, keeping those it leaves
@@ -725,7 +672,8 @@ export function stageCensus(census: Census): Census {
  * Whether the census shows the fence on every live session: at least one
  * was found, none runs unfenced, each claimed one was seen fenced in the
  * last day, and, narrowed to the stage, it left none out as neither a
- * terminal's nor the attended host's.
+ * terminal's nor the attended host's. One whose only commands are sudo
+ * calls the machine's image lets out of the fence holds too.
  */
 export function censusHolds(census: Census): boolean {
 	return (
@@ -735,6 +683,7 @@ export function censusHolds(census: Census): boolean {
 		census.rows.every(
 			(row) =>
 				row.judged === "proven" ||
+				row.judged === "sudo" ||
 				(row.judged === "claimed" &&
 					census.sightings[row.session] !== undefined),
 		)

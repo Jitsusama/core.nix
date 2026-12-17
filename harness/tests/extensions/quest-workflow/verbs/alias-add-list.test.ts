@@ -244,12 +244,31 @@ describe("alias-remove contract parity", () => {
 		// now reports a nothing-to-remove no-op as ok too.
 		expect(result).toMatchObject({ ok: true });
 		if (!result.ok) throw new Error("unreachable");
-		expect(result.message).toMatch(/was not on this quest/i);
+		expect(result.message).toMatch(/was not on this hypha/i);
 	});
 });
 
-describe("promote/demote reject a supplied priority", () => {
-	it("refuses promote with a priority instead of ignoring it", async () => {
+describe("a hypha fed or starved with a growth named", () => {
+	it("goes straight to a growth no act of its own reaches", async () => {
+		const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
+		const ctx = fakeCtx(tmpRoot);
+		const created = await handle(state, fakePi(), ctx, {
+			action: "create",
+			title: "Ladder",
+			priority: "someday",
+		});
+		if (!created.ok) throw new Error(created.guidance);
+
+		const fed = await handle(state, fakePi(), ctx, {
+			action: "promote",
+			priority: "primordial",
+		});
+
+		expect(fed).toMatchObject({ ok: true });
+		expect(state.questPriority).toBe("queued");
+	});
+
+	it("refuses a growth it can't read instead of ignoring it", async () => {
 		const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
 		const ctx = fakeCtx(tmpRoot);
 		const created = await handle(state, fakePi(), ctx, {
@@ -259,10 +278,12 @@ describe("promote/demote reject a supplied priority", () => {
 		if (!created.ok) throw new Error(created.guidance);
 		const result = await handle(state, fakePi(), ctx, {
 			action: "promote",
-			priority: "driving",
+			priority: "urgent",
 		});
 		expect(result).toMatchObject({ ok: false });
 		if (result.ok) throw new Error("unreachable");
-		expect(result.guidance).toMatch(/drive, park or defer/i);
+		expect(result.guidance).toContain(
+			'Unknown growth "urgent". Use apical, vegetative, primordial, sclerotial or latent',
+		);
 	});
 });

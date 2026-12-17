@@ -48,7 +48,7 @@ const ITSELF: Asked = Asked::Itself {
 
 #[test]
 fn a_carry_says_where_it_finds_sessions_and_waits_for_them_to_end_by_name() {
-    let (done, lines) = carried_as(&mut osprey(), Asked::Person);
+    let (done, lines) = carried_as(&mut osprey(), Asked::Person(false));
     done.unwrap_or_else(|_| panic!("it is carried: {}", last_said(&lines)));
     assert_eq!(
         said_at(&lines, "find", "doing"),
@@ -73,7 +73,7 @@ fn a_carry_of_a_quest_no_session_runs_says_where_none_runs_and_none_ran_by_name(
         sessions: Vec::new(),
         ..realm()
     };
-    let (done, lines) = carried_as(&mut none, Asked::Person);
+    let (done, lines) = carried_as(&mut none, Asked::Person(false));
     done.unwrap_or_else(|_| panic!("what it left is carried: {}", last_said(&lines)));
     assert_eq!(
         said_at(&lines, "find", "done"),
@@ -170,7 +170,7 @@ fn a_session_that_carried_and_still_runs_is_said_by_the_machines_name() {
         ends: false,
         ..osprey()
     };
-    let (done, lines) = carried_as(&mut unended, Asked::Person);
+    let (done, lines) = carried_as(&mut unended, Asked::Person(false));
     let failed = Err(Failed { step: Step::Close });
     assert_eq!(
         done, failed,
@@ -205,7 +205,7 @@ const BACK: &str = "`PI_CARRIED_OPEN_HERE=ID pi --session ID`";
 /// What a carry of HARBOR from osprey to tern says last in `realm`,
 /// having failed at `step`.
 fn failed_at(realm: &mut Realm, step: Step) -> String {
-    let (done, lines) = carried_as(realm, Asked::Person);
+    let (done, lines) = carried_as(realm, Asked::Person(false));
     assert_eq!(done, Err(Failed { step }), "where it fails: {lines:?}");
     last_said(&lines)
 }
@@ -415,7 +415,14 @@ fn a_carry_that_starts_no_session_says_where_none_started_by_the_other_machines_
     };
     let mut lines = Vec::new();
     let mut say = |line: &Value| lines.push(line.clone());
-    let done = carry(&mut none, QUEST, "osprey", "kite", Asked::Person, &mut say);
+    let done = carry(
+        &mut none,
+        QUEST,
+        "osprey",
+        "kite",
+        Asked::Person(false),
+        &mut say,
+    );
     done.unwrap_or_else(|_| panic!("what it left is carried: {}", last_said(&lines)));
     assert_eq!(
         said_at(&lines, "answer", "skipped"),

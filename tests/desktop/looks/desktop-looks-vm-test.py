@@ -4,7 +4,9 @@ Here the launcher is laid out at Joel's two scales, on a screen as large as the 
 other areas' screen is too small to hold the card and its drawer at: 1.5, as the HP draws it, and 2,
 as the laptop does. A session sits a step in under its orchestrator; a meter stands over dictation
 rather than on it; AI spend's budgets stand behind one row; and what's found by its meaning sits
-below what typing found, each shot for a person to judge. An ErgoDox unplugged goes from the
+below what typing found, each shot for a person to judge. A budget's Cells is pressed, opening
+the cells that draw on it in Agents, and a branch's Its Cell in Code, opening the cell at work
+in its tree. An ErgoDox unplugged goes from the
 keyboard's layout and the launcher, and comes back plugged in. The Home Network lays out the eero
 daemon's record, and Bluetooth's Nearby hears a device of BlueZ's emulator while it's open, and only
 then. The launcher's rows, vi modes, plates and file picker are looks areas of their own
@@ -19,6 +21,7 @@ from __future__ import annotations
 import json
 import shlex
 import time
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Any, cast
@@ -35,7 +38,7 @@ from looks_session import (
 from PIL import Image
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
     from desktop_session import Desktop, Json
     from PIL import Image
@@ -678,6 +681,8 @@ TRYING = (
     " and its branch should stay."
 )
 TRYING_REST = "It asks first, so a slip of the keys loses nothing."
+# The one of For You's four menus that holds To Try, by the name its row says.
+INTEREST = "Might Interest You"
 LANDINGS = [
     {"at": "2026-11-07T11:31:00Z", "ref": "core.nix#2140", "what": STOPPED,
      "url": "https://example.org/core.nix/pull/2140"},
@@ -707,6 +712,10 @@ BUILDER = {
 # A quest nothing orchestrates and no session has, whose step in offers to orchestrate it.
 UNSTARTED = "Chart the harbour"
 WORKFLOW = "~/.local/state/pi/agentic-harness.pi/quest-workflow"
+# Where the realm's holds keep their records, the realm being the one tests/desktop/desktop.nix
+# gives, and where its node keeps its book of starts and the name it goes by.
+HOLDS = "$XDG_RUNTIME_DIR/mycelium/harbour.held"
+NODES = "$HOME/.local/state/mycelium"
 
 
 def window_of(address: str, title: str) -> str:
@@ -717,9 +726,10 @@ def window_of(address: str, title: str) -> str:
 def orchestrated(desktop: Desktop) -> None:
     """Start the orchestration's sessions, each in a window of its own, saying whom it's under."""
     desktop.pi_session()
-    for address, title, under, stands in ORCHESTRATION:
-        if address != "TESTQA":
-            desktop.pi_window(address, window_of(address, title))
+    for address, title, _, _ in ORCHESTRATION[1:]:
+        desktop.pi_window(address, window_of(address, title))
+    booked(desktop)
+    for address, _, under, stands in ORCHESTRATION:
         desktop.presence_says(record_of(address, under, stands, LANDINGS), address)
     desktop.as_account(
         f"mkdir -p $XDG_RUNTIME_DIR/spend-watch && echo '{json.dumps(SPENT)}'"
@@ -727,6 +737,44 @@ def orchestrated(desktop: Desktop) -> None:
         " && mv $XDG_RUNTIME_DIR/spend-watch/.c $XDG_RUNTIME_DIR/spend-watch/collection.json"
     )
     closed_listed(desktop)
+
+
+def booked(desktop: Desktop) -> None:
+    """Have the node's book of starts say which cell started each session under one.
+
+    A cell's page lists those it started from the node's record of each alone (`started_by`),
+    never from what a session writes of itself, and the node says that from its book of
+    starts, of the hold it finds the session's process in. So each session under another
+    stands in a hold, as the parked one in desktop-launcher-finds-sessions does, its record
+    naming the process its window runs and a holder that lasts the test, and the book keeps a
+    line for that hold: an agent's start, for the cell over it. The node reads its book once,
+    as it starts, so it starts again over the lines. A held session is in the window joined
+    to its hold and in no other, so each hold says its session's own window joined, which
+    keeps Go To among its acts.
+    """
+    machine = desktop.as_account(f"cat {NODES}/machine 2>/dev/null || uname -n").strip()
+    holder = int(desktop.as_account("pgrep -o -u jitsusama -x systemd").strip())
+    began = desktop.machine.succeed("date -u +%Y-%m-%dT%H:%M:%SZ").strip()
+    at = int(desktop.as_account("date +%s%3N"))
+    laid = [f"mkdir -p {HOLDS} {NODES}"]
+    for address, _, under, _ in ORCHESTRATION[1:]:
+        name = address.lower()
+        pid, scope, window = desktop.as_account(f"cat $XDG_RUNTIME_DIR/{name}-owner").split()
+        hold = {
+            "id": name, "command": ["pi"], "folder": "/home/jitsusama", "holder": holder,
+            "pid": int(pid), "since": began, "joined": 1,
+            "windows": [{"terminal": "kitty", "id": window, "within": scope}],
+        }  # fmt: skip
+        line = {
+            "at": at, "by": {"Agent": "fence"}, "started_by": under, "machine": machine,
+            "held": name,
+        }  # fmt: skip
+        laid += [
+            f"printf '%s\\n' {shlex.quote(json.dumps(hold))} > {HOLDS}/{name}.json",
+            f"touch {HOLDS}/{name}.sock",
+            f"printf '%s\\n' {shlex.quote(json.dumps(line))} >> {NODES}/starts.jsonl",
+        ]
+    desktop.as_account(" && ".join([*laid, "systemctl --user restart mycelium"]))
 
 
 def record_of(address: str, under: str | None, stands: str, landings: list[Json]) -> Json:
@@ -777,7 +825,12 @@ def unorchestrated(desktop: Desktop) -> None:
     for address, title, _, _ in ORCHESTRATION[1:]:
         window = desktop.window_titled(window_of(address, title))
         desktop.as_account(f"niri msg action close-window --id {window['id']}")
-        desktop.as_account(f"rm -f {desktop_session.PI_PRESENCE}/{address.lower()}.json")
+        # Its hold with it; the book's line for a hold that is gone names nobody.
+        name = address.lower()
+        desktop.as_account(
+            f"rm -f {desktop_session.PI_PRESENCE}/{name}.json {HOLDS}/{name}.json"
+            f" {HOLDS}/{name}.sock"
+        )
     desktop.as_account(
         "rm -f $XDG_RUNTIME_DIR/spend-watch/collection.json"
         f" {WORKFLOW}/orchestrators.json {WORKFLOW}/quests.json {WORKFLOW}/ended.json"
@@ -949,7 +1002,7 @@ def figures_in_the_drawer(desktop: Desktop, title: str, shot: str) -> None:
     # with no sessions of its own, it stops at four, what its quest is about the prose under
     # them (a2101591). The rest is folded under z a.
     glance = ["Doing", "Last Turn", "Spent Today", "Context"]
-    folded = ["Model", "Session", "Context Rebuilt", "Quest", "Machine"]
+    folded = ["Model", "Session", "Context Rebuilt", "Hypha", "Machine"]
     desktop.launcher_until(
         lambda shown: (
             shown["drawer"]["shown"]
@@ -1068,6 +1121,8 @@ def landed_lists_what_sessions_landed(desktop: Desktop, shot: str) -> None:
     desktop.machine.send_key("meta_l-o")
     desktop.in_now("For You")
     desktop.step_in()
+    # To Try stands in Might Interest You, the third of For You's menus.
+    desktop.step_into(INTEREST)
     desktop.launcher_until(lambda shown: "To Try" in shown["rows"])
     desktop.down_to("To Try")
     desktop.shoot(f"launcher-for-you-to-try-at-{shot}")
@@ -1111,7 +1166,9 @@ def landed_lists_what_sessions_landed(desktop: Desktop, shot: str) -> None:
     desktop.machine.send_key("meta_l-o")
     desktop.in_now("For You")
     desktop.step_in()
+    desktop.step_into(INTEREST)
     desktop.launcher_until(lambda shown: "To Try" not in shown["rows"])
+    desktop.step_out()
     desktop.down_to("History")
     desktop.step_in()
     desktop.launcher_until(lambda shown: TRYING in shown["rows"])
@@ -1127,11 +1184,11 @@ def after_the_sessions(desktop: Desktop, shot: str) -> None:
     """Shoot what Agents holds beside its cells: the closed, Landed and Start New Work."""
     closed_stand_at_rest(desktop, shot)
     landed_lists_what_sessions_landed(desktop, shot)
-    a_quest_offers_to_orchestrate(desktop, shot)
+    a_quest_steps_in_to_start_here(desktop, shot)
 
 
-def a_quest_offers_to_orchestrate(desktop: Desktop, shot: str) -> None:
-    """Shoot a quest's step in from Start New Work's On a Quest: Start Here, then Orchestrate.
+def a_quest_steps_in_to_start_here(desktop: Desktop, shot: str) -> None:
+    """Shoot a quest's step in from Start New Work's On a Quest: Start Here, then its facts.
 
     Normal's foot keeps : and Space ?, since the mode's word holds room only for what it
     says in normal, never for visual's count (VKCF3Z, 2026-11-07: held for "N chosen", it
@@ -1139,13 +1196,15 @@ def a_quest_offers_to_orchestrate(desktop: Desktop, shot: str) -> None:
     """
     desktop.down_to("Start New Work")
     desktop.step_in()
-    desktop.launcher_until(lambda shown: shown["rows"] == ["From a Link", "On a Quest"])
-    desktop.down_to("On a Quest")
+    desktop.launcher_until(
+        lambda shown: shown["rows"] == ["From a Link", "With No Repository", "On a Hypha"]
+    )
+    desktop.down_to("On a Hypha")
     desktop.step_in()
     desktop.launcher_until(lambda shown: UNSTARTED in shown["rows"])
     desktop.down_to(UNSTARTED)
     desktop.follow()
-    desktop.launcher_until(lambda shown: shown["rows"][:2] == ["Start Here", "Orchestrate"])
+    desktop.launcher_until(lambda shown: shown["rows"][:2] == ["Start Here", "ID"])
     hints = desktop.showing()["hints"]
     assert {": commands", "Space ? keys"} <= set(hints), f"at {shot}: {hints}"
     desktop.shoot(f"launcher-agents-start-quest-at-{shot}")
@@ -1665,7 +1724,7 @@ def test_the_budgets_stand_behind_one_row_at_each_scale(
                 "Ends Near",
                 "Read From",
                 "Rebuilding Context",
-                "Most by Quest",
+                "Most by Hypha",
                 "Most by Model",
             ], facts
             desktop.step_in()
@@ -1715,6 +1774,134 @@ def test_the_budgets_stand_behind_one_row_at_each_scale(
             "rm -f $XDG_RUNTIME_DIR/spend-watch/collection.json"
             " $XDG_RUNTIME_DIR/spend-watch/budgets.json"
         )
+
+
+# Whose spending each budget is, as spend-watch's budgets.json says it by a session's whole id:
+# the builder and the owner draw on the proxy's, and the other one under the orchestrator on the
+# team's token, a budget with no window, whose own acts all lie on its row.
+DRAWS = {"01a1face-qd": "proxy", "01a1face-qc": "proxy", "01a1face-qb": "delta"}
+
+
+def lists(row: str, shown: Json) -> bool:
+    """Say whether the launcher lists a row of this name."""
+    return row in shown["rows"]
+
+
+def side_says(words: str, shown: Json) -> bool:
+    """Say whether the selected row's side holds these words."""
+    return words in str((shown["selected"] or {}).get("side", ""))
+
+
+def pages(cell: str, shown: Json) -> bool:
+    """Say whether the launcher holds this cell's page under Agents' Cells."""
+    under = shown["held"][:2] == ["agents", "Cells"] and shown["held"][-1] == cell
+    return bool(under and shown["rows"][:1] == ["Standing"])
+
+
+def test_a_budgets_cells_open_from_its_row_and_a_cell_there_leads_to_its_page(
+    desktop: Desktop,
+) -> None:
+    """Press a budget's Cells in AI Spend's Budgets, then go from a cell listed there to its page.
+
+    The door is the shell's, over rows two real daemons serve: spend-watch's budget and the
+    agents daemon's list of the cells that draw on it, which no smaller test joins. A budget
+    with windows holds Cells after them; one whose acts lie all on its row is stepped into only
+    for it. Each says the line of the cells behind it and opens them under Agents' Cells.
+    """
+    titles = {address: title for address, title, _, _ in ORCHESTRATION}
+    orchestrated(desktop)
+    written(desktop, "budgets.json", BUDGETS | {"sessions": DRAWS})
+    written(desktop, "collection.json", with_drawers(BUDGETED, BUDGETS))
+    try:
+        for budget, says, cell in (
+            ("Your AI proxy token", "moving", titles["TESTQD"]),
+            ("Delta team token", "quiet", titles["TESTQB"]),
+        ):
+            desktop.as_account("qs ipc call launcher collection spend")
+            desktop.launcher_ready()
+            desktop.launcher_until(lambda shown: "Budgets" in shown["rows"])
+            desktop.down_to("Budgets")
+            desktop.step_in()
+            desktop.down_to(budget)
+            desktop.step_in()
+            desktop.launcher_until(partial(lists, "Cells"))
+            desktop.down_to("Cells")
+            desktop.launcher_until(partial(side_says, says))
+            desktop.shoot(f"launcher-budgets-cells-{says}")
+            desktop.machine.send_key("ret")
+            # The cells stand a step under Agents' Cells, named as the budget is.
+            *under, _ = desktop.launcher_until(partial(lists, cell))["held"]
+            assert under == ["agents", "Cells"], under
+            desktop.down_to(cell)
+            desktop.follow()
+            desktop.launcher_until(partial(pages, cell))
+            desktop.close_launcher()
+    finally:
+        desktop.close_launcher()
+        unorchestrated(desktop)
+        desktop.as_account("rm -f $XDG_RUNTIME_DIR/spend-watch/budgets.json")
+
+
+# The page of the session pi_session makes is named by its quest's title, and how many times
+# Code is opened for a repository made since to be listed, each waited on this long.
+PI_CELL = "A quest of its own & whole"
+OPENINGS = 4
+LISTED_WITHIN = timedelta(seconds=5)
+
+
+def listed_soon(desktop: Desktop, row: str) -> bool:
+    """Say whether the launcher comes to list this row before a short wait is out."""
+    try:
+        desktop.launcher_until(partial(lists, row), timeout=LISTED_WITHIN)
+    except AssertionError:
+        return False
+    return True
+
+
+def test_a_branch_another_tree_has_out_leads_to_the_cell_at_work_in_that_tree(
+    desktop: Desktop,
+) -> None:
+    """In Code, step into a branch pi's own folder has out, and press Its Cell.
+
+    The branch's tree is git's to name and the session's folder the node's, which only a real
+    checkout and a real session's record bring together under the shell, as only a real
+    programs daemon showed Switch Branch listing no branch. Return on a repository opens its
+    page and on a branch switches to it, so Tab goes into each. Switch Branch's branches are
+    asked of git only once it's the row selected, so Return there may come before them: it
+    steps in all the same, and they're listed as they come.
+    """
+    git = "GIT_CONFIG_GLOBAL=/dev/null git -C ~/src/alpha"
+    # Made well before the branch is stepped into, whose Its Cell is listed of the sessions
+    # the shell knows then.
+    desktop.pi_session()
+    try:
+        desktop.as_account(
+            "GIT_CONFIG_GLOBAL=/dev/null git init -q -b main ~/src/alpha"
+            f" && {git} remote add origin git@github.com:someone/alpha.git"
+            f" && {git} -c user.name=Test -c user.email=test@example.org"
+            " commit -q --allow-empty -m one"
+            f" && {git} worktree add -q -b held ~/my-tree"
+        )
+        # The launcher lists a repository made since only from an opening after the one whose
+        # read of the disk found it, so Code is opened until it's listed.
+        for _ in range(OPENINGS):
+            desktop.as_account("qs ipc call launcher collection code")
+            desktop.launcher_ready()
+            if listed_soon(desktop, "alpha"):
+                break
+            desktop.close_launcher()
+        for row, key in (("alpha", "tab"), ("Switch Branch", "ret"), ("held", "tab")):
+            desktop.launcher_until(partial(lists, row))
+            desktop.down_to(row)
+            desktop.step_in(key)
+        desktop.launcher_until(partial(lists, "Its Cell"))
+        desktop.shoot("launcher-code-branch-its-cell")
+        desktop.down_to("Its Cell")
+        desktop.machine.send_key("ret")
+        desktop.launcher_until(partial(pages, PI_CELL))
+    finally:
+        desktop.close_launcher()
+        desktop.as_account("rm -rf ~/src/alpha ~/my-tree")
 
 
 # What's typed for the meaning daemon's stand-in to find by its meaning, the words in the keys
@@ -2336,12 +2523,40 @@ def radios_seen(desktop: Desktop, seen: bool) -> None:
         bluez_set(desktop, adapter, "Discoverable", "b", "true" if seen else "false")
 
 
+@contextmanager
+def both_sides_said(desktop: Desktop) -> Iterator[None]:
+    """Add what BlueZ and the launcher each hold to a wait in Nearby's case that ends unmet.
+
+    The case ended unmet twice on one loaded builder (2026-12-16). Once the launcher listed
+    its adapter off 38 s after both were powered: the shell had missed BlueZ powering it as
+    it listed it, mended in Quickshell (bluetooth-reads-an-adapter-anew.patch). Once, after
+    BlueZ started again, no radio ever looked, which isn't explained. So an unmet wait says
+    both sides: BlueZ's word of each adapter, powered, looking and seen, and the launcher's
+    rows with their sides.
+    """
+    try:
+        yield
+    except AssertionError as unmet:
+        asked = "org.bluez.Adapter1 Powered Discovering Discoverable 2>&1"
+        held = [
+            desktop.machine.execute(f"busctl get-property org.bluez {adapter} {asked}")[1].split()
+            for adapter in ADAPTERS
+        ]
+        shown = desktop.showing()
+        said = (
+            f"{unmet}\nBlueZ holds of each adapter, powered, looking and seen: {held}; the "
+            f"launcher lists {shown['rows']} with sides {shown['seen']['sides']}"
+        )
+        raise AssertionError(said) from unmet
+
+
 def looks_soon(desktop: Desktop) -> None:
     """Wait for the launcher's adapter, whichever it is, to look for devices."""
-    desktop.machine.wait_until_succeeds(
-        " || ".join(f"{discovering(adapter)} | grep -qx 'b true'" for adapter in ADAPTERS),
-        timeout=timedelta(seconds=30),
-    )
+    with both_sides_said(desktop):
+        desktop.machine.wait_until_succeeds(
+            " || ".join(f"{discovering(adapter)} | grep -qx 'b true'" for adapter in ADAPTERS),
+            timeout=timedelta(seconds=30),
+        )
 
 
 def buds(shown: dict[str, Any]) -> list[bool]:
@@ -2382,7 +2597,8 @@ def nearby_heard(desktop: Desktop, at_each_scale: list[str], values: dict[str, A
                 lambda shown: (shown["selected"] or {}).get("name") == "Bluetooth"
             )
             desktop.step_in()
-            desktop.launcher_until(lambda shown: "Nearby" in shown["rows"])
+            with both_sides_said(desktop):
+                desktop.launcher_until(lambda shown: "Nearby" in shown["rows"])
             # Not looking yet: only Nearby looks.
             assert not looking(desktop)
             desktop.down_to("Nearby")

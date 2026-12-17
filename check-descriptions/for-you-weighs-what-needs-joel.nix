@@ -1,6 +1,8 @@
 ''
   For You weighs what needs Joel by what it blocks, what's due, what he can do now, its kind
-  and how long it has waited, the heaviest first and ties as they came, says each row's
+  and how long it has waited, the heaviest first and ties as they came, lifts a look or a
+  thing to try among what needs him only where it blocks a session, keeps one whose due alone
+  presses apart from both, never lifting one only to read, says each row's
   strongest reason at its side, reads the looks folder's files into what waits and what's
   history, newest first, leaving out any it can't read, offers a look's choices, but none
   named as one of the launcher's own acts, even where a line break or a run of spaces hides the
@@ -37,5 +39,9 @@
   to Reopen by its sessions, each named by its id and the offer it came in, and left out as
   the one item it is, and has
   Later's drawer say
-  what each waits for and how long, and History's how many each source keeps
+  what each waits for and how long, and History's how many each source keeps, and lists a
+  session its node says stands not presenting only where its record's own weight says
+  sessions wait on it or its quest is the one driven, counted as that weight counts them,
+  the one that has stood longest first, named by its session and since when so one
+  standing anew is another, and never from a record out of shape
 ''

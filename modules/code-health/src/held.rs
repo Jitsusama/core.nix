@@ -140,8 +140,9 @@ mod tests {
 
     #[test]
     fn the_measures_held_takes_are_those_a_tree_holding_each_is_counted_for() {
-        // A tree keeping a quarantine, a VM test and a daemon's waiting
-        // point, so the measures left out where there's none are counted.
+        // A tree keeping a quarantine, a VM test, a daemon's waiting point
+        // a list of each thing it owes core and one of names it is to stop
+        // saying, so the measures left out where there's none are counted.
         let files: Vec<crate::measure::File> = [
             ("modules/a/lib.rs", "fn main() {}\n"),
             ("tools/net/quarantine.json", "{}\n"),
@@ -152,6 +153,18 @@ mod tests {
             (
                 "tests/rules/daemons-agree-waiting/a.nix",
                 "{ a = [ \"ready\" ]; }\n",
+            ),
+            (
+                "every-module-says-whose-it-is-waiting/modules+a.nix",
+                "{ \"modules/a\" = [ \"says\" ]; }\n",
+            ),
+            (
+                "core-is-read-by-its-outputs-waiting/flake.nix.nix",
+                "{ \"flake.nix\" = 1; }\n",
+            ),
+            (
+                "tests/repository/stands-alone-waiting/a.ts.nix",
+                "{ \"a.ts\" = 1; }\n",
             ),
         ]
         .into_iter()

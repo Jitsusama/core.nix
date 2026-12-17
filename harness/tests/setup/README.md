@@ -15,7 +15,13 @@ pi install the suite runs under. `xdg-sandbox.test.ts` proves the sandbox holds.
 chose for the run, such as `MYCELIUM_BIN`, which `held-session.test.ts`
 proves on an environment it plants.
 
-The run's end removes its temp root and short folder. Where /tmp may not
+The run's end removes its temp root and short folder. The short folder
+also keeps the links the run's long sockets are named by
+(`PI_SOCKET_NAMES`): a socket whose path passes what a Unix address
+holds, as nearly every one does under a session's temp folder, is bound
+and reached through a link to its folder
+(lib/internal/socket-name.ts), and the harness keeps such links only
+in the runtime folder or where the environment names. Where /tmp may not
 be written, or isn't there, there is no short folder; a /tmp that isn't
 there, or isn't a folder, is said. A run killed
 outright leaves its short folder in /tmp, so each run first sweeps this
@@ -36,6 +42,12 @@ edit to that script, or to one it sources or runs, to the test;
 `scripts.d.ts` gives such an import its type. `scripts-as-text.test.ts`
 proves what it follows, and `scripts-as-text-changed.test.ts`, in the
 process lane, that vitest's own `--changed` then runs the test.
+
+`xdg-sandbox.ts` also points what a machine's launcher says at a path
+where nothing is laid: a worker machine lays the real file, and a
+suite that gives its sessions an environment would else be judged by
+that machine's launcher.
+`tests/lib/internal/reload/launcher-says.test.ts` proves it holds.
 
 `lanes-start-together.test.ts`, in the process lane too, starts
 vitest itself on this repo's config: the unit and process lanes run in

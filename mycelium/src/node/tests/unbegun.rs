@@ -214,8 +214,7 @@ async fn a_machine_says_whether_an_arrival_began_to_no_asker_but_the_end_of_its_
 /// answered and whose session was never seen there stands: its
 /// harness knowing the step of a start that began nothing, its start
 /// marked beside its done file as begun on `marked`, its session
-/// closed, and nothing started again here. With it, when the carry
-/// began.
+/// closed, and nothing started again here. With it, when the carry began.
 async fn failed_at_its_answer(dir: &Path, marked: &str) -> (Shared<Memory>, jiff::Timestamp) {
     let (skiff, session, began) = carried_on(dir, "WCJQSG");
     harness_knows_unsent(&skiff);
@@ -378,13 +377,12 @@ async fn a_carry_failed_at_its_answer_brings_its_session_back_once_where_it_went
     );
 }
 
-// Our council on the hold of a machine a carry failed at (000295,
-// 11 December 2026): the line kept on that yes says the step of a
-// start that began nothing, as one this node refused itself does.
-// It is the room's own answer that the arrival began none there,
-// and the record now keeps beside the step that it arose there, so
-// a node easing this machine holds that room as it did while the
-// carry stood failed at its answer.
+// The line kept on that yes says the step of a start that began
+// nothing, as one this node refused itself does. It is the answer
+// of the machine it went to that the arrival began none there, and
+// the record keeps beside the step that it arose there, so a node
+// easing this machine holds that one as it did while the carry
+// stood failed at its answer.
 #[tokio::test]
 async fn a_carry_brought_back_on_the_yes_of_where_it_went_is_kept_as_arisen_there() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -1004,11 +1002,7 @@ async fn an_end_too_old_to_carry_the_ask_is_handed_none_and_the_asking_is_told_s
 async fn a_machine_says_no_of_an_arrival_whose_session_waits_its_turn_or_its_ends_keep() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let machine = skiff_asked_by_tern(dir.path());
-    let other = tempfile::tempdir().expect("a temporary folder");
-    let (_, session, _) = carried_on(other.path(), "WCJQSG");
-    let now = tokio::time::Instant::now();
-    let known = std::slice::from_ref(&session);
-    let _turn = machine.lock().turns.ask("s-harbour", known, now);
+    let _turn = turn_over::its_holder_asks_a_turn(&machine);
     assert_eq!(
         asked_after(&machine, of_harbour()).await,
         Err(format!("{CANT_SAY}a start of it waits its turn here")),
@@ -1133,3 +1127,9 @@ async fn a_machine_paces_together_what_it_answers_past_the_arrivals_it_remembers
         "in a place of its own, with none unsaid before it: {said:?}"
     );
 }
+
+// Kept apart for this file's length, each said in `unbegun/README.md`.
+mod carried_from;
+mod ends_arrival;
+mod still_arriving;
+mod turn_over;

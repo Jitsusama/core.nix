@@ -5,27 +5,12 @@ use super::{Steps, Told, pass};
 use crate::config::Config;
 use crate::history::{History, SCHEMA};
 use crate::interface::Hub;
-use crate::notices::Desk;
+pub(super) use crate::notices::Quiet;
 use crate::status::Writer;
 use serde_json::{Value, json};
 use std::os::unix::fs::MetadataExt;
 
 const NOW: f64 = 1_791_988_200.0; // 2026-10-14T14:30:00Z
-
-/// A desktop no notice is given to.
-pub(super) struct Quiet;
-
-impl Desk for Quiet {
-    fn show(&mut self, _: &str, _: &str, _: bool) -> Result<u32, String> {
-        Ok(0)
-    }
-    fn close(&mut self, _: u32) -> Result<(), String> {
-        Ok(())
-    }
-    fn unlocked(&mut self) -> bool {
-        false
-    }
-}
 
 /// A config of folders under `dir`, with `rent` where it's given.
 pub(super) fn config_at(dir: &std::path::Path, rent: Value) -> Config {

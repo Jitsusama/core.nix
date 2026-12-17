@@ -3,7 +3,7 @@
 //! lock so two changes at once both hold.
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::plain_file;
 
@@ -128,6 +128,25 @@ impl Lender {
         std::iter::once(&self.folder)
             .chain(&self.cut_beside)
             .find_map(|folder| cut_off_in(folder, machine))
+    }
+
+    /// Tells it the realm of the node that holds it, which what it
+    /// refuses a machine it lends to is counted for: the node, or the
+    /// end of its link, says so before it asks a lend of it, and the
+    /// first telling stands.
+    pub fn counted_for(&self, realm: &str) {
+        self.counted_for.get_or_init(|| realm.to_owned());
+    }
+
+    /// The file what it refuses a machine it lends to is counted in
+    /// ([`crate::unlike::kept_in`]): its realm's, in mycelium's own
+    /// folder, which the folder this machine's own cuts lie in is
+    /// kept right in. None until it is told a realm, as a lender no
+    /// node holds never is, which counts nothing.
+    pub(super) fn counts_in(&self) -> Option<PathBuf> {
+        let own = self.cut_beside.as_deref().unwrap_or(&self.folder);
+        let (state, realm) = (own.parent()?, self.counted_for.get()?);
+        Some(crate::unlike::kept_in(state, realm))
     }
 }
 

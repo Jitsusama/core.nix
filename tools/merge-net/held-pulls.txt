@@ -1,0 +1,20 @@
+# The pull requests `merge-net ready` refuses by number, whatever their
+# head, until the hour each line names (tools/merge-net/src/ready/pull/held.rs).
+#
+# A hold is a line: the pull request's number, the hour the hold is void
+# from, in UTC and written as 2026-12-17T03Z, and why it stands, which a
+# refused head is told. As an example, with the `# ` taken off:
+#
+# 13130 2026-12-23T21Z struck by the owner of the folder it moves; not to be taken
+#
+# Ready reads this list as origin's main has it and never a head's own
+# copy, so a hold binds once it has merged and a head can't lift its own.
+# A hold that must bind sooner goes in the file MERGE_NET_HOLDS names on
+# the machine that merges, in the same shape.
+#
+# Every hold has its hour: a line with none fails merge-net's tests, so no
+# hold stands past the day someone would have remembered to take it off.
+# A line whose hour has come holds nothing, and whoever next changes this
+# list takes it out.
+#
+# None stands now.

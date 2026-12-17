@@ -10,12 +10,14 @@ use super::super::tests::{P4242, P4343, alone_with, bare};
 mod again;
 mod client;
 pub(in crate::node) use client::Client;
+mod as_written;
 mod asker;
 mod beside;
 mod cells;
 mod elsewhere;
 mod far;
 mod glimpse;
+mod glimpse_listed;
 mod groups;
 mod hold;
 mod hyphae;
@@ -35,11 +37,21 @@ mod stands;
 mod stood;
 mod stops;
 mod tidy;
+mod unlike;
 mod waits;
 mod wanted;
 mod watch;
 use super::*;
 use crate::store::memory::Memory;
+
+/// A worker's message as the node writes it again, or what its
+/// session is told where it isn't kept ([`message::rebuilt`]): for the
+/// cases here that read only those words. Which difference from a
+/// machine made for the person a refusal is counted as is read in
+/// `tests/unlike.rs`.
+fn rebuilt(said: &Value, holding: &Holding, pid: i32, now: i64) -> Result<(String, Value), String> {
+    message::rebuilt(said, holding, pid, now).map_err(|unsaid| unsaid.why)
+}
 
 /// A worker's session present as `01b2`, answering to `7WRKR1`, of the
 /// quest `kp0l6a`.
@@ -212,14 +224,46 @@ fn a_worker_says_only_its_own_names_at_its_own_time() {
     );
 }
 
+// Only a node writes `program`, on a line it says under its own
+// name for a process that is no session. A worker's line kept with
+// the key let go would read as one no program said, so it is
+// refused, and its session told to say it plainly.
 #[test]
-fn a_worker_invites_only_to_its_own_quest_and_keeps_nothing_else_it_said() {
-    let mut invite = message(NOW, &["@P9R1KI"], "fyi");
-    invite["invite"] = json!("#quest/wcjqsg");
-    assert!(
-        rebuilt(&invite, &holding(), PID, NOW).is_err(),
-        "a foreign invite"
+fn a_workers_line_that_names_a_program_is_refused() {
+    let mut said = message(NOW, &["@P9R1KI"], "fyi");
+    said["program"] = json!("backup");
+
+    let refused = rebuilt(&said, &holding(), PID, NOW).expect_err("a line naming a program");
+
+    assert_eq!(
+        refused,
+        "a worker's line names no program, which only a node writes, for a process that is \
+         no session; say it with no program"
     );
+    said["program"] = Value::Null;
+    let plain = rebuilt(&said, &holding(), PID, NOW);
+    assert!(plain.is_ok(), "one that names none is kept: {plain:?}");
+}
+
+// A session gathers cells of other quests around one piece of work,
+// on a worker as anywhere, so it invites wherever it may say to.
+#[test]
+fn a_worker_invites_to_any_group_it_may_say_to_and_keeps_nothing_else_it_said() {
+    let mut invite = message(NOW, &["@P9R1KI"], "fyi");
+    for group in ["#quest/wcjqsg", "#true-mycelium", "#quest/kp0l6a"] {
+        invite["invite"] = json!(group);
+        let (_, body) = rebuilt(&invite, &holding(), PID, NOW).expect("a group it may say to");
+        assert_eq!(body["invite"], group);
+    }
+    for beyond in ["#machine", "#quest", "#outside/github", "harness"] {
+        invite["invite"] = json!(beyond);
+        let refused = rebuilt(&invite, &holding(), PID, NOW).expect_err("an invite beyond it");
+        let said = rebuilt(&message(NOW, &[beyond], "fyi"), &holding(), PID, NOW);
+        assert_eq!(Err(refused), said.map(drop), "in the words its `to` is");
+    }
+    invite["invite"] = json!("@P9R1KI");
+    let refused = rebuilt(&invite, &holding(), PID, NOW).expect_err("a peer is no group");
+    assert!(refused.contains("invites to a group"), "{refused:?}");
     invite["invite"] = json!("#quest/kp0l6a");
     invite["steer"] = json!({"act": "stop"});
     invite["hosted"] = json!(true);

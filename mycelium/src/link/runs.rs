@@ -1,5 +1,6 @@
 //! Runs across a link. A run the other end asks of this machine is
-//! handed to this machine's own node, pinned to this machine, and what it
+//! handed to this machine's own node, pinned to this machine by the end
+//! that hands it on but for a worker's that names another, and what it
 //! says is sent back a piece at a time, no faster than the asker takes
 //! it; a refusal names this machine, since the asker would otherwise read
 //! it as its own node's.
@@ -21,7 +22,6 @@ use tokio::net::unix::OwnedWriteHalf;
 use tokio::sync::{Semaphore, mpsc, oneshot};
 
 use crate::lend::{Hands, Lent};
-use crate::placement::Need;
 use crate::run::fed::{self, Feed};
 use crate::wire::{Ran, Reply, Request, Response, Run};
 
@@ -116,7 +116,7 @@ impl Fed {
 }
 
 /// Hands a run the other end asks of `here` to this machine's node at
-/// `node`, pinned to this machine, and sends what it says to `back` as
+/// `node`, as its end placed it, and sends what it says to `back` as
 /// `ask`'s, a piece of output only once `window` lets it, until it ends or
 /// `stop` is dropped, which hangs up on the node and so stops it. A
 /// refusal names `here`, since the asker reads it as its own node's
@@ -127,12 +127,11 @@ impl Fed {
 /// it as naming no command, is said to be one.
 pub(super) async fn run(
     (node, here): (PathBuf, String),
-    mut run: Run,
+    run: Run,
     (ask, back): (u64, mpsc::UnboundedSender<RunSaid>),
     (window, fed): (Arc<Semaphore>, Option<mpsc::Receiver<Feed>>),
     mut stop: oneshot::Receiver<()>,
 ) {
-    run.work.needs.push(Need::Machine(here.clone()));
     let running = async {
         let (reading, mut writing) = tokio::net::UnixStream::connect(&node)
             .await
@@ -233,10 +232,11 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
-    use crate::placement::Work;
+    use crate::placement::{Need, Work};
 
     // Followup 535: the asker reads a run's refusal as its own node's, so
-    // the room's must say it was the room's.
+    // the room's must say it was the room's. The end that hands a run
+    // on pins it to its machine, so it goes to the node as it came.
     #[tokio::test]
     async fn a_run_its_node_refuses_names_the_machine_that_refused() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -256,7 +256,7 @@ mod tests {
             asked
         });
         let work = Work {
-            needs: Vec::new(),
+            needs: vec![Need::Machine("osprey".to_owned())],
             prefers: Vec::new(),
             tolerates: Vec::new(),
             may_wait: false,
@@ -283,7 +283,7 @@ mod tests {
         let asked = refusing.await.expect("the node answers");
         assert!(
             asked.is_ok_and(|line| line.is_some_and(|line| line.contains("\"osprey\""))),
-            "the run is pinned to the machine it was asked of"
+            "the run goes to the node pinned to the machine it was asked of"
         );
         let Ok(RunSaid::Ran(7, Ran::Failed(why))) = said.try_recv() else {
             panic!("the refusal is said as the run's end");

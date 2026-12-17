@@ -40,13 +40,22 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::landed::Stamped;
 use super::{Book, HOUR, KEPT_MOST, Kept, NODE_AN_HOUR, RESUMED_AN_HOUR, Starts};
 
 mod began;
+mod ended;
 mod first;
+mod first_session;
+mod listed;
 mod names;
+mod relayed;
 
 pub use began::Began;
+pub use ended::Ended;
+pub use first_session::FirstSession;
+pub(in crate::node) use first_session::Stood;
+pub use listed::{KIND, LIVE};
 
 /// How long the newest start of a hold is held past the bound after
 /// the hold was last started or named by a session.
@@ -81,7 +90,7 @@ type Hold = (String, String);
 #[derive(Debug, Default)]
 pub(super) struct Past {
     /// The newest start of each hold the bound let go.
-    kept: BTreeMap<Hold, Kept>,
+    pub(super) kept: Stamped<BTreeMap<Hold, Kept>>,
     /// When a session last named each hold the book has a line of, as
     /// this process was told, within [`UNNAMED`].
     named: BTreeMap<Hold, i64>,
@@ -101,6 +110,15 @@ pub(super) struct Past {
     /// The sessions the log was told named a hold later than the
     /// one they are kept on, each while the node holds its presence.
     later: BTreeSet<String>,
+    /// Each hold a start kept a first session of at a judgement,
+    /// with that session, until the node has it kept with the
+    /// session's address ([`first_session`]).
+    first: Vec<(Hold, String)>,
+    /// What it holds of how holds ended beside its starts
+    /// ([`ended`]).
+    ends: ended::Ends,
+    /// What tells the watchers of the starts it lists ([`listed`]).
+    told: listed::Told,
 }
 
 impl Past {
@@ -349,13 +367,24 @@ impl Starts {
         }
         let held = past.kept.len();
         let named = &past.named;
-        past.kept.retain(|hold, start| {
+        let stays = |hold: &Hold, start: &Kept| {
             named.contains_key(hold)
                 || fresh(start.at)
                 || within.contains(&(hold.0.as_str(), hold.1.as_str()))
-        });
+        };
+        // The starts are borrowed to change only where one goes, so a
+        // telling that lets none go leaves standing what was read of
+        // them ([`super::landed`]).
+        let gone = past.kept.iter().filter(|(hold, start)| !stays(hold, start));
+        let gone: Vec<Hold> = gone.map(|(hold, _)| hold.clone()).collect();
+        for hold in &gone {
+            past.kept.remove(hold);
+        }
         let thinned = past.thins(&within, now);
         past.thinned |= thinned > 0;
+        if past.kept.len() < held {
+            past.told.tell();
+        }
         if !std::mem::replace(&mut past.settled, true) && past.kept.len() < held {
             *whole = 0;
         }

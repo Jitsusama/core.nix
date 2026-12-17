@@ -185,9 +185,11 @@ const darwinMisses = new Map<string, number>();
  * caller in the meantime. A miss dated after now, by a clock stepped
  * back, is taken as old. A getconf that never answers so costs one
  * {@link GETCONF_MS} hold a name every {@link GETCONF_AGAIN_MS}, a
- * bound accepted for a folder no session can work without.
+ * bound accepted for a folder no session can work without. It is
+ * handed no environment, so no variable moves what it names: the fence
+ * keeps a node's folders by this answer (`fence/fence-node-folders.ts`).
  */
-function darwinFolder(name: string): string | undefined {
+export function macAccountFolder(name: string): string | undefined {
 	const kept = darwinFolders.get(name);
 	if (kept !== undefined) return kept;
 	const missed = darwinMisses.get(name);
@@ -199,6 +201,7 @@ function darwinFolder(name: string): string | undefined {
 		const folder = execFileSync("/usr/bin/getconf", [name], {
 			encoding: "utf8",
 			timeout: GETCONF_MS,
+			env: {},
 		}).trim();
 		if (folder) {
 			darwinFolders.set(name, folder);
@@ -228,7 +231,7 @@ export function runtimeDir(
 	if (env[AGENTS_RUNTIME_ENV]) return env[AGENTS_RUNTIME_ENV];
 	if (env.XDG_RUNTIME_DIR) return env.XDG_RUNTIME_DIR;
 	if (platform() !== "darwin") return undefined;
-	return darwinFolder("DARWIN_USER_CACHE_DIR");
+	return macAccountFolder("DARWIN_USER_CACHE_DIR");
 }
 
 /**
@@ -247,9 +250,9 @@ export function formerRuntimeDir(
 ): string | undefined {
 	if (env.XDG_RUNTIME_DIR || platform() !== "darwin") return undefined;
 	const named = env[AGENTS_RUNTIME_ENV];
-	if (named && !sameFolder(named, darwinFolder("DARWIN_USER_CACHE_DIR")))
+	if (named && !sameFolder(named, macAccountFolder("DARWIN_USER_CACHE_DIR")))
 		return undefined;
-	const former = darwinFolder("DARWIN_USER_TEMP_DIR");
+	const former = macAccountFolder("DARWIN_USER_TEMP_DIR");
 	return sameFolder(former, runtimeDir(env)) ? undefined : former;
 }
 

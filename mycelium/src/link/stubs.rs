@@ -49,10 +49,15 @@ use std::time::Duration;
 use serde_json::{Map, Value, json};
 use tokio::time::Instant;
 
+pub use self::choice::{Chosen, chosen_for, tells};
+pub use self::reach::reach;
 use super::interest::quest_of;
 use crate::facts::Machine;
 use crate::store::folders::safe;
 use crate::store::{Presence, Reading};
+
+mod choice;
+mod reach;
 
 /// The field naming the machine a stub's session lives on, which only a
 /// home node writes.
@@ -265,6 +270,8 @@ struct Kept {
     /// The number of the making that first had that shape
     /// ([`Kept::numbered`]), none made yet at nought.
     number: u64,
+    /// What moved from each making numbered to the next.
+    moved: choice::Log,
 }
 
 /// All that a link's stubs are chosen by of one presence living on
@@ -305,7 +312,8 @@ static MAKINGS: AtomicU64 = AtomicU64::new(0);
 impl Kept {
     /// Numbers the stubs `made` of `presences` anew where any that a
     /// link's are chosen by differs from the last made here
-    /// ([`Shaped`]), and leaves the number where none does.
+    /// ([`Shaped`]), keeping what moved ([`choice::Log`]), and leaves
+    /// the number where none does.
     fn numbered(&mut self, presences: &[Presence], made: &Made) {
         let elsewhere = || {
             let both = presences.iter().zip(made);
@@ -320,7 +328,7 @@ impl Kept {
         if same {
             return;
         }
-        self.shape = elsewhere()
+        let shape: Vec<Shaped> = elsewhere()
             .map(|(presence, machine, stub)| Shaped {
                 session: presence.session.clone(),
                 machine: machine.to_owned(),
@@ -328,7 +336,11 @@ impl Kept {
                 stub: stub.cloned(),
             })
             .collect();
-        self.number = MAKINGS.fetch_add(1, Ordering::Relaxed) + 1;
+        let words = choice::words_alone(&self.shape, &shape);
+        self.shape = shape;
+        let next = MAKINGS.fetch_add(1, Ordering::Relaxed) + 1;
+        let last = std::mem::replace(&mut self.number, next);
+        self.moved.keep(last, next, words);
     }
 }
 
@@ -457,7 +469,7 @@ fn make(
 /// with its machine.
 #[derive(Debug, Default)]
 pub struct Linked {
-    /// Those this end says: each it found last ([`linked`]), and each
+    /// Those this end says: each it found last ([`reach::Reach::linked`]), and each
     /// it said before whose leaving waits ([`Self::saying`]).
     pub here: Vec<String>,
     /// Each machine said still though found no longer, with when it
@@ -679,7 +691,7 @@ pub enum More {
 
 impl Linked {
     /// The machines to say this end links, `found` among its presences
-    /// now ([`linked`]): each of them, and each it said last that is
+    /// now ([`reach::Reach::linked`]): each of them, and each it said last that is
     /// found no longer, while this machine's own link with it `stands`
     /// and it has stayed out for less than `held`; [`MOST`] at most,
     /// those found first, in the order of their names.
@@ -774,7 +786,7 @@ pub fn links_said(other: &str, said: &Machine) -> Option<BTreeSet<String>> {
 
 /// The machine a link is with, as its stubs are chosen: its name,
 /// whether the link is one to a worker, and the machines it says tell
-/// it their sessions themselves ([`linked`]).
+/// it their sessions themselves ([`reach::Reach::linked`]).
 #[derive(Clone, Copy)]
 pub struct There<'a> {
     /// Its name.
@@ -789,24 +801,6 @@ pub struct There<'a> {
     pub links: &'a BTreeSet<String>,
     /// Those held as ones it links itself still ([`Spared::held`]).
     pub held: &'a BTreeSet<String>,
-}
-
-/// The machines whose own word of a living session is among
-/// `presences`, in reach now, but `there`: those this machine links
-/// itself, which an end whose node tells no stubs says to `there` with
-/// its machine, [`MOST`] at most, in the order of their names.
-pub fn linked(presences: &[Presence], there: &str) -> Vec<String> {
-    let names: BTreeSet<&str> = presences
-        .iter()
-        .filter(|presence| {
-            presence.lives
-                && presence.unreachable_since.is_none()
-                && presence.body.get(RELAYED_FROM).is_none()
-        })
-        .filter_map(|presence| presence.elsewhere.as_deref())
-        .filter(|machine| *machine != there)
-        .collect();
-    names.into_iter().take(MOST).map(str::to_owned).collect()
 }
 
 /// What a room tells the machine that made it, `maker`, of who lives
@@ -857,77 +851,6 @@ pub fn beside(
     (stubs, left)
 }
 
-/// The machines a session of which is among `presences` marked out of
-/// reach: a link that ends, or a node that stops with its links, marks
-/// each session held through it, and so does a link that stands for
-/// each its other end names as its node goes (`Away`), heard no more.
-pub fn out_of_reach(presences: &[Presence]) -> BTreeSet<&str> {
-    presences
-        .iter()
-        .filter(|presence| presence.unreachable_since.is_some())
-        .filter_map(|presence| presence.elsewhere.as_deref())
-        .collect()
-}
-
-/// What `there` is told of `reading`'s sessions at `now`, in
-/// milliseconds since the epoch, as [`chosen`] says, each stub the one
-/// every link of its kind, a worker's or not, is told of that reading
-/// ([`made`]). `home` says whether a quest, by its
-/// id, is kept home from a room that is told of a session on it
-/// living on a machine, by its name ([`make`]).
-///
-/// What was chosen is `kept` for the link and told again unchosen
-/// for as long as all it was chosen by stands ([`Chosen`]): a node
-/// of 73 links chose each link's anew at each of its looks, a
-/// second apart, from some 450 sessions of which none had moved.
-pub fn chosen_for(
-    reading: &Reading,
-    there: There<'_>,
-    is_worker: impl Fn(&str) -> bool,
-    told_before: impl Fn(&str) -> bool,
-    home: impl Fn(&str, &str) -> bool,
-    now: i64,
-    kept: &mut Chosen,
-) -> Told {
-    let (made, number) = made(reading, now, home);
-    if let Some(choice) = &kept.0
-        && choice.stands(number, there, &is_worker, now)
-    {
-        return choice.told.clone();
-    }
-    #[cfg(test)]
-    super::built::one("chosen");
-    let asked: RefCell<HashMap<String, bool>> = RefCell::default();
-    let is_worker = |machine: &str| {
-        let known = asked.borrow().get(machine).copied();
-        known.unwrap_or_else(|| {
-            let worker = is_worker(machine);
-            asked.borrow_mut().insert(machine.to_owned(), worker);
-            worker
-        })
-    };
-    let told = chosen(
-        (&reading.presences, &made),
-        there,
-        is_worker,
-        told_before,
-        now,
-    );
-    // One that told of a stub standing no longer is chosen again:
-    // its link ends that stub, and is then told of it no more.
-    kept.0 = (told.lapsed == 0).then(|| Choice {
-        made: number,
-        name: there.name.to_owned(),
-        worker: there.worker,
-        bare: there.bare,
-        links: there.links.clone(),
-        held: there.held.clone(),
-        workers: asked.into_inner().into_iter().collect(),
-        told: told.clone(),
-    });
-    told
-}
-
 /// What `there` is told of `reading`, as [`chosen_for`] says, chosen
 /// anew: for a test that keeps nothing between two askings.
 #[cfg(test)]
@@ -940,77 +863,15 @@ pub fn told_of(
     now: i64,
 ) -> Told {
     let mut kept = Chosen::default();
-    chosen_for(reading, there, is_worker, told_before, home, now, &mut kept)
-}
-
-/// The stubs last chosen for a link, which the link keeps and is
-/// told again, unchosen, for as long as all they were chosen by
-/// stands ([`Choice::stands`]). Which sessions the link was told of
-/// before is the one thing not kept here: the link forgets what was
-/// chosen as it begins or stops telling of a session
-/// ([`Self::forget`]).
-#[derive(Default)]
-pub struct Chosen(Option<Choice>);
-
-impl Chosen {
-    /// Forgets what was chosen, so the next asked for is chosen anew:
-    /// as the link is told of a session it wasn't, or of one no more,
-    /// which a stub out of reach and the order at a cap are chosen by.
-    pub fn forget(&mut self) {
-        self.0 = None;
-    }
-}
-
-/// What a link was told, and all it was chosen by beside which
-/// sessions the link was told of before.
-struct Choice {
-    /// The number of the stubs' making ([`Kept::numbered`]).
-    made: u64,
-    /// The machine the link is with, as [`There`] names it.
-    name: String,
-    /// Whether the link is one to a worker.
-    worker: bool,
-    /// Whether it is told each stub bare.
-    bare: bool,
-    /// The machines it said it links itself.
-    links: BTreeSet<String>,
-    /// Those held as ones it links itself still.
-    held: BTreeSet<String>,
-    /// Each machine asked of whether it is a worker, and the answer.
-    workers: Vec<(String, bool)>,
-    /// What it was told.
-    told: Told,
-}
-
-impl Choice {
-    /// Whether the stubs of the making `made`, chosen for `there` at
-    /// `now`, would be these: the making is the one these were chosen
-    /// from, `there` is as it was, each machine asked of is a worker
-    /// or none as `is_worker` said then, and each stub that stood with
-    /// no link carrying its session stands still
-    /// ([`stands_until`]). Nothing else chooses them but
-    /// which sessions the link was told of ([`Chosen::forget`]): one
-    /// out of reach that the link holds no stub of is left out at any
-    /// time, and one that stood no longer was never kept.
-    fn stands(
-        &self,
-        made: u64,
-        there: There<'_>,
-        is_worker: &impl Fn(&str) -> bool,
-        now: i64,
-    ) -> bool {
-        let there_stands = self.name == there.name
-            && self.worker == there.worker
-            && self.bare == there.bare
-            && self.links == *there.links
-            && self.held == *there.held;
-        let mut workers = self.workers.iter();
-        let mut stood = self.told.stood.iter();
-        self.made == made
-            && there_stands
-            && workers.all(|(machine, worker)| is_worker(machine) == *worker)
-            && stood.all(|since| stands_until(*since, now).is_some())
-    }
+    Told::clone(&chosen_for(
+        reading,
+        there,
+        is_worker,
+        told_before,
+        home,
+        now,
+        &mut kept,
+    ))
 }
 
 /// What `there` is told of `presences`, as [`chosen`] says, for a test
@@ -1346,6 +1207,8 @@ pub(super) fn read_by_the_mesh(body: &Value) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    mod words_moved;
 
     fn presence(session: &str, elsewhere: Option<&str>, body: Value) -> Presence {
         Presence {

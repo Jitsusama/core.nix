@@ -97,6 +97,19 @@ function onScreen(x, at) {
     return x >= 0 && x + at.wide <= at.across;
 }
 
+// Whether it can hang by `column`'s `side`: all of its box on the screen,
+// and some of the window too. niri lays full-width columns a gap apart,
+// so the strip at the screen's edge is the side of the window in view and
+// of the one past the edge alike, and hung on that one it climbed the
+// screen's edge, its paws on nothing he could see (Joel, 16 December: "i
+// still see the cat climbing up the side of the screen instead of the
+// window often").
+function hangs(column, side, at) {
+    const shows = at.across === undefined
+        || (column.right > 0.5 && column.left < at.across - 0.5);
+    return shows && onScreen(sideX(column, side, at), at);
+}
+
 // Where it stands on the screen's bottom, below every window.
 function floor(at) {
     return at.height - at.tall;

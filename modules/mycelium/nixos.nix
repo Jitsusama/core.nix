@@ -31,13 +31,6 @@ in
       systemd.tmpfiles.rules = [ "d /run/mycelium 0755 ${cfg.account} root -" ];
     })
     {
-      # The links an account's home lays to its nodes' kits (kits.nix) are
-      # linked into /etc/profiles/per-user with the rest of its packages,
-      # where only root writes: a node is given its kit by that path, and
-      # a home reads this list to know the path is laid.
-      environment.pathsToLink = [ "/share/mycelium" ];
-    }
-    {
       # Without the folder the node refuses to start, so a machine that
       # would build that node is refused here instead.
       assertions = map (name: {

@@ -13,8 +13,7 @@
  * approval past the list keeps its own landing beside it.
  */
 
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { readFileSync, rmSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { postedFile } from "../../../../lib/core/review/posting/posted.ts";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
@@ -22,6 +21,7 @@ import { isRecord } from "../../../../lib/internal/record.ts";
 import { SESSION_LANDED } from "../../../../lib/internal/session/landings.ts";
 import {
 	drivenOver,
+	keeping,
 	link,
 	REFUSED,
 	useNodeThePersonAsked,
@@ -57,15 +57,6 @@ const over = (
 		carried = kept().length;
 	};
 	return { ...made, said, kept, logs };
-};
-
-/** Keep `posting` as the person's posting settings in the package config. */
-const keeping = (posting: object) => {
-	mkdirSync(dirname(packageConfigPath()), { recursive: true });
-	writeFileSync(
-		packageConfigPath(),
-		JSON.stringify({ sections: { review: { posting } } }),
-	);
 };
 
 /** Keep `authors` as the person's list in the package config. */

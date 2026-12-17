@@ -208,6 +208,27 @@ pub struct Collection {
     /// hold's, which read nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sessions_over_names: Option<&'static str>,
+    /// What each quest that spent this month, or in the last seven
+    /// days, spent over the same four spans, by its whole id: the sum
+    /// of what each session spent while on that quest, with the runs
+    /// it started then, whatever the sessions' ids or machines, and
+    /// none of a quest under it. A cell outlives its sessions, so a
+    /// reader can take a cell's spend here by its quest, where
+    /// `sessions_over` gives it its newest session's alone; on 16
+    /// December nothing reads it yet. Spend on no quest is no
+    /// quest's, so the quests' sum can be under the sessions', and
+    /// over by a run no session is recorded as starting.
+    pub quests_over: BTreeMap<String, report::Spans>,
+    /// How far back `quests_over` names: `month`, each quest that
+    /// spent this month in a log this watch reads. It vouches for
+    /// less than `sessions_over_names`: a quest is many sessions, so
+    /// one left out is not thereby one that spent nothing, and a
+    /// named one's figure is whole only where this watch reads each
+    /// session that served it, which the file doesn't say (round
+    /// 000581, F3, F11). A file without the key says nothing of it:
+    /// an older watch's, or a watch on hold's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quests_over_names: Option<&'static str>,
     /// The machines whose logs this watch reads, by the names its
     /// config gives them: this machine's, then each whose logs are
     /// brought here. It is the half of `sessions_over_names` a reader
@@ -218,16 +239,6 @@ pub struct Collection {
     /// by a watch on hold, which read nothing, and by an older watch.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub machines_read: Vec<String>,
-    /// When the last pass began whose read of the logs passed over
-    /// none, as an RFC 3339 instant by the wall's clock: every log
-    /// then on a machine of `machines_read` was read, so a session
-    /// begun before it that the spans don't name had spent nothing by
-    /// then. A reader's other choice was a guess at how long a pass
-    /// takes. It is as old as that read, which a failing read leaves
-    /// standing, so a reader weighs it against its own clock. Left out
-    /// until such a pass, by a watch on hold and by an older watch.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub logs_read_at: Option<String>,
     /// What the machines rented for the work cost, where the config says
     /// how they're listed and priced, before a first sample too, with
     /// why: the daemon's pass sets it, from the hours it keeps, and a
@@ -819,18 +830,15 @@ fn reports(
         let made = shown(&id, words, &report);
         reports.insert(id, (report, made));
     };
-    for period in Period::ALL {
-        for cut in Cut::ALL {
-            let id = format!("{}/{}", period.id(), cut.id());
-            let (tally, rows) = report::tally_of(picture, period, cut);
-            of.push((id.clone(), rows));
-            keep(
-                id.clone(),
-                &format!("{} by {}", period.words().join(" "), cut.words().join(" ")),
-                tally.report(period, cut, TOP),
-            );
-            tallies.insert(id, tally);
-        }
+    for (period, cut, tally, rows) in report::tallies(picture) {
+        let id = format!("{}/{}", period.id(), cut.id());
+        of.push((id.clone(), rows));
+        keep(
+            id.clone(),
+            &format!("{} by {}", period.words().join(" "), cut.words().join(" ")),
+            tally.report(period, cut, TOP),
+        );
+        tallies.insert(id, tally);
     }
     keep(
         "summary".into(),
@@ -1229,8 +1237,9 @@ pub fn collection(
         sessions: report::by_session(picture, Period::Today),
         sessions_over: report::spans_by_session(picture),
         sessions_over_names: Some("month"),
+        quests_over: report::spans_by_quest(picture),
+        quests_over_names: Some("month"),
         machines_read: machines_read(config),
-        logs_read_at: None,
         rent: None,
         hold: false,
         rents: None,
@@ -1358,8 +1367,9 @@ pub fn held(shape: i64, renting: Option<&crate::rent::Renting>) -> Collection {
         sessions: BTreeMap::new(),
         sessions_over: BTreeMap::new(),
         sessions_over_names: None,
+        quests_over: BTreeMap::new(),
+        quests_over_names: None,
         machines_read: Vec::new(),
-        logs_read_at: None,
         rent: crate::rent_kept::held(renting),
         hold: true,
         rents: Some(renting.is_some()),
@@ -1376,7 +1386,7 @@ pub fn held(shape: i64, renting: Option<&crate::rent::Renting>) -> Collection {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::history::History;
     use crate::time::HOUR;
@@ -1412,7 +1422,7 @@ mod tests {
         );
     }
 
-    pub(super) fn config() -> crate::config::Config {
+    pub(crate) fn config() -> crate::config::Config {
         serde_json::from_value(serde_json::json!({
             "sessions": "/none", "runs": "/none", "registry": "/none", "quests": "/none",
             "state": "/none", "zone": "UTC",
@@ -2285,6 +2295,10 @@ mod most_tests;
 #[cfg(test)]
 #[path = "collection_over_tests.rs"]
 mod over_tests;
+
+#[cfg(test)]
+#[path = "collection_quests_over_tests.rs"]
+mod quests_over_tests;
 
 #[cfg(test)]
 #[path = "collection_row_of_tests.rs"]

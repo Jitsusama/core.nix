@@ -38,6 +38,18 @@
     script = ../tests/notices-wait-while-away.sh;
   };
 
+  # A notice that comes while a call is on waits, unshown, and takes the
+  # line once the account's calls-heard file says the call is over; a
+  # critical one shows through the call; and a file left saying a call is
+  # on, its keeper stopped, goes stale and reads as no call
+  # (modules/quickshell/tests/notices-wait-out-a-call.sh). Away only after
+  # an hour, so each notice's time runs while the line shows it.
+  the-notices-wait-out-a-call = noticesOnNiri {
+    name = "the-notices-wait-out-a-call";
+    away = 3600;
+    script = ../tests/notices-wait-out-a-call.sh;
+  };
+
   # Do not disturb holds notices while the screen is shared and lets them go
   # after, as modules/quickshell/tests/quiet.qml drives it through Quickshell
   # itself, with niri's casts, the notices, the recorder and the shell's options
@@ -65,7 +77,7 @@
       touch $out
     '';
 
-  # The knock for a message to Joel is held by what holds the want bell:
+  # The knock for a notice that needs Joel is held by what holds the want bell:
   # held notices, his away mark, his locked screen and his keys an hour
   # still, where held notices alone held it; his safe word knocks whatever
   # holds, a knock held or one just made spending no burst of its; a
@@ -79,7 +91,11 @@
   # a good read behind either is held as before, and a message held
   # while the read throws is still held; and each knock, and each one
   # held, is said once in the journal with why
-  # (modules/quickshell/tests/knocks-said.sh reads the lines in order),
+  # (modules/quickshell/tests/knocks-said.sh reads the lines in order);
+  # and only a knock whose player was started tells the notices daemon
+  # it sounded, with its notices' numbers; and a call heard on this
+  # machine holds a knock, the calls program unasked, and one is made
+  # as it ends for what came in it and still lies unread,
   # as modules/quickshell/tests/knocks.qml drives Knocks.qml
   # through Quickshell itself, its first knock on the clocks a desktop
   # runs and the rest at a time the cases say, with niri, the shell's
@@ -94,13 +110,20 @@
           function spawn(command) { spawns = spawns.concat([command]); }
         '';
         "Options.qml" = singleton "Options.qml" ''
-          property var sounds: ({ addressed: "knock.oga", calls: "on-a-call", player: "play" })
+          property var sounds: ({ addressed: "knock.oga", player: "play" })
         '';
         "Quiet.qml" = singleton "Quiet.qml" "property bool on: false";
         "Sessions.qml" = singleton "Sessions.qml" ''
           property bool markedAway: false
           property bool behindTheLock: false
           property bool stillAnHour: false
+        '';
+        "CallHeard.qml" = singleton "CallHeard.qml" "property bool on: false";
+        "Notices.qml" = singleton "Notices.qml" ''
+          property var told: []
+          property var read: []
+          function knocked(ids) { told = told.concat([ids]); }
+          function unreadOf(ids) { return ids.filter(id => !read.includes(id)); }
         '';
       };
     in
@@ -273,7 +296,10 @@
 
   # The arrival line shows the notice in front still waiting on Joel, only
   # a critical one while notices are held or he's talking, none while the
-  # launcher shows them, and counts the rest; what's playing takes it for
+  # launcher shows them, and counts the rest; in a call, as a file written
+  # lately says one is on, only the first that shows through one, a
+  # critical one, his safe word or a meeting of his with others begun;
+  # what's playing takes it for
   # its moment over one that can wait, and a notice stays as long as its
   # sender asked, else five seconds, ten with something to do; and a line
   # waiting on its frame stops asking for one niri dropped ten seconds on;

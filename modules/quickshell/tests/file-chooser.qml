@@ -565,6 +565,26 @@ ShellRoot {
         expect("lately elsewhere, then folders, then files the filter passes, then the filters",
             names(rows) === "old.md, | sub, a.md, notes.txt, | Markdown (chosen), All Files",
             names(rows));
+        // A folder is listed again at every change the chooser says: each folder read on
+        // the way, each batch of counts, the files opened lately. Its files' and folders'
+        // rows are the ones it made, so a folder of a hundred and thirty isn't made three
+        // times over in an opening, as Joel's was on 15 December (428 rows made, the
+        // launcher's thread held 33 ms at one listing); only one whose file changed is
+        // made again, to say what it is now.
+        const ofFiles = listing => listing.filter(row => /^(file|folder):/u.test(row.key));
+        const madeAnew = listing => names(ofFiles(listing).filter((row, at) =>
+            row !== ofFiles(rows)[at]));
+        expect("a folder listed again gives each file's and folder's row as it made it",
+            madeAnew(rowsIn(notes)) === "", madeAnew(rowsIn(notes)));
+        const asRead = theChooser.listed[notes];
+        theChooser.heard(notes, asRead.map(entry => entry.name !== "a.md" ? entry
+            : Object.assign({}, entry, { size: 7 })));
+        const reread = rowsIn(notes);
+        expect("a file that changed is made again, saying what it is now, and no other is",
+            madeAnew(reread) === "a.md" && named(reread, "a.md").side.startsWith("7\u00a0B"),
+            `${madeAnew(reread)}; ${named(reread, "a.md").side}`);
+        theChooser.heard(notes, asRead);
+        rows = rowsIn(notes);
         const unread = names(theChooser.folderRow(`${home}/unread`).verbs());
         const read = names(theChooser.folderRow(notes).verbs());
         expect("a folder holds its Copy the Path and filters only once it's read, so they come last",

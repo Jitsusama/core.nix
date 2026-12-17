@@ -31,6 +31,10 @@ import {
 	gitRun,
 } from "../../../../lib/internal/sandbox/tree-git.ts";
 import { disposeRepo, freshRepo, git } from "../../../support/git-fixture.ts";
+import { useUnlikeSaid } from "../../../support/unlike-said.ts";
+
+/** The refusals said for a node to count, in each test. */
+const unlikeSaid = useUnlikeSaid();
 
 let home: string;
 let room: string;
@@ -646,6 +650,10 @@ describe("git in a room's repository", () => {
 				refused: expect.stringContaining("pi won't push from there"),
 			});
 		}
+		expect(unlikeSaid(), "each a refusal only a room makes").toEqual([
+			"harness:git",
+			"harness:git",
+		]);
 		expect(gitRun(repo, ["log", "--grep", "push"], fenced())).toHaveProperty(
 			"args",
 		);

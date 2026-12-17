@@ -18,7 +18,12 @@ sandbox its hour-long tokens.
   the fence they hold it to, so the host's record says what really
   runs under it.
 - **`strict-rules.ts`**: what the strict profile lets a command reach,
-  as landrun's rules, and how far pi's own file tools reach under it.
+  as landrun's rules, and how far pi's own file tools reach under it;
+  and whether a process is itself a strict command, as a pi started
+  inside pi-fence's strict run is, which fences each command it runs
+  once more without the machine's hidden rows, closed to it there.
+  Of pi's state it reads the day's counts alone
+  (`../counts-folder.ts`).
 - **`sandbox-folders.ts`**: makes the strict profile's own folders
   before a command, refusing one that is a link, not a folder or
   another account's, since its next command is granted write there;
@@ -26,16 +31,32 @@ sandbox its hour-long tokens.
 
 - **`strict-said.ts`**: what a strict session is told its sandbox
   holds: no credentials, or, where its machine grants more, that the
-  grants can hold credentials, with the rules git uses them under.
+  grants can hold credentials, with the rules git uses them under,
+  and that its commands reach no network where the grants close it.
 - **`machine-grants.ts`**: what a machine's owner adds to the strict
   profile, from `/etc/pi-sandbox/strict-grants.json`, honoured only
   where nothing but root could have written it: how a World cloud
   node lets its lanes reach World's disk, tokens, signing key and KVM.
+  A session's launcher may name another of the machine's files in
+  `PI_STRICT_GRANTS`, by a name and never a path, as `stranger`
+  names `/etc/pi-sandbox/strict-stranger-grants.json` for a session
+  that runs a stranger's code; a name of another shape, or a named
+  file that isn't there or can't be taken, grants nothing, never
+  the machine's own file, and closes the network, which the file
+  its launcher meant may have closed. A file that says `"network": false` closes the network to
+  every strict command under it: landrun is told of no network, so
+  Landlock refuses TCP, and the command runs in a network namespace
+  of its own, bubblewrap's, since a datagram leaves under Landlock
+  alone; with no bubblewrap no command runs. pi-fence's strict run
+  under such a file isn't let through to the node's worker socket
+  either, which leads to the mesh and every machine on it; a strict
+  session's own command never is, whatever the file says.
   It is read for the session's own place (its home and its runtime
   folder, in the plain form `fenceRuntimeDir` gives, so a slashed or
   relative `XDG_RUNTIME_DIR` can't slip a grant past the guard),
   through a reader a test may stand in for, and a served sandbox
-  takes no grant. The agent fence reads the same file and binds back
+  takes no grant, though a network the file closes is closed to it
+  too. The agent fence reads the same file and binds back
   only what its own mounts hide (`../fence/fence-grants.ts`): an entry
   below the runtime folder, and a device below `/dev`. Of `/dev`
   only a single device file is laid (`grantArgs`), never a folder, a
@@ -118,6 +139,9 @@ sandbox its hour-long tokens.
   would enter a repository the listing left out. So pi's git is
   refused in a tree whose settings open a sparse index over trees
   its objects lack, until a plain git has read that index whole.
+  The shell its listing runs in is the system's own, found where
+  root alone keeps one and never by PATH, so a runner whose PATH
+  holds no `sh`, as a cloud machine's sweep, still reads an index.
 - **`halted-git.ts`**: judges what a halted rebase keeps in a git
   folder a sandboxed command writes, so pi's git carries on only from
   steps that run nothing.

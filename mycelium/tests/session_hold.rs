@@ -7,7 +7,7 @@
 
 use std::fs;
 use std::io::{BufRead as _, BufReader, Write as _};
-use std::os::unix::fs::DirBuilderExt as _;
+use std::os::unix::fs::{DirBuilderExt as _, PermissionsExt as _};
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -89,17 +89,22 @@ fn a_worker_machines_session_lists_the_hold_it_runs_in() {
     );
 }
 
-// A node from before the ask refuses it, and a session then reads what it
-// read before: nothing of its worker's, said, and the list ends well.
+// A node from before the ask refuses it. Its session still runs in a
+// hold, a node naming its worker socket only to what it began in
+// one, so a list of none that ended well would say nothing is held,
+// falsely: it says why its own hold is missing and ends refused.
 #[test]
-fn a_machines_session_whose_node_answers_no_record_is_told_so_and_lists_as_before() {
+fn a_machines_session_whose_node_answers_no_record_and_holds_none_ends_refused() {
     let home = tempfile::tempdir().expect("a home");
     let (worker, _) = worker(home.path(), OLDER.to_owned());
 
     let listed = on_worker(home.path(), &worker, "work", &["holds"], "");
     let why = said(&listed.stderr);
-    assert!(listed.status.success(), "the list ends well: {why}");
-    assert!(said(&listed.stdout).is_empty(), "it lists nothing");
+    assert_eq!(
+        (listed.status.code(), said(&listed.stdout)),
+        (Some(77), String::new()),
+        "with no record of its own and none of its account's it ends refused: {why}"
+    );
     assert!(
         why.contains("wasn't read of its node") && why.contains("HeldOwn"),
         "and says why its own hold is missing: {why}"
@@ -109,6 +114,103 @@ fn a_machines_session_whose_node_answers_no_record_is_told_so_and_lists_as_befor
     let why = said(&one.stderr);
     assert!(!one.status.success(), "its id finds nothing: {why}");
     assert!(why.contains("nothing is held as 5e551011"), "{why}");
+}
+
+/// `holds` run under `home` at `worker`, the account's own folder of
+/// holds there shut to `mode` for the run and opened again before
+/// anything is judged, so the home can be cleared away whatever is
+/// found. None where the mode shut it to nobody here, as under root,
+/// which reads any folder: the run then judges nothing, and says so
+/// aloud, past what a test's run holds back.
+fn listed_shut(home: &Path, worker: &Path, mode: u32) -> Option<Output> {
+    let held = home.join("mycelium").join("work.held");
+    fs::set_permissions(&held, fs::Permissions::from_mode(mode)).expect("its mode");
+    let shut = fs::symlink_metadata(held.join(".")).is_err();
+    let listed = on_worker(home, worker, "work", &["holds"], "");
+    fs::set_permissions(&held, fs::Permissions::from_mode(0o700)).expect("its mode back");
+    if !shut {
+        let aloud = format!(
+            "a_worker_machines_session_whose_own_folder_is_shut_keeps_its_hold_and_ends_refused \
+             judged nothing: mode {mode:o} shut the folder to nobody here, as under root\n"
+        );
+        let said = std::io::stderr().write_all(aloud.as_bytes());
+        said.expect("said aloud");
+    }
+    shut.then_some(listed)
+}
+
+// On a worker the hold its node answers is printed before the
+// account's own folder of holds is read, so a folder that can't be
+// read ends the listing as refused behind a line already said. The
+// refusal has to own that line: it says the one hold is all it
+// lists, never that it lists nothing, and the record stays printed.
+// The folder is the asker's own account's there, record or none, so
+// neither refusal names another account to ask as: each is held
+// whole, to its end.
+#[test]
+fn a_worker_machines_session_whose_own_folder_is_shut_keeps_its_hold_and_ends_refused() {
+    let home = tempfile::tempdir().expect("a home");
+    let held = home.path().join("mycelium").join("work.held");
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&held)
+        .expect("the held folder");
+    let unread = format!(
+        "mycelium: what is held in work can't be read ({}: {}), so this lists",
+        held.display(),
+        std::io::Error::from(rustix::io::Errno::ACCESS)
+    );
+    let (answers, _) = worker(home.path(), format!(r#"{{"Ok":{{"HeldOwn":{OWN}}}}}"#));
+    // One that doesn't list, and one that lists and can't be searched.
+    for mode in [0o000, 0o400] {
+        let Some(listed) = listed_shut(home.path(), &answers, mode) else {
+            return;
+        };
+        let why = said(&listed.stderr);
+        assert_eq!(
+            listed.status.code(),
+            Some(77),
+            "a folder of mode {mode:o} ends the listing as refused: {why}"
+        );
+        assert_eq!(
+            said(&listed.stdout).trim(),
+            OWN,
+            "under mode {mode:o} its own hold's record stands, and no other line"
+        );
+        assert_eq!(
+            why,
+            format!(
+                "{unread} the hold it runs in alone and says nothing of whether its account \
+                 holds another\n"
+            ),
+            "under mode {mode:o} its one line names the folder and says the record is all it lists"
+        );
+    }
+
+    // A node that gave no record leaves nothing printed, and then the
+    // refusal says so, as it does off a worker.
+    let older = tempfile::tempdir().expect("a socket's folder");
+    let (refuses, _) = worker(older.path(), OLDER.to_owned());
+    let Some(listed) = listed_shut(home.path(), &refuses, 0o000) else {
+        return;
+    };
+    let why = said(&listed.stderr);
+    assert_eq!(
+        (listed.status.code(), said(&listed.stdout)),
+        (Some(77), String::new()),
+        "with no record of its own it lists nothing and ends refused: {why}"
+    );
+    let (unlisted, refusal) = why.split_once('\n').unwrap_or_default();
+    assert!(
+        unlisted.contains("wasn't read of its node"),
+        "with no record it says first that its own hold wasn't read of its node: {why}"
+    );
+    assert_eq!(
+        refusal,
+        format!("{unread} nothing and says nothing of whether anything is held\n"),
+        "with no record its one line more names the folder and says it lists nothing"
+    );
 }
 
 // KP0L6A 4b25c200, 8 December 2026, found by EBA482F1 on a room whose

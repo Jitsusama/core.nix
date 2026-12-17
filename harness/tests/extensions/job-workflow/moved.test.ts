@@ -26,6 +26,7 @@ import {
 	type Carried,
 	carriedIn,
 	carryAway,
+	leaveBehind,
 	movingOn,
 	TAKEN_ENTRY,
 	takeUp,
@@ -306,6 +307,26 @@ describe("what a log says was carried", () => {
 		).toBeUndefined();
 	});
 
+	// A job's id names the file its output is kept in.
+	it("is not read where a job's id is no plain word", () => {
+		const job = (id: string) => ({
+			id,
+			kind: "shell",
+			label: "sleep 5",
+			work: { kind: "shell-timer" },
+		});
+		expect(
+			carriedIn([entry(CARRIED_ENTRY, { ...carried, jobs: [job("j3")] })]),
+			"an id as a host gives one",
+		).toBeDefined();
+		for (const id of ["../../etc/cron.d/x", "j3/..", "", "j 3"]) {
+			expect(
+				carriedIn([entry(CARRIED_ENTRY, { ...carried, jobs: [job(id)] })]),
+				`an id of ${JSON.stringify(id)}`,
+			).toBeUndefined();
+		}
+	});
+
 	it("is the latest move's, not an older one taken before", () => {
 		const later = { ...carried, at: 9000 };
 		expect(
@@ -436,6 +457,178 @@ describe("taking up", () => {
 		const { jobs, watch, work } = await tookUp();
 		expect(jobs.carryOut().map((job) => job.work)).toEqual([work]);
 		expect(watch.handed, "the watch let go").toEqual([work.keep]);
+	});
+
+	// A timer moved within its machine keeps sleeping in the shell it
+	// had, and is still one any machine runs again: its next carry may
+	// be to another machine.
+	it("keeps a timer's call one any machine runs again, and says it only waits", async () => {
+		const { jobs } = registry();
+		const timer = {
+			kind: "shell-timer",
+			command: "sleep 3420; date -u",
+			startedAt: 1000,
+		} as const;
+		const work = { ...(await shellWork()), timer };
+		const watch = handWatch();
+		const taken: [string, boolean][] = [];
+		takeUp(
+			{
+				at: 5000,
+				jobs: [
+					{ id: "j3", kind: "shell", label: "sleep 3420; date -u", work },
+					{
+						id: "j4",
+						kind: "shell",
+						label: "sleep 45",
+						work: await shellWork(),
+					},
+				],
+				results: [],
+			},
+			{
+				jobs,
+				outbox: { post: () => {} },
+				session: "s1",
+				append: () => {},
+				watch: watch.watch,
+				taken: (job, waits) => void taken.push([job.id, waits]),
+			},
+		);
+
+		expect(taken).toEqual([
+			["j3", true],
+			["j4", false],
+		]);
+		expect(jobs.running()).toEqual([
+			{ id: "j3", kind: "shell", label: "sleep 3420; date -u", again: true },
+			{ id: "j4", kind: "shell", label: "sleep 45" },
+		]);
+		const left: unknown[] = [];
+		leaveBehind(
+			jobs,
+			{ waiting: () => [] },
+			[],
+			(_, data) => left.push(data),
+			9,
+		);
+		expect(left, "what a carry to another machine leaves").toEqual([
+			{
+				at: 9,
+				jobs: [
+					{
+						id: "j3",
+						kind: "shell",
+						label: "sleep 3420; date -u",
+						work: timer,
+					},
+				],
+				results: [],
+			},
+		]);
+	});
+
+	it("says a timer's end as counted from its first start, wherever that was", async () => {
+		const { jobs, said } = registry();
+		// Its shell began here; its sleep, on the machine it came from.
+		const work = {
+			...(await shellWork()),
+			startedAt: 3_000_000,
+			timer: {
+				kind: "shell-timer",
+				command: "sleep 3420; date -u",
+				startedAt: 1000,
+			},
+		};
+		const watch = handWatch();
+		takeUp(
+			{
+				at: 5000,
+				jobs: [{ id: "j3", kind: "shell", label: "sleep 3420; date -u", work }],
+				results: [],
+			},
+			{
+				jobs,
+				outbox: { post: (result) => said.push(result) },
+				session: "s1",
+				append: () => {},
+				now: () => 3_421_000,
+				watch: watch.watch,
+			},
+		);
+
+		watch.end({ how: "exited", code: 0, output: "due\n" });
+		await settled();
+
+		expect(said.at(-1)?.text).toBe(
+			"`sleep 3420; date -u` exited 0 after 57 minutes.\ndue",
+		);
+	});
+
+	// A record's word alone never makes a call a timer: one so named
+	// would claim no heavy work, and a carry would stop it unnamed.
+	it("takes a call whose record names a build a timer as the plain call it is", async () => {
+		const { jobs } = registry();
+		const work = {
+			...(await shellWork()),
+			timer: {
+				kind: "shell-timer",
+				command: "sleep 5; nix build .#harness",
+				startedAt: 1000,
+			},
+		};
+		const taken: [string, boolean][] = [];
+		takeUp(
+			{
+				at: 5000,
+				jobs: [{ id: "j3", kind: "shell", label: "sleep 5; nix bu...", work }],
+				results: [],
+			},
+			{
+				jobs,
+				outbox: { post: () => {} },
+				session: "s1",
+				append: () => {},
+				watch: handWatch().watch,
+				taken: (job, waits) => void taken.push([job.id, waits]),
+			},
+		);
+
+		expect(taken).toEqual([["j3", false]]);
+		expect(jobs.running()).toEqual([
+			{ id: "j3", kind: "shell", label: "sleep 5; nix bu..." },
+		]);
+	});
+
+	it("keeps a sleep until a clock time one any machine runs again", async () => {
+		const { jobs } = registry();
+		const command =
+			'sleep $(( $(date -u -d "08:08" +%s) - $(date +%s) )); date -u';
+		const work = {
+			...(await shellWork()),
+			timer: { kind: "shell-timer", command, startedAt: 1000 },
+		};
+		const taken: [string, boolean][] = [];
+		takeUp(
+			{
+				at: 5000,
+				jobs: [{ id: "j3", kind: "shell", label: "sleep until 08:08", work }],
+				results: [],
+			},
+			{
+				jobs,
+				outbox: { post: () => {} },
+				session: "s1",
+				append: () => {},
+				watch: handWatch().watch,
+				taken: (job, waits) => void taken.push([job.id, waits]),
+			},
+		);
+
+		expect(taken).toEqual([["j3", true]]);
+		expect(jobs.running()).toEqual([
+			{ id: "j3", kind: "shell", label: "sleep until 08:08", again: true },
+		]);
 	});
 
 	// A move carries its calls out and closes the session in the same turn;

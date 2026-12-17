@@ -30,12 +30,10 @@ use crate::holds::{self, Reading, Wanted};
 use crate::sources::Heard;
 use crate::survey::{self, Hold};
 
-/// The fields of a machine's record a place shows or Health judges,
-/// which the node's watch is told to tell of and no other. The node
-/// matches a change by the names of the record's own fields, so each is
-/// one of those whole and never a path into one; a telling then carries
-/// all that moved since the last, when it was measured among it.
-pub(crate) const SHOWN: [&str; 22] = [
+/// The fields of a machine's record a place shows or Health judges: the
+/// node's watch tells of these alone. It matches a change by a field's
+/// own name, so each is one whole; a telling carries all that moved.
+pub(crate) const SHOWN: [&str; 24] = [
     "state",
     "booted",
     "here",
@@ -46,6 +44,8 @@ pub(crate) const SHOWN: [&str; 22] = [
     "disk_band",
     "room",
     "links",
+    "link",
+    "node",
     "health",
     "firmware",
     "model_name",
@@ -296,7 +296,7 @@ impl Measured {
                     (_, Some(heads::Stands::Never) | None) => {}
                     (_, Some(_)) => *lapsed = None,
                 }
-                *kept = head;
+                *kept = head.or_else(|| kept.take().filter(heads::Headline::spanned));
             }
             // A watch that answers again holds nothing until its answer
             // comes. One that still stands is counted above, which is
@@ -595,7 +595,7 @@ mod tests {
             Vec::<&str>::new(),
             "a path into a field matches no change, so its moving is never told"
         );
-        for read in ["cpu", "room", "state", "health", "firmware"] {
+        for read in ["cpu", "room", "state", "health", "firmware", "link"] {
             assert!(SHOWN.contains(&read), "{read} moves what a place says");
         }
     }

@@ -24,12 +24,18 @@ import {
 } from "../../../../lib/internal/sandbox/system-program.ts";
 import {
 	RESAY_MS,
+	SOON_FIRST_MS,
+	SOON_SECOND_MS,
+	SOON_THIRD_MS,
 	type SpawnerOptions,
 	spawnedBy,
 	spawnerKeeps,
 	stopIdleSpawners,
 } from "../../../../lib/internal/shell/spawner.ts";
-import type { Spawned } from "../../../../lib/internal/shell/spawner-register.ts";
+import type {
+	Spawned,
+	Told,
+} from "../../../../lib/internal/shell/spawner-register.ts";
 import { SPAWNER_VARIABLE } from "../../../../lib/internal/shell/spawner-variable.ts";
 import {
 	type SpawnerStandIn,
@@ -87,8 +93,30 @@ function through(over: Partial<SpawnerOptions> = {}, own = fallback()) {
 	return { program, own, kill, operations };
 }
 
+/** A telling the node takes, counting what it was told. */
+function taking() {
+	return vi.fn<(spawned: Spawned, session: string) => Promise<Told>>(
+		async () => "taken",
+	);
+}
+
 /** A turn of the event loop, so frames written are read and acted on. */
 const delivered = () => new Promise((done) => setImmediate(done));
+
+/** How long turnsUntil turns the loop before it gives up, by the real clock. */
+const TURNS_FOR_MS = 4000;
+
+/**
+ * Turns of the event loop until `met`, moving no timer, so a faked clock
+ * stays where its case put it.
+ */
+async function turnsUntil(met: () => boolean) {
+	const until = Date.now() + TURNS_FOR_MS;
+	while (!met()) {
+		if (Date.now() > until) throw new Error("what was waited for never came");
+		await delivered();
+	}
+}
 
 /** Wait until the stand-in has been asked `count` things. */
 async function askedFor(program: SpawnerStandIn, count: number) {
@@ -129,7 +157,7 @@ function toldPerQuest() {
 		session: "s-one",
 		register: () =>
 			new Promise((settle) => {
-				tellings.push(settle);
+				tellings.push(() => settle("taken"));
 			}),
 	});
 	return {
@@ -1005,7 +1033,7 @@ describe("the node told the session a load's pi-spawner serves", () => {
 			session: "s-one",
 			register: () =>
 				new Promise((settle) => {
-					told = settle;
+					told = () => settle("taken");
 				}),
 		});
 		return { ...ran, program, told: () => told };
@@ -1018,21 +1046,39 @@ describe("the node told the session a load's pi-spawner serves", () => {
 			...through({
 				start: asProcess(program),
 				session: "s-one",
-				register: () => new Promise<void>(() => undefined),
+				register: () => new Promise<Told>(() => undefined),
 			}),
 			program,
 		};
+	}
+
+	/**
+	 * A spawner stand-in for session s-one whose first command has run,
+	 * the node answering as `register` does.
+	 */
+	async function served(register: ReturnType<typeof taking>) {
+		const program = standIn();
+		const { operations } = through({
+			start: asProcess(program),
+			session: "s-one",
+			register,
+		});
+		const ran = operations.exec("true", "/", { onData: () => {}, env: {} });
+		await askedFor(program, 1);
+		program.ends(1, 10);
+		await ran;
+		return { program, operations };
 	}
 
 	it("is told before the first command reaches the spawner", async () => {
 		const program = standIn();
 		let told: (() => void) | undefined;
 		const register = vi.fn<
-			(spawned: Spawned, session: string) => Promise<void>
+			(spawned: Spawned, session: string) => Promise<Told>
 		>(
 			() =>
 				new Promise((settle) => {
-					told = settle;
+					told = () => settle("taken");
 				}),
 		);
 		const { operations } = through({
@@ -1068,9 +1114,7 @@ describe("the node told the session a load's pi-spawner serves", () => {
 		"tells nothing, given %s, and runs the command through the spawner",
 		async (_, startOf: () => Promise<number | undefined>) => {
 			const program = standIn();
-			const register = vi.fn<
-				(spawned: Spawned, session: string) => Promise<void>
-			>(async () => undefined);
+			const register = taking();
 			const { operations, own } = through({
 				start: asProcess(program),
 				session: "s-one",
@@ -1092,9 +1136,7 @@ describe("the node told the session a load's pi-spawner serves", () => {
 
 	it("is told once a spawner, not once a command", async () => {
 		const program = standIn();
-		const register = vi.fn<
-			(spawned: Spawned, session: string) => Promise<void>
-		>(async () => undefined);
+		const register = taking();
 		const { operations } = through({
 			start: asProcess(program),
 			session: "s-one",
@@ -1118,9 +1160,7 @@ describe("the node told the session a load's pi-spawner serves", () => {
 			() => ({ ...first.start(), pid: SPAWNER_PID }),
 			() => ({ ...second.start(), pid: SPAWNER_PID + 1 }),
 		];
-		const register = vi.fn<
-			(spawned: Spawned, session: string) => Promise<void>
-		>(async () => undefined);
+		const register = taking();
 		const { operations } = through({
 			start: () => {
 				const next = starts.shift();
@@ -1154,19 +1194,8 @@ describe("the node told the session a load's pi-spawner serves", () => {
 	it("is told again while the spawner runs, and no more once it ends", async () => {
 		vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
 		try {
-			const program = standIn();
-			const register = vi.fn<
-				(spawned: Spawned, session: string) => Promise<void>
-			>(async () => undefined);
-			const { operations } = through({
-				start: asProcess(program),
-				session: "s-one",
-				register,
-			});
-			const ran = operations.exec("true", "/", { onData: () => {}, env: {} });
-			await askedFor(program, 1);
-			program.ends(1, 10);
-			await ran;
+			const register = taking();
+			const { program } = await served(register);
 
 			vi.advanceTimersByTime(RESAY_MS);
 			await vi.waitFor(() =>
@@ -1183,6 +1212,189 @@ describe("the node told the session a load's pi-spawner serves", () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+
+	describe("and didn't take it at the first saying", () => {
+		/** The telling's answers in turn, the last from then on. */
+		function answering(...answers: (Told | Error)[]) {
+			const register = taking();
+			for (const answer of answers) {
+				if (answer instanceof Error) register.mockRejectedValueOnce(answer);
+				else register.mockResolvedValueOnce(answer);
+			}
+			const last = answers.at(-1);
+			if (last !== undefined && !(last instanceof Error)) {
+				register.mockResolvedValue(last);
+			}
+			return register;
+		}
+
+		/**
+		 * A spawner stand-in for session s-one whose first command has run,
+		 * the node answering as `register` does, on clocks the case moves.
+		 */
+		async function ranOnce(register: ReturnType<typeof taking>) {
+			vi.useFakeTimers({
+				toFake: [
+					"setTimeout",
+					"clearTimeout",
+					"setInterval",
+					"clearInterval",
+					"performance",
+				],
+			});
+			const program = standIn();
+			const { operations } = through({
+				start: asProcess(program),
+				session: "s-one",
+				register,
+			});
+			const ran = operations.exec("true", "/", { onData: () => {}, env: {} });
+			await turnsUntil(() => program.asked.length === 1);
+			const toldFirst = register.mock.calls.length;
+			program.ends(1, 10);
+			await ran;
+			return { program, operations, toldFirst };
+		}
+
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		it("is told again a second on, the first command having waited on the first saying only", async () => {
+			const register = answering("refused", "taken");
+			const { toldFirst } = await ranOnce(register);
+
+			expect(toldFirst, "tellings as the command reached the spawner").toBe(1);
+			await vi.advanceTimersByTimeAsync(SOON_FIRST_MS - 1);
+			expect(
+				register,
+				"tellings just short of a second on",
+			).toHaveBeenCalledOnce();
+			await vi.advanceTimersByTimeAsync(1);
+			expect(register.mock.calls, "what the node was told a second on").toEqual(
+				[
+					[{ pid: SPAWNER_PID, started: STARTED }, "s-one"],
+					[{ pid: SPAWNER_PID, started: STARTED }, "s-one"],
+				],
+			);
+		});
+
+		it("is told sooner no more once it takes the word", async () => {
+			const register = answering("refused", "taken");
+			await ranOnce(register);
+
+			await vi.advanceTimersByTimeAsync(SOON_THIRD_MS);
+
+			expect(register, "tellings nine seconds on").toHaveBeenCalledTimes(2);
+		});
+
+		it("is told again one, three and nine seconds on while it refuses, then at the usual pace", async () => {
+			const register = answering("refused");
+			await ranOnce(register);
+			const tellings: number[] = [];
+			let passed = 0;
+			const at = async (mark: number) => {
+				await vi.advanceTimersByTimeAsync(mark - passed);
+				passed = mark;
+				tellings.push(register.mock.calls.length);
+			};
+
+			for (const mark of [SOON_FIRST_MS, SOON_SECOND_MS, SOON_THIRD_MS]) {
+				await at(mark - 1);
+				await at(mark);
+			}
+			await at(RESAY_MS - 1);
+			await at(RESAY_MS);
+
+			expect(
+				tellings,
+				"tellings just short of and at 1 s, 3 s, 9 s and the usual pace",
+			).toEqual([1, 2, 2, 3, 3, 4, 4, 5]);
+		});
+
+		it("is told again a second on when the telling itself failed", async () => {
+			const register = answering(new Error("no node"), "taken");
+			await ranOnce(register);
+
+			await vi.advanceTimersByTimeAsync(SOON_FIRST_MS);
+
+			expect(register, "tellings a second on").toHaveBeenCalledTimes(2);
+		});
+
+		it.each<[string, Told]>([
+			["took the word at once", "taken"],
+			["wasn't there to be told", "unsaid"],
+		])(
+			"is told no sooner than the usual pace where it %s",
+			async (_, first) => {
+				const register = answering(first);
+				await ranOnce(register);
+
+				await vi.advanceTimersByTimeAsync(SOON_THIRD_MS);
+
+				expect(register, "tellings nine seconds on").toHaveBeenCalledOnce();
+			},
+		);
+
+		it("is told sooner no more once the spawner ends", async () => {
+			const register = answering("refused");
+			const { program } = await ranOnce(register);
+
+			program.stop();
+			await vi.advanceTimersByTimeAsync(SOON_THIRD_MS);
+
+			expect(register, "tellings nine seconds on").toHaveBeenCalledOnce();
+		});
+
+		it("is told sooner no more once a saying asked for meanwhile is taken", async () => {
+			const register = answering("refused", "taken");
+			const { operations } = await ranOnce(register);
+
+			await expect(operations.resay(), "what became of it").resolves.toBe(
+				"taken",
+			);
+			await vi.advanceTimersByTimeAsync(SOON_THIRD_MS);
+
+			expect(register, "tellings nine seconds on").toHaveBeenCalledTimes(2);
+		});
+	});
+
+	describe("asked to say its spawner again", () => {
+		it("says the spawner serving now at once, answering what the node said", async () => {
+			const register = taking();
+			const { operations } = await served(register);
+
+			await expect(operations.resay(), "what became of it").resolves.toBe(
+				"taken",
+			);
+
+			expect(register.mock.calls, "what the node was told").toEqual([
+				[{ pid: SPAWNER_PID, started: STARTED }, "s-one"],
+				[{ pid: SPAWNER_PID, started: STARTED }, "s-one"],
+			]);
+		});
+
+		it("says nothing where no spawner serves yet", async () => {
+			const register = taking();
+			const { operations } = through({ session: "s-one", register });
+
+			await expect(operations.resay(), "what became of it").resolves.toBe(
+				"unsaid",
+			);
+			expect(register, "tellings").not.toHaveBeenCalled();
+		});
+
+		it("says nothing once its spawner has stopped", async () => {
+			const register = taking();
+			const { program, operations } = await served(register);
+			program.stop();
+
+			await expect(operations.resay(), "what became of it").resolves.toBe(
+				"unsaid",
+			);
+			expect(register, "tellings").toHaveBeenCalledOnce();
+		});
 	});
 
 	it("still runs the command when the telling fails", async () => {
@@ -1319,7 +1531,7 @@ describe("the node told the session a load's pi-spawner serves", () => {
 				session: "s-one",
 				register: () =>
 					new Promise((settle) => {
-						told = settle;
+						told = () => settle("taken");
 					}),
 			},
 			fallback(true),
@@ -1376,9 +1588,7 @@ describe("the node told the session a load's pi-spawner serves", () => {
 			const program = standIn();
 			let now = STARTED;
 			const startOf = vi.fn<(pid: number) => Promise<number>>(async () => now);
-			const register = vi.fn<
-				(spawned: Spawned, session: string) => Promise<void>
-			>(async () => undefined);
+			const register = taking();
 			const { operations } = through({
 				start: asProcess(program),
 				session: "s-one",
@@ -1507,9 +1717,7 @@ describe("the node told the session a load's pi-spawner serves", () => {
 
 	it("is told nothing for a load that names no session", async () => {
 		const program = standIn();
-		const register = vi.fn<
-			(spawned: Spawned, session: string) => Promise<void>
-		>(async () => undefined);
+		const register = taking();
 		const { operations } = through({ start: asProcess(program), register });
 
 		const ran = operations.exec("true", "/", { onData: () => {}, env: {} });

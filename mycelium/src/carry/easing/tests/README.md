@@ -7,12 +7,11 @@ a module of that file's `mod tests`, whose helpers it shares.
 its sessions: where each would go or why it stays, that what marks a
 session the person's keeps none there and is said beside it, which
 mark tells a machine to empty, which machines a session would go to,
-that each look gives a line, and that what a line says of it is kept
-whole in a file of its own until a line says none, whatever becomes
-of the line in its day's file. `empties/` holds its cases of a
-session that neither runs nor is parked this boot, of which of those
-that stay have ended, and of a machine whose work disk is nearly
-full.
+and that each look gives a line. `empties/` holds its cases of what
+keeping a line leaves in the folder, of a session that neither runs
+nor is parked this boot, of which of those that stay have ended, of
+a machine whose work disk is nearly full, and of a node that may
+carry to no machine it hears of.
 
 `refused.rs` holds the two keys a session says ahead that it would
 refuse a carry under, `refusesCarry` and `refusesRooms`, the first
@@ -23,6 +22,12 @@ as, and in a shape nobody reads it keeps its session whatever the
 second says. The second is read where the first is `null`, in a
 shape nobody reads too, where it keeps its session; and `null`
 under both says nothing.
+
+`unkept.rs` holds how often the log is told that a look's line
+wasn't kept: a line that isn't kept sooner than ten minutes after
+one told is untold; at ten minutes the next is told for its own
+reason with how many went untold between, and both are counted
+anew from that line; and a line that is kept tells the log nothing.
 
 `unread.rs` holds what is said where the node's record of carries
 can't be read: that the day's count can't be told, of the machine

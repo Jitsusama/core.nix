@@ -137,6 +137,10 @@ def on_test_bands(account: Account, values: dict[str, Any]) -> Account:
     ~/src holds a target built three days ago and one built now, ~/.cache/thing a cache, and
     /srv/small is the account's, all on a healthy /home.
     """
+    # The guard is down while its trees are made: one that walked ~/src between a tree's
+    # making and its first build would keep that walk, and on a calm disk spare the tree
+    # for six hours, in which the build it never saw goes unwatched.
+    account.run("systemctl --user stop disk-guard")
     account.machine.succeed("chown joel:users /srv/small")
     account.run("mkdir -p ~/src ~/.cache/thing ~/.config/systemd/user/disk-guard.service.d")
     drop_in = values["userDropIn"]
@@ -146,7 +150,7 @@ def on_test_bands(account: Account, values: dict[str, Any]) -> Account:
     account.built("fresh", 300)
     # Built three days ago, and nothing since.
     account.run("find ~/src/idle -exec touch -h -d '3 days ago' {} +")
-    account.run("systemctl --user daemon-reload && systemctl --user restart disk-guard")
+    account.run("systemctl --user daemon-reload && systemctl --user start disk-guard")
     account.machine.wait_until_succeeds(f"jq -e '.filesystems | length == 2' {STATUS}")
     account.wait_for_band("/home", "healthy")
     return account

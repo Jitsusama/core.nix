@@ -12,7 +12,6 @@ use crate::busy;
 use crate::declared::{self, Declared};
 use crate::disk::{self, Band};
 use crate::own_health::{self, Health};
-use crate::place;
 use crate::reach;
 use crate::room::{self, Room};
 use crate::update;
@@ -24,24 +23,40 @@ mod built_from;
 mod declares;
 mod hardware;
 mod keeps_unattended;
+mod kept_as_said;
+#[cfg(any(target_os = "linux", test))]
+mod kept_for;
 mod kit;
 mod known_here;
 mod made_by;
+pub(crate) mod misread;
+mod own_node;
 mod reached;
+mod runs_beside;
+mod sources;
 mod stopped;
 mod stops_and_starts;
+#[cfg(target_os = "linux")]
+mod sys_class;
+mod takes;
 mod talked;
+mod unplaced;
 mod work_disk;
 pub use attended::Attended;
-pub use booted::Booted;
+pub use booted::{Booted, boot_id};
 pub use built_from::{BuiltFrom, SystemFiles};
-pub use hardware::{Accelerator, Power};
+pub use hardware::{Accelerator, Cpu, Power};
 pub use keeps_unattended::KeepsUnattended;
 pub use kit::{Kit, kit};
-pub(crate) use known_here::shown;
+pub(crate) use known_here::{misshapen, shown};
+pub use own_node::{Bar, Count, Counted, OwnNode};
+pub use runs_beside::RunsBeside;
+pub use sources::Sources;
 pub use stopped::Stopped;
-pub use stops_and_starts::{HEARD_WITHIN, Looks, Seen, StopsAndStarts, acts};
+pub use stops_and_starts::{HEARD_WITHIN, Judged, Looks, Seen, StopsAndStarts, acts};
+pub use takes::TakesHyph;
 pub use talked::MOST_TALKED;
+pub use unplaced::Unplaced;
 pub use work_disk::WorkDisk;
 
 /// Whom a machine is held for, as the node deciding where work goes holds
@@ -276,19 +291,9 @@ impl HereMark {
     }
 }
 
-/// Whether the person is at a machine, as another machine's node
-/// said it ([`Machine::here_mark`]), or none where the word isn't
-/// one: so a newer node's word costs its record only this, never the
-/// whole machine, and what can't be read is never taken as either.
-fn here_mark_heard<'de, D: serde::Deserializer<'de>>(
-    said: D,
-) -> Result<Option<HereMark>, D::Error> {
-    let said = crate::heard::word(said)?;
-    Ok(serde_json::from_value(said).ok().flatten())
-}
-
 /// This machine, as measured when asked.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
 pub struct Machine {
     /// Its name, up to its first dot.
     pub name: String,
@@ -405,7 +410,7 @@ pub struct Machine {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "crate::heard::kept"
+        deserialize_with = "kept_as_said::updated"
     )]
     pub updated: Option<serde_json::Value>,
     /// How the last take of a signed build it was asked ended, as its
@@ -416,7 +421,7 @@ pub struct Machine {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "crate::heard::kept"
+        deserialize_with = "kept_as_said::taken"
     )]
     pub taken: Option<serde_json::Value>,
     /// The revision of the build of mycelium its node runs, as that
@@ -611,7 +616,7 @@ pub struct Machine {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "here_mark_heard"
+        deserialize_with = "known_here::here_mark"
     )]
     pub here_mark: Option<HereMark>,
     /// When it booted and what its network carried since, as its
@@ -623,6 +628,16 @@ pub struct Machine {
         deserialize_with = "booted::heard"
     )]
     pub booted: Option<Booted>,
+    /// What its node of the realm refused sessions because they run
+    /// on a worker machine, the UTC day and the day before
+    /// ([`crate::unlike`]). None from a machine measured to stand in
+    /// or too old to say, and where the word is in no shape known.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::unlike::heard"
+    )]
+    pub unlike: Option<Box<crate::unlike::Unlike>>,
     /// The commit its system was built from and since when, as the
     /// system's own files say them ([`BuiltFrom`]). None where they
     /// name no commit, from a node too old to say, and where the
@@ -641,63 +656,38 @@ pub struct Machine {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "built_from::heard"
+        deserialize_with = "built_from::starts_under"
     )]
     pub starts_under: Option<BuiltFrom>,
-}
-
-/// The runs a machine takes for the machines beside it: what a worker
-/// machine's door turned away and the machine beside it ran. A machine's
-/// own word of itself, the names in it the machines that asked as its
-/// links' ends said them.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RunsBeside {
-    /// How many go on it now for each machine that asked, one with none
-    /// left out.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub going: BTreeMap<String, u32>,
-    /// How many it has taken since its node started, each counted as
-    /// it began, so those refused are left out.
-    #[serde(default)]
-    pub ran: u64,
-}
-
-impl RunsBeside {
-    /// The most machines that asked which another machine's word is
-    /// kept for, more than a node of this build runs for at once.
-    const MOST_MACHINES: usize = 16;
-
-    /// The longest name another machine's word keeps such a machine by.
-    const LONGEST_MACHINE: usize = 64;
-
-    /// The word as another machine's node said it, bounded where it
-    /// is read: a machine with none going, one not named as a machine
-    /// is (letters, digits, `-`, `_` and `@`) and any past
-    /// [`Self::MOST_MACHINES`] are left out, and a word that doesn't
-    /// read as this build's is none, so that a newer node's word costs its
-    /// record only this, never the whole machine.
-    ///
-    /// # Errors
-    ///
-    /// Fails only where the reader that hands the word does, as on
-    /// text that is no JSON.
-    pub fn heard<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Self>, D::Error> {
-        let said = crate::heard::word(said)?;
-        let Ok(Some(mut heard)) = serde_json::from_value::<Option<Self>>(said) else {
-            return Ok(None);
-        };
-        let named = |machine: &str| {
-            !machine.is_empty()
-                && machine.len() <= Self::LONGEST_MACHINE
-                && (machine.bytes())
-                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'@'))
-        };
-        (heard.going).retain(|machine, going| *going > 0 && named(machine));
-        while heard.going.len() > Self::MOST_MACHINES {
-            heard.going.pop_last();
-        }
-        Ok(Some(heard))
-    }
+    /// What its node of the realm itself takes of it ([`OwnNode`]).
+    /// None from a node that keeps no counts of itself or is too old
+    /// to say, and where the word is in no shape known here.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "own_node::heard"
+    )]
+    pub node: Option<Box<OwnNode>>,
+    /// The runs it holds for placing on others, sent to no door yet,
+    /// as its placer's file says them ([`Unplaced`]); none as said there.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "unplaced::heard"
+    )]
+    pub unplaced: Option<Box<Unplaced>>,
+    /// Whether its node's build reads a hypha's id under `HYPH`
+    /// ([`TakesHyph`]): its node's word alone, none once put back.
+    #[serde(
+        default,
+        skip_serializing_if = "TakesHyph::is_unread",
+        deserialize_with = "TakesHyph::heard"
+    )]
+    pub takes_hyph: TakesHyph,
+    /// The keys its node said that this build read as none said or
+    /// without a part ([`misread`]), taken out by its link's end.
+    #[serde(skip)]
+    pub misread: Vec<&'static str>,
 }
 
 /// The system a machine measured here says it is, as Rust names it.
@@ -711,75 +701,7 @@ pub(crate) const SYSTEM: &str = std::env::consts::OS;
 #[cfg(test)]
 pub(crate) const SYSTEM: &str = "linux";
 
-/// Where a machine's facts are read from, beyond the machine itself.
-#[derive(Debug, Clone)]
-pub struct Sources {
-    /// Its account's home, whose disk is the one measured.
-    pub home: PathBuf,
-    /// Its queue's record, if it keeps one anywhere.
-    pub queue: Option<PathBuf>,
-    /// A queue's record its node is told of, which another account than
-    /// the node's keeps, as the worker on a worker machine does.
-    pub told_queue: Option<PathBuf>,
-    /// Where a queue's record another account keeps is looked for by a node
-    /// told of none, as a worker machine's door keeps one in the data home
-    /// its node and its worker share; none where nothing is looked for.
-    pub found_queue: Option<PathBuf>,
-    /// Its disk guard's status, if it keeps one anywhere.
-    pub disk_guard: Option<PathBuf>,
-    /// What its configuration declares, or none where nothing it declares
-    /// is to be trusted, so its facts say only what is measured.
-    pub declared: Option<PathBuf>,
-    /// Its node's record of which probed networks answered.
-    pub reached: PathBuf,
-    /// Its updater's last update's ending.
-    pub updated: PathBuf,
-    /// Its node's last take's ending.
-    pub taken: PathBuf,
-    /// Its kernel's folder of what it says, `/proc` or a stand-in, whose
-    /// processor pressure over the last minute its room carries.
-    pub procs: PathBuf,
-    /// Its kernel's root of control groups, `/sys/fs/cgroup` or a
-    /// stand-in, below which a ceiling names the groups its disk pressure
-    /// is read from.
-    pub cgroups: PathBuf,
-    /// Its system's files of what it was built from.
-    pub system: SystemFiles,
-    /// Whether how busy its processors are is counted from what its system
-    /// says. Unlike its other facts the count moves with the work beside
-    /// it, so a machine measured to stand in for another leaves it unsaid.
-    /// A caller measuring the machine it runs on keeps it as
-    /// [`Sources::here`] sets it: false drops the count from what the
-    /// machine says, and nothing says it was dropped.
-    pub busy: bool,
-}
-
 impl Sources {
-    /// Where this machine's account keeps each. A machine measured in
-    /// this crate's own tests looks for no record in its data home: one
-    /// a door keeps on the machine building the tests would say that
-    /// machine's runs for every node such a test starts, so such a test
-    /// looks only where it has its thread look ([`find_at`]). A test
-    /// outside the crate gives what it starts a data home of its own.
-    #[must_use]
-    pub fn here() -> Self {
-        Self {
-            home: std::env::home_dir().unwrap_or_else(std::env::temp_dir),
-            queue: place::queue(),
-            told_queue: None,
-            found_queue: found_here(),
-            disk_guard: place::disk_guard(),
-            declared: Some(place::declared()),
-            reached: place::reached(),
-            updated: place::updated(),
-            taken: crate::take::kept_in(&place::state()),
-            procs: "/proc".into(),
-            cgroups: "/sys/fs/cgroup".into(),
-            system: SystemFiles::here(),
-            busy: true,
-        }
-    }
-
     /// Why the queue's record this node is told of can't be read as of
     /// `now`, where one is told and can't be ([`room::told`]), one that
     /// isn't there among them: nothing
@@ -793,75 +715,6 @@ impl Sources {
     pub fn told_fault(&self, now: jiff::Timestamp) -> Option<String> {
         let told = self.kept_by_another()?;
         room::told(told, now.as_second()).err()
-    }
-
-    /// The queue's record another account keeps that says this machine's
-    /// room, of the two it may have: the one its node is told of, there
-    /// or not, and told of none the one found where it looks for one
-    /// ([`Sources::found_queue`]), once anything of that name is there.
-    /// A link, a folder or a record gone stale is something there, so
-    /// one found that says nothing still speaks ahead of its own
-    /// login's: a door that stopped never reads as an idle room. So is
-    /// one that can't be looked for, as behind a fault of its folder's.
-    /// Nothing is there where the name isn't, or sits below a plain
-    /// file.
-    fn kept_by_another(&self) -> Option<&Path> {
-        self.told_queue.as_deref().or_else(|| self.found())
-    }
-
-    /// The queue's record found where this looks for one
-    /// ([`Sources::found_queue`]) that speaks for this machine's room:
-    /// none where its node is told of one, which wins, or where nothing
-    /// of that name is there.
-    #[must_use]
-    pub fn found(&self) -> Option<&Path> {
-        if self.told_queue.is_some() {
-            return None;
-        }
-        let found = self.found_queue.as_deref()?;
-        let absent = std::fs::symlink_metadata(found).is_err_and(|error| {
-            matches!(
-                error.kind(),
-                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
-            )
-        });
-        (!absent).then_some(found)
-    }
-
-    /// Nothing beyond the machine itself: no queue, guard, declaration,
-    /// reached networks or update, and no disk. A machine measured
-    /// from them still says its own processors, memory and power, but
-    /// not how busy those processors are or how much of a disk is free,
-    /// since a test's machine judged by either would turn on whatever
-    /// else its builder runs: two measured a moment apart from the
-    /// root's disk differed by the bytes written between them.
-    #[cfg(test)]
-    pub(crate) fn nowhere() -> Self {
-        Self {
-            home: "/nowhere".into(),
-            queue: None,
-            told_queue: None,
-            found_queue: None,
-            disk_guard: None,
-            declared: None,
-            reached: "/nowhere".into(),
-            updated: "/nowhere".into(),
-            taken: "/nowhere".into(),
-            procs: "/nowhere/proc".into(),
-            cgroups: "/nowhere/cgroup".into(),
-            system: SystemFiles::nowhere(),
-            busy: false,
-        }
-    }
-
-    /// What `declared` declares, and otherwise nothing beyond the machine
-    /// itself, as [`Sources::nowhere`] says.
-    #[cfg(test)]
-    pub(crate) fn declaring(declared: PathBuf) -> Self {
-        Self {
-            declared: Some(declared),
-            ..Self::nowhere()
-        }
     }
 }
 
@@ -971,14 +824,16 @@ fn says_by(list: &'static SaidOfLate, shown: &str) -> bool {
 macro_rules! said_of_late {
     ($name:ident, $most:expr) => {
         #[cfg(not(test))]
-        static $name: SaidOfLate = std::sync::Mutex::new(UnknownStates::new($most));
+        static $name: $crate::facts::SaidOfLate =
+            std::sync::Mutex::new($crate::facts::UnknownStates::new($most));
         #[cfg(test)]
         thread_local! {
-            static $name: std::cell::RefCell<UnknownStates> =
-                const { std::cell::RefCell::new(UnknownStates::new($most)) };
+            static $name: std::cell::RefCell<$crate::facts::UnknownStates> =
+                const { std::cell::RefCell::new($crate::facts::UnknownStates::new($most)) };
         }
     };
 }
+use said_of_late;
 
 /// Whether the log is to be told now of a state `shown` so, or of
 /// another word a machine says that this build doesn't know.
@@ -1026,36 +881,6 @@ fn said_unknown(what: &str, shown: &str, reads: &str) {
     }
 }
 
-/// A machine's processor.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Cpu {
-    /// Its name, such as "Intel(R) Core(TM) Ultra X7 358H".
-    pub model: Option<String>,
-    /// How many it runs at once: the machine's, not what this process may
-    /// use.
-    pub cores: Option<u32>,
-    /// The share of the last few seconds its cores spent busy, 0 to 1, as
-    /// [`busy`](crate::busy) counts it; unknown from a node too old to say,
-    /// a system that doesn't count it, or before a stretch has passed.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub busy: Option<f64>,
-}
-
-/// This boot's id, where the system mints one at each boot: the id the
-/// harness writes in a session's owner, so the two agree on which parks
-/// this boot made. None where the system names no boot, or hasn't said.
-#[must_use]
-pub fn boot_id() -> Option<String> {
-    said_boot(&here::boot()?)
-}
-
-/// A boot's id as the system said it, its line's end let go; none where
-/// nothing is left.
-fn said_boot(said: &str) -> Option<String> {
-    let id = said.trim();
-    (!id.is_empty()).then(|| id.to_owned())
-}
-
 /// The count processor use is measured from, kept between measures.
 static SAMPLER: std::sync::Mutex<Option<busy::Sampler>> = std::sync::Mutex::new(None);
 
@@ -1096,6 +921,11 @@ pub enum AcceleratorKind {
 pub fn measure_in(name: &str, realm: &str, sources: &Sources) -> Machine {
     let mut machine = measure(name, sources);
     machine.declared = machine.declared.map(|said| said.in_realm(realm));
+    let now = jiff::Timestamp::now().as_second();
+    // As with how busy it is: one measured to stand in says none.
+    let counts = sources.busy.then_some(&sources.reached);
+    machine.node = counts.and_then(|beside| own_node::read(beside, realm, now));
+    machine.unlike = crate::unlike::kept_beside(&sources.taken, realm, sources.busy);
     machine
 }
 
@@ -1304,7 +1134,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
             .disk_guard
             .as_deref()
             .and_then(|status| disk::band(status, &sources.home, now.as_second())),
-        work_disk: WorkDisk::read(&sources.home, sources.found_queue.as_deref()),
+        work_disk: WorkDisk::read(sources),
         stops_and_starts: None,
         accelerators: read.accelerators,
         power,
@@ -1345,8 +1175,14 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         // Only a node says it, of the file it is told of.
         here_mark: None,
         booted: Booted::read(&sources.procs),
+        unlike: None,
         built_from: BuiltFrom::read(&sources.system),
-        starts_under: BuiltFrom::starts_under(&sources.system.harness),
+        starts_under: BuiltFrom::starts_under(sources),
+        // Only a measure for a realm says it, of that realm's node.
+        node: None,
+        unplaced: Unplaced::read(sources, now),
+        takes_hyph: sources.takes_hyph,
+        misread: Vec::new(),
     }
 }
 
@@ -1358,11 +1194,12 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
 /// one value.
 pub const FENCES_HELD: bool = cfg!(target_os = "macos");
 
-/// What this machine runs on now, read alone and as [`measure`] reads it:
-/// a machine within another has its host's power while its host's word
-/// stands. Not cheap: a laptop's battery is read from its embedded
-/// controller, and each read blocks until it answers, so the node reads it
-/// once a minute, never as each session changes.
+/// What this machine runs on, read alone and as [`measure`] reads it: a
+/// machine within another has its host's power while its host's word
+/// stands. Not cheap where it is read: a laptop's battery is read from its
+/// embedded controller, and each read blocks until it answers, so the node
+/// asks once a minute, never as each session changes, and Linux reads its
+/// supplies once in half a minute where their listing is whole.
 #[must_use]
 pub fn power(sources: &Sources) -> Option<Power> {
     let host = sources
@@ -1397,9 +1234,7 @@ mod here {
     use std::io;
     use std::sync::OnceLock;
 
-    use super::{Accelerator, AcceleratorKind, Cpu, Power, Read, linux};
-
-    const SUPPLIES: &str = "/sys/class/power_supply";
+    use super::{Cpu, Power, Read, linux, sys_class};
 
     /// Each reading of the files that say what a boot fixes, for the
     /// test that holds them to one.
@@ -1423,11 +1258,7 @@ mod here {
             memory: fs::read_to_string("/proc/meminfo")
                 .ok()
                 .and_then(|text| linux::memory(&text)),
-            accelerators: Some(
-                drivers("/sys/class/drm", "card", AcceleratorKind::Gpu)
-                    .chain(drivers("/sys/class/accel", "accel", AcceleratorKind::Npu))
-                    .collect(),
-            ),
+            accelerators: Some(sys_class::accelerators()),
             power: power(),
         }
     }
@@ -1491,9 +1322,10 @@ mod here {
         }
     }
 
-    /// What it runs on now, as its power supplies say.
+    /// What it runs on, as its power supplies said when they were
+    /// last read: half a minute ago at the most where read whole.
     pub(super) fn power() -> Option<Power> {
-        supplies().and_then(|supplies| linux::power(&supplies))
+        sys_class::supplies().and_then(|supplies| linux::power(&supplies))
     }
 
     /// What the kernel has counted of its cores' time.
@@ -1504,57 +1336,6 @@ mod here {
     /// This boot's id, as procfs says it.
     pub(super) fn boot() -> Option<String> {
         fs::read_to_string("/proc/sys/kernel/random/boot_id").ok()
-    }
-
-    /// Each power supply the kernel lists, or none where it can't list
-    /// them.
-    fn supplies() -> Option<Vec<linux::Supply>> {
-        let said = |entry: &fs::DirEntry, file: &str| {
-            fs::read_to_string(entry.path().join(file))
-                .map(|text| text.trim().to_owned())
-                .unwrap_or_default()
-        };
-        Some(
-            fs::read_dir(SUPPLIES)
-                .ok()?
-                .filter_map(Result::ok)
-                .map(|entry| linux::Supply {
-                    kind: said(&entry, "type"),
-                    scope: said(&entry, "scope"),
-                    online: said(&entry, "online") == "1",
-                    capacity: said(&entry, "capacity").parse().ok(),
-                })
-                .collect(),
-        )
-    }
-
-    /// The driver of each device in `class` named `prefix` and a number:
-    /// `card0`, not its outputs, `card0-eDP-1`.
-    fn drivers(
-        class: &str,
-        prefix: &str,
-        kind: AcceleratorKind,
-    ) -> impl Iterator<Item = Accelerator> {
-        let mut found: Vec<_> = fs::read_dir(class)
-            .into_iter()
-            .flatten()
-            .filter_map(Result::ok)
-            .filter(|entry| {
-                entry.file_name().to_str().is_some_and(|name| {
-                    name.strip_prefix(prefix)
-                        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
-                })
-            })
-            .filter_map(|entry| {
-                let driver = fs::read_link(entry.path().join("device/driver")).ok()?;
-                Some(Accelerator {
-                    kind,
-                    driver: driver.file_name()?.to_str()?.to_owned(),
-                })
-            })
-            .collect();
-        found.sort_by(|a, b| a.driver.cmp(&b.driver));
-        found.into_iter()
     }
 
     #[cfg(test)]
@@ -1968,6 +1749,7 @@ mod linux {
     }
 
     /// A power supply, as the kernel says it in its folder's files.
+    #[derive(Clone)]
     pub(super) struct Supply {
         /// `Mains`, `USB`, `Battery` and the like.
         pub(super) kind: String,
@@ -2151,10 +1933,10 @@ thread_local! {
 }
 
 /// Where [`Sources::here`] looks for a record found: in the data home
-/// ([`place::found_queue`]).
+/// ([`crate::place::found_queue`]).
 #[cfg(not(test))]
 fn found_here() -> Option<PathBuf> {
-    place::found_queue()
+    crate::place::found_queue()
 }
 
 /// Where [`Sources::here`] looks for a record found in the crate's own
@@ -2176,18 +1958,26 @@ mod tests {
     // When a machine booted and what its network carried since.
     mod says_its_boot;
 
+    // What a machine's node of the realm itself takes of it.
+    mod says_its_node;
+
     // The commit a machine's system was built from, and since when.
     mod says_what_it_was_built_from;
 
     // The commit the harness a machine's sessions start under was
     // built from, and since when.
     mod says_what_it_starts_under;
+    mod says_whether_it_takes_a_hyphas_id;
+
+    // What a machine refused sessions for running on a worker.
+    mod says_what_it_refused;
 
     // A word another node said, read whatever its shape.
     mod hears_a_word_of_any_shape;
 
     // Each key of a record that may come in a shape unknown here.
     mod hears_each_key_in_any_shape;
+    mod notes_what_it_reads_as_none;
 
     // How the mark of the person, here or away, is read off its
     // file.
@@ -2199,9 +1989,12 @@ mod tests {
     // That its node stops and starts machines, and which node acts.
     mod judges_which_node_acts;
     mod says_it_stops_and_starts;
+    // The runs its placer holds, sent to no door yet.
+    mod says_what_it_holds_unplaced;
 
     #[test]
     fn a_boot_is_named_by_what_its_system_said_less_its_line_end() {
+        let said_boot = booted::said_boot;
         assert_eq!(
             said_boot("0B5E4C1A-55F2-4B7E-9C2D-3A1F6E8D7B40\n").as_deref(),
             Some("0B5E4C1A-55F2-4B7E-9C2D-3A1F6E8D7B40"),
@@ -3302,8 +3095,6 @@ mod tests {
             &Sources {
                 home: home.path().to_owned(),
                 queue: Some(home.path().join("queue.json")),
-                told_queue: None,
-                found_queue: None,
                 disk_guard: Some(home.path().join("status.json")),
                 declared: Some(home.path().join("declared.json")),
                 reached: home.path().join("reached.json"),
@@ -3311,8 +3102,8 @@ mod tests {
                 taken: home.path().join("taken.json"),
                 procs: home.path().join("proc"),
                 cgroups: home.path().join("cgroup"),
-                system: SystemFiles::nowhere(),
                 busy: true,
+                ..Sources::nowhere()
             },
         );
         assert_eq!(machine.name, "trial", "it carries the name it was given");
@@ -4432,18 +4223,13 @@ mod tests {
             "trial",
             &Sources {
                 home: home.path().to_owned(),
-                queue: None,
-                told_queue: None,
-                found_queue: None,
-                disk_guard: None,
                 declared: Some(declared),
                 reached: home.path().join("reached.json"),
                 updated: home.path().join("last.json"),
                 taken: home.path().join("taken.json"),
                 procs: home.path().join("proc"),
                 cgroups: home.path().join("cgroup"),
-                system: SystemFiles::nowhere(),
-                busy: false,
+                ..Sources::nowhere()
             },
         );
         assert_eq!(
@@ -4469,18 +4255,13 @@ mod tests {
         .expect("declared");
         let sources = Sources {
             home: home.path().to_owned(),
-            queue: None,
-            told_queue: None,
-            found_queue: None,
-            disk_guard: None,
             declared: Some(declared),
             reached: home.path().join("reached.json"),
             updated: home.path().join("last.json"),
             taken: home.path().join("taken.json"),
             procs: home.path().join("proc"),
             cgroups: home.path().join("cgroup"),
-            system: SystemFiles::nowhere(),
-            busy: false,
+            ..Sources::nowhere()
         };
         // A charge no machine running these tests reads of itself.
         let draining = Power {
@@ -4920,18 +4701,13 @@ mod tests {
         let home = tempfile::tempdir().expect("a temporary folder");
         let sources = Sources {
             home: home.path().to_owned(),
-            queue: None,
-            told_queue: None,
-            found_queue: None,
-            disk_guard: None,
             declared: Some(home.path().join("declared.json")),
             reached: home.path().join("reached.json"),
             updated: home.path().join("last.json"),
             taken: home.path().join("taken.json"),
             procs: home.path().join("proc"),
             cgroups: home.path().join("cgroup"),
-            system: SystemFiles::nowhere(),
-            busy: false,
+            ..Sources::nowhere()
         };
         assert_eq!(
             measure("tern", &sources).updated,
@@ -4987,18 +4763,13 @@ mod tests {
         .expect("the configuration is written");
         let sources = Sources {
             home: home.path().to_owned(),
-            queue: None,
-            told_queue: None,
-            found_queue: None,
-            disk_guard: None,
             declared: Some(declared),
             reached: home.path().join("reached.json"),
             updated: home.path().join("last.json"),
             taken: home.path().join("taken.json"),
             procs: home.path().join("proc"),
             cgroups: home.path().join("cgroup"),
-            system: SystemFiles::nowhere(),
-            busy: false,
+            ..Sources::nowhere()
         };
         let agents = measure_in("skiff", "work", &sources)
             .declared

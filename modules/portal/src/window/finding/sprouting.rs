@@ -44,6 +44,21 @@
 //! how long it has been on its way, counted on each second: the
 //! note that it was asked gives way to the count a second on, which
 //! says the same and that it is still going.
+//!
+//! A cell started stays said until it is here, as work asked does:
+//! the note that it started went at his next key, and a cell that
+//! never came was awaited for good with no word (2026-12-16). So
+//! the row under the line says it isn't here yet, counted on each
+//! second, and at `AWAITED_MOST` the line says once that none came
+//! and what opens it once one does. One that comes after that is
+//! said by its address and never opened under him: he asked it
+//! minutes before, and nothing opens by itself that late.
+//!
+//! The journal is told how each start ended, once, with the seconds
+//! from his ask by this machine's clock (journal/sprouted.rs): work
+//! asked again with no repository counts from his own ask. A cell
+//! that hadn't come at its bound is an entry too, and a second one
+//! says it if it comes after.
 
 use std::io::Write;
 use std::time::{Duration, Instant};
@@ -52,6 +67,7 @@ use terminal_kit::layout::cut;
 
 use super::NAMED;
 use crate::cells::{self, Cell};
+use crate::journal::sprouted::Came;
 use crate::modes::Mode;
 use crate::places;
 use crate::reach::Sprouting;
@@ -69,11 +85,27 @@ const UNHOUSED: [&str; 2] = ["sprouting with no repository", ASKED[1]];
 /// journal says why the daemon wasn't asked.
 const BY_COMMAND: &str = "by the command, not through agents";
 
+/// How long a cell started is awaited where he is: past it the line
+/// says once that none came, and one that comes later is said and
+/// never opened. A cell comes within a minute of its start where
+/// its machine is up, so three say that something is wrong.
+const AWAITED_MOST: Duration = Duration::from_secs(180);
+
+/// What the row under the line says of a cell started and not here.
+const UNSEEN: &str = "its cell isn't here yet";
+
 /// What the line says first of work asked in another zone than the
 /// one he named, which names none: nothing where none was taken.
 fn misnamed(asked: &Sprout, took: Option<&str>) -> Option<String> {
     let named = asked.place.as_deref()?.trim();
     Some(format!("no zone is named {named}: asked in {}", took?))
+}
+
+/// How many seconds work asked at `began` had been on its way by
+/// `now`, both by this machine's clock: none where that clock was
+/// set back meanwhile.
+fn lasted(began: i64, now: i64) -> i64 {
+    now.saturating_sub(began).max(0)
 }
 
 /// The most squares of the work's words the row under the line
@@ -85,6 +117,9 @@ const WORK: usize = 40;
 struct Asked {
     words: String,
     since: Instant,
+    /// When he asked it, in seconds since 1970 by this machine's
+    /// clock, for the journal's count of how long its end took.
+    began: i64,
     /// What the line says it is: `ASKED` or `UNHOUSED`.
     said: [&'static str; 2],
 }
@@ -106,11 +141,12 @@ pub(in crate::window) struct Awaiting {
 impl Awaiting {
     /// Says how long the oldest work asked has been on its way by
     /// `now`, and how many more wait behind it, and is counted on
-    /// at its next whole second; says nothing once none is asked.
+    /// at its next whole second. Once none is asked it says how long
+    /// the oldest cell started and still within its bound has been
+    /// awaited, and nothing once there is none.
     fn counted(&mut self, now: Instant) {
         let Some(oldest) = self.asked.first() else {
-            self.says.clear();
-            self.ticks = None;
+            self.awaits_counted(now);
             return;
         };
         let seconds = now.saturating_duration_since(oldest.since).as_secs();
@@ -123,11 +159,27 @@ impl Awaiting {
         self.ticks = Some(oldest.since + Duration::from_secs(seconds + 1));
     }
 
-    /// Takes work of those `words` as answered for, by `now`.
-    fn answered(&mut self, words: &str, now: Instant) {
+    /// Says how long the oldest cell started and within its bound
+    /// has been awaited by `now`, counted on at its next second.
+    fn awaits_counted(&mut self, now: Instant) {
+        let Some(oldest) = self.cells.iter().find(|awaited| !awaited.late) else {
+            self.says.clear();
+            self.ticks = None;
+            return;
+        };
+        let seconds = now.saturating_duration_since(oldest.since).as_secs();
+        let on = format!("sprouted on {}", cut(&oldest.started.machine, NAMED));
+        self.says = vec![on, UNSEEN.to_owned(), format!("{seconds} s")];
+        self.ticks = Some(oldest.since + Duration::from_secs(seconds + 1));
+    }
+
+    /// Takes work of those `words` as answered for, by `now`, and
+    /// gives when he asked it, where it was asked.
+    fn answered(&mut self, words: &str, now: Instant) -> Option<i64> {
         let at = self.asked.iter().position(|asked| asked.words == words);
-        at.map(|at| self.asked.remove(at));
+        let began = at.map(|at| self.asked.remove(at).began);
         self.counted(now);
+        began
     }
 
     /// When the window is to be woken to count on.
@@ -140,6 +192,12 @@ impl Awaiting {
 #[derive(Debug)]
 pub(in crate::window) struct Awaited {
     started: Started,
+    /// When he asked it, as the work asked kept it.
+    began: i64,
+    /// When the node said it started, which its bound counts from.
+    since: Instant,
+    /// Whether its bound has passed and the line has said so.
+    late: bool,
     /// The address of the cell the window showed as he asked.
     from: String,
     /// The session that holds it, once the node said which.
@@ -169,11 +227,18 @@ impl<Out: Write> Window<Out> {
     /// Has new work started, asked from the cell shown, and says so
     /// on the line: the keys stay whose they are.
     pub(super) fn sprouts(&mut self, words: String, place: Option<String>) {
+        let began = (self.clock)();
+        self.sprouts_since(words, place, began);
+    }
+
+    /// Has work he asked at `began` started, as `sprouts` does.
+    fn sprouts_since(&mut self, words: String, place: Option<String>, began: i64) {
         let since = Instant::now();
         let unhoused = place.as_deref().is_some_and(places::unhoused);
         let asked = Asked {
             words: words.clone(),
             since,
+            began,
             said: if unhoused { UNHOUSED } else { ASKED },
         };
         let start = Sprouting::Start(Sprout { words, place }, self.cell.clone());
@@ -217,29 +282,37 @@ impl<Out: Write> Window<Out> {
         took: Option<&str>,
         started: Result<Started, Vec<String>>,
     ) {
-        self.awaited.answered(&asked.words, Instant::now());
+        let now = (self.clock)();
+        let began = self.awaited.answered(&asked.words, Instant::now());
+        let began = began.unwrap_or(now);
         let misnamed = misnamed(asked, took);
         let first = misnamed.as_deref().into_iter();
         let started = match started {
             Ok(started) => started,
             Err(why) if asked.place.is_none() && sprout::unplaced(&why) => {
-                self.sprouts(asked.words.clone(), Some(places::NOWHERE.to_owned()));
+                let nowhere = Some(places::NOWHERE.to_owned());
+                self.sprouts_since(asked.words.clone(), nowhere, began);
                 return;
             }
             Err(why) => {
                 let parts: Vec<&str> = first.chain(why.iter().map(String::as_str)).collect();
                 self.notes(&parts);
+                self.journal.sprout_refused(lasted(began, now), &parts);
                 return;
             }
         };
         let on = format!("sprouted on {}", cut(&started.machine, NAMED));
         let unnamed = started.address.is_none();
+        // The road is the working, said last: a narrow row sheds it.
         let by = (started.by == Road::Command).then_some(BY_COMMAND);
-        let parts = first.chain([on.as_str()]).chain(by).chain([ASKED[1]]);
+        let parts = first.chain([on.as_str(), ASKED[1]]).chain(by);
         let parts: Vec<&str> = parts.collect();
         self.notes(&parts);
         self.awaited.cells.push(Awaited {
             started,
+            began,
+            since: Instant::now(),
+            late: false,
             from: from.address.clone(),
             session: None,
             asked: false,
@@ -252,17 +325,50 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Counts on, at a wake-up come at `now`, how long work asked
-    /// has been on its way. The note that it was asked gives way to
-    /// the count, which says the same and how long.
+    /// has been on its way, or its cell awaited. The note that it
+    /// was asked, or that it started and no more, gives way to the
+    /// count, which says the same and how long; a cell past its
+    /// bound is said so first.
     pub(in crate::window) fn sprouts_counted(&mut self, now: Instant) {
         if self.awaited.ticks.is_none_or(|at| now < at) {
             return;
         }
+        let unseen = self.says_unseen(now);
         self.awaited.counted(now);
-        let asked = |note: &[String]| note == ASKED || note == UNHOUSED;
-        if self.modes.note.as_deref().is_some_and(asked) {
+        let counted = |note: &[String]| note.len() == 2 && note[1] == ASKED[1];
+        if unseen.is_some() {
+            self.modes.note = unseen;
+        } else if self.modes.note.as_deref().is_some_and(counted) {
             self.modes.note = None;
         }
+    }
+
+    /// Takes each cell started `AWAITED_MOST` before `now` and not
+    /// here as late, tells the journal of each, and gives what the
+    /// line says of the last: that none came, and what opens it
+    /// once one does.
+    fn says_unseen(&mut self, now: Instant) -> Option<Vec<String>> {
+        let clock = (self.clock)();
+        let mut said = None;
+        for awaited in &mut self.awaited.cells {
+            let waited = now.saturating_duration_since(awaited.since);
+            if awaited.late || waited < AWAITED_MOST {
+                continue;
+            }
+            awaited.late = true;
+            let machine = &awaited.started.machine;
+            self.journal
+                .sprout_unseen(lasted(awaited.began, clock), machine);
+            let on = format!("sprouted on {}", cut(machine, NAMED));
+            let none = format!("no cell after {} s", AWAITED_MOST.as_secs());
+            let named = awaited.started.address.as_deref();
+            let opens = named.map_or_else(
+                || "it's listed once it's here".to_owned(),
+                |address| format!(":e {} opens it once it's here", address.to_uppercase()),
+            );
+            said = Some(vec![on, none, opens]);
+        }
+        said
     }
 
     /// What the row under the line says while no note stands there
@@ -307,7 +413,7 @@ impl<Out: Write> Window<Out> {
         let mut waiting = Vec::new();
         for mut awaited in std::mem::take(&mut self.awaited.cells) {
             if let Some(cell) = awaited.cell(&all) {
-                self.shows_sprouted(cell.clone(), &awaited.from);
+                self.shows_sprouted(cell.clone(), &awaited);
                 continue;
             }
             if awaited.session.is_none() && awaited.moved && !awaited.asked {
@@ -320,21 +426,29 @@ impl<Out: Write> Window<Out> {
             waiting.push(awaited);
         }
         self.awaited.cells = waiting;
+        self.awaited.counted(Instant::now());
     }
 
     /// Opens a cell he had started, where he is still on the cell he
     /// asked from in Normal, with nothing selected and nothing else
-    /// being opened; else says it by its address, which `:e` opens.
+    /// being opened, and it came within its bound; else says it by
+    /// its address, which `:e` opens.
     /// One he has opened himself meanwhile is neither opened nor said.
-    fn shows_sprouted(&mut self, cell: Cell, from: &str) {
+    /// The journal is told which of the three it was.
+    fn shows_sprouted(&mut self, cell: Cell, awaited: &Awaited) {
+        let lasted = lasted(awaited.began, (self.clock)());
+        let stands = (awaited.started.machine.as_str(), cell.address.as_str());
         if cell.address == self.cell.address {
+            self.journal.sprout_came(lasted, stands, Came::His);
             return;
         }
         let his = self.modes.mode == Mode::Normal;
-        let stayed = self.cell.address == from && self.modes.selects().is_none();
-        if his && stayed && self.opening.is_none() {
+        let stayed = self.cell.address == awaited.from && self.modes.selects().is_none();
+        if his && stayed && self.opening.is_none() && !awaited.late {
+            self.journal.sprout_came(lasted, stands, Came::Opening);
             self.ask_to_open(cell, By::Made);
         } else {
+            self.journal.sprout_came(lasted, stands, Came::Said);
             let sprouted = format!("sprouted {}", cell.address);
             let opens = format!(":e {} opens it", cell.address);
             self.notes(&[&sprouted, &opens]);

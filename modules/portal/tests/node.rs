@@ -445,8 +445,8 @@ fn since_when_the_cells_that_need_him_have_is_read_from_the_node_s_sessions() {
         cell("QUIET1", "π - A Room at Rest - world", "quiet"),
     ]);
     // A session's record is hundreds of fields; the node is asked for
-    // the one, and the stand-in gives what it is asked for: every
-    // field where none is named.
+    // its wait and what its want points him at, and the stand-in
+    // gives what it is asked for: every field where none is named.
     let sessions = json!([
         {"key": "session:id-GATE01", "held": "h1",
             "wants": {"kind": "question", "since": "2026-12-08T09:30:00.250Z", "said": "Which?"}},
@@ -458,8 +458,8 @@ fn since_when_the_cells_that_need_him_have_is_read_from_the_node_s_sessions() {
     let listed = node::waits(&node).expect("the stand-in lists them");
     assert_eq!(
         listed[0],
-        json!({"key": "session:id-GATE01", "kind": "session",
-            "wants": {"since": "2026-12-08T09:30:00.250Z"}})
+        json!({"key": "session:id-GATE01", "kind": "session", "wants": {"kind": "question",
+            "since": "2026-12-08T09:30:00.250Z", "said": "Which?"}})
     );
     let held = node::cells(&node, |_| {}).expect("the stand-in answers");
     // The mirror's session says no time, and the room at rest doesn't
@@ -735,7 +735,7 @@ fn the_sessions_that_ended_for_good_are_watched_and_a_node_without_the_kind_hold
 fn a_choice_he_picked_is_his_answer_s_steer_with_the_choice_s_value_whole() {
     let (_folder, node, told) =
         answering(|asked| json!({"id": asked["id"], "steered": {"machine": "skiff"}}));
-    let picked = Pick {
+    let picked = Pick::Choice {
         value: " keep\tit".to_owned(),
         label: "Keep It".to_owned(),
     };

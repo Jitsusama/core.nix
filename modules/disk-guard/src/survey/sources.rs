@@ -3,15 +3,17 @@
 //! scratch, snapshots, what git staged, quest workspaces, temporary files,
 //! trashes, core dumps and logs.
 
+use super::quests::{Worked, held_beside_tmp};
 use super::{
     Action, LedgerNote, Offer, World, command_device, device, named, news, resolved, since_ran,
     size, sized,
 };
 use crate::activity;
+use crate::anchor::Counted;
 use crate::band::Band;
+use crate::carried::{Held, Here};
 use crate::config::{CacheProtocol, Nix, Source};
 use crate::git;
-use crate::parks::Parks;
 use crate::plan::{Candidate, Class};
 use crate::shared::{Ledgers, Shared};
 use crate::units::Span;
@@ -20,7 +22,6 @@ use crate::{
     workspaces,
 };
 use std::cell::OnceCell;
-use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fs;
 use std::io;
@@ -241,46 +242,6 @@ pub(super) fn offer_git(repo: &Path, world: &World, offers: &mut Vec<Offer>) {
     }
 }
 
-/// Which quests live sessions work on, as a survey of workspaces knows it.
-pub(super) enum Worked {
-    /// No session records are named, so each entry goes by its own age.
-    Unknown,
-    /// They're named but can't be read, so any quest may be.
-    Any,
-    These(HashSet<String>),
-}
-
-impl Worked {
-    /// Reads the sessions' records in `sessions` and the hosts' rosters,
-    /// with what the markers of parked sessions said as the survey began,
-    /// `parks`, where the source names them, counting in `world` what
-    /// they held and which told less. A source that names markers and no
-    /// records still holds the quests the markers name, and those its
-    /// hosts' rosters do, as one whose records' folder isn't there.
-    pub(super) fn read(
-        sessions: Option<&Path>,
-        (rosters, parks): (Option<&Path>, Option<&Parks>),
-        world: &mut World,
-    ) -> Self {
-        let none = Parks::default();
-        let named = parks.is_some();
-        let parks = parks.unwrap_or(&none);
-        world.parked.0 += parks.quests.len();
-        world.parked.1.extend(parks.untold.iter().cloned());
-        let Some(sessions) = sessions else {
-            return if named {
-                let mut live = rosters.map_or_default(workspaces::hosted);
-                live.extend(parks.quests.iter().cloned());
-                Worked::These(live)
-            } else {
-                Worked::Unknown
-            };
-        };
-        workspaces::worked_on(sessions, (rosters, parks), world.processes, &world.boot)
-            .map_or(Worked::Any, Worked::These)
-    }
-}
-
 /// Offers each of a quest's browser `profiles` at rest in its `tmp`.
 fn offer_profiles(
     profiles: &[temp::Entry],
@@ -453,9 +414,12 @@ fn dated_old_enough(path: PathBuf, shortest: f64, world: &World) -> Option<(scra
 /// read once, as there can be tens of thousands of entries to ask of.
 /// A quest a live session works on, as `worked` says, or every quest when
 /// that can't be told, keeps all it left beside `tmp/`, and in `tmp/` what
-/// was written within `scratch::LIVE_QUEST_UNWRITTEN` anywhere in it or
+/// was written within `keeps.live` anywhere in it or
 /// holds work, as `scratch::live_reading` reads it; what goes is read
-/// again just before it does. Nothing a quest shares through mycelium, as
+/// again just before it does. One a carry took a session of from this
+/// machine, as `here` names it, to another (`carried::holds`) keeps all
+/// it left beside `tmp/` and no more, and is counted with what that
+/// is, for the journal. Nothing a quest shares through mycelium, as
 /// its ledger in any of `ledgers`, a folder of them for each realm, names
 /// it, is offered beside `tmp/`, nor its whole workspace once it's over,
 /// and each is asked again just before it goes. A quest at work has its
@@ -464,12 +428,16 @@ fn dated_old_enough(path: PathBuf, shortest: f64, world: &World) -> Option<(scra
 pub(super) fn offer_workspaces(
     path: &Path,
     quests: &Path,
-    worked: &Worked,
+    (worked, here): (&Worked, &Here),
+    keeps: scratch::TempKeeps,
     ledgers: &[PathBuf],
     world: &World,
     offers: &mut Vec<Offer>,
-) {
-    let Some(device) = device(path) else { return };
+) -> Held {
+    let (mut held, mut counted) = (Held::default(), Counted::default());
+    let Some(device) = device(path) else {
+        return held;
+    };
     note_missing(ledgers, world);
     let places = activity::Workplaces::new(world.processes, world.me);
     let worked_in = |path: &Path| places.work_in(path);
@@ -489,12 +457,9 @@ pub(super) fn offer_workspaces(
         };
         // A quest a live session works on keeps what it wrote lately, what
         // may be found nowhere else, its build roots and all beside tmp/:
-        // only what it left two days unwritten in tmp/ goes.
-        let unwritten = if live {
-            scratch::LIVE_QUEST_UNWRITTEN
-        } else {
-            scratch::QUEST_UNWRITTEN
-        };
+        // only what it left unwritten in tmp/ as long as its source
+        // keeps one for a live session goes, two days unless it says.
+        let unwritten = keeps.unwritten(live);
         let a_profile = |path: &Path| profiles.iter().any(|profile| profile.path == path);
         for (path, link) in scratch::listed_links(&tmp) {
             // A link is dated by itself, which reads next to nothing, and
@@ -502,7 +467,7 @@ pub(super) fn offer_workspaces(
             let kind = if link {
                 Class::QuestRoot
             } else {
-                Class::QuestTemp
+                Class::QuestTemp { keeps: keeps.left }
             };
             let window = dated_after(unwritten, kind, device, world);
             let Some((mut entry, kept)) = old_enough(path, (unwritten, window), world) else {
@@ -521,9 +486,10 @@ pub(super) fn offer_workspaces(
                 continue;
             }
             let size = || sized(&entry.path, entry.written, world);
-            let candidate = scratch::quest_candidate((&entry, link), size, world.awake, world.now);
+            let found = (&entry, link, keeps.left);
+            let candidate = scratch::quest_candidate(found, size, world.awake, world.now);
             if let Some(candidate) =
-                candidate.filter(|found| !live || found.class == Class::QuestTemp)
+                candidate.filter(|found| !live || matches!(found.class, Class::QuestTemp { .. }))
             {
                 let root = resolved(&tmp);
                 // One offered as an earlier survey found it is read
@@ -543,11 +509,27 @@ pub(super) fn offer_workspaces(
                 });
             }
         }
-        if !live {
-            offer_beside_tmp(&workspace.path, ledgers, &worked_in, device, world, offers);
+        // A carried session writes its mark before it ends, so the
+        // marks are never read ahead of the sessions, which `worked`
+        // read: read first, a carry between the two leaves its quest
+        // with neither. Its `tmp/` goes as nobody's: held as a live
+        // quest's, its build roots would never go and its old entries
+        // would be read whole at each survey, while the mark stands.
+        let marks = (!live).then(|| crate::carried::marks(&workspace.path, here));
+        match marks {
+            Some(marks) if marks.hold() => {
+                let beside = held_beside_tmp(&workspace.path, device, &mut counted, world);
+                held.count(marks, here, beside, world.now);
+            }
+            Some(_) => {
+                let asked = (ledgers, here);
+                offer_beside_tmp(&workspace.path, asked, &worked_in, device, world, offers);
+            }
+            None => {}
         }
     }
     offer_over(over, path, ledgers, device, world, offers);
+    held
 }
 
 /// Offers what a quest at work, but not by a live session, left beside
@@ -560,7 +542,7 @@ pub(super) fn offer_workspaces(
 /// quests' scratch when little of it was cached.
 fn offer_beside_tmp(
     workspace: &Path,
-    ledgers: &[PathBuf],
+    (ledgers, here): (&[PathBuf], &Here),
     worked_in: &dyn Fn(&Path) -> bool,
     device: u64,
     world: &World,
@@ -594,6 +576,7 @@ fn offer_beside_tmp(
                 action: Action::Scratch {
                     root: resolved(workspace),
                     ledgers: quest_ledgers.clone(),
+                    here: here.clone(),
                     written: kept.then_some(entry.written),
                 },
                 device,

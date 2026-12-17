@@ -51,6 +51,39 @@ fn sized(entry: &Value) -> [String; 4] {
     ]
 }
 
+/// What a survey's count of the quests a carry's marks hold says.
+/// They free nothing, so the size is what the marks hold beside each
+/// quest's `tmp/`, and what says how many quests, how many entries
+/// there no survey has sized yet, how long ago the oldest mark was
+/// written, where any says, and that a mark in any machine's folder
+/// held, where this machine's names weren't told.
+fn carried(entry: &Value) -> [String; 4] {
+    let quests = match entry["quests"].as_u64().unwrap_or(0) {
+        1 => "1 quest".to_owned(),
+        quests => format!("{quests} quests"),
+    };
+    let oldest = entry["oldest_seconds"]
+        .as_f64()
+        .map_or_else(String::new, |oldest| {
+            format!(", the oldest mark written {} ago", span(oldest))
+        });
+    let unknown = entry["unsized"]
+        .as_u64()
+        .map_or_else(String::new, |unknown| format!(", {unknown} not yet sized"));
+    let any = entry["any_folder"].as_bool() == Some(true);
+    let any = if any {
+        ", by a mark in any machine's folder"
+    } else {
+        ""
+    };
+    [
+        "held".to_owned(),
+        "carried".to_owned(),
+        size(entry["bytes"].as_u64().unwrap_or(0)),
+        format!("{quests}{unknown}{oldest}{any}"),
+    ]
+}
+
 /// Where the seconds of the pass `entry` went beside its takes: how
 /// long it rested, and how long it waited to settle and how many times,
 /// once the two come to a second, since a row counts in seconds and a
@@ -179,6 +212,18 @@ pub(super) fn gave_way(entry: &Value) -> String {
 /// what set it going, how big as what it freed, and what as how it ended
 /// and how long it took; its start says the same kind, and its disk as
 /// what.
+/// The row of a pain the account's guard said into the count of the
+/// machine's own pains. It frees nothing, so its size is left empty;
+/// its kind is the name the count keeps it by.
+fn pain(entry: &Value) -> [String; 4] {
+    [
+        "said".to_owned(),
+        entry["name"].as_str().unwrap_or("?").to_owned(),
+        String::new(),
+        entry["path"].as_str().unwrap_or("?").to_owned(),
+    ]
+}
+
 pub(super) fn said(entry: &Value) -> [String; 4] {
     match entry["event"].as_str() {
         Some("action") => {
@@ -233,6 +278,8 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
                 .map_or_else(String::new, |seconds| walked_for(entry, seconds)),
         ],
         Some("sized") => sized(entry),
+        Some("carried") => carried(entry),
+        Some("pain") => pain(entry),
         // A survey frees nothing either, so its size is what it can tell
         // it read from disk, and its kind the source that read most.
         Some("survey") => {
@@ -289,9 +336,11 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
 }
 
 /// How a survey went, as its row says: the roots it walked, the folders
-/// it spared, those it couldn't read where there were any, and, of a
-/// guard's first, what it sized again that changed after the sizes it
-/// read were kept, which the guard before may have sized and not kept.
+/// it spared, those it couldn't read where there were any, the marks of
+/// a carry over fourteen days old and the handovers it couldn't read,
+/// each of which holds a quest's scratch, and, of a guard's first, what
+/// it sized again that changed after the sizes it read were kept, which
+/// the guard before may have sized and not kept.
 fn surveyed_how(entry: &Value) -> String {
     let also = |key: &str, said: &str| {
         entry[key]
@@ -299,10 +348,12 @@ fn surveyed_how(entry: &Value) -> String {
             .map_or_else(String::new, |count| format!(", {count} {said}"))
     };
     format!(
-        "{} roots, {} folders spared{}{}",
+        "{} roots, {} folders spared{}{}{}{}",
         entry["walked"].as_u64().unwrap_or(0),
         entry["spared"].as_u64().unwrap_or(0),
         also("unread", "unread"),
+        also("carried_old", "of a carry's marks over fourteen days old"),
+        also("carried_untold", "unread of a carry's handovers"),
         also(
             "sized_unkept",
             "sized again that changed since the sizes were kept"

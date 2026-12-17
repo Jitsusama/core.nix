@@ -40,10 +40,9 @@ SOON = timedelta(minutes=3)
 # tree gives back at a time, so the count has to carry the search on.
 SMALL_FILES = 3000
 SMALL = 8192
-# What the guard's command ends with when a count is under way, and when the disk is of a kind
-# it doesn't count.
+# What the guard's command ends with when a count is under way, and when a count fails.
 TRY_AGAIN = 75
-UNAVAILABLE = 69
+FAILED = 1
 # How many times a balance is paused for a move left to the next commit, before the test
 # fails as one that couldn't arrange what it asks about.
 ARRANGED = 5
@@ -79,10 +78,11 @@ def counted(machine: BaseMachine) -> dict[str, Any]:
 
 
 def last_count(machine: BaseMachine) -> dict[str, Any]:
-    """Give what the machine's guard keeps of its last count of /home."""
+    """Give what the machine's guard keeps of its last count of /home, the work trees' disk."""
     kept: list[dict[str, Any]] = json.loads(machine.succeed(f"cat {KEPT}"))
-    assert len(kept) == 1, kept
-    return kept[0]
+    homes = [disk for disk in kept if any(held["name"] == "work trees" for held in disk["classes"])]
+    assert len(homes) == 1, kept
+    return homes[0]
 
 
 @pytest.fixture(scope="module")
@@ -412,17 +412,57 @@ def test_a_count_asked_for_while_another_is_under_way_is_told_to_try_again(
     counted(laid_out)
 
 
-def test_a_disk_that_isnt_btrfs_is_refused_before_anything_is_kept_for_it(
+def test_a_disk_that_isnt_btrfs_is_counted_by_walking_the_roots_declared_on_it(
     laid_out: BaseMachine,
 ) -> None:
-    """A count asked of a disk of another kind says so and leaves no folder for it."""
+    """A count asked of a disk of another kind walks its classes' roots and keeps what it met."""
     counted(laid_out)
-    status, said = laid_out.execute(f"{GUARD} account --count /run 2>&1")
-    assert (status, "isn't on a Btrfs disk" in said) == (UNAVAILABLE, True), said
-    # Beside the guard's own note of its last count, and the folder that is written through,
-    # the one folder of the disk counted.
+    laid_out.succeed(
+        "mkdir -p /run/walked/inner && head -c 1M /dev/urandom > /run/walked/inner/file"
+        " && ln -f /run/walked/inner/file /run/walked/name"
+        " && head -c 1M /dev/urandom > /run/walked/inner/lone"
+        " && touch /run/walked/mounted && mkdir -p /run/walked/again"
+    )
+    try:
+        laid_out.succeed(
+            # A file of /home's, mounted here: none of this disk's bytes.
+            "mount --bind /home/joel/notes /run/walked/mounted"
+            # And a folder of this disk's own, at a second place: the same folder by
+            # another name.
+            " && mount --bind /run/walked/inner /run/walked/again"
+        )
+        said = json.loads(laid_out.succeed(f"{GUARD} account --count --json /run/walked"))
+    finally:
+        # For whichever test runs next: a file of /home's held here would fail its balance.
+        laid_out.execute("umount /run/walked/mounted /run/walked/again")
+    walked = held(said, "on another kind of disk")
+    # Each file once, the one of two names under its first and the folder mounted twice where
+    # it is first met, and nothing of /home's: its classes or its file.
+    laid = (walked["own_bytes"], walked["shared_bytes"], len(said["classes"]))
+    assert laid == (2 * MIB, 0, 1), said
+    again = [note for note in said["count_notes"] if "weren't walked again" in note]
+    assert ["/run/walked/inner" in note for note in again] == [True], said["count_notes"]
+    # A disk no class has a root on isn't counted, and says so: /home's root that is a link
+    # lies on /home, and is no root of this one.
+    status, why = laid_out.execute(f"{GUARD} account --count /dev/shm 2>&1")
+    assert (status, "no class declares a root" in why) == (FAILED, True), why
+    # Nor is a Btrfs disk walked where its trees can't be reached, as with no sysfs to read.
+    masked = "mount -t tmpfs none /sys/fs"
+    hidden = f"unshare -m sh -c '{masked} && {GUARD} account --count /home' 2>&1"
+    status, why = laid_out.execute(hidden)
+    assert (status, "Btrfs trees can't be reached" in why) == (FAILED, True), why
+    # /home's count stands beside the walked one, which keeps no folder of runs: beside the
+    # guard's own note of its last count, and the folder that is written through, the one
+    # folder that holds more than a lock is /home's.
+    assert len(json.loads(laid_out.succeed(f"cat {KEPT}"))) == 1 + 1, laid_out.succeed(
+        f"cat {KEPT}"
+    )
+    # A disk asked of this way is held by a lock in a folder of its own, all that folder
+    # holds.
     folders = "find /var/lib/disk-guard/account -mindepth 1 -maxdepth 1 -type d -name '[!.]*'"
-    assert len(laid_out.succeed(folders).split()) == 1, laid_out.succeed(f"{folders} -ls")
+    more = f"""{folders} -exec sh -c 'ls -A "$1" | grep -qvx lock' _ {{}} \\; -print"""
+    assert len(laid_out.succeed(more).split()) == 1, laid_out.succeed(f"{folders} -ls")
+    assert len(laid_out.succeed(folders).split()) > 1, laid_out.succeed(f"{folders} -ls")
 
 
 def moves_stamp(machine: BaseMachine, *, committed: bool = True) -> str:

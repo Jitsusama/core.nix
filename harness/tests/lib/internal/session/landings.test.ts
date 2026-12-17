@@ -16,6 +16,7 @@ import {
 	standing,
 	withLanding,
 } from "../../../../lib/internal/session/landings.ts";
+import { SAID_NOTICE_KINDS } from "../../../../lib/internal/session/notice-kind.ts";
 
 const noon = Date.parse("2026-11-01T12:00:00.000Z");
 const landing = (ref: string, minutesAgo = 0): Landing => ({
@@ -168,6 +169,50 @@ describe("a landing said on the bus", () => {
 			person: "Try it",
 		});
 		expect(heard[1]).not.toHaveProperty("url");
+	});
+
+	// A line that only says there is nothing to read is one more to
+	// read (WCJQSG, 16 December), so the one word that says so is kept
+	// as no line at all.
+	it("keeps no line for the person where theirs is the one word nothing", () => {
+		const events = bus();
+		const heard: Landing[] = [];
+		onLanded(events, (one) => heard.push(one));
+
+		sayLanded(
+			events,
+			{ ref: "core.nix#2140", what: "x", person: " Nothing. " },
+			noon,
+		);
+		sayLanded(
+			events,
+			{ ref: "core.nix#2141", what: "x", person: "Nothing rings twice." },
+			noon,
+		);
+
+		expect(heard[0]).not.toHaveProperty("person");
+		expect(heard[1]).toMatchObject({ person: "Nothing rings twice." });
+	});
+
+	// With no line kept, a note to the repository's network said no
+	// "For the person:" at all, and what counts merges that gave the
+	// person nothing read each as one nobody had spoken for (B619F2B9,
+	// 16 December). So the landing keeps that its merge said the word.
+	it("marks a landing whose merge said the one word nothing", () => {
+		const said = { ref: "core.nix#2142", what: "x" };
+
+		const nothing = sayLanded(bus(), { ...said, person: "nothing" }, noon);
+		const unsaid = sayLanded(bus(), said, noon);
+		const line = sayLanded(bus(), { ...said, person: "Try it" }, noon);
+
+		expect(nothing).toMatchObject({ nothingForPerson: true });
+		expect(isLanding(nothing), "marked, it is still a landing").toBe(true);
+		expect(unsaid).not.toHaveProperty("nothingForPerson");
+		expect(line).not.toHaveProperty("nothingForPerson");
+		expect(
+			isLanding({ ...nothing, nothingForPerson: "nothing" }),
+			"the word in the mark's place",
+		).toBe(false);
 	});
 });
 
@@ -384,5 +429,157 @@ describe("a session's posts on a change said as a landing", () => {
 			isLanding({ ...landing("world#3101 posts"), posted: said }),
 			`${name} read as a landing`,
 		).toBe(false);
+	});
+});
+
+// A session merges what it can undo without asking and tells its
+// person after, so what undoes a merge is kept with its landing.
+describe("what undoes a landing", () => {
+	it("is carried in one line when its merge says it", () => {
+		const events = bus();
+		const heard: Landing[] = [];
+		onLanded(events, (one) => heard.push(one));
+
+		sayLanded(
+			events,
+			{
+				ref: "core.nix#12383",
+				what: "Say a look's kind",
+				undo: "git revert -m 1\n  a7ba8cf6a4d2",
+			},
+			noon,
+		);
+
+		expect(heard).toEqual([
+			expect.objectContaining({ undo: "git revert -m 1 a7ba8cf6a4d2" }),
+		]);
+	});
+
+	it("is left out where none could be told, and is no landing as anything but words", () => {
+		const events = bus();
+		const said = sayLanded(events, { ref: "core.nix#1", what: "x" }, noon);
+
+		expect(said).not.toHaveProperty("undo");
+		expect(isLanding({ ...said, undo: 7 }), "a number for its undo").toBe(
+			false,
+		);
+		expect(isLanding({ ...said, undo: "git revert 1" }), "words").toBe(true);
+	});
+});
+
+describe("a landing nobody who merged it said", () => {
+	it("is carried as untold, and only as that", () => {
+		const events = bus();
+		const heard: Landing[] = [];
+		onLanded(events, (one) => heard.push(one));
+
+		const said = sayLanded(
+			events,
+			{ ref: "core.nix#1", what: "x", untold: true },
+			noon,
+		);
+
+		expect(heard).toEqual([expect.objectContaining({ untold: true })]);
+		expect(isLanding({ ...said, untold: "yes" }), "a word for untold").toBe(
+			false,
+		);
+	});
+
+	it("is left out of a landing its merger said", () => {
+		const said = sayLanded(bus(), { ref: "core.nix#1", what: "x" }, noon);
+
+		expect(said).not.toHaveProperty("untold");
+	});
+
+	it("says it was by the tool's fault only where it is untold", () => {
+		const merge = { ref: "core.nix#1", what: "x", byFault: true } as const;
+
+		const untold = sayLanded(bus(), { ...merge, untold: true }, noon);
+		const told = sayLanded(bus(), merge, noon);
+
+		expect(untold).toMatchObject({ untold: true, byFault: true });
+		expect(isLanding(untold), "a landing still").toBe(true);
+		expect(told).not.toHaveProperty("byFault");
+		expect(isLanding({ ...untold, byFault: "yes" }), "a word for it").toBe(
+			false,
+		);
+	});
+
+	// A keeper's loop merged it and found no line of its writer's: the
+	// road's silence, counted apart from a session's.
+	it("says a loop merged it only where it is untold", () => {
+		const merge = { ref: "core.nix#1", what: "x", byLoop: true } as const;
+
+		const untold = sayLanded(bus(), { ...merge, untold: true }, noon);
+
+		expect(untold).toMatchObject({ untold: true, byLoop: true });
+		expect(isLanding(untold), "a landing still").toBe(true);
+		expect(sayLanded(bus(), merge, noon)).not.toHaveProperty("byLoop");
+		expect(isLanding({ ...untold, byLoop: 1 }), "a number for it").toBe(false);
+	});
+});
+
+// Joel, 15 December, of the page that says only what waits on him
+// rings: "let's build it and iterate as we go along". The page: "A
+// session says which kind each of its things is, and your laptop
+// works out the kind of everything else."
+describe("a landing's kind of notice", () => {
+	it("is carried as noticeKind when its session says one", () => {
+		const events = bus();
+		const heard: Landing[] = [];
+		onLanded(events, (one) => heard.push(one));
+
+		sayLanded(
+			events,
+			{
+				ref: "core.nix#12316",
+				what: "Raise no want for a closing question",
+				person: "A reply that only ends on a question no longer rings.",
+				noticeKind: "important",
+			},
+			noon,
+		);
+
+		expect(heard).toEqual([
+			expect.objectContaining({
+				ref: "core.nix#12316",
+				noticeKind: "important",
+			}),
+		]);
+	});
+
+	// Unmarked writes nothing, so its reader works one out by what the
+	// thing is, and a landing kept before landings said one reads the
+	// same as one said today.
+	it("is left out when its session says none", () => {
+		const events = bus();
+		const heard: Landing[] = [];
+		onLanded(events, (one) => heard.push(one));
+
+		sayLanded(events, { ref: "core.nix#1", what: "Tidy a test" }, noon);
+
+		expect(heard).toHaveLength(1);
+		expect(heard[0]).not.toHaveProperty("noticeKind");
+	});
+
+	// A landing is a fact and its mark is not: a record a later harness
+	// wrote with a kind this one doesn't know is still something that
+	// landed, and would otherwise fall out of every count of them.
+	it("is still a landing with a kind this version doesn't know, heard as unmarked", () => {
+		const said = { at: new Date(noon).toISOString(), ref: "a#1", what: "x" };
+		const events = bus();
+		const heard: Landing[] = [];
+		onLanded(events, (one) => heard.push(one));
+
+		for (const noticeKind of SAID_NOTICE_KINDS)
+			expect(isLanding({ ...said, noticeKind }), noticeKind).toBe(true);
+		expect(isLanding(said), "unmarked").toBe(true);
+		expect(isLanding({ ...said, noticeKind: "urgent" }), "urgent").toBe(true);
+
+		events.emit(SESSION_LANDED, { ...said, noticeKind: "urgent" });
+		events.emit(SESSION_LANDED, { ...said, noticeKind: "needs" });
+		events.emit(SESSION_LANDED, { ...said, noticeKind: "interest" });
+
+		expect(heard).toEqual([said, said, { ...said, noticeKind: "interest" }]);
 	});
 });

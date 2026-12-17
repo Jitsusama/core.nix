@@ -39,7 +39,8 @@ use crate::started_by::{self, Starter};
 use crate::survey::SpendSeen;
 use crate::tally::Tally;
 use crate::{
-    answered, cell_row, cells_place, clock, drawer, figures, mission, page, ready, surveyed,
+    answered, cell_ask, cell_row, cells_place, clock, delivered, drawer, figures, last_spoke,
+    mission, page, ready, surveyed,
 };
 
 /// The first part of the place's name, ahead of the cell's address.
@@ -68,14 +69,43 @@ const QUEUE: &str = "queue";
 /// started, after the cell's own.
 const STARTED: &str = "started";
 
-/// The live cells the cell at `address` orchestrates, in the one order
-/// of cells, so the most urgent lead.
-fn started<'r, 'a>(realm: &'r Realm<'a>, address: &str) -> Vec<&'r Cell<'a>> {
-    let mut cells: Vec<&Cell<'a>> = (realm.live())
-        .filter(|cell| cell.session.under().eq_ignore_ascii_case(address))
-        .collect();
+/// Those a cell started, and whether they can't be said whole.
+struct Started<'r, 'a> {
+    cells: Vec<&'r Cell<'a>>,
+    /// Some live cell's record holds a word of who started it that
+    /// nobody can be named from, so it may be one more of these.
+    short: bool,
+}
+
+impl Started<'_, '_> {
+    /// How many it started as its part counts them: a floor where they
+    /// can't be said whole, the unread mark where none is known and one
+    /// may be, and no count where the book says none.
+    fn counted(&self, unread: &str) -> Option<String> {
+        match (self.cells.len(), self.short) {
+            (0, false) => None,
+            (0, true) => Some(unread.to_owned()),
+            (many, false) => Some(many.to_string()),
+            (many, true) => Some(format!("{many}+")),
+        }
+    }
+}
+
+/// The live cells the node's book of starts says the cell at `address`
+/// started, the one record Started By reads (`started_by.rs`), in the
+/// one order of cells, so the most urgent lead.
+fn started<'r, 'a>(realm: &'r Realm<'a>, address: &str) -> Started<'r, 'a> {
+    let mut cells: Vec<&Cell<'a>> = Vec::new();
+    let mut short = false;
+    for cell in realm.live() {
+        match started_by::of(cell.session) {
+            Starter::Cell(by) if by.eq_ignore_ascii_case(address) => cells.push(cell),
+            Starter::Unread => short |= started_by::unreadable(cell.session),
+            Starter::Cell(_) | Starter::He => {}
+        }
+    }
     cell_row::in_order(&mut cells, realm);
-    cells
+    Started { cells, short }
 }
 
 /// The acts of a cell that its page lists as rows: all but those that
@@ -86,6 +116,10 @@ const NOT_ROWS: [&str; 3] = ["verb:agent:answer", "verb:details", "verb:more"];
 /// yet, or no word at all, as an amount does on a shared screen.
 enum Says {
     Words(String),
+    /// An amount that is a floor, or no words where the floor is of
+    /// nothing: what an earlier id of the cell's address spent isn't in
+    /// it, which its drawer says.
+    Floor(String),
     At(i64, Form),
     Unread,
     Unsaid,
@@ -104,6 +138,8 @@ impl Says {
             Span::Hidden => Self::Unsaid,
             Span::Unread => Self::Unread,
             Span::Said(said, _) => Self::words(said),
+            Span::Short("", _) => Self::Floor(String::new()),
+            Span::Short(said, _) => Self::Floor(cell_spend::floored(said)),
         }
     }
 }
@@ -152,31 +188,40 @@ impl<'a> Page<'_, 'a> {
     /// names it, under `agents`. Return copies what it says.
     fn figure(&self, parent: Option<&str>, id: &str, word: &str, says: Says) -> Value {
         let words = self.words();
+        let floor = matches!(says, Says::Floor(_));
         let (side, copy) = match says {
+            Says::Floor(said) if said.is_empty() => {
+                (Some(json!({"said": words.agents.word("unread")})), None)
+            }
             Says::Words(said) if said.is_empty() => {
                 let none = words.agents.word("none");
                 (Some(json!({ "said": none })), Some(json!(none)))
             }
-            Says::Words(said) => (Some(json!({ "said": said })), Some(json!(said))),
+            Says::Words(said) | Says::Floor(said) => {
+                (Some(json!({ "said": said })), Some(json!(said)))
+            }
             Says::At(at, form) => (Some(time::at(at, form)), Some(time::at(at, form))),
             Says::Unread => (Some(json!({"said": words.agents.word("unread")})), None),
             Says::Unsaid => (None, None),
         };
-        let acts: Vec<Value> = copy
-            .into_iter()
-            .map(|copy| json!({"key": "verb:copy", "copy": copy}))
-            .collect();
+        let copy = copy.map(|copy| json!({"key": "verb:copy", "copy": copy}));
+        let acts: Vec<Value> = copy.into_iter().chain(floor.then(page::peek)).collect();
+        let name = words.names.word(word);
         let mut row = json!({
             "key": self.key(id),
             "place": self.place,
             "kind": "figure",
-            "name": words.names.word(word),
+            "name": name,
             "depth": u8::from(parent.is_some()),
             "side": side.into_iter().collect::<Vec<Value>>(),
             "acts": acts,
         });
         if let Some(parent) = parent {
             row["parent"] = json!(self.key(parent));
+        }
+        if floor {
+            let why = words.places.word(cell_spend::EARLIER);
+            row["drawer"] = json!({"title": name, "facts": [{"name": name, "said": why}]});
         }
         row
     }
@@ -233,6 +278,9 @@ impl<'a> Page<'_, 'a> {
         let full = figures::fullness(usage);
         let mut part = self.part(PART, PART, side);
         part["glyph"] = json!(words.part_glyphs.word("cells"));
+        if let Some(note) = cell_ask::note(self.realm, self.cell) {
+            part["note"] = json!(note);
+        }
         if full > 0.0 {
             // A bar draws a share, and warns of what it draws: a context
             // four-fifths full, whatever its cell's standing wears.
@@ -450,12 +498,13 @@ impl<'a> Page<'_, 'a> {
     /// lists them all. A count with nothing under it would be a door to
     /// nowhere. Each is keyed as one started, since the same cell may
     /// stand above among those it talks with.
-    fn started(&self, cells: &[&Cell<'a>], parent: &str) -> Vec<Value> {
+    fn started(&self, led: &Started<'_, 'a>, parent: &str) -> Vec<Value> {
+        let cells = led.cells.as_slice();
         let Some(worst) = cells.get(LISTED_MOST..).and_then(|rest| rest.first()) else {
-            return self.started_rows(cells, parent);
+            return self.started_rows(cells, led.short, parent);
         };
         let words = self.words();
-        let mut rows = self.started_rows(&cells[..LISTED_MOST], parent);
+        let mut rows = self.started_rows(&cells[..LISTED_MOST], led.short, parent);
         let count = (cells.len() - LISTED_MOST).to_string();
         let name = words.agents.fill("moreCount", &[("count", &count)]);
         let to = ready::named(&[PLACE, self.session().address(), STARTED]);
@@ -476,15 +525,23 @@ impl<'a> Page<'_, 'a> {
     }
 
     /// The heading of those it started and a row for each of `cells`,
-    /// or nothing where it started none.
-    fn started_rows(&self, cells: &[&Cell<'a>], parent: &str) -> Vec<Value> {
-        if cells.is_empty() {
+    /// or nothing where the book says it started none. Where none is
+    /// known and the book holds a word nobody can be named from
+    /// (`short`), the heading stands alone and says the unread mark:
+    /// unknown is never said as none.
+    fn started_rows(&self, cells: &[&Cell<'a>], short: bool, parent: &str) -> Vec<Value> {
+        if cells.is_empty() && !short {
             return Vec::new();
         }
-        let name = self.words().names.word("started");
-        let heading = page::heading(&self.place, "started", name)
+        let words = self.words();
+        let heading = page::heading(&self.place, "started", words.names.word("started"))
             .under(parent)
             .with("depth", 1);
+        let heading = if cells.is_empty() {
+            heading.side(vec![json!({"said": words.agents.word("unread")})])
+        } else {
+            heading
+        };
         let rows = cells.iter().map(|cell| {
             let mut row = cell_row::row(self.realm, cell, &self.place, Some(parent));
             row["key"] = json!(self.key(&format!("started:{}", cell.session.address())));
@@ -502,7 +559,6 @@ impl<'a> Page<'_, 'a> {
         let address = self.session().address();
         let with = self.talks_with();
         let led = started(self.realm, address);
-        let started = led.len();
         let mut side = Vec::new();
         if !with.is_empty() {
             let count = with.len().to_string();
@@ -511,8 +567,7 @@ impl<'a> Page<'_, 'a> {
                 "keep": 2}),
             );
         }
-        if started > 0 {
-            let count = started.to_string();
+        if let Some(count) = led.counted(words.agents.word("unread")) {
             side.push(
                 json!({"said": words.agents.fill("startedCount", &[("count", &count)]),
                 "keep": 1}),
@@ -547,13 +602,7 @@ impl<'a> Page<'_, 'a> {
         // is so said as the address the book holds: the node books a
         // starter by what it went by as it asked and follows it no
         // further.
-        let session = self.session();
-        // With the node's carries unread, as a daemon just begun, no
-        // cell can be said to have stayed where it was started.
-        let kept = self.realm.inputs.carries.records();
-        let carried = !self.realm.inputs.answered.carries
-            || started_by::carried(kept.map(|(_, carry)| carry), session);
-        let by = match started_by::of(session, carried) {
+        let by = match started_by::of(self.session()) {
             Starter::Cell(by) => {
                 let found = self.realm.cell(by);
                 match found.filter(|cell| cell.session.address().eq_ignore_ascii_case(by)) {
@@ -664,12 +713,21 @@ impl<'a> Page<'_, 'a> {
         // The watch says a span under a cent as no words, which the
         // figure then says as none.
         let quiet = cell_spend::quiet(self.realm).contains(id);
-        let over = |period: &str| Says::of(cell_spend::over(inputs, quiet, id, period));
+        // A span the cell's id began inside, after an earlier id held
+        // its address, is a floor: the book says that id's alone.
+        // Where the book by quest names the cell's own quest, the span
+        // is that quest's and whole.
+        let (session, now) = (self.session(), self.realm.now_ms);
+        let who = cell_spend::Who::of(session);
+        let short = |period: &str| cell_spend::short(inputs.spend.as_ref(), session, now, period);
+        let over = |period: &str| {
+            Says::of(cell_spend::over(inputs, quiet, who, period).floor(short(period)))
+        };
         let (today, hour) = (over("today"), over("hour"));
         // The row says what its Today under it does, never one unread
         // over the other read.
         let side = match &today {
-            Says::Words(today) if !today.is_empty() => {
+            Says::Words(today) | Says::Floor(today) if !today.is_empty() => {
                 vec![json!({"said": words.agents.fill("today", &[("spent", today)]), "keep": 2})]
             }
             Says::Words(_) => page::unspent(&words.places, SpendSeen::Read),
@@ -683,8 +741,17 @@ impl<'a> Page<'_, 'a> {
         // it has none is said only beside a Today that was read, of a
         // watch that keeps such a book.
         let runs = match (&today, watch) {
-            (Says::Words(_), Some(watch)) if watch["helpers"].is_object() => {
-                Says::words(drawer::helpers(Some(watch), id))
+            // The watch says its runs by its id alone, so where that id
+            // began today after an earlier one they are floors, and none
+            // said of them is unread, never none.
+            (Says::Words(_) | Says::Floor(_), Some(watch)) if watch["helpers"].is_object() => {
+                let short = cell_spend::began_inside(session, now, "today");
+                let runs = drawer::helpers(Some(watch), id, short);
+                if short {
+                    Says::Floor(runs)
+                } else {
+                    Says::words(runs)
+                }
             }
             _ => unseen(),
         };
@@ -699,6 +766,11 @@ impl<'a> Page<'_, 'a> {
         if let Some(graph) = watch.and_then(|watch| watch["sessionsToday"][id].get("graph")) {
             part["graph"] = graph.clone();
         }
+        // What its own quest delivered, as the daily measure last wrote
+        // it: no amount, so it stands while the screen is shared too.
+        let parent = self.key(PART);
+        let under = (self.place.as_str(), parent.as_str());
+        let delivered = delivered::row(&words.places, &inputs.missions, who.quest, now, under);
         vec![
             part,
             figure("spend:today", "spend:today", today),
@@ -717,6 +789,7 @@ impl<'a> Page<'_, 'a> {
                 }
                 None => figure("spend:budget", "budget", Says::Unread),
             },
+            delivered,
         ]
     }
 
@@ -799,7 +872,7 @@ impl<'a> Page<'_, 'a> {
         };
         let mut rows = vec![
             figure("address", "address", session.address()),
-            figure("quest-id", "task", cell_row::quest(session)),
+            figure("quest-id", "quest-id", cell_row::quest(session)),
             figure("session", "session", session.id()),
             figure("folder", "folder", session.folder()),
         ];
@@ -911,8 +984,7 @@ fn networks(realm: &Realm, address: &str) -> ready::Made {
 /// No place where it started none.
 fn led(realm: &Realm, address: &str) -> Option<ready::Made> {
     let place = ready::named(&[PLACE, address, STARTED]);
-    let rows: Vec<Value> = started(realm, address)
-        .into_iter()
+    let rows: Vec<Value> = (started(realm, address).cells.into_iter())
         .map(|cell| cell_row::row(realm, cell, &place, None))
         .collect();
     (!rows.is_empty()).then(|| ready::Made {
@@ -1011,6 +1083,10 @@ pub fn drawer(realm: &Realm, address: &str) -> Option<Value> {
     {
         facts.push(json!({"name": waits, "said": held}));
     }
+    cell_ask::laid(&mut drawn, cell.session, &words.names);
+    if let Some(at) = last_spoke::at(cell.session, realm.now_ms) {
+        last_spoke::laid(&mut drawn, &words.names, at);
+    }
     // The eyebrow is the word he calls the cell by, then where it runs:
     // its address alone where no machine is known.
     let (address, machine) = (cell.session.address(), cell.session.machine());
@@ -1031,3 +1107,7 @@ mod tests;
 #[cfg(test)]
 #[path = "cell_page_spend_tests.rs"]
 mod spend_tests;
+
+#[cfg(test)]
+#[path = "cell_page_quest_tests.rs"]
+mod quest_tests;

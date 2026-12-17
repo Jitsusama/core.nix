@@ -12,6 +12,7 @@ repositories built on core, through `core.lib` in `flake.nix`.
 | `names.{nix,py}`                            | no name says a word the glossary replaces    |
 | `names-kept.nix`                            | the names that check keeps, each with why    |
 | `glossary.py`                               | the glossary gives each thing one word       |
+| `said-words.{nix,py}`                       | each copy of a hypha's said words is equal   |
 | `every-vm-test-keeps-to-the-pyramid.py`     | no VM test grows past twenty subtests        |
 | `every-pattern-names-a-file.py`             | every tool's path pattern still names a file |
 | `every-module-meets-the-others.sh`          | an example machine brings every module       |
@@ -20,6 +21,9 @@ repositories built on core, through `core.lib` in `flake.nix`.
 | `stands-alone-waits.{nix,sh}`               | no file names more of what builds on core    |
 | `stands-alone-waits-test.sh`                | that check refuses more, new and fewer       |
 | `stands-alone-waiting/`                     | the files that still do, each with its count |
+| `stands-alone-holds.{nix,sh}`               | no top folder says more names than its row   |
+| `stands-alone-holds-test.sh`                | that check refuses more, and passes fewer    |
+| `stands-alone-holds-waiting/`               | the folders that say them, each with its row |
 | `stands-alone.{nix,sh}`                     | no file names what builds on core, but those |
 | `stands-alone-refuses.sh`                   | a planted tree's every line was refused      |
 | `stands-alone-dated.sh`                     | each file taken in naming it keeps to a row  |

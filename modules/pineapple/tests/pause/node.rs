@@ -10,7 +10,7 @@
 use std::fs;
 use std::path::Path;
 
-use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, copy, script, unreached};
+use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, Landed, copy, script, unreached};
 use pineapple::pause::{AT_ONCE, Plan, SAID_MOST, one_line};
 use pineapple::resume;
 use serde_json::{Value, json};
@@ -482,6 +482,7 @@ fn a_run_that_fails_after_the_act_is_told_with_what_the_node_said_of_the_act() {
                  keeps no stops folder (exit status: 78)"
                     .to_owned()
             ),
+            landed: Landed::MayThis,
             ..gave(NAME, "bare", Gift::Stop)
         },
         "why the run failed, and then why the node left it to a run"

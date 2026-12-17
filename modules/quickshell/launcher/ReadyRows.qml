@@ -1691,10 +1691,14 @@ Scope {
                 }
                 if (!insideAfterActs)
                     return acted;
+                // The step into its rows is what listed them, so it's no row among them:
+                // Code's Switch Branch listed one named by its key, `verb:more`, and nothing
+                // else (2026-12-16, pressed in a VM).
+                const listed = acted.filter((_, at) => acts[at].step !== "rows");
                 const parts = inside(key);
                 if (parts.length > 0)
-                    parts[0].gap = true;
-                return acted.concat(parts);
+                    parts[0].gap = listed.length > 0;
+                return listed.concat(parts);
             },
             run: () => act(key, first),
             copies: () => Ready.copyOf(first, Date.now(), timeWords)
@@ -2289,6 +2293,20 @@ Scope {
         const gone = keys.filter(key => key in made);
         for (const key of gone)
             unmade(key);
+        if (gone.length > 0)
+            placings += 1;
+        return gone.length;
+    }
+
+    // Lets go of the rows of `keys` that a search found apart from the watch (`foundMade`),
+    // and says how many. Made of its answer, such a row went only as another answer took
+    // that one's place, so a cell found before its session was heard kept the Return it
+    // was made with for as long as its words stayed typed. Apart from letGo, whose other
+    // callers name rows of the watch's own and let none of these go.
+    function foundLetGo(keys) {
+        const gone = keys.filter(key => key in foundMade);
+        for (const key of gone)
+            delete foundMade[key];
         if (gone.length > 0)
             placings += 1;
         return gone.length;

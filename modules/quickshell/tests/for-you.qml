@@ -2,13 +2,14 @@
 // one the shell runs it in. The `for-you-weighs-what-needs-joel` check copies
 // modules/quickshell/launcher/ForYou.js, ForYouAsks.js, ForYouDrawers.js, ForYouGone.js,
 // ForYouKeys.js,
-// LookForm.js, Looks.js and Order.js beside this file and runs
+// LookForm.js, Looks.js, NotPresenting.js and Order.js beside this file and runs
 // `qml -platform offscreen for-you.qml`. Each case is one of the design's
 // rules (VKCF3Z, 2026-11-08): what blocks a session
 // counts most, then what's due, what he can do now, its kind and how long it
 // has waited; the heaviest leads and ties keep the order they came in; a
-// to-do, or a look or a thing to try that blocks or is due, needs him now,
-// and the rest stand in their kind's row, the oldest first among ties; a
+// to-do, or a look or a thing to try that blocks a session, needs him now,
+// one of those only due is his to read today with nobody stuck, and the
+// rest stand in their kind's row, the oldest first among ties; a
 // row's side says its strongest reason; the looks folder's files are read
 // into what waits and what's history, a file that can't be read left out,
 // only one that changed parsed again, and one waiting three days gone quiet;
@@ -16,7 +17,10 @@
 // what waits and what's done, and weighed beside the rest; one of those he
 // took out stays out while it says what it did; and Later's
 // drawer says what each waits for and how long, and History's how many each
-// source keeps. How each stands under its cell is for-you-cells.qml's.
+// source keeps; and a session its node says stands not presenting is
+// listed only where its record's weight says others wait on it or its
+// quest is driven, named by since when it has stood.
+// How each stands under its cell is for-you-cells.qml's.
 // Long because a look's cases, its
 // second form's and its answers' among them, read the same records the
 // weighing cases build, in the one run of the files its check copies;
@@ -30,6 +34,7 @@ import "ForYouGone.js" as Gone
 import "ForYouKeys.js" as Keys
 import "LookForm.js" as LookForm
 import "Looks.js" as Looks
+import "NotPresenting.js" as NotPresenting
 
 QtObject {
     // A test that throws ends as a failure, rather than leaving qml running.
@@ -139,6 +144,91 @@ QtObject {
                 { "look:b": 1000 }, false]);
     }
 
+    // A session its node says stands not presenting is listed where its
+    // record's own weight says something hangs on it, and only there: a
+    // session others wait on, or one whose quest is the one being driven,
+    // as mycelium's node counts them (its record/stuck.rs, `bears`). The
+    // record is another program's writing, so a word out of shape lists
+    // nothing. It's named by its session and since when, so one that
+    // presents and stands again is another, which one he put off is back by.
+    function standsHold(expect) {
+        const stuck = more => Object.assign({ by: "node", why: "not-presenting",
+            of: "the hold 7a0c68f0 has run a program 45 s with nothing presenting",
+            since: 1797419765907,
+            weight: { started: 2, orchestrates: 0, first: ["hw2l3m", "NMKI2S"] } }, more);
+        const session = (address, title, said) => Object.assign({ address, title },
+            said === undefined ? {} : { stuck: said });
+        const listed = sessions => NotPresenting.stood(sessions)
+            .map(one => [one.address, one.blocks, one.driving]);
+        expect("one standing not presenting that others wait on is listed, counted as its "
+            + "record's weight counts them",
+            NotPresenting.stood([session("veaswg", "The Lead", stuck({}))]),
+            [{ since: 1797419765907, blocks: 2, driving: false, first: ["HW2L3M", "NMKI2S"],
+                of: "the hold 7a0c68f0 has run a program 45 s with nothing presenting",
+                address: "VEASWG", title: "The Lead", key: "on:waiting:stands:VEASWG" }]);
+        expect("those it started and those it orchestrates both wait on it, and a driven "
+            + "quest counts with nobody waiting",
+            listed([session("A1", "", stuck({ weight: { started: 1, orchestrates: 3 } })),
+                session("B2", "", stuck({ weight: { started: 0, orchestrates: 0,
+                    quest: "driving" } }))]),
+            [["A1", 4, false], ["B2", 0, true]]);
+        expect("one nothing hangs on, one stuck another way, one whose word weighs nothing "
+            + "or says no moment, one saying none and one with no address are not listed",
+            listed([session("C3", "", stuck({ weight: { started: 0, orchestrates: 0,
+                quest: "steady" } })),
+                session("D4", "", stuck({ why: "gone" })),
+                session("E5", "", stuck({ weight: undefined })),
+                session("F6", "", stuck({ weight: "2" })),
+                session("G7", "", stuck({ since: "11:16" })),
+                session("H8", "", stuck({ weight: { started: "2", orchestrates: -1 } })),
+                session("I9", ""), session("no address", "", stuck({})),
+                { title: "", stuck: stuck({}) }]), []);
+        const early = stuck({ since: 1000 });
+        expect("the one that has stood longest leads, one listed twice is listed once, and "
+            + "one with no title goes by its address",
+            NotPresenting.stood([session("late", "Late", stuck({})),
+                session("early", "", early), session("LATE", "Late Again", stuck({}))])
+                .map(one => [one.address, one.title]),
+            [["EARLY", "EARLY"], ["LATE", "Late"]]);
+        const [one] = NotPresenting.stood([session("veaswg", "The Lead", stuck({}))]);
+        const [again] = NotPresenting.stood([session("veaswg", "The Lead",
+            stuck({ since: 1797419999000 }))]);
+        expect("it's named by its session and since when, so one standing anew is another",
+            [NotPresenting.named(one), NotPresenting.named(again)],
+            ["stands:VEASWG:1797419765907", "stands:VEASWG:1797419999000"]);
+        const out = Gone.taken({}, NotPresenting.kept(one));
+        expect("put off, it stays out while it has stood since the same moment, and is "
+            + "back once it stands anew",
+            [Gone.isGone(out, NotPresenting.kept(one)),
+                Gone.isGone(out, NotPresenting.kept(again)),
+                Gone.isGone({}, NotPresenting.kept(one))],
+            [true, false, false]);
+        expect("a list that says the same is said the same, and one whose title or weight "
+            + "moved isn't",
+            [NotPresenting.said([one]) === NotPresenting.said(NotPresenting.stood(
+                [session("VEASWG", "The Lead", stuck({}))])),
+                NotPresenting.said([one]) === NotPresenting.said(NotPresenting.stood(
+                    [session("VEASWG", "The Lead, Renamed", stuck({}))])),
+                NotPresenting.said([one]) === NotPresenting.said([again])],
+            [true, false, false]);
+        const words = { name: "Find Out Why It Isn't Answering",
+            said: { atHome: "{name} isn't answering", session: "{count} session",
+                sessions: "{count} sessions" },
+            tells: { why: "Why.", go: "Go.", clears: "Clears." } };
+        expect("as a thing to do it says what he's to do, whose it is where it stands "
+            + "alone, why, what to press, how many it holds up and its session's address",
+            NotPresenting.toDo(one, words),
+            { title: "Find Out Why It Isn't Answering", atHome: "The Lead isn't answering",
+                why: "Why.", steps: ["Go.", "Clears."], holds: "2 sessions", from: "VEASWG" });
+        const [alone] = NotPresenting.stood([session("B2", "Driven", stuck({ weight: {
+            started: 0, orchestrates: 0, quest: "driving" } }))]);
+        const [single] = NotPresenting.stood([session("A1", "One", stuck({ weight: {
+            started: 1, orchestrates: 0 } }))]);
+        expect("one nobody waits on says no count, and one session is said as one",
+            [NotPresenting.toDo(alone, words).holds, NotPresenting.toDo(single, words).holds],
+            [undefined, "1 session"]);
+    }
+
     function run() {
         const failures = [];
         const expect = (what, got, wanted) => {
@@ -203,8 +293,11 @@ QtObject {
         ]).map(one => one.name), ["e", "b", "d", "a", "c"]);
 
         // The bands: a to-do needs Joel now, and a look or a thing to try
-        // only while it blocks a session or is due within the day; the rest
-        // stand in their kind's own row (VKCF3Z, 2026-11-09).
+        // only while it blocks a session; one of those only due within the
+        // day, or overdue, is his to read today with nobody stuck, so it
+        // stands apart and what needs him means one thing (VV0WMB,
+        // 2026-12-15); the rest stand in their kind's own row (VKCF3Z,
+        // 2026-11-09).
         // The bands an item stands in, `all` aside, which holds what two of
         // them do.
         const band = (kind, thing) => {
@@ -214,10 +307,16 @@ QtObject {
         expect("a to-do needs him now", band("do", { kind: "todo" }), ["now"]);
         expect("a look that blocks a session is lifted", band("look",
             { kind: "look", blocks: 1 }), ["now"]);
-        expect("a look due within the day is lifted", band("look",
-            { kind: "look", due: now + 5 * hour }), ["now"]);
-        expect("a look overdue is lifted", band("look", { kind: "look", due: now - hour }),
-            ["now"]);
+        expect("a look due within the day is his to read today, and needs him no more for it",
+            band("look", { kind: "look", due: now + 5 * hour }), ["due"]);
+        expect("a look overdue is too", band("look", { kind: "look", due: now - hour }),
+            ["due"]);
+        expect("a thing to try due within the day is too", band("try",
+            { kind: "look", due: now + 5 * hour }), ["due"]);
+        expect("one that blocks a session needs him now, due or not", band("look",
+            { kind: "look", blocks: 1, due: now - hour }), ["now"]);
+        expect("a to-do due within the day needs him now, as any to-do", band("do",
+            { kind: "todo", due: now + 5 * hour }), ["now"]);
         expect("a look that doesn't goes in To Look At", band("look",
             { kind: "look", since: now - 7 * hour }), ["look"]);
         expect("a look due in three days goes in To Look At", band("look",
@@ -272,8 +371,8 @@ QtObject {
             [25, 25, 10, 10, 5]);
         expect("the rest in their own band", [looked.now.map(one => one.name),
             looked.try.length], [["f"], 0]);
-        expect("no items, five empty bands", ForYou.banded(undefined, now),
-            { now: [], agent: [], agentAt: 0, all: [], look: [], try: [], read: [] });
+        expect("no items, six empty bands", ForYou.banded(undefined, now),
+            { now: [], agent: [], agentAt: 0, all: [], due: [], look: [], try: [], read: [] });
         // What needs him now and what agents ask, whoever is behind each, in
         // one order for For You to lay out by whose it is (ForYouCells.js).
         expect("what needs him now and what agents ask, together, heaviest first",
@@ -293,7 +392,8 @@ QtObject {
         };
         expect("banded a moment before, it still waits", bandAt(dueIn(72), now + 48 * hour - 1),
             ["look"]);
-        expect("banded then, it needs him now", bandAt(dueIn(72), now + 48 * hour), ["now"]);
+        expect("banded then, it is his to read today", bandAt(dueIn(72), now + 48 * hour),
+            ["due"]);
         expect("the soonest of several", ForYou.liftsAt([dueIn(72), lifting("try",
             { kind: "look", due: now + 30 * hour })], now), now + 6 * hour);
         expect("its due given as a time", ForYou.liftsAt([lifting("look", { kind: "look",
@@ -1437,6 +1537,76 @@ QtObject {
         expect("a name says its session in capitals, the kind and since when",
             [Asks.wantNamed("a", "blocked", "2026-12-07T14:34:00.000Z"), Asks.wantNamed("a")],
             ["want:A:blocked:2026-12-07T14:34:00.000Z", "want:A::"]);
+        // A question its session asks again says when it was first asked: it has
+        // waited since then, where that is a time before this asking's start.
+        const askedAgain = first => ({ since: "2026-12-07T14:34:00.000Z", firstSince: first });
+        expect("a question asked again has waited since it was first asked",
+            Asks.waitedSince("question", askedAgain("2026-12-07T13:40:00.000Z")),
+            "2026-12-07T13:40:00.000Z");
+        expect("a first asking that is no earlier time, or on another kind, is its start's",
+            [["question", "2026-12-07T14:34:00.000Z"], ["question", "2026-12-07T15:00:00.000Z"],
+                ["question", "an hour ago"], ["question", 1796650800000], ["question", null],
+                ["question", undefined], ["approval", "2026-12-07T13:40:00.000Z"]]
+                .map(([kind, first]) => Asks.waitedSince(kind, askedAgain(first))),
+            Array(7).fill("2026-12-07T14:34:00.000Z"));
+        expect("an ask that says no start has waited since none",
+            [Asks.waitedSince("question", { since: "" }), Asks.waitedSince("question", undefined),
+                Asks.waitedSince("question", { firstSince: "2026-12-07T13:40:00.000Z" })],
+            [null, null, null]);
+        // A choice whose pick bids of a post in his name says its change and whether it
+        // posts: read as the daemon reads it, and unread, which the daemon refuses, where
+        // either is out of shape.
+        const change = "https://example.test/pull/7";
+        const bids = (said, mode) => ({ value: "v", label: "Looks Fine to Me",
+            description: "nothing is posted", bid: { change: said, mode: mode } });
+        expect("a choice bids the change and mode it says, and nothing where it says no bid",
+            [Asks.bidOf(bids(change, "post")), Asks.bidOf(bids(change, "decline")),
+                Asks.bidOf({ value: "v" }), Asks.bidOf({ value: "v", bid: null }),
+                Asks.bidOf(undefined)],
+            [{ change: change, mode: "post" }, { change: change, mode: "decline" },
+                null, null, null]);
+        expect("a bid of a mode a row doesn't take, or of a change that is none, blank at an "
+            + "end, too long or holds a control character, is unread",
+            [bids(change, "show"), bids(change, undefined), bids("", "post"),
+                bids(` ${change}`, "post"), bids("c".repeat(301), "post"),
+                bids("a\nb", "post"), bids(7, "post"), { value: "v", bid: "post" },
+                { value: "v", bid: false }].map(one => Asks.bidOf(one)),
+            Array(9).fill(false));
+        expect("a change of three hundred letters is bid whole",
+            Asks.bidOf(bids("c".repeat(300), "post")).change.length, 300);
+        // A bid may name the showing its row shows by that showing's mark, sixty-four
+        // lower-case hex letters, which his pick says back with it; a showing said any
+        // other way leaves the whole bid unread, as the daemon reads one.
+        const showingMark = "0123456789abcdef".repeat(4);
+        const bidsOn = showing => ({ value: "v",
+            bid: { change: change, mode: "post", showing: showing } });
+        expect("a bid that names its showing by a mark of sixty-four hex letters is read "
+            + "with it",
+            Asks.bidOf(bidsOn(showingMark)),
+            { change: change, mode: "post", showing: showingMark });
+        expect("a bid whose showing is a letter short or long, in capitals, no hex, no text, "
+            + "null or a list is unread",
+            [showingMark.slice(1), `${showingMark}0`, showingMark.toUpperCase(),
+                `g${showingMark.slice(1)}`, 7, null, [showingMark]]
+                .map(one => Asks.bidOf(bidsOn(one))),
+            Array(7).fill(false));
+        // Its row says it in the launcher's words alone: a session writes its label and
+        // what follows it, and could word a post as a no.
+        const bidSaid = { bidPost: "Post", bidDecline: "Don't", bidPosts: "posts on {change}",
+            bidDeclines: "nothing on {change}" };
+        const posts = Asks.bidWorded(bids(change, "post"), bidSaid);
+        const declines = Asks.bidWorded(bids("$& {change}", "decline"), bidSaid);
+        expect("a choice that bids is said in the launcher's words, its change at its side, "
+            + "and none of its session's label or of what its session says follows it",
+            [posts.label, posts.side, posts.follows, posts.description, posts.value,
+                declines.label, declines.side, declines.follows],
+            ["Post", change, `posts on ${change}`, `posts on ${change}`, "v",
+                "Don't", "$& {change}", "nothing on $& {change}"]);
+        const plain = { value: "v", label: "Carry On", description: "it carries on" };
+        const unread = bids(change, "show");
+        expect("a choice that bids nothing, and one whose bid is unread, are said as they are",
+            [Asks.bidWorded(plain, bidSaid) === plain, Asks.bidWorded(unread, bidSaid) === unread],
+            [true, true]);
         // An answer is held to the thing its want names: one its session asks beside its
         // first where it names that one's, else its first, as the daemon finds it.
         const firstOf = { answers: { want: "w-first" },
@@ -1741,16 +1911,19 @@ QtObject {
             agent: [heldItem("want:A:question:1", 3)], agentAt: 1,
             all: [heldItem("item:Sign In", 5), heldItem("want:A:question:1", 3),
                 heldItem("item:Say Yes", 1)],
+            due: [heldItem("look:d", 2), heldItem("look:e", 2)],
             look: [heldItem("look:x", 0)], try: [], read: [heldItem("look:y", 0)] };
-        const bandsNamed = shown => ["now", "agent", "all", "look", "try", "read"].map(band =>
+        const bandsNamed = shown => ["now", "agent", "all", "due", "look", "try", "read"].map(band =>
             shown[band].map(one => one.is).join(" ")).concat([shown.agentAt]);
         expect("the bands are the same ones while nothing is left out",
             Gone.shown(heldBands, {}) === heldBands, true);
         expect("and without what is, each in its order, Agents standing where it weighs",
-            bandsNamed(Gone.shown(heldBands, { "item:Sign In": true, "look:y": true })),
-            ["item:Say Yes", "want:A:question:1", "want:A:question:1 item:Say Yes", "look:x", "",
-                "", 0]);
+            bandsNamed(Gone.shown(heldBands,
+                { "item:Sign In": true, "look:y": true, "look:e": true })),
+            ["item:Say Yes", "want:A:question:1", "want:A:question:1 item:Say Yes", "look:d",
+                "look:x", "", "", 0]);
         stampsHold(expect);
+        standsHold(expect);
 
         if (failures.length > 0) {
             for (const failure of failures)

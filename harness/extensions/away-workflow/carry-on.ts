@@ -8,8 +8,10 @@
  * person came back and said "keep going", which they did about 150
  * times between 12 and 21 October 2026. Now, after a quiet stretch, the session takes the
  * plan's next item. When its run ended by asking the person something,
- * the question stands, the person is reached at the desktop once, and
- * the session carries on with what does not need the answer.
+ * on a `Needs you:` line, the question stands, the person is reached
+ * at the desktop once, and the session carries on with what does not
+ * need the answer. A reply that merely ended on a question asked
+ * nothing (asking.ts): it is carried on as any other.
  *
  * The gate is a plan in build, since that is the person's agreement to
  * implement, and a run that was working (it made tool calls) when it
@@ -59,8 +61,9 @@ export function lastLine(text: string): string | undefined {
 }
 
 /**
- * Whether a reply ends by asking the person something (asking.ts): not
- * one ending on a `Done:` or `Waiting:` line, which say nothing is
+ * Whether a reply ends by asking the person something (asking.ts), as
+ * its `Needs you:` line does: not one that merely ends on a question,
+ * nor one ending on a `Done:` or `Waiting:` line, which say nothing is
  * left for the person. On 2 December a room session's
  * "Waiting: Thu 09:00 ... or wait behind A, B and C?" sat on Joel's Needs
  * You as a question to him, from a session he had no window on.
@@ -158,7 +161,7 @@ export function carryOnText(
 		asked
 			? "Your question stands for the user, who has been reached at their desktop. Carry on with what does not need the answer, and make reversible choices yourself, saying what you chose. When nothing else within reach is left and it still needs their answer, end with `Blocked:` naming it: a `Done:` or `Waiting:` line takes the question back, and so does a last line `Needs you: nothing`, so write none of the three while it still needs their answer."
 			: "Carry on with it. Make reversible choices yourself and say what you chose.",
-		"If the user asked you to stop or wait, do nothing and end with a last line starting `Blocked:` that says so. When nothing within your reach is left, end with `Done:`, `Blocked:` naming what needs the user, or `Waiting:` naming the peer, job or time it waits on.",
+		"If the user asked you to stop or wait, do nothing and end with a last line starting `Blocked:` that says so. When nothing within your reach is left, end with `Done:`, `Blocked:` naming what needs the user, or `Waiting:` naming the peer, job, merge or machine it waits on (a time only as the bound of such a wait, or one the user passed in).",
 	].join("\n");
 }
 

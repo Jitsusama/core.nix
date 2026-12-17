@@ -390,8 +390,8 @@ async fn a_lane_naming_no_quest_is_told_word_for_word_to_make_one() {
 /// What a lane is told of the quest `quest` its ask names.
 fn loads(quest: &str) -> String {
     format!(
-        "Work them in quest {quest}: load it now, with quest load {quest}, and make none. \
-         If that load is refused, say so to 4UHC5Q in the refusal's own words and do \
+        "Work them in hypha {quest}: extend it now, with hypha extend {quest}, and make none. \
+         If that is refused, say so to 4UHC5Q in the refusal's own words and do \
          nothing more."
     )
 }

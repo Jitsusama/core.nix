@@ -2,18 +2,86 @@
 //! the newest start of each named of it, as the book is read for
 //! them; and what a cell the book doesn't name a hold's starter is
 //! told of who ends it; and the strictest fence the book says a hold
-//! or a session began in.
+//! or a session began in; and which holds a machine keeps as
+//! sprouted, and the lanes one cell sprouted from one hold, read
+//! under a single hold of the book.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
-use super::{Admitted, Kept, Starts};
+use super::{Admitted, Book, Kept, Starts};
 use crate::declared::Kind;
 use crate::wire::By;
 
+#[cfg(test)]
+thread_local! {
+    /// How many times this thread took hold of a book of starts.
+    pub(super) static BOOK_HELD: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+impl Starts {
+    /// How many times this thread has taken hold of a book of starts,
+    /// whichever book: a case counts what one ask costs by it.
+    pub(in crate::node) fn held_by_this_thread() -> usize {
+        BOOK_HELD.get()
+    }
+}
+
 /// Who started each session a node's book of starts names, as
-/// [`super::Starts::starters`] read it.
+/// [`super::Starts::starters`] read it: the book's own reading,
+/// shared with whoever else asked since a line last changed, and
+/// copied only where a hold is taken from it ([`Self::but_shared`]).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Starters(pub(super) BTreeMap<(String, String), String>);
+pub struct Starters(pub(super) Arc<BTreeMap<(String, String), String>>);
+
+impl Starts {
+    /// The lanes the cell `starter` sprouted from the hold `below`, as
+    /// the book's newest lines say, each by its machine and its hold,
+    /// in the order of their machines and then their holds: every
+    /// hold they name it the starter of ([`Self::starters`]), in
+    /// whatever case its letters are, and keep as sprouted from that
+    /// hold ([`Self::sprouted`]), on the machine the newest start held
+    /// so landed on ([`Self::landed_on`]). Read under one hold of the
+    /// book, so a cell with many starts costs its node one reading
+    /// of it, and what it is told is the book at one moment.
+    #[must_use]
+    pub fn sprouted_by(&self, starter: &str, below: &str) -> Vec<(String, String)> {
+        let book = self.lock();
+        let starters = self.starters_held(&book);
+        let mut sprouted: BTreeMap<&str, BTreeMap<String, String>> = BTreeMap::new();
+        let mut lanes = Vec::new();
+        for (machine, held) in starters.started_by(starter) {
+            let from = sprouted
+                .entry(machine)
+                .or_insert_with(|| sprouted_on(&book, machine));
+            let landed = book.newest_as(held).and_then(|one| one.machine.as_deref());
+            if from.get(held).map(String::as_str) == Some(below) && landed == Some(machine) {
+                lanes.push((machine.to_owned(), held.to_owned()));
+            }
+        }
+        lanes
+    }
+}
+
+/// Each hold on `machine` that `book` keeps as sprouted below another,
+/// as [`Starts::sprouted`] says it, of a book already held.
+pub(super) fn sprouted_on(book: &Book, machine: &str) -> BTreeMap<String, String> {
+    let mut sprouted = BTreeMap::new();
+    for one in book.lines() {
+        let Some(held) = one.held.as_ref().filter(|_| one.refused.is_none()) else {
+            continue;
+        };
+        if one.machine.as_deref() != Some(machine) {
+            continue;
+        }
+        match &one.sprouted_from {
+            Some(parent) => sprouted.insert(held.clone(), parent.clone()),
+            None => sprouted.remove(held),
+        };
+    }
+    sprouted
+}
 
 impl Starters {
     /// The cell that started the session held as `held` on `machine`, if
@@ -32,6 +100,14 @@ impl Starters {
         (self.0.iter())
             .filter(move |(_, by)| by.eq_ignore_ascii_case(starter))
             .map(|((machine, held), _)| (machine.as_str(), held.as_str()))
+    }
+
+    /// Whether these are the very reading `other` is, and no copy of
+    /// it: so whoever made something of a reading knows, reading no
+    /// start, that it is still what the book says.
+    #[must_use]
+    pub fn is(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
     }
 
     /// These starters but for each hold that more than one of `claims`,
@@ -139,9 +215,9 @@ impl Admitted {
 }
 
 /// What each session a node's book of starts names, as
-/// [`super::Starts::named`] read it.
+/// [`super::Starts::named`] read it, shared as [`Starters`] are.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Named(pub(super) BTreeMap<(String, String), Naming>);
+pub struct Named(pub(super) Arc<BTreeMap<(String, String), Naming>>);
 
 impl Named {
     /// What the start of the session held as `held` on `machine` named of
@@ -162,20 +238,29 @@ impl Named {
 }
 
 /// `booked` but for each hold that more than one of `claims`, each a
-/// living session's machine and hold, names.
-fn unshared<'a, V>(
-    booked: &mut BTreeMap<(String, String), V>,
+/// living session's machine and hold, names. The reading is the
+/// book's own, which others hold too, so it is copied, and only
+/// then, where it names such a hold: none is taken from the book's.
+fn unshared<'a, V: Clone>(
+    booked: &mut Arc<BTreeMap<(String, String), V>>,
     claims: impl IntoIterator<Item = (&'a str, &'a str)>,
 ) {
     let mut claimed: BTreeMap<(&str, &str), usize> = BTreeMap::new();
     for claim in claims {
         *claimed.entry(claim).or_default() += 1;
     }
-    booked.retain(|(machine, held), _| {
-        claimed
-            .get(&(machine.as_str(), held.as_str()))
-            .is_none_or(|claimants| *claimants < 2)
-    });
+    let shared: Vec<(String, String)> = (claimed.into_iter())
+        .filter(|(_, claimants)| *claimants > 1)
+        .map(|((machine, held), _)| (machine.to_owned(), held.to_owned()))
+        .filter(|hold| booked.contains_key(hold))
+        .collect();
+    if shared.is_empty() {
+        return;
+    }
+    let booked = Arc::make_mut(booked);
+    for hold in &shared {
+        booked.remove(hold);
+    }
 }
 
 impl Kept {
@@ -194,15 +279,22 @@ impl Kept {
 
     /// Whether its line says it began new work: it brought no
     /// session back ([`Kept::resumes`], [`Kept::reopens`]), has no
-    /// arrival's shape ([`Kept::arrives`], and on an older line
-    /// [`Kept::carried`] or [`Kept::left_started_by`]), and says
-    /// nothing that has the book name no starter of it
+    /// arrival's shape ([`Kept::moved_here`]), and says nothing
+    /// that has the book name no starter of it
     /// ([`Kept::says_no_starter`]). It reads the line's marks and
     /// no more.
     pub(in crate::node::starts) fn began_anew(&self) -> bool {
         let back = self.resumes.is_some() || self.reopens.is_some();
-        let moved = self.arrives || self.carried.is_some() || self.left_started_by.is_some();
-        !(back || moved || self.says_no_starter())
+        !(back || self.moved_here() || self.says_no_starter())
+    }
+
+    /// Whether its line has an arrival's shape, a carried session
+    /// landing here: [`Kept::arrives`], and on an older line
+    /// [`Kept::carried`] or [`Kept::left_started_by`]. A carry
+    /// moves a cell and asks for none, so whoever its line names
+    /// asked for no cell by it.
+    pub(in crate::node) fn moved_here(&self) -> bool {
+        self.arrives || self.carried.is_some() || self.left_started_by.is_some()
     }
 
     /// What its line keeps of who asked that a session is told and

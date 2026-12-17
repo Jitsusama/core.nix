@@ -19,7 +19,11 @@
  * thousands costs a listing and not a read of each, and a short id
  * takes in no other session's. In the placed log's own folder every
  * log is read, whatever its name: an arrival places a log under the
- * name its done file gives, and pi there reads each one's header.
+ * name its done file gives, and pi there reads each one's header. One
+ * lying directly in the store is taken as one in a folder beneath it
+ * is: a pi given the store as its session folder keeps its logs there
+ * and opens one there before any beneath, so a session begun so and
+ * carried back was begun again on the copy it left.
  *
  * A log is told from the one placed by the file it is, read again at
  * each, so one placed again meanwhile is still the one that came.
@@ -130,7 +134,7 @@ export const KEPT_FIRST_AS = ".kept-";
 export interface OlderLogs {
 	/** Each put aside, by the name it has now. */
 	readonly aside: readonly string[];
-	/** Each that couldn't be, and why: `pi --session` in its folder still opens it. */
+	/** Each that couldn't be, and why: a pi that reads where it lies opens it. */
 	readonly kept: readonly string[];
 	/**
 	 * Each place in the store that couldn't be looked at, and why: a
@@ -502,11 +506,11 @@ function filled(fd: number, into: Buffer, count: number, at: number): boolean {
 
 /** What a log left where it was costs, and what puts it right. */
 export const UNTIL_RENAMED =
-	"Until such a log is renamed to end otherwise than .jsonl, once nothing uses it, pi started in its folder opens it in place of the one that came, and a carry of the session at rest may take it for the session's log.";
+	"Until such a log is renamed to end otherwise than .jsonl, once nothing uses it, pi started in its folder, or reading pi's store itself where the log lies directly in it, opens it in place of the one that came, and a carry of the session at rest may take it for the session's log.";
 
 /** What a place that couldn't be looked at costs, and what puts it right. */
 export const UNTIL_SEEN =
-	"An older log there is one pi started in its folder opens in place of the one that came: once the place can be looked at, as where its mode is put right, rename any log of the session there to end otherwise than .jsonl, once nothing uses it.";
+	"An older log there is one pi started in its folder, or reading pi's store itself where it lies directly in it, opens in place of the one that came: once the place can be looked at, as where its mode is put right, rename any log of the session there to end otherwise than .jsonl, once nothing uses it.";
 
 /** What the session told of the logs left is told beside them. */
 export interface TellingLeft {
@@ -581,7 +585,7 @@ export function tellLeft(
 	const where =
 		record === undefined
 			? "which its arrival's own lines named"
-			: `which its arrival's record named as it was written, ${said(record)}, a file its quest's own commands can write since`;
+			: `which its arrival's record named as it was written, ${said(record)}, a file its hypha's own commands can write since`;
 	const each = (all: readonly string[]) => {
 		const named = all.slice(0, MOST_TOLD).map(said);
 		const more = all.length - named.length;
@@ -695,9 +699,10 @@ interface Unseen {
 }
 
 /**
- * Every log of the session `id` in pi's store `sessions`, in order:
- * those named as pi names one, and in the folder `beside` those under
- * any name; and each place there that couldn't be looked at.
+ * Every log of the session `id` in pi's store `sessions`, in order,
+ * lying directly in it or in a folder beneath it: those named as pi
+ * names one, and in the folder `beside` those under any name; and each
+ * place there that couldn't be looked at.
  */
 function logsOf(
 	id: string,
@@ -707,16 +712,25 @@ function logsOf(
 	const found: string[] = [];
 	const unseen: Unseen[] = [];
 	const own = fileAt(beside);
-	for (const folder of namesIn(sessions, unseen)) {
-		const under = join(sessions, folder);
-		if (!is(under, "folder", unseen)) continue;
-		const ending = fileAt(under) === own ? SESSION_LOG : `_${id}${SESSION_LOG}`;
-		for (const name of namesIn(under, unseen)) {
-			if (!name.endsWith(ending)) continue;
-			const path = join(under, name);
-			if (!is(path, "file", unseen)) continue;
-			if (headerId(path) === id) found.push(path);
-			else if (name.endsWith(`_${id}${SESSION_LOG}`)) unread(path, unseen);
+	const named = `_${id}${SESSION_LOG}`;
+	/** How a log's name ends in `folder`: any log's, beside the placed one. */
+	const endingIn = (folder: string) =>
+		fileAt(folder) === own ? SESSION_LOG : named;
+	const take = (path: string, name: string) => {
+		if (headerId(path) === id) found.push(path);
+		else if (name.endsWith(named)) unread(path, unseen);
+	};
+	const top = endingIn(sessions);
+	for (const name of namesIn(sessions, unseen)) {
+		const under = join(sessions, name);
+		const kind = kindOf(under, unseen);
+		if (kind === "file" && name.endsWith(top)) take(under, name);
+		if (kind !== "folder") continue;
+		const ending = endingIn(under);
+		for (const inner of namesIn(under, unseen)) {
+			if (!inner.endsWith(ending)) continue;
+			const path = join(under, inner);
+			if (kindOf(path, unseen) === "file") take(path, inner);
 		}
 	}
 	return { found, unseen };
@@ -742,15 +756,17 @@ function namesIn(path: string, unseen: Unseen[]): string[] {
 }
 
 /**
- * Whether what lies at `path` is itself a folder, or a plain file, and
- * no link to one. One that is there and can't be looked at is added to
- * `unseen`: a folder that lists its names and lets none be looked at
- * would otherwise read as one whose every log went since.
+ * Whether what lies at `path` is itself a folder or a plain file, and
+ * no link to one, or nothing for neither. One that is there and can't
+ * be looked at is added to `unseen`: a folder that lists its names and
+ * lets none be looked at would otherwise read as one whose every log
+ * went since.
  */
-function is(path: string, kind: "folder" | "file", unseen: Unseen[]): boolean {
+function kindOf(path: string, unseen: Unseen[]): "folder" | "file" | undefined {
 	try {
 		const stats = lstatSync(path);
-		return kind === "folder" ? stats.isDirectory() : stats.isFile();
+		if (stats.isDirectory()) return "folder";
+		return stats.isFile() ? "file" : undefined;
 	} catch (error) {
 		// Gone since it was listed: nothing is there to open.
 		if (!isGone(error)) {
@@ -759,7 +775,7 @@ function is(path: string, kind: "folder" | "file", unseen: Unseen[]): boolean {
 				why: `it couldn't be looked at (${messageOf(error)}), so whether it is, or holds, an older log of the session isn't known`,
 			});
 		}
-		return false;
+		return undefined;
 	}
 }
 

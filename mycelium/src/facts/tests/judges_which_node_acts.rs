@@ -8,7 +8,7 @@ use std::time::Duration;
 use serde_json::json;
 use tokio::time::Instant;
 
-use super::super::{HEARD_WITHIN, Looks, Machine, Seen, Sources, acts, measure};
+use super::super::{HEARD_WITHIN, Judged, Looks, Machine, Seen, Sources, acts, measure};
 
 /// How long lies between two looks.
 const LOOK: Duration = Duration::from_secs(60);
@@ -170,25 +170,57 @@ fn a_looked_that_steps_back_counts_as_changed() {
     );
 }
 
-// A node that says the word no more, or whose record left the store,
-// is judged no longer; one that says it again is met anew.
+// A node that says the word no more is judged no longer, yet it
+// stays met while the store holds its record. Said again unchanged
+// it is no node met anew: else a record that drops the word for one
+// look and says it again would stand unknown look after look, and
+// hold every node that hears it from acting.
 #[test]
-fn a_node_that_says_the_word_no_more_is_judged_no_longer_and_is_met_anew() {
+fn a_node_that_says_the_word_no_more_is_judged_no_longer_and_is_met_still() {
     let began = Instant::now();
     let mut looks = Looks::default();
-    looks.see(&[saying("heron", Some(0)), saying("kite", Some(0))], began);
+    let both = |heron: Option<u32>| [saying("heron", heron), saying("kite", Some(0))];
+    let each = |heron: Seen, kite: Seen| [stands("heron", heron), stands("kite", kite)].concat();
+    looks.see(&both(Some(0)), began);
+    assert_eq!(
+        looks.seen(began),
+        each(Seen::Unknown, Seen::Unknown),
+        "both met at the first look"
+    );
     let next = began + LOOK;
-    looks.see(&[saying("heron", None)], next);
+    looks.see(&both(None), next);
     assert_eq!(
         looks.seen(next),
-        Vec::new(),
-        "one says no such word and the other's record is gone"
+        stands("kite", Seen::Unknown),
+        "heron says no such word"
     );
-    looks.see(&[saying("heron", Some(2))], next + LOOK);
+    looks.see(&both(Some(0)), next + LOOK);
+    let over = began + HEARD_WITHIN;
     assert_eq!(
-        looks.seen(next + LOOK),
-        stands("heron", Seen::Unknown),
-        "its word of before forgotten, so this one is not a change"
+        looks.seen(over),
+        each(Seen::Silent, Seen::Silent),
+        "three minutes from heron's first sight, its word as it was"
+    );
+    assert!(
+        acts("skiff", &looks.seen(over)),
+        "wanted skiff held no longer by a record that dropped the word for a look"
+    );
+}
+
+// One that says the word again, another than it last said, is heard:
+// its node looked meanwhile.
+#[test]
+fn a_node_that_says_the_word_again_changed_is_heard() {
+    let began = Instant::now();
+    let mut looks = Looks::default();
+    looks.see(&[saying("heron", Some(0))], began);
+    looks.see(&[saying("heron", None)], began + LOOK);
+    let again = began + LOOK + LOOK;
+    looks.see(&[saying("heron", Some(2))], again);
+    assert_eq!(
+        looks.seen(again),
+        stands("heron", Seen::Heard),
+        "its word two minutes on from the one it last said"
     );
 }
 
@@ -246,4 +278,249 @@ fn two_nodes_that_dont_hear_each_other_both_act() {
             "wanted {own} to act, hearing no other"
         );
     }
+}
+
+// A machine whose record the store has held at no look for three
+// minutes is forgotten, and met anew where the store holds it again:
+// what a node keeps of the others is bounded by the records it held
+// in that long.
+#[test]
+fn a_node_whose_record_is_gone_is_forgotten_and_met_anew() {
+    let began = Instant::now();
+    let mut looks = Looks::default();
+    looks.see(&[saying("heron", Some(0))], began);
+    let held = began + LOOK;
+    looks.see(&[saying("heron", Some(1))], held);
+    looks.see(&[], held + LOOK);
+    assert_eq!(looks.seen(held + LOOK), Vec::new(), "its record is gone");
+    let back = held + HEARD_WITHIN;
+    looks.see(&[], back);
+    looks.see(&[saying("heron", Some(1))], back);
+    assert_eq!(
+        looks.seen(back),
+        stands("heron", Seen::Unknown),
+        "its word of before forgotten three minutes from the last look that held its record"
+    );
+}
+
+// A record that leaves the store and is back inside three minutes is
+// no machine met anew: else one that comes and goes would stand
+// unknown at each return and hold every node that hears it from
+// acting. While it is gone it is judged no longer.
+#[test]
+fn a_node_whose_record_is_gone_under_three_minutes_is_met_still() {
+    let began = Instant::now();
+    let mut looks = Looks::default();
+    for minute in 0..=3 {
+        looks.see(&[saying("heron", Some(minute))], began + LOOK * minute);
+    }
+    let held = began + LOOK * 3;
+    let gone = held + HEARD_WITHIN - Duration::from_secs(1);
+    looks.see(&[], held + LOOK);
+    looks.see(&[], gone);
+    assert_eq!(looks.seen(gone), Vec::new(), "its record is gone");
+    looks.see(&[saying("heron", Some(3))], gone);
+    assert_eq!(
+        looks.seen(gone),
+        stands("heron", Seen::Heard),
+        "back a second short of three minutes with the word it last said, heard as it stood"
+    );
+    assert_eq!(
+        looks.seen(held + HEARD_WITHIN),
+        stands("heron", Seen::Silent),
+        "three minutes from the change seen before its record went"
+    );
+}
+
+// The three minutes a gone record stays met run from the last look
+// that held it, not from when its word last changed: one whose word
+// has stood long silent, and whose record then leaves the store for
+// a look, is silent still at its return.
+#[test]
+fn a_silent_node_whose_record_is_gone_a_look_is_silent_at_its_return() {
+    let began = Instant::now();
+    let mut looks = Looks::default();
+    for minute in 0..=4 {
+        looks.see(&[saying("heron", Some(0))], began + LOOK * minute);
+    }
+    looks.see(&[], began + LOOK * 5);
+    let back = began + LOOK * 6;
+    looks.see(&[saying("heron", Some(0))], back);
+    assert_eq!(
+        looks.seen(back),
+        stands("heron", Seen::Silent),
+        "its word as it was, back a look after its record left the store"
+    );
+}
+
+// So it is of one that says the word no more: each look that holds
+// its record counts, whether or not the record says the word.
+#[test]
+fn a_node_that_says_the_word_no_more_and_whose_record_is_gone_a_look_is_met_still() {
+    let began = Instant::now();
+    let mut looks = Looks::default();
+    looks.see(&[saying("heron", Some(0))], began);
+    for minute in 1..=4 {
+        looks.see(&[saying("heron", None)], began + LOOK * minute);
+    }
+    looks.see(&[], began + LOOK * 5);
+    let back = began + LOOK * 6;
+    looks.see(&[saying("heron", Some(0))], back);
+    assert_eq!(
+        looks.seen(back),
+        stands("heron", Seen::Silent),
+        "its word as it was, back a look after its record left the store"
+    );
+}
+
+// A node just begun has met no machine a link hasn't spoken of yet,
+// so for three minutes from its first look it listens and is the one
+// to act on nothing, whatever it has seen; one that never looked
+// listens too.
+#[test]
+fn a_node_just_begun_listens_three_minutes_and_acts_on_nothing() {
+    let began = Instant::now();
+    let mut looks = Looks::default();
+    let listens = Judged {
+        listens: true,
+        acts: false,
+        unknown: Vec::new(),
+        yields_to: None,
+    };
+    assert_eq!(
+        looks.judged("skiff", began),
+        listens,
+        "before its first look"
+    );
+    looks.see(&[], began);
+    let short = began + HEARD_WITHIN - Duration::from_secs(1);
+    looks.see(&[], short);
+    assert_eq!(
+        looks.judged("skiff", short),
+        listens,
+        "a second short of three minutes from its first look"
+    );
+    assert_eq!(
+        looks.judged("skiff", began + HEARD_WITHIN),
+        Judged {
+            listens: false,
+            acts: true,
+            unknown: Vec::new(),
+            yields_to: None,
+        },
+        "three minutes from its first look, hearing no other"
+    );
+}
+
+// One reading says the whole of why a node isn't the one: each other
+// machine met and not yet seen to change, in the order of their
+// names and never its own, and the first by name it hears before its
+// own, the silent read past.
+#[test]
+fn one_reading_names_the_unknown_and_the_first_heard_before_its_own_name() {
+    let began = Instant::now();
+    let mut looks = Looks::default();
+    for minute in 0..3 {
+        let heard = [
+            saying("gull", Some(0)),
+            saying("heron", Some(minute)),
+            saying("kite", Some(minute)),
+        ];
+        looks.see(&heard, began + LOOK * minute);
+    }
+    let over = began + HEARD_WITHIN;
+    let late = [
+        saying("gull", Some(0)),
+        saying("heron", Some(3)),
+        saying("kite", Some(3)),
+        saying("skiff", Some(0)),
+        saying("tern", Some(0)),
+    ];
+    looks.see(&late, over);
+    let named =
+        |names: &[&str]| -> Vec<String> { names.iter().map(|name| (*name).to_owned()).collect() };
+    assert_eq!(
+        looks.judged("skiff", over),
+        Judged {
+            listens: false,
+            acts: false,
+            unknown: named(&["tern"]),
+            yields_to: Some("heron".to_owned()),
+        },
+        "skiff beside gull silent, heron and kite heard, itself and tern met at this look"
+    );
+    assert_eq!(
+        looks.judged("heron", over),
+        Judged {
+            listens: false,
+            acts: false,
+            unknown: named(&["skiff", "tern"]),
+            yields_to: None,
+        },
+        "heron, first by name among the heard, held by the two met at this look"
+    );
+}
+
+// A node that listens no more, with none unknown and none heard
+// before its own name, reads as the one to act, one heard later by
+// name beside it.
+#[test]
+fn a_node_first_by_name_among_the_heard_reads_as_the_one_to_act() {
+    let began = Instant::now();
+    let mut looks = Looks::default();
+    for minute in 0..=3 {
+        looks.see(&[saying("tern", Some(minute))], began + LOOK * minute);
+    }
+    assert_eq!(
+        looks.judged("skiff", began + HEARD_WITHIN),
+        Judged {
+            listens: false,
+            acts: true,
+            unknown: Vec::new(),
+            yields_to: None,
+        },
+        "skiff beside tern, heard and later by name"
+    );
+}
+
+// A machine that says no such word at look after look stays met as
+// one that dropped it for a single look does: said again as it was,
+// it is one whose word has stood since it was first met.
+#[test]
+fn a_node_that_says_the_word_no_more_for_two_looks_is_met_still() {
+    let began = Instant::now();
+    let mut looks = Looks::default();
+    looks.see(&[saying("heron", Some(0))], began);
+    looks.see(&[saying("heron", None)], began + LOOK);
+    looks.see(&[saying("heron", None)], began + LOOK * 2);
+    let over = began + HEARD_WITHIN;
+    looks.see(&[saying("heron", Some(0))], over);
+    assert_eq!(
+        looks.seen(over),
+        stands("heron", Seen::Silent),
+        "three minutes from its first sight, its word as it was after two looks without it"
+    );
+}
+
+// The three minutes of a word that returns as it was run from its
+// first sight and end to the second: a second short of them it is
+// unknown still, and at them silent.
+#[test]
+fn a_word_back_as_it_was_is_unknown_a_second_short_of_three_minutes_from_its_first_sight() {
+    let began = Instant::now();
+    let mut looks = Looks::default();
+    looks.see(&[saying("heron", Some(0))], began);
+    looks.see(&[saying("heron", None)], began + LOOK);
+    looks.see(&[saying("heron", Some(0))], began + LOOK * 2);
+    let short = began + HEARD_WITHIN - Duration::from_secs(1);
+    assert_eq!(
+        looks.seen(short),
+        stands("heron", Seen::Unknown),
+        "a second short of three minutes from its first sight"
+    );
+    assert_eq!(
+        looks.seen(began + HEARD_WITHIN),
+        stands("heron", Seen::Silent),
+        "three minutes from its first sight"
+    );
 }

@@ -398,6 +398,17 @@ ShellRoot {
             Choice { id: notingLong; width: root.panel; name: root.long + root.long
                 side: "not answering"; sides: 60; note: "a password"; glyph: "$"
                 selected: true }
+            // A note that stands off the cursor: whole where the row holds
+            // it, and cut at a whole word with an ellipsis where it
+            // doesn't, the cursor's row or not.
+            Choice { id: standingShort; width: root.panel; name: "The First Trip"
+                side: "recommended"; note: "it counts in that trip alone"; noteStands: true
+                glyph: "$" }
+            Choice { id: standingLong; width: root.panel; name: "Both Trips"
+                note: `${root.sentence} ${root.long}`; noteStands: true; glyph: "$" }
+            Choice { id: standingLongOn; width: root.panel; name: "Both Trips"
+                note: `${root.sentence} ${root.long}`; noteStands: true; glyph: "$"
+                selected: true }
             // A home row's names, its room set below to what Qt draws them
             // in with a pixel to spare, as a row's are measured, and one more.
             Choice { id: namesDrawn; width: root.panel; name: "Home"; glyph: "$"
@@ -1232,6 +1243,24 @@ ShellRoot {
             notingLong.nameCut && notingLong.noteWhole === ""
                 && longTexts.every(t => !t.text.includes("a password")),
             said(longTexts));
+        const stood = drawn(standingShort, []);
+        expect("a note that stands is drawn whole off the cursor, and says it isn't cut",
+            standingShort.noteWhole === standingShort.note && !standingShort.noteCut
+                && stood.some(t => t.text.includes("it counts in that trip alone")),
+            said(stood));
+        const cutShort = standingLong.noteWhole;
+        const stem = cutShort.slice(0, -1);
+        const cutTexts = [standingLong, standingLongOn].map(row => drawn(row, [])
+            .filter(t => t.text.endsWith(cutShort)));
+        expect("one its row can't say whole is cut at a whole word with an ellipsis, the same "
+            + "on the cursor as off, inside the row, and says it's cut",
+            cutShort.endsWith("\u2026") && stem.startsWith("$4,199 billed")
+                && standingLong.note.startsWith(`${stem} `)
+                && standingLongOn.noteWhole === cutShort
+                && standingLong.noteCut && standingLongOn.noteCut
+                && cutTexts.every(texts => texts.length === 1 && !texts[0].truncated
+                    && texts[0].to <= root.panel),
+            `${cutShort}: ${said(cutTexts[0])}`);
     }
 
     function sayHolds() {

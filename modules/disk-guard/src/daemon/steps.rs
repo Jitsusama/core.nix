@@ -7,10 +7,10 @@ use super::relist::Relist;
 use super::spacing::survey_spacing;
 use super::{Explained, Guard, Places, Rest, Senses, held_off, predicates};
 use crate::anchor::Dir;
-use crate::band::{Band, Thresholds};
+use crate::band::{Band, Space, Thresholds};
 use crate::clock::Tick;
 use crate::config::Config;
-use crate::decide::{Decision, Situation, calm, decide, overloaded, powered, roomy, spare};
+use crate::decide::{Decision, Situation, calm, decide, overloaded, powered, roomy};
 use crate::finished::Answers;
 use crate::garbage::Listing;
 use crate::holders::{LastMeasure, Taken};
@@ -42,15 +42,14 @@ pub(super) const HEARTBEAT_TIMEOUT: std::time::Duration = std::time::Duration::f
 
 impl Guard {
     pub fn new(config: Config, places: &Places) -> io::Result<Guard> {
-        let state = &places.state;
-        let memory_path = state.join(crate::state::MEMORY);
+        let (state, memory_path) = (&places.state, places.state.join(crate::state::MEMORY));
         let kept = kept(&memory_path, state, &config)?;
-        let listing_path = state.join("garbage.json");
-        let listing = listing_kept(&listing_path);
+        let (listing, listing_path) = listing_kept(state);
         let ((uses, uses_kept), (answers, answers_path)) = (uses_read(state), answers_read(state));
         Ok(Guard {
             // Read before the config moves in.
             home: user_home(&config),
+            pained: super::pained::Pained::by(&config, state),
             status_path: places.status.clone().filter(|_| config.status_file),
             boot: places.boot.clone(),
             predicates: predicates(&config),
@@ -120,6 +119,7 @@ impl Guard {
             freeze: None,
             measure: Arc::new(crate::sys::space),
             lookup: Arc::new(crate::pool::pool),
+            image: Arc::new(crate::pool::image_of),
             disks: None,
             stop: Box::new(|| false),
             writers: Writers::default(),
@@ -222,11 +222,21 @@ impl Guard {
 
     /// Looks up the pool a folder lies on with `lookup` at every
     /// look the step holds as out, its watch's and each through
-    /// `Guard::lies` beside it: what a case hands a guard to see
-    /// each such look it makes, and what it holds as out
-    /// meanwhile. A look held by nothing asks the machine itself.
+    /// `Guard::lies` beside it, and the pool of each file a writer
+    /// it walks has open (`Running::open_until`): what a case
+    /// hands a guard to see each such look it makes, and what it
+    /// holds as out meanwhile. A look held by nothing else asks
+    /// the machine itself.
     pub fn lookup_with(&mut self, lookup: crate::pool::Lookup) {
         self.lookup = lookup;
+    }
+
+    /// Finds the file a disk first watched lives in with `image`,
+    /// in place of the machine's mounts: what a case hands a guard
+    /// to see that file asked after by its own name, and what is
+    /// said where it can't be looked up.
+    pub fn image_with(&mut self, image: crate::pool::Image) {
+        self.image = image;
     }
 
     /// The guard's measure as its step makes it, held as out for as
@@ -280,17 +290,20 @@ impl Guard {
         // healthy is still answered, since its bands don't ask for a spare
         // moment.
         let overload = overloaded(senses.pressure);
-        let spare_moment =
-            spare(senses.power, senses.saver, &self.memory.awake, tick.wall) && !overload;
+        // A disk its bands let past 70% used isn't left to a day off the
+        // charger, nor what an owner that ended left, nor any routine
+        // work to three days off it.
+        let moment = self.power_moment(senses, tick, overload);
+        let (spare_moment, charged_moment) = (moment.spare, moment.charged);
         let (mut due, mut forgot) = (Vec::new(), false);
-        let (heard, measure) = (self.system_heard, self.stepping());
-        let spaced = self.surveys_spaced(tick.wall);
+        let (heard, spaced) = (self.system_heard, self.surveys_spaced(tick.wall));
         let store = self.store().map(|(_, store)| store);
-        for (&device, watched) in &mut self.watched {
-            let Some(space) = watched.measured(tick, measure(&watched.path)) else {
+        let (measured, pressing) = self.measured(tick);
+        let spare = self.upkeep_goes(moment, pressing, tick.wall);
+        for &(device, space, thresholds) in &measured {
+            let Some(watched) = self.watched.get_mut(&device) else {
                 continue;
             };
-            let thresholds = Thresholds::new(&self.config.bands, space.total);
             watched.band = thresholds.band(&space, watched.spend_left());
             self.delete_rest.measured(store, device, watched.band);
             watched.fill.observe(tick.monotonic, space.free);
@@ -304,7 +317,7 @@ impl Guard {
                 pass_seconds: self.memory.pass_seconds.unwrap_or(FIRST_PASS_SECONDS),
                 upkept: self.memory.upkept,
                 now: tick.wall,
-                spare: spare_moment,
+                spare,
             });
             // The spell a cut reach belonged to is over, and what it judged
             // kept may be free to clear when the disk fills again; not while
@@ -339,6 +352,7 @@ impl Guard {
         due.sort_by_key(|&(device, ..)| {
             Reverse(self.watched.get(&device).map(|watched| watched.band))
         });
+        self.says_pain(&measured, tick.wall);
         // On the bands just read, and before any survey or pass of this
         // step: a writer frozen for a disk that has room again waits on
         // none of them, which took 1252 seconds in one pass on 13
@@ -348,7 +362,7 @@ impl Guard {
         // band reads healthy until this step reads it, so the first measure
         // waited out a whole pass, and passes took 20 and 29 minutes on 26
         // October.
-        self.read_disks(tick.wall, powered(senses.power, senses.saver));
+        self.read_disks(tick.wall, senses, moment);
         self.watch_roots();
         self.list_garbage(tick.wall, spare_moment, overload, roomy(senses.pressure));
         // Before the garbage's own pass is weighed, which needs no survey
@@ -363,8 +377,11 @@ impl Guard {
         self.collects(tick);
         let asked = self.clear_asked(tick)?;
         let produced = self.produce(tick)?;
-        // First, so it runs whatever else passed.
-        let passed = self.clear_ended(tick, spare_moment)? || asked || produced || !due.is_empty();
+        // First, so it runs whatever else passed. On a battery over half
+        // too: its pass walks the ended tree alone and takes what is
+        // spent, where upkeep walks every source for what is due.
+        let ended = self.clear_ended(tick, spare_moment || charged_moment)?;
+        let passed = ended || asked || produced || !due.is_empty();
         if passed {
             // So a pass's heartbeat starts from what the disks are now. A
             // disk too full to hold the status is the one the pass is for,
@@ -530,13 +547,21 @@ impl Guard {
             return;
         }
         let watching = Request::Watching { paths };
-        let heard = crate::socket::ask(socket, &watching, HEARTBEAT_TIMEOUT);
+        self.heard(crate::socket::ask(socket, &watching, HEARTBEAT_TIMEOUT));
+    }
+
+    /// Takes what the machine's guard answered a heartbeat: whether
+    /// it answered, and the disks of the paths it collects on, each
+    /// looked up through the step's one door. A path whose lookup
+    /// fails is on no disk the guard knows, and is left out with
+    /// nothing said.
+    pub(super) fn heard(&mut self, heard: io::Result<Reply>) {
         self.system_heard = heard.is_ok();
         self.collected_on = match heard {
-            Ok(Reply::Collects(held)) => held
-                .iter()
-                .filter_map(|path| self.lies(path).ok())
-                .collect(),
+            Ok(Reply::Collects(held)) => {
+                let on = |path: &PathBuf| self.lies(path).ok();
+                held.iter().filter_map(on).collect()
+            }
             _ => BTreeSet::new(),
         };
     }
@@ -544,6 +569,27 @@ impl Guard {
 
 /// The home a user's guard runs for, or none for the system's guard.
 impl Guard {
+    /// Every watched disk this step could measure, with its bands, and
+    /// whether upkeep can't wait for the charger on any of them. One
+    /// disk that can't wait brings upkeep to every disk, as the charger
+    /// does: when upkeep last ran is kept once for the guard, and its
+    /// survey walks every source. Upkept alone, it would put the
+    /// others' off six hours past the charger's coming.
+    fn measured(&mut self, tick: &Tick) -> (Vec<(u64, Space, Thresholds)>, bool) {
+        let measure = self.stepping();
+        let mut measured = Vec::new();
+        for (&device, watched) in &mut self.watched {
+            if let Some(space) = watched.measured(tick, measure(&watched.path)) {
+                let thresholds = Thresholds::new(&self.config.bands, space.total);
+                measured.push((device, space, thresholds));
+            }
+        }
+        let pressing = measured
+            .iter()
+            .any(|(_, space, thresholds)| thresholds.upkeep_cant_wait(space));
+        (measured, pressing)
+    }
+
     /// Whether a survey's spacing since the last has passed at `wall`.
     fn surveys_spaced(&self, wall: f64) -> bool {
         // As `space_surveys` reads it: a survey dated ahead of a clock set
@@ -684,11 +730,16 @@ fn uses_read(state: &Path) -> (Uses, crate::uses_kept::Kept) {
     (uses, kept)
 }
 
-/// The listing of Nix's garbage the last guard kept at `path`, or none.
-fn listing_kept(path: &Path) -> Option<Listing> {
+/// The listing of Nix's garbage the last guard kept in `state`, or
+/// none, with where it is kept.
+fn listing_kept(state: &Path) -> (Option<Listing>, PathBuf) {
+    let path = state.join("garbage.json");
     // One that can't be read is listed afresh.
-    let bytes = fs::read(path).ok()?;
-    serde_json::from_slice(&bytes).ok()
+    let kept = fs::read(&path).ok();
+    (
+        kept.and_then(|bytes| serde_json::from_slice(&bytes).ok()),
+        path,
+    )
 }
 
 /// The targets the marks' walks found, as the last guard saved them in

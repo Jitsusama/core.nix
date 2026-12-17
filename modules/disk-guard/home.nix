@@ -6,11 +6,13 @@
 # own Nix generations. Once critically full with nothing left to take it freezes the
 # writer filling the disk until there's room. Below healthy it says what it
 # did in one notice, replaced in place, and it writes a status file for the
-# shell. AGENTS.md beside this says how it decides.
+# shell. README.md beside this says how it decides.
 #
 # jitsusama.disk-guard.settings is the guard's own config, rendered as it is,
 # and the build refuses one check-config refuses. Each source core gives is a
-# default, replaced whole by a machine's own, or dropped by setting it null.
+# default, replaced whole by a machine's own, or dropped by setting it null;
+# the quests' source, `workspaces`, is a default a key, so a machine's own
+# keys are laid over it, and it is replaced or dropped whole with mkForce.
 # jitsusama.disk-guard.path puts the programs a machine's own sources run
 # ahead of the guard's, under systemd and launchd alike.
 {
@@ -56,6 +58,9 @@ let
     parked = "${stateHome}/pi/agentic-harness.pi/park-workflow/parked";
     workspaces = "${cacheHome}/pi/agentic-harness.pi/quest-workspace";
     quests = "${dataHome}/pi/agentic-harness.pi/quest-workflow/quests";
+    # The home realm's node's record of the name this machine goes by,
+    # which names the folder its sessions hand a quest over in.
+    machine = "${stateHome}/mycelium/machine";
     # Mycelium's ledger of each quest it shares between machines, naming
     # the folders of its scratch it shares: where the home realm's node
     # keeps them, and where each further realm's does, in its own state.
@@ -84,6 +89,22 @@ let
   # request whose head is the checkout's. More work on top isn't finished,
   # committed or not: the guard asks nothing of a checkout with edits.
   merged = pkgs.callPackage ./merged-on-github.nix { gh = config.programs.gh.package; };
+
+  # What the guard says a disk past its bound by, into the count the agents'
+  # harness keeps of a machine's own pains (src/pain.rs): the harness's
+  # script in the account's own install, said once (../pi-packages/home.nix),
+  # and its node. node starts in a scope of its own in background.slice,
+  # not in the guard's unit, whose memory marks are sized for the guard and
+  # its producers. Every program is named by its store path, and the state
+  # folder is the account's as this module reads it, whatever the manager's
+  # environment says: the line is kept where the account's sessions keep
+  # theirs.
+  piPackages = config.jitsusama.pi-packages or null;
+  ownPain = pkgs.writeShellScript "own-pain-in-the-background" ''
+    export XDG_STATE_HOME=${lib.escapeShellArg stateHome}
+    exec ${lib.getExe' (osConfig.systemd.package or pkgs.systemd) "systemd-run"} --user --scope \
+      --quiet --collect --slice=background.slice -- ${lib.getExe piPackages.node} "$@"
+  '';
 
   podman = osConfig.virtualisation.podman or { };
   cargoBuilds = osConfig.jitsusama.cargo.builds.folder or null;
@@ -128,9 +149,13 @@ in
     default = { };
     description = ''
       The account's guard's config: its bands, its sources and how it treats
-      the account's Nix generations. A source set to null is dropped. `keep`
+      the account's Nix generations. A source set to null is dropped, the
+      quests' source (`workspaces`) by `lib.mkForce null`, since a
+      machine's own keys are laid over core's for that one. `keep`
       names what the machine keeps, a reason by path, which the guard never
-      offers to clear or asks about.
+      offers to clear or asks about. `pain` names the script and the node
+      the guard says a disk past its bound by, into the count of the
+      machine's own pains; `lib.mkForce null` has it say none.
     '';
   };
 
@@ -172,6 +197,19 @@ in
       # in no night's hours, so there a measure begins at any hour, by
       # how far the disk moved.
       holders.hours = lib.mkIf isDarwin (lib.mkDefault null);
+      # A disk past its bound is said into the count the harness keeps of
+      # the machine's own pains, where the account holds the harness; an
+      # account without it is given nothing, and one whose install holds
+      # no such script yet says nothing (src/pain.rs). Each key is a
+      # default of its own, so a machine says another node without saying
+      # the script again. Linux alone: a Mac has no slice to start node
+      # in, and nothing has run the script from a Mac's guard.
+      pain = lib.mkIf (isLinux && piPackages != null) (
+        lib.mapAttrs (_: lib.mkDefault) {
+          script = "${piPackages.harness.install}/current/scripts/own-pain.ts";
+          node = "${ownPain}";
+        }
+      );
       sources = {
         src = lib.mkDefault {
           kind = "cargo";
@@ -209,7 +247,10 @@ in
           kind = "installs";
           roots = checkouts;
         };
-        workspaces = lib.mkDefault {
+        # Each key is a default of its own, so a machine says one more,
+        # as how long a quest keeps its tmp/ (`temp_keeps`), without
+        # saying the source again.
+        workspaces = lib.mapAttrs (_: lib.mkDefault) {
           kind = "workspaces";
           path = harness.workspaces;
           inherit (harness) quests;
@@ -221,6 +262,9 @@ in
           # What a quest shares is the share's to keep or take away, on
           # every machine holding it.
           inherit (harness) shared;
+          # A carry's mark holds a quest on the machine the carry left,
+          # which the folder it stands in names.
+          inherit (harness) machine;
         };
         # A Mac's /tmp and /var/tmp are links into /private.
         tmp = lib.mkDefault {

@@ -69,7 +69,7 @@ impl Looked {
         }
     }
 
-    fn has(&self, address: &str) -> bool {
+    pub(super) fn has(&self, address: &str) -> bool {
         self.at.iter().any(|looked| looked == address)
     }
 

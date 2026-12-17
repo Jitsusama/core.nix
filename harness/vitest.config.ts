@@ -206,6 +206,13 @@ const PROCESS_TESTS = [
 	"tests/host/end-to-end/child.test.ts",
 	"tests/host/end-to-end/stop-all.test.ts",
 	"tests/host/fenced/fence-stage.test.ts",
+	"tests/scripts/pi-carry-left.test.ts",
+	"tests/scripts/pi-carry-brings.test.ts",
+	"tests/lib/internal/cache/restart-probe.test.ts",
+	"tests/scripts/lay-cost.test.ts",
+	"tests/lib/internal/carry/start-fenced-runs.test.ts",
+	"tests/extensions/mesh-workflow/carrying-start-fenced.test.ts",
+	"tests/scripts/pi-machine-ask.test.ts",
 ];
 
 /**

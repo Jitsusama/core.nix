@@ -113,6 +113,21 @@ it("names a cell whose only title is pi's window by the best it says of itself",
   assert.deepEqual([bare?.short, bare?.named], ["world on kestrel", "place"]);
 });
 
+it("names a cell by its hypha as by its quest, the node's new word for it and its old", () => {
+  const lane = { type: "session", machine: "kestrel", title: "π - world" };
+  const [old, renamed, both, blank] = read([
+    { ...lane, name: "OLD001", quest: "Chart the shoals" },
+    { ...lane, name: "NEW001", hypha: "Chart the shoals" },
+    { ...lane, name: "BOTH01", hypha: "Chart the shoals", quest: "Sound the bar" },
+    { ...lane, name: "BLANK1", hypha: " ", quest: "Chart the shoals" },
+  ]);
+  const drawn = [old?.short, old?.named];
+  assert.deepEqual(drawn, ["Chart the shoals", "quest"]);
+  assert.deepEqual([renamed?.short, renamed?.named], drawn, "a hypha wasn't read as a quest is");
+  assert.deepEqual([both?.short, both?.named], drawn, "the old word was read over the new");
+  assert.deepEqual([blank?.short, blank?.named], drawn, "a blank hypha hid the quest it had");
+});
+
 it("says a cell on a basin's machine runs on the basin's stand, and keeps the machine itself", () => {
   const machines = [{ name: "harbour basin", members: [{ name: "lent-1" }, { name: "lent-2" }] }];
   const [cell] = read([{ name: "LENT01", type: "session", machine: "lent-2" }], machines);

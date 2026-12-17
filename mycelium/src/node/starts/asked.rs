@@ -23,6 +23,7 @@ impl Kept {
             left_started_by: None,
             left_with_no_starter: None,
             arrival_matched_no_carry: None,
+            arrival: false.into(),
             arrives: crate::carry::arrives(&asked.command).is_some(),
             machine: None,
             held: None,
@@ -41,7 +42,10 @@ impl Kept {
             made_by: asked.made_by.clone(),
             asked: None,
             unattended: asked.unattended,
+            fed: None,
             session: Vec::new(),
+            first_session: None,
+            ended: None,
         }
     }
 }

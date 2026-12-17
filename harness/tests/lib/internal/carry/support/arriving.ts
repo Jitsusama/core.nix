@@ -14,6 +14,7 @@ import {
 	arrive,
 	type Clock,
 } from "../../../../../lib/internal/carry/arrive.ts";
+import { arrivingHere } from "../../../../../lib/internal/carry/arriving-here.ts";
 import {
 	type Carrying,
 	carryAway,
@@ -26,6 +27,8 @@ import type { CarriedNote } from "../../../../../lib/internal/carry/notes.ts";
 import type { Timed } from "../../../../../lib/internal/carry/timings.ts";
 import { sessionFolderOf } from "../../../../../lib/internal/quest/reopening/carried.ts";
 import { treesHeldByNow } from "../../../../../lib/internal/work-records.ts";
+import { sessionAddress } from "../../../../../lib/mesh/address.ts";
+import { inboxOf, takeSteers } from "../../../../../lib/mesh/steer.ts";
 import { git } from "../../../../support/git-fixture.ts";
 import { bareOrigin, cloneAt, commit, exec, folder } from "./machines.ts";
 
@@ -45,6 +48,29 @@ export function fakeClock(at: (now: number) => void = () => {}): Clock {
 			at(now);
 		},
 	};
+}
+
+/**
+ * What a machine that is no room hands an arrival of the session, what
+ * it warned, and the steers that wait on the session, read once each.
+ */
+export function handedHere(made: string[], steers = folder(made, "steer")) {
+	const warned: string[] = [];
+	const handed = arrivingHere({
+		session: SESSION,
+		quest: folder(made, "hypha"),
+		registry: folder(made, "registry"),
+		steers,
+		records: folder(made, "records"),
+		room: undefined,
+		say: () => {},
+		warn: (line) => warned.push(line),
+	});
+	const told = () =>
+		takeSteers(inboxOf(steers, sessionAddress(SESSION)), "1").steers.map(
+			({ text }) => text,
+		);
+	return { handed, warned, told };
 }
 
 /**
@@ -108,7 +134,10 @@ export function arrivals(made: string[]) {
 	 */
 	async function carried(
 		ranIn?: string,
-		moved: Pick<Carrying, "fence" | "notes" | "largestFile" | "above"> = {},
+		moved: Pick<
+			Carrying,
+			"fence" | "notes" | "largestFile" | "above" | "scratch"
+		> = {},
 		shaped: (tree: string) => Promise<void> = async () => {},
 	) {
 		const origin = await bareOrigin(made);
@@ -192,6 +221,9 @@ export function arrivals(made: string[]) {
 				| "wantsInto"
 				| "wantsLeft"
 				| "looksInto"
+				| "waitingInto"
+				| "scratchLaid"
+				| "treesLeft"
 			>
 		> = {},
 		through: Exec = exec,

@@ -110,13 +110,29 @@ machine a keep evaluates one chunk of each kind at a time, since on
 2026-12-07 one that went eight at once beside two gates took a room to
 its memory limit; it keeps its full pace for a gate that waits for the
 very head it evaluates, and what it began before a gate started goes
-on. A gate whose base no
+on. Machines that take gates and lend each other nothing share a keep's
+record through a folder: told one by `CHANGED_CHECKS_SHARE_TO`, a keep
+lays there a mark as it begins and each record as it stands, for whatever
+reaches those machines to carry to each one's `~/.cache/changed-checks`,
+and a gate on a builder whose base has that mark there waits for the
+record beside its tree, up to 8 minutes from the keep's start, rather
+than evaluating the base: in one hour of 2026-12-16, 37 of 48 gates on
+nineteen such machines evaluated a base, 381 s of one gate's 851 s. A
+keep that fails takes its mark away, and a gate that waits stops the
+moment its mark is gone or its own tree fails; a keep that is killed
+leaves the mark for those 8 minutes, and `CHANGED_CHECKS_COMING_WITHIN`
+sets another time in seconds, 0 for no wait. A gate reads a base's
+derivations alone, so a keep told `CHANGED_CHECKS_SHORT_KEEP=1` keeps
+those and ends, tracing nothing of what each check read alone, which
+only a later keep carries from: on 2026-12-16 a keep that carried took
+646 s, 252 s of it the derivations, while main landed a head each 100 s,
+so one keep that traces runs beside short ones for each head. A gate whose base no
 builder keeps yet, `nix-offload there
 --changed`, checks the change replayed onto the newest main one keeps,
 where main moved nothing beside it between the two, and runs it again on
 its own base when that fails. So a change meant to fail, a test's red run,
 pays for two runs. It evaluates a chunk
-of checks for every 4 cores and 6 GiB free, from 2 to 8 at once, and on a
+of checks for every 2 cores and 6 GiB free, from 2 to 8 at once, and on a
 builder up to 24 for the cores its load leaves idle, since one
 kept under 2 of 16 cores busy: on 2026-10-26 a working tree took 324 s one
 chunk at a time, peaking at 5.8 GB, and one a few commits later took
@@ -219,6 +235,37 @@ line of `runs.jsonl`; nix-offload keeps no pass of a check so named. Any
 other change has them built, with why said. `merge-net ready` holds such a
 change to its gate's pass (`docs/net.md`), and the checks are built on what
 merged (`tools/changed-checks/src/left.rs`).
+
+A run that builds and no VM test, as a gate before a merge, begins its
+build once the ordinary checks are evaluated and compared, and ends when
+its longest chain of builds does. The checks whose builds are long,
+which `tools/changed-checks/built-first.txt` names with what each took,
+are evaluated first where the change reaches them, and those of them
+that moved begin building at once, while the rest evaluate; what the
+rest moved is built by a second build, and the two are judged and noted
+as one. It says which it began so in a line opening `changed-checks:
+builds`. On 2026-12-16 a gate that moved mycelium's crate began its
+build 315 s in, and the lint, the type-check for a Mac and the package
+it then waited 300 to 370 s for had been evaluated minutes before. Only
+a run that has its base before it evaluates its tree builds so, since a
+check is built only where it moved from the base; the list judges
+nothing, and a tree without it builds as before
+(`tools/changed-checks/src/ahead.rs`).
+
+A run that builds leaves unbuilt, whatever the change moves, each check
+`tools/merge-net/left-to-the-net.txt` names first on a line at the change's
+merge base, and builds the line's second name, its twin, in its place where
+the change moved it. The first such check is the launcher's cases on niri
+over the mycelium a machine takes,
+`an-agents-return-does-its-harmless-act-on-niri-as-shipped`: a gate gives
+those cases a dev build of the same source, which is ready minutes sooner.
+The run says each it left in a line of what it prints, opening
+`changed-checks: left to the net at main:`, names it as `left`, and
+`merge-net ready` says the line again with its yes. A change that moves the
+list has each check it names built in its own gate. A run that only names
+leaves nothing, so the net builds the check at each main that moved it, which
+is where a fault only the release build's optimising shows in those cases is
+found, minutes after the merge (`tools/changed-checks/src/left/net.rs`).
 
 A build with `--apply` that runs here, as `run-subtests --there` does where
 no builder is lent, reads a git tree's folder as git tracks it, as `nix build
@@ -340,7 +387,9 @@ proves what the desktop does on niri that needs no system service: a surface
 landing as niri's layer, what a bind's command does. It asserts through the
 desktop's reports and `niri msg`, never pixels. `the-notices-land-on-niri` is
 the first. Since nothing types there, Joel is away as soon as the desktop's
-idle time passes, which `the-notices-wait-while-joel-is-away` uses.
+idle time passes, which `the-notices-wait-while-joel-is-away` uses. What
+another of the account's programs keeps in a file, the check writes there
+itself, as `the-notices-wait-out-a-call` says a call is on.
 
 The launcher is typed into there: wtype's keys reach the surface holding the
 keyboard, the launcher's, so a case that only types and reads the launcher

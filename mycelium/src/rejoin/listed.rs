@@ -152,10 +152,7 @@ pub(super) async fn watch_of(node: &Path) -> Result<Watching, Watched> {
     };
     let by = stream.peer_cred().ok().map(|far| far.uid());
     let (reading, mut writing) = stream.into_split();
-    let watch = Request::Watch {
-        groups: None,
-        recent: 0,
-    };
+    let watch = Request::Watch(crate::wire::Watch::of(None, 0));
     let Ok(mut ask) = serde_json::to_vec(&watch) else {
         return Err(Watched::Unserved);
     };

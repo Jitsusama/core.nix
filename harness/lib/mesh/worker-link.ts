@@ -30,6 +30,11 @@
  * takes the answer with it, so the session sweeps all of it again until
  * the next one is asked.
  *
+ * While the node holds the presence, each refusal this harness makes
+ * the session because its machine is a cloud room is said on the same
+ * connection, by its kind's name, for the node to count
+ * (`worker-unlike.ts`). It is written and never waited on.
+ *
  * The node judges everything a worker says (who it may write to, as
  * whom, which intents), so nothing here decides what reaches it. What
  * it hands over is judged here only as far as keeping it safely: an id
@@ -38,6 +43,7 @@
  */
 
 import { connect, type Socket } from "node:net";
+import { socketName } from "../internal/socket-name.ts";
 import type { Message } from "./message.ts";
 import { oneLine } from "./one-line.ts";
 import type { Presence } from "./presence.ts";
@@ -47,10 +53,19 @@ import {
 	stampedAt,
 	writeAtomically,
 } from "./transport.ts";
+import { type TypedSayer, typedAnswered } from "./typed-mark.ts";
+import { givenUpText } from "./worker-given-up.ts";
 import { createLeaseSayer, type LeaseSayerOptions } from "./worker-leases.ts";
+import { lines } from "./worker-lines.ts";
 import { eventFrom, isBareId, replyFrom, saidAlready } from "./worker-said.ts";
 import { type TidyKind, tidiesIn } from "./worker-tidies.ts";
 import { uncountedIn, uncountedText } from "./worker-uncounted.ts";
+import {
+	createUnlikeSayer,
+	type UnlikeKind,
+	unlikeSaidBy,
+} from "./worker-unlike.ts";
+import { createUnreached } from "./worker-unreached.ts";
 
 /** How long a dropped connection waits before it is first opened again. */
 export const FIRST_RETRY_MS = 1000;
@@ -147,6 +162,11 @@ export interface WorkerLinkOptions {
 	 * the node couldn't be reached, so that word isn't left standing.
 	 */
 	readonly reachedAgain?: () => void;
+	/**
+	 * How long the node may stay out of reach before the session is told
+	 * (worker-unreached.ts); tests shorten it.
+	 */
+	readonly unreachedGraceMs?: number;
 	/** What the session holds now, said to the node (worker-leases.ts). */
 	readonly leases?: LeaseSayerOptions["leases"];
 	/** Tell the session its node is one from before it took leases. */
@@ -177,6 +197,8 @@ export interface WorkerLink {
 	leasesChanged(): void;
 	/** Whether the node takes the session's leases, as far as it has answered. */
 	leasesTaken(): boolean;
+	/** Say a line of the held session's typed, on the presence's connection. */
+	readonly typed: TypedSayer;
 	/**
 	 * What the session was last told of groups the node doesn't count,
 	 * as its log says, so a reload tells it nothing it has been told:
@@ -195,6 +217,8 @@ type Awaited =
 	| { readonly kind: "presence"; readonly groups: readonly string[] }
 	| { readonly kind: "leases" }
 	| { readonly kind: "tidies" }
+	| { readonly kind: "unlike"; readonly said: UnlikeKind }
+	| { readonly kind: "typed"; readonly heard: (line?: string) => void }
 	| { readonly kind: "send"; readonly message: Message };
 
 /** Opens a session's link to its node's worker socket. */
@@ -202,9 +226,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 	const firstRetry = options.retryMs ?? FIRST_RETRY_MS;
 	const mostLine = options.mostLine ?? MOST_LINE;
 	let closed = false;
-	// Whether the session was told the node can't be reached, and not yet
-	// that it was reached again.
-	let toldUnreachable = false;
+	const unreached = createUnreached(options.socket, options.unreachedGraceMs);
 	// Each refusal is told once until the node takes something of the same
 	// kind, so a node that refuses on each reconnect or each presence fills
 	// no conversation, and a presence taken doesn't bring back a watch's.
@@ -308,6 +330,32 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 		write(held, { Tidies: {} });
 	};
 
+	/**
+	 * Say a refusal this harness made to the node, where it holds the
+	 * presence: one made while it holds none is not counted, since the
+	 * node refuses the ask on a connection with no presence.
+	 */
+	const unlike = createUnlikeSayer();
+	const sayUnlike = (kind: UnlikeKind) => {
+		if (closed || !holding || !unlike.says(kind)) return;
+		if (held === undefined || held.connecting) return;
+		awaited.push({ kind: "unlike", said: kind });
+		write(held, { Unlike: { kind } });
+	};
+	unlikeSaidBy(sayUnlike);
+
+	/** A line said typed: after the presence, and of its session alone. */
+	const sayTyped: TypedSayer = (said) =>
+		new Promise((answered) => {
+			const heard = (line?: string) => answered(typedAnswered(line));
+			if (closed || !holding || held === undefined) return heard();
+			if (said.session !== presence?.session) {
+				return heard('{"Err":"this link holds another session\'s presence"}');
+			}
+			awaited.push({ kind: "typed", heard });
+			write(held, { Typed: said });
+		});
+
 	const sendOn = (socket: Socket, message: Message) => {
 		awaited.push({ kind: "send", message });
 		write(socket, { Send: { message } });
@@ -340,15 +388,14 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 			tidying = kinds.length > 0;
 			return tell(() => options.tidies?.(kinds));
 		}
+		if (asked.kind === "unlike") return unlike.answered(asked.said, line);
+		if (asked.kind === "typed") return asked.heard(line);
 		if (asked.kind === "presence") {
 			if (reply.ok) {
 				retries.hold = firstRetry;
 				refused = false;
 				taken("presence");
-				if (toldUnreachable) {
-					toldUnreachable = false;
-					tell(options.reachedAgain);
-				}
+				if (unreached.reached()) tell(options.reachedAgain);
 				// Said whole at every presence, so told only when it differs.
 				const words = uncountedText(uncountedIn(line), asked.groups);
 				if (words !== toldUncounted) {
@@ -408,7 +455,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 	const openHold = () => {
 		again = undefined;
 		if (closed || held !== undefined || presence === undefined) return;
-		const socket = connect(options.socket);
+		const socket = connect(socketName(options.socket));
 		held = socket;
 		let reached = false;
 		socket.setEncoding("utf8");
@@ -423,19 +470,16 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 		);
 		// A drop takes the watch with it, since the node watches only for a
 		// session whose presence is held; what wasn't answered goes again.
-		// A node that can't be reached at all is told once, so a session
-		// cut off by a node that's down or a socket misnamed knows it, by the
-		// first error's code; told once whatever the error, so a node moving
-		// from one to the next mid-start is told once, and told again only
-		// once its presence was taken between.
+		// A node that stays out of reach past its grace is told once, so a
+		// session cut off by a node that's down or a socket misnamed knows
+		// it, by the code of the error that found it so, and one whose node
+		// only started again is told nothing (worker-unreached.ts); told
+		// again only once its presence was taken between.
 		socket.on("error", (error: NodeJS.ErrnoException) => {
-			if (!reached && !toldUnreachable) {
-				toldUnreachable = true;
-				refuse({
-					what: "presence",
-					why: `the node's worker socket at ${options.socket} can't be reached (${error.code ?? error.message}), so it tries again`,
-				});
-			}
+			const why = reached
+				? undefined
+				: unreached.failed(error.code ?? error.message);
+			if (why !== undefined) refuse({ what: "presence", why });
 			socket.destroy();
 		});
 		socket.on("close", () => {
@@ -447,7 +491,9 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 				tell(() => options.tidies?.([]));
 			}
 			leases.dropped();
+			unlike.dropped();
 			watching?.destroy();
+			for (const one of awaited) if (one.kind === "typed") one.heard();
 			const unanswered = awaited
 				.splice(0)
 				.flatMap((one) => (one.kind === "send" ? [one.message] : []));
@@ -522,7 +568,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 		watchAgain = undefined;
 		if (closed || !holding || watching !== undefined) return;
 		if (presence === undefined) return;
-		const socket = connect(options.socket);
+		const socket = connect(socketName(options.socket));
 		watching = socket;
 		socket.setEncoding("utf8");
 		const since = takeUpFrom(presence.addresses);
@@ -579,6 +625,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 		},
 		leasesChanged: leases.changed,
 		leasesTaken: leases.takes,
+		typed: sayTyped,
 		relay(message) {
 			if (closed) {
 				refuse({
@@ -609,6 +656,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 		close() {
 			if (closed) return;
 			closed = true;
+			unlikeSaidBy(undefined, sayUnlike);
 			leases.close();
 			clearTimeout(again);
 			clearTimeout(watchAgain);
@@ -661,7 +709,10 @@ export function refusalText(refusal: Refused): string {
 		case "unsettled":
 			return `Message ${refusal.id ?? "(no id)"} was answered for by the node, but this session couldn't note it, so its own reading of that send may be stale: ${refusal.why}`;
 		case "presence":
-			return `The node refused this session's presence, so peers elsewhere can't find it: ${refusal.why}`;
+			return (
+				givenUpText(refusal) ??
+				`The node refused this session's presence, so peers elsewhere can't find it: ${refusal.why}`
+			);
 		case "watch":
 			return `The node refused this session's watch, so messages from elsewhere don't reach it: ${refusal.why}`;
 		case "leases":
@@ -669,73 +720,4 @@ export function refusalText(refusal: Refused): string {
 		default:
 			return `The node refused something: ${refusal.why}`;
 	}
-}
-
-/**
- * Calls back with each whole line a socket's text holds, as it comes.
- * A line that throws is told through `refuse`, as of the connection
- * `what` names, and the next read: a throw out of a socket's listener is
- * an uncaught exception, which ends pi. A line past `most`, its end
- * come or not, is told and held no longer, so a node gone wrong can't
- * fill pi's memory, and no tail of it is read as a line. The presence's
- * connection hangs up, since a tail there would answer the wrong request,
- * and opens again as after any drop, what went unanswered going again.
- * The watch (`skipsOverlong`) drops that one line through its end and
- * reads on: hung up, it would ask again from where it took up and hear
- * the same line, again and again, and nothing after it.
- */
-function lines(
-	socket: Socket,
-	each: (line: string) => void,
-	refuse: (refusal: Refused) => void,
-	reads: {
-		readonly what: "presence" | "watch";
-		readonly most: number;
-		readonly skipsOverlong?: boolean;
-	},
-): (chunk: string) => void {
-	const { what, most } = reads;
-	let said = "";
-	// Whether what comes until the next end of line belongs to one dropped.
-	let skipping = false;
-	return (chunk) => {
-		if (socket.destroyed) return;
-		said += chunk;
-		for (;;) {
-			const end = said.indexOf("\n");
-			if (skipping) {
-				said = end < 0 ? "" : said.slice(end + 1);
-				if (end < 0) return;
-				skipping = false;
-				continue;
-			}
-			if ((end < 0 ? said.length : end) > most) {
-				if (reads.skipsOverlong === true) {
-					refuse({
-						what: "unkept",
-						why: `the node said it in a line over ${most} characters, which was dropped`,
-					});
-					skipping = true;
-					continue;
-				}
-				refuse({ what, why: `it said a line over ${most} characters` });
-				said = "";
-				socket.destroy();
-				return;
-			}
-			if (end < 0) return;
-			const line = said.slice(0, end);
-			said = said.slice(end + 1);
-			if (line.trim() !== "") {
-				try {
-					each(line);
-				} catch (error) {
-					refuse({
-						what,
-						why: `a line it heard failed: ${String(error)}`,
-					});
-				}
-			}
-		}
-	};
 }

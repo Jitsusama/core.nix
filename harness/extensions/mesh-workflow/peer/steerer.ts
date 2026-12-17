@@ -35,6 +35,10 @@ import { loadedQuest } from "../../../lib/mesh/address.ts";
 import { looksIn } from "../../../lib/mesh/looks/looks.ts";
 import { raisedOn } from "../../../lib/mesh/looks/raised.ts";
 import {
+	offerRegrownWord,
+	saySteersFirstRead,
+} from "../../../lib/mesh/regrown-word.ts";
+import {
 	giveSteer,
 	inboxOf,
 	inWrittenOrder,
@@ -69,7 +73,9 @@ import {
 	TO_DO_UNWRITTEN,
 	toDoGone,
 } from "../wait.ts";
+import { takeAgain } from "./again.ts";
 import type { MeshState } from "./mesh.ts";
+import { steerVouches } from "./steer-vouched.ts";
 
 /**
  * How long after a session starts it first takes its steer inboxes.
@@ -246,9 +252,34 @@ export function createSteerer(m: MeshState) {
 	};
 
 	/**
+	 * Hand the session the `words` its person answered an ask of no
+	 * choices with, as their talk from the launcher is handed over: said
+	 * on the bus as their talk, with when they answered, so what the
+	 * session asked of them ends and the turn is one they wait on, and
+	 * read under the frame their talk comes under, so whatever asks
+	 * whose line it is knows it for theirs.
+	 */
+	const talkedInAnswer = (one: Steer, words: string, idle: boolean) => {
+		const talk = { text: words, from: one.from, now: one.now };
+		m.pausing.talked(one.at, one.from);
+		const at = steerWrittenAt(one);
+		m.pi.events?.emit(PERSON_TALKED, {
+			intoRun: !idle,
+			...(at === undefined ? {} : { at }),
+		});
+		const busy = steerDelivery(talk, idle) === "steer";
+		steered(
+			steerText({ ...one, ...talk, act: undefined }, { busy }),
+			idle,
+			talk,
+		);
+	};
+
+	/**
 	 * An answer the person gave from the launcher: an open ask takes it
-	 * as typed, a look resolves and its answer goes to the agent, or,
-	 * when either has moved on, the window says so.
+	 * as typed, a look resolves and its answer goes to the agent, their
+	 * own words to an ask of no choices reach the session as their line,
+	 * or, when what it answers has moved on, the window says so.
 	 */
 	const answerFromAway = (one: Steer, inbox: string) => {
 		// What his list says of an answer nothing took, where what it
@@ -341,7 +372,11 @@ export function createSteerer(m: MeshState) {
 			return askWithdrawn(m.pi.events, said) || untaken(APPROVAL_UNHEARD);
 		}
 		if (one.look === undefined) {
-			return answerSteered(one, sessionKeyOf(at), tell);
+			// Their own words to an ask that offers no answer are a line of
+			// theirs to the session, which no open ask is there to take.
+			return answerSteered(one, sessionKeyOf(at), tell, (words) =>
+				talkedInAnswer(one, words, at.isIdle?.() ?? true),
+			);
 		}
 		if (!(m.paths.looks && m.peer)) {
 			tell(LOOK_GONE);
@@ -459,6 +494,14 @@ export function createSteerer(m: MeshState) {
 	 * hold it, and nothing it took there started a turn of its own.
 	 */
 	const steer = (root: string | undefined, held: () => void = () => {}) => {
+		// Says the first look at this start's inboxes is over, to whatever
+		// holds a word back for it (lib/mesh/regrown-word.ts).
+		const firstRead = (): void => {
+			const session = m.peer?.session;
+			if (session !== undefined && m.pi.events !== undefined) {
+				saySteersFirstRead(m.pi.events, session);
+			}
+		};
 		m.steering?.stop();
 		m.steering = undefined;
 		m.steerRoot = root;
@@ -469,11 +512,17 @@ export function createSteerer(m: MeshState) {
 		left = Promise.resolve();
 		putBack = undefined;
 		m.pausing.ahead(false);
-		if (root === undefined) return;
+		if (root === undefined) {
+			// No inbox holds a word for it, so whoever waits on its first
+			// read waits on nothing.
+			firstRead();
+			return;
+		}
 		m.steering = createSteering({
 			root,
 			addresses: () => m.peer?.addresses ?? [],
 			leaves: leavesForStart,
+			vouches: steerVouches(m),
 			deliver: (one, inbox) => {
 				// Never the person's carry: `by` names whom the steer claims
 				// carries it, an orchestrator or this machine's node, not proof
@@ -513,6 +562,12 @@ export function createSteerer(m: MeshState) {
 					answerFromAway(one, inbox);
 					return;
 				}
+				// An ask to begin again is its seat's follower's to weigh, and
+				// says nothing of whether the person is at the desk.
+				if (one.act === "again") {
+					takeAgain(m, one);
+					return;
+				}
 				// A resume, a talk or typing says the person is at the desk; a
 				// cell's resume says only that a cell woke it.
 				if ((one.act === "resume" && isFromPerson(one.from)) || !one.act) {
@@ -527,6 +582,20 @@ export function createSteerer(m: MeshState) {
 					if (one.act === "resume" && held && !(m.peer?.paused ?? false)) {
 						turned = true;
 					}
+					return;
+				}
+				// Its node's word that it regrew the session is said with the
+				// session's own word of what was cut off, by whoever holds that
+				// one: told «carry on, rerun» first, it acted before it read
+				// that what ran in the old hold was gone. Held by nobody, it
+				// is handed over as any machine's words are.
+				const session = m.peer?.session;
+				if (
+					one.regrown &&
+					session !== undefined &&
+					m.pi.events !== undefined &&
+					offerRegrownWord(m.pi.events, session, one.text)
+				) {
 					return;
 				}
 				// Its time, so a Pause written after it isn't taken as ended by it.
@@ -612,6 +681,9 @@ export function createSteerer(m: MeshState) {
 				.catch(takenAtNextLook)
 				.finally(() => {
 					if (mine !== starts) return;
+					// Whatever lay there before the start has been handed over, or
+					// couldn't be read: nothing waits on this look any longer.
+					firstRead();
 					// Taken or not, what waits now says for itself when it is.
 					m.pausing.ahead(false);
 					// Every inbox read and no pause landed: the turn held for

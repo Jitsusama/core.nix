@@ -6,9 +6,18 @@
  *
  * Four things are open: the unchecked items of the quest's primary
  * plan, the quests under it still live, the changes it proposed that
- * may be open, and what it has waiting on the person. A reading that
+ * may be open, and what it has waiting on the person. A fifth is
+ * open where its caller asked for it, since it takes asking a node
+ * and a host: the changes it merged that are not on a machine the
+ * person works at (looks/undelivered.ts). A reading that
  * counted fewer than the seal could say nothing is open to a session
  * the seal then refuses, so both sum from here.
+ *
+ * The seal alone asks the changes' hosts first, as its quest
+ * concludes, and holds only on those read open then or given no
+ * answer (looks/own-open.ts). What it is told is kept in the record
+ * this counts from, and it holds on none this would not count, so a
+ * reading still never counts fewer changes than the seal holds on.
  *
  * What can't be read is not known, and not known is open: each of
  * the four that can't be read counts as one thing open, never as
@@ -29,6 +38,7 @@ import { primaryPlanLeftIn } from "../internal/quest/documents/plan-drift.ts";
 import { isSealedStatus } from "../internal/quest/status.ts";
 import { isRecord } from "../internal/record.ts";
 import { openLeftCount } from "./looks/own-open.ts";
+import type { Undelivered } from "./looks/undelivered.ts";
 import { waitingKnown } from "./waiting.ts";
 
 /** Where what stands open on a quest is read from. */
@@ -61,6 +71,11 @@ export interface OpenOnQuest {
 	readonly changes: number | undefined;
 	/** Things it has waiting on the person. */
 	readonly waiting: number | undefined;
+	/**
+	 * Changes it merged that are not known to be on a machine the person
+	 * works at, where the caller asked; left out where it did not.
+	 */
+	readonly undelivered?: number;
 }
 
 /**
@@ -93,9 +108,15 @@ function liveUnder(index: QuestIndex, quest: string): number {
 /**
  * What stands open on `quest`, read from `places`. No plan item is
  * counted where no folder of the quest's is given, and the quests
- * under it are not known where the quests could not be read.
+ * under it are not known where the quests could not be read. What it
+ * merged that is `undelivered` is counted where the caller asked and
+ * gives it.
  */
-export function openOnQuest(places: OpenPlaces, quest: string): OpenOnQuest {
+export function openOnQuest(
+	places: OpenPlaces,
+	quest: string,
+	undelivered?: Undelivered,
+): OpenOnQuest {
 	const left = places.questDir ? primaryPlanLeftIn(places.questDir) : undefined;
 	const drift = left?.known ? left.drift : undefined;
 	return {
@@ -105,18 +126,20 @@ export function openOnQuest(places: OpenPlaces, quest: string): OpenOnQuest {
 		liveChildren: places.index ? liveUnder(places.index, quest) : undefined,
 		changes: openLeftCount(places.ownChanges, quest),
 		waiting: waitingKnown(places.waiting, quest)?.length,
+		...(undelivered ? { undelivered: undelivered.notOn.length } : {}),
 	};
 }
 
 /**
  * How many things `open` holds in all, each of the four that is not
- * known counted as one.
+ * known counted as one, and what is undelivered where it was asked.
  */
 export function openCount(open: OpenOnQuest): number {
 	return (
 		(open.planUnchecked ?? 1) +
 		(open.liveChildren ?? 1) +
 		(open.changes ?? 1) +
-		(open.waiting ?? 1)
+		(open.waiting ?? 1) +
+		(open.undelivered ?? 0)
 	);
 }

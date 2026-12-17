@@ -17,6 +17,7 @@ import {
 import { PSS_WAIT_MS } from "../../../host/service/children.ts";
 import { controlRequest, drainHost } from "../../../host/service/client.ts";
 import { conversationEvents } from "../../../host/service/conversation-events.ts";
+import { dispatchControl } from "../../../host/service/dispatch.ts";
 import {
 	type ControlRequest,
 	parseDrainResult,
@@ -1531,6 +1532,41 @@ describe("hostBackend", () => {
 		fail();
 		await expect(opening).rejects.toThrow("extension load failed");
 		await expect(attaching).rejects.toThrow("not hosted");
+	});
+
+	// 16 December: a conversation started with no screen of pi's is shown
+	// by the window that reads its machine's node, so a window of pi's
+	// would wake a parked one for a screen that can't be.
+	it("refuses an attach on a conversation held with no screen of pi's, waking nothing", async () => {
+		const { fake } = engine();
+		const backend = backendWith(fake);
+		const sessionId = randomUUID();
+		await roster.hold({
+			sessionId,
+			file: join(dir, `${sessionId}.jsonl`),
+			cwd: dir,
+			attended: false,
+			since: "2026-12-16T14:00:00.000Z",
+			launch: { PI_SCREEN: "none" },
+		});
+
+		const reply = await dispatchControl(
+			{ v: 1, id: "t", op: "attach", sessionId, rows: 1, columns: 1 },
+			backend,
+		);
+
+		expect(reply).toEqual({
+			v: 1,
+			id: "t",
+			ok: false,
+			error: {
+				code: "no-screen",
+				message: expect.stringContaining(
+					`(${sessionId}) has no screen of pi's to attach to: it was started with PI_SCREEN=none`,
+				),
+			},
+		});
+		expect(fake.resume, "a parked one stays parked").not.toHaveBeenCalled();
 	});
 
 	it("refuses to end, abort or attach a conversation it never held", async () => {

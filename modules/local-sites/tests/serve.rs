@@ -36,6 +36,8 @@ use stand_in::{Does, NOT_READY, StandIn};
 mod acting;
 #[path = "serve/acts.rs"]
 mod acts;
+#[path = "serve/proving.rs"]
+mod proving;
 #[path = "serve/relapses.rs"]
 mod relapses;
 #[path = "serve/starts.rs"]
@@ -79,11 +81,27 @@ struct Served {
     _mute: UnixListener,
 }
 
+impl Served {
+    /// The lines the server has kept of the acts asked of it, in the
+    /// order it kept them: each is written before its page is answered.
+    fn kept(&self) -> Vec<String> {
+        let said = std::fs::read_to_string(self.folder.join(SAID)).expect("what the server said");
+        let acts = said.lines().filter(|line| line.starts_with("act: "));
+        acts.map(str::to_owned).collect()
+    }
+}
+
 impl Drop for Served {
     fn drop(&mut self) {
         let ended = self.child.try_wait().ok().flatten();
         let _ = self.child.kill();
         let _ = self.child.wait();
+        if thread::panicking()
+            && let Ok(said) = std::fs::read_to_string(self.folder.join(SAID))
+        {
+            // What the server said goes with the failure it may explain.
+            let _ = write!(std::io::stderr(), "{said}");
+        }
         let _ = std::fs::remove_dir_all(&self.folder);
         if let Some(status) = ended
             && !thread::panicking()
@@ -94,8 +112,17 @@ impl Drop for Served {
 }
 
 fn served(name: &str) -> Served {
+    serving(name, |_| {})
+}
+
+/// The server started on a folder of its own, which `laid` is given
+/// first: what it lays at `proving::WORD` there is where the server is
+/// told to keep its word, and nothing laid has it ask no proof.
+fn serving(name: &str, laid: impl FnOnce(&Path)) -> Served {
     let folder = std::env::temp_dir().join(format!("local-sites-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).expect("the server's folder");
+    laid(&folder);
     let (documents, kit) = (folder.join("sites"), folder.join("kit"));
     std::fs::create_dir_all(documents.join("mycelium")).expect("the documents");
     std::fs::create_dir_all(&kit).expect("the kit");
@@ -129,6 +156,10 @@ fn served(name: &str) -> Served {
     panic!("the server never listened, on {TRIES} ports");
 }
 
+/// The file in a server's folder that holds what it said on standard
+/// error, which a case reads the lines it keeps from (`Served::kept`).
+const SAID: &str = "said.txt";
+
 /// One server starting at a time, so no two are given the same free port.
 static STARTING: Mutex<()> = Mutex::new(());
 
@@ -151,14 +182,19 @@ fn started(folder: &Path, socket: &Path) -> (Child, u16) {
     let [nobody, mute, full] =
         ["nobody.sock", "mute.sock", "full.sock"].map(|name| folder.join(name));
     let machine = json!({"machine": {}});
-    let every = json!(acts::EVERY);
+    let every = json!(acts::TAKEN);
+    let word = Some(folder.join(proving::WORD)).filter(|word| word.symlink_metadata().is_ok());
+    let opener = word.as_ref().map(|_| folder.join(proving::OPENER));
     let config = json!({
+        "proof": word,
+        "opener": opener,
         "listen": format!("127.0.0.1:{port}"),
         "names": ["localhost"],
         "acting": acting::LIVE,
         "documents": documents,
         "mounts": {"kit": kit},
         "feeds": {
+            "agents": {"socket": folder.join(acts::AGENTS), "kinds": {}},
             "node": {"socket": socket, "kinds": {"session": {"fields": ["title"], "latest": 20}}},
             "prompt": {"socket": socket, "kinds": {"session": {}}, "silent": LATER},
             "away": {"socket": nobody, "kinds": machine},
@@ -177,9 +213,11 @@ fn started(folder: &Path, socket: &Path) -> (Child, u16) {
     });
     let file = folder.join("config.json");
     std::fs::write(&file, config.to_string()).expect("the config");
+    let said = std::fs::File::create(folder.join(SAID)).expect("where the server says");
     let child = Command::new(env!("CARGO_BIN_EXE_local-sites"))
         .arg("--config")
         .arg(&file)
+        .stderr(said)
         .spawn()
         .expect("the server starts");
     (child, port)
@@ -229,10 +267,13 @@ fn get(port: u16, host: &str, path: &str) -> (String, String) {
 }
 
 /// What `ask`, a method and a path, with `extra` header lines is answered:
-/// its status line, its header lines and its body.
+/// its status line, its header lines and its body. The request is written
+/// whole in one write: a server with no thread reads a connection once
+/// before it answers, and would read a request in pieces without its name.
 fn asked(port: u16, host: &str, ask: &str, extra: &str) -> (String, String, String) {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).expect("it connects");
-    write!(stream, "{ask} HTTP/1.1\r\nHost: {host}\r\n{extra}\r\n").expect("it asks");
+    let request = format!("{ask} HTTP/1.1\r\nHost: {host}\r\n{extra}\r\n");
+    stream.write_all(request.as_bytes()).expect("it asks");
     let mut answer = String::new();
     stream.read_to_string(&mut answer).expect("it's answered");
     let (head, body) = answer.split_once("\r\n\r\n").unwrap_or((&answer, ""));
@@ -260,12 +301,24 @@ fn opened(
     feed: &str,
     origin: &str,
 ) -> Result<(WebSocket<TcpStream>, String), String> {
+    sent(port, host, feed, &[("origin", origin)])
+}
+
+/// A feed opened by a handshake naming the server `host` and saying
+/// `headers`, and the header lines it was answered with, or why not.
+fn sent(
+    port: u16,
+    host: &str,
+    feed: &str,
+    headers: &[(&'static str, &str)],
+) -> Result<(WebSocket<TcpStream>, String), String> {
     let mut request = format!("ws://{host}:{port}/feed/{feed}")
         .into_client_request()
         .expect("a request");
-    request
-        .headers_mut()
-        .insert("origin", origin.parse().expect("an origin"));
+    for (name, value) in headers {
+        let value = value.parse().expect("a header's value");
+        request.headers_mut().insert(*name, value);
+    }
     let stream = TcpStream::connect(("127.0.0.1", port)).expect("it connects");
     stream.set_read_timeout(Some(PATIENCE)).expect("a timeout");
     let (socket, answer) = tungstenite::client(request, stream).map_err(|why| why.to_string())?;

@@ -57,9 +57,8 @@ const STRIDING = Object.freeze({ goes: WALKS, climbs: WALKS });
 const STAND = "standing";
 // The pose of each beat it holds still, or nearly: standing as it turns,
 // thinks or settles; crouched as it gathers itself, lands or is shoved
-// by a window; batting at what it plays with; and shaking itself off
-// after a fall. Hanging by its claws from a
-// top's corner it's caught, it holds its side as it climbs one. At play
+// by a window; batting at what it plays with; and shaking itself off after a fall. Hanging by
+// its claws from a top's corner it's caught, it holds its side as it climbs one. At play
 // (MarginCatGames.js): sitting as the yarn comes, as it watches it go and
 // as it sends it off; its ears up as it notices, its tail going as it
 // eyes it, crouched as it wiggles, a paw on the yarn, and its ears again
@@ -241,7 +240,7 @@ function clings(way, side, dir) {
 }
 
 // How long a leg lasts at `pace`, its cells a second, before the theme's slowdown: a leap as long
-// as falling its height takes; a leg given its own `ms`, as a hold or a peek's climb, that long.
+// as falling its height takes, its `min` at least; a leg given its own `ms`, as a hold, that long.
 function lasts(one, pace, at) {
     if (one.kind === "holds" || one.kind === "falls"
         || (one.kind === "climbs" && one.ms !== undefined)) {
@@ -251,8 +250,8 @@ function lasts(one, pace, at) {
         const fall = from => Math.sqrt((2 * Math.max(0, from - one.apex)) / at.cell / GRAVITY);
         const ms = (fall(one.from.y) + fall(one.to.y)) * MarginCat.MS;
         const flies = one.paced ? pace : ACROSS.flies;
-        return Math.max(LEAPS_AT_LEAST, ms, ((one.crossed ?? 0) / flies) * MarginCat.MS,
-            (one.paced ? 0 : new Set(one.stages).size) * ROUNDS);
+        return Math.max(one.min ?? LEAPS_AT_LEAST, ms, ((one.crossed ?? 0) / flies) * MarginCat.MS,
+            new Set(one.stages).size * (1 - (one.begun ?? 0)) * (one.paced ? SHOWN : ROUNDS));
     }
     const ground = Math.abs(one.to.x - one.from.x) + Math.abs(one.to.y - one.from.y);
     return (ground / at.cell / pace) * MarginCat.MS;
@@ -381,8 +380,8 @@ function timed(way) {
 // Where a way has it `t` ms in: its `x` and `y`, the top left of its box; its `pose` by the
 // theme's name, or null for its own as it rides; its `turn`, a quarter turn clockwise (1) or
 // back (-1) as it climbs; the way it's `facing`; the `beat` it's on, whether it's `aboard` a
-// floating window there, and striding, how far `into` its stride and whether `atPace`,
-// between its ramps (MarginCat.paced()); and at its end, `done`, on its seat.
+// floating window there or `planted` where a drawing of it is set (Posed.rounding); striding,
+// how far `into` its stride and whether `atPace`, between its ramps; and at its end, `done`.
 function frame(route, t) {
     const beat = route.beats.find(one => t < one.ends);
     if (!beat) {
@@ -402,9 +401,10 @@ function frame(route, t) {
     const walk = strides && { shown: SHOWN, last, since: beat.since, joins: beat.on,
         stops: HOLDS.turns, stand: strides.includes(before) ? before : HOLDS.turns,
         count: time => (time === t && counted !== null ? counted : strodeBy(route, beat, time)) };
-    // Onto a side or off one, it's in each of the drawings that round the corner in turn.
-    const stage = beat.stages?.[Math.min(beat.stages.length - 1,
-        Math.floor(Math.max(0, spot.p) * beat.stages.length))];
+    // Onto a side or off one, it's in each of the drawings that round the corner in turn, from
+    // the share of them `begun` (Posed.remains); where one says its place (Posed.rounding), there.
+    const stage = beat.stages?.[Math.min(beat.stages.length - 1, Math.floor(((beat.begun ?? 0)
+        + (1 - (beat.begun ?? 0)) * Math.max(0, spot.p)) * beat.stages.length))];
     const pose = strides
         ? beat.held ?? Posed.striding(strides, walk, t)
         : stage?.pose ?? spot.leaps ?? beat.posed?.(t - beat.begins) ?? beat.pose ?? null;
@@ -421,10 +421,10 @@ function frame(route, t) {
     const stands = !strides && pose === HOLDS.turns && beat.kept !== pose;
     const stood = stands ? STAND : strides && !beat.held ? Posed.stepsOn(pose, drawn) : pose;
     const drawing = Posed.turning(route, beat, t, SHOWN) ?? stood;
-    return { x: spot.x, y: spot.y, pose, drawing, turn: stage?.turn ?? beat.turn,
-        facing: stage?.facing ?? beat.facing, beat: beat.name, aboard: beat.aboard === true,
-        done: false, into: drawn ?? kept, clears: beat.clears === true,
-        past: strides ? spot.past : 0,
+    return { x: stage?.x ?? spot.x, y: stage?.y ?? spot.y, planted: stage?.x !== undefined,
+        turn: stage?.turn ?? beat.turn, facing: stage?.facing ?? beat.facing, beat: beat.name,
+        aboard: beat.aboard === true, done: false, into: drawn ?? kept, pose, drawing,
+        clears: beat.clears === true, past: strides ? spot.past : 0, rest: Posed.remains(route, t),
         atPace: Boolean(strides) && spot.p >= ramps[0] / half && spot.p <= 1 - ramps[1] / half };
 }
 

@@ -16,6 +16,35 @@ The tests of what a machine says of itself past those in
   can't be read at all among them, which costs a record read from
   text only itself. A boot is kept through each reader that holds
   the record whole before it reads it.
+- `says_what_it_holds_unplaced.rs`: what a machine says it holds
+  unplaced. A measure says the runs its placer has sent to no door
+  yet, their cores and the longest wait, with when the placer said
+  it, from the file the placer keeps beside the queue's record, and
+  passes over whatever else that file holds. Where the file says
+  both how many machines its own count says its runs need and how
+  many it lists, the measure says how many it is short by, nought
+  where it lists enough, and nothing of that where either is
+  missing or no whole number. A placer holding
+  nothing says none waiting, which is another word than none said:
+  a machine with no such file says nothing. A file past reading, in
+  another shape, an hour old or dated ahead of two clocks' drift
+  says nothing. A record keeps a word heard in that shape, however
+  old, and reads any other as none said, one whose time is no
+  instant among them, which costs the record only itself.
+- `says_its_node.rs`: what a machine says its node of the realm
+  itself takes of it. A measure for a realm makes the rates of the
+  last ten minutes of the counts that node keeps beside its socket,
+  and the bytes of its links of the last hour; counts that span under
+  a minute say no rate, a count not read or gone backwards is left
+  out and never said as nought, and counts no longer kept, dated
+  ahead of the clock, or none, say nothing. A count made a moment
+  late is still of the ten minutes, a share of a core is never
+  rounded up, and counts made before a clock was set back move no
+  rate. The bar it says is raised by each session busy at once, and
+  no further than ruled. What its links received is unsaid across a
+  count of the hour that lacks it. A record keeps a word heard in that shape, passes over
+  a key it doesn't know, and reads any other as none said, which
+  costs the record only itself.
 - `says_what_it_was_built_from.rs`: what a machine says its system
   was built from. A measure says the commit its system's file names
   and the second its switch wrote for that commit; a system that
@@ -59,7 +88,10 @@ The tests of what a machine says of itself past those in
   a network under the private name or with no yes or no is left out
   alone, no more than 64 networks of 64 bytes are kept, and one
   past reading costs all of it; what is no map is told to the log
-  by its shape alone. What a machine declares is none declared
+  by its shape alone, and what is left out by which it was. A word
+  told by its shape spends no line a state unknown here is told
+  by, and accelerators read as none said tell of no kind left out
+  of them. What a machine declares is none declared
   where it holds the private name or lies more than 64 deep, so the
   record said again is read. A word this build knows is
   kept under each key, and a key kept as said that says null is not
@@ -68,17 +100,62 @@ The tests of what a machine says of itself past those in
   word as the value it is and such a map as the object itself; a
   state past reading is told to the log by itself; and a shape JSON
   has none of is refused.
+- `notes_what_it_reads_as_none.rs`: which keys of a record are
+  noted as said and read as none said. Each key the one reader
+  reads is noted where its word is one no reader of it takes or is
+  past reading, and under no word this build knows nor under null;
+  a word of named parts said in another map or as a list is noted,
+  and so is a key read without a part of it. What was noted before
+  a record is none of its keys, and a record says them to no
+  reader. The end of a machine's link takes them out and tells one
+  line of the machine: one in ten minutes, of no more than 64
+  machines at once, naming the keys since its last that fit its
+  384 bytes and counting the rest, the first named whatever the
+  two machines' names take. A dialling node says such a line again
+  in a write a pipe keeps whole.
+- `says_whether_it_takes_a_hyphas_id.rs`: a machine says its node's
+  build reads a hypha's id under `HYPH` exactly where the reader
+  itself answers so of one, true or left out; a node alone asks its
+  reader, a measure says what its sources hold, and no other
+  program's sources hold a yes; and of another machine only true is
+  heard as a yes, under each reader: a record that says nothing,
+  false or a word in another shape is read as no and keeps the rest.
 - `says_what_it_starts_under.rs`: what a machine says the harness
-  its sessions start under was built from. A measure says the commit
+  its sessions start under was built from; how long a measure waits
+  for its reading of the link, and that a build's file is read
+  where its look found it, are in the folder beside it
+  (`says_what_it_starts_under/README.md`). A measure says the commit
   the build its profile names says and the second the profile was
   pointed at it, by the link's own time; a profile pointed at another
-  build says that build's. A file that names no commit whole is no
+  build says that build's. A build that writes no file is read by
+  the commit it is named by, where it stands, is reached by a link
+  and is named by forty of 0-9 and a-f alone, and a file that stands
+  is read before the name. The name is the link's own target's,
+  never the end of a chain, and a folder in the link's place says
+  nothing. A file is read only where its way ends at a file in its
+  build: one that ends outside it, or at a link to nowhere, says
+  nothing and the log is told which, with where it ends or which
+  link. A build under a home reached by a link, its profile a link
+  through another named from where it stands, is read as any, by a
+  case of its own. A file that names no commit whole is no
   fact and the log is told why, once however often the machine is
-  measured. A record keeps such a word another
+  measured, and eight such lines an hour at the most, on a list of
+  the build's file's own: the eight spend no line a fault of the
+  system's files is told by. A record keeps such a word another
   node said and reads any other as none said, through a plain read
   and through each reader that holds the record whole first.
   No profile, a build that is gone and a build that names no commit
   say nothing and tell no log.
+- `says_what_it_refused.rs`: what a machine says it refused sessions
+  because they run on a worker machine. A measure of the machine
+  itself says the day's count kept in mycelium's own folder, each
+  kind by its name with how often, when and whom, and the bar; one
+  that refused nothing says its day and the bar alone; one that
+  stands in for another, or with no such folder, says nothing. A
+  record keeps a count another node said and passes over a key it
+  doesn't know; a count in another shape, under a name no kind is
+  counted by or of more kinds than any build counts reads as none
+  said, is noted so, and costs the record that key alone.
 - `says_its_work_disk.rs`: what a machine says of its work disk. A
   measure says the size and the free space of the disk holding the
   data home its node looks in for another account's queue record,
@@ -98,6 +175,9 @@ The tests of what a machine says of itself past those in
   told once of each, heard on a thread of its own. That what is
   free leaves out what only root may write is held only where the
   disk the tests run on keeps some for root.
+  How long a measure waits for that disk, and how often the log is
+  told that it didn't answer in time, are in the folder beside it
+  (`says_its_work_disk/README.md`).
 - `reads_the_mark.rs`: how the mark of the person, here or away, is
   read off its file. A file met empty as it is written is read once
   more, by the clock and the wait a case hands the reading and,
@@ -121,6 +201,16 @@ The tests of what a machine says of itself past those in
   node and the heard acts, names held byte against byte. A word
   that stands three minutes after it changed, or after it was met,
   is silent and passed over, a second short of that not yet. A word
-  that steps back has changed. One that says the word no more, or
-  whose record left the store, is judged no longer and is met anew
-  when it says it again. Two that don't hear each other both act.
+  that steps back has changed. One that says the word no more is
+  judged no longer and is met still: said again unchanged it is
+  silent three minutes from its first sight, and said again changed
+  it is heard. Two looks without the word leave it met as one
+  does, and a second short of the three minutes it is unknown
+  still. One whose record left the store is met still where
+  it is back inside three minutes, and forgotten and met anew past
+  that, the three minutes run from the last look that held its
+  record, whatever it said then. Two that don't hear each other
+  both act. One reading says
+  the whole of it: a node listens three minutes from its first look
+  and acts on nothing meanwhile, and after them names each other
+  machine unknown and the first it hears before its own name.

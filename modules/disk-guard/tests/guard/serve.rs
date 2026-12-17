@@ -8,7 +8,7 @@
 use crate::procs::{link, stat, text};
 use disk_guard::band::Space;
 use disk_guard::config::Config;
-use disk_guard::daemon::{Guard, Places, Senses};
+use disk_guard::daemon::{Guard, Hearing, Places, Senses};
 use disk_guard::moments::{Power, Pressure};
 use disk_guard::notices::Change;
 use disk_guard::serve::{Desk, Unheard, answering, held_up, hold, senses, steps, stopping};
@@ -61,7 +61,7 @@ fn the_system_daemon_answers_for_what_the_asker_owns() {
         pids: vec![],
         raw: false,
     };
-    let answer = |request: &Request| match ask(&socket, request, Duration::from_secs(5)) {
+    let answer = |request: &Request| match asked(&socket, request.clone()) {
         Ok(Reply::Answer(answer)) => answer,
         other => panic!("{other:?}"),
     };
@@ -92,7 +92,7 @@ fn the_system_daemon_reads_only_the_processes_it_is_asked_about() {
         pids: vec![701, 702],
         raw: false,
     };
-    let told = match ask(&socket, &request, Duration::from_secs(5)) {
+    let told = match asked(&socket, request) {
         Ok(Reply::Answer(answer)) => answer,
         other => panic!("{other:?}"),
     };
@@ -143,7 +143,7 @@ fn the_system_daemon_answers_of_paths_that_arent_utf8() {
         pids: vec![],
         raw: false,
     };
-    match ask(&socket, &before, Duration::from_secs(5)) {
+    match asked(&socket, before) {
         Err(why) => assert_eq!(why.to_string(), disk_guard::socket::UNREAD_FORM),
         other => panic!("an asker from before was answered of a path it misreads: {other:?}"),
     }
@@ -153,7 +153,7 @@ fn the_system_daemon_answers_of_paths_that_arent_utf8() {
             pids: vec![],
             raw: true,
         };
-        let told = match ask(&socket, &request, Duration::from_secs(5)) {
+        let told = match asked(&socket, request.clone()) {
             Ok(Reply::Answer(answer)) => answer,
             other => panic!("{request:?} wasn't answered: {other:?}"),
         };
@@ -166,32 +166,81 @@ fn the_system_daemon_answers_of_paths_that_arent_utf8() {
             "the process wasn't told with its paths as they are: {told:?}"
         );
     }
-    let watching = Request::Watching {
-        paths: vec![mine.clone(), root.clone()],
-    };
     assert_eq!(
-        ask(&socket, &watching, Duration::from_secs(5))
+        watching(&socket, vec![mine.clone(), root.clone()])
             .unwrap_or_else(|error| panic!("the heartbeat wasn't answered: {error}")),
         Reply::Collects(vec![mine, root]),
         "a disk watched by such a path wasn't answered for, nor the one beside it"
     );
 }
 
+/// Longer than an ask of these cases is let wait, so an ask's own
+/// clock ends none: on a builder with more to run than cores the
+/// thread that answers has waited past ten seconds for its turn.
+/// Each such ask is made on a thread of its own and waited for as
+/// the suite waits, which says what hangs where nothing answers.
+const NEVER: Duration = Duration::from_secs(3600);
+
+/// What the machine's guard answering at `socket` says of `request`,
+/// by no clock of the asker's.
+fn asked(socket: &Path, request: Request) -> std::io::Result<Reply> {
+    let asking = socket.to_owned();
+    let asked = std::thread::spawn(move || ask(&asking, &request, NEVER));
+    crate::waiting::until("an ask of the machine's guard to be answered", || {
+        asked.is_finished()
+    });
+    asked.join().unwrap()
+}
+
+/// What it says of a heartbeat that watches `paths`.
+fn watching(socket: &Path, paths: Vec<std::path::PathBuf>) -> std::io::Result<Reply> {
+    asked(socket, Request::Watching { paths })
+}
+
+/// What comes of a collect for `asked`, asked of the machine's guard
+/// answering at `socket`: the reply that guard gives by itself, or
+/// `reached` where it passes the collect to its step. Whichever comes
+/// first is read, so a collect refused where one is passed, or passed
+/// where one is refused, fails as it happens and by no clock of the
+/// asker's: the guard that answers keeps its own second of patience
+/// for a request to be sent.
+fn collect(socket: &Path, hearing: &Hearing, asked: &Path) -> std::io::Result<Reply> {
+    use disk_guard::band::Band;
+    let (asking, path) = (socket.to_owned(), asked.to_owned());
+    let band = Band::NearlyFull;
+    let collected =
+        std::thread::spawn(move || ask(&asking, &Request::Collect { path, band }, NEVER));
+    let mut passed = None;
+    crate::waiting::until("a collect to be passed to the guard, or answered", || {
+        passed = hearing.collects.try_recv().ok();
+        passed.is_some() || collected.is_finished()
+    });
+    if let Some((path, band, responder)) = passed {
+        assert_eq!((path.as_path(), band), (asked, Band::NearlyFull));
+        responder.send(&Reply::Collected("reached".to_owned()));
+    }
+    collected.join().unwrap()
+}
+
 #[test]
 fn the_system_daemon_hears_who_watches_its_store_and_passes_on_collects() {
-    use disk_guard::band::Band;
     let dir = tempfile::tempdir().unwrap();
     let root = fs::canonicalize(dir.path()).unwrap();
     let socket = root.join("socket");
     let device = disk_guard::pool::pool(&root).unwrap();
     let hearing = answering(&socket, &root, Duration::ZERO, Some(device)).unwrap();
-    let watching = Request::Watching {
-        paths: vec![root.clone(), "/proc".into()],
-    };
+    // A folder no line can say as it is, on the store's disk: a
+    // collect refused for one the heartbeat was told the machine
+    // collects on failed at every pass of its asker's.
+    let (broken, odd) = (root.join("one\ntwo"), root.join(crate::odd(b"caf\xe9")));
+    fs::create_dir(&broken).unwrap();
+    fs::create_dir(&odd).unwrap();
+    let watched = vec![root.clone(), "/proc".into(), broken.clone(), odd.clone()];
     assert_eq!(
-        ask(&socket, &watching, Duration::from_secs(5)).unwrap(),
-        Reply::Collects(vec![root.clone()]),
-        "/proc holds no store"
+        watching(&socket, watched).unwrap(),
+        Reply::Collects(vec![root.clone(), broken.clone(), odd.clone()]),
+        "/proc holds no store; or a folder whose name holds a line break or isn't \
+         UTF-8, on the store's disk, wasn't answered as collected on"
     );
     assert!(hearing.spoken.lock().unwrap().contains_key(&device));
     assert!(
@@ -201,45 +250,30 @@ fn the_system_daemon_hears_who_watches_its_store_and_passes_on_collects() {
             .unwrap()
             .contains_key(&disk_guard::pool::pool(Path::new("/proc")).unwrap())
     );
-    let asking = socket.clone();
-    let asked = root.clone();
-    let collected = std::thread::spawn(move || {
-        let collect = Request::Collect {
-            path: asked,
-            band: Band::NearlyFull,
-        };
-        ask(&asking, &collect, Duration::from_secs(10))
-    });
-    let (path, band, responder) = hearing
-        .collects
-        .recv_timeout(Duration::from_secs(5))
-        .unwrap();
-    assert_eq!((path, band), (root.clone(), Band::NearlyFull));
-    responder.send(&Reply::Collected("reached".to_owned()));
-    assert_eq!(
-        collected.join().unwrap().unwrap(),
-        Reply::Collected("reached".to_owned())
-    );
-    let elsewhere = Request::Collect {
-        path: "/proc".into(),
-        band: Band::NearlyFull,
-    };
-    let refused = ask(&socket, &elsewhere, Duration::from_secs(5)).unwrap_err();
-    assert!(refused.to_string().contains("no garbage"), "{refused}");
-    // A folder no line can say as it is, on the store's disk: the
-    // guard's step would name it in its own lines as it looked it up.
-    let broken = root.join("one\ntwo");
-    fs::create_dir(&broken).unwrap();
-    let broken = Request::Collect {
-        path: broken,
-        band: Band::NearlyFull,
-    };
-    let refused = ask(&socket, &broken, Duration::from_secs(5)).unwrap_err();
-    assert!(
-        refused.to_string().contains("one\\ntwo") && hearing.collects.try_recv().is_err(),
-        "a collect for a folder whose name holds a line break was passed to the \
-         guard, or refused with the break written as it is: {refused:?}"
-    );
+    for asked in [root.clone(), broken, odd] {
+        let answered = collect(&socket, &hearing, &asked);
+        assert_eq!(
+            answered.as_ref().ok(),
+            Some(&Reply::Collected("reached".to_owned())),
+            "a collect on {asked:?} wasn't passed to the guard: {answered:?}"
+        );
+    }
+    // A folder off the store's disk is refused where it is asked, one
+    // that stands there as one that doesn't, whose lookup fails. One
+    // of those no line can say is named there quoted: its asker says
+    // the refusal on a line of its own journal.
+    for (asked, named) in [
+        ("/proc", "\"/proc\""),
+        ("/proc/one\ntwo", "\"/proc/one\\ntwo\""),
+    ] {
+        let refused = collect(&socket, &hearing, Path::new(asked)).map_err(|why| why.to_string());
+        let said = |why: &String| why.contains("no garbage") && why.contains(named);
+        assert!(
+            refused.as_ref().is_err_and(said),
+            "a collect for {asked:?}, off the store's disk, wasn't refused, or its \
+             refusal named the folder other than quoted: {refused:?}"
+        );
+    }
 }
 
 fn guard(root: &Path) -> Guard {
@@ -316,6 +350,9 @@ struct Fake {
     /// How many tells it refuses before it hears, as a notification
     /// server still starting does.
     deaf_for: usize,
+    /// What each look reads of the power, in turn; past them, the
+    /// charger.
+    power: std::collections::VecDeque<Result<Power, String>>,
 }
 
 impl Desk for Fake {
@@ -336,15 +373,21 @@ impl Desk for Fake {
         Ok(())
     }
 
-    /// On the charger and stalled on nothing, whatever the machine running
-    /// the tests is doing: on 8 November a builder swamped on its disk had
-    /// the guard here hold its routine work.
-    fn senses(&mut self) -> Senses {
+    /// On the charger unless a case says what its looks read, whatever
+    /// the machine running the tests is on.
+    fn power(&mut self) -> Result<Power, String> {
+        self.power.pop_front().unwrap_or(Ok(Power {
+            on_charger: true,
+            battery: None,
+        }))
+    }
+
+    /// Stalled on nothing, whatever the machine running the tests is
+    /// doing: on 8 November a builder swamped on its disk had the guard
+    /// here hold its routine work.
+    fn senses(&mut self, power: Power) -> Senses {
         Senses {
-            power: Power {
-                on_charger: true,
-                battery: None,
-            },
+            power,
             saver: self.saving(),
             pressure: Pressure::default(),
         }
@@ -631,6 +674,37 @@ fn a_healthy_disk_tells_the_desktop_nothing_and_a_deaf_one_is_told_of() {
     );
 }
 
+// The loop took each look's power by itself, one that failed as on
+// the charger: a look that couldn't read, on a laptop on its battery,
+// started the routine work that waits for the charger.
+#[test]
+fn the_loop_goes_by_its_last_look_at_the_power_where_one_fails_and_says_so_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let on_battery = Power {
+        on_charger: false,
+        battery: Some(40),
+    };
+    let unread = || Err("no supply answers".to_owned());
+    let mut desk = Fake {
+        power: [Ok(on_battery), unread(), unread()].into(),
+        ..Fake::default()
+    };
+    let said = stepped(&mut guard(dir.path()), 3, &mut desk);
+    let status = fs::read_to_string(dir.path().join("status.json")).unwrap();
+    let status: serde_json::Value = serde_json::from_str(&status).unwrap();
+    let unread = "disk-guard: reading the power: no supply answers: the last reading stands \
+                  until it reads again\n";
+    assert_eq!(
+        (status["routine"].clone(), said),
+        (
+            serde_json::json!({ "waits_for": "the charger" }),
+            format!("{unread}{STOPPING}")
+        ),
+        "what routine work waits for after a look on a battery and two that couldn't read, \
+         and what the loop said"
+    );
+}
+
 /// What the loop says once it takes its stop, last of all.
 const STOPPING: &str = "disk-guard: stopping\n";
 
@@ -810,7 +884,12 @@ fn a_stop_the_loop_takes_between_steps_is_never_left_for() {
 
 #[test]
 fn this_machine_can_be_sensed() {
-    let senses = senses(true);
+    let on_battery = Power {
+        on_charger: false,
+        battery: Some(40),
+    };
+    let senses = senses(true, on_battery);
+    assert_eq!(senses.power, on_battery, "the power it was handed");
     assert!(senses.saver);
     assert!(senses.pressure.io.some >= 0.0);
 }

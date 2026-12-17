@@ -159,8 +159,8 @@ in
   }
   {
     chord = "Super+N";
-    does = "Find the notices, on the one in front";
-    also = "notifications alerts messages";
+    does = "Open what needs you next, or the notices on screen";
+    also = "notifications alerts messages letter for you";
     action = ''spawn "qs" "ipc" "call" "notices" "take";'';
   }
   # What AI use cost (modules/spend-watch). U for usage.

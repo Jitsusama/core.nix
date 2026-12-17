@@ -5,15 +5,30 @@
  * as a pi just started, with nothing heard.
  */
 
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, vi } from "vitest";
 import { setGuardReportSink } from "../../../lib/guardian/report.ts";
+import { packageConfigPath } from "../../../lib/internal/paths.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../lib/mesh/worker-socket.ts";
 import { dir, node, useStandInNode } from "../../support/worker-node.ts";
 import { activate, HEADLESS, toolNamed } from "./review-extension.ts";
 
 export const link = (pull: number) =>
 	`https://github.com/Harbour/world/pull/${pull}`;
+
+/**
+ * Keep `posting` as the person's posting settings in the package
+ * config. The suite that keeps one removes the file after each case.
+ */
+export const keeping = (posting: object) => {
+	mkdirSync(dirname(packageConfigPath()), { recursive: true });
+	writeFileSync(
+		packageConfigPath(),
+		JSON.stringify({ sections: { review: { posting } } }),
+	);
+};
 
 /** One open change by morgan, as its host answers it, its head at `sha`. */
 export const answered = (pull: number, sha = "abc1234") => ({
@@ -153,13 +168,21 @@ export const session = (
 };
 
 /**
+ * The mutations that say something in a thread and name no method: an
+ * answer in it, and its resolving or reopening, which says in the
+ * person's name that a remark is settled or is not.
+ */
+const SAYS_IN_A_THREAD =
+	/\b(?:addPullRequestReviewThreadReply|resolveReviewThread|unresolveReviewThread)\b/;
+
+/**
  * Whether a command sent to the host posts something there: by its
- * method, or as an answer in a thread, which goes as a mutation and
- * names no method.
+ * method, or as an answer in a thread or its resolving or reopening,
+ * which go as mutations and name no method.
  */
 export const isPost = (command: readonly string[]): boolean =>
 	command.includes("POST") ||
-	command.some((part) => part.includes("addPullRequestReviewThreadReply"));
+	command.some((part) => SAYS_IN_A_THREAD.test(part));
 
 export const REFUSED = /^⊘ morgan wrote this change/;
 

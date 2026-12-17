@@ -8,8 +8,14 @@
   and For You, asked again, makes none of its rows again, its looks, its to-dos, the sessions
   wanting Joel and To Look At's own, only one whose file or what it says changed, a session
   wanting Joel making only the look it left again and to-dos said anew as they were none; and a
-  link to a look walks through the rows For You makes to its own, through To Look At while it
-  waits and History once it's done with, and nowhere for a look For You doesn't hold; and a
+  link to a look walks through the rows For You makes to its own, through Needs You where it
+  blocks a session, Important where its due alone presses, Might Interest You's To Look At
+  while it only waits and History once it's done with, and nowhere for a look For You doesn't
+  hold; and For You's own rows are its four menus, Needs You, Important, Might Interest You
+  and History, always the four and in that order, each saying what leads it, how many more
+  and how many it holds, or in its own words that it holds none, the row it was while it
+  says the same, what needs him counted from Needs You alone, a look only due counted as a
+  look and held by a filter after what needs him; and a
   piece of what's on that moved is the only one whose row and acts are made again, a kept one
   running its piece's act as it is now; and Now's Desktop holds the notices unread as the
   notices' own rows, handed back as it held them when stepped into again, none kept by a
@@ -18,7 +24,7 @@
   only that one's row again; and Now, stepped into For You since it last said what it shows,
   says it changed only where For You's rows differ from those the launcher shows; and the
   notices moving, by their rows or their history, each heard outright with nothing held, aren't
-  said outright as they move with For You held, in that turn, though whether one is said in the
+  said outright as they move with For You or one of its first three menus held, in that turn, though whether one is said in the
   next turn is left unproven, while with Desktop, Slack's notices or what's on screen held right
   under Now, Now's own noticesMoved says them outright, though not with Mail there; and the
   notices a session raised are gathered under it with its addresses read once for the list,
@@ -110,7 +116,20 @@
   opening of a room's look its session raised another over is told so as an act's word is
   once the launcher is gone, never on the foot outright; a room's ask of its own window
   is a row under its title, its choice first, ending with Put It Off, which puts off the
-  ask it shows; what a session asks beside its first is a row of its own under its
+  ask it shows; what a session asked while that session is unheard is a row of its own
+  made of the agents daemon's record, saying so at its side and counted in what needs him
+  now, holding each answer, his own words asked for by a prompt saying they are kept
+  until its session is heard again, and Put It Off and no way to a session, kept
+  while its record reads the same, a choice's Return asking the daemon to keep his answer
+  and the foot saying it is kept, the daemon's refusal as it said it, or that nothing
+  answered, a walk's answer refused in words and asked of nothing, its Put It Off naming
+  the ask its record says, none made for one whose session still stands among those
+  wanting him, one that offers no answers holding Put It Off alone, one whose answer went
+  with the daemon that held it saying when he gave it and to answer again, at its side
+  and in its drawer beside its session's state, its answers offered still, a mark that is
+  no time saying nothing of an answer, and its row and count gone once it is kept no
+  longer;
+  what a session asks beside its first is a row of its own under its
   session's heading, saying that ask's line, its acts naming that ask alone, and where
   answers are served of it giving them first, each to that ask's own want and what it says,
   a session reached by its answers alone having it too, made again as its whole question
@@ -177,7 +196,7 @@
   after them, landed on before it is stepped into so that Return doubled answers nothing,
   a walk ending on its row stepping into nothing and told why, the row an act with its own
   mark still, where a look asking nothing, or one whose every choice is held back, still
-  opens at Return; and a look a session left stands loose at For You's own top by its
+  opens at Return; and a look a session left stands loose in Needs You by its
   title, under no cell's heading whatever else its session asks, Agents holding and
   counting that session's ask alone and a link to the look stopping at its row; and a look
   raised as a want and said in its presence too is the want's one row, which answered
@@ -187,5 +206,12 @@
   own key, saying for how long, held still with why said and no run, its answers though
   served offered by none, Put It Off alone to act by, the list heard anew as the count
   turns ten and at no other move; and its look says the count at its side, a choice
-  pressed on it saying on the foot to try again in a moment and sending nothing
+  pressed on it saying on the foot to try again in a moment and sending nothing; and a
+  session its node says stands not presenting, with sessions waiting on it or its quest the
+  one driven, is a thing to do under its cell in Agents that says what he's to do and how
+  many sessions it blocks, counts among what needs him now and lights the tray, home's
+  row and its letter saying whose it is and how many it holds up, Go To going to its
+  session and saying it gone where it's listed no more, leaving as its record says it
+  stuck no more, one he put off staying out until it stands anew and back at u, and one
+  nothing hangs on or stuck another way not listed
 ''

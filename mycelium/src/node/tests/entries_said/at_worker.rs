@@ -1,9 +1,11 @@
 //! A session's entries asked at this node's worker socket, by a
 //! session that runs as another account than its node and so opens
 //! no socket of the node's own. The node proves which session asks
-//! by the hold its process runs in, and reads it the entries of a
-//! session it started, judged as one that asks at the node's own
-//! socket is, and of no other.
+//! by the hold its process runs in. A hold it says it started
+//! looser than strict is read the entries of any session it keeps;
+//! a strict one, and one it said no fence of, those of a session
+//! it started, judged as one that asks at the node's own socket
+//! is, and of no other.
 //!
 //! Each case asks as this process, which the stand-in for the
 //! kernel's word says runs below the program of [`ASKS_IN`].
@@ -131,9 +133,84 @@ async fn a_held_session_is_read_the_entries_of_a_session_it_started_at_the_worke
     );
 }
 
-// The judge is the one the node's own socket asks, so a session
-// proved at the worker socket is read what it began anew and no
-// more. A start another session asked is another's. A start of its
+// The person asked why only his own login could read the talk of
+// a session he had started on a worker machine: a cell that reads
+// no other's talk can judge none of its work. A worker machine's
+// sessions are his, of one realm, so a session in a hold this node
+// itself says it started looser than strict is read the entries of
+// any session the node keeps: one another session started, one
+// the book keeps no start of, as the person's own start is, and
+// its own. The record of which session each hold is for lags a
+// session's first minute, and nothing here waits on it: who asks
+// changes whose turns the ask takes and nothing of what is read.
+#[tokio::test]
+async fn a_hold_started_looser_than_strict_is_read_any_session_the_node_keeps() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let lines = format!("{}{}", entry("e1", 5), entry("e2", 5));
+    reader_saying(dir.path(), &lines, "true");
+    let here = skiff_given_a_session_alone(&dir.path().join("skiff"), &Memory::default()).await;
+    booked_as(&here, BEGAN_IN, None, Some("s-heron-04"));
+    seen_with(&here, &[("s-tern-02", false)], BEGAN_IN);
+    seen_with(&here, &[("s-gull-09", false)], "0c0ffee5");
+    let read = json!({"Ok": {"Entering": {"machine": "skiff"}}});
+
+    let (anothers, text, ended) = asked_of_worker(&here, entries_of("s-tern-02")).await;
+    let (unbooked, ..) = asked_of_worker(&here, entries_of("s-gull-09")).await;
+    let (own, ..) = asked_of_worker(&here, entries_of(ASKER)).await;
+
+    assert_eq!(
+        anothers, read,
+        "wanted a session another session started read to a hold started in the agent fence"
+    );
+    assert_eq!(text, lines, "wanted each line the reader said, unchanged");
+    assert_eq!(ended, Some(json!("Ended")), "wanted its end after them");
+    assert_eq!(
+        unbooked, read,
+        "wanted a session the book keeps no start of, as the person's own is, read too"
+    );
+    assert_eq!(own, read, "wanted the session that asks read its own");
+    assert_eq!(
+        crate::lines::said_holding("s-tern-02"),
+        ["the session in 5e551011 asks for session s-tern-02's entries"],
+        "wanted the log to say which hold asked for whose entries"
+    );
+}
+
+// A reader reads a log by its id alone, whatever realm wrote it,
+// and a machine may run a node of more than one realm over one
+// account's logs. So a hold read any session's entries is read
+// those of the sessions this node keeps, and an id it keeps none
+// of is refused in words that say so, before any reader hears of
+// it, and counted by its hold.
+#[tokio::test]
+async fn a_hold_started_looser_than_strict_is_refused_an_id_the_node_keeps_no_session_of() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    reader_saying(dir.path(), &entry("e1", 5), "true");
+    let here = skiff_given_a_session_alone(&dir.path().join("skiff"), &Memory::default()).await;
+
+    let (unkept, ..) = asked_of_worker(&here, entries_of("s-gull-77")).await;
+
+    assert_eq!(
+        unkept,
+        refused(
+            ASKER,
+            "s-gull-77",
+            "skiff",
+            "node keeps no session of that id"
+        ),
+        "wanted an id this node keeps no session of refused, saying so"
+    );
+    assert_eq!(handed(dir.path()), None, "wanted no reader to hear of it");
+    assert_eq!(
+        crate::lines::said_holding("for a session's entries"),
+        ["an ask for a session's entries made in 5e551011 was refused"],
+        "wanted the ask counted by its hold alone"
+    );
+}
+
+// The judge is the one the node's own socket asks, so a strictly
+// fenced session proved at the worker socket is read what it began
+// anew and no more. A start another session asked is another's. A start of its
 // own that brought a session back, or that says it arrived, began
 // nothing anew, and a hold the book keeps no start of is nobody's:
 // each is refused in the standing words, which say the book keeps
@@ -255,11 +332,15 @@ async fn a_hold_that_lists_no_session_or_more_than_one_and_no_hold_are_read_no_e
 // there: one it keeps nowhere, and one it keeps beside another in
 // that hold, are each refused in words that name the session and
 // the hold, though the book says that session asked the start.
+// That is of a strict hold, read only what its session started: in
+// a looser one, which session asks changes nothing that is read.
 #[tokio::test]
 async fn a_session_the_record_does_not_keep_alone_in_its_hold_is_read_no_entries() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     reader_saying(dir.path(), &entry("e1", 5), "true");
     let here = skiff_given_a_session_alone(&dir.path().join("skiff"), &Memory::default()).await;
+    hold::say_fenced(&here.held, ASKS_IN, crate::declared::Kind::Strict)
+        .expect("its hold is said strict");
     booked_as(&here, BEGAN_IN, None, Some(ASKER));
     seen_with(&here, &[("s-tern-02", false)], BEGAN_IN);
     let not_alone = json!({"Err": "this node's record doesn't say session 01b2 stands alone in \

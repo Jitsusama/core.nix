@@ -311,7 +311,9 @@ in the first four, and the graphical role the last two:
 
 - **[`btrfs`][btrfs]:** the kernel gives nearly empty chunks back once
   unallocated space runs short, so metadata always has room to grow and a
-  write never fails while space is free.
+  write never fails while space is free. An administrator can have the root
+  filesystem commit every one, two or five minutes rather than thirty
+  seconds, with no password, to measure what that saves the disk.
 - **[`memory`][memory]:** swap to zstd-compressed RAM, kill a runaway process
   before the machine thrashes, and write to disk steadily rather than in
   stalls, so a linking build never freezes the desktop. An account's pipes
@@ -435,13 +437,15 @@ if less; record a new one after moving to a new series.
   that takes that removal moves `package.nix` on. Point BORE at its patch
   for that series, and update the hash and this document. The
   configuration check fails until the patch applies and every setting
-  holds. `tests/vm/admin/slices/asked-cache.nix`, which asks nixpkgs's
-  build of the series what it answers an account's asks for idle cache,
-  follows the series by itself. While nixpkgs has no package for it that
-  check fails to evaluate, so `changed-checks` names it as no longer
-  evaluating and builds nothing, until the series it stands on meanwhile
-  is named there in `behind`, under the series built; `nix eval` of the
-  check's `drvPath` says what to name. It moves on with the input update
+  holds. `tests/vm/admin/slices/asked-cache.nix` and
+  `tests/vm/sound/summarizer-room.nix`, which ask nixpkgs's build of the
+  series what it answers an account's and root's asks for idle cache,
+  follow the series by themselves, through `tests/lib/kernel-series.nix`.
+  While nixpkgs has no package for it those two checks fail to evaluate,
+  so `changed-checks` names them as no longer evaluating and builds
+  nothing, until the series they stand on meanwhile is named in that
+  file's `behind`, under the series built; `nix eval` of either check's
+  `drvPath` says what to name. It moves on with the input update
   that brings the package.
 
 ## What's Left Out, and Why

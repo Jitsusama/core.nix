@@ -22,11 +22,14 @@ const HOLD: &str = "hold";
 
 /// What a stand-in node says, each answer a line each: to each
 /// ask for a record's newest entries or for what it gained, in
-/// turn; to each ask for the entries before those read, in turn;
-/// and to each ask to follow the record, in turn. It tells the
-/// three apart as a node does, by the words `before` and
-/// `follow`, since which comes first is the program's to choose:
-/// a talk's read asks to follow once nothing else is asked of it.
+/// turn; to each ask for the log from its first entry, which is
+/// for the talk before those read, in turn; and to each ask to
+/// follow the record, in turn. It tells the three apart as a node
+/// does, by their words: an ask to `follow`, and one for `lean`
+/// entries that names neither how many of the `last` nor an
+/// entry to say them `after`. Which comes first is the program's
+/// to choose: a talk's read asks to follow once nothing else is
+/// asked of it.
 #[derive(Default)]
 struct Answers {
     asked: Vec<Vec<String>>,
@@ -36,8 +39,8 @@ struct Answers {
 
 impl Answers {
     /// Answers that say the pieces of a record given for its
-    /// newest entries, for each ask for the entries before, and
-    /// for each ask to follow, and that each ended.
+    /// newest entries, for each ask for the log from its first,
+    /// and for each ask to follow, and that each ended.
     fn of(newest: &[&str], before: &[&[&str]], followed: &[&[&str]]) -> Self {
         let said = |answers: &[&[&str]]| answers.iter().map(|pieces| saying(pieces)).collect();
         Self {
@@ -76,9 +79,10 @@ fn afar(folder: &Folder, answers: Answers) -> Command {
             let heard = asker.try_clone().expect("the connection, to read");
             let mut ask = String::new();
             let _ = BufReader::new(heard).read_line(&mut ask);
-            let answer = if ask.contains("\"follow\":true") {
+            let names = |word: &str| ask.contains(&format!("\"{word}\":"));
+            let answer = if names("follow") {
                 followed.next()
-            } else if ask.contains("\"before\":") {
+            } else if names("lean") && !names("last") && !names("after") {
                 before.next()
             } else {
                 said.next()
@@ -115,32 +119,21 @@ const REPLIED: &str = "\
 
 /// Where a reader that knows the words that ask for less says it
 /// is caught up, a line as the node says one, in base64: having
-/// said e2 alone with an entry before it, and having said e1, the
-/// log's first.
+/// said e2 alone with an entry before it.
 const NEWEST: &str = "\
     eyJ0eXBlIjoiY2F1Z2h0LXVwIiwibGFzdCI6ImUyIiwiZmlyc3QiOiJlMiIsImVhcmxpZXIiOnRydWV9\
     Cg==";
-const FIRST: &str = "\
-    eyJ0eXBlIjoiY2F1Z2h0LXVwIiwibGFzdCI6ImUxIiwiZmlyc3QiOiJlMSIsImVhcmxpZXIiOmZhbHNl\
-    fQo=";
 
 /// A talk of three, as the node says the two before its newest:
-/// e1 once more, which here comes after e0, a message of the
-/// user's that reads «Open the door»; and where the reader is
-/// caught up having said e1 with one before it, and e0, the first.
+/// e0, a message of the user's that reads «Open the door», and
+/// e1 once more, which here comes after e0.
+const OPENED: &str = "\
+    eyJ0eXBlIjoiZW50cnkiLCJlbnRyeSI6eyJ0eXBlIjoibWVzc2FnZSIsImlkIjoiZTAiLCJtZXNzYWdl\
+    Ijp7InJvbGUiOiJ1c2VyIiwiY29udGVudCI6Ik9wZW4gdGhlIGRvb3IifX19Cg==";
 const ASKED: &str = "\
     eyJ0eXBlIjoiZW50cnkiLCJlbnRyeSI6eyJ0eXBlIjoibWVzc2FnZSIsImlkIjoiZTEiLCJwYXJlbnRJ\
     ZCI6ImUwIiwibWVzc2FnZSI6eyJyb2xlIjoidXNlciIsImNvbnRlbnQiOiJSdW4gdGhlIGdhdGUifX19\
     Cg==";
-const OPENED: &str = "\
-    eyJ0eXBlIjoiZW50cnkiLCJlbnRyeSI6eyJ0eXBlIjoibWVzc2FnZSIsImlkIjoiZTAiLCJtZXNzYWdl\
-    Ijp7InJvbGUiOiJ1c2VyIiwiY29udGVudCI6Ik9wZW4gdGhlIGRvb3IifX19Cg==";
-const MIDDLE: &str = "\
-    eyJ0eXBlIjoiY2F1Z2h0LXVwIiwibGFzdCI6ImUxIiwiZmlyc3QiOiJlMSIsImVhcmxpZXIiOnRydWV9\
-    Cg==";
-const OPENING: &str = "\
-    eyJ0eXBlIjoiY2F1Z2h0LXVwIiwibGFzdCI6ImUwIiwiZmlyc3QiOiJlMCIsImVhcmxpZXIiOmZhbHNl\
-    fQo=";
 
 /// A node's answer that says `pieces` of a record and that it
 /// ended, which one whose last piece is [`HOLD`] never comes to.
@@ -174,8 +167,9 @@ fn a_session_with_no_log_here_is_asked_of_the_node_and_written_on_as_it_says_mor
 #[test]
 fn a_record_read_from_its_newest_is_written_again_whole_once_the_talk_before_is_read() {
     let folder = Folder::of("newest");
-    // The newest entry, then the one before it, and nothing gained.
-    let answers = Answers::of(&[REPLIED, NEWEST], &[&[TYPED, FIRST]], &[&[]]);
+    // The newest entry, then the log from its first, which holds
+    // the one before it, and nothing gained.
+    let answers = Answers::of(&[REPLIED, NEWEST], &[&[TYPED, REPLIED]], &[&[]]);
     let mut running = Running::on_a_terminal(afar(&folder, answers), 139);
     running.until("Run the gate");
     let before = running.written.join("\n");
@@ -193,7 +187,7 @@ fn a_record_read_from_its_newest_is_written_again_whole_once_the_talk_before_is_
     );
     // A pipe keeps what it is written, and is written the whole.
     let folder = Folder::of("newest-piped");
-    let answers = Answers::of(&[REPLIED, NEWEST], &[&[TYPED, FIRST]], &[&[]]);
+    let answers = Answers::of(&[REPLIED, NEWEST], &[&[TYPED, REPLIED]], &[&[]]);
     let mut piped = Running::start(afar(&folder, answers));
     piped.until("It passed.");
     let owed = |row: &String| row.contains("still being read");
@@ -209,14 +203,13 @@ fn a_record_read_from_its_newest_is_written_again_whole_once_the_talk_before_is_
 fn a_talk_before_that_a_node_goes_on_giving_none_of_is_said_so_first_until_it_is_given() {
     let folder = Folder::of("stalled");
     // The newest entry with two before it, which the node hangs
-    // up on three asks for and then says, one an ask. It hangs up
+    // up on three asks for and then says. It hangs up
     // on every ask to follow the record, and says the record
     // gained nothing as often as it is asked, so that the talk
     // before is all it gives none of.
     let mut answers = Answers::of(&[REPLIED, NEWEST], &[], &[]);
-    let (hung_up, given) = (Vec::new, saying(&[ASKED, MIDDLE]));
-    let first = saying(&[OPENED, OPENING]);
-    answers.before = vec![hung_up(), hung_up(), hung_up(), given, first];
+    let (hung_up, given) = (Vec::new, saying(&[OPENED, ASKED, REPLIED]));
+    answers.before = vec![hung_up(), hung_up(), hung_up(), given];
     answers.asked.extend(vec![saying(&[]); 8]);
     let heard = journal(&folder);
     let began = Instant::now();
@@ -441,7 +434,7 @@ const THOUGHT: &str = "\
 fn a_newest_stretch_with_no_line_isn_t_said_as_none_while_the_talk_before_is_read() {
     let folder = Folder::of("nothing-newest");
     // Into a pipe, which a talk said as none would end.
-    let answers = Answers::of(&[THOUGHT, NEWEST], &[&[TYPED, FIRST]], &[]);
+    let answers = Answers::of(&[THOUGHT, NEWEST], &[&[TYPED, THOUGHT]], &[]);
     let mut running = Running::start(afar(&folder, answers));
     running.until("Run the gate");
 }
@@ -464,9 +457,9 @@ fn a_record_with_the_talk_before_it_owed_isn_t_told_the_journal_as_read_whole() 
 fn how_a_node_gave_a_record_and_that_it_follows_it_is_told_the_journal() {
     let folder = Folder::of("journalled-afar");
     let heard = journal(&folder);
-    // The newest entry, the one before it, and a follow the node
-    // answers and goes on with.
-    let answers = Answers::of(&[REPLIED, NEWEST], &[&[TYPED, FIRST]], &[&[HOLD]]);
+    // The newest entry, the log from its first, and a follow the
+    // node answers and goes on with.
+    let answers = Answers::of(&[REPLIED, NEWEST], &[&[TYPED, REPLIED]], &[&[HOLD]]);
     let mut running = Running::on_a_terminal(afar(&folder, answers), 139);
     running.until("Run the gate");
     let (entries, words) = recorded(&heard, 5);

@@ -25,6 +25,17 @@ Each lands behind a seam above, or as a seam of its own:
   `Discovery`; membership then checks the realm's enrolled keys. SSH
   and providers' programs stay the only dials until per-pair keys become
   the burden, or SSH itself makes a link miss 5 ms.
+- **What a carry asks of its node to send a scratch's parts:** a
+  machine lands the parts of a carried session's scratch that another
+  sends it over a stream of their own, and the end that sends them
+  goes on from what is staged after a stream drops
+  ([The Bulk Road](the-bulk-road.md#the-bulk-road)); next, a node
+  sends them, asked by a carry at its socket once the handover is
+  held where the session goes, dialling the machine by the way it
+  keeps to it, and says how each part fared to the carry that asks.
+  Then a provider's program carries the stream too: until it does, no
+  part crosses between a machine and one it reaches only by such a
+  program, as a laptop reaches the workers a provider lent it.
 - **Ending an idle cell:** a node tells the cells that started and own
   a session when it has sat idle half an hour, and ends none; next, a
   rule that writes which cells it would end and why, and ends none,
@@ -43,3 +54,10 @@ Each lands behind a seam above, or as a seam of its own:
   and says of one, when its session asks, whether the person gave
   it ([The Person's
   Answer](coming-next/the-persons-answer.md#the-persons-answer)).
+- **An ask that outlasts its session:** an ask put to the person
+  lives in its session's presence, and leaves the person's list as
+  the session moves or ends or its machine is stopped; next, a node
+  keeps a record of each ask, tells it to each machine that shows
+  the person, and hands the answer to the session, or to the next
+  that says its quest ([An Ask That Outlasts Its
+  Session](coming-next/an-ask-that-outlasts-its-session.md#an-ask-that-outlasts-its-session)).

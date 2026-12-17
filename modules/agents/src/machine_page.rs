@@ -17,12 +17,12 @@
 //! Long because a machine's page holds seven parts, each with the
 //! figures under it, and its cases are a third of it.
 
-use ready_rows::money::dollars;
 use ready_rows::time::{Form, at};
 use serde_json::{Value, json};
 
 use crate::machines_place::{self, busy_said, listed, short};
 use crate::networks_place;
+use crate::node_cost;
 use crate::page::{self, Row, figure, hued, kept, part, said};
 use crate::ready::{self, Made};
 use crate::rent::{self, Rented};
@@ -227,14 +227,13 @@ impl<'s, 'a> Page<'s, 'a> {
             .acts(vec![page::step_to(&to)])
     }
 
-    /// What its cells spent today, where any did.
+    /// What its cells spent today, where there is anything to say of
+    /// it: an amount, a floor where the watch has read only some of
+    /// them, and the mark of a figure unread where none it has read
+    /// spent and one is unread. None where each is read and none spent.
     fn cells_spent(&self) -> Option<String> {
-        let each = self.cells.iter();
-        let spent: f64 = each
-            .filter_map(|cell| (self.survey.spent)(cell.session))
-            .map(|(dollars, _)| dollars)
-            .sum();
-        (spent >= 0.005).then(|| dollars(spent))
+        let sum = spend_spans::summed(&self.survey.spans, &self.cells, "today")?;
+        (!sum.whole() || sum.amount().is_some()).then(|| sum.said(self.spoken))
     }
 
     /// Its rent, where spend-watch lists it by this name.
@@ -356,11 +355,29 @@ impl<'s, 'a> Page<'s, 'a> {
             SpendSeen::Hidden => Vec::new(),
             _ => self.rent_said(),
         };
-        if let Some(spent) = self.cells_spent() {
-            side.push(kept(
+        let unread = spoken.unread();
+        let marks = |side: &[Value]| side.iter().all(|item| item["said"] == unread.as_str());
+        // A shared screen is told no amount, nor a mark in one's place;
+        // and a collection that read no day says its cells unread,
+        // whatever figures it holds, as the spans under it.
+        let cells = match seen {
+            SpendSeen::Hidden => None,
+            SpendSeen::Unread => (!self.cells.is_empty()).then(|| unread.clone()),
+            SpendSeen::Read => self.cells_spent(),
+        };
+        match cells {
+            // Unread beside nothing, or beside rent unread, is the one
+            // mark that says the part unread.
+            Some(spent) if spent == unread && marks(&side) => {
+                if side.is_empty() {
+                    side = page::unspent(spoken, SpendSeen::Unread);
+                }
+            }
+            Some(spent) => side.push(kept(
                 spoken.say("agents:spend/itsCells", &[("spent", &spent)]),
                 1,
-            ));
+            )),
+            None => {}
         }
         if side.is_empty() {
             side = page::unspent(spoken, seen);
@@ -371,7 +388,8 @@ impl<'s, 'a> Page<'s, 'a> {
     /// AI Spend's figures: the costliest of its cells, each by what it
     /// spent today.
     fn spent(&self) -> Vec<Row> {
-        page::spenders(&self.place, &self.survey.costliest(&self.cells))
+        let spent = self.survey.costliest(&self.cells);
+        page::spenders(&self.place, &spent, &self.survey.spans)
     }
 
     /// What it uses of its memory, "71.0 GB of 384 GB", and that share.
@@ -465,6 +483,19 @@ impl<'s, 'a> Page<'s, 'a> {
         rows.extend(
             rest.map(|(id, thing, value)| self.under("footprint", id, &name(thing), value)),
         );
+        let node = self.under("footprint", "node", &name("node"), &unread());
+        rows.push(node_cost::on_page(spoken, machine, node));
+        // When it booted, as a time the shell words: what Traffic's day
+        // is a mean since.
+        let up = name("up-since");
+        rows.push(match traffic::booted(machine) {
+            Some(at) => {
+                let time = json!({"as": "moment", "at": at});
+                page::moment(&self.place, "footprint:up-since", &up, &time)
+                    .under(&ready::key(&self.place, "footprint"))
+            }
+            None => self.under("footprint", "up-since", &up, &unread()),
+        });
         rows
     }
 
@@ -517,6 +548,34 @@ impl<'s, 'a> Page<'s, 'a> {
             if !short.is_empty() {
                 let name = spoken.name(&format!("machines:{id}"));
                 rows.push(self.under("health", id, &name, &short));
+            }
+        }
+        // The node's own word of its link with this machine, which it
+        // says of every machine but its own: unread from a node of
+        // before that word.
+        if machine["here"] != true {
+            let link = &machine["link"];
+            let drops = link["dropped_last_day"].as_u64();
+            let drops = drops.map(|drops| usize::try_from(drops).unwrap_or(usize::MAX));
+            let drops = match drops {
+                None => spoken.unread(),
+                Some(0) => spoken.word("agents/none"),
+                Some(drops) => {
+                    let count = spoken.whole(drops);
+                    spoken.say("agents/todayCount", &[("count", &count)])
+                }
+            };
+            let name = spoken.name("machines:link-drops");
+            rows.push(self.under("health", "link-drops", &name, &drops));
+            let refused = &link["refused"];
+            match crate::clock::ms_of(&refused["at"]) {
+                Some(when) => rows.push(timed("link-refused", None, at(when, Form::Moment))),
+                // A refusal that stands with no moment kept of it.
+                None if refused.is_object() => {
+                    let name = spoken.name("machines:link-refused");
+                    rows.push(self.under("health", "link-refused", &name, &spoken.unread()));
+                }
+                None => {}
             }
         }
         rows
@@ -716,6 +775,11 @@ mod tests {
             json!([{"said": "\u{2026}"}]),
             "a machine that says no boot says no traffic and holds its place"
         );
+        assert_eq!(
+            row(&made, "footprint:up-since")["side"],
+            json!([{"said": "\u{2026}"}]),
+            "nor since when it has been up"
+        );
     }
 
     #[test]
@@ -737,12 +801,12 @@ mod tests {
         let mut aged = read.spend().clone();
         aged["rent"]["machines"]["harbour"] = json!({"rate": 0.02, "running": true});
         aged["rent"]["seen"] = json!("2026-12-14T10:59:00Z");
-        let unspent = |_: &str| None;
+        let nothing = json!({"sessionsOver": {}});
         let stale = Survey {
             rent: Rent::read(Some(&aged), NOW),
             rent_lapsed: Rent::lapsed(Some(&aged), NOW),
             rent_listed: rent::listed(Some(&aged)),
-            spent: &unspent,
+            spans: spend_spans::Book::unspent(&nothing, read.survey().cells),
             ..read.survey()
         };
         let made = place(&stale, "harbour").expect("harbour is listed");
@@ -760,13 +824,13 @@ mod tests {
     #[test]
     fn a_machine_rent_cant_rule_out_or_lists_with_no_figure_says_its_rent_unread() {
         let read = Read::new();
-        let unspent = |_: &str| None;
+        let nothing = json!({"sessionsOver": {}});
         let side = |spend: &Value| {
             let survey = Survey {
                 rent: Rent::read(Some(spend), NOW),
                 rent_lapsed: Rent::lapsed(Some(spend), NOW),
                 rent_listed: rent::listed(Some(spend)),
-                spent: &unspent,
+                spans: spend_spans::Book::unspent(&nothing, read.survey().cells),
                 ..read.survey()
             };
             let made = place(&survey, "harbour").expect("harbour is listed");
@@ -955,6 +1019,51 @@ mod tests {
             asked_by("tide01"),
             Some(("made-for".to_owned(), json!("cell:TIDE01"))),
             "a name's letters are small where an address's are capitals: the door is the cell's"
+        );
+    }
+
+    // A machine's page said its links by the machines they reach and
+    // nothing of how they held.
+    #[test]
+    fn its_link_with_the_node_says_what_dropped_and_when_it_was_last_refused() {
+        let read = Read::new();
+        let health = |machine: Value| {
+            let survey = Survey {
+                machines: vec![&machine],
+                ..read.survey()
+            };
+            let made = place(&survey, "kestrel").expect("kestrel is listed");
+            let said = |id: &str| {
+                let key = format!("row:machine/kestrel:health:{id}");
+                let row = made.rows.iter().find(|row| row["key"] == key.as_str());
+                row.map(|row| row["side"].clone())
+            };
+            [said("link-drops"), said("link-refused")]
+        };
+        let kestrel = |link: Value| json!({"name": "kestrel", "state": "ready", "link": link});
+        let said = |said: &str| Some(json!([{"said": said}]));
+        let at = "2026-12-14T09:15:00Z";
+        let when = crate::clock::ms_of(&json!(at));
+        assert_eq!(
+            [
+                health(kestrel(
+                    json!({"dropped_last_day": 2, "refused": {"at": at}})
+                )),
+                health(kestrel(json!({"dropped_last_day": 0, "refused": {}}))),
+                health(kestrel(json!({"dropped_last_day": 0}))),
+                health(kestrel(Value::Null)),
+                health(json!({"name": "kestrel", "state": "ready", "here": true})),
+            ],
+            [
+                [said("2 today"), Some(json!([{"as": "moment", "at": when}]))],
+                [said("none"), said("\u{2026}")],
+                [said("none"), None],
+                [said("\u{2026}"), None],
+                [None, None],
+            ],
+            "what dropped in the last day and the moment of a refusal that stands; a \
+             refusal with no moment kept is unread, one from a node before the word \
+             says nothing of its drops, and the node says none of its own machine"
         );
     }
 
@@ -1176,13 +1285,82 @@ mod tests {
         );
     }
 
+    // Unknown is never said as nothing: a machine the watch read no
+    // cell of said nothing of its cells, which read as none.
+    #[test]
+    fn its_cells_today_is_a_floor_or_unread_where_the_watch_has_not_read_each() {
+        let read = Read::new();
+        let nothing = json!({"sessionsOver": {}});
+        let spend = |survey: &Survey, machine: &str| {
+            let made = place(survey, machine).expect("the machine is listed");
+            row(&made, "spend")["side"].clone()
+        };
+        assert_eq!(
+            spend(&read.survey(), "harbour"),
+            json!([{"said": "its cells $4.50+", "keep": 1}]),
+            "a book that names only some of its cells says what those spent as a floor"
+        );
+        let unnamed = Survey {
+            spans: spend_spans::Book::bare(Some(&nothing)),
+            ..read.survey()
+        };
+        assert_eq!(
+            ["harbour", "osprey"].map(|machine| spend(&unnamed, machine)),
+            [
+                json!([{"said": "\u{2026}"}]),
+                json!([{"said": "\u{2026}", "keep": 3}])
+            ],
+            "one that names none of them is unread, never none: his own by the part's \
+             one mark, and a lent machine's rent unread says it for both"
+        );
+        assert_eq!(
+            spend(&unnamed, "heron")
+                .as_array()
+                .and_then(|side| side.last()),
+            Some(&json!({"said": "its cells \u{2026}", "keep": 1})),
+            "and beside rent that is said, its cells are said unread"
+        );
+        let held = Survey {
+            spend_seen: SpendSeen::Unread,
+            ..read.survey()
+        };
+        assert_eq!(
+            ["harbour", "heron"].map(|machine| {
+                let side = spend(&held, machine);
+                side.as_array().and_then(|side| side.last()).cloned()
+            }),
+            [
+                Some(json!({"said": "\u{2026}"})),
+                Some(json!({"said": "its cells \u{2026}", "keep": 1}))
+            ],
+            "a collection that read no day says its cells unread whatever figures it \
+             holds: by the one mark, and beside rent that is said"
+        );
+        // Kestrel holds no cell, and is rented as heron is.
+        let kestrel = json!({"name": "kestrel", "state": "ready"});
+        let mut rented = read.spend().clone();
+        rented["rent"]["machines"]["kestrel"] = rented["rent"]["machines"]["heron"].clone();
+        let empty = Survey {
+            machines: vec![&kestrel],
+            rent: Rent::read(Some(&rented), NOW),
+            rent_listed: rent::listed(Some(&rented)),
+            ..held
+        };
+        let side = spend(&empty, "kestrel");
+        assert_eq!(
+            side.as_array().and_then(|side| side.last()),
+            Some(&json!({"said": "about $41 today", "keep": 2})),
+            "and of a machine that holds no cell it says rent alone"
+        );
+    }
+
     #[test]
     fn ai_spend_is_unread_where_spend_watch_was_not_read_and_none_where_it_says_none() {
         let read = Read::new();
-        let unspent = |_: &str| None;
+        let nothing = json!({"sessionsOver": {}});
         let quiet = Survey {
             rent: None,
-            spent: &unspent,
+            spans: spend_spans::Book::unspent(&nothing, read.survey().cells),
             ..read.survey()
         };
         // Harbour is Joel's own, so no rent is owed a word either way.
@@ -1220,7 +1398,6 @@ mod tests {
             let shared = Survey {
                 spend_seen: SpendSeen::Hidden,
                 rent: None,
-                spent: &unspent,
                 ..read.survey()
             };
             let made = place(&shared, name).expect("the machine is listed");

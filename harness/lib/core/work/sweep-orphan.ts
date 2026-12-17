@@ -172,7 +172,7 @@ function restoreDotGit(
 export const STOPPED_REMOVAL_MS = 24 * 60 * 60 * 1000;
 
 /** The names the broker gives the trees it cuts. */
-const CUT_NAME = /^(snapshot|worktree)-/;
+export const CUT_NAME = /^(snapshot|worktree)-/;
 
 /**
  * What a sweep names a tree it has moved aside to remove: its name, then
@@ -201,7 +201,9 @@ export const STOPPED_REMOVALS_PER_SWEEP = 10;
  * levels for {@link STOPPED_REMOVAL_MS}, as a release stopped in `git
  * worktree remove` leaves. A tree a take left aside because git said it
  * holds work keeps its `.git`, and so stays, as does one with a checkout
- * in a folder below its top, as World's trees keep theirs in `src`.
+ * in a folder below its top, as World's trees keep theirs in `src`. So
+ * does a folder a sweep made again for a session parked there
+ * (`leftForParks`), which is that pass's to take away.
  *
  * Fresh leftovers come before ones set aside earlier, which a removal
  * may already have failed on. Who works in each is read just before it
@@ -220,10 +222,11 @@ export async function finishStoppedRemovals(
 	past?: () => boolean,
 ): Promise<void> {
 	const before = now - STOPPED_REMOVAL_MS;
+	const ours = [...known, ...(deps.leftForParks?.() ?? []).map(resolvedPath)];
 	let tried = 0;
 	for (const path of await candidates(dir)) {
 		if (tried >= STOPPED_REMOVALS_PER_SWEEP || past?.() === true) return;
-		if (!(await stillStopped(path, known, before))) continue;
+		if (!(await stillStopped(path, ours, before))) continue;
 		// The pause comes first, so only the disk's own recheck stands
 		// between the reading and the move.
 		if (tried > 0) await deps.betweenIdleTakes?.();
@@ -245,7 +248,7 @@ export async function finishStoppedRemovals(
 			});
 			continue;
 		}
-		if (await finish(path, known, before, outcome)) tried += 1;
+		if (await finish(path, ours, before, outcome)) tried += 1;
 	}
 }
 

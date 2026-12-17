@@ -12,11 +12,13 @@ impl<S: Store> End<S> {
     /// weighed as a worker is, if it is. The one end a sibling room
     /// may ask isn't: of a start, for the cell that asked it, of an end
     /// that takes its whole start ([`Self::starts_for_a_sibling`]).
-    /// This machine's node ends it only where its book let that start
-    /// go ahead as relayed from the sibling ([`Self::end_start`]).
+    /// Nor is that end asked by a worker a provider lent, of the
+    /// lane it sprouted here ([`Self::sprouts_as_its_worker`]). This
+    /// machine's node ends either only where its book let that start
+    /// go ahead as relayed from the asker ([`Self::end_start`]).
     pub(in crate::link) fn end_refused(&self, ask: u64, by: &hold::end::Asker) -> Option<Refused> {
         let a_starters = matches!(by, hold::end::Asker::Starter(_));
-        if a_starters && self.starts_for_a_sibling() {
+        if a_starters && (self.starts_for_a_sibling() || self.lent()) {
             return None;
         }
         Some(self.refused(ask, "ends nothing for"))
@@ -77,8 +79,10 @@ impl<S: Store> End<S> {
         let here = self.here.clone();
         tokio::spawn(async move {
             let id = held.clone();
+            // Only the person's end comes this far, and is kept as theirs.
+            let person = hold::end::Asker::Person;
             let ended = tokio::task::spawn_blocking(move || {
-                crate::node::end_with_its_sprouts(&folder, &id)
+                crate::node::end_asked(&folder, &id, &person, false)
             })
             .await;
             let reply = match ended {
@@ -100,10 +104,11 @@ impl<S: Store> End<S> {
     /// this machine's node, away from the link's own work: only when the
     /// other end is proven to be its machine, by the key its link came
     /// in by or as a sibling room is ([`Self::hears_a_proven_sibling`]),
-    /// since the node ends it only where it booked that start as relayed
-    /// from there.
+    /// or is a worker a provider lent, whose sprout it hands its
+    /// node as proven ([`Self::answer_sprouted`]), since the node ends
+    /// it only where it booked that start as relayed from there.
     fn end_start(&self, ask: u64, held: String, cell: &str, orphaned: Option<hold::end::Orphaned>) {
-        let proven = self.proven || self.hears_a_proven_sibling();
+        let proven = self.proven || self.hears_a_proven_sibling() || self.lent();
         let node = match (proven, self.node.clone()) {
             (true, Some(node)) => Ok(node),
             (true, None) => Err(format!(

@@ -60,6 +60,13 @@
 //! kbit/s, measured on the machine's clock rather than by when the
 //! datagrams arrive. Signed, `"<bytes> <ms> <unix_ms> <mac>"`, as above.
 //!
+//! A reporter may also say whether a call is on there, `"call on"` or
+//! `"call off"`, signed the same way and stamped after its last report,
+//! taken as reports are. A call at another machine of the house shares
+//! the download line agents' downloads here fill, so a fresh word of one
+//! holds their cap (`CALL_FRESH`). A shaper before calls were heard reads
+//! one as unsigned and says so once a minute, its reports still taken.
+//!
 //! Long because its tests, over half of it, walk each way a report is
 //! taken or refused: forged, short, unsigned, stale, repeated and keyless,
 //! and the ear's sockets, which all read the one format, side by side.
@@ -77,6 +84,11 @@ use sha2::Sha256;
 
 /// Where reports are heard, clear of the ports the probes use.
 pub const PORT: u16 = 47_110;
+
+/// How long a reporter's word that a call is on there stands: it says so
+/// every two seconds or so, and calls-heard's own file is read as stale
+/// past the same (`HEARD_STALE` in main).
+pub const CALL_FRESH: Duration = Duration::from_secs(10);
 
 /// How long a report's rate stands: past this the machine may have
 /// stopped sending, or gone, and holding this one under it for nothing
@@ -150,12 +162,37 @@ pub fn report(text: &str) -> Option<Report> {
     words.next().is_none().then_some(Report { bytes, ms })
 }
 
-/// Reads a report where its house names no key: the old shape, or a
-/// signed one's first two words, its mac unread.
-fn unkeyed(text: &str) -> Option<Report> {
-    report(text).or_else(
+/// What a reporter says in a datagram: what its uplink has sent, or
+/// whether a call is on there.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Word {
+    Sent(Report),
+    Call(bool),
+}
+
+/// Reads a call's text, `"call on"` or `"call off"`, or nothing where it
+/// isn't one.
+fn call(text: &str) -> Option<bool> {
+    match text.split_whitespace().collect::<Vec<_>>().as_slice() {
+        ["call", "on"] => Some(true),
+        ["call", "off"] => Some(false),
+        _ => None,
+    }
+}
+
+/// Reads what `text` says, a report or a call, or nothing.
+fn word(text: &str) -> Option<Word> {
+    report(text)
+        .map(Word::Sent)
+        .or_else(|| call(text).map(Word::Call))
+}
+
+/// Reads what a reporter says where its house names no key: the old
+/// shape, or a signed one's first two words, its mac unread.
+fn unkeyed(text: &str) -> Option<Word> {
+    word(text).or_else(
         || match text.split_whitespace().collect::<Vec<_>>().as_slice() {
-            [bytes, ms, _, _] => report(&format!("{bytes} {ms}")),
+            [first, second, _, _] => word(&format!("{first} {second}")),
             _ => None,
         },
     )
@@ -194,20 +231,15 @@ fn hex(text: &str) -> Option<Vec<u8>> {
 /// is said of a stamp a forger chose. The ear reads the parts before the
 /// key (`Ear::heard`), and the tests read the two together.
 #[cfg(test)]
-fn signed(
-    text: &str,
-    key: &[u8],
-    now_ms: u64,
-    last: Option<u64>,
-) -> Result<(Report, u64), Refused> {
+fn signed(text: &str, key: &[u8], now_ms: u64, last: Option<u64>) -> Result<(Word, u64), Refused> {
     verified(&Signed::of(text)?, key, now_ms, last)
 }
 
 /// A signed report's parts, read before its key is: the text its mac is
-/// over, the report, its stamp and its mac.
+/// over, what it says, its stamp and its mac.
 struct Signed<'a> {
     stamped: &'a str,
-    report: Report,
+    report: Word,
     stamp: u64,
     mac: Vec<u8>,
 }
@@ -219,7 +251,7 @@ impl Signed<'_> {
     fn of(text: &str) -> Result<Signed<'_>, Refused> {
         let (stamped, mac) = text.rsplit_once(' ').ok_or(Refused::Unsigned)?;
         let (plain, stamp) = stamped.rsplit_once(' ').ok_or(Refused::Unsigned)?;
-        let report = report(plain).ok_or(Refused::Unsigned)?;
+        let report = word(plain).ok_or(Refused::Unsigned)?;
         let stamp: u64 = stamp.parse().map_err(|_| Refused::Unsigned)?;
         let mac = hex(mac)
             .filter(|mac| mac.len() == MAC_BYTES)
@@ -239,7 +271,7 @@ fn verified(
     key: &[u8],
     now_ms: u64,
     last: Option<u64>,
-) -> Result<(Report, u64), Refused> {
+) -> Result<(Word, u64), Refused> {
     let &Signed {
         stamped,
         report,
@@ -366,13 +398,13 @@ type Verdict = Result<Source, Refusal>;
 #[derive(Debug, Default)]
 struct Verdicts {
     taken: Vec<Source>,
-    report: Option<Report>,
+    report: Option<Word>,
     refused: Vec<Refusal>,
 }
 
 impl Verdicts {
     /// `report`, taken for `source`.
-    fn heard(source: Source, report: Report) -> Self {
+    fn heard(source: Source, report: Word) -> Self {
         Verdicts {
             taken: vec![source],
             report: Some(report),
@@ -657,6 +689,8 @@ pub struct Ear {
     stamps: Arc<Mutex<BTreeMap<Source, u64>>>,
     /// Each key file as last read, and when, or why it couldn't be.
     keys: Arc<Mutex<BTreeMap<PathBuf, KeyRead>>>,
+    /// Whether each source last said a call is on there, and when.
+    calls: Arc<Mutex<BTreeMap<Source, (bool, Instant)>>>,
 }
 
 /// When a key file was read, and the key it held or why it couldn't be.
@@ -797,9 +831,12 @@ impl Ear {
                 }
             },
         };
-        if let Some(report) = verdicts.report {
+        if let Some(word) = verdicts.report {
             for source in &verdicts.taken {
-                self.hear(source.clone(), report, at);
+                match word {
+                    Word::Sent(report) => self.hear(source.clone(), report, at),
+                    Word::Call(on) => self.called(source.clone(), on, at),
+                }
             }
         }
         verdicts
@@ -830,7 +867,7 @@ impl Ear {
         path: &Path,
         at: Instant,
         now_ms: u64,
-    ) -> Result<Report, Unheard> {
+    ) -> Result<Word, Unheard> {
         let parts = Signed::of(text).map_err(Unheard::Refused)?;
         let key = self.key(path, at).map_err(Unheard::Unkeyed)?;
         let mut stamps = self.stamps.lock().unwrap_or_else(PoisonError::into_inner);
@@ -869,7 +906,7 @@ impl Ear {
             Err(refused @ Refused::Forged) => {
                 return Verdicts::refused((None, Unheard::Refused(refused)));
             }
-            Err(_) if report(text).is_some() => {
+            Err(_) if word(text).is_some() => {
                 return Verdicts::refused((None, Unheard::Refused(Refused::Unsigned)));
             }
             Err(_) => return Verdicts::refused((None, Unheard::Ignored)),
@@ -936,6 +973,22 @@ impl Ear {
             .map(|kbit| (kbit, at))
             .or(was.and_then(|w| w.rate));
         heard.insert(source, Heard { report, at, rate });
+    }
+
+    /// Takes `source`'s word at `at` that a call is on there, or not.
+    fn called(&self, source: Source, on: bool, at: Instant) {
+        let mut calls = self.calls.lock().unwrap_or_else(PoisonError::into_inner);
+        calls.insert(source, (on, at));
+    }
+
+    /// Whether `source` last said, within `CALL_FRESH` of `now`, that a
+    /// call is on there. A word older than that is no call, as its
+    /// reporter may have stopped or gone.
+    pub fn call(&self, source: impl Into<Source>, now: Instant) -> bool {
+        let calls = self.calls.lock().unwrap_or_else(PoisonError::into_inner);
+        calls
+            .get(&source.into())
+            .is_some_and(|&(on, at)| on && now.saturating_duration_since(at) <= CALL_FRESH)
     }
 
     /// What `source` last sent in kbit/s, and how long ago it said so.
@@ -1288,10 +1341,10 @@ mod tests {
         assert_eq!(
             signed(VECTOR, &vector_key(), STAMP + 500, None),
             Ok((
-                Report {
+                Word::Sent(Report {
                     bytes: 1_500,
                     ms: 2_000
-                },
+                }),
                 STAMP
             )),
             "the vector house-report signs wasn't taken"
@@ -1375,13 +1428,69 @@ mod tests {
 
     #[test]
     fn a_house_with_no_key_takes_either_shape() {
-        let plain = Report {
+        let plain = Word::Sent(Report {
             bytes: 1_500,
             ms: 2_000,
-        };
+        });
         assert_eq!(unkeyed("1500 2000"), Some(plain), "the old shape");
         assert_eq!(unkeyed(VECTOR), Some(plain), "a signed one, its mac unread");
         assert_eq!(unkeyed("1500 2000 1763920000000"), None, "three words");
+        assert_eq!(unkeyed("call on"), Some(Word::Call(true)), "a call");
+        assert_eq!(
+            unkeyed(&sign("call off", STAMP, &vector_key())),
+            Some(Word::Call(false)),
+            "a signed call's end, its mac unread"
+        );
+        assert_eq!(unkeyed("call maybe"), None, "a call neither on nor off");
+    }
+
+    #[test]
+    fn a_call_said_under_the_house_s_key_is_heard_while_it_s_fresh() {
+        let folder = std::env::temp_dir().join(format!("shaper-house-call-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).expect("a folder");
+        let path = folder.join("house.key");
+        fs::write(&path, vector_key()).expect("a key");
+        let mac: IpAddr = "192.0.2.7".parse().expect("an address");
+        let keyed = Reporters::from([(mac, Some(path))]);
+        let ear = Ear::default();
+        let at = Instant::now();
+        let said = |text: &str, stamp: u64, key: &[u8]| {
+            ear.take(&keyed, mac, sign(text, stamp, key).as_bytes(), at, stamp)
+        };
+        let unsigned = ear.take(&keyed, mac, b"call on", at, STAMP);
+        let forged = said("call on", STAMP, &[9_u8; 32]);
+        let refused_heard = ear.call(mac, at);
+        let on = said("call on", STAMP, &vector_key());
+        let fresh = ear.call(mac, at + CALL_FRESH);
+        let stale = ear.call(mac, at + CALL_FRESH + Duration::from_millis(1));
+        let off = said("call off", STAMP + 1, &vector_key());
+        let ended = ear.call(mac, at);
+        // A call shares its reporter's stamp with its reports, so one sent
+        // again meets the stamp an end or a report set after it.
+        let again = said("call on", STAMP + 1, &vector_key());
+        let _ = fs::remove_dir_all(&folder);
+        assert_eq!(
+            unsigned,
+            Err(Unheard::Refused(Refused::Unsigned)),
+            "an unsigned call was taken under a key"
+        );
+        assert_eq!(
+            forged,
+            Err(Unheard::Refused(Refused::Forged)),
+            "a call another key signed was taken"
+        );
+        assert!(!refused_heard, "a refused call was heard");
+        assert_eq!(on, Ok(mac), "a signed call wasn't taken");
+        assert!(fresh, "a call said CALL_FRESH ago wasn't heard");
+        assert!(!stale, "a call said past CALL_FRESH was heard");
+        assert_eq!(off, Ok(mac), "a signed end wasn't taken");
+        assert!(!ended, "a call said to end was still heard");
+        assert_eq!(
+            again,
+            Err(Unheard::Refused(Refused::Repeated)),
+            "a call sent again was taken"
+        );
     }
 
     #[test]

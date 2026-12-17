@@ -32,6 +32,14 @@
 //! ended. No wait ends the window or asks the node while a cell he
 //! asked for is yet to open.
 //!
+//! A join made again that shows nothing has joined nothing yet: a
+//! way to another machine hangs so while nothing there answers,
+//! and a node that still held the cell of a session that had quit
+//! gave words for one, which read as that session begun again
+//! (2026-12-15). It is neither that nor a join made again: a
+//! session's wait ends at its minute as with no join made, and a
+//! join lost is waited on.
+//!
 //! A cell he said to close from this window is waited for at no
 //! time, and neither is a join that ends as it starts, which joined
 //! nothing and ends the window with its failure said. A session
@@ -45,6 +53,17 @@
 //! after, so none is struck and the same one is asked for again,
 //! a second apart and one ask at a time, until the node says
 //! something of it.
+//!
+//! A window he kept by Escape on a session that ended shows its
+//! last screen, and no join runs under it. A key that names its
+//! buffer there, Return on its row or an ask from outside asks the
+//! node for it again, once: words join it where it is, and once
+//! that join has lasted it is a session that ended no more. What
+//! the node refuses is said at once, as is a join that ends before
+//! it has lasted or a minute with no word, and the window stays
+//! where it is: he asked, and nothing moves for the answer. What
+//! he types to such a session is sent nowhere, and the line says
+//! so and how it is asked for again.
 
 use std::io::{self, Write};
 use std::time::{Duration, Instant};
@@ -54,11 +73,13 @@ use terminal_kit::layout::cut;
 
 use super::super::{Ended, Window, hears};
 use super::NAMED;
-use super::buffers::{ESC, Looked};
+use super::buffers::{ESC, Looked, Stood};
 use crate::cell::Joined;
 use crate::cells::{self, Cell};
 use crate::modes::Mode;
 use crate::reach::Asked;
+
+mod kept;
 
 /// How long the session shown is waited for once its join has ended:
 /// half as long again as the slowest of the sessions timed beginning
@@ -104,6 +125,18 @@ const OFTEN: Duration = Duration::from_secs(300);
 /// the while with nothing else to show, and he may not want it.
 const CLOSES: &str = ":q closes";
 
+/// What the line says while a session that ended is asked for
+/// again, after that it ended.
+const ASKING: &str = "asking for it again";
+
+/// What a failure says and why, as the parts of a line.
+fn told(failure: &Failure) -> Vec<String> {
+    let said = failure.json(false);
+    let part = |key: &str| said[key].as_str().filter(|part| !part.is_empty());
+    let parts = [part("what"), part("why")].into_iter().flatten();
+    parts.map(str::to_owned).collect()
+}
+
 /// One wait for the session shown.
 #[derive(Debug)]
 struct Waited {
@@ -126,6 +159,11 @@ struct Waited {
     /// Whether its join was lost, where no session's end explains
     /// its end.
     lost: bool,
+    /// Whether he asked for it, over a session that ended and is
+    /// shown still: asked of the node once, and never turned from.
+    asked: bool,
+    /// What he typed to it since, kept to send (`kept`).
+    typed: kept::Typed,
 }
 
 /// The wait for the session shown to begin again, while there is one,
@@ -143,6 +181,8 @@ pub(in crate::window) struct Rejoins {
     /// the line counts no more: those above among them, once the
     /// node says they ended.
     pub(super) looked: Looked,
+    /// The ends of buffers behind him that the row is yet to say.
+    pub(in crate::window) ends: Stood,
     waited: Option<Waited>,
     closed: Option<(Vec<String>, Instant)>,
     /// The waits that began lately, each by its cell's address.
@@ -161,6 +201,7 @@ impl Default for Rejoins {
         Self {
             lapsed: Vec::new(),
             looked: Looked::default(),
+            ends: Stood::default(),
             waited: None,
             closed: None,
             begun: Vec::new(),
@@ -200,6 +241,13 @@ impl Rejoins {
     /// `address`, where no session's end is said.
     pub(super) fn joins_lost(&self, address: &str) -> bool {
         matches!(&self.waited, Some(waited) if waited.lost && waited.address == address)
+    }
+
+    /// The wait that stands for the cell at `address`, where one
+    /// does: a wait for a cell he has left since is none of its.
+    fn waits_for(&self, address: &str) -> Option<&Waited> {
+        let its = |waited: &&Waited| waited.address == address;
+        self.waited.as_ref().filter(its)
     }
 
     /// Notes that he said to close `cells`, whose joins then end by
@@ -270,6 +318,10 @@ impl<Out: Write> Window<Out> {
             && waited.address == address
         {
             (waited.joined, waited.fell) = (false, fell);
+            if waited.asked {
+                self.rejoins.lapses(address, fell);
+                self.asked_in_vain(now, &[]);
+            }
             return None;
         }
         let code = self.went;
@@ -294,20 +346,14 @@ impl<Out: Write> Window<Out> {
             }
             return ended;
         }
-        let name = cut(&self.cell.name, NAMED);
-        let (says, waits) = if lost {
-            let says = format!("the join to {name} ended");
-            (says, "joining it again".to_owned())
-        } else {
-            let waits = format!("waiting {} s for it to begin again", WITHIN.as_secs());
-            (format!("{name} ended"), waits)
-        };
-        let alone = !lost && self.other_buffer().is_none();
-        let closes = alone.then(|| self.closed_by());
-        let parts = [Some(says.as_str()), Some(waits.as_str()), closes.as_deref()];
-        self.notes(&parts.into_iter().flatten().collect::<Vec<_>>());
-        let how = format!("{end}: {waits}");
+        let said = self.says_it_waits(lost);
+        self.notes(&said.iter().map(String::as_str).collect::<Vec<_>>());
+        let how = format!("{end}: {}", said[1]);
         self.journal.rejoined(&self.cell, &how);
+        // A wait for a cell he left a moment ago gives way to it.
+        if let Some(left) = self.rejoins.waited.take() {
+            self.says_unsent(&left.typed, &left.address);
+        }
         self.rejoins.waited = Some(Waited {
             address,
             went,
@@ -317,8 +363,113 @@ impl<Out: Write> Window<Out> {
             next: now + APART,
             joined: false,
             lost,
+            asked: false,
+            typed: kept::Typed::default(),
         });
         None
+    }
+
+    /// What the line says of a wait for the session shown, or for
+    /// its join where that was `lost`: what ended, what is waited
+    /// for and, of a lone window's session, how the window closes.
+    fn says_it_waits(&self, lost: bool) -> Vec<String> {
+        let name = cut(&self.cell.name, NAMED);
+        if lost {
+            let says = format!("the join to {name} ended");
+            return vec![says, "joining it again".to_owned()];
+        }
+        let waits = format!("waiting {} s for it to begin again", WITHIN.as_secs());
+        let closes = self.other_buffer().is_none().then(|| self.closed_by());
+        let parts = [Some(format!("{name} ended")), Some(waits), closes];
+        parts.into_iter().flatten().collect()
+    }
+
+    /// Whether no join runs under the cell shown: it is waited for
+    /// with no join made again running, or its session ended under
+    /// this window, which rests on it.
+    pub(in crate::window) fn joins_nothing(&self) -> bool {
+        match self.rejoins.waits_for(&self.cell.address) {
+            Some(waited) => !waited.joined,
+            None => self.rests_on_an_end(),
+        }
+    }
+
+    /// Says that what he typed to a session that ended was sent
+    /// nowhere, and how it is asked for again, or that it is being;
+    /// and of one waited for unasked, what the line says of its wait.
+    pub(in crate::window) fn says_it_ended(&mut self) {
+        let waited = self.rejoins.waits_for(&self.cell.address);
+        let unasked = waited.filter(|waited| !waited.asked);
+        if let Some(lost) = unasked.map(|waited| waited.lost) {
+            let mut said = self.says_it_waits(lost);
+            said.insert(0, "nothing sent".to_owned());
+            self.modes.note = Some(said);
+            return;
+        }
+        let ended = format!("{} ended", cut(&self.cell.name, NAMED));
+        let number = self.buffers.number(&self.cell.address);
+        let again = match &self.rejoins.waited {
+            Some(_) => Some(ASKING.to_owned()),
+            None => number.map(|number| format!(":b {number} asks for it again")),
+        };
+        let parts = [Some("nothing sent".to_owned()), Some(ended), again];
+        self.modes.note = Some(parts.into_iter().flatten().collect());
+    }
+
+    /// Asks the node for `cell` again where it is the one shown,
+    /// its session ended under this window and he left the window
+    /// on it: once, the line saying so with the keys the window's
+    /// and any list over it put away. Whether it asked: no other
+    /// cell is this one's to ask for, nor one a turn or a wait is
+    /// on already, nor any once nothing is left to ask the node by.
+    pub(super) fn asks_for_it_again(&mut self, cell: &Cell) -> bool {
+        let shown = cell.address == self.cell.address && self.rests_on_an_end();
+        let free = self.gone.is_none() && self.opening.is_none();
+        if !shown || !free || self.rejoins.waited.is_some() {
+            return false;
+        }
+        if self.asks.send(Asked::Join(cell.clone())).is_err() {
+            return false;
+        }
+        let ended = format!("{} ended", cut(&self.cell.name, NAMED));
+        self.modes.stand(&[&ended, ASKING]);
+        self.journal.rejoined(&self.cell, "was asked for again");
+        let now = Instant::now();
+        self.rejoins.waited = Some(Waited {
+            address: cell.address.clone(),
+            went: Ended::Went {
+                code: self.went,
+                said: String::new(),
+            },
+            cut: None,
+            since: now,
+            fell: self.rejoins.fell(&cell.address).unwrap_or_default(),
+            next: now + APART,
+            joined: false,
+            lost: false,
+            asked: true,
+            typed: kept::Typed::default(),
+        });
+        true
+    }
+
+    /// Ends a wait he asked for with no session joined by `at`: the
+    /// line says that it didn't begin again and then `why`, and
+    /// the window stays on it with the keys whose they are. While
+    /// a cell he has asked for since opens the line is that open's,
+    /// which says the one key it hears, and this is said nowhere.
+    fn asked_in_vain(&mut self, at: Instant, why: &[String]) {
+        let Some(waited) = self.rejoins.waited.take() else {
+            return;
+        };
+        let took = at.saturating_duration_since(waited.since);
+        let never = format!("{} didn't begin again", cut(&self.cell.name, NAMED));
+        let parts = std::iter::once(never.as_str()).chain(why.iter().map(String::as_str));
+        if self.opening.is_none() {
+            self.notes(&parts.collect::<Vec<_>>());
+        }
+        self.journal
+            .rejoined(&self.cell, &after("didn't begin again", took));
     }
 
     /// How a lone window that waits is closed, by whose the keys
@@ -347,7 +498,8 @@ impl<Out: Write> Window<Out> {
         self.asks_a_held_turn_again(at);
         let waited = self.rejoins.waited.as_mut()?;
         if waited.address != self.cell.address {
-            self.rejoins.waited = None;
+            let left = self.rejoins.waited.take()?;
+            self.says_unsent(&left.typed, &left.address);
             return None;
         }
         if at < waited.next {
@@ -356,7 +508,7 @@ impl<Out: Write> Window<Out> {
         waited.next = at + APART;
         let since = waited.since;
         let took = at.saturating_duration_since(since);
-        let (joined, lost) = (waited.joined, waited.lost);
+        let (joined, lost, asked) = (waited.joined, waited.lost, waited.asked);
         // A join made for one lost that ends sooner than a join lost
         // does joined nothing, and its wait is still there to go on;
         // and so with one made under a lone window, whose next end
@@ -367,9 +519,15 @@ impl<Out: Write> Window<Out> {
             LASTS
         };
         let lasted = at.saturating_duration_since(self.rejoins.made) >= lasts;
-        if joined {
+        // A join that shows nothing has joined nothing yet.
+        if joined && self.joined.shows() {
+            self.sends_kept();
             if lasted {
                 self.rejoins.waited = None;
+                if asked {
+                    // It is a session that ended no more.
+                    self.rejoins.opens(&self.cell.address);
+                }
                 let name = cut(&self.cell.name, NAMED);
                 let (says, how) = if lost {
                     (format!("joined {name} again"), "was made again")
@@ -384,10 +542,24 @@ impl<Out: Write> Window<Out> {
             }
             return None;
         }
+        // Such a join for one lost is waited on, and one he asked
+        // for ends with its join.
+        if joined && (lost || asked) {
+            return None;
+        }
         // A cell he asked for that is yet to open is his to wait
         // on: the wait neither ends the window under it nor asks
         // the node over it.
         if self.opening.is_some() {
+            return None;
+        }
+        // One he asked for was asked of the node once, and is held
+        // to the while with nothing turned from at its end.
+        if asked {
+            if took >= WITHIN {
+                let none = format!("no word of it in {} s", WITHIN.as_secs());
+                self.asked_in_vain(at, &[none]);
+            }
             return None;
         }
         let held = cells::at(&self.held, &self.cell.address);
@@ -404,11 +576,13 @@ impl<Out: Write> Window<Out> {
                 "didn't begin again"
             };
             self.journal.rejoined(&self.cell, &after(how, took));
-            return self.outlives(waited.went, waited.fell);
+            let ended = self.outlives(waited.went, waited.fell);
+            self.says_unsent(&waited.typed, &waited.address);
+            return ended;
         }
         // A cell the node holds no more has nothing to be joined by
         // now, and may have once it's held again.
-        if let Some(cell) = held {
+        if let Some(cell) = held.filter(|_| !joined) {
             // A thread that has gone answers nothing, and the while
             // then passes as with a node that is silent.
             let _ = self.asks.send(Asked::Join(cell));
@@ -472,9 +646,11 @@ impl<Out: Write> Window<Out> {
     /// made again runs. The screen is the new join's from here; whose
     /// the keys are, the buffer shown before and what the line says
     /// stay as they were, and its end is no join cut to say to the
-    /// shell any more. A refusal joins nothing and is asked past.
-    /// Words for a cell no wait is on, as the answer to an ask he
-    /// has moved on from, change nothing.
+    /// shell any more. A refusal joins nothing and is asked past,
+    /// but where he asked for the session it is said and ends the
+    /// wait, as does a join that can't start. Words for a cell no
+    /// wait is on, as the answer to an ask he has moved on from,
+    /// change nothing.
     ///
     /// # Errors
     ///
@@ -490,14 +666,23 @@ impl<Out: Write> Window<Out> {
         let (Some(waited), true) = (waited, shown) else {
             return Ok(());
         };
-        let Ok(words) = words else {
-            return Ok(());
-        };
+        let asked = waited.asked;
         let join = self.join + 1;
-        let Ok(joined) = Joined::start(&words, self.joined.size(), hears(&self.tell, join)) else {
-            return Ok(());
+        let start = |words: Vec<String>| {
+            let joined = Joined::start(&words, self.joined.size(), hears(&self.tell, join));
+            joined.map_err(|why| vec![why.to_string()])
         };
-        waited.joined = true;
+        let joined = match words.map_err(|refused| told(&refused)).and_then(start) {
+            Ok(joined) => joined,
+            Err(why) if asked => {
+                self.asked_in_vain(Instant::now(), &why);
+                return Ok(());
+            }
+            Err(_) => return Ok(()),
+        };
+        if let Some(waited) = &mut self.rejoins.waited {
+            waited.joined = true;
+        }
         self.rejoins.made(Instant::now());
         self.join = join;
         joined.seeks_as(&self.joined);

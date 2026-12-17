@@ -24,7 +24,14 @@ import type { HoldEnd } from "../leases.ts";
 import { folds, QUIET_STATUS, quietStatus } from "../quiet.ts";
 import { tellOnNoModel, tellOrchestrator } from "../tells.ts";
 import { keptAbove } from "../tools/above.ts";
-import { delivered, type Heeded, type MeshState, STOPPED } from "./mesh.ts";
+import {
+	countLoad,
+	delivered,
+	type Heeded,
+	handedMark,
+	type MeshState,
+	STOPPED,
+} from "./mesh.ts";
 import { ownWindowNow } from "./own-window.ts";
 
 /**
@@ -264,6 +271,20 @@ export function createHanding(m: MeshState) {
 		const putOff = turn && (firstPromptPending() || putOffTurn());
 		if (turn) m.turnAsked = true;
 		else m.handedNow += messages.length;
+		// Steered into a run under way it begins none, and costs that
+		// run's calls, which stay counted as the peer's own.
+		if (turn && !putOff && (m.ctx?.isIdle?.() ?? false)) m.runAsked = true;
+		const beside = all
+			.filter(({ heed }) => heed.beside)
+			.map(({ message }) => message.id);
+		countLoad(
+			m,
+			handedMark(
+				all.map(({ heed }) => heed),
+				carried.length,
+				turn,
+			),
+		);
 		// What asked a turn and got none, for a pause: asked again where
 		// the pause turns out to hold nothing (readWhatWasHeld).
 		// Never for his own window, which keeps it until he reads it.
@@ -276,6 +297,7 @@ export function createHanding(m: MeshState) {
 				details: delivered(messages, carried, {
 					turn,
 					why: all.map(({ heed }) => heed.why),
+					...(beside.length > 0 ? { beside } : {}),
 					...(forThisPeer ? { forThisPeer } : {}),
 				}),
 			},
@@ -361,6 +383,7 @@ export function createHanding(m: MeshState) {
 	const glanceDigest = () => {
 		const carried = m.glances.take();
 		if (carried.length === 0) return undefined;
+		countLoad(m, handedMark([], carried.length, false));
 		return {
 			customType: GLANCES,
 			content: digest(carried, m.peer?.addresses),

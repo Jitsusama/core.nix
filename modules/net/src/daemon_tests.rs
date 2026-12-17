@@ -3,9 +3,8 @@ use std::path::PathBuf;
 
 use serde_json::{Value, json};
 
-use super::{
-    HEARD_FOR, Home, KeptTvs, REPORTED, away_at_start, heard_at_start, listed_short, switch_heard,
-};
+use super::televisions::{KeptTvs, listed_short};
+use super::{HEARD_FOR, Home, REPORTED, away_at_start, heard_at_start, switch_heard};
 use crate::model::{SCHEMA, SourceState, kept_from};
 use crate::sources::samsung::{self, tests::MAC, tests::answer};
 use crate::sources::switch;

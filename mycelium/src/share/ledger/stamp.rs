@@ -3,8 +3,10 @@
 use std::fs;
 use std::os::unix::fs::MetadataExt as _;
 
-/// What tells one written ledger from another without reading it: the
-/// file's inode, size and change time. Every ledger is written whole to a
+/// What tells one written whole of a ledger from another without
+/// reading it: the file's inode, size and change time. What moved of
+/// a ledger since is added to a file beside it, told by that file's
+/// inode and length ([`super::since`]). Every whole is written to a
 /// new file and renamed into place, by this process or any other, so a
 /// write gives the path an inode it didn't have just before. Only a
 /// filesystem that hands a freed inode straight back, such as ext4, could

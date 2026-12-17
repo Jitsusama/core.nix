@@ -238,25 +238,22 @@ describe("the looks clock, told a carry's records couldn't be read", () => {
 		// its thread comes in real time.
 		vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
 
-		keepLooksClock(m, peer);
+		const clock = keepLooksClock(m, peer);
 
 		// A tick that comes while the start still lists the looks is
-		// passed over, so ticks come until one is told. Each tick reads
-		// a real disk, which a loaded machine may take more than
-		// vitest's one second over.
+		// passed over, and each tick reads a real disk, which a loaded
+		// machine takes as long over as it likes: so the start's listing
+		// is waited on, then the tick's keeping, and no time is.
 		try {
-			await vi.waitFor(
-				async () => {
-					await vi.advanceTimersByTimeAsync(LOOKS_CHECK_MS);
-					expect(shown.given).toEqual([
-						`A carry's record at ${root} can't be read (ELOOP), so a question of a session that ended here stays on the list meanwhile.`,
-					]);
-				},
-				{ timeout: 4_000 },
-			);
+			await clock.first;
+			await vi.advanceTimersByTimeAsync(LOOKS_CHECK_MS);
+			await clock.kept();
 		} finally {
 			clearInterval(m.looksClock);
 		}
+		expect(shown.given).toEqual([
+			`A carry's record at ${root} can't be read (ELOOP), so a question of a session that ended here stays on the list meanwhile.`,
+		]);
 		expect(looksIn(looks).map((look) => look.state)).toEqual(["waiting"]);
 	});
 

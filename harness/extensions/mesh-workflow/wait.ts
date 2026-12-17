@@ -21,7 +21,9 @@
 
 import { existsSync } from "node:fs";
 import { NO_RAISING } from "../../lib/internal/session/wants.ts";
+import { flowFolder } from "../../lib/mesh/own-flow.ts";
 import type { Peer } from "../../lib/mesh/peer.ts";
+import { isOwnEndRow, keepSaid } from "../../lib/mesh/remains.ts";
 import { type Steer, TO_DO_WANT } from "../../lib/mesh/steer.ts";
 import { isFromPerson } from "../../lib/mesh/steer-who.ts";
 import {
@@ -251,7 +253,7 @@ export function markOwnerRunning(waiting: Waiting, running: boolean): void {
  * answered "The launcher shows it in Needs You now".
  */
 function unreachedSaid(ready: boolean): string {
-	return `It is kept on this machine alone, where no launcher reads it, and the person's steward was told nothing of it as it now stands, so it has reached nobody: ${ready ? "" : "once it is ready, "}lay it with show_person and its choices, in one look with all else that is open, since their list shows one look of a session at a time. Settle this one with done: true.`;
+	return `It is kept on this machine alone, where no launcher reads it, and the person's steward was told nothing of it as it now stands, so it has reached nobody: ${ready ? "" : "once it is ready, "}lay it with show_person (load it with tool_search) and its choices, in one look with all else that is open, since their list shows one look of a session at a time. Settle this one with done: true.`;
 }
 
 /** What an item's answer says where its steward's line is its one road. */
@@ -337,6 +339,13 @@ export function answerToDo(
 		const knowing = state === "done" ? was.doneWhen : was.readyWhen;
 		const his = isFromPerson(answer.from);
 		if (!his && (!isKnowing(knowing) || "by" in knowing)) return false;
+		// Their word on the row a session's own end laid is their say on
+		// that end, kept before the row goes: thrown where it can't be,
+		// so their list says the answer was not written and it still waits.
+		const says = his && state === "done" && isOwnEndRow(id);
+		if (says && !keepSaid(flowFolder(), owner.session, now.toISOString())) {
+			throw new Error("the person's say could not be kept");
+		}
 		// Known to the settle watch before it goes, so the session is told
 		// of it at the watch's next look, whoever raised it first.
 		waiting.heard?.(held);
@@ -377,6 +386,23 @@ function unheardFar(params: WaitParams): string | undefined {
 }
 
 /**
+ * What mesh_wait does with what a session asks of it: as
+ * {@link waitOnPerson}, but never under the name of a row a session's
+ * own end lays, which only that end lays or takes back.
+ */
+export function waitAsked(
+	waiting: Waiting,
+	params: WaitParams,
+	far = false,
+): WaitOutcome {
+	return isOwnEndRow(params.id)
+		? refused(
+				"Nothing was kept: that name is of the row a session's own end lays for the person's say, which only mesh_end on its own address lays or takes back. Name the item otherwise.",
+			)
+		: waitOnPerson(waiting, params, far);
+}
+
+/**
  * Add, replace or settle one item; `far` on a machine no launcher
  * reads, where a signal nothing would hear for it keeps nothing.
  */
@@ -389,7 +415,7 @@ export function waitOnPerson(
 	const quest = waiting.quest();
 	if (!quest) {
 		return refused(
-			"Nothing was kept: what waits on the person is kept under a quest, and this session has none loaded. Tell the person in your reply instead.",
+			"Nothing was kept: what waits on the person is kept under a hypha, and this session extends none. Tell the person in your reply instead.",
 		);
 	}
 	const id = params.id.trim();
@@ -591,7 +617,7 @@ function saidOf(knowing: Knowing): string {
 
 function remaining(items: readonly WaitingItem[]): string {
 	return items.length === 0
-		? "Nothing else waits on him from this quest."
+		? "Nothing else waits on him from this hypha."
 		: `Still waiting: ${items.map((one) => one.id).join(", ")}.`;
 }
 

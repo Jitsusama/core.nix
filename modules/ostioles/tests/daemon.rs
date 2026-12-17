@@ -12,8 +12,9 @@
 //! journal's once; a folder that can't be watched is said so, and for
 //! each reason it can't be; its first answer waits on a window slow to
 //! answer; started as systemd starts it, it answers on the socket
-//! handed to it; and, started carrying a session's name, it says so to
-//! the journal as it starts.
+//! handed to it; it tells the journal once that it is ready, before
+//! its first answer; and, started carrying a session's name, it says
+//! so to the journal as it starts.
 //!
 //! And a show of a cell asked of it: with no window open it's refused;
 //! it goes to the window touched last, which then says the cell; a
@@ -26,6 +27,15 @@
 //! asks it: a show a pi session's command asks, or one such a command
 //! started, is refused and no window is asked, while that command reads
 //! the windows as any does.
+//!
+//! And a line to say asked of it: it goes to the window it names, its
+//! words as they were asked, and to no other; one that names none, or
+//! a window not open, is refused and no window asked; what a window
+//! refuses is said in its own words; it's passed on while as many
+//! shows as may be wait on a window, and one past as many lines as
+//! are passed on at once is refused at once; a session's command is
+//! refused one as it is a show; and the journal names who asked each
+//! and its window, and never its words.
 //!
 //! The page of what an ostiole answers keeps examples beside it, each an
 //! ask and its answer (modules/portal/contract/asks.jsonl). Those of the
@@ -48,6 +58,8 @@
 //! answers as shown where it held the cell and as opening where it
 //! didn't, or refuses in the words it was started with, or says nothing
 //! at all, and then says of itself how many shows it holds unanswered.
+//! A line to say it takes the same three ways: it says of itself the
+//! line it was passed, refuses, or says nothing and counts it held.
 //!
 //! An asker standing in is this test program run again too
 //! (`an_asker_standing_in`), since the daemon reads who asks a show from
@@ -76,7 +88,7 @@ use daemon_client::{Client, Daemon, until};
 use daemon_serve::asks::Domain;
 use daemon_serve::serve::{self, Shared};
 use ostioles::MOST;
-use ostioles::show::AT_ONCE;
+use ostioles::show::{AT_ONCE, WAITS};
 use serde_json::{Value, json};
 use test_pace::Timed;
 
@@ -94,12 +106,14 @@ const SAYS: &str = "OSTIOLES_TEST_SAYS";
 /// for, where that is to be another's than its own.
 const NAMED_FOR: &str = "OSTIOLES_TEST_NAMED_FOR";
 
-/// Names the refusal a window standing in answers every show with, its
-/// code and its words as JSON; one told none takes each show.
+/// Names the refusal a window standing in answers every show and every
+/// line to say with, its code and its words as JSON; one told none
+/// takes each.
 const REFUSES: &str = "OSTIOLES_TEST_REFUSES";
 
-/// Set for a window standing in that takes each show and says nothing
-/// to it, ever: it says of itself, as `holds`, how many it took so.
+/// Set for a window standing in that takes each show and each line to
+/// say and says nothing to it, ever: it says of itself, as `holds`,
+/// how many it took so.
 const SAYS_NOTHING: &str = "OSTIOLES_TEST_SAYS_NOTHING";
 
 /// A window as its own socket's hello names it.
@@ -129,13 +143,26 @@ fn a_window_standing_in() {
         .ok()
         .map(|refusal| serde_json::from_str(&refusal).expect("what it refuses with is JSON"));
     let says_nothing = std::env::var_os(SAYS_NOTHING).is_some();
-    // How many shows it took and said nothing to.
+    // How many shows and lines it took and said nothing to.
     let holds = AtomicUsize::new(0);
     // What serves its record, which its own ask reaches once it's made.
     let serving: Arc<OnceLock<Arc<Shared>>> = Arc::default();
     let own = {
         let (serving, record) = (Arc::clone(&serving), Arc::clone(&record));
         Box::new(move |said: &Value| {
+            // Takes an ask and says nothing to it, ever. It is counted
+            // with its record held, so of two taken at once the later
+            // count is the one its record is left saying.
+            let held_for_ever = || -> Option<Value> {
+                let mut record = record.lock().expect("its record is held");
+                let holds = holds.fetch_add(1, Ordering::SeqCst) + 1;
+                laid_over(&mut record, &json!({"holds": holds}));
+                serving.get()?.change(vec![record.clone()], json!({}));
+                drop(record);
+                loop {
+                    std::thread::park();
+                }
+            };
             let answer = match said["ask"].as_str()? {
                 "says" => {
                     let mut record = record.lock().expect("its record is held");
@@ -148,22 +175,29 @@ fn a_window_standing_in() {
                         return Some(json!({"error": refusal}));
                     }
                     if says_nothing {
-                        // Counted with its record held, so of two
-                        // shows taken at once the later count is the
-                        // one its record is left saying.
-                        let mut record = record.lock().expect("its record is held");
-                        let holds = holds.fetch_add(1, Ordering::SeqCst) + 1;
-                        laid_over(&mut record, &json!({"holds": holds}));
-                        serving.get()?.change(vec![record.clone()], json!({}));
-                        drop(record);
-                        loop {
-                            std::thread::park();
-                        }
+                        return held_for_ever();
                     }
                     let mut record = record.lock().expect("its record is held");
                     let shown = took(&mut record, &said["address"]);
                     serving.get()?.change(vec![record.clone()], json!({}));
                     json!({"shown": shown})
+                }
+                "say" => {
+                    if let Some(refusal) = &refuses {
+                        return Some(json!({"error": refusal}));
+                    }
+                    if says_nothing {
+                        return held_for_ever();
+                    }
+                    // The ask whole but its id, which is the
+                    // daemon's own, so a case reads what it was
+                    // passed and nothing it wasn't.
+                    let mut passed = said.clone();
+                    passed.as_object_mut()?.remove("id");
+                    let mut record = record.lock().expect("its record is held");
+                    laid_over(&mut record, &json!({"said": passed}));
+                    serving.get()?.change(vec![record.clone()], json!({}));
+                    json!({"said": {"window": record["key"]}})
                 }
                 _ => return None,
             };
@@ -348,8 +382,16 @@ impl Window {
         said["records"][0]["shows"]["address"].clone()
     }
 
-    /// How many shows it says it holds unanswered, asked at its own
-    /// socket.
+    /// The line it was last passed to say, as it was asked it, read at
+    /// its own socket; null where it was passed none.
+    fn said(&self) -> Value {
+        let said =
+            Client::connect(&self.socket).ask(&json!({"id": 1, "ask": "list", "kind": "window"}));
+        said["records"][0]["said"].clone()
+    }
+
+    /// How many shows and lines it says it holds unanswered, asked at
+    /// its own socket.
     fn holds(&self) -> Value {
         let said =
             Client::connect(&self.socket).ask(&json!({"id": 1, "ask": "list", "kind": "window"}));
@@ -436,6 +478,45 @@ impl Running {
         journal.lines().filter(|line| line.contains(words)).count()
     }
 
+    /// Holds that the journal says how long each ask was answered in:
+    /// each of the `waited` that a silent window took in no less than
+    /// the daemon waits on one, and the one refused as busy beside
+    /// them in less than any of those.
+    fn says_how_long_each_ask_was_answered_in(&self, waited: usize) {
+        let answered_in = |words: &str| -> Vec<Duration> {
+            let journal = std::fs::read_to_string(self.daemon.folder().join(JOURNAL))
+                .expect("its journal is read");
+            let told = journal.lines().filter(|line| line.contains(words));
+            told.map(|line| {
+                let took = line.rsplit_once("; answered in ");
+                let ms = took.and_then(|(_, took)| took.strip_suffix(" ms")?.parse().ok());
+                let ms: f64 = ms.unwrap_or_else(|| {
+                    panic!("a line of the journal doesn't end on how long its ask took: {line}")
+                });
+                Duration::from_secs_f64(ms / 1000.0)
+            })
+            .collect()
+        };
+        let passed_on = answered_in("was refused as \"too-slow\"");
+        assert_eq!(
+            passed_on.len(),
+            waited,
+            "each ask a silent window took is a line of the journal"
+        );
+        let least = passed_on.iter().min().copied().unwrap_or_default();
+        assert!(
+            least >= WAITS,
+            "the journal says an ask was answered in {least:?}, which a silent window took for \
+             all of the {WAITS:?} the daemon waits"
+        );
+        let at_once = answered_in("was refused as \"busy\"");
+        assert!(
+            matches!(at_once[..], [one] if one < least),
+            "the journal says the one refused at once was answered in {at_once:?}, and the \
+             least of those waited on in {least:?}"
+        );
+    }
+
     /// A client watching the windows, and those it was answered with.
     fn watching(&self) -> (Client, Vec<Value>) {
         let mut client = self.daemon.client();
@@ -469,6 +550,50 @@ impl Running {
             asked["window"] = json!(named);
         }
         self.asker(&Whose::His).asks(&asked)
+    }
+
+    /// The daemon's answer to a line of `words` to say in the window
+    /// `named`, where one is, asked as his own program's.
+    fn says(&self, words: &str, named: Option<&str>) -> Value {
+        let mut asked = json!({"id": 1, "ask": "say", "words": words});
+        if let Some(named) = named {
+            asked["window"] = json!(named);
+        }
+        self.asker(&Whose::His).asks(&asked)
+    }
+
+    /// Asks `ask` of the daemon by as many askers of his at once as it
+    /// passes on, each waited out by `silent`, a window that says
+    /// nothing, and once that window holds them all gives what
+    /// `meanwhile` does, and then what each of them was answered.
+    ///
+    /// Every asker is started before any asks, and `meanwhile`'s are
+    /// to be started before this too: an ask holds its place for the
+    /// daemon's own wait and no longer, so on a busy host one asked as
+    /// its asker started would have let its place go before the last
+    /// had started.
+    fn while_as_many_wait<Did>(
+        &self,
+        silent: &Window,
+        ask: &Value,
+        meanwhile: impl FnOnce() -> Did,
+    ) -> (Did, Vec<Value>) {
+        let askers: Vec<_> = (0..AT_ONCE).map(|_| self.asker(&Whose::His)).collect();
+        let passed_on: Vec<_> = askers
+            .into_iter()
+            .map(|mut his| {
+                let ask = ask.clone();
+                std::thread::spawn(move || his.asks(&ask))
+            })
+            .collect();
+        until("the silent window never held every ask passed on", || {
+            silent.holds() == AT_ONCE
+        });
+        let did = meanwhile();
+        let answered = |passed_on: std::thread::JoinHandle<Value>| {
+            passed_on.join().expect("its asker was answered")
+        };
+        (did, passed_on.into_iter().map(answered).collect())
     }
 
     /// The keys of the windows the daemon lists as showing the cell at
@@ -842,6 +967,39 @@ fn started_as_systemd_starts_it_it_answers_on_the_socket_handed_it() {
 }
 
 #[test]
+fn it_says_once_how_long_it_took_to_be_ready_before_its_first_answer() {
+    let says = on("K7QF2M", 5000);
+    let (running, window) = Running::through("ready", &[], |windows| Window::open(windows, &says));
+
+    let said = running
+        .daemon
+        .client()
+        .ask(&json!({"id": 1, "ask": "list", "kind": "window"}));
+
+    assert_eq!(
+        said["records"],
+        json!([window.record(&says)]),
+        "the window open as it started is in its first answer"
+    );
+    let journal = std::fs::read_to_string(running.daemon.folder().join(JOURNAL))
+        .expect("its journal is read");
+    let ready: Vec<&str> = journal
+        .lines()
+        .filter(|line| line.contains("ready"))
+        .collect();
+    let [ready] = ready[..] else {
+        panic!("having answered, the daemon said it was ready {ready:?}, not once")
+    };
+    // The shape health reads a daemon's ready line in (modules/health).
+    let took = ready.strip_prefix("<6>ostioles: ready in ");
+    let took = took.and_then(|took| took.strip_suffix(" ms"));
+    assert!(
+        took.is_some_and(|ms| ms.parse::<u64>().is_ok()),
+        "the daemon's ready line isn't in the shape health reads: {ready}"
+    );
+}
+
+#[test]
 fn started_carrying_a_sessions_name_it_says_so_as_it_starts() {
     // The first of a session's names, so it is the one read whatever
     // else this test's own starters carry; `env` sets it and becomes
@@ -993,10 +1151,12 @@ impl Exampled {
                     record["process"] = process.clone();
                 }
             }
-            if let Some(shown) = answer.pointer_mut("/shown/window")
-                && *shown == own
-            {
-                *shown = key.clone();
+            for took in ["/shown/window", "/said/window"] {
+                if let Some(named) = answer.pointer_mut(took)
+                    && *named == own
+                {
+                    *named = key.clone();
+                }
             }
             let key = key.as_str().expect("a key is a string");
             if let Some(message) = answer.pointer_mut("/error/message") {
@@ -1056,7 +1216,7 @@ fn the_pages_examples_of_the_one_address_are_answered_as_they_read() {
             Some("hello" | "list") => running.daemon.client().ask(&asked),
             // Where its window says nothing, this waits the daemon's
             // whole wait on one, which is what the example reads.
-            Some("show") => running.asker(&whose).asks(&asked),
+            Some("show" | "say") => running.asker(&whose).asks(&asked),
             ask => panic!("an example asks {ask:?}, which nothing here asks: {example}"),
         };
         if asked["ask"] == "hello" {
@@ -1070,7 +1230,7 @@ fn the_pages_examples_of_the_one_address_are_answered_as_they_read() {
     }
     assert_eq!(
         Vec::from_iter(asked_were),
-        ["hello", "list", "show"],
+        ["hello", "list", "say", "show"],
         "the asks the examples of the one address made"
     );
 }
@@ -1213,26 +1373,9 @@ fn a_show_past_as_many_as_are_passed_on_at_once_is_refused_at_once() {
         running.listed() == [window.key()]
     });
     let show = json!({"id": 1, "ask": "show", "address": "R8ZT4C"});
-    // Every asker is started before any asks, the one more among them:
-    // a show holds its place for the daemon's own wait and no longer,
-    // so on a busy host one asked as its asker started would have let
-    // its place go before the last had started.
-    let askers: Vec<_> = (0..AT_ONCE).map(|_| running.asker(&Whose::His)).collect();
     let mut one_more = running.asker(&Whose::His);
-    // As many shows as are passed on at once, each an asker's of its
-    // own and each waited out by the window that says nothing.
-    let passed_on: Vec<_> = askers
-        .into_iter()
-        .map(|mut his| {
-            let show = show.clone();
-            std::thread::spawn(move || his.asks(&show))
-        })
-        .collect();
-    until("the window never held every show passed on", || {
-        window.holds() == AT_ONCE
-    });
 
-    let said = one_more.asks(&show);
+    let (said, passed_on) = running.while_as_many_wait(&window, &show, || one_more.asks(&show));
 
     assert_eq!(
         said["error"]["code"], "busy",
@@ -1243,13 +1386,13 @@ fn a_show_past_as_many_as_are_passed_on_at_once_is_refused_at_once() {
         AT_ONCE,
         "the window was asked the show that was refused"
     );
-    for passed_on in passed_on {
-        let said = passed_on.join().expect("its asker was answered");
+    for said in &passed_on {
         assert_eq!(
             said["error"]["code"], "too-slow",
             "a show passed on beside as many as may be was answered {said}"
         );
     }
+    running.says_how_long_each_ask_was_answered_in(passed_on.len());
 }
 
 #[test]
@@ -1322,6 +1465,217 @@ fn a_show_a_sessions_command_asks_is_refused_and_no_window_is_asked() {
         running.told("was refused as"),
         1,
         "three refused alike in a moment are three lines of the journal"
+    );
+}
+
+/// A line a launcher says of a press that brought no cell.
+const A_LINE: &str = "Reopen brought no cell: its pi ended at once";
+
+#[test]
+fn a_line_goes_to_the_window_named_and_is_passed_its_words_alone() {
+    let running = Running::start("say-named");
+    let (earlier, later) = running.with_two_windows();
+
+    let said = running.says(A_LINE, Some(&earlier.key()));
+
+    assert_eq!(
+        said,
+        json!({"id": 1, "said": {"window": earlier.key()}}),
+        "what the window named answered, whole"
+    );
+    assert_eq!(
+        earlier.said(),
+        json!({"ask": "say", "words": A_LINE}),
+        "the window named is passed the words, and no name of a window"
+    );
+    assert_eq!(
+        later.said(),
+        Value::Null,
+        "the window touched last was passed a line that named another"
+    );
+    let (key, process) = (earlier.key(), earlier.key().replace("window:", ""));
+    assert_eq!(
+        running.told(&format!("a line for \"{key}\" asked by process")),
+        1,
+        "a line passed on is a line of the journal, which names its window"
+    );
+    assert_eq!(
+        running.told(&format!(
+            "was said in \"{key}\", asked of process {process}"
+        )),
+        1,
+        "the journal says the window that said it and the process that was asked"
+    );
+    assert_eq!(
+        running.told("Reopen brought no cell"),
+        0,
+        "the journal holds the words of a line, which are its asker's to choose"
+    );
+}
+
+#[test]
+fn a_line_that_names_no_window_is_refused_and_no_window_is_asked() {
+    let running = Running::start("say-unnamed");
+    let (earlier, later) = running.with_two_windows();
+
+    let said = running.says(A_LINE, None);
+
+    assert_eq!(
+        said["error"]["code"], "no-window",
+        "the one address chooses no window for a line: {said}"
+    );
+    assert_eq!(
+        [earlier.said(), later.said()],
+        [Value::Null, Value::Null],
+        "a window was passed a line that named none"
+    );
+}
+
+#[test]
+fn a_line_naming_a_window_not_open_is_refused_and_no_window_is_asked() {
+    let running = Running::start("say-named-not-open");
+    let (earlier, later) = running.with_two_windows();
+
+    let said = running.says(A_LINE, Some("window:1"));
+
+    assert_eq!(
+        said["error"]["code"], "no-window",
+        "two windows are open, and neither is the one named: {said}"
+    );
+    assert_eq!(
+        [earlier.said(), later.said()],
+        [Value::Null, Value::Null],
+        "a window was passed a line that named another, not open"
+    );
+}
+
+#[test]
+fn what_a_window_refuses_of_a_line_is_said_in_its_own_words() {
+    let running = Running::start("say-refused");
+    let refusal = json!({"code": "bad-words", "message": "say takes one line"});
+    let window = Window::refusing(&running.windows(), &on("K7QF2M", 5000), &refusal);
+    until("the window was never listed", || {
+        running.listed() == [window.key()]
+    });
+
+    let said = running.says("two\nlines", Some(&window.key()));
+
+    assert_eq!(said["error"], refusal, "the window's own refusal: {said}");
+    assert_eq!(
+        running.told("was refused as \"bad-words\", asked of process"),
+        1,
+        "the journal says how the window refused it"
+    );
+}
+
+#[test]
+fn a_line_is_passed_on_while_as_many_shows_as_may_be_wait_on_a_window() {
+    let running = Running::start("say-beside-shows");
+    let says_it = Window::open(&running.windows(), &on("B3QV1X", 3000));
+    let silent = Window::silent(&running.windows(), &on("K7QF2M", 5000));
+    until(
+        "the two windows were never listed, the silent one first",
+        || running.listed() == [silent.key(), says_it.key()],
+    );
+    let show = json!({"id": 1, "ask": "show", "address": "R8ZT4C"});
+    let line = json!({"id": 1, "ask": "say", "window": says_it.key(), "words": A_LINE});
+    let (mut with_a_line, mut with_a_show) =
+        (running.asker(&Whose::His), running.asker(&Whose::His));
+
+    // The show after the line says the shows still held every place
+    // of theirs once the line was said, so it was said beside them.
+    let ((said, after), passed_on) = running.while_as_many_wait(&silent, &show, || {
+        (with_a_line.asks(&line), with_a_show.asks(&show))
+    });
+
+    assert_eq!(
+        said["said"]["window"],
+        json!(says_it.key()),
+        "a line is counted apart from the shows, so they keep none out: {said}"
+    );
+    assert_eq!(
+        after["error"]["code"], "busy",
+        "the shows had let a place go by the time the line was said, so it was said beside \
+         fewer than keep a show out: {after}"
+    );
+    for said in passed_on {
+        assert_eq!(
+            said["error"]["code"], "too-slow",
+            "a show that held its place as the line was said was answered {said}"
+        );
+    }
+}
+
+#[test]
+fn a_line_past_as_many_as_are_passed_on_at_once_is_refused_at_once() {
+    let running = Running::start("say-busy");
+    let window = Window::silent(&running.windows(), &on("K7QF2M", 5000));
+    until("the window was never listed", || {
+        running.listed() == [window.key()]
+    });
+    let line = json!({"id": 1, "ask": "say", "window": window.key(), "words": A_LINE});
+    let mut one_more = running.asker(&Whose::His);
+
+    let (said, passed_on) = running.while_as_many_wait(&window, &line, || one_more.asks(&line));
+
+    assert_eq!(
+        said["error"]["code"], "busy",
+        "a line past as many as are passed on at once was answered {said}"
+    );
+    assert_eq!(
+        window.holds(),
+        AT_ONCE,
+        "the window was passed the line that was refused"
+    );
+    for said in &passed_on {
+        assert_eq!(
+            said["error"]["code"], "too-slow",
+            "a line passed on beside as many as may be was answered {said}"
+        );
+    }
+    running.says_how_long_each_ask_was_answered_in(passed_on.len());
+}
+
+#[test]
+fn a_line_a_sessions_command_asks_is_refused_and_no_window_is_asked() {
+    let running = Running::start("say-a-sessions");
+    let (earlier, later) = running.with_two_windows();
+    let say = json!({"id": 1, "ask": "say", "window": later.key(), "words": A_LINE});
+
+    for mark in A_SESSION_S {
+        let said = running.asker(&Whose::ASessionS(mark)).asks(&say);
+
+        assert_eq!(
+            said["error"]["code"], "not-the-persons",
+            "asked by a process that carries {mark}: {said}"
+        );
+        let words = said["error"]["message"].as_str().unwrap_or_default();
+        assert!(
+            words.starts_with("a line on a window's row is the person's own programs' to say"),
+            "a session that asked for a line is told of a line: {said}"
+        );
+    }
+    let no_window = running
+        .asker(&Whose::ASessionS("PI_BASH_CALL"))
+        .asks(&json!({"id": 1, "ask": "say", "words": A_LINE}));
+    assert_eq!(
+        no_window["error"]["code"], "not-the-persons",
+        "who asked is said before what the ask got wrong: {no_window}"
+    );
+    assert_eq!(
+        [earlier.said(), later.said()],
+        [Value::Null, Value::Null],
+        "a window was passed a line that was refused"
+    );
+    assert_eq!(
+        running.told("was refused as \"not-the-persons\": it carries PI_BASH_CALL"),
+        1,
+        "the journal says who asked the first and what it carries"
+    );
+    assert_eq!(
+        running.told("Reopen brought no cell"),
+        0,
+        "the journal holds the words a session chose"
     );
 }
 

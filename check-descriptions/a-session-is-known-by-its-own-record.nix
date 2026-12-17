@@ -37,7 +37,12 @@
   nothing, and held by the mark's words where both say so, and rung where ten minutes
   still is all the desktop says; and marked here with his keys in use, a call a session
   holds until he's back rings as any want does, and is held as any is once his keys are an
-  hour still; and a
+  hour still; and one free to ring is held, the journal saying so, where the calls program
+  says a call is on, asked once as the bell comes due with nothing sounding until it ends,
+  and rings where it says none, and behind a line saying why where it couldn't tell,
+  couldn't be run or gave no answer by its patience's second look, an answer come after
+  that ringing no second time, and a screen locked while it is asked holding the bell as
+  the lock does; and a
   want first heard while he looks at its session, in its own window or
   in a portal showing its cell, rings nothing, and rings where that portal shows another
   cell, where the line naming its cell is no running portal's, in a terminal that holds no
@@ -80,5 +85,9 @@
   begins to and as it no longer does;
   and all a session asks that he hasn't put off is told, what rings for nothing with it,
   but one the daemon alone says is put off, and out of his reach only what it serves
-  answers of
+  answers of;
+  and what a session asked that the daemon serves as unheard is listed by its record alone,
+  among no session's and ringing nothing, but one it says is put off or serves no longer,
+  his answer to it asked kept of the daemon by its address and want, and what the daemon
+  answers given back
 ''

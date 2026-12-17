@@ -6,6 +6,7 @@
 
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { saidId } from "../../../lib/core/quest/said.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { parseDocumentFrontMatter } from "../../../lib/internal/quest/documents/frontmatter.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
@@ -58,7 +59,7 @@ function concludeDocumentById(
 	const target = addressOf(state, id, { focused: false });
 	if ("refusal" in target || target.documentId === undefined) {
 		return refuse(
-			`Document ${id} not found in any quest. Check the id, or pass a quest id for a status sweep.`,
+			`Document ${id} not found in any hypha. Check the id, or pass a hypha's tag to autolyse or regress it.`,
 		);
 	}
 	if (!target.loaded) return concludeElsewhere(action, params, state, target);
@@ -137,13 +138,15 @@ function concludeElsewhere(
  * Quest-or-document scoped conclude/retire. With a focused
  * document and no explicit scope, delegates to
  * stageTransition. Otherwise concludes or retires the
- * whole quest and auto-prunes its trees.
+ * whole quest and auto-prunes its trees. A seal of the loaded
+ * quest says how many items of its plan were `reworded`.
  */
 export async function concludeOrRetire(
 	state: QuestState,
 	action: "conclude" | "retire",
 	params: QuestToolParams,
 	signal?: AbortSignal,
+	reworded = 0,
 ): Promise<QuestResult> {
 	// An explicit id targets that id rather than the loaded quest, so
 	// naming an id never silently falls through to the loaded quest.
@@ -164,8 +167,11 @@ export async function concludeOrRetire(
 		declaredScope !== "document"
 	) {
 		return (
-			refuseSealingDryRun(params, action, `the loaded quest ${targetId}`) ??
-			sealLoadedQuest(state, action, params, signal)
+			refuseSealingDryRun(
+				params,
+				action,
+				`the hypha this session extends ${targetId}`,
+			) ?? sealLoadedQuest(state, action, params, signal, reworded)
 		);
 	}
 	if (targetId.length > 0) {
@@ -202,7 +208,7 @@ export async function concludeOrRetire(
 		return sweepQuests(state, action, params);
 	}
 	if (!state.questDir) {
-		return refuse("Load a quest before concluding or retiring anything.");
+		return refuse("Extend a hypha before ending anything.");
 	}
 	const scope =
 		params.scope === "quest" || params.scope === "document"
@@ -222,7 +228,11 @@ export async function concludeOrRetire(
 	// Sealing a quest is final, prunes its trees and sets it to someday,
 	// so it is never inferred from what happens to be loaded. A quest was
 	// once concluded this way when the person meant to put it down.
+	const [ending, act] =
+		action === "conclude"
+			? ["Autolysis", "autolyse"]
+			: ["Regression", "regress"];
 	return refuse(
-		`${action === "conclude" ? "Concluding" : "Retiring"} a quest seals it for good, so it needs the quest named: pass \`id: ${state.questId}\` (${state.questTitle ?? "the loaded quest"}) to ${action} it. To stop working on it without sealing it, use \`unload\`.`,
+		`${ending} ends a hypha for good, so it needs the hypha named: pass \`id: ${saidId(state.questId ?? "")}\` (${state.questTitle ?? "the one this session extends"}) to ${act} it. To stop extending it and leave its record as it stands, use \`retract\`.`,
 	);
 }

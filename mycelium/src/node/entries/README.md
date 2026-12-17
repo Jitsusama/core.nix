@@ -13,14 +13,26 @@ What `../entries.rs` keeps apart from itself, each a module of it:
   and this machine, and saying whether the node saw that session
   begin in no hold, reads it as a host's conversation, keeps more
   than one session in its hold, the book says another asked that
-  start, or it keeps no word of who did; no reader runs.
+  start, or it keeps no word of who did; no reader runs. A
+  session the asking machine's node says runs looser than strictly
+  fenced is judged by neither: where a link's end says the link's
+  key proved that machine it is read a session this node keeps,
+  on a quest or on none, but one whose quest names another realm
+  or keeps its documents home (`../document/leaves.rs`), and
+  any other that says the word is refused in one fixed line. What
+  that judge answered, and why where the words stayed, is kept by
+  its day on this machine (`../document/judged.rs`).
 - `asking.rs`: a session's entries asked at this node's own socket
   by a session. The node proves which session asks, by the process
-  that asks, and answers it the entries of a session it started:
-  one here is judged as `as_session.rs` judges, asked from no
-  machine, and read by this machine's reader; one the record shows
+  that asks, and answers it by the fence it judges that session to
+  run in: one looser than strictly fenced is read the entries of
+  any session this node keeps, and a strictly fenced one those of
+  a session it started, judged as `as_session.rs` judges, asked
+  from no machine. Either is read by this machine's reader; one
+  the record shows
   on another machine is asked of that machine as the session that
-  asks, and judged there. An asker no session is proved for is
+  asks, said looser than strictly fenced where this node judged it
+  so, and judged there. An asker no session is proved for is
   refused, saying who is read what. A session proved at the worker
   socket, by the hold its process runs in (`../worker/entries.rs`),
   is answered the same. No link's end asks so, and no tool does

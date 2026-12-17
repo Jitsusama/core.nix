@@ -27,8 +27,11 @@ import { errnoOf } from "../files/errno.ts";
 import { headerId } from "../quest/reopening/carried.ts";
 import { writeWhole } from "../write-whole.ts";
 import type { ArrivalLine } from "./arrive.ts";
+import type { Listings } from "./listed-here.ts";
 import { KEPT_FIRST_AS } from "./older-logs.ts";
+import type { ScratchLaid } from "./scratch-laid.ts";
 import { handoverMade, unlinked } from "./stage.ts";
+import type { TreesLeft } from "./trees-left.ts";
 
 /** The folder of a quest's scratch the arrival records go in. */
 export const ARRIVALS = "arrivals";
@@ -51,6 +54,31 @@ export interface ArrivalRecord {
 	 * none of its lead's standing rules, and no line it said tells so.
 	 */
 	readonly unlaid?: string;
+	/**
+	 * What of its quest's scratch was laid from the archive its done
+	 * file named, and what stayed (scratch-laid.ts), or that there
+	 * was none to lay; absent where the done file said nothing of a
+	 * scratch.
+	 */
+	readonly scratch?: ScratchLaid;
+	/**
+	 * The trees its done file says its carry left where they stood, on
+	 * the machine it came from (trees-left.ts); absent where it named
+	 * none.
+	 */
+	readonly treesLeft?: TreesLeft;
+	/**
+	 * The trees it listed in its quest's record as this machine's, by
+	 * the folder the quest names (listed-here.ts); absent where it
+	 * listed none.
+	 */
+	readonly listed?: Listings["listed"];
+	/**
+	 * Why its quest's record wasn't written where one may have been
+	 * owed, and for which trees: each the quest lists on another
+	 * machine reads as that machine's still.
+	 */
+	readonly unlisted?: Listings["unlisted"];
 	/**
 	 * The quests above its own whose README it reads from a copy a
 	 * carry laid, since this machine's quests hold none, the farthest

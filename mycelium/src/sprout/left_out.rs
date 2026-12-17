@@ -267,6 +267,12 @@ impl RefusedAt {
     /// quest a sprout named, which is no quest's id.
     pub const NO_QUEST: &str = "the quest it names isn't a quest's id";
 
+    /// What a line says in place of a refusal of the id a sprout
+    /// named for its quest to be made under, which says that id back
+    /// or says it beside a quest that stands.
+    pub const NOT_MADE_AS: &str =
+        "the id it names for its quest to be made under isn't one it may name";
+
     /// What a line says in place of a refusal by `code`: the code's
     /// own clause, since such a refusal says back the folder, the
     /// place or the cell its asker named. A crossing's code is no
@@ -280,6 +286,7 @@ impl RefusedAt {
             Code::NotHere => "the folder it names isn't one here",
             Code::NoSuchPlace => "the place it names is none here",
             Code::SeveralPlaces => "the place it names is several here",
+            Code::NoMachine => "no machine takes it and none is made for it",
             Code::NoFlow | Code::NotText | Code::Unheard | Code::Unreached => {
                 "its code is a crossing's, which no sprout is refused by"
             }

@@ -36,6 +36,7 @@ import {
 	SESSION_CLOSED_CHANGE,
 	SESSION_LANDED,
 } from "../../../../lib/internal/session/landings.ts";
+import type { Queued } from "../../../../lib/internal/session/queued-notes.ts";
 import {
 	announceSenseWatcher,
 	type Heard,
@@ -102,7 +103,7 @@ const open: Seen = { state: "open", title: "Open", url: "https://d/1" };
 describe("a change sent to a queue", () => {
 	it("is kept once, however often it is sent, with the line its merge carried", () => {
 		noteQueued(change("1"), undefined, NOW);
-		noteQueued(change("1"), "Try it now.", NOW);
+		noteQueued(change("1"), { person: "Try it now." }, NOW);
 
 		expect(queuedHere()).toEqual([
 			{
@@ -115,7 +116,11 @@ describe("a change sent to a queue", () => {
 
 	it("is said landed once it merges, by its title and page, and let go", async () => {
 		const told = bus();
-		noteQueued(change("2399124"), "Nothing to try.", NOW);
+		noteQueued(
+			change("2399124"),
+			{ person: "Nothing to try.", noticeKind: "none" },
+			NOW,
+		);
 
 		await settleQueued(
 			reading({
@@ -139,12 +144,48 @@ describe("a change sent to a queue", () => {
 					what: "Delete Unread Settings",
 					url: "https://delta.example/quay/world/pull/2399124",
 					person: "Nothing to try.",
+					// The kind its merge said waits with it, and is said as it
+					// lands.
+					noticeKind: "none",
 					commit: "9c0ffee1",
 					onto: "main",
+					// Told when the queue lands it, which is when there is a
+					// commit to undo; how the queue made it isn't read.
+					undo: "revert 9c0ffee1 on main, with -m 1 where it is a merge commit",
 				}),
 			},
 		]);
 		expect(queuedHere()).toEqual([]);
+	});
+
+	it("says the merge's own words of what undoes it, where it gave some", async () => {
+		const told = bus();
+		noteQueued(
+			change("7"),
+			{ person: "Nothing to try.", undo: "put the setting back" },
+			NOW,
+		);
+
+		await settleQueued(
+			reading({
+				"7": {
+					state: "merged",
+					title: "Turn a Setting On",
+					url: "https://delta.example/quay/world/pull/7",
+					mergeCommit: "9c0ffee1",
+					base: "main",
+				},
+			}),
+			told,
+			NOW,
+		);
+
+		expect(told.said).toEqual([
+			{
+				event: SESSION_LANDED,
+				data: expect.objectContaining({ undo: "put the setting back" }),
+			},
+		]);
 	});
 
 	it("says the areas its files are in once it merges", async () => {
@@ -185,6 +226,49 @@ describe("a change sent to a queue", () => {
 		expect(told.said).toEqual([
 			{ event: SESSION_CLOSED_CHANGE, data: { url: "https://d/3" } },
 		]);
+		expect(queuedHere()).toEqual([]);
+	});
+
+	it("has its branch ended once, as it lands, from the checkout its merge was asked in", async () => {
+		const told = bus();
+		const ended: string[] = [];
+		const landed = async (one: Queued) => {
+			ended.push(`${one.change.id} in ${one.checkout}`);
+		};
+		const states = {
+			"7": { state: "merged", title: "Landed", url: "https://d/7" },
+			"8": open,
+			"9": { state: "closed", title: "Dropped", url: "https://d/9" },
+		} as const;
+		noteQueued(change("7"), { checkout: "/work/world" }, NOW);
+		noteQueued(change("8"), { checkout: "/work/world" }, NOW);
+		noteQueued(change("9"), { checkout: "/work/world" }, NOW);
+
+		await settleQueued(reading(states), told, NOW, () => true, landed);
+		await settleQueued(reading(states), told, NOW, () => true, landed);
+
+		// Only the one that merged, and only at the look that saw it land.
+		expect(ended).toEqual(["7 in /work/world"]);
+		expect(queuedHere().map((one) => one.change.id)).toEqual(["8"]);
+	});
+
+	it("is said landed and let go though its branch's ending fails", async () => {
+		const told = bus();
+		noteQueued(change("7"), undefined, NOW);
+
+		await settleQueued(
+			reading({
+				"7": { state: "merged", title: "Landed", url: "https://d/7" },
+			}),
+			told,
+			NOW,
+			() => true,
+			async () => {
+				throw new Error("the remote hung");
+			},
+		);
+
+		expect(told.said.map((one) => one.event)).toEqual([SESSION_LANDED]);
 		expect(queuedHere()).toEqual([]);
 	});
 

@@ -165,14 +165,14 @@ describe("a session cut off when it ended", () => {
 		expect(
 			resumeText({ at: 0, running: true, jobs: [] }, () => "13:54"),
 		).toMatch(/mid-run/);
-		expect(text, "the orchestrator hears it came back").toMatch(
+		expect(text, "the cell that asked hears it came back").toMatch(
 			/tell it once, by mesh/,
 		);
 	});
 
 	it("is told what ended its run when a move did, and the machine otherwise, word for word", () => {
 		const rest =
-			" Read where your log stops and carry on from there, rerunning what still matters; a mesh hold still standing comes first. If an orchestrator gave you this work, tell it once, by mesh, that you came back and what you carry on with.";
+			" Read where your log stops and carry on from there, rerunning what still matters; a mesh hold still standing comes first. If another cell asked for this work, tell it once, by mesh, that you came back and what you carry on with.";
 		expect(resumeText({ at: 0, running: true, jobs: [] }, () => "13:54")).toBe(
 			`This session ended at 13:54, when the machine stopped it rather than the person, mid-run, and nothing has resumed it since.${rest}`,
 		);

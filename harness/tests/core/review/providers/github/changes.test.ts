@@ -357,6 +357,79 @@ describe("the commits a change holds, as its host lists them", () => {
 	});
 });
 
+describe("the statuses a commit holds, as its host lists them", () => {
+	const HEAD = "3".repeat(40);
+
+	/** GitHub's answer of 17 December for a head, cut to what is read and one field beside. */
+	const listed = JSON.stringify([
+		{
+			context: "gate-tool/ready",
+			state: "failure",
+			description: "ready has since said no to 333333333333",
+			created_at: "2026-12-17T01:17:20Z",
+			target_url: null,
+		},
+		{
+			context: "gate-tool/ready",
+			state: "success",
+			description: null,
+			created_at: "2026-12-17T01:14:34Z",
+		},
+	]);
+
+	it("asks for the commit's statuses by its whole name, a hundred at once, and keeps the host's order", async () => {
+		const { provider: gh, calls } = provider([
+			{ when: [`commits/${HEAD}/statuses`], stdout: listed },
+		]);
+
+		expect(await gh.changes?.statuses?.(ref, HEAD)).toEqual([
+			{
+				context: "gate-tool/ready",
+				state: "failure",
+				description: "ready has since said no to 333333333333",
+				at: "2026-12-17T01:17:20Z",
+			},
+			{
+				context: "gate-tool/ready",
+				state: "success",
+				at: "2026-12-17T01:14:34Z",
+			},
+		]);
+		expect(callMatching(calls, "statuses")?.args).toEqual([
+			"api",
+			`repos/${repo.key.slice("github:".length)}/commits/${HEAD}/statuses?per_page=100`,
+		]);
+	});
+
+	it("asks nothing of a name that is not a commit's whole one, which the host would read as a branch", async () => {
+		const { provider: gh, calls } = provider([]);
+
+		await expect(gh.changes?.statuses?.(ref, "main")).rejects.toThrow(
+			/not a commit's whole name/,
+		);
+		expect(calls).toEqual([]);
+	});
+
+	it.each([
+		[
+			"the host can't be asked",
+			{ code: 1, stderr: "gh: Bad Gateway (HTTP 502)" },
+			/Bad Gateway/,
+		],
+		[
+			"the host answers with no list",
+			{ stdout: '{"message":"Not Found"}' },
+			/no list of the statuses/,
+		],
+	])("fails where %s, rather than listing none", async (_what, reply, said) => {
+		const { provider: gh } = provider([
+			{ when: [`commits/${HEAD}/statuses`], ...reply },
+		]);
+
+		await expect(gh.changes?.statuses?.(ref, HEAD)).rejects.toThrow(said);
+	});
+});
+
 describe("what a node's receptors name a change", () => {
 	it("is its host, owner, name and number, under changes", () => {
 		const { provider: gh, calls } = provider([]);
@@ -375,5 +448,48 @@ describe("what a node's receptors name a change", () => {
 		expect(
 			gh.changes?.unit?.({ ...ref, repo: { key: "git:/src/world" } }),
 		).toBeUndefined();
+	});
+});
+
+describe("the change a node's receptors name", () => {
+	const { provider: gh, calls } = provider([]);
+	const of = (unit: string) => gh.changes?.ofUnit?.(unit);
+
+	it("is the pull request of that owner, name and number, said back by the same name", () => {
+		const found = of("changes/github.com/Harbour/skiff/123");
+
+		expect(found).toEqual({
+			provider: "github",
+			repo: { key: "github:Harbour/skiff" },
+			id: "123",
+			label: "Harbour/skiff#123",
+		});
+		expect(found && gh.changes?.unit?.(found)).toBe(
+			"changes/github.com/Harbour/skiff/123",
+		);
+		expect(calls, "read from the name alone").toEqual([]);
+	});
+
+	it("reads a repository whose name opens with a dot", () => {
+		expect(of("changes/github.com/Harbour/.github/4")?.label).toBe(
+			"Harbour/.github#4",
+		);
+	});
+
+	it.each([
+		["another host's", "changes/quay.test/Harbour/skiff/123"],
+		[
+			"one with more after its number",
+			"changes/github.com/Harbour/skiff/123 x",
+		],
+		["one with a line after it", "changes/github.com/Harbour/skiff/123\nx"],
+		["one with a part too many", "changes/github.com/Harbour/skiff/a/123"],
+		["a number that is none", "changes/github.com/Harbour/skiff/0123"],
+		["a name that is a flag", "changes/github.com/--repo/skiff/123"],
+		["a repository that is a folder's dots", "changes/github.com/Harbour/../1"],
+		["a name with a space", "changes/github.com/Harbour/wor ld/123"],
+		["no name at all", ""],
+	])("is nothing for %s", (_what, unit) => {
+		expect(of(unit)).toBeUndefined();
 	});
 });

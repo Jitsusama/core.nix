@@ -1,8 +1,16 @@
 //! What the status says of who writes: the one that writes most, and
 //! that they are unread.
 
-use super::status::Writing;
 use super::{Guard, WRITING_WINDOW};
+
+/// A process writing most of what's written, as the status file says it.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub struct Writing {
+    pub name: String,
+    pub pid: u32,
+    /// Bytes a second.
+    pub rate: f64,
+}
 
 /// Who writes as unread, as the status file says it for as long as
 /// the outage lasts: since when, in wall seconds, why a sample failed

@@ -24,7 +24,8 @@
  *   since a session restored within the week takes up its address and
  *   whatever steer still waits there;
  * - a day's needs (need-route.ts), a week after the day ended, with the
- *   messages they were sent as.
+ *   messages they were sent as, and a day's strains (strain.ts) and
+ *   recalls (recall-kept.ts) with them.
  *
  * Any peer sweeps, at most once an hour on the machine, off its own
  * turn: each removal is of a file only the sweep would take, so peers
@@ -42,8 +43,11 @@ import { writeWhole } from "../internal/write-whole.ts";
 import type { Board } from "./lease.ts";
 import { type Census, census } from "./liveness.ts";
 import { forgetNeeds } from "./need-route.ts";
+import { forgetNeedStarts } from "./need-start.ts";
 import type { Presence, Presences } from "./presence.ts";
-import { forgetInboxes } from "./steer.ts";
+import { forgetRecalls } from "./recall-kept.ts";
+import { forgetInboxes } from "./steer-forget.ts";
+import { forgetStrains } from "./strain.ts";
 import type { Transport } from "./transport.ts";
 import type { TidyKind } from "./worker-tidies.ts";
 
@@ -75,7 +79,10 @@ export interface Kept {
 	readonly board: Board;
 	/** The steer inboxes' folder, one per address, when the mesh has one. */
 	readonly inboxes?: string;
-	/** The folder whose needs/ holds a day's needs each, when kept. */
+	/**
+	 * The folder whose needs/ and recalls/ hold a day's each, and under
+	 * needs/ the cells started for those no live cell held, when kept.
+	 */
 	readonly needs?: string;
 	/**
 	 * The kinds of file in the messages' folder the machine's node says
@@ -96,7 +103,12 @@ export async function sweep(
 	kept.transport.expire(now - KEEP_MS, nodes);
 	kept.board.expire(now);
 	kept.presences.expire(now - KEEP_MS);
-	if (kept.needs !== undefined) forgetNeeds(kept.needs, now - KEEP_MS);
+	if (kept.needs !== undefined) {
+		forgetNeeds(kept.needs, now - KEEP_MS);
+		forgetNeedStarts(kept.needs, now - KEEP_MS);
+		forgetStrains(kept.needs, now - KEEP_MS);
+		forgetRecalls(kept.needs, now - KEEP_MS);
+	}
 	const { present, gone } = await ended(kept.presences.all());
 	if (kept.inboxes !== undefined) {
 		const answered = new Set(present.flatMap((one) => one.addresses));

@@ -25,6 +25,7 @@ use crate::lend::{Lend, Lent};
 use crate::link::at_rest::AtRest;
 use crate::link::dial::{Dial, Ssh};
 pub use crate::link::hyphae::reader::{AskedFor, Reader};
+use crate::link::node_away::no_node_there;
 use crate::placement::Need;
 use crate::run::fed::Pieces;
 use crate::share::exchange::Places;
@@ -35,6 +36,7 @@ use crate::wire::{
     Unbegun, View,
 };
 
+pub mod chemosense;
 mod run_asked;
 
 /// How long a run, a lend, a steer or a session's entries asked of
@@ -286,6 +288,9 @@ pub(super) enum Asked {
         after: u64,
         fences: BTreeMap<String, crate::declared::Kind>,
     },
+    /// Say which of that machine's quests say a need's words, for a
+    /// session that runs where the ask says.
+    Chemosense(super::asks::chemosense::Sought),
 }
 
 impl Asked {
@@ -524,11 +529,11 @@ async fn waited(
     Ok(answered.ok())
 }
 
-/// A move of what this machine says of itself, as each link the
-/// node keeps is told it ([`Asks::machine_moved`]): the word the
-/// file that marks whether the person is here held as it was said.
-/// Each is heard as another, the same word said again too.
-pub(super) type Moved = Option<Here>;
+/// What wakes each link the node keeps: a move of what this
+/// machine says of itself ([`Asks::machine_moved`]), each heard as
+/// another, the same word said again too, and the biddings its
+/// node keeps, for the link to tell ([`Asks::biddings_told`]).
+pub(super) type Moved = super::asks::biddings::Woke;
 
 /// What tells a link begun with `starting` that what its machine
 /// says of itself moved ([`Asks::machine_moved`]): none but for a
@@ -545,11 +550,11 @@ pub(super) fn moves_of(starting: Option<&Starting>) -> Option<watch::Receiver<Mo
 /// was said with, or waits forever where there is none or what said
 /// them is gone, which it then lets go, so one that is gone is
 /// never waited on again.
-pub(super) async fn moved(moves: &mut Option<watch::Receiver<Moved>>) -> Option<Here> {
+pub(super) async fn moved(moves: &mut Option<watch::Receiver<Moved>>) -> Moved {
     if let Some(told) = moves.as_mut()
         && told.changed().await.is_ok()
     {
-        return *told.borrow_and_update();
+        return told.borrow_and_update().clone();
     }
     *moves = None;
     std::future::pending().await
@@ -567,7 +572,7 @@ impl Asks {
     /// is no way to have a link say its machine for another reason:
     /// what moved is that word alone.
     pub fn machine_moved(&self, here: Option<Here>) {
-        self.moves_said().send_modify(|word| *word = here);
+        self.moves_said().send_modify(|woke| woke.moved(here));
     }
 
     /// What hears each [`Self::machine_moved`] said from here on.
@@ -576,9 +581,9 @@ impl Asks {
     }
 
     /// What says each move, made the first time it is asked for.
-    fn moves_said(&self) -> watch::Sender<Moved> {
+    pub(super) fn moves_said(&self) -> watch::Sender<Moved> {
         let mut links = self.lock();
-        let said = (links.moved).get_or_insert_with(|| watch::channel(None).0);
+        let said = (links.moved).get_or_insert_with(|| watch::channel(Moved::default()).0);
         said.clone()
     }
 
@@ -774,15 +779,15 @@ impl Asks {
     }
 
     /// Asks `machine` for the entries `asked` names, of a session it
-    /// runs, through the link reaching it, answering what its reader
-    /// says as it comes and how it ended, or why it can't be asked.
-    /// Dropping what this answers lets the ask go there, which ends
-    /// that reader.
+    /// runs, through the link reaching it, as the session `by` where
+    /// one asks, answering what its reader says as it comes and how
+    /// it ended, or why it can't be asked. Dropping what this
+    /// answers lets the ask go there, which ends that reader.
     pub async fn entries(
         &self,
         machine: &str,
         asked: Entries,
-        by: Option<String>,
+        by: Option<super::entries::Asker>,
     ) -> Result<mpsc::Receiver<Entered>, String> {
         let (entered, said) = mpsc::channel(crate::run::BACKLOG);
         let entries = super::entries::Wanted::by(by, asked);
@@ -1900,8 +1905,8 @@ impl Drop for Keeping {
 /// Hands a start the other end, the machine `from`, asks of `here` to
 /// this machine's node at `node`, pinned to this machine, so nothing is
 /// made for it here, and as relayed, since `from`'s node already judged,
-/// counted and booked it; `proven` says this end's key proved `from`,
-/// and `made` that `from` is the machine kept as having made this one.
+/// counted and booked it; `proven` says this end's key or its node's
+/// dial proved `from`, and `made` that `from` made this machine.
 ///
 /// Where no node was there to be asked it, so that nothing of the
 /// start left this link, it answers that apart ([`NoNode`]), in the
@@ -1940,16 +1945,6 @@ pub(super) async fn answer(
 /// That no node was at its socket to be asked a start, and the words
 /// the start is refused in for it.
 pub(super) struct NoNode(pub(super) String);
-
-/// Whether `error`, which connecting to this machine's node ended
-/// in, says that no node is there: its socket is gone, or nothing
-/// listens at it, as while a node restarts. Any other end of a
-/// connect, a socket this account may not open among them, is a
-/// refusal no wait mends.
-fn no_node_there(error: &std::io::Error) -> bool {
-    use std::io::ErrorKind::{ConnectionRefused, NotFound};
-    matches!(error.kind(), NotFound | ConnectionRefused)
-}
 
 /// Hands the end the other end, the machine `from`, asks of the session
 /// held here as `held`, for `cell`, whose start it is by `from`'s book,

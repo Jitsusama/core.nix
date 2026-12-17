@@ -12,8 +12,10 @@
 //! what tflint finds, what trivy finds insecure (terraform.rs) and what
 //! `tofu validate` refuses or warns of (`terraform_validate.rs`), what of
 //! it says nothing of what it is (`terraform_docs.rs`) and what of it
-//! nothing tests (`terraform_tests.rs`); and how long the changes it
-//! merged in the last day took from last commit to merge (merges.rs).
+//! nothing tests (`terraform_tests.rs`); what a machine repository still
+//! owes core, its modules any machine could use and its paths into
+//! core's source (owed.rs); and how long the changes it merged in the
+//! last day took from last commit to merge (merges.rs).
 //!
 //! It writes `<date>.json` in its folder as `{repo: {measure: figure}}`,
 //! the form cadence reads, `<date>-named.json` beside it naming the first
@@ -82,6 +84,7 @@ mod merges;
 mod notes;
 mod opening;
 mod options;
+mod owed;
 mod own;
 mod reached;
 mod stale;

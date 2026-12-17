@@ -10,6 +10,7 @@
 //!   of them there.
 //! - `kept`: what the TV allowed, sealed for this account.
 //! - `wake`: Wake-on-LAN to its hardware address.
+//! - `power`: its power set on or to standby, from what it says now.
 //!
 //! Only the keys below are sent; any other word is refused before the TV
 //! is reached, so nothing else of the TV's (its settings, its text input)
@@ -18,6 +19,7 @@
 
 pub mod apps;
 pub mod kept;
+pub mod power;
 pub mod remote;
 pub mod wake;
 
@@ -171,7 +173,7 @@ pub fn unheard(sources: &[Source], at: u64) -> bool {
 }
 
 /// Whether this machine is likely off the home network now.
-fn off_home_now(network: &Network) -> bool {
+pub(crate) fn off_home_now(network: &Network) -> bool {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_secs());
@@ -180,7 +182,7 @@ fn off_home_now(network: &Network) -> bool {
 
 /// Why a TV wasn't heard while this machine is likely off the home
 /// network, `what` saying what wasn't heard.
-fn away(what: String) -> Failure {
+pub(crate) fn away(what: String) -> Failure {
     Failure::new(Exit::Unavailable, what)
         .because(
             "the modem and the switch don't answer net either, so this machine is likely away \
@@ -191,7 +193,7 @@ fn away(what: String) -> Failure {
 
 /// The name the TV's Allow prompt shows: net, and the machine asking,
 /// read as it runs.
-fn asker() -> String {
+pub(crate) fn asker() -> String {
     let host = std::fs::read_to_string("/proc/sys/kernel/hostname")
         .ok()
         .map(|host| host.trim().to_owned())
@@ -211,6 +213,26 @@ pub fn press(
     device: &Device,
     word: &str,
 ) -> Result<(), Failure> {
+    let first = pressed(context, network, device, word)?;
+    said(
+        context,
+        &pressed_answer(device, word, first),
+        &format!(
+            "Pressed {} on {}.\n",
+            spoken(word),
+            terminal_kit::layout::spaced(&device.name)
+        ),
+    )
+}
+
+/// Presses the key `word` names on the TV, as `press` does but saying
+/// nothing of it once it went. Whether this machine was allowed now.
+fn pressed(
+    context: &Context,
+    network: &Network,
+    device: &Device,
+    word: &str,
+) -> Result<bool, Failure> {
     let code = code(word).ok_or_else(|| {
         Failure::new(Exit::Usage, format!("a TV has no key net calls {word}"))
             .because(format!("the keys are {}", words()))
@@ -283,15 +305,7 @@ pub fn press(
         &kept_now,
         Keeping::Went,
     );
-    said(
-        context,
-        &pressed_answer(device, word, first),
-        &format!(
-            "Pressed {} on {}.\n",
-            spoken(word),
-            terminal_kit::layout::spaced(&device.name)
-        ),
-    )
+    Ok(first)
 }
 
 /// Why what the TV allowed is being kept: the key went, or it didn't and
@@ -514,62 +528,146 @@ fn refused(device: &Device, word: &str, why: remote::Why) -> Failure {
 /// answers as awake or `WOKEN` passes. A TV eero gives no address is sent
 /// its wake all the same, by its hardware address alone, but can't be
 /// heard waking. `network` is the record the TV was found in, which says
-/// whether this machine is home.
+/// whether this machine is home; away, nothing is sent.
 pub fn wake(context: &Context, network: &Network, device: &Device) -> Result<(), Failure> {
-    let mac = television(device, allowed_before)?;
-    let address = address(device);
-    wake::send(mac, address).map_err(|error| {
-        Failure::new(
-            Exit::Failed,
-            format!("{} couldn't be sent its wake", device.name),
-        )
-        .because(error.to_string())
-    })?;
-    let name = terminal_kit::layout::spaced(&device.name);
-    let Some(address) = address else {
-        return said(
-            context,
-            &woken_answer(device, false),
-            &format!(
-                "Sent {name} its wake; eero gives it no address, so net can't hear it wake.\n"
-            ),
-        );
-    };
-    let waiting = context.wait(&format!("waking {}", device.name)).ok();
-    let woke = heard_waking(
-        Instant::now() + WOKEN,
-        |longest| awake(address, longest),
-        // The first send's failure was said above; one failing later
-        // leaves the sends before it standing.
-        || {
-            let _ = wake::send(mac, Some(address));
-        },
-    );
-    if !woke {
-        if let Some(waiting) = waiting {
-            let _ = waiting.failed(&format!("{} didn't wake", device.name));
-        }
-        if off_home_now(network) {
-            return Err(away(format!("{} wasn't heard waking", device.name)));
-        }
-        return Err(
-            Failure::new(Exit::Unavailable, format!("{} didn't wake", device.name))
-                .because(format!(
-                    "it answered nothing for {} s; a TV on Wi-Fi hears a wake only with \
-                 Power On with Mobile on, in its network settings",
-                    WOKEN.as_secs()
-                ))
-                .try_this(format!("home devices {} wake", word_for(device))),
-        );
-    }
-    if let Some(waiting) = waiting {
-        let _ = waiting.done(&format!("{} is awake", device.name));
-    }
+    let heard = woken(context, network, device)?;
     said(
         context,
-        &woken_answer(device, true),
-        &format!("{name} is awake.\n"),
+        &woken_answer(device, heard),
+        &woken_line(device, heard),
     )
+}
+
+/// What a terminal is told of `device`'s wake, by whether it was heard.
+fn woken_line(device: &Device, heard: bool) -> String {
+    let name = terminal_kit::layout::spaced(&device.name);
+    if heard {
+        format!("{name} is awake.\n")
+    } else {
+        format!("Sent {name} its wake; eero gives it no address, so net can't hear it wake.\n")
+    }
+}
+
+/// Wakes the TV, as `wake` does but saying nothing of it once it woke.
+/// Whether it was heard waking, by its own page: one eero gives no
+/// address can't be, and another box's page saying on isn't it.
+fn woken(context: &Context, network: &Network, device: &Device) -> Result<bool, Failure> {
+    let mac = television(device, allowed_before)?;
+    let address = address(device);
+    let away_now = off_home_now(network);
+    let name = &device.name;
+    let waiting = (address.is_some() && !away_now)
+        .then(|| context.wait(&format!("waking {name}")).ok())
+        .flatten();
+    let came = waking(
+        away_now,
+        mac,
+        address,
+        Instant::now() + WOKEN,
+        || wake::send(mac, address),
+        paged,
+    );
+    let woke = match came {
+        Ok(Waking::Unaddressed) => Ok(false),
+        Ok(Waking::Heard) => Ok(true),
+        Ok(Waking::Unheard { stranger }) => Err(unwoken(device, stranger)),
+        Err(Unsent::Away) => Err(away(format!("{name} can't be sent its wake"))),
+        Err(Unsent::Failed(error)) => Err(Failure::new(
+            Exit::Failed,
+            format!("{name} couldn't be sent its wake"),
+        )
+        .because(error.to_string())),
+    };
+    if let Some(waiting) = waiting {
+        let _ = match &woke {
+            Ok(_) => waiting.done(&format!("{name} is awake")),
+            Err(_) => waiting.failed(&format!("{name} didn't wake")),
+        };
+    }
+    woke
+}
+
+/// Why `device` sent its wake wasn't heard waking: it answered nothing,
+/// or a `stranger` answered at its address.
+fn unwoken(device: &Device, stranger: bool) -> Failure {
+    let failure = Failure::new(Exit::Unavailable, format!("{} didn't wake", device.name));
+    if stranger {
+        return failure
+            .because(
+                "what answered at its address isn't it: another box eero has given the address \
+                 to, or the TV on a cable, whose page gives only its Wi-Fi hardware address",
+            )
+            .try_this("net");
+    }
+    failure
+        .because(format!(
+            "it answered nothing for {} s; a TV on Wi-Fi hears a wake only with Power On with \
+             Mobile on, in its network settings",
+            WOKEN.as_secs()
+        ))
+        .try_this(format!("home devices {} wake", word_for(device)))
+}
+
+/// What a wake sent came to: no address to hear it at, heard by the TV's
+/// own page, or unheard, `stranger` where another box answered at its
+/// address.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Waking {
+    Unaddressed,
+    Heard,
+    Unheard { stranger: bool },
+}
+
+/// Why no wake was sent.
+#[derive(Debug)]
+enum Unsent {
+    /// This machine is likely away from home.
+    Away,
+    /// The first send failed, as said.
+    Failed(std::io::Error),
+}
+
+/// The wake for the TV with hardware address `mac`, at eero's last
+/// `address` for it. Nothing is sent while this machine is likely `away`,
+/// as a standby presses nothing then: a stranger's network would carry
+/// the TV's hardware address, and a stranger's box answer at its address.
+/// Otherwise `send` goes and `page` is asked at the address until `until`,
+/// as `heard_waking` asks, the wake heard only by a page `on_as` the TV.
+fn waking(
+    away: bool,
+    mac: &str,
+    address: Option<IpAddr>,
+    until: Instant,
+    mut send: impl FnMut() -> std::io::Result<()>,
+    mut page: impl FnMut(IpAddr, Duration) -> Option<String>,
+) -> Result<Waking, Unsent> {
+    if away {
+        return Err(Unsent::Away);
+    }
+    send().map_err(Unsent::Failed)?;
+    let Some(address) = address else {
+        return Ok(Waking::Unaddressed);
+    };
+    let mut stranger = false;
+    let heard = heard_waking(
+        until,
+        |longest| {
+            page(address, longest).is_some_and(|said| {
+                stranger |= !samsung::answered_by(&said, mac);
+                on_as(&said, mac)
+            })
+        },
+        // The first send's failure was said; one failing later leaves the
+        // sends before it standing.
+        || {
+            let _ = send();
+        },
+    );
+    Ok(if heard {
+        Waking::Heard
+    } else {
+        Waking::Unheard { stranger }
+    })
 }
 
 /// Asks `awake` until the TV says it's on or `until` passes, each ask at
@@ -602,9 +700,17 @@ fn woken_answer(device: &Device, heard: bool) -> Value {
     json!({"schema": "net.woken/1", "device": device.id, "heard": heard})
 }
 
-/// Whether the TV at `address` says it's on, asked as the daemon asks it,
-/// for `longest` at most and following no redirect.
-fn awake(address: IpAddr, longest: Duration) -> bool {
+/// Whether `page` is the TV with hardware address `mac` saying it's on.
+/// Another box at its address, another Samsung TV among them, says
+/// nothing of it, as the round holds the same page to the same address.
+fn on_as(page: &str, mac: &str) -> bool {
+    samsung::answered_by(page, mac) && samsung::on_now(page)
+}
+
+/// The page at a TV's `address`, asked as the daemon asks it, for
+/// `longest` at most and following no redirect; none where nothing
+/// answered it whole.
+fn paged(address: IpAddr, longest: Duration) -> Option<String> {
     let agent: ureq::Agent = crate::sources::unproxied()
         .timeout_global(Some(longest))
         .max_redirects(0)
@@ -620,7 +726,7 @@ fn awake(address: IpAddr, longest: Duration) -> bool {
                 .limit(samsung::LONGEST)
                 .read_to_string()
         })
-        .is_ok_and(|page| samsung::on_now(&page))
+        .ok()
 }
 
 /// Why a TV's apps weren't listed, or one opened or closed, when the TV
@@ -629,6 +735,27 @@ fn unanswered(device: &Device, why: &str) -> Failure {
     Failure::new(Exit::Unavailable, format!("{} didn't answer", device.name))
         .because(format!("{why}; a TV in standby answers nothing"))
         .try_this(format!("home devices {} wake", word_for(device)))
+}
+
+/// Why a TV wasn't acted on, or its apps not listed, where what answers
+/// at its address isn't it: `what` it answered where a TV gives its page,
+/// or none where its page doesn't give the hardware address eero lists
+/// the TV by.
+fn stranger(device: &Device, what: Option<String>) -> Failure {
+    let name = &device.name;
+    Failure::new(
+        Exit::Unavailable,
+        format!("what answers at {name}'s address isn't it"),
+    )
+    .because(what.map_or_else(
+        || {
+            "it doesn't give the hardware address eero lists the TV by, so it may be another \
+             box given that address; a TV on a cable gives only its Wi-Fi one"
+                .to_owned()
+        },
+        |what| format!("{what} where a TV gives its page, so it may be another box"),
+    ))
+    .try_this(format!("home devices {}", word_for(device)))
 }
 
 /// The answer as JSON when asked for, and otherwise the line.
@@ -655,11 +782,13 @@ fn spoken(word: &str) -> String {
 
 /// The device as a try line names it: by its id, which `views::find_at`
 /// takes first, so the line reaches this device even where another
-/// shares its name.
+/// shares its name. The id alone, without `views::naming`'s word for a
+/// shared one, since a TV's id is its hardware address (`mac:`), one to
+/// a device; only eero's nodes, which are never TVs, share an id.
 fn word_for(device: &Device) -> String {
     terminal_kit::failure::shell_word(&device.id).into_owned()
 }
 
 #[cfg(test)]
 #[path = "mod_tests.rs"]
-mod tests;
+pub(crate) mod tests;

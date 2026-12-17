@@ -40,12 +40,25 @@ function going(presence) {
     return Object.assign({}, presence, { addresses: shaped(named[0]) ? fitting : [] });
 }
 
+// What a node says a session is stuck on, as its record says it (`stuck`:
+// why, since when, whose word, on what and what hangs on it; mycelium's
+// daemon interface), as a field to lay on its entry, or none where the
+// record says none: a record says it only while it holds, and the node
+// tells the shell as it comes and goes, since it moves the record's
+// `told`. For You reads it for one standing not presenting
+// (launcher/NotPresenting.js).
+function stuckSaid(session) {
+    const stuck = session.stuck;
+    return stuck !== null && typeof stuck === "object" && !Array.isArray(stuck) ? { stuck } : {};
+}
+
 // Where one of the node's records goes, as `sorted` says, and what it is
 // there: `{ into, entry }`, `into` one of live, resting or ending, or
 // null for one passed over. The node says how each stands (its
 // `standing`), from the park markers and the boot it watches itself, so
 // the shell no longer reads either: running, parked or closed this boot,
-// and nothing for one passed over.
+// and nothing for one passed over. One running or parked says what its
+// node says it is stuck on, where it says so (stuckSaid).
 function placed(key, session) {
     const id = String(session.id ?? key.replace(SESSION_KEY, ""));
     const presence = session.presence ? going(session.presence) : null;
@@ -68,7 +81,8 @@ function placed(key, session) {
         return { into: "resting", entry: Object.assign({
             file: id, presence, window: session.window ?? null, held: session.held ?? null,
             attach: there && out ? null : session.attach ?? null
-        }, there ? { machine: String(session.machine), here: false, reachable: !out } : {}) };
+        }, there ? { machine: String(session.machine), here: false, reachable: !out } : {},
+            stuckSaid(session)) };
     }
     if (session.standing === "closed") {
         return { into: "ending", entry: { file: id, presence, window: null, held: null, changed } };
@@ -81,15 +95,15 @@ function placed(key, session) {
     // host holds are its presence's own, so Go To and Reopen Them All open
     // its viewer; without them a hosted one here had none to open it by.
     if (session.here !== false) {
-        return { into: "live", entry: { file: id, presence, window, held: session.held ?? null,
-            attach: session.attach ?? null } };
+        return { into: "live", entry: Object.assign({ file: id, presence, window,
+            held: session.held ?? null, attach: session.attach ?? null }, stuckSaid(session)) };
     }
-    return { into: "live", entry: {
+    return { into: "live", entry: Object.assign({
         file: id, presence, window, held: null,
         machine: String(session.machine), here: false,
         attach: out ? null : session.attach ?? null,
         reachable: !out, changed
-    } };
+    }, stuckSaid(session)) };
 }
 
 // The node's records of pi's sessions, by key, sorted: `live`, those

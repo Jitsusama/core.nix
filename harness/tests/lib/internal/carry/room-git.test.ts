@@ -26,7 +26,11 @@ import {
 } from "../../../../lib/internal/carry/room-git.ts";
 import { GIT_REFUSED } from "../../../../lib/internal/sandbox/tree-git.ts";
 import { git } from "../../../support/git-fixture.ts";
+import { useUnlikeSaid } from "../../../support/unlike-said.ts";
 import { bareOrigin, cloneAt, folder, removeAll } from "./support/machines.ts";
+
+/** The refusals said for a node to count, in each test. */
+const unlikeSaid = useUnlikeSaid();
 
 const made: string[] = [];
 afterEach(() => {
@@ -221,6 +225,9 @@ describe("the git a carry away runs in a tree on a room", () => {
 		expect(said.stderr).toBe(
 			"On a cloud room a carry's git runs with the tree's own settings put aside, and where they go isn't known for an env given options, so it wasn't run.",
 		);
+		expect(unlikeSaid(), "a refusal only a room makes").toEqual([
+			"harness:carry-git",
+		]);
 	});
 
 	// A snapshot whose checkout is gone is told from other trees by git
@@ -741,5 +748,6 @@ describe("the git a carry away runs off a room", () => {
 		]);
 
 		expect(ran).toEqual([["git", "-C", tree, "add", "-A"]]);
+		expect(unlikeSaid(), "nothing refused, nothing said").toEqual([]);
 	});
 });

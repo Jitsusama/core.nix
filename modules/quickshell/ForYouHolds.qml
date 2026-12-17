@@ -30,6 +30,11 @@ Singleton {
     property var wantsTaken: []
     // A session's own notices Now lists under its cell (Holding.js's joined).
     property var joined: []
+    // How many sessions stand not presenting with others waiting on them, each a
+    // thing to do of its own in For You (launcher/Now.qml's standing), as Now last
+    // listed them without those he put off: read from the sessions' records, where
+    // nothing else here counts them.
+    property int stands: 0
     // How many of those counted sit inside rows Joel took out of For You
     // (launcher/Now.qml's takenOut), which the count leaves out, as Now
     // last worked it out.
@@ -40,8 +45,8 @@ Singleton {
     property int needs: 0
     // How many of those are somebody waiting on his answer, as Now last
     // banded them (launcher/Now.qml's asksNow): what a session asks him,
-    // and what blocks one. The puppy on the ledge stands for these
-    // (pieces/ForYou.qml).
+    // what blocks one, and a look that takes his answer. The puppy on the
+    // ledge stands for these (pieces/ForYou.qml).
     property int asks: 0
     // The program, in lower case, of each critical notice put away unread
     // that `needs` counts (launcher/Now.qml's criticalShown), so the margin
@@ -114,9 +119,13 @@ Singleton {
     // his looks just now or left them with its machine's link, so a redial makes no row
     // of a look that had none. Each says for how many `seconds` it rides that redial,
     // weighed on the thing as the daemon serves it, which the row is made by: the copy
-    // `beside` hands on may have lost the answers it is reached by.
+    // `beside` hands on may have lost the answers it is reached by. One that asks nothing
+    // beside a first, as most do, is passed over before its look is read: this is asked
+    // of every session at each move of any.
     function besideOf(session) {
         const through = Sessions.standingThrough(session);
+        if (!through.some(one => one?.beside === true))
+            return [];
         const led = ForYouAsks.ledByLook(session);
         const laid = led !== null && LookWants.look(led) !== null ? led.presence.wants : null;
         return ForYouAsks.beside(through, session.presence, laid)
@@ -188,7 +197,29 @@ Singleton {
     // first ask only shows him something, or is put off, isn't among those wanting,
     // and For You's own row said nothing waits while a question of its own did.
     // Counted with the rest before what he took out is taken off, which counts them.
-    readonly property int beside: Sessions.running.concat(Sessions.parked)
-        .reduce((sum, session) => sum + besideOf(session).length, 0)
-    readonly property int count: Holding.count(holds, out, beside)
+    readonly property int beside: besideEach.length
+    // Each of them beside its session, { session, one }, in the sessions' order: the one
+    // list their count here and For You's rows of them both read, so a session's move
+    // asks each session once. Each had asked every session itself, twice at each move of
+    // any: 29 of the 99 ms ten moves among 170 sessions took in the keys lab
+    // (2026-12-16).
+    readonly property var besideEach: {
+        const each = [];
+        for (const session of Sessions.running.concat(Sessions.parked)) {
+            for (const one of besideOf(session))
+                each.push({ session, one });
+        }
+        return each;
+    }
+    // What sessions asked that the agents daemon keeps while each is unheard
+    // (Sessions.unheardAsks), each a row of its own in For You made of its record
+    // (launcher/Now.qml's unheardRow), so each counts as one: no session stands
+    // behind it to be among those wanting. Never one whose session still stands
+    // among those, as one riding its machine's redial does: that one's row is its
+    // session's, and one ask is one row and counted once.
+    readonly property var unheardAsks: (Sessions.unheardAsks ?? []).filter(record =>
+        !Sessions.wanting.some(session => String(session.address ?? "").toUpperCase()
+            === String(record.address).toUpperCase()))
+    readonly property int count: Holding.count(holds, out,
+        beside + unheardAsks.length + stands)
 }

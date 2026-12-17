@@ -7,13 +7,33 @@
  * rewrites, the always-on context each repository pays for, the tools
  * that failed most and how much of the quest files sessions read. Then
  * come the turns that made one tool call, a row a day for the week,
- * each tool declared against whether it was called that day, and what
- * each line said into the void cost to route. Its
+ * each tool declared against whether it was called that day, what
+ * each line said into the void cost to route, what each quest spent
+ * in seven days against what it landed that is live (missions.ts),
+ * on a day's measure the context found through the network against
+ * the context questions put to a hub (context-count.ts),
+ * and what this machine's idle cells and their wakes cost on the UTC
+ * day before. Its
  * sensor counts the refusals, guard blocks and habits that recurred
  * over the last seven days, day by day, so a harness change shows as
  * a bend in the days after it lands rather than a week later. A
+ * day's measure ends with the runs this machine's mycelium node began
+ * the UTC day before, by the pair of machines each was asked from and
+ * ran on, and each reason one failed or was refused, and last how
+ * many cells a cell started that day, by the hyphae the machine
+ * keeps, and how many of them on the telling that a session's work
+ * had outgrown one cell (splits-on-sign.ts), and after it how many of
+ * that day's recalls here named a record another machine keeps, with
+ * how long this machine's node took over each (recalls-elsewhere.ts).
+ * It then writes the counts a run asked from another machine may
+ * read, a file a section, into the `counts` folder of the package's
+ * state, and says which it wrote and which it left out
+ * (counts-shared.ts). A
  * week's measure is the audit's week and the sensor over the same
  * seven days, by ISO week.
+ *
+ * Right after the audit either says how many live cells say what
+ * they are for, beside the lines typed asking one (purpose-count.ts).
  *
  * It indexes the session logs into the ledger first, as the tool
  * does before it answers, under the keepers' lease, then reads the
@@ -22,6 +42,35 @@
  * pass has written so far. The one
  * thing a session would add, which tools load on demand, is left
  * out, since only a running pi knows.
+ *
+ * Before the sensor come the waits this machine's sessions said on one
+ * named cell or machine over the last seven days, a row a day
+ * (`waits-on-one.ts`).
+ *
+ * Where this machine's node lists machines, the report also holds
+ * those whose node is more than an hour behind the newest build a
+ * machine runs, as they stand when the measure is made, after the
+ * one-call turns (`behind-green.ts`).
+ *
+ * Either measure also holds, before what the void cost, the asks
+ * that reached the person over the last seven days, day by day, by
+ * what he did with each (ask-sensor.ts).
+ *
+ * Before what the void cost, either measure says the calls this
+ * machine's sessions had refused or failed over the seven whole days
+ * before, a row a day, with how many went sore and how many of those
+ * a session put to the network (`own-pain.ts`).
+ *
+ * Just before the idle cells a day's measure says what each
+ * receptor of this machine's mycelium nodes fed its cells: how many
+ * cells sense each source and how often one was told of a change
+ * (`receptors-fed.ts`).
+ *
+ * After the sensor a day's measure says what the mesh took of each
+ * cell's hours the UTC day before: the most one cell heard in an hour,
+ * the cell-hours over a bar, what was handed over that bears on
+ * nothing the cell holds, and the busiest five's share of talk, by
+ * this machine's logs and by the presences it holds (`cell-load.ts`).
  *
  * The report goes to the `measure` folder of the package's state
  * directory, named for the day it ends (`-week` added for a week),
@@ -53,10 +102,26 @@ import {
 	openTurnStore,
 } from "../lib/core/observability/index.ts";
 import { stateDir } from "../lib/internal/paths.ts";
+import { toldLedgerTools } from "../lib/ledger/index.ts";
+import { renderReport as renderAsks, senseAsks } from "./ask-sensor.ts";
+import { type Ask, ask, section as behindGreen } from "./behind-green.ts";
+import { loadSection } from "./cell-load.ts";
+import { contextSection } from "./context-count.ts";
+import { shareCounts } from "./counts-shared.ts";
 import { declaredCalled, formatDeclaredCalled } from "./declared-called.ts";
+import { countHere, formatIdleCells } from "./idle-cells.ts";
 import { renderReport, sense } from "./learning-sensor.ts";
+import { missionsSection } from "./missions.ts";
 import { formatOneCall, oneCallTurns } from "./one-call.ts";
+import { painsSection } from "./own-pain.ts";
+import { formatPurposeCount, purposeCountHere } from "./purpose-count.ts";
+import { recallsSection } from "./recalls-elsewhere.ts";
+import { receptorsSection } from "./receptors-fed.ts";
+import { runsOfDay } from "./runs-by-pair.ts";
+import { lastWholeDay, splitsSection } from "./splits-on-sign.ts";
 import { formatVoidCost, voidCost } from "./void-cost.ts";
+import { waitsSection } from "./waits-on-one.ts";
+import { leftOfDay } from "./what-left.ts";
 
 /** How far back a day's sensor looks, so each day reads beside six more. */
 const SENSED_DAYS = 7;
@@ -78,6 +143,12 @@ export async function measure(opts: {
 	span: Span;
 	out?: string;
 	top?: number;
+	/**
+	 * What asks this machine's node and git for the nodes behind; the
+	 * section is left out unless given, so a measure made for its other
+	 * figures waits on no machine.
+	 */
+	nodes?: Ask;
 	/** How long to wait for a pass holding the lease; ten minutes unless given. */
 	leaseWaitMs?: number;
 	/** How often to look whether the lease is free; fifteen seconds unless given. */
@@ -109,6 +180,7 @@ export async function measure(opts: {
 						join(ledgerDir, "ledger-watermarks.json"),
 						undefined,
 						lost.signal,
+						toldLedgerTools().relays,
 					),
 				);
 				passed = true;
@@ -127,11 +199,19 @@ export async function measure(opts: {
 		}
 	}
 	const indexed = passed ? undefined : unindexedSaid(readStamp(ledgerDir));
+	const behind =
+		opts.nodes === undefined
+			? undefined
+			: (await behindGreen({ now: opts.now, ask: opts.nodes })).replace(
+					/^#/gm,
+					"##",
+				);
 	const reader = await openLedgerReader(ledger);
 	let audit: string;
 	let oneCall: string;
 	let declared: string;
 	let theVoid: string;
+	let missions: string;
 	let start: number;
 	let from: string;
 	let to: string;
@@ -146,12 +226,19 @@ export async function measure(opts: {
 		oneCall = formatOneCall(await oneCallTurns(query, opts.now));
 		declared = formatDeclaredCalled(await declaredCalled(query, opts.now));
 		theVoid = formatVoidCost(await voidCost(voidDay, query, opts.now));
+		missions = await missionsSection(query, opts.now, opts.top ?? 12);
 		start = Date.parse(input.period.from);
 		from = input.period.from.slice(0, 10);
 		to = input.period.to.slice(0, 10);
 	} finally {
 		await reader.close();
 	}
+	// The asks that reached the person, a row a day, so a change to how a
+	// session asks shows the day after it lands on the machine.
+	const asked = renderAsks(senseAsks(opts.now, SENSED_DAYS).days).replace(
+		/^#/gm,
+		"##",
+	);
 	// A week senses the audit's seven days to the minute; a day senses
 	// the seven days before it, day by day.
 	const sensedFrom =
@@ -161,6 +248,10 @@ export async function measure(opts: {
 		since: new Date(sensedFrom).toISOString().slice(0, 10),
 		top: opts.top ?? 20,
 	}).replace(/^#/gm, "##");
+	const idle = await idleSection(
+		new Date(opts.now - DAY_MS).toISOString().slice(0, 10),
+		opts.now,
+	);
 	const title =
 		opts.span === "week"
 			? `# Weekly Measure, ${from} to ${to}`
@@ -173,14 +264,32 @@ export async function measure(opts: {
 		...(indexed === undefined ? [] : [indexed, ""]),
 		audit.trimEnd(),
 		"",
+		await purposeSection(opts.now),
+		"",
 		oneCall.trimEnd(),
 		"",
+		...(behind === undefined ? [] : [behind.trimEnd(), ""]),
 		declared.trimEnd(),
+		"",
+		asked.trimEnd(),
+		"",
+		(await painsSection(opts.now, SENSED_DAYS)).trimEnd(),
 		"",
 		theVoid.trimEnd(),
 		"",
+		missions.trimEnd(),
+		"",
+		...(opts.span === "day" ? [receptorsSection(opts.now).trimEnd(), ""] : []),
+		...(opts.span === "day"
+			? [contextSection(lastWholeDay(opts.now)).trimEnd(), ""]
+			: []),
+		idle.trimEnd(),
+		"",
+		waitsSection(opts.now, SENSED_DAYS).trimEnd(),
+		"",
 		sensed.trimEnd(),
 		"",
+		...(opts.span === "day" ? await daysEnd(opts.now) : []),
 	].join("\n");
 	const name = opts.span === "week" ? `${to}-week.md` : `${to}.md`;
 	const out = opts.out ?? join(stateDir("measure"), name);
@@ -189,7 +298,52 @@ export async function measure(opts: {
 	return out;
 }
 
+/**
+ * What a day's measure ends on: each cell's load, the runs across
+ * machines, what each node's judge let leave the machine, the cells
+ * started, the recalls that named a record another machine keeps,
+ * and the counts written where a run from another machine may read
+ * them, each section offered there by the count it is of.
+ */
+async function daysEnd(now: number): Promise<string[]> {
+	const day = lastWholeDay(now);
+	const runs = runsOfDay(now);
+	const left = leftOfDay(day);
+	return [
+		(await loadSection(now)).trimEnd(),
+		"",
+		runs.section.trimEnd(),
+		"",
+		left.section.trimEnd(),
+		"",
+		splitsSection(day).trimEnd(),
+		"",
+		recallsSection(day).trimEnd(),
+		"",
+		shareCounts(day, [runs.counted, left.counted], runs.machines).trimEnd(),
+		"",
+	];
+}
+
 /** The keepers' lease, once it frees within `waitMs`, or undefined. */
+/**
+ * The idle cells' section for `day`. A count that throws says so in
+ * the section's place: the audit above it is already gathered, and a
+ * day's report is worth more than one section of it.
+ */
+export async function idleSection(
+	day: string,
+	now: number,
+	count: typeof countHere = countHere,
+): Promise<string> {
+	try {
+		return formatIdleCells(await count(day, now));
+	} catch (error) {
+		const why = error instanceof Error ? error.message : String(error);
+		return `## Idle Cells\n\nNot counted for ${day}: ${why}\n`;
+	}
+}
+
 async function leaseWithin(
 	dir: string,
 	waitMs: number,
@@ -210,6 +364,21 @@ async function leaseWithin(
 		await new Promise((looked) =>
 			setTimeout(looked, Math.min(lookMs, until - Date.now())),
 		);
+	}
+}
+
+/**
+ * The section on what cells are for, of the day before `until` in a
+ * week's report as in a day's; or a sentence where it could not be
+ * counted, since it is read after every other section is made and a
+ * count that throws must not lose them.
+ */
+async function purposeSection(until: number): Promise<string> {
+	try {
+		return formatPurposeCount(await purposeCountHere(until)).trimEnd();
+	} catch (error) {
+		const why = error instanceof Error ? error.message : String(error);
+		return `## What Cells Are For\n\nThe cells could not be counted: ${why}`;
 	}
 }
 
@@ -320,6 +489,7 @@ async function main(): Promise<void> {
 		measure({
 			now: Date.now(),
 			span,
+			nodes: ask,
 			...(option("--out") ? { out: option("--out") } : {}),
 			...(top ? { top: Number(top) } : {}),
 		}),

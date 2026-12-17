@@ -6,3 +6,4 @@ The parts of `../hindsight.rs` kept apart from it:
   tightest first, judged apart from the rest: no regret and no part of
   a herd, crowded where the machine was over a minute on, and not
   judged where it wasn't heard since.
+- `tests/`: cases kept apart from the file's own `mod tests`.

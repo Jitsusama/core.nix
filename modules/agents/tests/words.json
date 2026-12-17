@@ -212,7 +212,7 @@
         "shape:group": "group",
         "shape:orchestration": "orchestration",
         "shape:outside": "outside",
-        "shape:quest": "quest",
+        "shape:quest": "hypha",
         "shape:repository": "repository",
         "shape:ties": "working together",
         "shape:tree": "tree",
@@ -235,7 +235,7 @@
     {
       "id": "agents:quests",
       "in": "agents",
-      "name": "Quests"
+      "name": "Hyphae"
     },
     {
       "id": "agents:groups",
@@ -438,8 +438,8 @@
     {
       "id": "agents:task",
       "in": "agents",
-      "name": "Quest",
-      "term": "Agents/quest"
+      "name": "Hypha",
+      "term": "Agents/hypha"
     },
     {
       "glyph": "done",
@@ -810,7 +810,8 @@
         "eyebrow": "on {realm} · cells",
         "lastAsked": "last asked: {ask}",
         "toFind": "{count} more · type to find",
-        "toReopen": "{count} to reopen"
+        "toReopen": "{count} to reopen",
+        "writtenTo": "written to {time} · waiting for its reply"
       },
       "term": "Agents/cell",
       "verb": "more"
@@ -841,10 +842,18 @@
         "aTurn": "{usual} · {high} at the 95th",
         "anHour": "{rate} an hour",
         "asUsual": "as usual",
+        "earlier": "what a cell spent before its session began isn't counted",
+        "elsewhere": "it vouches only for cells on its own machine",
         "itsCells": "its cells {spent}",
+        "noReading": "the spend watch has no reading now",
         "overUsual": "{share}% over the usual",
+        "readOf": "of the cells here, the spend watch has read {read} of {count}",
+        "stale": "its last read of every log isn't of the last 15 minutes",
         "thisHour": "{spent} this hour",
         "underUsual": "{share}% under the usual",
+        "unnamed": "its book doesn't say it names the month's spenders",
+        "unstamped": "it says no read of every log yet",
+        "unvouched": "nothing says it still runs",
         "week": "week {share}%"
       },
       "term": "Agents/AI spend",
@@ -920,6 +929,7 @@
       "name": "Footprint",
       "said": {
         "aDay": "{size} a day",
+        "aMinute": "{size} a minute",
         "atPeak": "{size} at its peak",
         "busy": "{busy} of {cores} cores busy",
         "busyOf": "{busy} of {cores} cores",
@@ -927,7 +937,19 @@
         "cores": "{count} cores",
         "disk": "disk {share}%",
         "held": "{size} held",
+        "lastHour": "{size} in the last hour",
         "loose": "loose disks {rate}",
+        "nodeCalls": "{count} a minute · {size}",
+        "nodeCore": "{share}% of a core",
+        "nodeDisk": "{size} on disk",
+        "nodeMemory": "{size} memory",
+        "nodeOver": "{figure}, over its bar of {bar}",
+        "nodeRead": "{size} read a minute",
+        "nodeSent": "{size} sent in the last hour",
+        "nodeSpan": "the last {count} seconds",
+        "nodeWritten": "{size} written a minute",
+        "nodesOver": "{count} over the bar",
+        "nodesRead": "{read} of {all} machines read",
         "noneShort": "none short",
         "of": "{used} of {all}",
         "readWritten": "{read} read · {written} written",
@@ -970,6 +992,11 @@
       "term": "Network/traffic"
     },
     {
+      "id": "agents:footprint:up-since",
+      "in": "agents:footprint",
+      "name": "Up Since"
+    },
+    {
       "id": "agents:footprint:processes",
       "in": "agents:footprint",
       "name": "Processes"
@@ -1010,6 +1037,26 @@
       "id": "agents:last-spoke",
       "in": "agents",
       "name": "Last Spoke"
+    },
+    {
+      "id": "agents:ask-led-to",
+      "in": "agents",
+      "name": "Led to It"
+    },
+    {
+      "id": "agents:ask-options",
+      "in": "agents",
+      "name": "Options"
+    },
+    {
+      "id": "agents:ask-choice",
+      "in": "agents",
+      "name": "Its Choice"
+    },
+    {
+      "id": "agents:ask-holds-up",
+      "in": "agents",
+      "name": "Holds Up"
     },
     {
       "id": "agents:mission",
@@ -1058,6 +1105,70 @@
       "id": "agents:folder",
       "in": "agents",
       "name": "Folder"
+    },
+    {
+      "id": "agents:quest-id",
+      "in": "agents",
+      "name": "Hypha Id"
+    },
+    {
+      "id": "agents:delivered",
+      "in": "agents",
+      "name": "Delivered",
+      "said": {
+        "asOf": "the last seven days, as of {day}",
+        "live": "{count} live",
+        "merged": "{count} merged, not live",
+        "more": "{count} more",
+        "noMeasure": "no daily measure of today or yesterday was read",
+        "noneLive": "none live",
+        "notCounted": "not counted",
+        "notOwn": "counted only for a cell on its own quest",
+        "open": "{count} open",
+        "unknown": "{count} merged where no machine's build could be read",
+        "unnamed": "the daily measure says nothing of this quest",
+        "unread": "{count} proposed and not read from their host yet"
+      }
+    },
+    {
+      "id": "agents:delivered:live",
+      "in": "agents:delivered",
+      "name": "Live"
+    },
+    {
+      "id": "agents:delivered:merged",
+      "in": "agents:delivered",
+      "name": "Merged, Not Live"
+    },
+    {
+      "id": "agents:delivered:unknown",
+      "in": "agents:delivered",
+      "name": "Merged, Not Known"
+    },
+    {
+      "id": "agents:delivered:rest",
+      "in": "agents:delivered",
+      "name": "Not Named"
+    },
+    {
+      "id": "agents:delivered:open",
+      "in": "agents:delivered",
+      "name": "Open Changes"
+    },
+    {
+      "id": "agents:delivered:unknown-count",
+      "in": "agents:delivered",
+      "name": "Not Known"
+    },
+    {
+      "id": "agents:delivered:unread",
+      "in": "agents:delivered",
+      "name": "Not Read Yet"
+    },
+    {
+      "id": "agents:delivered:span",
+      "in": "agents:delivered",
+      "name": "Counted Over"
     },
     {
       "id": "agents:starts-in",
@@ -1182,6 +1293,52 @@
       "name": "Agents' Slice"
     },
     {
+      "glyph": "program",
+      "id": "agents:footprint:node",
+      "in": "agents:footprint",
+      "name": "The Node Itself"
+    },
+    {
+      "id": "agents:footprint:node-read",
+      "in": "agents:footprint",
+      "name": "Read"
+    },
+    {
+      "id": "agents:footprint:node-written",
+      "in": "agents:footprint",
+      "name": "Written"
+    },
+    {
+      "id": "agents:footprint:node-calls",
+      "in": "agents:footprint",
+      "name": "Read Calls"
+    },
+    {
+      "id": "agents:footprint:node-sent",
+      "in": "agents:footprint",
+      "name": "Sent"
+    },
+    {
+      "id": "agents:footprint:node-received",
+      "in": "agents:footprint",
+      "name": "Received"
+    },
+    {
+      "id": "agents:footprint:node-span",
+      "in": "agents:footprint",
+      "name": "Measured Over"
+    },
+    {
+      "id": "agents:footprint:node-busy",
+      "in": "agents:footprint",
+      "name": "Busy Sessions"
+    },
+    {
+      "id": "agents:footprint:node-bar",
+      "in": "agents:footprint",
+      "name": "Bar"
+    },
+    {
       "id": "agents:health:cells",
       "in": "agents:health",
       "name": "Cells",
@@ -1209,7 +1366,9 @@
       "name": "Links",
       "said": {
         "down": "{count} down",
-        "good": "all up"
+        "dropped": "{count} dropped today",
+        "good": "all up",
+        "refused": "{count} refused"
       },
       "term": "Agents/link"
     },
@@ -1386,6 +1545,8 @@
         "machines:step",
         "machines:reboot",
         "machines:measured",
+        "machines:link-drops",
+        "machines:link-refused",
         "machines:processor",
         "machines:accelerators",
         "machines:system",
@@ -1505,6 +1666,16 @@
       "id": "machines:measured",
       "in": "machines",
       "name": "Measured"
+    },
+    {
+      "id": "machines:link-drops",
+      "in": "machines",
+      "name": "Link Drops"
+    },
+    {
+      "id": "machines:link-refused",
+      "in": "machines",
+      "name": "Link Refused"
     },
     {
       "id": "machines:processor",

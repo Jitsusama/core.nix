@@ -155,3 +155,63 @@ node scripts/measure.ts [--week] [--out <file>] [--top N]
 
 It is what the daily timer runs, and what each re-take reads.
 The sensor alone counts by day with `--by day`.
+
+## The Ask Sensor
+
+The asks that reached the person, and what he did with each, are
+what the ask sensor counts:
+
+```bash
+node scripts/ask-sensor.ts [--days N] [--json <file>] [--samples <file>]
+```
+
+It reads this machine's session logs for the last seven days and
+prints a row a UTC day. An ask is a run's last reply marked
+`Needs you:`, a `Blocked:` line, a question a run closed on, a
+question on the ask tool's panel, a look with choices or a to-do. What
+he did with it is read from the first line he said to that session
+after it, from his pick, or from the session's own taking back:
+
+- **answered**: he said something more than a yes, or picked an
+  answer.
+- **bare-yes**: he said yes and nothing more, so the session's
+  own choice stood.
+- **yours-to-settle**: his line says the session should have
+  settled it ("why are you asking me", "figure it out").
+- **not-understood**: his line asks what is being asked.
+- **taken-back**: the session ended the ask itself before he said
+  anything, so it never needed him.
+- **unanswered** and **open**: it stood a day with no word of his,
+  or stands less than a day old.
+
+Settleable is yours-to-settle and taken-back together: the asks a
+cell could have settled. Its share of the day's asks, and the
+day's lines of his that say he should not have been asked, are
+the two figures to bend to zero. Under the table, each ask's kind
+of decision is read from its own words: production, spending,
+his-name, no-undo, access and taste are his by the rules every
+session reads; go-ahead, choice and other are where a cell's own
+judgement is most often enough. A bare yes to one of those is
+the nearest sign of an ask he would have approved anyway; its
+kinds are said apart and are not counted settleable. A change
+to how sessions ask aims at the commonest settleable kind, and
+the days after it lands say whether it worked.
+
+The table's last two columns read the send-back before an ask
+(`extensions/away-workflow/settle-first.ts`). Held-first is
+asks sent back to their session to settle first, which never
+reached him; went-on is those whose next run ended with no ask.
+That is what sessions settled themselves once told to, and the
+one place a decision that was his could have been made without
+him: read each by eye in the samples file, where its line stands
+beside the answering run's last line, and sort it as his or the
+session's. One that was his means the send-back's words change.
+
+The readings are patterns, in `scripts/ask-words.ts`, so check
+them before acting: `--samples` writes each ask's reading beside
+its own words, a session's and never his, to a file kept to the
+account. No word of his is written anywhere. An answered ask may
+be one he answered while thinking it should not have reached
+him, approvals at a gate and secret asks are not read, and each
+machine counts its own sessions, so the whole is the machines'
+rows added. The daily measure holds this table.

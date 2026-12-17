@@ -745,7 +745,9 @@ describe("persist + restore", () => {
 		});
 		expect(unloaded).toMatchObject({ ok: true });
 		if (!unloaded.ok) throw new Error("expected the unload to go through");
-		expect(unloaded.message, "says what it let go").toContain(a.id);
+		expect(unloaded.message, "says what it let go, by its tag").toContain(
+			`Let go of ${a.id.slice(-6)},`,
+		);
 		expect(next.pendingQuest).toBeUndefined();
 		expect(next.pendingRetryAt).toBeUndefined();
 		expect(next.pendingTries).toBeUndefined();

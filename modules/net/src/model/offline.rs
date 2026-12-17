@@ -24,3 +24,21 @@ pub struct Offline {
     /// When it was last on the network, as its source saw it.
     pub since: Option<u64>,
 }
+
+impl Offline {
+    /// Whether the one known by `id` and `macs` holds this device, so is
+    /// it: by its id, or by the hardware address its id names, each in
+    /// any case, as the home page (`heldBy`) and net's finder take them;
+    /// never by another address this was given, as a dock's, which a
+    /// console on a wire leaves behind for another to take.
+    #[must_use]
+    pub fn held_by(&self, id: &str, macs: &[String]) -> bool {
+        let named = self
+            .id
+            .get(..4)
+            .filter(|kind| kind.eq_ignore_ascii_case("mac:"))
+            .and_then(|_| self.id.get(4..));
+        id.eq_ignore_ascii_case(&self.id)
+            || named.is_some_and(|address| macs.iter().any(|mac| mac.eq_ignore_ascii_case(address)))
+    }
+}

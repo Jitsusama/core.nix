@@ -8,6 +8,8 @@ import {
 	QUEST_ACTIONS as CORE_ACTIONS,
 	suggestAction as suggestCoreAction,
 } from "../../lib/core/quest/actions.ts";
+import { saidActions } from "../../lib/core/quest/said.ts";
+import { nearestWord } from "../../lib/internal/nearest.ts";
 
 /**
  * Verbs this package has that core's registry does not yet. `retitle`
@@ -15,15 +17,18 @@ import {
  * titles the same evening, and a core release waits on a person.
  * `queue-first` and `queue-normal` came the same way, for one lab's
  * builds to go ahead of the rest that night. `orchestrate` and
- * `unorchestrate` mark a quest whose session orchestrates the quests
- * below it, while core is not published. `need-add` and `need-remove`
+ * `unorchestrate` came for a mark on a quest whose session orchestrated
+ * the quests below it; the first now refuses and the second clears a
+ * mark one still carries (verbs/orchestrate.ts). `need-add` and `need-remove`
  * say what a quest needs of a machine, in mycelium's words, which core
  * knows nothing of. `budget` names what a quest's model calls draw on,
  * which core knows nothing of either, and `budget-sweep` names one for
  * every live quest nothing ever named one for. `necromass` reads what
  * the cells on a quest left as they ended, which core's sweep writes.
  * `mission` states what a quest's cell is for and what ends it, in
- * the words a mycelium node will say of the cell.
+ * the words a mycelium node will say of the cell. `lines` reads the
+ * lines the person typed that a quest holds whole, and sets what
+ * stands against one.
  */
 const LOCAL_ACTIONS = [
 	"retitle",
@@ -37,10 +42,35 @@ const LOCAL_ACTIONS = [
 	"budget-sweep",
 	"necromass",
 	"mission",
+	"lines",
 ] as const;
 
 /** Every action the quest tool takes. */
 export const QUEST_ACTIONS = [...CORE_ACTIONS, ...LOCAL_ACTIONS] as const;
+
+/**
+ * Actions the workflow keeps that the tool offers under no word of
+ * their own: the three spawns that named a layout, which `inoculate`
+ * takes in its `layout`, and the three that put a quest straight into
+ * a priority, which `feed` and `starve` take in their `priority`. Each
+ * is still taken by the word kept (renames.ts).
+ */
+const UNSAID: ReadonlySet<string> = new Set([
+	"spawn-tab",
+	"spawn-pane",
+	"spawn-window",
+	"drive",
+	"park",
+	"defer",
+]);
+
+/**
+ * Every action the hypha tool offers, in the mycelium's words where it
+ * has one for what the workflow keeps (lib/core/quest/said.ts).
+ */
+export const HYPHA_ACTIONS: readonly string[] = QUEST_ACTIONS.filter(
+	(action) => !UNSAID.has(action),
+).flatMap(saidActions);
 
 /** One action the quest tool takes. */
 export type QuestAction = (typeof QUEST_ACTIONS)[number];
@@ -54,12 +84,16 @@ export function isQuestAction(action: string): action is QuestAction {
 const SHARED_PREFIX = 3;
 
 /**
- * The action a mistyped one most likely meant, if any is close: core's
- * nearest by edit distance, else a local verb it is the start of.
+ * The action a mistyped one most likely meant, if any is close, in the
+ * word the tool offers it under: the nearest of those by edit distance,
+ * else core's nearest kept word as the mycelium says it, else a local
+ * verb it is the start of.
  */
 export function suggestAction(typed: string): string | undefined {
+	const kept = suggestCoreAction(typed);
 	return (
-		suggestCoreAction(typed) ??
+		nearestWord(typed, HYPHA_ACTIONS) ??
+		(kept !== undefined ? saidActions(kept)[0] : undefined) ??
 		(typed.length >= SHARED_PREFIX
 			? LOCAL_ACTIONS.find((action) => action.startsWith(typed))
 			: undefined)

@@ -11,6 +11,7 @@
 // How long a message heard may take to judge.
 import { JUDGE_MS } from "../../../lib/classifier/jev.ts";
 import { hosted } from "../../../lib/core/session/index.ts";
+import { messageOf } from "../../../lib/internal/carry/message.ts";
 import { singleFlight } from "../../../lib/internal/process/single-flight.ts";
 import { lastRun, restingLine } from "../../../lib/internal/session/ending.ts";
 import { firstPromptPending } from "../../../lib/internal/session/first-prompt.ts";
@@ -32,13 +33,14 @@ import {
 	type Heed,
 	mentions,
 	type Receiver,
+	showsOwn,
 } from "../../../lib/mesh/attention.ts";
 import {
 	bearingsIn,
 	keeperStands,
 	keepHeard,
 } from "../../../lib/mesh/bearing.ts";
-import { caughtUp, MOST_CAUGHT_UP } from "../../../lib/mesh/damping.ts";
+import { caughtUp, MOST_CAUGHT_UP, spared } from "../../../lib/mesh/damping.ts";
 import { flowsAt } from "../../../lib/mesh/flow.ts";
 import {
 	type GoneElsewhere,
@@ -53,6 +55,8 @@ import {
 } from "../../../lib/mesh/group.ts";
 import { awaitedSessions, changesOf } from "../../../lib/mesh/lease.ts";
 import { census } from "../../../lib/mesh/liveness.ts";
+import { isAwaited, roomLeft } from "../../../lib/mesh/load.ts";
+import { SHED } from "../../../lib/mesh/load-log.ts";
 import {
 	asksEach,
 	clock,
@@ -107,8 +111,10 @@ import {
 } from "../delivery.ts";
 import { takenAtNextLook } from "../steer.ts";
 import type { Handing } from "./handing.ts";
+import { hearLanding, landingConcern } from "./landing-heard.ts";
 import {
 	answeringAt,
+	countLoad,
 	delivered,
 	type Heeded,
 	LEFT_MS,
@@ -158,11 +164,6 @@ function dayBefore(id: string, other: string): boolean {
 interface Untaken {
 	readonly id: string;
 	readonly why: string;
-}
-
-/** What a throw says, whatever was thrown. */
-function errorText(error: unknown): string {
-	return error instanceof Error ? error.message : String(error);
 }
 
 /** How this peer hears and routes what reaches it. */
@@ -231,14 +232,14 @@ export function createHearing(m: MeshState, f: Handing) {
 				from: sig,
 				to: [homeOf(quest)],
 				intent: "fyi",
-				text: `${sig} has quest ${quest} loaded too. ${quest} stays this peer's address and ${sig} signs as itself; both hear the quest's group. Say which part of the quest each is taking, so neither repeats the other's work.`,
+				text: `${sig} extends hypha ${quest} too. ${quest} stays this peer's address and ${sig} signs as itself; both hear the hypha's group. Say which part of the hypha each is taking, so neither repeats the other's work.`,
 				...senderIdentity(),
 			});
 			m.seen.add(message.id);
 			m.pi.sendMessage(
 				{
 					customType: NOTED,
-					content: `Another live session, ${quest}, already has this quest loaded and signs with its address, so this peer signs as ${sig} until it ends; both hear the quest's group, and ${quest} has been told. Before starting on the quest, see what ${quest} is on (mesh_groups) and agree with it which part each takes, so neither repeats the other's work.`,
+					content: `Another live session, ${quest}, already extends this hypha and signs with its address, so this peer signs as ${sig} until it ends; both hear the hypha's group, and ${quest} has been told. Before starting on the hypha, see what ${quest} is on (mesh_groups) and agree with it which part each takes, so neither repeats the other's work.`,
 					display: true,
 					details: { ...delivered([], []), leftTo: holder.session },
 				},
@@ -273,7 +274,14 @@ export function createHearing(m: MeshState, f: Handing) {
 		if (isHomeTo(message, receiver.addresses)) return undefined;
 		// What the words already show needs no classifier: naming this peer
 		// or what it owns is about its work.
-		if (mentions(message, receiver)) return "receiver";
+		if (showsOwn(message, receiver)) return "receiver";
+		// A merge the mesh told the repository's network reaches every cell
+		// there: its own quest's change is this peer's, any other another's.
+		const landing = await landingConcern(m, message);
+		if (landing) return landing;
+		// Other news naming only a repository it shares was never asked
+		// about: it is noted unjudged.
+		if (mentions(message, receiver)) return undefined;
 		try {
 			const found = await classifierWithin();
 			if (!found?.ok) return undefined;
@@ -350,7 +358,7 @@ export function createHearing(m: MeshState, f: Handing) {
 		// wait is over, and only to the session they were routed for, since
 		// one that ended or switched meanwhile has no log of its own here.
 		const drops: [Message, Unvouched][] = [];
-		const messages = arrived.some((one) => readsAsReceptor(one.from))
+		const vouched = arrived.some((one) => readsAsReceptor(one.from))
 			? await vouchedOnly(
 					arrived,
 					(ids) => servedAt(nodeSocket(m.env), ids),
@@ -367,7 +375,29 @@ export function createHearing(m: MeshState, f: Handing) {
 			});
 		}
 		if (drops.length > 0) f.handedOver(drops.map(([message]) => message));
-		if (messages.length === 0 || !m.ctx) return;
+		if (vouched.length === 0 || !m.ctx) return;
+		// What is put to this peer by address is counted as it is heard, a
+		// catch-up's by when each was sent, and past the bar its own
+		// overload is put as a need (tools/strain-need.ts).
+		m.strained?.(vouched);
+		// A need of this peer's that the cell it reached turned away is sent
+		// on here, as that cell's word arrives and with no turn of the
+		// model, and what became of it is read under that word
+		// (tools/need-sent-on.ts). Never in a catch-up, which may read a
+		// word this peer acted on before it started again: there the word
+		// is read as any other and its need is the session's to send on.
+		const sentOn = starting ? undefined : m.needOn;
+		const messages = sentOn
+			? await Promise.all(
+					vouched.map(async (message) => {
+						const went = await sentOn(message);
+						return went === undefined
+							? message
+							: { ...message, text: `${message.text}\n\n${went}` };
+					}),
+				)
+			: vouched;
+		if (m.peer !== routedFor || !m.ctx) return;
 		// A node's word that another machine's session holds an address
 		// this peer signed with: it signs as itself before it says more, so
 		// its words are taken, and goes on answering to the address. The
@@ -556,20 +586,38 @@ export function createHearing(m: MeshState, f: Handing) {
 				: raisedAll;
 		const damped: string[] = [];
 		const inFull: Message[] = [];
+		// What the hour still takes of what this peer had not asked for,
+		// less each such message of this arrival handed over in full. A
+		// catch-up is held to what a peer starting can take in above, by
+		// its own count, so the hour's room cuts nothing more from it.
+		let room = starting
+			? Number.POSITIVE_INFINITY
+			: roomLeft(m.peer.load, Date.now());
+		const shed: string[] = [];
 		const heeded: Heeded[] = routed.map(({ message }, at) => {
 			const raised = raisedEach[at] as Heed;
-			const heed = m.damper.damp(
+			const held = m.damper.damp(
 				message,
 				raised,
 				depthOf(message, read),
 				Date.now(),
 				inFull,
 			);
+			const heed = spared(message, held, room);
 			if (heed.attention !== raised.attention) damped.push(heed.why);
-			if (heed.attention !== "glance") inFull.push(message);
+			if (heed !== held) shed.push(message.id);
+			if (heed.attention !== "glance") {
+				inFull.push(message);
+				if (!isAwaited(heed.why)) room -= 1;
+			}
 			return { message, heed };
 		});
 		f.say(damped);
+		if (shed.length > 0) {
+			// Named in the log, where the day's measure counts them.
+			m.pi.appendEntry(SHED, { shed });
+			countLoad(m, { kind: "shed", at: Date.now(), shed: shed.length });
+		}
 		if (heeded.some(({ heed }) => heed.unblocks && heed.attention === "turn")) {
 			wokeFor = ended?.id;
 		}
@@ -658,7 +706,7 @@ export function createHearing(m: MeshState, f: Handing) {
 			return take(id, how);
 		} catch (error) {
 			m.front.taken(id);
-			untaken.push({ id, why: errorText(error) });
+			untaken.push({ id, why: messageOf(error) });
 			return undefined;
 		}
 	};
@@ -768,7 +816,7 @@ export function createHearing(m: MeshState, f: Handing) {
 			try {
 				one = taken(id, read);
 			} catch (error) {
-				untaken.push({ id, why: errorText(error) });
+				untaken.push({ id, why: messageOf(error) });
 				continue;
 			}
 			if (one && !withdrawn.has(one.id)) caught.push(one);
@@ -831,6 +879,8 @@ export function createHearing(m: MeshState, f: Handing) {
 		// carried in late keeps its sender's older stamp: the parked peer's
 		// own marker passes over what it read, and the clock what lapsed.
 		if (message) wakeForElsewhere(message);
+		// A landing said on any machine is kept as said, read or routed or not.
+		if (message) hearLanding(m, message);
 		// A hold this peer waits on can end in a message to a group it does
 		// not hear, so ends are looked for before what reaches it.
 		const end = message ? m.leasing.ended(message) : undefined;

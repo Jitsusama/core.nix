@@ -48,9 +48,17 @@ QtObject {
         const all = Object.values(Drawings.poses).concat(Object.values(Drawings.pixels));
         const square = MarginCat.CELLS * MarginCat.FINE;
         expect("and each drawing of it, its yarn and the puppy in those alone, 32 pixels square",
-            [square, all.filter(drawing => /[^#'+\-.=@ow]/.test(drawing.join(""))
+            [square, all.filter(drawing => /[^#'+\-.=@ow%&~;:]/.test(drawing.join(""))
                 || drawing.length !== square || drawing.some(row => row.length !== square))],
             [32, []]);
+        // What the puppy wears isn't of him (Joel, 2026-12-16 19:24Z: "the bag on
+        // his back doesn't look great"): his pack is canvas's two shades and the
+        // letters in it paper's three, a sign each, and nothing else is drawn in them.
+        const packed = /^(mailbag|puppy(Posting|Bearing|Bolting|Rushing|Shouldering|Unslinging))/;
+        expect("but his pack and the letters in it, in canvas's two and paper's three besides",
+            Object.keys(Drawings.poses).filter(name => !packed.test(name)
+                && /[%&~;:]/.test(Drawings.poses[name].join(""))),
+            []);
     }
 
     // Her face, wherever she faces him with her mouth shut (Joel,
@@ -250,6 +258,19 @@ QtObject {
                 MarginCat.fromHand(false, true, { beat: "falls" }),
                 MarginCat.fromHand(false, false, null)],
             ["scruffed", "falling", null, null]);
+        // Her puppy come to her with the mail, or looking up at her from its
+        // seat, she glances its way where she sits, her eyes a pixel toward
+        // it, so the two are in one scene (Joel, 2026-12-16: "the puppy needs
+        // more attention on the quality of its animations and natural flow of
+        // what it does").
+        const eyes = name => Drawings.poses[name].findIndex(row => row.includes("woo"));
+        const eyed = name => Drawings.poses[name][eyes(name)].indexOf("woo")
+            - Drawings.poses.sitting[eyes("sitting")].indexOf("woo");
+        expect("hailed by her puppy she glances its way where she sits, and only sat at rest",
+            [MarginCat.glances(true, 1, true), MarginCat.glances(true, -1, true),
+                MarginCat.glances(false, 1, true), MarginCat.glances(true, 1, false),
+                MarginCat.glances(true, 0, true), eyed("lookingOver"), eyed("lookingAbout")],
+            ["lookingOver", "lookingAbout", "", "", "", 1, -1]);
         // The GPU rig, 2026-11-16: wanting only its own tile while held, it
         // knew no column under Joel's hand and fell past a lower top.
         expect("every tile is wanted while it's held, as while it travels, and only then",

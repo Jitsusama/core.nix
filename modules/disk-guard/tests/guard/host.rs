@@ -15,6 +15,15 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
+/// What a pass that finds nobody using anything makes of each of
+/// `paths` in turn, each of them offered among `offers`.
+pub(crate) fn outcomes<const N: usize>(offers: &[Offer], paths: [&Path; N]) -> [Outcome; N] {
+    let proc = tempfile::tempdir().unwrap();
+    let mut scan = empty_scan(proc.path());
+    let mut reclaim = Reclaim::new(offers, &mut scan);
+    paths.map(|path| reclaim.reclaim(&crate::survey::find(offers, path).candidate))
+}
+
 /// A readable process sitting in `cwd`, in a fake `/proc`.
 pub(crate) fn sitting(proc: &Path, pid: u32, cwd: &str) {
     let at = |file: &str| format!("{pid}/{file}");
@@ -228,6 +237,11 @@ pub(crate) fn hidden(proc: &Path, pid: u32, start: u64) {
     text(proc, &at("cmdline"), "");
 }
 
+/// An entry of a quest's `tmp/` whose source keeps one a week.
+const QUEST_TEMP: Class = Class::QuestTemp {
+    keeps: 7.0 * 86_400.0,
+};
+
 pub(crate) fn offer(path: &Path, class: Class, action: Action) -> Offer {
     Offer {
         candidate: Candidate {
@@ -371,7 +385,7 @@ fn a_live_quests_entry_is_read_again_before_it_goes() {
     let root = tempfile::tempdir().unwrap();
     let root = fs::canonicalize(root.path()).unwrap();
     let offer_for =
-        |name: &str, root: &Path, action: Action| offer(&root.join(name), Class::QuestTemp, action);
+        |name: &str, root: &Path, action: Action| offer(&root.join(name), QUEST_TEMP, action);
     let surveyed = |name: &str| {
         let lab = root.join(name);
         fs::create_dir_all(lab.join("out")).unwrap();
@@ -450,7 +464,7 @@ fn a_live_quests_entry_heard_opened_since_its_survey_is_kept() {
             root: root.clone(),
             written,
         };
-        (script.clone(), offer(&script, Class::QuestTemp, action))
+        (script.clone(), offer(&script, QUEST_TEMP, action))
     };
     let (run, run_offer) = surveyed("take-turn.sh");
     let (before, before_offer) = surveyed("heard-before.sh");

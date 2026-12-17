@@ -19,13 +19,22 @@
 //! them a cell newly fed takes the place of the one fed longest ago
 //! only where that one went an [`HOUR`] unfed, and is otherwise tied
 //! to nothing, so the cells held keep their counts and their minute.
-//! A tie fed by nothing in a day is gone, as a tie of talk is. All of
-//! it is held only while the node runs: a node that starts again says
-//! none until a find next moves a record, which costs a reader less
-//! than a file to keep true would. What is held is each feeding's
-//! time, 1,440 a cell at most, in a queue that may hold room for
-//! 2,048: within 2.5 MB a source, so within 43 MB for the seventeen
-//! a node takes finds of.
+//! A tie fed by nothing in a day is gone, as a tie of talk is. The
+//! ties are held only while the node runs: a node that starts again
+//! says none until a find next moves a record, which costs a reader
+//! less than a file to keep true would. What is held is each
+//! feeding's time, 1,440 a cell at most, in a queue that may hold
+//! room for 2,048: within 2.5 MB a source, so within 43 MB for the
+//! seventeen a node takes finds of.
+//!
+//! How many feedings each receptor counted is kept through a start
+//! within a UTC day ([`kept`]), with no cell named, so what a
+//! receptor's record says it fed in the hour and the day
+//! ([`Tied::fed_of`]) is the day's and not only this run's: a count
+//! that began again at each start could be read whole on no day a
+//! machine was updated. The file is written as a feeding counts and
+//! once a [`MINUTE`] at the most, at a find, so a node that stops
+//! within a minute of its last write loses what it counted since.
 //!
 //! A cell is held by the address it senses by and named as its ties
 //! name it only when the records are made, so a cell that comes to go
@@ -33,16 +42,21 @@
 //! for nothing.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::sync::{Mutex, PoisonError};
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde_json::{Value, json};
 
 use super::super::tie::{self, faded};
 use super::super::woven::Who;
-use super::Shared;
+use super::{Shared, rest};
 use crate::carry::cell::named;
 use crate::daemon;
 use crate::store::Store;
+
+mod kept;
 
 /// What a receptor's end of a tie starts with, before its cell's name:
 /// the very word a weaving passes a tie over by.
@@ -139,13 +153,127 @@ struct Held {
     /// Whether lanes said a find that fed a cell: every tie is their
     /// account's word from then on, as the tray's records are.
     lanes: bool,
+    /// What the node before this one counted on this UTC day.
+    before: kept::Before,
+    /// Whether a feeding counted since the day's were last kept.
+    unkept: bool,
+    /// When they last were, where this node kept any.
+    kept: Option<i64>,
 }
 
-/// Which cells each source's receptor fed in the last day.
+impl Held {
+    /// Whether the day's feedings are to be kept at `now`: one counted
+    /// since they last were, and that was a [`MINUTE`] ago or more, or
+    /// after `now`, as a clock set back leaves it.
+    fn due(&self, now: i64) -> bool {
+        self.unkept
+            && self
+                .kept
+                .is_none_or(|kept| !(0..MINUTE).contains(&(now - kept)))
+    }
+}
+
+/// Which cells each source's receptor fed in the last day, and how
+/// many feedings each counted in it.
 #[derive(Debug, Default)]
-pub(in crate::node) struct Tied(Mutex<Held>);
+pub(in crate::node) struct Tied {
+    held: Mutex<Held>,
+    /// The file the day's feedings are kept in, where the node keeps
+    /// them.
+    file: Option<PathBuf>,
+    /// Whether they couldn't be kept the last time, so that is said
+    /// once.
+    failing: AtomicBool,
+}
 
 impl Tied {
+    /// Nothing fed yet but what the node before this one kept of the
+    /// UTC day `now` is in, beside `receptors`, the receptors' folder,
+    /// where it keeps the day's feedings from now on; and why what was
+    /// kept there wasn't taken up, where it wasn't.
+    pub(in crate::node) fn at(receptors: Option<&Path>, now: i64) -> (Self, Option<String>) {
+        let file = receptors.map(kept::file);
+        let (before, why) = match file.as_deref().map(|file| kept::rested(file, now)) {
+            None => (kept::Before::new(), None),
+            Some(Ok(before)) => (before, None),
+            Some(Err(why)) => (kept::Before::new(), Some(why)),
+        };
+        let held = Held {
+            before,
+            ..Held::default()
+        };
+        let tied = Self {
+            held: Mutex::new(held),
+            file,
+            failing: AtomicBool::new(false),
+        };
+        (tied, why)
+    }
+
+    /// [`Self::at`] as the clock stands, the log told why what was
+    /// kept wasn't taken up, where it wasn't.
+    pub(in crate::node) fn beside(receptors: Option<&Path>) -> Self {
+        let (tied, why) = Self::at(receptors, jiff::Timestamp::now().as_millisecond());
+        if let Some(why) = why {
+            said!("mycelium: {why}");
+        }
+        tied
+    }
+
+    /// Keeps the day's feedings as of `now` where one counted since
+    /// they last were, a minute or more ago: written whole beside the
+    /// file and moved over it, as the tray is.
+    ///
+    /// # Errors
+    ///
+    /// When the file can't be written or moved into its place; what
+    /// was counted is then still to be kept, a minute on.
+    pub(in crate::node) fn keep(&self, now: i64) -> io::Result<()> {
+        let Some(file) = &self.file else {
+            return Ok(());
+        };
+        let resting = {
+            let mut held = self.lock();
+            if !held.due(now) {
+                return Ok(());
+            }
+            (held.unkept, held.kept) = (false, Some(now));
+            kept::resting(&held.before, &held.fed, now)
+        };
+        let written = rest::written(file, resting.as_bytes());
+        if written.is_err() {
+            self.lock().unkept = true;
+        }
+        written
+    }
+
+    /// Keeps the day's feedings as [`Self::keep`] does; the line to
+    /// say where that failed and the time before didn't.
+    fn kept(&self, now: i64) -> Option<String> {
+        match self.keep(now) {
+            Ok(()) => {
+                self.failing.store(false, Ordering::Relaxed);
+                None
+            }
+            Err(error) => (!self.failing.swap(true, Ordering::Relaxed)).then(|| {
+                format!(
+                    "mycelium: the day's feedings couldn't be kept, so a node that starts \
+                     again would count each receptor's from what was last kept: {error}"
+                )
+            }),
+        }
+    }
+
+    /// Whether this node keeps the day's feedings and they are to be
+    /// kept at `now`.
+    fn unkept(&self, now: i64) -> bool {
+        self.file.is_some() && self.lock().due(now)
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Held> {
+        self.held.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// Counts that `source`'s receptor fed each of `cells` at `now`,
     /// milliseconds since the epoch, each once, and whether any
     /// counted: one fed less than a [`MINUTE`] before doesn't, nor one
@@ -159,9 +287,13 @@ impl Tied {
         cells: impl IntoIterator<Item = &'a str>,
         now: i64,
     ) -> bool {
-        let mut held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut held = self.lock();
         if now - held.swept >= MINUTE || now < held.swept {
             held.fed.retain(|_, fed| let_go(fed, now));
+            held.before.retain(|_, counts| {
+                counts.retain(|(at, _)| now - *at < DAY);
+                !counts.is_empty()
+            });
             held.swept = now;
         }
         let fed = held.fed.entry(source.to_owned()).or_default();
@@ -190,13 +322,33 @@ impl Tied {
         if fed.is_empty() {
             held.fed.remove(source);
         }
+        held.unkept |= counted;
         counted
+    }
+
+    /// How many feedings of cells `source`'s receptor counted in the
+    /// hour and in the day before `now`, over every cell it is tied
+    /// to, as its own tie says them, each cell once a [`MINUTE`]; and
+    /// with them what the node before this one counted on this UTC
+    /// day, each from the minute or the hour it was kept by.
+    pub(in crate::node) fn fed_of(&self, source: &str, now: i64) -> (usize, usize) {
+        let held = self.lock();
+        let tied = held.fed.get(source).into_iter().flatten();
+        let counted = tied.flat_map(|(_, one)| one.at.iter().map(|at| (*at, 1)));
+        let before = held.before.get(source).into_iter().flatten();
+        let kept = before.map(|(at, count)| (*at, usize::try_from(*count).unwrap_or(usize::MAX)));
+        let all = counted.chain(kept);
+        let within = |most: i64| {
+            let fed = all.clone().filter(|(at, _)| now - *at < most);
+            fed.map(|(_, count)| count).sum()
+        };
+        (within(HOUR), within(DAY))
     }
 
     /// Marks every tie as the lanes' account's word, which nothing
     /// takes back while the node runs.
     pub(in crate::node) fn said_by_lanes(&self) {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner).lanes = true;
+        self.lock().lanes = true;
     }
 
     /// The records of what each receptor on `machine` fed in the day
@@ -218,7 +370,7 @@ impl Tied {
         who: &Who,
         now: i64,
     ) -> BTreeMap<String, daemon::Record> {
-        let mut held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut held = self.lock();
         held.fed.retain(|_, fed| let_go(fed, now));
         held.swept = now;
         let mut made = BTreeMap::new();
@@ -332,9 +484,10 @@ impl<S: Store> Shared<S> {
     /// Ties `source`'s receptor on this machine to each cell a find
     /// moved a record of at `now`, `cells` naming each by the address
     /// it senses by, its own word, held here in capitals as a tie
-    /// names one; and tells who watches the ties where a feeding
-    /// counted. The node's lock is never taken: a cell is named as its
-    /// ties name it only as the records are made.
+    /// names one; and tells who watches the ties, and the receptors'
+    /// records, which say what each fed, where a feeding counted. The
+    /// node's lock is never taken: a cell is named as its ties name it
+    /// only as the records are made.
     pub(in crate::node) fn tie_fed(&self, source: &str, cells: &BTreeSet<String>, now: i64) {
         if cells.is_empty() {
             return;
@@ -346,6 +499,24 @@ impl<S: Store> Shared<S> {
         let cells = addresses.iter().map(String::as_str);
         if self.sensing.tied.fed(source, cells, now) {
             self.said.ties.send_modify(|told| *told += 1);
+            self.said.wanted_moved();
+        }
+    }
+
+    /// Keeps the day's feedings where one counted and a minute went
+    /// by since they last were kept ([`Tied::keep`]), on a thread of
+    /// its own, saying so where they couldn't be. Asked at each find,
+    /// whatever it fed, so a feeding that counted inside the minute is
+    /// kept by the next.
+    pub(in crate::node) async fn keep_fed(&self) {
+        let now = jiff::Timestamp::now().as_millisecond();
+        if !self.sensing.tied.unkept(now) {
+            return;
+        }
+        let sensing = Arc::clone(&self.sensing);
+        let kept = tokio::task::spawn_blocking(move || sensing.tied.kept(now)).await;
+        if let Ok(Some(line)) = kept {
+            said!("{line}");
         }
     }
 }

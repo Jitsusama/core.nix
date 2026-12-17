@@ -36,6 +36,7 @@ pragma Singleton
 import Quickshell
 import QtQuick
 import "Forward.js" as Forward
+import "Knock.js" as Knock
 import "LiveNotice.js" as LiveNotice
 import "launcher/ReadyRows.js" as Ready
 
@@ -137,26 +138,6 @@ Singleton {
     // The ids heard open, so one first heard open is known to have come.
     property var heardOpen: ({})
 
-    // A record as the history has it, its words plain, as the shell's own
-    // readers of it find and withdraw notices by what they said; its rows
-    // and their drawers are the daemon's.
-    function madeOf(notice, card) {
-        return {
-            id: notice.id, at: notice.at, app: notice.app, entry: notice.entry,
-            summary: notice.summary, body: card.words.plain,
-            urgency: notice.urgency, category: notice.category, low: notice.low,
-            urgent: notice.urgent, held: notice.held, missed: notice.missed, level: notice.level,
-            read: notice.read, readHow: notice.readHow, readAt: notice.readAt,
-            withdrawn: notice.withdrawn, waits: notice.waits, transient: notice.transient,
-            chimes: notice.chimes ?? false, alarms: notice.alarms ?? false,
-            left: notice.left ?? undefined, leftAt: notice.leftAt ?? undefined,
-            raisedAt: notice.raisedAt,
-            // The session that raised it, so it stands under that session in
-            // What Needs Me (ForYouCells.js's raisedBy).
-            cell: notice.cell ?? null
-        };
-    }
-
     // Takes what the daemon said changed and let go: each changed notice
     // made again, its live notice too while it's open, and the history
     // put in order once, newest first. One first heard open after the
@@ -169,7 +150,7 @@ Singleton {
         const nowLive = Object.assign({}, live);
         const nowResting = Object.assign({}, resting);
         const arrivals = [];
-        let chimes = false;
+        const chimes = [];
         let alarms = false;
         let nowFront = front;
         const raises = [];
@@ -198,18 +179,17 @@ Singleton {
             // same, so a change it doesn't hold, such as its card resting,
             // remakes no reader's row of it.
             const card = cardOf(daemon.held[key]);
-            const now = madeOf(notice, card);
+            const now = LiveNotice.past(notice, card);
+            let arrived = false;
             made[id] = was && JSON.stringify(was) === JSON.stringify(now) ? was : now;
             if (notice.live) {
                 nowLive[id] = LiveNotice.kept(live[id], LiveNotice.of(notice,
                     said => daemon.ask(said), then => Quickshell.activationToken(then), card));
                 if (!(id in heardOpen)) {
                     heardOpen[id] = true;
-                    if (arriving) {
+                    arrived = arriving;
+                    if (arriving)
                         arrivals.push(id);
-                        chimes = chimes || now.chimes;
-                        alarms = alarms || now.alarms;
-                    }
                 }
             } else {
                 delete nowLive[id];
@@ -220,11 +200,14 @@ Singleton {
             else
                 delete nowResting[id];
             // Raised since it was last heard, not as the shell first
-            // hears it, so a restart raises none.
-            if (was && notice.raisedAt && notice.raisedAt !== was.raisedAt) {
+            // hears it, so a restart raises none; and what knocks is one
+            // that came or was raised (Knock.js's heard).
+            const heard = Knock.heard(was, now, arrived);
+            if (heard.raised)
                 raises.push({ id: id, at: notice.raisedAt });
-                chimes = chimes || now.chimes;
-            }
+            if (heard.chimes)
+                chimes.push(id);
+            alarms = alarms || heard.alarms;
         }
         // Open before it's in the history, so it never reads as missed and
         // gone from the screen for the moment between, which would flash
@@ -287,8 +270,11 @@ Singleton {
             raised = each;
         for (const id of arrivals)
             came(live[id], made[id]);
-        // A message to Joel himself, or his safe word, knocks (Knocks.qml).
-        Knocks.chime(chimes, alarms);
+        // One that needs Joel, or his safe word, knocks (Knocks.qml). Those
+        // that came of his kind needs are said beside, since one a call
+        // holds the knock of waits for the call's end though it chimes
+        // for nothing.
+        Knocks.chime(alarms, chimes, arrivals.filter(id => kindOf(id) === "needs"));
         daemon.noted("saying", saying);
     }
 
@@ -331,6 +317,27 @@ Singleton {
     // the daemon took it in place of the one before.
     function raise(id) {
         daemon.ask({ ask: "raise", notice: id });
+    }
+
+    // Which of his four kinds the daemon says a notice is (modules/notices'
+    // judged.rs), or "" where it says none of it, for what the shell
+    // says of those a call held (NoticeLine.js's heldSaid).
+    function kindOf(id) {
+        return daemon.held[`notice:${id}`]?.notice?.noticeKind ?? "";
+    }
+
+    // Those of `ids` held here still unread (Knock.js's stillUnread), which
+    // a call's end knocks for (Knocks.qml).
+    function unreadOf(ids) {
+        return Knock.stillUnread(ids, made);
+    }
+
+    // A knock sounded for these (Knocks.qml). The daemon marks each one's
+    // conversation by it and keeps that to one knock while its letter
+    // lies unread; one that knows no such ask refuses it, and nothing
+    // else moves.
+    function knocked(ids) {
+        daemon.ask({ ask: "knocked", notices: ids });
     }
 
     // One resting comes back to the screen.

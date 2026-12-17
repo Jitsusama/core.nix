@@ -41,7 +41,14 @@ impl Page {
                 self.lines.extend(entries.iter().flat_map(lines));
                 self.lines.len() > held
             }
-            Said::Lacked(_) | Said::Stopped(_) | Said::Resumed | Said::Followed(_) => false,
+            // A page draws one line of a call, and asks for no
+            // entry whole.
+            Said::Lacked(_)
+            | Said::Stopped(_)
+            | Said::Resumed
+            | Said::Followed(_)
+            | Said::Whole(_)
+            | Said::Withheld { .. } => false,
         }
     }
 

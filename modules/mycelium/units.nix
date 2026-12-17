@@ -28,6 +28,12 @@ let
   };
   # What each node's environment is told beyond its words.
   told = beginsNone // harnessKeeps;
+  # The store's own commands, the account's where its home names them.
+  nix = if config.nix.package != null then config.nix.package else pkgs.nix;
+  store = lib.getExe' nix "nix-store";
+  # What roots, as a node starts, the kit its link leads to
+  # (kits/roots-its-kit.sh says why).
+  rootsItsKit = pkgs.callPackage ./kits/roots-its-kit.nix { inherit nix; };
 in
 {
   # The node NAME, as a unit. HELD is what else its service is given, such
@@ -71,18 +77,18 @@ in
       # The node's start written whole into one file, which refers to
       # every store path it names, its build, lend and kit among them, so
       # rooting it keeps them all. A kit the node is given by a link, which
-      # its words name no store path of, is kept by the links to the kits
-      # this home lays, named on a line after them (kits.nix's `behind`):
-      # the node keeps the folder it checked as it started for its runs
-      # and its record, whatever the link leads to since, and those links
-      # lead to it. What it serves is read through the config folder, outside
-      # the store, so the generation keeps that.
-      holds = pkgs.writeText "${name}-holds" (lib.concatStringsSep "\n" ([ start ] ++ kits.behind words));
-      store = lib.getExe' (
-        if config.nix.package != null then config.nix.package else pkgs.nix
-      ) "nix-store";
+      # its words name no store path of, is kept by a root of its own, of
+      # the folder the link leads to as the node starts (`kit` below): the
+      # node keeps that folder for its runs and its record, whatever the
+      # link leads to since. What it serves is read through the config
+      # folder, outside the store, so the generation keeps that.
+      holds = pkgs.writeText "${name}-holds" start;
       timeout = lib.getExe' pkgs.coreutils "timeout";
       root = "%S/mycelium/${name}.running";
+      # The link the node is given its kit by, where it is given one,
+      # and where the folder it leads to is rooted.
+      kit = kits.followed words;
+      kitRoot = "%S/mycelium/${name}.kit";
       unit = {
         Description = description;
         Wants = lib.optional (key != null) "${key}.socket";
@@ -100,9 +106,15 @@ in
         # up by a stuck daemon is asked to end after 30 s and killed 5 s
         # on, inside systemd's start timeout, rather than keeping the node
         # down. Its stop lets the root go, so a node that has stopped keeps
-        # nothing alive.
-        ExecStartPre = "-${timeout} -k 5 30 ${store} --add-root ${root} --realise ${holds}";
-        ExecStopPost = "-${lib.getExe' pkgs.coreutils "rm"} -f ${root}";
+        # nothing alive. The kit a link leads to is rooted by a step of its
+        # own, bounded the same way, which names the link and no store path
+        # of a kit, so a switch that lays another kit moves no word here.
+        ExecStartPre = [
+          "-${timeout} -k 5 30 ${store} --add-root ${root} --realise ${holds}"
+        ]
+        ++ lib.optional (kit != null) "-${lib.getExe rootsItsKit} ${kitRoot} ${kit}";
+        ExecStopPost =
+          "-${lib.getExe' pkgs.coreutils "rm"} -f ${root}" + lib.optionalString (kit != null) " ${kitRoot}";
         ExecStart = start;
         # The store a take's build must be an entry of is set here, so one
         # the service manager's environment names can't loosen the rule;
@@ -177,7 +189,24 @@ in
   macNode = words: log: realm: {
     enable = true;
     config = {
-      ProgramArguments = words;
+      # A node given its kit by a link is started through what roots the
+      # folder that link leads to and then becomes the node, since
+      # launchd gives a service no step before its start: a Mac keeps few
+      # generations, so the kit a node checked as it started would else be
+      # collected under it within days. The root lies in the node's state
+      # folder under the agent's name. A node given a folder, or no kit,
+      # is started as its words alone, the folder being one of them.
+      ProgramArguments =
+        let
+          kit = kits.followed words;
+        in
+        lib.optionals (kit != null) [
+          (lib.getExe rootsItsKit)
+          "${config.xdg.stateHome}/mycelium/${log}.kit"
+          kit
+          "--"
+        ]
+        ++ words;
       # The system's own ssh first, which reads the machine's SSH config
       # and the login session's agent. The account's profile follows it,
       # since a carry runs the harness's pi-carry by name, as the Linux

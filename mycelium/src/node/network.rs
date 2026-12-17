@@ -12,35 +12,36 @@
 //! in a network of ties, in time that grows with them, as
 //! `tests/networks.rs` shows.
 
+use std::borrow::Borrow;
 use std::collections::{BTreeMap, HashMap};
 
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use super::formed::Formed;
+pub(super) use super::session_read::{lean, reads_the_same, reads_the_same_but_own};
 use super::{json_of, millis_at};
 use crate::daemon;
-use crate::group::Group;
 use crate::networks::woven::Woven;
 use crate::networks::{self, Mycelium, Shape};
 use crate::receptor::Source;
-use crate::record::{Doing, Mission, Session, State, Want};
+use crate::record::Session;
 use crate::swarm;
-use crate::wire::Maker;
 
 /// The kind of a network's records.
 pub const KIND: &str = "network";
 
 /// What the node's records hold: its `teams`, `machines`, `receptors` and
-/// `builders` records, by key, its `sessions`, the machine it runs on, and
-/// the tree and files networks `formed`.
-pub struct Holding<'a> {
+/// `builders` records, by key, its `sessions`, each alone or shared as the
+/// node holds it, the machine it runs on, and the tree and files networks
+/// `formed`.
+pub struct Holding<'a, S = Session> {
     /// The machine the node runs on, whose sessions' standing is its own
     /// judgement rather than their presences' word.
     pub machine: &'a str,
     /// Its teams' records.
     pub teams: &'a BTreeMap<String, Value>,
     /// Its sessions.
-    pub sessions: &'a [Session],
+    pub sessions: &'a [S],
     /// Its machines' records.
     pub machines: &'a BTreeMap<String, Value>,
     /// Its receptors' records.
@@ -62,7 +63,10 @@ pub type Standing<'a> = dyn Fn(&Session) -> Option<&'static str> + 'a;
 /// as `standing` says. Each record carries the fields of the network the
 /// networks view makes, and is heard when the latest of its cells was, or
 /// its team where its cells say nothing.
-pub fn records(held: &Holding<'_>, standing: &Standing<'_>) -> BTreeMap<String, daemon::Record> {
+pub fn records(
+    held: &Holding<'_, impl Borrow<Session>>,
+    standing: &Standing<'_>,
+) -> BTreeMap<String, daemon::Record> {
     let Made {
         mut mycelium,
         heard,
@@ -169,21 +173,29 @@ pub(super) struct Made {
 /// The mycelium `held` makes, each session standing as `standing` says,
 /// made as `mycelium networks` makes it (`Mycelium::of_records`), with
 /// the tree and files networks formed told how many cells hold each now.
-pub(super) fn made(held: &Holding<'_>, standing: &Standing<'_>) -> Made {
+pub(super) fn made(held: &Holding<'_, impl Borrow<Session>>, standing: &Standing<'_>) -> Made {
+    let each = (held.sessions.iter().map(Borrow::borrow))
+        .map(|session: &Session| lean(session, held.machine, standing(session)));
+    made_of(held, each)
+}
+
+/// The mycelium [`made`] makes of `held`, of what the networks read
+/// of each of its sessions in turn as `read` gives it ([`lean`]),
+/// which a caller that kept it from the last making hands on.
+pub(super) fn made_of(
+    held: &Holding<'_, impl Borrow<Session>>,
+    read: impl IntoIterator<Item = impl Borrow<Value>>,
+) -> Made {
     let heard = heard_of(held.teams, held.machines, held.receptors, held.sessions);
     let teams: Vec<Value> = held.teams.values().cloned().collect();
     let machines: Vec<Value> = held.machines.values().cloned().collect();
     let receptors: Vec<Value> = held.receptors.values().cloned().collect();
     let builders: Vec<Value> = held.builders.values().cloned().collect();
-    let each = held
-        .sessions
-        .iter()
-        .map(|session| lean(session, held.machine, standing(session)));
     // The realm names none of its networks' or cells' fields.
     let now = jiff::Timestamp::now().as_millisecond();
     let formed = held.formed.names(now);
     let mycelium =
-        Mycelium::of_records("", &teams, each, &machines, &receptors, &builders, &formed)
+        Mycelium::of_records("", &teams, read, &machines, &receptors, &builders, &formed)
             .with_ties(held.woven);
     let holding: BTreeMap<String, usize> = mycelium
         .networks
@@ -208,7 +220,7 @@ pub(super) fn heard_of(
     teams: &BTreeMap<String, Value>,
     machines: &BTreeMap<String, Value>,
     receptors: &BTreeMap<String, Value>,
-    sessions: &[Session],
+    sessions: &[impl Borrow<Session>],
 ) -> HashMap<String, i64> {
     let mut heard: HashMap<String, i64> = HashMap::new();
     let mut hear = |name: String, at: Option<i64>| {
@@ -234,7 +246,8 @@ pub(super) fn heard_of(
             );
         }
     }
-    for session in sessions {
+    for session in sessions.iter().map(Borrow::borrow) {
+        let session: &Session = session;
         hear(session.address.clone(), Some(millis_at(&session.at)));
     }
     heard
@@ -255,157 +268,6 @@ pub(super) fn record(
         fields.remove("kind");
     }
     daemon::Record::from(daemon::record(kind, name, heard, fields))
-}
-
-/// `session`'s record as the networks read it, `standing` as it does on
-/// the node running on `machine`: only the fields they read, as a client
-/// listing sessions for them asks for, and its presence only what they
-/// read of it, with whether it runs `here`, as the node's own session
-/// records say. Made from the fields themselves rather than the record
-/// whole, which at thousands of cells took most of the build.
-pub(super) fn lean(session: &Session, machine: &str, standing: Option<&str>) -> Value {
-    let Read {
-        id,
-        address,
-        machine: on,
-        title,
-        working_on,
-        groups,
-        state,
-        step,
-        quest,
-        started_by,
-        made_by,
-        asked_by,
-        joined,
-        unjoined_since,
-        orchestrated_by,
-        wants,
-        doing,
-        mission,
-        presence: Presence(presence),
-    } = Read::of(session);
-    let mut fields = Map::new();
-    let mut put = |key: &str, value: Value| {
-        if !value.is_null() {
-            fields.insert(key.to_owned(), value);
-        }
-    };
-    put("id", id.into());
-    put("address", address.into());
-    put("machine", on.into());
-    put("title", title.into());
-    put("working_on", working_on.into());
-    put("groups", json_of(&groups));
-    put("state", json_of(state));
-    put("step", step.into());
-    put("quest", quest.into());
-    put("started_by", started_by.into());
-    put("made_by", json_of(made_by));
-    put("asked_by", json_of(asked_by));
-    put("joined", joined.into());
-    put("unjoined_since", unjoined_since.into());
-    put("orchestrated_by", orchestrated_by.into());
-    put("wants", json_of(wants));
-    put("doing", json_of(doing));
-    put("mission", json_of(mission));
-    put("presence", networks::kept_presence(presence));
-    put("standing", standing.into());
-    put("here", (on == machine).into());
-    Value::Object(fields)
-}
-
-/// Whether the networks read the same of `one` as of `other`: every
-/// field [`lean`] gives them of a session. When it was heard and what
-/// else its presence says are not among them, so a presence written
-/// again that says the same to the networks is the same here.
-pub(super) fn reads_the_same(one: &Session, other: &Session) -> bool {
-    Read::of(one) == Read::of(other)
-}
-
-/// What the networks read of a session, but for how it stands and
-/// whether it runs here, which the node judges. [`lean`] makes its
-/// record of every field here and [`reads_the_same`] compares every
-/// one, so neither reads a field the other doesn't.
-#[derive(PartialEq)]
-struct Read<'a> {
-    /// Its id.
-    id: &'a str,
-    /// Its address.
-    address: &'a str,
-    /// The machine it runs on.
-    machine: &'a str,
-    /// Its window's title.
-    title: Option<&'a str>,
-    /// The line it tells its peers about its work.
-    working_on: Option<&'a str>,
-    /// The groups it hears.
-    groups: &'a [Group],
-    /// How it stands by its presence.
-    state: &'a State,
-    /// What it is doing now.
-    step: Option<&'a str>,
-    /// The quest it works on.
-    quest: Option<&'a str>,
-    /// The cell booked as starting it.
-    started_by: Option<&'a str>,
-    /// Who its start's asker said asked for its cell.
-    made_by: &'a Option<Box<Maker>>,
-    /// Who the node that counted its start found asking it.
-    asked_by: &'a Option<Box<Maker>>,
-    /// How many terminals its holder counts joined to it.
-    joined: Option<u32>,
-    /// Since when none is.
-    unjoined_since: Option<&'a str>,
-    /// The orchestrator it answers to.
-    orchestrated_by: Option<&'a str>,
-    /// What it waits on its person for.
-    wants: &'a Option<Want>,
-    /// What its plan does next.
-    doing: &'a Option<Doing>,
-    /// Why it exists and what ends it.
-    mission: &'a Option<Box<Mission>>,
-    /// Its presence, as the networks read it.
-    presence: Presence<'a>,
-}
-
-impl<'a> Read<'a> {
-    /// What the networks read of `session`.
-    fn of(session: &'a Session) -> Self {
-        Self {
-            id: &session.id,
-            address: &session.address,
-            machine: &session.machine,
-            title: session.title.as_deref(),
-            working_on: session.working_on.as_deref(),
-            groups: &session.groups,
-            state: &session.state,
-            step: session.step.as_deref(),
-            quest: session.quest.as_deref(),
-            started_by: session.started_by.as_deref(),
-            made_by: &session.made_by,
-            asked_by: &session.asked_by,
-            joined: session.joined,
-            unjoined_since: session.unjoined_since.as_deref(),
-            orchestrated_by: session.orchestrated_by.as_deref(),
-            wants: &session.wants,
-            doing: &session.doing,
-            mission: &session.mission,
-            presence: Presence(&session.presence),
-        }
-    }
-}
-
-/// A session's presence, the same as another where the networks read
-/// the same of both ([`networks::kept_presence`]).
-struct Presence<'a>(&'a std::sync::Arc<Value>);
-
-impl PartialEq for Presence<'_> {
-    fn eq(&self, other: &Self) -> bool {
-        // The very presence says the same, with none of it read.
-        std::sync::Arc::ptr_eq(self.0, other.0)
-            || networks::kept_presence(self.0) == networks::kept_presence(other.0)
-    }
 }
 
 #[cfg(test)]

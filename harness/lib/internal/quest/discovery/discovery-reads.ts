@@ -22,7 +22,7 @@ import { join } from "node:path";
 import type { QuestDoc, QuestDocumentDoc } from "../../../quest/types.ts";
 import { errnoOf } from "../../files/errno.ts";
 import { thisMachine } from "../../machine/machine.ts";
-import { isId, prefixOf } from "../creation/id.ts";
+import { isHyphaId } from "../creation/id.ts";
 import { splitFrontMatter } from "../documents/frontmatter.ts";
 import {
 	seatKeepsSessions,
@@ -352,7 +352,7 @@ export function discoverySignature(questsRoot: string, pass: Pass): string {
 	const machine = seatKeepsSessions() ? thisMachine() : undefined;
 	for (const entry of rootEntries) {
 		if (!entry.isDirectory()) continue;
-		if (!isId(entry.name) || prefixOf(entry.name) !== "QEST") continue;
+		if (!isHyphaId(entry.name)) continue;
 		const questDir = join(questsRoot, entry.name);
 		const questEntries = readEntries(questDir, pass);
 		if (questEntries) parts.push(`${entry.name}:${layout(questEntries)}`);

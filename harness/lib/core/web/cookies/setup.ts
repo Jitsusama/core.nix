@@ -25,8 +25,12 @@ import * as path from "node:path";
  * is the same prompt for every adapter driving Chrome on this
  * machine, and re-deriving it per adapter would ask the user to
  * approve it once per host instead of once per machine.
+ *
+ * The fence hides it from every fenced command by this path, a row
+ * of `data/fence-hidden.json` a test holds to it: moved, the key
+ * takes its row along, or every fenced command reads it.
  */
-const CACHED_KEY_PATH = path.join(
+export const CACHED_KEY_PATH = path.join(
 	os.homedir(),
 	".config",
 	"agentic-harness",

@@ -47,7 +47,9 @@ export async function headOf(
 	exec: Exec,
 	path: string,
 ): Promise<
-	| { readonly kind: "branch" | "none" }
+	| { readonly kind: "branch" }
+	/** On no branch, at `commit`, whole as git names it. */
+	| { readonly kind: "none"; readonly commit: string }
 	| { readonly kind: "unread"; readonly why: string }
 > {
 	const branch = await exec("git", ["-C", path, "symbolic-ref", "-q", "HEAD"]);
@@ -61,7 +63,9 @@ export async function headOf(
 			"-q",
 			"HEAD",
 		]);
-		if (commit.code === 0) return { kind: "none" };
+		if (commit.code === 0) {
+			return { kind: "none", commit: commit.stdout.trim() };
+		}
 	}
 	return {
 		kind: "unread",

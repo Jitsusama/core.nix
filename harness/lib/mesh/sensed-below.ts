@@ -15,10 +15,15 @@
  * Each session keeps one spawner for its reads, started at the first
  * and retired as the session ends or once no read has run through it
  * for a while, never one for each read: the node keeps a bounded count
- * of spawners it was told of. Where the host's word is refused, or the
- * spawner can't start or is lost, the read runs as the host's child as
- * before, the host's log says so once for the session, and the node's
- * own answer says what it held back.
+ * of spawners it was told of. A read the node refuses because it holds
+ * no word for the spawner, as before the host's first word is taken or
+ * once the node has started again, has the host say the spawner again
+ * at once and is run once more, ending on what that says: on 16
+ * December a new spawner's first word was refused for a moment, and its
+ * session's reads were refused until the next saying 30 seconds on.
+ * Where the spawner can't start or is lost, the read runs as the
+ * host's child as before, the host's log says so once for the session,
+ * and the node's own answer says what it held back.
  */
 
 import { constants } from "node:fs";
@@ -64,6 +69,13 @@ const MOST_SAID = 8 * 1024;
  * node isn't told of a second spawner for every session that ever read.
  */
 export const IDLE_MS = 10 * 60_000;
+
+/**
+ * What the node's refusal says of a read below a spawner its host
+ * hasn't said to it, or said and was refused: mycelium's own words
+ * (`session_alone` in its src/node/asker.rs, held there by a test).
+ */
+const NO_WORD = "holds no word for the spawner";
 
 /** The variable a spawner files its commands' quest under. */
 const QUEST_VARIABLE = "PI_QUEST";
@@ -286,6 +298,11 @@ export function sensedRuns(options: SensedRunsOptions = {}): SensedRuns {
 				clearTimeout(one.timer);
 				one.running += 1;
 				try {
+					const ran = await through(program, args, runOptions);
+					if (!ran.stderr.includes(NO_WORD)) return ran;
+					// The node doesn't know whose the spawner is: said again now
+					// rather than at its next pace, and asked once more, no oftener.
+					await ops.resay();
 					return await through(program, args, runOptions);
 				} finally {
 					one.running -= 1;

@@ -56,6 +56,18 @@ pub(crate) const CALM: Senses = Senses {
     },
 };
 
+/// What a machine senses off the charger with its battery at `charge`
+/// percent, calm otherwise.
+pub(crate) fn on_battery(charge: u8) -> Senses {
+    Senses {
+        power: Power {
+            on_charger: false,
+            battery: Some(charge),
+        },
+        ..CALM
+    }
+}
+
 pub(crate) fn touch(path: &Path, seconds: i64) {
     let at = Timespec {
         tv_sec: seconds,
@@ -96,7 +108,7 @@ impl Home {
         entry
     }
 
-    fn trashed(&self, name: &str, deleted: &str) -> PathBuf {
+    pub(crate) fn trashed(&self, name: &str, deleted: &str) -> PathBuf {
         let trash = self.root.join("Trash");
         fs::create_dir_all(trash.join("files")).unwrap();
         fs::create_dir_all(trash.join("info")).unwrap();
@@ -237,11 +249,20 @@ fn fake_system_saying(
 /// nothing, but answers an ask about processes with something else, as
 /// one too busy to scan them might fail it.
 pub(crate) fn fake_system_vouching_nothing(socket: &Path) -> std::thread::JoinHandle<()> {
+    fake_system_collecting_on(socket, Vec::new())
+}
+
+/// A system daemon at `socket` that answers whatever it is asked as
+/// collecting on `paths`, whichever paths a heartbeat watches.
+pub(crate) fn fake_system_collecting_on(
+    socket: &Path,
+    paths: Vec<PathBuf>,
+) -> std::thread::JoinHandle<()> {
     let mut server = disk_guard::socket::Server::bind(socket, std::time::Duration::ZERO).unwrap();
     std::thread::spawn(move || {
         loop {
             server
-                .serve(&mut |_, _, responder| responder.send(&Reply::Collects(Vec::new())))
+                .serve(&mut |_, _, responder| responder.send(&Reply::Collects(paths.clone())))
                 .unwrap();
         }
     })
@@ -3567,7 +3588,8 @@ fn a_restarted_guard_beats_on_the_last_status_before_its_first_step() {
 /// A guard only starting has no pass at work, so its first beats never
 /// carry on telling the pass the guard before it left mid-way. Nor has
 /// it read anybody: restarting a guard short of descriptors is the
-/// remedy, and its beats said who writes was unread still.
+/// remedy, and its beats said who writes was unread still. Nor has it
+/// read the power, which the last may have left on a battery.
 #[test]
 fn a_restarted_guard_beats_without_the_pass_the_last_one_left() {
     let home = Home::new();
@@ -3575,7 +3597,8 @@ fn a_restarted_guard_beats_without_the_pass_the_last_one_left() {
         home.root.join("status.json"),
         r#"{ "version": 2, "heartbeat": 1, "says": "left by the last guard",
               "passing": { "since": 1, "path": "/", "band": "filling", "why": "reach" },
-              "writers_unread": { "since": 1, "why": "refused", "freezes": true } }"#,
+              "writers_unread": { "since": 1, "why": "refused", "freezes": true },
+              "routine": { "waits_for": "the charger" } }"#,
     )
     .unwrap();
     let guard = home.guard(home.config("0%", "0%"));
@@ -3594,6 +3617,11 @@ fn a_restarted_guard_beats_without_the_pass_the_last_one_left() {
         status["writers_unread"].is_null(),
         "beat on as unable to read who writes, having read nobody: {}",
         status["writers_unread"]
+    );
+    assert!(
+        status["routine"].is_null(),
+        "beat on as waiting for the charger, having read no power: {}",
+        status["routine"]
     );
 }
 
@@ -3977,6 +4005,7 @@ pub(crate) fn blank(heartbeat: f64) -> disk_guard::daemon::Status {
         disks: Vec::new(),
         wont_run: std::collections::BTreeMap::new(),
         writers_unread: None,
+        routine: None,
     }
 }
 
@@ -4969,12 +4998,11 @@ fn a_trees_end_surveys_that_tree_alone_and_leaves_upkeep_when_it_was() {
     );
 }
 
-#[test]
-fn a_guard_restarted_before_an_ended_tree_s_pass_still_takes_its_build() {
-    // The trees noted as ended are kept, as the next look finds none newly
-    // ended, and the spacing would keep the build for hours.
-    let home = Home::new();
-    let built = held_tree(&home, 400);
+/// A tree with a build in it whose holder has ended, noted as ended in
+/// the memory a guard of `home` starts from, beside a survey just
+/// made: the build.
+pub(crate) fn ended_tree(home: &Home) -> PathBuf {
+    let built = held_tree(home, 400);
     fs::remove_dir_all(home.root.join("proc/400")).unwrap();
     let memory = disk_guard::state::Memory {
         surveyed: Some((wall(), 3600.0)),
@@ -4982,6 +5010,15 @@ fn a_guard_restarted_before_an_ended_tree_s_pass_still_takes_its_build() {
         ..Default::default()
     };
     disk_guard::state::save(&home.root.join("state/memory.json"), &memory).unwrap();
+    built
+}
+
+#[test]
+fn a_guard_restarted_before_an_ended_tree_s_pass_still_takes_its_build() {
+    // The trees noted as ended are kept, as the next look finds none newly
+    // ended, and the spacing would keep the build for hours.
+    let home = Home::new();
+    let built = ended_tree(&home);
     let mut guard = home.guard(owned_trees(&home));
     guard.step(&tick(), &CALM).unwrap();
     assert!(
@@ -5765,6 +5802,181 @@ fn critically_full_with_nothing_left_the_runaway_writer_is_frozen_with_its_child
         home.journal().iter().any(|line| line["kind"] == "freeze"),
         "{:?}",
         home.journal()
+    );
+}
+
+/// Each look a guard made of a file process 700 has open.
+type FileLooks = std::sync::Arc<std::sync::Mutex<Vec<PathBuf>>>;
+
+/// Has `guard` note each look it makes of a file process 700 has
+/// open, the first of them answered as on another disk where
+/// `elsewhere`: whichever file the folder lists first.
+fn looks_at_its_files(home: &Home, guard: &mut Guard, elsewhere: bool) -> FileLooks {
+    let looks = FileLooks::default();
+    let (looked, files) = (looks.clone(), home.root.join("proc/700/fd"));
+    guard.lookup_with(std::sync::Arc::new(move |path| {
+        if !path.starts_with(&files) {
+            return disk_guard::pool::pool(path);
+        }
+        let mut looked = looked.lock().unwrap();
+        looked.push(path.to_owned());
+        let other = elsewhere && looked.len() == 1;
+        disk_guard::pool::pool(if other { Path::new("/dev/null") } else { path })
+    }));
+    looks
+}
+
+// The freeze is what a full disk waits for: the walk of the
+// writer's files ends at the first on the disk full with nothing
+// left. Walked whole first, a file past that one, on a disk that
+// wouldn't answer, held the freeze off for as long as it didn't.
+// Ended at its first file on any disk, a writer whose first is its
+// terminal's was never frozen.
+#[test]
+fn a_runaway_is_frozen_at_the_first_of_its_files_on_the_full_disk() {
+    let home = Home::new();
+    let manager = Manager::default();
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
+    home.writer(700, &app(uid()), 0);
+    let (proc, filling) = (home.root.join("proc"), home.root.join("filling"));
+    for more in ["700/fd/4", "700/fd/5"] {
+        crate::procs::link(&proc, more, filling.to_str().unwrap());
+    }
+    let looks = looks_at_its_files(&home, &mut guard, true);
+    running_away(&home, &mut guard, &app(uid()));
+    let looks = looks.lock().unwrap().len();
+    assert_eq!(
+        (manager.calls().len(), looks),
+        (1, 2),
+        "a runaway with three files open, the first walked on another disk and the \
+         rest on the full one, wasn't frozen; or was only after more of its files \
+         were looked up than up to the first on the full disk"
+    );
+}
+
+/// Two disks full with nothing left, the scratch folder's numbered
+/// `scratch` and the one beside it `beside`, and a runaway with
+/// three files open, the look of each answered as on the lower
+/// numbered of the two where `lower` says so of how many looks
+/// came before it. Answers how many disks the guard keeps, which
+/// folder's disk the runaway is frozen for, none where it isn't
+/// frozen, and how many of its files were looked up.
+fn frozen_between(
+    (scratch, beside): (u64, u64),
+    lower: fn(usize) -> bool,
+) -> (usize, Option<&'static str>, usize) {
+    let home = Home::new();
+    let manager = Manager::default();
+    let folders = (home.root.join("scratch"), home.root.join("other"));
+    let named = folders.clone();
+    fs::create_dir_all(&folders.0).unwrap();
+    fs::create_dir_all(&folders.1).unwrap();
+    let config = Config::parse(&format!(
+        r#"{{ "version": 1, "scope": "user", "status_file": true, "notify": false,
+             "bands": {{ "filling": "100%", "nearly_full": "100%",
+                        "critically_full": "100%", "target": "100%" }},
+             "nix": {{ "bin": "{0}/no-nix/nix", "store": "{0}/no-nix/store" }},
+             "sources": {{ "scratch": {{ "kind": "scratch", "path": "{0}/scratch" }},
+                          "other": {{ "kind": "scratch", "path": "{0}/other" }} }} }}"#,
+        home.root.display()
+    ))
+    .unwrap();
+    let mut guard = home.guard(config);
+    guard.freeze_with(Box::new(manager.clone()));
+    home.writer(700, &app(uid()), 0);
+    let (proc, filling) = (home.root.join("proc"), home.root.join("filling"));
+    for more in ["700/fd/4", "700/fd/5"] {
+        crate::procs::link(&proc, more, filling.to_str().unwrap());
+    }
+    let (looks, files) = (FileLooks::default(), proc.join("700/fd"));
+    let looked = looks.clone();
+    guard.lookup_with(std::sync::Arc::new(move |path| {
+        if path.starts_with(&files) {
+            let mut looked = looked.lock().unwrap();
+            looked.push(path.to_owned());
+            let lower = lower(looked.len() - 1);
+            let (low, high) = (scratch.min(beside), scratch.max(beside));
+            return Ok(if lower { low } else { high });
+        }
+        match path {
+            path if path.starts_with(&folders.0) => Ok(scratch),
+            path if path.starts_with(&folders.1) => Ok(beside),
+            path => disk_guard::pool::pool(path),
+        }
+    }));
+    running_away(&home, &mut guard, &app(uid()));
+    let status = home.status();
+    let disks = status["filesystems"].as_array().unwrap().len();
+    let frozen = status["frozen"][0]["path"].as_str();
+    let frozen = frozen.map(|path| match Path::new(path) {
+        path if path == named.0 => "scratch",
+        path if path == named.1 => "other",
+        _ => "neither",
+    });
+    (disks, frozen, looks.lock().unwrap().len())
+}
+
+// Two disks full with nothing left: a runaway is frozen for the
+// first of them, as the guard keeps its disks, that it has a file
+// open on, whichever of its files the folder lists first, and its
+// files are walked no further than the first on the first of the
+// two. Frozen for the disk of the first file met, the disk a
+// writer was thawed for went by the order its files were listed
+// in; walked until a file was found on each, one on a disk that
+// wouldn't answer held the freeze off; and looked for on the first
+// alone, a runaway filling the second was never frozen.
+#[test]
+fn a_runaway_on_two_full_disks_is_frozen_for_the_first_the_guard_keeps() {
+    // Numbers no device has, the scratch folder's the lower and
+    // then the higher, so neither order is the machine's to give.
+    let (low, high) = (u64::MAX - 2, u64::MAX - 1);
+    let later_first: fn(usize) -> bool = |before| before > 0;
+    let walks = [later_first, |_| true, |_| false];
+    let read =
+        [(low, high), (high, low)].map(|numbers| walks.map(|lower| frozen_between(numbers, lower)));
+    assert_eq!(
+        read,
+        [
+            [
+                (2, Some("scratch"), 2),
+                (2, Some("scratch"), 1),
+                (2, Some("other"), 3)
+            ],
+            [
+                (2, Some("other"), 2),
+                (2, Some("other"), 1),
+                (2, Some("scratch"), 3)
+            ]
+        ],
+        "of two disks full with nothing left, a runaway whose first file walked is \
+         on the later and the rest on the first wasn't frozen for the first at its \
+         second file; or one with every file on the first wasn't at its first; or \
+         one with every file on the later wasn't frozen for the later, all three \
+         looked up; with the scratch folder's disk the first, and then the later"
+    );
+}
+
+// A writer's files are walked for a freeze alone. On a disk short
+// of room but not full with nothing left there is none to make,
+// and walked all the same, a file of the writer's on a disk that
+// wouldn't answer held a step that had nothing to ask of it.
+#[test]
+fn a_runaway_on_a_disk_not_yet_full_has_none_of_its_files_looked_up() {
+    let home = Home::new();
+    let manager = Manager::default();
+    fs::create_dir_all(home.root.join("scratch")).unwrap();
+    let mut guard = home.guard(nearly_full(&home));
+    guard.freeze_with(Box::new(manager.clone()));
+    home.writer(700, &app(uid()), 0);
+    let looks = looks_at_its_files(&home, &mut guard, false);
+    running_away(&home, &mut guard, &app(uid()));
+    let writer = home.status()["writer"]["pid"].clone();
+    assert_eq!(
+        (writer, manager.calls().len(), looks.lock().unwrap().len()),
+        (serde_json::json!(700), 0, 0),
+        "a runaway on a disk nearly full wasn't told as who writes most, or was \
+         frozen; or its files were looked up with no freeze to make"
     );
 }
 

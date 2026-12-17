@@ -105,13 +105,13 @@ impl Ask {
     }
 }
 
-/// What one carry carries between its two judgings: the ask its
-/// first judging found it owes the room it goes to, and the ask that
-/// room said yes to.
+/// What one carry carries between its two judgings: each ask its
+/// first judging found it owes the machine it goes to, one a
+/// session it carries, and each ask that machine said yes to.
 #[derive(Debug, Default)]
 pub(super) struct Owing {
-    owed: Option<Ask>,
-    let_by: Option<Ask>,
+    owed: Vec<Ask>,
+    let_by: Vec<Ask>,
 }
 
 impl<S: Store> Shared<S> {
@@ -282,19 +282,47 @@ impl<S: Store> Shared<S> {
             return Ok(());
         }
         self.arrives_beside(&ask.to, &ask.address)?;
-        match &first.let_by {
-            Some(let_by) if *let_by == ask => Ok(()),
-            Some(_) => Err(format!(
+        match first.let_by.as_slice() {
+            let_by if let_by.contains(&ask) => Ok(()),
+            [_, ..] => Err(format!(
                 "{address} isn't carried to {to}, and still runs on {here}: {to} was asked \
                  first whether it would let its arrival, and by its answer the carry that \
                  would be made was another than the one it was asked of, so its yes isn't \
                  taken for this one; a carry asked anew asks it anew"
             )),
-            None => {
-                first.owed = Some(ask);
+            [] => {
+                first.owed.push(ask);
                 Err(OWED.to_owned())
             }
         }
+    }
+
+    /// [`Self::let_first`] of each of `asks`, the sessions one carry
+    /// takes together: all may go on, or none. Each that is owed is
+    /// left owing in `first`, so one asking of the machine they go to
+    /// covers them all; where any is refused for another cause,
+    /// nothing is left owing.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::let_first`] says, of the first of them refused for
+    /// a cause of its own, or else that the machine is asked first.
+    pub(super) fn let_each_first(&self, asks: Vec<Ask>, first: &mut Owing) -> Result<(), String> {
+        let mut owing = false;
+        for ask in asks {
+            match self.let_first(ask, first) {
+                Ok(()) => {}
+                Err(why) if why == OWED => owing = true,
+                Err(why) => {
+                    first.owed.clear();
+                    return Err(why);
+                }
+            }
+        }
+        if owing {
+            return Err(OWED.to_owned());
+        }
+        Ok(())
     }
 
     /// Asks the room a carry goes to what its first judging left
@@ -308,11 +336,15 @@ impl<S: Store> Shared<S> {
     /// answered: the room would not let the arrival, or didn't
     /// answer ([`Self::asks_its_machine`]).
     pub(super) async fn asks_first(&self, first: &mut Owing) -> Result<bool, String> {
-        let Some(ask) = first.owed.take() else {
+        if first.owed.is_empty() {
             return Ok(false);
-        };
-        self.asks_its_machine(&ask).await?;
-        first.let_by = Some(ask);
+        }
+        // One after another: each answers at once but a machine that
+        // is silent, and the first silence ends the asking.
+        for ask in std::mem::take(&mut first.owed) {
+            self.asks_its_machine(&ask).await?;
+            first.let_by.push(ask);
+        }
         Ok(true)
     }
 

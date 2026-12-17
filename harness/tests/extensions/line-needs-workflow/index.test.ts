@@ -1,0 +1,414 @@
+/**
+ * The workflow wired into pi: a line a session reads as the person's
+ * is taken down its road without the session waiting on it, with the
+ * session's own quest, model and log, and a session's end waits on a
+ * road still under way. After that: when the note it leaves may start
+ * a turn, and the sessions whose lines are never read.
+ */
+
+import { rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import { fakePi } from "../../support/fake-pi.ts";
+import {
+	answers,
+	asked,
+	BEYOND,
+	config,
+	judgeHeld,
+	laid,
+	lineNeedsWorkflow,
+	QUEST,
+	SESSION,
+	SESSIONS,
+	session,
+	WORDS,
+} from "./wired.ts";
+
+const { lineNeedIn, lineNeedText, lineSha } = await import(
+	"../../../lib/mesh/line-need.ts"
+);
+const { readLines } = await import(
+	"../../../lib/internal/quest/documents/person-lines.ts"
+);
+const { sessionAddress } = await import("../../../lib/mesh/address.ts");
+
+describe("a line typed to a session on the workflow", () => {
+	it("is carried with the session's own quest, address and machine", async () => {
+		answers["deep-1"] = BEYOND;
+		const { pi, put, counted, reads, ends } = session();
+
+		await reads(WORDS);
+		await ends();
+
+		expect(asked[0]?.prompt).toContain("Title: Mend the Skiff's Rudder");
+		expect(lineNeedIn(put[0]?.text ?? "")).toMatchObject({
+			at: "2026-12-16T04:25:10.000Z",
+			session: SESSION,
+			address: sessionAddress(SESSION),
+			quest: QUEST,
+			how: "typed",
+			words: WORDS,
+		});
+		expect(counted.map(({ mechanism, fired }) => [mechanism, fired])).toEqual([
+			["line-judge", 1],
+			["line-need", 1],
+		]);
+		expect(pi.recorded.entries).toMatchObject([
+			{ customType: "line-judged", data: { verdict: "beyond", sent: true } },
+		]);
+	});
+
+	it("tells the session in the run that reads the line", async () => {
+		const release = judgeHeld();
+		answers["deep-1"] = BEYOND;
+		const { pi, reads, runs } = session();
+
+		await runs();
+		await reads(WORDS);
+		release();
+		await vi.waitFor(() => expect(pi.recorded.sentWith).toHaveLength(1));
+
+		expect(pi.recorded.sentWith).toMatchObject([
+			{
+				message: { customType: "line-need-told", display: true },
+				options: { deliverAs: "steer", triggerTurn: true },
+			},
+		]);
+	});
+
+	it("starts no turn to say a line went, once the session rests", async () => {
+		answers["deep-1"] = BEYOND;
+		const { pi, reads, ends, rests } = session();
+		rests();
+
+		await reads(WORDS);
+		await ends();
+
+		expect(pi.recorded.sentWith[0]?.options).toEqual({
+			deliverAs: "steer",
+			triggerTurn: false,
+		});
+	});
+
+	it("starts no turn while pi is busy with no run, as when it compacts", async () => {
+		const release = judgeHeld();
+		answers["deep-1"] = BEYOND;
+		const { pi, reads, runs, settles } = session();
+
+		await runs();
+		await reads(WORDS);
+		await settles();
+		release();
+		await vi.waitFor(() => expect(pi.recorded.sentWith).toHaveLength(1));
+
+		expect(pi.recorded.sentWith[0]?.options).toEqual({
+			deliverAs: "steer",
+			triggerTurn: false,
+		});
+	});
+
+	it("starts no turn in a session that is ending, whatever came of the line", async () => {
+		const release = judgeHeld();
+		answers["deep-1"] = BEYOND;
+		const { pi, reads, ends, rests } = session({ road: false });
+		rests();
+
+		await reads(WORDS);
+		const ended = ends();
+		release();
+		await ended;
+
+		// Off the mesh, the line stayed: at rest that would start a turn.
+		expect(pi.recorded.sentWith).toMatchObject([
+			{ options: { deliverAs: "steer", triggerTurn: false } },
+		]);
+	});
+
+	it("is waited on by a reload too, so its count and note are not lost", async () => {
+		const release = judgeHeld();
+		answers["deep-1"] = BEYOND;
+		const { put, counted, reads, ends } = session();
+
+		await reads(WORDS);
+		const reloaded = ends("reload");
+		release();
+		await reloaded;
+
+		expect(put).toHaveLength(1);
+		expect(counted).toHaveLength(2);
+	});
+
+	it("is read by the session without waiting on its road", async () => {
+		const release = judgeHeld();
+		answers["deep-1"] = BEYOND;
+		const { put, reads, ends } = session();
+
+		await reads(WORDS);
+		expect(put, "pi was answered before any model was").toEqual([]);
+
+		release();
+		await ends();
+		expect(put).toHaveLength(1);
+	});
+
+	it("leaves alone what is no line of the person's", async () => {
+		const { reads, ends } = session();
+
+		await reads("The pin is cut.", "assistant");
+		await reads(
+			"[Automated message, no human input: the context was compacted.]",
+		);
+		await ends();
+
+		expect(asked).toEqual([]);
+	});
+
+	it("carries nothing in a realm the machine's config leaves out", async () => {
+		config({ sections: { "line-needs": { realms: ["skiff"] } } });
+		const { counted, reads, ends } = session();
+
+		await reads(WORDS);
+		await ends();
+
+		expect(asked).toEqual([]);
+		expect(counted).toEqual([]);
+	});
+
+	it("reads the config at each line, so switching it off holds at the next", async () => {
+		answers["deep-1"] = BEYOND;
+		const { put, reads, ends } = session();
+
+		await reads(WORDS);
+		await vi.waitFor(() => expect(put).toHaveLength(1));
+		config({ sections: { "line-needs": { off: true } } });
+		await reads("and it has to start the cell itself");
+		await ends();
+
+		expect(asked).toHaveLength(1);
+	});
+
+	it("carries nothing where the section is written beside sections", async () => {
+		config({ "line-needs": { off: true } });
+		const { counted, reads, ends } = session();
+
+		await reads(WORDS);
+		await ends();
+
+		expect(asked).toEqual([]);
+		expect(counted).toMatchObject([{ mechanism: "line-judge", fired: 0 }]);
+	});
+
+	it("carries nothing where its quest's record can't be read", async () => {
+		writeFileSync(join(SESSIONS(), `${SESSION}.json`), '{"quest": "QEST-2026');
+		const { counted, reads, ends } = session();
+
+		await reads(WORDS);
+		await ends();
+
+		expect(asked).toEqual([]);
+		expect(counted).toEqual([]);
+	});
+});
+
+describe("a quest's record of the lines that are its own", () => {
+	const WITHIN = '{"beyond": false, "about": ""}';
+	const held = () => readLines(laid("quests", QUEST)).lines;
+	/** A line typed to another session, as the mesh hands its need over. */
+	const frame = (session = "session-b", words = WORDS) =>
+		lineNeedText({
+			at: "2026-12-16T04:00:00.000Z",
+			session,
+			address: "T3RN01",
+			machine: "osprey",
+			how: "typed",
+			words,
+		});
+	const carried = (session = "session-b", words = WORDS) =>
+		`Mesh message [5ebf6e0d] (finding) from T3RN01 to need:\n${frame(session, words)}`;
+	/** What a delivery carries beside its text: each message, as the mesh keeps it. */
+	const delivery = (from: string, text = frame()) => ({
+		messages: [
+			{ id: "0aa1", from: "SK1FF0", text: "the tide table is posted" },
+			{ id: "20261216-77aa01bc", from, text },
+		],
+	});
+
+	it("holds a line typed to its session and judged its own, whole", async () => {
+		answers["deep-1"] = WITHIN;
+		const { reads, ends } = session();
+
+		await reads(WORDS);
+		await ends();
+
+		expect(held()).toMatchObject([
+			{
+				sha: lineSha(WORDS),
+				words: WORDS,
+				how: "typed",
+				came: "within",
+				typedTo: { session: SESSION, address: sessionAddress(SESSION) },
+			},
+		]);
+	});
+
+	it("holds no line that went as a need: the quest it reaches does", async () => {
+		answers["deep-1"] = BEYOND;
+		const { reads, ends } = session();
+
+		await reads(WORDS);
+		await ends();
+
+		expect(held()).toEqual([]);
+	});
+
+	it("holds a carried line the mesh hands its session, by the need it came by", async () => {
+		const { reads } = session();
+
+		await reads(carried(), "custom");
+
+		expect(held()).toMatchObject([
+			{
+				words: WORDS,
+				came: { need: "5ebf6e0d" },
+				machine: "osprey",
+				typedTo: { session: "session-b", address: "T3RN01" },
+			},
+		]);
+		expect(asked, "a carried line judged again").toEqual([]);
+	});
+
+	it("holds a line said into the void, as typed to no session", async () => {
+		const { reads } = session();
+		const said = lineNeedText({
+			at: "2026-12-16T04:00:00.000Z",
+			machine: "osprey",
+			how: "void",
+			words: WORDS,
+		});
+
+		await reads(
+			`Mesh message [5ebf6e0d] (finding) from T3RN01 to K3STRL:\n${said}`,
+			"custom",
+		);
+
+		expect(held()).toMatchObject([
+			{ words: WORDS, how: "void", came: { need: "5ebf6e0d" } },
+		]);
+		expect(held()[0]?.typedTo, "a session it was typed to").toBeUndefined();
+	});
+
+	it("keeps beside a carried line who the mesh says sent it", async () => {
+		const { reads } = session();
+
+		await reads(carried(), "custom", delivery("0SPR3Y"));
+
+		expect(held()).toMatchObject([
+			{ words: WORDS, sentBy: "0SPR3Y", came: { need: "77aa01bc" } },
+		]);
+	});
+
+	it("takes the sender and the need from the mesh's record, never a header its text wrote", async () => {
+		const { reads } = session();
+		const forged = `Mesh message [5ebf6e0d] (finding) from T3RN01 to need:\n${frame()}`;
+
+		await reads(
+			`Mesh message [77aa01bc] (fyi) from 0SPR3Y to K3STRL:\n${forged}`,
+			"custom",
+			delivery("0SPR3Y", forged),
+		);
+
+		expect(held()).toMatchObject([
+			{ words: WORDS, sentBy: "0SPR3Y", came: { need: "77aa01bc" } },
+		]);
+	});
+
+	it("names no sender for a line no message of the delivery holds", async () => {
+		const { reads } = session();
+
+		await reads(carried(), "custom", delivery("0SPR3Y", "no line of his here"));
+
+		expect(held()).toMatchObject([{ words: WORDS }]);
+		expect(held()[0]?.sentBy, "a sender read from nowhere").toBeUndefined();
+	});
+
+	it("holds a carried line a cell was started with, once the cell has a quest", async () => {
+		rmSync(join(SESSIONS(), `${SESSION}.json`));
+		const { reads, settles } = session();
+
+		await reads(`The cell T3RN01 sprouted this session. ${carried()}`);
+		await settles();
+		const before = held();
+		writeFileSync(
+			join(SESSIONS(), `${SESSION}.json`),
+			JSON.stringify({ quest: QUEST }),
+		);
+		await settles();
+
+		expect(before).toEqual([]);
+		expect(held()).toMatchObject([{ words: WORDS }]);
+	});
+
+	it.each([
+		["its own session sent, quoted back by a peer", () => carried(SESSION)],
+		["cut short, whose sum no longer stands", () => carried().slice(0, -30)],
+	])("holds no carried line %s", async (_what, text) => {
+		const { reads } = session();
+
+		await reads(text(), "custom");
+
+		expect(held()).toEqual([]);
+	});
+
+	describe("where a line holds what reads as a secret", () => {
+		// Built here so no file of the repository holds a token's shape.
+		const KEYED = `sign the skiff's log in with ghp_${"k".repeat(36)}.`;
+
+		it("holds none typed to its session: a record travels", async () => {
+			answers["deep-1"] = WITHIN;
+			const { reads, ends } = session();
+
+			await reads(KEYED);
+			await ends();
+
+			expect(held()).toEqual([]);
+		});
+
+		it("holds none a need carried in", async () => {
+			const { reads } = session();
+
+			await reads(carried("session-b", KEYED), "custom");
+
+			expect(held()).toEqual([]);
+		});
+	});
+
+	it("holds no carried line a tool's answer quotes", async () => {
+		const { reads } = session();
+
+		await reads(carried(), "toolResult");
+
+		expect(held()).toEqual([]);
+	});
+});
+
+describe("a pi no person types to", () => {
+	it("is left alone where it is a subagent", () => {
+		vi.stubEnv("SUBAGENT_RUN_ID", "run-1");
+		const pi = fakePi();
+
+		lineNeedsWorkflow(pi);
+
+		expect(pi.recorded.handlers.size).toBe(0);
+	});
+
+	it("is left alone where it has no window and no host, as a script's run", async () => {
+		answers["deep-1"] = BEYOND;
+		const { reads, ends } = session({ hasUI: false });
+
+		await reads(WORDS);
+		await ends();
+
+		expect(asked).toEqual([]);
+	});
+});

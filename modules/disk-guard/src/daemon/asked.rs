@@ -524,10 +524,15 @@ impl Guard {
         }
         let device = self
             .lies(path)
-            .map_err(|error| format!("{}: {error}", path.display()))?;
+            .map_err(|error| format!("{}: {error}", crate::quoted(path)))?;
         let mount = match (self.store(), self.watched.get(&device)) {
             (Some((_, store)), Some(watched)) if store == device => watched.path.clone(),
-            _ => return Err(format!("no garbage is collected on {}", path.display())),
+            _ => {
+                return Err(format!(
+                    "no garbage is collected on {}",
+                    crate::quoted(path)
+                ));
+            }
         };
         let space = self.space(&mount).map_err(|error| error.to_string())?;
         let thresholds = Thresholds::new(&self.config.bands, space.total);
@@ -584,10 +589,12 @@ fn lies_in(path: &Path, tree: &Path) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use crate::band::Band;
     use crate::clock::Tick;
     use crate::daemon::Guard;
     use crate::daemon::Why;
-    use crate::daemon::tests::{looks_of, watching};
+    use crate::daemon::tests::{looks_answered, watched_at, watching};
+    use std::io;
     use std::path::PathBuf;
 
     // The disk a pass is told at work on before its survey walks
@@ -595,31 +602,52 @@ mod tests {
     // turn until one lies on a watched disk, and each held as out:
     // held by nothing, a folder that didn't answer held the step
     // there with its status stamped as at work. No folder behind
-    // the one found is asked, and so none of them can hold it.
+    // the one found is asked, and so none of them can hold it; a
+    // folder that can't be looked up is passed over; and the pass
+    // is told on that folder's disk, whichever is watched beside
+    // it, in the band handed with it or else in the disk's own.
     #[test]
     fn the_disk_a_pass_is_told_on_before_its_survey_is_looked_for_held_as_out() {
         let home = tempfile::tempdir().unwrap();
         let mut guard = watching(home.path());
-        let looks = looks_of(&mut guard);
+        let (gone, alone) = (home.path().join("gone"), home.path().join("scratch"));
+        let folders = [gone.clone(), alone.clone(), home.path().to_owned()];
+        // A folder that can't be looked up, the scratch folder on a
+        // disk of its own, all else on another.
+        let looks = looks_answered(&mut guard, move |path| match path {
+            path if path == gone => Err(io::Error::other("gone")),
+            path if path == alone => Ok(1),
+            _ => Ok(2),
+        });
         let tick = Tick {
             wall: 0.0,
             monotonic: 0.0,
             suspended: 0.0,
             boot: String::new(),
         };
-        let folders = [home.path().join("scratch"), home.path().to_owned()];
         let took = || std::mem::take(&mut *looks.lock().unwrap());
-        let told = |guard: &mut Guard| {
+        let told_in = |guard: &mut Guard, folders: &[PathBuf], band: Option<Band>| {
             let asked = folders.iter().map(PathBuf::as_path);
-            (
-                guard.tell_before_survey(&tick, asked, (None, Why::Clear)),
-                took(),
-            )
+            let told = guard.tell_before_survey(&tick, asked, (band, Why::Clear));
+            let on = guard.passing.as_ref();
+            let on = on.map(|passing| (passing.path.clone(), passing.band));
+            (told, on, took())
         };
-        let unwatched = told(&mut guard);
+        let told = |guard: &mut Guard, folders: &[PathBuf]| told_in(guard, folders, None);
+        let unwatched = told(&mut guard, &folders);
         guard.watch(&tick);
+        guard
+            .watched
+            .insert(2, watched_at("/two", Band::Filling, None));
         drop(took());
-        let watched = told(&mut guard);
+        let first = guard.watched.get_mut(&1).map(|watched| {
+            watched.band = Band::Healthy;
+            (watched.path.clone(), Band::Healthy)
+        });
+        let watched = told(&mut guard, &folders);
+        let turned = [folders[0].clone(), folders[2].clone(), folders[1].clone()];
+        let other = told(&mut guard, &turned);
+        let handed = told_in(&mut guard, &turned, Some(Band::Healthy));
         let held = |folders: &[PathBuf]| -> Vec<(PathBuf, bool)> {
             folders
                 .iter()
@@ -627,12 +655,63 @@ mod tests {
                 .collect()
         };
         assert_eq!(
-            (unwatched, watched),
-            ((false, held(&folders)), (true, held(&folders[..1]))),
-            "a pass was told at work on a disk nothing watched, or wasn't on the \
-             first folder's once watched, or a folder's disk wasn't looked for up \
-             to that one and no further, or was with the step held as out by \
-             nothing"
+            (unwatched, watched, other, handed),
+            (
+                (false, None, held(&folders)),
+                (true, first, held(&folders[..2])),
+                (
+                    true,
+                    Some((PathBuf::from("/two"), Band::Filling)),
+                    held(&turned[..2])
+                ),
+                (
+                    true,
+                    Some((PathBuf::from("/two"), Band::Healthy)),
+                    held(&turned[..2])
+                )
+            ),
+            "a pass was told at work on a disk nothing watched; or wasn't told on \
+             the disk of the first folder asked that could be looked up, whichever \
+             of two watched disks that lay on, in that disk's band or in the one \
+             handed with it; or a folder's disk wasn't looked for up to that one \
+             and no further, or was with the step held as out by nothing; or the \
+             status the telling writes, in the case's own folder, couldn't be \
+             written, which leaves a pass told on none"
+        );
+    }
+
+    // A collect's refusal is answered to its asker, whose pass says
+    // it as why the ask failed. The folder is the asker's to name:
+    // said as it is, one holding a line break wrote a line of that
+    // guard's own.
+    #[test]
+    fn a_collect_refused_names_its_folder_quoted() {
+        let home = tempfile::tempdir().unwrap();
+        let mut guard = watching(home.path());
+        let tick = Tick {
+            wall: 0.0,
+            monotonic: 0.0,
+            suspended: 0.0,
+            boot: String::new(),
+        };
+        let (here, gone) = (home.path().join("one\ntwo"), home.path().join("no\none"));
+        std::fs::create_dir(&here).unwrap();
+        let refused = [&here, &gone].map(|folder| {
+            let refused = guard.collect(&tick, folder, Band::Filling).err();
+            let named = refused
+                .as_ref()
+                .map(|why| why.contains(&crate::quoted(folder)));
+            let broken = refused.as_ref().is_some_and(|why| why.contains('\n'));
+            let storeless = refused.is_some_and(|why| why.starts_with("no garbage"));
+            (named, broken, storeless)
+        });
+        assert_eq!(
+            refused,
+            [(Some(true), false, true), (Some(true), false, false)],
+            "a collect for a folder that holds no store wasn't refused as one, or \
+             one for a folder that isn't there wasn't refused for its lookup; or a \
+             refusal named a folder whose name holds a line break as it is, the \
+             break with it"
         );
     }
 }

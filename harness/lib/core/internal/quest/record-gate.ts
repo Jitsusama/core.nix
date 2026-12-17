@@ -49,6 +49,7 @@ export interface RecordRefusal {
 		| "document-removed"
 		| "journey-by-hand"
 		| "log-by-hand"
+		| "lines-by-hand"
 		| "stray"
 		| "attachment";
 	readonly reason: string;
@@ -78,18 +79,19 @@ function judgeRemoval(place: QuestRecordPath): RecordRefusal | undefined {
 		kind === "readme" ||
 		kind === "journey" ||
 		kind === "log" ||
+		kind === "lines" ||
 		kind === "folder" ||
 		kind === "quest" ||
 		(kind === "stray" && isKindFolderPattern(rel)) ||
 		(kind === "attachment" && isJourneyPattern(rel));
 	if (!kept) return undefined;
-	const what = kind === "quest" ? `the quest ${place.quest}` : rel;
+	const what = kind === "quest" ? `the hypha ${place.quest}` : rel;
 	return {
 		rule: "document-removed",
 		reason:
 			`This removes ${what}, which is part of ${place.quest}'s record. ` +
 			"Documents, the README, the Journey, the harness log and the record's folders leave only through " +
-			"`quest retire`, which keeps what was written.",
+			"`hypha regress`, which keeps what was written.",
 	};
 }
 
@@ -106,8 +108,8 @@ function judgeWrite(
 			rule: "journey-by-hand",
 			reason:
 				`This writes into ${rel}, ${place.quest}'s Journey. Add an entry ` +
-				"with `quest journal` instead, which dates it, puts it at the head " +
-				"and writes under the quest's lock.",
+				"with `hypha journal` instead, which dates it, puts it at the head " +
+				"and writes under the hypha's lock.",
 		};
 	}
 
@@ -116,7 +118,17 @@ function judgeWrite(
 			rule: "log-by-hand",
 			reason:
 				`This writes into ${rel}, the harness's bookkeeping for ${place.quest}, ` +
-				"which only the harness writes. Say what happened with `quest journal` instead.",
+				"which only the harness writes. Say what happened with `hypha journal` instead.",
+		};
+	}
+
+	if (kind === "lines") {
+		return {
+			rule: "lines-by-hand",
+			reason:
+				`This writes into ${rel}, the lines the person typed that ${place.quest} ` +
+				"holds whole, which only the harness writes, as each is read. Set what " +
+				"stands against a line with `hypha lines` instead: its words are never rewritten.",
 		};
 	}
 
@@ -127,7 +139,7 @@ function judgeWrite(
 				reason:
 					`This bash command writes into ${rel}. Change a document or the ` +
 					"README with the edit or write tool instead, so the change is one " +
-					"the quest's own checks read.",
+					"the hypha's own checks read.",
 			};
 		}
 		if (!write.exists) {
@@ -135,8 +147,8 @@ function judgeWrite(
 				rule: "document-by-hand",
 				reason:
 					kind === "readme"
-						? `${place.quest} has no README to change. A quest and its README are made by \`quest create\`.`
-						: `${rel} is a new document. Documents are made by \`quest draft\`, which mints the ID and the front matter; run \`quest think\` and then \`quest draft\` instead.`,
+						? `${place.quest} has no README to change. A hypha and its README are made by \`hypha germinate\`.`
+						: `${rel} is a new document. Documents are made by \`hypha colonise\`, which mints the ID and the front matter; run \`hypha forage\` and then \`hypha colonise\` instead.`,
 			};
 		}
 		return undefined;
@@ -151,7 +163,7 @@ function judgeWrite(
 			rule: "attachment",
 			reason:
 				`${rel} is ${problem.detail}, and attachments hold only text and ` +
-				`images a document cites. Put it in the quest's scratch folder instead: ${instead}`,
+				`images a document cites. Put it in the hypha's scratch folder instead: ${instead}`,
 			instead,
 		};
 	}
@@ -162,7 +174,7 @@ function judgeWrite(
 		rule: "stray",
 		reason:
 			`${rel} is not part of ${place.quest}'s record, which holds only its ` +
-			"README, its Journey, its documents and attachments/. Put it in the quest's " +
+			"README, its Journey, its documents and attachments/. Put it in the hypha's " +
 			`scratch folder instead: ${instead}` +
 			(citable
 				? `. If a document will cite it, ${ATTACHMENTS_FOLDER}/${basename(rel)} is its place.`

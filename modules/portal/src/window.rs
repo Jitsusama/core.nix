@@ -76,6 +76,7 @@ use crate::theme::Theme;
 use crate::verbs;
 use crate::wrote::Written;
 
+mod drawn;
 mod finding;
 mod focus;
 mod messages;
@@ -518,7 +519,7 @@ impl<Out: Write> Window<Out> {
         let closing = reach::closing(opens.reach.clone(), answers(&tell));
         let reopening = reach::reopening(answers(&tell));
         let browses = opener::opening(pointed(&tell, Pointed::Page));
-        let lowers = answer::telling(opens.reach.node.clone(), pointed(&tell, Pointed::Seen));
+        let lowers = answer::telling(opens.reach.node.clone(), pointed(&tell, |told| told));
         let sprouting = reach::sprouting(opens.reach.clone(), answers(&tell));
         let order = Order::of(&opens.held, opens.waits.clone());
         let waiting = Waiting::opened(opens.waits.map(|_| cells::wants(&opens.held)));
@@ -680,12 +681,7 @@ impl<Out: Write> Window<Out> {
         } else {
             self.shows.gone()
         };
-        // And the journal says each change, so a bell rung for a cell
-        // can be judged by what the shell had been told by then.
-        if changed {
-            let (looks, keys) = (self.shows.looked(), self.focus.has);
-            self.journal.looked(&self.cell, looks, keys);
-        }
+        self.journals_his_look(changed);
         if matches!(ended, Ok(Some(Ended::Went { .. }))) {
             self.where_he_was.forget(&self.cell.address);
         } else {
@@ -863,21 +859,6 @@ impl<Out: Write> Window<Out> {
             Told::Node(Heard::Silent) => self.node_silent(),
         }
         Ok(None)
-    }
-
-    /// Notes the first thing drawn by a cell he didn't name, once its
-    /// screen holds something to read: he can read it from now, so
-    /// what he types is his once half a second has passed with
-    /// nothing typed, as it is after any cell opens. Where he has
-    /// pressed Escape at the empty screen meanwhile the keys are his
-    /// already, and nothing is held.
-    fn first_drawn(&mut self, said: &Said) {
-        if self.unread && matches!(said, Said::Wakeup) && self.joined.shows() {
-            self.unread = false;
-            self.modes.opened_unnamed(Instant::now());
-            // Until now the line said that nothing typed was kept.
-            self.says_its_ask();
-        }
     }
 
     /// Answers what the cell's screen said: what it asks of its terminal

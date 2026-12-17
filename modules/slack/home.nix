@@ -49,6 +49,10 @@ let
   # one of its own in place of and which is never on a disk. No
   # RuntimeDirectory of the unit's, which systemd would take as it stops.
   done = "%t/slack-unreads/done.json";
+  # Where it keeps which of his direct messages are a bot's, beside
+  # those, so a restart knows them before its rounds have named every
+  # conversation again (src/bots.rs).
+  bots = "%t/slack-unreads/bots.json";
   # The launcher's vocabulary, which the rows slack-unreads serves are
   # said in (src/rows.rs), and slack-people's facts of someone
   # (src/person.rs).
@@ -218,7 +222,15 @@ in
 
     # Slack's daemon tells a busy channel's post from a reply in a thread
     # Joel follows, which its notices say alike, over its socket below.
-    jitsusama.quickshell.notices.senders.Slack.posted = "daemons/slack-unreads.sock";
+    # It says there what he set in Slack too, his names and the channels
+    # that tell him every message, so Slack's notices are judged by who
+    # he is in it with nothing typed on any machine. Only by default: a
+    # machine that says who he is, or null to have Slack's judged by
+    # its level alone as before, is held to instead.
+    jitsusama.quickshell.notices.senders.Slack = {
+      posted = "daemons/slack-unreads.sock";
+      addressed = lib.mkDefault { };
+    };
 
     # What in Slack wants Joel, wearing the chat mark; right after the mail,
     # as VKCF3Z placed it, since both keep.
@@ -340,11 +352,12 @@ in
         ];
         # The vocabulary by its store path, read once as it starts, the
         # keyring's reader, run at each ask, and where it keeps what's
-        # done with.
+        # done with and the bots it knows.
         Environment = [
           "LAUNCHER_WORDS=${words}"
           "SIGN_IN_KEYRING=${keyring}"
           "SLACK_DONE=${done}"
+          "SLACK_BOTS=${bots}"
         ]
         ++ receptor;
         Restart = "on-failure";

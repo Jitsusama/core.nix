@@ -11,7 +11,7 @@ reader finds the file before reading any.
 - `node/`: the node, one per machine and realm, and all it serves.
 - `wire.rs`, `wire/`: the requests and replies of the node's local
   socket.
-- `state.rs`: what a node holds in memory for its clients.
+- `state.rs`, `state/`: what a node holds in memory for its clients.
 - `idle_bounds.rs`: seven numbers the page of ending an idle cell says
   by hand, under one name for a test outside the crate.
 - `record.rs`, `record/`: messages and sessions as clients read them.
@@ -35,7 +35,12 @@ reader finds the file before reading any.
   are handed them.
 - `busy.rs`, `disk.rs`, `room.rs`, `within.rs`, `reach.rs`,
   `own_health.rs`: one measured fact each.
+- `itself.rs`: a node counting what it itself takes of its machine.
 - `awake.rs`, `handover.rs`: a machine kept awake, and one leaving.
+- `unlike.rs`, `unlike/`: what a machine refused a session because it runs on a
+  worker machine, that one on a machine made for the person is given:
+  the list of those differences, and the day's count of each, kept in
+  a file as each is refused.
 - `machines.rs`, `machines/`: the realm's machines drawn for a person.
 - `builders/`: the builders a machine sends Nix builds to.
 - `offer.rs`, `made.rs`: machines a provider offers, and those made.
@@ -47,12 +52,20 @@ reader finds the file before reading any.
 - `placements.rs`, `hindsight.rs`, `hindsight/`, `replay.rs`: the log
   of placements, and how well they chose.
 - `balance/`: how evenly the machines carry the work.
+- `kept.rs`: what a follower keeps of each reading, a line of its
+  day and the latest whole, as `balance` and `vita` both do, and the
+  days' files past a count of days taken away, as `vita` asks.
+- `unlisted.rs`, `unlisted/`: what a provider rents against what the
+  node's book names, read once an hour: the machines that run on no
+  list, and those held as running that don't.
 - `places.rs`: where work can begin on a machine, by name.
 - `sprout.rs`, `sprout/`: one act that starts a cell on a piece of work.
 - `run.rs`, `run/`: a command run on a machine for someone waiting
   on it.
 - `acts.rs`, `acts/`: the commands a machine declares by name, run by
   that name, and how far apart the runs of one are held.
+- `repositories.rs`: the repositories a machine declares by name,
+  each with the words that lay one of its commits in a folder.
 - `timings.rs`: how long each act on a session took.
 
 ## Sessions
@@ -73,6 +86,8 @@ reader finds the file before reading any.
 
 - `link/`: two machines' stores kept as one, over any byte stream.
 - `ssh.rs`, `ssh/`: what another machine's link key may run here.
+- `bulk/`: a byte stream of its own between two machines, by which
+  the parts of a carried session's scratch cross at any size.
 - `gate/`: the one program a worker may have this machine run.
 - `lend/`: a model call one machine lends another.
 - `hidden.rs`: a secret handed on and never said.
@@ -90,11 +105,12 @@ reader finds the file before reading any.
 - `plain_file.rs`: a file read whole, so that no pipe standing in its
   place holds the reader, and no further than sixteen mebibytes, or
   than a shorter bound its reader gives.
-- `heard.rs`: a word another node said, read apart from its record
-  by a reader of its own: one past reading costs a record read from
-  text only itself, and one of any shape that reads costs no reader
-  its record. A record that keeps a word as it was said keeps it
-  through this too.
+- `heard.rs`, `heard/`: a word another node said, read apart from
+  its record by a reader of its own: one past reading costs a record
+  read from text only itself, and one of any shape that reads costs
+  no reader its record. A record that keeps a word as it was said
+  keeps it through this too, and each key said and read as none is
+  noted for whatever reads the record whole.
 
 ## Networks and What Waits
 
@@ -103,12 +119,17 @@ reader finds the file before reading any.
   session may hear and say to.
 - `unanswered.rs`: each question and hold still waiting.
 - `swarm/`, `health.rs`: the teams and the links, read in a terminal.
+- `vita.rs`, `vita/`: the swarm's health as one count of the node's
+  records, that count drawn for a person, each minute's kept for a
+  node to serve, and a day of those counted in turn.
 
 ## Sensing
 
 - `sense/`: what a cell asks to be told of an outside source.
 - `receptor.rs`, `stimuli.rs`, `feed.rs`: the cells that bring a
   source in, what they say, and the one cell each change is fed to.
+- `receptor/`: what a node counts of the cells each receptor reads
+  for, which no receptor's file says.
 
 ## The Builds a Machine Runs
 
@@ -119,7 +140,9 @@ reader finds the file before reading any.
 ## For Tests Alone
 
 - `stand_in.rs`: programs the tests stand in for, put in place whole,
-  and a folder short enough for the sockets a test binds beneath it.
+  a folder short enough for the sockets a test binds beneath it, a
+  shared quest's ledger as another process finds and keeps it, and a
+  folder that says nothing in it was written for an hour.
 
 ## Where a New File Goes
 

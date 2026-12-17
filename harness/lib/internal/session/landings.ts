@@ -20,6 +20,8 @@
 
 import type { EventBus } from "@earendil-works/pi-coding-agent";
 import { isRecord } from "../record.ts";
+import { saysNothing } from "./landing-line.ts";
+import { isSaidNoticeKind, type SaidNoticeKind } from "./notice-kind.ts";
 import { oneLine } from "./wants.ts";
 
 /** Said on the bus when something lands. */
@@ -44,6 +46,57 @@ export interface Landing {
 	readonly what: string;
 	/** What it means to the session's person, in one line, when said. */
 	readonly person?: string;
+	/**
+	 * That its merge said the one word for a change that alters
+	 * nothing the person meets (landing-line.ts), so no `person` is
+	 * kept. A merge that gave no line at all carries neither, and the
+	 * two were read alike: the note to a repository's network
+	 * (extensions/mesh-workflow/landing-notes.ts) said nothing for the
+	 * person of either, and a count of merges that gave them nothing
+	 * read both as merges nobody had spoken for (B619F2B9, 16 December
+	 * 2026). The note says it by this mark; the person's list, which
+	 * reads `person`, still shows no line.
+	 */
+	readonly nothingForPerson?: true;
+	/**
+	 * Which of the person's kinds of notice its session says it is
+	 * (notice-kind.ts). None on a landing its session marked nothing
+	 * on, which a reader takes as no reaction, and on an approval or a
+	 * post, which no session marks. A landing is a fact and its mark is
+	 * not, so one whose mark this version doesn't know is still a
+	 * landing, heard as unmarked ({@link onLanded}).
+	 */
+	readonly noticeKind?: SaidNoticeKind;
+	/**
+	 * What undoes a merged change, in one line, when it could be told:
+	 * the command to type, or words where no one command is sure to be
+	 * right (landing-undo.ts), or the session's own words where a
+	 * revert is not the whole of it. A session merges what it can undo
+	 * without asking, so its person is told this after, with the rest.
+	 */
+	readonly undo?: string;
+	/**
+	 * That nobody who merged it said it landed: the harness found the
+	 * change on trunk by reading its host and says the landing itself
+	 * (lib/mesh/looks/untold.ts). It then carries no word of what
+	 * changes for the person, since no session gave one, and a count
+	 * of these is a count of merges made by a road that tells nothing.
+	 */
+	readonly untold?: true;
+	/**
+	 * That an untold landing was merged in the shell after `review_offer
+	 * merge` failed of it (merge-faults.ts): the tool's fault, counted
+	 * apart from a session taking a road that tells nothing.
+	 */
+	readonly byFault?: true;
+	/**
+	 * That an untold landing was merged by a keeper's loop, with no
+	 * line of its writer's this machine may show (handed-landing.ts):
+	 * the merge was taken out of the writer's hands, so it is counted
+	 * apart from a session that had a merge in its hands and said
+	 * nothing.
+	 */
+	readonly byLoop?: true;
 	/**
 	 * Where a person opens it, when it has a web page: the launcher
 	 * opens a change by it, since `ref` drops the change's owner.
@@ -179,14 +232,39 @@ const COMMIT = /^[0-9a-f]{7,64}$/;
 /** Whether a payload is a landing, as this version says one. */
 export function isLanding(data: unknown): data is Landing {
 	if (typeof data !== "object" || data === null) return false;
-	const { at, ref, what, person, url, commit, onto, areas, approval, posted } =
-		data as Record<string, unknown>;
+	const {
+		at,
+		ref,
+		what,
+		person,
+		nothingForPerson,
+		noticeKind,
+		undo,
+		untold,
+		byFault,
+		byLoop,
+		url,
+		commit,
+		onto,
+		areas,
+		approval,
+		posted,
+	} = data as Record<string, unknown>;
 	return (
 		typeof at === "string" &&
 		typeof ref === "string" &&
 		ref !== "" &&
 		typeof what === "string" &&
 		(person === undefined || typeof person === "string") &&
+		(nothingForPerson === undefined || nothingForPerson === true) &&
+		// Whatever word it holds: a record a later harness wrote with a
+		// kind this one doesn't know would otherwise fall out of every
+		// count of what landed.
+		(noticeKind === undefined || typeof noticeKind === "string") &&
+		(undo === undefined || typeof undo === "string") &&
+		(untold === undefined || untold === true) &&
+		(byFault === undefined || byFault === true) &&
+		(byLoop === undefined || byLoop === true) &&
 		(url === undefined || typeof url === "string") &&
 		(commit === undefined ||
 			(typeof commit === "string" && COMMIT.test(commit))) &&
@@ -199,38 +277,57 @@ export function isLanding(data: unknown): data is Landing {
 	);
 }
 
+/** What is said of a landing, before it is made one line each and timed. */
+export interface LandingSaid {
+	ref: string;
+	what: string;
+	person?: string;
+	noticeKind?: SaidNoticeKind;
+	undo?: string | undefined;
+	untold?: true;
+	byFault?: true;
+	byLoop?: true;
+	url?: string;
+	commit?: string;
+	onto?: string;
+	areas?: readonly string[];
+	approval?: Approval;
+	posted?: Post;
+}
+
 /**
- * Say on `bus` that `ref` landed now, answering the landing as said.
- * An approval taken back is said again at the time it was first said,
- * so it reads as the same landing.
+ * The landing `landed` says, at `now`, said on no bus: what the
+ * machine keeps of a landing no session is left to say
+ * (lib/mesh/looks/left-quests.ts). A line that is the one word saying
+ * its change alters nothing the person meets (landing-line.ts) is
+ * kept as no line, by whichever road it came: a merge, a queue's
+ * note or a keeper's loop, and the landing is marked as one whose
+ * merge said so.
  */
-export function sayLanded(
-	bus: Pick<EventBus, "emit">,
-	landed: {
-		ref: string;
-		what: string;
-		person?: string;
-		url?: string;
-		commit?: string;
-		onto?: string;
-		areas?: readonly string[];
-		approval?: Approval;
-		posted?: Post;
-	},
+export function landingFrom(
+	landed: LandingSaid,
 	now: number = Date.now(),
 ): Landing {
-	const person = landed.person ? oneLine(landed.person) : "";
+	const nothing = saysNothing(landed.person);
+	const person = landed.person && !nothing ? oneLine(landed.person) : "";
+	const undo = landed.undo ? oneLine(landed.undo) : "";
 	const url = landed.url?.trim() ?? "";
 	const said = landed.commit?.trim().toLowerCase() ?? "";
 	// Anything but a commit id is left out rather than sent on to a
 	// revision lookup.
 	const commit = COMMIT.test(said) ? said : "";
 	const onto = landed.onto?.trim() ?? "";
-	const landing: Landing = {
+	return {
 		at: new Date(now).toISOString(),
 		ref: landed.ref,
 		what: oneLine(landed.what),
 		...(person ? { person } : {}),
+		...(nothing ? { nothingForPerson: true } : {}),
+		...(landed.noticeKind ? { noticeKind: landed.noticeKind } : {}),
+		...(undo ? { undo } : {}),
+		...(landed.untold ? { untold: true } : {}),
+		...(landed.untold && landed.byFault ? { byFault: true } : {}),
+		...(landed.untold && landed.byLoop ? { byLoop: true } : {}),
 		...(url ? { url } : {}),
 		...(commit ? { commit } : {}),
 		...(onto ? { onto } : {}),
@@ -240,6 +337,19 @@ export function sayLanded(
 		...(landed.approval ? { approval: landed.approval } : {}),
 		...(landed.posted ? { posted: landed.posted } : {}),
 	};
+}
+
+/**
+ * Say on `bus` that `ref` landed now, answering the landing as said.
+ * An approval taken back is said again at the time it was first said,
+ * so it reads as the same landing.
+ */
+export function sayLanded(
+	bus: Pick<EventBus, "emit">,
+	landed: LandingSaid,
+	now: number = Date.now(),
+): Landing {
+	const landing = landingFrom(landed, now);
 	try {
 		bus.emit(SESSION_LANDED, landing);
 	} catch {
@@ -344,8 +454,16 @@ export function onLanded(
 	listener: (landing: Landing) => void,
 ): () => void {
 	return bus.on(SESSION_LANDED, (data) => {
-		if (isLanding(data)) listener(data);
+		if (isLanding(data)) listener(unmarkedWhereUnknown(data));
 	});
+}
+
+/** `landing` as heard: without a kind of notice this version doesn't know. */
+function unmarkedWhereUnknown(landing: Landing): Landing {
+	if (landing.noticeKind === undefined || isSaidNoticeKind(landing.noticeKind))
+		return landing;
+	const { noticeKind: _unknown, ...unmarked } = landing;
+	return unmarked;
 }
 
 /**

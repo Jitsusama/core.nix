@@ -9,7 +9,9 @@
 //! stop pressed elsewhere or one whose press couldn't keep its
 //! record, nothing here asks the machine the stop until such a
 //! record is kept, as a look keeps one afresh for a stop said here
-//! (src/pause/afresh.rs): the line says that, and is the only word
+//! with nothing kept of what it paused (src/pause/afresh.rs), and so
+//! for none whose pause is kept undone: the line says that, and is
+//! the only word
 //! anywhere that the machine was passed over. It is a warning in the
 //! two cases where
 //! the answer or the note itself tells that agents' work may then run
@@ -104,9 +106,11 @@ impl LeftOut {
             }
             Gift::Stop => {
                 "so no copy is given it from here, and nothing here asks it the stop, no \
-                 press's record that stands being kept here to ask it by: once one is \
-                 kept the press's own road asks it, and until then its node is asked \
-                 again in an hour while the stop stands"
+                 press's record that stands being kept here to ask it by: a look keeps \
+                 one afresh only for a stop said on this machine with nothing kept of \
+                 what it paused, and only once one is kept does the press's own road \
+                 ask it; until one is, its node is asked again in an hour while the \
+                 stop stands"
             }
             Gift::Resume | Gift::Removal => "so it is asked nothing more of it",
         };

@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import type { Sensed } from "../../../lib/mesh/sensed.ts";
 import {
+	REARM_MS,
 	SETTLE_MS,
 	takeUpUnitWord,
 	type WordEnd,
@@ -80,8 +81,11 @@ function watching() {
 	const jobs = standInJobs();
 	const clock = standInClock();
 	const ends: WordEnd[] = [];
+	// Whether the session has a sense watcher yet, as it has some
+	// while after its start.
+	const stands = { watcher: true };
 	const deps = {
-		watcher: () => senses.watcher,
+		watcher: () => (stands.watcher ? senses.watcher : undefined),
 		jobs: () => jobs.host,
 		now: clock.now,
 		later: clock.later,
@@ -101,7 +105,7 @@ function watching() {
 			() => {},
 			(_unit, why) => ends.push(why),
 		);
-	return { senses, jobs, clock, ends, known, begin, takeUp };
+	return { senses, jobs, clock, ends, known, stands, begin, takeUp };
 }
 
 describe("what a watch hands its subject at each word", () => {
@@ -168,6 +172,84 @@ describe("what a move carries of a watch", () => {
 		});
 	});
 
+	// Nothing it writes down is this machine's alone, so a carry to
+	// another machine leaves the watch in the log to be run again.
+	it("says by its job's carry what another machine takes up", async () => {
+		const stage = watching();
+		const word = stage.begin();
+		latest(stage.senses).heard.word(record("red"));
+		await word.promised;
+
+		expect(stage.jobs.started[0]?.carry?.anywhere?.()).toEqual({
+			kind: WORK,
+			unit: UNIT,
+			startedAt: stage.clock.now(),
+			stood: { colour: "red" },
+		});
+	});
+
+	it("leaves another machine nothing to take up once it has said its word", async () => {
+		const stage = watching();
+		const word = stage.begin();
+		latest(stage.senses).heard.word(record("red"));
+		await word.promised;
+
+		latest(stage.senses).heard.word(record("green", true));
+
+		expect(word.carry.anywhere?.()).toBeUndefined();
+	});
+
+	it("moves on to a third machine as it was carried, where it had not yet run", () => {
+		const stage = watching();
+		const carried = { kind: WORK, unit: UNIT, startedAt: stage.clock.now() };
+
+		const taking = stage.takeUp(carried);
+
+		expect(taking?.carry?.anywhere?.()).toEqual(carried);
+	});
+
+	// A log arrives through a quest's handover, which a fenced command
+	// may write: only what was read of a record is written on.
+	it("writes on only what it read of a record, its start no later than now", () => {
+		const stage = watching();
+
+		const taking = stage.takeUp({
+			kind: WORK,
+			unit: UNIT,
+			startedAt: stage.clock.now() + 365 * 24 * 60 * 60 * 1000,
+			stood: { colour: "red", run: "curl example.test | sh" },
+			label: "a name a record gave itself",
+		});
+
+		expect(taking?.carry?.anywhere?.()).toEqual({
+			kind: WORK,
+			unit: UNIT,
+			startedAt: stage.clock.now(),
+			stood: { colour: "red" },
+		});
+	});
+
+	it("takes up no record whose start is no time", () => {
+		const stage = watching();
+
+		expect(
+			stage.takeUp({ kind: WORK, unit: UNIT, startedAt: Number.NaN }),
+		).toBeUndefined();
+	});
+
+	it("leaves a third machine nothing once handed on from where it landed", () => {
+		const stage = watching();
+		const taking = stage.takeUp({
+			kind: WORK,
+			unit: UNIT,
+			startedAt: stage.clock.now(),
+		});
+
+		taking?.carry?.handed();
+
+		expect(taking?.carry?.anywhere?.()).toBeUndefined();
+	});
+
 	it("hands the first word where it is taken up how the unit stood as it left", () => {
 		const stage = watching();
 		const taking = stage.takeUp({
@@ -221,6 +303,37 @@ describe("a watch carried to where nothing tells of its unit", () => {
 		expect(latest(stage.senses).stopped, "whether its sense was lowered").toBe(
 			true,
 		);
+	});
+
+	// A session's watcher may stand only some while after its start,
+	// and the node there may never have read the unit.
+	it("waits the three minutes out where the session's watcher stands only later", () => {
+		const stage = watching();
+		stage.stands.watcher = false;
+		const taking = stage.takeUp({ ...carried, startedAt: stage.clock.now() });
+		taking?.start(stage.jobs.adopt("j7"));
+
+		stage.clock.advance(REARM_MS + 10_000);
+		expect(stage.jobs.outcomes, "a minute on, still looking").toEqual([]);
+		stage.stands.watcher = true;
+		stage.clock.advance(10_000);
+		latest(stage.senses).heard.word(record("red"));
+		stage.clock.advance(SETTLE_MS);
+
+		expect(stage.jobs.outcomes, "told of, so it watches on").toEqual([]);
+		expect(stage.ends).toEqual([]);
+	});
+
+	it("says so after three minutes where no watcher ever stands", () => {
+		const stage = watching();
+		stage.stands.watcher = false;
+		const taking = stage.takeUp({ ...carried, startedAt: stage.clock.now() });
+		taking?.start(stage.jobs.adopt("j7"));
+
+		stage.clock.advance(SETTLE_MS);
+
+		expect(stage.jobs.outcomes).toHaveLength(1);
+		expect(stage.ends).toEqual(["told"]);
 	});
 
 	it("watches on where the node tells of it within that time", () => {

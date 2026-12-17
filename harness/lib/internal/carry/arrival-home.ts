@@ -69,6 +69,25 @@ type ArrivalHome =
 			 * chain of the quest's parents before sharing it.
 			 */
 			readonly copied?: readonly string[];
+			/**
+			 * What of its quest's scratch was laid and what stayed, where
+			 * its done file named an archive or said the scratch held
+			 * nothing: where this says it wasn't laid, what wasn't is on
+			 * the machine it left and nowhere else.
+			 * Its `stayedNeeded` counts the needed of what stayed here and
+			 * of what its done file says stayed where it was packed
+			 * (`packed`): while it is above none, the machine it left
+			 * may hold what the session has nowhere else. No `scratch`
+			 * is no count, never a count of none: a done file with no
+			 * word of a scratch says nothing of what one held.
+			 */
+			readonly scratch?: ArrivalRecord["scratch"];
+			/**
+			 * The trees its carry left on the machine it came from, as its
+			 * done file named them: that machine alone holds what was
+			 * changed in one, and any commit of one that no remote holds.
+			 */
+			readonly treesLeft?: ArrivalRecord["treesLeft"];
 	  }
 	| ArrivalLeft;
 
@@ -127,7 +146,14 @@ export function sayArrivalHome(
 	session: string,
 	arrival: Pick<
 		ArrivalRecord,
-		"at" | "whole" | "said" | "again" | "unlaid" | "copied"
+		| "at"
+		| "whole"
+		| "said"
+		| "again"
+		| "unlaid"
+		| "copied"
+		| "scratch"
+		| "treesLeft"
 	>,
 	lacking: readonly string[],
 ): void {
@@ -145,6 +171,12 @@ export function sayArrivalHome(
 					...(arrival.copied === undefined || arrival.copied.length === 0
 						? {}
 						: { copied: arrival.copied }),
+					...(arrival.scratch === undefined
+						? {}
+						: { scratch: arrival.scratch }),
+					...(arrival.treesLeft === undefined
+						? {}
+						: { treesLeft: arrival.treesLeft }),
 				}
 			: leftOf(session, arrival, lacking),
 	);

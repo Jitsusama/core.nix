@@ -5,11 +5,14 @@
 //! kind, its start and its line is read leniently and held to bounds:
 //! a word out of its shape or past its bound costs the want that word,
 //! never the want, and never the session a want that fails to read
-//! takes with it. An ask is the one word kept whole or not at all, so
-//! no reader offers a person part of what a session asked.
+//! takes with it. An ask and a panel are the two words kept whole or
+//! not at all, so no reader offers a person part of what a session
+//! asked, or shows them part of what it drew as all of it.
 
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
+
+use super::bidding::Pick;
 
 /// The most choices of an ask a record keeps. The harness holds a
 /// look's choices to four and names no most for a question's, which
@@ -29,6 +32,14 @@ pub const DESCRIPTION_MOST: usize = 200;
 /// The most a raising counts to: the largest whole number the harness,
 /// which counts in JavaScript, holds without losing its last digits.
 pub const RAISED_MOST: u64 = (1 << 53) - 1;
+
+/// The most a panel's body holds, each line counting its characters
+/// and one more for its end: what the harness holds a panel it says to
+/// (`PANEL_BODY_CHARS`), which is what it holds a look's text to. A
+/// want rides its session's presence, written anew at each change and
+/// carried to every machine that reads the session, so this is what a
+/// standing panel can add to each of those.
+pub const PANEL_BODY_MOST: usize = 32_000;
 
 /// What a session waits on its person for.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -62,6 +73,15 @@ pub struct Want {
         deserialize_with = "ask_or_none"
     )]
     pub ask: Option<Box<Ask>>,
+    /// What its session would have drawn of it, where its harness
+    /// draws nothing and so says it for the window that reads this
+    /// record to draw. Boxed as an ask is, and fewer say one.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "panel_or_none"
+    )]
+    pub panel: Option<Box<Panel>>,
     /// That it is a call held while its person is away, which waits
     /// for them to be back, where an approval open at a screen asks
     /// them now. Written out only where it is.
@@ -140,6 +160,11 @@ pub struct Choice {
     /// [`DESCRIPTION_MOST`] characters.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// What picking it bids of a post in the person's name, where it
+    /// says: the node carries it to whichever machine's launcher shows
+    /// the choice, and bids nothing by it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bid: Option<Pick>,
 }
 
 impl Choice {
@@ -147,7 +172,9 @@ impl Choice {
     /// of at most [`NAME_MOST`] characters: a value is what an answer
     /// gives back, so one cut would answer nothing. Its `label` and
     /// its `description` are only shown, so each is cut to its bound,
-    /// and left out where it is no text.
+    /// and left out where it is no text. Its `bid` is kept whole or
+    /// left out: one read in part would bid what its session never
+    /// offered, and a choice without one still answers.
     fn said(said: &Value) -> Option<Self> {
         let shown = |word: &str, most: usize| {
             let said = said.get(word)?.as_str()?;
@@ -157,8 +184,75 @@ impl Choice {
             value: said.get("value").and_then(name)?.to_owned(),
             label: shown("label", NAME_MOST),
             description: shown("description", DESCRIPTION_MOST),
+            bid: said.get("bid").and_then(|bid| Pick::deserialize(bid).ok()),
         })
     }
+}
+
+/// A panel as its want says it: what a session whose harness draws
+/// nothing would have drawn past its want's line and its choices, in
+/// the harness's own names.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Panel {
+    /// What it is headed by, where it says: one line of at most
+    /// [`NAME_MOST`] characters.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// Its content: each line as written and then its end, so that a
+    /// body of many short lines is held as one text and not a text
+    /// each, and its length in characters is what its bound counts.
+    #[serde(serialize_with = "each_line")]
+    body: String,
+    /// How many lines its session left out past its bound, where it
+    /// says: a count from one to [`RAISED_MOST`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cut: Option<u64>,
+}
+
+impl Panel {
+    /// The panel `said` is, or none where it is anything but an object
+    /// whose `body` is a list of lines ([`line`]) that count to at most
+    /// [`PANEL_BODY_MOST`]. So it is kept whole or not at all: a body
+    /// cut short here would read as all its session drew, where the
+    /// `cut` its session says is of its own cutting. Its `title` and
+    /// its `cut` are only shown, so each is left out alone where it
+    /// doesn't hold its shape.
+    #[must_use]
+    pub fn said(said: &Value) -> Option<Self> {
+        let mut body = String::new();
+        let mut counted = 0;
+        for said in said.get("body")?.as_array()? {
+            let line = line(said)?;
+            counted += line.chars().count() + 1;
+            if counted > PANEL_BODY_MOST {
+                return None;
+            }
+            body.push_str(line);
+            body.push('\n');
+        }
+        let title = said.get("title").filter(|title| line(title).is_some());
+        let title = title.and_then(name).filter(|title| !title.is_empty());
+        let cut = said.get("cut").and_then(Value::as_u64);
+        Some(Self {
+            title: title.map(str::to_owned),
+            body,
+            cut: cut.filter(|count| (1..=RAISED_MOST).contains(count)),
+        })
+    }
+}
+
+/// `said` as one line of a panel: text that holds no control character
+/// but the tab, which a table is laid by. The harness says a line with
+/// none, so one that holds a line's end or an escape is not a line as
+/// written, and a reader that draws it would be turned by it.
+fn line(said: &Value) -> Option<&str> {
+    said.as_str()
+        .filter(|line| !line.chars().any(|one| one.is_control() && one != '\t'))
+}
+
+/// A panel's body as the list of lines it was said as.
+fn each_line<S: Serializer>(body: &str, to: S) -> Result<S::Ok, S::Error> {
+    to.collect_seq(body.split_terminator('\n'))
 }
 
 /// `said` as a name: text of at most [`NAME_MOST`] characters, read no
@@ -170,19 +264,28 @@ fn name(said: &Value) -> Option<&str> {
 
 /// A want's id as it was said, or none where it is no name.
 fn name_or_none<'de, D: Deserializer<'de>>(said: D) -> Result<Option<String>, D::Error> {
-    let said = Value::deserialize(said)?;
+    let said = crate::heard::word(said)?;
     Ok(name(&said).map(str::to_owned))
 }
 
 /// A want's ask as it was said, or none where it is none
 /// ([`Ask::said`]).
 fn ask_or_none<'de, D: Deserializer<'de>>(said: D) -> Result<Option<Box<Ask>>, D::Error> {
-    let said = Value::deserialize(said)?;
+    let said = crate::heard::word(said)?;
     Ok(Ask::said(&said).map(Box::new))
+}
+
+/// A want's panel as it was said, or none where it is none
+/// ([`Panel::said`]): read by the one reader of a heard word, so a
+/// panel that can't be read at all costs the want its panel and its
+/// record nothing.
+fn panel_or_none<'de, D: Deserializer<'de>>(said: D) -> Result<Option<Box<Panel>>, D::Error> {
+    let said = crate::heard::word(said)?;
+    Ok(Panel::said(&said).map(Box::new))
 }
 
 /// Whether a mark of a want was said as true, as the harness reads
 /// one: anything else is no mark.
 fn said_true<'de, D: Deserializer<'de>>(said: D) -> Result<bool, D::Error> {
-    Ok(Value::deserialize(said)? == Value::Bool(true))
+    Ok(crate::heard::word(said)? == Value::Bool(true))
 }

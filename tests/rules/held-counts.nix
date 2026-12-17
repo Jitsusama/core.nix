@@ -424,10 +424,98 @@
 # summed up by nothing, which only a daemon started again beside the
 # calls it wrote shows, its stand-in model and notices with it: VM
 # tests' lines rose by 39, and what is held by as many, to 49230.
+# Root making the call summarizer's room for an account that asks at a
+# socket is proven by no smaller test: who may connect, the tree's root
+# giving cache from its active list while a floored group's stays, a
+# round's rest, one making at a time, a flood of connections and the
+# asking ending with its caller are a kernel's cgroups, a socket's unit
+# and two accounts together: VM tests' lines rose by 248, and what is
+# held by as many, to 49478.
+# Which of two models' programs the daemon starts for a call, and that
+# it waits where both end short of memory, shows only with a daemon
+# running and programs to start, so the calls it owes a summary have a
+# test of their own, with no call held, that takes the case above too:
+# VM tests' lines rose by 119, and what is held by as many, to 49597.
+# A round of asks the larger model spent was followed by another for
+# the next call, and the smaller's own program ran in no test: a fifth
+# call, a stand-in that ends as either shortage does and says the cache
+# it was given show both: VM tests' lines rose by 45, to 49642. That
+# the smaller's program is told of no room root makes, the larger's by
+# its size, shows there too, and that a call waiting out a rest is
+# summed up once: by 9 more, to 49651.
+# Agents' download cap holds only while a call may be on, which shows
+# only with calls-heard's stand-in and a real download: its test gains
+# a case with no call on, and the network suite's four checks of where
+# agents' downloads land raise the call's flag around themselves: VM
+# tests' lines rose by 49, and what is held by as many, to 49700.
+# Agents' work is held to one processor on battery, which only the
+# kernel's stand-in battery and the account's own slices show: the
+# slices' test gains a case that takes the charger away and gives it
+# back: VM tests' lines rose by 31, and what is held by 24, to 49724.
+# A budget's Cells in AI Spend had been pressed by no test: it is the
+# shell joining rows two real programs serve, spend-watch's budget with
+# the agents daemon's list of the cells that draw on it, which a stand-in
+# for either end would not show, as none showed that a branch's door in
+# Code stands behind rows the launcher never lists: VM tests' lines rose
+# by 52, and what is held by as many, to 49776.
+# Super+N opening what needs Joel next is his default, and that the real
+# chord with the option unset opens a session's ask, a meeting begun and
+# a battery about to go, each by itself, shows only with niri's bind, a
+# node holding a session, the calendar and a battery together: the one
+# case of it rose VM tests' lines by 138, and what is held by as many, to
+# 49914. Twelve of them say how far into the meeting's five minutes each
+# wait is and count what of Joel's reached the session, so a slow builder
+# and a late answer each read as what they are. Which letter opens, what
+# it says and what each key does are held under it, in Qt's engine and
+# the offscreen shell.
 # On 15 December a node keeping a rolled session's senses gave each cell
 # it keeps a field more, which lengthened the tests' refused cells built
 # by hand into repeats; they take one helper now, and a rolled session's
 # asserts another: repeated lines fell to the 37726 counted with it.
+# On 16 December VM tests' lines are held a block of 1500 above the 49914
+# counted, at 51414, by the velocity cell's ruling: ten changes in a day
+# each raised the one figure, any two of them clashed in git, and the
+# later ran every VM test it names again. Until the figure is counted
+# from the tree against a typed ceiling, a change that adds or removes VM
+# tests' lines and stays under it edits nothing here, neither the figure,
+# its day nor this comment, and says in its pull request's words why only
+# a VM shows the thing; the check's line saying to lower the figure is
+# left unheeded for this count meanwhile. One that would pass the figure
+# says so to the figure's reviewer, who raises it. Its day is 18
+# December, when the figure comes back to the count, so no day's record
+# before then lowers code-health's target under the block. Undoing the
+# block sets the figure to the day's count rather than reverting this,
+# which would leave main over it.
+# Later that day repeated lines are held a block of 100 above the 37722
+# counted, at 37822, by the figure's reviewer: the figure had four lines
+# of room on main, and a change that counted 23 under it at its gate was
+# refused at the merge forty minutes on for its 29 repeated lines, other
+# merges having taken the room meanwhile. A change that stays under the
+# block edits nothing here, and folds what it repeats in its next; one
+# that would pass it says so to the figure's reviewer. Its day is 18
+# December too, when the figure comes back to the count.
+# On 16 December repeated lines are held 300 above the 37815 counted
+# at 369975dfc92a, at 38115, by the figure's reviewer: main had seven
+# lines of room, and a change nine repeated lines over main at its gate
+# was refused at the merge for two lines, other merges having taken the
+# room meanwhile. The count is still read at each merge, and refuses
+# only what would take main past 38115: until then a change may repeat
+# what room is left. A change under the figure edits nothing here; one
+# that would pass it says so to the figure's reviewer. Its day stays 18
+# December. Nothing in the tree brings the figure back that day: its
+# keeper sets it to the day's count by hand, in a change of its own.
+# The same day suppressions rose by 1, to the 672 counted, for the record
+# of open work running the node's command to ask which cells are there,
+# by the store path its unit names to it and with words it wrote: the
+# lint is against running what was typed, which no program that runs
+# another passes, as the necromass gatherer's two lines say of theirs.
+# The same day the program that makes cloud machines for a realm joined
+# core under modules/gcp-provider, by Joel's word of 11 December for a
+# shared core, and brought its own, which no change of core's made:
+# suppressions rose by 23, to the 695 counted with it, each a line of
+# shellcheck's in its scripts and their tests that says why beside it: a
+# test asked for its answer, words another shell expands, a variable the
+# script it is read into sets.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -442,13 +530,13 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 37726;
-    suppressions = 671;
-    vm-test-lines = 49230;
+    duplicated-lines = 38115;
+    suppressions = 695;
+    vm-test-lines = 51414;
   };
   setOn = {
-    duplicated-lines = "2026-12-15";
-    suppressions = "2026-12-13";
-    vm-test-lines = "2026-12-15";
+    duplicated-lines = "2026-12-18";
+    suppressions = "2026-12-16";
+    vm-test-lines = "2026-12-18";
   };
 }

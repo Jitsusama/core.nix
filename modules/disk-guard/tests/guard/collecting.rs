@@ -188,8 +188,8 @@ impl Store {
                    for p in \"$@\"; do\n\
                      [ -e \"$p/meta\" ] || {{ printf '%s\"%s\":null' \"$sep\" \"$p\"; sep=,; continue; }}\n\
                      read t s < \"$p/meta\"\n\
-                     printf '%s\"%s\":{{\"narSize\":%s,\"registrationTime\":%s,\"references\":[]}}' \
-                       \"$sep\" \"$p\" \"$s\" \"$t\"; sep=,\n\
+                     printf '%s\"%s\":{{\"narSize\":%s,\"registrationTime\":%s,\"references\":[%s]}}' \
+                       \"$sep\" \"$p\" \"$s\" \"$t\" \"$(cat \"$p/refers\" 2>/dev/null)\"; sep=,\n\
                    done; printf '}}' ;;\n\
                  'store delete') shift 2\n\
                    given=''; for a in \"$@\"; do\n\
@@ -598,6 +598,40 @@ fn garbage_the_system_refuses_to_delete_is_left_and_not_tried_again() {
         "what the system refused was tried again: {tried:?}"
     );
     assert!(refused.exists(), "the system refuses to let it go");
+}
+
+// Nix deletes no path while one outside the delete refers to it, dead
+// or not, so what a refused app refers to was refused in its turn at
+// every listing, each refusal a whole look for roots.
+#[test]
+fn what_garbage_the_system_refuses_refers_to_is_left_with_it() {
+    let store = Store::new();
+    let refused = store.dead("aaa-refused", 12.0 * DAY, 4096);
+    fs::write(refused.join("refused"), "").unwrap();
+    let needed = store.dead("bbb-needed", 11.0 * DAY, 4096);
+    fs::write(refused.join("refers"), format!("\"{}\"", needed.display())).unwrap();
+    // Nix refuses it for as long as the app stands.
+    fs::write(needed.with_extension("alive"), "").unwrap();
+    let free = store.dead("ccc-free", 10.0 * DAY, 4096);
+    let mut guard = store.guard(store.config("0%", "0%"));
+    store.step_until(&mut guard, |_| !free.exists());
+    // The next listing, six hours on, names both dead again.
+    let later = store.dead("ddd-later", 10.0 * DAY, 4096);
+    let tried = |store: &Store| -> Vec<String> {
+        let offered = |line: &String| line.starts_with("delete") && line.contains("bbb-needed");
+        store.log().into_iter().filter(offered).collect()
+    };
+    step_later_until(&store, &mut guard, 7.0 * 3600.0, &CALM, |store, _| {
+        !later.exists() || tried(store).len() > 1
+    });
+    assert_eq!(lists(&store), 2, "{:?}", store.log());
+    let tried = tried(&store);
+    assert_eq!(
+        tried.len(),
+        1,
+        "what a path the system refused refers to was offered again without it: {tried:?}"
+    );
+    assert!(needed.exists(), "what the refused app refers to went");
 }
 
 #[test]
@@ -2576,6 +2610,17 @@ fn linking_waits_for_a_spare_moment_and_a_healthy_store() {
     let mut guard = saving.guard(saving.config("0%", "0%"));
     steps_then_wait(&mut guard, &SAVING);
     assert!(saving.linked().is_empty(), "{:?}", saving.linked());
+
+    // A battery is the person's, whatever its charge: neither the
+    // store's routine listing nor its linking is spent from one.
+    let unplugged = Store::new();
+    let mut guard = unplugged.guard(unplugged.config("0%", "0%"));
+    steps_then_wait(&mut guard, &crate::daemon::on_battery(100));
+    assert_eq!(
+        (lists(&unplugged), unplugged.linked()),
+        (0, Vec::new()),
+        "a healthy store was listed or linked off the charger, on a full battery"
+    );
 
     let pressed = Store::new();
     let mut guard = pressed.guard(pressed.config("100%", "0%"));

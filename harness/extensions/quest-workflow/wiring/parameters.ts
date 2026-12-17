@@ -1,53 +1,52 @@
 /**
- * The quest tool's arguments: each one's name, type and what it means
- * to each action. They change when an action takes a new argument or
- * an old one comes to mean more.
+ * The hypha tool's arguments: each one's name, type and what it means
+ * to each action, in the words the tool says. They change when an
+ * action takes a new argument or an old one comes to mean more.
  */
 
 import { StringEnum } from "@earendil-works/pi-ai";
 import { Type } from "@sinclair/typebox";
-import { QUEST_ACTIONS } from "../actions.ts";
+import { HYPHA_ACTIONS } from "../actions.ts";
 
-/** The quest tool's arguments, which pi checks each call against. */
+/** The hypha tool's arguments, which pi checks each call against. */
 export const QUEST_PARAMETERS = Type.Object({
-	action: StringEnum([...QUEST_ACTIONS], {
-		description:
-			"The action. `status` is `show`; a document's id answers its outline.",
+	action: StringEnum([...HYPHA_ACTIONS], {
+		description: "`status` is `show`; a document's id answers its outline.",
 	}),
 	id: Type.Optional(
 		Type.String({
 			description:
-				"The quest or document, loaded or not (default: the focused document, else the README); comma-separated for reparent, conclude, retire and reopen-sessions. conclude/retire: the loaded quest's id seals it, trees pruned; another quest's id sweeps its status and removes its scratch folder (undo restores only status and priority); a document's id ends just that. locate: any id or alias. undo: reverses this session's newest change.",
+				"The hypha, by its tag (F0BKO3) or long id, or a document, loaded or not (default: the focused document, else the README); comma-separated for rebranch, autolyse, regress and reopen-sessions. autolyse/regress: this session's own hypha is sealed, trees pruned; another's has its status swept and scratch folder removed (undo restores only status and priority). locate: any id or alias. undo: reverses this session's newest change.",
 		}),
 	),
 	url: Type.Optional(
 		Type.String({
 			description:
-				"create: seed the quest from a Slack thread, GitHub PR or issue.",
+				"germinate: seed the hypha from a Slack thread, GitHub PR or issue.",
 		}),
 	),
 	title: Type.Optional(
 		Type.String({
 			description:
-				"create: the quest's title (its H1). draft: the document's. section: the heading to replace or add, no emoji. retitle: `id`'s new H1. show: the section to read.",
+				"germinate: the hypha's title. colonise: the document's. section: the heading to replace or add, no emoji. retitle: `id`'s new H1. show: the section to read.",
 		}),
 	),
-	parent: Type.Optional(
+	leading: Type.Optional(
 		Type.String({
 			description:
-				"create: the parent quest, for a subquest. reparent: the new parent, or `null` for top level.",
+				"germinate: the leading hypha a ramus branches from. rebranch: the new one, or `null` for none.",
 		}),
 	),
 	kind: Type.Optional(
 		Type.String({
 			description:
-				"create, reclassify: quest, subquest or sidequest. think, or draft over think's choice: plan, research, brief or report.",
+				"germinate, reclassify: hypha, ramus or anastomosis. forage, or colonise over forage's choice: plan, research, brief or report.",
 		}),
 	),
 	note: Type.Optional(
 		Type.String({
 			description:
-				"think: what the document is about, or what sent it back. create: Summary prose. journal: the Journey entry, dated. spawn: what the new session is for.",
+				"forage: what the document is about, or what sent it back. germinate: Summary prose. journal: the Journey entry, dated. inoculate: what the new session is for.",
 		}),
 	),
 	body: Type.Optional(
@@ -58,13 +57,14 @@ export const QUEST_PARAMETERS = Type.Object({
 	),
 	reason: Type.Optional(
 		Type.String({
-			description: "retire: why the document is abandoned.",
+			description:
+				"regress, abort: why. mission: the word that changes one stated.",
 		}),
 	),
 	priority: Type.Optional(
 		Type.String({
 			description:
-				"create: driving, active (default), queued, bench or someday. find: filter by it.",
+				"A hypha's growth, front to rest: apical, vegetative (default), primordial, sclerotial or latent. feed/starve: straight to it, else one step. find: filter by it.",
 		}),
 	),
 	status: Type.Optional(
@@ -74,13 +74,13 @@ export const QUEST_PARAMETERS = Type.Object({
 	),
 	target: Type.Optional(
 		Type.String({
-			description: "before/after: the quest id to position against.",
+			description: "before/after: the hypha to position against.",
 		}),
 	),
 	ref: Type.Optional(
 		Type.String({
 			description:
-				"alias-add/remove: comma-separated `type:value` (`github-pr:o/r#1`). need-add/remove: comma-separated, as spawn's needs. budget: a provider, `none` or `inherit`; left out, it says which. tree-expand: the zone.",
+				"alias-add/remove: comma-separated `type:value` (`github-pr:o/r#1`). need-add/remove: comma-separated, as inoculate's needs. budget: a provider, `none` or `inherit`; left out, it says which. tree-expand: the zone.",
 		}),
 	),
 	query: Type.Optional(
@@ -96,12 +96,13 @@ export const QUEST_PARAMETERS = Type.Object({
 	),
 	until: Type.Optional(
 		Type.String({
-			description: "find: on or before this date.",
+			description: "find: on or before this date. mission: what ends it.",
 		}),
 	),
 	role: Type.Optional(
 		Type.String({
-			description: "who: Cast bullets by role (e.g. owner, reviewer).",
+			description:
+				"who: Cast bullets by role. mission: keeper, owner or lead, for no end.",
 		}),
 	),
 	name: Type.Optional(
@@ -113,66 +114,65 @@ export const QUEST_PARAMETERS = Type.Object({
 	layout: Type.Optional(
 		Type.String({
 			description:
-				"spawn, reopen-sessions: window, tab or pane (default: the person's setting, else tab).",
+				"inoculate, reopen-sessions: window, tab or pane (default: the person's setting).",
 		}),
 	),
 	terminal: Type.Optional(
 		Type.String({
 			description:
-				"spawn, reopen-sessions: the terminal, e.g. kitty or tmux, or one configured.",
+				"inoculate, reopen-sessions: the terminal, e.g. kitty or tmux, or one configured.",
 		}),
 	),
 	host: Type.Optional(
 		Type.String({
-			description:
-				"spawn: attended or background, in the shared pi host (default: spawnHost).",
+			description: "inoculate: attended or background, in the shared pi host.",
 		}),
 	),
 	nesting: Type.Optional(
 		Type.String({
 			description:
-				"spawn, reopen-sessions: in nested terminals, innermost (default) or outermost.",
+				"inoculate, reopen-sessions: in nested terminals, innermost (default) or outermost.",
 		}),
 	),
 	machine: Type.Optional(
 		Type.String({
 			description:
-				"spawn: the machine to start on, by name; held there, its window joins here.",
+				"inoculate: the machine to start on, by name; held there, its window joins here.",
 		}),
 	),
 	needs: Type.Optional(
 		Type.Array(Type.String(), {
 			description:
-				"spawn: what the machine must be, kind=value (e.g. reach=home), or cloud alone; the node picks one.",
+				"inoculate: what the machine must be, kind=value (e.g. reach=home), or cloud alone; the node picks one.",
 		}),
 	),
 	fence: Type.Optional(
 		Type.String({
 			description:
-				"spawn, need-add/remove: fence or strict. Fence only for work needing no credentials of the person's, reading no stranger's text.",
+				"inoculate, need-add/remove: fence or strict. Fence only for work needing no credentials of the person's, reading no stranger's text.",
 		}),
 	),
 	model: Type.Optional(
 		Type.String({
 			description:
-				"spawn: the new session's model, provider/id[:level] (default: this session's).",
+				"inoculate: the new session's model, provider/id[:level] (default: this session's).",
 		}),
 	),
 	thinking: Type.Optional(
 		Type.String({
-			description: "spawn: its thinking level, off to max.",
+			description: "inoculate: its thinking level, off to max.",
 		}),
 	),
 	command: Type.Optional(
 		Type.String({
 			description:
-				"spawn: the command (default `pi`). It runs past every guard, so spawn only what the user authorized.",
+				"inoculate: the command (default `pi`). It runs past every guard, so inoculate only what the user authorized.",
 		}),
 	),
 	cwd: Type.Optional(
 		Type.String({
 			description:
-				"Where spawn starts (default: a reopened session's folder, else the quest's newest tree), the repo tree-add cuts from, a path tree-adopt registers, or the tree tree-release and tree-expand act on.",
+				"Where inoculate starts (default: a reopened session's folder, else the hypha's newest tree), the repo tree-add cuts from, a path tree-adopt registers, or the tree tree-release and tree-expand act on.",
 		}),
 	),
 	sessionId: Type.Optional(
@@ -188,18 +188,12 @@ export const QUEST_PARAMETERS = Type.Object({
 	),
 	refType: Type.Optional(
 		Type.String({
-			description: "find: quests with an alias of this type (e.g. github-pr).",
+			description: "find: hyphae with an alias of this type (e.g. github-pr).",
 		}),
 	),
 	pattern: Type.Optional(
 		Type.String({
 			description: "links: text in the link's value or URL.",
-		}),
-	),
-	scope: Type.Optional(
-		Type.String({
-			description:
-				"conclude/retire: 'quest' or 'document', over what the id implies; with no id, the focused document.",
 		}),
 	),
 	force: Type.Optional(
@@ -211,7 +205,7 @@ export const QUEST_PARAMETERS = Type.Object({
 	dryRun: Type.Optional(
 		Type.Boolean({
 			description:
-				"Say what would change, doing nothing: reparent, spawn, reopen-sessions, budget-sweep, conclude/retire of quests not loaded here.",
+				"Say what would change, doing nothing: rebranch, inoculate, reopen-sessions, budget-sweep, autolyse/regress of hyphae this session doesn't extend.",
 		}),
 	),
 	limit: Type.Optional(
@@ -223,7 +217,7 @@ export const QUEST_PARAMETERS = Type.Object({
 	),
 	offset: Type.Optional(
 		Type.Integer({
-			description: "list/find/who: rows to skip, to page with limit.",
+			description: "list/find/who: rows to skip.",
 			minimum: 0,
 		}),
 	),

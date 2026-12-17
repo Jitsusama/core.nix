@@ -33,11 +33,13 @@ AHEAD = 10 * 60
 # The last second of 2019, before any record came.
 TOO_EARLY = 1_577_836_799
 ENDS = "End of the record.\n"
-COUNTED = "OPEN WORK WITH NO LIVE OWNER: 49 items in 19 quests"
+COUNTED = "OPEN WORK WITH NO LIVE OWNER: 49 items in 19 hyphae"
 RECORD = f"{COUNTED}\n\n  1. What you type in\n{ENDS}"
 NOT_WHOLE = "it does not end as a whole record does"
 UNWRITTEN = "open-work-page: the page can't be written: "
-PART = "DRIVING OR ACTIVE AMONG THEM: "
+PART = "APICAL OR VEGETATIVE AMONG THEM: "
+# The same line as a writer from before the hypha tool's words wrote it.
+PART_BEFORE = "DRIVING OR ACTIVE AMONG THEM: "
 NO_PART = "the record's second line counts no part of its first, so none is said\n"
 LAID = "4 lines laid as a page\n"
 STANDS = "the page stands: 4 lines\n"
@@ -136,7 +138,7 @@ class Sent:
             "the pass doesn't say the kept record is laid"
         )
         page = self.page.read_text()
-        when = f"The record below is kept on another machine, and came to this one {said(came)}."
+        when = f"The record below came {said(came)}."
         unshown = html.escape(f"One sent since can't be shown: {why}.")
         assert f"<p>{when} {unshown}</p>\n<pre>\n{RECORD}</pre>" in page
         assert (self.kept.read_text(), self.kept.stat().st_mtime) == (RECORD, came)
@@ -146,7 +148,7 @@ def a_record_is_laid_as_a_page_that_says_when_it_came(sent: Sent) -> None:
     sent.came(RECORD)
     ran = sent.run()
     page = sent.page.read_text()
-    told = f"The record below is kept on another machine, and came to this one {said(CAME)}."
+    told = f"The record below came {said(CAME)}."
     assert (ran.returncode, ran.stdout, ran.stderr) == (0, LAID, "")
     assert f"<body>\n<p>{told}</p>\n<pre>\n{RECORD}</pre>\n</body>\n</html>\n" in page
     assert page[:16] == "<!doctype html>\n"
@@ -200,7 +202,7 @@ def a_page_nobody_changed_is_not_written_again(sent: Sent) -> None:
     # A record that came again with the same words is another record: the page says when.
     os.utime(sent.record, (CAME + 300, CAME + 300))
     assert sent.run().stdout == LAID
-    assert f"came to this one {said(CAME + 300)}.</p>" in sent.page.read_text()
+    assert f"record below came {said(CAME + 300)}.</p>" in sent.page.read_text()
     assert sent.kept.stat().st_mtime == CAME + 300
     assert sorted(path.name for path in sent.page.parent.iterdir()) == ["index.html"]
 
@@ -210,7 +212,7 @@ def a_record_that_stopped_coming_is_said_to_have(sent: Sent) -> None:
     last = int(time.time()) - STOPPED - 60
     sent.came(RECORD, at=last)
     ran = sent.run()
-    assert f"came to this one {said(last)}.{SINCE}</p>" in sent.page.read_text()
+    assert f"record below came {said(last)}.{SINCE}</p>" in sent.page.read_text()
     said_so = f"no whole record has come since {said(last)}, which the page says\n"
     assert (ran.returncode, ran.stdout) == (0, f"{LAID}{said_so}")
     sent.came(RECORD, at=int(time.time()) - STOPPED + 60)
@@ -235,7 +237,7 @@ def a_record_turned_away_shows_the_last_whole_one_and_how_old_it_is(sent: Sent) 
     assert sent.run().returncode == 0
     sent.came(RECORD[:60])
     ran = sent.run()
-    told = f"came to this one {said(last)}.{SINCE} One sent since can&#x27;t be shown: {NOT_WHOLE}."
+    told = f"below came {said(last)}.{SINCE} One sent since can&#x27;t be shown: {NOT_WHOLE}."
     assert (ran.returncode, ran.stdout.splitlines()[0]) == (1, KEPT_LAID.rstrip("\n"))
     assert f"{told}</p>\n<pre>\n{RECORD}</pre>" in sent.page.read_text()
     # The same refusal again writes no page: the one laid stands as it was.
@@ -375,7 +377,7 @@ def a_record_that_is_gone_has_stopped_coming(sent: Sent) -> None:
     last = int(time.time()) - STOPPED - 60
     os.utime(sent.kept, (last, last))
     assert sent.run().returncode == 0
-    assert f"came to this one {said(last)}.{SINCE}</p>\n<pre>\n{RECORD}" in sent.page.read_text()
+    assert f"below came {said(last)}.{SINCE}</p>\n<pre>\n{RECORD}" in sent.page.read_text()
 
 
 def a_record_the_page_shows_with_no_word_against_it_is_counted(sent: Sent) -> None:
@@ -386,8 +388,10 @@ def a_record_the_page_shows_with_no_word_against_it_is_counted(sent: Sent) -> No
     sent.count.write_text(json.dumps({"heartbeat": 1, "items": 49, "stopped": False}))
     assert sent.run().stdout == STANDS
     assert sent.counted() == (49, False)
-    # None and one are counts as any other is.
-    for line, items in (("0 items in 0 quests", 0), ("1 item in 1 quest", 1)):
+    # None and one are counts as any other is, and a record written before 17 December 2026
+    # counts quests where one written since counts hyphae.
+    lines = (("0 items in 0 hyphae", 0), ("1 item in 1 hypha", 1), ("7 items in 2 quests", 7))
+    for line, items in lines:
         sent.came(f"OPEN WORK WITH NO LIVE OWNER: {line}\n{ENDS}")
         assert sent.run().returncode == 0
         assert sent.counted() == (items, False)
@@ -422,19 +426,19 @@ def a_record_that_stopped_or_was_turned_away_is_not_counted(sent: Sent) -> None:
 
 def a_first_line_that_is_no_count_of_open_work_gives_none(sent: Sent) -> None:
     lines = (
-        "OPEN WORK: 49 items in 19 quests",
+        "OPEN WORK: 49 items in 19 hyphae",
         "OPEN WORK WITH NO LIVE OWNER: 49 items",
-        "OPEN WORK WITH NO LIVE OWNER: 4 9 items in 19 quests",
-        "OPEN WORK WITH NO LIVE OWNER: -49 items in 19 quests",
-        "OPEN WORK WITH NO LIVE OWNER: 49.5 items in 19 quests",
-        "OPEN WORK WITH NO LIVE OWNER: \u0664\u0669 items in 19 quests",
-        "OPEN WORK WITH NO LIVE OWNER: 1234567890 items in 19 quests",
-        "OPEN WORK WITH NO LIVE OWNER: 49 items in 19 quests, about",
-        " OPEN WORK WITH NO LIVE OWNER: 49 items in 19 quests",
+        "OPEN WORK WITH NO LIVE OWNER: 4 9 items in 19 hyphae",
+        "OPEN WORK WITH NO LIVE OWNER: -49 items in 19 hyphae",
+        "OPEN WORK WITH NO LIVE OWNER: 49.5 items in 19 hyphae",
+        "OPEN WORK WITH NO LIVE OWNER: \u0664\u0669 items in 19 hyphae",
+        "OPEN WORK WITH NO LIVE OWNER: 1234567890 items in 19 hyphae",
+        "OPEN WORK WITH NO LIVE OWNER: 49 items in 19 hyphae, about",
+        " OPEN WORK WITH NO LIVE OWNER: 49 items in 19 hyphae",
         "",
     )
     for line in lines:
-        sent.came(f"{line}\nOPEN WORK WITH NO LIVE OWNER: 49 items in 19 quests\n{ENDS}")
+        sent.came(f"{line}\nOPEN WORK WITH NO LIVE OWNER: 49 items in 19 hyphae\n{ENDS}")
         assert sent.run().returncode == 0
         assert sent.counted() == (None, False), f"{line!r} was counted"
 
@@ -556,7 +560,7 @@ def a_record_dated_before_any_came_or_ahead_of_the_clock_is_turned_away(sent: Se
     assert (sent.run().returncode, sent.kept.stat().st_mtime) == (0, ahead - 60)
     sent.came(RECORD, at=TOO_EARLY + 1)
     assert sent.run().returncode == 0
-    assert f"came to this one {said(TOO_EARLY + 1)}.{SINCE}</p>" in sent.page.read_text()
+    assert f"below came {said(TOO_EARLY + 1)}.{SINCE}</p>" in sent.page.read_text()
 
 
 def a_link_laid_where_the_page_goes_is_replaced(sent: Sent) -> None:
@@ -608,13 +612,13 @@ def a_second_line_that_counts_the_driving_or_active_among_them_is_said(sent: Sen
     # None, one, some and all of them are each a count. The wholes are ones a part read as
     # words, or a whole of none read as no whole, would be weighed against wrongly.
     for whole, among, active in (
-        ("49 items in 19 quests", "0 items in 0 quests", 0),
-        ("49 items in 19 quests", "1 item in 1 quest", 1),
-        ("49 items in 19 quests", "19 items in 3 quests", 19),
-        ("49 items in 19 quests", "49 items in 19 quests", 49),
-        ("100 items in 30 quests", "99 items in 9 quests", 99),
-        ("10 items in 10 quests", "9 items in 9 quests", 9),
-        ("0 items in 0 quests", "0 items in 0 quests", 0),
+        ("49 items in 19 hyphae", "0 items in 0 hyphae", 0),
+        ("49 items in 19 hyphae", "1 item in 1 hypha", 1),
+        ("49 items in 19 hyphae", "19 items in 3 hyphae", 19),
+        ("49 items in 19 hyphae", "49 items in 19 hyphae", 49),
+        ("100 items in 30 hyphae", "99 items in 9 hyphae", 99),
+        ("10 items in 10 hyphae", "9 items in 9 hyphae", 9),
+        ("0 items in 0 hyphae", "0 items in 0 hyphae", 0),
     ):
         opens = f"OPEN WORK WITH NO LIVE OWNER: {whole}\n{PART}{among}\n"
         sent.came(f"{opens}\n{ENDS}")
@@ -622,33 +626,38 @@ def a_second_line_that_counts_the_driving_or_active_among_them_is_said(sent: Sen
         assert (ran.returncode, ran.stdout) == (0, LAID), f"{among!r} of {whole!r} was refused"
         assert sent.part() == (int(whole.split()[0]), active), f"{among!r} was not said"
         assert opens in sent.page.read_text()
+    # A record an older writer left on a machine still says its part.
+    older = "OPEN WORK WITH NO LIVE OWNER: 49 items in 19 quests"
+    sent.came(f"{older}\n{PART_BEFORE}19 items in 3 quests\n\n{ENDS}")
+    assert sent.run().returncode == 0
+    assert sent.part() == (49, 19), "an older writer's second line was not said"
 
 
 def a_second_line_that_is_no_part_of_the_first_gives_none_and_is_said(sent: Sent) -> None:
     lines = (
-        "DRIVING OR ACTIVE: 19 items in 3 quests",
+        "APICAL OR VEGETATIVE: 19 items in 3 hyphae",
         f"{PART}19 items",
-        f"{PART}1 9 items in 3 quests",
-        f"{PART}-19 items in 3 quests",
-        f"{PART}19.5 items in 3 quests",
-        f"{PART}\u0661\u0669 items in 3 quests",
-        f"{PART}19 items in 3 quests, about",
-        f" {PART}19 items in 3 quests",
+        f"{PART}1 9 items in 3 hyphae",
+        f"{PART}-19 items in 3 hyphae",
+        f"{PART}19.5 items in 3 hyphae",
+        f"{PART}\u0661\u0669 items in 3 hyphae",
+        f"{PART}19 items in 3 hyphae, about",
+        f" {PART}19 items in 3 hyphae",
         # A part past its whole, in items or in quests, is no part of it.
-        f"{PART}50 items in 19 quests",
-        f"{PART}19 items in 20 quests",
+        f"{PART}50 items in 19 hyphae",
+        f"{PART}19 items in 20 hyphae",
         # Nor is one that no count of quests could be: more of them than items, or items in none.
-        f"{PART}3 items in 4 quests",
-        f"{PART}19 items in 0 quests",
-        f"{PART}0 items in 3 quests",
+        f"{PART}3 items in 4 hyphae",
+        f"{PART}19 items in 0 hyphae",
+        f"{PART}0 items in 3 hyphae",
     )
     for line in lines:
-        sent.came(f"{COUNTED}\n{line}\n{PART}19 items in 3 quests\n{ENDS}")
+        sent.came(f"{COUNTED}\n{line}\n{PART}19 items in 3 hyphae\n{ENDS}")
         ran = sent.run()
         assert (ran.returncode, ran.stdout) == (0, f"{LAID}{NO_PART}"), f"{line!r} went unsaid"
         assert sent.part() == (49, None), f"{line!r} was said"
     # A whole of none has no part but none.
-    sent.came(f"OPEN WORK WITH NO LIVE OWNER: 0 items in 0 quests\n{PART}1 item in 1 quest\n{ENDS}")
+    sent.came(f"OPEN WORK WITH NO LIVE OWNER: 0 items in 0 hyphae\n{PART}1 item in 1 hypha\n{ENDS}")
     assert sent.run().stdout == f"3 lines laid as a page\n{NO_PART}"
     assert sent.part() == (0, None)
     # It is said each pass it stands, where the page isn't written again.
@@ -656,14 +665,14 @@ def a_second_line_that_is_no_part_of_the_first_gives_none_and_is_said(sent: Sent
 
 
 def no_part_is_said_of_a_record_that_gives_no_count(sent: Sent) -> None:
-    among = f"{PART}19 items in 3 quests"
+    among = f"{PART}19 items in 3 hyphae"
     # None came, so there is no count and no part of one.
     sent.page.parent.mkdir()
     sent.kept.parent.mkdir()
     assert sent.run().returncode == 0
     assert sent.part() == (None, None)
     # A first line that is no count leaves the second unread, whatever it says, and unsaid.
-    sent.came(f"OPEN WORK: 49 items in 19 quests\n{among}\n{ENDS}")
+    sent.came(f"OPEN WORK: 49 items in 19 hyphae\n{among}\n{ENDS}")
     ran = sent.run()
     assert (ran.returncode, ran.stdout) == (0, "3 lines laid as a page\n")
     assert sent.part() == (None, None)
@@ -691,7 +700,7 @@ def no_part_is_said_of_a_record_that_gives_no_count(sent: Sent) -> None:
 
 
 def a_record_shown_with_no_word_against_it_says_its_part_as_its_count(sent: Sent) -> None:
-    whole = f"{COUNTED}\n{PART}19 items in 3 quests\n{ENDS}"
+    whole = f"{COUNTED}\n{PART}19 items in 3 hyphae\n{ENDS}"
     # One that is gone is shown as it came, so that pass says the part of the one kept.
     sent.came(whole)
     assert sent.run().returncode == 0

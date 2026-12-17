@@ -11,15 +11,15 @@ use std::collections::BTreeSet;
 
 use super::*;
 use crate::stimuli::Table;
-use words::{arranged_at, beside, claimed, claimed_by, desks_words, grounded, unclaimed};
+use words::{SILENT, arranged_at, beside, claimed, claimed_by, desks_words, grounded, unclaimed};
 
-// Kept apart for this file's length: a desk for the rest, and the
-// ground each feeding says.
+// Kept apart for this file's length, as `desked/README.md` tells each.
+mod afar;
+mod asked;
+mod listed;
 mod rested;
-// Kept apart for this file's length: a desk whose cells all parked.
+mod starts;
 mod woken;
-// Kept apart for this file's length: the words each case wants a
-// cell fed.
 mod words;
 
 /// The desk's quest.
@@ -32,11 +32,7 @@ const OSPREY: &str = "QEST-20261118-OSPREY";
 /// intent and its words.
 type Line = (String, String, String, String);
 
-/// No line at all.
-const SILENT: [Line; 0] = [];
-
-/// A machine's node with its quests' folder and its receptors', kept
-/// while the folder is.
+/// A machine's node, kept while its quests' and receptors' folder is.
 struct Machine {
     dir: tempfile::TempDir,
     receptors: PathBuf,
@@ -473,7 +469,7 @@ async fn a_desk_feeds_only_a_live_cell_here_its_quests_readme_lists_in_this_real
     const UNLISTED: &str = "QEST-20261118-SKIFFS";
     let stood = machine(
         &[
-            (DESK, "work", &[], &["s-desk", "s-ended", "s-lost", "s-far"]),
+            (DESK, "work", &[], &["s-desk", "s-ended", "s-lost"]),
             (PERSONAL, "personal", &[], &["s-personal"]),
             (UNLISTED, "work", &[], &["s-other"]),
             (OSPREY, "work", &[], &["s-gone"]),
@@ -482,7 +478,6 @@ async fn a_desk_feeds_only_a_live_cell_here_its_quests_readme_lists_in_this_real
             on_quest("s-desk", "DESK01", "skiff", "busy", DESK),
             on_quest("s-ended", "DESK02", "skiff", "ended", DESK),
             on_quest("s-lost", "DESK03", "skiff", "unreachable", DESK),
-            on_quest("s-far", "DESK04", "osprey", "idle", DESK),
             on_quest("s-personal", "TERNSS1", "skiff", "idle", PERSONAL),
             on_quest("s-unlisted", "SKIFFS1", "skiff", "idle", UNLISTED),
             on_quest("s-gone", "OSPREY1", "skiff", "ended", OSPREY),
@@ -522,8 +517,8 @@ async fn a_desk_feeds_only_a_live_cell_here_its_quests_readme_lists_in_this_real
     assert_eq!(
         stood.lines(),
         std::slice::from_ref(&first),
-        "no cell ended, out of reach, elsewhere, of another realm or unlisted is said a \
-         word, and none is started or woken for it"
+        "no cell ended, out of reach, of another realm or unlisted is said a word, and \
+         none is started or woken for it"
     );
 
     // A desk whose cell wasn't live is fed once it has one.
@@ -868,6 +863,7 @@ fn held(quest: &str, address: &str, here: bool, claims: &[&str]) -> feed::Claima
         address: address.to_owned(),
         session: format!("s-{address}"),
         live: here,
+        afar: false,
         realm: Some("work".to_owned()),
         changes: claims.iter().map(|each| (*each).to_owned()).collect(),
         events: Vec::new(),

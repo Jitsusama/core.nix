@@ -10,8 +10,12 @@
 //! has, so no other id reaches the TV. Its page is then read until it
 //! stands as asked: on screen once opened, no longer running or on screen
 //! once closed.
+//!
+//! Long because naming, proving, sending and settling are one act whose
+//! steps share its types and failures, read in the order they run.
 
 use std::io::ErrorKind;
+use std::net::IpAddr;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -19,13 +23,15 @@ use serde_json::{Value, json};
 use terminal_kit::layout::spaced;
 use terminal_kit::{Context, Exit, Failure};
 
+use super::super::power::{Stands, mine, standing};
 use super::super::{
-    allowed_before, away, off_home_now, reached, said, television, unanswered, word_for,
+    allowed_before, away, off_home_now, reached, said, stranger, television, unanswered, word_for,
 };
 use super::{
-    ASKED, App, KNOWN, LISTED, OTHERWISE, REFUSED, Sweep, agent, asked, found, known, plain_id, url,
+    ASKED, App, KNOWN, LISTED, OTHERWISE, REFUSED, Sweep, WARMS, agent, asked, found, known,
+    listed, plain_id, refused, unlisted, url,
 };
-use crate::model::{Device, Network};
+use crate::model::{Device, Network, ScreenApp};
 use crate::sources::samsung;
 
 /// How long an app opened has to come on screen, or one closed to stop:
@@ -105,7 +111,7 @@ enum Ended {
 
 /// What the box at the TV's address said when asked its page.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Paged {
+pub(crate) enum Paged {
     /// Its page, as its text.
     Page(String),
     /// It didn't answer: why.
@@ -113,6 +119,8 @@ enum Paged {
     /// It answered with what isn't a page: a status, or more than a TV's
     /// page says.
     Otherwise(String),
+    /// This machine couldn't ask, which says nothing of the TV: why.
+    Unsent(String),
 }
 
 /// Why the TV didn't take an act.
@@ -136,8 +144,12 @@ enum Unacted {
     Away,
     /// No app was named.
     Unsaid,
-    /// The TV's page, asked twice, or every app's, went unanswered: why.
+    /// The TV's page, asked twice, went unanswered: why.
     Silent(String),
+    /// The TV's page said it's on, and it said nothing of any app it was
+    /// asked of: why, as one just woken does for up to a minute, and
+    /// whether it refused each for good (`listed::refused`).
+    Quiet(String, bool),
     /// The box at its address isn't the TV: what it answered, where that
     /// wasn't a page, or none, where its page doesn't give the hardware
     /// address eero lists the TV by.
@@ -185,6 +197,93 @@ fn named<'a>(apps: &'a [App], word: &str) -> Vec<&'a App> {
     apps.iter()
         .filter(|app| app.name.to_lowercase() == lower)
         .collect()
+}
+
+/// How long an act may wait on a TV saying nothing of its apps while its
+/// page says it's on, as one just woken does: chosen by who waits, not by
+/// what the record holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Patience {
+    /// Someone at a terminal, shown the wait: up to `WARMS`, as the list.
+    Shown,
+    /// The daemon, acting under the TV's turn for a caller that stopped
+    /// waiting at five seconds: one list at most, so a press or standby
+    /// behind it waits seconds rather than a minute.
+    Turn,
+}
+
+impl Patience {
+    /// How long the list is asked again while the TV says nothing.
+    fn warms(self) -> Duration {
+        match self {
+            Patience::Shown => WARMS,
+            Patience::Turn => Duration::ZERO,
+        }
+    }
+}
+
+/// The apps an act looks among: the `heard` ids alone where a look heard
+/// the app and the TV says anything of them, as a row's act does in about
+/// a second; otherwise every app, as `list` asks them. A narrowed ask the
+/// TV said nothing to is listed after all, so one lost ask isn't taken
+/// for the TV's silence, and a TV just woken is waited on as its caller
+/// would.
+fn swept(
+    heard: &[String],
+    ask: impl FnOnce(&[&str]) -> Sweep,
+    list: impl FnOnce() -> Sweep,
+) -> Sweep {
+    if !heard.is_empty() {
+        let ids: Vec<&str> = heard.iter().map(String::as_str).collect();
+        let sweep = ask(&ids);
+        if sweep.silence(LISTED).is_none() {
+            return sweep;
+        }
+    }
+    list()
+}
+
+/// The ids to ask the TV of first for `word`, where the apps the house
+/// says `device` has name it: those, and every id `apps.txt` lists under
+/// the same name, as one of them may be the app running, in `apps.txt`'s
+/// order as a list asks them, so the first idle one taken is the same.
+/// An id the record holds that isn't plain is left out, as no id but a
+/// plain one reaches the TV's URL. None where the house names no such
+/// app, as before a look heard the apps. The word is matched by the
+/// names the house holds, which are `apps.txt`'s: a TV calling two apps
+/// by one name that `apps.txt` names apart is refused as several only
+/// where both are asked, as a list asks them.
+fn heard_ids(device: &Device, word: &str) -> Vec<String> {
+    let apps: Vec<App> = device
+        .television
+        .iter()
+        .flat_map(|said| &said.apps)
+        .filter(|app| plain_id(&app.id))
+        .map(|app| App {
+            id: app.id.clone(),
+            name: app.name.clone(),
+            running: false,
+            on_screen: false,
+        })
+        .collect();
+    let chosen: Vec<&str> = named(&apps, word)
+        .into_iter()
+        .map(|app| app.id.as_str())
+        .collect();
+    let names: Vec<&str> = chosen.iter().filter_map(|id| listed_as(id)).collect();
+    let alike = |id: &&str| listed_as(id).is_some_and(|name| names.contains(&name));
+    let mut ids: Vec<String> = known()
+        .filter(|id| plain_id(id) && (chosen.contains(id) || alike(id)))
+        .map(str::to_owned)
+        .collect();
+    // Once each, as a record may name one twice, and one asked twice comes
+    // back as two apps of one name, refused as several.
+    for id in chosen.iter().filter(|id| listed_as(id).is_none()) {
+        if !ids.iter().any(|kept| kept == id) {
+            ids.push((*id).to_owned());
+        }
+    }
+    ids
 }
 
 /// The name `apps.txt` lists the app `id` under, where it lists it.
@@ -235,7 +334,7 @@ const LATER: [u16; 3] = [408, 425, 429];
 
 /// Whether `why`, a sweep's reason for an id unsaid, may be an answer
 /// the TV gives at each ask: a page no app's, or a 4xx not meaning later.
-fn said_for_good(why: &str) -> bool {
+pub(super) fn said_for_good(why: &str) -> bool {
     let status = why
         .strip_prefix(REFUSED)
         .and_then(|rest| rest.strip_prefix(": "))
@@ -275,26 +374,24 @@ fn alike_unsaid(sweep: &Sweep, id: &str) -> usize {
     })
 }
 
-/// Whether the box at the TV's address is the TV, on: its page, asked
-/// again once where it went unanswered, gives the hardware address `mac`
-/// and says it's on.
+/// What the box at `address` says of the TV by `mac`, its own page asked
+/// as an act asks it, for the list of its apps to wait on and to word its
+/// failure by.
+pub(super) fn stands(mac: &str, address: IpAddr) -> Stands {
+    let (paging, at) = (paging(PAGED), samsung::url(&address.to_string()));
+    standing(mac, &mut || page(&paging, &at))
+}
+
+/// Whether the box at the TV's address is the TV, on, as `standing`
+/// reads its page: asked again once where it went unanswered, and giving
+/// the hardware address `mac`.
 fn proven(mac: &str, ask: &mut impl FnMut() -> Paged) -> Result<(), Unacted> {
-    let paged = match ask() {
-        Paged::Silent(_) => ask(),
-        paged => paged,
-    };
-    let text = match paged {
-        Paged::Page(text) => text,
-        Paged::Silent(why) => return Err(Unacted::Silent(why)),
-        Paged::Otherwise(what) => return Err(Unacted::Stranger(Some(what))),
-    };
-    if !samsung::answered_by(&text, mac) {
-        return Err(Unacted::Stranger(None));
-    }
-    match samsung::power(&text).as_deref() {
-        Some("on") => Ok(()),
-        Some("standby") => Err(Unacted::Standby),
-        _ => Err(Unacted::Unpowered),
+    match standing(mac, ask) {
+        Stands::On => Ok(()),
+        Stands::Standby => Err(Unacted::Standby),
+        Stands::Silent(why) | Stands::Unsent(why) => Err(Unacted::Silent(why)),
+        Stands::Stranger(what) => Err(Unacted::Stranger(what)),
+        Stands::Unpowered => Err(Unacted::Unpowered),
     }
 }
 
@@ -323,7 +420,7 @@ fn acted(
     proven(asking.mac, &mut page)?;
     let sweep = sweep();
     if let Some(why) = sweep.silence(LISTED) {
-        return Err(Unacted::Silent(why));
+        return Err(Unacted::Quiet(why, refused(&sweep)));
     }
     let app = match named(&sweep.apps, asking.app)[..] {
         [] => return Err(Unacted::Unnamed(unsure_of(&sweep, asking.app))),
@@ -362,7 +459,7 @@ fn acted(
 /// the daemon asks it, following no redirect, and keeping no connection,
 /// as the TV closes each once it has answered, so each ask, the second
 /// proof's too, is a fresh one to whatever holds the address then.
-fn paging(within: Duration) -> ureq::Agent {
+pub(crate) fn paging(within: Duration) -> ureq::Agent {
     crate::sources::unproxied()
         .timeout_global(Some(within))
         .max_redirects(0)
@@ -373,7 +470,7 @@ fn paging(within: Duration) -> ureq::Agent {
 }
 
 /// What the box at `url` says when asked the TV's own page.
-fn page(agent: &ureq::Agent, url: &str) -> Paged {
+pub(crate) fn page(agent: &ureq::Agent, url: &str) -> Paged {
     paged(agent.get(url).call().and_then(|mut answer| {
         let status = answer.status().as_u16();
         let text = answer
@@ -398,6 +495,7 @@ fn paged(read: Result<(u16, String), ureq::Error>) -> Paged {
         Err(ureq::Error::BodyExceedsLimit(_)) => {
             Paged::Otherwise("it said more than a TV's page does".to_owned())
         }
+        Err(error) if mine(&error) => Paged::Unsent(error.to_string()),
         Err(error) => Paged::Silent(error.to_string()),
     }
 }
@@ -429,15 +527,12 @@ fn unsent(error: &ureq::Error) -> bool {
         ureq::Error::Timeout(ureq::Timeout::Resolve | ureq::Timeout::Connect)
         | ureq::Error::HostNotFound
         | ureq::Error::ConnectionFailed => true,
-        ureq::Error::Io(io) => matches!(
-            io.kind(),
-            ErrorKind::ConnectionRefused
-                | ErrorKind::HostUnreachable
-                | ErrorKind::NetworkUnreachable
-                | ErrorKind::NetworkDown
-                | ErrorKind::AddrNotAvailable
-                | ErrorKind::PermissionDenied
-        ),
+        ureq::Error::Io(io) => {
+            matches!(
+                io.kind(),
+                ErrorKind::ConnectionRefused | ErrorKind::HostUnreachable
+            ) || mine(error)
+        }
         _ => false,
     }
 }
@@ -498,14 +593,18 @@ fn settled(
 /// `SETTLES` passes. `network` is the record the TV was found in, which
 /// says whether this machine is likely away, when nothing is asked; at
 /// home, or away before the record says so, the box at the TV's address
-/// is sent nothing unless it gives the TV's own hardware address.
+/// is sent nothing unless it gives the TV's own hardware address. The
+/// apps a look heard that the word names are asked after first, where the
+/// record lists any (`heard_ids`), and every app otherwise, waited on as
+/// `patience` says. It answers the app it acted on, so a caller needn't
+/// match the word again.
 pub fn act(
     context: &Context,
     network: &Network,
     device: &Device,
-    act_word: &str,
-    word: &str,
-) -> Result<(), Failure> {
+    (act_word, word): (&str, &str),
+    patience: Patience,
+) -> Result<ScreenApp, Failure> {
     let act = Act::named(act_word).ok_or_else(|| unknown(device, act_word))?;
     // Said before what the TV's state is, as the caller's own mistake.
     if word.split_whitespace().next().is_none() {
@@ -521,15 +620,20 @@ pub fn act(
     };
     let (agent, paging, at) = (agent(), paging(PAGED), samsung::url(&address.to_string()));
     let mut waiting = None;
+    let heard = heard_ids(device, word);
     let acted = acted(
         &asking,
         || page(&paging, &at),
         || {
-            let ids: Vec<&str> = known().filter(|id| plain_id(id)).collect();
-            // About a second on the home network, so no wait is shown for it.
-            found(&ids, Instant::now() + LISTED, |id| {
-                asked(&agent, address, id)
-            })
+            swept(
+                &heard,
+                |ids| {
+                    found(ids, Instant::now() + LISTED, |id| {
+                        asked(&agent, address, id)
+                    })
+                },
+                || listed(context, device, &agent, address, patience.warms()),
+            )
         },
         |app, sending_act| {
             let doing = match sending_act {
@@ -552,8 +656,12 @@ pub fn act(
             Err(words) => waiting.failed(&words),
         };
     }
-    let (answer, words) = ended_as(device, act, word, acted)?;
-    said(context, &answer, &words)
+    let (app, answer, words) = ended_as(device, act, word, acted)?;
+    said(context, &answer, &words)?;
+    Ok(ScreenApp {
+        id: app.id,
+        name: app.name,
+    })
 }
 
 /// How the wait shown once an act is sent ends: done once the app stands
@@ -578,15 +686,15 @@ fn wait_end(
     }
 }
 
-/// What an act's end comes to: the answer and its line where the app
-/// stands as asked, or the failure. One sent that didn't come to stand
-/// so fails, worth trying again, so no act not done exits 0.
+/// What an act's end comes to: the app, the answer and its line where
+/// the app stands as asked, or the failure. One sent that didn't come to
+/// stand so fails, worth trying again, so no act not done exits 0.
 fn ended_as(
     device: &Device,
     act: Act,
     word: &str,
     acted: Result<(App, Ended), Unacted>,
-) -> Result<(Value, String), Failure> {
+) -> Result<(App, Value, String), Failure> {
     match acted {
         Ok((app, Ended::Unsettled { unanswered, heard })) => {
             Err(unsettled(device, act, &app, unanswered.as_deref(), heard))
@@ -594,7 +702,8 @@ fn ended_as(
         Ok((app, ended)) => {
             let already = ended == Ended::Already;
             let words = line(act, already, &device.name, &app.name);
-            Ok((answer(device, act, &app, already), words))
+            let answer = answer(device, act, &app, already);
+            Ok((app, answer, words))
         }
         Err(unacted) => Err(unacted_as(device, act, word, unacted)),
     }
@@ -693,19 +802,8 @@ fn unacted_as(device: &Device, act: Act, word: &str, unacted: Unacted) -> Failur
         Unacted::Away => away(format!("{name} can't be asked")),
         Unacted::Unsaid => which(device, act),
         Unacted::Silent(why) => unanswered(device, &why),
-        Unacted::Stranger(what) => Failure::new(
-            Exit::Unavailable,
-            format!("what answers at {name}'s address isn't it"),
-        )
-        .because(what.map_or_else(
-            || {
-                "it doesn't give the hardware address eero lists the TV by, so it may be another \
-                 box given that address; a TV on a cable gives only its Wi-Fi one"
-                    .to_owned()
-            },
-            |what| format!("{what} where a TV gives its page, so it may be another box"),
-        ))
-        .try_this(format!("home devices {here}")),
+        Unacted::Quiet(why, refused) => unlisted(device, Stands::On, &why, refused),
+        Unacted::Stranger(what) => stranger(device, what),
         Unacted::Standby => Failure::new(Exit::Unavailable, format!("{name} is in standby"))
             .because(format!(
                 "its page says so, and a TV in standby can't {} an app",

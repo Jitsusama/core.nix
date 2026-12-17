@@ -206,16 +206,154 @@ describe("a session that takes its ask back and asks it again", () => {
 		expect(since()).toBe("2026-12-12T06:41:36.000Z");
 	});
 
-	it("is ended by words he wrote after it was asked again", () => {
+	it("is written to by words he wrote after it was asked again, and stands", () => {
 		const { ends, here } = askedAndTakenBack();
 		vi.setSystemTime(new Date("2026-12-12T08:11:09.000Z"));
 		ends(AGAIN);
 
-		const ended = here.wrote(Date.parse("2026-12-12T08:12:00.000Z"));
+		const written = here.wrote(Date.parse("2026-12-12T08:12:00.000Z"));
 
-		expect(ended).toContain("question");
-		expect(since()).toBeUndefined();
+		expect(written).toContain("question");
+		expect(readKept("sess-1", dir)?.[0]).toMatchObject({
+			since: "2026-12-12T06:41:36.000Z",
+			writtenTo: "2026-12-12T08:12:00.000Z",
+		});
 	});
+});
+
+// His line closes no ask of the session's: the reply to it does, or
+// keeps it. One that ends on the same ask keeps the want it was, so
+// nothing reaches him anew. One that asks in other words ends that
+// ask at his line, and the rewording reaches him as any ask does; it
+// keeps when it first stood, so his list can order it by how long it
+// has waited in all.
+describe("a run that ends on the ask his line was written to", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+	const FIRST = "2026-12-12T06:41:36.000Z";
+	const AGAIN =
+		"That was no answer I can use.\n\nNeeds you: merge it now, or hold it?";
+	const REWORDED =
+		"That was no answer I can use.\n\nNeeds you: merge it now, or hold it for the release?";
+	const kept = () => readKept("sess-1", dir)?.[0];
+
+	/** The ask at 06:41, and a line of his at 06:50. */
+	function askedAndAnswered() {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(FIRST));
+		const first = session();
+		first.ends("The head is ready.\n\nNeeds you: merge it now, or hold it?");
+		vi.setSystemTime(new Date("2026-12-12T06:50:00.000Z"));
+		first.here.wrote(Date.now());
+		return first;
+	}
+
+	it("keeps it the want it was, from when it began", () => {
+		const { said, ends } = askedAndAnswered();
+		expect(kept()?.writtenTo, "marked by his line").toBe(
+			"2026-12-12T06:50:00.000Z",
+		);
+		vi.setSystemTime(new Date("2026-12-12T06:55:00.000Z"));
+
+		ends(AGAIN);
+
+		expect(said, "never ended").not.toContainEqual(["question", null]);
+		expect(kept()?.since).toBe(FIRST);
+		expect(kept()?.writtenTo, "the mark is off").toBeUndefined();
+		expect(kept()?.firstSince, "it began once").toBeUndefined();
+	});
+
+	// A start takes the mark off, so the reply of the process a park's
+	// wake starts finds the ask standing as it did before his line.
+	it("keeps it so from the process that woke it after a park", () => {
+		askedAndAnswered();
+		vi.setSystemTime(new Date("2026-12-12T06:55:00.000Z"));
+		const woken = session();
+		woken.here.restore();
+
+		woken.ends(AGAIN);
+
+		expect(kept()?.since).toBe(FIRST);
+		expect(kept()?.writtenTo).toBeUndefined();
+		expect(woken.said, "never ended").not.toContainEqual(["question", null]);
+	});
+
+	it("keeps it so however long the reply to his line took", () => {
+		const { ends } = askedAndAnswered();
+		vi.setSystemTime(new Date("2026-12-12T09:55:00.000Z"));
+
+		ends(AGAIN);
+
+		expect(kept()?.since).toBe(FIRST);
+	});
+
+	it("says a rewording of it anew, with when it first stood", () => {
+		const { said, ends } = askedAndAnswered();
+		vi.setSystemTime(new Date("2026-12-12T06:55:00.000Z"));
+
+		ends(REWORDED);
+
+		expect(said, "the ask he wrote to ended").toContainEqual([
+			"question",
+			null,
+		]);
+		expect(kept()).toMatchObject({
+			since: "2026-12-12T06:55:00.000Z",
+			firstSince: FIRST,
+		});
+	});
+
+	it("changes the ask in place where a rewording comes from the process that woke it after a park", () => {
+		askedAndAnswered();
+		vi.setSystemTime(new Date("2026-12-12T06:55:00.000Z"));
+		const woken = session();
+		woken.here.restore();
+
+		woken.ends(REWORDED);
+
+		expect(kept()).toMatchObject({
+			said: "merge it now, or hold it for the release?",
+			since: FIRST,
+		});
+		expect(kept()?.firstSince, "it began once").toBeUndefined();
+	});
+
+	it("says a rewording as new in every way hours after his line", () => {
+		const { ends } = askedAndAnswered();
+		vi.setSystemTime(new Date("2026-12-12T09:55:00.000Z"));
+
+		ends(REWORDED);
+
+		expect(kept()?.since).toBe("2026-12-12T09:55:00.000Z");
+		expect(kept()?.firstSince, "no first standing").toBeUndefined();
+	});
+});
+
+// Read from the week to 15 December 2026: six of sixty asks opened
+// "nothing new" and went on to list what already stood.
+describe("a run that ends saying nothing new, then lists what stands", () => {
+	it.each([
+		"A peer wrote.\n\nNeeds you: nothing new; still open: the pick of 5 or 7, and the model choice.",
+		"A peer wrote.\n\nNeeds you: nothing new.\n\n1. The pick of 5 or 7.\n2. The model choice.",
+		"A peer wrote.\n\nNeeds you: nothing new\n- the pick of 5 or 7\n- the model choice",
+	])(
+		"raises no second row, and leaves the ask standing as it was: %j",
+		(reply) => {
+			const { said, live, ends } = session();
+			ends(`The seven are listed above.\n\n${ASK}`);
+			const since = readKept("sess-1", dir)?.[0]?.since;
+
+			ends(reply);
+
+			expect(said, "said once, and never settled").toHaveLength(1);
+			expect(live.has("question"), "the ask still stands").toBe(true);
+			expect(readKept("sess-1", dir)?.[0]).toMatchObject({
+				said: ASK.slice("Needs you: ".length),
+				since,
+			});
+		},
+	);
 });
 
 describe("a run that ends on another ask, or on one he answered", () => {
@@ -231,14 +369,15 @@ describe("a run that ends on another ask, or on one he answered", () => {
 		]);
 	});
 
-	it("says the same ask again once he has written since", () => {
+	it("says the same ask once he has written since, in place: marked, then with the mark off", () => {
 		const { said, here, ends } = session();
 
 		ends(`The seven are listed above.\n\n${ASK}`);
 		here.wrote(Date.now() + 1_000);
 		ends(`That was no answer I can use.\n\n${ASK}`);
 
-		expect(said.filter((one) => one[1] !== null)).toHaveLength(2);
+		expect(said.filter((one) => one[1] !== null)).toHaveLength(3);
+		expect(said, "and never ended").not.toContainEqual(["question", null]);
 	});
 
 	it("says a Blocked: line whose words changed", () => {

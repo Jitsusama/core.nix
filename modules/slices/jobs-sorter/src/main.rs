@@ -64,7 +64,9 @@
 //! the processors, or the share `--brake` gives one, as `src/brake.rs`
 //! says why and how; through a call on another of the person's machines,
 //! which `--calls-elsewhere`' mycelium hears, build.slice and jobs.slice
-//! are, as `src/elsewhere.rs` says.
+//! are, as `src/elsewhere.rs` says. While the machine runs on its
+//! battery, jobs-work.slice, agents' work, is held to one processor, as
+//! `src/battery.rs` says why and how.
 //!
 //! With `--ceiling` and `--spare`, a slice's memory ceiling rises from the
 //! share it declares while the spared slices don't wait on memory, and comes
@@ -75,7 +77,9 @@
 //! With `--revive`, a cgroup gives memory back when the kernel's reclaim
 //! thread gives up, after the idle cache each group beside it holds
 //! above its floors, but those `--revive-never` names, as
-//! `src/revive.rs` says why and how.
+//! `src/revive.rs` says why and how. With `--pain` too, each such give-up
+//! is said into the count the agents' harness keeps of the machine's own
+//! pains, as `src/pain.rs` and `src/revive/watch.rs` say why and how.
 //!
 //! With `--orchestrators`, a window holding a session others report to,
 //! as the mesh's presence folder there says, keeps a memory floor and is
@@ -111,6 +115,7 @@
 //! --help` names every flag (src/cli.rs): asked wrongly ends 64, and a
 //! sorter that can't read or sort the cgroups 1.
 
+mod battery;
 mod brake;
 mod budget;
 mod calls;
@@ -126,9 +131,12 @@ mod keep;
 mod kitty;
 mod known;
 mod leftovers;
+mod lists;
 mod low;
 mod oom;
 mod own;
+mod pain;
+mod power;
 mod probe;
 mod quests;
 mod quick;
@@ -179,6 +187,9 @@ struct Settings {
     revive: Option<String>,
     /// The slices beside that cgroup never asked for their idle cache.
     revive_never: Vec<String>,
+    /// Each script a give-up is said into the machine's count of its
+    /// pains by, and the node that runs it (src/pain.rs).
+    pain: Vec<(PathBuf, PathBuf)>,
     orchestrators: Option<PathBuf>,
     door: Option<String>,
     /// The slice whose memory ceiling follows the room, and the ceiling it
@@ -3073,6 +3084,7 @@ fn settings(mut args: impl Iterator<Item = String>) -> Result<Settings, Failure>
                 let slice = slice_from("--revive-never", &value()?)?;
                 settings.revive_never.push(slice);
             }
+            "--pain" => settings.pain.push(pain_from(&value()?)?),
             "--door" => settings.door = Some(value()?),
             "--ceiling" => settings.ceiling = Some(ceiling_from(&value()?)?),
             "--spare" => settings.spare.push(slice_from("--spare", &value()?)?),
@@ -3136,6 +3148,7 @@ fn unset() -> Settings {
         weigh: Vec::new(),
         revive: None,
         revive_never: Vec::new(),
+        pain: Vec::new(),
         orchestrators: None,
         door: None,
         ceiling: None,
@@ -3166,6 +3179,13 @@ fn paired(settings: Settings) -> Result<Settings, Failure> {
     if settings.quick_names.iter().any(|name| name.len() > 15) {
         return Err(wrongly(
             "--quick-name is a program's name as the kernel keeps it, at most 15 bytes",
+        ));
+    }
+    // A group leader's name is the kernel's too, so a longer one would
+    // match none, and its program be moved whole as if nothing kept it.
+    if settings.keep.iter().any(|name| name.len() > 15) {
+        return Err(wrongly(
+            "--keep is a group leader's name as the kernel keeps it, at most 15 bytes",
         ));
     }
     if settings.sessions.is_some() && settings.weigh.is_empty() {
@@ -3216,6 +3236,13 @@ fn paired(settings: Settings) -> Result<Settings, Failure> {
                  that cgroup"
             )));
         }
+    }
+    // The one pain said so far is the give-up the reviver reads, so a
+    // script alone would be run for nothing, unseen.
+    if !settings.pain.is_empty() && settings.revive.is_none() {
+        return Err(wrongly(
+            "--pain says the give-ups the --revive cgroup is asked at, and none is given",
+        ));
     }
     // A ceiling that nothing's wait could bring down would only ever rise.
     if settings.ceiling.is_some() == settings.spare.is_empty() {
@@ -3304,6 +3331,20 @@ fn elsewhere_from(given: &str) -> Result<(PathBuf, PathBuf), Failure> {
     Ok((PathBuf::from(sockets), PathBuf::from(mycelium)))
 }
 
+/// `--pain`'s value, the harness's script that takes a program's pain
+/// and the node that runs it, or the refusal saying what it is.
+fn pain_from(given: &str) -> Result<(PathBuf, PathBuf), Failure> {
+    match given.split_once('=') {
+        Some((script, node)) if !script.is_empty() && !node.is_empty() => {
+            Ok((PathBuf::from(script), PathBuf::from(node)))
+        }
+        _ => Err(cli::wrongly(
+            "jobs-sorter",
+            "--pain is the harness's own-pain script, =, then the node that runs it",
+        )),
+    }
+}
+
 /// A flag's value read as a number, or the refusal saying what it is.
 fn number<T: std::str::FromStr>(value: &str, what: &str) -> Result<T, Failure> {
     value.parse().map_err(|_| cli::wrongly("jobs-sorter", what))
@@ -3385,17 +3426,84 @@ mod settings_tests {
     }
 
     #[test]
+    fn the_reviver_the_sorter_runs_counts_idle_cache_by_the_lists_it_is_handed() {
+        use crate::lists::Lists;
+        let parsed = |words: &str| settings(words.split_whitespace().map(str::to_owned));
+        // A node that gave up, 99 pages short of its high watermark, so
+        // the ask is the least, 64 MiB.
+        let gave_up = "Node 0, zone Normal\n  pages free 1\n        high 100\n  \
+                       node_unreclaimable: 1\n";
+        for (name, lists, asked) in [
+            ("generations", Lists::Generations, "67108864"),
+            ("older", Lists::Older, "67108864 swappiness=0"),
+        ] {
+            let own = crate::tests::own_dir(&format!("revive-counts-{name}"));
+            let jobs = own.0.join("jobs.slice");
+            std::fs::create_dir(&jobs).unwrap();
+            // 200 MiB of cache read twice, none of it on the inactive list.
+            let stat = "file 209715200\nfile_mapped 0\nfile_dirty 0\nfile_writeback 0\n\
+                        inactive_file 0\nactive_file 209715200\n";
+            std::fs::write(jobs.join("memory.stat"), stat).unwrap();
+            let zoneinfo = own.0.join("zoneinfo");
+            std::fs::write(&zoneinfo, gave_up).unwrap();
+            let mut reviver =
+                super::reviver(&own.0, &parsed("--revive jobs.slice").unwrap(), lists)
+                    .expect("a reviver for the cgroup the settings name");
+            let mut journal = Vec::new();
+            reviver.turn(&zoneinfo, std::time::Instant::now(), &mut journal);
+            assert_eq!(
+                std::fs::read_to_string(jobs.join("memory.reclaim"))
+                    .ok()
+                    .as_deref(),
+                Some(asked),
+                "the reviver the sorter runs, handed {lists:?}, asked as if it counted the \
+                 jobs slice's idle cache by other lists: {}",
+                String::from_utf8_lossy(&journal)
+            );
+        }
+    }
+
+    #[test]
+    fn the_count_of_idle_cache_is_said_at_the_start_where_the_sorter_asks_for_any() {
+        let parsed = |words: &str| settings(words.split_whitespace().map(str::to_owned)).unwrap();
+        let own = crate::tests::own_dir("lists-said");
+        let switch = own.0.join("enabled");
+        std::fs::write(&switch, "0x0000\n").unwrap();
+        let line = format!(
+            "Idle cache is counted on both the kernel's lists, the active with the inactive: \
+             its multi-gen LRU is off ({} reads 0x0000).",
+            switch.display()
+        );
+        for asks in [
+            "--revive jobs.slice",
+            "--ceiling jobs.slice=19 --spare app.slice",
+        ] {
+            assert_eq!(
+                super::ranked_by(&parsed(asks), &switch),
+                (crate::lists::Lists::Older, Some(line.clone())),
+                "a sorter given {asks} didn't take the older lists' count and say so"
+            );
+        }
+        assert_eq!(
+            super::ranked_by(&parsed("--jobs jobs.slice"), &switch),
+            (crate::lists::Lists::Older, None),
+            "a sorter that asks for no idle cache said how it counts it"
+        );
+    }
+
+    #[test]
     fn the_reviver_the_sorter_runs_is_handed_the_cgroup_and_the_slices_never_asked() {
         let parsed = |words: &str| settings(words.split_whitespace().map(str::to_owned));
         let own = crate::tests::own_dir("revive-handed");
         let jobs = own.0.join("jobs.slice");
         std::fs::create_dir(&jobs).unwrap();
+        let generations = crate::lists::Lists::Generations;
         assert!(
-            super::reviver(&own.0, &parsed("--jobs jobs.slice").unwrap()).is_none(),
+            super::reviver(&own.0, &parsed("--jobs jobs.slice").unwrap(), generations).is_none(),
             "a sorter told of no cgroup that revives was given a reviver"
         );
         let told = "--revive jobs.slice --revive-never app.slice --revive-never session.slice";
-        let mut reviver = super::reviver(&own.0, &parsed(told).unwrap())
+        let mut reviver = super::reviver(&own.0, &parsed(told).unwrap(), generations)
             .expect("a reviver for the cgroup the settings name");
         // A node that gave up, 99 pages short of its high watermark.
         let zoneinfo = own.0.join("zoneinfo");
@@ -3557,6 +3665,77 @@ mod settings_tests {
             )
             .is_err(),
             "a name longer than the kernel keeps, which nothing could match, is refused"
+        );
+    }
+
+    #[test]
+    fn a_keep_is_a_name_of_no_more_bytes_than_the_kernel_keeps() {
+        let parsed = |words: &str| settings(words.split_whitespace().map(str::to_owned));
+        let longest = "fifteen-bytes-a";
+        assert_eq!(longest.len(), 15, "the longest name the kernel keeps");
+        let got = parsed(&format!("--keep pi --keep {longest}"))
+            .expect("names the kernel keeps whole are taken");
+        assert_eq!(got.keep, ["pi", longest], "who is never moved whole");
+        // Sixteen bytes in sixteen letters, and sixteen in eight: the kernel
+        // counts a name's bytes.
+        for longer in ["sixteen-bytes-ab", "éééééééé"] {
+            assert_eq!(longer.len(), 16, "a byte more than the kernel keeps");
+            let Err(refusal) = parsed(&format!("--keep pi --keep {longer}")) else {
+                panic!(
+                    "--keep {longer}, a name longer than the kernel keeps, which no group \
+                     leader's could match, was taken"
+                );
+            };
+            assert_eq!(
+                refusal.what,
+                "--keep is a group leader's name as the kernel keeps it, at most 15 bytes",
+                "--keep {longer} was refused for another reason"
+            );
+        }
+    }
+
+    #[test]
+    fn a_pain_is_said_by_a_script_and_its_node_beside_the_cgroup_that_revives() {
+        let parsed = |words: &str| settings(words.split_whitespace().map(str::to_owned));
+        let got = parsed(
+            "--revive jobs.slice --pain /one/own-pain.ts=/bin/node --pain /two/own-pain.ts=node",
+        )
+        .expect("each script with its node is taken, beside --revive");
+        assert_eq!(
+            got.pain,
+            [
+                (
+                    Path::new("/one/own-pain.ts").into(),
+                    Path::new("/bin/node").into()
+                ),
+                (
+                    Path::new("/two/own-pain.ts").into(),
+                    Path::new("node").into()
+                ),
+            ],
+            "each account's script and node, in the order given"
+        );
+        assert!(
+            parsed("--revive jobs.slice").unwrap().pain.is_empty(),
+            "a sorter told of no script says no pain"
+        );
+        for halved in ["/one/own-pain.ts", "/one/own-pain.ts=", "=/bin/node"] {
+            let Err(refusal) = parsed(&format!("--revive jobs.slice --pain {halved}")) else {
+                panic!("--pain {halved}, which names no script or no node, was taken");
+            };
+            assert_eq!(
+                refusal.what,
+                "--pain is the harness's own-pain script, =, then the node that runs it",
+                "--pain {halved} was refused for another reason"
+            );
+        }
+        let Err(refusal) = parsed("--pain /one/own-pain.ts=/bin/node") else {
+            panic!("--pain with no --revive, which would say nothing unseen, was taken");
+        };
+        assert_eq!(
+            refusal.what,
+            "--pain says the give-ups the --revive cgroup is asked at, and none is given",
+            "--pain alone was refused for another reason"
         );
     }
 
@@ -3917,10 +4096,39 @@ fn sends_from(root: &Path, settings: &Settings) -> Result<Vec<PathBuf>, String> 
 /// revives: one for that cgroup under the account's own at `root`,
 /// which never asks the slices they name so. It is made here, apart
 /// from `run`, which wants a user manager's cgroup to run at all, so
-/// a case can hold that the names reach the reviver.
-fn reviver(root: &Path, settings: &Settings) -> Option<revive::Reviver> {
+/// a case can hold that the names reach the reviver, and `lists`, by
+/// which it counts idle cache.
+fn reviver(root: &Path, settings: &Settings, lists: lists::Lists) -> Option<revive::Reviver> {
     let cgroup = settings.revive.as_ref()?;
-    Some(revive::watching(&root.join(cgroup), &settings.revive_never))
+    Some(revive::watching(&root.join(cgroup), &settings.revive_never).counting(lists))
+}
+
+/// The lists the kernel whose switch is the file at `switch` ranks pages
+/// by, which say what a group counts of idle cache (src/lists.rs): read
+/// as the sorter starts, for the reviver and the giver of ended work's
+/// cache alike, with the line that names the count taken where
+/// `settings` have either ask. Each of the two reads the switch again at
+/// its looks (`lists::Followed`).
+fn ranked_by(settings: &Settings, switch: &Path) -> (lists::Lists, Option<String>) {
+    let (lists, line) = lists::Lists::read(switch);
+    let asks = settings.revive.is_some() || settings.ceiling.is_some();
+    (lists, asks.then_some(line))
+}
+
+/// Starts the sorter's two askers for idle cache under `root`, each
+/// where `settings` have it: the reviver and the giver of ended work's
+/// cache, both counting by `lists`, as read at the start, and by what
+/// the kernel's switch reads at each of their looks after. The reviver
+/// says the give-ups it meets by the settings' `--pain` (src/pain.rs).
+fn ask_for_idle_cache(root: &Path, settings: &Settings, lists: lists::Lists) {
+    let ranked = lists::Followed::from(Path::new(lists::SWITCH), lists);
+    if let Some(reviver) = reviver(root, settings, lists) {
+        let pain = pain::Pain::by(settings.pain.clone());
+        revive::watch(reviver, lists, ranked.clone(), pain);
+    }
+    if let Some((held_down, _)) = &settings.ceiling {
+        leftovers::watch(&root.join(held_down), lists, ranked);
+    }
 }
 
 fn run(settings: &Settings) -> Result<(), String> {
@@ -3937,12 +4145,11 @@ fn run(settings: &Settings) -> Result<(), String> {
         settings.jobs.split('/').next().unwrap_or(&settings.jobs)
     );
     let sends = sends_from(&root, settings)?;
-    if let Some(reviver) = reviver(&root, settings) {
-        revive::watch(reviver);
+    let (lists, counted) = ranked_by(settings, Path::new(lists::SWITCH));
+    if let Some(line) = counted {
+        eprintln!("{line}");
     }
-    if let Some((held_down, _)) = &settings.ceiling {
-        leftovers::watch(&root.join(held_down));
-    }
+    ask_for_idle_cache(&root, settings, lists);
     let mut sorter = Sorter {
         last: uptime_ticks().unwrap_or(0),
         ..Sorter::default()
@@ -4016,6 +4223,7 @@ fn run(settings: &Settings) -> Result<(), String> {
         }
         watch_door(&mut doorway, &root, settings.door.as_deref(), now);
         brake_for_calls(&mut doorway, &root);
+        hold_on_battery(&mut doorway, &root);
         follow_room(&mut doorway, &root, settings);
         pass = pass.wrapping_add(1);
         sorter.finish(&alive, now);
@@ -4033,6 +4241,7 @@ fn doorway_from(settings: &Settings, root: &Path) -> Doorway {
         .map(|(sockets, mycelium)| elsewhere::Elsewhere::follow(sockets, mycelium));
     let processors = thread::available_parallelism().map_or(1, usize::from);
     doorway.shares = settings.brake;
+    doorway.power = Some(power::Power::follow(Path::new(power::SUPPLIES)));
     doorway.brake = brake::Brake::found(
         |place| braked_cpu_max(place, root),
         brake::quotas(processors, settings.brake),
@@ -4053,6 +4262,11 @@ struct Doorway {
     /// The share of the processors a call holds each of them to, as a
     /// percentage.
     shares: [u64; brake::BRAKED.len()],
+    /// Whether the machine runs on its battery, as a thread follows it
+    /// (src/power.rs), and none in a door that follows nothing.
+    power: Option<power::Power>,
+    /// Where agents' work stands held for the battery (src/battery.rs).
+    battery: battery::Hold,
     /// Where jobs' memory ceiling stands (src/ceiling.rs).
     ceiling: ceiling::Ceiling,
     /// Whether memory's pressure couldn't be read when last looked at, so
@@ -4090,6 +4304,8 @@ impl Doorway {
             elsewhere: None,
             brake: brake::Brake::default(),
             shares: brake::SHARES,
+            power: None,
+            battery: battery::Hold::default(),
             ceiling: ceiling::Ceiling::default(),
             unstalled: false,
             unspared: false,
@@ -4173,6 +4389,42 @@ fn brake_for_calls(doorway: &mut Doorway, account: &Path) {
     }
     if doorway.brake.stands(wanted) {
         eprintln!("{}.", braked_for(wanted, here, there));
+    }
+}
+
+/// Holds agents' work, jobs-work.slice, to one processor while the
+/// machine runs on its battery, and at the charger gives it back the
+/// quota another laid on it, or none, as src/battery.rs says; `account`
+/// is the account's manager's cgroup. A set that failed, and a hold
+/// found let go, wait before the next.
+fn hold_on_battery(doorway: &mut Doorway, account: &Path) {
+    let on_battery = doorway.power.as_ref().is_some_and(power::Power::on_battery);
+    let (manager, slice) = battery::HELD;
+    // A slice not made yet has no cpu.max, and is held once it has.
+    let cpu_max = fs::read_to_string(account.join("jobs.slice").join(slice).join("cpu.max")).ok();
+    let now = std::time::Instant::now();
+    let Some(quota) = doorway.battery.step(on_battery, cpu_max.as_deref(), now) else {
+        return;
+    };
+    let set = Command::new("busctl")
+        .args(brake::quota_call(manager, slice, quota))
+        .stdout(Stdio::null())
+        .output();
+    // Counted from when busctl gave up, as the brake's sets are.
+    let now = std::time::Instant::now();
+    match set {
+        Ok(output) if output.status.success() => eprintln!("{}.", doorway.battery.set(now)),
+        Ok(output) => {
+            doorway.battery.failed(now);
+            eprintln!(
+                "Couldn't set {slice}'s quota for the battery: {}",
+                String::from_utf8_lossy(&output.stderr).trim()
+            );
+        }
+        Err(error) => {
+            doorway.battery.failed(now);
+            eprintln!("Couldn't run busctl to set {slice}'s quota for the battery: {error}");
+        }
     }
 }
 

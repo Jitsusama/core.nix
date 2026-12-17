@@ -24,7 +24,14 @@ from real data rather than by re-parsing CLI args.
   `attachments/runs-from-<machine>.json`
   (`lib/internal/carry/shared-runs.ts`), which rides the
   record to the quest's other machines as a machine's notes
-  do. A room's own table goes with the room, so until this a
+  do. A session writes the table once in 60 s at the most
+  (`KEEP_EVERY_MS` in `beside.ts`), the runs recorded
+  meanwhile in the one write, and once more as it ends: the
+  table is written whole, and a worker's is then taken home
+  whole. A session reloaded or begun again counts its 60 s
+  anew, and one killed inside them leaves the runs that
+  waited out of the table.
+  A room's own table goes with the room, so until this a
   round run on a room was never seen at home, and a room's
   session asked how a round at home did found nothing. Each
   machine writes its own file and reads the others'.
@@ -113,6 +120,28 @@ from real data rather than by re-parsing CLI args.
   Nothing reads any of the three back in the process, so a
   kept view or a rollover leaves those from before its first
   kept entry in the log, with the turns they time.
+- Has a worker machine count its own finished day of idle
+  cells (`idle-day.ts`). A worker machine runs no daily
+  measure, so a session there that ends a run where a closed
+  UTC day of the last seven isn't counted starts
+  `scripts/idle-cells.ts --sums` for the newest such day,
+  apart from itself; the day before today is left ten
+  minutes to settle. Seven days, as far back as home asks a
+  machine, so one quiet for a day or stopped and started
+  again still says the days it slept through. The count
+  writes the day as a few sums to `idle-day/<day>.json` in
+  this package's state: numbers, a date, a time and the
+  machine's name, under 2 KB, from where a machine's day is
+  taken home and summed by home's count. A marker beside the
+  file claims a count under way, so sessions ending together
+  start one; one half an hour old was left by a count that
+  died and is taken over by one session alone, and after
+  three starts the day is given up. What a count prints is
+  kept in `idle-day/<day>.log`, and one that runs past ten
+  minutes ends itself. A machine given back before a day
+  closes never says that day. Where each session has a home
+  of its own, each counts and keeps only its own. At home
+  nothing here runs: the timer counts there.
 - Rolls rows older than the 30-day retention window into
   weekly summaries lazily at session start, so long-term
   trends survive while per-run detail ages out.

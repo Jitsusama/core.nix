@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	blocksRepoint,
 	createGitHistory,
+	onlyDeleted,
 	type WorkingState,
 } from "../../../lib/core/work/history.ts";
 import { fakeExec } from "../../support/fake-exec.ts";
@@ -106,6 +107,27 @@ describe("reading where a tree points", () => {
 
 		expect(head.commit).toBe("abc123");
 		expect(head).not.toHaveProperty("branch");
+	});
+});
+
+describe("a status naming only files deleted and not staged", () => {
+	it("is one whose every line has nothing staged and the file gone", () => {
+		for (const status of [" D a\n", " D a\n D dir/b\n"]) {
+			expect(onlyDeleted(status), JSON.stringify(status)).toBe(true);
+		}
+		// A staged change whose file was then deleted lives in the index
+		// alone, so the first column is read as well as the second.
+		for (const status of [
+			"",
+			"D  a\n",
+			"MD a\n",
+			"AD a\n",
+			" M a\n",
+			"?? a\n",
+			" D a\n?? b\n",
+		]) {
+			expect(onlyDeleted(status), JSON.stringify(status)).toBe(false);
+		}
 	});
 });
 

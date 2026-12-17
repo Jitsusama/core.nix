@@ -47,7 +47,7 @@ const wait =
 		.split("\n")
 		.find(
 			(one) =>
-				one.includes("Say that this session's quest has something waiting") &&
+				one.includes("Say that this session's hypha has something waiting") &&
 				one.includes("push of a branch"),
 		) ?? "";
 
@@ -104,10 +104,24 @@ describe("a push of a branch", () => {
 	});
 
 	// Said as what does not change, so the line is read as leave for
-	// nothing but the push.
+	// nothing but the push. A merge has had a rule of its own since
+	// 15 December, on a step a session can undo, and each place sends
+	// a reader there rather than saying a second rule for it.
 	it("gives leave for nothing else in the skill", () => {
 		expect(pushing).toContain(
-			"are not this; nor is a merge, a post in the person's name or a go to production, which are as they were.",
+			"are not this; nor is a post in the person's name or a go to production, which are as they were. A merge goes by the rule every session reads on a step it can undo.",
 		);
+	});
+
+	it("sends a merge to the same rule in the away tool's line", () => {
+		expect(line).toMatch(
+			/which are as they were\. A merge goes by the rule on a step you can undo\.$/,
+		);
+		expect(
+			AWAY_TOOL.promptGuidelines.filter((one) =>
+				one.startsWith("A step you can undo needs nobody's word"),
+			),
+			"the rule it names",
+		).toHaveLength(1);
 	});
 });

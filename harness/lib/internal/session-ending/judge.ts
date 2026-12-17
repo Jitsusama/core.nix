@@ -139,7 +139,7 @@ export function refusalOf(
 		? " It names no machine, so every machine the node knows was checked: name the one it means."
 		: "";
 	const also = alsoOf(refused.slice(1).map((one) => one.ask));
-	const reason = `Not asked: this asks the person to ${ask.act}${onMachines(ask.machines)}${also}, which would end the other pi sessions live there: ${named(live, unnamed)}.${where} Ask only once none is left there: tell your orchestrator what needs it, to schedule with the person once those sessions are ended or carried.`;
+	const reason = `Not asked: this asks the person to ${ask.act}${onMachines(ask.machines)}${also}, which would end the other pi sessions live there: ${named(live, unnamed)}.${where} Ask only once none is left there: send what needs it to person (mesh_send to: person), to put to them once those sessions are ended or carried.`;
 	return {
 		reason,
 		key: keyOf(

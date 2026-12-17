@@ -11,8 +11,9 @@
 
 use serde_json::json;
 
-use super::super::presence;
 use super::connects;
+use super::grounds;
+use super::on_own_quest as presence;
 use super::says;
 use super::unsaid::{answers, booked, hangs_up, later, told, told_to};
 use crate::node::Shared;
@@ -311,11 +312,11 @@ async fn a_session_that_names_a_lead_no_session_answers_to_is_told_by_the_book()
     let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
     assert_eq!(to, ["peer.oar001", "peer.own001"], "by the book");
     assert!(
-        said[0].1.contains(
+        grounds().contains(
             "this is told to the starter and owner the book of starts names for its hold."
         ),
-        "and the notice says whom it is told: {}",
-        said[0].1
+        "and the log says whom it is told: {}",
+        grounds()
     );
 }
 
@@ -399,15 +400,15 @@ async fn a_session_that_lists_its_lead_is_told_of_to_lead_and_book_where_the_rea
         "the lead it named and the book's cells"
     );
     assert!(
-        said[0].1.contains(
+        grounds().contains(
             "and so is the orchestrator it named, LEAD01. This node could not read every \
              presence, so it did not check that a session answers to that orchestrator. \
              This is told to that orchestrator all the same and, since the book of starts \
              is this node's own record, to the starter and owner that book names for its \
              hold."
         ),
-        "and the notice says what went unchecked: {}",
-        said[0].1
+        "and the log says what went unchecked: {}",
+        grounds()
     );
 }
 
@@ -456,12 +457,10 @@ async fn what_a_presence_that_reads_as_no_sessions_lists_is_not_the_sessions_own
     let said = told(&shared);
     let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
     assert_eq!(to, ["peer.2wrkr6"], "the starter the book names");
+    let (_, text) = said.first().expect("the starter is told");
     assert!(
-        said[0]
-            .1
-            .contains("whose last presence this node can't read"),
-        "in a notice that says it is unread: {}",
-        said[0].1
+        text.starts_with("A session on skiff is not presenting: "),
+        "in a notice that names it by no address, its presence unread: {text}"
     );
 }
 
@@ -605,13 +604,13 @@ async fn a_later_name_of_its_own_that_a_session_names_as_its_lead_is_said_as_una
     let said = told(&shared);
     assert_eq!(said.len(), 2, "the starter and the owner: {said:?}");
     assert!(
-        said[0].1.contains(
+        grounds().contains(
             "It named an orchestrator, ALT002, that no other session this node reads of \
              answers to, so this is told to the starter and owner the book of starts names \
              for its hold."
         ),
-        "the notice names the lead passed over: {}",
-        said[0].1
+        "the log names the lead passed over: {}",
+        grounds()
     );
 }
 
@@ -693,11 +692,9 @@ async fn a_session_the_book_names_as_its_own_starter_is_told_of_at_that_address(
     let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
     assert_eq!(to, ["peer.oar001"], "the cell the book names");
     assert!(
-        said[0]
-            .1
-            .contains("By the session's own word its connection answered to OAR001."),
-        "the notice says whose address it is read at: {}",
-        said[0].1
+        grounds().contains("By the session's own word its connection answered to OAR001."),
+        "the log says whose address it is read at: {}",
+        grounds()
     );
     assert_eq!(
         says(

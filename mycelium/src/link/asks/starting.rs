@@ -50,7 +50,7 @@ const _: () = assert!(
 
 /// What hands a start the other end asked to this machine's node,
 /// as its link stood when it was let ([`End::handing`]).
-struct Handing {
+pub(in crate::link) struct Handing {
     /// This machine's node's socket, where this link hands it starts.
     node: Option<PathBuf>,
     /// This machine, and the one at the other end.
@@ -58,7 +58,7 @@ struct Handing {
     /// Whether this end's key proved the other end or a pinned key
     /// proved it a sibling room, and whether it is the machine kept
     /// as having made this one.
-    said: (bool, bool),
+    pub(in crate::link) said: (bool, bool),
     /// Where the link's loop takes the answer from, to write it.
     answering: mpsc::UnboundedSender<(u64, Reply)>,
     /// What holds the start while this machine's node is away.
@@ -76,7 +76,7 @@ impl Handing {
     /// link, so nothing can have started. One the node was asked is
     /// never held, whatever came of it, and neither is one held
     /// already.
-    async fn hand(self, ask: u64, start: Start) {
+    pub(in crate::link) async fn hand(self, ask: u64, start: Start) {
         let Some(node) = self.node.clone() else {
             let refused = Err(format!("{} starts nothing over this link", self.named.0));
             // The link outlives this call, so its loop is there to send it.
@@ -243,7 +243,7 @@ impl<S: Store> End<S> {
     /// other is refused as all else it asks is ([`Self::refused`]).
     pub(in crate::link) fn start_refused(&self, ask: u64) -> Refused {
         if self.worker || !self.homed.siblings() {
-            return self.refused(ask, "starts nothing for");
+            return self.refused(ask, self.starts_nothing_for());
         }
         let (here, other, wants) = (&self.here, &self.other, self.wants_proof());
         Refused::Answered(Box::new(Frame::Started {
@@ -325,12 +325,14 @@ impl<S: Store> End<S> {
     /// carry: a sibling's word is no carry's but for the arrival its
     /// maker told of ([`Self::answer_arrival`]). A worker's is
     /// answered by the gates alone ([`Self::answer_gate`]), but for
-    /// the arrival of a carry this end asked it to make back here
-    /// ([`Self::answer_back`]), and any other's goes whole to the
-    /// node.
+    /// the arrival of a carry this end asked back
+    /// ([`Self::answer_back`]) and a lane it sprouts here
+    /// ([`Self::answer_sprouted`]); any other's goes whole to the node.
     fn answer_start(&mut self, ask: u64, mut start: Start) {
         if self.carried_back(&start) {
             self.answer_back(ask, start);
+        } else if self.sprouts_as_its_worker(&start) {
+            self.answer_sprouted(ask, start);
         } else if self.starts_for_a_sibling() {
             start.carries = false;
             self.answer(ask, start);
@@ -373,7 +375,7 @@ impl<S: Store> End<S> {
     /// What hands a start to this machine's node and answers the
     /// other end with what came of it ([`Self::hand_on`]), read off
     /// this link now so the handing can be done later, away from it.
-    fn handing(&self) -> Handing {
+    pub(in crate::link) fn handing(&self) -> Handing {
         let sibling = self.hears_a_proven_sibling();
         Handing {
             node: self.node.clone(),
@@ -727,6 +729,7 @@ impl<S: Store> End<S> {
         let reply = match admitted {
             Err(why) => {
                 said!("gate: refused a start from {worker}, a worker: {why}");
+                self.counted_gate(why);
                 let next = roads::of_a_gate(why, &self.here, &worker);
                 Err(format!(
                     "{} starts nothing for a worker but a gate or lend it answers: {why}: {next}",
@@ -783,14 +786,14 @@ impl<S: Store> End<S> {
         // Work started here has reached this machine, however soon it
         // ends: a minute's keep may never see it running.
         self.handover.ran |= matches!(reply, Ok(Response::Started(_)));
-        let quest = matches!(reply, Ok(Response::Hypha(_)));
+        let quest = hyphae::chemosense::turn_of(&reply);
         send(writing, &Frame::Started { ask, reply }).await?;
         // An ask of what a room senses holds its source's place until
         // its answer is written.
         self.sensing.held.retain(|_, (held, _)| *held != ask);
-        if quest {
+        if let Some(sensed) = quest {
             // Its line is written, so the turn its answer held is let go.
-            self.hyphae.crossed();
+            self.hyphae.written(sensed);
         }
         Ok(())
     }

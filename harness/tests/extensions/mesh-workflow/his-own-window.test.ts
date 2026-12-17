@@ -236,11 +236,13 @@ describe("a sender to the person's own window", () => {
 		const answer = await send(tools, "85PKB2", "question", "which lock?");
 
 		expect(answer).toContain(
-			"85PKB2 is the person's own window: this starts no turn there and is read with their next line; for an answer now send it to 5GV2AH (its quest's orchestrator) or to: person (WCJQSG).",
+			"85PKB2 is the person's own window: this starts no turn there and is read with their next line; for an answer now send it to: person (WCJQSG).",
 		);
+		// Never to the cell a mark puts above it.
+		expect(answer).not.toContain("5GV2AH");
 	});
 
-	it("is pointed at the person's steward where no orchestrator is said", async () => {
+	it("is pointed at the person's path where no steward is said", async () => {
 		theirs();
 		const { tools } = await startSession();
 

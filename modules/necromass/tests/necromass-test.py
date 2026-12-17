@@ -104,6 +104,14 @@ def reading(session: str, at: str, **rest: object) -> dict[str, object]:
     return said | counts | {"mission": "stated", "unanswered": 0} | rest
 
 
+def own_end(session: str, at: str, **rest: object) -> dict[str, object]:
+    """Make the line of an end a session made of itself, as the harness's fallow record keeps it."""
+    said = {"kind": "end", "session": session, "cell": "SJ9KW9", "at": at, "by": "itself"}
+    left = {"quest": QUEST, "asker": "cell", "open": 2, "remains": "1796155170000-abcd1234"}
+    put = {"put_to": ["HARBOR", "SKIFF1"], "put_by": "web", "taken_by": "HARBOR", "his_say": 0}
+    return said | left | put | rest
+
+
 def as_long_as(line: dict[str, object], length: int) -> bytes:
     """Write a line of the record that runs to `length` bytes with its break."""
     bare = len(json.dumps(line | {"pad": ""})) + 1
@@ -204,12 +212,19 @@ class Machine:
         path.write_text(json.dumps(held))
 
     def told(
-        self, day: str, *lines: Mapping[str, object] | bytes, realm: str | None = None
+        self,
+        day: str,
+        *lines: Mapping[str, object] | bytes,
+        realm: str | None = None,
+        kept_in: str = "readings",
     ) -> None:
-        """Add lines to a day of the harness's record of readings; bytes go in as they are."""
+        """Add lines to a day of the harness's record of readings; bytes go in as they are.
+
+        Its fallow record is kept the same way, in a folder of its own.
+        """
         state = self.root / "state" / (f"realms/{realm}" if realm else "")
-        (state / "readings").mkdir(parents=True, exist_ok=True)
-        with (state / "readings" / f"{day}.jsonl").open("ab") as record:
+        (state / kept_in).mkdir(parents=True, exist_ok=True)
+        with (state / kept_in / f"{day}.jsonl").open("ab") as record:
             for line in lines:
                 said = line if isinstance(line, bytes) else json.dumps(line).encode() + b"\n"
                 record.write(said)
@@ -401,6 +416,7 @@ def a_landed_cell_leaves_everything(machine: Machine) -> None:
         "end_reason": "quit",
         "ended_by": None,
         "last_reading": None,
+        "own_end": None,
         "earlier": None,
         "turns": 4,
         "eaten_usd": 6.5,
@@ -1343,6 +1359,68 @@ def a_reading_that_isnt_one_says_nothing(machine: Machine) -> None:
     assert machine.readings() == {"plain": kept}, machine.readings()
 
 
+def a_cell_that_ended_itself_unfinished_ended_by_autolysis(machine: Machine) -> None:
+    unworded = ("itself", "to-a-need", "carried-on-past-it", "told-only", "by-another")
+    for session in (*unworded, "took-it-back"):
+        machine.ended(session, closed_as("quit"))
+    # One that left its own words and merged a change still ended itself unfinished.
+    own = 'Stopping.\nnecromass: {"learnt": ["a"], "undone": ["x"]}'
+    machine.log(
+        "with-words",
+        assistant("2026-11-29T19:58:00.000Z", 0.1, call("m1", "review_offer", action="merge")),
+        result(
+            "2026-11-29T19:58:01.000Z",
+            "m1",
+            "✔ Jitsusama/core.nix#7601 merged at 4837b1804263.",
+            ok=True,
+            merged=True,
+        ),
+        assistant("2026-11-29T20:00:00.000Z", 0.1, {"type": "text", "text": own}),
+    )
+    machine.keep("quest-workflow/sessions", "with-words", closed_as("quit"))
+    told_only = {"kind": "fallow", "session": "told-only", "cell": "SJ9KW9", "told": 0}
+    machine.told(
+        "2026-11-29",
+        # What a session was told of its flow ends nothing.
+        told_only | {"at": "2026-11-29T19:59:00.000Z", "quiet_hours": 26, "stretch_hours": 24},
+        own_end("itself", "2026-11-29T19:59:30.000Z"),
+        own_end("with-words", "2026-11-29T19:59:30.000Z"),
+        # An end it wrote an hour before its last write: it carried on, and ended otherwise.
+        own_end("carried-on-past-it", "2026-11-29T19:00:00.000Z"),
+        # A line saying another ended it is no end of its own.
+        own_end("by-another", "2026-11-29T19:59:30.000Z", by="HARBOR"),
+        # An end it took back, saying after it that it carried on, is no end.
+        own_end("took-it-back", "2026-11-29T19:59:30.000Z"),
+        own_end("took-it-back", "2026-11-29T19:59:40.000Z", kind="carried-on", why="words came"),
+        kept_in="fallow",
+    )
+    # A further realm keeps its own, and no cell was live to take what this one held.
+    to_a_need: dict[str, object] = {"put_to": [], "put_by": "need", "taken_by": None}
+    to_a_need |= {"his_say": 1, "remains": None}
+    at = "2026-11-29T19:59:30.000Z"
+    machine.told(
+        "2026-11-29", own_end("to-a-need", at, **to_a_need), realm="work", kept_in="fallow"
+    )
+    machine.sweep()
+    assert machine.how() == {
+        "itself": ("autolysis", "quit"),
+        "with-words": ("autolysis", "quit"),
+        "to-a-need": ("autolysis", "quit"),
+        "carried-on-past-it": ("ended by tending", "quit"),
+        "told-only": ("ended by tending", "quit"),
+        "by-another": ("ended by tending", "quit"),
+        "took-it-back": ("ended by tending", "quit"),
+    }, machine.how()
+    ends = {str(line["session"]): (line["ended_by"], line["own_end"]) for line in machine.humus()}
+    to_its_web = {"put_to": 2, "put_by": "web", "taken_by": "HARBOR", "his_say": 0}
+    assert ends["itself"] == ("SJ9KW9", {"at": at, "cell": "SJ9KW9"} | to_its_web), ends
+    to_the_network = {"put_to": 0, "put_by": "need", "taken_by": None, "his_say": 1}
+    assert ends["to-a-need"] == ("SJ9KW9", {"at": at, "cell": "SJ9KW9"} | to_the_network), ends
+    assert ends["told-only"] == (None, None), ends
+    assert ends["carried-on-past-it"] == (None, None), ends
+    assert ends["took-it-back"] == (None, None), ends
+
+
 def a_day_too_long_to_read_whole_gives_no_older_reading(machine: Machine) -> None:
     for session in ("early", "late"):
         machine.ended(session, closed_as("quit"))
@@ -1685,6 +1763,7 @@ def main() -> None:
         an_older_lines_path_is_kept_only_from_this_version,
         a_line_carries_the_last_its_session_was_told_of_its_record,
         a_reading_that_isnt_one_says_nothing,
+        a_cell_that_ended_itself_unfinished_ended_by_autolysis,
         a_day_too_long_to_read_whole_gives_no_older_reading,
         a_days_count_is_of_cells_that_left_their_own_words,
         a_log_from_elsewhere_gets_its_line_when_asked,

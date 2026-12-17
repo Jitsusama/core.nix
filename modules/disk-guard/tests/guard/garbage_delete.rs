@@ -10,7 +10,8 @@ use std::path::Path;
 
 /// A `nix` whose `store delete` refuses the whole call in Nix's words when
 /// any path it's given is marked alive, deleting none, as Determinate Nix
-/// 3.21 does, and otherwise deletes them in turn; it notes each time it's
+/// 3.21 does, or in the words the mark holds where it holds any, and
+/// otherwise deletes them in turn; it notes each time it's
 /// run. Like Nix it looks at the paths in order of their names, which in
 /// the store is their hashes', and names the first it finds alive. A path
 /// marked refused stops it there as the system refusing Nix does, and one
@@ -27,8 +28,10 @@ pub(crate) fn deleting_nix(dir: &Path) -> std::path::PathBuf {
              for p in $(printf '%s\\n' \"$@\" | sort); do\n\
                [ -e \"$p\" ] || {{ echo \"error: path '$p' is not valid\" >&2; exit 1; }}\n\
                if [ -e \"$p.alive\" ]; then\n\
-                 echo \"error: Cannot delete path '$p' since it is still alive. To find out \
-                 why, use: nix-store --query --roots and nix-store --query --referrers\" >&2\n\
+                 why=$(cat \"$p.alive\")\n\
+                 echo \"error: Cannot delete path '$p' ${{why:-since it is still alive. To find \
+                 out why, use: nix-store --query --roots and nix-store --query --referrers}}\" \
+                 >&2\n\
                  exit 1\n\
                fi\n\
              done\n\
@@ -74,6 +77,44 @@ fn a_batch_is_deleted_without_what_came_alive_or_is_already_gone() {
             live = path("live"),
             b = path("b")
         )
+    );
+}
+
+// A later Determinate Nix says a path came alive four other ways than
+// Nix does, by what refers to it or has it in use. Known by Nix's own
+// words alone, each failed the whole delete: on 16 December a Mac's
+// collections freed nothing of 2.7 GiB offered while an evaluation
+// wrote derivations that named dead ones. The words are those of
+// Determinate Nix's `src/libstore/gc.cc`, each after "Cannot delete path
+// '%s' ", with what it names filled in.
+#[test]
+fn a_path_come_alive_is_passed_over_however_nix_words_it() {
+    let words = [
+        "because it's referenced by path '/nix/store/58q7w-spend-watch-0.1.0.drv'.",
+        "because it's referenced by the GC root '/nix/var/nix/gcroots/auto/held'.",
+        "because it's in use by '/nix/var/nix/temproots/4711'.",
+        "because it's in use by another process or path.",
+    ];
+    let found = words.map(|why| {
+        let dir = tempfile::tempdir().unwrap();
+        let nix = deleting_nix(dir.path());
+        let path = |name: &str| dir.path().join(name).to_str().unwrap().to_owned();
+        for name in ["a", "live", "b"] {
+            fs::create_dir(path(name)).unwrap();
+        }
+        fs::write(path("live.alive"), why).unwrap();
+        let batch = [path("a"), path("live"), path("b")];
+        let deleted = delete(&nix, &dir.path().join("roots"), &batch, false, || false);
+        let alive = deleted.map(|deleted| deleted.alive == [path("live")]);
+        let rest_went = !Path::new(&path("a")).exists() && !Path::new(&path("b")).exists();
+        (alive, rest_went, Path::new(&path("live")).exists())
+    });
+    assert_eq!(
+        found,
+        words.map(|_| (Ok(true), true, true)),
+        "for each way Determinate Nix says a path came alive: whether the delete named \
+         that path alone as alive, whether the batch's other two went, and whether it \
+         stands"
     );
 }
 
@@ -158,6 +199,28 @@ fn a_delete_that_fails_otherwise_says_why() {
     assert_eq!(
         failed.unwrap_err(),
         "nix failed: error: unexpected end-of-file"
+    );
+    // A refusal is a path come alive only where it names one the delete
+    // gave: the path a refusal says refers to it is never taken for it.
+    let elsewhere = format!(
+        "error: Cannot delete path '/nix/store/elsewhere' because it's referenced by path '{}'.",
+        real.display()
+    );
+    script(
+        &dir.path().join("nix"),
+        &format!("echo \"{elsewhere}\" >&2; exit 1\n"),
+    );
+    let named_elsewhere = delete(
+        &dir.path().join("nix"),
+        &dir.path().join("roots"),
+        &[real.to_str().unwrap().to_owned()],
+        false,
+        || false,
+    );
+    assert_eq!(
+        named_elsewhere.unwrap_err(),
+        format!("nix failed: {elsewhere}"),
+        "a refusal naming a path the delete never gave"
     );
     let nothing = delete(
         &dir.path().join("nix"),

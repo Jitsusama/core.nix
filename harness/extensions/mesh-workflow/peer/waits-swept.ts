@@ -10,10 +10,27 @@
  * session on the machine sweeps them all, as the looks clock asks hosts
  * about looks. A quest it couldn't sweep is named in the mark it leaves,
  * with why, so one whose lock always fails doesn't go unswept unseen.
+ *
+ * A carry names what its session has waiting, and the machine it
+ * lands on keeps each as that session's own
+ * (lib/internal/carry/waiting-along.ts). The copy here is left by the
+ * carry, which may yet fail, and is taken away by the sweep: once
+ * this machine's own records say a carry took its session from here,
+ * that session isn't heard here, and a session on another machine
+ * says the item later than it was last said here. The one carried
+ * says it, or one that took it up where it landed, as the session
+ * that follows a rollover does. An arrival that keeps nothing of it,
+ * as an older harness's does, says none, and the copy stays. So does
+ * one another session here took up once its session left: that
+ * session runs here, and the item is then said from both machines
+ * until each is settled.
  */
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { carriedAway } from "../../../lib/internal/carry/went.ts";
+import { thisMachine } from "../../../lib/internal/machine/machine.ts";
+import { questWorkspacesRoot } from "../../../lib/internal/quest/workspace/workspace-root.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
 import { writeWhole } from "../../../lib/internal/write-whole.ts";
 import type { Census } from "../../../lib/mesh/liveness.ts";
@@ -25,6 +42,7 @@ import {
 	sweptItems,
 	verdictsFile,
 	verdictsOff,
+	type WaitingItem,
 } from "../../../lib/mesh/waiting.ts";
 
 /** How often the machine's files of what waits are swept, by any one session. */
@@ -59,6 +77,28 @@ export interface WaitsSweep {
 	ended(quest: string): boolean;
 	/** Run a change to a quest's file under that quest's lock. */
 	locked<T>(quest: string, change: () => T): T;
+	/**
+	 * Whether this machine's own records say a carry took `session`
+	 * from here ({@link carriedFromHere}): a presence heard from another
+	 * machine is that machine's word alone, and says it of any session.
+	 */
+	carried(session: string): boolean;
+}
+
+/**
+ * Whether the carry's records on this machine say at `now` that a
+ * carry took `session` from here and none brought it back; not where
+ * they can't be read, so its items stand until a sweep that reads them.
+ */
+export function carriedFromHere(session: string, now: number): boolean {
+	try {
+		const workspaces = questWorkspacesRoot();
+		const here = thisMachine();
+		return carriedAway({ workspaces, session, here, now }) !== undefined;
+	} catch {
+		// Unreadable now: nothing says it left, so nothing of it goes.
+		return false;
+	}
 }
 
 /**
@@ -93,6 +133,42 @@ export async function sweepWaits(
 		(!known.has(owner.session) &&
 			raisedAt !== undefined &&
 			Date.parse(raisedAt) <= now - UNHEARD_OWNER_MS);
+	const here = new Set(
+		present.flatMap((one) => (one.machine === undefined ? [one.session] : [])),
+	);
+	// When a session on another machine last said it has `one` waiting
+	// there; 0 where none does.
+	const saidThere = (one: WaitingItem): number =>
+		Math.max(
+			0,
+			...present
+				.filter(
+					(heard) =>
+						heard.machine !== undefined &&
+						(heard.toDos ?? []).some(
+							(toDo) => toDo.id === one.id && toDo.quest === one.quest,
+						),
+				)
+				.map((heard) => Date.parse(heard.at))
+				.filter(Number.isFinite),
+		);
+	// What this machine's records say of a carry of each session asked
+	// of, read once a sweep: a presence is another machine's word alone.
+	const left = new Map<string, boolean>();
+	const carried = (session: string): boolean => {
+		const known = left.get(session) ?? sweep.carried(session);
+		left.set(session, known);
+		return known;
+	};
+	const spent = (one: WaitingItem): boolean => {
+		const session = one.owner?.session;
+		return (
+			session !== undefined &&
+			!here.has(session) &&
+			saidThere(one) > lastSaid(one) &&
+			carried(session)
+		);
+	};
 	let changed = 0;
 	const unswept: Unswept[] = [];
 	for (const { quest, items } of every) {
@@ -100,6 +176,7 @@ export async function sweepWaits(
 			ended: sweep.ended(quest),
 			gone: goneOwner,
 			carried: running.has(quest),
+			spent,
 		};
 		// Read whole first, so a file nothing changes is never locked.
 		if (!sweptItems(quest, items, verdicts, judge).changed) continue;
@@ -120,6 +197,15 @@ export async function sweepWaits(
 	markSwept(sweep.folder, sweep.session, now, unswept);
 	return changed;
 }
+
+/** When `one` was last said here, in epoch ms; 0 where it says none. */
+const lastSaid = (one: WaitingItem): number =>
+	Math.max(
+		0,
+		...[one.checkedAt, one.raisedAt]
+			.map((at) => Date.parse(at ?? ""))
+			.filter(Number.isFinite),
+	);
 
 /**
  * Take the turn to sweep, unless another session took it within

@@ -20,7 +20,15 @@
  * readers must use its samples\' host field, not look it up in the ledger.
  */
 
-import { appendFileSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import {
+	appendFileSync,
+	type Dirent,
+	lstatSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+} from "node:fs";
 import { basename, join } from "node:path";
 import { hosted } from "../../lib/core/session/index.ts";
 import { processGlobal } from "../../lib/internal/process/process-global.ts";
@@ -47,6 +55,9 @@ export interface Sample extends Usage {
 	/** Shared-host counters belong to this host, never to a quest. */
 	readonly host?: string;
 }
+
+/** A day, in milliseconds. */
+const DAY_MS = 24 * 60 * 60_000;
 
 /** How many times the harness has loaded in this process. */
 const LOADS = "agentic-harness.resources.loads";
@@ -96,6 +107,50 @@ export function recordTurn(sessionLog: string, deps: SampleDeps): Sample {
 		: basename(sessionLog);
 	appendFileSync(join(deps.dir, name), `${JSON.stringify(sample)}\n`);
 	return sample;
+}
+
+/**
+ * How long a session's file is kept after its last write. Nothing
+ * took one away, so the folder grew by a file for every session a
+ * machine ever ran; a session ninety days quiet is one whose quest
+ * has long been read.
+ */
+export const SAMPLES_KEPT_MS = 90 * DAY_MS;
+
+/**
+ * Take away each file of figures under `dir` last written more than
+ * `keptMs` before `now`, and answer how many went and their bytes.
+ * Only a plain file named as the figures are: nothing behind a link,
+ * no folder and nothing of another name. A file that can't be read or
+ * removed is left for the next sweep.
+ */
+export function sweepSamples(
+	dir: string,
+	now: number,
+	keptMs = SAMPLES_KEPT_MS,
+): { files: number; bytes: number } {
+	const swept = { files: 0, bytes: 0 };
+	let entries: Dirent[];
+	try {
+		entries = readdirSync(dir, { withFileTypes: true });
+	} catch {
+		// No folder yet: no session here has recorded a turn.
+		return swept;
+	}
+	for (const entry of entries) {
+		if (!entry.isFile() || !entry.name.endsWith(".jsonl")) continue;
+		const file = join(dir, entry.name);
+		try {
+			const { mtimeMs, size } = lstatSync(file);
+			if (now - mtimeMs <= keptMs) continue;
+			rmSync(file);
+			swept.files += 1;
+			swept.bytes += size;
+		} catch {
+			// Gone meanwhile, or not ours to remove: the next sweep's.
+		}
+	}
+	return swept;
 }
 
 /** Forget the last reading, as a fresh process would. Tests use it. */
@@ -260,7 +315,7 @@ const bytes = (n: number) => formatSize({ bytes: n, complete: true });
 /** One quest's line. */
 function useLine(use: QuestUse): string {
 	const name =
-		use.host !== undefined ? `Host ${use.host}` : (use.quest ?? "No quest");
+		use.host !== undefined ? `Host ${use.host}` : (use.quest ?? "No hypha");
 	const own = formatCpu(use.cpuSelfMs).replace(/ CPU /, " ");
 	const ran = formatCpu(use.cpuChildrenMs).replace(/ CPU /, " ");
 	return (
@@ -296,8 +351,8 @@ export function formatUse(
 			`from disk and wrote ${bytes(total((u) => u.writeBytes))}.`,
 		"",
 		hasHosts
-			? "By quest and host, heaviest CPU first:"
-			: "By quest, heaviest CPU first:",
+			? "By hypha and host, heaviest CPU first:"
+			: "By hypha, heaviest CPU first:",
 		...uses.slice(0, limit).map(useLine),
 	];
 	if (uses.length > limit) {
@@ -307,7 +362,9 @@ export function formatUse(
 		"",
 		"Not counted: work a daemon does for pi (a nix build runs in " +
 			"nix-daemon), and a command still running, which counts when it " +
-			"ends. A quest is the one the ledger booked the session's turns to.",
+			"ends. A hypha is the one the ledger booked the session's turns to. " +
+			`A session's figures are kept ${SAMPLES_KEPT_MS / DAY_MS} days past ` +
+			"its last turn.",
 	);
 	if (hasHosts)
 		lines.push(

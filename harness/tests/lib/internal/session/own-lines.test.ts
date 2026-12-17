@@ -334,4 +334,27 @@ describe("how a line came, and the words kept of it", () => {
 			"a line typed since",
 		).toMatchObject({ how: "typed" });
 	});
+
+	// A host hands a sprout's words to its conversation, not to pi's
+	// command line: on 15 December three cells' briefs were kept as typed.
+	it("is a start's where a node sprouted the session with it", () => {
+		const byCell =
+			"The cell K3STRL sprouted this session from its own work. Its words: mend the rudder.";
+		const byPerson =
+			"The person sprouted this session from the launcher. Their words: mend the rudder.";
+
+		const naming =
+			'The cell K3STRL sprouted this session, naming T3RN01 as the cell the work comes from, from its words: "mend the rudder".';
+
+		expect(ownLineOf(byCell, none)).toEqual({ how: "start", words: byCell });
+		expect(ownLineOf(byPerson, none)).toMatchObject({ how: "start" });
+		expect(
+			ownLineOf(naming, none),
+			"one that names the cell its work comes from",
+		).toMatchObject({ how: "start" });
+		expect(
+			ownLineOf(`why did ${byCell.toLowerCase()}`, none),
+			"a line that only quotes one",
+		).toMatchObject({ how: "typed" });
+	});
 });

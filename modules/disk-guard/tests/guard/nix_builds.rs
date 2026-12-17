@@ -1,5 +1,8 @@
+use crate::discover::dir;
+use crate::survey::{BOOT as SURVEYED, now, offers};
 use disk_guard::activity::Process;
 use disk_guard::clock::Awake;
+use disk_guard::config::Config;
 use disk_guard::nix_builds::{Build, candidate, find, orphaned};
 use disk_guard::plan::Class;
 use disk_guard::snapshots::{Boot, Snapshot};
@@ -92,4 +95,37 @@ fn a_failure_kept_on_purpose_ages_as_scratch_from_when_it_was_kept() {
         }
     );
     crate::assert_exactly(made.idle, 1_000.0);
+}
+
+#[test]
+fn a_daemon_begun_after_a_build_folder_appeared_holds_none_in_a_survey() {
+    // A Mac hands a number out again within the day, and every build's
+    // worker there is a daemon of the one name: a dead folder's number
+    // comes to a later worker, told from its maker only by when it began.
+    let root = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(root.path()).unwrap();
+    let builds = dir(&root.join("builds"));
+    let left = dir(&builds.join("nix-4303-1"));
+    fs::set_permissions(&left, fs::Permissions::from_mode(0o700)).unwrap();
+    let config = Config::parse(&format!(
+        r#"{{ "version": 1, "scope": "system", "boot": "{}", "sources": {{
+             "builds": {{ "kind": "nix-builds", "path": "{}" }} }} }}"#,
+        dir(&root.join("boot")).display(),
+        builds.display()
+    ))
+    .unwrap();
+    // Begun an hour after the folder appeared, in the survey's ticks.
+    let later = Process {
+        start_ticks: disk_guard::units::whole((now() + 3_600.0) * SURVEYED.ticks),
+        ..running(4303, "/nix/var/nix/profiles/default/bin/nix-daemon")
+    };
+    let offered: Vec<PathBuf> = offers(&config, &[later], &|_| false)
+        .into_iter()
+        .map(|offer| offer.candidate.path)
+        .collect();
+    assert_eq!(
+        offered,
+        [left],
+        "a daemon given the folder's number an hour after it appeared held it"
+    );
 }

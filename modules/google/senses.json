@@ -1,0 +1,17 @@
+{
+  "units": [[["events"]], [["events"], "id"], [["events"], "id", "stamp"]],
+  "apart": ["near"],
+  "fields": {
+    "answer": ["maybe", "no", "none", "waiting", "yes"],
+    "ends": "time",
+    "events": "count",
+    "guests": "count",
+    "moved": "time",
+    "near": ["no", "unknown", "yes"],
+    "since": "time",
+    "soon": "count",
+    "starts": "time",
+    "state": ["coming", "gone", "on", "over"],
+    "underway": "count"
+  }
+}

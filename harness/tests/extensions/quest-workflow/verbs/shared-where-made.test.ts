@@ -147,7 +147,7 @@ describe("sharing a quest from the room it was made on", () => {
 
 		expect(await shareWhereMade(NEW, [TOP], { asking, env: ROOM })).toEqual({
 			details: { shared: "above" },
-			said: `Shared from this machine only as a quest above another, its README alone, so its other files open only here, and asking again changes nothing: say to your orchestrator, as a finding, that ${NEW} is shared on this machine only as a quest above another. Its node says: "${words}"`,
+			said: `Shared from this machine only as a hypha above another, its README alone, so its other files open only here, and asking again changes nothing: send as a finding to need (mesh_send to: need, about: hypha share) that ${NEW} is shared on this machine only as a hypha above another. Its node says: "${words}"`,
 		});
 	});
 
@@ -203,7 +203,7 @@ describe("sharing a quest from the room it was made on", () => {
 			expect(quests(asked)).toEqual([TOP]);
 			expect(came).toEqual({
 				details: { shared: "not-yet" },
-				said: `Not shared from this room yet: its mycelium is from before a session could ask its node to share a quest, so this quest's files open only here. Asking again changes nothing until the room runs a newer one; then \`mycelium share ${TOP}\`, then \`mycelium share ${MID}\`, then \`mycelium share ${NEW}\` ask again, in that order.`,
+				said: `Not shared from this room yet: its mycelium is from before a session could ask its node to share a hypha, so this hypha's files open only here. Asking again changes nothing until the room runs a newer one; then \`mycelium share ${TOP}\`, then \`mycelium share ${MID}\`, then \`mycelium share ${NEW}\` ask again, in that order.`,
 			});
 		},
 	);
@@ -280,7 +280,7 @@ describe("sharing a quest from the room it was made on", () => {
 		expect(quests(asked)).toEqual([TOP, MID, LOW]);
 		expect(came).toEqual({
 			details: { shared: "unanswered" },
-			said: `Not shared from this room: its node took more than 20 seconds over the quests asked before ${NEW}; \`mycelium share ${NEW}\` asks again.`,
+			said: `Not shared from this room: its node took more than 20 seconds over the hyphae asked before ${NEW}; \`mycelium share ${NEW}\` asks again.`,
 		});
 	});
 
@@ -380,7 +380,7 @@ describe("a create on a room", () => {
 		expect(readFileSync(asked, "utf8")).toBe(
 			`share ${above.id}\nshare ${made}\n`,
 		);
-		expect(result.message).toMatch(/^Created subquest /);
+		expect(result.message).toMatch(/^Germinated ramus /);
 		expect(
 			result.message.endsWith(
 				`. Shared from this room as it was made, as its node says: "${made} is shared here"`,

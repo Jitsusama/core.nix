@@ -10,6 +10,7 @@ import type {
 	ExtensionContext,
 	ToolCallEventResult,
 } from "@earendil-works/pi-coding-agent";
+import { isHyphaTool } from "../../../lib/core/quest/said.ts";
 import { hosted } from "../../../lib/core/session/host.ts";
 import { messageOf } from "../../../lib/internal/carry/message.ts";
 import { keepDoingSaid } from "../../../lib/internal/quest/sessions/doing.ts";
@@ -138,7 +139,7 @@ export function watchToolCalls(
 		);
 		// A quest action can change what a quest's work is weighted by, and
 		// which quests orchestrate, and what the desktop lists.
-		if (event.toolName === "quest") {
+		if (isHyphaTool(event.toolName)) {
 			keepQuestWeights(state.questsRoot);
 			const action = (event.input as { action?: unknown }).action;
 			await budgets.keep(ctx, { again: action === "budget" });
@@ -185,14 +186,14 @@ function settleLate(
 		// the place of the error that came first, so it is said instead.
 		if (threw === undefined) throw error;
 		process.stderr.write(
-			`[quest-workflow] a session that loaded its quest late couldn't be recorded on ${state.questId}: ${messageOf(error)}\n`,
+			`[quest-workflow] a session that extended its hypha late couldn't be recorded on ${state.questId}: ${messageOf(error)}\n`,
 		);
 	}
 	if (threw !== undefined) throw threw.error;
 }
 
 const LET_GO =
-	"The quest this session last held was never found again, so it has none loaded now.";
+	"The hypha this session last held was never found again, so it extends none now.";
 
 /**
  * Say that the quest the log named was let go: on a screen as a warning,

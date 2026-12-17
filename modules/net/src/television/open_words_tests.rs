@@ -101,7 +101,7 @@ fn only_an_app_standing_as_asked_ends_an_act_as_done() {
         ("in standby", Err(Unacted::Standby), Err(Exit::Unavailable)),
     ] {
         let ended = ended_as(&tv, Act::Open, "netflix", acted)
-            .map(|(_, words)| words)
+            .map(|(_, _, words)| words)
             .map_err(|failure| failure.json(false)["exit"].clone());
         assert_eq!(
             ended,
@@ -320,6 +320,38 @@ fn what_answers_at_the_tvs_address_unlike_it_or_not_on_or_naming_two_apps_is_sai
             ),
             (&json!(exit.code()), &json!(what), &json!(why), &json!(then)),
             "{said} is said otherwise: {failure}"
+        );
+    }
+}
+
+// A TV whose page said on but that said nothing of the apps an act asked
+// is told what its list would tell: try again, as one just woken can take
+// a minute, never a wake, which would change nothing; and refused, with
+// nothing to try, where it refused each app for good.
+#[test]
+fn an_act_on_a_tv_on_but_quiet_of_its_apps_is_said_as_its_list_would_say_it() {
+    let tv = device("Living", &["television"], &["10.0.0.90"]);
+    let apps = "home devices mac:02:00:00:00:00:90 apps";
+    for (refused, exit, what, then) in [
+        (
+            false,
+            Exit::TryAgain,
+            "Living said none of its apps",
+            json!(apps),
+        ),
+        (
+            true,
+            Exit::Refused,
+            "Living won't say its apps",
+            json!(null),
+        ),
+    ] {
+        let unacted = Unacted::Quiet("it refused to say: 403".to_owned(), refused);
+        let failure = unacted_as(&tv, Act::Open, NETFLIX, unacted).json(false);
+        assert_eq!(
+            (&failure["exit"], &failure["what"], &failure["try"]),
+            (&json!(exit.code()), &json!(what), &then),
+            "a TV quiet of its apps, refused for good {refused}, is said otherwise: {failure}"
         );
     }
 }

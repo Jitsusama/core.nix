@@ -14,6 +14,7 @@ a module of `tests.rs` that shares its helpers:
   request each name their most tokens, end their stream and count their
   cache's tokens in their own way, and each is settled to what its
   answer says it used, never under it.
+- `families/`: its tests past those, one file to an area.
 - `feeding.rs`: the tokens fed beside a lend. Each is minted when none is
   held or the one held runs short, fed only while its own `exp` says it
   stands, and written on a worker for its folder's group alone.
@@ -28,6 +29,13 @@ a module of `tests.rs` that shares its helpers:
 - `noting.rs`: the reasons a lender notes of the machines it hands
   nothing. One noted again in the same words is ended by what was said
   of it last.
+- `refused.rs`: a lend's refusal as its borrower hears it, read by
+  every test that asks for one, and which refusals are counted as a
+  difference between a machine lent to and one made for the person.
+  One made of what the borrower may ask is counted as it is said, by
+  what it is, and one past its day each time; a fault, a request no
+  upstream would take and a refusal left unsaid for another lender
+  are not.
 - `spending.rs`: what a model's lend may spend. The machine's cap holds
   through what each request reserves before it is sent, and each request
   is settled to what its answer says it used. Spend-watch's word on the

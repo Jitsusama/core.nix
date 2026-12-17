@@ -112,6 +112,21 @@ function awaited(meeting, now, cards) {
         && attending(meeting);
 }
 
+// What its notice says of how it stands, each a yes or a no by its
+// hint's name, which the notices daemon tells its kind by (modules/
+// notices' judged.rs): whether he's in it with others, and whether it
+// has begun. With both it needs him, since they're waiting on him. No
+// meeting says nothing.
+function stands(meeting, now) {
+    if (!meeting) {
+        return {};
+    }
+    return {
+        "x-meeting-others": attending(meeting),
+        "x-meeting-begun": telling(meeting, now) === "start"
+    };
+}
+
 // Whether the people in any of `meetings` are waiting on him. Each that
 // could be next is asked, not the one told alone (`wanting`), which is
 // the first to start: an unanswered invitation at the same start, or up

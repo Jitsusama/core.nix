@@ -51,14 +51,16 @@
  * process's command line on that process's memory, and pis that took no
  * keys during the night of 10 November were waiting in the kernel
  * (7QEY1S). What a job's own processes are is still read on it, by the
- * folder that keeps the queue.
+ * folder that keeps the queue, and so is every process's name, which
+ * waits on neither and costs a fifth as much read there
+ * (kernel-file.ts's `textsPlainly`).
  */
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { uptime } from "node:os";
 import { join } from "node:path";
-import { kernelText } from "./kernel-file.ts";
+import { kernelText, textsPlainly } from "./kernel-file.ts";
 import { MOST_MEMORY_PRESSURE, type Offload, type Room } from "./queue.ts";
 
 const GIB = 1024 ** 3;
@@ -601,9 +603,7 @@ export function isVmCommand(command: string): boolean {
 /** How many VMs run on the machine, by their processes' names. */
 async function vmsIn(proc: string): Promise<number> {
 	const pids = (await listed(proc)).filter((entry) => /^\d+$/.test(entry));
-	const comms = await Promise.all(
-		pids.map((pid) => read(join(proc, pid, "comm"))),
-	);
+	const comms = await textsPlainly(pids.map((pid) => join(proc, pid, "comm")));
 	return comms.filter((comm) => VM_PROCESS.test(comm)).length;
 }
 

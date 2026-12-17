@@ -23,7 +23,7 @@ import type {
 	ChangeState,
 	RepoLocator,
 } from "./change.ts";
-import type { ChecksRollup, RerunOutcome } from "./checks.ts";
+import type { ChecksRollup, CommitStatus, RerunOutcome } from "./checks.ts";
 import type {
 	Message,
 	Posted,
@@ -70,6 +70,17 @@ export interface ChangesFacet {
 	/** Unified diff in git's dialect. */
 	diff(ref: ChangeRef): Promise<string>;
 	checks?(ref: ChangeRef): Promise<ChecksRollup>;
+	/**
+	 * The statuses the host holds on `commit`, by its whole name, in
+	 * the change's repository: the newest first, and no more than the
+	 * host gives at once.
+	 *
+	 * For asking whether something already said its word on one exact
+	 * commit, as a repository's merge gate writes its yes, where
+	 * `checks` reads only what the change stands at now. Absent where
+	 * a host keeps no such thing.
+	 */
+	statuses?(ref: ChangeRef, commit: string): Promise<CommitStatus[]>;
 	list?(repo: RepoLocator, filter: ChangeFilter): Promise<Change[]>;
 	/**
 	 * Materialize the change's commits in a local repo and
@@ -124,6 +135,17 @@ export interface ChangesFacet {
 	 * change, where no receptor reads this backend.
 	 */
 	unit?(ref: ChangeRef): string | undefined;
+	/**
+	 * The change a node's receptors name `unit`, read from the name
+	 * alone: nothing for a name that is not this backend's, or not
+	 * wholly in the shape it says one in.
+	 *
+	 * For a watch a move carried to another machine, which is written
+	 * down as that name and nothing else: a log arrives through a
+	 * quest's handover, and a reference read from one would be bound
+	 * as it came. Absent where a change can't be found from its name.
+	 */
+	ofUnit?(unit: string): ChangeRef | undefined;
 }
 
 /** A local ref, for providers that read stacks off disk. */
@@ -311,8 +333,13 @@ export interface MergeRequest {
  * is what acceptance meant.
  */
 export type MergeOutcome =
-	/** In the base branch now. The commit when the backend named one. */
-	| { kind: "merged"; commit?: string }
+	/**
+	 * In the base branch now. The commit when the backend named one, and
+	 * how it was put there (a commit of two parents, one commit of the
+	 * whole change, or the change's commits again) when the backend can
+	 * tell: what undoes it differs by which.
+	 */
+	| { kind: "merged"; commit?: string; how?: "merge" | "squash" | "rebase" }
 	/** Accepted by a queue. It lands later, or it fails CI and does not. */
 	| { kind: "enqueued"; detail?: string };
 

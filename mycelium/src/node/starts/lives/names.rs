@@ -38,7 +38,9 @@ use std::io::Write;
 
 use serde::{Deserialize, Serialize};
 
+use super::ended::EndedOn;
 use super::first::{self, NamedFirst};
+use super::first_session::First;
 use super::{Hold, hold_of, landed, landed_as};
 use crate::declared::Kind;
 use crate::node::starts::{Book, Kept, Starts};
@@ -59,16 +61,23 @@ const _: () = assert!(
 /// presence's own word, so one longer is kept nowhere.
 const ID_MOST: usize = crate::wire::Secret::SESSION_MOST;
 
-/// A naming as the book's file says it, on a line of its own.
+/// What the book's file says on a line of its own, apart from a
+/// start's: a naming, or how a hold ended ([`super::ended`]).
 #[derive(Debug, Serialize, Deserialize)]
-pub(in crate::node::starts) struct Line {
-    names: Names,
+#[serde(rename_all = "lowercase")]
+pub(in crate::node::starts) enum Line {
+    /// A session names a hold.
+    Names(Names),
+    /// A hold a start began ended.
+    Ended(EndedOn),
+    /// A session named a hold first ([`super::first_session`]).
+    First(First),
 }
 
 /// The hold named and the session that names it, with the session
 /// whose place on the start it took, where it took one.
 #[derive(Debug, Serialize, Deserialize)]
-struct Names {
+pub(in crate::node::starts) struct Names {
     machine: String,
     held: String,
     session: String,
@@ -174,7 +183,7 @@ fn tells_back(start: &mut Kept, session: &str, old: Option<&str>) {
 impl Book {
     /// The newest start of `hold`, to change: the one past the
     /// bound, else the last within it.
-    fn newest_of(&mut self, hold: &Hold) -> Option<&mut Kept> {
+    pub(super) fn newest_of(&mut self, hold: &Hold) -> Option<&mut Kept> {
         if self.past.kept.contains_key(hold) {
             return self.past.kept.get_mut(hold);
         }
@@ -182,16 +191,26 @@ impl Book {
         self.kept.iter_mut().rev().find(landed_so)
     }
 
+    /// Reads back what the file says on a line of its own: a
+    /// naming, or how a hold ended ([`Book::ended_back`]).
+    pub(in crate::node::starts) fn said_back(&mut self, line: Line) {
+        match line {
+            Line::Names(names) => self.named_back(names),
+            Line::Ended(on) => self.ended_back(on),
+            Line::First(first) => self.first_back(first),
+        }
+    }
+
     /// Reads back a naming the file holds: its session is kept on
     /// the newest start of its hold read so far, as [`Starts::names`]
     /// kept it when it wrote the line.
-    pub(in crate::node::starts) fn named_back(&mut self, line: Line) {
+    fn named_back(&mut self, names: Names) {
         let Names {
             machine,
             held,
             session,
             in_place_of,
-        } = line.names;
+        } = names;
         if !kept_id(&session) {
             return;
         }
@@ -275,12 +294,19 @@ impl Starts {
         let mut book = self.lock();
         let mut named = NamedFirst::of(book.lines(), &present);
         let (mut added, mut over, mut later) = (Vec::new(), Vec::new(), Vec::new());
+        let mut firsts = Vec::new();
         let mut tell = |start: &mut Kept, at: usize| {
             let (hold, sessions) = &naming[at];
             for session in sessions {
                 let before = named.before(session, *hold).cloned();
+                let unnamed = start.session.is_empty() && start.first_session.is_none();
                 let let_go = match tells(start, session, Some(&present), before.is_some()) {
-                    Told::Added => None,
+                    Told::Added => {
+                        if unnamed {
+                            firsts.push((*hold, *session));
+                        }
+                        None
+                    }
                     Told::Took(let_go) => Some(let_go),
                     Told::Over => {
                         over.push((*hold, *session));
@@ -296,24 +322,45 @@ impl Starts {
                 named.keeps(session, *hold);
             }
         };
+        // A start that keeps each session told of its hold already is
+        // left as it is, and any other is told on a copy that takes
+        // its place only where the telling changed it. So a judgement
+        // that names nothing new borrows no start to change, and what
+        // was read of the starts stands ([`crate::node::starts::landed`]).
+        let mut told = |start: &Kept, at: usize| {
+            let keeps = |session: &&str| start.session.iter().any(|kept| kept == session);
+            if naming[at].1.iter().all(keeps) {
+                return None;
+            }
+            let mut anew = start.clone();
+            tell(&mut anew, at);
+            Some(anew).filter(|anew| anew != start)
+        };
         // The newest start of a hold is the one past the bound, else
         // the last within it.
         let mut found = vec![false; naming.len()];
+        let (mut past, mut within) = (Vec::new(), Vec::new());
         for (at, (hold, _)) in naming.iter().enumerate() {
             let hold = (hold.0.to_owned(), hold.1.to_owned());
-            if let Some(start) = book.past.kept.get_mut(&hold) {
+            if let Some(start) = book.past.kept.get(&hold) {
                 found[at] = true;
-                tell(start, at);
+                past.extend(told(start, at).map(|anew| (hold, anew)));
             }
         }
-        for start in book.kept.iter_mut().rev() {
-            let place = |hold| naming.binary_search_by(|told| told.0.cmp(&hold)).ok();
-            let Some(at) = landed(start).and_then(place) else {
+        for (place, start) in book.kept.iter().enumerate().rev() {
+            let told_at = |hold| naming.binary_search_by(|told| told.0.cmp(&hold)).ok();
+            let Some(at) = landed(start).and_then(told_at) else {
                 continue;
             };
             if !std::mem::replace(&mut found[at], true) {
-                tell(start, at);
+                within.extend(told(start, at).map(|anew| (place, anew)));
             }
+        }
+        for (hold, anew) in past {
+            book.past.kept.insert(hold, anew);
+        }
+        for (place, anew) in within {
+            book.kept[place] = anew;
         }
         let names_one = |one: &&Kept| {
             one.session
@@ -323,6 +370,7 @@ impl Starts {
         let stands: Vec<Hold> = book.lines().filter(names_one).filter_map(hold_of).collect();
         (book.past.named).extend(stands.into_iter().map(|hold| (hold, now)));
         self.write_namings(&mut book, &added);
+        book.notes_first(firsts);
         book.says_later(&present, later);
         let mut ninths = Vec::new();
         for ((machine, held), session) in over {
@@ -352,22 +400,25 @@ impl Starts {
                 in_place_of: in_place_of.clone(),
             };
             // Words alone, which are always a line.
-            let line = serde_json::to_string(&Line { names }).unwrap_or_default();
+            let line = serde_json::to_string(&Line::Names(names)).unwrap_or_default();
             lines.push_str(&line);
             lines.push('\n');
         }
-        let written = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&self.file)
-            .and_then(|mut file| file.write_all(lines.as_bytes()));
-        match written {
-            Ok(()) => book.written += lines.len() as u64,
-            Err(error) => said!(
+        if let Err(error) = self.appends(book, &lines) {
+            said!(
                 "a session's naming of a hold isn't kept in {}: {error}. The start keeps it \
                  while this node runs, and the file says it when it is next written whole",
                 self.file.display()
-            ),
+            );
         }
+    }
+
+    /// Appends `lines` to the book's file in one write, and counts
+    /// them as written where they were.
+    pub(super) fn appends(&self, book: &mut Book, lines: &str) -> std::io::Result<()> {
+        let mut file = (std::fs::OpenOptions::new().create(true).append(true)).open(&self.file)?;
+        file.write_all(lines.as_bytes())?;
+        book.written += lines.len() as u64;
+        Ok(())
     }
 }

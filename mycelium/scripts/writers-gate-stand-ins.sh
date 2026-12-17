@@ -47,6 +47,14 @@ stands=$(git rev-parse HEAD 2> /dev/null) || stands=nowhere
 left=$(git status --short 2> /dev/null | grep -c .) || left=0
 echo "${stands} left=${left} $*" >> "${STUB}/cargo-at"
 echo "${CARGO_TARGET_DIR:-none} $*" >> "${STUB}/cargo-kept"
+# The folder for temporary files as each asking was handed it: one
+# the run was handed itself, or a link that leads to a folder, said
+# with where it leads.
+if [[ -L ${TMPDIR-} && -d ${TMPDIR}/ ]]; then
+  echo "linked ${TMPDIR} $(readlink "${TMPDIR}") $*" >> "${STUB}/cargo-tmp"
+else
+  echo "handed ${TMPDIR-} $*" >> "${STUB}/cargo-tmp"
+fi
 # Whether the last run's `rc` still stood as a step of this one ran.
 [[ ! -e ${STUB%/*}/out/rc ]] || echo "rc stood" > "${STUB}/stale"
 # An order laid in the target folder a step is asked on is that
@@ -145,20 +153,22 @@ logged() {
     failed=1
   fi
 }
-# Main's rule of a head's address and its watch of a step of tests,
-# which the run reads from origin's main: the copies beside this
-# file, staged for the commit after.
+# Main's rule of a head's address, its watch of a step of tests and
+# its held count, which the run reads from origin's main: the copies
+# beside this file, staged for the commit after.
 rule_beside=$(realpath "$(dirname "${BASH_SOURCE[0]}")")/writers-gate-address.sh
 watch_beside=${rule_beside%/*}/writers-gate-watched.sh
 rule_laid() {
   mkdir -p scripts
   cp "${rule_beside}" scripts/writers-gate-address.sh
   cp "${watch_beside}" scripts/writers-gate-watched.sh
-  git add scripts/writers-gate-address.sh scripts/writers-gate-watched.sh
+  cp "${watch_beside%-watched.sh}-held.sh" scripts/writers-gate-held.sh
+  git add scripts/writers-gate-address.sh scripts/writers-gate-watched.sh \
+    scripts/writers-gate-held.sh
 }
 # A repository made at the folder named and entered, its main holding
 # twenty commits, each under the kit's address, the first laying
-# those two and the rest changing nothing: as many as the run asks
+# those three and the rest changing nothing: as many as the run asks
 # for before it tells which address main bears, so a case's own
 # commits are judged by it.
 seasoned_at() {

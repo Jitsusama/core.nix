@@ -15,6 +15,8 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use terminal_kit::{Context, Exit, Failure, Format, Pen, Room, layout};
 
+mod waits;
+
 /// The bands from healthy to critically full, as each is typed.
 const BANDS: [&str; 4] = ["healthy", "filling", "nearly-full", "critically-full"];
 
@@ -174,6 +176,7 @@ pub(super) fn said_status(
         blocks.push(block);
     }
     blocks.extend(super::unread::writers(status, now, pen, prose));
+    blocks.extend(waits::routine(status, now, pen, prose));
     let holders: Vec<&str> = status["holders"]
         .as_array()
         .into_iter()
@@ -482,10 +485,11 @@ pub(super) fn journal(
                     format!("{} ago", span(now - began)),
                     whose.to_owned(),
                     // A walk or a survey is of no one disk, so it has no
-                    // band to say, nor has a place a walk sized.
+                    // band to say, nor has a place a walk sized or what
+                    // a survey counted a carry's marks as holding.
                     match (entry["band"].as_str(), entry["event"].as_str()) {
                         (Some(band), _) => band.to_owned(),
-                        (None, Some("walk" | "survey" | "sized")) => String::new(),
+                        (None, Some("walk" | "survey" | "sized" | "carried")) => String::new(),
                         (None, _) => "?".to_owned(),
                     },
                 ];

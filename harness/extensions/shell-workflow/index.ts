@@ -19,16 +19,20 @@
  * the read-only shared git folder failed is told the route and counted
  * (fence/fence-git-route.ts). Each command keeps its output and
  * end on disk while it runs, so a session moving to a host can hand a
- * running one on rather than wait for it (keeping.ts).
+ * running one on rather than wait for it (keeping.ts). A command that
+ * is only a timer is run again where a carry to another machine lands
+ * its session, with the sleep it had left (timer-again.ts).
  *
  * Everything else, the output truncation, the saved full output, the
  * rendering and the structured result codemode reads, is pi's.
  */
 
+import { randomUUID } from "node:crypto";
 import {
 	createBashToolDefinition,
 	type ExtensionAPI,
 	type ExtensionContext,
+	type ExtensionToolContext,
 	getAgentDir,
 	SettingsManager,
 	type ToolResultEvent,
@@ -40,9 +44,10 @@ import { ageCompiledInState } from "../../lib/internal/fence/compile-cache-aging
 import { keepCompileCacheOutOfReach } from "../../lib/internal/fence/compile-cache-place.ts";
 import { jobsBroker } from "../../lib/internal/fence/fence.ts";
 import { routedDirenv } from "../../lib/internal/fence/fence-direnv.ts";
+import { ENVIRONMENT_SAID } from "../../lib/internal/fence/fence-gateway-key.ts";
 import {
-	routedDelta,
 	routedPackedRefs,
+	routedSignIn,
 	routedSigning,
 	routedUnheldTree,
 } from "../../lib/internal/fence/fence-git-route.ts";
@@ -58,6 +63,11 @@ import {
 	routedReadOnly,
 } from "../../lib/internal/fence/fence-route.ts";
 import { settleStage } from "../../lib/internal/fence/fence-stage.ts";
+import {
+	SUDO_SAID,
+	sessionsSudo,
+	sudoStands,
+} from "../../lib/internal/fence/fence-sudo.ts";
 import { stateDir } from "../../lib/internal/paths.ts";
 import {
 	FENCE_UNSAID,
@@ -75,11 +85,14 @@ import {
 } from "../../lib/internal/sandbox/strict-said.ts";
 import { sweepKeptNowAndThen } from "../../lib/internal/shell/kept.ts";
 import { watchSshGuard } from "../../lib/internal/shell/ssh-guard.ts";
+import { TIMER_WORK } from "../../lib/internal/shell/timer-work.ts";
 import { HAND_OFF_MS, runsNested, spoken } from "../../lib/jobs/hand-off.ts";
+import { takesUpCarried } from "../../lib/jobs/take-up.ts";
 import { type AgentBash, agentBash, type ShellSettings } from "./agent-bash.ts";
 import { askNothingOnScreen } from "./environment.ts";
-import { runOrHandOff } from "./hand-off.ts";
+import { labelOf, runOrHandOff } from "./hand-off.ts";
 import { outlivingIt } from "./outliving.ts";
+import { takeUpTimer } from "./timer-again.ts";
 
 /** The settings pi builds its own bash with, as this project sees them. */
 function shellSettings(ctx: ExtensionContext): ShellSettings {
@@ -161,7 +174,7 @@ function routeRefused(
 		routedPackedRefs(event.content, counted("packed-refs")) ??
 		routedUnheldTree(event.content, counted("unheld-tree")) ??
 		routedSigning(event.content, counted("signing")) ??
-		routedDelta(event.content, counted("delta")) ??
+		routedSignIn(event.content, counted("delta")) ??
 		routedKeep(event.content, counted("keep", "nix-offload")) ??
 		routedDirenv(event.content, counted("direnv", "direnv")) ??
 		routedReadOnly(event.content, counted("read-only", "bash"));
@@ -169,6 +182,44 @@ function routeRefused(
 	return content
 		? { content, structuredContent: event.structuredContent }
 		: undefined;
+}
+
+/** Whether a context is one a tool's call is given. */
+function isToolContext(ctx: object): ctx is ExtensionToolContext {
+	return "sessionManager" in ctx && "tools" in ctx && "executeTool" in ctx;
+}
+
+/**
+ * `ctx` as a tool's call is given one, for a command no call of the
+ * model's started: it reads the session as `ctx` does, each property
+ * still read as it is asked for, and runs no other tool. pi makes its
+ * context an object of own getters and copies it the same way for a
+ * command's (its runner's `createCommandContext`).
+ *
+ * Such a command passes no `tool_call` guard, since no call of the
+ * model's carries it: the fence and the ssh guard hold, as they are
+ * laid by the bash that runs it, and what else refuses a command by
+ * its words never sees it. So the shapes of a timed wait
+ * (lib/internal/priority/timed-wait.ts, only-timer.ts beside it) are
+ * the only gate on what is run this way, and widening one widens
+ * what runs unguarded.
+ */
+function forNoCall(ctx: ExtensionContext): ExtensionToolContext {
+	const context = Object.defineProperties(
+		{},
+		{
+			...Object.getOwnPropertyDescriptors(ctx),
+			tools: { value: [], enumerable: true },
+			executeTool: {
+				value: () =>
+					Promise.reject(new Error("a timer run again runs no other tool")),
+				enumerable: true,
+			},
+		},
+	);
+	if (!isToolContext(context))
+		throw new Error("the session's context names no session");
+	return context;
 }
 
 export default function shellWorkflow(pi: ExtensionAPI) {
@@ -183,7 +234,9 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 	// Before anything this process starts: no git or ssh of pi's own asks
 	// on the person's screen (environment.ts).
 	askNothingOnScreen();
-	const sandbox = sandboxFor();
+	// With sudo's road out of the fence, which only this bash takes, and
+	// only where the machine's image allows it (fence-sudo.ts).
+	const sandbox = sessionsSudo(sandboxFor());
 	// Said to a host, whose record a mycelium node carrying it reads, once
 	// this shell's bash stands in pi's (as the session starts), and before
 	// each command, which runs only once it is written.
@@ -225,18 +278,71 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 	// The session this runner heard last as it started, for its shutdown,
 	// whose context may not be read once the runner is gone.
 	let session: string | undefined;
+	// The session's context once its bash stands, and the timers a carry
+	// left that wait for it: the jobs' keeper may take them up, as its
+	// own start runs, before this extension's has.
+	let standing: ExtensionContext | undefined;
+	const onceStanding: {
+		readonly run: (ctx: ExtensionContext) => void;
+		readonly reject: (error: unknown) => void;
+	}[] = [];
+	// The bash each timer was run again by, under its signal: its carry
+	// within the machine is that bash's to say, and a reload retires
+	// the one this extension holds while the timer sleeps on.
+	const ranBy = new WeakMap<AbortSignal, AgentBash>();
+	takesUpCarried(pi.events, TIMER_WORK, (work) =>
+		takeUpTimer(work, {
+			label: labelOf,
+			// Asked as its run ends, which is after this session started.
+			session: () => session ?? "carried",
+			carryOf: (signal) => ranBy.get(signal)?.carryOf(signal),
+			run: (command, timeout, signal) =>
+				new Promise((resolve, reject) => {
+					// Never throws: it may run inside this session's start.
+					const run = (ctx: ExtensionContext) => {
+						try {
+							if (!toldHost(ctx)) throw new Error(FENCE_UNSAID);
+							const ran = bashFor(ctx);
+							ranBy.set(signal, ran);
+							ran
+								.execute(
+									`timer-${randomUUID()}`,
+									{ command, ...(timeout !== undefined ? { timeout } : {}) },
+									signal,
+									undefined,
+									forNoCall(ctx),
+								)
+								.then(resolve, reject);
+						} catch (error) {
+							reject(error);
+						}
+					};
+					if (standing) run(standing);
+					else onceStanding.push({ run, reject });
+				}),
+		}),
+	);
 	pi.on("session_start", async (_event, ctx) => {
 		session = sessionKeyOf(ctx);
-		// Before any command: every pi it starts compiles where the fence
-		// can't write (compile-cache-place.ts).
-		keepCompileCacheOutOfReach(sessionEnv(ctx));
-		// What node compiled into pi's state and nothing used for a week
-		// goes, at most once a day and with nothing waiting on it: a
-		// walk of every entry is long, and never rejects.
-		void ageCompiledInState(stateDir("node-compile-cache"));
-		retireBash();
-		bashFor(ctx);
-		toldHost(ctx);
+		try {
+			// Before any command: every pi it starts compiles where the
+			// fence can't write (compile-cache-place.ts).
+			keepCompileCacheOutOfReach(sessionEnv(ctx));
+			// What node compiled into pi's state and nothing used for a
+			// week goes, at most once a day and with nothing waiting on it:
+			// a walk of every entry is long, and never rejects.
+			void ageCompiledInState(stateDir("node-compile-cache"));
+			retireBash();
+			bashFor(ctx);
+			toldHost(ctx);
+		} catch (error) {
+			// No bash stands, so each timer waiting on one is said as
+			// stopped, with why, rather than listed as running for ever.
+			for (const { reject } of onceStanding.splice(0)) reject(error);
+			throw error;
+		}
+		standing = ctx;
+		for (const { run } of onceStanding.splice(0)) run(ctx);
 		tell = ctx.hasUI ? (why) => ctx.ui.notify(why, "warning") : onStderr;
 		sshGuard.start();
 		if (
@@ -257,6 +363,10 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 		void sweepKeptNowAndThen();
 	});
 	pi.on("session_shutdown", () => {
+		// A timer still waiting for its bash goes with its session, whose
+		// close has stopped its job.
+		standing = undefined;
+		onceStanding.length = 0;
 		retireBash();
 		sshGuard.stop();
 		// A read still out lands after this session's ctx is gone.
@@ -274,7 +384,7 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 		description: `${shape.description} A command still running after ${spoken(HAND_OFF_MS)} moves to the background, and its result arrives later as a message of its own, so the session never stops hearing the person or other sessions for longer than that.`,
 		promptGuidelines: [
 			...(shape.promptGuidelines ?? []),
-			"Let a command's output through: do not pipe it into tail or head to keep it short, since bash already keeps the end and saves the full output to a file, and a pipe hides all progress until the command ends.",
+			"Let a build's or a test run's output through: a trailing pipe into tail or head is dropped from one, since bash already keeps the end and saves the full output to a file. On any other command that may run long, such a pipe hides all progress until it ends.",
 			"Do not sleep in bash to wait for something. Pass background: true for a command expected to run long, or use a tool's own watch, and carry on; the result arrives as its own message. A call sent with background: true may sleep between its checks; never pause by reading /dev/zero or /dev/urandom, or with yes, which keeps a core busy the whole time.",
 			...(sandbox.kind === "none" && sandbox.note ? [sandbox.note] : []),
 			...(sandbox.kind === "none" && sandbox.asked === "strict"
@@ -290,8 +400,13 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 				: []),
 			...(sandbox.kind === "fence"
 				? [
-						"Commands run in the agent fence: their own processes only, no display, compositor, session or system bus, sound, keyring, password, clipboard or SSH agent, settings and startup files (~/.config, shell rc files, ~/.ssh, ~/.pi/agent) read-only, and Nix as an untrusted user. The work, the network and the environment are as they were. A `nix-offload there ...` call on its own, with nothing chained on, runs outside the fence. A refusal there is the fence, not a fault: do the work another way (commit and push with the work tool), or say what needs the person.",
+						`Commands run in the agent fence: their own processes only, no display, compositor, session or system bus, sound, keyring, password, clipboard or SSH agent, settings and startup files (~/.config, shell rc files, ~/.ssh, ~/.pi/agent) read-only, and Nix as an untrusted user. ${ENVIRONMENT_SAID} A \`nix-offload there ...\` call on its own, with nothing chained on, runs outside the fence. A refusal there is the fence, not a fault: do the work another way (commit and push with the work tool), or say what needs the person.`,
 						...(sandbox.note ? [sandbox.note] : []),
+						// Asked of the road this bash holds, so a session with none,
+						// or on a machine that lacks one of its programs, is told of none.
+						...(sandbox.sudo !== undefined && sudoStands(sandbox.sudo)
+							? [SUDO_SAID]
+							: []),
 						...(hasJobsBroker()
 							? [
 									"Inside the agent fence the cgroup tree is read-only and systemctl and systemd-run can't reach the account's systemd. For how a unit stands, run `jobs-broker status UNIT...` rather than `systemctl --user status`; for a command that wants a scope of its own, run `jobs-broker run -- COMMAND` rather than `systemd-run --user --scope`.",
@@ -310,7 +425,7 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 			...(process.env.JOBS_CGROUP
 				? [
 						"Do not add nice or ionice to a command. Every command already runs in a cgroup below everything the person uses, where nice only ranks it against other agents' work: a niced VM test loses to every build beside it and times out, and a niced nix build slows only its own evaluation, since the Nix daemon does the building.",
-						"Builds, test suites, evaluations of a flake's checks or a whole machine, and searches of a whole World checkout wait their turn here while the machine is busy. Build or evaluate a repository's Nix checks through `nix-offload there` instead, which does it elsewhere, and search the zone you mean rather than the whole checkout.",
+						"Builds, test suites, evaluations of a flake's checks or a whole machine, and searches of a whole heavy checkout wait their turn here while the machine is busy. Build or evaluate a repository's Nix checks through `nix-offload there` instead, which does it elsewhere, and search the zone you mean rather than the whole checkout.",
 					]
 				: []),
 		],
@@ -343,6 +458,7 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 				onUpdate,
 				bus: pi.events,
 				carryOf: (owned) => definition.carryOf(owned),
+				...(params.timeout !== undefined ? { timeout: params.timeout } : {}),
 				run: (owned, update) =>
 					definition.execute(
 						toolCallId,

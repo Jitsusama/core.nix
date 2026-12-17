@@ -29,7 +29,8 @@
  * looked at again, a run's own leases now counting too. A run that
  * doesn't end within {@link ORDERED_WAIT_MS} refuses, as does a carry
  * that fails. Every refusal says why, writes it where mycelium reads it
- * (lib/internal/carry/ordered.ts), and leaves the session working: a run
+ * (lib/internal/carry/ordered.ts), is kept by the session
+ * (peer/refusal-kept.ts), and leaves the session working: a run
  * it ended is taken up again, by an order taken since if one is, and
  * not while another carry takes the session. A person's Carry that
  * then fails leaves that run for the person, who pressed it, to start
@@ -75,7 +76,6 @@ import { messageOf } from "../../lib/internal/carry/message.ts";
 import { writeRefused } from "../../lib/internal/carry/ordered.ts";
 import { packageRoot } from "../../lib/internal/fence/installed-only.ts";
 import { thisMachineOff } from "../../lib/internal/machine/machine.ts";
-import { wholeWait } from "../../lib/internal/priority/only-waits.ts";
 import { questLoadedIn } from "../../lib/internal/quest/sessions/loaded.ts";
 import { questWorkspacesRoot } from "../../lib/internal/quest/workspace/workspace-root.ts";
 import {
@@ -100,15 +100,27 @@ import {
 	unhandedWindow,
 } from "./carried-close.ts";
 import type { HandOver } from "./in-place.ts";
+import {
+	namedStopped,
+	type StoppingJob,
+	stoppedEnds,
+	waitsAmong,
+} from "./peer/carry-stops.ts";
+import { type RefusalKept, refusalKeeping } from "./peer/refusal-kept.ts";
 
 export type { OrderedCarry } from "../../lib/mesh/steer-who.ts";
 
 /**
  * How long an ordered carry waits for the run under way to end before it
- * refuses: ten minutes, inside the quarter hour mycelium waits for a
- * carry in all, so the node hears the refusal before it gives up.
+ * refuses: eight minutes, inside the quarter hour mycelium waits for a
+ * carry in all and two inside the ten the program that empties a
+ * machine gives a session (modules/mycelium/empties/a-machine.sh),
+ * which reads the refusal from the session's presence, said before it
+ * is written. At ten it refused as that program gave up. Only this
+ * refusal is so bounded: a run that ends late may still fail its carry
+ * past the ten.
  */
-export const ORDERED_WAIT_MS = 10 * 60_000;
+export const ORDERED_WAIT_MS = 8 * 60_000;
 
 /** Said after how far behind a session is, where no follower was left to ask. */
 const NOTHING_FOLLOWS =
@@ -172,41 +184,6 @@ function putEnd(ordered: OrderedCarry): Date | undefined {
 /** `words` with its first letter in capitals, to open a line. */
 function opening(words: string): string {
 	return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-/**
- * The end of each wait a carry to `to` stops, as its session reads it
- * where it lands; one with no id has nowhere to be said under.
- */
-export function stoppedEnds(
-	waits: readonly StoppingJob[],
-	to: string,
-): readonly LeftEnd[] {
-	return waits.flatMap(({ id, label }) =>
-		id === undefined
-			? []
-			: [
-					{
-						jobId: id,
-						label,
-						text: `The carry to ${to} stopped \`${label}\`, a background command that only waited: it did not come with the session and ended with no result. Start it again here if this session still waits on what it watched; a file, a unit or a process of the machine it left is only there.`,
-					},
-				],
-	);
-}
-
-/** A background job running as a carried session closes. */
-export interface StoppingJob {
-	/** The job's id as the job list names it, where its end can be left. */
-	readonly id?: string;
-	/** As the job list names it, cut short where its command is long. */
-	readonly label: string;
-	/**
-	 * Judged a wait by its whole command as it was handed off; false for
-	 * one that runs no command, a fleet or a round, and left out where
-	 * only its label can tell.
-	 */
-	readonly waits?: boolean;
 }
 
 /** What an ordered carry needs from its session. */
@@ -315,6 +292,8 @@ export interface OrderedCarryHost {
 	readonly stands?: (carry: CarrySaid | undefined) => void;
 	/** Write words into the conversation, carried with it, starting no turn. */
 	readonly note?: (text: string) => void | Promise<void>;
+	/** Keep a refusal in the session's log at once, whatever its run does. */
+	readonly kept?: (refusal: RefusalKept) => void;
 	/** The session's id: a carry stamped with its address is its own, as a marked one is. */
 	readonly session: () => string | undefined;
 	readonly waitMs?: number;
@@ -435,6 +414,22 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 		host.abort();
 	};
 
+	// Keeps a refusal in the session's log and, idle, its conversation.
+	// Not while a carry takes the conversation, which would carry words
+	// that nothing went: so an order refused while a later one is under
+	// way is kept nowhere, though that one refuses too.
+	const keeping = refusalKeeping({
+		idle: host.idle,
+		kept: host.kept,
+		note: host.note,
+		say,
+		now,
+		taken: () =>
+			carried || underWay !== undefined || host.carrying?.() === true,
+	});
+	const keep = (ordered: OrderedCarry, why: string) =>
+		keeping(carryOf(ordered).a, ordered.to, why);
+
 	const refuse = async (taken: Taken, ordered: OrderedCarry, why: string) => {
 		// Its node counts any refusal no older than the carry it began, and
 		// began it before it put the steer, so a refusal stamped at the end
@@ -482,6 +477,9 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 			clearTimeout(timer);
 			if (!stamped) refusing = false;
 		}
+		// After the refusal its node waits on. A run it ended says it in
+		// the turn that takes the run up, below.
+		if (!taken.ended) await keep(ordered, why);
 		// Whether its refusal was written, late or not at all, a run an
 		// order ended is taken up again, once, unless the session is carried
 		// since and closing, or another carry is taking it: told to carry on,
@@ -492,13 +490,13 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 		const debt = owed;
 		if (debt === undefined || carried || underWay !== undefined) return;
 		owed = undefined;
-		if (host.carrying?.() === true) {
-			say(
-				"The run it ended isn't taken up: a carry begun since is taking this session.",
-			);
-			return;
-		}
 		try {
+			if (host.carrying?.() === true) {
+				say(
+					"The run it ended isn't taken up: a carry begun since is taking this session.",
+				);
+				return;
+			}
 			// Headed as automated, so a host starting runs never counts it as Joel's.
 			host.carryOn(
 				automatedText(
@@ -508,6 +506,8 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 			);
 		} catch (error) {
 			say(`The run it ended couldn't be taken up: ${messageOf(error)}`);
+			// No turn says it then, so it is kept as an idle session's is.
+			await keep(debt.ordered, debt.why);
 		}
 	};
 
@@ -600,15 +600,17 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 		} else if (lagged === undefined) {
 			if (doubt !== undefined) sayAndKeep(wentUnreloaded(doubt));
 		} else return refuse(taken, ordered, `${lagged}; ${NOTHING_FOLLOWS}`);
-		// A fleet or a round is carried with it, not stopped, and one known
-		// only by a label cut short can't be told a wait, so neither is named.
-		const waits = (host.stopping?.() ?? []).filter(
-			(job) =>
-				job.waits === true || (job.waits === undefined && wholeWait(job.label)),
-		);
-		const stopping = waits.map((job) => job.label);
+		// Which of them are waits it names is carry-stops.ts's to say.
+		const running = host.stopping?.() ?? [];
+		const waits = waitsAmong(running);
 		let noted: readonly string[] = [];
+		// Its own until it has gone, as a person's Carry's is (pausing.ts).
+		let left: (() => void) | undefined;
 		try {
+			// With no wait to stop, a result not yet said is still left;
+			// first, since what it left decides which jobs the note names.
+			left = host.leave?.(stoppedEnds(waits, ordered.to));
+			const stopping = namedStopped(waits, running, left !== undefined);
 			if (stopping.length > 0) {
 				await host.note?.(
 					automatedText(
@@ -618,8 +620,6 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 				);
 				noted = stopping;
 			}
-			// With no wait to stop, a result not yet said is still left.
-			unleave = host.leave?.(stoppedEnds(waits, ordered.to));
 			// A refusal is of one order, so it is dated at that order; a
 			// done file says the session left, which is so for any carry
 			// its node began before it was written, so it is dated then,
@@ -627,7 +627,7 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 			standing.stands(ordered, putEnd(ordered), "carrying");
 			await host.carry(ordered, putEnd(ordered));
 		} catch (error) {
-			unleave?.();
+			left?.();
 			if (noted.length > 0) await unsay(ordered, noted);
 			// A carry says why as a sentence; the refusal ends it with its own stop.
 			const why = messageOf(error).replace(/\.$/, "");
@@ -638,6 +638,7 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 		// second carry, a person's included, goes before the close lands.
 		taken.settled = true;
 		carried = true;
+		unleave = left ?? unleave;
 		taken.held.carried();
 		if (underWay === taken) underWay = undefined;
 		say(
@@ -780,7 +781,7 @@ export async function refuseInHandover(
 	const quest = await questLoadedIn(session);
 	if (quest === undefined) {
 		throw new Error(
-			"no quest is loaded, so its refusal has no handover to go in",
+			"this session extends no hypha, so its refusal has no handover to go in",
 		);
 	}
 	let here: string;

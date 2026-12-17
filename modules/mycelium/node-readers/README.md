@@ -2,7 +2,8 @@
 
 What the home realm's node runs to read what this machine's sessions
 wrote, for an ask that reaches it from another machine. Each is a
-command a module names by its store path; the node runs it outside any
+command a module names by its store path, or by the link the system
+lays to it among an account's packages; the node runs it outside any
 session's fence and passes on what it prints.
 
 | File          | What it holds                                              |

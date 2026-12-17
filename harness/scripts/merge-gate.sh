@@ -14,13 +14,22 @@
 # own files count, so a fault already on main refuses nothing new.
 #
 # Next it holds the counts that only fall: long files and crowded folders
-# that don't say why, and linter suppressions. Their package rules ran
+# that don't say why, linter suppressions, and tests skipped where they
+# are written. Their package rules ran
 # only under a whole pnpm test, since nothing imports them, so by
 # 23 November 35 long files and 5 crowded folders sat past an empty list
 # with no change refused. Here main's copy of each rule judges the tree
 # the merge would make, and each of its lists may only shrink against
 # main's, so a head can't loosen a rule or raise its own list to pass, and
-# a line main took off since the branch was cut stays off. Then it hands
+# a line main took off since the branch was cut stays off. After them a
+# test file the merge would take out of main is refused, unless a commit of the
+# head owns up to it: on 15 December a case turned to it.skip and a test
+# file deleted whole each passed every gate, since a run that still
+# passes says nothing of a check that stopped running. Beside the counts
+# main's copy of one more rule holds the type check's settings, which a
+# head could loosen and so pass the check it loosened, and another holds
+# Biome's config the same way: the lint rules it turns off are a list
+# that only shrinks. Then it hands
 # the commit to lent-check-gate.sh beside it, which runs the type check,
 # knip, changed tests and load check at that commit, and that to
 # host-gate.sh, which runs the whole of test:host for anything pi hosts
@@ -81,14 +90,24 @@ gate_pass_begun merge-gate "$sha"
 biome="$PWD/node_modules/.bin/biome"
 vitest="$PWD/node_modules/.bin/vitest"
 # The rules whose counts only fall, each with its shrink-only list and how
-# the rule reads the list's lines: whole, a path each, or a path and its
-# count.
+# the rule reads the list's lines: whole, a path or a rule turned off
+# each, or a path and its count.
 code=tests/package/code
 rules=(
   "$code/every-long-file-says-why.test.ts $code/long-files-waiting.txt whole"
   "$code/linters-stay-on.test.ts $code/suppressions-waiting.txt counted"
+  "$code/tests-stay-on.test.ts $code/skips-waiting.txt counted"
+  "$code/lint-rules-stay-on.test.ts $code/lint-rules-off.txt whole"
 )
-counts=()
+# The rules that hold what is set rather than a count, so have no list:
+# main's copy of each judges the merged tree all the same. The first
+# holds what the type check runs with; the second what the other checks
+# the gates run by name run, and the tests vitest's lanes take in.
+settled=(
+  "$code/the-type-check-stays-strict.test.ts"
+  "$code/the-checks-stay-whole.test.ts"
+)
+counts=("${settled[@]}")
 for each in "${rules[@]}"; do
   read -r rule _ <<< "$each"
   counts+=("$rule")
@@ -406,8 +425,9 @@ if [[ ${#judged[@]} -gt 0 ]]; then
   echo "merge-gate: Biome passes the ${#judged[@]} file(s) it judges at $sha"
 
   # A head judges itself by its own config, as pnpm lint at the head would,
-  # so a change that loosens a rule passes its own check. It may mean to,
-  # so it isn't refused, but the files main's config would fault are
+  # so a change that loosens a rule passes its own check. The rule that
+  # holds the lint rules refuses that further on, by the config alone;
+  # here the files main's config would fault are
   # named, for whoever merges to see what the change lets through. Main's
   # own config is read, not the merge-base's, so a rule main tightened
   # since the cut counts and one it loosened isn't blamed on the change.
@@ -436,11 +456,11 @@ if [[ ${#judged[@]} -gt 0 ]]; then
       if names_any "$(< "$scratch/before.said")" "${others[@]}"; then
         echo "merge-gate: $sha changes Biome's config, and main's config faults what it lets through:" >&2
         shown < "$scratch/before.said" >&2
-        echo "merge-gate: so the change loosens a rule for these files, or main tightened one since the cut; that passes, said here." >&2
+        echo "merge-gate: so the change loosens a rule for these files, or main tightened one since the cut; that passes here, and the rule that holds the lint rules judges the config after, though neither a plugin's own file nor a rule's options." >&2
       else
         echo "merge-gate: $sha changes Biome's config, and Biome couldn't judge its files by main's config:" >&2
         shown < "$scratch/before.said" >&2
-        echo "merge-gate: so what the change lets through goes unnamed; that passes, said here." >&2
+        echo "merge-gate: so what the change lets through goes unnamed; that passes here, and the rule that holds the lint rules judges the config after, though neither a plugin's own file nor a rule's options." >&2
       fi
     fi
   fi
@@ -449,11 +469,13 @@ fi
 # judges as main has it, and main's config passes those, so nothing it
 # lets through can be named yet: a later change brings that, and passes by
 # the rule this one loosened. So the config it changes is named, for
-# whoever merges. pnpm lint judges more kinds of file than the gate does,
+# whoever merges, and the rule that holds the lint rules judges a
+# config further on: a plugin's own file and a rule's options it leaves
+# to whoever reads the change. pnpm lint judges more kinds of file than the gate does,
 # so the notice speaks only for the gate's.
 if [[ $config_changed == 1 && ${#others[@]} -eq 0 ]]; then
   mapfile -d '' -t configs_changed < "$scratch/changed-configs"
-  echo "merge-gate: $sha changes Biome's config or plugins, which load, and no file the gate judges, so nothing a rule it loosens lets through can be named yet; that passes, said here:" >&2
+  echo "merge-gate: $sha changes Biome's config or plugins, which load, and no file the gate judges, so nothing a rule it loosens lets through can be named yet; that passes here, and the rule that holds the lint rules judges a config after, though neither a plugin's own file nor a rule's options:" >&2
   # printf %q escapes control characters but not the bidi ones, so the
   # names go through shown too.
   printf '  %q\n' "${configs_changed[@]}" | shown >&2
@@ -569,6 +591,8 @@ fi
 # the checkout's packages, and import nothing but vitest and node's own.
 # Each walks the whole tree, which takes past vitest's 5 seconds on a busy
 # machine, so a test may take five minutes before it counts as failed.
+# What a rule makes to try a helper of its own in goes in this run's
+# scratch too, not under a TMPDIR other sessions can write.
 ln -s "$PWD/node_modules" "$whole/node_modules"
 config="$scratch/counts.config.mjs"
 {
@@ -577,17 +601,74 @@ config="$scratch/counts.config.mjs"
   echo "], testTimeout: 300000 } };"
 } > "$config"
 set +e
-said=$(clean "$vitest" run --config "$config" --root "$whole" --color=false 2>&1)
+said=$(clean TMPDIR="$scratch" "$vitest" run --config "$config" --root "$whole" --color=false 2>&1)
 counted=$?
 set -e
 if [[ $counted != 0 ]]; then
   shown <<< "$said" >&2
   echo "merge-gate: main's count rules refuse $sha merged with main, or couldn't run on it; above says which." >&2
   echo "Do what it says in a checkout of the branch rebased on origin/main, run pnpm exec vitest run ${counts[*]}, push, and merge the new head." >&2
-  echo "Where main alone fails them, main is fixed first." >&2
+  echo "Where main alone fails them, main is fixed first. main's copy of each rule is the judge, whatever the head made of its own: a rule changes in a change of its own, before the change it would let through." >&2
   exit 1
 fi
 echo "merge-gate: no count that only falls has risen at $sha"
+
+# A test file main holds and the merge doesn't is a check that no longer
+# runs. A test goes rightly with the code it tested, so its going isn't
+# refused outright: a commit of the head owns up to each file by a line
+# of its message, `Test-Gone:` and the file's path from the package's
+# top, and the gate says them in its own lines, which whoever reads the
+# run reads. The merge is read, not the head, so a file main took out
+# since the cut is none of the head's. A test is what the lanes run,
+# tests/**/*.test.ts, and git's own reading of a rename is taken among
+# those alone: a test moved to another such path is the same test, and
+# one moved to a name or a place no lane runs is a test taken out. That
+# reading is by likeness, so a file split in three is one taken out, and
+# one rewritten by half as it moves is the same test, as a file
+# rewritten where it stands is. The messages are those of the head's own
+# commits, the ones main doesn't hold, read from the repository whole
+# where the package is a folder of it. It comes after the counts, whose
+# rules are tests themselves: a head that drops one is judged by main's
+# copy first, and told of the file here once the counts pass.
+unattributed diff -z --name-only -M --diff-filter=D "$main_id" "${merged%%$'\n'*}" -- \
+  ':(glob)tests/**/*.test.ts' > "$scratch/tests-gone"
+mapfile -d '' -t gone < "$scratch/tests-gone"
+if [[ ${#gone[@]} -gt 0 ]]; then
+  own=$(gate_own)
+  set +e
+  unattributed log --format=%B "$own" > "$scratch/said"
+  read_messages=$?
+  set -e
+  if [[ $read_messages != 0 ]]; then
+    echo "merge-gate: git can't read the messages of $sha's commits, so whether one owns up to a test file it takes out can't be told." >&2
+    exit 1
+  fi
+  # A line counts as the gate prints it below, indented, and however its
+  # end was typed.
+  sed 's/^[[:space:]]*//; s/[[:space:]]*$//' "$scratch/said" > "$scratch/messages"
+  owned=()
+  unowned=()
+  for file in "${gone[@]}"; do
+    if grep -qxF -- "Test-Gone: $file" "$scratch/messages"; then
+      owned+=("$file")
+    else
+      unowned+=("$file")
+    fi
+  done
+  if [[ ${#unowned[@]} -gt 0 ]]; then
+    printf '  Test-Gone: %s\n' "${unowned[@]}" | shown >&2
+    echo "merge-gate: $sha takes out ${#unowned[@]} test file(s) main holds, and no commit of it owns up to them." >&2
+    echo "Bring each back, or, where it goes with the code it tested, say so in a commit's message by its line above, push, and merge the new head." >&2
+    exit 1
+  fi
+  echo "merge-gate: $sha takes out ${#owned[@]} test file(s) main holds, each owned up to in a commit's message; that passes, said here:" >&2
+  printf '  %s\n' "${owned[@]}" | shown >&2
+fi
+
+# The gates' store is tidied as this gate's own work ends: the commits no
+# gate has named in a fortnight go, never this run's main or head, which
+# the gates after it read too (gate-store-kept.sh).
+gate_store_kept merge-gate
 
 # exec replaces this shell, so its EXIT trap would never run: the head's
 # copy goes first. The next gate is given the commit judged here, not the

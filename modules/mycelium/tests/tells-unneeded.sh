@@ -55,16 +55,16 @@ stretch() {
 		busiest: { at: "2026-12-15T03:41:07Z", cores: ($ready * 96), cores_busy: $busy }
 	}'
 }
-# Fifty-one machines where the busiest minute's 512 cores fill nine at
-# six tenths of 96 and 118 sessions fill three: eleven needed with the
+# Fifty-one machines where the busiest minute's 432 cores fill nine at
+# half of 96 and 118 sessions fill three: eleven needed with the
 # two beside, forty more than that. Then the same work on thirteen and on
 # fourteen, and on fifty-one read 59 times and 60, saying no cores, and
 # with the newest reading eleven minutes old.
-many=$(stretch 51 512 118)
-within=$(stretch 13 512 118)
-past=$(stretch 14 512 118)
-few=$(stretch 51 512 118 59)
-enough=$(stretch 51 512 118 60)
+many=$(stretch 51 432 118)
+within=$(stretch 13 432 118)
+past=$(stretch 14 432 118)
+few=$(stretch 51 432 118 59)
+enough=$(stretch 51 432 118 60)
 coreless=$(jq -c '.mean.measured = 0' <<<"$many")
 long_since=$(date -u -d '-11 minutes' +%FT%TZ)
 stopped=$(jq -c --arg to "$long_since" '.to = $to' <<<"$many")
@@ -104,7 +104,7 @@ rm -f "$rent"
 standin "$many"
 said=$("${asked[@]}") || fail "two hours with more than needed failed"
 count='home · 51 paid machines were up and the work needed 11 (40 more than needed)'
-over=' · over the last 2 hours, 118 readings, the busiest minute (03:41Z) had 512 of 4896'
+over=' · over the last 2 hours, 118 readings, the busiest minute (03:41Z) had 432 of 4896'
 over+=' cores busy and there were 118 sessions on average; 2 of the 11 are kept spare'
 want="$count$over"
 [ "$said" = "$want" ] || fail "the line read: $said"
@@ -151,13 +151,13 @@ done
 timeless=$(jq -c '.busiest.at = "<b>no time</b> at all"' <<<"$many")
 standin "$timeless"
 said=$("${asked[@]}") || fail "a busiest minute that is no time failed"
-[[ "$said" == *"the busiest minute had 512 of 4896 cores busy"* ]] ||
+[[ "$said" == *"the busiest minute had 432 of 4896 cores busy"* ]] ||
 	fail "a busiest minute that is no time read: $said"
 
-# What the work fills is rounded up: 520 busy cores are a little over
+# What the work fills is rounded up: 440 busy cores are a little over
 # nine machines and fill ten, and 401 sessions at forty a machine fill
 # eleven, each with the two beside.
-busier=$(stretch 51 520 118)
+busier=$(stretch 51 440 118)
 standin "$busier"
 said=$("${asked[@]}") || fail "a little over nine machines' cores failed"
 [[ "$said" == *"the work needed 12 ("* ]] || fail "a little over nine machines' cores needed: $said"

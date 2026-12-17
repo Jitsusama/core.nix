@@ -141,6 +141,14 @@ in
   };
 
   config = {
+    # What an account's home lays under share/mycelium for its nodes, the
+    # links to their kits (kits/given.nix) and to the programs they are handed,
+    # is linked into /etc/profiles/per-user with the rest of its packages,
+    # where only root writes: a node is told each by that path, which no
+    # switch moves, and a home reads this list to know the path is laid.
+    # NixOS and nix-darwin both lay an account's packages by it.
+    environment.pathsToLink = [ "/share/mycelium" ];
+
     assertions = [
       {
         assertion = cfg.linkedFrom == { } || cfg.account != null;

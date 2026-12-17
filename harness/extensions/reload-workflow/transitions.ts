@@ -50,9 +50,11 @@ import {
 	type RestartAsk,
 } from "../../lib/internal/session/park.ts";
 import type { StillMoment } from "../../lib/internal/session/still.ts";
+import { countUnlike } from "../../lib/mesh/worker-unlike.ts";
 import { getParentPiInstall } from "../../lib/subagent/install.ts";
 import { hostReloads, reloadThroughHost } from "./hosted.ts";
 import { canonical, PACKAGE_NAME } from "./lifecycle.ts";
+import { treeInItsOwnPi } from "./rules.ts";
 
 /** What `onto` says to mean the install pi's settings name. */
 export const INSTALLED = "installed";
@@ -267,7 +269,7 @@ export function fencedReloadRefusal(
 		if (harness !== undefined && inside(harness, root())) return undefined;
 		return `This session's commands run in the ${sandbox} sandbox, and pi's settings load the harness from ${harness === undefined ? "nowhere" : homely(harness)}, not pi's installed packages, so a reload onto "${INSTALLED}" would run that code outside it. Point the settings' entry back at the install first.`;
 	}
-	return `This session's commands run in the ${sandbox} sandbox, and a reload would run ${homely(tree)}'s code outside it, where a fenced command may have written it. Reload onto "${INSTALLED}", or try the tree as a fenced command (pi -p -e <tree>).`;
+	return `This session's commands run in the ${sandbox} sandbox, and a reload would run ${homely(tree)}'s code outside it, where a fenced command may have written it. Reload onto "${INSTALLED}", or try the tree as a fenced command: \`${treeInItsOwnPi(tree)}\`.`;
 }
 
 /**
@@ -286,8 +288,11 @@ export async function requestReload(
 	let checked = "";
 	if (tree !== undefined) {
 		if (entryFor(settings, settings.read(), PACKAGE_NAME) < 0) {
+			// Met where pi is handed the harness as a folder, as a cloud
+			// room hands it, so the room's node is told to count it.
+			countUnlike("harness:reload");
 			throw new Error(
-				`pi's settings name no package entry for ${PACKAGE_NAME}, so a reload cannot swap a tree in. Start pi with \`-e ${tree}\` instead.`,
+				`pi's settings name no package entry for ${PACKAGE_NAME}, so a reload cannot swap a tree in. Try the tree in a pi of its own, as a command: \`${treeInItsOwnPi(tree)}\`.`,
 			);
 		}
 		onProgress(`Checking that ${homely(tree)} loads`);

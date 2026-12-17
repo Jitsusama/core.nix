@@ -298,6 +298,13 @@ pub const HELD: &str = "HERON";
 pub const NOBODY_BY: &str = "FINCH";
 pub const NOBODY: &str = "no session goes by FINCH now";
 
+/// The addresses it answers otherwise than as steered, standing in for
+/// the launcher's daemon: one whose answer it keeps for a session
+/// nothing hears, and one whose pick bids, which it refuses in `BIDS`.
+pub const UNHEARD: &str = "WREN";
+pub const BIDS_BY: &str = "SWIFT";
+pub const BIDS: &str = "that answer bids on a change, which only a key of Joel's own bids";
+
 fn answer(stream: UnixStream, stand_in: &StandIn, taken: Instant) {
     let (said_to, heard) = (&stand_in.said_to, &stand_in.heard);
     let mut out = stream.try_clone().expect("its stream");
@@ -349,6 +356,13 @@ fn answer(stream: UnixStream, stand_in: &StandIn, taken: Instant) {
                     }
                     json!({"id": id, "steered": {"machine": MACHINE}})
                 }
+            },
+            Some("answer") => match asked["address"].as_str() {
+                Some(UNHEARD) => json!({"id": id, "kept": UNHEARD}),
+                Some(BIDS_BY) => {
+                    json!({"id": id, "error": {"code": "unsteered", "message": BIDS}})
+                }
+                _ => json!({"id": id, "steered": {"machine": MACHINE}}),
             },
             _ => json!({"id": id, "error": {"code": "unknown-ask"}}),
         };

@@ -29,7 +29,15 @@
 //! start that named neither a machine nor a need landed on whichever
 //! room had room, one of an old image among them, and failed there
 //! (2026-12-10). Where no room takes it the node says each machine
-//! and why, and the line says that as it says any refusal.
+//! and why, and the line says that as it says any refusal, but for
+//! one: where no machine of the realm is a cloud machine that takes
+//! it and none is made for it, which the node says by a code, the
+//! work is asked once more with no such need, so it begins on a
+//! machine that does take it and the line says which. A machine
+//! with no cloud machine and no provider started nothing from the
+//! window before, against Joel's word of 11 December 2026 that the
+//! portal work well with his work's machines and without them, and
+//! the journal is told why the cloud took none.
 //!
 //! The command answers one line of JSON (`-o json`): that it
 //! started, with the machine and the hold it runs under, or why not,
@@ -105,6 +113,17 @@ const UNNAMED: [&str; 2] = [
 /// a list to read through and no answer.
 const NEAREST: usize = 3;
 
+/// What a refusal's code is where no machine of the realm takes the
+/// work and none is made for it (mycelium's src/flow.rs,
+/// `Code::NoMachine`): the cloud machine the window asked for is
+/// what it wants.
+const NO_MACHINE: &str = "no_machine";
+
+/// What the parts of such a refusal open by, the node's words
+/// after: work so refused is asked once more with no such need, so
+/// the line says this only of work refused so twice.
+const CLOUDLESS: &str = "not sprouted: no cloud machine takes it";
+
 /// Whether `why` nothing started is that the work has no repository
 /// to begin in: where it named no place the window asks for it
 /// again with none, rather than have him type the work again.
@@ -148,16 +167,27 @@ pub enum Road {
 /// with its `=` as the place is.
 const NEEDS: &str = "--need=cloud";
 
+/// Whether work is asked to need a cloud machine.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Cloud {
+    /// It is, as the window first asks all work.
+    Needed,
+    /// It isn't: the node said no cloud machine takes it.
+    Unasked,
+}
+
 /// The words after the command's name that ask for `sprout`, of the
-/// node the window reads its cells from.
-fn words(asks: Asks, sprout: &Sprout) -> Vec<String> {
+/// node the window reads its cells from, on a cloud machine where
+/// `cloud` says so.
+fn words(asks: Asks, sprout: &Sprout, cloud: Cloud) -> Vec<String> {
     let socket = asks.socket.map(|socket| ["--socket", socket]);
     let realm = asks.realm.map(|realm| ["--realm", realm]);
     // One word with its `=`, so a place that opens with a dash is
     // the option's value and never an option.
     let place = sprout.place.as_ref().map(|place| format!("--in={place}"));
     let named = socket.into_iter().chain(realm).flatten();
-    let asked = named.chain(["sprout", "-o", "json", NEEDS]);
+    let needs = (cloud == Cloud::Needed).then_some(NEEDS);
+    let asked = named.chain(["sprout", "-o", "json"]).chain(needs);
     let asked = asked.map(str::to_owned);
     let work = ["--".to_owned(), sprout.words.clone()];
     asked.chain(place).chain(work).collect()
@@ -182,15 +212,51 @@ pub fn start(asks: Asks, sprout: &Sprout) -> Result<Started, Vec<String>> {
     by_either(door.as_deref(), mycelium, &journal, asks, sprout, from)
 }
 
-/// Asks the agents daemon listening at `door` for the work and,
-/// where it isn't there to ask, the command `mycelium` runs, as
-/// `start` does, telling `journal` why the command was asked.
+/// Asks for the work on a cloud machine, as `start` does, and once
+/// more with no such need where the node says no cloud machine
+/// takes it and none is made for it, telling `journal` why.
 fn by_either(
     door: Option<&Path>,
     mycelium: Command,
     journal: &Journal,
     asks: Asks,
     sprout: &Sprout,
+    from: Option<&Path>,
+) -> Result<Started, Vec<String>> {
+    let again = twin(&mycelium);
+    let needing = (sprout, Cloud::Needed);
+    match by_road(door, mycelium, journal, asks, needing, from) {
+        Err(why) if cloudless(&why) => {
+            journal.sprouted_with_no_cloud(&why[1..].join(" "));
+            by_road(door, again, journal, asks, (sprout, Cloud::Unasked), from)
+        }
+        answered => answered,
+    }
+}
+
+/// A command of the program `command` runs and the words it has so
+/// far, to ask a second time by.
+fn twin(command: &Command) -> Command {
+    let mut twin = Command::new(command.get_program());
+    twin.args(command.get_args());
+    twin
+}
+
+/// Whether `why` nothing started is that no cloud machine takes the
+/// work and none is made for it.
+fn cloudless(why: &[String]) -> bool {
+    why.first().is_some_and(|said| said == CLOUDLESS)
+}
+
+/// Asks the agents daemon listening at `door` for the work and,
+/// where it isn't there to ask, the command `mycelium` runs,
+/// telling `journal` why the command was asked.
+fn by_road(
+    door: Option<&Path>,
+    mycelium: Command,
+    journal: &Journal,
+    asks: Asks,
+    sprout: (&Sprout, Cloud),
     from: Option<&Path>,
 ) -> Result<Started, Vec<String>> {
     match agents::ask(door, asks, sprout, agents::ANSWERS) {
@@ -203,15 +269,16 @@ fn by_either(
 }
 
 /// Asks as `start` does of the command `mycelium` runs, which has
-/// `within` to answer.
+/// `within` to answer, for the work on a cloud machine or with no
+/// such need.
 fn asked(
     mut mycelium: Command,
     asks: Asks,
-    sprout: &Sprout,
+    (sprout, cloud): (&Sprout, Cloud),
     from: Option<&Path>,
     within: Duration,
 ) -> Result<Started, Vec<String>> {
-    mycelium.args(words(asks, sprout));
+    mycelium.args(words(asks, sprout, cloud));
     // A folder that has gone since the node said it would stop the
     // command running at all, and say nothing of why.
     if let Some(folder) = from.filter(|folder| folder.is_dir()) {
@@ -302,10 +369,15 @@ fn begun(started: &Value, by: Road) -> Option<Started> {
 /// The line's parts for what a node's `Refused` says of work asked
 /// into `place`: the window's words for one that wants a place and
 /// for a zone or folder that names none, else the node's own, and
-/// none where it says no why.
+/// none where it says no why. One for want of a cloud machine is
+/// the node's own after the words work is asked again by.
 fn judged(refused: &Value, place: Option<&str>) -> Option<Vec<String>> {
     if refused["code"].as_str() == Some(NEEDS_FOLDER) {
         return Some(UNPLACED.map(str::to_owned).to_vec());
+    }
+    if refused["code"].as_str() == Some(NO_MACHINE) {
+        let why = refused["why"].as_str().unwrap_or_default();
+        return Some(vec![CLOUDLESS.to_owned(), one_line(why).into_owned()]);
     }
     let named = place.is_some_and(|place| !hosted(place));
     if named && refused["code"].as_str() == Some(NO_SUCH_PLACE) {
@@ -354,9 +426,26 @@ mod tests {
         }
     }
 
+    /// The words that ask for work as the window first asks all
+    /// work: on a cloud machine.
+    fn words(asks: Asks, sprout: &Sprout) -> Vec<String> {
+        super::words(asks, sprout, Cloud::Needed)
+    }
+
+    /// Asks the command for work so.
+    fn asked(
+        mycelium: Command,
+        asks: Asks,
+        sprout: &Sprout,
+        from: Option<&Path>,
+        within: Duration,
+    ) -> Result<Started, Vec<String>> {
+        super::asked(mycelium, asks, (sprout, Cloud::Needed), from, within)
+    }
+
     /// What an answer says of work asked into a zone.
     fn answer(answered: &str, erred: &str) -> Result<Started, Vec<String>> {
-        super::answer(answered, erred, Some("//system/scm/modreef"))
+        super::answer(answered, erred, Some("//strait/scm/modreef"))
     }
 
     fn gate() -> Started {
@@ -538,7 +627,7 @@ mod tests {
     #[test]
     fn a_place_that_names_none_is_said_with_the_nearest_and_no_command_to_type() {
         let refusal = |nearest: &[&str]| {
-            let why = "no checkout or zone here is named //system/scm/modreef: `mycelium places` \
+            let why = "no checkout or zone here is named //strait/scm/modreef: `mycelium places` \
                        lists them";
             json!({"Refused": {"code": "no_such_place", "why": why, "nearest": nearest}})
                 .to_string()
@@ -552,14 +641,14 @@ mod tests {
         let older = answer(older, "").expect_err("no place is named so");
         assert_eq!(older, [unnamed, kept], "with no word of what is near");
         let near = [
-            "//system/reef",
-            " //areas/reef\nflat ",
+            "//strait/reef",
+            " //atoll/reef\nflat ",
             "",
             "//deep/reef",
             "//x/reef",
         ];
         let near = answer(&refusal(&near), "").expect_err("no place is named so");
-        let nearest = "the nearest: //system/reef, //areas/reef flat, //deep/reef";
+        let nearest = "the nearest: //strait/reef, //atoll/reef flat, //deep/reef";
         assert_eq!(
             near,
             [unnamed, nearest, kept],
@@ -588,7 +677,7 @@ mod tests {
         let hosted = into(Some("gh:joel/reef"));
         assert_eq!(hosted, unsprouted(why), "how a repository is named");
         assert_eq!(into(None), unsprouted(why), "of work that named no place");
-        let zone = into(Some("//system/scm/modreef"));
+        let zone = into(Some("//strait/scm/modreef"));
         assert_eq!(zone[0], UNNAMED[0], "of a zone that names none");
     }
 

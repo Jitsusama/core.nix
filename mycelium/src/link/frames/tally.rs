@@ -46,10 +46,21 @@
 //! as its record says it: a machine that names another in one is
 //! believed. Machines made for the person link as peers, so
 //! nothing sent one of them for another is counted here at all.
+//!
+//! What a link receives is counted too, so a machine can say what
+//! came to its node's links as it says what they sent. Each end
+//! counts every byte it takes off its link as one number: what a
+//! line said is the far end's to count by kind.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::io;
+use std::pin::Pin;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::task::{Context, Poll};
 
 use serde::{Deserialize, Serialize};
+use tokio::io::{AsyncRead, ReadBuf};
 
 use crate::link::{Frame, copies, stubs};
 use crate::share::exchange::Say;
@@ -177,6 +188,13 @@ pub struct Tally {
     /// What went on the quests `quests` doesn't name, all of it.
     #[serde(default, skip_serializing_if = "Count::is_none")]
     pub others: Count,
+    /// The bytes this end took off the link since it began, whatever
+    /// they said: each line's ending with it, and a line the link's
+    /// end cut short as far as it came. Counted as they are read, so
+    /// a moment ahead of the frames they say. A tally kept before
+    /// this was counted says none, which is no nought.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub received: Option<u64>,
 }
 
 impl Tally {
@@ -194,6 +212,7 @@ impl Tally {
                 frames: 0,
                 bytes: 0,
             },
+            received: None,
         }
     }
 
@@ -206,7 +225,8 @@ impl Tally {
     /// links: every quest either names keeps its name, since a sum is
     /// read once and never kept. A quest one of them counts among its
     /// `others` stays there, so a sum's figure for a quest is short by
-    /// what the links that don't name it shared of it.
+    /// what the links that don't name it shared of it. What a link
+    /// received is its own, and a sum says none of it.
     pub fn add(&mut self, other: &Self) {
         for (kind, count) in &other.kinds {
             add(&mut self.kinds, kind, *count);
@@ -223,6 +243,9 @@ impl Tally {
             *summed = summed.and(*shared);
         }
         self.others = self.others.and(other.others);
+        // A sum says none received: nothing reads one, and a node
+        // sums its own links', leaving it out where one counts none.
+        self.received = None;
     }
 
     /// Every kind's count together.
@@ -238,6 +261,9 @@ pub struct Counted<W> {
     pub writing: W,
     /// What has gone.
     pub tally: Tally,
+    /// The bytes read of the link this writes to, counted where they
+    /// are read ([`Self::hears`]).
+    heard: Arc<AtomicU64>,
     /// This machine's name, once the link has said its hello: the name
     /// a file's version counts this machine's changes under.
     here: Option<String>,
@@ -263,16 +289,41 @@ pub struct Counted<W> {
 
 impl<W> Counted<W> {
     /// `writing`, with nothing written to it yet by a link begun `since`.
-    pub const fn new(writing: W, since: i64) -> Self {
+    pub fn new(writing: W, since: i64) -> Self {
         Self {
             writing,
             tally: Tally::since(since),
+            heard: Arc::default(),
             here: None,
             relayed: BTreeSet::new(),
             worker: None,
             between: BTreeSet::new(),
             shared: BTreeMap::new(),
             copies: None,
+        }
+    }
+
+    /// `reading`, what the far end sends over the link this writes
+    /// to, with every byte taken off it counted for the tally
+    /// ([`Self::tallied`]).
+    #[must_use]
+    pub fn hears(
+        &self,
+        reading: Box<dyn AsyncRead + Unpin + Send>,
+    ) -> Box<dyn AsyncRead + Unpin + Send> {
+        Box::new(Heard {
+            reading,
+            bytes: Arc::clone(&self.heard),
+        })
+    }
+
+    /// The tally as it stands, with what this end has taken off the
+    /// link so far: what a keep of it writes.
+    #[must_use]
+    pub fn tallied(&self) -> Tally {
+        Tally {
+            received: Some(self.heard.load(Ordering::Relaxed)),
+            ..self.tally.clone()
         }
     }
 
@@ -502,6 +553,33 @@ impl<W> Counted<W> {
     }
 }
 
+/// What a link reads of, counting each byte it gives.
+struct Heard {
+    /// What the far end sends.
+    reading: Box<dyn AsyncRead + Unpin + Send>,
+    /// The bytes read of it so far.
+    bytes: Arc<AtomicU64>,
+}
+
+impl AsyncRead for Heard {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+        buffer: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        let before = buffer.filled().len();
+        let read = Pin::new(&mut self.reading).poll_read(context, buffer);
+        // Only a read that came back with bytes counts any: one still
+        // waited on or failed brought none, and none is counted twice.
+        if let Poll::Ready(Ok(())) = read {
+            let came = buffer.filled().len().saturating_sub(before);
+            let came = u64::try_from(came).unwrap_or(u64::MAX);
+            self.bytes.fetch_add(came, Ordering::Relaxed);
+        }
+        read
+    }
+}
+
 /// The worker at a link's far end, and what tells its fellows.
 struct Worker {
     /// Its name.
@@ -531,6 +609,7 @@ pub const fn kind(frame: &Frame) -> &'static str {
         Frame::Away { .. } => "Away",
         Frame::Back { .. } => "Back",
         Frame::Bidding { .. } => "Bidding",
+        Frame::Arrangement { .. } => "Arrangement",
         Frame::Share(_) => "Share",
         Frame::Machine(_) => "Machine",
         Frame::Start { .. } => "Start",
@@ -563,6 +642,7 @@ pub const fn kind(frame: &Frame) -> &'static str {
         Frame::Unlend { .. } => "Unlend",
         Frame::Hypha { .. } => "Hypha",
         Frame::Senses(_) => "Senses",
+        Frame::Chemosense { .. } => "Chemosense",
         Frame::Started { .. } => "Started",
         Frame::HandedOver => "HandedOver",
         Frame::Carries { .. } => "Carries",

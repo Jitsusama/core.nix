@@ -30,8 +30,11 @@ pub enum Class {
         healthy: Option<f64>,
     },
     /// An entry of a quest's `tmp/` while the quest is at work, which its
-    /// session may still mean to read.
-    QuestTemp,
+    /// session may still mean to read: its source keeps one `keeps` awake
+    /// seconds with nothing written on a disk no worse than filling.
+    QuestTemp {
+        keeps: f64,
+    },
     /// What a quest at work left in its workspace beside `tmp/`: a lab, a
     /// clone, a run, likelier than `tmp/`'s to be read again.
     QuestScratch,
@@ -116,7 +119,7 @@ kinds! {
     Class::Install => "install", false;
     Class::Variant => "variant", false;
     Class::Scratch { .. } => "scratch", false;
-    Class::QuestTemp => "quest-temp", false;
+    Class::QuestTemp { .. } => "quest-temp", false;
     Class::QuestScratch => "quest-scratch", false;
     Class::QuestRoot => "quest-root", false;
     Class::StoreRoot { .. } => "store-root", false;
@@ -422,11 +425,18 @@ fn unheld(candidate: &Candidate) -> (Group, Windows) {
             Group::Variants,
             [healthy, days(1.0), hours(6.0), hours(2.0)],
         ),
-        // A quest at work may come back for what it left, so a week with
-        // nothing written is the sign it won't, on a disk merely filling
-        // too: on one laptop that sat filling for days, its quests' tmp/
-        // folders held 124 GiB, a quarter unwritten for a week.
-        Class::QuestTemp => (Group::Idle, [days(7.0), days(7.0), days(1.0), hours(6.0)]),
+        // A quest at work may come back for what it left, so its source
+        // says how long with nothing written is the sign it won't, on a
+        // disk merely filling too, a week unless it says: on one laptop
+        // that sat filling for days, its quests' tmp/ folders held
+        // 124 GiB, a quarter unwritten for a week. A nearly full disk
+        // waits a day, or as long as the source says where that is
+        // sooner, and a critically full one six hours, which no source
+        // says less than.
+        Class::QuestTemp { keeps } => (
+            Group::Idle,
+            [Some(keeps), Some(keeps), Some(keeps.min(DAY)), hours(6.0)],
+        ),
         // Beside tmp/, a lab or a run is likelier to be read again, so a
         // disk nearly full waits two days for one rather than one. On one
         // laptop on 11 November, 53 GiB lay there, 11 GiB of it unwritten

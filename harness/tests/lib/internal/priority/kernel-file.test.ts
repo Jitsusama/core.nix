@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	AT_ONCE,
 	kernelText,
+	PLAIN_AT_ONCE,
+	textsPlainly,
 } from "../../../../lib/internal/priority/kernel-file.ts";
 
 let dir: string;
@@ -41,6 +43,50 @@ describe("reading many kernel files at once", () => {
 			failing.map(() => "gone"),
 		);
 		expect(await after, "the read after them").toBe("still read\n");
+	});
+});
+
+describe("reading many short kernel files plainly", () => {
+	it("reads each in its order, and nothing for one gone", async () => {
+		const many = PLAIN_AT_ONCE * 3 + 5;
+		const gone = PLAIN_AT_ONCE + 1;
+		for (let pid = 0; pid < many; pid++)
+			if (pid !== gone)
+				writeFileSync(join(dir, `comm-${pid}`), `proc-${pid}\n`);
+		const read = await textsPlainly(
+			Array.from({ length: many }, (_, pid) => join(dir, `comm-${pid}`)),
+		);
+		expect(read, "each file's own text, a process gone aside").toEqual(
+			Array.from({ length: many }, (_, pid) =>
+				pid === gone ? "" : `proc-${pid}\n`,
+			),
+		);
+	});
+
+	it("gives the loop a turn between its steps", async () => {
+		for (let pid = 0; pid < PLAIN_AT_ONCE * 2; pid++)
+			writeFileSync(join(dir, `comm-${pid}`), "node\n");
+		let turned = false;
+		setImmediate(() => {
+			turned = true;
+		});
+		await textsPlainly(
+			Array.from({ length: PLAIN_AT_ONCE * 2 }, (_, pid) =>
+				join(dir, `comm-${pid}`),
+			),
+		);
+		expect(turned, "what waited on the loop ran before the last step").toBe(
+			true,
+		);
+	});
+
+	it("reads a file larger than its first buffer whole", async () => {
+		const path = join(dir, "stat");
+		const text = "anon 4096\n".repeat(500);
+		writeFileSync(path, text);
+		expect(await textsPlainly([path], 16), "read on until its end").toEqual([
+			text,
+		]);
 	});
 });
 

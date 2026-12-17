@@ -90,6 +90,9 @@ export async function orderedHolds(
 		holdsOf(at.ctx, at.events, at.prompts, {
 			runAside: true,
 			ownCarry: at.ownCarry,
+			// An ordered carry leaves the machine, so work any machine
+			// takes up holds nothing of it.
+			leaving: true,
 		}),
 		windowHolding(at),
 		leasesHolding(at.board, at.session, runEnded),

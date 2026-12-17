@@ -30,11 +30,18 @@ const DASH = { least: 48, most: 240, short: 16, past: 32, looks: 400 };
 // the most; and how long its flying in, each flit and its flying off take at the least, in
 // ms, longer from further off (Games.rolls).
 const BUTTERFLY = { near: 2, flits: 48, most: 3, comes: 1200, slips: 300, goes: 900 };
-// The butterfly's drawings by the theme's names: resting, its wings spread, and flying, its
-// wings up and spread by turns, each held about `beats` ms however fast it goes, so they
-// never glide still as it slows; and how high it flies, in the cat's cells, about her eyes'
-// height as she sits.
-const DRAWN = { still: "butterfly", moving: ["butterflyUp", "butterfly"], flies: 6, beats: 90 };
+// The butterfly's drawings by the theme's names: resting side on, its wings shut over its
+// back and parted now and then, as one perched fans them, never spread flat (Joel,
+// 2026-12-16: "it often still reminds me of a beetle"); and flying, seen from behind, its
+// wings up, half down, spread and half up by turns, each held about `beats` ms however fast
+// it goes, so they never glide still as it slows; and how high it flies, in the cat's cells,
+// about her eyes' height as she sits.
+const DRAWN = { still: "butterfly", fanned: "butterflyFanned", flies: 6, beats: 60,
+    moving: ["butterflyUp", "butterflyHalf", "butterflyOpen", "butterflyHalf"] };
+// Perched, how long its wings stay `shut` before they part, how long `parted`, how often
+// after (`every`), and how long before it flies they're shut again at the least (`clear`),
+// in ms.
+const FANS = { shut: 500, parted: 240, every: 740, clear: 100 };
 
 // A run of `cells` the way `dir`, a beat named runs.
 function runs(way, dir, cells) {
@@ -92,13 +99,36 @@ function lies(way, first, x, facing) {
     }
 }
 
-// The butterfly, the way `dir`: it flies out from behind its room's edge, already as high as
+// When, through a play's `beats`, the butterfly parts its wings: from FANS.shut ms after it
+// comes down, FANS.parted long each FANS.every, and never within FANS.clear of flying again,
+// so no drawing of it shows for a moment only.
+function fans(beats) {
+    const found = [];
+    let since = null;
+    for (const beat of beats) {
+        const perched = beat.track && beat.track.from === beat.track.to;
+        if (perched && since === null) {
+            since = beat.begins;
+        } else if (!perched && since !== null) {
+            const last = beat.begins - FANS.clear - FANS.parted;
+            for (let at = since + FANS.shut; at <= last; at += FANS.every) {
+                found.push([at, at + FANS.parted]);
+            }
+            since = null;
+        }
+    }
+    return found;
+}
+
+// The butterfly, the way `dir`: it flies in over the screen's edge on that side (Joel,
+// 2026-12-16: "disappearing at a window edge instead of a screen edge"), already as high as
 // it flies (`aloft` from there), to come down by the
 // cat's paws as it sits; its ears go up, it eyes it, and reaches a paw for it, and the
 // butterfly flits off a short run ahead; it runs after it, gathers itself and leaps at it,
 // and as it lands the butterfly is off again from under its nose, as many times as fit in
-// the room `ahead`, three at the most; the last time it flies off behind the edge, still up as it
-// goes (`aloft` to there), as the cat sits and watches it go. It's never pinned: what she catches is the yarn. Each beat holds
+// the room `ahead`, three at the most; the last time it flies off over the screen's edge, still
+// up as it goes (`aloft` to there), as the cat sits and watches it go. It's never pinned:
+// what she catches is the yarn. Each beat holds
 // the butterfly's own track, since they come round again and a track by a beat's name would
 // hold only one. Null with no room for the butterfly to come down and get away once.
 function butterfly(at, dir, ahead, within) {
@@ -110,12 +140,13 @@ function butterfly(at, dir, ahead, within) {
         return null;
     }
     const past = cells => (dir > 0 ? x + at.wide + cells * c : x - at.wide - cells * c);
-    const far = Math.floor(ahead / c) + 1;
+    // Wholly past the screen's edge on the side it plays.
+    const off = dir > 0 ? at.across : -at.wide;
     const way = Ways.begun(Object.assign({}, at, { facing: at.facedIn ?? 0 }), at.seat);
     const last = () => way.legs[way.legs.length - 1];
     let lain = past(BUTTERFLY.near);
-    Ways.holds(way, "waits", Games.rolls(far - BUTTERFLY.near, BUTTERFLY.comes));
-    last().track = { from: past(far), to: lain, aloft: "from" };
+    Ways.holds(way, "waits", Games.rolls(Math.abs(off - lain) / c, BUTTERFLY.comes));
+    last().track = { from: off, to: lain, aloft: "from" };
     way.facing = dir;
     let from = way.legs.length;
     Ways.holds(way, "notices", Games.NOTICES);
@@ -141,10 +172,11 @@ function butterfly(at, dir, ahead, within) {
         Ways.holds(way, "lands", MarginCat.LANDS);
         lies(way, from, lain, dir);
     }
-    const gone = Math.round(Math.abs(past(far) - lain) / c);
-    Ways.holds(way, "sends", Games.rolls(gone, BUTTERFLY.goes));
-    last().track = { from: lain, to: past(far), aloft: "to" };
-    return Games.played("butterfly", way, dir, { within, drawn: DRAWN });
+    Ways.holds(way, "sends", Games.rolls(Math.abs(off - lain) / c, BUTTERFLY.goes));
+    last().track = { from: lain, to: off, aloft: "to" };
+    const playing = Games.played("butterfly", way, dir, { within, drawn: DRAWN });
+    playing.yarn.fans = fans(playing.beats);
+    return playing;
 }
 
 // A play from where the cat sits, `at` as Games.play takes it: "hops", "dash" or
@@ -167,6 +199,5 @@ function play(kind, at) {
     if (kind === "dash") {
         return dash(at, dir, ahead, behind);
     }
-    const within = { left: at.seat.x - spare.left, right: at.seat.x + at.wide + spare.right };
-    return butterfly(at, dir, ahead, within);
+    return butterfly(at, dir, ahead, { left: 0, right: at.across });
 }

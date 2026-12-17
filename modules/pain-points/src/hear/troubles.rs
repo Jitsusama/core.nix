@@ -165,14 +165,15 @@ fn within_the_hour<T>(
 /// What kept a run from routing as it should: sends that failed this run,
 /// or wait as its time for sends ran out or the mycelium couldn't be
 /// started, pains given up on, late pains no note to their keeper said,
-/// and a node that has named no sessions for long.
+/// and a node that has named no sessions for long. `set_up` says whether
+/// the listener has sent before, so routes gone from one are a trouble.
 pub fn troubles(
-    state: &Path,
+    set_up: bool,
     routes: &Routes,
     (failed, out_of_time, unstarted, given_up, unnoted): (usize, usize, usize, GivenUp, Unnoted),
     no_cells: bool,
 ) -> Vec<String> {
-    let mut troubles: Vec<String> = Routes::trouble(state).into_iter().collect();
+    let mut troubles: Vec<String> = routes.trouble(set_up).into_iter().collect();
     troubles.extend(refused(routes));
     if failed > 0 {
         troubles.push(format!("{failed} sends failed"));

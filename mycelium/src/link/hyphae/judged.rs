@@ -28,7 +28,7 @@ use std::time::{Duration, Instant};
 use super::marks::Marks;
 use super::reaches_reading;
 use super::reads::Reads;
-use crate::share::exchange::Places;
+use crate::share::exchange::{BegunListed, Places};
 use crate::share::ledger::Ledgers;
 
 /// How long at most what one judging read is shared by the other
@@ -86,7 +86,15 @@ type Unlooked = (io::ErrorKind, String);
 /// the round its node's links judge in ([`ROUND`]). A machine's
 /// marks are listed once, and a quest they don't name is asked of
 /// the disk no more; one they name is still asked whether it
-/// stands, once.
+/// stands, once. The marks of the quests workers began are listed
+/// once too, as the first quest asked of wants them
+/// ([`BegunListed`]): a quest no worker's marks name then is asked
+/// of the disk no more, and a mark written after is none to this
+/// round, but one of a machine whose own marks the round lists
+/// after: that machine's are then listed again
+/// ([`Self::begun_after_gifts`]). On 16 December 2026 a node with
+/// 35 links, at rest, listed them 6,679 times a minute, once a
+/// quest a round.
 #[derive(Default)]
 struct Once {
     /// The quests each machine's marks name, or none where the marks
@@ -97,9 +105,31 @@ struct Once {
     given: RefCell<HashMap<(String, String), bool>>,
     /// Whether a person stopped sharing each quest here.
     unshared: RefCell<HashMap<String, bool>>,
+    /// Every worker's marks of the quests it began, once one is
+    /// asked of.
+    listed: RefCell<Option<BegunListed>>,
     /// Whether a worker began each quest, or why its mark couldn't be
     /// looked at.
     begun: RefCell<HashMap<String, Result<bool, Unlooked>>>,
+}
+
+impl Once {
+    /// Has what this round holds of the quests workers began be no
+    /// older than `machine`'s own marks, just listed: a worker's
+    /// mark of a quest it begins is written before its gift of the
+    /// quest, and a gift without the mark anchors what names the
+    /// quest, so a gift listed after the marks were may be one whose
+    /// mark they lack. Where the round listed them already,
+    /// `machine`'s are listed again and what was answered by them is
+    /// forgotten. Gifts that couldn't be listed are asked for one by
+    /// one, later, and such a one is weighed by the marks as the
+    /// round holds them.
+    fn begun_after_gifts(&self, machine: &str) {
+        if let Some(listed) = self.listed.borrow_mut().as_mut() {
+            listed.again(machine);
+            self.begun.borrow_mut().clear();
+        }
+    }
 }
 
 impl Marks for Once {
@@ -109,6 +139,7 @@ impl Marks for Once {
             super::counted::mark(format!("marks of {machine}"));
             let names = places.given_named(machine).ok();
             self.named.borrow_mut().insert(machine.to_owned(), names);
+            self.begun_after_gifts(machine);
         }
         let unnamed = |names: &Option<BTreeSet<String>>| {
             names.as_ref().is_some_and(|names| !names.contains(id))
@@ -143,9 +174,15 @@ impl Marks for Once {
         if let Some(begun) = self.begun.borrow().get(id) {
             return begun.clone().map_err(again);
         }
-        #[cfg(test)]
-        super::counted::mark(format!("begun {id}"));
-        let begun = places.begun_read(id);
+        let begun = {
+            let mut listed = self.listed.borrow_mut();
+            let listed = listed.get_or_insert_with(|| {
+                #[cfg(test)]
+                super::counted::mark("begun listed".to_owned());
+                places.begun_listed()
+            });
+            listed.began(id)
+        };
         let begun = begun.map_err(|error| (error.kind(), error.to_string()));
         self.begun.borrow_mut().insert(id.to_owned(), begun.clone());
         begun.map_err(again)

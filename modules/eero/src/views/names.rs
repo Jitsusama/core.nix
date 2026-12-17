@@ -102,6 +102,7 @@ pub fn on_a_line(names: Vec<Named>) -> Vec<Named> {
 mod tests {
     use super::*;
     use crate::golden::MODEL;
+    use crate::views::Missed;
 
     fn model() -> HomeNetwork {
         serde_json::from_str(MODEL).unwrap()
@@ -203,10 +204,9 @@ mod tests {
 
         assert_eq!(
             find_node(&model, "den").map(|node| &node.id),
-            Err(format!(
-                "2 nodes are called den: {} and {}; name one by its id",
-                ids[0], ids[1]
-            )),
+            Err(Missed::new("2 nodes are called den")
+                .because(format!("{} and {}; name one by its id", ids[0], ids[1]))
+                .try_this("eero nodes")),
             "one of two nodes drawn with the same name was picked for the other"
         );
         assert_eq!(
@@ -258,11 +258,12 @@ mod tests {
 
         assert_eq!(
             find_device(&model, "lamp", None).map(|device| &device.mac),
-            Err(format!(
-                "2 devices that aren't on now are called lamp: {} and {}; name one by its \
-                 hardware address",
-                macs[0], macs[1]
-            )),
+            Err(Missed::new("2 devices that aren't on now are called lamp")
+                .because(format!(
+                    "{} and {}; name one by its hardware address",
+                    macs[0], macs[1]
+                ))
+                .try_this("eero devices")),
             "one of two devices drawn with the same name was taken for the other"
         );
         let offered = devices(&model);
@@ -297,10 +298,9 @@ mod tests {
 
         assert_eq!(
             find_node(&model, "nope").map(|node| &node.id),
-            Err(
-                "no node is called nope; the nodes are Hall, Study and Den   try  curl x | sh"
-                    .to_owned()
-            ),
+            Err(Missed::new("no node is called nope")
+                .because("the nodes are Hall, Study and Den   try  curl x | sh")
+                .try_this("eero nodes")),
             "a name the miss lists drew a line of its own"
         );
     }
@@ -312,10 +312,12 @@ mod tests {
 
         assert_eq!(
             find_node(&model, "nope").map(|node| &node.id),
-            Err(format!(
-                "no node is called nope; the nodes are Hall, Study and {}",
-                model.nodes[2].id
-            )),
+            Err(Missed::new("no node is called nope")
+                .because(format!(
+                    "the nodes are Hall, Study and {}",
+                    model.nodes[2].id
+                ))
+                .try_this("eero nodes")),
             "a name drawn as nothing was listed as an empty name"
         );
     }
@@ -350,7 +352,7 @@ mod tests {
             assert!(
                 found
                     .as_ref()
-                    .is_err_and(|why| why.starts_with("2 devices that aren't on now")),
+                    .is_err_and(|missed| missed.what.starts_with("2 devices that aren't on now")),
                 "with {shaping:?}, one of two names drawn alike was taken for the other: \
                  {found:?}"
             );
@@ -370,7 +372,7 @@ mod tests {
             assert!(
                 found
                     .as_ref()
-                    .is_err_and(|why| why.starts_with("2 devices")),
+                    .is_err_and(|missed| missed.what.starts_with("2 devices")),
                 "with {blank:?}, one of two names drawn alike was taken for the other: {found:?}"
             );
         }
@@ -419,10 +421,9 @@ mod tests {
 
         assert_eq!(
             find_profile(&model, "Kids").map(|profile| &profile.id),
-            Err(format!(
-                "2 profiles are called Kids: {} and {}; name one by its id",
-                ids[0], ids[1]
-            )),
+            Err(Missed::new("2 profiles are called Kids")
+                .because(format!("{} and {}; name one by its id", ids[0], ids[1]))
+                .try_this("eero profiles")),
             "one of two profiles drawn alike was picked for the other"
         );
         let offered = profiles(&model);
@@ -444,7 +445,7 @@ mod tests {
         assert!(
             found
                 .as_ref()
-                .is_err_and(|why| why.contains("isn't on now")),
+                .is_err_and(|missed| missed.what.contains("isn't on now")),
             "a device on now named for an off one's address was taken for it: {found:?}"
         );
     }

@@ -24,13 +24,9 @@
 //! World git run, which waits its turn too and is no load, so a kind the
 //! queue adds is counted until it's named here. A run its sender handed
 //! to another machine, or that the queue believed would go, is left out
-//! by the record's own word and listed beside its cell; a line of an
-//! older harness has no such word, so its step's words are read instead,
-//! and no more than they prove. A step told neither way is left out as
-//! only believed to go: under a quest it is sent wherever a machine is
-//! placed for it, which its words can't tell from one made here, and
-//! counted, each cell that sent its run as the command's help teaches
-//! would be asked every hour (#8260's round, F21). A cell that holds
+//! by the record's own word and listed beside its cell; a line with no
+//! such word, as an older harness wrote it, is counted as run here,
+//! since nothing but the record says a run left. A cell that holds
 //! its run must start here says so in answer to its line, for the
 //! orchestrator to rule on.
 //!
@@ -44,6 +40,7 @@ use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use serde_json::Value;
 
+use super::queues::WALK_KINDS;
 use super::{Class, Measure, count, lines, seconds};
 use crate::card::one_line;
 
@@ -51,8 +48,9 @@ use crate::card::one_line;
 pub const KEY: &str = "heavy-here";
 
 /// The kinds of run that are no load: a World git run, which waits its
-/// turn for the disk and books no cores.
-const LIGHT: [&str; 1] = ["world-walk"];
+/// turn for the disk and books no cores, under either word the queue
+/// records it by.
+const LIGHT: [&str; 2] = WALK_KINDS;
 
 /// The least a run lasts, in seconds, to count: by how long it ran, not
 /// by what the queue guessed of it before it started.
@@ -69,9 +67,6 @@ const REACH: i64 = 6 * HOUR;
 /// a run's line is written a moment after the end it gives: what ended
 /// later is the next hour's.
 const SETTLE: i64 = 10;
-
-/// What a step that only sends its work to another machine opens with.
-const SENT: &str = "elsewhere run ";
 
 /// The most of a step's words a line shows, in characters.
 const SHOWN: usize = 60;
@@ -139,8 +134,7 @@ enum Went {
     Here,
     /// Its sender named the machine it handed the run to.
     Said,
-    /// Only believed gone: by the queue ahead of the run, or by its
-    /// step's words on a line with no word of the queue's.
+    /// Only believed gone, by the queue ahead of the run.
     Believed,
 }
 
@@ -188,7 +182,7 @@ impl Line {
         let what = outcome["what"].as_str().unwrap_or_default().to_owned();
         Self::Run(Run {
             session: outcome["session"].as_str().unwrap_or_default().to_owned(),
-            went: went(outcome, &what),
+            went: went(outcome),
             what,
             ran,
             ended,
@@ -197,55 +191,19 @@ impl Line {
 }
 
 /// Where the run `outcome` records went: by its sender's word, then by
-/// what the queue believed, and only on a line with neither by the words
-/// of its step, `what`.
-fn went(outcome: &Value, what: &str) -> Went {
+/// what the queue believed, and here on a line with neither.
+fn went(outcome: &Value) -> Went {
     if outcome["sent"]
         .as_str()
         .is_some_and(|name| !name.is_empty())
     {
         return Went::Said;
     }
-    let believed = outcome["believedSent"]
-        .as_bool()
-        .unwrap_or_else(|| worded_away(what));
-    if believed { Went::Believed } else { Went::Here }
-}
-
-/// Whether a step's words alone send its whole work elsewhere: it opens
-/// with [`SENT`], whatever brackets or space come first, is not told to
-/// run `--here`, and goes on to no other command. Told neither way, a
-/// job is made here with no quest named or where it's placed here
-/// (#8245's round, F18), and sent where a machine is placed for it: its
-/// words don't say which, so it is only believed to go, and listed.
-fn worded_away(what: &str) -> bool {
-    let Some(rest) = what
-        .trim_start_matches(|c: char| c == '(' || c.is_whitespace())
-        .strip_prefix(SENT)
-    else {
-        return false;
-    };
-    let flags = rest.split(" -- ").next().unwrap_or_default();
-    !flags.split_whitespace().any(|word| word == "--here") && !goes_on(rest)
-}
-
-/// Whether a shell would run more than one command of `words`: they
-/// hold a `;`, a `|`, a line break, a backtick, a `$(`, a `<(` or `>(`,
-/// or an `&` that is no part of a redirect. Quoted or not, since a step
-/// read too strictly is only counted, and its cell says where it ran.
-fn goes_on(words: &str) -> bool {
-    let bytes = words.as_bytes();
-    let redirects = |at: usize| {
-        (at > 0 && bytes[at - 1] == b'>') || bytes.get(at + 1).is_some_and(|next| *next == b'>')
-    };
-    words.contains([';', '|', '\n', '`'])
-        || ["$(", "<(", ">("]
-            .iter()
-            .any(|opens| words.contains(*opens))
-        || bytes
-            .iter()
-            .enumerate()
-            .any(|(at, byte)| *byte == b'&' && !redirects(at))
+    if outcome["believedSent"].as_bool().unwrap_or(false) {
+        Went::Believed
+    } else {
+        Went::Here
+    }
 }
 
 /// `words` on one line, its spaces single and its `·` a `-`, since that

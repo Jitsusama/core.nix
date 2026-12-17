@@ -317,6 +317,15 @@ impl Sizes {
         (self.known.get(path)).is_some_and(|known| known.stamp.to_bits() == stamp.to_bits())
     }
 
+    /// What an earlier survey sized `path` as at `stamp`, where one did,
+    /// walking nothing, whatever its size's age: asked for, so the
+    /// record keeps it.
+    pub(crate) fn known_at(&mut self, path: &Path, stamp: f64) -> Option<u64> {
+        self.asked.insert(path.to_owned());
+        let known = self.known.get(path)?;
+        (known.stamp.to_bits() == stamp.to_bits()).then_some(known.size)
+    }
+
     /// What `path`, stamped `stamp`, holds: known when an earlier survey
     /// sized it at that stamp, `measure`d otherwise, as is one whose size
     /// is due again for its age while the survey has time for it. A stamp

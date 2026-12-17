@@ -17,7 +17,6 @@ import {
 import { ALL } from "../../../lib/mesh/group.ts";
 import { MOST_HOLD_MS } from "../../../lib/mesh/lease.ts";
 import { INTENTS, type Message } from "../../../lib/mesh/message.ts";
-import { orchestrationGroup } from "../../../lib/mesh/scope.ts";
 
 function message(over: Partial<Message> = {}): Message {
 	return {
@@ -204,11 +203,49 @@ describe("attention", () => {
 		);
 	});
 
-	it("notes what it cannot judge", () => {
+	it("notes what it cannot judge, as bearing on nothing it holds", () => {
 		expect(attend(message(), standing)).toEqual({
 			attention: "note",
 			why: "not judged, so noted",
+			beside: true,
 		});
+	});
+
+	it("takes news spelled out to a long list of addresses as beside its work", () => {
+		const others = ["@WCJQSG", "@P9R1KI", "@LUQ49E", "@2AF2DH", "@J6OCG0"];
+		const spelled = message({ to: ["@5GV2AH", ...others] });
+
+		expect(attend(spelled, standing)).toEqual({
+			attention: "note",
+			why: "sent to this peer",
+			beside: true,
+		});
+		// Judged another's, it is noted for being sent here, and no more its own.
+		expect(attend(spelled, { ...standing, concern: "other" })).toMatchObject({
+			beside: true,
+		});
+	});
+
+	it("takes nothing as beside its work that is put to it, answers it, bears on it or asks", () => {
+		const others = ["@WCJQSG", "@P9R1KI", "@LUQ49E", "@2AF2DH", "@J6OCG0"];
+		const spelled = message({ to: ["@5GV2AH", ...others] });
+		const few = message({ to: ["@5GV2AH", "@WCJQSG"] });
+		const naming = message({
+			to: ["@5GV2AH", ...others],
+			text: "agentic-harness.pi has a new gate",
+		});
+		const tied = [
+			attend(few, standing),
+			attend(spelled, { ...standing, answers: true }),
+			attend(spelled, { ...standing, concern: "receiver" }),
+			attend(spelled, { ...standing, concern: "machine" }),
+			attend(naming, standing),
+			attend(message({ text: "the harness is green" }), standing),
+			attend(message({ intent: "question" }), standing),
+			attend(message({ intent: "hold" }), standing),
+		];
+
+		expect(tied.map((heed) => heed.beside)).toEqual(tied.map(() => undefined));
 	});
 
 	it("notes what is sent to this peer whatever it is judged", () => {
@@ -626,12 +663,15 @@ describe("a classifier's concern", () => {
 describe("a peer that hears only what is put to it", () => {
 	const ROUTER = ["8GYNJ6", "E9DE8111"];
 	const ORCHESTRATOR = "WCJQSG";
+	// The group that address once headed, which a session on an older
+	// install is still in.
+	const ITS_GROUP = "#orchestration/wcjqsg";
 	const news = (over: Partial<Message> = {}): Message =>
 		message({
 			id: "1-5FWIUS-1-aaaa",
 			at: "2026-11-12T07:40:00.000Z",
 			from: "5FWIUS",
-			to: [orchestrationGroup(ORCHESTRATOR)],
+			to: [ITS_GROUP],
 			text: "merged core.nix #3570, the void's disk guard",
 			...over,
 		});

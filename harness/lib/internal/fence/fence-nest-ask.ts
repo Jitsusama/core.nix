@@ -11,6 +11,7 @@ import { accessSync, constants as fsConstants } from "node:fs";
 import { connect } from "node:net";
 import { constants } from "node:os";
 import { delimiter, isAbsolute, join, resolve } from "node:path";
+import { socketName } from "../socket-name.ts";
 import { NEST_SOCKET_VARIABLE } from "./fence-nest.ts";
 
 /** How a refused nested run exits, as a shell's for a command it can't run. */
@@ -47,7 +48,7 @@ export function askNest(
 			handed[name] = value;
 	}
 	return new Promise((done) => {
-		const socket = connect(socketPath);
+		const socket = connect(socketName(socketPath));
 		const send = (line: object) => {
 			if (!socket.destroyed) socket.write(`${JSON.stringify(line)}\n`);
 		};

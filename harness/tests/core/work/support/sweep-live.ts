@@ -35,8 +35,8 @@ import {
 	PUSHED_SETTLE_MS,
 	sweepEndedTrees,
 } from "../../../../lib/core/work/sweep.ts";
-import { treeIdentity } from "../../../../lib/core/work/tree.ts";
 import { disposeRepo, freshRepo, git } from "../../../support/git-fixture.ts";
+import { snapshotAt } from "./emptied-snapshot.ts";
 
 /** An exec over real processes, shaped the way the library expects. */
 export const exec = (command: string, args: readonly string[]) =>
@@ -100,6 +100,18 @@ export function elsewhere(
 		whyKept: async () => why,
 	};
 }
+
+/** Why an ended tree holding a change is kept. */
+export const UNCOMMITTED_KEPT =
+	"it has uncommitted changes, which exist nowhere else";
+
+/** Why an ended tree at a commit nothing else holds is kept. */
+export const UNHELD_KEPT =
+	"nothing holds it, but no branch or tag holds the commit it sits at, so the tree may be all that keeps that commit";
+
+/** What a keep says after its reason where the sweep paces no removals. */
+export const UNPACED =
+	"; not put aside: this sweep paces no removals, as one inside a session's host doesn't";
 
 /** How long the sweeps rest in the test of resting. */
 export const REST_MS = 20 * 60 * 1000;
@@ -178,11 +190,14 @@ export async function setUp() {
 				| "lockWaitMs"
 				| "lockWaitEveryMs"
 				| "betweenIdleTakes"
+				| "pacedTakes"
 				| "awake"
 				| "stopsJudgingAt"
 				| "standsDownFor"
 				| "exec"
 				| "walked"
+				| "treesDir"
+				| "leftForParks"
 			>
 		> = {},
 	) =>
@@ -330,15 +345,8 @@ export async function pinnedWhereNoRefHolds(
 	await git(main, "checkout", "-q", "main");
 	await git(main, "branch", "-q", "-D", "before-rebase");
 	await git(main, "worktree", "add", "-q", "--detach", path, commit);
-	// The identity the broker gives a snapshot, so the pin is read back
-	// from the key it really writes.
 	memory.remember({
-		identity: treeIdentity({
-			intent: "snapshot",
-			repo: { key: "local:repo" },
-			purpose: "review",
-			commit,
-		}),
+		identity: snapshotAt(commit),
 		path,
 		providerId: "git-worktree",
 		owners: [...owners],
@@ -346,12 +354,20 @@ export async function pinnedWhereNoRefHolds(
 	return commit;
 }
 
+/** Put each of `paths` back by `ms`, as ones nothing has touched that long. */
+export function untouchedFor(ms: number, ...paths: string[]): void {
+	const then = new Date(Date.now() - ms);
+	for (const one of paths) utimesSync(one, then, then);
+}
+
 /** Put a folder with no git, and its `src`, two days back, as one left alone. */
 export function settleFolder(tree: string): void {
-	const then = new Date(Date.now() - 2 * PUSHED_SETTLE_MS);
-	for (const one of [join(tree, "src", "file"), join(tree, "src"), tree]) {
-		utimesSync(one, then, then);
-	}
+	untouchedFor(
+		2 * PUSHED_SETTLE_MS,
+		join(tree, "src", "file"),
+		join(tree, "src"),
+		tree,
+	);
 }
 
 /**
@@ -365,20 +381,35 @@ export async function settleWork(
 ): Promise<void> {
 	await settle(tree);
 	const gitDir = (await git(tree, "rev-parse", "--absolute-git-dir")).trim();
-	const then = new Date(Date.now() - 2 * PUSHED_SETTLE_MS);
-	for (const one of [
+	untouchedFor(
+		2 * PUSHED_SETTLE_MS,
 		join(gitDir, "index"),
 		...names.map((name) => join(tree, name)),
-	]) {
-		utimesSync(one, then, then);
-	}
+	);
+}
+
+/**
+ * A pushed, settled ended tree on `branch` holding a change nobody
+ * committed and a file git doesn't know, which a sweep that paces its
+ * takes puts aside.
+ */
+export async function leftWithWork(
+	cut: Parameters<typeof landed>[0],
+	branch: string,
+): Promise<string> {
+	const tree = await landed(cut, branch);
+	writeFileSync(join(tree, "README.md"), "changed and never committed\n");
+	writeFileSync(join(tree, "notes.txt"), "only here\n");
+	await settleWork(tree, "README.md", "notes.txt");
+	return tree;
 }
 
 /** Put a tree's HEAD and its reflog two days back, as one left alone. */
 export async function settle(tree: string): Promise<void> {
 	const gitDir = (await git(tree, "rev-parse", "--absolute-git-dir")).trim();
-	const then = new Date(Date.now() - 2 * PUSHED_SETTLE_MS);
-	for (const one of ["HEAD", join("logs", "HEAD")]) {
-		utimesSync(join(gitDir, one), then, then);
-	}
+	untouchedFor(
+		2 * PUSHED_SETTLE_MS,
+		join(gitDir, "HEAD"),
+		join(gitDir, "logs", "HEAD"),
+	);
 }

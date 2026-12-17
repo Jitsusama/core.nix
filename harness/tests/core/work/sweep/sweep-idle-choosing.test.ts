@@ -12,7 +12,9 @@ import {
 	IDLE_TAKES_PER_SWEEP,
 	type IdleChoice,
 	idleSnapshots,
+	namesNoHolder,
 } from "../../../../lib/core/work/sweep-idle.ts";
+import { GIT_REFUSED } from "../../../../lib/internal/sandbox/tree-git.ts";
 import { RUNNING } from "../support/sweep-live.ts";
 
 /** Past the idle window by a minute. */
@@ -20,6 +22,30 @@ const IDLE = IDLE_HELD_MS + 60_000;
 
 /** An hour, in milliseconds. */
 const HOUR = 60 * 60 * 1000;
+
+/**
+ * What git was asked by `args`, past the options before its command:
+ * the tree, the settings and the locks it is told to leave. That each
+ * read goes with the file monitor off is the live cases' to prove.
+ */
+function wordsTo(args: readonly string[]): string {
+	let at = 0;
+	while (args[at]?.startsWith("-")) {
+		at += args[at] === "-C" || args[at] === "-c" ? 2 : 1;
+	}
+	return args.slice(at).join(" ");
+}
+
+/**
+ * What git is made to answer of a snapshot clean at `commit`, by what
+ * it is asked past its options, as {@link wordsTo} reads them.
+ */
+const cleanAt = (commit: string): Record<string, string> => ({
+	"rev-parse HEAD": commit,
+	"reflog --format=%H HEAD": commit,
+	"rev-parse --absolute-git-dir": "/nowhere/.git",
+	"status --porcelain=v1 --untracked-files=all": "",
+});
 
 /**
  * `count` snapshots at paths nothing stands at, each idle an hour longer
@@ -36,12 +62,7 @@ function idleFakes(count: number) {
 		owners: [RUNNING],
 		usedAt: now - IDLE - at * HOUR,
 	}));
-	const answers: Record<string, string> = {
-		"rev-parse HEAD": commit,
-		"reflog --format=%H HEAD": commit,
-		"rev-parse --absolute-git-dir": "/nowhere/.git",
-		"status --porcelain=v1 --untracked-files=all": "",
-	};
+	const answers = cleanAt(commit);
 	const judgedIn = new Set<string>();
 	const asked = new Map(trees.map((tree) => [tree.path, tree.usedAt]));
 	const choice: IdleChoice = {
@@ -50,7 +71,7 @@ function idleFakes(count: number) {
 			if (where !== undefined) judgedIn.add(where);
 			return {
 				code: 0,
-				stdout: answers[args.slice(3).join(" ")] ?? "unasked",
+				stdout: answers[wordsTo(args)] ?? "unasked",
 				stderr: "",
 			};
 		},
@@ -62,6 +83,31 @@ function idleFakes(count: number) {
 	const oldestFirst = trees.map((tree) => tree.path).reverse();
 	return { trees, choice, judgedIn, oldestFirst };
 }
+
+describe("a record naming no holder", () => {
+	it("is one with no list of holders, an empty one, or one nothing in which is a holder", () => {
+		const tree: HeldTree = {
+			identity: { key: "snapshot-fake", shareable: true },
+			path: "/nowhere/fake",
+			providerId: "git-worktree",
+		};
+		// The memory counts as holders only entries that identify a
+		// process, so one holding none of those is held for good by it.
+		const malformed = JSON.parse('[{"pid":"4002"}]');
+
+		expect({
+			noList: namesNoHolder(tree),
+			emptyList: namesNoHolder({ ...tree, owners: [] }),
+			noneAHolder: namesNoHolder({ ...tree, owners: malformed }),
+			aHolder: namesNoHolder({ ...tree, owners: [RUNNING] }),
+		}).toEqual({
+			noList: true,
+			emptyList: true,
+			noneAHolder: true,
+			aHolder: false,
+		});
+	});
+});
 
 describe("choosing the snapshots to take", () => {
 	it("chooses at most a sweep's takes, oldest first, none of them busy, though the busy are older", async () => {
@@ -86,17 +132,12 @@ describe("choosing the snapshots to take", () => {
 		const asked = new Map(
 			[...busy, ...free].map((tree) => [tree.path, tree.usedAt]),
 		);
-		const answers: Record<string, string> = {
-			"rev-parse HEAD": commit,
-			"reflog --format=%H HEAD": commit,
-			"rev-parse --absolute-git-dir": "/nowhere/.git",
-			"status --porcelain=v1 --untracked-files=all": "",
-		};
+		const answers = cleanAt(commit);
 
 		const chosen = await idleSnapshots([...busy, ...free], {
 			exec: async (_command, args) => ({
 				code: 0,
-				stdout: answers[args.slice(3).join(" ")] ?? "unasked",
+				stdout: answers[wordsTo(args)] ?? "unasked",
 				stderr: "",
 			}),
 			claims: [],
@@ -227,6 +268,29 @@ describe("choosing the snapshots to take", () => {
 		expect(judgedAtEach).toEqual([1, 2, 3]);
 	});
 
+	it("tells which it passed over because pi's git was refused there, with the refusal's words, and no other", async () => {
+		// A git that ran and failed, or answered another commit, is a tree
+		// judged and kept; one pi wouldn't run judged nothing.
+		const many = idleFakes(3);
+		const [shut, failed, clean] = many.oldestFirst;
+		const refused: { path: string; said: string }[] = [];
+
+		const chosen = await idleSnapshots(many.trees, {
+			...many.choice,
+			exec: async (command, args) => {
+				if (args[1] === shut) {
+					return { code: GIT_REFUSED, stdout: "", stderr: "pi won't" };
+				}
+				if (args[1] === failed) return { code: 128, stdout: "", stderr: "" };
+				return many.choice.exec(command, args);
+			},
+			refused: (tree, said) => refused.push({ path: tree.path, said }),
+		});
+
+		expect(chosen.map((one) => one.tree.path)).toEqual([clean]);
+		expect(refused).toEqual([{ path: shut, said: "pi won't" }]);
+	});
+
 	it("keeps one whose record can't date its last ask, however old its own date", async () => {
 		// A record filed under another name, or unreadable, says nothing
 		// of when it was last asked for, so it reads as used now.
@@ -241,17 +305,12 @@ describe("choosing the snapshots to take", () => {
 		});
 		const dated = snapshot("dated");
 		const undated = snapshot("undated");
-		const answers: Record<string, string> = {
-			"rev-parse HEAD": commit,
-			"reflog --format=%H HEAD": commit,
-			"rev-parse --absolute-git-dir": "/nowhere/.git",
-			"status --porcelain=v1 --untracked-files=all": "",
-		};
+		const answers = cleanAt(commit);
 
 		const chosen = await idleSnapshots([undated, dated], {
 			exec: async (_command, args) => ({
 				code: 0,
-				stdout: answers[args.slice(3).join(" ")] ?? "unasked",
+				stdout: answers[wordsTo(args)] ?? "unasked",
 				stderr: "",
 			}),
 			claims: [],

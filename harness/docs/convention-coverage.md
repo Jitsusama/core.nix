@@ -69,6 +69,15 @@ found.
 | A question for an act of his names the place it would be done | 🚫 | Replayed over the mesh store's 432 questions to an orchestrator, such a rule refused 30, every one sound |
 | Any other limit an orchestrator adds cites its source | 🚫 | Replayed over a day of one orchestrator's messages and every spawn note, 287 in all, such a rule refused 52, nearly all sound: hardware and network safety, owners' fences, descriptions |
 
+## Every Send's Gates
+
+This rule holds what any session sends on the mesh, and came from a
+miss the person found.
+
+| Rule | Status | Gate |
+| --- | --- | --- |
+| A message puts no work off to a day or an hour: a date stands only where the person passed it in, and what is open is done now, waits on a named thing that is not the clock, is handed on or is dropped | 📋 | `lib/mesh/put-off.ts`, on every `mesh_send` but a line the person typed and a message that replaces the sender's own: it goes, and its sender is told the words to mend. It reads the clock, so a time that has passed only reports, and leaves alone quoted words, a date said to be his and the bound that ends a wait |
+
 ## Open Gaps
 
 One closed by measurement rather than by a new gate. The tool path's
@@ -88,7 +97,7 @@ the violation is caught; it does not promise the message helps.
 
 The gate-level authoring gaps are closed. A fresh batch is open: the
 quest-workflow rework (PLAN-20260704-Y1KP37) is closing the gap
-between what `quest-convention` and `quest-format` promise and what
+between what `hypha-convention` and `hypha-format` promise and what
 the extension enforces. Those gaps are tracked in Quest Workflow
 Rework Gaps below. The glyph-bullet gap recorded here previously is
 now
@@ -120,7 +129,7 @@ three to 🟢 is a future call, not a present miss.
 
 ## Quest Workflow Rework Gaps
 
-The `quest-format` and `quest-convention` tables below mark several
+The `hypha-format` and `hypha-convention` tables below mark several
 rules 🟢 because the strict front-matter parser rejects an unknown
 value. That is read-side only: the parser drops a malformed record
 to `undefined`, so the write still lands on disk and the record
@@ -143,7 +152,7 @@ flip to 🟢 with the enforcing file.
 | A session active on more than one quest is repairable from its own log's authority | one session read active on up to 14 quests | 🟢 | Session-liveness quest (`session-audit` with `planSessionRepair`: preview by default, `force` applies the stray detaches, conflicted records left untouched) |
 | A provably-dead session's stale membership is detachable, but only when a probe observed it gone, never by recency | crashed panes leave a session active for days | 🟢 | Session-liveness quest (`session-audit` with `planDeadSessions`: only identity-backed, probe-confirmed dead sessions are force-detached; recency-dead identity-less records are left) |
 | Session liveness is observed at read time (tri-state), never a persisted recency guess | a quiet live pane read dead; a crashed shell read active for days | 🟢 | Session-liveness quest (`lib/internal/quest/sessions/session-liveness.ts` `buildLivenessSnapshot`/`deriveLiveness` over a process and terminal probe; identity captured on attach, never a cached verdict) |
-| Kind is changeable, and `paused` and `blocked` are implemented or removed | Both dead statuses present in live data | 🟢 | Phase 2, RC-N (`reclassify` verb changes a quest's kind; `paused` and `blocked` kept as reserved parser-accepted statuses with no setter, documented in `quest-convention`, so legacy data stays visible without a destructive removal) |
+| Kind is changeable, and `paused` and `blocked` are implemented or removed | Both dead statuses present in live data | 🟢 | Phase 2, RC-N (`reclassify` verb changes a quest's kind; `paused` and `blocked` kept as reserved parser-accepted statuses with no setter, documented in `hypha-convention`, so legacy data stays visible without a destructive removal) |
 | Alias keys canonical, with a collision check on add | 279 colliding alias keys | 🟢 | Phase 3, RC-H (`aliasKey` lowercases the type; `alias-add` refuses a ref already on another quest, matching the create-from-URL guard) |
 | Alias types resolve or the miss is surfaced, not silent | `RefType.whyNoUrl` plus `whyRefHasNoUrl`, surfaced by `quest links`, tested in `tests/lib/refs/why-no-url.test.ts`. The cause was two value shapes under one type: `url()` expects `workspace/CHANNEL/pTIMESTAMP` while most values are `CHANNEL/TIMESTAMP` written from API data. No workspace is guessed, since inventing one produces a link that may go nowhere; the miss is named instead, and 639 refs now explain themselves. A value that is already a URL is returned as its own link, recovering 23 more | 🟢 | Phase 3, RC-D and RC-H |
 | Discovery fails open and surfaces a malformed record instead of dropping it to invisible | 31 invisible out-of-vocabulary document stages, which appears to have counted the documents at `stage: build`: measured 2026-07-31 there were 3, two `verified` and one `final`. Discovery now reports the reason through its errors channel, and the 3 were migrated with the original word kept in `stageWas` | 🟢 | Phase 3, RC-D (`explainDocumentFrontMatter`) |
@@ -186,7 +195,7 @@ PR description structure and narrative.
 | Descriptive Title Case title (not conventional commit) | Title | 🟢 | core `title/detect.ts` flags the conventional-commit form; the gate runs in `pr-guardian` |
 | Title Case enforcement | Title (via `github-cli-convention`) | 🟢 | core `title/detect.ts` flags sentence case when lowercase major words number at least two and outnumber the capitalized ones; gated in `pr-guardian`, including title-only edits with no body. `review_offer` rewrites such a title with `toTitleCase` rather than refusing it, and its gate shows the result. A title made mostly of lowercase proper nouns can still false-positive, bounded by the gate relenting on the identical resubmission; over-capitalized minor words stay judgment, skill-only. |
 | Closed four-section body set (💡 TL;DR / 🧩 Problem / 🔧 Solution / 🔬 Validation) | Body Structure | 🟢 | core `sections/detect.ts` against `PR_SECTIONS`, bound to the skill by `tests/core/sections/sanctioned.test.ts`. On the tool path the sections are `review_offer` fields and the tool writes the headings, so no guard mode can let a wrong skeleton through |
-| TL;DR of at most 40 words and two sentences, with no code, links or bullets | Body Structure | 🟢 | core `sections/shape.ts` against `PR_SHAPE`, in the `pr-guardian` section gate and in `proposalComplaint`, which `review_offer` applies whatever the guard policy. `proposalComplaint` lets a count of words, sentences, code spans or a sentence's words through up to a quarter over its ceiling (2,576 refusals in the week to 6 December, none of which saved a reader anything) |
+| TL;DR of at most 40 words and two sentences, with no code, links or bullets | Body Structure | 🟢 | core `sections/shape.ts` against `PR_SHAPE`, in the `pr-guardian` section gate and in `proposalComplaint`, which `review_offer` applies whatever the guard policy. `proposalComplaint` lets a count of words, sentences, code spans or a sentence's words through up to a quarter over its ceiling (2,576 refusals in the week to 6 December, none of which saved a reader anything), and names the counts it let through after a refusal of the body made for something else, so the rewrite does not tip one into a second refusal |
 | Problem in prose, at most 120 words and 3 code spans | Body Structure | 🟢 | Same detector, `words`, `codeSpans` and `bullets` rules |
 | Solution at most 200 words, 8 code spans and 5 bullets, and never a list of artifacts (Docs:, Tests:, Files:) | Body Structure | 🟢 | Same detector, with `artifactLists` matching a bullet labelled Docs, Tests, Files, Changelog or README. A Dependency or Config label is allowed, since that is the must-act item the skill asks for |
 | Validation at most 100 words and 5 bullets | Body Structure | 🟢 | Same detector |
@@ -322,20 +331,21 @@ is what let a rule and its counterexample drift apart.
 | Heredoc commit messages, never long `-m` | Heredoc Syntax for Commits / Why Heredoc Over -m | ⚪ | No longer mechanically enforced. The attribution interceptor used to rebuild every commit into the heredoc form, but that reconstruction dropped leading env, unrecognized flags and chained commands, so it was removed. Commit attribution now flows through the `prepare-commit-msg` hook, which never reshapes the command. The heredoc form stays a convention the commit guardian's review surfaces, not a rewrite. |
 | AI co-authorship on every commit | n/a (attribution) | 🔇 | The `prepare-commit-msg` hook (`lib/internal/guardian/commit-hook.ts`) is the sole commit attribution path: it appends the trailer to the message file for every commit pi drives (typed, cherry-pick, revert, rebase, merge, editor) without touching the command. The interceptor installs it per repo the session touches and exports `PI_CO_AUTHOR` so child git processes carry the current model. |
 | AI co-authorship on every gh pr/issue body | n/a (attribution) | 🔇 | `extensions/attribution-interceptor` splices the footer into the body in place; a command in an unsupported shape, or with an unquoted inline body, that no other guard refuses runs as written, and its result says what went up without the footer and that no content gate read it; under the defaults that is a wrapped `gh issue`. A body file that can't be read is still refused, since no content gate read it either. Refused until 8 December 2026, which turned down issues the person asked for as a loop; `attribution` set to `block` still refuses. |
-| Guardable command in a reviewable shape | n/a (enforcement) | 🟢 | `lib/guardian/enforce.ts` `blockIfUnsupported`, wired into the guardian pipeline, blocks a detected git commit (including `git -C dir commit` and other global-option forms) or gh pr/issue create/edit wrapped in command substitution, a subshell, a brace group or control flow, so it is reissued in a shape the gates can review. Only under a guard set to `block`: the `issue` guard defaults to `redirect`, so a wrapped `gh issue` create or edit runs unread by the title, section and prose gates, the person told it ran without review and the session told on its result (the row above). |
+| Guardable command in a reviewable shape | n/a (enforcement) | 🟢 | `lib/guardian/enforce.ts` `blockIfUnsupported`, wired into the guardian pipeline, blocks a detected git commit (including `git -C dir commit` and other global-option forms) or gh pr/issue create/edit wrapped in command substitution, a subshell, a brace group or control flow, so it is reissued in a shape the gates can review; the refusal names the guard and what it holds on the line. Only under a guard set to `block`: the `issue` guard defaults to `redirect`, so a wrapped `gh issue` create or edit runs unread by the title, section and prose gates, the person told it ran without review and the session told on its result (the row above). |
 | Quoted heredoc delimiter | Shell Quoting | 🟢 | Same `hasUnquotedHeredoc` check applies to commit heredocs through the guardian |
 | One concern per bash call | Getting the Message Into Git | 🟢 | The `git-cli` guard, which follows the commit, pr and issue guards: it blocks while any of them blocks and reports while they all report, since the rule exists so each panel sees one command. Core's `detectCompoundViolation` blocks two reviewable commands in one call, and a reviewable command chained with a state change (`push`, `checkout`, `switch`, `pull`, `merge`, `rebase`, `reset`, `stash`, `fetch`). Recorded as ⚪ judgment until an audit read the code. Staging alongside a commit stays allowed, which is the judgment the old note was reaching for: what counts as one concern is decided by the pattern list, not left open. |
 | `--amend` only when the person asks | Getting the Message Into Git | ⚪ | Stated in `commit-format` and `git-commit-convention`; nothing in code tells an asked amend from an unasked one. The `commit-shape` guard refused every amend until 8 December, with no way past, which blocked an amend the person had asked for. The commit report still says a commit amends. |
 
-### quest-format
+### hypha-format
 
-On-disk shape of a quest README and the documents under it.
+On-disk shape of a hypha's README and the documents under it.
 
 | Rule | Section in skill | Status | Enforced by |
 | --- | --- | --- | --- |
 | ID format `PREFIX-YYYYMMDD-XXXXXX` (6-char base-36 upper) | Identifiers | 🟢 | `lib/internal/quest/creation/id.ts` `isId` validates; the discovery walk surfaces directory-name vs id mismatches as errors. |
 | Frontmatter required scalars (id, kind, parent, status, priority, rank, started, updated) | Frontmatter | 🟢 | `lib/internal/quest/documents/frontmatter.ts` returns undefined when any required scalar is missing; the discovery walk records the failure. |
 | `kind` enum (quest, subquest, sidequest) | Frontmatter | 🟢 | Same parser rejects unknown kinds. |
+| `due` and `eta` hold only a date the person passed in, never a day a session gives its own work | Frontmatter | ⚪ | Judgment: nothing in a date says who gave it. `tests/package/words/a-day-is-asked-only-as-he-gave-it.test.ts` holds the skill to the words. |
 | `status` enum (active, paused, blocked, concluded, retired) | Frontmatter | 🟢 | Same parser rejects unknown values. |
 | `priority` enum (driving, active, queued, bench, someday) | Frontmatter | 🟢 | Same parser rejects unknown values. |
 | Alias format `type:value` matching the refs registry | Frontmatter | 🚫 | The parser accepts any `type:value` pair; the refs registry decides at lookup time. Unregistered types simply have no URL. |
@@ -352,29 +362,29 @@ On-disk shape of a quest README and the documents under it.
 | Inline link extraction | Inline Links and References | 🚫 | The library indexes what it finds; absence is silent. Skill-only. |
 | Prose voice | Voice | 🟢 | `prose-standard` covers it through the existing prose gate. |
 
-### quest-convention
+### hypha-convention
 
-Operational rules for the quest system.
+Operational rules for driving the hypha tool.
 
 | Rule | Section in skill | Status | Enforced by |
 | --- | --- | --- | --- |
-| Kind choice (quest vs subquest vs sidequest) | Kind: Quest, Subquest or Sidequest | ⚪ | Judgment. |
-| Priority bucket choice | Priority Buckets and Rank | ⚪ | Judgment. |
+| Kind choice (hypha vs ramus vs anastomosis) | Kind: Hypha, Ramus or Anastomosis | ⚪ | Judgment. |
+| Growth choice | Growth and Rank | ⚪ | Judgment. |
 | Status enum changes only when situation changes | Status and Journey | ⚪ | Judgment. |
-| URL-to-quest dedup (load existing instead of creating) | Creating from a URL | 🟢 | The tool's create action checks the alias index and proposes loading when a match exists (planned; partial wiring in place). |
+| URL-to-quest dedup (load existing instead of creating) | Germinating from a URL | 🟢 | The tool's create action checks the alias index and proposes loading when a match exists (planned; partial wiring in place). |
 | Terminal document stages are terminal: think does not silently reopen a concluded or retired document | Focus and the Document Loop | 🟢 | Phase 5, RC-L (`machine.ts` refuses `think` from `concluded` or `retired`, matching the existing conclude and retire refusals) |
 | Document stage persists to disk before it advances in memory | Focus and the Document Loop | 🟢 | Phase 5, RC-L (`writeDocumentStage` returns whether the stage reached disk; the stage verb refuses when it did not, so memory never runs ahead of the file) |
-| A quest is sealed only when named; unload puts one down | Unload vs Conclude | 🟢 | `concludeOrRetire` in `verbs/conclude.ts` refuses a quest-scope conclude or retire without an `id`, naming the id to pass and `unload`; naming the loaded quest seals it in full. Pinned by `tests/extensions/quest-workflow/verbs/scope-verbs.test.ts`. |
-| Owned front matter changes only through the verbs | Editing a Quest's Documents | 🟢 | The `quest-owned-fields` guard in `enforce.ts` computes what a write or edit would leave and refuses one that changes a document's `stage`, `id`, `kind` or `quest`, or a quest's `id`, `kind` or `status`, naming the verb (`lib/internal/quest/fields/owned-fields.ts`). Pinned by `tests/extensions/quest-workflow/verbs/document-verbs.test.ts`. |
-| Read a document through `show`, not the shell or a whole read | Editing a Quest's Documents | 🟢 | The `quest-document-read` guard in `enforce.ts` refuses, in redirect mode, a shell command that searches or prints a plan, research, brief or report, and a `read` of one with no offset or limit, naming the `show` call (`lib/internal/quest/documents/document-reads.ts`). Asked again, the call goes through. Pinned by `tests/lib/internal/quest/documents/document-reads.test.ts` and `tests/extensions/quest-workflow/guards/guard.test.ts`. |
+| A quest is sealed only when named; unload puts one down | Retract vs Autolyse | 🟢 | `concludeOrRetire` in `verbs/conclude.ts` refuses a quest-scope conclude or retire without an `id`, naming the id to pass and `unload`; naming the loaded quest seals it in full. Pinned by `tests/extensions/quest-workflow/verbs/scope-verbs.test.ts`. |
+| Owned front matter changes only through the verbs | Editing a Hypha's Documents | 🟢 | The `quest-owned-fields` guard in `enforce.ts` computes what a write or edit would leave and refuses one that changes a document's `stage`, `id`, `kind` or `quest`, or a quest's `id`, `kind` or `status`, naming the verb (`lib/internal/quest/fields/owned-fields.ts`). Pinned by `tests/extensions/quest-workflow/verbs/document-verbs.test.ts`. |
+| Read a document through `show`, not the shell or a whole read | Editing a Hypha's Documents | 🟢 | The `quest-document-read` guard in `enforce.ts` refuses, in redirect mode, a shell command that searches or prints a plan, research, brief or report, and a `read` of one with no offset or limit, naming the `show` call (`lib/internal/quest/documents/document-reads.ts`). Asked again, the call goes through. Pinned by `tests/lib/internal/quest/documents/document-reads.test.ts` and `tests/extensions/quest-workflow/guards/guard.test.ts`. |
 | Document kind is fixable until the id is minted | Focus and the Document Loop | 🟢 | Phase 5, RC-L (`draft` accepts a `kind` override validated against the kind set, superseding the provisional think-time kind before the mint) |
 | Quest code lives in a tracked working tree | Focus and the Document Loop | 🟢 | During build, `enforce.ts` allows a write inside any tree the quest tracks (`listTreesOnQuest`), blocks a write inside a git tree the quest does not track with `tree-adopt` guidance naming the repo root, and notes a genuinely homeless write for the quest, letting it through (`guard.ts`; block mode refuses it with a `tree-add` remedy). Replaces the old transition refusal and the registered-tree/active-session stand-down. |
 | Scratch and devices are not policed as code | (write classification) | 🟢 | The classifier in core `internal/quest/write-classifier.ts` allows `/dev` nodes unconditionally and funnels bare system temp (`/tmp`, `/private/tmp`, the OS temp dir) into a quest-owned managed scratch dir created under the OS temp dir (`lib/internal/quest/workspace/scratch.ts`), recorded on the quest frontmatter and reaped on conclude or retire. The system-temp block names the managed dir as the redirect target instead of pointing at `tree-add`. |
 | Auto-prune only trees the tool scaffolded | (tree lifecycle) | 🟢 | `pruneAllTreesOnQuest` in `verbs/seal.ts` auto-prunes only trees with `origin: scaffolded` (set by `tree-add`). Adopted trees (`tree-adopt`) and unmarked legacy or hand-registered trees are never auto-pruned, so concluding a quest cannot delete a tree it did not create; `tree-release` still releases any tree deliberately. |
 | Name the tree to prune or expand with `cwd` | (tree lifecycle) | 🟢 | `namedTree` in `verbs/tree-ops.ts` resolves `cwd` (or the legacy `target`) to the deepest tree holding it, uses the only tree when none is named, and refuses with the list otherwise, so a prune never falls through to a tree nobody named. Pinned by `tests/extensions/quest-workflow/verbs/tree-target.test.ts`. |
-| Document scaffolding criteria | When to Scaffold a Document | ⚪ | Judgment. |
+| Document scaffolding criteria | When to Colonise a Document | ⚪ | Judgment. |
 | Code-write discipline on focused plan | Focus and the Document Loop | 🟢 | `extensions/quest-workflow/enforce.ts` routes writes through core `internal/quest/write-classifier.ts` during plan think/draft and defers only edits to already-tracked code; the plan itself, quest-directory files, scratch and brand-new (untracked) files flow. Bash writes are classified on the stripped skeleton so a read-only command carrying a literal mutating verb is not blocked. |
-| Conclude vs Retire | Conclude vs Retire | ⚪ | Judgment. |
+| Autolyse vs Regress | Autolyse vs Regress | ⚪ | Judgment. |
 
 ## Skills With No Artifact-Shape Rules
 
@@ -413,7 +423,8 @@ is followed by judgment, not by a regex.
   `extensions/pr-guardian/council-first.ts`, reading flags as
   gh does and refusing a `gh pr` in a shape it can't read,
   unless every command on the line only reads or runs nothing
-  it is given. Not
+  it is given, or every `gh` on it stands where a command
+  starts, where the line is read as one in a simple form is. Not
   read: a `gh api` call requesting reviewers, a command quoted
   for another shell (`bash -c '...'`), and gh aliases.
 
@@ -425,6 +436,17 @@ is followed by judgment, not by a regex.
   change proposed ready or put to reviewers as a draft, one
   whose diff or head its host won't give, and lines removed,
   so tests rewritten in place count as added.
+
+  A fourth is gated: 🟢 a merge's line for the person opens with
+  the act they do or the thing they see, in `lineRefusal`
+  (`extensions/review-integration/tools/offer-merge.ts`) by the
+  rule in `lib/internal/session/landing-line.ts`: one that opens
+  with "Merged", "Landed" or "Nothing" said of the change is
+  refused with the line that passes, and the one word `nothing`
+  is kept as no line. Not read: a status said after the line's
+  first two words, or with another word, and whether the line
+  speaks of their machine, which the merge's answer says
+  instead.
 
   `review-guide` is worth a note, because it looks gateable and
   is not. Its rules are about what to say rather than what to
@@ -462,7 +484,8 @@ is followed by judgment, not by a regex.
   personas, the rule both `subagent-fleet-guide` and
   `review-guide` state: a job, a run's `defaults` or a round's
   `who` naming another model than the one it would run on
-  unnamed is refused unless the person named that model, in
+  unnamed is refused unless the person named that model, to the
+  session or to the one whose sprout started it, in
   `lib/internal/session/asked-models.ts`, called from
   `extensions/subagent-workflow/fleet-settings.ts` and
   `extensions/review-integration/tools/ask-roster.ts`. Which persona
@@ -526,7 +549,7 @@ is followed by judgment, not by a regex.
   | Residual rule | Now covered by |
   | --- | --- |
   | `--delete-branch` permanently closes dependent PRs | 🟢 core `github-cli/index.ts` `detectDeleteBranchOnMerge`, plus the reasoning in `review-guide` |
-  | Post-merge cleanup: the merged branch on origin and in the checkout | 🟢 `review_offer merge` on GitHub, `lib/core/work/merged-ending.ts`, for a change a tool here proposed; what it leaves, `work-guide` as prose |
+  | Post-merge cleanup: the merged branch on origin and in the checkout | 🟢 `review_offer merge` where the provider says a merged branch is the merge's to end, `lib/core/work/merged-ending.ts`, for a change a tool here proposed, at the merge or as its queue lands it (`queued-ending.ts`); what it leaves, `work-guide` as prose |
 
   The `--delete-branch` rule is the one worth pausing on. It was
   stated in both skills, correct in both, and enforced by

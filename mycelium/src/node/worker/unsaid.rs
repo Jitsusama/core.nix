@@ -13,17 +13,22 @@
 //! then what presents in that hold. So it keeps when each presence
 //! came to stand so ([`Closed`]), and tells, once a close:
 //!
-//! - one that has stood [`UNSAID_AFTER`] with its hold living and
-//!   nothing presenting in it, at the look the node already makes as
-//!   what is held changes and each minute after;
+//! - one whose hold has run a program
+//!   [`judge::NOT_PRESENTING_AFTER`] with nothing presenting in it,
+//!   or longer where that program works ([`works`]),
+//!   as its one judge finds it so
+//!   ([`judge`]), which also says it in the session's record: at the
+//!   look the node already makes as what is held changes and each
+//!   minute after, and at a look of the judge's own, timed for that
+//!   judgement;
 //! - one let go as another session presents in its hold, at once;
 //! - one let go as its hold parks though its last word was not that
 //!   it parked, at once, as a holder parks a program that quit
 //!   unasked too often, among the parks the node can't tell apart.
 //!
-//! One told at five minutes is told of no more, whatever then
+//! One told at its judgement is told of no more, whatever then
 //! presents in its hold or becomes of it. And of one hold no more
-//! than one finding is told in [`UNSAID_AFTER`] ([`Paces`]): a
+//! than one finding is told in [`PACE`], five minutes ([`Paces`]): a
 //! program below a hold chooses which sessions it presents there and
 //! whom each names, so without a pace it had the node speak to any
 //! cell at each turn. What a pace holds back is not lost, since the
@@ -41,7 +46,13 @@
 //! than its own that another session answers to: the book is the
 //! node's own record and the orchestrator is the session's word, so
 //! no orchestrator a seat names keeps the book's cells untold.
-//! Where there is neither, nobody is told, and the log says so.
+//! One judged not presenting is told to its own web beside them
+//! ([`web`]): each living session the book says it started, each
+//! that names it as its orchestrator and each of its own quest, and
+//! no group over many quests, so a session that names no
+//! orchestrator but itself is not one nobody hears of. Its notice
+//! is under [`notice::MOST`] characters and ends on a way.
+//! Where there is none of them, nobody is told, and the log says so.
 //! Where the reading came up short of some presence and no session
 //! it did read answers to the orchestrator named, that one is told
 //! unchecked, which the log and the notice say. The notice is a
@@ -49,13 +60,14 @@
 //! order, and grants nothing: the orchestrator is the session's own
 //! word, as its title is, and the notice says so, with no more than
 //! [`notice::TITLE_MOST`] characters of the title, in quotes. The node wakes
-//! no program, starts none and ends none by it, and no timer of its
-//! own looks for one.
+//! no program, starts none and ends none by it. Its own regrow of
+//! one it judged so, asked once that program is shown to stand
+//! still, is apart ([`regrows`]).
 //!
 //! A reading of the presences that came up short says nothing of
-//! whom a seat last named, so the five-minute telling waits for a
-//! look that reads it, for five minutes more and no longer: one
-//! still unread then is told by the book. And a five-minute telling
+//! whom a seat last named, so the telling at the judgement waits
+//! for a look that reads it, for [`PACE`] more and no longer: one
+//! still unread then is told by the book. And such a telling
 //! no cell could be told, the store refusing each finding, is tried
 //! again whole once its hold's pace is over. What the store refused
 //! of any other telling, for one cell or for each, is owed to the
@@ -73,14 +85,16 @@
 //! as now.
 //!
 //! One kept for a parked hold waits on nothing while that hold is
-//! parked, and the five minutes are counted anew from the look that
-//! first finds the hold woken, so a seat woken hours on is given the
-//! same wait, and one whose waking never says it is told too.
+//! parked, and its count begins anew at the look that first finds
+//! the hold woken, so a session woken hours on is given the same
+//! wait, and one whose waking never says it is told too.
 //!
-//! Once is kept with the standing connection. Nothing of one outlives
-//! the node but a presence kept for a parked hold, whose close is not
-//! kept with it, so a node started again tells of no close it never
-//! saw, and of none twice.
+//! Once is kept with the standing connection, and goes with the
+//! node. One started again counts the presences the node before
+//! left, each from its own first sight of its hold running, and
+//! takes up one nothing presents for ([`before`]): of a close it
+//! never saw it tells that judgement alone, and it may tell again
+//! what the node before told.
 //!
 //! Known. A hold parked for quitting too often reads here as any
 //! park: its holder keeps why in the journal alone, so a seat whose
@@ -103,7 +117,7 @@
 //! the log says it is told again if the node runs till then. A
 //! hold's starter
 //! and owner are told of each seat of it that is told, the at-once
-//! tellings among them, so one finding a hold in five minutes
+//! tellings among them, so one finding a hold in [`PACE`]
 //! reaches them where its seats name an orchestrator too. A seat
 //! that turns
 //! to another session of its own accord is told as one whose start
@@ -116,7 +130,6 @@ use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write as _;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
 
 use tokio::time::Instant;
 
@@ -129,70 +142,19 @@ use crate::record::{Intent, Session};
 use crate::store::{Presence, Reading, Store};
 use crate::wire::Draft;
 
+mod before;
+mod judge;
 mod notice;
+mod regrows;
+mod web;
+mod works;
 
+pub(super) use judge::{Closed, END_HELD, Judge, PACE};
+pub(in crate::node) use judge::{NOT_PRESENTING_AFTER, NotPresenting, RETURNS_WITHIN};
 use notice::{By, Names, SessionStood};
 
-/// How long a presence stands, its hold living and nothing presenting
-/// in it, before whoever leads its session is told: five minutes,
-/// past any start a holder makes again, which says itself in moments.
-/// And how long after a finding told of a hold none more is.
-pub(super) const UNSAID_AFTER: Duration = Duration::from_secs(5 * 60);
-
-/// When a connection closed whose presence came to stand, and whether
-/// what became of it was told since.
-#[derive(Clone, Copy)]
-pub(super) struct Closed {
-    /// By the clock, for whoever is told.
-    at: jiff::Timestamp,
-    /// Since when its hold has lived with nothing presenting in it,
-    /// by the node's own count of time, which no clock set anew
-    /// moves: from the close, or from the look that first saw the
-    /// hold woken after a park; none while the hold is parked.
-    since: Option<Instant>,
-    told: bool,
-}
-
-impl Closed {
-    /// A close seen now.
-    pub(super) fn now() -> Self {
-        Self {
-            at: jiff::Timestamp::now(),
-            since: Some(Instant::now()),
-            told: false,
-        }
-    }
-
-    /// Whether it is to be told now that nothing said it again, as a
-    /// look finds its hold living: the hold has lived so for
-    /// [`UNSAID_AFTER`] and nothing was told of it since.
-    fn due(&mut self) -> bool {
-        let since = *self.since.get_or_insert_with(Instant::now);
-        !self.told && since.elapsed() >= UNSAID_AFTER
-    }
-
-    /// Has it wait on nothing, as its hold is found parked: a parked
-    /// hold starts no program, and one woken later is waited on anew,
-    /// where nothing was told of it yet.
-    fn rests(&mut self) {
-        self.since = None;
-    }
-
-    /// Whether its hold has lived so for twice [`UNSAID_AFTER`], past
-    /// which a reading that came up short is waited on no more.
-    fn long(&self) -> bool {
-        (self.since).is_some_and(|since| since.elapsed() >= 2 * UNSAID_AFTER)
-    }
-
-    /// How many whole minutes its hold has lived with nothing
-    /// presenting in it.
-    fn minutes(&self) -> u64 {
-        self.since.map_or(0, |since| since.elapsed().as_secs() / 60)
-    }
-}
-
 /// When a finding was last told of each hold, by its wake, so of one
-/// hold no more than one is told in [`UNSAID_AFTER`], and the last
+/// hold no more than one is told in [`PACE`], and the last
 /// finding of each that this held back, told as its pace ends, as is
 /// what the store refused of each told since.
 #[derive(Default)]
@@ -228,7 +190,7 @@ impl Pace {
 
     /// Whether it is over and owed nothing, so nothing is kept of it.
     fn spent(&self) -> bool {
-        self.owed.is_none() && self.again.is_empty() && self.told.elapsed() >= UNSAID_AFTER
+        self.owed.is_none() && self.again.is_empty() && self.told.elapsed() >= PACE
     }
 }
 
@@ -351,7 +313,7 @@ impl Finding {
 impl Paces {
     /// Whether a finding may be told of the hold `wake` names now.
     fn free(&self, wake: &str) -> bool {
-        (self.holds.get(wake)).is_none_or(|pace| pace.told.elapsed() >= UNSAID_AFTER)
+        (self.holds.get(wake)).is_none_or(|pace| pace.told.elapsed() >= PACE)
     }
 
     /// Takes the turn of `new`, a finding of the hold `wake` names:
@@ -417,7 +379,7 @@ impl Paces {
         self.holds.retain(|_, pace| !pace.spent());
         let mut due = Vec::new();
         for (wake, pace) in &mut self.holds {
-            if pace.told.elapsed() < UNSAID_AFTER {
+            if pace.told.elapsed() < PACE {
                 continue;
             }
             due.extend((pace.again.drain(..)).map(|again| (wake.clone(), again, None)));
@@ -448,8 +410,8 @@ impl super::Holdings {
 
 /// What became of a seat that stood past its connection's close.
 pub(super) enum Became<'a> {
-    /// Nothing presented in its hold, which lives, for
-    /// [`UNSAID_AFTER`].
+    /// Nothing presented in its hold, whose program runs, for
+    /// [`judge::NOT_PRESENTING_AFTER`].
     Unsaid,
     /// This other session presented in its hold.
     Another(&'a str),
@@ -493,18 +455,18 @@ impl<S: Store> Present<'_, S> {
         let closed = connection.closed.as_mut()?;
         let owed = match became {
             Became::Unsaid => closed.due() && held.told.free(&wake),
-            Became::Another(_) | Became::Parked => !closed.told,
+            Became::Another(_) | Became::Parked => !closed.told && !closed.unseen,
         };
         owed.then_some((session, wake, *closed))
     }
 
     /// Tells whoever leads the session this connection stands for
     /// what `became` of it, once a close ([`Self::owed`]) and of its
-    /// hold once in [`UNSAID_AFTER`], what that holds back being told
-    /// as the pace ends ([`Paces::turn`]). Nothing of one taken up
-    /// for a hold already parked as the node started, whose close it
-    /// never saw. `read` is the presences the store holds, read once
-    /// a look and only here.
+    /// hold once in [`PACE`], what that holds back being told
+    /// as the pace ends ([`Paces::turn`]). Of one the node before
+    /// left, whose close this one never saw, its judgement alone
+    /// ([`before`]). `read` is the presences the store holds, read
+    /// once a look and only here.
     pub(super) fn tell(&self, became: &Became, read: &mut Option<Arc<Reading>>) {
         let Some((answered, wake, closed)) = self.owed(became) else {
             return;
@@ -534,7 +496,11 @@ impl<S: Store> Present<'_, S> {
             return;
         }
         let last = own.and_then(|one| crate::mesh::session(one, &shared.machine));
-        let (cells, by) = self.led_by(reading, &answered, last.as_ref(), held);
+        let (mut cells, by) = self.led_by(reading, &answered, last.as_ref(), held);
+        let of = format!("{session}, which hung up in the hold {held}, was not said again there");
+        // One judged not presenting is told to its own web too.
+        let web = unsaid.then(|| web::Web::of(shared, reading, &answered));
+        let hang = web.map_or(0, |web| web.told(&mut cells, &of));
         let stood = SessionStood {
             session: &session,
             machine: &shared.machine,
@@ -543,7 +509,6 @@ impl<S: Store> Present<'_, S> {
             by: &by,
             closed,
         };
-        let of = format!("{session}, which hung up in the hold {held}, was not said again there");
         if let By::Both { book } = by {
             let whom = if book == Names::Others {
                 "the orchestrator named is unchecked and, beside the book's cells, is"
@@ -554,10 +519,28 @@ impl<S: Store> Present<'_, S> {
             said!("this node could not read every presence, so {whom} to be told that {of}");
         }
         let spent = if cells.is_empty() {
-            said!("nobody is told that {of}: {}", by.nobody(last.as_ref()));
+            let web = if unsaid {
+                ", and this node reads no living session it started, that names it as its \
+                 orchestrator or of its quest"
+            } else {
+                ""
+            };
+            said!(
+                "nobody is told that {of}: {}{web}",
+                by.nobody(last.as_ref())
+            );
             true
         } else {
-            let text = stood.told(became) + &stood.itself(&answered, &cells, &of);
+            let own = notice::own(&answered, &cells, &of);
+            let text = match became {
+                Became::Unsaid => {
+                    let grounds = stood.grounds(own.as_deref());
+                    said!("that {of} is told as a longer notice would say:{grounds}");
+                    stood.not_presenting(hang, own.as_deref())
+                }
+                Became::Another(other) => stood.another(other) + &stood.itself(own.as_deref()),
+                Became::Parked => stood.parked() + &stood.itself(own.as_deref()),
+            };
             let new = Finding {
                 cells,
                 text,

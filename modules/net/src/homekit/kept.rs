@@ -3,6 +3,10 @@
 //! controller, so it's never written in the clear, and opens only here and
 //! only for this account. Each accessory has its own file, by its hardware address,
 //! and its own controller key, so forgetting one forgets nothing else.
+//!
+//! An Apple TV pairs by `HomeKit`'s own exchange (companion/), so its
+//! pairing is the same kind of thing, kept on a shelf of its own: a
+//! thermostat's and an Apple TV's never share a folder or a sealed name.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -86,62 +90,77 @@ fn plain(mac: &str) -> io::Result<String> {
     }
 }
 
-/// The name the accessory with hardware address `mac` is sealed under.
-fn sealed_as(mac: &str) -> io::Result<String> {
-    Ok(format!("net-homekit-{}", plain(mac)?))
+/// Where one kind of pairing is kept: a folder of its own beside the
+/// TVs', its name `name`, and each sealed under `net-` and that name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Shelf {
+    name: &'static str,
 }
 
-/// The folder the pairings are kept in, beside the TVs'.
-pub fn folder() -> io::Result<PathBuf> {
-    kept::folder().map(|televisions| beside(&televisions))
+impl Shelf {
+    /// The `HomeKit` accessories', the thermostat's among them.
+    pub const HOMEKIT: Shelf = Shelf { name: "homekit" };
+    /// The Apple TVs', paired over Companion Link.
+    pub const APPLE_TV: Shelf = Shelf { name: "apple-tv" };
+
+    /// The name the device with hardware address `mac` is sealed under.
+    fn sealed_as(self, mac: &str) -> io::Result<String> {
+        Ok(format!("net-{}-{}", self.name, plain(mac)?))
+    }
+
+    /// The folder the pairings are kept in, beside the TVs'.
+    fn folder(self) -> io::Result<PathBuf> {
+        kept::folder().map(|televisions| self.beside(&televisions))
+    }
+
+    /// The pairings' folder beside the TVs' folder `televisions`.
+    fn beside(self, televisions: &Path) -> PathBuf {
+        televisions.with_file_name(self.name)
+    }
+
+    /// The file the device with hardware address `mac` is kept in.
+    pub fn file(self, mac: &str) -> io::Result<PathBuf> {
+        file_in(&self.folder()?, mac)
+    }
+
+    /// The pairing kept for the device with hardware address `mac`, none
+    /// where it was never paired.
+    pub fn open(self, mac: &str) -> Result<Option<Pairing>, Unopened> {
+        let file = self.file(mac).map_err(Unopened::Unseen)?;
+        let name = self.sealed_as(mac).map_err(Unopened::Unseen)?;
+        match kept::open_text(&file, &name)? {
+            None => Ok(None),
+            Some(text) => Pairing::read(text.trim()).map(Some).ok_or(Unopened::Unread),
+        }
+    }
+
+    /// Whether a pairing with the device with hardware address `mac` could
+    /// be kept now, asked before pairing, since only its screen undoes one.
+    pub fn can_keep(self, mac: &str) -> io::Result<()> {
+        kept::can_keep(&self.folder()?, &plain(mac)?, &self.sealed_as(mac)?)
+    }
+
+    /// Keeps `pairing` for the device with hardware address `mac`.
+    pub fn keep(self, mac: &str, pairing: &Pairing) -> io::Result<()> {
+        let text = pairing.text();
+        kept::keep_text(&self.folder()?, &plain(mac)?, &self.sealed_as(mac)?, &text)
+    }
+
+    /// Forgets the pairing kept for the device with hardware address
+    /// `mac`, answering whether there was one.
+    pub fn forget(self, mac: &str) -> io::Result<bool> {
+        match std::fs::remove_file(self.file(mac)?) {
+            Ok(()) => Ok(true),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
 }
 
-/// The pairings' folder beside the TVs' folder `televisions`.
-fn beside(televisions: &Path) -> PathBuf {
-    televisions.with_file_name("homekit")
-}
-
-/// The file the accessory with hardware address `mac` is kept in.
-pub fn file(mac: &str) -> io::Result<PathBuf> {
-    file_in(&folder()?, mac)
-}
-
-/// The file the accessory with hardware address `mac` is kept in, in
+/// The file the device with hardware address `mac` is kept in, in
 /// `folder`.
 fn file_in(folder: &Path, mac: &str) -> io::Result<PathBuf> {
     Ok(folder.join(format!("{}.cred", plain(mac)?)))
-}
-
-/// The pairing kept for the accessory with hardware address `mac`, none
-/// where it was never paired.
-pub fn open(mac: &str) -> Result<Option<Pairing>, Unopened> {
-    let file = file(mac).map_err(Unopened::Unseen)?;
-    let name = sealed_as(mac).map_err(Unopened::Unseen)?;
-    match kept::open_text(&file, &name)? {
-        None => Ok(None),
-        Some(text) => Pairing::read(text.trim()).map(Some).ok_or(Unopened::Unread),
-    }
-}
-
-/// Whether a pairing with the accessory with hardware address `mac` could
-/// be kept now, asked before pairing, since only its screen undoes one.
-pub fn can_keep(mac: &str) -> io::Result<()> {
-    kept::can_keep(&folder()?, &plain(mac)?, &sealed_as(mac)?)
-}
-
-/// Keeps `pairing` for the accessory with hardware address `mac`.
-pub fn keep(mac: &str, pairing: &Pairing) -> io::Result<()> {
-    kept::keep_text(&folder()?, &plain(mac)?, &sealed_as(mac)?, &pairing.text())
-}
-
-/// Forgets the pairing kept for the accessory with hardware address
-/// `mac`, answering whether there was one.
-pub fn forget(mac: &str) -> io::Result<bool> {
-    match std::fs::remove_file(file(mac)?) {
-        Ok(()) => Ok(true),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
-        Err(error) => Err(error),
-    }
 }
 
 #[cfg(test)]
@@ -193,11 +212,16 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_pairings_are_kept_beside_the_tvs() {
+    fn the_pairings_are_kept_beside_the_tvs_each_kind_apart() {
+        let televisions = Path::new("/state/net/televisions");
+        let shelves = [Shelf::HOMEKIT, Shelf::APPLE_TV].map(|shelf| shelf.beside(televisions));
         assert_eq!(
-            beside(Path::new("/state/net/televisions")),
-            Path::new("/state/net/homekit"),
-            "a folder of their own, in net's"
+            shelves,
+            [
+                Path::new("/state/net/homekit"),
+                Path::new("/state/net/apple-tv")
+            ],
+            "a folder of their own for each kind, in net's"
         );
     }
 
@@ -232,15 +256,24 @@ pub(crate) mod tests {
 
     #[test]
     fn each_accessory_is_sealed_under_its_own_name() {
+        let sealed_as = |mac| Shelf::HOMEKIT.sealed_as(mac).ok();
         assert_eq!(
-            sealed_as("02:00:00:00:A0:0F").ok().as_deref(),
+            sealed_as("02:00:00:00:A0:0F").as_deref(),
             Some("net-homekit-02000000a00f"),
             "a hardware address seals as its digits"
         );
         assert_ne!(
-            sealed_as("02:00:00:00:a0:00").ok(),
-            sealed_as("02:00:00:00:a0:02").ok(),
+            sealed_as("02:00:00:00:a0:00"),
+            sealed_as("02:00:00:00:a0:02"),
             "two accessories seal apart"
+        );
+        assert_eq!(
+            Shelf::APPLE_TV
+                .sealed_as("02:00:00:00:A0:0F")
+                .ok()
+                .as_deref(),
+            Some("net-apple-tv-02000000a00f"),
+            "an Apple TV seals apart from an accessory at the same address"
         );
     }
 

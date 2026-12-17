@@ -49,7 +49,7 @@ import { basename, dirname } from "node:path";
 import { hosted } from "../../../core/session/host.ts";
 import type { QuestDoc, QuestDocumentDoc } from "../../../quest/types.ts";
 import { cacheDir } from "../../paths.ts";
-import { isId, prefixOf } from "../creation/id.ts";
+import { isHyphaId, isId } from "../creation/id.ts";
 import {
 	codeKey,
 	leaveSeed,
@@ -76,6 +76,7 @@ import {
 } from "./discovery-reads.ts";
 import {
 	discoverQuestsUncached,
+	entriesUnder,
 	entryUnder,
 	merged,
 	movedNames,
@@ -348,7 +349,7 @@ function questsNamed(
 	const folderOf = (dir: string) => entryUnder(questsRoot, dir);
 	for (const id of ids) {
 		if (typeof id !== "string" || !isId(id)) continue;
-		if (prefixOf(id) !== "QEST") asked.add(`${id}.md`);
+		if (!isHyphaId(id)) asked.add(`${id}.md`);
 		else {
 			const dir = result.index.quests.get(id)?.dir;
 			named.add((dir && folderOf(dir)) || id);
@@ -408,7 +409,7 @@ export async function discoverQuestsAfresh(
 /** How often `discoverQuestsAfresh` signs off the thread before on it. */
 const AFRESH_TRIES = 3;
 
-const SIGNING_GAVE_UP = "the quest tree didn't answer a signing in time";
+const SIGNING_GAVE_UP = "the hypha tree didn't answer a signing in time";
 
 /**
  * How long a host answers a known tree from its last signing before an
@@ -506,11 +507,7 @@ function journaledSince(
 	if (file === undefined) return "started afresh";
 	const read = journalSince(file, slot.journal);
 	if (read === "started afresh") return read;
-	const names = new Set<string>();
-	for (const dir of read.dirs) {
-		const name = entryUnder(questsRoot, dir);
-		if (name) names.add(name);
-	}
+	const names = entriesUnder(questsRoot, read.dirs);
 	if (names.size > JOURNALED_MOST_QUESTS) return "started afresh";
 	return { names, mark: read.mark };
 }
@@ -585,7 +582,9 @@ function caughtUp(
 		sayUnplaced();
 		void startSigning(questsRoot);
 	}
-	const names = new Set([...named, ...(written ?? [])]);
+	// A write to another root's quest names no entry of this one.
+	const wrote = entriesUnder(questsRoot, written ?? [], slot.rootNames);
+	const names = new Set([...named, ...wrote]);
 	// Other processes' writes, by the journal; one that started afresh
 	// is read by a signing whose mark starts it again, begun no sooner
 	// than `SIGN_AGAIN_AFTER_MS` after the last, so a journal that keeps
@@ -669,7 +668,7 @@ function sayUnplaced(): void {
 	if (saidUnplaced || !hosted()) return;
 	saidUnplaced = true;
 	process.stderr.write(
-		"[quest-workflow] a quest write can't be placed, so the tree is " +
+		"[quest-workflow] a hypha write can't be placed, so the tree is " +
 			"signed whole off the thread: code from before the write log, " +
 			"which a restart ends, or more writes since its last ask than " +
 			"the log keeps\n",

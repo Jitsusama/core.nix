@@ -139,6 +139,28 @@ fn entries_asked_as_a_session_are_a_request_that_says_no_more_than_who_asks() {
     );
 }
 
+// The node of the machine a session runs on judges the fence it
+// runs in, and no other node can: so the ask keeps that node's
+// word that the session runs looser than strictly fenced, which
+// the node asked reads it a session it may send by, and leaves the
+// key out where it isn't so, as a node from before the word reads.
+#[test]
+fn entries_asked_as_a_session_keep_that_it_runs_looser_and_say_nothing_where_not() {
+    let mut said = asked_as("s-osprey-01");
+    said["EntriesAs"]["looser"] = json!(true);
+    assert_eq!(
+        written(&said.to_string()),
+        Ok(said.clone()),
+        "wanted the word read and written back"
+    );
+    said["EntriesAs"]["looser"] = json!(false);
+    assert_eq!(
+        written(&said.to_string()),
+        Ok(asked_as("s-osprey-01")),
+        "wanted the key left out where it says no"
+    );
+}
+
 // An ask that names no session, or one in no id's shape, is none
 // at all: nothing is left of it that a node could answer as the
 // person's.

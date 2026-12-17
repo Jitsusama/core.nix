@@ -50,6 +50,7 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
+import { isHyphaTool } from "../../../lib/core/quest/said.ts";
 import { sessionEnv } from "../../../lib/core/session/index.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import {
@@ -149,7 +150,7 @@ export function keepOrchestrationClaimed(
 		keeper.look(session, place);
 	});
 	pi.on("tool_result", (event, ctx) => {
-		if (event.toolName !== "quest") return;
+		if (!isHyphaTool(event.toolName)) return;
 		const { session, place } = seen(ctx);
 		keeper.look(session, place);
 	});
@@ -372,7 +373,7 @@ export function claimKeeper(
 		const what =
 			claim === "forget"
 				? "forget its orchestration"
-				: `claim ${claim.heads} and ${claim.quests.length} quests below it`;
+				: `claim ${claim.heads} and ${claim.quests.length} hyphae below it`;
 		const how = told.kind === "refused" ? "refused" : "wasn't asked";
 		say(
 			`quest-workflow: session ${session} couldn't ${what}: the node ${how}, ${told.why}`,

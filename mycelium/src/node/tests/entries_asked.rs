@@ -444,8 +444,8 @@ async fn a_machine_that_asks_its_maker_is_told_its_maker_says_none_for_a_worker(
 // makes no worker of it, tern asks as a peer, though it declares
 // itself a worker. No key proved tern to skiff's end, though,
 // since skiff dialled the link and a key proves only the machine a
-// link came in from: so skiff's end refuses the ask in its own
-// words too.
+// link came in from, and its dial held tern to no name: so skiff's
+// end refuses the ask in its own words too.
 #[tokio::test]
 async fn a_machine_that_asks_the_one_that_dialled_it_is_told_no_key_proved_the_link() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -459,8 +459,9 @@ async fn a_machine_that_asks_the_one_that_dialled_it_is_told_no_key_proved_the_l
     );
     assert_eq!(
         next(&mut said).await,
-        json!({"Failed": "skiff says a session's entries only when asked over a link its key \
-                          proved, which this one isn't"}),
+        json!({"Failed": "skiff says a session's entries only over a link that proved who \
+                          asks: a key pinned to its name, or its own dial of a line of its SSH \
+                          file or of a machine it booked or placed; ask from a machine linked so"}),
         "skiff's end of the link refuses it, in its own words too"
     );
 }

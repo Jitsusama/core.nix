@@ -48,8 +48,15 @@ use crate::link::tally::Tally;
 mod gone;
 mod held;
 mod laid;
+mod leaves;
+pub(super) mod links;
 mod listed;
-mod rows;
+mod marked;
+mod moved;
+pub(crate) mod plain;
+pub(crate) mod rows;
+
+use plain::{plain_at, read_plain};
 
 /// A machine's claim, held as a lock on its file and let go when dropped.
 ///
@@ -123,8 +130,7 @@ const UNREACHABLE: &str = "unreachableSince";
 
 /// The field saying when, in milliseconds since the epoch, this run of the
 /// node first saw the machine of a session elsewhere out of reach, which
-/// is later than [`UNREACHABLE`] where the link dropped while the node was
-/// down.
+/// is later than [`UNREACHABLE`] where the link dropped with the node down.
 const UNREACHABLE_SEEN: &str = "unreachableSeen";
 
 /// The field saying how long, in milliseconds, earlier runs of the node saw
@@ -234,9 +240,9 @@ pub struct Folders {
     /// is another: each session rewrites its own every 30 seconds, and the
     /// node reads them all as any one changes, so reading only those that
     /// changed keeps an idle node from reading 150 files a second. Kept by
-    /// name, not path, so walking it compares no path's parts. Each scan
-    /// reads the map as it stood and puts a new one in its place, so a
-    /// read beside a scan still finds every presence kept.
+    /// name, not path, so walking it compares no path's parts. A look
+    /// reads the map as it stood and keeps what it read once it ends
+    /// ([`moved`]), so a read beside it still finds every presence kept.
     kept: Arc<Mutex<Arc<BTreeMap<String, Kept>>>>,
     /// The `at` each far session's machine last said to this store,
     /// with that machine, by its file's name: a word that moved its
@@ -264,6 +270,9 @@ pub struct Folders {
     /// The one reading of every presence the links share, made again only
     /// once presence has changed.
     reading: Arc<Shared>,
+    /// What the store keeps of its looks at the presence folder, each at
+    /// the files that moved ([`moved`]).
+    looks: Arc<moved::Looks>,
     /// The one reading of the leases that cross the links share, made
     /// again only once a holding has changed.
     leased: Arc<Leased>,
@@ -273,8 +282,7 @@ pub struct Folders {
     /// store opened, by its admission or its puts. That is the link's
     /// alone to say, and every link that says it runs in the node, so a
     /// machine read back is a worker only where it is named here, never
-    /// by its file, which any session running as this account could
-    /// write.
+    /// by its file, which any session of this account could write.
     workers: Arc<Mutex<BTreeSet<String>>>,
     /// When this store's node said each machine left, since it opened and
     /// until it made one of that name again, the earliest kept: the
@@ -287,14 +295,14 @@ pub struct Folders {
     /// process as its fence numbers it, a few milliseconds before the
     /// node writes over it; read in between, the session was ended, told
     /// so to every link, and back at the next reading. So what the node
-    /// holds is read from here while the file names an owner that isn't
-    /// running.
+    /// holds is read from here while the file names an owner not running.
     own: Arc<Mutex<BTreeMap<String, Own>>>,
     /// Each worker's messages that waited for their sender's presence
     /// as its link ended, until its next link takes them up.
     waited: super::waited::Kept,
     /// Which far ends have each message a link lately spoke of.
     far: super::far::Noted,
+    leaves: super::leaves::Marks,
     /// What sessions are said to be stuck on ([`super::stuck`]).
     stuck: super::stuck::Kept,
     /// What the keeps of what was held back from each machine share
@@ -308,6 +316,12 @@ pub struct Folders {
     /// The machine rows last read of the claims folder, which every
     /// clone of this store reads and keeps between asks.
     rows: Arc<rows::Rows>,
+    /// What the files of the claims folder read by their path last
+    /// held, kept between asks as the rows are ([`plain`]).
+    plain: Arc<plain::Files>,
+    /// The sessions gone last read of the claims folder, kept between
+    /// asks as the rows are ([`gone`]).
+    gone: Arc<gone::Kept>,
     /// What each worker's links left to be watched once they ended,
     /// until the machine's one watch takes it up.
     watched: super::left::Watched,
@@ -393,6 +407,8 @@ impl Drop for LeasesWatched {
 struct Counted {
     /// Each listing of the presence folder.
     listed: AtomicU64,
+    /// Each look at the presence folder, listed whole or not.
+    looked: AtomicU64,
     /// Each presence's facts read from its body.
     parsed: AtomicU64,
     /// Whether the next presence read is refused, as for a while.
@@ -769,6 +785,7 @@ impl Folders {
             copies_in: None,
             patience: Arc::default(),
             reading: Arc::default(),
+            looks: Arc::default(),
             leased: Arc::default(),
             judged: Arc::default(),
             workers: Arc::default(),
@@ -776,11 +793,14 @@ impl Folders {
             own: Arc::default(),
             waited: super::waited::Kept::default(),
             far: super::far::Noted::default(),
+            leaves: super::leaves::Marks::default(),
             stuck: super::stuck::Kept::default(),
             held_keeps: super::held_back::Keeps::default(),
             listing: Arc::default(),
             claimed: Arc::default(),
             rows: Arc::default(),
+            plain: Arc::default(),
+            gone: Arc::default(),
             watched: super::left::Watched::default(),
             #[cfg(test)]
             scan_gate: Arc::default(),
@@ -811,7 +831,7 @@ impl Folders {
     /// ends with `asks`, none where none was written.
     fn asked_in(&self, machine: &str, asks: &str) -> io::Result<Option<i64>> {
         let file = self.claims.join(format!("{}{asks}", safe(machine)?));
-        match read_plain(&file).and_then(|bytes| {
+        match self.plain.bytes(&file).and_then(|bytes| {
             String::from_utf8(bytes)
                 .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
         }) {
@@ -875,15 +895,6 @@ impl Folders {
         }
     }
 
-    /// When each link with `machine` kept here ended, oldest first; none
-    /// for a machine whose name isn't safe as a file's, or never ended.
-    fn ended_at(&self, machine: &str) -> Vec<i64> {
-        safe(machine)
-            .ok()
-            .and_then(|name| read(&self.claims.join(format!("{name}.ended"))))
-            .unwrap_or_default()
-    }
-
     /// Each presence in the folder, as [`Self::presence_records`] reads it.
     #[cfg(test)]
     fn presence_bodies(&self) -> Vec<Arc<Value>> {
@@ -901,136 +912,6 @@ impl Folders {
     /// it was ([`Kept::shared_with`]).
     fn presence_records(&self) -> Records {
         self.presence_records_at(Instant::now())
-    }
-
-    /// [`Self::presence_records`] as of `now`, which times how long a
-    /// file has gone unread and when a scan last said it came up short.
-    fn presence_records_at(&self, now: Instant) -> Records {
-        let mut seen = BTreeMap::new();
-        // A folder that can't be opened, such as a link put in its place,
-        // holds no presence, though one that can't for a while may.
-        // As a test asks, the next open refused for a while.
-        #[cfg(test)]
-        let folder_refused = self.counted.refusing_folder.swap(false, Ordering::AcqRel);
-        #[cfg(not(test))]
-        let folder_refused = false;
-        let folder = if folder_refused {
-            Err(io::Error::from(io::ErrorKind::Interrupted))
-        } else {
-            self.folder("presence")
-        };
-        let folder = match folder {
-            Ok(folder) => folder,
-            Err(error) => {
-                *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Arc::default();
-                let why = format_args!("its folder couldn't be opened: {error}");
-                return self.short_of(Vec::new(), now, why);
-            }
-        };
-        // What was kept is shared, not taken, and the lock let go before
-        // the scan, which looks at every file for as long as a contended
-        // disk takes: held across it, every other reader of presence
-        // waited, the node's one thread among them, and taken, a reader
-        // beside it found none kept and opened every file on that thread.
-        // Two scans that race each keep a whole view; the later stands.
-        let kept = Arc::clone(&self.kept.lock().unwrap_or_else(PoisonError::into_inner));
-        #[cfg(test)]
-        self.at_scan();
-        // Why this scan is short, where it is: the first cause met.
-        let mut short: Option<String> = None;
-        // The files the last scan left unread, each carried on while it
-        // is still there and unread.
-        let waited = self.patience().unread.clone();
-        let pending = waited.values().filter(|one| !one.given_up).count();
-        let mut unread = BTreeMap::new();
-        #[cfg(test)]
-        self.counted.listed.fetch_add(1, Ordering::Relaxed);
-        // A listing that fails says nothing of what the folder holds, so it
-        // is never read as empty: the presences last read stand, and the
-        // reading only until the next call, as one that missed a file does.
-        // As a test asks, the next listing refused for a while.
-        #[cfg(test)]
-        let listing_refused = self.counted.refusing_listing.swap(false, Ordering::AcqRel);
-        #[cfg(not(test))]
-        let listing_refused = false;
-        let names = if listing_refused {
-            Err(io::Error::from(io::ErrorKind::Interrupted))
-        } else {
-            folder.names()
-        };
-        let names = match names {
-            Ok(names) => names,
-            Err(error) => {
-                let why = format_args!("its folder couldn't be listed: {error}");
-                return self.short_of(read_of(&kept), now, why);
-            }
-        };
-        // The one place what a presence says of its session is read from
-        // it: once as its file changes, and kept beside it.
-        let facts_of = |body: &Value| {
-            #[cfg(test)]
-            self.counted.parsed.fetch_add(1, Ordering::Relaxed);
-            Facts::deserialize(body).ok().map(Arc::new)
-        };
-        // Each file is only looked at, never opened, unless its stamp moved:
-        // the node reads presence on every change any session makes, so
-        // opening every file each time opened the whole folder several
-        // times a second.
-        for name in record_names(names) {
-            let stamp = match folder.stamp(&name) {
-                Ok(Some(stamp)) => stamp,
-                // Gone since it was listed, or not a plain file.
-                Ok(None) => continue,
-                Err(error) => {
-                    short.get_or_insert_with(|| {
-                        format!("couldn't look at {}: {error}", name.escape_debug())
-                    });
-                    if let Some(one) = waited.get(&name) {
-                        unread.insert(name, *one);
-                    }
-                    continue;
-                }
-            };
-            if let Some(same) = self.kept_same(&kept, &name, stamp) {
-                seen.insert(name, same);
-                continue;
-            }
-            let last = waited.get(&name);
-            // Whether another file is unread and not given up, so that
-            // what fails this one may be no fault of its own.
-            let beside = pending > usize::from(last.is_some_and(|one| !one.given_up));
-            match self.presence_tried(&folder, &name, stamp, (last, beside), now) {
-                Tried::Kept(read) => {
-                    let read = read.shared_with(kept.get(&name), facts_of);
-                    seen.insert(name, read);
-                }
-                Tried::Gone => {}
-                Tried::Unread(one, why) => {
-                    if let Some(why) = why {
-                        short.get_or_insert(why);
-                    }
-                    unread.insert(name, one);
-                }
-            }
-        }
-        let again = unread
-            .values()
-            .filter(|one| one.given_up)
-            .map(|one| one.tried + TRIED_EACH)
-            .min();
-        let read = read_of(&seen);
-        let bodiless = seen.values().any(|one| one.body.is_none());
-        self.keeps_seen(seen, &unread);
-        self.patience().unread = unread;
-        if let Some(why) = &short {
-            self.says_short(now, format_args!("{why}"));
-        }
-        Records {
-            read,
-            whole: short.is_none(),
-            again,
-            bodiless,
-        }
     }
 
     /// What a scan at `now` makes of the presence file `name`, whose
@@ -1284,16 +1165,6 @@ impl Folders {
         Some(self.as_said(name, same.clone()))
     }
 
-    /// Keeps what a scan read as `seen`, and lets go of each `at` held
-    /// of a file it neither read nor left `unread`: one that stands no
-    /// more, one that couldn't be looked at, or one laid since the
-    /// scan listed the folder. Of the last two the file's own `at` is
-    /// read until its machine says it again.
-    fn keeps_seen(&self, seen: BTreeMap<String, Kept>, unread: &BTreeMap<String, Unread>) {
-        (self.said()).retain(|name, _| seen.contains_key(name) || unread.contains_key(name));
-        *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Arc::new(seen);
-    }
-
     /// `kept`, read from the presence file `name`, as its machine last
     /// said it ([`Self::said_over`]).
     fn as_said(&self, name: &str, mut kept: Kept) -> Kept {
@@ -1432,9 +1303,10 @@ impl Folders {
         said!("a reading of the presences came up short: {why}");
     }
 
-    /// Tells a test that shut the scan gate that a scan began, then waits
-    /// until it opens. The gate holds only the first scan after it shut,
-    /// so a scan beside it runs through.
+    /// Tells a test that shut the scan gate that a scan read its files,
+    /// then waits until it opens before the scan keeps what it read. The
+    /// gate holds only the first scan after it shut, so one beside it
+    /// runs through.
     #[cfg(test)]
     fn at_scan(&self) {
         let gate = self
@@ -2314,7 +2186,7 @@ impl Store for Folders {
 
     fn linked_until(&self, machine: &str) -> Option<i64> {
         let file = self.claims.join(format!("{}.linked", safe(machine).ok()?));
-        mark_in(&file)
+        self.plain.mark(&file)
     }
 
     fn mark_linked(&self, machine: &str, at: i64) -> io::Result<()> {
@@ -2324,7 +2196,7 @@ impl Store for Folders {
 
     fn told_whole_until(&self, machine: &str) -> Option<i64> {
         let file = self.claims.join(format!("{}.whole", safe(machine).ok()?));
-        mark_in(&file)
+        self.plain.mark(&file)
     }
 
     fn mark_told_whole(&self, machine: &str, at: i64) -> io::Result<()> {
@@ -2336,7 +2208,7 @@ impl Store for Folders {
         let file = self
             .claims
             .join(format!("{}.admitted", safe(machine).ok()?));
-        mark_in(&file)
+        self.plain.mark(&file)
     }
 
     fn mark_admitted(&self, machine: &str, at: i64) -> io::Result<()> {
@@ -2346,7 +2218,7 @@ impl Store for Folders {
 
     fn let_in_by_word_at(&self, machine: &str) -> Option<i64> {
         let file = self.claims.join(format!("{}.by-word", safe(machine).ok()?));
-        mark_in(&file)
+        self.plain.mark(&file)
     }
 
     fn mark_let_in_by_word(&self, machine: &str, at: i64) -> io::Result<()> {
@@ -2355,7 +2227,7 @@ impl Store for Folders {
     }
 
     fn apart_until(&self) -> Option<i64> {
-        mark_in(&self.claims.join(APART))
+        self.plain.mark(&self.claims.join(APART))
     }
 
     fn mark_apart(&self, at: i64) -> io::Result<()> {
@@ -2420,6 +2292,10 @@ impl Store for Folders {
         read(&self.claims.join(format!("{}.refused", safe(machine).ok()?)))
     }
 
+    fn link_refused_at(&self, machine: &str) -> Option<i64> {
+        self.refused_at(machine)
+    }
+
     fn link_admitted(&self, machine: &str) -> io::Result<()> {
         let file = self.claims.join(format!("{}.refused", safe(machine)?));
         match fs::remove_file(file) {
@@ -2437,7 +2313,7 @@ impl Store for Folders {
     }
 
     fn reached_over(&self, way: &str) -> io::Result<Vec<String>> {
-        ways_names(&self.claims.join(way_file(way)))
+        ways_names(&self.plain, &self.claims.join(way_file(way)))
     }
 
     fn keep_named_over(&self, way: &str, machine: &str) -> io::Result<()> {
@@ -2447,7 +2323,7 @@ impl Store for Folders {
         // no keep comes between another's read and its write. A file
         // that can't be read now is left as it is, the name unkept,
         // rather than written over with this name alone.
-        let kept = ways_names(&self.claims.join(&file))?;
+        let kept = ways_names(&self.plain, &self.claims.join(&file))?;
         let mut names = super::said_last(kept, machine);
         // One name is written as a build that kept one reads it, so a
         // node taken back to that build still knows it; a list reads
@@ -2464,7 +2340,7 @@ impl Store for Folders {
         let file = way_file(way);
         // Read and written with nothing awaited between, on the
         // node's one thread, as a keep is.
-        let mut names = ways_names(&self.claims.join(&file))?;
+        let mut names = ways_names(&self.plain, &self.claims.join(&file))?;
         let kept = names.len();
         names.retain(|name| name != machine);
         match names.len() {
@@ -2485,7 +2361,7 @@ impl Store for Folders {
 
     fn way_kept(&self, machine: &str) -> io::Result<bool> {
         let mut unread = None;
-        for names in ways(&self.claims)? {
+        for names in ways(&self.plain, &self.claims)? {
             match names {
                 Ok(names) if names.iter().any(|kept| kept == machine) => return Ok(true),
                 Ok(_) => {}
@@ -2502,7 +2378,8 @@ impl Store for Folders {
     }
 
     fn tally(&self, machine: &str) -> Option<Tally> {
-        read(&self.claims.join(format!("{}.sent", safe(machine).ok()?)))
+        self.plain
+            .read(&self.claims.join(format!("{}.sent", safe(machine).ok()?)))
     }
 
     fn put_presence_stuck(
@@ -3010,20 +2887,11 @@ impl Store for Folders {
     }
 
     fn machines(&self) -> Vec<Machine> {
-        // Each mark is laid on what the rows answer, never on what
-        // they keep: a mark let go leaves the row as its file says.
-        let mut machines = self.rows.read(&self.claims);
-        let workers = self.workers.lock().unwrap_or_else(PoisonError::into_inner);
-        let left = self.left.lock().unwrap_or_else(PoisonError::into_inner);
-        for machine in &mut machines {
-            machine.worker = workers.contains(&machine.name);
-            let at = left.get(&machine.name).copied();
-            super::held_left(machine, at);
-        }
-        drop(left);
-        drop(workers);
-        machines.sort_by(|a, b| a.name.cmp(&b.name));
-        machines
+        self.marked(|_, _| true)
+    }
+
+    fn machines_staying(&self, but: &str, now: jiff::Timestamp) -> Vec<Machine> {
+        self.marked(|row, left| row.name != but && !super::left_by(row, left, now))
     }
 
     fn machine_said(&self, machine: &str) -> io::Result<bool> {
@@ -3149,14 +3017,14 @@ impl Store for Folders {
             .filter_map(Result::ok)
             .filter_map(|entry| {
                 let machine = told(&entry.path())?;
-                Some((machine, read(&entry.path())?))
+                Some((machine, self.plain.read(&entry.path())?))
             })
             .collect()
     }
 
     fn told_carries_of(&self, machine: &str) -> io::Result<Vec<Value>> {
         let file = self.claims.join(format!("{}{TOLD}", safe(machine)?));
-        match read_plain(&file) {
+        match self.plain.bytes(&file) {
             Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| {
                 io::Error::new(
                     io::ErrorKind::InvalidData,
@@ -3362,16 +3230,24 @@ impl Folders {
 /// in `presence`, the folder it reads, presence or the leases: once
 /// however many watches see it, as each record's stamp is new to only
 /// the first. A store's readers share one watch, so two see a change
-/// only while one is let go as the next is made. A failed or overflowing watch may have missed one, so moves it
-/// outright. A stamp given new permissions moves it too, as a record the
-/// store can't read reads as none.
+/// only while one is let go as the next is made. A failed or overflowing
+/// watch, or one that tells of the folder itself or names nothing, may
+/// have missed one, so moves it outright and has the folder read whole
+/// ([`Shared::missed`]). A stamp given new permissions moves it too, as
+/// a record the store can't read reads as none.
 fn moves(reading: &Shared, presence: &Path, event: &notify::Result<notify::Event>) {
     match event {
-        Err(_) => reading.moved(),
-        Ok(event) if event.need_rescan() => reading.moved(),
+        Err(_) => reading.missed(),
+        Ok(event) if event.need_rescan() => reading.missed(),
         Ok(event) if matches!(event.kind, EventKind::Access(_)) => {}
+        // One that names nothing may be of any file.
+        Ok(event) if event.paths.is_empty() => reading.missed(),
         Ok(event) => {
             for path in &event.paths {
+                // Of the folder itself, it may be of any file in it.
+                if path == presence {
+                    reading.missed();
+                }
                 if path.parent() != Some(presence) || !is_record(path) {
                     continue;
                 }
@@ -3543,43 +3419,6 @@ impl Owner {
 /// fails now is read again at its next change.
 fn read<T: for<'de> Deserialize<'de>>(path: &Path) -> Option<T> {
     serde_json::from_slice(&read_plain(path).ok()?).ok()
-}
-
-/// The plain file at `path`, opened to be read, a link followed. It is
-/// opened without waiting, so a FIFO in its place never holds the
-/// reader for a writer, and anything but a plain file reads as garbled.
-fn plain_at(path: &Path) -> io::Result<fs::File> {
-    use rustix::fs::{Mode, OFlags};
-    let file = fs::File::from(rustix::fs::open(
-        path,
-        OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC,
-        Mode::empty(),
-    )?);
-    if !file.metadata()?.is_file() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("{} is no plain file", path.display()),
-        ));
-    }
-    Ok(file)
-}
-
-/// What the plain file at `path` holds ([`plain_at`]).
-fn read_plain(path: &Path) -> io::Result<Vec<u8>> {
-    use io::Read as _;
-    let mut file = plain_at(path)?;
-    let mut bytes = Vec::new();
-    file.read_to_end(&mut bytes)?;
-    Ok(bytes)
-}
-
-/// The mark of a time the plain file at `path` holds, if it holds one.
-fn mark_in(path: &Path) -> Option<i64> {
-    std::str::from_utf8(&read_plain(path).ok()?)
-        .ok()?
-        .trim()
-        .parse()
-        .ok()
 }
 
 /// What is kept of a presence whose file had `stamp`, from its `read`: its
@@ -3861,15 +3700,6 @@ struct Saying {
     later: bool,
 }
 
-/// A session another machine ran, as kept once let go here.
-#[derive(Deserialize, serde::Serialize)]
-struct Gone {
-    /// When it was let go, in milliseconds since the epoch.
-    at: i64,
-    /// Its presence, as its machine last wrote it.
-    presence: Value,
-}
-
 /// Now, in milliseconds since the epoch.
 fn now() -> i64 {
     jiff::Timestamp::now().as_millisecond()
@@ -3887,9 +3717,10 @@ fn way_file(way: &str) -> String {
 /// named by is left out, then only as many as a way keeps are read,
 /// the last. No file, or one that holds neither, reads as none kept;
 /// one that can't be read is an error that names the file, which a
-/// hand mending it can't tell from the way's words.
-fn ways_names(path: &Path) -> io::Result<Vec<String>> {
-    let names = match read_plain(path) {
+/// hand mending it can't tell from the way's words. It is read from
+/// what `plain` keeps of it between asks.
+fn ways_names(plain: &plain::Files, path: &Path) -> io::Result<Vec<String>> {
+    let names = match plain.bytes(path) {
         Ok(body) => match serde_json::from_slice(&body) {
             Ok(Value::String(name)) => vec![Value::String(name)],
             Ok(Value::Array(names)) => names,
@@ -3921,23 +3752,25 @@ fn ways_names(path: &Path) -> io::Result<Vec<String>> {
 /// which says the file; none where no claim was ever kept, and
 /// why where the claims can't be listed, or their listing fails
 /// part-way, which says the folder.
-fn ways(claims: &Path) -> io::Result<impl Iterator<Item = io::Result<Vec<String>>>> {
-    let at = claims.to_path_buf();
-    let unlisted =
-        move |error: io::Error| io::Error::new(error.kind(), format!("{}: {error}", at.display()));
-    let kept = match fs::read_dir(claims) {
-        Ok(kept) => Some(kept),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-        Err(error) => return Err(unlisted(error)),
+fn ways(
+    plain: &plain::Files,
+    claims: &Path,
+) -> io::Result<impl Iterator<Item = io::Result<Vec<String>>>> {
+    let at = claims.display().to_string();
+    let unlisted = move |kind, why: &str| io::Error::new(kind, format!("{at}: {why}"));
+    let named = match plain.names(claims) {
+        Ok(named) => named,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Arc::default(),
+        Err(error) => return Err(unlisted(error.kind(), &error.to_string())),
     };
-    Ok(kept
-        .into_iter()
-        .flatten()
-        .map(move |entry| entry.map(|entry| entry.path()).map_err(&unlisted))
-        .filter(|path| {
-            (path.as_ref()).map_or(true, |path| path.extension().is_some_and(|it| it == "way"))
-        })
-        .map(|path| ways_names(&path?)))
+    let unsaid = named.unsaid.as_ref();
+    let unsaid = unsaid.map(|(kind, why)| Err(unlisted(*kind, why)));
+    let ways = named.names.iter().map(|name| claims.join(name));
+    let ways: Vec<_> = ways
+        .filter(|path| path.extension().is_some_and(|it| it == "way"))
+        .collect();
+    let ways = ways.into_iter().map(move |path| ways_names(plain, &path));
+    Ok(unsaid.into_iter().chain(ways))
 }
 
 /// Writes `body` to `dir/file` whole: staged under a name no other write
@@ -4305,6 +4138,8 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    mod moved;
 
     /// How long a test waits for the system to tell of a change.
     const PATIENCE: Duration = Duration::from_secs(5);
@@ -6970,6 +6805,8 @@ mod tests {
         store
             .put_presence("s-near", "tern", &json!({"session": "s-near"}))
             .expect("kept");
+        // As a watch that may have missed a change has the folder listed.
+        store.reading.missed();
         store
             .counted
             .refusing_listing
@@ -7037,6 +6874,8 @@ mod tests {
         assert_eq!(holds(&read), ["s-one", "s-two"], "the next reads it");
         assert!(read.whole, "and is whole");
         put("s-three");
+        // As a watch that may have missed a change has the folder listed.
+        store.reading.missed();
         store
             .counted
             .refusing_listing

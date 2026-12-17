@@ -10,9 +10,8 @@
 //! it had, while nothing of it reaches the record of carries.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::fs::{self, DirBuilder, OpenOptions};
-use std::io::{self, Write};
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
+use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -30,6 +29,8 @@ use crate::record::{Session, State};
 use crate::room::Room;
 
 mod refused;
+mod unkept;
+pub use unkept::{Unkept, keep};
 
 /// How often a node looks, as a reading of the balance is taken.
 pub const EVERY: Duration = Duration::from_secs(60);
@@ -1159,8 +1160,8 @@ impl Easing {
             cell.asleep |= self.asleep.contains(&cell.session.id);
         }
         // Said of each session still here, one this look passes over too.
-        let here_still = (&*cells, &*rest);
-        let (mut line, emptying) = empties::begun(here, here_still, &reading, &self.history, now);
+        let still = (&*cells, &*rest);
+        let (mut line, emptying) = empties::begun(here, still, &reading, &mut self.history, now);
         // Where its node makes carries, one chosen has a carry on its
         // way or is gone, and is handed to no look. Where it makes none
         // the session never left: it is handed on as chosen, to be put
@@ -1280,55 +1281,6 @@ pub fn said_kept(line: &mut Value, kept: bool) {
     line["kept"] = json!(kept);
 }
 
-/// Keeps `line`, said `at`, in `folder`'s file for its day, the folder
-/// and file each its owner's alone; let go, answering false, where the
-/// day's file would hold more than `holds` bytes with it, unless the line
-/// carries a session, which a restart counts by ([`eased_lately`]): a
-/// carry, but one refused before it was kept, which counts for none. A
-/// line kept after one cut short starts a line of its own. A new day's
-/// file lets go of the days a fortnight before it. What a line says of
-/// emptying is kept apart first, whole ([`empties::kept`]), and a line
-/// that says nothing else is let go. Where that can't be kept the line
-/// is kept or let go all the same, and the error answered after.
-///
-/// # Errors
-///
-/// Where the folder can't be made, or the line or what it says of
-/// emptying can't be written.
-pub fn keep(folder: &Path, at: Timestamp, line: &Value, holds: u64) -> io::Result<bool> {
-    DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(folder)?;
-    fs::set_permissions(folder, fs::Permissions::from_mode(0o700))?;
-    let said = empties::kept(folder, line);
-    let day = at.to_zoned(jiff::tz::TimeZone::UTC).date();
-    let file = folder.join(format!("{day}.jsonl"));
-    if !file.exists() {
-        crate::placements::let_go_before(folder, day);
-    }
-    let mut text = serde_json::to_string(line)?;
-    text.push('\n');
-    let had = fs::metadata(&file).map_or(0, |meta| meta.len());
-    // A carry refused before it was kept was no carry, and a restart
-    // that never reads its line only asks its session sooner.
-    let counted = line["choice"] == "carry" && !unkept(line);
-    if empties::alone(line) || (!counted && had.saturating_add(text.len() as u64) > holds) {
-        return said.map(|()| false);
-    }
-    let mut kept = OpenOptions::new()
-        .create(true)
-        .read(true)
-        .append(true)
-        .mode(0o600)
-        .open(&file)?;
-    if kept::cut_short(&mut kept)? {
-        text.insert(0, '\n');
-    }
-    kept.write_all(text.as_bytes())?;
-    said.map(|()| true)
-}
-
 #[cfg(test)]
 mod tests {
     use std::os::unix::fs::MetadataExt;
@@ -1345,6 +1297,7 @@ mod tests {
 
     mod empties;
     mod refused;
+    mod unkept;
     mod unread;
 
     /// A room its node felt, at processor pressure `cpu`.

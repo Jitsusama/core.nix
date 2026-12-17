@@ -34,7 +34,7 @@ const STRICT =
 
 /** What the profile keeps out, but for the credentials. */
 const KEPT_OUT =
-	"no SSH or signing agent, no session or system bus, writes only to the working folder and the sandbox's own TMPDIR and cache (not /tmp or ~/.cache), and Nix as an untrusted user. gcloud, where the machine gives a token, acts as the agents' own cloud account in its one project, never the person's login.";
+	"no SSH or signing agent, no session or system bus, no socket of the mesh's node (the session's own mesh tools reach it, a command doesn't), writes only to the working folder and the sandbox's own TMPDIR and cache (not /tmp or ~/.cache), and Nix as an untrusted user. gcloud, where the machine gives a token, acts as the agents' own cloud account in its one project, never the person's login.";
 
 /** The way on from a refusal. */
 const REFUSAL =
@@ -58,12 +58,20 @@ export function strictGrants(
 	return read(grantPlace(home, fenceRuntimeDir(env)));
 }
 
-/** Says the strict sandbox to a session, as `grants` widen it. */
+/** What a session is told where its machine's grants close the network. */
+const NO_NETWORK =
+	" Its commands reach no network: a fetch, a clone or a download there is refused, so what the work needs is laid in its folder before it starts.";
+
+/**
+ * Says the strict sandbox to a session, as `grants` widen it, and as
+ * they close its network where they do.
+ */
 export function strictSaid(grants: MachineGrants): string {
 	const count = grants.read.length + grants.write.length;
+	const network = grants.network === false ? NO_NETWORK : "";
 	if (count === 0) {
-		return `${STRICT} no credentials, ${KEPT_OUT} ${REFUSAL}`;
+		return `${STRICT} no credentials, ${KEPT_OUT}${network} ${REFUSAL}`;
 	}
 	const paths = count === 1 ? "1 path" : `${count} paths`;
-	return `${STRICT} no credentials of the session's, ${KEPT_OUT} This machine grants the profile ${paths} more, which can hold credentials, such as a World node's Delta token and signing key for git. ${GRANTED_RULES} ${REFUSAL}`;
+	return `${STRICT} no credentials of the session's, ${KEPT_OUT} This machine grants the profile ${paths} more, which can hold credentials, such as a cloud machine's change-host token and signing key for git. ${GRANTED_RULES}${network} ${REFUSAL}`;
 }

@@ -31,19 +31,21 @@ import { lists, onQuestAbove } from "../../../lib/mesh/hub-from-use.ts";
 import { isCurrent } from "../../../lib/mesh/lease.ts";
 import type { Census } from "../../../lib/mesh/liveness.ts";
 import {
+	type Bears,
 	heading,
 	type Message,
 	reaches,
 	senderIdentity,
 	shortId,
 } from "../../../lib/mesh/message.ts";
+import { needPutOmni } from "../../../lib/mesh/need-onward.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
-import { pivotTargets } from "../../../lib/mesh/pivot.ts";
 import {
 	MOST_GROUPS,
 	type Presence,
 	roomToJoin,
 } from "../../../lib/mesh/presence.ts";
+import { putOff, putOffSaid } from "../../../lib/mesh/put-off.ts";
 import { type Route, routeOf } from "../../../lib/mesh/routing.ts";
 import { isAddress } from "../../../lib/mesh/steer-who.ts";
 import { stoppedBy } from "../../../lib/mesh/stop.ts";
@@ -71,6 +73,8 @@ import {
 	peersAfresh,
 } from "./local.ts";
 import { needRead } from "./need.ts";
+import { sayNotMine } from "./need-sent-on.ts";
+import { crossedAnswerRefused, nodeAnswerRefused } from "./no-answer.ts";
 import { peersNamed, reach, unheardOf } from "./reach.ts";
 import { capitalized, personRead } from "./said.ts";
 import { stopsText } from "./stop.ts";
@@ -278,23 +282,34 @@ export interface SendParams {
 	readonly realm?: string;
 	/** What a need named in `to` is about; its text, when left out. */
 	readonly about?: string;
+	/**
+	 * With `re` naming a need that reached this peer: that it is no work
+	 * of its own, and the cell that holds it or `unknown` (need-sent-on.ts).
+	 */
+	readonly notMine?: string;
+	/**
+	 * Set by a sender that is no model's turn: the message answers no
+	 * question this peer took up, whoever it reaches. A line the harness
+	 * carries is put to whichever cell works on it, and that cell's open
+	 * question here would otherwise read as answered by it.
+	 */
+	readonly answersNothing?: boolean;
+	/**
+	 * Set by the harness's own road for a line the person typed, never
+	 * by a model's call: the word the message says it bears, which a
+	 * node reads to ask its judge of what leaves a machine (message.ts).
+	 */
+	readonly bears?: Bears;
 }
 
 /**
- * Why a send may not answer `re`, when it names a message that crossed
- * from another realm: nothing said here reaches back there, so an answer
- * would be written where nobody who asked could read it.
+ * What a model's call asks, less the word only the harness's own road
+ * may say: a tool's arguments are whatever the model wrote, and a
+ * message that says it bears a typed line is judged as one.
  */
-function crossedAnswerRefused(
-	at: Local,
-	re: string | undefined,
-): Answer | undefined {
-	const asked = re ? at.transport.read(re) : undefined;
-	if (!asked?.fromRealm) return undefined;
-	return answer(
-		`Not sent: [${shortId(asked)}] crossed from the ${asked.fromRealm} realm, and nothing said on the mesh reaches back there, so it can't be answered. If it needs an answer, tell the person in your reply.`,
-		{ sent: false } satisfies SendDetails,
-	);
+export function asAModelSaid(params: SendParams): SendParams {
+	const { bears: _notAModels, ...said } = params;
+	return said;
 }
 
 /**
@@ -439,6 +454,15 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 	const at = elsewhere.length === 0 ? here : alsoHolding(here, elsewhere);
 	const self = { addresses: at.peer.addresses, ...senderIdentity() };
 	const reNamed = params.re ? messageNamed(at, params.re) : undefined;
+	// A need turned away goes to its asker alone and asks nothing of it,
+	// so none of what a send otherwise reads of `to` and `re` is read.
+	if (params.notMine !== undefined) {
+		return sayNotMine(
+			at,
+			params,
+			reNamed ? at.transport.read(reNamed) : undefined,
+		);
+	}
 	// Left without re, a holder's note about its own hold leaves it held.
 	const kept = ownHoldKept(at, reNamed, params.endsHold, self);
 	const answersNamed = kept ? undefined : reNamed;
@@ -458,14 +482,21 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 		self,
 		ownReplaced,
 	);
-	// An orchestrator's order to its sessions, as a pivot or a question,
-	// says whose limit it puts on a verdict (lib/orchestration/unasked-limits.ts).
-	// An unsourced one is said to its sender and the order goes: refused
-	// whole, a pivot carrying the person's own rule cost a turn he watched.
+	// An orchestrator's question to its sessions says whose limit it puts
+	// on a verdict (lib/orchestration/unasked-limits.ts). An unsourced one
+	// is said to its sender and the question goes: refused whole, one
+	// carrying the person's own rule cost a turn he watched.
 	const limits =
-		at.peer.orchestrates !== undefined &&
-		(params.intent === "pivot" || intent.intent === "question")
+		at.peer.orchestrates !== undefined && intent.intent === "question"
 			? unaskedLimit(params.text)
+			: undefined;
+	// Work put off to a day or an hour is said to its sender the same
+	// way, and the message goes (lib/mesh/put-off.ts). A line the person
+	// typed is never read, since its dates are his, nor is the message
+	// that mends one of the sender's own, so it is said once.
+	const put =
+		params.bears === undefined && ownReplaced === undefined
+			? putOff(params.text, Date.now())
 			: undefined;
 	const ended = endedOnWord(at, params.endsHold, answersNamed);
 	const needed = await needRead(at, params);
@@ -483,7 +514,7 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 	const rest = stewarding ? personLeftOut(needed.to) : needed.to;
 	if (rest === undefined) {
 		return answer(
-			"Not sent: your quest is the person's steward, so `person` names nobody past you. Tell the person in your reply.",
+			"Not sent: your hypha is the person's steward, so `person` names nobody past you. Tell the person in your reply.",
 			{ sent: false } satisfies SendDetails,
 		);
 	}
@@ -501,12 +532,18 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 				: undefined;
 	const named = groupsNamed(orchestratorNamed(written, orchestrator).to);
 	const unnamed = named.filter((group) => groupNamed(group) === undefined);
+	// Whether it names nowhere a peer hears: nothing, or only what can
+	// be no group.
+	const toNowhere = named.every((group) => unnamed.includes(group));
+	const asker = answersNamed ? at.transport.read(answersNamed) : undefined;
+	const toNode = nodeAnswerRefused(asker, toNowhere);
+	if (toNode) return toNode;
 	const nobody =
 		above !== undefined && "none" in above ? above.none : undefined;
 	// Meant for one recipient that is not there, with nothing that can be
 	// a group beside it: routed by rule, it would land in a group that
 	// may have nobody listening.
-	if (nobody !== undefined && named.every((group) => unnamed.includes(group))) {
+	if (nobody !== undefined && toNowhere) {
 		return answer(
 			`Not sent: ${nobody}. Tell the person in your reply, or name the peers it is for by address.`,
 			{ sent: false } satisfies SendDetails,
@@ -514,7 +551,7 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 	}
 	const said = [
 		rest !== needed.to
-			? "`person` was left out, since your quest is the person's steward: tell the person in your reply"
+			? "`person` was left out, since your hypha is the person's steward: tell the person in your reply"
 			: "",
 		steward !== undefined && written !== rest
 			? personRead(
@@ -531,7 +568,7 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 		above !== undefined && "by" in above && above.by === "use"
 			? found?.kept === true
 				? `\`orchestrator\` was read as ${above.address}, the hub from use this peer last found: the node gave no answer it could use in time to find it afresh, and as only an address it grants nothing an orchestrator's mark does`
-				: `\`orchestrator\` was read as ${above.address}, this peer's hub from use: its quest has no orchestrator, and of the live cells on the quests above it, it talks with that one most, and as only an address it grants nothing an orchestrator's mark does`
+				: `\`orchestrator\` was read as ${above.address}, this peer's hub from use: its hypha has no orchestrator, and of the live cells on the hyphae above it, it talks with that one most, and as only an address it grants nothing an orchestrator's mark does`
 			: "",
 		params.re && !answersNamed
 			? `no message has the id ${params.re}, so it answers nothing`
@@ -557,6 +594,7 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 	].filter(Boolean);
 	const notes: string[] = [
 		...(limits === undefined ? [] : [`It ${limitSaid(limits, "sent")}`]),
+		...(put === undefined ? [] : [`It ${putOffSaid(put)}`]),
 		...(needed.note ? [needed.note] : []),
 		...(said.length > 0
 			? [
@@ -564,36 +602,15 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 				]
 			: []),
 	];
-	// An answer that names nowhere goes back to whoever asked: routed by
-	// what it says, a live check's PONG went to #all on 2026-10-25 and
-	// never reached the peer waiting on it.
-	const asker = answersNamed ? at.transport.read(answersNamed) : undefined;
 	// Read once, and afresh for an address it may be written to that
 	// no presence names: everything below decides by this one list.
 	const standing = await censusFor(at, [
 		...named,
 		...(ownReplaced?.to ?? []),
 		...(ended.hold?.to ?? []),
-		...(asker && named.length === 0 ? [homeOf(asker.from)] : []),
+		...(asker && toNowhere ? [homeOf(asker.from)] : []),
 	]);
 	const everyone = standing.present;
-	let pivotTo: readonly string[] = [];
-	if (params.intent === "pivot") {
-		// Read the mark now: an orchestration undone since this session
-		// last looked sends nothing.
-		at.peer.refresh();
-		const pivot = pivotTargets(
-			at.peer.orchestrates,
-			named.filter((group) => !unnamed.includes(group)),
-			everyone,
-		);
-		if ("refused" in pivot) {
-			return answer(`Not sent: ${pivot.refused}.`, {
-				sent: false,
-			} satisfies SendDetails);
-		}
-		pivotTo = pivot.to;
-	}
 	// A question for the person's hands, put to the orchestrator that
 	// takes it to him, counts his acts first (joels-hands.ts). One sent
 	// to the hub by its address rather than the word counts the same,
@@ -641,7 +658,6 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 			// An end goes wherever the hold went, to everyone it parked.
 			...(ended.hold?.to ?? []),
 			...named.filter((group) => !unnamed.includes(group)),
-			...pivotTo,
 		]),
 	];
 	// A message that opens by naming peers is for them: sent to a group
@@ -649,22 +665,17 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 	// An answer is left where it was sent, since the group its question
 	// went to sees by it that the question is answered, and a replacement
 	// must reach everyone who heard what it replaces.
-	// A pivot goes where it was checked to go, never narrowed to peers
-	// named at its start, who may be outside the orchestration.
 	const meant =
-		params.re === undefined &&
-		ownReplaced === undefined &&
-		params.intent !== "pivot"
+		params.re === undefined && ownReplaced === undefined
 			? namedAtStart(params.text, at.peer.session, everyone).map(homeOf)
 			: [];
 	// Who asked what a proposal answered, when this reply goes to them too.
 	let proposalAsker: string | undefined;
-	if (
-		chosen.length === 0 &&
-		asker &&
-		!sentBy(asker, self) &&
-		named.length === 0
-	) {
+	// An answer that names nowhere goes back to whoever asked: routed by
+	// what it says, a live check's PONG went to #all on 2026-10-25 and
+	// never reached the peer waiting on it. One whose every name could
+	// be no group names nowhere too.
+	if (chosen.length === 0 && asker && !sentBy(asker, self) && toNowhere) {
 		chosen.push(homeOf(asker.from));
 		// A reply under a proposal answers the question it was proposed for
 		// when this peer was asked it, so it goes to that asker too, who
@@ -875,6 +886,7 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 	// hold puts off, so neither is taken for the answer it was not.
 	const asked =
 		params.re === undefined &&
+		params.answersNothing !== true &&
 		supersedes === undefined &&
 		(intent.intent === "fyi" || intent.intent === "finding")
 			? questionTaken(at, to)
@@ -913,13 +925,21 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 			`It carries no record of the ask, since ${asking.unfit}; its words go as they are.`,
 		);
 	}
+	// What the message carries of a harness's own: an ask's record, and
+	// a need's, which the cell found for it reads to send it on.
+	const carried = {
+		...(asking !== undefined && "omni" in asking ? asking.omni : {}),
+		...(needed.need ? needPutOmni(needed.need) : {}),
+	};
+	const omni = Object.keys(carried).length > 0 ? carried : undefined;
 	const message = at.transport.send({
 		from: at.peer.signature,
 		to,
 		intent: intent.intent,
 		text: params.text,
 		...senderIdentity(),
-		...(asking !== undefined && "omni" in asking ? { omni: asking.omni } : {}),
+		...(omni === undefined ? {} : { omni }),
+		...(params.bears === undefined ? {} : { bears: params.bears }),
 		...(re ? { re } : {}),
 		...(supersedes ? { supersedes } : {}),
 		...(ended.hold && re === ended.hold.id ? { endsHold: true as const } : {}),

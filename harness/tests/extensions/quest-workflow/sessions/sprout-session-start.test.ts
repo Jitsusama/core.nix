@@ -23,6 +23,10 @@ import { seedAskHash } from "../../../../lib/internal/quest/sessions/sprout-seed
 import { runStarted } from "../../../../lib/internal/session/first-prompt.ts";
 import { takeStartedAsk } from "../../../../lib/internal/session/started-ask.ts";
 import {
+	SOCKET_NAMES_ENV,
+	socketName,
+} from "../../../../lib/internal/socket-name.ts";
+import {
 	clearRefTypes,
 	registerBuiltinRefTypes,
 } from "../../../../lib/refs/index.ts";
@@ -52,7 +56,11 @@ beforeEach(() => {
 	registerBuiltinRefTypes();
 	envGuard.enter();
 	savedTies = Object.entries(process.env).flatMap(([name, value]) =>
-		TIES.test(name) && value !== undefined && value !== "off"
+		TIES.test(name) &&
+		// Where the run keeps its sockets' short names ties it to nothing.
+		name !== SOCKET_NAMES_ENV &&
+		value !== undefined &&
+		value !== "off"
 			? [[name, value] as [string, string]]
 			: [],
 	);
@@ -121,7 +129,7 @@ it("says the sprout's words once, never the node's prose, and leaves the session
 	expect(pi.recorded.sentAsUser, "said once").toHaveLength(1);
 	const said = String(pi.recorded.sentAsUser[0]);
 	expect(startWordsOf(said), "sent as its start's words").toMatch(
-		/is made and loaded for it/u,
+		/is germinated and extended for it/u,
 	);
 	expect(said).not.toContain("the node's prose");
 	const made = state.questId;
@@ -165,7 +173,9 @@ it("keeps the person's ask its node says, taken by the very words it sends", asy
 		});
 	});
 	node = serving;
-	await new Promise<void>((listening) => serving.listen(socket, listening));
+	await new Promise<void>((listening) =>
+		serving.listen(socketName(socket), listening),
+	);
 	process.env.MYCELIUM_WORKER_SOCKET = socket;
 	const pi = fakePi();
 	const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
@@ -181,7 +191,13 @@ it("keeps the person's ask its node says, taken by the very words it sends", asy
 	await vi.waitFor(() => expect(pi.recorded.sentAsUser).toHaveLength(1));
 	delete process.env.MYCELIUM_WORKER_SOCKET;
 
-	expect(asks, "what its node was asked").toEqual([{ StartedOwn: {} }]);
+	// Once for the ask the start keeps, and twice as its quest is made:
+	// for the cell it split from, and for who asked for it.
+	expect(asks, "what its node was asked").toEqual([
+		{ StartedOwn: {} },
+		{ StartedOwn: {} },
+		{ StartedOwn: {} },
+	]);
 	const ref = { sessionManager: { getSessionId: () => SESSION } };
 	const taken = withSession(SESSION, () =>
 		takeStartedAsk(
@@ -212,7 +228,9 @@ it("keeps its seed in its log, and a start made again with none asks its node of
 		});
 	});
 	node = serving;
-	await new Promise<void>((listening) => serving.listen(socket, listening));
+	await new Promise<void>((listening) =>
+		serving.listen(socketName(socket), listening),
+	);
 	const budgets = { keep: async () => undefined, forget: () => undefined };
 	/** One pi's start on the session, its log holding `entries`. */
 	const starts = async (entries: readonly unknown[]) => {

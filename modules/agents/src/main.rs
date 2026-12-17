@@ -14,9 +14,7 @@
 //! WINDOWS --spend SPEND --orchestrators ORCHESTRATORS --restore RESTORE
 //! --kept KEPT --landed LANDED --steer STEER --shells SHELLS [--switched
 //! SWITCHED --clone CLONE] [--harness HARNESS] [--switches SWITCHES]
-//! [--quests QUESTS]
-//! --socket SOCKET`, where
-//! WORDS is the launcher's
+//! [--quests QUESTS] --socket SOCKET`, where WORDS is the launcher's
 //! words.json, NODE the mycelium node's socket, TODO the to-do daemon's,
 //! WINDOWS the windows daemon's, SPEND spend-watch's collection (its
 //! budgets.json and its status.json, for the heartbeat that says the
@@ -34,19 +32,18 @@
 //! switch before To Try holds it (carried.rs; the core is kept beside
 //! KEPT, in carried.json), and with neither nothing waits; HARNESS is
 //! where pi-packages installs the harness, which says the same of its
-//! landings; SWITCHES the
-//! integration's record of switches, a line each, which says when each
-//! of core's merges reached the machine; QUESTS the folder of the quests'
-//! own, where a quest kept home is read for its title (`kept_titles`).
-//! A machine with no realm runs no node,
-//! so it's started with none, and serves the sessions to reopen alone.
-//! Its help, its failures and its exits take the terminal kit's shape
-//! (`help()`).
+//! landings; SWITCHES the integration's record of switches, a line each,
+//! which says when each of core's merges reached the machine; QUESTS the
+//! folder of the quests' own, where a quest kept home is read for its
+//! title (`kept_titles`). A machine with no realm runs no node, so it's
+//! started with none, and serves the sessions to reopen alone. Its help,
+//! its failures and its exits take the terminal kit's shape (`help()`).
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::mpsc::RecvTimeoutError;
 use std::sync::{Arc, RwLock, mpsc};
+use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use terminal_kit::{Exit, Failure, Help};
@@ -61,7 +58,6 @@ use agents::floor::Floor;
 use agents::inputs::Inputs;
 use agents::kept_places::KeptPlaces;
 use agents::landed::Reading;
-use agents::makings::Makings;
 use agents::peered::{Answers, Presses, sprouts_for_the_shell};
 use agents::reopen::Kept;
 use agents::row::Words;
@@ -72,6 +68,8 @@ use agents::sources::{self, Heard, Paths};
 use agents::starts::{self, Keeping};
 use agents::starts_stopped;
 use agents::tell::{self, Routes};
+use agents::turns::{Part, Turns};
+use agents::wants::kept::Gave;
 use agents::wants::{self, PUT_OFF_FOR_MS, PutOff, Wants};
 use agents::watching;
 use daemon_serve::asks::Domain;
@@ -145,6 +143,7 @@ fn help() -> Help {
             "the quests' own folders, where kept here",
         )
         .option("--map URL", "the realm's map, where the machine serves one")
+        .option("--void-with WORDS", "what does a line said into the void")
         .option("--socket FILE", "where it serves the rows")
         .exit(Exit::Failed, "it couldn't serve or hear its sources")
         .exit(Exit::Config, "the vocabulary couldn't be read")
@@ -179,6 +178,7 @@ struct Args {
     switches: Option<PathBuf>,
     quests: Option<PathBuf>,
     map: Option<String>,
+    void: Option<Vec<String>>,
     socket: PathBuf,
 }
 
@@ -216,6 +216,7 @@ fn args(args: &[String]) -> Result<Args, Failure> {
         switches: named("--switches"),
         quests: named("--quests"),
         map: said("--map"),
+        void: agents::void::words_of(said("--void-with").as_deref()),
         socket: needed("--socket")?,
     })
 }
@@ -348,6 +349,18 @@ fn own(
         if said["ask"] == "answer" {
             let _ = told.send(Heard::Asked);
         }
+        // His answer to what a session asks while it is unheard is kept
+        // for when it says the ask again, never steered at it now.
+        if let Some(kept) = wants.kept_answer_by(said, node.as_deref(), now, pressed) {
+            return Some(match kept {
+                Ok((address, answer)) => {
+                    let at = i64::try_from(now).unwrap_or(0);
+                    let _ = told.send(Heard::KeptAnswer(address.clone(), answer, at));
+                    json!({"kept": address})
+                }
+                Err(refused) => refused,
+            });
+        }
         if let Some(answered) = wants.answer_by(said, node.as_deref(), now, pressed) {
             if node_took(&answered) {
                 let _ = told.send(Heard::Asked);
@@ -375,6 +388,62 @@ fn node_took(answer: &Value) -> bool {
     answer
         .get("error")
         .is_none_or(|error| error["code"] == "unanswered")
+}
+
+/// Hands the node each answer of Joel's kept for a session that was
+/// unheard as he gave it and says its ask again at `ms` (wants/kept.rs),
+/// on a thread of its own, since the node is given five seconds to
+/// answer; the loop hears how each went (`Heard::WantGiven`). One the
+/// node may have taken is held taken (`node_took`), so no session is
+/// handed his answer twice. With no node none is handed, and each
+/// stays kept.
+///
+/// One for a session that is heard and asks it no more goes as a talk
+/// of words (kept.rs's `settled`), by [`kept_steer`].
+fn give_kept(inputs: &Inputs, node: Option<&Path>, to: &mpsc::Sender<Heard>, ms: i64) {
+    let Some(node) = node else {
+        return;
+    };
+    for give in inputs.kept_wants.to_give(ms) {
+        let (node, to) = (node.to_owned(), to.clone());
+        thread::spawn(move || {
+            let now = u128::try_from(ms).unwrap_or(0);
+            let gave = match kept_steer(&give, now) {
+                Err(why) => Gave::Refused(why),
+                Ok(steer) => {
+                    let answer = acts::done_by(Ok(steer), &node, give.surface);
+                    let why = || answer["error"]["message"].as_str().unwrap_or("").to_owned();
+                    if node_took(&answer) {
+                        Gave::Took
+                    } else {
+                        Gave::Missed(why())
+                    }
+                }
+            };
+            let _ = to.send(Heard::WantGiven(give.address, gave));
+        });
+    }
+}
+
+/// The node's ask for an answer kept, as it is handed at `now`: a talk
+/// where what is kept says his answer in words, which answers no ask
+/// of its session's, and else his answer to the ask kept, held to what
+/// that ask says (wants.rs's `answer_of`).
+///
+/// A talk that says when he gave its words (`at`, kept.rs's `to_give`)
+/// is his words alone to a line its session says again, and is dated
+/// then: the harness counts a steer from the earliest of its `at`, its
+/// file's name and now, so it ends the want as a line he typed does
+/// and none raised after he wrote. Only what is kept dates a talk: one
+/// asked at the socket is said now (acts.rs's `steer_of`).
+fn kept_steer(give: &wants::kept::Give, now: u128) -> Result<Value, String> {
+    let mut steer = acts::steer_of(&give.ask, now)
+        .or_else(|| wants::answer_of(&give.ask, std::slice::from_ref(&give.record), now))
+        .unwrap_or_else(|| Err("what is kept of it is no answer".to_owned()))?;
+    if give.ask["ask"] == "talk" && give.ask["at"].is_string() {
+        steer["steer"]["at"] = give.ask["at"].clone();
+    }
+    Ok(steer)
 }
 
 /// The launcher opening on Agents asks the daemon nothing: its watch,
@@ -429,6 +498,7 @@ fn wait((still, floor, owed): Waits, inputs: &Inputs, at: Instant) -> Duration {
         &[
             owed,
             inputs.put_off.wait(now),
+            inputs.kept_wants.wait(ms),
             inputs.landed_due(ms),
             inputs.rides_end(ms),
             clock::day_ends_in(ms),
@@ -474,12 +544,19 @@ fn started(words: Words, paths: &Paths, starts: Keeping) -> Inputs {
     for line in left_out {
         eprintln!("{line}");
     }
+    // As is what the reading of the asks kept left out, or why none is.
+    let kept_wants = paths.kept.with_file_name(wants::kept::FILE);
+    let (kept_wants, unread) = wants::kept::Kept::read(&kept_wants);
+    for line in unread {
+        eprintln!("{line}");
+    }
     Inputs {
         words,
         boot: std::fs::read_to_string(BOOT_ID)
             .map(|id| id.trim().to_owned())
             .unwrap_or_default(),
         kept: Kept::read(&paths.kept),
+        missions: agents::delivered::Kept::beside(&paths.orchestrators),
         home: std::env::var("HOME").unwrap_or_default(),
         read: Reading::read(&paths.landed).unwrap_or_else(|| Reading::from_shell(&paths.shells)),
         arrangement: Arrangement::read(&paths.arrangement)
@@ -495,6 +572,7 @@ fn started(words: Words, paths: &Paths, starts: Keeping) -> Inputs {
         fed_back: feedback::kept(&paths.landed.with_file_name(FEEDBACK)),
         seen: Seen::read(&Seen::beside(&paths.landed)),
         put_off,
+        kept_wants,
         starts,
         ..Inputs::default()
     }
@@ -581,7 +659,6 @@ fn serve(args: Args) -> Result<(), Failure> {
     // What the poll and Let Them Start last told of agents' starts, so
     // each tells only what moved since either.
     let starts_told = Arc::new(starts_stopped::Told::new(to.clone()));
-    let starts_said = words.starts.clone();
     let routes = Routes::default();
     let landings = Landings::default();
     let wants = Wants::default();
@@ -604,14 +681,17 @@ fn serve(args: Args) -> Result<(), Failure> {
         args.node.clone(),
         keeping.clone(),
         to.clone(),
-        (Arc::clone(&starts_told), starts_said),
+        (Arc::clone(&starts_told), words.starts.clone()),
         Presses::by_the_shell(pressed),
+        args.void.clone(),
     );
     openings_for_the_shell(&shared, to.clone());
     let mut mycelium = watching::follow(&shared, to.clone(), asks, &args.steer);
     listening(&shared, &args.socket)?;
-    if let Some(node) = args.node {
-        agents::node::follow(&node, &to);
+    // Borrowed, and the loop's ear kept below, for handing the node his
+    // kept answers as the rows are made (`give_kept`).
+    if let Some(node) = &args.node {
+        agents::node::follow(node, &to);
         starts_stopped::follow(node.clone(), starts_told);
     }
     sources::follow(args.to_do, "to-do", Heard::ToDos, to.clone());
@@ -634,7 +714,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         steer: args.steer,
         shells: args.shells,
     };
-    follow_files(&paths, to)?;
+    follow_files(&paths, to.clone())?;
     let mut inputs = started(words, &paths, keeping);
     // Told of no map, or of an empty one, it offers none to open.
     inputs.map = args.map.filter(|map| !map.is_empty());
@@ -644,7 +724,7 @@ fn serve(args: Args) -> Result<(), Failure> {
     let mut served = Served::default();
     let mut held_landed = Arc::clone(served.landed());
     let mut still = Still::default();
-    let mut makings = Makings::from(Instant::now());
+    let mut turns = Turns::from(Instant::now());
     let mut floor = Floor::default();
     while let Ok(said) = hear(&heard, (&still, &floor, &mycelium), &inputs) {
         // The rows are made again only once something they read may have
@@ -653,21 +733,24 @@ fn serve(args: Args) -> Result<(), Failure> {
         // written, and making them at each kept the daemon at 57 to 85%
         // of a core (perf, 2026-12-02).
         let ms = i64::try_from(clock::now_ms()).unwrap_or(i64::MAX);
-        let began = Instant::now();
-        // What the fleet says of itself is made at most once a second;
+        let began = turns.turned(Instant::now());
+        // What the fleet says of itself is made at most once a second,
+        // how its sessions do whole only as a watch is next told of it;
         // what Joel asks, and all that's heard just after, at once.
-        let heard = (&mut still, &mut floor);
+        let heard = (&mut still, floor.paced_by(&shared));
         // What was heard is weighed with the inputs held for writing, the
         // one time a search waits on the loop: it makes none of the rows.
         // All that follows reads them, beside whatever search is asked.
         let (made, inputs) = mycelium.weighed_in(&inputs, said, heard, &paths, (began, ms));
+        give_kept(&inputs, args.node.as_deref(), &to, ms);
+        turns.weighed(&inputs.weighing, Instant::now());
         let Some(ahead) = made else {
             // A place's own rows are owed as its watch begins, all the same.
-            mycelium.serve_moved(&shared, &inputs);
+            turns.places_alone(mycelium.serve_moved(&shared, &inputs), Instant::now());
             continue;
         };
-        let moved = served.take(inputs.made());
-        let any_moved = !moved.is_empty();
+        let moved = served.take(turns.timed(Part::Making, || inputs.made_by(&mut floor, &served)));
+        turns.made(&moved, (ahead, floor.whole()), Instant::now());
         // The landings are read again only once they were made again, and
         // only what moved is told: 4,997 of them, read and cloned at every
         // move, kept the daemon at 49% of a core (perf, 2026-11-16). Made
@@ -688,6 +771,7 @@ fn serve(args: Args) -> Result<(), Failure> {
             }
             shared.mend(moved.changed, &moved.gone, json!({}));
         }
+        turns.lap(Part::Telling, Instant::now());
         // A quest can change whom a line reaches with no row moving. No
         // window's record is among Landed's, so those aren't read.
         routes.hold(
@@ -695,11 +779,8 @@ fn serve(args: Args) -> Result<(), Failure> {
             inputs.quests.records().map(|(_, one)| one),
             served.but_landed(),
         );
-        mycelium.serve(&shared, &inputs);
-        makings.made(began.elapsed(), any_moved, ahead);
-        if let Some(line) = makings.said(Instant::now()) {
-            eprintln!("{line}");
-        }
+        turns.lap(Part::Routes, Instant::now());
+        turns.places(mycelium.serve(&shared, &inputs), Instant::now());
     }
     Ok(())
 }
@@ -711,3 +792,7 @@ mod sprouts;
 #[cfg(test)]
 #[path = "main_pressed_tests.rs"]
 mod pressed;
+
+#[cfg(test)]
+#[path = "main_bid_tests.rs"]
+mod bid;

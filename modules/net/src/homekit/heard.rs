@@ -19,7 +19,7 @@ use std::time::SystemTime;
 
 use serde_json::Value;
 
-use super::kept::{self, Pairing};
+use super::kept::{Pairing, Shelf};
 use super::thermostat::Thermostat;
 use super::{HEARD, read, unopened, verified};
 use crate::television::kept::Unopened;
@@ -127,7 +127,7 @@ pub fn ask(
 /// Whether a pairing is kept here for the accessory with hardware address
 /// `mac`.
 pub fn paired(mac: &str) -> bool {
-    kept::file(mac).is_ok_and(|file| file.exists())
+    Shelf::HOMEKIT.file(mac).is_ok_and(|file| file.exists())
 }
 
 /// The thermostat with hardware address `mac` as it says it is now, at
@@ -136,7 +136,7 @@ pub fn read_now(heard: &mut Heard, mac: &str, address: &str, now: u64) -> Result
     let address: IpAddr = address
         .parse()
         .map_err(|_| format!("eero lists it at {address}, which isn't an address"))?;
-    let pairing = opened(heard, mac, changed(mac), || kept::open(mac))?;
+    let pairing = opened(heard, mac, changed(mac), || Shelf::HOMEKIT.open(mac))?;
     let mut session =
         verified(NAME, pairing, address, HEARD).map_err(|failure| failure.to_string())?;
     let thermostat = read(NAME, &mut session).map_err(|failure| failure.to_string())?;
@@ -185,7 +185,8 @@ fn opened<'a>(
 /// When the pairing file for `mac` last changed, none where it can't be
 /// told.
 fn changed(mac: &str) -> Option<SystemTime> {
-    kept::file(mac)
+    Shelf::HOMEKIT
+        .file(mac)
         .and_then(std::fs::metadata)
         .and_then(|metadata| metadata.modified())
         .ok()

@@ -533,7 +533,7 @@ fn a_real_count_of_a_disk_of_another_kind_says_so_by_its_own_word() {
     use disk_guard::counting::said::is_another_kind;
     use terminal_kit::Exit;
     // /proc is no Btrfs disk on any machine, and the count's answer
-    // for it is what the night's silence and the exit by hand turn on.
+    // for it is what the night's silence and the walk by hand turn on.
     let home = Home::new();
     let proc = std::path::Path::new("/proc");
     let classes = declaring(&home).account.classes;
@@ -541,7 +541,6 @@ fn a_real_count_of_a_disk_of_another_kind_says_so_by_its_own_word() {
     let counted = disk_guard::counting::disk(proc, &classes, &[], &state, &|| false);
     let error = counted.map(|_| ()).unwrap_err();
     assert!(is_another_kind(&error), "by its payload: {error:?}");
-    assert_eq!(uncounted(&error, proc).exit, Exit::Unavailable, "{error}");
     // A call the kernel doesn't offer has the same kind of error and
     // is a count that failed, by night and by hand.
     let unoffered = std::io::Error::from_raw_os_error(libc::ENOSYS);

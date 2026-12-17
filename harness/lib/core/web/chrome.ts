@@ -97,11 +97,24 @@ export const NO_SESSION_BUS = "unix:path=/nonexistent/pi-agent-chrome";
  * November. With no bus to ask, it stays in the slice of the session
  * that started it. A headless Chrome needs nothing else from that bus,
  * since its profile keeps passwords in plain storage.
+ *
+ * `crashes` names the folder Chrome keeps its crash reports in. Left
+ * to itself Chrome keeps them in the person's own profile folder,
+ * whatever profile it is started with, and its crash handler won't
+ * start where that folder can't be written, taking Chrome with it
+ * ("--database is required"). In the agent fence the person's profile
+ * is empty and read-only (`../../internal/fence/fence-hidden.ts`), so a
+ * pi that itself runs fenced would start no browser.
  */
 export function headlessEnvironment(
 	env: NodeJS.ProcessEnv = process.env,
+	crashes?: string,
 ): NodeJS.ProcessEnv {
-	return { ...env, DBUS_SESSION_BUS_ADDRESS: NO_SESSION_BUS };
+	return {
+		...env,
+		DBUS_SESSION_BUS_ADDRESS: NO_SESSION_BUS,
+		...(crashes === undefined ? {} : { BREAKPAD_DUMP_LOCATION: crashes }),
+	};
 }
 
 /**

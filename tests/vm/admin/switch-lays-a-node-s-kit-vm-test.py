@@ -6,6 +6,8 @@ the account's packages, and must say it carries the kit that link leads to, whic
 where no account but root could repoint a step of the way. A session the node then holds looks
 for a tool the booted system's kit lacks; the machine's second system only adds that tool. Once
 switched to, the session must find the tool through the link, the node the same process it was.
+The node's start roots the kit its link led to then in its state folder, and that root must go
+on leading to that kit after the switch, since the node goes on naming it to its runs.
 The tests need no value from Nix.
 """
 
@@ -38,6 +40,8 @@ HOME = "/home/someone"
 LOOKS = f"{HOME}/looks.sh"
 STARTED_WITH = f"{HOME}/started-with"
 FOUND = f"{HOME}/found"
+# Where the node's start roots the kit its link leads to then.
+ROOT = f"{HOME}/.local/state/mycelium/mycelium.kit"
 LOOKING = f"""\
 echo "$PATH" > {STARTED_WITH}.new
 mv {STARTED_WITH}.new {STARTED_WITH}
@@ -83,6 +87,17 @@ def kit(machine: BaseMachine) -> str:
     return machine.succeed(f"readlink -f {LINK}").strip()
 
 
+def kept(machine: BaseMachine) -> str:
+    """Give the folder the store keeps for the node by the root its start laid, or say none."""
+    lines = machine.succeed("nix-store --gc --print-roots").splitlines()
+    # Each line is a root, which one store's command quotes and another's doesn't, then what
+    # it keeps. Only the account's own are worth saying where the node's isn't among them.
+    roots = {root.strip('"'): held for root, _, held in (line.partition(" -> ") for line in lines)}
+    ours = {root: held for root, held in roots.items() if root.startswith(HOME)}
+    assert ROOT in roots, f"the node's start laid no root at {ROOT} that the store knows: {ours}"
+    return roots[ROOT]
+
+
 @pytest.fixture(scope="module")
 def started(machine: BaseMachine) -> BaseMachine:
     """Give the machine once the account's setup is done and its node runs."""
@@ -102,6 +117,8 @@ def test_the_node_carries_the_kit_the_system_s_link_leads_to(started: BaseMachin
     leads_to = kit(machine)
     assert leads_to.startswith("/nix/store/"), f"the link leads out of the store, to {leads_to}"
     assert leads_to.endswith("-mycelium-kit-home"), f"the link leads to no kit: {leads_to}"
+    rooted = kept(machine)
+    assert rooted == leads_to, f"the node's start rooted {rooted}, not the kit {leads_to}"
 
 
 def test_a_switch_s_kit_reaches_a_session_the_node_holds(started: BaseMachine) -> None:
@@ -128,6 +145,8 @@ def test_a_switch_s_kit_reaches_a_session_the_node_holds(started: BaseMachine) -
     same_process(machine, *NODE, first, "the switch to a kit with a tool more")
     after = kit(machine)
     assert after != before, f"the switch left the link leading to the kit it did: {after}"
+    rooted = kept(machine)
+    assert rooted == before, f"the kit the node started with, {before}, is kept no more: {rooted}"
     machine.succeed(f"test -x {TOOLS}/hello")
     machine.wait_until_succeeds(f"test -s {FOUND}", timeout=FOUND_WITHIN)
     found = machine.succeed(f"cat {FOUND}").strip()

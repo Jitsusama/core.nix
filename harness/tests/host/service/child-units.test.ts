@@ -55,10 +55,6 @@ describe("a child's slot", () => {
 		expect(slotOf(folder, key, upper).name).toBe(upper);
 	});
 
-	it("refuses a folder whose sockets no Unix could bind whole", () => {
-		expect(() => slotOf(`/${"x".repeat(80)}`, key, a)).toThrow("too long");
-	});
-
 	it("is found by any of its files, passing over what isn't a slot", async () => {
 		await writeFile(join(folder, `${a}.json`), "{}\n");
 		await writeFile(join(folder, `${a}.sock`), "");

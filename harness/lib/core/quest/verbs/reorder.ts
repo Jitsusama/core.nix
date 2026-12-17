@@ -21,6 +21,7 @@ import {
 	setQuestPriorityByDir,
 	setQuestRankByDir,
 } from "../lifecycle.ts";
+import { PRIORITY_WORDS, saidId, saidPriority } from "../said.ts";
 import type { QuestState } from "../state.ts";
 import {
 	ok,
@@ -36,7 +37,7 @@ export function reorder(
 ): QuestResult {
 	const questId = params.id ?? state.questId;
 	if (!questId) {
-		return refuse("Load a quest first or pass the quest id in `id`.");
+		return refuse("Extend a hypha first or pass the hypha id in `id`.");
 	}
 	let action: RankAction;
 	switch (params.action) {
@@ -59,7 +60,7 @@ export function reorder(
 		case "after":
 			if (!params.target) {
 				return refuse(
-					`\`${params.action}\` needs a \`target\` quest id to position against.`,
+					`\`${params.action}\` needs a \`target\` hypha id to position against.`,
 				);
 			}
 			action = { kind: params.action, target: params.target };
@@ -70,7 +71,7 @@ export function reorder(
 	const result = reorderSiblings(state, questId, action);
 	if (!result.ok) return refuse(result.guidance);
 	return ok(
-		`Reordered ${count(result.result.changes.length, "quest")} in the sibling set.`,
+		`Reordered ${count(result.result.changes.length, "hypha", "hyphae")} in the sibling set.`,
 		{ changes: result.result.changes },
 	);
 }
@@ -98,23 +99,24 @@ function movePriority(
 ): QuestResult {
 	const questId = params?.id ?? state.questId;
 	if (!questId) {
-		return refuse("Load a quest first or pass the quest id in `id`.");
+		return refuse("Extend a hypha first or pass its tag in `id`.");
 	}
 	const { index } = discoverQuests(state.questsRoot);
 	const entry = index.quests.get(questId);
 	if (!entry) {
-		return refuse(`No quest with id "${questId}" under ${state.questsRoot}.`);
+		return refuse(`No hypha with id "${questId}" under ${state.questsRoot}.`);
 	}
 	const fm = entry.doc.frontMatter;
 	if (isSealedStatus(fm.status)) {
 		return refuse(
-			`Quest "${questId}" is ${fm.status}; reopen it before moving its priority.`,
+			`Hypha "${questId}" has ended; regrow it before changing its growth.`,
 		);
 	}
 	const from = fm.priority;
 	const to = target(from);
+	const [was, now] = [saidPriority(from), saidPriority(to)];
 	if (to === from) {
-		return ok(`Quest ${questId} is already ${to}.`, { from, to });
+		return ok(`${saidId(questId)} is already ${now}.`, { from, to });
 	}
 	// The end of the destination bucket, rather than colliding at rank 1.
 	const rank = nextRank(siblingRanks(index, fm.parent ?? null, to, questId));
@@ -136,8 +138,8 @@ function movePriority(
 	];
 	recordStructuralOp(state.questsRoot, op, changes);
 	if (questId === state.questId) state.questPriority = to;
-	appendJourneyByPath(entry.dir, `Moved from ${from} to ${to}.`);
-	return ok(`Quest ${questId} is now ${to} (was ${from}).`, { from, to });
+	appendJourneyByPath(entry.dir, `Moved from ${was} to ${now}.`);
+	return ok(`${saidId(questId)} is now ${now} (was ${was}).`, { from, to });
 }
 
 /** Shift a quest one priority bucket up or down: the one named, or the loaded one. */
@@ -146,12 +148,11 @@ export function priorityShift(
 	direction: "up" | "down",
 	params?: QuestToolParams,
 ): QuestResult {
-	// promote and demote are relative one-tier moves; a supplied
-	// priority is ambiguous, so refuse rather than silently ignore it.
-	// To land in a specific bucket, use drive, park or defer.
+	// A step is relative, so a growth named beside it that reached
+	// here is one nobody could read: refuse it rather than ignore it.
 	if (params?.priority !== undefined) {
 		return refuse(
-			`${direction === "up" ? "promote" : "demote"} moves one tier relative and takes no \`priority\`. Use drive, park or defer to jump to a specific bucket.`,
+			`Unknown growth "${params.priority}". Use ${PRIORITY_WORDS}, or leave it out to move one step.`,
 		);
 	}
 	const op = direction === "up" ? "promote" : "demote";

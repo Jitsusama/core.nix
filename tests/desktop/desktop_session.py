@@ -237,14 +237,14 @@ def margin_forgets(mark: str) -> Callable[[str], bool]:
     return forgets
 
 
-def ledge_holds(letters: int, puppy: str | None) -> Callable[[str], bool]:
-    """Test the cat's report says this many letters lie whole beside her, and the puppy so.
+def ledge_holds(letters: int, *, offers: bool | None) -> Callable[[str], bool]:
+    """Test the cat's report says this many letters are his to see beside her, and the puppy so.
 
-    As many as the margin asks for, so a row gone down as she changes windows, which the
+    As many as the margin asks for, so a pile packed as she changes windows, which the
     margin still counts, is never taken for one that went because nothing is for him. The
-    puppy is the theme's name for the drawing it stands in, or None for no puppy. Read
-    from what follows "sits cat ": the screen's name, what the cat says of itself, then the
-    column it's over.
+    puppy offers him one, sits by them holding none out, or with None isn't there, and is
+    at rest, no gesture under way, so a shot taken next isn't of him mid-nudge. Read from
+    what follows "sits cat ": the screen's name, what the cat says of itself, then its column.
     """
 
     def holds(rest: str) -> bool:
@@ -253,8 +253,8 @@ def ledge_holds(letters: int, puppy: str | None) -> Callable[[str], bool]:
         if not at.startswith("{"):
             return False
         ledge = json.loads(at)["ledge"]
-        lies = ledge["asked"] == letters and ledge["letters"] == letters
-        return lies and (ledge["puppy"] or {}).get("pose") == puppy
+        lies = ledge["asked"] == letters and ledge["letters"] == letters and not ledge["beat"]
+        return lies and (ledge["puppy"] or {}).get("offers") == offers
 
     return holds
 
@@ -1107,6 +1107,15 @@ class Desktop:  # The helpers every area shares, as one machine's desktop.
                 self.previous_row()
         self.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == name)
 
+    def step_into(self, name: str) -> None:
+        """Wait until a row is named so, select it and step into it by Return.
+
+        One level of a walk down the launcher's places, as into one of For You's menus.
+        """
+        self.launcher_until(lambda shown: name in shown["rows"])
+        self.down_to(name)
+        self.step_in()
+
     def in_agents(self) -> None:
         """Open the launcher on Agents, once it lists its top as the agents daemon serves it.
 
@@ -1385,8 +1394,10 @@ class Desktop:  # The helpers every area shares, as one machine's desktop.
         """Replace a session's presence with this, by rename, as pi does, with its process."""
         name = address.lower()
         whole = {**self.pi_record(address), **said}
+        # By printf and quoted whole: the account's echo turns a string's \n into a line's end,
+        # which nothing reads as JSON, so a want of two paragraphs left no session at all.
         self.as_account(
-            f"echo '{json.dumps(whole)}' > {PI_PRESENCE}/.{name}"
+            f"printf '%s\\n' {shlex.quote(json.dumps(whole))} > {PI_PRESENCE}/.{name}"
             f" && mv {PI_PRESENCE}/.{name} {PI_PRESENCE}/{name}.json"
         )
 

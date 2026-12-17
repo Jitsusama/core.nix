@@ -13,9 +13,27 @@
  * (QEST-20261115-FZ9MFJ, "A Web, Not a Funnel").
  *
  * A plan item ticked is the session's own progress and tells nobody.
+ * A merge nobody said, which a session found by reading its quest's
+ * changes (lib/mesh/looks/untold.ts), is told as found: the network
+ * still rebases over it, and its fixed line for the person says
+ * nothing a peer needs.
+ *
+ * A merge that said its change alters nothing the person meets keeps
+ * no line for them (lib/internal/session/landing-line.ts), and its
+ * note says so in the word the merge said: left out, the note read as
+ * one of a merge that gave no line at all, and what counts the merges
+ * that showed the person nothing never weighed it.
+ *
+ * The note is also the one word of a landing every machine hears,
+ * whatever made the merge, so its reader lives here beside its
+ * writer ({@link landingNoted}): a session that hears a change of its
+ * quest's said landed knows it was said, and never calls it a merge
+ * nobody told the person of (peer/landing-heard.ts).
  */
 
+import { NOTHING_FOR_PERSON } from "../../lib/internal/session/landing-line.ts";
 import type { Landing } from "../../lib/internal/session/landings.ts";
+import { namesChange, proposedKey } from "../../lib/mesh/looks/own-changes.ts";
 import type { Message } from "../../lib/mesh/message.ts";
 import { senderIdentity } from "../../lib/mesh/message.ts";
 import type { Peer } from "../../lib/mesh/peer.ts";
@@ -36,12 +54,90 @@ const SAID_CHARS = 240;
 export function repositoryOf(landing: Landing): string | undefined {
 	// A review approved names a change too, and merged nothing.
 	if (landing.approval !== undefined) return undefined;
-	const hash = landing.ref.lastIndexOf("#");
+	return networkOf(landing.ref);
+}
+
+/** The repository network a change named `repo#number` is told to, or none. */
+function networkOf(ref: string): string | undefined {
+	const hash = ref.lastIndexOf("#");
 	if (hash <= 0) return undefined;
-	const repository = landing.ref.slice(0, hash);
+	const repository = ref.slice(0, hash);
 	if (DOCUMENT_ID.test(repository)) return undefined;
-	if (!/^\d+$/.test(landing.ref.slice(hash + 1))) return undefined;
+	if (!/^\d+$/.test(ref.slice(hash + 1))) return undefined;
 	return repositoryGroup(repository);
+}
+
+/** How a note says a merge its sender made, between who and what. */
+const LANDED = "landed";
+
+/** How a note says a merge its sender found, which nobody had said. */
+const FOUND = "found";
+
+/** What every note closes on, signed by the peer that said it. */
+function closing(signature: string): string {
+	return `Said by the mesh; feedback to ${signature}.`;
+}
+
+/**
+ * What a node puts before the words of a message it carried in from
+ * another machine, which is where a landing said elsewhere comes from.
+ */
+const CARRIED_IN = /^\[said on [^\]\n]*\] /;
+
+/** A landing as its note names it: the change, and the page it opens. */
+export interface NotedLanding {
+	readonly ref: string;
+	readonly url: string;
+}
+
+/**
+ * The landing `message` says, where it is the note
+ * {@link tellRepository} writes of a merge its sender made, or none.
+ *
+ * Held to the note's whole frame, so nothing in a title reads as one
+ * or hides one: an fyi to one repository's network, the network its
+ * change names, that opens on its sender landing that change and
+ * closes on the mesh's mark under the same signature, with the
+ * change's page as its last word before the mark. A merge told as
+ * found is no such word, since nobody said that one; nor is a note
+ * with no page, which names no change a record could be asked of,
+ * and whose last word before the mark is the end of a sentence, so
+ * it ends on the full stop no page ends on.
+ */
+export function landingNoted(message: Message): NotedLanding | undefined {
+	const [group, ...others] = message.to;
+	if (message.intent !== "fyi" || !group || others.length > 0) return undefined;
+	const text = message.text.replace(CARRIED_IN, "");
+	const opening = `${message.from} ${LANDED} `;
+	const mark = ` ${closing(message.from)}`;
+	if (!text.startsWith(opening) || !text.endsWith(mark)) return undefined;
+	const said = text.slice(opening.length, -mark.length);
+	const ref = /^(\S+#\d+)[,.]/.exec(said)?.[1];
+	if (!ref || networkOf(ref) !== group) return undefined;
+	const url = said.slice(said.lastIndexOf(" ") + 1);
+	if (url.endsWith(".") || !namesChange(proposedKey(url))) return undefined;
+	return { ref, url };
+}
+
+/**
+ * Whether `message` is a note the mesh wrote by itself of a merge
+ * ({@link tellRepository}), said as landed or as found: an fyi to one
+ * place, as a repository's network is, that opens on its sender and one of those two words and
+ * closes on the mesh's mark under the same signature.
+ *
+ * Looser than {@link landingNoted}, which a record is written on: this
+ * one only says whose news a message is, so a line a cell wrote in
+ * the note's frame makes that line a glance and nothing else.
+ */
+export function saidByMesh(
+	message: Pick<Message, "from" | "to" | "intent" | "text">,
+): boolean {
+	if (message.intent !== "fyi" || message.to.length !== 1) return false;
+	const text = message.text.replace(CARRIED_IN, "");
+	return (
+		[LANDED, FOUND].some((how) => text.startsWith(`${message.from} ${how} `)) &&
+		text.endsWith(` ${closing(message.from)}`)
+	);
 }
 
 /**
@@ -51,8 +147,8 @@ export function repositoryOf(landing: Landing): string | undefined {
  * again when its queue settles.
  */
 export function tellRepository(
-	peer: Peer,
-	transport: Transport,
+	peer: Pick<Peer, "signature" | "keepsHome" | "landings">,
+	transport: Pick<Transport, "send">,
 	landing: Landing,
 ): Message | undefined {
 	const group = repositoryOf(landing);
@@ -60,15 +156,21 @@ export function tellRepository(
 	if (peer.landings.some((one) => one.ref === landing.ref)) return undefined;
 	// A quest kept home says none of its session's words: the change's
 	// reference and page are the repository's own, and say enough.
+	const named = peer.keepsHome
+		? landing.ref
+		: `${landing.ref}, ${quoted(landing.what)}`;
+	const forPerson = landing.nothingForPerson
+		? NOTHING_FOR_PERSON
+		: landing.person && quoted(landing.person);
 	const said = [
-		peer.keepsHome
-			? `${peer.signature} landed ${landing.ref}.`
-			: `${peer.signature} landed ${landing.ref}, ${quoted(landing.what)}.`,
-		...(landing.person && !peer.keepsHome
-			? [`For the person: ${quoted(landing.person)}.`]
+		landing.untold
+			? `${peer.signature} ${FOUND} ${named}, merged, and nobody had said it landed.`
+			: `${peer.signature} ${LANDED} ${named}.`,
+		...(forPerson && !landing.untold && !peer.keepsHome
+			? [`For the person: ${forPerson}.`]
 			: []),
 		...(landing.url ? [landing.url] : []),
-		`Said by the mesh; feedback to ${peer.signature}.`,
+		closing(peer.signature),
 	];
 	return transport.send({
 		from: peer.signature,

@@ -2,7 +2,7 @@
 //! begins, what it keeps and journals, and what it stands down for.
 //! Linux only, where a disk keeps trees to count.
 
-use crate::daemon::{CALM, Home, tick_at, walks};
+use crate::daemon::{CALM, Home, on_battery, tick_at, walks};
 use crate::waiting::Waited;
 use disk_guard::accounting::{Counted, kept};
 use disk_guard::clock::Tick;
@@ -44,6 +44,7 @@ pub(crate) fn found(root: &std::path::Path) -> std::io::Result<Option<Counted>> 
         disk_read: None,
         kept_bytes: 0,
         notes: Vec::new(),
+        walked_of: None,
     }))
 }
 
@@ -163,7 +164,7 @@ pub(crate) fn until_past(
 /// As `until_or`, with the machine as `senses` say it is, the guard's
 /// own time `past` steps on as it begins.
 #[track_caller]
-fn until_sensing(
+pub(crate) fn until_sensing(
     guard: &mut Guard,
     wall: f64,
     past: u32,
@@ -390,7 +391,7 @@ fn begun(home: &Home, config: Config, senses: &Senses) -> bool {
 }
 
 #[test]
-fn no_count_begins_for_an_accounts_guard_a_hold_low_power_or_a_nearly_full_disk() {
+fn no_count_begins_for_an_accounts_guard_a_hold_no_spare_power_or_a_nearly_full_disk() {
     let home = Home::new();
     assert!(begun(&home, declaring(&home), &CALM), "it may");
     let again = Home::new();
@@ -413,6 +414,11 @@ fn no_count_begins_for_an_accounts_guard_a_hold_low_power_or_a_nearly_full_disk(
     };
     let saved = begun(&again, declaring(&again), &saving);
     assert!(!saved, "the machine is saving power");
+    let unplugged = begun(&again, declaring(&again), &on_battery(100));
+    assert!(
+        !unplugged,
+        "the machine is off its charger, its battery full"
+    );
     // Something of the guard's on the disk, so it reads its band.
     again.cold_scratch("old");
     let mut config = declaring(&again);
@@ -422,29 +428,37 @@ fn no_count_begins_for_an_accounts_guard_a_hold_low_power_or_a_nearly_full_disk(
     assert!(begun(&again, declaring(&again), &CALM), "then it may");
 }
 
+// A battery is the person's whatever its charge, so a count under way
+// stands down as the charger goes, with the battery full, as it does
+// when the machine comes to save power on the charger.
 #[test]
-fn a_count_under_way_stands_down_as_the_machine_comes_to_save_power() {
-    let home = Home::new();
-    let mut guard = home.guard(declaring(&home));
-    let asked = Arc::new(AtomicUsize::new(0));
-    counting(&mut guard, &asked, true);
-    let heard = hearing(&mut guard);
-    until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
-    reads_on(&mut guard, &heard, NIGHT, &CALM);
+fn a_count_under_way_stands_down_as_the_machine_saves_power_or_leaves_its_charger() {
     let saving = Senses {
         saver: true,
         ..CALM
     };
-    let ended = || !walks(&home, "account").is_empty();
-    let unmet = || "the count's walk journaled as it stands down".to_owned();
-    until_sensing(&mut guard, NIGHT, 0, &saving, &ended, &unmet);
-    heard_only(&heard, &["stands down for low power, keeping what it read"]);
-    let walk = &walks(&home, "account")[0];
-    assert_eq!(
-        walk["cut_short"], true,
-        "stood down, not run through: {walk}"
-    );
-    assert!(begins(&mut guard, NIGHT), "and goes on once power is back");
+    for unpowered in [saving, on_battery(100)] {
+        let home = Home::new();
+        let mut guard = home.guard(declaring(&home));
+        let asked = Arc::new(AtomicUsize::new(0));
+        counting(&mut guard, &asked, true);
+        let heard = hearing(&mut guard);
+        until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
+        reads_on(&mut guard, &heard, NIGHT, &CALM);
+        let ended = || !walks(&home, "account").is_empty();
+        let unmet = || "the count's walk journaled as it stands down".to_owned();
+        until_sensing(&mut guard, NIGHT, 0, &unpowered, &ended, &unmet);
+        heard_only(
+            &heard,
+            &["stands down for no power to spare, keeping what it read"],
+        );
+        let walk = &walks(&home, "account")[0];
+        assert_eq!(
+            walk["cut_short"], true,
+            "stood down, not run through: {walk}"
+        );
+        assert!(begins(&mut guard, NIGHT), "and goes on once power is back");
+    }
 }
 
 #[test]
@@ -626,6 +640,66 @@ fn a_count_under_way_stands_down_as_its_hours_end() {
     let walk = &walks(&home, "account")[0];
     assert_eq!(walk["cut_short"], true, "stood down as they ended: {walk}");
     assert!(!begins(&mut guard, after), "and none begins outside them");
+}
+
+// The count waits for the charger as upkeep does, and no longer than
+// three days: from then it begins on a battery over half, where no
+// count has run to its end for three days, so a laptop opened only
+// off the charger still has an account. One the bound let run waits
+// its own three days again, not a night.
+#[test]
+fn a_count_begins_on_a_battery_over_half_three_days_after_the_last_spare_moment() {
+    const DAY: f64 = 86_400.0;
+    let rows = [((3.0, 51), true), ((3.0, 50), false), ((2.0, 51), false)];
+    let begun = |home: &Home, days: f64, charge: u8| {
+        let mut guard = home.guard(declaring(home));
+        counting(&mut guard, &Arc::new(AtomicUsize::new(0)), false);
+        still(&mut guard);
+        // Its first look, off the charger, which the days are counted
+        // from: seventeen minutes into a boot, so awake long enough.
+        guard.step(&tick(NIGHT, 200), &on_battery(100)).unwrap();
+        let rested = !guard.counting();
+        let then = tick(NIGHT + days * DAY, 201);
+        guard.step(&then, &on_battery(charge)).unwrap();
+        (rested && guard.counting(), guard)
+    };
+    let found = rows.map(|((days, charge), _)| begun(&Home::new(), days, charge).0);
+    assert_eq!(
+        found,
+        rows.map(|(_, begins)| begins),
+        "by the days since a guard's first look, off the charger, and the battery's \
+         charge: whether a count begins, none having at that first look"
+    );
+    let home = Home::new();
+    let (_, mut guard) = begun(&home, 3.0, 51);
+    let ended = || !walks(&home, "account").is_empty();
+    let unmet = || "the count the bound let begin journaled as it ends".to_owned();
+    until_sensing(
+        &mut guard,
+        NIGHT + 3.0 * DAY,
+        300,
+        &on_battery(51),
+        &ended,
+        &unmet,
+    );
+    // A guard started again knows of no count at its first look, and
+    // looks the last one up before the bound lets one begin.
+    drop(guard);
+    let mut guard = home.guard(declaring(&home));
+    counting(&mut guard, &Arc::new(AtomicUsize::new(0)), false);
+    still(&mut guard);
+    let later = [4.0, 4.0, 5.9, 6.0].map(|days| {
+        let then = tick(NIGHT + days * DAY, 1000);
+        guard.step(&then, &on_battery(51)).unwrap();
+        guard.counting()
+    });
+    assert_eq!(
+        later,
+        [false, false, false, true],
+        "whether a count begins on a battery at 51%, for a guard started again, at \
+         its first look and its second a day after one the bound let run began, 2.9 \
+         days after it and three days after it"
+    );
 }
 
 /// Has a guard of `home` count its disk whole at `wall`, and ends it.

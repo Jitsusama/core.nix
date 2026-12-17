@@ -171,6 +171,18 @@ QtObject {
                 { name: "archive.zip", side: "48.0 kB \u00b7 just now" }), false);
         expect("nor does one whose body is its row's side", Showing.adds({ title: "drafts",
             body: folder.side, preview: { lines: [] } }, folder), false);
+        // The one drawer that repeats its row: its note whole, where the row cut it.
+        const answer = { name: "Both Trips", note: "it counts in both totals" };
+        const leads = { title: "Both Trips", body: "it counts in both totals", prose: true };
+        expect("a drawer of its row's note says nothing the row doesn't, but is the note's "
+            + "place where the row couldn't say it whole; not for a row that takes its note "
+            + "off while its drawer is out, nor a drawer of other words, nor a row with none",
+            [Showing.adds(leads, answer), Showing.saysCutNote(leads, answer, true),
+                Showing.saysCutNote(leads, answer, false),
+                Showing.saysCutNote(leads, Object.assign({ noteInDrawer: true }, answer), true),
+                Showing.saysCutNote({ title: "Both Trips", body: "other" }, answer, true),
+                Showing.saysCutNote({ title: "Both Trips" }, { name: "Both Trips" }, true)],
+            [false, true, false, false, false, false]);
         expect("a fact, a picture or words the row doesn't say open it", [
             Showing.adds({ title: "drafts", facts: [null, { label: "Owner", value: "Ada" }] },
                 folder),
@@ -182,7 +194,7 @@ QtObject {
         // row standing for it shows too, as a to-do's act for its quest: shown while the
         // quest's words say more than the act's name and side, and not where it has none.
         const questSaid = { key: "quest:QEST-E", name: "Quest E", reads: "What it is about." };
-        const questAct = { name: "Open Its Quest", side: "Quest E" };
+        const questAct = { name: "Open Its Hypha", side: "Quest E" };
         expect("a drawer made of a row is its name, whole words and picture",
             Showing.composed(questSaid),
             { title: "Quest E", body: "What it is about.", picture: "", across: 0, down: 0 });
@@ -195,8 +207,8 @@ QtObject {
         // still opens on its quest and machine under z a; a fold of no value doesn't.
         expect("a fold the row doesn't say opens it", [
             Showing.adds({ title: "drafts", facts: [],
-                nerd: [{ label: "Quest", value: "QEST-1" }] }, folder),
-            Showing.adds({ title: "drafts", facts: [], nerd: [{ label: "Quest", value: "" }] },
+                nerd: [{ label: "Hypha", value: "QEST-1" }] }, folder),
+            Showing.adds({ title: "drafts", facts: [], nerd: [{ label: "Hypha", value: "" }] },
                 folder)
         ], [true, false]);
         // A drawer borrowed by another row leaves out what that row says.
@@ -457,7 +469,7 @@ QtObject {
             source("capture", { collection: { title: "Capture", searched: false },
                 gathers: () => [] }),
             source("screen-text", { findingFor: "Capture" }),
-            source("quests", { collection: { title: "Quests" } }, false),
+            source("quests", { collection: { title: "Hyphae" } }, false),
             source("people", {}),
             { settings: { name: "clocks" }, collection: { title: "Clocks" } },
             source("late", { collection: { title: "Late" } }, "yes")

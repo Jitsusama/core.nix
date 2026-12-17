@@ -26,7 +26,14 @@ import { OFF } from "../../../lib/internal/fence/fence-stage.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { FENCE_UNSAID } from "../../../lib/internal/sandbox/fence-told.ts";
 import { SANDBOX_VARIABLE } from "../../../lib/internal/sandbox/sandbox.ts";
-import { announceJobHost, type JobSpec } from "../../../lib/jobs/host.ts";
+import { TIMER_WORK } from "../../../lib/internal/shell/timer-work.ts";
+import {
+	announceJobHost,
+	type Job,
+	type JobOutcome,
+	type JobSpec,
+} from "../../../lib/jobs/host.ts";
+import { offerCarried } from "../../../lib/jobs/take-up.ts";
 import { until } from "../../support/until.ts";
 
 interface Tool {
@@ -210,15 +217,18 @@ describe("the registered bash", () => {
 // the minute was killed as the run ended, and its result never came.
 describe("a run that ends with its prompts", () => {
 	const started: JobSpec[] = [];
+	// Stops what a case's job still runs once it has read it.
+	let stop: AbortController;
 
 	beforeEach(() => {
 		started.length = 0;
+		stop = new AbortController();
 		announceJobHost(bus, {
 			start: (spec) => {
 				started.push(spec);
 				return {
 					id: "j1",
-					signal: new AbortController().signal,
+					signal: stop.signal,
 					finish: () => undefined,
 					onDelivered: () => undefined,
 					withdraw: () => false,
@@ -259,6 +269,145 @@ describe("a run that ends with its prompts", () => {
 			"the call says the command moved",
 		).toContain("background command j1");
 		expect(started, "one job holds the command").toHaveLength(1);
+	});
+
+	it("hands a timer's job its time limit, for the machine that runs it again", async () => {
+		await sessionStart?.({ type: "session_start" }, ctx());
+		const before = Date.now();
+
+		await tool?.execute(
+			"t4",
+			{ command: "sleep 600", timeout: 900, background: true },
+			undefined,
+			undefined,
+			ctx(),
+		);
+		const work = started[0]?.carry?.anywhere?.();
+		stop.abort();
+
+		expect(work).toEqual({
+			kind: TIMER_WORK,
+			command: "sleep 600",
+			startedAt: expect.any(Number),
+			deadline: expect.any(Number),
+		});
+		const limit = Number(work?.deadline) - Number(work?.startedAt);
+		expect(limit, "fifteen minutes from its start").toBe(900_000);
+		expect(
+			Number(work?.startedAt) >= before,
+			`started as the call was made: ${work?.startedAt} against ${before}`,
+		).toBe(true);
+	});
+});
+
+// 16 December 2026: ninety-one sessions had waits out, most of them a
+// timer, and a carry to another machine stopped each for good.
+describe("a timer a carry to another machine left", () => {
+	/** Its work as the log it came in says it, its sleep long spent. */
+	const left = (command: string) => ({
+		kind: TIMER_WORK,
+		command,
+		startedAt: Date.now() - 700_000,
+	});
+
+	/** A job as the jobs' keeper adopts one, keeping its end. */
+	function adopted(stop = new AbortController()) {
+		const outcomes: JobOutcome[] = [];
+		const job: Job = {
+			id: "j5",
+			signal: stop.signal,
+			finish: (outcome) => void outcomes.push(outcome),
+			onDelivered: () => {},
+			withdraw: () => false,
+		};
+		return { job, outcomes };
+	}
+
+	it("is run again by the session's own bash, once it stands, and its end said as the call's", async () => {
+		// Taken up as the jobs' keeper starts, before this extension has.
+		const taking = offerCarried(
+			bus,
+			left('sleep 600; echo "the count is due"'),
+		);
+		const { job, outcomes } = adopted();
+		taking?.start(job);
+		expect(taking?.carry?.anywhere?.(), "still one any machine runs").toEqual(
+			expect.objectContaining({ kind: TIMER_WORK }),
+		);
+
+		await sessionStart?.({ type: "session_start" }, ctx());
+		await until("its end is said", () => outcomes.length > 0);
+
+		expect(outcomes).toEqual([
+			{
+				summary: expect.stringMatching(
+					/^`sleep 600; echo "the count is due"` exited 0 after 11 minutes 4\ds\.\nthe count is due$/,
+				),
+			},
+		]);
+	});
+
+	it("is run again at once where the session already stands", async () => {
+		await sessionStart?.({ type: "session_start" }, ctx());
+		const taking = offerCarried(bus, left("sleep 600; echo late"));
+		const { job, outcomes } = adopted();
+
+		taking?.start(job);
+		await until("its end is said", () => outcomes.length > 0);
+
+		expect(outcomes[0]?.summary).toContain("exited 0");
+		expect(outcomes[0]?.summary).toContain("late");
+	});
+
+	it("is run again under what is left of its time limit", async () => {
+		await sessionStart?.({ type: "session_start" }, ctx());
+		// An hour's sleep begun a second ago, its limit a second off.
+		const taking = offerCarried(bus, {
+			kind: TIMER_WORK,
+			command: "sleep 3600; echo never",
+			startedAt: Date.now() - 1000,
+			deadline: Date.now() + 1000,
+		});
+		const { job, outcomes } = adopted();
+
+		taking?.start(job);
+		await until("its end is said", () => outcomes.length > 0);
+
+		expect(outcomes[0]?.failed, "ended by its limit").toBe(true);
+		expect(outcomes[0]?.summary).toContain("Command timed out after 1 seconds");
+	});
+
+	it("keeps its carry within the machine through a reload", async () => {
+		await sessionStart?.({ type: "session_start" }, ctx());
+		const stop = new AbortController();
+		const taking = offerCarried(bus, {
+			kind: TIMER_WORK,
+			command: "sleep 3600",
+			startedAt: Date.now(),
+		});
+		taking?.start(adopted(stop).job);
+		await until("its shell is kept", () => taking?.carry?.what() !== undefined);
+
+		// A reload: the bash that ran it is retired, and another stands.
+		await sessionStart?.({ type: "session_start" }, ctx());
+		const work = taking?.carry?.what();
+		stop.abort();
+
+		expect(work, "still said by the bash that runs it").toEqual(
+			expect.objectContaining({
+				kind: "shell",
+				timer: expect.objectContaining({ command: "sleep 3600" }),
+			}),
+		);
+	});
+
+	it("is not taken up where what the log says reads as more than a timer", () => {
+		for (const command of [
+			"sleep 600; touch marker",
+			'sleep 600; echo "$(cat /etc/hostname)"',
+		]) {
+			expect(offerCarried(bus, left(command)), command).toBeUndefined();
+		}
 	});
 });
 
@@ -307,22 +456,47 @@ describe("telling agents not to add nice", () => {
 	});
 });
 
+/** What the tool tells an agent, as the session's settings stand. */
+function guidelines(): string[] {
+	let registered: Tool | undefined;
+	shellWorkflow({
+		events: createEventBus(),
+		on: () => {},
+		registerTool: (definition: Tool) => {
+			registered = definition;
+		},
+	} as unknown as ExtensionAPI);
+	return registered?.promptGuidelines ?? [];
+}
+
+// The line once forbade the pipe on every command, and a count of
+// session logs on 15 Dec found a third of shell calls piping so all
+// the same: the interceptor drops the pipe from a build or a test run
+// alone, and elsewhere it only keeps a result short.
+describe("telling agents which output a pipe into tail or head holds back", () => {
+	it("says the pipe is dropped from a build or a test run, and what it hides on a long command", () => {
+		const said = guidelines().filter((line) => line.includes("tail or head"));
+
+		expect(said, "one line speaks of the pipe").toHaveLength(1);
+		expect(said[0]).toMatch(
+			/^Let a build's or a test run's output through: a trailing pipe into tail or head is dropped from one/,
+		);
+		expect(said[0]).toMatch(
+			/On any other command that may run long, such a pipe hides all progress until it ends\.$/,
+		);
+	});
+
+	it("forbids the pipe on no command", () => {
+		const said = guidelines().filter((line) => line.includes("tail or head"));
+
+		expect(said.join(" ")).not.toMatch(/do not pipe/);
+	});
+});
+
 // On 18 Nov two test:host runs started as `systemd-run --user --scope`,
 // as the rule then said would spare them, died with the host that ran
 // them: a scope in the jobs slice still carries the command's marks.
 describe("telling agents what outlives a command", () => {
-	const guidelines = (): string[] => {
-		let registered: Tool | undefined;
-		shellWorkflow({
-			events: createEventBus(),
-			on: () => {},
-			registerTool: (definition: Tool) => {
-				registered = definition;
-			},
-		} as unknown as ExtensionAPI);
-		return registered?.promptGuidelines ?? [];
-	};
-
 	it.runIf(process.platform === "linux")(
 		"names the scopes that still die, then a service, where nothing is sandboxed",
 		() => {

@@ -132,6 +132,23 @@ describe("a session's runs and its quest's record", () => {
 		expect(kept.runs[0]).not.toHaveProperty("cwd");
 	});
 
+	// The round on #12462: nothing held the one line that writes, as a
+	// session ends, the runs that wait for the pace.
+	it("writes the runs that wait for its quest's table as its session ends", async () => {
+		const path = sharedRunsPath(questDir, "room-4");
+		recordRunEverywhere(run("council-1", "correctness", 2));
+		await until("the first run to be kept beside the record", () =>
+			existsSync(path),
+		);
+
+		recordRunEverywhere(run("council-1", "judge", 1));
+		for (const stop of pi.recorded.handlers.get("session_shutdown") ?? []) {
+			await stop({}, ctx);
+		}
+
+		expect(JSON.parse(readFileSync(path, "utf8")).runs).toHaveLength(2);
+	});
+
 	// The round on #2755, E: asked for once this machine's table had the
 	// run, a session that had moved on kept it in its next quest's table.
 	it("keeps a run in the table of the quest its session was on as it was recorded", async () => {
@@ -170,7 +187,7 @@ describe("a session's runs and its quest's record", () => {
 		expect(said).toContain("Run council-home: 2 subagents, 2 passed, 0 failed");
 		expect(said).toContain("cost $7.0000");
 		expect(said).toContain(
-			"As osprey's run table beside this quest's record says",
+			"As osprey's run table beside this hypha's record says",
 		);
 	});
 
@@ -190,7 +207,7 @@ describe("a session's runs and its quest's record", () => {
 		}
 
 		expect(await observed({ runId: "council-9" })).toBe(
-			"No runs recorded for council-9.\nNot all of what lies beside this quest's record was taken: 1 more file could not be read. A run not found here may be in one of them.",
+			"No runs recorded for council-9.\nNot all of what lies beside this hypha's record was taken: 1 more file could not be read. A run not found here may be in one of them.",
 		);
 	});
 
@@ -203,7 +220,7 @@ describe("a session's runs and its quest's record", () => {
 		);
 
 		expect(await observed({})).toContain(
-			"\n\nThis machine's runs for this quest are not reaching its record, so its other machines don't see them: the record can't be written: attachments beside the record is a link or no folder, so nothing is written through it.",
+			"\n\nThis machine's runs for this hypha are not reaching its record, so its other machines don't see them: the record can't be written: attachments beside the record is a link or no folder, so nothing is written through it.",
 		);
 	});
 
@@ -213,7 +230,7 @@ describe("a session's runs and its quest's record", () => {
 		const said = await observed({});
 
 		expect(said).toMatch(
-			/^No runs recorded yet\.\n\nOn this quest's other machines, as each one's run table beside its record says/,
+			/^No runs recorded yet\.\n\nOn this hypha's other machines, as each one's run table beside its record says/,
 		);
 		expect(said).toContain(
 			"  - council-home: 1 subagents, 1 passed / 0 failed, $3.0000",

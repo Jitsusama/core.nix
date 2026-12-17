@@ -1,6 +1,6 @@
 //! Who asked a steer: what its own words claim of it, and what the
-//! node lays on its line once it proved which of the person's
-//! surfaces asked.
+//! node lays on its line once it proved it. That is which of the
+//! person's surfaces asked, and that the person typed its words.
 
 use serde_json::{Value, json};
 
@@ -13,6 +13,58 @@ use super::Steer;
 /// words are read for, so one said there is passed over.
 const ASKED: &str = "asked";
 
+/// The field of a steer's line saying the person typed its words
+/// themselves, at a surface of theirs away from the session's own
+/// window: `true`, and nothing else. Its session reads such words
+/// as a line typed in it, where words without it come from outside,
+/// so the node alone lays it, and only on proof ([`Steer::seen`],
+/// [`Steer::crossed`]). An asker says it among a steer's own words,
+/// and a node that can't prove it refuses the steer whole: told
+/// with the word dropped, the person's line would be read as a
+/// stranger's and nobody the wiser.
+const TYPED: &str = "typed";
+
+/// Why a node tells no steer said typed at its own socket by an
+/// asker it didn't see was the person's own login.
+const UNSEEN: &str = "this line says the person typed it, and this node didn't see the person's \
+                      own login say it, so it isn't told as theirs: say it without `typed`, and \
+                      it is told as words from outside";
+
+/// Why an end writes no steer said typed by an end that isn't this
+/// machine's maker, or whose node didn't see the person ask.
+const NOT_ITS_MAKER: &str = "a line the person typed crosses a link only from the machine that \
+                             made this one, where its node saw the person's own login say it: \
+                             say it on that machine, or without `typed`";
+
+/// Why no steer but the person's bare words is said typed.
+const ONLY_WORDS: &str = "only words of the person's own are said as typed, and this steer does \
+                          an act or names another writer: say it without `typed`";
+
+/// Why a steer says typed one way alone.
+const ONE_WAY: &str = "a line the person typed says `\"typed\": true`, and nothing else is said \
+                       of it: say that, or leave `typed` out";
+
+/// What an end of a link knows of the end a steer came from.
+#[derive(Clone, Copy, Debug)]
+pub struct Crossed {
+    /// Whether that end's node said it saw the person's own process
+    /// ask, as a link's `checked` carries it.
+    pub checked: bool,
+    /// Whether that end is the machine that made this one, over a
+    /// link a key proved: the proof a here-mark is kept by.
+    pub makers: bool,
+}
+
+impl Crossed {
+    /// From an end that made nothing here, its node having `checked`
+    /// who asked or not.
+    #[must_use]
+    pub const fn seen(checked: bool) -> Self {
+        let makers = false;
+        Self { checked, makers }
+    }
+}
+
 impl Steer {
     /// Lays on its line that the person asked it by `surface`, as the
     /// node proved `at`, and says whether it did: a wake leaves no
@@ -24,6 +76,71 @@ impl Steer {
         let asked = json!({"by": "person", "surface": surface, "at": at});
         self.body.insert(ASKED.to_owned(), asked);
         true
+    }
+
+    /// What its line bears of who asked it, as the node's mark of it
+    /// says the same: the surface laid on it ([`Self::asked_by`]),
+    /// none where none was, and whether it bears [`TYPED`].
+    #[must_use]
+    pub fn asked_as(&self) -> (Option<String>, bool) {
+        let asked = self.body.get(ASKED).and_then(|asked| asked.get("surface"));
+        let surface = asked.and_then(Value::as_str).map(str::to_owned);
+        (surface, self.body.get(TYPED) == Some(&Value::Bool(true)))
+    }
+
+    /// Keeps whether the node asked at its own socket `checked` that
+    /// the person's own login asked, and lays [`TYPED`] where `said`
+    /// says the person typed it and the node did see that.
+    ///
+    /// # Errors
+    ///
+    /// Says why where `said` says typed of what isn't the person's
+    /// bare words, or in another way than `true`, or to a node that
+    /// didn't see the person's own login ask: the steer is refused
+    /// whole.
+    pub fn seen(&mut self, said: &Value, checked: bool) -> Result<(), String> {
+        self.checked = checked;
+        if says_typed(said)? {
+            if !checked {
+                return Err(UNSEEN.to_owned());
+            }
+            self.body.insert(TYPED.to_owned(), true.into());
+        }
+        Ok(())
+    }
+
+    /// A steer for `address` saying `said`, as [`Self::new`] reads
+    /// it, that crossed a link `from` its other end. It bears
+    /// [`TYPED`] where `said` says the person typed it and that end
+    /// is this machine's maker, whose node saw the person ask.
+    ///
+    /// # Errors
+    ///
+    /// Says why where `said` is no steer, or says typed of what
+    /// isn't the person's bare words, in another way than `true`, or
+    /// from any other end: the steer is refused whole.
+    pub fn crossed(address: &str, said: &Value, from: Crossed) -> Result<Self, String> {
+        let mut steer = Self::new(address, said)?;
+        if says_typed(said)? {
+            if !(from.checked && from.makers) {
+                return Err(NOT_ITS_MAKER.to_owned());
+            }
+            steer.body.insert(TYPED.to_owned(), true.into());
+        }
+        Ok(steer)
+    }
+}
+
+/// Whether `said` says the person typed its words, or why it may
+/// not say so: only the person's bare words are typed, and only as
+/// `true`.
+fn says_typed(said: &Value) -> Result<bool, String> {
+    let bare = claims_the_person(said) && said.get("act").is_none();
+    match said.get(TYPED) {
+        None => Ok(false),
+        Some(Value::Bool(true)) if bare => Ok(true),
+        Some(Value::Bool(true)) => Err(ONLY_WORDS.to_owned()),
+        Some(_) => Err(ONE_WAY.to_owned()),
     }
 }
 

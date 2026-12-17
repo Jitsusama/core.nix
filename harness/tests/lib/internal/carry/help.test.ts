@@ -27,6 +27,7 @@ describe("pi-carry's help", () => {
 			"settle QUEST --session ID\n",
 			"begins --session ID\n",
 			"takes\n",
+			"left [--session ID]\n",
 		];
 		for (const usage of usages) {
 			const line = usage.startsWith(" ") ? usage : `  pi-carry ${usage}`;
@@ -40,6 +41,7 @@ describe("pi-carry's help", () => {
 			"settle",
 			"begins",
 			"takes",
+			"left",
 		];
 		for (const form of forms) {
 			expect(CARRY_HELP).toMatch(new RegExp(`\\n  ${form} +\\S`));

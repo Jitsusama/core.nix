@@ -617,6 +617,13 @@ export interface ParkAsk {
 	 * and not yet handed over does, doesn't refuse it.
 	 */
 	readonly check?: boolean;
+	/**
+	 * Asked by the idle clock of a session on a worker machine, where a
+	 * parked session comes back only for what its node wakes it for: what
+	 * would make each such wake a turn nothing asked for, as a sense it
+	 * holds, refuses it. Its person's own Park says nothing here.
+	 */
+	readonly clockOnWorker?: boolean;
 }
 
 /** What {@link PARKING} carries. */
@@ -807,14 +814,6 @@ export function parkAfterMs(
 	return env[PARK_ENV] === "on" || lines.includes("on")
 		? PARK_AFTER_MS
 		: undefined;
-}
-
-/** Whether a line of the switch at `switchPath` holds `session`'s id. */
-export function switchNames(
-	session: string,
-	switchPath: string = parkSwitch(),
-): boolean {
-	return switchLines(switchPath).includes(session);
 }
 
 function switchLines(path: string): string[] {

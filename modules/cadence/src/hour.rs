@@ -60,7 +60,8 @@ use measures::{Class, Measure, nones_reader};
 use moved::moved;
 use owing::{ask_claims, file_asking};
 pub use owing::{
-    closed_together, held_to_a_fix, held_when_fixed, hold_forgotten_by, hold_holder, withdrawn,
+    closed_together, held_to_a_fix, held_when_fixed, hold_forgotten_by, hold_holder, unasked_now,
+    withdrawn,
 };
 use records::{RECORD_READ, tail};
 
@@ -557,7 +558,12 @@ fn read_realms(
     measures::mid_resume(measures, hosts.as_deref(), now);
     let (exit, out) = exit_and_out("mycelium-map-check", &["--json"]);
     measures.push(measures::mapped(exit, &out, fallback));
-    let looks = looks(&state_home.join("pi/agentic-harness.pi/looks"));
+    // A look laid on another machine never reaches this folder: it is on
+    // his list by its session's presence, which each realm's node names.
+    let looks = measures::with_carried(
+        looks(&state_home.join("pi/agentic-harness.pi/looks")),
+        &sessions,
+    );
     measures.push(measures::unasked(
         // The measure judges the last 3 days alone, so older files
         // aren't opened.
@@ -1226,7 +1232,7 @@ fn gather(
     let routes = fs::read_to_string(hearer.join("routes.json")).ok();
     let keeper = measures::keeper(routes.as_deref());
     let owner = keeper.as_deref().unwrap_or(measures::ORCHESTRATOR);
-    all.push(measures::pains(pains.as_deref(), read_at, owner));
+    all.extend(pains_judged(pains.as_deref(), read_at, owner));
     let outcomes = Outcomes::read(state_home);
     // The moment before the read, as the outcomes' is: every send the
     // text holds ended by then, though the hour began minutes ago.
@@ -1352,17 +1358,31 @@ fn spent_beside_landed(state_home: &Path, now: i64) -> Measure {
 /// What spend-watch's collection says of budgets as it's read: those billed under what they
 /// logged, and those sessions couldn't draw on. It rewrites it only as its text changes, so its
 /// heartbeat says if it's current, by the clock at the read: an hour may be 17 minutes old here.
-/// And, where it holds rent, whether the list of rented machines it prices rent from is over an
-/// hour old.
+/// And whether the list of rented machines it prices rent from is over an hour old, unless a
+/// pass's collection, under a heartbeat of now, says it rents nothing.
 fn spend_watch_measures() -> Vec<Measure> {
-    let collection = spend_watch_file("collection.json");
-    let status = spend_watch_file("status.json");
+    let (collection, status) = spend_watch_read(spend_watch_file);
     spend_watch_judged(collection.as_deref(), status.as_deref(), now_ms() / 1000)
+}
+
+/// spend-watch's collection and its status as `file` reads them, the status first. The watch
+/// writes its collection and then its status, so a status read first is never newer than the
+/// collection read after it: a pass that lands between the two reads leaves an older heartbeat
+/// over a newer collection, which at worst goes unjudged for the hour. Read the other way
+/// round, a new heartbeat stood behind a collection it never vouched for (round 000585).
+fn spend_watch_read(
+    mut file: impl FnMut(&str) -> Option<String>,
+) -> (Option<String>, Option<String>) {
+    let status = file("status.json");
+    let collection = file("collection.json");
+    (collection, status)
 }
 
 /// The measures the hour makes of spend-watch's `collection` and `status` as read at `now`,
 /// in seconds, each the orchestrator's until an owner line lays it elsewhere: the two of the
-/// budgets, and the one of the machines' list where the collection holds rent.
+/// budgets, and the one of the machines' list, left out only where a pass's collection, under a
+/// heartbeat no more than a quarter hour behind `now` or five minutes ahead of it, says it
+/// rents nothing.
 fn spend_watch_judged(collection: Option<&str>, status: Option<&str>, now: i64) -> Vec<Measure> {
     let owner = measures::ORCHESTRATOR;
     let mut judged = vec![
@@ -1371,6 +1391,16 @@ fn spend_watch_judged(collection: Option<&str>, status: Option<&str>, now: i64) 
     ];
     judged.extend(measures::listed::listed(collection, status, now, owner));
     judged
+}
+
+/// The measures the hour makes of the pain hearer's `summary` as read at
+/// `read_at`, in seconds, each `owner`'s: the pains nobody has taken up,
+/// and those he had to say again.
+fn pains_judged(summary: Option<&str>, read_at: i64, owner: &str) -> [Measure; 2] {
+    [
+        measures::pains(summary, read_at, owner),
+        measures::said_again(summary, read_at, owner),
+    ]
 }
 
 /// One of the files spend-watch's daemon keeps in its runtime folder.
@@ -1766,6 +1796,125 @@ mod tests {
         );
     }
 
+    // An hour that can't read the collection can't say nothing is
+    // rented, and neither can one whose watch stopped over a collection
+    // that held no rent: the list's measure is made beside the budgets',
+    // each unjudged (round 000541, F6, F15; round 000572).
+    #[test]
+    fn the_hour_leaves_the_list_unjudged_where_nothing_says_now_that_nothing_is_rented() {
+        let now = 1_795_089_600;
+        let status = format!(r#"{{"v": 1, "heartbeat": {}.5}}"#, now - 30);
+        let stopped = format!(r#"{{"v": 1, "heartbeat": {}.5}}"#, now - 16 * 60);
+        let rentless = r#"{"findings": []}"#;
+        for (collection, status) in [
+            (None, Some(status.as_str())),
+            (Some(rentless), Some(stopped.as_str())),
+            (Some(rentless), None),
+            // A status that reads and says no heartbeat vouches for
+            // nothing (round 20261216T041313, F17).
+            (Some(rentless), Some("{}")),
+        ] {
+            let unread = spend_watch_judged(collection, status, now);
+            assert_eq!(
+                unread
+                    .iter()
+                    .map(|m| (m.key.as_str(), m.target))
+                    .collect::<Vec<_>>(),
+                [
+                    (measures::unbilled::KEY, None),
+                    (measures::unresolved::KEY, None),
+                    (measures::listed::KEY, None),
+                ],
+                "an hour reading {collection:?} under {status:?} made no measure of the \
+                 machines' list, or judged one"
+            );
+        }
+    }
+
+    // A pass of spend-watch's can land between the hour's two reads. The
+    // watch writes its collection and then its status, so the hour reads
+    // the status first. Here the last run's collection, which held no
+    // rent, stood under a heartbeat gone stale, and a pass that prices
+    // rent wrote both files after the hour's first read. Read the other
+    // way round, the old collection under the new heartbeat said nothing
+    // is rented and the list's measure was unmade (round 000585, F13).
+    #[test]
+    fn the_hour_reads_the_status_before_the_collection_a_pass_writes_first() {
+        let now = 1_795_089_600;
+        let beat = |ago: i64| format!(r#"{{"v": 1, "heartbeat": {}.5}}"#, now - ago);
+        let rent = serde_json::json!({"rate": null, "hours": vec![0.0; 20], "seen": ""});
+        let priced = serde_json::json!({"findings": [], "rent": rent}).to_string();
+        let mut reads = 0;
+        // The first read is of a file as it stood, the second of one as
+        // the pass left it.
+        let (collection, status) = spend_watch_read(|name| {
+            reads += 1;
+            Some(match (name, reads > 1) {
+                ("status.json", false) => beat(16 * 60),
+                ("status.json", true) => beat(30),
+                (_, false) => r#"{"findings": []}"#.to_owned(),
+                (_, true) => priced.clone(),
+            })
+        });
+        // The pair itself: a status handed back as the collection, or
+        // one file asked twice, leaves all three unjudged too, so the
+        // measures alone hold neither (round 20261216T041313, F1, F5).
+        assert_eq!(
+            (collection.as_deref(), status.as_deref()),
+            (Some(priced.as_str()), Some(beat(16 * 60).as_str())),
+            "the hour's read gave other than the collection a pass left under the status \
+             that stood before it"
+        );
+        let judged = spend_watch_judged(collection.as_deref(), status.as_deref(), now);
+        assert_eq!(
+            judged
+                .iter()
+                .map(|m| (m.key.as_str(), m.target))
+                .collect::<Vec<_>>(),
+            [
+                (measures::unbilled::KEY, None),
+                (measures::unresolved::KEY, None),
+                (measures::listed::KEY, None),
+            ],
+            "a pass that landed between the hour's two reads put its heartbeat behind the \
+             collection of the run before it, which said nothing is rented"
+        );
+    }
+
+    // Nothing counted how often he had to say a thing again: a pain
+    // alike to one told closed only raised the hearer's hits.
+    #[test]
+    fn the_hour_judges_the_pains_said_again_beside_those_open() {
+        let now = 1_795_089_600;
+        let summary = serde_json::json!({
+            "at": (now - 60) * 1000, "open": 3, "again": 2, "again_week": 2
+        })
+        .to_string();
+        let read = |judged: [Measure; 2]| judged.map(|m| (m.key, m.now, m.target, m.owner));
+        let keeper = "KEEPER".to_owned();
+        let again = "pains-said-again".to_owned();
+        assert_eq!(
+            read(pains_judged(Some(&summary), now, &keeper)),
+            [
+                (
+                    measures::PAINS_OPEN.to_owned(),
+                    3.0,
+                    Some(0.0),
+                    keeper.clone()
+                ),
+                (again.clone(), 2.0, Some(0.0), keeper.clone()),
+            ],
+            "the hour didn't judge the pains he said again beside those open, each from \
+             the one summary and the keeper's"
+        );
+        assert_eq!(
+            read(pains_judged(None, now, &keeper)).map(|(key, _, target, _)| (key, target)),
+            [(measures::PAINS_OPEN.to_owned(), None), (again, None),],
+            "an hour that couldn't read the hearer's summary made no measure of the pains \
+             said again, or judged one"
+        );
+    }
+
     #[test]
     fn a_core_merge_to_the_harness_lands_once() {
         let now = 1_800_000_000;
@@ -1825,7 +1974,7 @@ mod tests {
         assert_eq!(
             landed_by_session([("6EAC3DA6", note)], |a| a != "6EAC3DA6", quest_of),
             BTreeMap::from([("core.nix#6020".to_owned(), "ZINAWZ".to_owned())]),
-            "a merge's rounds went to a session that has ended rather than its quest"
+            "a merge's rounds went to a session that has ended rather than its hypha"
         );
     }
 

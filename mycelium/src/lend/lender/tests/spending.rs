@@ -189,6 +189,77 @@ async fn a_budget_marked_declared_as_false_or_null_lends() {
     }
 }
 
+/// What a lend under `proxy` is refused with where spend-watch has
+/// only seen that budget spent.
+const SEEN_SPENT: &str = "spend-watch declares no budget proxy, so no model is lent; declare it \
+                          in spend-watch, or lend under a budget it declares";
+
+/// Has spend-watch say now, in the runtime folder `home`, that it
+/// was told of the budget `declared`, and that it has seen `proxy`
+/// spent under `marker`, a word of JSON as its text.
+fn marks(home: &Path, marker: &str) {
+    let file = home.join(SPEND_WATCH);
+    fs::create_dir_all(file.parent().expect("its folder")).expect("spend-watch's folder");
+    let at = jiff::Timestamp::now();
+    let told = r#"{"name":"declared","allowances":[]}"#;
+    let seen = format!(r#"{{"name":"proxy","undeclared":{marker},"allowances":[]}}"#);
+    let said = format!(r#"{{"v":1,"at":"{at}","budgets":[{told},{seen}]}}"#);
+    fs::write(file, said).expect("spend-watch's word is written");
+}
+
+/// What spend-watch's word in `home` refuses a lend under `named`
+/// with, its status and why: none where it allows the lend.
+fn refused_under(home: &Path, named: &str) -> Option<(u16, String)> {
+    spend_watch_allows(Some(home), named)
+        .err()
+        .map(|refusal| (refusal.status, refusal.why))
+}
+
+// The library's own reader of a word takes a map of the one name it
+// keeps to itself as the text under that name, read again: a marker
+// so written would read as the `false` its text spells, and its
+// budget be lent. It is a map, a marker of another shape, and held
+// to be one under that name as under any other.
+#[test]
+fn a_marker_put_as_text_under_the_librarys_own_name_is_held_to_be_one() {
+    let home = tempfile::tempdir().expect("a runtime folder");
+    let home = home.path();
+    for name in ["any other name", "$serde_json::private::RawValue"] {
+        marks(home, &json!({ name: "false" }).to_string());
+        assert_eq!(
+            refused_under(home, "proxy"),
+            Some((503, SEEN_SPENT.to_owned())),
+            "wanted a marker that is a map of {name} held to be one"
+        );
+        assert_eq!(
+            refused_under(home, "declared"),
+            None,
+            "wanted the budget beside a map of {name} lent"
+        );
+    }
+}
+
+// A marker written and past reading at all, a number past any
+// counted, is held to be one as any it can't read is: it refuses
+// its own budget in the words of one only seen spent, and costs
+// spend-watch's word nothing else, so the budget beside it lends.
+#[test]
+fn a_marker_past_reading_refuses_its_own_budget_and_no_other() {
+    let home = tempfile::tempdir().expect("a runtime folder");
+    let home = home.path();
+    marks(home, "1e999");
+    assert_eq!(
+        refused_under(home, "proxy"),
+        Some((503, SEEN_SPENT.to_owned())),
+        "wanted a marker that is a number past any counted held to be one"
+    );
+    assert_eq!(
+        refused_under(home, "declared"),
+        None,
+        "wanted the budget beside it lent, its word read"
+    );
+}
+
 #[tokio::test]
 async fn a_request_whose_cost_cant_be_bounded_is_refused() {
     let mut lending = capped(10.0);

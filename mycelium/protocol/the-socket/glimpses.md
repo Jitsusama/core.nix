@@ -5,8 +5,8 @@ serves, asked by a session and handed back as that daemon said it. A
 daemon may serve its records on a socket only its own account reads,
 so no session on another machine, and none that runs as another
 account, can read what the person is shown there; a glimpse is the
-one way a session reads it, and it reads only. It is written from 15
-December 2026 and no node says or answers it yet.
+one way a session reads it, and it reads only. No node says or
+answers it yet.
 
 A session asks its own node on the worker socket
 ([The Worker Socket](the-worker-socket.md#the-worker-socket)), on a
@@ -75,14 +75,16 @@ in a few seconds`. One it was given no daemon of that name for is
 refused `MACHINE's node was given no daemon named NAME to glimpse; it
 was given: A, B`, the names it was given in their order, or, where it
 was given none, `MACHINE's node was given no daemon to glimpse: ask
-of a machine whose node was`. A socket that can't be connected to
-within a second is refused `MACHINE's daemon NAME didn't answer at
-its socket: ask again once it runs there`. Neither node keeps
-anything of a glimpse: not what was asked, not a line read. Its log
-says a refusal once for each kind of reason, and for each daemon it
-was given, and again an hour on, with the daemon's name and the
-reason, and never a place asked of or a line read; a name no node
-was given makes no line of its own.
+of a machine whose node was`. A refusal of a daemon or of a kind
+lists the first four names, fewer where four would take it past 240
+letters, then `and N more` for those past them. A socket that can't be
+connected to within a second is refused `MACHINE's daemon NAME didn't
+answer at its socket: ask again once it runs there`. Neither node keeps
+anything of a glimpse: not what was asked, not a line read. Its log says
+a refusal once for each kind of reason, and for each daemon it was
+given, and again an hour on, with the daemon's name and the reason, and
+never a place asked of or a line read; a name no node was given makes no
+line of its own.
 
 #### Who Is Answered
 
@@ -107,7 +109,7 @@ machine reads its own daemon as above. That node answers one asked
 over a link only where a key proved the machine at the link's other
 end, and refuses any other in one line, `MACHINE answers a glimpse
 only over a link its key proved, which this one isn't: ask of a
-machine linked so`. From 15 December 2026 it weighs nothing else of
+machine linked so`. It weighs nothing else of
 the machine that asks, a worker or not: a session on any machine of
 the realm may read the kinds a machine's configuration named to its
 node, of the daemons it named, and no other, so what a daemon serves

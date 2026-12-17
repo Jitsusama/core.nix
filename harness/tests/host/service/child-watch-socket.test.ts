@@ -12,6 +12,7 @@ import {
 import { jsonLines } from "../../../host/service/framing.ts";
 import { parseWatchLine } from "../../../host/service/protocol.ts";
 import { listenControl } from "../../../host/service/server.ts";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 
 const KEY = "work-background";
 const A = "a0000000-0000-4000-8000-000000000001";
@@ -96,7 +97,7 @@ async function overSocket(
 
 /** A watch asked on a fresh connection to `path`, and what it hears. */
 function watchOn(path: string) {
-	const socket = createConnection(path);
+	const socket = createConnection(socketName(path));
 	socket.write(`${JSON.stringify({ v: 1, id: "w", op: "watch" })}\n`);
 	return { socket, heard: messages(socket) };
 }

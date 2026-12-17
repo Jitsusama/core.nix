@@ -37,6 +37,9 @@
 //!
 //! Nothing here holds a mark the node laid on a machine: the store lays
 //! those on what this answers, at each ask.
+//!
+//! The files of another ending are kept the same way, by a keeping
+//! of their own: the sessions gone are kept so ([`super::gone`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -49,7 +52,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use rustix::fs::Stat;
 
-use super::{SAID, plain_at};
+use super::plain_at;
 use crate::facts::Machine;
 
 /// How long after a file's last change, in nanoseconds, a reading of it
@@ -71,13 +74,17 @@ thread_local! {
         const { std::cell::Cell::new(std::time::Duration::ZERO) };
     /// When this thread's asks are taken to come, in nanoseconds since
     /// the epoch, where a test says so outright.
-    static ASKED: std::cell::Cell<Option<i128>> = const { std::cell::Cell::new(None) };
+    static ASKED: std::cell::Cell<Option<i128>> =
+        const { std::cell::Cell::new(None) };
+    /// How many machine rows this thread's asks were handed copies of
+    /// ([`super::marked`]).
+    pub(crate) static COPIED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// Now, in nanoseconds since the epoch, as a file's times are counted.
 /// A clock that can't say reads as the epoch, before any file's times,
 /// so nothing is kept by it.
-fn now() -> i128 {
+pub(super) fn now() -> i128 {
     #[cfg(test)]
     if let Some(asked) = ASKED.get() {
         return asked;
@@ -101,7 +108,7 @@ fn moment(seconds: i64, nanos: impl Into<i128>) -> i128 {
 /// What the system says of a file or a folder, by which one state of it
 /// is told from another.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Stamp {
+pub(super) struct Stamp {
     /// The device it lies on, which with its inode says which file it
     /// is: a link may come to lead to another.
     device: i128,
@@ -120,7 +127,7 @@ struct Stamp {
 
 impl Stamp {
     /// The stamp a stat says.
-    fn of(stat: &Stat) -> Self {
+    pub(super) fn of(stat: &Stat) -> Self {
         Self {
             device: i128::from(stat.st_dev),
             inode: stat.st_ino,
@@ -135,7 +142,7 @@ impl Stamp {
     /// [`FRESH_FINE`] where its modified time shows a part of a second,
     /// or after `now`: so lately that another change may bear the same
     /// stamp.
-    fn fresh(&self, now: i128) -> bool {
+    pub(super) fn fresh(&self, now: i128) -> bool {
         let within = if self.modified % 1_000_000_000 == 0 {
             FRESH
         } else {
@@ -147,13 +154,14 @@ impl Stamp {
 
 /// What is kept of one row's file.
 #[derive(Debug)]
-struct Row {
+struct Row<T> {
     /// The file's stamp as it was opened.
     stamp: Stamp,
     /// Whether it was read while fresh, so it is read again.
     fresh: bool,
-    /// The machine its bytes said; none where they didn't parse.
-    machine: Option<Machine>,
+    /// What its bytes said, a machine in a row; none where they
+    /// didn't parse.
+    said: Option<T>,
 }
 
 /// What is kept of the claims folder's listing.
@@ -169,20 +177,21 @@ struct Listed {
 }
 
 /// What was last read of the claims folder.
-#[derive(Debug, Default)]
-struct Kept {
+#[derive(Debug)]
+struct Kept<T> {
     /// Its listing; none where it was never listed, or last couldn't be.
     listed: Option<Listed>,
     /// Each row read, by its file's name.
-    rows: BTreeMap<String, Row>,
+    rows: BTreeMap<String, Row<T>>,
 }
 
-/// The machine rows of a claims folder, kept between asks.
-#[derive(Debug, Default)]
-pub(super) struct Rows {
+/// The files of one ending in a claims folder, kept between asks: its
+/// machine rows, or what else is read as they are.
+#[derive(Debug)]
+pub(super) struct Rows<T = Machine> {
     /// Held while the folder is read, so whoever asks beside waits and
     /// takes that reading: a link asks away from the node's one thread.
-    kept: Mutex<Kept>,
+    kept: Mutex<Kept<T>>,
     /// Each listing of the folder, for the tests that hold it to few.
     #[cfg(test)]
     listed: AtomicU64,
@@ -191,10 +200,30 @@ pub(super) struct Rows {
     opened: AtomicU64,
 }
 
-impl Rows {
-    /// Every machine a row of `claims` now says, in the order of the
-    /// rows' file names; none where the folder can't be listed.
-    pub(super) fn read(&self, claims: &Path) -> Vec<Machine> {
+impl<T> Default for Rows<T> {
+    fn default() -> Self {
+        let (listed, rows) = (None, BTreeMap::new());
+        Self {
+            kept: Mutex::new(Kept { listed, rows }),
+            #[cfg(test)]
+            listed: AtomicU64::new(0),
+            #[cfg(test)]
+            opened: AtomicU64::new(0),
+        }
+    }
+}
+
+impl<T> Rows<T> {
+    /// Hands `each` what every file of `claims` whose name ends with
+    /// `ending` now says, as `parse` reads its bytes, with its name,
+    /// in the order of the names; nothing where the folder can't be
+    /// listed.
+    pub(super) fn each(
+        &self,
+        (claims, ending): (&Path, &str),
+        parse: impl Fn(&[u8]) -> Option<T>,
+        mut each: impl FnMut(&str, &T),
+    ) {
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         let Kept { listed, rows } = &mut *kept;
         let now = now();
@@ -206,36 +235,42 @@ impl Rows {
             *listed = stamp.and_then(|stamp| {
                 #[cfg(test)]
                 self.listed.fetch_add(1, Ordering::Relaxed);
-                list(claims, stamp, now)
+                list(claims, ending, stamp, now)
             });
             if let Some(listed) = listed {
                 rows.retain(|name, _| listed.names.contains(name));
             }
         }
         let Some(listed) = listed else {
-            return Vec::new();
+            return;
         };
-        let mut machines = Vec::with_capacity(listed.names.len());
         for name in &listed.names {
             let path = claims.join(name);
             // Read where its file's stamp moved since it was kept, or
             // where it was read while fresh. One gone is kept no more.
             let stamp = stamp_at(&path);
-            let anew = |row: &Row| row.fresh || Some(row.stamp) != stamp;
+            let anew = |row: &Row<T>| row.fresh || Some(row.stamp) != stamp;
             if rows.get(name).is_none_or(anew) {
                 let read = stamp.and_then(|_| {
                     #[cfg(test)]
                     self.opened.fetch_add(1, Ordering::Relaxed);
-                    open(&path, now)
+                    open(&path, now, &parse)
                 });
                 match read {
                     Some(row) => rows.insert(name.clone(), row),
                     None => rows.remove(name),
                 };
             }
-            machines.extend(rows.get(name).and_then(|row| row.machine.clone()));
+            if let Some(said) = rows.get(name).and_then(|row| row.said.as_ref()) {
+                each(name, said);
+            }
         }
-        machines
+    }
+
+    /// How often a file was opened to be read here.
+    #[cfg(test)]
+    pub(super) fn opened(&self) -> u64 {
+        self.opened.load(Ordering::Relaxed)
     }
 }
 
@@ -246,12 +281,13 @@ fn stamp_at(path: &Path) -> Option<Stamp> {
     rustix::fs::stat(path).ok().map(|stat| Stamp::of(&stat))
 }
 
-/// The names of the rows in `claims`, whose stamp was `stamp` before it
-/// was listed, so a folder changed as it is listed bears a later one
-/// than is kept. An entry the system can't say is passed over, the
-/// rest answered, and the listing counts as fresh, so the folder is
-/// listed again at the next ask. None where it can't be listed at all.
-fn list(claims: &Path, stamp: Stamp, now: i128) -> Option<Listed> {
+/// The names in `claims` that end with `ending`, a row's as the rows
+/// are listed. Its stamp was `stamp` before it was listed, so a folder
+/// changed as it is listed bears a later one than is kept. An entry
+/// the system can't say is passed over, the rest answered, and the
+/// listing counts as fresh, so the folder is listed again at the next
+/// ask. None where it can't be listed at all.
+fn list(claims: &Path, ending: &str, stamp: Stamp, now: i128) -> Option<Listed> {
     let mut whole = true;
     let names = fs::read_dir(claims)
         .ok()?
@@ -260,7 +296,7 @@ fn list(claims: &Path, stamp: Stamp, now: i128) -> Option<Listed> {
             entry.ok()
         })
         .filter_map(|entry| entry.file_name().into_string().ok())
-        .filter(|name| name.ends_with(SAID))
+        .filter(|name| name.ends_with(ending))
         .collect();
     Some(Listed {
         stamp,
@@ -269,8 +305,9 @@ fn list(claims: &Path, stamp: Stamp, now: i128) -> Option<Listed> {
     })
 }
 
-/// The row at `path` read anew: none where it can't be opened or read.
-fn open(path: &Path, now: i128) -> Option<Row> {
+/// The row at `path` read anew, its bytes as `parse` reads them: none
+/// where it can't be opened or read.
+fn open<T>(path: &Path, now: i128, parse: impl Fn(&[u8]) -> Option<T>) -> Option<Row<T>> {
     let mut file = plain_at(path).ok()?;
     // Of the file as opened, and before it is read: one written as it
     // is read then bears a later stamp than the one kept.
@@ -280,7 +317,7 @@ fn open(path: &Path, now: i128) -> Option<Row> {
     Some(Row {
         stamp,
         fresh: stamp.fresh(now),
-        machine: serde_json::from_slice(&bytes).ok(),
+        said: parse(&bytes),
     })
 }
 
@@ -300,7 +337,7 @@ impl super::Folders {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::fs;
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
     use std::path::{Path, PathBuf};
@@ -312,7 +349,7 @@ mod tests {
     use crate::store::Store;
 
     /// A store over folders of its own, and its claims folder.
-    fn store() -> (tempfile::TempDir, Folders, PathBuf) {
+    pub(crate) fn store() -> (tempfile::TempDir, Folders, PathBuf) {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (mesh, claims) = (dir.path().join("mesh"), dir.path().join("claims"));
         let presence = mesh.join("presence");
@@ -347,7 +384,7 @@ mod tests {
     /// Has the file or folder at `path` say it was last written an hour
     /// ago, so the next write there moves its times whatever tick of the
     /// clock it lands in.
-    fn aged(path: &Path) {
+    pub(crate) fn aged(path: &Path) {
         fs::File::open(path)
             .and_then(|file| file.set_modified(SystemTime::now() - Duration::from_secs(3600)))
             .expect("its time set back");
@@ -355,7 +392,7 @@ mod tests {
 
     /// Has this thread's asks come ten seconds later than the clock
     /// says, so nothing written before now reads as just written.
-    fn settled() {
+    pub(crate) fn settled() {
         LATER.set(Duration::from_secs(10));
     }
 
@@ -371,7 +408,7 @@ mod tests {
     /// Has this thread's asks come `millis` after the last change of
     /// any of `paths`, or that long before it where it is below zero:
     /// whatever the clock says, and however long the test is held.
-    fn asked(paths: &[&Path], millis: i64) {
+    pub(crate) fn asked(paths: &[&Path], millis: i64) {
         let last = paths.iter().map(|path| changed(path)).max();
         let last = last.expect("a path to ask after");
         ASKED.set(Some(last + i128::from(millis) * 1_000_000));

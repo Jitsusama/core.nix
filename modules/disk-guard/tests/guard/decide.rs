@@ -1,10 +1,10 @@
 use disk_guard::band::{Band, Thresholds};
 use disk_guard::clock::{Awake, Tick};
 use disk_guard::decide::{
-    Ahead, COLLECTING_UNDER, Decision, Fill, Forecast, Situation, calm, decide, overloaded, roomy,
-    spare,
+    Ahead, COLLECTING_UNDER, Decision, Fill, Forecast, Situation, calm, charged, decide,
+    overloaded, powered, roomy, spare,
 };
-use disk_guard::moments::{MemoryLevel, MemoryRoom, Power, Pressure, Stall};
+use disk_guard::moments::{MemoryLevel, MemoryRoom, Power, Powers, Pressure, Stall};
 use disk_guard::units::{float, whole};
 
 const GIB: u64 = 1 << 30;
@@ -45,6 +45,103 @@ fn situation(band: Band, free: u64, fill: &Fill) -> Situation<'_> {
         now: 1_000_000.0 + HOUR,
         spare: true,
     }
+}
+
+fn power(on_charger: bool, battery: u8) -> Power {
+    Power {
+        on_charger,
+        battery: Some(battery),
+    }
+}
+
+/// What `looks`, five seconds apart from `start`, are each taken as.
+fn taken<const N: usize>(powers: &mut Powers, start: f64, looks: [Option<Power>; N]) -> [Power; N] {
+    let mut now = start - 5.0;
+    looks.map(|look| {
+        now += 5.0;
+        powers.taking(look, now)
+    })
+}
+
+// A power reading that failed was taken as on the charger: one look
+// that couldn't read, on a laptop on its battery, started the routine
+// work that waits for the charger.
+#[test]
+fn a_power_reading_that_fails_is_taken_as_the_last_that_did_not() {
+    let (battery, charger) = (power(false, 40), power(true, 90));
+    let on_mains = Power {
+        on_charger: true,
+        battery: None,
+    };
+    let looks = [
+        None,
+        Some(battery),
+        None,
+        Some(charger),
+        Some(charger),
+        None,
+    ];
+    assert_eq!(
+        taken(&mut Powers::default(), 0.0, looks),
+        [on_mains, battery, battery, battery, charger, charger],
+        "the power gone by at each look: unread at first, on a battery, unread, on the \
+         charger twice, unread"
+    );
+}
+
+// A dock settling its contract anew reads the charger gone for a look:
+// taken at once, that look stopped a count or a deduplication under
+// way, and the deduplication began again from its start. And a battery
+// away for a look reads as a machine on mains: taken at once, that
+// look began the night's count on the battery.
+#[test]
+fn one_look_that_reads_the_charger_come_or_gone_is_not_yet_taken() {
+    let (on, off) = (power(true, 90), power(false, 89));
+    let looks = [on, off, on, off, off, on, off, on, on].map(Some);
+    assert_eq!(
+        taken(&mut Powers::default(), 0.0, looks),
+        [on, on, on, on, off, off, off, off, on],
+        "the power gone by at each of nine looks five seconds apart: the charger gone \
+         for one look, gone for good, come for one look, come for good"
+    );
+    // A look that fails takes the charger's going and never its coming:
+    // the last look that read said so, and a battery is the person's.
+    let unread = [
+        [Some(on), Some(off), None, Some(on)],
+        [Some(off), Some(on), None, Some(on)],
+    ]
+    .map(|looks| taken(&mut Powers::default(), 0.0, looks));
+    assert_eq!(
+        unread,
+        [[on, on, off, off], [off, off, off, on]],
+        "the power gone by where the look after one doubted couldn't read: the charger \
+         gone, then come"
+    );
+}
+
+// The doubt was counted in looks alone: a laptop shut on the charger
+// and opened off it hours later was taken as on the charger at its
+// first look, and began the night's count on its battery.
+#[test]
+fn the_charger_s_going_is_doubted_only_just_after_a_look_on_it() {
+    let (on, off) = (power(true, 90), power(false, 60));
+    let mut powers = Powers::default();
+    let slept = [
+        powers.taking(Some(on), 1000.0),
+        powers.taking(Some(off), 1031.0),
+        powers.taking(Some(on), 5000.0),
+        powers.taking(Some(on), 5005.0),
+        powers.taking(Some(off), 4000.0),
+        powers.taking(Some(on), 4005.0),
+        powers.taking(Some(on), 4010.0),
+        powers.taking(Some(off), 4040.0),
+    ];
+    assert_eq!(
+        slept,
+        [on, off, off, on, off, off, on, on],
+        "the power gone by: on the charger, off it 31 s on, on it an hour later and \
+         again, off it by a clock set back, on it twice, and off it 30 s on"
+    );
 }
 
 #[test]
@@ -345,6 +442,8 @@ fn upkeep_comes_round_every_six_hours_when_the_machine_can_spare_it() {
     now.spare = true;
     now.upkept = None;
     assert_eq!(decide(&now), Decision::Upkeep);
+    now.upkept = Some(now.now + HOUR);
+    assert_eq!(decide(&now), Decision::Upkeep, "one dated an hour ahead");
 }
 
 fn awake_for(seconds: f64) -> Awake {
@@ -370,21 +469,40 @@ fn routine_work_waits_for_power() {
         spare(ON_CHARGER, false, &awake, 1_000_000.0),
         "on the charger wasn't spare"
     );
-    let charged = Power {
+    let battery = |charge| Power {
         on_charger: false,
-        battery: Some(51),
+        battery: Some(charge),
     };
-    assert!(
-        spare(charged, false, &awake, 1_000_000.0),
-        "a battery at 51% wasn't spare"
+    assert_eq!(
+        [100, 51, 50].map(|charge| spare(battery(charge), false, &awake, 1_000_000.0)),
+        [false; 3],
+        "a battery was spare, full, at 51% or at 50%"
     );
-    let low = Power {
-        on_charger: false,
-        battery: Some(50),
-    };
-    assert!(
-        !spare(low, false, &awake, 1_000_000.0),
-        "a battery at 50% was spare"
+    assert_eq!(
+        [
+            powered(ON_CHARGER, false),
+            powered(battery(100), false),
+            powered(ON_CHARGER, true)
+        ],
+        [true, false, false],
+        "work that can wait wasn't allowed on the charger, or was on a full battery \
+         or while power is saved"
+    );
+    // What a disk that can't wait for the charger is upkept by.
+    let over_half =
+        |charge, saver, awake: &Awake| charged(battery(charge), saver, awake, 1_000_000.0);
+    assert_eq!(
+        [
+            over_half(51, false, &awake),
+            over_half(50, false, &awake),
+            over_half(51, true, &awake),
+            over_half(51, false, &awake_for(599.0)),
+            charged(ON_CHARGER, false, &awake, 1_000_000.0),
+        ],
+        [true, false, false, false, false],
+        "a battery at 51% couldn't spare a pressed disk's upkeep; or one at 50% \
+         could, or one saving power, or one awake under ten minutes, or a charger \
+         whose battery is at 20%, which `spare` answers for"
     );
     assert!(!spare(ON_CHARGER, true, &awake, 1_000_000.0), "power saver");
     let desktop = Power {

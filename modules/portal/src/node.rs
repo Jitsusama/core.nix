@@ -333,13 +333,15 @@ pub fn close(node: &Node, address: &str) -> Result<(), Failure> {
 /// at `now` in seconds since 1970: the steer his launcher's answer
 /// to a want is (modules/agents/src/wants.rs, `answer_of`). A look
 /// no want stands behind is named in the want's place, by its id.
+/// What he gave goes under the word the steer says it by.
 fn seeing(answer: &Answer, now: i64) -> Value {
     let (field, called) = match &answer.names {
         Names::Want(want) => ("want", want),
         Names::Look(look) => ("look", look),
     };
-    let mut steer = json!({"act": "answer", "from": "joel",
-        "at": cells::stamp(now), "value": answer.value()});
+    let mut steer = json!({"act": "answer", "from": "joel", "at": cells::stamp(now)});
+    let (given, said) = answer.given();
+    steer[given] = json!(said);
     steer[field] = json!(called);
     if let Some(raised) = answer.raised {
         steer["raised"] = json!(raised);
@@ -575,9 +577,28 @@ fn asked_within(node: &Node, ask: &Value, waited: Duration) -> io::Result<Result
     ))
 }
 
+/// The fields of a session `waits` asks the node for: since when it
+/// has wanted its person, and what its want points him at where
+/// that is a look, with what the look offers him, which is all that
+/// tells a look that asks nothing of him from one he answers
+/// (looks/shows.rs). They are whether it runs `here` and the eight
+/// of [`LINES`] a look is read from, its want's kind to whether it
+/// takes his words, said once there so the two asks can't come to
+/// read a look differently.
+pub const WAITS: [&str; 9] = {
+    let mut fields = ["here"; 9];
+    let mut next = 1;
+    while next < fields.len() {
+        fields[next] = LINES[next + 3];
+        next += 1;
+    }
+    fields
+};
+
 /// Every session the node holds, each with since when it has wanted
-/// its person (`wants.since`) and nothing else of it but its key: a
-/// session's record is hundreds of fields, and the list is asked
+/// its person (`wants.since`), the look its want points him at with
+/// what that offers ([`WAITS`]) and nothing else of it but its key:
+/// a session's record is hundreds of fields, and the list is asked
 /// whenever who needs Joel changes. A session that wants nothing is
 /// listed with no time.
 ///
@@ -588,8 +609,7 @@ fn asked_within(node: &Node, ask: &Value, waited: Duration) -> io::Result<Result
 /// before a list took `fields` does, or with no list at all: an
 /// answer that names no record isn't every session saying no time.
 pub fn waits(node: &Node) -> Result<Vec<Value>, Failure> {
-    let fields = ["wants.since"];
-    let list = json!({"id": 2, "ask": "list", "kind": "session", "fields": fields});
+    let list = json!({"id": 2, "ask": "list", "kind": "session", "fields": WAITS});
     asked(node, &list)
         .map_err(|why| unavailable(node, &why))?
         .map(|answer| answer["records"].as_array().cloned())
@@ -602,7 +622,7 @@ pub fn waits(node: &Node) -> Result<Vec<Value>, Failure> {
 /// is among them, and its test holds that nothing it reads isn't.
 /// Whether the session runs `here` is the node's own word of it,
 /// by which a file it points at is one of this machine's.
-pub const LINES: [&str; 13] = [
+pub const LINES: [&str; 14] = [
     "here",
     "presence.strip",
     "presence.looks",
@@ -616,6 +636,7 @@ pub const LINES: [&str; 13] = [
     "wants.ask.raised",
     "wants.ask.allowOther",
     "wants.ask.recommended",
+    "wants.panel",
 ];
 
 /// Every session the node holds, each with the three lines it keeps

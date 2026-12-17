@@ -226,7 +226,9 @@ fn read_alike(quoted: &str) -> Option<String> {
 
 /// The shells a name in quotes is read back by: the build's own
 /// sh, and each other the package names for the script's cases
-/// (`PINEAPPLE_SCRIPT_SHELLS`, dash and busybox's sh there).
+/// (`PINEAPPLE_SCRIPT_SHELLS`, dash and busybox's sh there). No
+/// bash, zsh or fish is run: what those read is held by the model
+/// alone (`read_alike`).
 fn shells() -> Vec<PathBuf> {
     let named = std::env::var("PINEAPPLE_SCRIPT_SHELLS").unwrap_or_default();
     let others = named.split(':').filter(|shell| !shell.is_empty());
@@ -272,7 +274,7 @@ fn a_name_in_quotes_is_read_back_as_itself_and_runs_nothing() {
         for shell in shells() {
             let read = Command::new(&shell)
                 .arg("-c")
-                .arg(format!("printf %s {quoted}"))
+                .arg(format!("set -- {quoted}; printf '%s[%s]' \"$#\" \"$1\""))
                 .output()
                 .expect("the shell runs");
             assert_eq!(
@@ -280,9 +282,9 @@ fn a_name_in_quotes_is_read_back_as_itself_and_runs_nothing() {
                     String::from_utf8_lossy(&read.stdout).as_ref(),
                     read.status.code()
                 ),
-                (shown, Some(0)),
-                "{} reads {quoted} back as the one word it was made from, and runs \
-                 nothing of it",
+                (format!("1[{shown}]").as_str(), Some(0)),
+                "{} reads {quoted} back as the one word it was made from, counted, \
+                 where none or two would count otherwise, and runs nothing of it",
                 shell.display()
             );
         }

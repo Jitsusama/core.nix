@@ -472,6 +472,147 @@ mod tests {
         assert_eq!(kept, None);
     }
 
+    /// What the node on osprey, its home `home`, makes of the agent's
+    /// sprout `asked` where nothing shows the asker's folders: no
+    /// process named at its connection, on a machine whose kernel keeps
+    /// no folder of processes, as a Mac's.
+    fn unseen(
+        asked: &crate::wire::Sprout,
+        home: &Path,
+        declared: Option<&crate::declared::Declared>,
+    ) -> Result<(crate::sprout::Sprouted, Option<String>), crate::wire::Answer> {
+        super::super::sprouted(
+            asked,
+            By::Agent(Kind::Fence),
+            None,
+            &Processes::Listed("/".into()),
+            home,
+            "osprey",
+            (declared, &crate::guarded::Guarded::of(&[])),
+        )
+    }
+
+    /// Whether `start` begins in a folder of its own, named by a
+    /// sprout's id, which the node it lands on makes.
+    fn begins_in_its_own(start: &crate::wire::Start) -> bool {
+        let folder = start.folder.as_deref();
+        folder.and_then(crate::sprout::own_id).is_some()
+    }
+
+    // A sprout that asks for no repository begins in a folder its node
+    // makes, so nothing of its asker's disk bounds it. A Mac's node
+    // reads no asker's folders at all, and refused every agent's
+    // sprout there, this one among them: no cell on a Mac could start
+    // a cell.
+    #[test]
+    fn an_agents_sprout_for_no_repository_begins_where_its_folders_cant_be_read() {
+        let place = tempfile::tempdir().expect("a place");
+        let home = place.path().canonicalize().expect("real").join("home");
+        fs::create_dir_all(&home).expect("a home");
+
+        for word in ["none", "NONE"] {
+            let (sprouted, moved) =
+                unseen(&sprout_in(Path::new(word)), &home, None).expect("it begins");
+
+            assert!(
+                begins_in_its_own(&sprouted.start),
+                "asked as {word}, it begins in a folder of its own: {:?}",
+                sprouted.start.folder
+            );
+            assert_eq!(moved, None, "and no rule moved it");
+        }
+    }
+
+    // On Linux an asker's folders go unread where it has gone by the
+    // time the node looks. The same sprout begins there too.
+    #[test]
+    fn an_agents_sprout_for_no_repository_begins_though_its_asker_has_gone() {
+        let place = tempfile::tempdir().expect("a place");
+        let home = place.path().canonicalize().expect("real").join("home");
+        fs::create_dir_all(&home).expect("a home");
+        let procs = place.path().join("proc");
+        fs::create_dir_all(&procs).expect("a folder of processes naming none");
+
+        let (sprouted, _) = super::super::sprouted(
+            &sprout_in(Path::new("none")),
+            By::Agent(Kind::Fence),
+            Some((51, 9)),
+            &Processes::Folder(procs),
+            &home,
+            "osprey",
+            (None, &crate::guarded::Guarded::of(&[])),
+        )
+        .expect("it begins");
+
+        assert!(
+            begins_in_its_own(&sprouted.start),
+            "it begins in a folder of its own: {:?}",
+            sprouted.start.folder
+        );
+    }
+
+    // A rule moves work only out of a folder its asker didn't choose,
+    // and only to a folder the disk it was judged on has. This asker
+    // chose no repository and its disk is unread, so a rule whose words
+    // the work says, and whose folder the node's own disk has, moves
+    // nothing.
+    #[test]
+    fn no_rule_moves_an_agents_sprout_whose_folders_cant_be_read() {
+        let place = tempfile::tempdir().expect("a place");
+        let home = place.path().canonicalize().expect("real").join("home");
+        fs::create_dir_all(home.join("reef/trees")).expect("the rule's folder");
+        let declared = crate::declared::Declared {
+            prefers_in: vec![crate::declared::PrefersIn {
+                folders: Vec::new(),
+                words: vec!["rows".to_owned()],
+                prefers: vec![crate::placement::Need::Cloud],
+                begins_in: Some(PathBuf::from("reef/trees")),
+                told: None,
+            }],
+            ..crate::declared::Declared::default()
+        };
+
+        let (sprouted, moved) =
+            unseen(&sprout_in(Path::new("none")), &home, Some(&declared)).expect("it begins");
+
+        assert!(
+            begins_in_its_own(&sprouted.start),
+            "it begins in a folder of its own: {:?}",
+            sprouted.start.folder
+        );
+        assert_eq!(moved, None, "moved by no rule");
+    }
+
+    // One that names a folder is judged on the disk as its asker sees
+    // it, so unread it stays refused, and the refusal says the way
+    // that works for an agent, since the old one named only the person.
+    #[test]
+    fn an_agents_sprout_into_a_folder_is_refused_unseen_and_told_what_begins() {
+        let place = tempfile::tempdir().expect("a place");
+        let home = place.path().canonicalize().expect("real").join("home");
+        let rows = home.join("src/rows");
+        checkout(&rows);
+
+        let named = unseen(&sprout_in(&rows), &home, None);
+        let from_there = crate::wire::Sprout {
+            folder: None,
+            cwd: Some(rows),
+            ..sprout_in(Path::new("none"))
+        };
+        let unnamed = unseen(&from_there, &home, None);
+
+        let why = "osprey judges an agent's sprout into a folder as its asker sees the disk, \
+                   and the asker's folders can't be read here; nothing was started: `--in \
+                   none` begins it with no repository";
+        assert_eq!(named, Err(crate::wire::Answer::Err(why.to_owned())));
+        assert_eq!(
+            unnamed,
+            Err(crate::wire::Answer::Err(why.to_owned())),
+            "one that names nothing is judged from where it stands, so it is refused too"
+        );
+        assert!(why.len() < 240, "a refusal is under 240 characters");
+    }
+
     /// A process kept in a mount view of its own by bubblewrap, ended when
     /// the test is done with it.
     struct Fenced(std::process::Child);

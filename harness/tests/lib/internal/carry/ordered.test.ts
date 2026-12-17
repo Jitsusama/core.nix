@@ -175,7 +175,7 @@ describe("telling an arriving session who carried it", () => {
 			expect(steer).toMatchObject({ from: "machine", by: "pi-carry" });
 			expect(steer).not.toHaveProperty("act");
 			expect(steer?.text).toBe(
-				`This session was carried here from osprey by ${by}, for its camera work needs the Mac. The person didn't carry it: ${by}, the orchestrator above its quest, ordered it, and the mycelium node checked that it may. Carry on where you left off.`,
+				`This session was carried here from osprey by ${by}, for its camera work needs the Mac. The person didn't carry it: ${by}, the orchestrator above its hypha, ordered it, and the mycelium node checked that it may. Carry on where you left off.`,
 			);
 		},
 	);
@@ -303,7 +303,7 @@ describe("telling an arriving session who carried it", () => {
 			"1",
 		).steers;
 		expect(steer?.text).toBe(
-			"This session was carried here from osprey by WCJQSG, for asked by mover.service on heron: osprey is being put away. The person didn't carry it: WCJQSG, the orchestrator above its quest, ordered it, and the mycelium node checked that it may. Carry on where you left off.",
+			"This session was carried here from osprey by WCJQSG, for asked by mover.service on heron: osprey is being put away. The person didn't carry it: WCJQSG, the orchestrator above its hypha, ordered it, and the mycelium node checked that it may. Carry on where you left off.",
 		);
 	});
 
@@ -408,7 +408,7 @@ describe("telling an arriving session who carried it", () => {
 				"1",
 			).steers;
 			expect(steer?.text).toBe(
-				`This session was carried here from osprey by ${by}, for its camera work needs the Mac. The person didn't carry it: ${by}, the orchestrator above its quest, ordered it, and the mycelium node checked that it may. Carry on where you left off.`,
+				`This session was carried here from osprey by ${by}, for its camera work needs the Mac. The person didn't carry it: ${by}, the orchestrator above its hypha, ordered it, and the mycelium node checked that it may. Carry on where you left off.`,
 			);
 		},
 	);

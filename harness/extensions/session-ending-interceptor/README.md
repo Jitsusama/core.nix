@@ -26,7 +26,7 @@ guard, which blocks by default:
   noting that production restarts then, and each cost the reply and a
   turn. So the rule is said up front instead, in the resident prompt
   where a realm is named: never ask the person to end a machine's
-  sessions while others are live there, and tell the orchestrator.
+  sessions while others are live there, and send what needs it to `person`.
   A reply's text and calls are still read, for what the person reads
   beside a later call.
 
@@ -215,8 +215,12 @@ never types into would then hold every later call.
   with no new boot, leaving its
   marker to say it is parked where nothing will wake it, so it still
   counts for those. Where the boot
-  can't be told, as on a Mac, no marker counts, since one from an
-  earlier boot would spare a session started again since. A park
+  can't be told, no marker counts, since one from an
+  earlier boot would spare a session started again since. A Mac
+  tells its boot since 16 December 2026
+  (`lib/internal/machine/booted.ts`), so there too a session parked
+  this boot is spared now, where none was; one whose `sysctl` gives
+  no answer spares none, as before. A park
   closes a host's conversation, so a session a host still lists busy
   or idle has woken, or its park never landed, and counts whatever
   its presence says; a host's list counts unless its process is
@@ -320,5 +324,6 @@ beside it.
 
 ## Where an Ask Goes Instead
 
-To the session's orchestrator, which schedules a disruption with the
-person once the sessions on that machine are ended or carried.
+To `person`, the person's path: their steward puts a disruption to
+them once the sessions on that machine are ended or carried. Until 16
+December it went to the session's orchestrator.

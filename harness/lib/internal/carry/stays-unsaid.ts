@@ -1,9 +1,10 @@
 /**
- * What a carry leaves on this machine and names in nothing that goes:
- * the files git ignores in each tree it takes, the facts remembered
- * in the session's folder while no quest was loaded, and what its
- * quest's scratch folder holds outside its handover
- * (stays-scratch.ts).
+ * What a carry leaves on this machine that its session isn't told of
+ * otherwise: each tree it leaves whole because it is on no branch,
+ * the files git ignores in each tree it takes,
+ * the facts remembered in the session's folder while no quest was
+ * loaded, and what of its quest's scratch folder its archive leaves
+ * out (stays-scratch.ts).
  *
  * A carry takes a tree's changes as git sees them, untracked files
  * included and ignored ones left out (changes.ts), and a quest's
@@ -17,12 +18,13 @@
  * So the session is told, in its own conversation and before that is
  * carried, so that it reads it where it arrives: each tree's ignored
  * paths by name, a folder holding nothing else as one name, how many
- * facts stay, the scratch folder's entries by name and how many its
- * `tmp` holds. Nothing is refused for them and none is carried:
+ * facts stay, the scratch folder's paths that stay by name and how
+ * many its `tmp` holds. Nothing is refused for them and none is carried:
  * an ignored file is as often a credential or a gigabyte of packages
  * as it is work, and which it is isn't the carry's to say. What that
  * costs is one listing a tree, which walks no folder git ignores
- * whole, and a listing of the scratch and of its `tmp`.
+ * whole, and a walk of the scratch, which a carry makes again as it
+ * packs it.
  *
  * The note is written before the carry is known to go, since it must
  * be in the log the carry takes. So where the carry then doesn't go,
@@ -59,6 +61,31 @@ import {
 	type ScratchUnlisted,
 	scratchIn,
 } from "./stays-scratch.ts";
+
+/**
+ * How many trees on no branch are named; the rest are counted. On 23
+ * November 2026 one session held 87 such trees, and a line for each
+ * is more than the conversation it is written into should carry.
+ */
+const OFF_BRANCH_NAMED = 20;
+
+/**
+ * A tree on no branch, as its session is told of it: a carry takes a
+ * tree by its branch, so this one stays whole (carry-away.ts). That
+ * was said on the screen and the standard error of the machine left,
+ * and nowhere a session carried off it reads: on 16 December 2026 a
+ * session's sixth tree, clean and on no branch, did not come and no
+ * line of its arrival said so. Its commit is what telling a tree on
+ * a branch from one on none has already read (stays-here.ts), so
+ * naming it costs no git more. What is changed there is not read: a
+ * status walks the whole tree and nothing here would end one, in
+ * front of a carry that must be fast.
+ */
+export interface OffBranch {
+	readonly tree: string;
+	/** The commit it is at, whole, as git named it. */
+	readonly commit: string;
+}
 
 /** How many of a tree's ignored paths are named; the rest are counted. */
 const NAMED = 8;
@@ -102,6 +129,8 @@ export interface StaysUnsaid {
 	readonly to: string;
 	/** This machine. */
 	readonly here: string;
+	/** The trees it leaves whole because each is on no branch. */
+	readonly offBranch?: readonly OffBranch[];
 	readonly ignored: readonly (IgnoredThere | Unlisted)[];
 	/**
 	 * The facts remembered in `folder` under no quest, where any are, or
@@ -110,7 +139,7 @@ export interface StaysUnsaid {
 	readonly loose?:
 		| { readonly folder: string; readonly facts: number }
 		| { readonly folder: string; readonly unread: string };
-	/** What its quest's scratch folder holds, or why that couldn't be listed. */
+	/** What of its quest's scratch folder stays, or why it couldn't be listed. */
 	readonly scratch?: ScratchThere | ScratchUnlisted | undefined;
 }
 
@@ -123,6 +152,15 @@ export interface Leaving {
 	readonly room?: RoomTrees | undefined;
 	readonly to: string;
 	readonly here: string;
+	/**
+	 * The checkout its session was started in, where its carry takes
+	 * it: one read only by runs inside the session's fence (`fenced`)
+	 * has no git started in it here, since a fenced command can write
+	 * its settings, and is said as one git listed nothing of.
+	 */
+	readonly start?:
+		| { readonly folder: string; readonly fenced?: unknown }
+		| undefined;
 	/** The folder its session works in. */
 	readonly folder: string;
 	/** How many facts are remembered in a folder under no quest. */
@@ -132,6 +170,10 @@ export interface Leaving {
 		| { readonly quest: string; readonly folder: string }
 		| undefined;
 }
+
+/** Why nothing git ignores is listed of a checkout only a run inside its session's fence reads. */
+const FENCED_UNLISTED =
+	"a sandboxed command can write its git settings, so no git of the carry's own is started in it; what git ignores there stays, unlisted";
 
 /** How a carry writes a note into its session's conversation. */
 type Note = (text: string) => void | Promise<void>;
@@ -170,8 +212,9 @@ export async function tellWhatStays(
 /**
  * Runs `carry` once its session is told what the carry `leaving`
  * leaves here unsaid, answering what it answers. Where `carry` throws
- * after that note was written, a second says the carry didn't go, and
- * what `carry` threw is thrown on, whether or not the second was
+ * after that note was written, or after another its caller wrote of
+ * the move and says so with `told`, a second says the carry didn't go,
+ * and what `carry` threw is thrown on, whether or not the second was
  * written.
  *
  * `carry` is handed how to say the same later, for a carry found
@@ -183,12 +226,14 @@ export async function toldWhatStays<T>(
 	leaving: LeavingHere,
 	note: Note | undefined,
 	carry: (didntGo: () => Promise<void>) => Promise<T>,
+	told = false,
 ): Promise<T> {
-	let owed = await tellWhatStays(leaving, note);
+	const stays = await tellWhatStays(leaving, note);
+	let owed = stays || told;
 	const didntGo = async (): Promise<void> => {
 		if (!owed) return;
 		owed = false;
-		await takeBack(leaving, note);
+		await takeBack(leaving, note, stays);
 	};
 	try {
 		return await carry(didntGo);
@@ -202,17 +247,22 @@ export async function toldWhatStays<T>(
  * Tells the session its carry didn't go, so its note of what stays
  * asks nothing. That note is named by its mark and not as the one
  * above, since the carry may have written others since, and those
- * are said to speak of a move that didn't happen.
+ * are said to speak of a move that didn't happen; where no note of
+ * what `stays` was written, only those are spoken of.
  */
 async function takeBack(
 	{ to, here }: Pick<LeavingHere, "to" | "here">,
 	note: Note | undefined,
+	stays: boolean,
 ): Promise<void> {
+	const named = stays
+		? `, and so is everything named in the note above marked "${TAKES_NONE}": none of it needs making again or copying. Any other note`
+		: ". Any note";
 	try {
 		await note?.(
 			automatedText(
 				"a carry didn't go",
-				`The carry to ${oneLine(to)} didn't go, so this session is still on ${oneLine(here)}, and so is everything named in the note above marked "${TAKES_NONE}": none of it needs making again or copying. Any other note of that carry above speaks of a move that didn't happen.`,
+				`The carry to ${oneLine(to)} didn't go, so this session is still on ${oneLine(here)}${named} of that carry above speaks of a move that didn't happen.`,
 			),
 		);
 	} catch {
@@ -232,8 +282,9 @@ async function looseHere(folder: string): Promise<number> {
 
 /**
  * What the session of the carry `leaving` is told it leaves here
- * unsaid, or nothing where it leaves none. A tree on no branch isn't
- * read: it stays here whole, which the carry itself says.
+ * unsaid, or nothing where it leaves none. A tree on no branch stays
+ * here whole, so it is named with its commit and read for nothing
+ * more: not what is changed there, nor what git ignores in it.
  */
 export async function whatStaysUnsaid(
 	leaving: Leaving,
@@ -241,20 +292,30 @@ export async function whatStaysUnsaid(
 	// As the carry's own git runs: on a room, a tree's settings put aside.
 	const exec = ownSettingsAsideOnRoom(leaving.exec, leaving.room);
 	const ignored: (IgnoredThere | Unlisted)[] = [];
+	const offBranch: OffBranch[] = [];
+	const fenced =
+		leaving.start?.fenced === undefined ? undefined : leaving.start.folder;
 	for (const tree of leaving.trees) {
-		if ((await headOf(exec, tree)).kind !== "branch") continue;
+		if (tree === fenced) {
+			ignored.push({ tree, unread: FENCED_UNLISTED });
+			continue;
+		}
+		const head = await headOf(exec, tree);
+		if (head.kind === "none") offBranch.push({ tree, commit: head.commit });
+		if (head.kind !== "branch") continue;
 		const there = await ignoredIn(exec, tree);
 		if (there !== undefined) ignored.push(there);
 	}
 	return saidOfWhatStays({
 		to: leaving.to,
 		here: leaving.here,
+		offBranch,
 		ignored,
 		loose: await looseOf(leaving),
 		scratch:
 			leaving.scratch === undefined
 				? undefined
-				: scratchIn(
+				: await scratchIn(
 						leaving.scratch.folder,
 						leaving.scratch.quest,
 						leaving.trees,
@@ -345,19 +406,43 @@ export async function looseIn(
 
 /** What the session is told of `stays`, or nothing where nothing does. */
 export function saidOfWhatStays(stays: StaysUnsaid): string | undefined {
+	const to = oneLine(stays.to);
 	const lines = [
+		...offBranchLines(stays.offBranch ?? []),
 		...stays.ignored.map(ignoredLine),
 		...looseLine(stays.loose),
 		...scratchLine(stays.scratch),
 	];
 	if (lines.length === 0) return undefined;
-	const to = oneLine(stays.to);
 	const here = oneLine(stays.here);
 	return [
-		`A carry to ${to} takes what git tracks or would add in each tree, and the quest's facts. These stay on ${here}, named in nothing that goes:`,
+		`A carry to ${to} takes what git tracks or would add in each tree, the hypha's facts and its scratch folder but for what is named here. These stay on ${here}:`,
 		...lines,
 		`Make again on ${to} whatever of these is needed, or have it copied from ${here} while that machine stands.`,
 	].join("\n");
+}
+
+/**
+ * The lines for the trees on no branch: each with the commit it is
+ * at, which is what to cut it again at, and that nothing more was
+ * read of it. The first `OFF_BRANCH_NAMED` are named and the rest
+ * counted.
+ */
+function offBranchLines(trees: readonly OffBranch[]): string[] {
+	const more = trees.length - OFF_BRANCH_NAMED;
+	return [
+		...trees
+			.slice(0, OFF_BRANCH_NAMED)
+			.map(
+				(one) =>
+					`- ${codesShown(one.tree)}: it is on no branch, so it stays whole. It is at ${oneLine(one.commit)}; what is changed or never added there wasn't read, nor whether a remote holds that commit.`,
+			),
+		...(more > 0
+			? [
+					`- ${counted(more, "more tree")} on no branch ${more === 1 ? "stays" : "stay"} whole too, not named here.`,
+				]
+			: []),
+	];
 }
 
 /**
@@ -390,8 +475,8 @@ function reasonSaid(reason: string): string {
 
 /**
  * The line for the quest's scratch folder, where it holds what stays
- * or couldn't be listed: its entries outside the handover, then how
- * many its `tmp` holds. A quest's name and a folder's are written as
+ * or couldn't be listed: the paths its archive leaves out, then how
+ * many entries its `tmp` holds. A quest's name and a folder's are written as
  * a tree's is, so neither starts a line of its own.
  */
 function scratchLine(scratch: StaysUnsaid["scratch"]): string[] {
@@ -424,12 +509,12 @@ function looseLine(loose: StaysUnsaid["loose"]): string[] {
 	const folder = codesShown(loose.folder);
 	if ("unread" in loose) {
 		return [
-			`- the facts remembered in ${folder} while no quest was loaded couldn't be counted: ${reasonSaid(loose.unread)}`,
+			`- the facts remembered in ${folder} while the session extended no hypha couldn't be counted: ${reasonSaid(loose.unread)}`,
 		];
 	}
 	return loose.facts > 0
 		? [
-				`- ${counted(loose.facts, "fact")} remembered in ${folder} while no quest was loaded`,
+				`- ${counted(loose.facts, "fact")} remembered in ${folder} while the session extended no hypha`,
 			]
 		: [];
 }

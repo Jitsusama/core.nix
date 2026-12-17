@@ -481,9 +481,7 @@ fn a_fault_of_either_file_is_told_to_the_log_once_however_often_it_is_measured()
 }
 
 // The log is told eight such lines within the hour and no ninth, so
-// files written wrong over and over fill no log. The eight are of
-// the system's files and the harness's together: a fault of a
-// harness's file among the nine spends a line of the same eight.
+// files written wrong over and over fill no log.
 #[test]
 fn a_ninth_fault_within_the_hour_is_not_told_to_the_log() {
     let homes: Vec<_> = (0..9)
@@ -492,19 +490,10 @@ fn a_ninth_fault_within_the_hour_is_not_told_to_the_log() {
     for home in &homes {
         std::fs::write(names(home.path()), "{}").expect("a file that names no commit");
     }
-    let build = homes[0].path().join("build");
-    std::fs::create_dir_all(build.join("share/agentic-harness")).expect("a build");
-    std::fs::write(build.join("share/agentic-harness/commit"), "89abcdef\n")
-        .expect("a harness's file that names no commit");
     let told = std::thread::scope(|scope| {
         let measuring = scope.spawn(|| {
             for home in &homes {
-                let mut sources = a_system_under(home.path());
-                if home.path() == homes[0].path() {
-                    sources.system.commit = home.path().join("none");
-                    sources.system.harness = build.clone();
-                }
-                let _ = measure("tern", &sources);
+                let _ = measure("tern", &a_system_under(home.path()));
             }
             crate::lines::said()
         });

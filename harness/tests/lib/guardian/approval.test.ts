@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { approvalUnder } from "../../../lib/guardian/apply.ts";
+import {
+	approvalUnder,
+	unattendedRefusal,
+} from "../../../lib/guardian/apply.ts";
 import {
 	declareGuard,
 	restoreSessionModes,
@@ -128,5 +131,18 @@ describe("a held call made again once the person is back", () => {
 		comeBack();
 
 		expect(approvalUnder(GUARD, "Send", () => "hi").kind).toBe("ask");
+	});
+});
+
+describe("a gate with no screen", () => {
+	// It said to hand the message to the session's orchestrator. The cell
+	// that asked for the work can send it, and no cell is above another.
+	it("hands what it would have sent to the person or to the cell that asked", () => {
+		const said = unattendedRefusal("Send");
+
+		expect(said).toContain(
+			"Hand what you would have sent to the session's person, or to the cell that asked for this work, for them to send.",
+		);
+		expect(said).not.toContain("orchestrator");
 	});
 });

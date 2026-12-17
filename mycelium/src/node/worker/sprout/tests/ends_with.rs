@@ -19,7 +19,7 @@ use crate::node::Shared;
 use crate::node::tests::{LetGo, holds_for_real};
 
 /// When the starts below were asked, in milliseconds since the epoch.
-const AT: i64 = 1_795_000_000_000;
+pub(super) const AT: i64 = 1_795_000_000_000;
 
 /// Holds `id` in `machine`: a record whose holder runs, begun at `since`,
 /// and a file where its socket would be, so an end of it signals
@@ -297,6 +297,69 @@ async fn a_machines_session_ends_the_lane_it_sprouted_below_its_own_hold() {
     assert!(
         !record(&skiff, "c1c1c1c1").exists(),
         "what the lane sprouted stands though its starter ended it"
+    );
+}
+
+/// What `machine` keeps beside its holds as the word of who asked
+/// the end of the hold `id`; nothing where nothing reads.
+fn asker_kept(machine: &Shared<Memory>, id: &str) -> Value {
+    let kept = fs::read_to_string(machine.held.join(format!("{id}.asker"))).unwrap_or_default();
+    serde_json::from_str(&kept).unwrap_or_default()
+}
+
+// An end says that it was asked and nothing of who asked, and of
+// sessions ended on machines no person sits at most read as taken
+// by a signal with nobody named. The node judges each asker, so it
+// keeps who that was beside the hold as it passes the end on, with
+// when that hold began: the cell that started a lane by the address
+// the node proved, a session ending its own hold as the hold
+// itself, since the kernel proves the hold and no address, and the
+// person's own login as the person.
+#[tokio::test]
+async fn each_end_the_node_passes_on_keeps_who_asked_beside_the_hold() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_beside_machines(dir.path());
+    let below = sprouts(&skiff, json!({"words": ["Look"]}))
+        .await
+        .expect("it sprouts below its hold");
+    let (holder, program) = holds_for_real(&skiff.held, &below.held);
+    let _let_go = LetGo(vec![holder, program]);
+    let began = "2026-11-28T06:00:00Z";
+
+    let ended = asks_socket(&skiff, &json!({"EndStarted": {"held": below.held}})).await;
+    assert_eq!(
+        ended["Ok"]["Ended"]["held"],
+        json!(below.held),
+        "the cell that sprouted the lane ends it: {ended}"
+    );
+    assert_eq!(
+        asker_kept(&skiff, &below.held),
+        json!({"since": "2026-11-16T15:00:00Z", "by": "4UHC5Q"}),
+        "a lane's end, asked by the cell that started it"
+    );
+
+    let ending = asks_socket(&skiff, &json!({"EndOwn": {}})).await;
+    assert_eq!(ending, json!({"Ok": "Ending"}), "its own end is taken");
+    let own = record(&skiff, "5e551011");
+    let gone = async {
+        while own.exists() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(30), gone)
+        .await
+        .expect("its own hold goes");
+    assert_eq!(
+        asker_kept(&skiff, "5e551011"),
+        json!({"since": began, "by": "itself"}),
+        "a session's end of its own hold, asked from inside it"
+    );
+
+    person_ends(&skiff, dir.path(), "b0b0d1ce").await;
+    assert_eq!(
+        asker_kept(&skiff, "b0b0d1ce"),
+        json!({"since": began, "by": "person"}),
+        "the person's end, asked of the node's own socket"
     );
 }
 

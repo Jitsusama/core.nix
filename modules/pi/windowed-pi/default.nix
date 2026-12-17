@@ -6,6 +6,7 @@
 { pkgs }:
 let
   windowedPatches = [
+    ./pi-windowed-forks-nothing-unattended.patch
     ./pi-windowed-reads-left-out-entries-light.patch
   ];
 in

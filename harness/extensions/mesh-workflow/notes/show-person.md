@@ -1,7 +1,8 @@
 # `show_person`
 
 `show_person`: point the person at something to look at (a pull
-request, a page, a file, a diff, a terminal) rather than open it.
+request, a page, a file, a diff) rather than open it, or ask them
+something with choices at the session's own window.
 Each look is a file of its own in
 `~/.local/state/pi/agentic-harness.pi/looks/` (`lib/mesh/looks/looks.ts`),
 naming its session, what it is, what happened, why it matters to
@@ -62,7 +63,16 @@ options, and is left alone. A look
 says whether it `asks` for
 something back: it does when it has choices, wants his own words,
 or has an act other than Just See, and a look kept without the
-field counts as asking. Each names its `cell`, its session's own
+field counts as asking. A look with no choices may say which of
+the person's kinds of notice it is, as `noticeKind`: `important`,
+`interest` or `none` (`lib/internal/session/notice-kind.ts`),
+named apart from `kind`, which is what the look opens. Important
+is only what they will meet today without looking for it and
+would otherwise be surprised by; a thing they may try when they like is
+interest. One that says none is read as interest. A look with
+choices needs the person, which is read from what it is and never
+said, so a kind said with choices is left off and the answer says
+so. Each names its `cell`, its session's own
 address, which no other session on its quest shares, for the
 launcher to read the cell it leads to rather than search every
 session, which it doesn't yet; the cell stays once that session
@@ -187,11 +197,24 @@ approval want with its choices, or one saying it was seen, and so
 crosses in presence to Needs You ([`look-want.ts`](../look-want.ts)). His pick comes
 back as a steer answering the want, which is lowered, and the
 session is told what he picked; taking the look back lowers it.
+Where a launcher does read the list, no want is raised, and a look
+that asks is kept beside the session's wants all the same
+([`raised.ts`](../../../lib/mesh/looks/raised.ts)), so a line its run
+ends on asking the same thing is not a second row; it leaves as a
+raised look does, and what is kept is held to the list at a start
+and at each tick after, so one whose record is gone, ended or
+pointed at again by another road is let go.
+A look with choices that asks a decision says in `matters` which
+the session would choose and why: the question's own row, which
+would have said it, is not listed beside the look.
 A look laid again over the one it replaces, opening the same thing,
 its file reading the same and offering the same choices, is said on
 that raising in place: his launcher rings for a new raising, so it
 rings for none, and a look that waited beneath another stays beneath
-it. A raising's count holds his pick to what he read, so one that
+it. So is one laid again with a thread, without one or on another:
+a thread only folds a session's looks, he is shown none of it, and
+the look folds from then on the thread it was last laid with. A
+raising's count holds his pick to what he read, so one that
 opens or offers something else, or whose file reads otherwise, is a
 new ask, raised as one. Two looks laid again in other words, each over
 the other, rang him five times in twenty-two minutes (14 December).
@@ -206,6 +229,37 @@ a mark that a panel went unanswered and beneath calls held while he
 is away, which he answers at the session itself; the tool's answer
 then says the look is kept behind what the session already asks,
 never that it is on his list.
+
+A look that asks nothing back and would open only a session's
+window is refused before anything is kept
+([`look-only-window.ts`](../tools/look-only-window.ts)). Joel met
+four such rows in an hour on 16 December 2026 ("my look list sent
+me here, what is up?"), each leading to a session with nothing
+addressed to him. Two lays made them. A look of kind `terminal`
+with no choices is refused on every machine. And on a machine
+whose looks cross as wants, a look with no choices is refused
+where his launcher opens nothing of it where he reads it, by the
+launcher's own test said again in
+[`opens-there.ts`](../../../lib/mesh/looks/opens-there.ts): a
+diff, by a path or an address; a page or a change named by
+anything but `https` or a page of the reader's own sites; and a
+file none of whose words go with it, unless it is a picture whose
+whole file is kept in the session's own quest. The file is read
+to judge it and nothing is written, but for a picture's copy,
+which is kept only where the look then stands. The refusal says
+why and what to do instead: lay the thing the session reports (a
+page, a change, a file whose words go with it), or say it in its
+reply and lay no look, so what it reports still reaches him by a
+road that says something. A look with choices is never refused
+here, whatever it opens: its row is where he answers, which is
+how a session asks him something at its own window, and taking a
+look back is as it was.
+Of the 35 looks laid on one such machine in the day before, 15
+were these: 12 terminals and 3 files that were not there. Known
+wrong: the launcher's test is said twice, there and here, and
+nothing holds the two alike but a reader; and where a launcher
+reads the list itself, a look to read that opens nothing useful
+there is still kept.
 
 No look is laid to hold back a review the person asked for. A
 session confident in one publishes it (`review_draft`), and the
@@ -342,7 +396,8 @@ file lies, or why it is kept nowhere and what to point at
 instead; or none of it, and that the row leads only to the
 session's window, until the person's machine holds the copy. A
 page, a change or a diff named by an address not `https` is said
-to open nowhere else.
+to open nowhere else. A session reads those last two only of a
+look with choices: one that asks nothing back is refused first.
 
 Known gaps. A room that holds a quest only to read sends
 nothing home, so its copies are opened nowhere yet, and a room

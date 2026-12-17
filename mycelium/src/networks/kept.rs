@@ -11,7 +11,6 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::io;
 
-use serde::Deserialize as _;
 use serde::de::{self, DeserializeSeed, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde_json::{Map, Value};
 
@@ -43,6 +42,7 @@ macro_rules! record_fields {
     ("counts", Whole),
     ("doing", Whole),
     ("events", Whole),
+    ("fed", Whole),
     ("glyph", Whole),
     ("groups", Whole),
     ("here", Whole),
@@ -63,6 +63,7 @@ macro_rules! record_fields {
     ("quest", Whole),
     ("room", Only(&[("pressure", Only(&[("cpu", Whole)]))])),
     ("said", Whole),
+    ("sensed_by", Whole),
     ("since", Whole),
     ("source", Whole),
     ("standing", Whole),
@@ -327,7 +328,7 @@ impl<'de> DeserializeSeed<'de> for Pruned {
 
     fn deserialize<D: de::Deserializer<'de>>(self, deserializer: D) -> Result<Value, D::Error> {
         match self.0 {
-            Whole => Value::deserialize(deserializer),
+            Whole => crate::heard::word(deserializer),
             Only(fields) => Fields(fields).deserialize(deserializer),
         }
     }
@@ -413,7 +414,7 @@ impl<'de> Visitor<'de> for Fields {
 mod tests {
     use serde_json::{Value, json};
 
-    use super::{RECORD, paths, pruned};
+    use super::{EARLY, Keeping, RECORD, answered, paths, pruned};
     use crate::networks::Mycelium;
 
     /// The record of a session at REEF01 as a node says it, whole,
@@ -497,5 +498,44 @@ mod tests {
                 "a record saying {other} makes a cell that says no mission"
             );
         }
+    }
+
+    // A field kept whole is a word a session or another node said.
+    // The library's own reader took a map of its one name as the text
+    // under it, read again, so a title read as what that text spelled
+    // and one whose text was no word cost the networks the whole
+    // answer, as a number past any counted did. Each is read as it
+    // was written, and one past reading is no word.
+    #[test]
+    fn a_word_kept_whole_is_read_as_written_and_one_past_reading_costs_no_answer() {
+        let its_own = "$serde_json::private::RawValue";
+        let sent = format!(
+            "{{\"id\":1,\"records\":[{{\"address\":\"REEF01\",\
+             \"title\":{{\"{its_own}\":\"\\\"Reef\\\"\"}},\
+             \"doing\":{{\"{its_own}\":\"no word at all\"}},\"step\":1e999}}]}}\n"
+        );
+        let keeping = Keeping {
+            by_ask: |_| &RECORD,
+            early: &EARLY,
+        };
+        let mut records = Vec::new();
+        let answers = answered(sent.as_bytes(), 1, keeping, |id, record| {
+            records.push((id, record));
+        });
+        let answers = answers.unwrap_or_else(|why| panic!("{sent} is read as an answer: {why}"));
+        assert_eq!(answers[&1]["id"], 1, "the ask it answers");
+        assert_eq!(
+            records,
+            [(
+                1,
+                json!({
+                    "address": "REEF01",
+                    "title": { its_own: "\"Reef\"" },
+                    "doing": { its_own: "no word at all" },
+                    "step": null,
+                })
+            )],
+            "each word of the record as the networks keep it"
+        );
     }
 }

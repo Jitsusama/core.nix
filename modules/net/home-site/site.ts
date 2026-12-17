@@ -13,12 +13,12 @@
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
 import { type Actions, listen } from "../../local-sites/kit/keys.ts";
 import { rowOf } from "../../local-sites/kit/outline.ts";
-import { pointed, pressed } from "../../local-sites/kit/pressed.ts";
+import { acted, pointed, pressed } from "../../local-sites/kit/pressed.ts";
 import type { Held, Moved } from "../../local-sites/kit/records.ts";
 import { said, tell } from "../../local-sites/kit/status.ts";
 import { minus, Walk } from "../../local-sites/kit/walk.ts";
 import { opens, outline, UNTOLD, unlinedSaid } from "./draw.ts";
-import { Away, Heard, Kept } from "./heard.ts";
+import { Away, Heard, Kept, Landing } from "./heard.ts";
 import { type House, houseOf } from "./model.ts";
 import { agesAgain, element, write } from "./page.ts";
 import { fragmentOf } from "./words.ts";
@@ -44,8 +44,8 @@ let walks = 0;
 const heard = new Heard();
 // How the watch of the consoles away stands, and what it couldn't read.
 const away = new Away();
-// The row the cursor goes back to once a device kept open is drawn again.
-const kept = new Kept();
+// The row the reader's cursor goes back to once a gap that took it away ends.
+const cursorKept = new Kept();
 
 /**
  * Whether what is open is kept though its row isn't drawn. It is while the house holds no
@@ -104,12 +104,12 @@ function drawRows(): boolean {
 }
 
 /**
- * Writes in the address the device open, so a link back lands on it, or none. The reader's own
- * walk says where they mean to be, so an address still waiting is spent, never to open later.
+ * Writes in the address the device open, so a link back lands on it, or none. An address still
+ * waiting is left to land: a record taking the open row away walks the page too, and only the
+ * reader's own key or press spends it (`Landing`).
  */
 function follows(): void {
   copied = "";
-  landing = "";
   walks += 1;
   const [open] = walk.path;
   const device = open === undefined ? undefined : house?.places.find((each) => each.id === open);
@@ -122,43 +122,32 @@ function follows(): void {
   }
 }
 
-// The address's device, opened once the house holds a device, then spent, as it is by the
-// reader walking first: the address is the page's to keep after that, and only says what is open.
-let landing = location.hash;
+// The address's device, opened once the house holds it, then spent: the address is the page's
+// to keep after that, and only says what is open.
+const landing = new Landing(location.hash);
+acted(() => {
+  landing.walked();
+  cursorKept.walked();
+});
 
-/**
- * Opens the device the address names, the first time the house holds a device after it
- * changed, answering whether it did; a round that tells none leaves the address to try again,
- * as does one naming nothing while the consoles away aren't drawn (`Away.lands`).
- */
+/** Opens the device the address names once the house holds it, answering whether it did. */
 function land(): boolean {
-  if (house === undefined || landing === "" || house.places.length === 0) {
+  const device = house === undefined ? undefined : landing.lands(house, away.drawn());
+  if (device === undefined) {
     return false;
   }
-  const device = away.lands(house, landing);
-  if (device === "waits") {
-    return false;
-  }
-  landing = "";
-  if (device !== undefined && house.places.some((each) => each.id === device.id)) {
-    walk.path = holdsNothing(device.id) ? [] : [device.id];
-    walk.putOn(device.id);
-    return true;
-  }
-  return false;
+  walk.path = holdsNothing(device.id) ? [] : [device.id];
+  walk.putOn(device.id);
+  return true;
 }
 
 /**
- * Draws the house again, the window moving only to a device the address opened, and the cursor
- * back to a device kept open once its row is drawn again.
+ * Draws the house again, the window moving only to a device the address opened, or with the
+ * cursor back on the row a gap took away (`Kept`).
  */
 function draw(): void {
   const landed = land();
-  const [open] = walk.path;
-  const drawn = house?.places.some((each) => each.id === open) ?? false;
-  kept.keep(walk, open !== undefined && !drawn && hides());
-  walk.redraw({ arriving: false, scroll: landed });
-  kept.settled(walk);
+  cursorKept.draw(walk, away.gap(house?.places.length ?? 0), landed);
 }
 
 // ---- Pressing a row. ----
@@ -264,16 +253,20 @@ listen({
 });
 
 pressed(tree, press);
+// Moved onto a row, the pointer makes it the reader's own, the one the walk left the cursor on
+// in a gap too, as on the network page.
 pointed(tree, (id) => {
+  cursorKept.walked();
   if (!(walk.put && id === walk.cursor)) {
     walk.putOn(id);
     walk.mark({ arriving: true, scroll: false });
   }
 });
 
+// An address moved to lands on the house built afresh, as a record's change would build it.
 addEventListener("hashchange", () => {
-  landing = location.hash;
-  draw();
+  landing.asked(location.hash);
+  told();
 });
 
 // ---- What's watched. ----

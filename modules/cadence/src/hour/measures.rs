@@ -71,8 +71,8 @@ pub use misses::{
     checked_beside, findings, forget_unfixed, held, held_for_good, held_unseen, hosts_resumed,
     hosts_started, ledger, live, said, said_fixed, said_none, spared, untested,
 };
-pub use pains::{PAINS_OPEN, keeper, pains, summary};
-pub use reports::{REPORTS_SINCE, Report, report, unasked};
+pub use pains::{PAINS_OPEN, SAID_AGAIN, keeper, pains, said_again, summary};
+pub use reports::{REPORTS_SINCE, Report, report, unasked, with_carried};
 
 const DAY: i64 = 86_400;
 
@@ -191,7 +191,10 @@ pub fn unread(mut measure: Measure, why: &str) -> Measure {
 /// sweep's keeper apart each hour it is past, and a file gone stale,
 /// ranked with what works, would lead every hour over what Joel ships
 /// (its round, F7). Nor, for the same reason, does the line saying the
-/// named work's file went unread, asked of cadence's keeper apart.
+/// named work's file went unread, asked of cadence's keeper apart. Nor
+/// do the pains he had to say again: one counted stays counted for its
+/// day whatever anyone lands, the hearer sends each pain to its owner
+/// itself, and leading, the row took the open pains' ask with it.
 #[must_use]
 pub fn drag(measures: &[Measure]) -> Option<&Measure> {
     worst(measures, 1).into_iter().next()
@@ -213,6 +216,7 @@ pub fn worst(measures: &[Measure], most: usize) -> Vec<&Measure> {
         .filter(|m| !apart.iter().any(|key| m.key.starts_with(key)))
         .filter(|m| m.key != super::falling::KEY && m.key != causes::KEY)
         .filter(|m| m.key != super::stuck::A_WEEK_KEY && m.key != wear::WORN)
+        .filter(|m| m.key != SAID_AGAIN)
         .filter(|m| !way_out::on_the_way(&m.key))
         .filter(|m| m.class != Class::Queues)
         .filter(|m| !spared::unasked(m))
@@ -404,14 +408,14 @@ pub fn clean(text: &str) -> Vec<Measure> {
                     .as_object()
                     .filter(|o| !o.is_empty())
                     .map_or_else(
-                        || strings(&m["files"]).take(3).map(str::to_owned).collect(),
+                        || strings(&m["files"]).take(3).map(unmarked).collect(),
                         |owners| {
                             owners
                                 .iter()
                                 .flat_map(|(owner, files)| {
                                     strings(files)
                                         .take(3)
-                                        .map(move |f| format!("{f} · {owner}"))
+                                        .map(move |f| format!("{} · {owner}", unmarked(f)))
                                 })
                                 .collect()
                         },
@@ -419,6 +423,20 @@ pub fn clean(text: &str) -> Vec<Measure> {
             })
         })
         .collect()
+}
+
+/// `line`, one code-health names behind a measure, with the mark that
+/// parts a line from its owner (`owing::by_owner`) taken out wherever
+/// it stands, each run of it and the spaces about it made one space. A
+/// change's line holds its title, its author's words: with a mark left
+/// in a line said bare, what followed it read as the owner to ask, and
+/// the measure's own owner was asked of nothing.
+fn unmarked(line: &str) -> String {
+    line.split('·')
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// Said after a code-health measure its last read couldn't read, before
@@ -563,6 +581,7 @@ fn by_key<'a>(measures: &'a [Measure], key: &str) -> &'a Measure {
 mod tests {
     use super::card::{CARD_FRESH_FOR, card_median};
     use super::*;
+    use crate::hour::owing::by_owner;
 
     const NOW: i64 = 1_794_700_000;
 
@@ -688,6 +707,33 @@ mod tests {
             drag(&[measures[0].clone(), measures[2].clone()]).map(|m| m.key.as_str()),
             Some("far"),
             "a worn drive led the hour"
+        );
+    }
+
+    // A pain said again stays counted for its day whatever anyone lands,
+    // so leading, it would take the open pains' ask with it.
+    #[test]
+    fn the_pains_said_again_never_lead_and_the_open_pains_still_do() {
+        let measures = [
+            // Further past than the open pains, so only leaving it out
+            // lets them lead.
+            measure(SAID_AGAIN, Class::Pains, 2.0, Some(0.0)),
+            measure(PAINS_OPEN, Class::Pains, 30.0, Some(20.0)),
+        ];
+        assert_eq!(
+            drag(&measures).map(|m| m.key.as_str()),
+            Some(PAINS_OPEN),
+            "the pains said again, which only a day's passing moves, led the hour over \
+             the open pains"
+        );
+        assert_eq!(
+            drag(&measures[..1]),
+            None,
+            "the pains said again led the hour"
+        );
+        assert!(
+            worst(&measures, FIRST_WORK).len() == 1,
+            "the pains said again were ranked among the hour's first work"
         );
     }
 
@@ -1382,6 +1428,47 @@ mod tests {
             clean(nothing_gained)[0].behind,
             ["x.rs"],
             "with no file gained there's no one to give it to, so its files are said bare"
+        );
+    }
+
+    // A change's title is its author's words, and the hour reads what
+    // follows the last mark of a line as the owner to ask of it.
+    #[test]
+    fn a_line_behind_a_clean_measure_keeps_no_mark_but_the_one_before_its_owner() {
+        let slow = r#"{"measures":[{"repo":"core.nix","measure":"edit-to-merge","now":90,
+            "target":60,"owner":"KEEPER1","files":[],
+            "by_owner":{"WRITER1":["aaaaaaaaaaaa Tidy · · rows · NOBODY: 80 min"]}}]}"#;
+        let slow = &clean(slow)[0];
+        assert_eq!(
+            slow.behind,
+            ["aaaaaaaaaaaa Tidy rows NOBODY: 80 min · WRITER1"],
+            "a title's own marks were left in a line said with its owner"
+        );
+        assert_eq!(
+            by_owner(slow).keys().collect::<Vec<_>>(),
+            ["WRITER1"],
+            "a line said with its owner was read as another's"
+        );
+        // Code-health gives no one a change whose folders have no owner,
+        // and says the measure's own files bare.
+        let bare = r#"{"measures":[{"repo":"world","measure":"files-per-change","now":9,
+            "target":4,"owner":null,"by_owner":{},
+            "files":["aaaaaaaaaaaa Tidy · rows: 9 of 9 files",
+                "bbbbbbbbbbbb A·B: 7 of 9 files"]}]}"#;
+        let bare = &clean(bare)[0];
+        assert_eq!(
+            bare.behind,
+            [
+                "aaaaaaaaaaaa Tidy rows: 9 of 9 files",
+                "bbbbbbbbbbbb A B: 7 of 9 files",
+            ],
+            "a title's mark was left in a line said with no owner"
+        );
+        assert!(
+            by_owner(bare).is_empty() && bare.owner == HEALTH,
+            "what followed a mark in a change's title was read as the owner to ask, \
+             so the measure's own owner was asked of nothing: {:?}",
+            by_owner(bare)
         );
     }
 }

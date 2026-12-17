@@ -6,12 +6,12 @@
 
 import { describe, expect, it, vi } from "vitest";
 import {
-	DELTA_ROUTE,
 	PACKED_REFS_ROUTE,
-	routedDelta,
 	routedPackedRefs,
+	routedSignIn,
 	routedSigning,
 	routedUnheldTree,
+	SIGN_IN_ROUTE,
 	SIGNING_ROUTE,
 	UNHELD_TREE_ROUTE,
 } from "../../../../lib/internal/fence/fence-git-route.ts";
@@ -114,33 +114,36 @@ describe("a fenced command git couldn't sign with", () => {
 	});
 });
 
-// ISXEG8 [3b8dd276], 15 November: a bash fetch of World failed, its
-// Delta credential out of reach inside, and nothing named a route.
-describe("a fenced command git couldn't reach World's Delta with", () => {
+// ISXEG8 [3b8dd276], 15 November: a bash fetch from a place's own
+// change host failed, its sign-in out of reach inside, and nothing
+// named a route.
+describe("a fenced command git couldn't sign in to a change host with", () => {
 	it("is told to fetch and push with the work tool, and counted once", () => {
 		const record = vi.fn();
 		for (const said of [
-			"dev: unable to obtain a Delta credential from Mint or gcloud\nfatal: could not read Username for 'https://delta.example': terminal prompts disabled",
+			"dex: unable to obtain a Ridge credential from its vault\nfatal: could not read Username for 'https://ridge.example': terminal prompts disabled",
+			"helper: unable to obtain an access-token credential",
 			"git credential-cache: unable to connect to cache daemon: Permission denied",
 			"fatal: unable to connect to cache daemon: Permission denied",
 		]) {
 			record.mockClear();
-			expect(routedDelta(text(said), record), said).toEqual(
-				text(`${said}\n\n${DELTA_ROUTE}`),
+			expect(routedSignIn(text(said), record), said).toEqual(
+				text(`${said}\n\n${SIGN_IN_ROUTE}`),
 			);
 			expect(record, "it wasn't counted").toHaveBeenCalledTimes(1);
 		}
 		for (const route of ["work rebase", "work tree", "work push"])
-			expect(DELTA_ROUTE, `the route doesn't name ${route}`).toContain(route);
+			expect(SIGN_IN_ROUTE, `the route doesn't name ${route}`).toContain(route);
 	});
 
 	it("leaves a fetch that worked, and a GitHub one, as they are", () => {
 		const record = vi.fn();
 		for (const said of [
-			"From https://delta.example/quay/world\n * branch main -> FETCH_HEAD",
+			"From https://ridge.example/quay/wharf\n * branch main -> FETCH_HEAD",
+			"error: unable to obtain a lock on the credential store",
 			"fatal: could not read Username for 'https://github.com': terminal prompts disabled",
 		]) {
-			expect(routedDelta(text(said), record), said).toBeUndefined();
+			expect(routedSignIn(text(said), record), said).toBeUndefined();
 		}
 		expect(record, "other output was counted").not.toHaveBeenCalled();
 	});

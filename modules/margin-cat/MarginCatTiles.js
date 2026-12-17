@@ -144,3 +144,10 @@ function of(windows, workspaceId) {
             id: one.id
         }));
 }
+
+// A workspace's tiles `by` pixels lower on the screen, where a slide cut
+// short had them (MarginCatStacked.js's ranBefore).
+function lowered(tiles, by) {
+    return by === 0 ? tiles
+        : tiles.map(one => Object.assign({}, one, { top: one.top + by }));
+}

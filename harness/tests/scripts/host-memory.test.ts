@@ -11,6 +11,7 @@ import {
 import { controlRequest } from "../../host/service/client.ts";
 import type { MemoryAnswer } from "../../host/service/protocol.ts";
 import type { RosterEntry } from "../../lib/core/session/roster.ts";
+import { socketName } from "../../lib/internal/socket-name.ts";
 import {
 	askedOf,
 	childRunning,
@@ -176,7 +177,9 @@ async function waitedOut(): Promise<unknown> {
 	const socket = join(dir, "host.sock");
 	const silent = createServer(() => {});
 	try {
-		await new Promise<void>((resolve) => silent.listen(socket, resolve));
+		await new Promise<void>((resolve) =>
+			silent.listen(socketName(socket), resolve),
+		);
 		return await controlRequest(
 			socket,
 			{ v: 1, id: "waited-out", op: "memory" },

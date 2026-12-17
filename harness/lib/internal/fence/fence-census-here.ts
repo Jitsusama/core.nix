@@ -25,6 +25,7 @@ import {
 	machineHidden,
 } from "./fence-hidden.ts";
 import { stageFolder } from "./fence-stage.ts";
+import { sudoStands } from "./fence-sudo.ts";
 
 /** The status a census finding a session unfenced exits with. */
 const UNFENCED = 1;
@@ -100,14 +101,16 @@ export interface CensusAsk {
  * otherwise, write what it says, and answer the status pi-fence exits
  * with: 0 when there is at least one session and each was seen fenced,
  * 1 otherwise. Asked of the stage, only the sessions it takes count.
- * What the machine hides of its own is read once, by `hidden`, and
- * the census is taken by `take`.
+ * What the machine hides of its own is read once, by `hidden`, the
+ * census is taken by `take`, and whether sudo's road out of the fence
+ * stands here is asked of `sudo`.
  */
 export function censusHere(
 	{ proc, stage }: CensusAsk,
 	write: (text: string) => void,
 	hidden: () => MachineHidden = () => machineHidden(homedir()),
 	take: typeof fenceCensus = fenceCensus,
+	sudo: () => boolean = sudoStands,
 ): number {
 	// No session can be shown fenced by a list that can't be told: a
 	// command seeing what the machine hides would count as proven.
@@ -131,6 +134,8 @@ export function censusHere(
 		sightings: keptSightings(),
 		now: Date.now(),
 		hidden: hiddenHome(machine),
+		// Asked once, of what the fence asks at each command (fence-sudo.ts).
+		sudoAllowed: sudo(),
 	});
 	if (whole.read) keepSightings(whole.sightings);
 	const census = stage ? stageCensus(whole) : whole;

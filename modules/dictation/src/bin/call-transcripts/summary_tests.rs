@@ -8,7 +8,7 @@ fn summarize(
     them: Option<&str>,
     transcript: &str,
 ) -> Result<String, String> {
-    summarize_as(ask, title, None, them, transcript)
+    summarize_as(ask, HOW_MADE, title, None, them, transcript)
 }
 
 const CALL: &str = "# Transcript\n\n**Joel**, 0:13: Hi there.\n\n\
@@ -27,6 +27,12 @@ struct Model {
 
 impl Model {
     fn ask(&mut self, prompt: &str) -> String {
+        // No line of these calls says what comes of one, so the
+        // question that asks isn't among those counted; `Deciding`
+        // answers it for the cases of its own.
+        if prompt.contains(COMES_ASKED) {
+            return "NONE".to_owned();
+        }
         self.asked.push(prompt.to_owned());
         if prompt.starts_with("These are numbered lines") {
             self.picks.to_owned()
@@ -46,8 +52,18 @@ fn summed(model: &mut Model) -> String {
     summarize(&mut |p, _| Ok(model.ask(p)), "Review", None, CALL).unwrap()
 }
 
+/// Words only the question of which lines say what comes of a call holds.
+const COMES_ASKED: &str = "is something decided";
+
+/// Words only the question that copies such a line holds.
+const COMES_COPIED: &str = "says what is decided";
+
+fn told(text: &str, answer: &str) -> Option<Quote> {
+    quoted(text, answer, MOST_QUOTE_WORDS_TAKEN)
+}
+
 fn words(text: &str, answer: &str) -> Option<String> {
-    quoted(text, answer).map(|quote| quote.words)
+    quoted(text, answer, MOST_QUOTE_WORDS_TAKEN).map(|quote| quote.words)
 }
 
 #[test]
@@ -80,6 +96,34 @@ fn a_quote_is_the_lines_own_words_with_who_said_it_to_whom_and_when() {
              - Others, to Joel: \"we should move the review to Thursday\" [0:19]\n\
              - Joel, to the others: \"tell the team\" [1:02]"
         )
+    );
+}
+
+#[test]
+fn a_summary_says_how_it_was_made_in_the_words_it_is_given_whatever_its_title_says() {
+    let mut model = Model {
+        picks: "L1",
+        quotes: vec!["we should move the review to Thursday"],
+        verdict: "YES",
+        asked: Vec::new(),
+    };
+    // A title is whoever sent the invite's to write, the larger model's line too.
+    let summary = summarize_as(
+        &mut |p, _| Ok(model.ask(p)),
+        HOW_MADE_BY_THE_SMALLER,
+        HOW_MADE,
+        None,
+        None,
+        CALL,
+    )
+    .unwrap();
+    assert_eq!(
+        summary,
+        format!(
+            "# {HOW_MADE}\n\n{HOW_MADE_BY_THE_SMALLER}\n\n\
+             - Others, to Joel: \"we should move the review to Thursday\" [0:19]"
+        ),
+        "a summary the smaller model made reads as the larger one's"
     );
 }
 
@@ -159,6 +203,7 @@ fn a_call_opening_on_a_named_voice_is_summed_up_with_joel_as_joel() {
     };
     let summary = summarize_as(
         &mut |p, _| Ok(model.ask(p)),
+        HOW_MADE,
         "Review",
         Some("Joel"),
         None,
@@ -449,12 +494,12 @@ fn what_someone_else_said_is_known_from_the_words_before_it() {
         } else {
             "it was nitpicking at this point"
         };
-        assert!(quoted(text, answer).unwrap().reported, "{text}");
+        assert!(told(text, answer).unwrap().reported, "{text}");
     }
     let within = "but your processing speed is average. She's like your 50th percentile";
     let answer = "your processing speed is average. She's like your 50th percentile";
     assert!(
-        quoted(within, answer).unwrap().reported,
+        told(within, answer).unwrap().reported,
         "told words within the copy weren't marked as told"
     );
     let own = [
@@ -464,7 +509,7 @@ fn what_someone_else_said_is_known_from_the_words_before_it() {
         "I do not see this as a correction at all",
     ];
     for text in own {
-        let quote = quoted(text, "I do not see this as a correction").unwrap();
+        let quote = told(text, "I do not see this as a correction").unwrap();
         assert!(!quote.reported, "{text}");
         assert_eq!(quote.words, "I do not see this as a correction");
     }
@@ -511,13 +556,106 @@ fn a_copy_of_too_few_words_isnt_a_quote() {
 
 #[test]
 fn a_long_copy_is_cut_short_and_marked() {
-    let text: Vec<String> = (0..40).map(|n| format!("w{n}")).collect();
+    // One word past those kept, so the mark is held to the very next.
+    let text: Vec<String> = (0..31).map(|n| format!("w{n}")).collect();
     let text = text.join(" ");
     let quote = words(&text, &text).unwrap();
     assert!(
         quote.ends_with("w29 ..."),
         "not cut at 30 words and marked: {quote}"
     );
+}
+
+#[test]
+fn a_quote_picked_as_worth_reading_is_kept_to_thirty_words() {
+    let line: Vec<String> = (0..50).map(|n| format!("w{n}")).collect();
+    let line: &'static str = Box::leak(line.join(" ").into_boxed_str());
+    let call = format!("# Transcript\n\n**Others**, 0:05: {line}\n");
+    let mut model = Model {
+        picks: "L0",
+        quotes: vec![line],
+        verdict: "YES",
+        asked: Vec::new(),
+    };
+    let summary = summarize(&mut |p, _| Ok(model.ask(p)), "Review", None, &call).unwrap();
+    assert!(
+        summary.ends_with("w29 ...\" [0:05]"),
+        "not cut at 30 words and marked: {summary}"
+    );
+}
+
+#[test]
+fn a_refusal_with_its_reason_after_isnt_asked_for_again_as_a_failed_copy() {
+    let mut model = Model {
+        picks: "L1",
+        quotes: vec![
+            "None, it's small talk",
+            "we should move the review to Thursday",
+        ],
+        verdict: "YES",
+        asked: Vec::new(),
+    };
+    let summary = summed(&mut model);
+    assert!(
+        summary.ends_with(NONE_KEPT),
+        "a line the model found no point in was quoted: {summary}"
+    );
+    assert_eq!(model.asked.len(), 2, "a refusal was asked for again");
+}
+
+#[test]
+fn a_copy_that_ran_on_until_it_was_cut_inside_a_word_is_kept_by_its_first_words() {
+    let text: Vec<String> = (0..50).map(|n| format!("word{n}")).collect();
+    let text = text.join(" ");
+    // The room ended four letters into the forty-sixth word.
+    let copy = &text[..text.find(" word45").unwrap() + 5];
+    let quote = words(&text, copy).expect("a copy right for thirty words was dropped whole");
+    assert!(
+        quote.ends_with("word29 ..."),
+        "not cut at 30 words and marked: {quote}"
+    );
+}
+
+#[test]
+fn a_copy_that_runs_past_its_lines_end_isnt_marked_as_cut_short() {
+    let text: Vec<String> = (0..30).map(|n| format!("w{n}")).collect();
+    let text = text.join(" ");
+    let copy = format!("{text} and then some more");
+    assert_eq!(
+        words(&text, &copy).as_deref(),
+        Some(text.as_str()),
+        "a line quoted whole reads as going on"
+    );
+}
+
+#[test]
+fn an_answer_that_opens_on_the_word_none_says_a_line_makes_no_point() {
+    for answer in [
+        "",
+        "NONE",
+        "None.",
+        "**NONE**",
+        "**None**.",
+        "\"NONE\"",
+        "NONE, it's small talk",
+        "None, it's small talk",
+        "None. The line makes no clear point",
+    ] {
+        assert!(
+            none(answer),
+            "{answer:?} was read as a copy to ask for again"
+        );
+    }
+    for copy in [
+        "Nonetheless we will move the review",
+        "NONETHELESS WE MOVE IT",
+        "No, we will not move it",
+    ] {
+        assert!(
+            !none(copy),
+            "{copy:?} was read as the model finding no point"
+        );
+    }
 }
 
 #[test]
@@ -560,3 +698,8 @@ fn a_title_with_line_breaks_heads_the_summary_on_one_line_and_plants_nothing() {
 fn a_pick_reads_each_number_it_names() {
     assert_eq!(numbers("L3, L12,L40 and L"), [3, 12, 40]);
 }
+
+/// What a summary says first, of what was decided and who is to do
+/// what, summed up from the call above.
+#[path = "summary_comes_tests.rs"]
+mod comes;

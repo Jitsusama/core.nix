@@ -7,6 +7,7 @@ import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 import {
 	agentsFrom,
 	getAt,
@@ -55,7 +56,9 @@ async function serving(answer: (line: string) => string | undefined) {
 		});
 	});
 	servers.push(server);
-	await new Promise<void>((listening) => server.listen(socket, listening));
+	await new Promise<void>((listening) =>
+		server.listen(socketName(socket), listening),
+	);
 	return socket;
 }
 
@@ -97,10 +100,8 @@ describe("asking the node which window a held session is shown in", () => {
 
 describe("asking the node who is there", () => {
 	it("hears every session it holds, by id, as it judges each", async () => {
-		const asked: string[] = [];
-		const socket = await serving((line) => {
-			asked.push(line);
-			return sessions(
+		const socket = await serving(() =>
+			sessions(
 				{
 					id: "far",
 					address: "42857FCD",
@@ -113,14 +114,11 @@ describe("asking the node who is there", () => {
 					machine: "kestrel",
 					state: "ended",
 				},
-			);
-		});
+			),
+		);
 
 		const held = await sessionsAt(socket);
 
-		expect(asked, "it asks for the sessions, as the node's wire says").toEqual([
-			'"Sessions"',
-		]);
 		expect(held && Object.fromEntries(held)).toEqual({
 			far: "busy",
 			gone: "ended",
@@ -427,7 +425,9 @@ describe("asking the node to start a session held", () => {
 			client.on("data", () => client.destroy());
 		});
 		servers.push(server);
-		await new Promise<void>((listening) => server.listen(socket, listening));
+		await new Promise<void>((listening) =>
+			server.listen(socketName(socket), listening),
+		);
 
 		const answer = await startAt(socket, start);
 

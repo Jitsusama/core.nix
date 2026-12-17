@@ -15,6 +15,18 @@
 //!
 //! And a pipe laid in a file's place with a read of it made apart,
 //! for the cases of each reader that must wait on none ([`piped`]).
+//!
+//! And what the script of a stand-in holder ends with, so it stands
+//! as a holder does while its program runs ([`HOLDS`]).
+//!
+//! And a shared quest's ledger as another process of the machine
+//! finds it on the disk and keeps it ([`ledgers`]).
+//!
+//! And a folder set to a mode, with why this system lets no case be
+//! judged by it where it doesn't ([`folder_set_to`]).
+//!
+//! And a folder that says nothing in it was written for an hour, as
+//! one long unmoved says ([`stood_an_hour`]).
 
 use std::io::Write;
 use std::os::unix::process::CommandExt;
@@ -64,7 +76,7 @@ pub fn stands_in(pid: u32) -> u32 {
 /// the output the build reads from open, so the build waited on it for as
 /// long as it slept. It is waited on as it ends, as a holder's parent
 /// waits on it, so it never lingers as a zombie that still seems to run.
-pub struct Process(u32);
+pub struct Process(u32, Option<std::thread::JoinHandle<()>>);
 
 impl Process {
     /// Starts `command` with nothing to read, in a group of its own.
@@ -85,8 +97,30 @@ impl Process {
     /// on and to kill with its group as this drops.
     pub fn of(mut child: std::process::Child) -> Self {
         let pid = child.id();
-        std::thread::spawn(move || child.wait());
-        Self(pid)
+        let waited = std::thread::spawn(move || drop(child.wait()));
+        Self(pid, Some(waited))
+    }
+
+    /// Kills it now, its group with it, and waits until it has been
+    /// waited on: whatever asks after finds no process under its
+    /// number, as of a holder killed where it stood.
+    pub fn end(mut self) {
+        self.kill();
+        if let Some(waited) = self.1.take() {
+            let _ = waited.join();
+        }
+    }
+
+    /// Kills it and every process of its group.
+    fn kill(&self) {
+        let group = i32::try_from(self.0)
+            .ok()
+            .and_then(rustix::process::Pid::from_raw);
+        if let Some(group) = group {
+            // A group already gone, as a test that ended it leaves it, is
+            // nothing to kill.
+            let _ = rustix::process::kill_process_group(group, rustix::process::Signal::KILL);
+        }
     }
 
     /// Its process id, which is its group's too.
@@ -98,16 +132,17 @@ impl Process {
 
 impl Drop for Process {
     fn drop(&mut self) {
-        let group = i32::try_from(self.0)
-            .ok()
-            .and_then(rustix::process::Pid::from_raw);
-        if let Some(group) = group {
-            // A group already gone, as a test that ended it leaves it, is
-            // nothing to kill.
-            let _ = rustix::process::kill_process_group(group, rustix::process::Signal::KILL);
-        }
+        self.kill();
     }
 }
+
+/// What the script of a stand-in holder ends with: it says it holds,
+/// then stands for 30 seconds, well past any test, as a holder stands
+/// while its program runs. One that left as it said so has its node
+/// told its hold ended, at a moment no test chose, and a test that
+/// reads what the node keeps of its starts then reads one line more
+/// or less by how its threads ran.
+pub const HOLDS: &str = "echo held\nexec sleep 30 >/dev/null 2>&1\n";
 
 /// Puts a program saying `text` at `path`, runnable, written by a child.
 /// Its `chmod` is given no `--`, which a Mac's takes for a file's name;
@@ -239,6 +274,29 @@ pub fn short_folder() -> tempfile::TempDir {
         .unwrap_or_else(|error| panic!("no temporary folder in {}: {error}", within.display()))
 }
 
+/// Has `folder` and every file in it say it was last written an hour
+/// ago, the folder last since each file's time laid moves its own:
+/// what a folder nothing came to, went from or was written in for an
+/// hour says. A case that needs a folder long unmoved would else
+/// wait out the clock; the time is each file's own word, which
+/// whoever reads the folder goes by.
+///
+/// # Panics
+///
+/// When the folder can't be listed, or a file in it or the folder
+/// itself can't be opened and given a time.
+pub fn stood_an_hour(folder: &Path) {
+    let hour_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+    let written = |path: &Path| {
+        let file = std::fs::File::open(path).expect("it opens");
+        file.set_modified(hour_ago).expect("its time is set");
+    };
+    for entry in std::fs::read_dir(folder).expect("the folder lists") {
+        written(&entry.expect("an entry of it").path());
+    }
+    written(folder);
+}
+
 /// Says, in `fds`, a stand-in for a process's `fd` folder, that the
 /// process holds `file` open as its descriptor `nth`: a link to the
 /// file's real path, which is how the kernel names each open file. A
@@ -276,6 +334,40 @@ pub fn holds_locked(process: &Path, nth: &str, file: &Path) {
          lock:\t1: FLOCK  ADVISORY  WRITE 31 00:1d:{numbered} 0 EOF\n"
     );
     std::fs::write(said.join(nth), lock).expect("its lock is written");
+}
+
+/// Sets the folder at `path` to `mode`, and reads it back.
+///
+/// # Errors
+///
+/// Where `mode` holds the bit that passes a folder's group on and
+/// this system refuses it, as a build's sandbox does, or takes the
+/// call and keeps none, as a build's folder on a Mac does: why no
+/// case is judged by that folder, for the case to say.
+///
+/// # Panics
+///
+/// Where the mode can't be set or read back for another cause, and
+/// where the folder stands at another mode than was set.
+pub fn folder_set_to(path: &Path, mode: u32) -> Result<(), &'static str> {
+    use std::os::unix::fs::PermissionsExt;
+    let passes_on = mode & 0o2000 != 0;
+    let set = std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode));
+    let refused = |error: &std::io::Error| error.kind() == std::io::ErrorKind::PermissionDenied;
+    if passes_on && set.as_ref().is_err_and(refused) {
+        return Err("this system refuses the setgid bit on a folder");
+    }
+    set.expect("the folder's mode set");
+    let stands = std::fs::metadata(path).expect("the folder read");
+    let stands = stands.permissions().mode() & 0o7777;
+    if passes_on && stands == mode & !0o2000 {
+        return Err("this system keeps no setgid bit on a folder");
+    }
+    assert_eq!(
+        stands, mode,
+        "the control: the folder stands at the mode set"
+    );
+    Ok(())
 }
 
 /// A pipe laid in a file's place and a read of it made apart, for the
@@ -346,6 +438,67 @@ pub mod piped {
             let ends = rustix::fs::open(file, both, Mode::empty());
             drop(ends.expect("both of the pipe's ends open"));
             std::thread::yield_now();
+        }
+    }
+}
+
+/// A shared quest's ledger as another process of the machine finds it
+/// and keeps it. A process keeps each ledger it read by the path it
+/// lies at, so one read from a copy of its files in a folder of their
+/// own is read as a process that never read it reads it: from the
+/// disk alone, whatever files a ledger stands in.
+pub mod ledgers {
+    use std::fs;
+    use std::path::Path;
+
+    use crate::share::ledger::{Ledger, Ledgers};
+
+    /// A folder of state holding a copy of each file the ledgers under
+    /// `state` stand in.
+    pub fn copied(state: &Path) -> tempfile::TempDir {
+        let other = tempfile::tempdir().expect("a temporary folder");
+        let shared = other.path().join("shared");
+        fs::create_dir_all(&shared).expect("its folder made");
+        for entry in fs::read_dir(state.join("shared")).expect("the ledgers listed") {
+            let entry = entry.expect("an entry of the folder");
+            fs::copy(entry.path(), shared.join(entry.file_name())).expect("copied");
+        }
+        other
+    }
+
+    /// `quest`'s ledger as the disk under `state` holds it, read past
+    /// all this process keeps of it.
+    pub fn on_disk(state: &Path, quest: &str) -> Ledger {
+        let other = copied(state);
+        let read = Ledgers::in_state(other.path()).look(quest);
+        Ledger::clone(&read.expect("read from the disk"))
+    }
+
+    /// Has another process hold `quest`'s ledger under `state`, have
+    /// `change` change it, and keep it: each file the ledger stands
+    /// in is then as that process left it, one it wrote put in place
+    /// whole and one it took away gone.
+    pub fn kept_by_another(state: &Path, quest: &str, change: impl FnOnce(&mut Ledger)) {
+        let other = copied(state);
+        let held = Ledgers::in_state(other.path()).hold(quest);
+        let mut held = held.expect("held by another");
+        change(&mut held.ledger);
+        held.keep().expect("kept by another");
+        drop(held);
+        for ending in ["json", "since"] {
+            let name = format!("{quest}.{ending}");
+            let ours = state.join("shared").join(&name);
+            match fs::read(other.path().join("shared").join(&name)) {
+                Ok(text) if fs::read(&ours).ok().as_ref() != Some(&text) => {
+                    let staged = ours.with_extension("another");
+                    fs::write(&staged, text).expect("written by another");
+                    fs::rename(staged, &ours).expect("put in its place");
+                }
+                Ok(_) => {}
+                Err(_) => {
+                    let _ = fs::remove_file(&ours);
+                }
+            }
         }
     }
 }

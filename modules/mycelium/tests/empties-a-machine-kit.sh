@@ -7,7 +7,10 @@
 # (a-node-an-emptying-asks.sh, which says what marks a case lays for
 # it). Sleep is a stand-in so a wait takes no time and is counted, and
 # a case may say what happens during one (`on-sleep`, a script run
-# once).
+# once). A carry the stand-in mycelium took to land later (`landings`:
+# its quest, its machine and the count of sleeps it lands at, a line
+# each) lands as that sleep ends: its quest's sessions stand on that
+# machine in the list, and their arrival files say they came whole.
 set -euo pipefail
 
 empties=$1
@@ -35,6 +38,27 @@ echo "$*" >>"$WORK/sleeps"
 if [[ -e "$WORK/on-sleep" ]]; then
 	mv "$WORK/on-sleep" "$WORK/on-sleep.ran"
 	bash "$WORK/on-sleep.ran"
+fi
+if [[ -s "$WORK/landings" ]]; then
+	slept=$(wc -l <"$WORK/sleeps")
+	: >"$WORK/landings.next"
+	while read -r quest to due; do
+		if ((due > slept)); then
+			echo "$quest $to $due" >>"$WORK/landings.next"
+			continue
+		fi
+		at=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
+		for id in $(jq -r --arg quest "$quest" \
+			'.Ok.Sessions[] | select(.quest == $quest) | .id' "$WORK/sessions"); do
+			echo "{\"at\":\"$at\",\"whole\":true}" \
+				>"$WORK/arrivals/$quest/outbox.from-$to/$id.arrival.json"
+		done
+		jq -c --arg quest "$quest" --arg to "$to" \
+			'.Ok.Sessions |= map(if .quest == $quest then .machine = $to else . end)' \
+			"$WORK/sessions" >"$WORK/sessions.next"
+		mv "$WORK/sessions.next" "$WORK/sessions"
+	done <"$WORK/landings"
+	mv "$WORK/landings.next" "$WORK/landings"
 fi
 EOF
 printf '#!%s\n' "$BASH" >"$WORK/bin/mycelium"
@@ -85,11 +109,14 @@ fresh() {
 }
 
 # Runs the program from kestrel onto osprey with WORDS, keeping what
-# it said and how it ended.
+# it said and how it ended. It asks each session once (`--again 0`)
+# unless WORDS say how long it goes round again, as the cases of
+# empties-a-machine-again.sh do.
 run() {
 	ended=0
 	bash "$empties" --from kestrel --to osprey --state "$WORK/state" \
-		--arrivals "$WORK/arrivals" "$@" >"$WORK/out" 2>"$WORK/err" || ended=$?
+		--arrivals "$WORK/arrivals" --again 0 --at-once 1 "$@" \
+		>"$WORK/out" 2>"$WORK/err" || ended=$?
 }
 
 ends() {
@@ -100,12 +127,35 @@ says() {
 	grep -qF -- "$1" "$WORK/out" || fail "$2: it never said «$1»"
 }
 
+# No line it said holds these words.
+never_says() {
+	if grep -qF -- "$1" "$WORK/out"; then
+		fail "$2: it said «$1»"
+	fi
+}
+
 # A line it said ends with these words, so nothing follows them.
 closes() {
 	awk -v words="$1" '
 		length($0) >= length(words) &&
 			substr($0, length($0) - length(words) + 1) == words { found = 1 }
 		END { exit !found }' "$WORK/out" || fail "$2: no line it said ends «$1»"
+}
+
+# It said the first words on a line before any line with the second.
+before() {
+	awk -v first="$1" -v second="$2" '
+		!a && index($0, first) { a = NR }
+		!b && index($0, second) { b = NR }
+		END { exit !(a && b && a < b) }' "$WORK/out" ||
+		fail "$3: it didn't say «$1» before it said «$2»"
+}
+
+# It said these words on as many lines.
+said_times() {
+	local times
+	times=$(grep -cF -- "$1" "$WORK/out") || times=0
+	((times == $2)) || fail "$3: it said «$1» $times times, not $2"
 }
 
 # What LAYS over the session of an address in the list, as a filter.

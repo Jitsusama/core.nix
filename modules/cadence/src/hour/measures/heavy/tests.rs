@@ -92,6 +92,8 @@ fn a_run_of_a_minute_that_ended_in_the_count_is_laid_to_its_cell() {
             // one past where this one does.
             outcome("build", "id-a", "short", 59, 10),
             outcome("world-walk", "id-a", "git push", 600, 10),
+            // The same kind under the word that follows it.
+            outcome(WALK_KINDS[1], "id-a", "git push", 600, 10),
             waited,
             outcome("build", "id-c", "an hour back", 600, 3600),
             outcome("build", "id-a", "yet to settle", 600, -1),
@@ -234,9 +236,10 @@ fn a_run_the_record_says_left_is_left_out_and_listed_by_its_cell() {
             // By its sender's word, whatever its step says.
             handed(line("nix build .#a", 100), Some("yonder"), false),
             // Believed by the queue, its sender silent.
-            handed(line("elsewhere run check -- pnpm test", 700), None, true),
-            // The queue believed it ran here, though its words send it.
-            handed(line("elsewhere run check -- x", 70), None, false),
+            handed(line("nix-offload there . y", 700), None, true),
+            // Believed by the queue to run here, its sender silent or
+            // naming no machine.
+            handed(line("pnpm test", 70), None, false),
             handed(line("nix build .#b", 70), Some(""), false),
             // One of another session, and one of the hour before.
             handed(
@@ -255,11 +258,11 @@ fn a_run_the_record_says_left_is_left_out_and_listed_by_its_cell() {
     assert_eq!(
         read.behind,
         [
-            "AAAAAA ran elsewhere run check -- x for 1 min to 08:26 · AAAAAA",
+            "AAAAAA ran pnpm test for 1 min to 08:26 · AAAAAA",
             "AAAAAA ran nix build .#b for 1 min to 08:26 · AAAAAA",
             "AAAAAA had 2 left out as sent elsewhere, 1 by its sender's word and 1 only \
-             believed to go, which may have run here; the longest elsewhere run check -- pnpm \
-             test for 11 min",
+             believed to go, which may have run here; the longest nix-offload there . y \
+             for 11 min",
             "BBBBBB had 1 left out as sent elsewhere by its sender's word; the longest \
              nix-offload there . x for 2 min",
         ],
@@ -275,55 +278,42 @@ fn a_run_the_record_says_left_is_left_out_and_listed_by_its_cell() {
     );
 }
 
-/// A line an older harness wrote says nothing of where its run went, so
-/// its step's words are read, and prove no more than they say. A step
-/// told neither way is sent wherever a machine is placed for it, so it
-/// is left out as only believed to go: at #8260's first head it was
-/// counted, and each cell that sent its run so asked (its round, F21).
+/// Only the record's own words say a run left. A line an older harness
+/// wrote has neither, and its step's words prove nothing of where it
+/// ran, though they name a program, since removed, that sent its work
+/// away; a word of another type says nothing either. Each is counted
+/// as run here, and a cell whose only run left out is one the queue
+/// believed would go is told so.
 #[test]
-fn a_line_with_no_word_of_the_queues_is_left_out_only_by_words_that_send_it_whole() {
+fn a_line_with_no_word_of_where_its_run_went_is_counted_as_run_here() {
     let line = |what: &str| outcome("build", "id-a", what, 70, 10);
-    let sent = "(elsewhere run x --there -- pnpm test > $TMPDIR/t.log 2>&1)";
-    // Left out of nothing: told to run here, going on to another command
-    // each way a shell does, the words not first, and a word that opens
-    // alike.
-    let here = [
-        "elsewhere run x --here -- pnpm test",
-        "elsewhere run x --there -- true && nix build .#x",
-        "(elsewhere run x --there -- true; bash gate.sh check HEAD)",
-        "elsewhere run x --there -- true | tee log",
-        "elsewhere run x --there -- a\nnix build",
-        "elsewhere run x --there -- echo `nix build`",
-        "elsewhere run x --there -- echo $(nix build)",
-        "elsewhere run x --there -- sleep 9 & nix build",
-        "elsewhere run x --there -- diff <(nix build) x",
-        "elsewhere run x --there -- tee >(nix build)",
-        "cd x && elsewhere run y --there",
-        "elsewhere runs-here --there",
-    ];
-    let mut outcomes = vec![
-        outcome("build", "id-a", sent, 130, 10),
-        line("  elsewhere run x --there &> log"),
-        // Told neither way, and told only by its own command's words.
-        line("elsewhere run x -- pnpm test"),
-        line("elsewhere run x -- echo --here"),
-    ];
-    outcomes.extend(here.iter().copied().map(line));
-    let read = read(&outcomes, &[("id-a", "AAAAAA")]);
-    let mut lines: Vec<String> = here
-        .iter()
-        .map(|what| {
-            let what = what.replace('\n', " ");
-            format!("AAAAAA ran {what} for 1 min to 08:26 · AAAAAA")
-        })
-        .collect();
-    lines.push(format!(
-        "AAAAAA had 4 left out as sent elsewhere, only believed to go, which may have run \
-         here; the longest {sent} for 2 min"
-    ));
+    // As the queue wrote one on 5 December.
+    let old = "(elsewhere run check -- pnpm typecheck";
+    let mut mistyped = line("pnpm test");
+    mistyped["sent"] = json!(7);
+    mistyped["believedSent"] = json!("true");
+    let read = read(
+        &[
+            line(old),
+            mistyped,
+            handed(
+                outcome("build", "id-b", "nix build .#c", 130, 10),
+                None,
+                true,
+            ),
+        ],
+        &[("id-a", "AAAAAA"), ("id-b", "BBBBBB")],
+    );
     assert_eq!(
-        read.behind, lines,
-        "a step that runs part of its work here was left out, or one that sends it all wasn't"
+        read.behind,
+        [
+            format!("AAAAAA ran {old} for 1 min to 08:26 · AAAAAA"),
+            "AAAAAA ran pnpm test for 1 min to 08:26 · AAAAAA".to_owned(),
+            "BBBBBB had 1 left out as sent elsewhere, only believed to go, which may have run \
+             here; the longest nix build .#c for 2 min"
+                .to_owned(),
+        ],
+        "a run with no word of leaving was left out, or one only believed to go wasn't said so"
     );
 }
 
@@ -339,7 +329,11 @@ fn a_cell_with_heavy_runs_two_hours_running_is_told_to_the_orchestrator_too() {
             outcome("build", "id-b", "before only", 120, 3700),
             outcome("build", "id-c", "now only", 120, 30),
             outcome("build", "id-c", "long ago", 120, 7200),
-            outcome("build", "id-c", "elsewhere run x --there", 120, 3700),
+            handed(
+                outcome("build", "id-c", "nix-offload there . x", 120, 3700),
+                Some("yonder"),
+                true,
+            ),
         ],
         &[("id-a", "AAAAAA"), ("id-b", "BBBBBB"), ("id-c", "CCCCCC")],
     );

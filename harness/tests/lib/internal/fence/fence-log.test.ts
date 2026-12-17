@@ -18,13 +18,16 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	FENCE_LOG_TAG,
+	loggerFolders,
 	type Refusal,
 	recordedInShell,
 	recordRefusal,
 	recordUnlisted,
 	refusalLine,
+	systemLogger,
 	unlistedLine,
 } from "../../../../lib/internal/fence/fence-log.ts";
+import type { Look } from "../../../../lib/internal/sandbox/system-program.ts";
 
 let folder: string;
 let logger: string;
@@ -96,6 +99,58 @@ describe("recording a refusal from pi's process", () => {
 	it("says why when there is no logger", async () => {
 		const why = await recordRefusal(refusal, undefined);
 		expect(why, "a missing logger said nothing").toContain("no logger");
+	});
+});
+
+describe("the system's own logger", () => {
+	const MACS_OWN = "/usr/bin/logger";
+	const PROFILES = ["/run/current-system/sw/bin"];
+	const IN_A_PROFILE = "/run/current-system/sw/bin/logger";
+
+	/** A disk where every step is root's, holding only `programs`. */
+	const holding = (...programs: string[]): Look => ({
+		lstat: () => ({ uid: 0, mode: 0o755, isSymbolicLink: () => false }),
+		readlink: () => "",
+		runnable: (path) => programs.includes(path),
+	});
+
+	it("is a Mac's own where no profile holds one", () => {
+		expect(
+			systemLogger(loggerFolders("darwin", PROFILES), holding(MACS_OWN)),
+			"a Mac's own logger wasn't found",
+		).toBe(MACS_OWN);
+	});
+
+	it("is a profile's before a Mac's own", () => {
+		expect(
+			systemLogger(
+				loggerFolders("darwin", PROFILES),
+				holding(MACS_OWN, IN_A_PROFILE),
+			),
+			"the profile's logger didn't come first",
+		).toBe(IN_A_PROFILE);
+	});
+
+	it("is never that folder's off a Mac, where it isn't the system's", () => {
+		expect(
+			systemLogger(loggerFolders("linux", PROFILES), holding(MACS_OWN)),
+			"a logger outside the profiles was taken off a Mac",
+		).toBeUndefined();
+	});
+
+	it("is none on a Mac whose own folder another than root can change", () => {
+		const loose: Look = {
+			...holding(MACS_OWN),
+			lstat: (path) => ({
+				uid: path === "/usr/bin" ? 501 : 0,
+				mode: 0o755,
+				isSymbolicLink: () => false,
+			}),
+		};
+		expect(
+			systemLogger(loggerFolders("darwin", PROFILES), loose),
+			"a logger in a folder that isn't root's was taken",
+		).toBeUndefined();
 	});
 });
 

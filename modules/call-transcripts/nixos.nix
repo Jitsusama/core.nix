@@ -1,9 +1,57 @@
 # Where the machine sums its calls up, for the account's call transcripts
 # (home.nix): its hardware's module says, since only that knows whether its
-# graphics can hold the summarizer's model, about 16 GB through OpenVINO.
-# With none, calls are written down but not summed up, and the model's
-# 15 GB is never fetched.
-{ lib, ... }:
+# graphics can hold the summarizer's model, some 7 GB through OpenVINO
+# for the one named unless a machine names another. With none, calls
+# are written down but not summed up, and the model's 6 GB is never
+# fetched.
+#
+# The model is Gemma 4 E4B (summarizer-smaller.nix) unless the machine
+# names another. The one it was first, Gemma 4 26B (summarizer.nix),
+# picks the better lines and died mid-answer four loads of four on
+# the XPS 14 on 15 December 2026, twice loaded into its whole measured
+# room, of a fault in the graphics driver nobody has explained; that
+# evening E4B summed a call up there in 82 seconds, Joel's programs
+# stalled 233 millionths of a second across it. A machine that can run
+# the larger names it as summarizerModel, and may name the smaller
+# beside it for the calls the larger has no memory for or fails.
+#
+# A machine that sums them up also makes the model's room for it, as
+# root, since the account can't. The model loads only into memory that
+# is free (modules/dictation's ask.rs), and on 15 December 2026 the
+# laptop's free memory had reached the model's size in one hour of the
+# 72 before, while the groups an account may ask for their idle cache
+# held less than the model between them, however they were asked. The
+# rest of the machine's cache sits in the system's groups and in none,
+# which only root may ask. So a socket the machine's administrators may
+# connect to starts, for each connection, the program that asks the
+# whole machine for its idle cache a step at a time
+# (modules/dictation/src/bin/call-transcripts/room.rs says how, and what
+# it keeps from the asking). It takes nothing from whoever connects but
+# the connection: the model whose room it makes is the one named here,
+# so nothing an account passes reaches root. The most a connection can
+# do is cost the machine its idle cache once in ten minutes: a round's
+# time is kept as its first ask is made, one making runs at a time, and
+# connections past systemd's limit are slowed, the socket left taking
+# them. An account that connects every ten minutes costs the machine
+# that cache each time and no more; the summarizer, turned back for
+# another's round, asks its own groups as it did before this.
+#
+# And a room is begun, root's or the account's own, only with the
+# least memory free the machine names here, one figure given to both
+# programs (summarizerLeastFree says what it was measured on and what
+# it costs; modules/dictation's ask.rs holds the makings to it).
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  cfg = config.jitsusama.call-transcripts;
+  dictation = pkgs.callPackage ../dictation/package.nix { };
+  # Kept across the service's runs, so one round's time holds the next.
+  state = "summarizer-room";
+in
 {
   options.jitsusama.call-transcripts.summarizerDevice = lib.mkOption {
     type = lib.types.nullOr lib.types.str;
@@ -14,5 +62,111 @@
       run the summarizer's model, which leaves each call written down with
       no summary.
     '';
+  };
+
+  options.jitsusama.call-transcripts.summarizerModel = lib.mkOption {
+    type = lib.types.path;
+    default = pkgs.callPackage ./summarizer-smaller.nix { };
+    defaultText = lib.literalExpression "pkgs.callPackage ./summarizer-smaller.nix { }";
+    description = ''
+      The folder of the summarizer's model, Gemma 4 E4B unless another
+      is named (summarizer-smaller.nix), whose room the machine makes
+      and which home.nix gives the account's service from here. Its
+      size is the room's, with a gibibyte to spare: 6.2 GB and so a
+      room of 7.1 GiB for the one named here. Only read where
+      summarizerDevice names a device.
+    '';
+  };
+
+  options.jitsusama.call-transcripts.summarizerSmallerModel = lib.mkOption {
+    type = lib.types.nullOr lib.types.path;
+    default = null;
+    description = ''
+      The folder of a smaller model for the calls summarizerModel's has
+      no memory for or fails, or null for none. Only for a machine
+      that names a larger model as summarizerModel (summarizer.nix's,
+      say), beside which summarizer-smaller.nix's is the one to name
+      here: a machine that names summarizerModel and none here has no
+      smaller to turn to. The machine makes no room for it: it asks
+      its own account's groups (barred-smaller.nix).
+    '';
+  };
+
+  options.jitsusama.call-transcripts.summarizerLeastFree = lib.mkOption {
+    type = lib.types.ints.unsigned;
+    default = 1340;
+    description = ''
+      The least memory free, in MiB, with which the summarizer's room
+      is begun, by root or by the account's own asks: with less, the
+      making is turned back having asked for nothing, and the summary
+      waits until a look, every five minutes, finds as much. Of four
+      makings by hand on the XPS 14 up to 17 December 2026, the two
+      begun with 630 and 682 MiB free stalled Joel's programs 17,704
+      and 181,927 millionths of a second, and the two begun with 1340
+      and 1707 MiB 1473 and 397; why isn't known, so the figure is the
+      lesser of the two that cost him nothing, and wrong if a call's
+      summary is still owed hours on with every look turned back for
+      it. 0 holds no making back. home.nix gives the account's service
+      the figure from here.
+    '';
+  };
+
+  config = lib.mkIf (cfg.summarizerDevice != null) {
+    systemd.sockets.summarizer-room = {
+      description = "Asks the machine to make the call summarizer's room";
+      wantedBy = [ "sockets.target" ];
+      socketConfig = {
+        # home.nix names this to the account's service as SUMMARIZER_ROOM.
+        ListenStream = "/run/summarizer-room.sock";
+        Accept = true;
+        # One making at a time: a second asker is hung up on, and asks its
+        # account's own groups as on a machine with no such socket.
+        MaxConnections = 1;
+        # A flood of connections meets systemd's limit on polling first,
+        # 150 in two seconds, which pauses the socket till they pass; its
+        # limit on activations, 200, which would fail the socket until it
+        # was started again, is then never reached.
+        SocketMode = "0660";
+        SocketGroup = "wheel";
+      };
+    };
+
+    systemd.services."summarizer-room@" = {
+      description = "Makes the call summarizer's room out of the machine's idle cache";
+      serviceConfig = {
+        ExecStart = "${dictation}/bin/call-transcripts room ${cfg.summarizerModel} /run/${state}/asked";
+        # The least memory free a making begins with, as the account's
+        # service is told it (home.nix).
+        Environment = "SUMMARIZER_LEAST_FREE=${toString cfg.summarizerLeastFree}";
+        # What it says to whoever connected is the whole of what they get,
+        # and what they say is never read.
+        StandardInput = "socket";
+        StandardOutput = "socket";
+        StandardError = "journal";
+        RuntimeDirectory = state;
+        RuntimeDirectoryPreserve = true;
+        # A round is twice the room's steps at the most, each an ask and a
+        # second's pause; one still going after this is ended.
+        RuntimeMaxSec = 600;
+        # The asker does the reclaim itself, behind everything else.
+        Nice = 10;
+        # It reads the kernel's counts and writes one file under the
+        # tree of groups, as root, and needs nothing else of the machine.
+        CapabilityBoundingSet = "";
+        NoNewPrivileges = true;
+        PrivateNetwork = true;
+        PrivateTmp = true;
+        ProtectHome = true;
+        ProtectSystem = "strict";
+        ProtectKernelModules = true;
+        ProtectKernelLogs = true;
+        ProtectClock = true;
+        RestrictAddressFamilies = "AF_UNIX";
+        RestrictNamespaces = true;
+        RestrictRealtime = true;
+        LockPersonality = true;
+        SystemCallArchitectures = "native";
+      };
+    };
   };
 }

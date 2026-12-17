@@ -9,6 +9,43 @@ my expressed requirements" (2026-11-06). What he asks for, every time, is text
 The prose standard (Canadian English, no emdashes, plain punctuation) holds
 throughout.
 
+## What a Page Must Do
+
+Before it has a voice, a page has to get its message to someone who wasn't
+there and won't work at it. He reads once, mid-task, often tired, and so do
+the people he shares a page with. On 15 December 2026 a proposal with a
+world, drawings and clean probes left him with "no clue what it is trying to
+say", and he asked that this skill hold "effective communication in writing,
+hierarchy, flow and so forth". These eight come before every other line
+here, and the cold read tests them (`cold-read.md`):
+
+- **The message is written first**, three sentences in `message.md`
+  (SKILL.md, The Message, Before Any Look). The page holds what the message
+  needs and nothing else.
+- **The first screen is the message.** The title says it, the lede says why
+  it matters to this reader, and the ask, the sentence after the standing
+  line, says what's wanted of them and how to give it (`language.md`). A
+  reader who sees nothing more can act.
+- **The headings, read alone and in order, tell the whole story.** Each is a
+  claim with a subject and a verb: "After an Approval, Nothing More", never
+  "What It Costs", "The Design" or "Each Part, Deeper". Write them as a list
+  before any part, and read the list: is it the argument?
+- **One idea a part, and its first sentence is its point.** A reader who
+  reads only first sentences still follows. A part that opens on its method,
+  its history or a name has opened on the wrong thing.
+- **The order is the reader's.** What's wrong today, what changes, what it
+  costs, what's asked: each part answers the question the one before left,
+  and none leans on a part still to come.
+- **The reader's words, and none coined in the session.** A name the work
+  gave a step, a stage, a tool or itself ("the finder", "sized", "put to a
+  run") is the writer's, and the page says the plain thing it stands for.
+  Ask of each noun whether this reader used it last week.
+- **A number arrives with what it means**: what it counts, against what, and
+  whether that's good.
+- **Nothing of how it was made.** Which session or model, which run, what
+  was tried first, the night a search ran: none of it is the reader's. What
+  they need of the method is one quiet line, or a fold.
+
 ## Know the Reader
 
 - **Name who reads it before writing a word**: what they already know, what
@@ -54,9 +91,8 @@ novel mode and lost its pithy title. this is not what i meant" (2026-11-06).
   its full stop.
 - **The lede is one or two short sentences, under 40 words**, saying what hurts
   and the idea. A reader who stops after the first screen has the whole idea.
-- **Each section opens with a short headline that says its point**, then two or
-  three short sentences. More goes in a fold for those who want it. Reading the
-  headlines alone gives the argument.
+- **Each section is a headline that says its point**, then two or three
+  short sentences. More goes in a fold for those who want it.
 - **A part has a budget, counted.** On the proposal he loved, a part of the
   first page runs 130 to 280 words and the page about 1,600
   (`examples/buy-in.md`). A proposal sent back the same week ran 2,100 on
@@ -82,7 +118,7 @@ page that makes a case from drawings.
   decision. A paragraph that explains a drawing means the drawing is wrong.
 - **A heading says who does what.** "Software Moves the Work, *Not a
   Session*"; "The Dead *Stay Listed*". A subject and a verb make a claim that
-  can be true or false, and the headings read alone are then the argument.
+  can be true or false.
 - **One rule a part, set large**: the sentence a reader would repeat to
   someone else. "One name opens the same cell, lane or receptor in the
   launcher, the terminal and the web." It earns the size by being
@@ -236,19 +272,17 @@ page that makes a case from drawings.
 
 ## Checking the Words
 
-Before each publish, give each changed section to three cold readers who
-weren't there: one who knows the field, one who doesn't, and one skimming in a
-hurry. Where the page has several kinds of reader, one reads as each kind,
-told only what that reader would know. Each says in one sentence what the
-section means and marks every place they stumbled. Rewrite until every one
-gets it right on first read. Readers find
-words; they don't find space, rhythm or craft, so this never replaces looking.
+The cold read checks them (`cold-read.md`), before anyone is shown the page
+and again after a rewrite: strangers read the first screen,
+the headings and the whole page once, and judges who never see the page
+hold what they took to the message. Where the page has several kinds of
+reader, it's run as each, told only what that reader would know. The whole
+page's reader also answers the situation's question (`situations.md`), and
+a reader who can't is believed over every probe. Count each part's words
+before any reader sees it. Readers find words; they don't find space, rhythm
+or craft, so this never replaces looking.
 
-Then ask of the whole page what its situation asks (`situations.md`). Three
-rounds of readers by knowledge passed a plan he sent back, one of whom said
-they would forward it; none had been asked whether it was a plan. So one
-reader more is the person the page is for, in their moment: the owner with
-ninety seconds, someone the page asks work of, and one holding it to his own
-words clause by clause. After one pass they answer the situation's question
-without looking back: what exactly changes, who does it, what does it ask of
-me, how would anyone know. A reader who can't is believed over every probe.
+It replaces readers handed a changed part and asked what it meant. Three
+rounds of those passed the plan he sent back on 13 December: a model handed
+one part works out what it means, and nobody had asked a stranger what the
+page was for.

@@ -189,22 +189,17 @@ fn unreserve() -> Help {
 
 /// The whole tree, from `eero` down.
 pub fn help() -> Help {
+    // One example, the one a command's own line doesn't teach: a name goes
+    // after its collection. The root lists fourteen commands, so more would
+    // take it past the screen a root's help keeps to (docs/commands.md,
+    // Help at Every Level), and each command's help has its own.
     let root = Help::new(
         "eero",
         "the home network's eero, read from its cloud at home or away",
     )
-    .example("eero", "the home network at a glance")
     .example(
         "eero nodes Study",
         "one node: backhaul, radios, ports, devices",
-    )
-    .example(
-        "eero devices --watch",
-        "every device on now, drawn as it changes",
-    )
-    .example(
-        "eero devices --json",
-        "the same for a program, as eero.devices/1",
     );
     // Tab is the kit's, which lists its `completion` after eero's own
     // commands and asks eero for the names the record holds.

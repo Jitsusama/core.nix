@@ -357,6 +357,21 @@ QtObject {
                 { keys: 5, open: true, depth: 1, byKey: false })), "5@0 d1 on named:outer");
         check("a leave that left nothing, with nothing pending, guesses nothing",
             after(none, null), "-1@0 d-1");
+        // A place a source opened under him by no key of his, as the next
+        // letter is once the one he stood on leaves (Launcher.qml's
+        // unchosen): there's no step's row it could land back on and no
+        // row he chose, so it's guessed wherever it lands, and the Return
+        // pressed next holds, at that depth, until another key.
+        const put = open => Held.landedAfter(none, null, "",
+            { keys: 5, open, depth: 3, byKey: false });
+        const under = (keys, depth) => Held.returnUnder(put(true),
+            { keys, at: 100, depth, asking: false, selected: "on:waiting:next:is:x" }, 400).holds;
+        check("a place opened under him by no key is guessed where it lands, in an open "
+            + "launcher alone", [shown(put(true)), shown(put(false))].join(", "),
+            "5@0 d3, -1@0 d-1");
+        check("and holds the Return pressed next there, but not after another key, nor a "
+            + "step off it", [under(6, 3), under(7, 3), under(6, 2)].join(" "),
+            "true false false");
         check("a leave runs broken, so a throw partway holds",
             [shown(Held.whileLeaving(5, true, none)),
                 shown(Held.whileLeaving(5, false, none))].join(", "),

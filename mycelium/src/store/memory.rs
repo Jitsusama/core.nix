@@ -22,13 +22,14 @@ use crate::link::tally::Tally;
 
 mod gate;
 mod gone;
+mod leaves;
+mod links;
 mod reads;
 
 use gate::Gate;
 
 /// A store in memory, shared by its clones as the folders are, with
-/// what the folders keep in memory alone for the process that opened
-/// them.
+/// what the folders keep in memory alone for their opening process.
 #[derive(Clone, Default)]
 pub struct Memory(Arc<Mutex<Held>>, Opened);
 
@@ -38,6 +39,7 @@ pub struct Memory(Arc<Mutex<Held>>, Opened);
 struct Opened {
     /// Which far ends have each message a link lately spoke of.
     far: super::far::Noted,
+    leaves: super::leaves::Marks,
     /// The machines whose claim it holds now.
     claimed: Arc<Mutex<BTreeSet<String>>>,
 }
@@ -109,8 +111,7 @@ struct Held {
     told_unread_of: BTreeSet<String>,
     /// How many reads of one machine's carries told have failed.
     told_failed: usize,
-    /// How many reads of one machine's carries told were made, failed
-    /// or not.
+    /// How many reads of one machine's carries told were made at all.
     told_read: usize,
     /// How removing a machine's presence fails, while it does, as a
     /// folder the account can't write does.
@@ -138,10 +139,8 @@ struct Held {
     waited: super::waited::Kept,
     /// What each worker's links left to be watched once they ended.
     watched: super::left::Watched,
-    /// When each machine's links ended, every one kept.
-    links_ended: BTreeMap<String, Vec<i64>>,
-    /// Why each machine's last link was refused, until one was admitted.
-    links_refused: BTreeMap<String, String>,
+    /// How each machine's links fared: the endings and the last refusal.
+    links: links::Links,
     /// The name the node is told the machine that keeps copies says.
     copies_named: Option<String>,
     /// The name the node is told that machine says where it dials
@@ -1176,34 +1175,29 @@ impl Store for Memory {
     }
 
     fn mark_ended(&self, machine: &str, at: i64) -> io::Result<()> {
-        self.held()
-            .links_ended
-            .entry(machine.to_owned())
-            .or_default()
-            .push(at);
+        self.held().links.ended(machine, at);
         Ok(())
     }
 
     fn endings(&self, machine: &str, since: i64) -> usize {
-        self.held()
-            .links_ended
-            .get(machine)
-            .map_or(0, |ended| ended.iter().filter(|at| **at >= since).count())
+        self.held().links.endings(machine, since)
     }
 
     fn refuse_link(&self, machine: &str, why: &str) -> io::Result<()> {
-        self.held()
-            .links_refused
-            .insert(machine.to_owned(), why.to_owned());
+        self.held().links.refuse(machine, why);
         Ok(())
     }
 
     fn link_refused(&self, machine: &str) -> Option<String> {
-        self.held().links_refused.get(machine).cloned()
+        self.held().links.refused(machine).map(|(why, _)| why)
+    }
+
+    fn link_refused_at(&self, machine: &str) -> Option<i64> {
+        self.held().links.refused(machine).map(|(_, at)| at)
     }
 
     fn link_admitted(&self, machine: &str) -> io::Result<()> {
-        self.held().links_refused.remove(machine);
+        self.held().links.admit(machine);
         Ok(())
     }
 

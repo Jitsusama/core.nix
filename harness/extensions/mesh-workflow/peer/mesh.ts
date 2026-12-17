@@ -31,6 +31,12 @@ import type {
 	LeaseEvent,
 	OwnLeases,
 } from "../../../lib/mesh/lease.ts";
+import {
+	isAwaited,
+	type LoadMark,
+	type Starter,
+	saidWith,
+} from "../../../lib/mesh/load.ts";
 import type { Message } from "../../../lib/mesh/message.ts";
 import type { Unread } from "../../../lib/mesh/message-file.ts";
 import type { createAwaiting, createOwing } from "../../../lib/mesh/owed.ts";
@@ -170,13 +176,43 @@ export function answeringAt(
 export function delivered(
 	messages: readonly Message[],
 	glanced: readonly Message[],
-	more: Pick<Delivered, "turn" | "why" | "forThisPeer"> = {},
+	more: Pick<Delivered, "turn" | "why" | "forThisPeer" | "beside"> = {},
 ): Delivered {
 	return {
 		messages,
 		glanced: glanced.map((one) => one.id),
 		at: Date.now(),
 		...more,
+	};
+}
+
+/**
+ * Count one thing that happened to this peer into the load its
+ * presence says (lib/mesh/load.ts): a note handed into its context, a
+ * run it began, a model call it made.
+ */
+export function countLoad(m: Pick<MeshState, "peer">, mark: LoadMark): void {
+	m.peer?.setLoad(saidWith(m.peer.load, mark));
+}
+
+/**
+ * What a delivery of these messages counts as to the peer's load, each
+ * with the heed it got: those it had asked for and those that bear on
+ * nothing it holds told from the rest.
+ */
+export function handedMark(
+	heeds: readonly Heed[],
+	glanced: number,
+	asked: boolean,
+): LoadMark {
+	return {
+		kind: "handed",
+		at: Date.now(),
+		heard: heeds.length,
+		awaited: heeds.filter(({ why }) => isAwaited(why)).length,
+		beside: heeds.filter(({ beside }) => beside).length,
+		glanced,
+		asked,
 	};
 }
 
@@ -228,6 +264,10 @@ export interface MeshState {
 	turnAsked: boolean;
 	// Messages handed over since this start without a turn.
 	handedNow: number;
+	// A note of the mesh asked the run that begins next, and who began
+	// the run under way, for the load its presence says (countLoad).
+	runAsked: boolean;
+	runBy: Starter;
 	// One of them asked a turn, since this start, and a pause held it.
 	turnHeld: boolean;
 	// The model call under way, timed for the usage presence says.
@@ -270,6 +310,19 @@ export interface MeshState {
 	 */
 	asksTrue?: (ended: (quest: string) => boolean) => Promise<void>;
 	/**
+	 * Send this peer's own need on where `message` is the word of the
+	 * cell it reached that it is no work of its own, and say what became
+	 * of it (tools/need-sent-on.ts); nothing for any other message. It
+	 * never rejects.
+	 */
+	needOn?: (message: Message) => Promise<string | undefined>;
+	/**
+	 * Count `heard`, messages this peer was handed, toward its own
+	 * overload, and put that as a need once it stands
+	 * (tools/strain-need.ts). It answers at once and never throws.
+	 */
+	strained?: (heard: readonly Message[]) => void;
+	/**
 	 * Settles as work on what this peer heard next ends, or answers
 	 * nothing where none is under way (handing.ts); a Park steered in
 	 * waits on it, asking again until it answers nothing.
@@ -293,6 +346,9 @@ export interface MeshState {
 	// waits to go quiet.
 	keyedAt: number;
 	unhearKeys: (() => void) | undefined;
+	// Keeps again what this peer's log keeps of it, its senses and what
+	// it hears, over the branch its leaf moved to (start-presence.ts).
+	keepAfterMove: ((branch: readonly unknown[]) => void) | undefined;
 	// What its presence says of its window, as its terminal and its park
 	// say it (screen.ts), and the resizes heard for it.
 	readonly screen: ScreenSaying;

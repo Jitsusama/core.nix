@@ -7,6 +7,8 @@ use std::thread;
 
 use super::*;
 
+mod made_as;
+
 /// The surfaces a sprout is asked from, as asker.rs proves them.
 const LAUNCHER: &str = "launcher";
 const PORTAL: &str = "portal";
@@ -513,6 +515,23 @@ fn a_node_that_took_the_ask_and_fell_silent_may_yet_start_it() {
 }
 
 #[test]
+fn a_node_gone_before_the_ask_was_written_was_asked_nothing() {
+    let (ours, theirs) = UnixStream::pair().expect("two ends of one line");
+    drop(theirs);
+    let request = request_of(&ask(&json!({}))).expect("a sprout");
+    let answered = asked_over(ours, &request, Duration::from_secs(5));
+    assert!(
+        matches!(answered, Err(Unanswered::Unreached(_))),
+        "an ask that couldn't be written reached no node, so nothing may yet start: {}",
+        match answered {
+            Ok(reply) => format!("it was answered {reply}"),
+            Err(Unanswered::Silent) => "it was said as a node fallen silent".to_owned(),
+            Err(Unanswered::Unreached(why)) => format!("unreached, {why}"),
+        }
+    );
+}
+
+#[test]
 fn a_node_answer_that_isnt_a_sprouts_is_unread() {
     for (name, reply) in [
         ("other", r#"{"Ok": {"Other": 1}}"#),
@@ -590,6 +609,38 @@ fn a_portals_sprout_says_its_own_surface_whatever_its_line_says() {
         json!({"Sprout": {"words": ["https://github.com/o/r/issues/7"], "surface": "portal"}}),
         "the surface is the one proved of what asked, and nothing the ask says of one is sent"
     );
+}
+
+#[test]
+fn the_shells_sprout_says_which_of_its_doors_asked_and_no_door_of_anothers() {
+    // Each door the shell's ask may say, the surface proved of what asked,
+    // and the word the node is then sent.
+    let doors = [
+        (json!("line"), LAUNCHER, "line"),
+        (json!("launcher"), LAUNCHER, LAUNCHER),
+        (json!("portal"), LAUNCHER, LAUNCHER),
+        (json!("command"), LAUNCHER, LAUNCHER),
+        (json!(["line"]), LAUNCHER, LAUNCHER),
+        (json!("line"), PORTAL, PORTAL),
+    ];
+    for (nth, (door, proved, sent)) in doors.into_iter().enumerate() {
+        let (socket, asked) = node(&format!("door-{nth}"), STARTED);
+        let said = ask(&json!({"surface": door}));
+        assert_eq!(
+            answer(&said, Ok(proved), Some(&socket)),
+            json!({"sprouted": {"machine": "osprey", "held": "h1"}}),
+            "a start that says {door} is answered as any is"
+        );
+        let line = asked.join().expect("the node stood in");
+        let _ = std::fs::remove_file(&socket);
+        let line: Value = serde_json::from_str(&line).expect("one line of JSON");
+        assert_eq!(
+            line["Sprout"]["surface"],
+            json!(sent),
+            "an ask proved the {proved}'s that says {door} is sent as {sent}'s: only the \
+             shell's own doors are its to say"
+        );
+    }
 }
 
 #[test]

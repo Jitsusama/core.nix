@@ -1,3 +1,4 @@
+import { createHook } from "node:async_hooks";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -254,6 +255,50 @@ describe("the machine's room", () => {
 		}
 		mkdirSync(join(dir, "qemu-system-x86"));
 		expect((await readRoom([], { proc: dir, cgroups: root })).vms).toBe(2);
+	});
+
+	it("asks the thread pool for no more when more processes run", async () => {
+		const dir = proc(40);
+		let next = 1000;
+		const running = (count: number, name: string) => {
+			for (let made = 0; made < count; made += 1) {
+				next += 1;
+				mkdirSync(join(dir, String(next)));
+				writeFileSync(join(dir, String(next), "comm"), `${name}\n`);
+			}
+		};
+		// Each file request the thread pool is sent wakes the loop when it
+		// ends: Node names one FSREQPROMISE, and a handle's close its own.
+		const asked = async () => {
+			let requests = 0;
+			const counting = createHook({
+				init(_id, type) {
+					if (type === "FSREQPROMISE" || type === "FILEHANDLECLOSEREQ")
+						requests += 1;
+				},
+			}).enable();
+			try {
+				const { vms } = await readRoom([], { proc: dir, cgroups: root });
+				return { vms, requests };
+			} finally {
+				counting.disable();
+			}
+		};
+
+		running(3, "bash");
+		running(1, "qemu-system-x86");
+		const few = await asked();
+		// Past one step's worth of names, so the steps between are crossed.
+		running(600, "node");
+		running(2, "qemu-kvm");
+		const many = await asked();
+
+		expect(few.vms, "the VMs among a few processes").toBe(1);
+		expect(many.vms, "the VMs among many").toBe(3);
+		expect(
+			many.requests,
+			"the requests a reading sends with 602 more processes running",
+		).toBe(few.requests);
 	});
 
 	it("counts a check with deadlines in a Nix build as a VM, though no qemu runs in it", async () => {

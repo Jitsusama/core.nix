@@ -41,7 +41,7 @@ import { questsDir } from "../../lib/internal/paths.ts";
 import { extractTitle } from "../../lib/internal/quest/documents/quest-doc.ts";
 import { sandboxFor } from "../../lib/internal/sandbox/sandbox.ts";
 import { askHome, homeAskBody } from "../../lib/internal/secrets/ask-home.ts";
-import { REFUSED_UNSEEN } from "../../lib/internal/secrets/room-ask.ts";
+import { REFUSED_UNSEEN } from "../../lib/internal/secrets/machine-ask.ts";
 import {
 	askRoute,
 	isHisNo,
@@ -109,7 +109,7 @@ function unseen(why: string): string {
 
 /** What a refusal that gave no why is told to do, since none else says. */
 const NO_WHY_GIVEN =
-	" Tell your orchestrator, as a finding, that a secret ask was refused with no reason given.";
+	" Send as a finding to need (mesh_send to: need, about: secret asks) that a secret ask was refused with no reason given.";
 
 /** A refusal a session holds itself to: what was asked, and when. */
 interface NoKept {

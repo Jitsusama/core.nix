@@ -38,6 +38,11 @@ fn given_up(hour: &Hour) -> bool {
     hour.troubles.iter().any(|t| t.contains("gave up"))
 }
 
+/// The hour's file at `place`, as cadence reads it for the keeper's card.
+fn card(place: &Place) -> String {
+    fs::read_to_string(place.root.join("state/hour.json")).expect("the hour")
+}
+
 #[test]
 fn a_pain_hours_old_in_a_cell_kept_apart_still_goes_to_its_owner_alone() {
     let said = [user("old", "2026-11-16T15:00:00.000Z", "no, that's broken")];
@@ -337,6 +342,126 @@ fn a_cell_no_longer_kept_apart_has_its_pains_ledgered_as_before() {
             place.heard().iter().any(|h| h.is_miss() && !h.closed()),
             "an open miss was let go at a fortnight though the routes {why}: {:?}",
             place.heard()
+        );
+    }
+}
+
+/// A cell that took a new address, and is kept apart by it, had the
+/// pains sent to its old one judged by the old: their session gone from
+/// the node's list, they bore no mark, so the hour named the cell by the
+/// new address and quoted him, and the misses ledger's line moved to it.
+/// A pain is judged by the address its cell has now, and no line moves
+/// to one kept apart (round 20261216T035852, F14, F21). So is one whose
+/// cell has ended since it took that address, which no run saw live at
+/// it: judged by live cells' addresses alone, it was quoted (round
+/// 20261216T065003337, F11, F24).
+#[test]
+fn a_pain_sent_to_a_cell_since_readdressed_and_kept_apart_is_named_and_quoted_nowhere() {
+    let words = "no, i keep saying the budget sheet is broken";
+    for state in ["busy", "ended"] {
+        let place = Place::new("readdressed-apart");
+        routed(&place, r#""apart":[]"#);
+        let said = [user("e1", "2026-11-16T19:50:00.000Z", words)];
+        place.log("src", "s-live", Path::new("/home/j/src"), &said);
+        let (before, _) = run(&place, CELLS, true);
+        assert!(
+            place.pains_ledgered().contains(r#""owner":"ABC123""#)
+                && before.worst.as_deref() == Some(words),
+            "the pain wasn't quoted, sent to ABC123 and ledgered under it, so this case proves \
+             nothing: {before:?} {}",
+            place.pains_ledgered()
+        );
+        routed(&place, r#""apart":["sec001"]"#);
+        let moved = MOVED.replace("busy", state);
+        let (hour, _) = run_at(&place, &moved, true, AT + 600_000);
+        let heard = place.heard();
+        assert_eq!(
+            heard[0].apart_in.as_deref(),
+            Some("SEC001"),
+            "a pain wasn't marked by the address the {state} cell it went to has now: {heard:?}"
+        );
+        assert_eq!(
+            (
+                hour.worst.as_deref(),
+                hour.again_latest.as_deref(),
+                hour.sent_to.len(),
+                hour.again_of.len(),
+                hour.open
+            ),
+            (None, None, 0, 0, 1),
+            "the hour quoted a pain sent to a {state} cell since kept apart by a new address, \
+             or named that cell, or lost its open count: {hour:?}"
+        );
+        let written = card(&place);
+        for kept_back in ["budget sheet", "SEC001", "ABC123"] {
+            assert!(
+                !written.contains(kept_back),
+                "the hour's file held {kept_back} of a {state} cell since kept apart: {written}"
+            );
+        }
+        let ledger = place.pains_ledgered();
+        assert!(
+            ledger.contains(r#""owner":"ABC123""#) && !ledger.contains("SEC001"),
+            "the misses ledger's line moved to an address kept apart, or went: {ledger}"
+        );
+    }
+}
+
+/// The node's sessions once the cell at ABC123 took the address SEC001,
+/// its session another's by then.
+const MOVED: &str = r#"{"Ok":{"Sessions":[
+    {"id":"s-next","address":"SEC001","state":"busy",
+     "presence":{"addresses":["SEC001","ABC123"]}},
+    {"id":"s-void","address":"VOID01","state":"idle"}]}}"#;
+
+/// A mark goes with its cell to the address it has now. A pain marked
+/// apart by one address, its cell kept apart since by another it took,
+/// was said let out, «kept apart no more»; and one unsent, its session
+/// gone from the node's list, was let out, the keeper's to hear of
+/// (round 20261216T065003337, F1). Where the routes still name the
+/// address the mark does, it stays by that one.
+#[test]
+fn a_pain_marked_apart_whose_cell_is_kept_apart_by_a_new_address_is_let_out_of_nothing() {
+    let words = "no, i keep saying the budget sheet is broken";
+    for (went, apart, by) in [
+        (false, r#""apart":["sec001"]"#, "SEC001"),
+        (true, r#""apart":["sec001"]"#, "SEC001"),
+        (true, r#""apart":["abc123"]"#, "ABC123"),
+    ] {
+        let said = [user("e1", "2026-11-16T19:50:00.000Z", words)];
+        let place = apart_place("marked-readdressed", &said);
+        run(&place, CELLS, went);
+        let heard = place.heard();
+        assert!(
+            heard.len() == 1
+                && heard[0].apart_in.as_deref() == Some("ABC123")
+                && heard[0].to.is_some() == went,
+            "the pain wasn't heard once and marked apart by ABC123, sent only where its send \
+             went, so this case proves nothing: {heard:?}"
+        );
+        routed(&place, apart);
+        // Twenty minutes on, past the wait for a blink.
+        let (hour, sent) = run_at(&place, MOVED, went, AT + 20 * 60_000);
+        let heard = place.heard();
+        assert_eq!(
+            (heard[0].apart_in.as_deref(), heard[0].apart_at.is_some()),
+            (Some(by), true),
+            "a mark didn't stay by the address the routes keep apart, with {apart}, its send \
+             having gone: {went}: {heard:?}"
+        );
+        assert!(
+            !hour
+                .troubles
+                .iter()
+                .any(|t| t.contains("kept apart no more")),
+            "a pain whose cell is still kept apart, with {apart}, was said let out: {hour:?}"
+        );
+        assert!(
+            hour.worst.is_none()
+                && !card(&place).contains("budget sheet")
+                && sent.iter().all(|(to, _)| to != "ORCH01"),
+            "a pain whose cell is still kept apart, with {apart}, was quoted, or the keeper \
+             was sent it: {hour:?} {sent:?}"
         );
     }
 }

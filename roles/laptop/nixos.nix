@@ -8,7 +8,8 @@
 # network's eero, at home or away, and the whole home network, its modem
 # included, with net; a machine that names the home's switch reads it too,
 # its password kept from every account. Any of his laptops can revive or
-# restore an Apple silicon Mac that won't start, over a USB-C cable.
+# restore an Apple silicon Mac that won't start, over a USB-C cable. Each
+# account can name the timed units that rest while it's on battery.
 { nixosModules, homeModules }:
 {
   imports = [
@@ -28,5 +29,6 @@
   home-manager.sharedModules = [
     homeModules.eero
     homeModules.net
+    homeModules.rests-on-battery
   ];
 }

@@ -6,11 +6,12 @@
  */
 
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Local } from "../../../extensions/mesh-workflow/tools/local.ts";
 import {
-	FIND_WHILE_QUIET,
 	FIND_WHO_OWNS_IT,
 	NEED_GRANTS_NOTHING,
+	needRead,
 } from "../../../extensions/mesh-workflow/tools/need.ts";
 import { createPresences } from "../../../lib/mesh/presence.ts";
 import { folderTransport } from "../../../lib/mesh/transport.ts";
@@ -69,7 +70,7 @@ describe("sending to a need", () => {
 		// the peer whose quest holds the work, and the answer says how to see.
 		expect(said).toContain(NEED_GRANTS_NOTHING);
 		expect(NEED_GRANTS_NOTHING).toContain(
-			"the person or from the work's owner: the peer whose own quest holds it (mesh_groups names each peer's own quest)",
+			"the person or from the work's owner: the peer whose own hypha holds it (mesh_groups names each peer's own hypha)",
 		);
 		const transport = folderTransport(join(fixture.paths.mesh, "messages"));
 		const [id] = transport.ids();
@@ -564,12 +565,71 @@ describe("sending to a need", () => {
 		});
 
 		expect(said).toContain("Not sent: no node answered");
-		// A quiet node says nothing of what is above, and none is kept.
-		expect(said, "none found while quiet").toContain(FIND_WHILE_QUIET);
-		expect(said).not.toContain(FIND_WHO_OWNS_IT);
+		// A quiet node changes nothing of whom to ask: the owner, by the census.
+		expect(said, "the owner, found in the census").toContain(FIND_WHO_OWNS_IT);
 		expect(said).toContain("passed to nobody in its place");
 		expectNoBarAbove(said);
 		expectSentToNobody();
+	});
+
+	it("says in its answer's details which refusal is a need asked and lost, and which was never asked", async () => {
+		const details = async (
+			tools: Awaited<ReturnType<typeof besideCell>>,
+			about: string,
+		) =>
+			(
+				(await tools.get("mesh_send")?.execute("call-1", {
+					to: "need",
+					intent: "fyi",
+					text: "The carry note is up.",
+					about,
+				})) as { details?: unknown } | undefined
+			)?.details;
+		const quiet = await startSession({
+			MYCELIUM_REALM: "work",
+			XDG_RUNTIME_DIR: join(fixture.root, "nowhere"),
+		});
+		const answered = await besideCell("Carry a Session");
+
+		// A caller that owes a need before it goes reads this, never the words.
+		expect(await details(answered, "fonts")).toEqual({
+			sent: false,
+			lost: true,
+		});
+		expect(await details(quiet.tools, "carry")).toEqual({ sent: false });
+		expect(await details(answered, "")).toEqual({ sent: false });
+	});
+
+	// A cell that ends itself owes its remains to a need before it goes;
+	// one a cell was started to hold was put, so it is not kept for ever.
+	it("says a need a cell was started to hold was asked, as one lost was", async () => {
+		const at = {
+			peer: { session: "session-s", addresses: ["8XK2PQ"] },
+			presences: { all: () => [] },
+			need: vi.fn().mockResolvedValue({
+				need: "8XK2PQ/1",
+				asker: "8XK2PQ",
+				words: [],
+				path: [],
+				fit: null,
+				at: 0,
+				cells: 3,
+			}),
+			startForNeed: vi
+				.fn()
+				.mockResolvedValue({ went: "started", machine: "skiff", held: "22" }),
+		} as unknown as Local;
+
+		const read = await needRead(at, {
+			to: "need",
+			intent: "finding",
+			text: "What the fonts cell left undone.",
+			about: "fonts",
+		});
+
+		const refused = "refused" in read ? read.refused : undefined;
+		expect(refused?.content[0]?.text).toContain("a cell was started for it");
+		expect(refused?.details).toEqual({ sent: false, lost: true });
 	});
 
 	// Every session reads mesh_send's description in its tool list, long

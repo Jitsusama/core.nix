@@ -52,8 +52,11 @@ pub struct Desktop {
     captures: Captures,
     /// How far a gesture has dragged each workspace's view, by its id, as
     /// niri last said: a view held under his fingers rests nowhere, so no
-    /// tile's layout says where it is.
-    drags: BTreeMap<u64, Value>,
+    /// tile's layout says where it is. And how far one has dragged a
+    /// screen's workspaces up or down, by the one in front as it held
+    /// them, kept apart as the `true` of a pair: niri says a workspace in
+    /// front only once a gesture lets go onto it.
+    drags: BTreeMap<(u64, bool), Value>,
 }
 
 fn id_of(value: &Value) -> Option<u64> {
@@ -167,9 +170,11 @@ impl Desktop {
                     .flatten()
                     .filter_map(|workspace| Some((id_of(&workspace["id"])?, workspace.clone())))
                     .collect();
-                self.drags.retain(|id, _| self.workspaces.contains_key(id));
+                self.drags
+                    .retain(|(id, _), _| self.workspaces.contains_key(id));
             }
-            "WorkspaceViewDragged" => return self.dragged(said),
+            "WorkspaceViewDragged" => return self.dragged(said, false),
+            "WorkspaceSwitchDragged" => return self.dragged(said, true),
             "WorkspaceActivated" => {
                 let Some(id) = id_of(&said["id"]) else {
                     return Heard::Nothing;
@@ -202,23 +207,29 @@ impl Desktop {
     /// are drawn right of where their layouts last said (`by`), how fast
     /// (`velocity`, a second), and whether his fingers still hold it. The
     /// last word of a gesture stays, `held` false, with the speed its view
-    /// was let go at, till the next gesture on that workspace.
-    fn dragged(&mut self, said: &Value) -> Heard {
+    /// was let go at, till the next gesture on that workspace. A `switch`
+    /// is a screen's workspaces dragged up or down, said by the one in
+    /// front as the gesture held them: `by` is then how far below its
+    /// rest that one's tiles are drawn.
+    fn dragged(&mut self, said: &Value, switch: bool) -> Heard {
         let Some(workspace) = id_of(&said["workspace_id"]) else {
             return Heard::Nothing;
         };
-        let record = json!({
-            "key": format!("drag:{workspace}"),
+        let mut record = json!({
+            "key": format!("drag:{workspace}{}", if switch { ":switch" } else { "" }),
             "order": workspace,
             "workspace": workspace,
             "by": said["by"],
             "velocity": said["velocity"],
             "held": said["held"] == true,
         });
-        if self.drags.get(&workspace) == Some(&record) {
+        if switch {
+            record["switch"] = json!(true);
+        }
+        if self.drags.get(&(workspace, switch)) == Some(&record) {
             return Heard::Nothing;
         }
-        self.drags.insert(workspace, record);
+        self.drags.insert((workspace, switch), record);
         Heard::Changed
     }
 
@@ -748,6 +759,29 @@ mod tests {
             "a drag outlived its workspace: {:?}",
             records(&desktop).keys().collect::<Vec<_>>()
         );
+    }
+
+    #[test]
+    fn workspaces_dragged_up_or_down_are_kept_apart_from_a_view_dragged() {
+        let mut desktop = heard(BEGINNING);
+        let before = records(&desktop);
+        hear(
+            &mut desktop,
+            r#"{"WorkspaceViewDragged":{"workspace_id":1,"by":12.0,"velocity":0.0,"held":false}}"#,
+        );
+        hear(
+            &mut desktop,
+            r#"{"WorkspaceSwitchDragged":{"workspace_id":1,"by":-300.0,"velocity":-800.0,"held":true}}"#,
+        );
+        let held = records(&desktop);
+        assert_eq!(changed(&before, &held), ["drag:1", "drag:1:switch"]);
+        assert_eq!(
+            held["drag:1:switch"],
+            json!({"key": "drag:1:switch", "order": 1, "workspace": 1, "switch": true,
+                "by": -300.0, "velocity": -800.0, "held": true})
+        );
+        assert_eq!(held["drag:1"]["by"], 12.0);
+        assert_eq!(held["drag:1"].get("switch"), None);
     }
 
     #[test]

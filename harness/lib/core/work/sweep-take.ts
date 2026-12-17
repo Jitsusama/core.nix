@@ -35,6 +35,7 @@ import {
 import { basename, dirname, join, resolve } from "node:path";
 import { removeTreeOff } from "../../internal/files/remove-tree.ts";
 import type { Exec } from "../exec/index.ts";
+import { detachedAt, onlyDeleted, quietGit } from "./history.ts";
 import { readPlain } from "./plain-file.ts";
 import { plainWords } from "./stranded.ts";
 
@@ -92,15 +93,20 @@ export function moveAside(
  * Why git would keep the tree moved aside, as its remove does without
  * `--force`, or nothing when it may go: a submodule checked out in it,
  * or anything `git status` says, untracked files included whatever the
- * repository's settings would hide.
+ * repository's settings would hide. Where `deletedAt` names the commit
+ * a snapshot was pinned at, files deleted and not staged keep it only
+ * if its HEAD has left that commit or names a branch
+ * ({@link onlyDeleted}, {@link detachedAt}).
  */
 export async function whyGitKeeps(
 	exec: Exec,
 	aside: string,
+	deletedAt?: string,
 ): Promise<string | undefined> {
 	// Split on NUL, since git quotes a path it would print oddly otherwise,
 	// and a quoted name finds no submodule's `.git` beneath it.
-	const staged = await exec("git", ["-C", aside, "ls-files", "--stage", "-z"]);
+	const git = quietGit(exec, aside);
+	const staged = await git("ls-files", "--stage", "-z");
 	if (staged.code !== 0) return said(staged);
 	for (const entry of staged.stdout.split("\0")) {
 		const tab = entry.indexOf("\t");
@@ -113,19 +119,22 @@ export async function whyGitKeeps(
 	// and writing it back: a tree that may go needs no write, and one
 	// kept and put back is left as its session had it. Git still reads
 	// any file whose stat the index doesn't match, so a change shows.
-	const status = await exec("git", [
-		"-C",
-		aside,
-		"--no-optional-locks",
+	const status = await git(
 		"status",
 		"--porcelain",
 		"--ignore-submodules=none",
 		"--untracked-files=normal",
-	]);
+	);
 	if (status.code !== 0) return said(status);
-	return status.stdout.trim() === ""
-		? undefined
-		: "it contains modified or untracked files";
+	if (status.stdout.trim() === "") return undefined;
+	if (
+		deletedAt !== undefined &&
+		onlyDeleted(status.stdout) &&
+		(await detachedAt(exec, aside, deletedAt))
+	) {
+		return undefined;
+	}
+	return "it contains modified or untracked files";
 }
 
 /** Where a put-back left the tree, and what went wrong on the way. */

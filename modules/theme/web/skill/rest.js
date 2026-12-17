@@ -256,7 +256,9 @@
   // two machines' parts. They are the children of what holds both sayings
   // that each saying sits in, alike in tag, one's classes all among the
   // other's, since the row with the cursor or a part worth a look wears one
-  // more.
+  // more; or alike in tag and in the role they're given, as two rows of one
+  // outline are, though each wears its own kind and what it's doing, so two
+  // devices read in the same minute may each say when.
   const twoOfAKind = (one, other) => {
     const above = new Set();
     for (let at = one; at !== null; at = at.parentElement) {
@@ -279,10 +281,12 @@
       }
       return true;
     };
+    const role = his.getAttribute("role");
+    const oneRole = role !== null && role === hers.getAttribute("role");
     return (
       his !== hers &&
       his.localName === hers.localName &&
-      (within(his, hers) || within(hers, his))
+      (within(his, hers) || within(hers, his) || oneRole)
     );
   };
   named = 0;

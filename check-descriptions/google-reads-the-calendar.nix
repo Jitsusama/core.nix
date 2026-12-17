@@ -35,5 +35,20 @@
   or a mail's own and the clock's, sizes to three figures, and a documents watch hears its rows
   and a drawer watch only the drawer a change touched, each place's rows spaced 1024 apart, one
   row moving told alone, midway, as the rest keep their order; and google-people watches for
-  people the moment google's socket is made, past the wait it would otherwise back off to
+  people the moment google's socket is made, past the wait it would otherwise back off to; and
+  google-senses says each unit of the calendar cells want from the daemon's meetings, the
+  calendar whole as how many are to come in seven days, how many are under way, how many start
+  within ten minutes and when one last moved, a meeting as its times, how it stands, how many
+  are on it and Joel's answer, one said before and held no longer as gone, or over where its
+  end had come, Google's id spelt as a unit's path and back, time passing moving nothing, the
+  marks kept whole between rounds and never written through a link left in their folder, and
+  of an account the machine didn't declare, one signed out or one unheard nothing, with no word
+  of a meeting or of the account in what it says, writes or keeps; and asked to read the mail it
+  says each unit of the mail cells want from the daemon's mail, the inbox as how many pieces
+  want Joel, when the newest came and which conversation it is of, a conversation as how many
+  pieces of it are held, when the newest came, whether Joel or another sent that one and
+  whether a piece of it still wants him, one not held as none, a piece in two of the daemon's
+  lists counted once, Gmail's id of a conversation spelt as a unit's path or not at all, and
+  keeping nothing, with no word of a piece or of the account in what it says; and for either it
+  never asks a socket named from the runtime folder where no runtime folder is said
 ''

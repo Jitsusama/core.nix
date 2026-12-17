@@ -27,70 +27,16 @@ includes root files such as `vitest.config.ts`, which sat
 outside it and held a real error while the project called
 itself clean.
 
-## Sending a Check Elsewhere
+## Checking From a Person's Machine
 
-On the Linux desktop, `elsewhere` runs a check as you go on whichever
-machine mycelium places it, without a push:
-
-```sh
-elsewhere where harness-check                   # where mycelium would place it, and why
-elsewhere run harness-check -- pnpm typecheck   # or: pnpm exec vitest run <paths>
-```
-
-It travels only from a session on a quest, through that quest's
-handover; with no quest elsewhere would run it here. On the desktop,
-where its package config names it as the person's own machine
-(`ownMachine` in the `workplace` section), the
-`elsewhere-here` guard refuses, before it starts, a run that would
-stay there: one told `--here`, one from a session on no quest, one
-mycelium places there now or elsewhere says nothing of, and one whose
-command names or changes what elsewhere reads, so where it goes can't
-be told. A machine a person
-works at checks, builds and tests nothing (Joel, 4 December), and on
-5 December a harness check sent this way ran on the desktop for want of
-a machine to take it. The refusal names `bash scripts/lent-check.sh`,
-which has a cloud room judge a pushed commit, and `--there`, which
-elsewhere never makes here. Since core.nix#7934, a run
-placed on another machine that can't be sent there is refused rather
-than run here, saying "KIND couldn't be sent to MACHINE", why, and
-"try --here": exit 69 when mycelium didn't carry it, 75 when the far
-machine couldn't take its files, both worth one more try, and 77 or
-78, when its files can't be carried or no quest is named, which meet
-the same again. Run it from the checkout's top,
-since what travels is the folder it runs in: the files git tracks
-there, as they lie, so edits not yet committed go too. A new file goes
-only once `git add` tracks it. Otherwise it stays behind: code that
-needs it fails far as though the code were at fault, code that copes
-without it passes having checked less, and a file nothing reaches goes
-unchecked, a test file not run and a module not typechecked, so the
-far run passes without it unless every file named stayed behind. So
-look at `git status` before sending, and add the files you mean to
-send by name, not with `git add -A`, which would send scratch files
-too. Hidden files never travel, tracked or not: `.git`, `.pi/skills`
-and `.npmrc` stay here. The far side installs the packages from the
-lockfile with its own work toolchain's pnpm.
-
-So keep to a cloud room anything that reads what stays behind:
-`tests/package` asks git for its files and reads `.pi/skills`, and
-`--changed` asks git what changed, so `pnpm test`, `pnpm test:unit`,
-`pnpm test:changed` and `pnpm check` all run there, or through
-`bash scripts/lent-check.sh` on a pushed commit. Keep to a room for
-Linux too: on the work Mac, every test that runs only on Linux, such
-as the fence's, the shell sandbox's and the host's, skips, so a pass
-there says nothing of them. The same goes for a test that skips where
+A machine a person works at, the Linux desktop and the Macs, checks,
+builds and tests nothing (Joel, 4 December). A typecheck or tests on
+paths as you go are a cloud room's, run by a session there, and
+nothing sends one from a person's machine without a push. A pass on
+a Mac would say less in any case: every test that runs only on Linux,
+such as the fence's, the shell sandbox's and the host's, skips there,
+so it says nothing of them. The same goes for a test that skips where
 a tool it needs is missing, such as verify's npm runs.
-
-A run that fails far, its setup included, ends with that failure
-rather than running again here. Run it again on a cloud room: a
-failure there too is the code's. One only far is a file left behind,
-the far machine, or code that fails only there, as on macOS or in a
-flaky test, so read the far failure before deciding which.
-
-An agent's run goes only to a machine that declares a fence for
-agents at least as tight as the Linux desktop's, and mycelium places
-it only among those: with none to take it, elsewhere would run it on
-the desktop, which the guard refuses.
-The work Mac is the machine it is meant for, once it declares one.
 
 The whole gate, for a pushed commit, goes by `bash scripts/lent-check.sh`:
 on a cloud machine it runs the merge gate (`scripts/merge-gate.sh`,
@@ -241,12 +187,95 @@ change written where Biome can't run (the work Mac's security software
 stops it while its wrapper exits 0) can't merge unformatted or unlinted;
 a fault already on main refuses nothing new. Next it holds the counts
 that only fall: long files and crowded folders that don't say why
-(`tests/package/code/every-long-file-says-why.test.ts`) and linter
-suppressions (`tests/package/code/linters-stay-on.test.ts`), each past a
+(`tests/package/code/every-long-file-says-why.test.ts`), linter
+suppressions (`tests/package/code/linters-stay-on.test.ts`) and tests
+skipped where they are written, by `.skip`, `.todo`, `.only`, `.fails`,
+an `x` name, `skip`, `todo` or `only` set among a case's options, or a
+`skipIf` or `runIf` whose condition is written `true` or `false`
+(`tests/package/code/tests-stay-on.test.ts`), each past a
 shrink-only list beside it. Main's copy of each rule runs over the whole
 tree a merge of the head with main would make, under a config the gate
 writes, and a merged list holding a line or a count main's doesn't is
 refused, so a head can neither loosen a rule nor list its own new entry.
+Beside them main's copy of a rule with no list holds the type check's
+settings (`tests/package/code/the-type-check-stays-strict.test.ts`):
+every setting in `tsconfig.json` is one the rule names, so a head can
+turn a tightening flag on, and can't turn a held one off, set one the
+rule doesn't know, take files out of what is checked, hand the
+settings to another file or have `pnpm typecheck` run something else.
+A setting held there changes in two changes: one that has the rule
+allow the new value beside the old, then the one that sets it. The
+rule's header says what it leaves free: `paths`, the TypeScript the
+lock pins, pnpm's own settings, and the script that runs the type
+check, of which the gate runs the head's own copy.
+A second rule with no list holds the other checks whole
+(`tests/package/code/the-checks-stay-whole.test.ts`): the script each
+name the gates run runs (`pnpm lint`, `knip`, `load-check` and
+`test:host`), with none set to run before or after it, and the files
+that decide which files a lane runs, which lanes there are and
+whether a failure counts: `vitest.config.ts`,
+`vitest.browser.config.ts` and `tests/setup/scripts-as-text.ts`, the
+plugin both load. Each is held whole, by a digest of its text, since
+a line that matters can be undone from anywhere in its file. The
+rule also holds the package's name, each name in the process lane's
+list to a file of that path, and every whole-host suite to that list.
+So a head can name one more test at the end of the process lane's
+list, or one more file at the end of those whose change reruns every
+test, which change no digest. By a change to those scripts or those
+three files it can't have a name run something else, take a test the
+list held out of the process lane, or have a failed case asked again;
+nor can it add a config vitest would find by itself. Held is what
+the older entry the rule keeps of a file holds: the change that
+changes a file takes the entry before out of the rule, and until it
+has, that entry's text and every test named since are one change
+away, which is its reader's to refuse. A held file
+changes in two changes: the first puts its new entry in the rule,
+which the refusal names whole (the digest and, for
+`vitest.config.ts`, how many entries each of the two lists then has),
+and says what the file is to become, and the second changes the file,
+a comment in it too. The line that opens or closes one of the two
+lists takes three, the list leaving the rule and coming back, and for
+the process lane's list the first of them also has the rule read the
+list by the new line as by the old. Its
+header says what it leaves free: a test newly named for the process
+lane, or named since the digest was taken and taken out again; what
+a lane ran at a head cut before a held file changed, until that head
+is made again on main; a
+test's file emptied of its cases, or made a link, which the gate
+writes out as a file; a retry or a skip a
+test or a setup file asks for itself, and the setup files whole; a
+test moved to the browser lane, which no gate runs; the files the
+held scripts start and the tools the lock file resolves; knip's own
+config and pnpm's settings; and the script that runs vitest, of which
+the gate runs the head's own copy.
+Biome's config is held the same way, since Biome judges a head by the
+head's own `biome.jsonc`
+(`tests/package/code/lint-rules-stay-on.test.ts`): the preset that
+runs every rule, the plugins, the formatter's settings and the files
+Biome reads are written in the rule, and each lint rule turned off, or
+lowered beneath the level the preset gives it, is a line of
+`lint-rules-off.txt` beside it, which only shrinks. So a head can turn
+a rule back on, its line taken off, and can't turn one off, drop the
+preset or the plugin from the config, or turn the linter or the
+formatter off. A line never comes: one that must comes in two
+changes, the first having `scripts/merge-gate.sh` let it through.
+The rule's header says what it leaves free: the level the preset
+gives a rule, which for many fails no lint, a rule's options, what
+the plugin's own file says, the Biome the lock pins, and the ignore
+file, by which Biome passes over what git still keeps.
+A test file that merge would take out of main is refused too, unless a
+commit of the head owns up to it by a line of its message, `Test-Gone:`
+and the file's path from the package's top, which the gate then says in
+its own lines: a test goes rightly with the code it tested. A test is
+what the lanes run, `tests/**/*.test.ts`, so one the head moves to
+another such path is none it took out, one it moves to any other name
+or place is, and one main took out itself is none of the head's. What
+no count holds is a reader's and a council's to catch: a case that
+skips itself as it runs, a `skipIf` or `runIf` with any condition but
+those two words, a skip kept under another name and then given more
+cases, a case deleted from a file that stays, an assertion made to ask
+less, and a test file left out of the lanes by a road the header of
+`the-checks-stay-whole.test.ts` lists as free.
 The merge is made in a repository of the gate's own, so no config or
 attributes of the checkout's or the person's shape it. The tree is each
 file's blob, as code-health reads it: no attributes apply, a link is a
@@ -325,7 +354,8 @@ more, and the gate names and keeps each case that passed only then
 builder's run ask each case once. A run that is stopped removes its
 checkout and
 scratch, and one killed outright has them swept by a later run, three
-hours on. That is all it holds against a session: on a room today a
+hours on, with the list of changed paths and the copy it judged.
+That is all it holds against a session: on a room today a
 session runs as the account the gate runs as, with no fence between
 them, so one can write the gate's store and reach into a run under way,
 and the head's own code runs there as that account. A check run on a
@@ -335,7 +365,26 @@ session can write. The same holds for a run a machine that is no room asks
 for, since the node runs it on a room as that account. Both scripts
 still take a pass nix-offload's keeper kept where a machine runs one,
 which the gate no longer reaches from such a machine and a later
-change removes. The runs take minutes, so a
+change removes.
+
+What a run said is taken away by a later run too, and by no timer. A
+refusal names its file, so it is kept while a branch of the origin it
+was run for still names the commit and main doesn't hold it, seven
+days at the longest (`GATE_SAID_KEPT_DAYS`), and never taken in its
+first three hours. A file opens with the origin its run was for, and
+only that origin's branches say its commit has moved: one that names
+another origin, or none, lies out its seven days unless main holds its
+commit. So `here/` holds the last three hours' runs and the heads
+still standing unmerged. The gate's store beside it holds origin's
+history once, as any clone does, and the heads its gates named in the
+last fourteen days (`GATE_STORE_KEPT_DAYS`). `merge-gate.sh` takes a
+commit no gate has named since as its own work ends, never one its
+run named, and has git collect what such commits alone held, once in
+a day (`scripts/gate-store-kept.sh`). A commit that went is fetched
+again by the gate next asked for it, so the store grows only as the
+repository does.
+
+The runs take minutes, so a
 `review.merge.gates` entry names its time, on a room and on a machine
 that asks one alike:
 
@@ -377,26 +426,41 @@ copy (`scripts/judged-by-main.txt`). The folder is one run's:
 a run takes away what an earlier one left there under those names as
 it begins, another commit's log with it, and finds there whether the
 folder can be written, so one that refuses leaves nothing. A gate
-asked alone writes none, since it judged less than the whole; a run
-during which main moved the package ends 1 and writes none, since
-each gate asks for main anew and no one main is what the head passed
-against, while a main that moved only outside the folder is the same
-main to every gate, and the pass names the newest. One such run
-writes its pass: that of a head cut on another, gated while that one
-lands. Main then moved the package only to what the head holds: the
-folder on main was the folder where the head left it as the whole
-gate began and is so again, main holds neither the head itself nor
-all of its package, the check held nothing against the base, and
-what landed moved nothing the gate judges by main's own copy. The
+asked alone writes none, since it judged less than the whole; a main
+that moved only outside the folder is the same main to every gate,
+and the pass names the newest. A run during which main moved the
+package writes its pass all the same, where the gates ended clean,
+on four conditions more. Main moved nothing the gate judges by
+main's own copy, and no path the head moved. Main doesn't hold the
+head, and the head still moves a path of the package past where it
+now leaves main. Where main now holds the package as the head left
+it, the whole gate began on a main that held it so too. And the
+check said it held nothing against the base. Until 16 December only a head cut on
+another, gated while that one landed, was left one; over the day
+before, seven clean gates were left none by other heads' landings,
+and none of the six run again showed anything the first hadn't. The
 pass names the main the whole gate began on, and its second line
 says the folder's commits the first gate judged, then those the
-last gate did, which began after main moved and judged the narrower
-change the head then makes; a gate between the two judged one or
-the other, or a change between them. The repository's own gate
-reads it as it reads any pass made early, so it stands only while
-main goes on moving nothing the gate judges by. On a main put back
-behind what landed, which nothing here refuses, the later gates
-judged less than the pass's first line says. And
+last gate did, which began after main moved; a gate between the two
+judged one or the other, or a change between them. Whether
+`test:host` is owed the last gate asks of both mains, so a landing
+that had the host load a module no longer, undone after, leaves no
+pass over a module no host case ran. What the head makes with a
+main that has moved the package beside it no gate judged past its
+own merge, and the gate says so: that is a merged run's to weigh,
+below, at each landing after that moves the package. The
+repository's own gate reads the pass as it reads any made early,
+so it stands only while main goes on moving nothing the gate judges
+by. A run that misses one of the four ends 1 and writes none, since
+no one main is what the head passed against; for a path both moved,
+and for a whole gate begun on a main that had moved the package
+past the head where main has since put it back, the repository's
+own gate would refuse the pass, and the head is made again on main.
+A head behind main as its gates began keeps its pass where main
+then moves the package further beside it: a merged run is weighed
+there, and the pass's main need only be one main holds. For a head cut on another, on a
+main put back behind what landed, which nothing here refuses, the
+later gates judged less than the pass's first line says. And
 off a cloud room a named folder is refused before a room is asked,
 since a room's run writes no pass. A kept run (`scripts/hgate-run.sh`)
 names its own `out` folder there for a head in a folder, so the pass
@@ -435,6 +499,55 @@ it from a folder apart from the pass's: the run empties its `out/`
 as it starts. The rules excuse nothing main already fails and run
 no failing test again, so a red there may be main's own.
 
+A path both moved is passed over where main's own
+`scripts/both-moved-by-rules.txt` names it: a `README.md`, a list
+under `tests/package`, a rule there that holds its rows itself,
+and a data file named singly that nothing but those rules reads. Each line of the list is a path under the
+package, and one that could name a path outside it leaves the whole
+list unread. Git must still join the two, and the result
+names each path passed so on a line opening `by-rules `. Any other
+path both moved ends the run 96, and the head is gated again at a
+join.
+
+A kept run told `MAIN_SHA`, a main's whole id, runs the whole gate
+at what git makes of that main and the head, the join, so a head
+main has moved past goes back to its writer only where git can't
+join the two. The main is one of origin's main's first parents that
+doesn't hold the head; the run ends 96 at any other. It ends 96 too
+where the head holds a main past the one named, and where origin's
+main has moved a path its gate judges by since the main named, by
+main's own `scripts/judged-by-main.txt`, so whoever lays the run
+picks no older judge than main's. For a join alone, a head no branch
+holds any more is asked of origin by its id, and the result says it
+came so. Git joins the two in the run's clone, made from no
+template, with no `GIT_` variable of whoever started the run, no
+config of the account's, no attributes and no replaced object, by
+the words the script's opening gives, so a git that merges as this
+one does makes the same tree of them; the result names the git, and
+one under 2.42 ends the run 96. Where the two
+conflict the run ends 94, which no other end is, with no gate run
+and nothing installed, and `out/conflict.txt` names the first 200
+paths that conflict, a line each, then `more N` for the rest.
+Otherwise the run makes a commit of that tree on the main and the
+head, in its clone alone, pushed nowhere and on no branch of the
+writer's, and the main's own gate judges that commit against the
+main, as it judges any head: Biome, the counts, the check, and
+`test:host` where it is owed. Who made the commit and when are
+fixed and nothing signs it, so it has the same id wherever it is
+made of the same three. The pass the gate leaves in `out/` is that
+commit's, `head COMMIT base MAIN tip none`, and where the run ends 0
+beside a pass that ends `rc=0` it leaves `out/join.txt`, three
+lines: `main MAIN`, `head HEAD`, `tree TREE`, each id whole. From
+those a repository's gate makes the tree and the commit again and
+reads the pass as that commit's; whether it lets the head merge on
+it is that gate's to say. No other end leaves a `join.txt`,
+whatever the head's own code wrote under that name, a refusal to
+start among them. A join that doesn't install ends 95 as any run
+does, and says that what was installed is git's join, since a
+lockfile joined of two sides is its writer's to mend. A join is asked
+only of a package in a folder, since only there is a pass left for
+its word to lie beside.
+
 One ref on origin, `refs/judged/main`, is to name the newest
 main a gate or a net judged whole, and one script moves it
 (`scripts/judged-main.sh`). The gate run laid on the machine
@@ -451,7 +564,22 @@ pushes the ref forward to the last it reached, never back and
 over no main no run judged (the first naming alone reads back
 from the tip to the newest listed). A landing whose tree is the
 one its gate judged is so named with no net; one merged past its
-gate's tree waits for its net. A machine that follows the harness
+gate's tree waits for its net. Main gains landings faster than a
+net each can end, so a net told `SINCE_JUDGED=1` beside `NET=1`
+judges its main against the main the ref names as the run begins,
+which it reads itself (`read`, by the commit's own copy), in
+place of the main before it, and records the tree with that main
+after it (`record TREE SINCE`). At a main whose tree isn't listed,
+`move` steps to the newest main ahead whose tree was recorded
+since a main among main's first parents at or behind where the ref
+has reached, over the mains between, and walks on: the tree was
+judged whole against a judged main, so one net answers for every
+landing between, a red one a later landing mended among them. A
+main recorded since one ahead of the ref, or since a commit off
+main's landings, steps nothing, and the first naming reads no such
+line. Such a net ends 96 where the ref names nothing or no landing
+of main's, and 0 with nothing judged where it names the net's main
+or one past it. A machine that follows the harness
 is to read
 that ref (`read`) rather than main's tip. The list is the
 account's to write and the ref is anyone's who may push to
@@ -466,7 +594,9 @@ is told none) and ends 96 where main's gate reads another, and the
 script reads it from the gates' own word. A net of a landing
 that moved nothing under the folder installs and judges nothing:
 it ends 0 only where the ref then names a main that holds the
-same tree in the folder.
+same tree in the folder. A net told `SINCE_JUDGED=1` that finds
+the folder as the ref's main left it judges nothing either, and
+records the tree since that main, so the ref steps to its main.
 
 New library modules should ship with tests that assert
 **observable behaviour through the public API**, never

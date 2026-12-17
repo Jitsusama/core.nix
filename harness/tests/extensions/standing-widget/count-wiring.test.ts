@@ -361,7 +361,7 @@ describe("the quest's count on the strip", () => {
 		);
 		// It said "no strip shows" with the count still on the strip.
 		expect(await session.call({ landed: "" })).toBe(
-			"The standing says nothing now, so the strip shows only its quest's count:\nLanded: 1 of 1 on main, last 11:40",
+			"The standing says nothing now, so the strip shows only its hypha's count:\nLanded: 1 of 1 on main, last 11:40",
 		);
 		expect(session.strip()).toEqual([
 			"✓ Landed      11:40  1 of 1 on main, last 11:40",

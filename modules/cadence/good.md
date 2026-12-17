@@ -32,7 +32,8 @@ holding a space, as one broken across two lines does, is counted too.
 ## Apps Under Load Unread
 
 - Measures: `apps-under-load`
-- Target: 6 hours with no hour read.
+- Target: 6 hours with no hour read, the hours a machine rested on battery left out: one on
+  battery makes no test call.
 - Joel, 19 Nov: "have everything be very quick to respond ... run insanely high quality video
   and audio while the machine is totally under all the pressures"
 - Over costs him: nothing watches his apps, so a call or a window going slow under load goes
@@ -222,16 +223,36 @@ holding a space, as one broken across two lines does, is counted too.
   answered with no time of his opening it, as a pick sent from away is and a pick made on
   his screen before his opening it was stamped can be. A look that names who opened it in
   any other way is none either, and the hour's journal and `cadence landed` say how many
-  were passed over that would else have been one he opened, the opener the most of their
-  files give, said as what the files give and not as who opened them, the first of
-  those by its id and its session, and what to do, which no count of files settles: an
-  opener the harness's source writes is cadence's to learn, and a file that gives any
-  other names the session to ask whether it wrote it. Where no one opener is given by the
-  most of them the line says so, names none as if it were and no look as the first of
-  them all, and gives the first few of the openers tied, each with the first look that
-  gives it. It is a warning and no count rests on it: a look's id, its opener and its
-  session are its file's words, and whoever writes the folder can write as many files as
-  it likes, outvote the rest, or fill the few openers a tie names. Nor are the openers
+  were passed over that would else have been one he opened, and each opener their files
+  give, said as what the files give and not as who opened them, with how many give it
+  and the first of those by its id and its session, and what to do, which no count of
+  files settles: an opener the harness's source writes is cadence's to learn, and a file
+  that gives any other names the session to ask whether it wrote it. The openers are said
+  the most given first, among those as many give a name ahead of what is none and then by
+  their words, the first three of them and then how many more there are and how many
+  looks give those: one form whether an opener leads or several are given by as many.
+  Where the looks give three openers or fewer each is said with its count, so none is
+  said one hour and gone the next as a count moves. Where they give more, which three are
+  named moves as a count moves by one, up or down: one look more of an opener only counted
+  can leave the third named out, and one look fewer of any of the three, as when a look
+  leaves the days read, can leave that one out, the first said among them. One that gives
+  way is counted with its looks. In every form the line ends by saying that
+  `cadence landed --format json` gives, for each look it passes over when it is run, the
+  id, the session and the opener as the file holds them. The two don't read the same
+  looks: the hour reads those of sessions with no work named for them and
+  `cadence landed` those of every session, each at its own moment, so the two can say
+  different counts, openers and first looks at once with nothing wrong in either, and a
+  look the hour said can be gone when the command is run. It is a warning and no count
+  rests on it: a look's
+  id, its opener and its session are its file's words, and whoever writes the folder can
+  write as many files as it likes. It can outvote the rest. It can give an opener said as
+  a harness's is, with an id that sorts first, and be counted among the harness's looks
+  and said beside them: any record is said as every record is, and names are said alike
+  that differ only in what a short word doesn't keep. So one file has a session of its
+  choosing named as one to ask and, where the looks give three openers or fewer, a word
+  of its choosing said each hour. Or, among openers as many give, it can give any name
+  where a harness's opener is no name, or a name that sorts ahead of a harness's, so a
+  harness's is only counted. Nor are the openers
   known a guard against a written file, since one that names no opener is read as his
   opening it: they tell a word from away from his screen. A
   look that waits on his answer, opened in the launcher, says when the launcher opened it,
@@ -244,7 +265,10 @@ holding a space, as one broken across two lines does, is counted too.
   said. A look that
   only shows is read by the launcher's time
   too, until a session's clock resolves it and writes its own time over it, so its
-  time can move later between two hours. Any other look's time is a session's clock's and
+  time can move later between two hours; it is then said as resolved as seen by a
+  session, at its clock's tick or as an answer of his reaches it, since its file holds no
+  stamp of its opening that reads, which that time follows.
+  Any other look's time is a session's clock's and
   not the launcher's: a minute late
   at most while a session of his runs, and as late as the next one's start where none does,
   so such a look opened just before a change reached him can read as opened after it and
@@ -257,8 +281,10 @@ holding a space, as one broken across two lines does, is counted too.
   opens by a press that is no look leaves no record
   yet, so a landing he saw only there still counts. A landing seen one hour can count again
   a later one, once the look's file is gone or the look is pointed at again: the line errs
-  towards counting. The landing that ends a run by his having seen it is said in the hour's
-  journal, with when it reached his machine and which look saw it. The
+  towards counting. The landing a session's run is counted from after, by his having seen
+  it, is said in the hour's journal in the words `cadence landed` says it, with when it
+  reached his machine and which look saw it: the session can have landed since and have a
+  row still, so it isn't said to end a run. The
   card names the runs past the rule, and `cadence landed` lists every run, saying above
   them which of the machine's own records it couldn't read and the looks it passed over,
   and under them each landing a
@@ -469,6 +495,21 @@ holding a space, as one broken across two lines does, is counted too.
   constant improvement loop. nothing can be out of spec for this."
 - Over costs him: he said it hurt, and nobody is fixing it.
 
+## Pains Said Again
+
+- Measures: `pains-said-again`
+- Target: 0 pains in the last day that he had to say again: one saying the same as a pain told
+  closed before he said it, or one whose own words say he has said it before. A floor, since
+  the hearer knows two pains as one by their words and hears one machine's logs. It misses a
+  repeat of under four words of meaning, one said before the hearer's run first saw the
+  closing, and words that say he has said it before in a way the hearer holds no mark for.
+  The row never leads the hour: a day's passing alone moves it, and the hearer sends each
+  pain to its owner itself.
+- Joel, 11 Nov 18:4x: "we need to learn from all pain points with all the things and be in a
+  constant improvement loop. nothing can be out of spec for this."
+- Over costs him: he says a thing twice. A fix told closed didn't hold, or a rule he gave
+  wasn't kept, and he is the one who caught it.
+
 ## Work-System Findings
 
 - Measures: `symbiosis-findings`
@@ -633,7 +674,9 @@ holding a space, as one broken across two lines does, is counted too.
 - Joel, 15 Dec 00:05, of rented machines left idle and costing: "I have been shouting about
   this for weeks."
 - Over costs him: hours in which what the rented machines cost is said nowhere, and nobody
-  is asked why. The measure is made only where spend-watch's collection holds rent.
+  is asked why. The measure is left unmade only where a pass of spend-watch's, under a
+  watch that beats, says it rents nothing; a stopped watch's last file and a hold's word
+  leave it unjudged.
 
 ## Spent Landing Nothing
 

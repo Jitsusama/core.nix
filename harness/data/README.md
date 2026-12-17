@@ -3,6 +3,42 @@
 What the package keeps as data, for its own code and for programs
 outside it to read from the install, so the two can't drift.
 
+- `clocks/`: the package's clocks, paces and bounds, a row a file:
+  how long something waits, how often it looks, how many it lets
+  through. Each number is a constant in the code that uses it, and the
+  row says the constant's `name`, `where` it is declared, its `number`,
+  its `unit` and `why`. A constant named `_MS` says its row's number in
+  `ms`, `s`, `min`, `h` or `d`; any other says the constant's own
+  number, its unit in words. A row's file is named for its code file
+  and its constant, the path with `+` for each `/`, a `+` and the
+  name: `lib/mesh/need-start.ts` and `SEED_MOST_BYTES` make
+  `clocks/lib+mesh+need-start.ts+SEED_MOST_BYTES.json`. So two changes
+  that each add a clock add two files, and git joins them with nothing
+  to settle. The table began as one sorted array in `clocks.json`,
+  where two changes that each added a row met at one line and one
+  went back to its writer. That file is gone and nothing reads it:
+  where a change begun before it went brings it back, the rule fails
+  until each row it holds is a file under `clocks/` and it is out
+  again.
+  `tests/package/runtime/every-clock-has-its-row.test.ts` fails where
+  a row and its constant say different numbers, where a row's constant
+  is gone, and where a constant named `_MS`, `_AN_HOUR` or `_A_DAY`
+  has neither a row nor a line in `clocks-waiting.txt` beside the rule.
+  So a number changes here in the change that changes it in code, and
+  a new clock comes with its row. A bound held to another borrows it
+  by name in code, by import where it lives in another file, and the
+  rule reads the borrowed number for its row. A script's constant,
+  `NAME=digits` at the left margin of a `.sh` or `.bash` file, takes a
+  row the same way, its unit in the row's words. `pnpm check` reaches the
+  rule only through the rule's own files, so after changing a clock
+  run it by name; every gate runs it. The table is not yet whole, and
+  three things are kept by review alone. The list holds the
+  clock-named constants that stood before it, and is meant only to
+  fall: a line whose constant has its row or is gone fails, and a line
+  added beside a new constant does not. A bound named another way has
+  a row only where somebody wrote one, and that row can leave with its
+  number changed and nothing said. A row's `why` is prose nothing
+  checks.
 - `fence-hidden.json`: what the agent fence keeps from every command,
   read by `lib/internal/fence/fence-hidden.ts`. Core's secret asks read it
   through the install's current link, to hide the same paths from a

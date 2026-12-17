@@ -11,6 +11,7 @@ import datetime as dt
 import json
 import shlex
 from dataclasses import dataclass
+from statistics import median
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -35,7 +36,10 @@ HELD = LEFT + 700
 # The least and most the reports may read of the house's 3 Mbit/s, past
 # its headers and the reports' own seconds: a reporter that counted too
 # little or too much, as another interface's count or a wrong unit would,
-# reads outside them.
+# reads outside them. The least is of the middle report: a wrong count is
+# wrong every second, while one TCP upload through a short queue may send
+# less for a second as it backs off, which three of the net's runs met as
+# one report of ten under it, the hold itself in its bounds.
 HEARD = 2400
 SAID_MOST = 3600
 # The least a house holds the client to, where a call still fits.
@@ -176,7 +180,9 @@ def test_the_house_holds_the_upload_under_what_it_leaves(rig: Rig) -> None:
     )
     assert min(readings) >= FLOOR, f"the house held the upload under the floor: {readings}"
     sent = [int(s.get("house_sent", 0)) for s in heard]
-    assert min(sent) >= HEARD, f"the reports said the house sent {sent} kbit/s, under its {SENDS}"
+    assert median(sent) >= HEARD, (
+        f"the reports said the house sent {sent} kbit/s, under its {SENDS}"
+    )
     assert max(sent) <= SAID_MOST, (
         f"the reports said the house sent {sent} kbit/s, past its {SENDS}"
     )

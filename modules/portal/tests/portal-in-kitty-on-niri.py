@@ -195,6 +195,19 @@ with the work as its last word, here the stand-in for it
 (mycelium-standing-in.py), asking it where work can begin, putting first
 the place named whole, giving it the zone he chose by its name, finding
 the cell by the hold that command answered, and opening it;
+unless, on that cell, `:Sprout` and work that names no place and has no
+machine to run on have the line say it isn't sprouted and the node's why;
+unless `:Sprout` and other such work have the row under the line say it is
+sprouting with no repository, counted in seconds, until the stand-in node
+is told the work starts, then, once a command line opened and left puts
+the line's note away, that its cell isn't here yet, counted on; unless,
+three minutes from that start and no key pressed, the line says no cell
+came and that it's listed once it's here; and unless, the stand-in node
+told the cell has come, the line says it by its address and what opens
+it, the window titled as it was,
+which takes the portal asking again with no repository work the node's
+command says needs one, counting on what it waits for where he reads it,
+and never opening under him a cell that came after its bound;
 unless, back on the cell shown before it, `:Looks` and Return list the
 screen that work's session points him at in its presence, which nothing
 here opens, Return on its row has the window titled by that work's cell
@@ -387,7 +400,7 @@ PLACING = "in: "
 NO_SUCH_PLACE = "zz"
 NO_PLACE = "no place matches zz"
 NAMES_A_PLACE = "reef"
-PLACE = "//system/reef"
+PLACE = "//strait/reef"
 # What opens a `:Sprout` line that names its place itself.
 SPROUTS_IN = ":Sprout ++in="
 # A `:Sprout` line, typed on one already begun, that opens on a folder of
@@ -395,8 +408,31 @@ SPROUTS_IN = ":Sprout ++in="
 # lists, as Tab writes it.
 SPROUTS_AT_HOME = "Sprout ~/s"
 AT_HOME = ":Sprout ~/src/core.nix"
-BEGINS_WITH_IT = "//system/reef-build"
+BEGINS_WITH_IT = "//strait/reef-build"
 SPROUTED = "\u03c0 - Tidy the Old Room - core.nix"
+# Work that names no place and has no machine to run on, as the stand-in for
+# the node's command reads its words, what the line says of it and the
+# node's why; other such work, which starts once the stand-in node is told
+# so, and what the row under the line says while it's on its way.
+NO_MACHINE = ":Sprout Build Where Nothing Builds"
+NOT_SPROUTED = "not sprouted"
+WHY_NOT = "nowhere: kestrel isn't a cloud machine; and no provider offers a machine"
+UNHOUSED = ":Sprout Count What the Gate Turned Away"
+ON_ITS_WAY = "sprouting with no repository"
+# What the walk tells the stand-in node of that work: that it starts, that
+# its cell has come and that the cell has gone. What the row under the line
+# says of it started with no cell here, the seconds that row is held to
+# counting past, what the line says at the bound, and what it says of the
+# cell that comes after, by the address the stand-in node gives it.
+STARTS = "standing-in-starts"
+COMES = "standing-in-comes"
+GOES = "standing-in-goes"
+NOT_HERE = "its cell isn't here yet"
+COUNTS_PAST = 100
+NONE_CAME = "no cell after 180 s"
+LISTED_ONCE = "it's listed once it's here"
+CAME_LATE = "sprouted LATEST"
+OPENS_LATE = ":e LATEST opens it"
 # What `:Looks` lists of that work's session once it is among the cells,
 # which is the title of the look its presence says: its own screen.
 ITS_SCREEN = "The old room, as it is tidied"
@@ -620,7 +656,7 @@ SEEN = "ROOMS1 2026-01-01T09:00:00\nOLDONE 2026-01-01T09:00:00\n"
 # on it, the id of the quest the cell that needs Joel works on, which that
 # quest's preview says, and the address of the one more cell that works on
 # it, which no row says but that cell's own.
-QUESTS = "each quest with a cell"
+QUESTS = "each hypha with a cell"
 QUEST = "QEST-20261203-BLD7HR"
 WITHIN = "DRAWER"
 # A word he said to one of that quest's two cells, which neither goes by and
@@ -2391,11 +2427,79 @@ def to_a_place_asked_for(desk: Desk, pictures: Path) -> None:
     shot(pictures, "30c2-sprouted")
 
 
-def back_in(desk: Desk, pictures: Path, left: str, before: str) -> None:
+def seconds(desk: Desk, of: str) -> int | None:
+    """Give the seconds the row under the line counts beside some words, none where it doesn't."""
+    row = under(desk.listening)
+    counted = re.search(r"\b(\d+) s\b", row) if of in row else None
+    return int(counted.group(1)) if counted else None
+
+
+def to_no_place(desk: Desk, pictures: Path, socket: Path, on: str) -> None:
+    """Start work that names no place, and hold the line to what becomes of each.
+
+    The node's command says such work needs a repository, so the portal asks again with
+    none, no key pressed. One work has no machine to run on, and the line says the node's
+    why. The other no cloud machine takes, said by the node's code, so the portal asks
+    once more for no cloud machine, no key pressed, and nothing else starts it here; it
+    is on its way until the stand-in node is told it starts, and the row
+    under the line says so, counted on; started, its cell isn't here, and that row says
+    so, counted on, once the note that it started is put away. At its bound the line says
+    once that none came, and the cell that comes after is said by its address and never
+    opened: the window stays on the cell he asked from, titled `on`. The bound is longer
+    than a step waits, so the count is first held to passing most of the way to it.
+    """
+    held, shows = desk.held, desk.shows
+    press("-k", "Escape")
+    held(lambda: desk.opens(NORMAL), "Escape hadn't left the keys the window's over the work")
+    press(NO_MACHINE)
+    press("-k", "Return")
+    held(
+        lambda: shows(NOT_SPROUTED) and shows(WHY_NOT),
+        "work with no machine to run on hadn't had the line say the node's why",
+    )
+    shot(pictures, "30d1-no-machine-to-run-on")
+    press(UNHOUSED)
+    press("-k", "Return")
+    held(
+        lambda: seconds(desk, ON_ITS_WAY) is not None,
+        "work no cloud machine takes hadn't been asked again with no repository and counted on",
+    )
+    glimpsed(desk, pictures, "30d2-sprouting-with-no-repository", ON_ITS_WAY)
+    node_told(socket, STARTS)
+    held(lambda: shows(SPROUTED_ON), "the line hadn't said the machine that work started on")
+    # That note says the road the work was asked by, so it stands until
+    # a line is typed under it: one opened and left puts it away.
+    press(":")
+    press("-k", "Escape")
+    held(
+        lambda: seconds(desk, NOT_HERE) is not None,
+        "the row under the line hadn't said a cell started isn't here yet, counted on",
+    )
+    glimpsed(desk, pictures, "30d3-its-cell-isn-t-here-yet", NOT_HERE)
+    held(
+        lambda: (seconds(desk, NOT_HERE) or 0) >= COUNTS_PAST or shows(NONE_CAME),
+        f"the row under the line hadn't counted a cell not here past {COUNTS_PAST} s",
+    )
+    held(
+        lambda: shows(NONE_CAME) and shows(LISTED_ONCE),
+        "the line hadn't said, at its bound, that no cell came and where one is found",
+    )
+    shot(pictures, "30d4-no-cell-after-its-bound")
+    node_told(socket, COMES)
+    held(
+        lambda: shows(CAME_LATE) and shows(OPENS_LATE) and titles() == [on],
+        "a cell that came after its bound wasn't said by its address, or was opened under him",
+    )
+    shot(pictures, "30d5-a-late-cell-said-not-opened")
+    node_told(socket, GOES)
+
+
+def back_in(desk: Desk, pictures: Path, socket: Path, left: str, before: str) -> None:
     """Hold a portal given no name, with no cell needing Joel, to the cell he was in last.
 
     And hold its Ctrl and 6 to the cell the window before showed last, titled `before`,
-    and its `:Sprout` to the cell of the work it starts, in the place he names.
+    its `:Sprout` to the cell of the work it starts, in the place he names, and work that
+    names no place to what the line says of it.
     """
     desk.held(lambda: titles() == [left], f"no window was titled by the cell he left, {left!r}")
     desk.held(lambda: desk.shows(SOUGHT), "the cell he left hadn't drawn what it printed")
@@ -2448,6 +2552,7 @@ def back_in(desk: Desk, pictures: Path, left: str, before: str) -> None:
         "the window hadn't opened the cell of the work it started once the node held it",
     )
     shot(pictures, "30d-sprout-opens-its-cell")
+    to_no_place(desk, pictures, socket, sprouted)
     to_a_look_s_cell(desk, pictures, before, sprouted)
     desk.closed()
 
@@ -2858,7 +2963,7 @@ def main() -> None:
         # Joel answered the cell that needed him, as the stand-in reads it,
         # so the next portal has no cell to open but the one he was in.
         socket.with_suffix(".answered").touch()
-        windowed(serving, socket, lambda desk: back_in(desk, pictures, left, named))
+        windowed(serving, socket, lambda desk: back_in(desk, pictures, socket, left, named))
         # The third opens on the work the second started, with the buffers
         # that one kept: two of them have no cell, and one of those returns.
         sprouted = f"{mark} {SPROUTED}"

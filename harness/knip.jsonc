@@ -53,6 +53,7 @@
 		"btrfs",
 		"bwrap",
 		"cc",
+		"journalctl",
 		"kitty",
 		"mkfifo",
 		"mycelium",

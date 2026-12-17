@@ -10,7 +10,7 @@ use crate::history::{History, sql};
 use crate::money::{dollars, maybe_about};
 use crate::rent::{Renting, Sample, UNSEEN, hours};
 use crate::report::Period;
-use crate::time::{Zone, hour_of, hour_start, minute_of, parse, rfc3339};
+use crate::time::{Zone, hour_of, hour_start, parse, rfc3339};
 use rusqlite::params;
 use rustix::fs::{Mode, OFlags};
 use rustix::io::{Errno, retry_on_intr};
@@ -18,6 +18,7 @@ use serde::Serialize;
 use std::collections::BTreeMap;
 use std::io::{Read, Seek, SeekFrom};
 
+mod gaps;
 mod notes;
 mod place;
 mod rows;
@@ -601,8 +602,9 @@ pub fn rent(history: &History, renting: &Renting, zone: &Zone, now: f64) -> Resu
         }
     };
     let upto = last.as_ref().map(|(seen, _)| upto(*seen));
-    let uncounted = upto.map(|upto| uncounted(history, zone, upto, now));
-    let uncounted = uncounted.transpose()?;
+    let gaps = upto.map(|upto| gaps::gaps(history, zone, upto, now));
+    let gaps = gaps.transpose()?;
+    let uncounted = gaps.map(|gaps| gaps.minutes);
     // A figure is whole only where a list within the hour speaks of
     // now and every minute of its span up to that list was counted.
     let floor = |spent: f64, minutes: Option<i64>| {
@@ -624,8 +626,17 @@ pub fn rent(history: &History, renting: &Renting, zone: &Zone, now: f64) -> Resu
         month: floor(spent_month, uncounted.map(|minutes| minutes.month)),
     };
     let hours = first.is_some();
-    let of_now = (last.as_ref(), ahead, hours);
-    let notes = notes::notes(history, renting, of_now, (&short, uncounted), zone, now);
+    // The gaps go with the sample they were measured to: there are
+    // none to say without one (round 000529, F24).
+    let measured = last.as_ref().map(|(seen, _)| *seen).zip(gaps);
+    let notes = notes::notes(
+        history,
+        renting,
+        (measured, ahead, hours),
+        &short,
+        zone,
+        now,
+    );
     Ok(Rent {
         unread: false,
         rate,
@@ -646,33 +657,6 @@ pub fn rent(history: &History, renting: &Renting, zone: &Zone, now: f64) -> Resu
         said,
         notes,
     })
-}
-
-/// The minutes of today and of this month, up to `upto`, that the
-/// hours kept hold no second of.
-fn uncounted(history: &History, zone: &Zone, upto: f64, now: f64) -> Result<Uncounted, String> {
-    let since = |start: f64| -> Result<i64, String> {
-        let seconds: f64 = history
-            .db
-            .query_row(
-                "SELECT COALESCE(SUM(seconds), 0) FROM rent_seen WHERE hour >= ?1",
-                [hour_of(start)],
-                |row| row.get(0),
-            )
-            .map_err(sql)?;
-        Ok(whole_minutes(upto - start - seconds))
-    };
-    Ok(Uncounted {
-        today: since(zone.day_start(zone.day(now)))?,
-        month: since(zone.day_start(Period::ThisMonth.days(zone, now).0))?,
-    })
-}
-
-/// Seconds as whole minutes, the nearest, a half going up, and none
-/// where they're under nought: the minute that half a minute later
-/// falls in, which [`minute_of`] floors to.
-fn whole_minutes(seconds: f64) -> i64 {
-    minute_of(seconds + 30.0).max(0)
 }
 
 /// Each name's rent today and this month, the loose disks' under no

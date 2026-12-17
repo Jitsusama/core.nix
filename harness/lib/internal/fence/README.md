@@ -5,7 +5,8 @@ copies it binds over files inside, its doors to GitHub, the clipboard
 and the builders, the routes a refused command is told, its profile on
 a Mac, the census of who runs fenced, the pre-flight checks that prove
 it still lets the work through, which pis it takes, the line each
-refusal leaves in the system's log, and its one exemption.
+refusal leaves in the system's log, its one exemption, and the road a
+lone sudo call takes out of it where a machine's image says so.
 
 Many entries because each is one piece of the fence that every other
 reads against: split into folders, a path's way from hidden to let
@@ -21,9 +22,24 @@ would miss what another binds over it.
   the private keys it empties, and where it keeps pi's own file tools
   from.
 - **`fence-command.ts`**: the shell text that runs a command in the
-  fence, with every variable exported but those naming the desktop,
-  its doors to Nix, SSH's agent and GitHub, and the fence's own
-  `wl-copy` and `wl-paste` ahead on the path.
+  fence, with every variable exported but those naming the desktop
+  and those holding the model gateway's key, bubblewrap itself
+  started in a shell that has dropped that key, its doors to Nix,
+  SSH's agent and GitHub, and the fence's own `wl-copy` and
+  `wl-paste` ahead on the path.
+- **`fence-gateway-key.ts`**: the variables the model gateway's key
+  goes under, which no command in the agent fence is handed on Linux
+  or a Mac: the harness's own two, those `keyVariables` in the
+  config's `host` section tells of a launcher (told by the one
+  reading of the machine's config that tells its hidden rows, and
+  kept once told while the process runs), and those a budget laid
+  whose name says a credential, read from `PI_BUDGET_KEYS` by the
+  shell as the command starts; a budget's region or address stays.
+  A run through `pi-fence --kind strict` on a Mac is handed what it
+  was. A `pi` typed in a fenced shell finds no key, so where no
+  model relay on loopback holds it, the subagent tool is how a fenced
+  session has another pi answer. The sentence a fenced session is
+  told of its environment is kept here too.
 - **`fence-args-file.ts`**: bubblewrap's arguments in a file it
   reads through `--args`, and the git folders the after-check guards
   in another, among the fence's copies in the runtime folder, so a
@@ -188,7 +204,8 @@ would miss what another binds over it.
   pi, such as the mycelium node's `runs` prefix: the agent fence, or
   the strict profile inside the fence's bubblewrap root, refusing a
   folder whose writes would reach what runs outside
-  (`scripts/pi-fence.ts`). On a Mac it runs the command under
+  (`scripts/pi-fence.ts`). Its strict run tells what it starts that
+  it is strict, so a pi inside fences each command once more. On a Mac it runs the command under
   sandbox-exec instead.
 - **`fence-child.ts`**: pi-fence's run of that command, in a group
   of its own that ends with pi-fence however pi-fence ends, a caller's
@@ -199,6 +216,15 @@ would miss what another binds over it.
   a sandbox-exec profile, rule for rule, mach services allowed only
   by name, its own processes, the sockets and ports it is given, and
   the Mac's own secrets hidden.
+- **`fence-node-folders.ts`**: the folders a Mac's node serves its
+  sockets in, the node's own in the account's cache folder and in its
+  temporary one, named as the system names them for the Mac's fence,
+  which makes them first and keeps them from a command's writes, and
+  for the work sweep's rule, which lets a node's word free a tree only
+  asked at a socket there. A run whose fence can't keep them is
+  refused: getconf named no folder, an account folder's own name is a
+  link, or a node folder's name holds no folder or one spelled
+  otherwise on the disk.
 - **`fence-builders.ts`**: the builders' runtime folders inside the
   fence, read-only and without the cloud token nix-offload's lenders
   hold, since Nix finds its builders elsewhere and `nix-offload there`
@@ -208,7 +234,11 @@ would miss what another binds over it.
   claims: proven fenced (NoNewPrivs, mounts of its own, and nothing
   the fence hides in sight), claimed by its environment while it runs
   nothing and seen fenced in the last day, or unfenced
-  (`pi-fence census`). Each says whether the fence's first stage
+  (`pi-fence census`). Where sudo's road out stands on the machine
+  (`fence-sudo.ts`), a session that asks the fence by name and runs
+  only sudo calls, each under the relay the fence starts for one, is
+  counted on that road instead, and holds; sudo reached any other
+  way is a command unfenced. Each says whether the fence's first stage
   takes it, and why not, so `pi-fence census --stage` judges and
   exits on those alone and counts the rest unjudged by why: the
   stage takes no terminal's pi or the attended host's, nor a subagent
@@ -226,6 +256,11 @@ would miss what another binds over it.
   every realm's presences and what earlier censuses saw, loaded by
   `pi-fence` only when the census is asked for, so its run path needs
   no package.
+- **`fence-census-proc.ts`**: what the census reads from the machine,
+  unjudged: each process under /proc as its folder shows it, who
+  started whom, and what stands at a path under a command's root; a
+  read that fails says nothing, so the census says what it couldn't
+  read.
 - **`fence-preflight.ts`**: how the fence's pre-flight runs a check,
   fenced as a session's command or outside, and turns verdicts into a
   report and an exit status (`scripts/fence-preflight.ts`).
@@ -272,6 +307,16 @@ would miss what another binds over it.
   alone keeps none of it; a home reached through a link has no pins
   above one inside it; and it is this pi's config home that is
   kept, not one another pi was started with.
+- **`fence-home-clones.ts`**: the clones programs keep in the home
+  folder's state and data (`~/.local/state`, `~/.local/share`), found
+  by a walk three levels down each time a fence is laid, whose
+  settings, hooks and `info` the fence keeps read-only to commands and
+  to pi's file tools, the tree and what a commit writes left writable:
+  a unit of the person's runs git there later, outside every fence. A
+  process keeps what it read of a folder until the folder's change
+  time moves. Its head says what the walk doesn't close: a clone
+  deeper or made later, a name not yet in a clone, and a `commondir`
+  written into its git folder.
 - **`fence-repository-homes.ts`**: the folders outside the home folder
   the person's settings name in `sections.fence.repositoryHomes`, read
   from the settings file in the home folder whenever it changes, which
@@ -333,6 +378,29 @@ would miss what another binds over it.
   code pi would run outside the fence, as against words it reads:
   the one list a host pins by and a plain pi asks of a tree an
   agent cut before it trusts it.
+- **`fence-sudo.ts`**: sudo's road out of the fence, on a machine
+  whose image lays `/etc/pi-fence/sudo-allowed`: a regular file root
+  owns, laid as a file and never a link, in folders only root can
+  change. Inside the fence sudo can't become root, since bubblewrap
+  sets no-new-privileges, so a fenced session's lone sudo call,
+  `sudo` and its plain or quoted words, runs outside as the system's
+  own setuid sudo with the words quoted again, in an environment of
+  its own with the system's `PATH`, since sudo looks its command up
+  there and the session's holds folders a fenced command can write.
+  A call that begins with sudo and holds more is refused, saying how
+  to say it as one, since whatever else it held would run outside
+  the fence too, as the session's own account. It runs under a relay
+  in a session of its own, which has root kill the call when the
+  shell above it dies, since a stop acts as the session's account
+  and can't signal root's program; what that program moved to a
+  session of its own outlives the stop. Only a session's own bash
+  takes the road: never a strict session, a language server's fence,
+  a command fenced for a caller outside pi or a fence drawn from a
+  `PI_SANDBOX` that names no sandbox. Where the file isn't, or the
+  system lacks one of the road's programs, nothing changes. What
+  goes out reaches root, so text that steers a fenced session there
+  reaches root in one call: that is what the image's author chooses
+  by laying the file. The census counts the sessions it sees there.
 - **`offload-exemption.ts`**: the fence's one exemption, a
   `nix-offload there` call let out to run as the person: what may go
   out, and the environment and git it is given there, through

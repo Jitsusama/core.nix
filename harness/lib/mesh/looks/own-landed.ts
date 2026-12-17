@@ -12,10 +12,11 @@
  * so the count moves with no session's turn.
  *
  * How a change stands is a file beside the one that keeps the change,
- * written whole each read. It is no `.json`, so the record's own
- * readers and a rollover's carry pass it by. An answer never replaces a
- * newer one, nor one that settled the change, so two asks in flight
- * leave what the later ask read.
+ * written whole each read and read back by one rule (stands-kept.ts).
+ * It is no `.json`, so the record's own readers and a rollover's carry
+ * pass it by. An answer never replaces a newer one, nor one that
+ * settled the change, so two asks in flight leave what the later ask
+ * read.
  *
  * Only a change merged onto its repository's trunk is settled, and
  * never asked of again. An open one is asked of every turn. One
@@ -30,13 +31,43 @@
  * quest's, is on trunk and merged no earlier than it did; until then,
  * and where no such change is known or a host says no times, the count
  * says it merged beneath another.
+ *
+ * A quest's sessions run on more than one machine, and each machine
+ * keeps only what its own proposed. What the others said they proposed
+ * is kept beside this record, apart from it (changes-shared.ts), and a
+ * quest's changes are read with those after this machine's own: one
+ * only another machine keeps is among them, marked as said, and stands
+ * as that machine read it until this one asks its host. One this
+ * machine keeps stands as this machine read it and no other way:
+ * another's word never settles it, and its record is never written
+ * from another's word.
  */
 
 import { readFileSync } from "node:fs";
+import { endsOnOurTrailer } from "../../internal/guardian/commit-trailer.ts";
 import { isRecord } from "../../internal/record.ts";
+import {
+	type HandedLine,
+	mergedByLoop,
+} from "../../internal/session/handed-landing.ts";
 import { writeWhole } from "../../internal/write-whole.ts";
+import { carriedOf } from "./carried.ts";
 import { type PullRef, pullOf } from "./github.ts";
-import { changeKeptIn, proposedFiles } from "./own-changes.ts";
+import {
+	changeKeptIn,
+	proposedFiles,
+	proposedKey,
+	saidElsewhereBeside,
+} from "./own-changes.ts";
+import {
+	branch,
+	commitId,
+	type LandedAs,
+	standsIn,
+	time,
+	titled,
+} from "./stands-kept.ts";
+import { type WrittenBy, writtenBy } from "./written-by.ts";
 
 /** The version of a kept standing's shape. */
 const STANDS_VERSION = 1;
@@ -62,8 +93,8 @@ const MOST_WHY = 160;
 /** What a host with no word of its trunk is taken to call one. */
 const TRUNKS: ReadonlySet<string> = new Set(["main", "master", "trunk"]);
 
-/** How a change stands on its host, as last read. */
-export interface Stands {
+/** How a change stands on its host, as last read, and who wrote it. */
+export interface Stands extends WrittenBy {
 	readonly state: "open" | "merged" | "closed";
 	/** When the ask that read it began, in milliseconds. */
 	readonly readAt: number;
@@ -75,6 +106,41 @@ export interface Stands {
 	readonly base?: string;
 	/** The branch that holds it, where its host says. */
 	readonly head?: string;
+	/** What its host calls it, where it says. */
+	readonly title?: string;
+	/** The commit it merged as, as hex, where its host says. */
+	readonly commit?: string;
+	/** That the commit has two parents, so its host made a merge commit of it. */
+	readonly mergeCommit?: true;
+	/**
+	 * That the merge commit's message ends on the trailer review_offer
+	 * merges with, so a session's tool made it, on this machine or
+	 * another, and said its landing there (untold.ts). Read of a merge
+	 * commit alone: a squash's message gathers the trailers of the
+	 * commits it squashed, which every commit a session makes carries.
+	 */
+	readonly byTool?: true;
+	/**
+	 * That the merge commit's message ends on the mark of a keeper's
+	 * loop, which merged it for its writer, and the line the writer
+	 * left for the person where the loop copied one
+	 * (lib/internal/session/handed-landing.ts). The line is kept only
+	 * of a change the account signed in to its host wrote, in a
+	 * repository that account owns: there only the person's sessions
+	 * and their keeper's loop merge, so the line is one of theirs.
+	 * Elsewhere whoever writes or merges could write it, so the mark
+	 * is kept alone, as it is where the loop found no line or the host
+	 * didn't say who is signed in. Kept as first read, like the rest.
+	 */
+	readonly byLoop?: HandedLine;
+	/**
+	 * That the read which found it merged asked what it merged as. A
+	 * standing kept before reads asked that holds none of it, and a
+	 * settled change is never read again, so the net passes over one
+	 * without this: it would say untold, with nothing to undo it by,
+	 * every merge of the day before it was laid.
+	 */
+	readonly mergeRead?: true;
 }
 
 /** A host asked of a change and giving no answer for it. */
@@ -97,46 +163,17 @@ export interface OwnChange extends Kept {
 	readonly url: string;
 	/** The file that keeps the change. */
 	readonly file: string;
+	/**
+	 * That another machine said its sessions proposed it and this one
+	 * keeps no change of its own for it, so it is known here by that
+	 * machine's word.
+	 */
+	readonly said?: true;
 }
 
 /** The file a change's standing is kept in, beside the change's own. */
 function standsFile(file: string): string {
 	return file.replace(/\.json$/, ".state");
-}
-
-/** A time as kept: a number a date holds. */
-function time(value: unknown): number | undefined {
-	return typeof value === "number" && Number.isFinite(value)
-		? value
-		: undefined;
-}
-
-/** A branch's name as kept, or none. */
-function branch(value: unknown): string | undefined {
-	return typeof value === "string" && value.trim() !== ""
-		? value.trim()
-		: undefined;
-}
-
-/** The standing among what a file keeps, or none where it holds none whole. */
-function standsIn(parsed: Record<string, unknown>): Stands | undefined {
-	const { state } = parsed;
-	const readAt = time(parsed.readAt);
-	if (state !== "open" && state !== "merged" && state !== "closed") {
-		return undefined;
-	}
-	if (readAt === undefined) return undefined;
-	const mergedAt = time(parsed.mergedAt);
-	const base = branch(parsed.base);
-	const head = branch(parsed.head);
-	return {
-		state,
-		readAt,
-		...(mergedAt === undefined ? {} : { mergedAt }),
-		...(typeof parsed.onTrunk === "boolean" ? { onTrunk: parsed.onTrunk } : {}),
-		...(base === undefined ? {} : { base }),
-		...(head === undefined ? {} : { head }),
-	};
 }
 
 /** The unanswered ask among what a file keeps, or none. */
@@ -167,6 +204,22 @@ function readKept(file: string): Kept {
 	};
 }
 
+/**
+ * `kept` of the change `file` keeps, with when it merged as the mark
+ * of the carry that brought it says, where it stands merged and its
+ * host gave no time: such a host is otherwise read as having merged it
+ * when it was first read merged, which after a carry is a time on
+ * this machine, so a landing weeks old would count as today's. That
+ * it merged is still only its host's to say.
+ */
+function mergedAsCarried(file: string, kept: Kept): Kept {
+	const { stands } = kept;
+	if (stands?.state !== "merged" || stands.mergedAt !== undefined) return kept;
+	const merged = carriedOf(file)?.merged;
+	if (merged === undefined) return kept;
+	return { ...kept, stands: { ...stands, mergedAt: merged } };
+}
+
 /** Whether a change's host need never be asked of it again. */
 function settled(stands: Stands | undefined): boolean {
 	return stands?.state === "merged" && stands.onTrunk === true;
@@ -183,22 +236,56 @@ const SETTLED = new Map<string, OwnChange>();
 const MOST_REMEMBERED = 2_000;
 
 /**
- * Every change kept as proposed under `owner`, with how each stands. A
- * record that is there and can't be listed throws (own-changes.ts).
+ * Every change this machine's own tools kept as proposed under `owner`,
+ * with how each stands: for what is this machine's alone to do with
+ * them, as saying a landing nobody said or writing them beside the
+ * quest's record. A record that is there and can't be listed throws
+ * (own-changes.ts).
  */
-export function ownChanges(dir: string, owner: string): OwnChange[] {
+export function changesKeptHere(dir: string, owner: string): OwnChange[] {
 	return proposedFiles(dir, owner).flatMap((file) => {
 		const remembered = SETTLED.get(file);
 		if (remembered) return [remembered];
 		const url = changeKeptIn(file);
 		if (url === undefined) return [];
-		const change: OwnChange = { url, file, ...readKept(file) };
+		const change: OwnChange = {
+			url,
+			file,
+			...mergedAsCarried(file, readKept(file)),
+		};
 		if (settled(change.stands)) {
 			if (SETTLED.size >= MOST_REMEMBERED) SETTLED.clear();
 			SETTLED.set(file, change);
 		}
 		return [change];
 	});
+}
+
+/**
+ * Every change kept as proposed under `owner`, with how each stands:
+ * this machine's own ({@link changesKeptHere}) as this machine read
+ * them, then each the quest's other machines said they proposed that
+ * this one keeps none of, marked `said`. A record of this machine's
+ * that is there and can't be listed throws (own-changes.ts); what
+ * other machines said, unreadable, is left out.
+ */
+export function ownChanges(dir: string, owner: string): OwnChange[] {
+	const here = changesKeptHere(dir, owner);
+	let said: OwnChange[];
+	try {
+		said = changesKeptHere(saidElsewhereBeside(dir), owner);
+	} catch {
+		// Unreadable now: the quest reads as this machine alone knows it.
+		return here;
+	}
+	if (said.length === 0) return here;
+	const mine = new Set(here.map((one) => proposedKey(one.url)));
+	return [
+		...here,
+		...said
+			.filter((one) => !mine.has(proposedKey(one.url)))
+			.map((one): OwnChange => ({ ...one, said: true })),
+	];
 }
 
 /** Write what is kept beside a change, whole. */
@@ -234,13 +321,16 @@ export function keepStands(
 
 /**
  * Keep that the ask of `change` begun `at` got no answer, and `why`,
- * beside how it last stood: one more try unanswered. A settled change
+ * beside how it last stood: one more try unanswered, unless it is not
+ * `counted` as one, as an ask off the clock's turns is not, since the
+ * tries say how long the clock waits to ask again. A settled change
  * keeps none, nor does one an ask begun later already read.
  */
 export function keepUnanswered(
 	change: Pick<OwnChange, "file">,
 	at: number,
 	why: string,
+	counted = true,
 ): void {
 	const kept = readKept(change.file);
 	if (settled(kept.stands)) return;
@@ -251,7 +341,7 @@ export function keepUnanswered(
 		...(kept.stands ? { stands: kept.stands } : {}),
 		unanswered: {
 			at,
-			tries: (kept.unanswered?.tries ?? 0) + 1,
+			tries: (kept.unanswered?.tries ?? 0) + (counted ? 1 : 0),
 			why: line.slice(0, MOST_WHY),
 		},
 	});
@@ -295,10 +385,27 @@ export interface Due {
 }
 
 /**
+ * `changes` by the host each is asked on, in the order given: every
+ * one of them, however many, since the caller says how many it asks.
+ */
+export function byHost(changes: readonly OwnChange[]): Due {
+	const pulls: (OwnChange & { pull: PullRef })[] = [];
+	const elsewhere: OwnChange[] = [];
+	for (const change of changes) {
+		const pull = pullOf(change.url);
+		if (pull) pulls.push({ ...change, pull });
+		else if (/^https?:\/\//.test(change.url.trim())) elsewhere.push(change);
+	}
+	return { pulls, elsewhere };
+}
+
+/**
  * The changes to ask of at `now`: each whose wait has passed, the one
  * asked longest ago first and those never asked before any, so every
- * one is asked in its turn however many there are. A settled change is
- * never among them.
+ * one is asked in its turn however many there are. This machine's own
+ * go before those another machine said, so no file a machine wrote
+ * holds back the asks about what this one proposed. A settled change
+ * is never among them.
  */
 export function dueToAsk(changes: readonly OwnChange[], now: number): Due {
 	const due = changes
@@ -306,14 +413,12 @@ export function dueToAsk(changes: readonly OwnChange[], now: number): Due {
 			(change) =>
 				!settled(change.stands) && now - lastAsked(change) >= waits(change),
 		)
-		.sort((a, b) => lastAsked(a) - lastAsked(b));
-	const pulls: (OwnChange & { pull: PullRef })[] = [];
-	const elsewhere: OwnChange[] = [];
-	for (const change of due) {
-		const pull = pullOf(change.url);
-		if (pull) pulls.push({ ...change, pull });
-		else if (/^https?:\/\//.test(change.url.trim())) elsewhere.push(change);
-	}
+		.sort(
+			(a, b) =>
+				Number(a.said === true) - Number(b.said === true) ||
+				lastAsked(a) - lastAsked(b),
+		);
+	const { pulls, elsewhere } = byHost(due);
 	return {
 		pulls: pulls.slice(0, MOST_PULLS_ASKED),
 		elsewhere: elsewhere.slice(0, MOST_ASKED_ELSEWHERE),
@@ -325,13 +430,16 @@ function aliasOf(at: number): string {
 	return `p${at}`;
 }
 
-/** One GraphQL query asking how each pull request stands, and its trunk. */
+/**
+ * One GraphQL query asking how each pull request stands, its trunk,
+ * and whose it and its repository are beside who is signed in.
+ */
 export function ownQueryFor(pulls: readonly PullRef[]): string {
 	const asked = pulls.map(
 		(pull, at) =>
-			`${aliasOf(at)}: repository(owner: ${JSON.stringify(pull.owner)}, name: ${JSON.stringify(pull.repo)}) { defaultBranchRef { name } pullRequest(number: ${pull.number}) { state mergedAt baseRefName headRefName } }`,
+			`${aliasOf(at)}: repository(owner: ${JSON.stringify(pull.owner)}, name: ${JSON.stringify(pull.repo)}) { owner { login } defaultBranchRef { name } pullRequest(number: ${pull.number}) { state mergedAt baseRefName headRefName title author { login } mergeCommit { oid message parents { totalCount } } } }`,
 	);
-	return `query { ${asked.join(" ")} }`;
+	return `query { viewer { login } ${asked.join(" ")} }`;
 }
 
 /** A value as an object whose fields may be read, or none. */
@@ -369,6 +477,46 @@ function whyNot(answer: unknown): Map<string, string> {
 	return said;
 }
 
+/** How many parents a merge commit has. */
+const MERGE_PARENTS = 2;
+
+/**
+ * What GitHub's answer says of the commit a pull request merged as:
+ * its id, whether it is a merge commit, and whether review_offer or a
+ * keeper's loop made it. A loop's line is kept only where the change
+ * and its repository are the signed-in account's `own`.
+ */
+function landedAsSaid(pull: Record<string, unknown>, own: boolean): LandedAs {
+	const title = titled(pull.title);
+	const merge = fields(pull.mergeCommit);
+	const commit = commitId(merge?.oid);
+	const two = fields(merge?.parents)?.totalCount === MERGE_PARENTS;
+	const ours =
+		two &&
+		typeof merge?.message === "string" &&
+		endsOnOurTrailer(merge.message);
+	const loop =
+		two && typeof merge?.message === "string"
+			? mergedByLoop(merge.message)
+			: undefined;
+	return {
+		...(title === undefined ? {} : { title }),
+		...(commit === undefined ? {} : { commit }),
+		...(commit !== undefined && two ? { mergeCommit: true } : {}),
+		...(commit !== undefined && ours ? { byTool: true } : {}),
+		...(commit !== undefined && loop ? { byLoop: own ? loop : {} } : {}),
+		mergeRead: true,
+	};
+}
+
+/** An account's name as a host gave it, in the one case hosts compare them in. */
+function loginOf(account: unknown): string | undefined {
+	const login = fields(account)?.login;
+	return typeof login === "string" && login !== ""
+		? login.toLowerCase()
+		: undefined;
+}
+
 /**
  * What GitHub's answer to {@link ownQueryFor} says of each of `count`
  * pull requests asked of at `now`, in the order asked: how it stands,
@@ -381,6 +529,7 @@ export function standsFrom(
 ): Answered[] {
 	const data = fields(fields(answer)?.data);
 	const refused = whyNot(answer);
+	const signedIn = loginOf(data?.viewer);
 	return Array.from({ length: count }, (_, at): Answered => {
 		const repository = fields(data?.[aliasOf(at)]);
 		const pull = fields(repository?.pullRequest);
@@ -402,6 +551,12 @@ export function standsFrom(
 				? Date.parse(pull.mergedAt)
 				: Number.NaN;
 		const trunk = branch(fields(repository?.defaultBranchRef)?.name);
+		const author = loginOf(pull.author);
+		// The signed-in account's own change, in its own repository.
+		const own =
+			signedIn !== undefined &&
+			loginOf(repository?.owner) === signedIn &&
+			author === signedIn;
 		return {
 			state: "merged",
 			readAt: now,
@@ -410,6 +565,8 @@ export function standsFrom(
 				? { onTrunk: base === trunk }
 				: {}),
 			...named,
+			...writtenBy(author, own),
+			...landedAsSaid(pull, own),
 		};
 	});
 }
@@ -421,18 +578,29 @@ export function standsFrom(
  * merged, so a merge onto a branch by one of trunk's usual names counts
  * as on trunk, one onto any other as beneath it, and one onto a branch
  * not named is left unplaced, counted as on trunk and asked of again.
+ * Its title and the commit it merged as are kept where it says them;
+ * how it made that commit is not read, so a merge there is never
+ * known to be `review_offer`'s by its commit.
  */
 export function standsOf(
 	read: {
 		readonly state: Stands["state"];
 		readonly base?: string;
 		readonly head?: string;
+		readonly title?: string;
+		readonly mergeCommit?: string;
 	},
 	now: number,
 ): Stands {
 	const base = branch(read.base);
 	const head = branch(read.head);
+	const title = titled(read.title);
+	const commit =
+		read.state === "merged" ? commitId(read.mergeCommit) : undefined;
 	return {
+		...(title === undefined ? {} : { title }),
+		...(commit === undefined ? {} : { commit }),
+		...(read.state === "merged" ? { mergeRead: true as const } : {}),
 		state: read.state,
 		readAt: now,
 		...(read.state === "merged" && base !== undefined
@@ -470,7 +638,7 @@ interface Landing {
 }
 
 /** The repository a change is in, as far as its URL says. */
-function repositoryOf(url: string): string {
+export function repositoryOf(url: string): string {
 	const pull = pullOf(url);
 	if (pull) return `github.com/${pull.owner}/${pull.repo}`;
 	return url.trim().replace(/\/[^/]*\/?$/, "");
@@ -523,6 +691,28 @@ function byBranchOf(
 		byBranch.set(branchKey(one.url, one.stands.head), one);
 	}
 	return byBranch;
+}
+
+/** One of a quest's changes that reached trunk, and when. */
+export interface OnTrunk {
+	readonly change: OwnChange;
+	/** When it reached trunk, in milliseconds. */
+	readonly at: number;
+	/** That the time is when it was read as merged, its host saying none. */
+	readonly seen: boolean;
+}
+
+/**
+ * Each of `changes` kept as on trunk, as {@link tallyOf} counts them,
+ * with when it reached it: one merged beneath another reached trunk
+ * when the one it merged into did.
+ */
+export function landingsOf(changes: readonly OwnChange[]): OnTrunk[] {
+	const byBranch = byBranchOf(changes);
+	return changes.flatMap((change) => {
+		const landing = landingOf(change, byBranch);
+		return landing === undefined ? [] : [{ change, ...landing }];
+	});
 }
 
 /**

@@ -22,6 +22,7 @@
 
 import { createConnection, type Socket } from "node:net";
 import { isRecord } from "../internal/record.ts";
+import { socketName } from "../internal/socket-name.ts";
 import { meshGroupOf } from "./flow.ts";
 import { ENVELOPE, type Message, messageFrom } from "./message.ts";
 import { linesOf } from "./node-watch.ts";
@@ -33,8 +34,22 @@ import { linesOf } from "./node-watch.ts";
  */
 const RECENT = 32;
 
-/** A watch hearing every group's messages. */
-const WATCH_MESSAGES = `${JSON.stringify({ Watch: { groups: ">", recent: RECENT } })}\n`;
+/**
+ * A watch hearing every group's messages, and messages alone. A node
+ * says every session whole on a watch, first and at each change, unless
+ * the watch asks it not to: an idle pi at home read 4.7 MB of them a
+ * minute on its thread and kept none (HUEZT2, 16 December 2026). A node
+ * that doesn't know the word passes it over and says them as before.
+ */
+const WATCH_MESSAGES = `${JSON.stringify({
+	Watch: { groups: ">", recent: RECENT, messages_only: true },
+})}\n`;
+
+/**
+ * How the line of an event about sessions starts, as the node writes
+ * one: `SessionsChanged`, `SessionChanged` or `SessionForgotten`.
+ */
+const SESSION_LINE = '{"Session';
 
 /** What a watch of the node's messages tells whoever follows it. */
 export interface MessageEvents {
@@ -68,7 +83,7 @@ export function watchMessages(
 		events.ended();
 	};
 	const hearing = messagesHeard(events, end);
-	const connection: Socket = createConnection(socket);
+	const connection: Socket = createConnection(socketName(socket));
 	// A watch never keeps its process alive, as a folder's watch doesn't.
 	connection.unref();
 	connection.setEncoding("utf8");
@@ -91,9 +106,12 @@ export function watchMessages(
 
 /**
  * What hears each line a watch says, telling `events`: its answer, then
- * the latest messages and each one after. Sessions, which every watch
- * says, and any event a newer node adds are passed over; a line it
- * can't read ends the watch.
+ * the latest messages and each one after. Sessions, which a node that
+ * doesn't know to leave them out still says, are passed over unread, by
+ * how their line starts: each is a session's whole presence, some 5 kB,
+ * and parsing them was most of what this watch cost. Any event a newer
+ * node adds is passed over too; another line it can't read ends the
+ * watch.
  */
 export function messagesHeard(
 	events: MessageEvents,
@@ -105,6 +123,7 @@ export function messagesHeard(
 		if (message !== undefined) events.heard(message);
 	};
 	return (line) => {
+		if (watching && line.startsWith(SESSION_LINE)) return;
 		let said: unknown;
 		try {
 			said = JSON.parse(line);
@@ -133,8 +152,8 @@ export function messagesHeard(
 			if (!isRecord(one)) end();
 			else hear(one.message);
 		}
-		// Anything else is an event this watch doesn't follow: sessions, or
-		// one a newer node says.
+		// Anything else is an event this watch doesn't follow, as one a
+		// newer node says.
 	};
 }
 

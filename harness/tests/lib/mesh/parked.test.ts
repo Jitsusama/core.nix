@@ -658,6 +658,7 @@ describe("telling a holder in another language which steers wake", () => {
 			{ act: "move", to: "background" },
 			{ act: "fill", text: "Ready for this." },
 			{ act: "answer", look: "look-1", value: "Keep it" },
+			{ act: "again", from: "85PKB2" },
 			{
 				act: "ordered-carry",
 				to: "skiff",
@@ -677,8 +678,9 @@ describe("telling a holder in another language which steers wake", () => {
 	// 85PKB2, 14 November: an act added to the mesh but not to the rule
 	// would leave a parked peer asleep without anyone choosing it.
 	it("judges every act the mesh knows on purpose", () => {
-		// A Park left for a parked peer has done what it asks already.
-		const leftParked = ["pause", "stop", "park"];
+		// A Park left for a parked peer has done what it asks already, and
+		// the start that wakes one is the start an ask to begin again wants.
+		const leftParked = ["pause", "stop", "park", "again"];
 
 		expect([...WAKING_STEERS.acts, ...leftParked].sort()).toEqual(
 			[...STEER_ACTS, ORDERED_CARRY].sort(),

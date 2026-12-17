@@ -222,6 +222,39 @@ describe("shownReadme", () => {
 		expect(opening.endsWith("..."), opening).toBe(true);
 	});
 
+	it("says the purpose its mission states in the summary's place", () => {
+		const shown = shownReadme(
+			SAMPLE_README.replace(
+				"kind: sidequest",
+				[
+					"kind: sidequest",
+					"purpose: Find where the lock's credential is dropped and mend it",
+					"done-when: a lock is taken with no 401 for a day",
+					"mission-by: cell",
+					"mission-at: 2026-06-03T10:00:00.000Z",
+					"mission-changes: 0",
+				].join("\n"),
+			),
+		);
+
+		expect(shown?.worksOn).toBe(
+			"Investigate the LFS lock 401: Find where the lock's credential is dropped and mend it",
+		);
+	});
+
+	it("says the summary's opening where what it states of a mission reads as none", () => {
+		const shown = shownReadme(
+			SAMPLE_README.replace(
+				"kind: sidequest",
+				"kind: sidequest\npurpose: A purpose a hand left with no end",
+			),
+		);
+
+		expect(shown?.worksOn).toMatch(
+			/^Investigate the LFS lock 401: Tomas reported a 401/u,
+		);
+	});
+
 	it("says its id alone for a README that keeps its documents home", () => {
 		const shown = shownReadme(
 			SAMPLE_README.replace(

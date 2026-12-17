@@ -339,8 +339,9 @@ impl Axis {
 
 /// A count's words for one of it: the first plural among the three words
 /// after its figure goes singular, so "{} core changes" says "1 core
-/// change" and "{} crashes" says "1 crash". Words with no plural there,
-/// like "{} a day", stay as they are.
+/// change" and "{} crashes" says "1 crash". Hyphae is the one plural said
+/// here that ends in no s, and "{} hyphae" says "1 hypha". Words with no
+/// plural there, like "{} a day", stay as they are.
 fn one(says: &str) -> String {
     let Some((before, after)) = says.split_once("{}") else {
         return says.to_owned();
@@ -350,7 +351,7 @@ fn one(says: &str) -> String {
         .iter_mut()
         .skip(1)
         .take(3)
-        .find(|w| w.len() > 2 && w.ends_with('s'))
+        .find(|w| w.len() > 2 && (w.ends_with('s') || w.as_str() == "hyphae"))
     {
         let cut = if ["ches", "shes", "sses", "xes"]
             .iter()

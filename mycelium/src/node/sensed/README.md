@@ -15,6 +15,10 @@ read a cell's records. Each module beside it keeps one part apart:
 - `asked.rs`: a place that is no cell sensing the cells and machines
   the node lists, told how they stand and then each move, while it
   stays.
+- `kept_said.rs`: what the node reads of itself said to its tray, a
+  line for each cell and machine it lists, as either moves and each
+  minute, reading only what moved: no machine at a session's move,
+  and the one machine a move names.
 - `moved.rs`: what moved of a cell's records after a count, read by the
   node to wake a parked cell.
 - `source.rs`: how each source is read, the node's own `changes` or
@@ -22,6 +26,9 @@ read a cell's records. Each module beside it keeps one part apart:
 - `retaken.rs`: the person's table of open units taken again, in place
   of the one read before, as its file is rewritten.
 - `rest.rs`: the one file what changes hold rests in.
+- `resting.rs`: when that file is written, at most once a minute,
+  once an hour where it was only said the same again, and as the
+  node stops.
 - `again.rs`: what rested of a node before, until its sense is said
   again or has waited long enough.
 - `aside.rs`: records set aside while no cell holds their sense.
@@ -32,6 +39,12 @@ read a cell's records. Each module beside it keeps one part apart:
 - `lanes.rs`: the tray on a room, where a reader running as the lanes'
   account says what it found, and every record is marked as their word.
 - `tied.rs`: the ties a find makes, from a receptor to each cell it
-  feeds.
+  feeds, and in `tied/kept.rs` how many feedings each receptor
+  counted in the day, kept through a start.
+- `here.rs`: which units held a reading made on this machine said,
+  and when, apart from what the machine that made this one told.
+
+- `unsensed.rs`: a unit nothing sensed since a receptor last said
+  it, told to no new asker until a receptor says it again.
 
 Its tests are `tests.rs`, and the cases in `tests/`.

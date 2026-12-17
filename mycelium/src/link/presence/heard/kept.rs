@@ -8,13 +8,17 @@ use crate::forage;
 use crate::link::before::Before;
 use crate::link::presence::heard::moving::MOVES_WITHIN;
 use crate::link::presence::heard::names;
-use crate::link::{End, Frame, UNCOUNTED_SHOWN, cut, id_said, millis, now, stubs, usable};
+use crate::link::{End, Frame, cut, id_said, millis, now, stubs, usable};
 use crate::listed::Why;
 use crate::share::exchange::Exchange;
 use crate::store::{Reading, Store};
 use crate::{listed, mesh, store};
 use serde_json::Value;
 use std::io;
+
+/// How many of the groups a worker's presence lists that don't count
+/// a line names ([`End::counted`]).
+const UNCOUNTED_SHOWN: usize = 3;
 
 impl<S: Store> End<S> {
     /// Keeps the presence the other end sent of `session`, with the leases
@@ -151,7 +155,11 @@ impl<S: Store> End<S> {
     /// its worker's node gone longer than a session it leaves unnamed
     /// is held. The rows are read only for a worker's word of a hold
     /// that is an address, since each presence kept moves them and
-    /// the next ask reads them anew.
+    /// the next ask reads them anew. The session's own row is asked
+    /// first, and where every session lives is worked out only for
+    /// a word that row doesn't bear out: a working lane says its
+    /// presence again every few seconds, and that is built anew of
+    /// each reading.
     pub(in crate::link) fn starter_kept(
         &mut self,
         session: &str,
@@ -163,8 +171,8 @@ impl<S: Store> End<S> {
             return Some(by);
         }
         let reading = self.store.reading();
-        let known = usable::known(&reading, now());
-        if !known.shown_off(&by, &self.other) || names_already(&reading, session, &self.other, &by)
+        if names_already(&reading, session, &self.other, &by)
+            || !usable::known(&reading, now()).shown_off(&by, &self.other)
         {
             return Some(by);
         }
@@ -194,16 +202,30 @@ impl<S: Store> End<S> {
     /// the session unseen here. One record goes here: the word of a
     /// machine long out of reach that stands in the way of a stub
     /// the machine that made this one tells ([`Self::left_behind`]).
+    ///
+    /// With it goes what the other end last said its node holds the
+    /// session stuck on ([`Heard::stuck_of`]), whole and
+    /// unread, for the store to keep beside the presence or let go
+    /// as past what it keeps of one: none where the other end's last
+    /// whole word of the session said none, which takes back what
+    /// was kept. It is the word last said and not the one that came
+    /// with `body`, so a presence held unkept, or kept again as a
+    /// name comes free, is put with what the other end's node says
+    /// now.
+    ///
+    /// [`Heard::stuck_of`]: crate::link::presence::told::patch::Heard::stuck_of
     pub(in crate::link) fn keep_presence(
         &mut self,
         session: &str,
         body: Value,
         leases: Option<Vec<Value>>,
     ) -> io::Result<()> {
-        let mut put = self.store.put_presence(session, &self.other, &body);
+        let stuck = self.heard_bodies.stuck_of(session).cloned();
+        let stuck = stuck.as_ref();
+        let mut put = (self.store).put_presence_stuck(session, &self.other, &body, stuck);
         let went = put.as_ref().is_err_and(anothers_to_say) && self.left_behind(session, &body);
         if went {
-            put = self.store.put_presence(session, &self.other, &body);
+            put = (self.store).put_presence_stuck(session, &self.other, &body, stuck);
         }
         match &put {
             Ok(()) => {

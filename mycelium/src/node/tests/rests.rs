@@ -50,9 +50,20 @@ pub(super) fn with_room(
     running: u32,
     saturated: bool,
 ) -> link::Frame {
-    let link::Frame::Machine(mut machine) = said else {
+    let link::Frame::Machine(machine) = said else {
         panic!("a machine's word of itself");
     };
+    let said = under_its_limits(*machine, free, running, saturated);
+    link::Frame::Machine(Box::new(said))
+}
+
+/// `machine` saying the same of itself, as its record holds it.
+pub(in crate::node) fn under_its_limits(
+    mut machine: facts::Machine,
+    free: u64,
+    running: u32,
+    saturated: bool,
+) -> facts::Machine {
     machine.room = Some(
         serde_json::from_value(json!({
             "said_at": machine.measured_at, "memory_available": free,
@@ -62,7 +73,7 @@ pub(super) fn with_room(
         }))
         .expect("a room said"),
     );
-    link::Frame::Machine(machine)
+    machine
 }
 
 /// What `said`, a machine's word of itself, says where its machine

@@ -11,7 +11,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::notice::Notice;
+use crate::notice::{Kind, Notice};
 
 /// How far past what Joel would scroll the history keeps: every unread,
 /// and the newest of the rest up to this many in all (VKCF3Z, 2026-11-09).
@@ -34,7 +34,7 @@ pub enum Closed {
 
 impl Closed {
     /// How the history says it left.
-    fn said(self) -> &'static str {
+    pub(crate) fn said(self) -> &'static str {
         match self {
             Closed::Expired => "expired",
             Closed::Dismissed => "dismissed",
@@ -115,7 +115,10 @@ impl Holding {
     /// Takes a notice as it arrives, already judged. One whose id is open
     /// already is said again in place: its words, actions and hints are
     /// the new ones, and its place, its judging and whether it's read stay,
-    /// as the specification's `replaces_id` means; one held and kept isn't
+    /// as the specification's `replaces_id` means, but for its kind, which
+    /// is what its new words say it is, and whether it knocks when next
+    /// raised, which the caller says, as it was for any but a meeting's
+    /// (daemon.rs's `notify`); one held and kept isn't
     /// made to pass by it. One held back and
     /// transient is closed at once and never kept, as its sender asked it
     /// pass, and that's answered so its sender is told. Every other is kept
@@ -134,6 +137,8 @@ impl Holding {
             open.urgency = notice.urgency;
             open.category = notice.category;
             open.hints = notice.hints;
+            open.notice_kind = notice.notice_kind;
+            open.chimes = notice.chimes;
             open.expire = notice.expire;
             // One held from the screen and kept stays kept: said again to
             // pass, it would drop from every list while still open, and a
@@ -242,19 +247,59 @@ impl Holding {
         )
     }
 
-    /// One judged again, by `how`, as it turns out to be to Joel, as a
+    /// One judged again, by `how`, as it turns out to be for Joel, as a
     /// busy channel's notice its sender's daemon said was a reply in a
     /// thread he follows; raised, so the shell hears it told anew. Only
-    /// one still open and unread is.
+    /// one still open and unread is. One judged held stays off the
+    /// screen, as one that arrives held does: its card would else come
+    /// up once notices are let through, as no other from that time does.
     pub fn judged_again(&mut self, id: u32, now: i64, how: impl FnOnce(&mut Notice)) -> bool {
         self.change(
             id,
             |notice| notice.live && !notice.read,
             |notice| {
                 how(notice);
-                notice.resting = cardless(notice);
+                notice.resting = notice.held || cardless(notice);
                 notice.raised_at = Some(now);
             },
+        )
+    }
+
+    /// Has one stand for a notice for Joel that came `at`, whose place it
+    /// took before that one was known to be his: only one still open and
+    /// unread does, and none that stands for a newer already. Answers
+    /// whether it changed.
+    pub fn stand_for(&mut self, id: u32, at: i64) -> bool {
+        self.change(
+            id,
+            |notice| {
+                let newer = notice.stands_for.is_some_and(|stood| stood >= at);
+                notice.live && !notice.read && !newer
+            },
+            |notice| notice.stands_for = Some(at),
+        )
+    }
+
+    /// Marks one's conversation as having knocked `at`, as the shell
+    /// said a knock sounded for it: only one still open and unread is.
+    /// Answers whether it changed.
+    pub fn knocked(&mut self, id: u32, at: i64) -> bool {
+        self.change(
+            id,
+            |notice| notice.live && !notice.read,
+            |notice| notice.knocked_at = Some(at),
+        )
+    }
+
+    /// Has one be no lighter a kind than `kind`, that of one whose place
+    /// it took or of what it turned out to be, while it's unread, open
+    /// or not: what it is doesn't wait on its card. Answers whether it
+    /// changed.
+    pub fn weigh(&mut self, id: u32, kind: Option<Kind>) -> bool {
+        self.change(
+            id,
+            |notice| !notice.read && notice.notice_kind < kind,
+            |notice| notice.notice_kind = kind,
         )
     }
 
@@ -277,6 +322,9 @@ impl Holding {
                 notice.read = true;
                 notice.missed = false;
                 notice.read_at = Some(now);
+                // Its conversation's knock is answered: marked unread
+                // again, it holds the next message silent no more.
+                notice.knocked_at = None;
                 notice.withdrawn = how == Some("withdrawn");
                 notice.read_how = how.filter(|how| *how != "withdrawn").map(str::to_owned);
             } else {
@@ -613,9 +661,17 @@ mod tests {
         );
         let same = holding.get(1).expect("held");
         assert!(same.resting, "one judged to no card came to the screen");
+        // A card's level while notices are held shows none either.
         let again = |notice: &mut Notice| notice.level = "card".into();
         assert!(
             holding.judged_again(1, 12, again),
+            "one unread is judged again"
+        );
+        let kept = holding.get(1).expect("held");
+        assert!(kept.resting, "one judged held came to the screen");
+        let shown = |notice: &mut Notice| notice.held = false;
+        assert!(
+            holding.judged_again(1, 13, shown),
             "one unread is judged again"
         );
         let judged = holding.get(1).expect("held");

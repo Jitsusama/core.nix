@@ -15,9 +15,24 @@
 
 import { randomBytes } from "node:crypto";
 
-/** Recognised ID prefixes for the four document kinds plus quests. */
-export const ID_PREFIXES = ["QEST", "PLAN", "RSCH", "BRIF", "RPRT"] as const;
+/** Recognised ID prefixes for the four document kinds plus hyphae, under both of a hypha's. */
+export const ID_PREFIXES = [
+	"QEST",
+	"HYPH",
+	"PLAN",
+	"RSCH",
+	"BRIF",
+	"RPRT",
+] as const;
 export type IdPrefix = (typeof ID_PREFIXES)[number];
+
+/**
+ * The prefixes a hypha's long id opens with. `QEST` is the one every
+ * record made while a hypha was called a quest carries, and the one
+ * still minted; `HYPH` is read beside it, so that every machine reads an
+ * id of the new shape before any machine mints one.
+ */
+const HYPHA_PREFIXES: readonly string[] = ["QEST", "HYPH"];
 
 // YYYY: 1900-2999. MM: 01-12. DD: 01-31. This is a
 // shape check, not a perfect calendar validator: it
@@ -71,6 +86,20 @@ export function isId(text: string): boolean {
 export function prefixOf(id: string): IdPrefix | undefined {
 	const match = ID_REGEX.exec(id);
 	return match ? (match[1] as IdPrefix) : undefined;
+}
+
+/** Whether this is a hypha's long id, under either prefix it may open with. */
+export function isHyphaId(text: string): boolean {
+	const prefix = prefixOf(text);
+	return prefix !== undefined && HYPHA_PREFIXES.includes(prefix);
+}
+
+/**
+ * Whether a name opens as a hypha's long id does, for a reader that
+ * asks no more of it than its prefix.
+ */
+export function opensAsHyphaId(text: string): boolean {
+	return HYPHA_PREFIXES.some((prefix) => text.startsWith(`${prefix}-`));
 }
 
 /** Extract the date portion (YYYYMMDD) from an ID, or `undefined`. */

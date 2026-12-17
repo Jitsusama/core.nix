@@ -1,0 +1,12 @@
+{
+  "units": [[["calls"]], [["calls"], "stamp"]],
+  "fields": {
+    "ended": "time",
+    "ends": "time",
+    "latest": "stamp",
+    "starts": "time",
+    "state": ["gone", "on", "summed", "writing", "written"],
+    "summed": "stamp",
+    "underway": "count"
+  }
+}

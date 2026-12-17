@@ -13,6 +13,7 @@ import {
 	detectTitleViolations,
 	toTitleCase,
 } from "../../../lib/core/title/index.ts";
+import type { SaidNoticeKind } from "../../../lib/internal/session/notice-kind.ts";
 import { draftKey, filledFromRefused } from "./resubmit.ts";
 import type { SectionFields } from "./sections.ts";
 
@@ -49,6 +50,9 @@ export interface OfferParams {
 	method?: string;
 	expectedHead?: string;
 	person?: string;
+	noticeKind?: SaidNoticeKind;
+	undo?: string;
+	handed?: boolean;
 	reviewers?: string[];
 	labels?: string[];
 	labelMode?: "add" | "set";

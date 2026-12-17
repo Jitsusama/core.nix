@@ -8,6 +8,13 @@ area, each a module of `tests.rs` that shares its helpers:
   command where its holder reads the program's own, and names none for
   a process in no hold. A session is named again by its bare id or by
   its record's whole path, and by no other path.
+- `as_written.rs`: an ask read as it was written. A presence's
+  session, a message's words and a list of leases that are each a map
+  of the one name the JSON library keeps to itself are refused as the
+  maps they are, and a word past reading costs each ask that holds a
+  word as it was said its whole reading. An ask that may name nothing
+  and names what is no map is refused by the kind of what it named,
+  never in its words.
 - `asker.rs`: the process an ask is judged as. An end of the hold it
   runs in, an end of a hold it names and a watch each refuse a process
   the node can't tell from one that took the number of the one that
@@ -35,7 +42,9 @@ area, each a module of `tests.rs` that shares its helpers:
   at once, and a machine that declares itself lasting asks none.
 - `cells.rs`: a read of this machine's cells refused for who asks
   it, as the node's log tells of it: that it was refused and why, in
-  the node's own fixed words, which name no hold.
+  the node's own fixed words, which name no hold; and one answered
+  a worker machine's session, which reads how no machine's link
+  fared.
 - `client.rs`: no cases of its own: the client every file here asks
   the worker socket through, as a worker's session does. It connects
   once the node has bound the socket, waiting ten seconds at most,
@@ -61,6 +70,11 @@ area, each a module of `tests.rs` that shares its helpers:
   up or five seconds, one glimpse out a session and none begun within
   two seconds of the last, four read at once, and the log's one line
   for each kind of refusal.
+- `glimpse_listed.rs`: what a refusal of a glimpse lists of the
+  daemons or kinds its node was given: the first four, all four with
+  none counted, four at exactly 240 letters, fewer where four would
+  pass them, and how many more; and the longest refusal a node can
+  say, which names one kind.
 - `groups.rs`: the groups a worker's session says to and hears. Any
   group of the mesh's but the machine's, a whole kind named alone and
   the receptors' network; heard by what its presence lists now, the
@@ -110,7 +124,8 @@ area, each a module of `tests.rs` that shares its helpers:
   One `omni` object, kept as said within its bounds, in bytes and
   in how deep it nests; nothing in it is read as the message's own,
   and one that is no object or past a bound refuses the message,
-  saying nothing it held.
+  saying nothing it held. And what it says it `bears`: the one word
+  a node knows is kept, and any other refuses the message.
 - `own.rs`: a lane's own record, read through the worker socket.
   Whole for its own, known by its hold's wake; another lane's cut to
   who and where it is, its folder under its presence, as the cell
@@ -125,8 +140,8 @@ area, each a module of `tests.rs` that shares its helpers:
   of that hold, read by the session in it whatever its fence, and no
   other hold's. `park/` holds its tests of which session a hold's
   own is, where its program names the command the hold starts next,
-  and of a pi host asking who is joined to a conversation it holds
-  (`park/hosted.rs`).
+  and of an ask of a start that names a conversation
+  (`park/names_nothing.rs`).
 - `reads.rs`: the realm a worker machine's session reads. A hold the
   node started looser than strict reads every session and machine,
   where work would go and what a read of the cells lists, each as the
@@ -138,8 +153,10 @@ area, each a module of `tests.rs` that shares its helpers:
   in `reads/refused.rs`, how a worker machine's places are shared
   among the holds that ask in `reads/shares.rs`, the pin of a place
   given up in `reads/given_up.rs`, the words its node holds, read by
-  the same holds, in `reads/words.rs`, and what a need reads of it,
-  by the same holds, in `reads/needs.rs`
+  the same holds, in `reads/words.rs`, what a need reads of it,
+  by the same holds, in `reads/needs.rs`, whether the person is at
+  the machine that made it in `reads/here_mark.rs`, and the
+  networks its node guards in `reads/guarded.rs`
   ([their README](reads/README.md)).
 - `said.rs`: what bounds the log's word of the groups a session lists
   that don't count. No more than 64 sessions are said of in a minute,
@@ -153,7 +170,8 @@ area, each a module of `tests.rs` that shares its helpers:
   a process in no hold reads no cell's tray. A read refused is said
   on the node's log by its hold and with no word of the ask.
   `sensed/` holds its tests of what the node reads of itself, sensed
-  through the worker socket.
+  through the worker socket, and of what a reader found, read as it
+  is written.
 - `stands.rs`: a session that stands through its program's
   start-again. Where its process ran in a hold the node still keeps,
   its presence and the leases the node wrote stand as its connection
@@ -182,6 +200,13 @@ area, each a module of `tests.rs` that shares its helpers:
   a week old. It names sixteen more unread markers each tidy, and
   says what it was refused. A session that asks is told which kinds of file
   the node tidies.
+- `unlike.rs`: what a worker's session is refused that a session on
+  a machine made for the person is given, as the socket counts it.
+  Which difference each refusal of a message is, a hold, a pivot, the
+  end of a hold, a word to the whole machine, to a whole kind or to
+  the receptors' network; that a message refused for its own shape
+  is none; and the count in the node's own folder as a session meets
+  one, by its kind, with when and the address last refused.
 - `waits.rs`: a wait a worker machine's process is refused. The node's
   log says it by the hold the kernel names, and why, once a minute; by
   none, and why none, where it can't tell the process from one that

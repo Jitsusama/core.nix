@@ -296,3 +296,42 @@ function dragMoves(kept, now, slides) {
     }
     return kept.phase === "freed" && age < slides;
 }
+
+// What's kept of a drag put with no frame drawn for it, as { kept, by, runs }: held, as far
+// off its place as niri last said, and let go, at its place with nothing kept.
+function dragPut(kept) {
+    return kept.phase === "held" ? { kept, by: kept.by, runs: false }
+        : { kept: undragged(), by: 0, runs: false };
+}
+
+// What a frame at `now` makes of what's kept of a drag, as { kept, by, runs }: how far off its
+// place it's drawn (dragged), and whether the next frame draws it afresh (dragMoves); put
+// (dragPut) once fingers that hold it have stopped or niri's spring has settled.
+function dragFrame(kept, now, spring, slides) {
+    return dragMoves(kept, now, slides) ? { kept, by: dragged(kept, now, spring), runs: true }
+        : dragPut(kept);
+}
+
+// Workspaces under his fingers (Joel, 2026-12-16: "the cat still stays fixed on the screen
+// when moving workspaces instead of staying fixed on the window it is perched on, same with
+// the dog & mail &etc"). niri says a workspace in front once a gesture lets go onto it, so
+// it says apart how far below its rest the one in front is drawn while a gesture holds a
+// screen's workspaces between two (modules/niri's says-a-dragged-switch.patch, Niri.qml's
+// switchDragged). What a cat that keeps `was` makes of niri's word `drag` of it, heard at
+// `now` with `front` the workspace in front, as dragHeard does, with the workspace it began
+// on: a lift held is that workspace's until it's let go, though niri's word of the next in
+// front come first; null for a word of another workspace's, or one that changes nothing.
+function liftHeard(was, drag, front, heard) {
+    if (drag.workspace !== (was.phase === "held" ? was.workspace : front)) {
+        return null;
+    }
+    const kept = dragHeard(was, drag, heard.now, heard.behind);
+    return kept === was ? null : Object.assign(kept, { workspace: drag.workspace });
+}
+
+// niri's word of a lift let go, made up from its last of it held: said as niri's word of
+// the next workspace in front comes, so a letting go that comes after it, or never, leaves
+// nothing held. liftHeard makes nothing of it where none is held.
+function liftLetGo(kept) {
+    return { workspace: kept.workspace, by: kept.by, velocity: kept.velocity, held: false };
+}

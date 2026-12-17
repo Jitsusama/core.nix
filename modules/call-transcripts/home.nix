@@ -23,7 +23,9 @@
 # Voice 2 and on; who each voice is, the transcript says, isn't known.
 #
 # Once a call is written down whole, it's summed up in its own words:
-# Gemma 4 26B-A4B (summarizer.nix) on the GPU picks the lines worth
+# Gemma 4 E4B (summarizer-smaller.nix), or the model the machine names
+# (nixos.nix says why it isn't the 26B the summaries were first made
+# with), on the GPU picks the lines worth
 # reading and the words in each worth keeping, and the daemon copies
 # those words from the line, keeping none it doesn't find there, so the
 # summary holds only quotes, each with who said it to whom and when.
@@ -36,7 +38,11 @@
 # at a time: only on the charger, never during a call, with a delay on
 # sleep held, and only once the memory it needs is free
 # (src/bin/call-transcripts/summarizer.rs says how). Its compiled model
-# is kept in a cache of its own. Only a machine whose hardware names a
+# is kept in a cache of its own. Where the machine names a smaller
+# model beside it, that one sums up the same hour, in its place, a
+# call the first has no memory to load into or fails, its summary
+# saying so, with a cache of its own as well. Only a machine whose
+# hardware names a
 # device for it sums calls up (nixos.nix); elsewhere they're only written
 # down, and the model isn't fetched.
 #
@@ -60,6 +66,12 @@
 # says nothing, and an event is named only when the call's meeting was on
 # the Google account the realm declares (jitsusama.google.receptorAccount),
 # as kept with the call, so another account's meetings never reach it.
+#
+# And the calls are read for the realm's cells that sense them, where the
+# machine gives its calls a word (senses.nix): when a call ended, and
+# whether its transcript and its summary stand, from what the daemon
+# holds, so a cell waiting on a call's transcript is told when it stands
+# and reads no folder on a timer.
 {
   mycelium,
   people,
@@ -85,16 +97,39 @@ let
   realm = config.jitsusama.mycelium.realm or null;
   account = config.jitsusama.google.receptorAccount or null;
   myceliumProgram = lib.getExe mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  # The summarizer's model: the one the machine makes room for where it
+  # names one (nixos.nix), so the room root makes is this model's.
+  summarizerModel =
+    osConfig.jitsusama.call-transcripts.summarizerModel
+      or (pkgs.callPackage ./summarizer-smaller.nix { });
+  smallerModel = osConfig.jitsusama.call-transcripts.summarizerSmallerModel or null;
+  # The least memory free a room's making begins with, which the
+  # machine names (nixos.nix) and holds root's makings to as well; an
+  # account on no such machine is told none, and holds none back.
+  leastFree = osConfig.jitsusama.call-transcripts.summarizerLeastFree or null;
   # The program the daemon asks a summary's questions of, which runs in
   # a group of its own held to a soft bar (barred.nix says why).
   summarizer =
     pkgs.callPackage ./barred.nix { }
-      "${dictation}/bin/call-transcripts ask ${pkgs.callPackage ./summarizer.nix { }}";
+      "${dictation}/bin/call-transcripts ask ${summarizerModel}";
+  # The program turned to where that one's model has no memory to load
+  # into or fails, around the smaller model a machine may name beside
+  # it, barred the same way and compiling into a cache folder of its
+  # own (barred-smaller.nix says why).
+  smaller =
+    pkgs.callPackage ./barred-smaller.nix { }
+      "${dictation}/bin/call-transcripts ask ${smallerModel}";
 in
 {
   imports = [
     people
     quickshell
+    # Given the mycelium this was, with the identity a path import has,
+    # as flake.nix gives a module what it takes.
+    {
+      key = toString ./senses.nix;
+      imports = [ (lib.modules.importApply ./senses.nix { inherit mycelium; }) ];
+    }
   ];
 
   options.jitsusama.call-transcripts.summarizerDevice = lib.mkOption {
@@ -155,7 +190,9 @@ in
           "${dictation}/bin/call-transcripts serve"
           "%t/daemons/calls.sock ${model}"
         ]
-        ++ lib.optional (device != null) "${summarizer}"
+        ++ lib.optionals (device != null) (
+          [ "${summarizer}" ] ++ lib.optional (smallerModel != null) "${smaller}"
+        )
         ++ [ "%h/Documents/Calls" ]
       );
       ExecStopPost = "${pkgs.coreutils}/bin/rm -f %t/daemons/calls.sock";
@@ -171,7 +208,15 @@ in
         "DICTATION_CACHE=%C/call-transcripts/parakeet"
         "CALL_TRANSCRIPTS_VOICES=${voices}"
         "SUMMARIZER_CACHE=%C/call-transcripts/gemma"
+        "SUMMARIZER_SMALLER_CACHE=%C/call-transcripts/gemma-smaller"
         "SUMMARIZER_DEVICE=${toString device}"
+        # Where the machine makes the model's room on request
+        # (nixos.nix); on an account whose machine has no such socket the
+        # summarizer finds none and asks its own groups.
+        "SUMMARIZER_ROOM=/run/summarizer-room.sock"
+      ]
+      ++ lib.optional (leastFree != null) "SUMMARIZER_LEAST_FREE=${toString leastFree}"
+      ++ [
         "LD_LIBRARY_PATH=${lib.makeLibraryPath [ pkgs.level-zero ]}"
         "OPENVINO_TOKENIZERS_PATH_GENAI=${dictation.openvino-tokenizers}/lib/libopenvino_tokenizers.so"
         "OV_NPU_LOG_LEVEL=LOG_ERROR"

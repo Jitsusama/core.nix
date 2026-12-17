@@ -28,6 +28,7 @@ import {
 	withQuestLock,
 } from "../../../lib/internal/quest/io.ts";
 import { journalIn } from "../../../lib/internal/quest/write-journal.ts";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 import { WRITING } from "../../../lib/internal/write-whole.ts";
 
 let dir: string;
@@ -348,7 +349,9 @@ describe("withQuestLock on the login's runtime folder", () => {
 		run = join(dir, "run");
 		mkdirSync(run);
 		bus = createServer();
-		await new Promise<void>((resolve) => bus.listen(join(run, "bus"), resolve));
+		await new Promise<void>((resolve) =>
+			bus.listen(socketName(join(run, "bus")), resolve),
+		);
 		useRunFolderForTests(run);
 	});
 
@@ -641,7 +644,7 @@ describe("withQuestLock on the login's runtime folder", () => {
 			withQuestLock(questDir, () => {
 				atomicWriteFile(join(questDir, "ok.txt"), "y");
 			}),
-		).toThrow(`Timed out acquiring the lock of quest ${questDir}`);
+		).toThrow(`Timed out acquiring the lock of hypha ${questDir}`);
 		expect(existsSync(join(questDir, "ok.txt")), "ok.txt not written").toBe(
 			false,
 		);

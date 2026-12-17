@@ -570,6 +570,19 @@ def test_the_safe_words_slack_reader_stays_down_and_tells_for_you_nothing(
     )
 
 
+# For You's own rows, its four menus: always the four and in this order, whatever each holds
+# (Joel, 2026-12-14 18:23Z: "we would want a menu for each category").
+NEEDS = "Needs You"
+INTEREST = "Might Interest You"
+MENUS = [NEEDS, "Important", INTEREST, "History"]
+
+
+def into_menu(desktop: Desktop, menu: str) -> None:
+    """Step from For You's row into it, and on into the one of its menus named."""
+    desktop.step_in("ret")
+    desktop.step_into(menu)
+
+
 def test_now_leads_with_what_waits_on_joel(desktop: Desktop) -> None:
     """Now leads with what waits on Joel, and Return goes to where it's done."""
     machine = desktop.machine
@@ -630,12 +643,12 @@ def test_now_leads_with_what_waits_on_joel(desktop: Desktop) -> None:
     # It counts only what Joel can do now, by its band: the session's two aren't ready.
     desktop.type_in("for you", selecting="For You")
     desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("side") == "1 to do")
-    # Inside, what's for now, then Later, holding what can't be done yet,
-    # the quickest first. Return on one steps into it, and its first act goes where
-    # it's done.
-    machine.send_key("ret")
+    # Inside Needs You, the first of its menus, what's for now, then Later,
+    # holding what can't be done yet, the quickest first. Return on one
+    # steps into it, and its first act goes where it's done.
+    into_menu(desktop, NEEDS)
     desktop.launcher_until(lambda shown: shown["rows"] == ["Answer the ask", "Later"])
-    desktop.next_row()
+    desktop.down_to("Later")
     picked(desktop, "Later")
     desktop.follow()
     desktop.launcher_until(lambda shown: shown["rows"] == ["Pick a bucket", "Try the new home"])
@@ -652,8 +665,9 @@ def test_now_leads_with_what_waits_on_joel(desktop: Desktop) -> None:
     )
     # One naming no window is done in its session's window.
     waiting_opened(desktop)
-    desktop.follow()
-    desktop.next_row()
+    into_menu(desktop, NEEDS)
+    desktop.launcher_until(lambda shown: "Later" in shown["rows"])
+    desktop.down_to("Later")
     picked(desktop, "Later")
     desktop.follow()
     picked(desktop, "Pick a bucket")
@@ -713,10 +727,10 @@ def waiting_opened(desktop: Desktop) -> None:
 
 
 def waiting_inside(desktop: Desktop) -> tuple[str, list[str]]:
-    """Give For You's side and the rows inside it, as a fresh look sees them."""
+    """Give For You's side and the rows inside its Needs You, as a fresh look sees them."""
     waiting_opened(desktop)
     side = cast("str", (desktop.showing()["selected"] or {}).get("side"))
-    desktop.follow()
+    into_menu(desktop, NEEDS)
     rows = cast("list[str]", desktop.showing()["rows"])
     desktop.close_launcher()
     return side, rows
@@ -825,7 +839,7 @@ def test_waiting_on_you_holds_only_what_is_true(desktop: Desktop) -> None:
     )
     # One with nowhere to go steps in to Mark It Done and Put It Off.
     waiting_opened(desktop)
-    desktop.follow()
+    into_menu(desktop, NEEDS)
     desktop.down_to("Answer the old")
     # No check or signal will see it done, and no session of its owner's is live, so its
     # note says nobody's watching it, in place of the old file's why (Waiting.js's watched).
@@ -843,24 +857,24 @@ def test_waiting_on_you_holds_only_what_is_true(desktop: Desktop) -> None:
     )
     assert desktop.showing()["open"]
     desktop.close_launcher()
-    # What Joel said was done is in History, last, while its file tells of it.
+    # What Joel said was done leaves Needs You; History, For You's last menu, keeps it
+    # while its file tells of it (modules/quickshell/tests/now-moment.qml).
     retry(
         lambda _: (
-            waiting_inside(desktop)
-            == ("2 to do", ["Restart Once", "Prove the Keys", "Later", "History"])
+            waiting_inside(desktop) == ("2 to do", ["Restart Once", "Prove the Keys", "Later"])
         ),
         timeout=dt.timedelta(seconds=30),
     )
     # Put It Off puts one under Later.
     waiting_opened(desktop)
-    desktop.follow()
+    into_menu(desktop, NEEDS)
     picked(desktop, "Restart Once")
     desktop.follow()
     desktop.down_to("Put It Off")
     desktop.line_run("snooze")
     desktop.close_launcher()
     retry(
-        lambda _: waiting_inside(desktop) == ("1 to do", ["Prove the Keys", "Later", "History"]),
+        lambda _: waiting_inside(desktop) == ("1 to do", ["Prove the Keys", "Later"]),
         timeout=dt.timedelta(seconds=30),
     )
     # Joel's word stays across a restart of the shell.
@@ -869,15 +883,14 @@ def test_waiting_on_you_holds_only_what_is_true(desktop: Desktop) -> None:
         desktop.in_session("qs ipc call launcher showing"), timeout=dt.timedelta(seconds=60)
     )
     retry(
-        lambda _: waiting_inside(desktop) == ("1 to do", ["Prove the Keys", "Later", "History"]),
+        lambda _: waiting_inside(desktop) == ("1 to do", ["Prove the Keys", "Later"]),
         timeout=dt.timedelta(seconds=60),
     )
-    # A quest that ends takes its things with it, as it leaves the index;
-    # what was done of one that names no quest the index holds stays in
-    # History.
+    # A quest that ends takes its things with it, as it leaves the index,
+    # so Needs You holds nothing.
     indexed(desktop)
     retry(
-        lambda _: waiting_inside(desktop) == ("nothing now", ["History"]),
+        lambda _: waiting_inside(desktop) == ("nothing now", []),
         timeout=dt.timedelta(seconds=30),
     )
     desktop.as_account(
@@ -986,10 +999,10 @@ def test_waiting_with_nowhere_to_go_steps_in_and_its_drawer_says_its_steps(
             lambda _: waiting_inside(desktop) == ("1 to do", ["Sign the Form"]),
             timeout=dt.timedelta(seconds=30),
         )
-        # Return on For You steps in, as l does in normal mode.
+        # Return on For You steps in, as l does in normal mode, and on Needs You again.
         waiting_opened(desktop)
         desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("verb") == "more")
-        desktop.step_in("ret")
+        into_menu(desktop, NEEDS)
         picked(desktop, "Sign the Form")
         # Its drawer gives its steps, numbered, then why only Joel can.
         desktop.launcher_until(
@@ -999,7 +1012,7 @@ def test_waiting_with_nowhere_to_go_steps_in_and_its_drawer_says_its_steps(
                 and [fact for fact in shown["drawer"]["facts"] if fact in owned] == owned
                 and "Due" not in shown["drawer"]["facts"]
                 # Its quest is the eyebrow's, so no fact says it again.
-                and "Quest" not in shown["drawer"]["facts"]
+                and "Hypha" not in shown["drawer"]["facts"]
                 and shown["drawer"]["eyebrow"] == "from Reef Quest \u00b7 to-do"
             )
         )
@@ -1008,7 +1021,7 @@ def test_waiting_with_nowhere_to_go_steps_in_and_its_drawer_says_its_steps(
         # It Off, then its quest, which the index holds.
         desktop.step_in("ret")
         desktop.launcher_until(
-            lambda shown: shown["rows"] == ["Mark It Done", "Put It Off", "Open Its Quest"]
+            lambda shown: shown["rows"] == ["Mark It Done", "Put It Off", "Open Its Hypha"]
         )
         desktop.close_launcher()
     finally:
@@ -1064,15 +1077,27 @@ def test_waiting_on_you_leads_now_with_nothing_waiting_and_says_so(desktop: Desk
         for _ in range(shown["rows"].index(shown["selected"]["name"])):
             desktop.previous_row()
         desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == "For You")
-        # Return steps in, as it does with things waiting, to a list saying
-        # nothing does, rather than closing as if the launcher vanished.
+        # Return steps in, as it does with things waiting, to its four menus,
+        # the first saying nothing needs him; and Return on that one steps
+        # in to a list saying so, rather than closing as if the launcher
+        # vanished.
         machine.send_key("ret")
         desktop.launcher_until(
             lambda shown: (
                 shown["open"]
                 and shown["held"] == ["now", "For You"]
+                and shown["rows"] == MENUS
+                and (shown["selected"] or {}).get("name") == NEEDS
+                and shown["selected"].get("note") == "nothing needs you"
+            )
+        )
+        machine.send_key("ret")
+        desktop.launcher_until(
+            lambda shown: (
+                shown["open"]
+                and shown["held"] == ["now", "For You", NEEDS]
                 and shown["rows"] == []
-                and shown["nothing"] == "Nothing waits on you."
+                and shown["nothing"] == "Nothing needs you."
             )
         )
         desktop.close_launcher()
@@ -1101,12 +1126,12 @@ AGENTS = "Agents"
 def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) -> None:
     """A session wanting Joel is in For You as its Agents row, and Now has no pi row.
 
-    Now opens on For You, which counts it, and Return steps in to Agents, never a
-    session at For You's own level (Joel, 2026-11-25 21:52: "it also makes no sense for
-    the agents to be top level"). Its Return steps in to the session, selected under its
+    Now opens on For You, which counts it, and Return steps in to Needs You and then
+    to Agents, never a session loose there (Joel, 2026-11-25 21:52: "it also makes no
+    sense for the agents to be top level"). Its Return steps in to the session, selected under its
     cell's heading, which says where it stands in the agents daemon's own words, and the
     session's Return steps into what it asks, whose first goes to its window. With the
-    launcher shut it lies as a letter beside the cat, the puppy sitting by it while it waits.
+    launcher shut the puppy holds it out as a letter by the cat, after her walk and its round.
     """
     machine = desktop.machine
     desktop.pi_session()
@@ -1122,11 +1147,11 @@ def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) ->
     asked = desktop.mark()
     desktop.presence_says({"addresses": ["TESTQA"], "busy": False, "wants": question})
     try:
-        puppy_stands = ledge_holds(1, "puppyWaiting")
-        desktop.reported("sits cat ", puppy_stands, asked)
+        puppy_stands = ledge_holds(1, offers=True)
+        desktop.reported("sits cat ", puppy_stands, asked, timeout=dt.timedelta(seconds=60))
         if desktop.values["shots"]:
-            # The cat goes to its seat anew at each scale and the row comes up beside it
-            # again, so each shot waits for the puppy to stand, then for all of it to rest.
+            # The cat goes to its seat anew at each scale and the puppy brings the mail to it
+            # again, so each shot waits for it to hold the letter out, then for all to rest.
             shot_at_joels_scales(
                 desktop,
                 "ledge-puppy-on-duty",
@@ -1148,6 +1173,15 @@ def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) ->
         desktop.launcher_until(
             lambda shown: (
                 shown["held"] == ["now", "For You"]
+                and shown["rows"] == MENUS
+                and (shown["selected"] or {}).get("name") == NEEDS
+                and shown["selected"]["side"] == "1"
+            )
+        )
+        machine.send_key("ret")
+        desktop.launcher_until(
+            lambda shown: (
+                shown["held"] == ["now", "For You", NEEDS]
                 and shown["rows"] == [AGENTS]
                 and (shown["selected"] or {}).get("side") == "1"
             )
@@ -1155,7 +1189,7 @@ def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) ->
         machine.send_key("ret")
         desktop.launcher_until(
             lambda shown: (
-                shown["held"] == ["now", "For You", AGENTS]
+                shown["held"] == ["now", "For You", NEEDS, AGENTS]
                 and shown["rows"][:2] == [WANTS_HEADING, "A quest of its own & whole"]
                 and (shown["selected"] or {}).get("name") == "A quest of its own & whole"
                 and shown["selected"]["verb"] == "more"
@@ -1166,7 +1200,7 @@ def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) ->
         machine.send_key("ret")
         desktop.launcher_until(
             lambda shown: (
-                shown["held"] == ["now", "For You", AGENTS, "A quest of its own & whole"]
+                shown["held"] == ["now", "For You", NEEDS, AGENTS, "A quest of its own & whole"]
                 and shown["rows"] == ["Deal With It", "Its Cell", "Go To", "Put It Off"]
             )
         )
@@ -1185,8 +1219,8 @@ def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) ->
         answered_in_place(desktop, since)
     finally:
         desktop.presence_says({"addresses": ["TESTQA"], "busy": True})
-    # Nobody waits any more, so the puppy bows and goes, and its letter with it.
-    desktop.reported("sits cat ", ledge_holds(0, None), stood)
+    # Nobody waits any more, so the puppy bags its letter and goes: her walk, then its round.
+    desktop.reported("sits cat ", ledge_holds(0, offers=None), stood, dt.timedelta(seconds=60))
 
 
 def answered_in_place(desktop: Desktop, since: str) -> None:
@@ -1211,15 +1245,18 @@ def answered_in_place(desktop: Desktop, since: str) -> None:
         )
     )
     machine.send_key("ret")
+    desktop.launcher_until(lambda shown: shown["held"] == ["now", "For You"])
+    machine.send_key("ret")
     desktop.launcher_until(
         lambda shown: (
-            shown["held"] == ["now", "For You"] and (shown["selected"] or {}).get("name") == AGENTS
+            shown["held"] == ["now", "For You", NEEDS]
+            and (shown["selected"] or {}).get("name") == AGENTS
         )
     )
     machine.send_key("ret")
     desktop.launcher_until(
         lambda shown: (
-            shown["held"] == ["now", "For You", AGENTS]
+            shown["held"] == ["now", "For You", NEEDS, AGENTS]
             and (shown["selected"] or {}).get("side") == "needs your answer \u00b7 2 choices"
         )
     )
@@ -1243,7 +1280,12 @@ def answered_in_place(desktop: Desktop, since: str) -> None:
         "push",
         "joel",
     ), said
-    desktop.as_account("qs ipc call launcher collection off")
+    # An answer leaves the launcher open on what's left, and under its card the cat's walk
+    # stands still, with the puppy's going behind it: closed here as Joel closes it, so
+    # what a caller waits for next is never held under a card nobody shuts. It was told
+    # into a place named off, which no collection is and which moves nothing while open,
+    # and a walk caught mid-step kept the puppy a minute (a run of 2026-12-16).
+    desktop.close_launcher()
 
 
 def test_a_sessions_action_is_in_needs_you_once_as_its_item(desktop: Desktop) -> None:
@@ -1285,13 +1327,15 @@ def test_a_sessions_action_is_in_needs_you_once_as_its_item(desktop: Desktop) ->
         # The tray counts as For You does, its row and the margin one number.
         retry(lambda _: tray_counted(desktop) == 1, timeout=dt.timedelta(seconds=10))
         desktop.machine.send_key("ret")
+        desktop.launcher_until(lambda shown: shown["held"] == ["now", "For You"])
+        desktop.machine.send_key("ret")
         desktop.launcher_until(
-            lambda shown: shown["held"] == ["now", "For You"] and shown["rows"] == [AGENTS]
+            lambda shown: shown["held"] == ["now", "For You", NEEDS] and shown["rows"] == [AGENTS]
         )
         desktop.machine.send_key("ret")
         desktop.launcher_until(
             lambda shown: (
-                shown["held"] == ["now", "For You", AGENTS]
+                shown["held"] == ["now", "For You", NEEDS, AGENTS]
                 and shown["rows"] == [WANTS_HEADING, "Sign the Form"]
             )
         )
@@ -1308,10 +1352,9 @@ def test_a_sessions_action_is_in_needs_you_once_as_its_item(desktop: Desktop) ->
         desktop.presence_says({"addresses": ["TESTQA"], "busy": True})
 
 
-# The tests from here on leave a notice read, which History keeps from then on, so For You
-# lists its History row after them. Those before count For You's rows whole, "Nothing waits on
-# you." among them, so a test that reads a notice goes here, after them: the safe-word stop's,
-# put before them, gave each a History row they never listed (2026-11-14).
+# The tests from here on leave a notice read, which History keeps and counts from then on.
+# Those before read what Needs You holds whole, "Nothing needs you." among it, and none reads
+# what History holds.
 SAFE_WORD = "$HOME/.local/state/pineapple"
 # Past the key language's wait (300 ms), so a second Return isn't taken for the first doubled.
 PAST_THE_WAIT = 0.5
@@ -1381,7 +1424,7 @@ def test_a_safe_word_stop_resumes_only_on_a_second_return(desktop: Desktop) -> N
     try:
         retry(lambda _: title in waiting_inside(desktop)[1], timeout=dt.timedelta(seconds=30))
         waiting_opened(desktop)
-        desktop.step_in("ret")
+        into_menu(desktop, NEEDS)
         picked(desktop, title)
         # It's a thing, so its drawer is out, saying what was said, and that Return opens
         # where, Resume being inside it rather than Return's.
@@ -1430,7 +1473,7 @@ def test_a_safe_word_stop_said_nowhere_to_open_names_no_open(desktop: Desktop) -
     try:
         retry(lambda _: title in waiting_inside(desktop)[1], timeout=dt.timedelta(seconds=30))
         waiting_opened(desktop)
-        desktop.step_in("ret")
+        into_menu(desktop, NEEDS)
         picked(desktop, title)
         desktop.launcher_until(
             lambda shown: (
@@ -1553,13 +1596,66 @@ def once_d_is_read(desktop: Desktop, scale: str) -> Json:
     return desktop.launcher_until(lambda shown: scale == "2" or "d clear" in shown["hints"])
 
 
+def to_look_at_by_its_menus(desktop: Desktop, scale: str, named: str) -> list[str]:
+    """Walk For You's menus to the look and back, shot at his scales; give its row's foot."""
+    desktop.step_in("ret")
+    # The look blocks nothing and isn't due, so Might Interest You counts it and says
+    # it leads, the to-do being Needs You's.
+    desktop.launcher_until(lambda shown: shown["rows"] == MENUS)
+    desktop.down_to(INTEREST)
+    desktop.launcher_until(
+        lambda shown: (
+            (shown["selected"] or {}).get("side") == "1"
+            and shown["selected"].get("note") == "Read the plan"
+        )
+    )
+    if scale != "1":
+        desktop.shoot(f"launcher-for-you-at-{named}")
+    # Inside it the look is in To Look At, a place's row saying a bare count, its
+    # drawer naming the heaviest it holds (VKCF3Z, 2026-11-09).
+    desktop.step_in("ret")
+    desktop.launcher_until(
+        lambda shown: (
+            shown["rows"] == ["To Look At"]
+            and (shown["selected"] or {}).get("side") == "1"
+            and not (shown["selected"] or {}).get("note")
+            and shown["drawer"]["title"] == "To Look At"
+            and shown["drawer"]["facts"] == ["Heaviest"]
+            and shown["drawer"]["values"] == ["Read the plan"]
+        )
+    )
+    if scale != "1":
+        desktop.shoot(f"launcher-for-you-interest-at-{named}")
+    desktop.step_in()
+    desktop.launcher_until(
+        lambda shown: (
+            shown["path"][-3:] == ["For You", INTEREST, "To Look At"]
+            and shown["rows"] == ["Read the plan"]
+        )
+    )
+    if scale != "1":
+        desktop.shoot(f"launcher-for-you-to-look-at-at-{named}")
+    desktop.machine.send_chars("-")
+    desktop.launcher_until(lambda shown: shown["path"][-1:] == [INTEREST])
+    desktop.normal()
+    # Short of room the colon gives way before the d that clears (Y2YBTS, 2026-12-07),
+    # read on To Look At's row, which d clears; a menu's own row takes no d.
+    whole = cast("list[str]", once_d_is_read(desktop, scale)["hints"])
+    # A filter is For You's own, asked from among its menus.
+    desktop.machine.send_chars("-")
+    desktop.launcher_until(lambda shown: shown["path"][-1:] == ["For You"])
+    desktop.normal()
+    return whole
+
+
 def test_for_yous_filter_lists_what_is_there_and_steps_into_a_kind(desktop: Desktop) -> None:
-    """In For You, To Look At holds a look and :filter look steps into it, shot at 1.5 and 2.
+    """To Look At, in Might Interest You, holds a look and :filter look steps into it, shot.
 
     What a filter keeps and the words it takes are modules/quickshell/tests/for-you-filter.qml's,
     which band a look stands in modules/quickshell/tests/for-you.qml's, and the filter's one path
-    through the launcher the nested niri's; here To Look At, the menu and the head are shot at
-    Joel's scales, for VKCF3Z to judge (2026-11-08, 2026-11-09).
+    through the launcher the nested niri's; here For You's menus, To Look At, the filter's menu
+    and the head are shot at Joel's scales, 1.5 and 2, for VKCF3Z to judge (2026-11-08,
+    2026-11-09).
     """
     asked = {
         "quest": "QUEST2",
@@ -1587,43 +1683,7 @@ def test_for_yous_filter_lists_what_is_there_and_steps_into_a_kind(desktop: Desk
         for scale in (*JOELS_SCALES, "1"):
             named = at_scale_shooting_now(desktop, scale)
             waiting_opened(desktop)
-            desktop.machine.send_key("ret")
-            # The look blocks nothing and isn't due, so it's in To Look At, after the to-do,
-            # a place's row saying a bare count, its drawer naming the heaviest it holds
-            # (VKCF3Z, 2026-11-09).
-            desktop.launcher_until(
-                lambda shown: (
-                    shown["rows"][:2] == ["Answer the ask", "To Look At"]
-                    and "Read the plan" not in shown["rows"]
-                )
-            )
-            desktop.normal()
-            desktop.down_to("To Look At")
-            desktop.launcher_until(
-                lambda shown: (
-                    (shown["selected"] or {}).get("side") == "1"
-                    and not (shown["selected"] or {}).get("note")
-                    and shown["drawer"]["title"] == "To Look At"
-                    and shown["drawer"]["facts"] == ["Heaviest"]
-                    and shown["drawer"]["values"] == ["Read the plan"]
-                )
-            )
-            if scale != "1":
-                desktop.shoot(f"launcher-for-you-at-{named}")
-            desktop.step_in()
-            desktop.launcher_until(
-                lambda shown: (
-                    shown["path"][-2:] == ["For You", "To Look At"]
-                    and shown["rows"] == ["Read the plan"]
-                )
-            )
-            if scale != "1":
-                desktop.shoot(f"launcher-for-you-to-look-at-at-{named}")
-            desktop.machine.send_chars("-")
-            desktop.launcher_until(lambda shown: shown["path"][-1:] == ["For You"])
-            desktop.normal()
-            # Short of room the colon gives way before the d that clears (Y2YBTS, 2026-12-07).
-            whole = once_d_is_read(desktop, scale)["hints"]
+            whole = to_look_at_by_its_menus(desktop, scale, named)
             desktop.machine.send_chars(":filter ")
             desktop.launcher_until(lambda shown: (shown["command"] or {}).get("line") == "filter ")
             if scale != "1":
@@ -1635,13 +1695,13 @@ def test_for_yous_filter_lists_what_is_there_and_steps_into_a_kind(desktop: Desk
                     and shown["rows"] == ["Read the plan"]
                 )
             )
-            # - is the one way back out of a filter, so its foot keeps - up wherever For You's
-            # own does, the look's y giving way first (VKCF3Z, 2026-11-08), then the colon, and
-            # the d that clears it last: at 1.5 those are - up and d clear, six keys' 505 against
-            # 413 of room; at 2 the screen, 636 across, has room for neither, there or in For You.
+            # - is the one way back out of a filter, so its foot keeps - up wherever To Look
+            # At's own row does, the look's y giving way first (VKCF3Z, 2026-11-08), then the
+            # colon, and the d that clears it last: at 1.5 those are - up and d clear, six
+            # keys' 505 against 413 of room; at 2 the screen, 636 across, has room for neither.
             hints = once_d_is_read(desktop, scale)["hints"]
             assert {"- up", ": commands"} & set(whole) <= set(hints), (scale, whole, hints)
-            # At 1.5 the colon gave way and d did not, in For You and in its filter alike.
+            # At 1.5 the colon gave way and d did not, on the row and in the filter alike.
             for foot in (whole, hints) if scale == "1.5" else ():
                 assert {"- up", "d clear", ": commands"} & set(foot) == {"- up", "d clear"}
             if scale != "1":
@@ -1726,7 +1786,7 @@ def looks_drawer(shown: dict[str, Any]) -> tuple[str, str | None, bool] | None:
     if not drawer.get("shown"):
         return None
     facts = dict(zip(drawer["drawnFacts"], drawer["values"], strict=True))
-    return drawer["eyebrow"], facts.get("Session"), "Quest" in facts
+    return drawer["eyebrow"], facts.get("Session"), "Hypha" in facts
 
 
 # A binding that throws or assigns the wrong type only warns, and

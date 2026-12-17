@@ -34,13 +34,23 @@ use crate::time;
 /// last on latest before it, as a console leaves Wi-Fi as it docks.
 /// So the rows are taken last on first, those with no time last, and a
 /// console off is said by its address last on latest, with that time,
-/// and listed last on first.
+/// and listed last on first. A row of a console already taken, by its
+/// id or the address its id names (`Offline::held_by`), is that console
+/// listed again, so it goes: by one on before a console on may take it,
+/// and by one off only after, since eero may list an address twice at
+/// two times, the later past what a console on takes and the earlier
+/// not. Last, one off that a console on has since taken goes too, so
+/// every reader of the record says a console once, on or away, as Home
+/// does.
 pub(super) fn folded(devices: &mut [Device], mut off: Vec<(Offline, bool)>) -> Vec<Offline> {
     off.sort_by_key(|(off, _)| Reverse(off.since));
     let mut docked: Vec<usize> = Vec::new();
     let mut kept: Vec<Off> = Vec::new();
     for (off, wired) in off {
-        if devices.iter().any(|device| device.id == off.id) {
+        if devices
+            .iter()
+            .any(|device| off.held_by(&device.id, &device.macs))
+        {
             continue;
         }
         let on = devices
@@ -63,6 +73,12 @@ pub(super) fn folded(devices: &mut [Device], mut off: Vec<(Offline, bool)>) -> V
             }
             continue;
         }
+        if kept
+            .iter()
+            .any(|each| off.held_by(&each.off.id, &each.off.macs))
+        {
+            continue;
+        }
         let twin = if wired {
             docked_by(&mut kept, &off)
         } else {
@@ -76,6 +92,11 @@ pub(super) fn folded(devices: &mut [Device], mut off: Vec<(Offline, bool)>) -> V
     }
     // A dock left alone is set beside the rest, so they're sorted again.
     let mut kept = parted(kept);
+    kept.retain(|each| {
+        !devices
+            .iter()
+            .any(|device| each.off.held_by(&device.id, &device.macs))
+    });
     kept.sort_by_key(|each| Reverse(each.off.since));
     kept.into_iter().map(|each| each.off).collect()
 }

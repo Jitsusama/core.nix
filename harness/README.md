@@ -164,7 +164,7 @@ example, to take just the quest workflow:
     {
       "source": "git:github.com/Jitsusama/agentic-harness.pi",
       "extensions": ["extensions/quest-workflow"],
-      "skills": ["skills/planning-guide", "skills/quest-convention", "skills/quest-format"]
+      "skills": ["skills/planning-guide", "skills/hypha-convention", "skills/hypha-format"]
     }
   ]
 }

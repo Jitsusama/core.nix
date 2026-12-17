@@ -693,17 +693,23 @@ describe("a session the launcher starts to orchestrate", () => {
 			readFileSync(join(tmpRoot, "quests", id, "README.md"), "utf8"),
 		)?.frontMatter.orchestrator === true;
 
-	it("marks the quest it autoloads as orchestrating, once, and forgets the ask", async () => {
+	// Until 16 December the ask marked the quest it autoloaded, and
+	// every session on a quest below then named this one above it.
+	it("loads the quest it autoloads, marks it as nothing, and forgets the ask", async () => {
 		const id = await createQuest("Never Orchestrated");
 		process.env.QUEST_WORKFLOW_AUTOLOAD_ID = id;
 		process.env.QUEST_WORKFLOW_ORCHESTRATE = "1";
 
-		resolveStartup(buildState(), fakePi(), ctxWith({ cwd: tmpRoot }));
+		const resolution = resolveStartup(
+			buildState(),
+			fakePi(),
+			ctxWith({ cwd: tmpRoot }),
+		);
 
-		expect(
-			marked(id),
-			`the autoloaded quest ${id} is marked as orchestrating`,
-		).toBe(true);
+		expect(resolution).toEqual({ source: "explicit", questId: id });
+		expect(marked(id), `the autoloaded quest ${id} carries no mark`).toBe(
+			false,
+		);
 		expect(process.env.QUEST_WORKFLOW_ORCHESTRATE).toBeUndefined();
 	});
 

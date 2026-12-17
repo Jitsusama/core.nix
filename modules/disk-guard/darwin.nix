@@ -1,11 +1,12 @@
 # The Mac's disk guard: the daemon that owns what lies outside every home,
 # as nixos.nix's does on Linux. It collects Nix's garbage by its own policy
 # beside whatever collects it already, expires generations, links the
-# store's identical files in a spare moment, takes root's caches and what's
-# left in the temporary directories, and once nearly full has Time Machine
-# thin its local snapshots. Each account's guard asks it to collect when
+# store's identical files in a spare moment, takes root's caches, the build
+# folders a Nix build that died left and what's left in the temporary
+# directories, and once nearly full has Time Machine thin its local
+# snapshots. Each account's guard asks it to collect when
 # they share a filesystem, and to vouch for processes the account can't
-# read. AGENTS.md beside this says how it decides.
+# read. README.md beside this says how it decides.
 #
 # jitsusama.disk-guard.settings is the guard's own config, declared and
 # rendered in system.nix. Each source core gives is a default, replaced whole
@@ -49,6 +50,19 @@ in
           kind = "cache";
           path = "/var/root/.cache/nix";
           rank = 20;
+        };
+        # A build that dies leaves its folder, which Nix clears at no later
+        # start or collection; a build user owns its files, so only this
+        # guard can take it. Nix's settings are nix-darwin's to read only
+        # where it manages Nix; an installer's Nix builds where Nix does
+        # unless told.
+        nix-builds = lib.mkDefault {
+          kind = "nix-builds";
+          path =
+            if config.nix.enable then
+              config.nix.settings.build-dir or "/nix/var/nix/builds"
+            else
+              "/nix/var/nix/builds";
         };
         # /tmp and /var/tmp are links into /private.
         tmp = lib.mkDefault {

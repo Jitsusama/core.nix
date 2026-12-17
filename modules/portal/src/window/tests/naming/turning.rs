@@ -4,6 +4,7 @@
 use super::super::ending::two_builds;
 use super::super::*;
 use super::{falls_a_fourth_time, its_join_ends_for_good};
+use crate::door::{Came, Refusal};
 
 /// A window on the rooms, whose session ends for good, with the gate
 /// and the lanes its other buffers: it turns to the gate.
@@ -131,9 +132,9 @@ const AT: &str = "at /run/node.sock";
 const REFUSED: &str = "Connection refused (os error 111)";
 
 /// Asks the window from outside, as its door does, to show the
-/// cell at `address`.
-fn asks_outside(opened: &mut Opened, address: &str) {
-    let (answer, _answered) = mpsc::channel();
+/// cell at `address`, and gives what its caller was told.
+fn asks_outside(opened: &mut Opened, address: &str) -> Option<Result<Came, Refusal>> {
+    let (answer, answered) = mpsc::channel();
     let asked = crate::door::Asked {
         address: address.to_owned(),
         by: None,
@@ -143,6 +144,7 @@ fn asks_outside(opened: &mut Opened, address: &str) {
     let asked = Told::Outside(crate::door::Outside::Show(asked));
     let ended = opened.window.hear(asked).expect("it hears");
     assert_eq!(ended, None, "an ask from outside ended the window");
+    answered.try_recv().ok()
 }
 
 // A node that isn't answering refused no buffer, and is as silent
@@ -429,4 +431,335 @@ fn a_buffer_turned_to_whose_join_can_t_start_is_turned_on_from_too() {
     let (why, said) = note.split_last().expect("a note");
     assert_eq!(said, [cant, "opening lanes Are Woven", leaves], "the line");
     assert!(!why.is_empty(), "it says no why: {note:?}");
+}
+
+/// A window he kept by Escape on the rooms, whose session ended.
+fn left_on_the_rooms() -> Opened {
+    let mut opened = turning_to_the_gate();
+    let ended = opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    assert_eq!(ended, None, "Escape as it turned ended the window");
+    notes(&opened, &ENDED);
+    opened
+}
+
+/// What the line says of the rooms while they are asked for again.
+const ASKING: [&str; 2] = ["Rooms Link to Rooms ended", "asking for it again"];
+
+/// What it says first once nothing came of that.
+const NEVER: &str = "Rooms Link to Rooms didn't begin again";
+
+// A window he kept by Escape on a session that ended showed that
+// screen for good: its own number named the buffer he was in and
+// asked nothing, though the session was back. It is asked for
+// again, and joined where it is.
+#[test]
+fn a_session_that_ended_and_is_shown_still_is_asked_for_again_by_its_number() {
+    let (heard, journal, folder) = crate::journal::tests::listening("asked-again");
+    let mut opened = left_on_the_rooms();
+    opened.window.journal = journal;
+    runs(&mut opened, "b 2");
+    assert_eq!(opened.asked(), ["join ROOMS1"], "the rooms, asked for");
+    notes(&opened, &ASKING);
+    let asked = super::journalled(&heard);
+    assert!(
+        asked.contains(" its join was asked for again\n")
+            && asked.ends_with("\nPORTAL_REJOINED=was asked for again\n"),
+        "the ask was journalled as {asked:?}"
+    );
+    // One ask is out at a time: no second on asks again.
+    let soon = Instant::now() + Duration::from_secs(2);
+    assert_eq!(woken_at(&mut opened, soon), None, "a wake ended it");
+    assert_eq!(opened.asked(), [""; 0], "asked over its own ask");
+    // Nor does his asking for it again while it is asked for.
+    runs(&mut opened, "b 2");
+    assert_eq!(opened.asked(), [""; 0], "asked for twice at once");
+    opened.hears_joined(
+        "ROOMS1",
+        "echo rooms once more; read -r word; echo heard $word; sleep 30",
+    );
+    opened.until("rooms once more");
+    // It is joined where it is: the buffer before it stays that.
+    shows_the_cell(&opened, "ROOMS1");
+    let before = opened.window.before.as_ref();
+    let before = before.map(|cell| cell.address.as_str());
+    assert_eq!(before, Some("GATE01"), "the buffer shown before changed");
+    // The join made hears what he types before it has lasted.
+    opened.type_in("ion");
+    opened.press(KeyCode::Enter, KeyModifiers::NONE);
+    opened.until("heard on");
+    let lasted = Instant::now() + Duration::from_secs(3);
+    assert_eq!(woken_at(&mut opened, lasted), None, "it ended once begun");
+    notes(&opened, &["Rooms Link to Rooms began again"]);
+    let began = super::journalled(&heard);
+    assert!(
+        began.contains(" its join began again after "),
+        "the session begun again was journalled as {began:?}"
+    );
+    crate::journal::tests::gone(&folder);
+    // It is a session that ended no more.
+    let rests = opened.window.rests_on_an_end();
+    assert!(!rests, "a session begun again is one that ended still");
+    assert_eq!(opened.asked(), [""; 0], "a wait that was over asked");
+}
+
+// A join made for one he asked for that shows nothing has joined
+// nothing yet: it is asked for still, however long that join
+// hangs, and ends with it.
+#[test]
+fn a_session_asked_for_again_whose_join_shows_nothing_is_asked_for_still() {
+    let mut opened = left_on_the_rooms();
+    runs(&mut opened, "b 2");
+    assert_eq!(opened.asked(), ["join ROOMS1"], "the rooms, asked for");
+    opened.hears_joined("ROOMS1", "sleep 30");
+    let long = Instant::now() + Duration::from_secs(61);
+    assert_eq!(woken_at(&mut opened, long), None, "a wake ended it");
+    notes(&opened, &ASKING);
+    assert!(opened.window.rests_on_an_end(), "a blank join began it");
+}
+
+// What the node says of a session that isn't there is said at
+// once, and the window stays where it is: he asked, and nothing
+// moves for the answer.
+#[test]
+fn a_session_asked_for_again_that_its_node_refuses_is_said_so_and_the_window_stays() {
+    let mut opened = left_on_the_rooms();
+    runs(&mut opened, "b 2");
+    assert_eq!(opened.asked(), ["join ROOMS1"], "the rooms, asked for");
+    let refused = refuses(&opened, "ROOMS1");
+    let ended = opened.window.hear(refused).expect("it hears");
+    assert_eq!(ended, None, "a refusal ended the window");
+    let refusal = [NEVER, "ROOMS1 has nothing to join"];
+    notes(&opened, &refusal);
+    shows_the_cell(&opened, "ROOMS1");
+    let rests = opened.window.rests_on_an_end();
+    assert!(rests, "a session refused is one that ended no more");
+    // It is asked for no more, and no wake turns the window.
+    let later = Instant::now() + Duration::from_secs(61);
+    assert_eq!(woken_at(&mut opened, later), None, "a wake ended it");
+    assert_eq!(opened.asked(), [""; 0], "one refused was asked for again");
+    notes(&opened, &refusal);
+    // He asks again himself, by its name as by its number.
+    runs(&mut opened, "e ROOMS1");
+    assert_eq!(opened.asked(), ["join ROOMS1"], "asked by its name");
+    // A node that isn't answering is said as it is of any open.
+    let silent = unanswered(&opened, "ROOMS1");
+    let ended = opened.window.hear(silent).expect("it hears");
+    assert_eq!(ended, None, "a silent node ended the window");
+    notes(&opened, &[NEVER, SILENT_AT, REFUSED]);
+    // What comes of an ask once he has asked for another buffer
+    // is said nowhere: the line is that open's, and says its key.
+    runs(&mut opened, "b 2");
+    runs(&mut opened, "b 3");
+    assert_eq!(opened.asked(), ["join ROOMS1", "join NEARBY"], "both asked");
+    let refused = refuses(&opened, "ROOMS1");
+    let ended = opened.window.hear(refused).expect("it hears");
+    assert_eq!(ended, None, "a refusal ended the window");
+    notes(&opened, &["opening lanes Are Woven", "Esc leaves it"]);
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    // And so is a join that can't start, in the system's words.
+    runs(&mut opened, "b 2");
+    assert_eq!(opened.asked(), ["join ROOMS1"], "asked once more");
+    let rooms = cells::at(&opened.window.held, "ROOMS1").expect("it's held");
+    let words = vec!["no-such-program-for-a-portal".to_owned()];
+    let unjoined = Told::Reach(Answered::Words(Box::new(rooms), Ok(words)));
+    let ended = opened.window.hear(unjoined).expect("it hears");
+    assert_eq!(ended, None, "a join that couldn't start ended the window");
+    let note = opened.window.modes.note.as_deref().unwrap_or_default();
+    let [never, why] = note else {
+        panic!("the line says no why: {note:?}");
+    };
+    assert_eq!(never, NEVER, "what the line says first");
+    assert!(!why.is_empty(), "it says an empty why");
+}
+
+// The node's words for a session that ended join nothing, and a
+// join made by them ends as it starts: that is no session to wait
+// a minute for at each end, so it is said and asked for no more.
+#[test]
+fn a_session_asked_for_again_whose_join_ends_is_said_so_and_asked_for_no_more() {
+    let mut opened = left_on_the_rooms();
+    runs(&mut opened, "b 2");
+    assert_eq!(opened.asked(), ["join ROOMS1"], "the rooms, asked for");
+    opened.hears_joined("ROOMS1", "echo no such hold; exit 7");
+    super::until_its_join_ends(&mut opened);
+    notes(&opened, &[NEVER]);
+    shows_the_cell(&opened, "ROOMS1");
+    let rests = opened.window.rests_on_an_end();
+    assert!(rests, "a join that ended is a session begun again");
+    let later = Instant::now() + Duration::from_secs(2);
+    assert_eq!(woken_at(&mut opened, later), None, "a wake ended it");
+    assert_eq!(opened.asked(), [""; 0], "a join that ended was asked for");
+}
+
+// An ask the node never answers is held to the while any wait is,
+// and words that come after it join nothing he had given up on.
+#[test]
+fn a_session_asked_for_again_with_no_word_in_a_minute_is_said_so_and_joined_no_more() {
+    let (heard, journal, folder) = crate::journal::tests::listening("asked-in-vain");
+    let mut opened = left_on_the_rooms();
+    opened.window.journal = journal;
+    let asked = Instant::now();
+    runs(&mut opened, "b 2");
+    assert_eq!(opened.asked(), ["join ROOMS1"], "the rooms, asked for");
+    let short = asked + Duration::from_secs(50);
+    assert_eq!(woken_at(&mut opened, short), None, "a wake ended it");
+    notes(&opened, &ASKING);
+    let passed = asked + Duration::from_secs(61);
+    assert_eq!(woken_at(&mut opened, passed), None, "the while ended it");
+    notes(&opened, &[NEVER, "no word of it in 60 s"]);
+    // The journal says how long it was asked for.
+    let said = [super::journalled(&heard), super::journalled(&heard)];
+    crate::journal::tests::gone(&folder);
+    let never = " its join didn't begin again after 60 s\n";
+    assert!(said[1].contains(never), "it was journalled as {said:?}");
+    shows_the_cell(&opened, "ROOMS1");
+    let join = opened.window.join;
+    opened.hears_joined("ROOMS1", "echo rooms too late; sleep 30");
+    assert_eq!(opened.window.join, join, "words he gave up on joined it");
+}
+
+// What he typed to a session that ended went to a join that was
+// gone, and nothing said so: the line does, and how it is asked
+// for again.
+#[test]
+fn a_key_typed_to_a_session_that_ended_and_is_shown_still_is_said_to_go_nowhere() {
+    let mut opened = left_on_the_rooms();
+    opened.type_in("ix");
+    let ended = "Rooms Link to Rooms ended";
+    notes(&opened, &["nothing sent", ended, ":b 2 asks for it again"]);
+    assert_eq!(opened.asked(), [""; 0], "a key there asked the node");
+    // While it is asked for the line says that in its place.
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    runs(&mut opened, "b 2");
+    assert_eq!(opened.asked(), ["join ROOMS1"], "the rooms, asked for");
+    opened.type_in("ix");
+    notes(&opened, &["nothing sent", ended, "asking for it again"]);
+}
+
+/// What the line says of anything sent to the rooms once ended.
+const UNSENT: [&str; 3] = [
+    "nothing sent",
+    "Rooms Link to Rooms ended",
+    ":b 2 asks for it again",
+];
+
+// A put or a paste over a session that ended went to a join that
+// was gone, a picture to its machine for nothing to read it: no
+// clipboard is read for it, and what one held for it goes nowhere.
+#[test]
+fn a_put_or_a_paste_over_a_session_that_ended_goes_nowhere_and_is_said() {
+    let mut opened = left_on_the_rooms();
+    // Its session ran on another machine, and this window runs at
+    // a desk whose clipboard it reads.
+    let mut rooms = turned("ROOMS1", "Rooms Link to Rooms", "moving", 20);
+    rooms["machine"] = json!("kestrel");
+    node_says(&mut opened, &[rooms]);
+    opened.window.clipboard.here = crossing::here::Here::named("wren");
+    opened.window.clipboard.with = Ok("reads-it");
+    opened.type_in("p");
+    notes(&opened, &UNSENT);
+    opened.window.modes.note = None;
+    opened.type_in("i");
+    opened.press(KeyCode::Char('v'), KeyModifiers::CONTROL);
+    notes(&opened, &UNSENT);
+    let read = opened.copied.try_iter().count();
+    assert_eq!(read, 0, "a clipboard was read for it");
+    // What one held for it, asked before its end, is put nowhere.
+    let picture = clipboard::Held::Picture {
+        ends: "png",
+        bytes: b"\x89PNG".to_vec(),
+    };
+    for held in [clipboard::Held::Words("stray\n".to_owned()), picture] {
+        opened.window.modes.note = None;
+        let address = "ROOMS1".to_owned();
+        let held = Ok(held);
+        let read = Told::Pasted(clipboard::Read { address, held });
+        opened.window.hear(read).expect("it hears");
+        notes(&opened, &UNSENT);
+    }
+    let sent = opened.sent.try_iter().count();
+    assert_eq!(sent, 0, "a picture was sent to its machine");
+}
+
+// And what he types over that session's own record went to the
+// same join: it is said as over the session's screen.
+#[test]
+fn a_key_typed_over_the_record_of_a_session_that_ended_is_said_to_go_nowhere() {
+    let mut opened = left_on_the_rooms();
+    let record = "echo all said in $1; sleep 30";
+    opened.window.recorded.program = ["sh", "-c", record, "sh"].map(str::to_owned).to_vec();
+    runs(&mut opened, "Record");
+    let (_, ended) = opened.until("all said in");
+    assert_eq!(ended, None, "the record ended the window");
+    let sent = vec![Does::Send(b"this\n".to_vec())];
+    let rest = opened.window.recording(sent);
+    assert_eq!(rest, [], "what was sent went on");
+    notes(&opened, &UNSENT);
+}
+
+// Return on its row in a list asks for it as its number does, and
+// so does an ask from outside, which is told that it is opening:
+// told that it was shown, its caller took a session that ended
+// for one he could type to.
+#[test]
+fn a_session_that_ended_and_is_shown_still_is_asked_for_again_from_a_list_and_from_outside() {
+    let mut opened = left_on_the_rooms();
+    opened.type_in(" f");
+    opened.type_in("rooms");
+    opened.asked();
+    opened.press(KeyCode::Enter, KeyModifiers::NONE);
+    let asked = opened.asked();
+    let joins = asked.iter().any(|asked| asked == "join ROOMS1");
+    assert!(joins, "Return on its row asked for no join: {asked:?}");
+    notes(&opened, &ASKING);
+    assert_eq!(opened.window.modes.mode, Mode::Normal, "whose the keys are");
+    let mut opened = left_on_the_rooms();
+    let came = asks_outside(&mut opened, "ROOMS1");
+    assert_eq!(opened.asked(), ["join ROOMS1"], "asked for from outside");
+    let opening = Some(Ok(Came::Opening));
+    assert_eq!(came, opening, "what its caller was told");
+    let [ended, asking] = ASKING;
+    notes(&opened, &[ended, asking, "asked from outside"]);
+    // While the window turns from it still, the turn is all that
+    // keeps the window: an ask for it goes on as it did.
+    let mut opened = turning_to_the_gate();
+    let came = asks_outside(&mut opened, "ROOMS1");
+    assert_eq!(opened.asked(), [""; 0], "asked for in its own turn");
+    assert_eq!(came, Some(Ok(Came::Shown)), "what its caller was told");
+}
+
+// A line a caller has the window say as it turns takes nothing
+// from the line of the turn, which names the one key it hears
+// then: the caller's line is said after it. Any other note it
+// replaces, as each note replaces the one before.
+#[test]
+fn a_line_said_from_outside_as_the_window_turns_keeps_the_line_of_the_turn() {
+    let mut opened = turning_to_the_gate();
+    let says_outside = |opened: &mut Opened, words: &str| {
+        let (answer, answered) = mpsc::channel();
+        let line = crate::door::Line {
+            words: words.to_owned(),
+            by: None,
+            at: Instant::now(),
+            answer,
+        };
+        let said = Told::Outside(crate::door::Outside::Say(line));
+        let ended = opened.window.hear(said).expect("it hears");
+        assert_eq!(ended, None, "a line said from outside ended the window");
+        assert_eq!(answered.try_recv(), Ok(Ok(())), "what its caller is told");
+    };
+    let turns = ["opening Gate on a Room", "Esc leaves it"];
+    // A second takes the place of the first, and not of the turn's.
+    for words in ["nothing else needs you", "the gate is coming"] {
+        says_outside(&mut opened, words);
+        let said = ["said from outside", words];
+        notes(&opened, &[turns, said].concat());
+    }
+    // And the key it names leaves the turn still, for a line that
+    // is no cell's as it opens: the next said takes its place.
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    assert_eq!(opened.window.opening, None, "Escape left no turn");
+    notes(&opened, &ENDED);
+    says_outside(&mut opened, "the gate never came");
+    notes(&opened, &["said from outside", "the gate never came"]);
 }

@@ -1828,6 +1828,75 @@ QtObject {
                 [raisings, "LIVE01", 9], [undefined, "LIVE01", 9]].map(([heard, address, at]) =>
                 WantRaisings.wantWent(heard, address, piled("approval@pile", at))),
             [true, true, false, false, false, false, false, false]);
+        // A harness keeps what its session asks through a start and
+        // says it again under the stamp it had, counted from that
+        // start's clock: the same ask under a new name and a higher
+        // count, which read as raised over what was heard, and an
+        // approval asked at 10:30Z reached the sound again at 12:53Z
+        // as its cloud machine took a new harness (K205V7's read at
+        // home, 2026-12-16). Its sum tells it, the daemon's of all an
+        // ask says but its count, and a count that only another start
+        // puts so far past the one it went by at.
+        const sameSum = "717057cbada7d7c5";
+        const other = "0123456789abcdef";
+        const started = 1797417048910;
+        const restarted = 1797425627088;
+        const summed = (raised, sum, want = "approval@kept") =>
+            Object.assign(piled(want, raised), sum === null ? {} : { sum: sum });
+        const sumsBelled = [summed(started, sameSum), summed(started + 1, other),
+            summed(started - 1, sameSum), summed(started + 1, ""), summed(started + 1, null)]
+            .reduce((heard, one) => WantRaisings.wantBelled(heard, "nw0krt", one), undefined);
+        expect("what went by the bell is kept by its sum too, at the highest count that sum "
+            + "went by at, and an ask that says no sum keeps none",
+            sumsBelled, { "NW0KRT approval@kept": { first: started, newest: started + 1,
+                belled: started + 1, rang: { [sameSum]: started, [other]: started + 1 } } });
+        const apart = 1000;
+        expect("an ask of a sum that went by the bell, counted again as only a later start of "
+            + "its session counts, is that ask said again: never one a few counts on, as "
+            + "the same start raises it, one of another sum or want or session, one that "
+            + "says no sum or no count, or one where nothing went by",
+            [[sumsBelled, "NW0KRT", summed(restarted, sameSum)],
+                [sumsBelled, "nw0krt", summed(started + apart, sameSum)],
+                [sumsBelled, "NW0KRT", summed(started + apart - 1, sameSum)],
+                [sumsBelled, "NW0KRT", summed(started + 2, sameSum)],
+                [sumsBelled, "NW0KRT", summed(started, sameSum)],
+                [sumsBelled, "NW0KRT", summed(restarted, "fedcba9876543210")],
+                [sumsBelled, "NW0KRT", summed(restarted, "constructor")],
+                [sumsBelled, "NW0KRT", summed(restarted, "")],
+                [sumsBelled, "NW0KRT", summed(restarted, null)],
+                [sumsBelled, "NW0KRT", summed(null, sameSum)],
+                [sumsBelled, "NW0KRT", summed(restarted, sameSum, "approval@other")],
+                [sumsBelled, "OTHER1", summed(restarted, sameSum)],
+                [raisings, "NW0KRT", summed(restarted, sameSum)],
+                [undefined, "NW0KRT", summed(restarted, sameSum)]]
+                .map(([heard, address, one]) =>
+                WantRaisings.wantAgain(heard, address, one)),
+            [true, true, false, false, false, false, false, false, false, false, false, false,
+                false, false]);
+        // A want that stands for days, as a look's does, sees ask after
+        // ask raised over it: the sums kept of it are bounded, the
+        // newest staying, and one that goes by again is the newest.
+        const tenSums = 10;
+        const sums = [...Array(tenSums).keys()].map(at => `${at}`.padStart(16, "a"));
+        const bounded = sums.concat([sums[2]])
+            .reduce((heard, sum, at) =>
+                WantRaisings.wantBelled(heard, "nw0krt", summed(at + 1, sum)), undefined);
+        expect("the sums kept of one want's asks are the newest eight that went by the bell, "
+            + "one that went by again the last of them",
+            Object.keys(bounded["NW0KRT approval@kept"].rang),
+            sums.slice(3).concat([sums[2]]));
+        // The notice of an ask that rang is kept by its raising, which a
+        // start counts anew: it goes with the ask to its new count, and
+        // stays as it was for any other ask.
+        const rangBy = `NW0KRT approval@kept raised:${started}`;
+        expect("what the ask the bell last rang for is kept by follows that ask to the count "
+            + "a later start gives it, and no other ask",
+            [[summed(restarted, sameSum), rangBy], [summed(restarted, other), rangBy],
+                [summed(started + 2, sameSum), rangBy], [summed(restarted, sameSum), ""],
+                [summed(restarted, sameSum), `NW0KRT approval@kept raised:${started + 1}`]]
+                .map(([one, rung]) => WantRaisings.wantCarried(sumsBelled, "nw0krt", one, rung)),
+            [`NW0KRT approval@kept raised:${restarted}`, rangBy, rangBy, "",
+                `NW0KRT approval@kept raised:${started + 1}`]);
         // What is kept of asks no record asks now is bounded, the
         // newest staying, and what one asks now is kept whatever its
         // age and put last: an ask whose record leaves for a moment,
@@ -2068,6 +2137,35 @@ QtObject {
                 SessionLines.shellSays(true, false), SessionLines.shellSays(true, true),
                 SessionLines.shellSays(false, true), SessionLines.shellSays(false, false)],
             ["locked", "held", "hushed", "", "locked", "locked", "still", ""]);
+        // A call holds one free to ring (Joel, 2026-12-15: "silence the
+        // bell in calls for sure"), by the calls program's end: 0 says one
+        // is on and nothing else does, so a program that couldn't tell, ran
+        // into a signal, couldn't be run or never answered rings, each
+        // behind a line of its own. What holds a bell already keeps its own
+        // word whatever the program says, and no sound stays none.
+        expect("the want bell free to ring is held by a call, and by nothing short of one",
+            [0, 1, 69, -1, null, undefined].map(ended =>
+                WantRaisings.wantBellInCall("rung", ended)).concat(
+                ["held", "hushed", "locked", "stilled", ""].map(bell =>
+                    WantRaisings.wantBellInCall(bell, 0))),
+            ["called", "rung", "rung", "rung", "rung", "rung", "held", "hushed", "locked",
+                "stilled", ""]);
+        const untold = "sessions: the calls program didn't say whether a call is on, since ";
+        const asNone = ", so a sound is made as with none on";
+        expect("a calls program that didn't say is said, with why, and one that said is not",
+            [0, 1, 69, 2, -1, null, undefined].map(ended => WantRaisings.callUntold(ended)),
+            ["", "", `${untold}it ended with status 69${asNone}`,
+                `${untold}it ended with status 2${asNone}`,
+                `${untold}a signal ended it${asNone}`, `${untold}it couldn't be run${asNone}`,
+                `${untold}it gave no answer in time${asNone}`]);
+        expect("a sound held by a call says so, the bell's and an answer's",
+            [SessionLines.heldSince("called"),
+                SessionLines.wantSounded("called", "a/b", { kind: "ask" }, 80),
+                SessionLines.wantSounded("called", "a/b", { kind: "question", answer: true },
+                    80)],
+            ["since a call is on",
+                "sessions: held the want bell for \"a/b\" (ask), since a call is on",
+                "sessions: held the answer's sound for \"a/b\", since a call is on"]);
         // An answer he didn't wait for makes its own sound, only where the
         // harness marks it exactly so, and the journal says it apart, so
         // the two sounds can be counted.
@@ -2960,27 +3058,75 @@ QtObject {
                 "the listing of what is held here failed, ending 77",
                 "the listing of what is held here failed, ending 1",
                 "the listing of what is held here failed, ending -1", "", ""]);
-        // Which of a program's end and its stream's close Quickshell
+        // Which of a program's end and its streams' closes Quickshell
         // says first is not promised, and a case that runs a program
-        // sees only the order it happens to give. Each order is fed
-        // here, with nothing printed and an end as done among them, the
-        // answer a node that is well gives most (a council, 2026-12-15).
-        expect("an ask's program is told once what it printed and how it ended are both known",
-            [[null, null], ["held", null], [null, 77], ["", null], [null, 0], ["", 0],
-                ["held", 77], ["", -1], ["held", 0]]
-                .map(([printed, ended]) => HeldListing.settled(printed, ended)),
-            [null, null, null, null, null, { printed: "", ended: 0 },
-                { printed: "held", ended: 77 }, { printed: "", ended: -1 },
-                { printed: "held", ended: 0 }]);
+        // sees only the order it happens to give. The halves are fed
+        // here in each order, with nothing printed and an end as done
+        // among them, the answer a node that is well gives most, then
+        // with one unsaid, each said twice, and one of no name.
+        const joined = fed => {
+            const told = [];
+            const half = HeldListing.joiner((printed, ended, said) =>
+                told.push([printed, ended, said]));
+            fed.forEach(([name, value]) => half(name, value));
+            return told;
+        };
+        expect("an ask's program is told once, when the last of what it printed, how it ended "
+            + "and what it wrote of its failing is known, whichever comes first",
+            [[["printed", ""], ["ended", 0], ["said", ""]],
+                [["said", ""], ["ended", 0], ["printed", ""]],
+                [["ended", 77], ["said", "why"], ["printed", "held"]],
+                [["printed", "held"], ["said", "why"]], [["ended", 0], ["printed", ""]],
+                [["printed", "a"], ["printed", "b"], ["ended", 0], ["ended", 1], ["said", ""],
+                    ["said", "late"]],
+                [["other", 1], ["printed", ""], ["ended", -1], ["said", ""]]].map(joined),
+            [[["", 0, ""]], [["", 0, ""]], [["held", 77, "why"]], [], [], [["a", 0, ""]],
+                [["", -1, ""]]]);
         // A listing that couldn't be run at all prints nothing and says
         // no end. Read by its words it tells that nothing is held, which
         // is right before a begin and wrong where a hold named once is
-        // looked for: there only an end said as done is believed.
-        expect("a listing says a hold is held no more only where its program ended as done",
+        // looked for: there only one that ran and ended as done is
+        // read, by its shape, an end with no words refused as well.
+        expect("a listing ran and ended as done only where it printed words and said the end 0",
             [["", 0], ["held", 0], ["", undefined], ["held", undefined], [null, 0], ["", 77],
-                ["", -1], [null, undefined]]
-                .map(([listed, ended]) => HeldListing.whole(listed, ended)),
-            [true, true, false, false, false, false, false, false]);
+                ["", -1], [null, undefined], [undefined, 0]]
+                .map(([listed, ended]) => HeldListing.ran(listed, ended)),
+            [true, true, false, false, false, false, false, false, false]);
+        expect("a listing's holds are read by each one's own id, a line that is no record "
+            + "of a hold naming none",
+            [HeldListing.ids(["{\"id\":\"h-1\",\"command\":[\"pi\",\"--session\",\"s-9\"]}",
+                "no record", "{\"id\":7}", "null", "{\"id\":\"h-2\"}"].join("\n")),
+                HeldListing.ids(""), HeldListing.ids(null)],
+            [["h-1", "h-2"], [], []]);
+        expect("the node is asked of one hold by its id",
+            HeldListing.oneAsked("harbour", "h-1"),
+            ["mycelium", "--realm", "harbour", "holds", "h-1"]);
+        // The node's word of a hold its listing passed over is the
+        // same as of one never held, so only its word of how one ended
+        // says it ended, and of that hold alone. That how it ended
+        // can't be read is said wherever the kept end won't open, one
+        // being there or not, so it says no end; one whose last words
+        // hold those very words ended all the same.
+        expect("the node says a hold ended only by its word of how that hold ended",
+            ["mycelium: nothing is held as h-1: it exited 1 at 2026-12-01T19:00:01Z, showing "
+                + "nothing\n",
+                "mycelium: nothing is held as h-1: it ended, but how can't be read: denied\n",
+                "a warning\nmycelium: nothing is held as h-1: it was killed by signal 9 at "
+                    + "2026-12-01T19:00:01Z, showing nothing\n",
+                "mycelium: nothing is held as h-1; `mycelium holds` lists what is\n",
+                "mycelium: nothing is held as h-12: it exited 0 at 2026-12-01T19:00:01Z\n",
+                "", null, undefined,
+                "mycelium: nothing is held as h-1: it exited 1 at 2026-12-01T19:00:01Z, its "
+                    + "last words: \"nothing is held as h-1: it ended, but how can't be "
+                    + "read\"\n"].map(said => HeldListing.endedSaid(said, "h-1")),
+            [true, false, true, false, false, false, false, false, true]);
+        // One whose mark only went is looked for still: a pi that
+        // says it ended as it started takes its mark with it.
+        expect("one begun with no window is looked for until a later begin lays a mark of "
+            + "its own",
+            HeldListing.unmarked({ kept: { mark: 5 }, gone: { mark: 5 }, anew: { mark: 5 },
+                never: {}, since: {} }, { kept: 5, anew: 6, since: 7 }),
+            ["anew", "since"]);
         expect("the node's answer to a start says what it began, that it stands, or why not",
             [{ Ok: { Started: { machine: "skiff", held: "h-9", attach: [] } } },
                 { Err: "s-1 is held on skiff already, so it isn't reopened" },

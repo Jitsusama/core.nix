@@ -343,6 +343,18 @@ function adds(plate, row) {
         .some(said => said !== "" && !own.includes(said));
 }
 
+// Whether a drawer says its row's note whole where the row itself
+// couldn't (`cut`, Choice.qml's noteCut): the one drawer that repeats
+// its row, since on the row the note is then given way or not said at
+// all. Never a row's that takes its note off while its drawer is out
+// (`noteInDrawer`), which would then say it whole again and shut the
+// drawer it was taken off for.
+function saysCutNote(plate, row, cut) {
+    const note = String(row.note ?? "").trim();
+    return cut === true && row.noteInDrawer !== true && note !== ""
+        && String(plate.body ?? "").trim() === note;
+}
+
 // A drawer made for one row, drawn under another that stands for the same
 // thing, as Now's Keyboard Layer draws the keyboard's: the facts saying
 // only what that row's own side or note says are left out, since a

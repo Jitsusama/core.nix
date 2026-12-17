@@ -1,7 +1,14 @@
 //! Whether the far end of a link can use a message, judged by where the
 //! peers it names live: a link sends a message only where an addressee
 //! or a member of a group it is sent to lives, where it answers a message
-//! from there, or where its addressing can't be judged. Over a link not a
+//! from there, or where its addressing can't be judged. An answer also
+//! goes where one sent to the address that signed it would, to a far
+//! end this one reached as a worker ([`Lives::following`]): a session moved to a
+//! worker is sent what was said to it, and without what it answered
+//! it is counted there as owing each answer. It goes so only while
+//! no session on another machine holds that address, as a name is
+//! held against a worker's word: what such a one answers is its own.
+//! Over a link not a
 //! worker's a message is held back only when every peer it names is known
 //! to live elsewhere, so one for a peer no presence names goes there, as
 //! it did before.
@@ -36,6 +43,8 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
+use super::presence::heard::names::{long_gone, names_lapse};
+use super::stubs;
 use crate::forage;
 use crate::mesh::within;
 use crate::store::{Presence, Reading};
@@ -203,9 +212,11 @@ const MOST_AIMED: usize = 64;
 /// The most bytes of names a link keeps of a message it holds back.
 const MOST_AIMED_BYTES: usize = 4096;
 
-/// The longest sender of an answered message a link keeps, in bytes:
-/// one longer is no address a session lists, and is looked for again
-/// each minute rather than kept.
+/// The longest sender a link keeps, in bytes, of an answered message
+/// or of an answer itself: one longer is no address a session lists.
+/// An answered message's is then looked for again each minute rather
+/// than kept; an answer's own is not kept at all, so such an answer
+/// follows no sender.
 const MOST_FROM: usize = 64;
 
 /// What a link counts for each name it keeps beside the name's own
@@ -230,8 +241,11 @@ pub struct Aim {
     to: Option<Vec<Option<Target>>>,
     /// What it answers.
     answers: Answers,
-    /// How many it lists, and the bytes of their names and of the id
-    /// it answers, as the message spells them.
+    /// Who sent it, upper case, kept only of one that answers a
+    /// message and only where no longer than [`MOST_FROM`].
+    sender: Option<String>,
+    /// How many it lists, and the bytes of their names, of the id it
+    /// answers and of the sender kept, as the message spells them.
     names: (usize, usize),
 }
 
@@ -257,14 +271,18 @@ impl Aim {
         let to = body.get("to").and_then(Value::as_array);
         let answers = body.get("re").and_then(Value::as_str);
         let named = |name: &Value| name.as_str().map_or(0, str::len);
-        let bytes =
-            to.into_iter().flatten().map(named).sum::<usize>() + body.get("re").map_or(0, named);
+        let sender = answers.and(body.get("from")).and_then(Value::as_str);
+        let sender = sender.filter(|from| from.len() <= MOST_FROM);
+        let bytes = to.into_iter().flatten().map(named).sum::<usize>()
+            + body.get("re").map_or(0, named)
+            + sender.map_or(0, str::len);
         Self {
             to: to.map(|to| to.iter().map(Target::of).collect()),
             answers: answers.map_or(Answers::Nothing, |id| Answers::Unfound {
                 id: id.to_owned(),
                 waits: false,
             }),
+            sender: sender.map(str::to_ascii_uppercase),
             names: (to.map_or(0, Vec::len), bytes),
         }
     }
@@ -290,14 +308,41 @@ impl Aim {
     }
 
     /// What keeping this counts for, in bytes, toward the most a link
-    /// keeps: its names as the message spells them, [`NAME_WEIGHS`]
-    /// more for each and [`AIM_WEIGHS`] for the message, which covers
-    /// the sender kept of what it answers. It is the same however long
-    /// the aim is kept.
+    /// keeps: its names and its own sender, where kept, as the message
+    /// spells them, [`NAME_WEIGHS`] more for each name and
+    /// [`AIM_WEIGHS`] for the message, which covers the sender kept of
+    /// what it answers. It is the same however long the aim is kept.
     #[must_use]
     pub fn weight(&self) -> usize {
         let (listed, bytes) = self.names;
         bytes + listed * NAME_WEIGHS + AIM_WEIGHS
+    }
+
+    /// Whether it answers a message and its sender is kept, so it
+    /// may yet go where that sender comes to live
+    /// ([`Lives::following`]).
+    #[must_use]
+    pub const fn may_follow(&self) -> bool {
+        self.sender.is_some()
+    }
+
+    /// Whether `body`, a line said before a link to a machine never
+    /// linked, may be owed to a session that comes to live there:
+    /// each it is sent to is a peer, by its address or by its own
+    /// group as a worker's link judges that (`Target::peers_own`),
+    /// one at the least, and it may follow its sender
+    /// ([`Self::may_follow`]) or is `young`, sent within the hour a
+    /// line is held. One for any other group, for nobody or for
+    /// what can't be judged is talk from before that machine was
+    /// linked, and never its to hear.
+    #[must_use]
+    pub fn owed_from_before(body: &Value, young: bool) -> bool {
+        let aim = Self::whole(body);
+        let a_peer = |one: &Target| matches!(one, Target::Address(_)) || one.peers_own().is_some();
+        let peers = |to: &Vec<Option<Target>>| {
+            !to.is_empty() && to.iter().all(|one| one.as_ref().is_some_and(a_peer))
+        };
+        aim.to.as_ref().is_some_and(peers) && (young || aim.may_follow())
     }
 
     /// Has the message this answers looked for again at its next
@@ -344,11 +389,20 @@ pub struct Known {
     /// none of them, and each is still a session of that machine's
     /// and of no other ([`Self::shown_off`]).
     beyond: HashMap<String, HashSet<String>>,
+    /// The machines of the sessions that hold each address, upper
+    /// case, against a worker's word, none for this machine
+    /// ([`Self::held_elsewhere`]).
+    holders: HashMap<String, HashSet<Option<Arc<str>>>>,
+    /// Whether the reading it was built of came up short
+    /// ([`Self::read`]), so none read holding an address is not none
+    /// there.
+    short: bool,
     /// When it was built.
     from: i64,
     /// When the first presence it counts, of a machine out of reach,
-    /// counts no more ([`UNREACHED_STILL_COUNTS`]), so one built then
-    /// would differ.
+    /// counts no more ([`UNREACHED_STILL_COUNTS`]), or the first
+    /// session that holds an address on one holds it no longer
+    /// ([`names_lapse`]), so one built then would differ.
     until: i64,
 }
 
@@ -369,7 +423,11 @@ impl Known {
             until: i64::MAX,
             ..Self::default()
         };
+        if let Some(lapses) = names_lapse(presences, now) {
+            known.until = lapses;
+        }
         for presence in presences {
+            known.holds(presence, now);
             if let Some(since) = presence.unreachable_since {
                 if now.saturating_sub(since) >= UNREACHED_STILL_COUNTS {
                     if let Some(machine) = &presence.elsewhere {
@@ -409,6 +467,54 @@ impl Known {
             || (self.beyond.iter()).any(|(machine, shown)| off(machine) && shown.contains(&address))
     }
 
+    /// Whether a session on a machine other than `there` holds
+    /// `address`, upper case, as a name is held against a worker's
+    /// word ([`holds_name`]): one that stands, here or on a machine
+    /// this node hasn't seen out of reach ten minutes. One parked
+    /// here stands, and one whose word says it ended doesn't. One a
+    /// machine long out of reach showed holds nothing, so a session
+    /// carried from a machine that stopped before it said the
+    /// session ended is held up by the row it left no longer than a
+    /// name is. It is so too where the reading came up short, which
+    /// may have left out the session that holds it, as no name is
+    /// given back of one ([`Reading::whole`]); a file read as no
+    /// presence leaves a reading whole, and its session holds
+    /// nothing.
+    ///
+    /// [`holds_name`]: crate::link::presence::heard::names::holds_name
+    fn held_elsewhere(&self, address: &str, there: &str) -> bool {
+        let held = self.holders.get(address);
+        self.short || held.is_some_and(|by| by.iter().any(|on| on.as_deref() != Some(there)))
+    }
+
+    /// Counts `presence` as holding each address it is judged by
+    /// ([`forage::judged_by`]), where its session holds a name
+    /// against a worker's word at `now`, for the machine it lives
+    /// on: for a stub another node told of it, the machine that node
+    /// named ([`stubs::RELAYED_FROM`]).
+    fn holds(&mut self, presence: &Presence, now: i64) {
+        if !super::stands(presence) || long_gone(presence, now) {
+            return;
+        }
+        let told = (presence.body.get(stubs::RELAYED_FROM)).and_then(Value::as_str);
+        let on = (presence.elsewhere.as_deref()).map(|sent| Arc::from(told.unwrap_or(sent)));
+        let listed = presence.body.get("addresses").unwrap_or(&Value::Null);
+        for address in forage::judged_by(&presence.session, listed) {
+            let held = self.holders.entry(address.to_ascii_uppercase());
+            held.or_default().insert(on.clone());
+        }
+    }
+
+    /// [`Self::of`] the presences of `reading`, which holds every
+    /// answer from following where it came up short
+    /// ([`Self::held_elsewhere`]).
+    fn read(reading: &Reading, now: i64) -> Self {
+        Self {
+            short: !reading.whole,
+            ..Self::of(&reading.presences, now)
+        }
+    }
+
     /// Whether one built of the same presences at `now` would hold what
     /// this does: no presence it counts has since been out of reach too
     /// long to count, and the clock hasn't gone back past its building.
@@ -427,7 +533,9 @@ thread_local! {
 /// Where the sessions of `reading` live at `now` ([`Known::of`]), built
 /// by the first on this thread to ask it of that reading and shared
 /// with each that asks after, until the store reads presence anew or a
-/// machine out of reach has been so too long to count.
+/// machine out of reach has been so too long to count. A reading that
+/// came up short may have left out the session that holds an address
+/// ([`Known::held_elsewhere`]).
 #[must_use]
 pub fn known(reading: &Reading, now: i64) -> Arc<Known> {
     BUILT.with_borrow_mut(|built| {
@@ -437,7 +545,7 @@ pub fn known(reading: &Reading, now: i64) -> Arc<Known> {
         {
             return Arc::clone(known);
         }
-        let known = Arc::new(Known::of(&reading.presences, now));
+        let known = Arc::new(Known::read(reading, now));
         *built = Some((reading.id, Arc::clone(&known)));
         known
     })
@@ -457,6 +565,9 @@ pub struct Lives {
     /// they are reached by ([`Reached`]), where the link told of them
     /// ([`Lives::hearing`]).
     said: HashSet<String>,
+    /// Whether an answer goes to the far end for its own sender's
+    /// sake ([`Lives::following`]).
+    follows: bool,
 }
 
 impl Lives {
@@ -469,7 +580,75 @@ impl Lives {
             known,
             there: there.to_owned(),
             said: HashSet::new(),
+            follows: false,
         }
+    }
+
+    /// Has an answer go to the far end where one sent to its own
+    /// sender's address would, or not, as `follows` says. A link
+    /// says so where its end
+    /// reached the far end as a worker, by its way in, which is the
+    /// road a message sent to a session takes to the worker it moved
+    /// to: the presences such a far end sent are its own sessions',
+    /// it takes what this end sends unjudged, and this end passes it
+    /// each word it can use. And where both ends are workers and
+    /// the link proved the far one: a worker tells of no session but
+    /// its own, and that end takes an answer of a session this one
+    /// carried to it. Over any other link the far end's
+    /// presences may be another machine's that it only told of, where
+    /// an answer sent after them went back the way it came, and a
+    /// worker beside a worker refuses each other word signed with a
+    /// name a session elsewhere answers to.
+    #[must_use]
+    pub const fn following(mut self, follows: bool) -> Self {
+        self.follows = follows;
+        self
+    }
+
+    /// Whether `sender`, an answer's own, lives at the far end as an
+    /// address a message is sent to does: a presence that end sent
+    /// names it, or none anywhere does and a session that end sent
+    /// says it is reached by it. Not where a session on another
+    /// machine holds it ([`Known::held_elsewhere`]): a worker's
+    /// lane kept with a name before a session came to hold it lists
+    /// it still, and that holder's answers are its own. Never where
+    /// an answer follows no sender ([`Self::following`]).
+    fn followed(&self, sender: Option<&String>) -> bool {
+        let named = |from: &String| self.there().addresses.contains(from);
+        let said = |from: &String| {
+            self.said.contains(from) && !self.known.anywhere.addresses.contains(from)
+        };
+        let held = |from: &String| self.known.held_elsewhere(from, &self.there);
+        self.follows && sender.is_some_and(|from| (named(from) || said(from)) && !held(from))
+    }
+
+    /// Whether `body` is an answer whose own sender lives at the far
+    /// end, as an answer that follows its sender is judged
+    /// ([`Self::following`]), whoever else it is for.
+    #[must_use]
+    pub fn follows_its_sender(&self, body: &Value) -> bool {
+        self.followed(Aim::whole(body).sender.as_ref())
+    }
+
+    /// Whether the far end can use `body` for nothing but that its
+    /// own sender lives there: no peer it names does, and
+    /// what it answers, as `earlier` finds it, came from none there.
+    /// A link notes such a message as held at the far end and not as
+    /// sent to it, so its sender is still told where it reached
+    /// nobody it was for.
+    #[must_use]
+    pub fn for_its_sender_alone(
+        &self,
+        body: &Value,
+        earlier: impl FnOnce(&str) -> Option<Value>,
+    ) -> bool {
+        // Asked of each line a link sends: where no answer follows,
+        // nothing is built to say so.
+        if !self.follows {
+            return false;
+        }
+        let mut aim = Aim::whole(body);
+        self.followed(aim.sender.take().as_ref()) && !self.aimed(&mut aim, earlier)
     }
 
     /// Those whose presences the link's far end sent.
@@ -495,8 +674,10 @@ impl Lives {
     /// a group known nowhere, or to a peer known nowhere that, where
     /// the far end is a worker, a session it sent says it is reached
     /// by, or, over a link not a worker's, to any group, or it answers
-    /// a message, as `earlier` finds it, from a peer there. A worker
-    /// is sent one for a peer's own group as it is one for that peer
+    /// a message, as `earlier` finds it, from a peer there, or answers
+    /// any and, where an answer follows its sender
+    /// ([`Self::following`]), its own sender lives there. A worker is
+    /// sent one for a peer's own group as it is one for that peer
     /// ([`Target::peers_own`]).
     ///
     /// With that, what it was judged by, for a link that holds it
@@ -555,6 +736,11 @@ impl Lives {
             if there.named(target) || (!held && !anywhere.named(target)) {
                 return true;
             }
+        }
+        // An answer follows its sender, ahead of any read for what it
+        // answers: the question went where that session lives.
+        if self.followed(aim.sender.as_ref()) {
+            return true;
         }
         let found = match &mut aim.answers {
             Answers::Unfound { id, waits } if !*waits => {

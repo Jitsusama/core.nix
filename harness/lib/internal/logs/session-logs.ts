@@ -151,7 +151,13 @@ function sessionOf(path: string): string {
 	return name.slice(name.lastIndexOf("_") + 1);
 }
 
-/** Paths of the logs under `root` written since `sinceMs`. */
+/**
+ * Paths of the logs under `root` written since `sinceMs`: those in a
+ * folder for where each session worked, as pi keeps them, and those at
+ * the root itself, where a cloud machine's host keeps the sessions it
+ * starts. On 16 December one such machine held 51 logs of the week at
+ * its root beside 26 in folders, and every count read the 26.
+ */
 function logsHere(root: string, sinceMs: number): string[] {
 	let folders: string[];
 	try {
@@ -160,19 +166,34 @@ function logsHere(root: string, sinceMs: number): string[] {
 		// No sessions folder: nothing is on the machine.
 		return [];
 	}
-	return folders.flatMap((folder) => {
-		let names: string[];
-		try {
-			names = readdirSync(join(root, folder));
-		} catch {
-			// A file beside the session folders, not a folder.
-			return [];
-		}
-		return names
-			.filter((name) => name.endsWith(".jsonl"))
-			.map((name) => join(root, folder, name))
-			.filter((path) => writtenSince(path, sinceMs));
-	});
+	return folders
+		.flatMap((folder) => {
+			if (isFile(join(root, folder))) {
+				// A file beside the session folders: a log kept at the root, or none.
+				return folder.endsWith(".jsonl") ? [join(root, folder)] : [];
+			}
+			let names: string[];
+			try {
+				names = readdirSync(join(root, folder));
+			} catch {
+				// Removed since it was listed, or not to be read: it holds nothing.
+				return [];
+			}
+			return names
+				.filter((name) => name.endsWith(".jsonl"))
+				.map((name) => join(root, folder, name));
+		})
+		.filter((path) => writtenSince(path, sinceMs));
+}
+
+/** Whether `path` is a plain file, or a link to one. */
+function isFile(path: string): boolean {
+	try {
+		return statSync(path).isFile();
+	} catch {
+		// Removed since it was listed: no file.
+		return false;
+	}
 }
 
 /** Whether a log was written since `sinceMs`, so it can hold anything since. */

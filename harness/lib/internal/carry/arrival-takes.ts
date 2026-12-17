@@ -13,9 +13,20 @@
  * (room-takes.ts).
  *
  * The line is JSON: `takes`, the number 1, the shape this reader
- * knows; and `roomTrees`, whether an arrival here makes a tree in a
- * room's shared trees, which it does only on a room's disk. Whatever
- * else it holds is passed over, so a later pi-carry may say more. A
+ * knows; `roomTrees`, whether an arrival here makes a tree in a
+ * room's shared trees, which it does only on a room's disk; and
+ * `wants`, that an arrival here lays again what the session it
+ * brings had standing to its person, a question or a block
+ * (arrived-wants.ts). The key is there for whatever picks a machine
+ * for a session with one standing, since a pi-carry older than the
+ * key says none; nothing in this package reads it. And
+ * `scratchParts`, that an arrival here lays a scratch that came in
+ * parts (scratch-parts-laid.ts): it is this harness's word of what
+ * it lays and never of a road, so a node passes it on unread, and a
+ * machine a session leaves packs parts only where its node says of
+ * its own road that it reaches here as well. A pi-carry older than
+ * the key says none, and lays one archive. Whatever else the
+ * line holds is passed over, so a later pi-carry may say more. A
  * reader vouches for nothing it can't read: a word of another number,
  * one that is no such line, and one longer than any pi-carry prints
  * are none that says such a tree is made. They are told apart from
@@ -54,6 +65,8 @@ export function takesSaid(disk?: Pick<RoomDisk, "isFolder">): string {
 	return JSON.stringify({
 		takes: 1,
 		roomTrees: roomShared(disk) !== undefined,
+		wants: true,
+		scratchParts: true,
 	});
 }
 

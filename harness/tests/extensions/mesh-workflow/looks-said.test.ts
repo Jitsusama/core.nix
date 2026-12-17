@@ -225,9 +225,9 @@ describe("the clock a start sets over a session's looks", () => {
 		pointAt(dir, shows, { session: "S1" }, new Date());
 		const { m, peer, told } = mesh();
 
-		keepLooksClock(m, peer);
+		await keepLooksClock(m, peer).first;
 
-		await vi.waitFor(() => expect(told).toEqual([["The tour"]]));
+		expect(told).toEqual([["The tour"]]);
 		clearInterval(m.looksClock);
 	});
 
@@ -240,7 +240,7 @@ describe("the clock a start sets over a session's looks", () => {
 			handed = () => resolve({ handed: 0, stayed: 0 });
 		});
 
-		keepLooksClock(m, peer, { first, again: () => first });
+		const clock = keepLooksClock(m, peer, { first, again: () => first });
 		// A real wait: long enough for a listing that waited on nothing.
 		await new Promise((resolve) => setTimeout(resolve, 100));
 		expect(told, "nothing is said while it is handed").toEqual([]);
@@ -248,7 +248,8 @@ describe("the clock a start sets over a session's looks", () => {
 		pointAt(dir, shows, { session: "S1" }, new Date());
 		handed();
 
-		await vi.waitFor(() => expect(told).toEqual([["The tour"]]));
+		await clock.first;
+		expect(told).toEqual([["The tour"]]);
 		clearInterval(m.looksClock);
 	});
 
@@ -311,15 +312,17 @@ describe("the clock a start sets over a session's looks", () => {
 	it("says them again at each tick, as they then stand", async () => {
 		vi.useFakeTimers();
 		const { m, peer, told } = mesh();
-		keepLooksClock(m, peer);
-		await vi.advanceTimersByTimeAsync(1);
+		const clock = keepLooksClock(m, peer);
+		// A tick that came while the first word still read would be passed over.
+		await clock.first;
 		pointAt(dir, shows, { session: "S1" }, new Date());
 
 		await vi.advanceTimersByTimeAsync(LOOKS_CHECK_MS);
 		clearInterval(m.looksClock);
 		vi.useRealTimers();
 
-		await vi.waitFor(() => expect(told.at(-1)).toEqual(["The tour"]));
+		await clock.kept();
+		expect(told.at(-1)).toEqual(["The tour"]);
 	});
 
 	// What a handing on that never ends costs is the first word alone:
@@ -328,15 +331,15 @@ describe("the clock a start sets over a session's looks", () => {
 		vi.useFakeTimers();
 		const { m, peer, told } = mesh();
 		const never = new Promise<HandedOn>(() => undefined);
-		keepLooksClock(m, peer, { first: never, again: () => never });
-		await vi.advanceTimersByTimeAsync(1);
+		const clock = keepLooksClock(m, peer, { first: never, again: () => never });
 		pointAt(dir, shows, { session: "S1" }, new Date());
 
 		await vi.advanceTimersByTimeAsync(LOOKS_CHECK_MS);
 		clearInterval(m.looksClock);
 		vi.useRealTimers();
 
-		await vi.waitFor(() => expect(told.at(-1)).toEqual(["The tour"]));
+		await clock.kept();
+		expect(told.at(-1)).toEqual(["The tour"]);
 	});
 });
 
@@ -429,15 +432,13 @@ describe("the clock a start sets, over a look that also stands as a want", () =>
 			sendMessage: (message: { content: string }) => sent.push(message.content),
 		});
 
-		keepLooksClock(m, peer);
+		await keepLooksClock(m, peer).first;
 
-		await vi.waitFor(() =>
-			expect(heard.at(-1), "since it was laid").toMatchObject({
-				kind: "approval",
-				said: "Look: The tour",
-				since: at.toISOString(),
-			}),
-		);
+		expect(heard.at(-1), "since it was laid").toMatchObject({
+			kind: "approval",
+			said: "Look: The tour",
+			since: at.toISOString(),
+		});
 		clearInterval(m.looksClock);
 		expect(heard.length, "its own alone, said once").toBe(1);
 		withSession("S1", () =>
@@ -496,9 +497,9 @@ describe("the clock a start sets, over a look that also stands as a want", () =>
 		const heard = wantsHeard();
 		const { m, peer } = mesh();
 
-		keepLooksClock(m, peer);
+		await keepLooksClock(m, peer).first;
 
-		await vi.waitFor(() => expect(heard.length).toBe(2));
+		expect(heard.length).toBe(2);
 		clearInterval(m.looksClock);
 		expect(
 			heard.map((want) => [
@@ -532,15 +533,15 @@ describe("the clock a start sets, over a look that also stands as a want", () =>
 		const heard = wantsHeard();
 		const { m, peer, told } = mesh();
 
-		keepLooksClock(m, peer);
-		await vi.waitFor(() => expect(told.length).toBe(1));
+		await keepLooksClock(m, peer).first;
+		expect(told.length).toBe(1);
 		clearInterval(m.looksClock);
 		expect(heard, "a launcher reads the folder").toEqual([]);
 
 		vi.stubEnv("MYCELIUM_WORKER_SOCKET", join(dir, "worker.sock"));
 		withSession("S1", () => raiseLook(look, () => undefined));
-		keepLooksClock(m, peer);
-		await vi.waitFor(() => expect(told.length).toBe(2));
+		await keepLooksClock(m, peer).first;
+		expect(told.length).toBe(2);
 		clearInterval(m.looksClock);
 		expect(heard.length, "said once, by the load that raised it").toBe(1);
 	});
@@ -570,8 +571,8 @@ describe("the clock a start sets, over a look that also stands as a want", () =>
 		try {
 			vi.useFakeTimers();
 			const { m, peer } = mesh();
-			keepLooksClock(m, peer);
-			await vi.advanceTimersByTimeAsync(1);
+			const clock = keepLooksClock(m, peer);
+			await clock.first;
 			const picked = pointAt(dir, asking, { session: "S1" }, new Date());
 			const first = raisedAsWant(picked).at(-1);
 			if (!(first && "since" in first)) throw new Error("none stands");
@@ -596,9 +597,8 @@ describe("the clock a start sets, over a look that also stands as a want", () =>
 			expect(looksIn(dir).map((held) => held.how)).toContain(
 				"answered: Keep It",
 			);
-			await vi.waitFor(() =>
-				expect(heard.at(-1)).toEqual({ kind: "approval", said: null }),
-			);
+			await clock.kept();
+			expect(heard.at(-1)).toEqual({ kind: "approval", said: null });
 		} finally {
 			withSession("S1", () => {
 				forgetWants();
@@ -611,8 +611,8 @@ describe("the clock a start sets, over a look that also stands as a want", () =>
 	it("lowers at its tick the want of a look that left his list another way", async () => {
 		vi.useFakeTimers();
 		const { m, peer } = mesh();
-		keepLooksClock(m, peer);
-		await vi.advanceTimersByTimeAsync(1);
+		const clock = keepLooksClock(m, peer);
+		await clock.first;
 		const look = pointAt(dir, asking, { session: "S1" }, new Date());
 		const heard = raisedAsWant(look);
 		clearLook(dir, look.id);
@@ -621,9 +621,8 @@ describe("the clock a start sets, over a look that also stands as a want", () =>
 		clearInterval(m.looksClock);
 		vi.useRealTimers();
 
-		await vi.waitFor(() =>
-			expect(heard.at(-1)).toEqual({ kind: "approval", said: null }),
-		);
+		await clock.kept();
+		expect(heard.at(-1)).toEqual({ kind: "approval", said: null });
 	});
 
 	// A parked question folds into a terminal look's place, raising no
@@ -631,8 +630,8 @@ describe("the clock a start sets, over a look that also stands as a want", () =>
 	it("leaves at its tick the want of a look whose record ended as another showing", async () => {
 		vi.useFakeTimers();
 		const { m, peer } = mesh();
-		keepLooksClock(m, peer);
-		await vi.advanceTimersByTimeAsync(1);
+		const clock = keepLooksClock(m, peer);
+		await clock.first;
 		const look = pointAt(dir, shows, { session: "S1" }, new Date());
 		const heard = raisedAsWant(look);
 		const again = pointAt(
@@ -659,11 +658,10 @@ describe("the clock a start sets, over a look that also stands as a want", () =>
 		clearInterval(m.looksClock);
 		vi.useRealTimers();
 
-		await vi.waitFor(() =>
-			expect(heard.at(-1), "the tick lowered").not.toMatchObject({
-				said: "Look: Ended as itself",
-			}),
-		);
+		await clock.kept();
+		expect(heard.at(-1), "the tick lowered").not.toMatchObject({
+			said: "Look: Ended as itself",
+		});
 		expect(again.raised, "another showing").not.toBe(look.raised);
 		expect(heard.at(-1), "the want of the first showing").toMatchObject({
 			said: "Look: The tour",

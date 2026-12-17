@@ -11,9 +11,6 @@ use super::*;
 /// The worker machine the holds asked of are on.
 pub(super) const TERN: &str = "tern";
 
-/// What skiff's node says of a hold its book started nothing as.
-pub(super) const NO_START: &str = "skiff's book holds no start of that hold";
-
 /// What it says of a hold a start of its book began strict.
 const STRICT: &str = "that hold was started strict";
 
@@ -54,6 +51,12 @@ pub(super) async fn reads(node: &Shared<Memory>, held: &str, session: Option<&st
         asked["session"] = json!(session);
     }
     answers(node, json!({"ReadsAsHere": asked})).await
+}
+
+/// Whether skiff's book finds a start for the hold `held` on tern,
+/// or for the session said to run in it where one is said.
+pub(super) fn found(node: &Shared<Memory>, held: &str, session: Option<&str>) -> bool {
+    node.starts.strictest(TERN, held, session).is_some()
 }
 
 /// The answer that says it reads as here.
@@ -106,38 +109,49 @@ async fn a_hold_an_agent_started_in_the_agent_fence_reads_as_here() {
     );
 }
 
-// A hold begun by hand on the worker machine, or by its own node,
-// is one home knows nothing of: no start says what fence it runs in.
+// A hold begun by hand on the worker machine, by its own node, or by
+// a carry between two other machines is one home's book holds no
+// start of. Its machine is the person's all the same, so a read of
+// a quest's documents is answered to it whichever book began it.
 #[tokio::test]
-async fn a_hold_the_book_started_nothing_as_is_refused_in_those_words() {
+async fn a_hold_the_book_started_nothing_as_reads_as_here() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let skiff = made_for(dir.path(), &[]);
 
     assert_eq!(
         reads(&skiff, "2c456223", None).await,
-        no(NO_START),
+        yes(),
         "a book that holds no start at all"
     );
     began(&skiff, the_persons(), (TERN, "7e60a735"));
     assert_eq!(
         reads(&skiff, "2c456223", None).await,
-        no(NO_START),
+        yes(),
         "a book that started another hold on that machine"
     );
 }
 
 // A hold's id is the machine's that holds it to choose, so one machine
-// may say the id another's hold bears.
+// may say the id another's hold bears: a strict start of wren's hold
+// makes tern's hold of that id no stricter.
 #[tokio::test]
-async fn a_hold_of_that_id_on_another_machine_is_no_start_of_it() {
+async fn a_hold_started_strict_on_another_machine_is_no_start_of_one_of_that_id() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let skiff = made_for(dir.path(), &[]);
-    began(&skiff, the_persons(), ("wren", "2c456223"));
+    let strict = asked_now(
+        &json!({"Agent": "strict"}),
+        &json!({"started_by": "KESTRL"}),
+    );
+    began(&skiff, strict, ("wren", "2c456223"));
 
+    assert!(
+        !found(&skiff, "2c456223", None),
+        "the book started that id on wren, and tern is asked of"
+    );
     assert_eq!(
         reads(&skiff, "2c456223", None).await,
-        no(NO_START),
-        "the book started that id on wren, and tern is asked of"
+        yes(),
+        "tern's hold reads as one the book holds no start of"
     );
 }
 
@@ -212,22 +226,51 @@ async fn a_session_the_book_brought_in_or_back_reads_by_that_start_wherever_it_l
         let brought = asked_now(&json!("Person"), &json!({key: "s-oar1"}));
         began(&skiff, brought, ("wren", "0a1b2c3d"));
 
-        assert_eq!(
-            reads(&skiff, "5e551011", Some("s-oar1")).await,
-            yes(),
+        assert!(
+            found(&skiff, "5e551011", Some("s-oar1")),
             "a start that says `{key}` of the session, landed on wren"
         );
         assert_eq!(
-            reads(&skiff, "5e551011", Some("s-oar2")).await,
-            no(NO_START),
+            reads(&skiff, "5e551011", Some("s-oar1")).await,
+            yes(),
+            "and the session reads by that start, which the person asked"
+        );
+        assert!(
+            !found(&skiff, "5e551011", Some("s-oar2")),
             "another session, which no start says `{key}` of"
         );
-        assert_eq!(
-            reads(&skiff, "5e551011", None).await,
-            no(NO_START),
+        assert!(
+            !found(&skiff, "5e551011", None),
             "the same hold with no session said, after a start that says `{key}`"
         );
     }
+}
+
+// The start that brought a session in may have begun strict: the
+// session stays so in a hold the book holds no start of, and what
+// else is asked of that hold is none of that start's.
+#[tokio::test]
+async fn a_session_a_strict_start_brought_in_is_refused_where_another_in_its_hold_reads() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = made_for(dir.path(), &[]);
+    let brought = asked_now(&json!({"Agent": "strict"}), &json!({"carried": "s-oar1"}));
+    began(&skiff, brought, ("wren", "0a1b2c3d"));
+
+    assert_eq!(
+        reads(&skiff, "5e551011", Some("s-oar1")).await,
+        no(STRICT),
+        "the session a strict start carried, in a hold the book holds no start of"
+    );
+    assert_eq!(
+        reads(&skiff, "5e551011", Some("s-oar2")).await,
+        yes(),
+        "another session in that hold, which no start names"
+    );
+    assert_eq!(
+        reads(&skiff, "5e551011", None).await,
+        yes(),
+        "and the hold with no session said"
+    );
 }
 
 // One line may say the agent fence and another strict of the same
@@ -270,27 +313,31 @@ async fn a_session_reads_by_the_strictest_of_the_starts_found_whichever_is_newer
 }
 
 // A start that failed, or was refused once let go ahead, began no
-// hold, so the session it names was brought nowhere by it.
+// hold, so the session it names was brought nowhere by it: one a
+// strict agent asked makes that session no stricter.
 #[tokio::test]
 async fn a_start_that_began_nothing_is_no_start_of_the_session_it_names() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let skiff = made_for(dir.path(), &[]);
-    let carried = || asked_now(&json!("Person"), &json!({"carried": "s-oar1"}));
+    let carried = || asked_now(&json!({"Agent": "strict"}), &json!({"carried": "s-oar1"}));
     let failed = Err("wren couldn't begin it".to_owned());
     skiff.starts.keep(let_go(&skiff, carried()), failed, 0);
 
-    assert_eq!(
-        reads(&skiff, "5e551011", Some("s-oar1")).await,
-        no(NO_START),
+    assert!(
+        !found(&skiff, "5e551011", Some("s-oar1")),
         "the one start that names the session failed"
     );
     skiff
         .starts
         .keep_unbegun(let_go(&skiff, carried()), "its asker hung up", 0);
+    assert!(
+        !found(&skiff, "5e551011", Some("s-oar1")),
+        "and the other was refused before anything began"
+    );
     assert_eq!(
         reads(&skiff, "5e551011", Some("s-oar1")).await,
-        no(NO_START),
-        "and the other was refused before anything began"
+        yes(),
+        "so the session reads as one no start names, strict by neither"
     );
 }
 

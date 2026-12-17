@@ -23,7 +23,11 @@
 
 import { execFile } from "node:child_process";
 import { quoted } from "../sandbox/sandbox-shell.ts";
-import { systemProgram } from "../sandbox/system-program.ts";
+import {
+	type Look,
+	systemFolders,
+	systemProgram,
+} from "../sandbox/system-program.ts";
 
 /** The identifier every refusal's line carries in the system's log. */
 export const FENCE_LOG_TAG = "pi-fence";
@@ -37,7 +41,8 @@ export const FENCE_LOG_TAG = "pi-fence";
  * git
  * refused a tree's own git folder, in a tree the session doesn't hold;
  * `signing` is git that couldn't sign, the signing agent being outside;
- * `delta` is git that couldn't get World's Delta credential; `keep` is
+ * `delta` is git that couldn't get a change host's sign-in, a word the
+ * log has kept since it counted one host's alone; `keep` is
  * a build whose pass couldn't be kept, and `read-only` a write outside
  * what the session holds (`fence/fence-route.ts`); `direnv` is an
  * `.envrc` direnv wouldn't run or couldn't approve
@@ -95,9 +100,50 @@ export function refusalLine(refusal: Refusal): string {
 	].join(" ");
 }
 
-/** The system's own `logger`, or undefined when it has none. */
-export function systemLogger(): string | undefined {
-	return systemProgram("logger");
+/** Where macOS keeps its own programs, root's alone to change. */
+const MACS_OWN = "/usr/bin";
+
+/**
+ * The folders the system's own `logger` may be in: its profiles, and
+ * on a Mac the folder macOS keeps its own programs in, last. No profile
+ * of a Mac's holds a logger, so without that folder every refusal there
+ * said the system had none. Only the logger looks there: nothing else
+ * pi runs outside a sandbox is taken from outside the profiles.
+ */
+export function loggerFolders(
+	platform: NodeJS.Platform = process.platform,
+	profiles: readonly string[] = systemFolders(),
+): string[] {
+	return platform === "darwin" ? [...profiles, MACS_OWN] : [...profiles];
+}
+
+/** What finds one of the system's programs, among `folders` where given. */
+type Finder = (
+	program: string,
+	folders?: readonly string[],
+) => string | undefined;
+
+/**
+ * The logger a sandbox on `platform` writes its refusals with, as `find`
+ * finds it among `loggerFolders`: a refused command's shell is handed the
+ * one a Mac keeps outside every profile, as pi's own process is.
+ */
+export function loggerBy(
+	find: Finder,
+	platform: NodeJS.Platform,
+): string | undefined {
+	return find("logger", loggerFolders(platform));
+}
+
+/**
+ * The system's own `logger`, or undefined when it has none: the first
+ * of `folders` to hold one whose whole way is root's alone.
+ */
+export function systemLogger(
+	folders: readonly string[] = loggerFolders(),
+	look?: Look,
+): string | undefined {
+	return systemProgram("logger", folders, look);
 }
 
 function loggerArguments(refusal: Refusal): string[] {

@@ -58,6 +58,10 @@ SPOTS_MADE = (*SPOTS_MADE_SHUT, "spots begun after frames", "spots made after fr
 # fails it.
 REOPENINGS_TRIED = 3
 
+# What the shell says as it hears the clock turn a minute (launcher/Now.qml's minuteTurned):
+# heard while Now's rows are wanted, the time and the date are placed anew, which makes rows.
+MINUTE_TURNED = "the clock turned a minute"
+
 # How often the shell's log is read for its closing, between a closing and its reopening.
 CLOSING_READ = 0.005
 
@@ -72,6 +76,9 @@ WAKES_HELD = 3
 # How far a wait worked out again from a record's times may stand from the one it says, as each
 # time is rounded apart from the others it's worked from.
 WAKE_ROUNDED_MS = 2
+# What the shell says as it takes the windows daemon's whole answer in place of niri's own
+# stream, which stood in while the daemon didn't answer (Niri.qml's retake).
+DAEMON_ANSWERS_AGAIN = b"niri: the windows daemon answers again"
 # What the shell says once a kept opening is filled in, before its sources wake.
 FILLED_SAID = b"launcher: filled the opening in "
 # What the launcher says as sources still waiting to wake follow its open for something that
@@ -176,6 +183,16 @@ PRIMED_BY_FRAMES = "in 2 frames"
 # Said of a card drawn whole, as it is while nothing shares the screen.
 PRIMED_WHOLE = ", whole"
 PRIMED = timedelta(seconds=10)
+
+# What the shell says once it has drawn each chord's place, unseen, after home (Launcher.qml's
+# placesAheadEnd): how many of those kept with rows it drew and, cut short, at which and by
+# what, or that it drew none and why. Said once a start, after the pass has ended.
+PLACES_DRAWN_SAID = "launcher: places drawn ahead after home, "
+PLACES_DRAWN = re.compile(r"(\d+) of (\d+)(.*)")
+PLACES_DRAWN_LATE = "as its frames were slow or didn't come"
+# What a shell held back as it loaded says once it's released and shows its windows.
+RELEASED_SAID = ": Released"
+PLACES_DRAWN_OPENED = re.compile(r"\d+ of \d+, cut short at \w+ by an opening")
 
 # What the shell says once it has collected after a closing (Launcher.qml's collectClosed), and
 # how long past the drawing's end a case watches for one: the card's fall to clear swaps a frame,
@@ -307,6 +324,13 @@ class CastsStandIn:
         # Set once the places watch, which says the casts, is answered: before that the shell
         # may still be hearing niri itself, which says them at once.
         self.casts_watched = threading.Event()
+        # Set once the windows watch is answered, on the connection whose hello has the shell
+        # leave niri's own stream (Niri.qml's standIn). Each of the shell's watches connects
+        # by itself, so the places watch can be the stand-in's while niri's stream is still
+        # about to stand in for the windows': the screen read shared as the daemon dropped,
+        # then unshared once that stream said its casts, and a chord said between drew its
+        # place as kept (twice red on 16 December 2026, at 5fa31179e0d2 and 73e47701f70b).
+        self.windows_watched = threading.Event()
         self.listening = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.listening.bind(str(path))
         self.listening.listen()
@@ -342,6 +366,7 @@ class CastsStandIn:
                     continue
                 kind = asked.get("kind")
                 casts = asked.get("ask") == "watch" and isinstance(kind, list) and "cast" in kind
+                windows = asked.get("ask") == "watch" and kind == "window"
                 with self.sending:
                     said: Json = {"id": asked.get("id"), "records": []}
                     if asked.get("ask") == "hello":
@@ -352,6 +377,8 @@ class CastsStandIn:
                         self.watching.append(client)
                 if casts:
                     self.casts_watched.set()
+                if windows:
+                    self.windows_watched.set()
         with self.sending:
             if client in self.watching:
                 self.watching.remove(client)
@@ -397,15 +424,28 @@ def casts_said(*, said: bool) -> Json:
 def casts_stood_in(shell: Shell, *, said: bool) -> Iterator[CastsStandIn]:
     """Stand in for the windows daemon, its casts `said` or not, until the shell reads it so.
 
+    The shell is first waited to say it hears the stand-in in the daemon's place
+    (daemon_heard_again), since until then what it reads of the screen may be niri's own word.
+
     The real daemon is started again however it ends, once it was stopped, so a case after this
     one never runs without it.
     """
     stood: CastsStandIn | None = None
     shell.daemon_stopped("windows")
+    # How far the shell's log has reached with no daemon listening: the shell says it hears
+    # one again only as it takes a windows watch's whole answer (Niri.qml's retake), so past
+    # this mark that line is said of the stand-in, and one said of the daemon just stopped
+    # lies before it. Taken here, not as a windows watch comes: other parts of the shell
+    # watch windows on connections of their own, and a mark taken at one of theirs can lie
+    # past the line.
+    marked = shell.mark()
     try:
         stood = CastsStandIn(windows_socket(), said=said)
         waited = stood.casts_watched.wait(launcher_on_niri.WAITING.total_seconds())
         assert waited, f"the shell never watched the stand-in's casts:\n{shell.tail()}"
+        waited = stood.windows_watched.wait(launcher_on_niri.WAITING.total_seconds())
+        assert waited, f"the shell never watched the stand-in's windows:\n{shell.tail()}"
+        daemon_heard_again(shell, marked)
         read_shared(shell, shared=not said)
         yield stood
     finally:
@@ -421,6 +461,30 @@ def casts_stood_in(shell: Shell, *, said: bool) -> Iterator[CastsStandIn]:
 def windows_socket() -> Path:
     """Give the path the windows daemon listens on."""
     return Path(os.environ["XDG_RUNTIME_DIR"]) / "daemons" / "windows.sock"
+
+
+def daemon_heard_again(shell: Shell, since: int) -> None:
+    """Wait until the shell says, past the mark, that it hears the windows daemon again.
+
+    The stand-in knows what it sent and never what the shell has heard. Its hello and its
+    watch's answer are written before the shell reads either, and until the shell reads them
+    niri's own stream still stands in for the daemon and says its casts whenever niri gets to
+    them: the screen then read shared while the stream had yet to say them, unshared once it
+    had, and shared again as the stand-in was heard, so a chord said after the first reading
+    could meet the second and draw its place as kept (red once more on 16 December 2026,
+    with the windows watch waited for since a0ff84c99a). The shell's own line is said as it
+    leaves the stream, and from there only the stand-in's word of its casts is read.
+    """
+    deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
+    while True:
+        with shell.log.open("rb") as log:
+            log.seek(since)
+            if DAEMON_ANSWERS_AGAIN in log.read():
+                return
+        assert time.monotonic() < deadline, (
+            f"the shell never said it hears the stand-in in the daemon's place:\n{shell.tail()}"
+        )
+        time.sleep(launcher_on_niri.POLL)
 
 
 def read_shared(shell: Shell, *, shared: bool) -> None:
@@ -566,6 +630,56 @@ def test_the_card_is_drawn_before_its_first_opening(shell: Shell) -> None:
     assert not collected, (
         f"the card's fall to clear collected as a closing: {collected}\n{shell.tail()}"
     )
+
+
+def places_drawn(shell: Shell, since: int, after: str = "") -> list[str]:
+    """Wait until the shell has said which places it drew ahead, and give what each line says.
+
+    Read since the mark and, where another shell wrote to the log since it too, after the last
+    line holding `after`.
+    """
+    deadline = time.monotonic() + PRIMED.total_seconds()
+    while True:
+        log = shell.log.read_bytes()[since:].decode(errors="replace")
+        begun = log.rfind(after) if after else 0
+        said = [
+            line.split(PLACES_DRAWN_SAID)[1]
+            for line in log[max(begun, 0) :].splitlines()
+            if begun >= 0 and PLACES_DRAWN_SAID in line
+        ]
+        if said:
+            return said
+        assert time.monotonic() < deadline, (
+            f"the shell never said which places it drew ahead:\n{shell.tail()}"
+        )
+        time.sleep(launcher_on_niri.POLL)
+
+
+def test_each_place_kept_as_the_shell_starts_is_drawn_after_home(shell: Shell) -> None:
+    """Each chord's place is drawn once, unseen, after home, so a first chord isn't its first.
+
+    Only home was drawn ahead, so a shell's first chord into a place was Qt Quick's first
+    drawing of its rows: FM's and FN's took 35 and 32 ms to their frames, 13 and 7 of it
+    rendering, where later ones took 12 to 14 (Joel's journal, 2026-12-15). Each place kept
+    with rows is drawn after home's own frames have come, and home is held again after the
+    last. One wait bounds them all, so a loaded builder's frames may leave the last ones
+    undrawn, which the line then says. Before any opening here, since one ends the drawing.
+    """
+    assert openings(shell) == [], "the launcher was opened before the test read its drawing"
+    drawn = PLACES_DRAWN.fullmatch(places_drawn(shell, 0)[0])
+    assert drawn, f"the shell drew no place ahead after home:\n{shell.tail()}"
+    whole = drawn[1] == drawn[2] and drawn[3] == ""
+    late = 1 <= int(drawn[1]) <= int(drawn[2]) and drawn[3].endswith(PLACES_DRAWN_LATE)
+    assert whole or late, f"a place kept with rows was left undrawn: {drawn[0]}"
+    log = shell.log.read_bytes().decode(errors="replace")
+    assert log.index(PRIMED_SAID) < log.index(PLACES_DRAWN_SAID), (
+        f"the places were drawn ahead before home was:\n{shell.tail()}"
+    )
+    shell.launcher_until(lambda shown: shown.get("kept"))
+    held = shell.showing()["held"]
+    assert held == [], f"the shut card was left on a place, not home, after the drawing: {held}"
+    said = places_drawn(shell, 0)
+    assert len(said) == 1, f"the places' drawing was said more than once a start: {said}"
 
 
 def test_the_first_opening_after_a_start_is_drawn_from_home_kept_as_it_started(
@@ -860,6 +974,30 @@ def test_no_source_follows_a_viewers_command_line(shell: Shell) -> None:
     assert ", over swayimg" in took[-1], f"the opening's line didn't name its viewer: {took[-1]}"
 
 
+def line_over_the_open_launcher(shell: Shell) -> tuple[int, dict[str, int], Json, bool]:
+    """Say a viewer's line over the launcher opened from what it kept, and give what it did.
+
+    Given are the searches made, the rows each source made, what the sources follow after, and
+    whether the shell heard the clock turn a minute meanwhile. The line is said once the
+    opening's sources have all woken, as the case that reads this says why.
+    """
+    nth = opened_from_kept(shell)["nth"]
+
+    def woken(_: Json) -> bool:
+        return any("slices" in each for each in openings(shell) if each.get("nth") == nth)
+
+    shell.launcher_until(woken)
+    began = shell.mark()
+    searched = launcher_on_niri.searched(shell)
+    before = json.loads(shell.as_account(shell.ipc("made")))["rows"]
+    told("command-line swayimg 1 picture.png")
+    shell.launcher_until(lambda shown: (shown.get("command") or {}).get("over") == ["picture.png"])
+    searches = launcher_on_niri.searched(shell) - searched
+    made = made_past(shell, before)
+    following = json.loads(shell.as_account(shell.ipc("following")))
+    return searches, made, following, MINUTE_TURNED in shell.said_since(began)[0]
+
+
 def test_a_viewers_command_line_over_an_open_launcher_searches_nothing(shell: Shell) -> None:
     """A viewer's line said over an open launcher searches nothing and stops no source.
 
@@ -874,18 +1012,19 @@ def test_a_viewers_command_line_over_an_open_launcher_searches_nothing(shell: Sh
     filled in: one still waking then made its rows as the opening's own work, which would be
     counted against the line, and a line that wrongly put them back to wait would be hidden
     by the waking that went on.
+
+    A try the shell heard the clock turn a minute in is closed and made again: the launcher
+    open, a turn rightly places the time and the date anew, which makes rows of Now's that are
+    none of the line's. Read by what the shell says it heard, since it may hear a turn late.
     """
-    nth = opened_from_kept(shell)["nth"]
-    shell.launcher_until(
-        lambda _: any("slices" in each for each in openings(shell) if each.get("nth") == nth)
-    )
-    searched = launcher_on_niri.searched(shell)
-    before = json.loads(shell.as_account(shell.ipc("made")))["rows"]
-    told("command-line swayimg 1 picture.png")
-    shell.launcher_until(lambda shown: (shown.get("command") or {}).get("over") == ["picture.png"])
-    searches = launcher_on_niri.searched(shell) - searched
-    made = made_past(shell, before)
-    following = json.loads(shell.as_account(shell.ipc("following")))
+    for _ in range(REOPENINGS_TRIED):
+        searches, made, following, turned = line_over_the_open_launcher(shell)
+        if not turned:
+            break
+        shell.as_account(shell.ipc("toggle"))
+        shell.launcher_closed()
+    else:
+        pytest.fail(f"the clock turned a minute as each of {REOPENINGS_TRIED} tries was made")
     stopped = {"windows", "applications"} - set(following)
     assert not stopped, f"a viewer's line over an open launcher stopped {sorted(stopped)}"
     assert searches == 0, f"a viewer's line over an open launcher searched {searches} times"
@@ -1527,6 +1666,20 @@ def shells_ended(shell: Shell, handing: subprocess.Popen[bytes], *pids: int) -> 
     subprocess.run(["wtype", "-k", "F24"], check=True)
 
 
+def handing_over(
+    shell: Shell, old: subprocess.Popen[bytes], systemd: SystemdSocket
+) -> subprocess.Popen[bytes]:
+    """Start the handover as the unit's reload runs it, told the old shell and systemd's socket."""
+    with shell.log.open("ab") as log:
+        return subprocess.Popen(
+            [os.environ["HANDS_OVER"], "qs", "-p", str(shell.folder)],
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            env={**os.environ, "MAINPID": str(old.pid), "NOTIFY_SOCKET": str(systemd.path)},
+            start_new_session=True,
+        )
+
+
 def test_chords_said_through_a_handover_open_it_at_once(shell: Shell) -> None:
     """Chords said all through a handover open the launcher at once, in one shell or the next.
 
@@ -1541,14 +1694,7 @@ def test_chords_said_through_a_handover_open_it_at_once(shell: Shell) -> None:
     before = layers(shell)
     systemd = SystemdSocket()
     since = shell.mark()
-    with shell.log.open("ab") as log:
-        handing = subprocess.Popen(
-            [os.environ["HANDS_OVER"], "qs", "-p", str(shell.folder)],
-            stdout=log,
-            stderr=subprocess.STDOUT,
-            env={**os.environ, "MAINPID": str(old.pid), "NOTIFY_SOCKET": str(systemd.path)},
-            start_new_session=True,
-        )
+    handing = handing_over(shell, old, systemd)
     new = started_by(shell, handing)
     try:
         assert new, f"the handover started no shell:\n{shell.tail()}"
@@ -1608,6 +1754,75 @@ def test_an_opening_as_the_shell_starts_puts_off_keeping_its_places(shell: Shell
     assert each[-1].get("kept"), f"the first chord into On was made whole: {each[-1]}"
 
 
+def test_a_chord_as_a_place_is_drawn_ahead_opens_from_what_was_kept(shell: Shell) -> None:
+    """A chord while a place is drawn ahead ends the drawing and is drawn from what's kept.
+
+    The shut card holds that place's kept rows then, not home, and a chord that found it so
+    would be made whole, hundreds of milliseconds to its frame. So home is held again before
+    the chord is judged. The drawing is held on its first place here, so the chord finds the
+    card on a place however long this case's own calls take; a hold that came after the
+    drawing was tried, as on a builder that outran it, starts the shell again.
+    """
+    deadline = time.monotonic() + RESTARTED.total_seconds()
+    since, held = shell.mark(), "late"
+    while held != "held":
+        assert time.monotonic() < deadline, f"no hold came before the drawing:\n{shell.tail()}"
+        since = shell.mark()
+        shell.restart()
+        held = shell.as_account(shell.ipc("holdPlacesAhead", "true")).strip()
+    try:
+        shell.unshared()
+        # Home's own drawing said, the places' has begun, in the same turn: the warm pass
+        # before it leaves the shut card on a place too.
+        primed = time.monotonic() + WARMED.total_seconds() + PRIMED.total_seconds()
+        while PRIMED_SAID not in shell.log.read_bytes()[since:].decode(errors="replace"):
+            assert time.monotonic() < primed, f"home was never drawn ahead:\n{shell.tail()}"
+            time.sleep(launcher_on_niri.POLL)
+        shell.launcher_until(
+            lambda shown: not shown["open"] and shown["held"] and not shown.get("kept")
+        )
+        into_on = opened_by(shell, "collection", "on")
+    finally:
+        shell.as_account(shell.ipc("holdPlacesAhead", "false"))
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_closed()
+    shell.launcher_until(lambda shown: shown.get("kept"))
+    said = places_drawn(shell, since)
+    assert into_on.get("kept"), f"a chord as a place was drawn ahead was made whole: {into_on}"
+    assert len(said) == 1, f"the places' drawing was said more than once a start: {said}"
+    assert PLACES_DRAWN_OPENED.fullmatch(said[0]), (
+        f"the drawing held on a place wasn't said as cut short there by the opening: {said}"
+    )
+
+
+def test_a_shell_an_update_hands_over_draws_its_places_once_its_shown(shell: Shell) -> None:
+    """A shell a switch hands over to draws its places ahead once it's released and shown.
+
+    It loads held, its windows unshown, until it has kept home and the old shell has gone, so
+    no frame is swapped until then. Drawn as the warm pass kept each place, the places waited
+    on frames that couldn't come and none was drawn, in the shell after an update, whose
+    first chord is the day's slowest (a round's finding on core#12256). They follow home's own
+    frames instead, which come once it's shown. No chord is said here, since one ends it.
+    """
+    old = old_shell_alone(shell)
+    systemd = SystemdSocket()
+    since = shell.mark()
+    handing = handing_over(shell, old, systemd)
+    new = started_by(shell, handing)
+    try:
+        assert new, f"the handover started no shell:\n{shell.tail()}"
+        assert handing.wait(timeout=HANDED_OVER.total_seconds()) == 0, (
+            f"the handover failed:\n{shell.tail()}"
+        )
+        said = places_drawn(shell, since, RELEASED_SAID)
+        drawn = PLACES_DRAWN.fullmatch(said[0])
+        assert drawn, f"the shell handed over to drew no place once shown: {said}"
+        assert int(drawn[1]) >= 1, f"the shell handed over to drew none of its places: {said}"
+    finally:
+        systemd.close()
+        shells_ended(shell, handing, old.pid, new)
+
+
 def test_a_kept_place_opens_afresh_while_niri_hasnt_said_its_casts(shell: Shell) -> None:
     """The first chord into a kept place opens it afresh while niri hasn't said its casts.
 
@@ -1617,7 +1832,16 @@ def test_a_kept_place_opens_afresh_while_niri_hasnt_said_its_casts(shell: Shell)
     opens afresh there too; a second of either would draw what the first kept. Each says its
     first frame's drawing apart as a kept opening does, since its frame is told it as it's
     swapped, and says which reason refused its card: kept with nothing sharing.
+
+    The case before it leaves a shell just started (shells_ended), so this one first waits
+    until that shell has heard niri's casts and kept home, its places with it. Its chord was
+    said into whatever the shell had come to by then: looped with nothing between the two
+    cases it found On not yet kept sixteen times of sixteen, and the check passed only while
+    the shell took two seconds to reach the stand-in again; twice it found On kept and the
+    screen read unshared (16 December 2026, at e18e1efb71e3 and c9788f5b1cf2).
     """
+    shell.unshared()
+    shell.launcher_until(lambda shown: shown.get("kept"))
     with casts_stood_in(shell, said=False):
         since = shell.mark()
         into_on = opened_by(shell, "collection", "on")
@@ -4031,7 +4255,7 @@ def test_for_you_makes_only_the_rows_whose_source_changed(shell: Shell) -> None:
             began = time.time()
             heard_from = shell.mark()
             made_by_it = act()
-            turned = "the clock turned a minute" in shell.said_since(heard_from)[0]
+            turned = MINUTE_TURNED in shell.said_since(heard_from)[0]
             same = int((began - CLOCK_SLACK) // 60) == int((time.time() + CLOCK_SLACK) // 60)
             if same and not turned:
                 break

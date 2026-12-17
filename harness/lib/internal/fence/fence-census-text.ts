@@ -16,7 +16,10 @@ const HOUR_MS = 60 * 60 * 1000;
  * stage the count it left out by why, then a line for each session left
  * out as neither a terminal's nor the attended host's, each not proven
  * fenced, a claimed one saying when it was last seen fenced, and each
- * whose claim differs from what its environment asks.
+ * whose claim differs from what its environment asks. On a machine whose
+ * image lets sudo out of the fence, a fourth count says the sessions
+ * seen only on that road, and a line names each session with a command
+ * on it.
  */
 export function censusText(census: Census): string {
 	if (!census.read) {
@@ -25,8 +28,12 @@ export function censusText(census: Census): string {
 	const judgedAs = (judged: Judged) =>
 		census.rows.filter((row) => row.judged === judged).length;
 	const where = census.unstaged === undefined ? "" : " in the stage";
+	const sudo =
+		census.sudoAllowed === true
+			? `, ${judgedAs("sudo")} on sudo's road out of the fence`
+			: "";
 	const lines = [
-		`${count(census.rows.length, "live session")}${where}: ${judgedAs("proven")} proven fenced, ${judgedAs("claimed")} claimed, ${judgedAs("unfenced")} unfenced`,
+		`${count(census.rows.length, "live session")}${where}: ${judgedAs("proven")} proven fenced, ${judgedAs("claimed")} claimed, ${judgedAs("unfenced")} unfenced${sudo}`,
 	];
 	if (census.unstaged !== undefined) {
 		lines.push(unstagedLine(census.unstaged));
@@ -39,6 +46,12 @@ export function censusText(census: Census): string {
 	}
 	for (const row of census.rows.filter((each) => each.judged === "unfenced")) {
 		lines.push(`unfenced  ${rowName(row)}: ${row.why}`);
+	}
+	for (const row of census.rows) {
+		if (row.sudo === undefined) continue;
+		lines.push(
+			`sudo  ${rowName(row)}: a command runs outside the fence as root, by sudo, which this machine's image allows: ${row.sudo}`,
+		);
 	}
 	for (const row of census.rows.filter((each) => each.judged === "claimed")) {
 		lines.push(`claimed  ${rowName(row)}: ${row.why}; ${seenAgo(census, row)}`);

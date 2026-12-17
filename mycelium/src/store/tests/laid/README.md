@@ -5,8 +5,8 @@ of it; all but `looks.rs` share its helpers:
 
 - `bounds.rs`: what bounds a file another account laid, past whom it
   speaks as. Its stamp is one a tidy reads, within the week; it is no
-  larger than a line may be; it invites only to its session's own
-  quest; and its sender is a name no session elsewhere has. One that
+  larger than a line may be; it invites only to a group a worker's
+  session may say to; and its sender is a name no session elsewhere has. One that
   can't be opened is refused, and one that can't be copied or judged is
   left for the next ask. The copies go hourly as messages are put or
   taken. And a copy kept already is left as it stands.

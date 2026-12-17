@@ -27,10 +27,13 @@
 import { readFileSync, statSync } from "node:fs";
 import { access, stat } from "node:fs/promises";
 import type { CarriedWork } from "../../jobs/index.ts";
+import { isTimedWait } from "../priority/timed-wait.ts";
+import { waitProgramHere } from "../priority/wait-programs.ts";
 import { callShellNow } from "./darwin-ps.ts";
 import { endOf, outputOf, rollIfFull } from "./kept.ts";
 import { isMissing } from "./kept-removal.ts";
 import { CALL_VARIABLE, reap } from "./reap.ts";
+import { isTimerWork, type TimerWork } from "./timer-work.ts";
 
 /** What a host needs to take up a bash call another pi started. */
 export interface CarriedShell extends CarriedWork {
@@ -52,6 +55,12 @@ export interface CarriedShell extends CarriedWork {
 	 * read it, so its end is read as a dump wherever it is said.
 	 */
 	readonly dumps?: boolean;
+	/**
+	 * What any machine runs it again from, where its command is only a
+	 * timer (timer-work.ts): whoever takes the call up here hands that
+	 * on, so it is still a timer at its session's next carry.
+	 */
+	readonly timer?: TimerWork;
 }
 
 /**
@@ -90,6 +99,21 @@ export function isCarriedShell(work: unknown): work is CarriedShell {
 		isTurnOrNone(turn) &&
 		(dumps === undefined || typeof dumps === "boolean")
 	);
+}
+
+/**
+ * What any machine runs a carried call again from, where it says it is
+ * a timer; nothing for any other call, and for one whose word of it
+ * doesn't read, which is then carried as the plain call it also is.
+ * Its command is judged a timer here too: a record's word alone would
+ * have a build beside a well-formed `timer` claim no heavy work and
+ * be stopped by a carry unnamed.
+ */
+export function timerOfCarried(work: CarriedShell): TimerWork | undefined {
+	const timer: unknown = work.timer;
+	return isTimerWork(timer) && isTimedWait(timer.command, waitProgramHere)
+		? timer
+		: undefined;
 }
 
 /** How a carried call's watch ended. */

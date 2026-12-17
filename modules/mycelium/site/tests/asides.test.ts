@@ -58,6 +58,7 @@ const said = (...asides: Aside[]): string =>
     asides,
     facts: [],
     ways: [],
+    acts: [],
   });
 
 /** A tie between two cells heard at `at`, each end's notes this hour and today. */

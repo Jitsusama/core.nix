@@ -7,8 +7,9 @@
  * November, "gone when its session ends; no quest, repo, machine; no
  * history". So each landing is also kept here, with whose it was and
  * where, for 30 days, newest first. The mycelium node serves the file
- * whole, as it does quests.json; nothing here reads it back but the
- * writes. Each write also works out the areas each quest led in it and
+ * whole, as it does quests.json; here it is read back by the writes,
+ * and to learn whether a change found merged was said landed
+ * ({@link landingKept}). Each write also works out the areas each quest led in it and
  * keeps them beside it (led-areas.ts), which a peer reads instead.
  *
  * Many sessions land at once, so each write takes the file's lock,
@@ -24,6 +25,7 @@ import { thisMachine } from "../internal/machine/machine.ts";
 import type { Landing } from "../internal/session/landings.ts";
 import { writeWhole } from "../internal/write-whole.ts";
 import { keepLedAreas } from "./led-areas.ts";
+import { proposedKey } from "./looks/own-changes.ts";
 
 /** The history's file name, in the mesh's state folder. */
 export const LANDING_HISTORY_FILE = "landings.json";
@@ -51,6 +53,14 @@ export interface KeptLanding extends Landing {
 	readonly repo?: string;
 	/** The machine it landed on, by its short name. */
 	readonly machine?: string;
+	/**
+	 * That no session of the quest that proposed it was left on any
+	 * machine to say it, so the machine that read its host kept it, under
+	 * no session's name (looks/left-quests.ts). Apart from `untold`,
+	 * which counts a session that merged and told nothing: a quest with
+	 * no session left failed to tell nothing.
+	 */
+	readonly noSession?: true;
 }
 
 /** The quest that proposed the change at a web page, where one is known. */
@@ -151,6 +161,28 @@ async function readHistory(path: string): Promise<KeptLanding[]> {
 		// is replaced whole): it starts again from this landing.
 		return [];
 	}
+}
+
+/**
+ * Whether the history at `dir` keeps a landing of the change at
+ * `url`, said by any session: a merge, which says the change's page.
+ * A merge whose page couldn't be read back says none, so one is also
+ * known by `ref`, the name its landing goes by. An approval and a
+ * post say no page either and go by the same name, and are no
+ * landing of it.
+ */
+export async function landingKept(
+	dir: string,
+	url: string,
+	ref: string,
+): Promise<boolean> {
+	const wanted = proposedKey(url);
+	const landings = await readHistory(join(dir, LANDING_HISTORY_FILE));
+	return landings.some((one) =>
+		typeof one.url === "string"
+			? proposedKey(one.url) === wanted
+			: one.ref === ref && !one.approval && !one.posted,
+	);
 }
 
 /** Change the history at `dir` under its lock, pruned to the month. */

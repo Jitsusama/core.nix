@@ -55,6 +55,7 @@ import {
 } from "node:path";
 import type { Exec, ExecResult } from "../../core/exec/index.ts";
 import { readPlain } from "../../core/work/plain-file.ts";
+import { countUnlike } from "../../mesh/worker-unlike.ts";
 import { guardsGitFolder } from "../fence/fence.ts";
 import type { Disk } from "../fence/fence-disk.ts";
 import {
@@ -619,6 +620,7 @@ function unguarded(
 	outer?: Outer,
 ): GitRun {
 	if (commandOf(args) === "push") {
+		countUnlike("harness:git");
 		return {
 			top,
 			refused: `${top} is a repository whose hooks a sandboxed command on this cloud room can write, so pi's git runs there with them off, and a push would go without what its pre-push hook checks: pi won't push from there outside the sandbox. Run the push as a command of your own, where the hook runs under the sandbox.`,
@@ -635,6 +637,7 @@ function unguarded(
 		written: (path) => roomWrites(path, root),
 	});
 	if ("refused" in aside) {
+		countUnlike("harness:git");
 		return { top, refused: aside.refused, curable: true };
 	}
 	const all = [...named, ...args];

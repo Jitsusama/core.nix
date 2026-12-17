@@ -43,6 +43,10 @@ const REFUSALS: readonly (readonly [RegExp, string])[] = [
 		"it is a worktree of a repository the sandbox doesn't keep read-only, so a sandboxed command could have set what git runs there, and pi runs git outside the sandbox",
 	],
 	[
+		/^'s index couldn't be read for the repositories inside it/,
+		"its index couldn't be read for the repositories inside it, as where git or the shell that lists it won't start, so git won't run there",
+	],
+	[
 		/^ is a repository the sandbox doesn't keep read-only/,
 		"it is a repository the sandbox doesn't keep read-only, so a sandboxed command could have set what git runs there, and pi runs git outside the sandbox",
 	],

@@ -4,7 +4,11 @@
 //! ask them of a node's own socket. A module of `../reads.rs` that
 //! shares its helpers. A hold the node started looser than strict reads
 //! them as it reads the realm's sessions; a strict one, which reads
-//! strangers' text, reads no other seat's words and is told why.
+//! strangers' text, reads no other seat's words and is told why. With
+//! them, what the person bid and arranged of a post in their name, which
+//! the same hold reads there.
+
+use std::sync::Arc;
 
 use serde_json::json;
 
@@ -14,6 +18,8 @@ use super::needs::fed;
 use super::{answered, client_of, client_with, refused, worker_machine};
 use crate::group::Pattern;
 use crate::node::Shared;
+use crate::node::arrangements::Arrangements;
+use crate::node::bidding::Biddings;
 use crate::store::memory::Memory;
 use crate::wire::Request;
 
@@ -90,6 +96,68 @@ async fn a_fenced_hold_on_a_machine_reads_the_words_its_node_holds() {
         assert_eq!(
             another["error"]["code"], "unknown-kind",
             "and still no kind beyond those: {another}"
+        );
+    })
+    .await
+    .expect("the reader's run");
+}
+
+// The person's say on a post in their name is kept by the node, and a
+// review on a room reads it before it posts. A fenced session there has
+// the worker socket alone, where both kinds were unknown (asked on a
+// room, 16 December 2026), so the review was held for the person
+// whatever they bid. What the node keeps of each is read there as its
+// own socket lists it.
+#[tokio::test]
+async fn a_fenced_hold_on_a_machine_reads_what_the_person_bid_and_arranged() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut machine = worker_machine(dir.path(), Some("\"fence\""));
+    let beside = dir.path().join("carries.jsonl");
+    machine.biddings = Arc::new(Biddings::beside(&beside, "work"));
+    machine.arrangements = Arc::new(Arrangements::beside(&beside, "work"));
+    let now = jiff::Timestamp::now();
+    let change = "https://example.com/harbour/skiff/pull/7";
+    let bid = json!({
+        "change": change, "person": "person", "mode": "show", "by": "press",
+        "surface": "launcher", "at": now,
+    });
+    let bid = serde_json::from_value(bid).expect("a bidding");
+    let brought = machine.biddings.bid(bid, "tern", now);
+    assert!(brought.is_ok(), "the node keeps what a machine brought it");
+    let arranged = json!({
+        "person": "person", "host": "example.com", "author": "Tern",
+        "repository": "harbour/skiff", "paths": [], "mode": "post", "state": "stands",
+        "by": "press", "surface": "launcher", "at": now,
+    });
+    let arranged = serde_json::from_value(arranged).expect("an arrangement");
+    let kept = machine.arrangements.arranged_here(arranged, now);
+    assert_eq!(kept.err(), None, "the node keeps what was arranged");
+    let reader = client_of(&machine);
+    tokio::task::spawn_blocking(move || {
+        let mut reader = reader;
+        let hello = reader.ask(&json!({"id": 1, "ask": "hello"}));
+        assert!(
+            hello["kinds"]["bidding"].is_object(),
+            "its hello names the biddings: {hello}"
+        );
+        assert!(
+            hello["kinds"]["arrangement"].is_object(),
+            "and the arrangements: {hello}"
+        );
+        let bid = reader.ask(&json!({"id": 2, "ask": "list", "kind": "bidding"}));
+        assert_eq!(
+            (&bid["records"][0]["change"], &bid["records"][0]["mode"]),
+            (&json!(change), &json!("show")),
+            "the bidding, as the node's own socket lists it: {bid}"
+        );
+        let arranged = reader.ask(&json!({"id": 3, "ask": "list", "kind": "arrangement"}));
+        assert_eq!(
+            (
+                &arranged["records"][0]["author"],
+                &arranged["records"][0]["state"]
+            ),
+            (&json!("Tern"), &json!("stands")),
+            "and the arrangement: {arranged}"
         );
     })
     .await

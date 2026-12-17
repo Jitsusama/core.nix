@@ -200,6 +200,181 @@ function rounds(faces, clung, onto) {
     return onto ? [level, sided] : [sided, level];
 }
 
+// The drawings she goes over the end of a window's top and down its side in, head first, each
+// by the theme's name with where the window's corner is in its square, across and down in the
+// drawing's own pixels, as it's drawn at a top's left end: crouched at the edge, then her
+// body bent over the corner a part more in each, till all of her but a hind paw is on the side
+// (Joel, 2026-12-15: "i do fine her wrapping around window corners looking stupid"). Seven,
+// each a step on from the last, where four leapt from one to the next (Joel, 2026-12-16:
+// "the corners are better, but not good enough").
+const ROUNDS = [["pouncing", 10, 32], ["roundingA", 16, 30], ["roundingB", 20, 28],
+    ["roundingC", 21, 22], ["roundingD", 21, 17], ["roundingE", 24, 13], ["roundingF", 24, 8]];
+// How many pixels square each of her drawings is.
+const DRAWN = 32;
+// How far, in her drawing's pixels, she strides at a corner past where her square is clear of
+// it, so the first and last drawing bent over it are a step from her stride, as each is from
+// the next, and not a lunge (Joel, 2026-12-16: "the corners are better, but not good
+// enough"). Going down she walks on along the top till her head's as far past its end as her
+// crouch leans out, and climbs on `down` the side from that far short of clear of the top.
+// Coming up she climbs `up` that much further than her crouch's lean, and walks on `along`
+// the top from that far short of clear of the side.
+const STRIDES = { up: 4, down: 5, along: 6 };
+
+// The drawings she rounds a window's `corner` ({ x, y } on the screen) in, in turn, each with
+// its facing and turn and where her square is while she's in it, so the corner stays where
+// it's drawn and she's never slid along in a drawing: `side` says which end of the top it is,
+// -1 its left, and `wide` how wide her square is. `down` over it she's as she's drawn,
+// mirrored at a right end; up over it she's in the same three bent ones turned over the
+// corner's diagonal, her head first onto the top and her hind paw last off the side, all
+// but the crouch.
+function rounding(corner, side, down, wide) {
+    const px = wide / DRAWN;
+    return ROUNDS.slice(down ? 0 : 1).map(([pose, across, under]) => {
+        const [cx, cy] = down ? [across, under] : [under, across];
+        return { pose, facing: down ? side : -side, turn: down ? 0 : side,
+            x: corner.x - (side < 0 ? cx : DRAWN - cx) * px, y: corner.y - cy * px };
+    });
+}
+
+// How far short of the place level with a top she stops climbing up to it, `tall` as she is,
+// to come up over it: her head as far past its corner as she leans out over one going down.
+function reaches(tall) {
+    return tall * (1 - (ROUNDS[0][1] + STRIDES.up) / DRAWN);
+}
+
+// The leg a way was last given is drawn in each of `stages` in turn, if there are any, and is
+// whatever `more` says of it: that it `flows`, the walk or climb before it going into it at
+// its own pace with no easing to a stop, and the one after it setting off at its pace; and
+// that it's `paced`, over the ground as fast as she walks and no faster, so she goes round
+// a corner at one speed (Joel, 2026-12-15: "consistent animation speeds, particularly when
+// traveling over distances").
+function staged(way, stages, more) {
+    Object.assign(way.legs[way.legs.length - 1], stages.length > 0 ? { stages } : {}, more);
+}
+
+// The leg `way` was last given is her way round the corner at the top of `stop`, the place
+// on a window's side level with its top: `down` over it onto the side or up over it onto the
+// top, in the drawings bent over it (rounding). Come up to `inStride` she rounds it at
+// her pace over the ground her square goes, along the top and down the side, and the walk or
+// climb before goes into it and the one after sets off from it with no easing (Joel,
+// 2026-12-15: "consistent animation speeds"). Till 2026-12-16 it was her own length of
+// ground, half of what she covers, so she went round at twice her pace.
+function bends(way, stop, down, inStride) {
+    const { wide, tall } = way.at;
+    const leg = way.legs[way.legs.length - 1];
+    const walked = way.legs[way.legs.length - 2];
+    if (down && inStride && walked?.kind === "goes") {
+        const on = (stop.side * ROUNDS[0][1] * wide) / DRAWN;
+        walked.to.x += on;
+        leg.from.x += on;
+    }
+    const { from, to } = leg;
+    const corner = { x: stop.x + (stop.side < 0 ? wide : 0), y: stop.y + tall };
+    planted(way, rounding(corner, stop.side, down, wide),
+        inStride ? Math.abs(to.x - from.x) + Math.abs(to.y - from.y) : 0);
+    Object.assign(leg, inStride ? { bent: down ? "down" : "along" } : {});
+}
+
+// The corner `way` was last brought round in her stride (bends) she strides on from a little
+// before her square is clear of it (STRIDES), where she has her own length or more of `ground`
+// to go from it: on down the side, or on along the top.
+function stridesFrom(way, ground) {
+    const leg = way.legs[way.legs.length - 1];
+    if (leg?.bent === undefined || ground < way.at.wide) {
+        return;
+    }
+    const short = (STRIDES[leg.bent] * way.at.wide) / DRAWN;
+    if (leg.bent === "down") {
+        leg.to.y -= short;
+    } else {
+        leg.to.x -= Math.sign(leg.to.x - leg.from.x) * short;
+    }
+    Object.assign(way, { x: leg.to.x, y: leg.to.y });
+    Object.assign(leg, { crossed: leg.crossed - short / way.at.cell,
+        apex: Math.max(leg.from.y, leg.to.y) });
+}
+
+// What's left of the beat `route` has her in `t` ms in, where she's set against a corner
+// in it, planted: how long (`ms`), its `stages` and the share of them she's `begun`, where
+// it ends (`to`), where and how she `was` on its way, and the way she faces and is turned
+// once it's done, as the beat after it has her. Null in any other beat. A walk set off
+// again from there can finish the corner first: a leg of those `stages` that says the
+// share `begun` is drawn from that share on (MarginCatWays.js's frame).
+function remains(route, t) {
+    const i = route.beats.findIndex(one => t < one.ends);
+    const beat = route.beats[i];
+    if (beat?.stages?.[0]?.x === undefined) {
+        return null;
+    }
+    const p = Math.max(0, (t - beat.begins) / (beat.lasts ?? beat.ends - beat.begins));
+    const next = route.beats[i + 1];
+    const along = axis => beat.from[axis] + (beat.to[axis] - beat.from[axis]) * p;
+    const had = beat.begun ?? 0;
+    return { name: beat.name, to: beat.to, ms: beat.ends - t, flows: beat.flows === true,
+        was: { x: along("x"), y: along("y"), facing: beat.facing, turn: beat.turn },
+        stages: beat.stages, begun: had + (1 - had) * p,
+        facing: next?.facing ?? route.facing, turn: next?.turn ?? 0 };
+}
+
+// The leg `way` was last given is drawn in `stages`, each planted where it says. It's no
+// leap, so it lasts as her drawings need and not as a fall of its height would; come up to
+// in her stride it takes her as long as `ground` that far at her pace (0: she'd stopped).
+function planted(way, stages, ground) {
+    const leg = way.legs[way.legs.length - 1];
+    Object.assign(leg, { stages, apex: Math.max(leg.from.y, leg.to.y) },
+        ground > 0 ? { flows: true, paced: true, crossed: ground / way.at.cell } : {});
+}
+
+// How far across and how far down her step off a side she's planted in each drawing of it:
+// diving off it, reaching for the ledge, landed on it. Each is under half her height from
+// the one before, a cell of her climb to it besides, as her first stride on from it is.
+const ALIGHTS = [[0.1, 0.36], [0.42, 0.7], [0.75, 1]];
+
+// The leg `way` was last given is her step off a side she came down head first (`clung`)
+// onto a ledge beside her, level or her height below: she dives off it, reaches for the
+// ledge and lands on it crouched (rounds()), planted in each drawing and never slid in
+// one, and `inStride` at her pace over the ground between (Joel, 2026-12-15: "when she
+// climbs down the side of something and drops to a window below, it looks very sloppy").
+function alights(way, clung, inStride) {
+    const { from, to } = way.legs[way.legs.length - 1];
+    const [dx, dy] = [to.x - from.x, to.y - from.y];
+    const drawn = rounds(dx, clung, false);
+    planted(way, drawn.concat([Object.assign({}, drawn[1], { pose: "pouncing" })])
+        .map((one, i) => Object.assign(one,
+            { x: from.x + dx * ALIGHTS[i][0], y: from.y + dy * ALIGHTS[i][1] })),
+    inStride ? Math.hypot(dx, dy) : 0);
+}
+
+// How far across and how far up her reach off a ledge's end onto the side over it she's
+// planted in each drawing of it: stretched out past the end, upright with her belly to the
+// side, reaching for it, and on it head up. She goes out before she goes up, so no pixel of
+// her is in the corner of the window over her, each under half her height from the last.
+const BOARDS = [[0.3, 0], [0.7, 0], [1, 0.35], [1, 0.7]];
+
+// The leg `way` was last given is her reach off the end of a ledge up onto the side over
+// it, which she's set to climb (Ways.clings): she stretches out past the end, comes upright
+// with her belly to the side and never her back, reaches for it and is on it in her climb's
+// first stride, planted in each drawing and never slid in one, and `inStride` at her pace
+// over the ground between, as she steps down (alights).
+function boards(way, inStride) {
+    const { from, to } = way.legs[way.legs.length - 1];
+    const [dx, dy] = [to.x - from.x, to.y - from.y];
+    const on = pose => ({ pose, facing: way.facing, turn: way.turn });
+    const out = { pose: "leaping", facing: Math.sign(dx), turn: 0 };
+    planted(way, [out, on("leaping"), on("falling"), on("walkingD")].map((one, i) =>
+        Object.assign(one, { x: from.x + dx * BOARDS[i][0], y: from.y + dy * BOARDS[i][1] })),
+    inStride ? Math.hypot(dx, dy) : 0);
+}
+
+// The leg `way` was last given is off a side she `clung` to in the drawings that round its
+// corner (rounds()), and reaching once more where she `leapt` off it head up; a leap flows.
+function leaves(way, clung, leapt, down) {
+    const stages = rounds(way.facing, clung, false);
+    staged(way, !leapt || down ? stages
+        : stages.concat([Object.assign({}, stages[1], { pose: "falling" })]),
+    leapt ? { flows: true } : {});
+}
+
 // A leap's pose `ms` into it, `whole` ms long, `peak` its share of the way at the top: the
 // stretched drawing rising, tucked about the top for a fifth of it, then reaching down, each
 // pose seen at least `shown` ms or folded into the tuck (RSCH-20261113-24R2QV, finding 3). A hop

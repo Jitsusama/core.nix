@@ -23,12 +23,13 @@ import { questEnded } from "../../../lib/mesh/presence.ts";
 import { seatsSaying } from "../../../lib/mesh/presence-person.ts";
 import { sumsAgain } from "../look-copy.ts";
 import {
+	countBeside,
 	endLooksThrough,
+	heldToList,
 	lookCopiedAgain,
-	looksCross,
 	lowerLook,
 	pickTeller,
-	raiseStanding,
+	standAgain,
 } from "../look-want.ts";
 import {
 	endPickedLook,
@@ -37,12 +38,13 @@ import {
 	sumLooksAgain,
 } from "../looks-clock.ts";
 import { markOwnerRunning, sayToDos } from "../wait.ts";
+import { takeLeftQuestsFrom } from "./left-quests.ts";
 import { keepLooksFor, LOOKS_CHECK_MS } from "./looks.ts";
 import { looksTriedAgain } from "./looks-again.ts";
 import { tellUnread } from "./looks-unread.ts";
 import type { MeshState } from "./mesh.ts";
-import { askAboutThisQuests } from "./own-landed.ts";
-import { sweepWaits } from "./waits-swept.ts";
+import { askAboutThisQuests, sayUntoldOfThisQuests } from "./own-landed.ts";
+import { carriedFromHere, sweepWaits } from "./waits-swept.ts";
 
 /** The looks from before a rollover, as a start hands them to its clock. */
 interface LooksHanding {
@@ -55,6 +57,14 @@ interface LooksHanding {
 	readonly again: () => Promise<HandedOn | undefined>;
 }
 
+/** What a clock has begun, for one that must wait on it rather than on a time. */
+interface LooksClock {
+	/** Settles once its first word of its looks was said, or couldn't be. */
+	readonly first: Promise<void>;
+	/** Settles once its last tick's keeping of the looks has ended. */
+	kept(): Promise<void>;
+}
+
 /**
  * Set the clock anew for `peer`, where this machine keeps looks.
  * `handing` is what its start still hands it, the looks from before a
@@ -63,15 +73,19 @@ interface LooksHanding {
  * again at each tick, by a try of their own that holds no tick up. The
  * session is told of them only where this clock still stands by then,
  * so one that ended meanwhile, or another started in its place, is
- * told nothing.
+ * told nothing. Answers what it has begun: a tick that comes while the
+ * first word still reads is passed over, so a test that would have a
+ * tick keep the looks waits on the first word, then on the tick.
  */
 export function keepLooksClock(
 	m: MeshState,
 	peer: Peer,
 	handing?: LooksHanding,
-): void {
+): LooksClock {
 	clearInterval(m.looksClock);
 	const looksDir = m.paths.looks;
+	let said = Promise.resolve();
+	let kept = Promise.resolve();
 	if (looksDir) {
 		const asking = peer.session;
 		const questsDir = m.paths.quests;
@@ -89,6 +103,8 @@ export function keepLooksClock(
 		// start's peer, and a look a tick finds ended lowers its want.
 		const lower = (kind: string, target: string, showing?: number) =>
 			withSession(asking, () => lowerLook(kind, target, undefined, showing));
+		// Counted as a question of the session's is said beside them.
+		withSession(asking, () => countBeside(looksDir, holding));
 		withSession(asking, () =>
 			endLooksThrough((look, given) =>
 				endPickedLook(peer, looksDir, holding(), look, given),
@@ -106,7 +122,11 @@ export function keepLooksClock(
 				withSession(asking, () => lookCopiedAgain(look, copy)),
 			);
 			const now = moved ? looksIn(looksDir) : held;
-			sayListedLooks(peer, looksDir, owner, now, before, lower);
+			const said = sayListedLooks(peer, looksDir, owner, now, before, lower);
+			// What is kept of a list a launcher reads follows that list, so a
+			// look gone by a road that lowers nothing hides no question.
+			const own = said.filter((look) => look.session === asking);
+			withSession(asking, () => heldToList(own));
 		};
 		// What the start's handing on leaves behind, tried again.
 		const left = handing ? looksTriedAgain(m.pi, handing.again) : undefined;
@@ -117,7 +137,7 @@ export function keepLooksClock(
 			const stands = () => m.looksClock === clock;
 			// A call that lays a look while this tick reads says its own.
 			const before = looksSays(peer);
-			keeping(looksDir, () =>
+			kept = keeping(looksDir, () =>
 				keepLooksFor(
 					m.pi,
 					looksDir,
@@ -147,6 +167,10 @@ export function keepLooksClock(
 			}
 			// How the quest's own changes stand, for the count on its strip.
 			askAboutThisQuests(m, asking);
+			// A change of the quest's found on trunk that nobody said landed.
+			sayUntoldOfThisQuests(m, asking);
+			// The same for the quests no session is left on, a few a turn.
+			takeLeftQuestsFrom(m, asking);
 			// An ask follows what it is of: closed once that left his
 			// list, opened where it stands with none said.
 			void m.asksTrue?.(ended);
@@ -166,6 +190,7 @@ export function keepLooksClock(
 					ended,
 					locked: (quest, change) =>
 						locked ? locked(quest, change) : change(),
+					carried: (session) => carriedFromHere(session, Date.now()),
 				}).catch(() => {
 					// Unreadable or unwritable now: swept again at a later turn.
 				});
@@ -201,15 +226,17 @@ export function keepLooksClock(
 				// on its session: its own looks' wants are raised where none
 				// stands, or his row for one leads to a session not waiting.
 				// By the reading that was said, which a call's taking back is in.
-				if (!looksCross()) return;
+				// Where a launcher reads the list they are kept as asking with
+				// no want, so a question one of them asks is not a second row.
 				const own = said.filter(
 					(look) => look.session === asking && live(look),
 				);
-				withSession(asking, () => raiseStanding(own, pickTeller(m.pi)));
+				withSession(asking, () => standAgain(own, pickTeller(m.pi)));
 			});
 		};
-		first().catch(() => {
+		said = first().catch(() => {
 			// The looks unreadable now: said at the first tick.
 		});
 	}
+	return { first: said, kept: () => kept };
 }

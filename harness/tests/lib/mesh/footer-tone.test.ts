@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { SaidFooter } from "../../../lib/internal/session/footer.ts";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 import {
 	type CellFooter,
 	cellFooterAt,
@@ -157,7 +158,9 @@ describe("a node asked for a session's cell", () => {
 			});
 		});
 		servers.push(server);
-		await new Promise<void>((listening) => server.listen(socket, listening));
+		await new Promise<void>((listening) =>
+			server.listen(socketName(socket), listening),
+		);
 		return socket;
 	}
 
@@ -193,7 +196,9 @@ describe("a node asked for a session's cell", () => {
 			client.resume();
 		});
 		servers.push(server);
-		await new Promise<void>((listening) => server.listen(socket, listening));
+		await new Promise<void>((listening) =>
+			server.listen(socketName(socket), listening),
+		);
 		const asked = Date.now();
 
 		const cell = await cellFooterAt(socket, ["AAAAAA"], "own");

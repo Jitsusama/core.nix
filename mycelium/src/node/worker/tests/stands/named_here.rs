@@ -1,14 +1,15 @@
-//! What the telling of a seat nothing said again reads of a presence
-//! that names this machine itself as the one its session runs on:
-//! no machine's word, whoever wrote it, so the names it lists are
-//! no session's to answer to, nor is its id; where the book names
-//! nobody the log alone is told; and the same file under another
-//! machine's name is read as that machine's word, as before, its
-//! id as its names. The file is passed over, not its names: one a
-//! session of this machine answers to as well is answered.
+//! What the telling of a session nothing said again reads of a
+//! presence that names this machine itself as the one its session
+//! runs on: no machine's word, whoever wrote it, so the names it
+//! lists are no session's to answer to, nor is its id; where the
+//! book names nobody the log alone is told; and the same file under
+//! another machine's name is read as that machine's word, its id as
+//! its names. The file is passed over, not its names: one a session
+//! of this machine answers to as well is answered.
 
-use super::super::presence;
+use super::grounds;
 use super::left_unsaid::lists;
+use super::on_own_quest as presence;
 use super::says;
 use super::unsaid::{booked, later, told, told_to};
 use crate::node::worker::Holdings;
@@ -17,13 +18,12 @@ use crate::node::worker::Holdings;
 // runs is no machine's word: no link's far end goes by this
 // machine's name, and none of this machine's sessions writes a
 // machine into its own, so the listing of sessions gives it no word
-// of its body. The telling of a seat read the store's own body of
-// it all the same, so a name only such a file lists counted as one
-// another session answers to, and a seat that named it as its lead
-// was told of there, where nothing hears, the book's cells told
-// only beside it (our council's row on the change that empties
-// such a listing, 10 December 2026). It is passed over: the lead is
-// one no session answers to, and the book is told alone.
+// of its body. Were the store's own body of it read all the same, a
+// name only such a file lists would count as one another session
+// answers to, and a session that named it as its lead would be told
+// of there, where nothing hears, the book's cells told only beside
+// it. It is passed over: the lead is one no session answers to, and
+// the book is told alone.
 #[tokio::test(start_paused = true)]
 async fn a_lead_only_a_presence_that_names_this_machine_lists_is_told_by_the_book() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -43,19 +43,19 @@ async fn a_lead_only_a_presence_that_names_this_machine_lists_is_told_by_the_boo
         "by the book alone, the name such a file lists answered by nobody"
     );
     assert!(
-        said[0].1.contains(
+        grounds().contains(
             "It named an orchestrator, LONE01, that no other session this node reads of \
              answers to, so this is told to the starter and owner the book of starts names \
              for its hold."
         ),
-        "and the notice says the lead it named is answered by nobody, and whom it is \
+        "and the log says the lead it named is answered by nobody, and whom it is \
          told: {}",
-        said[0].1
+        grounds()
     );
 }
 
 // The id of such a presence is passed over with the names it
-// lists: a seat that names that id as its lead named one no
+// lists: a session that names that id as its lead names one no
 // session answers to.
 #[tokio::test(start_paused = true)]
 async fn a_lead_named_by_the_id_of_a_presence_that_names_this_machine_is_told_by_the_book() {
@@ -76,7 +76,8 @@ async fn a_lead_named_by_the_id_of_a_presence_that_names_this_machine_is_told_by
 }
 
 // Where the book names nobody for the hold either, nobody is told:
-// the log says what the seat named and why that cell is not told.
+// the log says what the session named and why that cell is not
+// told.
 #[tokio::test(start_paused = true)]
 async fn a_lead_only_such_a_presence_lists_with_no_book_is_said_in_the_log_alone() {
     let dir = tempfile::tempdir().expect("a temporary folder");

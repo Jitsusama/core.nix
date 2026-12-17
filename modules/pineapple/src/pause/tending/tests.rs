@@ -240,6 +240,75 @@ fn starts_refused_again_are_told_and_those_that_couldnt_be_are_rationed() {
 }
 
 #[test]
+fn starts_first_refused_while_a_pause_kept_afresh_stands_arent_said_refused_again() {
+    let mut tending = Tending::default();
+    let again = "refused agents' starts again in work, open while a stop stands";
+    assert_eq!(
+        tending.lines(&asked("stop-all-1", &["work"]), 0),
+        vec![again.to_owned()],
+        "with no pause kept afresh a realm's first refusal says again, as ever"
+    );
+    let kept = MINUTE + LET_GO_MS;
+    let afresh = |what: &str, stop: &str, refused: &[&str]| Tended {
+        afresh: vec![what.to_owned()],
+        ..asked(stop, refused)
+    };
+    assert_eq!(
+        tending.lines(
+            &afresh("nothing was kept", "stop-all-1", &["work", "far"]),
+            kept
+        ),
+        vec![
+            "<4>nothing was kept".to_owned(),
+            "refused agents' starts in far, open while a stop stands".to_owned(),
+            again.to_owned(),
+        ],
+        "no record says a press refused them under a pause a look keeps afresh, so \
+         that look doesn't say one did; a realm a look refused before it, however \
+         long ago, is said refused again, as it was"
+    );
+    assert_eq!(
+        tending.lines(&asked("stop-all-1", &[""]), kept + MINUTE),
+        vec!["refused agents' starts, open while a stop stands".to_owned()],
+        "nor does a look after it, of a realm first refused then, mycelium's own \
+         going unnamed: no record says a press refused under that pause still"
+    );
+    let later = kept + 2 * MINUTE + LET_GO_MS;
+    assert_eq!(
+        tending.lines(
+            &afresh("none of another", "stop-all-1", &["", "other"]),
+            later
+        ),
+        vec![
+            "<4>none of another".to_owned(),
+            "refused agents' starts in other, open while a stop stands".to_owned(),
+            "refused agents' starts again, open while a stop stands".to_owned(),
+        ],
+        "a realm a look has refused since is said refused again too, and only one \
+         refused for the first time goes without the word; a second pause kept \
+         afresh forgets none of them"
+    );
+    assert_eq!(
+        tending.lines(&asked("stop-all-2", &["new"]), later + MINUTE),
+        vec!["refused agents' starts again in new, open while a stop stands".to_owned()],
+        "once none of the last look's stops stands no pause kept afresh is minded, \
+         so under another stop a realm's first refusal says again as ever"
+    );
+    assert_eq!(
+        tending.lines(
+            &afresh("none of a third", "stop-all-3", &["new"]),
+            later + 2 * MINUTE
+        ),
+        vec![
+            "<4>none of a third".to_owned(),
+            "refused agents' starts in new, open while a stop stands".to_owned(),
+        ],
+        "nor is what a look refused under a stop that stands no longer: under a \
+         pause kept afresh for a stop after it, that realm's refusal is a first"
+    );
+}
+
+#[test]
 fn starts_let_go_after_each_ask_are_a_warning_told_hourly() {
     let mut tending = Tending::default();
     let again = asked("stop-all-1", &["work"]);

@@ -82,6 +82,35 @@ describe("a want", () => {
 		expect(read(undefined), "an older harness's").not.toHaveProperty("asked");
 	});
 
+	// 16 December: a session whose pi draws nothing says its panel with
+	// its want, and a presence is where a node reads it.
+	it("reads its panel from outside, whole or not at all", () => {
+		const since = "2026-12-16T06:30:00Z";
+		const ask = { choices: [{ value: "keep", label: "Keep it" }] };
+		const read = (panel: unknown) =>
+			wantFrom({ kind: "question", since, said: "Keep it?", ask, panel });
+		const panel = {
+			title: "Keep it?",
+			body: ["It is three days old."],
+			cut: 2,
+		};
+
+		expect(read(panel)).toMatchObject({ panel, ask });
+		// No screen shows a panel said, so one unread leaves its choices
+		// beside what nobody drew: they go with it.
+		for (const unread of [{ body: ["one\ntwo"] }, "Keep it?", 7]) {
+			const want = read(unread);
+			expect(want, JSON.stringify(unread)).not.toHaveProperty("panel");
+			expect(want, JSON.stringify(unread)).not.toHaveProperty("ask");
+		}
+		// Named by no word, or as a record names a word it lacks.
+		for (const none of [undefined, null]) {
+			const drawn = read(none);
+			expect(drawn, "a session with a screen").not.toHaveProperty("panel");
+			expect(drawn?.ask, "whose choices stand").toEqual(ask);
+		}
+	});
+
 	it("keeps its id as what it says changes", () => {
 		// The launcher keys its notice by the id: keyed by the words, each new
 		// count of calls held posted the notice and its sound again.
@@ -93,6 +122,46 @@ describe("a want", () => {
 		expect(
 			wantFrom({ kind: "question", since, said: "Holds a call" })?.id,
 		).not.toBe(one?.id);
+	});
+
+	// A reader orders what waits by this, so one it can't trust as
+	// earlier is read as left out, never as an age.
+	it("reads when its ask first stood only where that is a time before it began", () => {
+		const since = "2026-10-22T08:00:00Z";
+		const read = (firstSince: unknown) =>
+			wantFrom({ kind: "question", since, said: "Which?", firstSince })
+				?.firstSince;
+
+		expect(read("2026-10-22T07:10:00Z"), "earlier").toBe(
+			"2026-10-22T07:10:00.000Z",
+		);
+		expect(read(since), "its own start").toBeUndefined();
+		expect(read("2026-10-22T09:00:00Z"), "later").toBeUndefined();
+		expect(read("this morning"), "no time").toBeUndefined();
+		expect(read(null), "null").toBeUndefined();
+		expect(read(""), "empty").toBeUndefined();
+	});
+
+	// A reader shows what is there and guesses nothing from the whole.
+	it("reads the parts that make its ask whole, one line each, and none where none is said", () => {
+		const since = "2026-10-22T08:00:00Z";
+		const read = (parts: unknown) =>
+			wantFrom({ kind: "question", since, said: "Which?", parts });
+
+		expect(
+			read({
+				ledTo: "the gate\nfailed",
+				options: "a or b",
+				recommended: 4,
+				other: "x",
+			})?.parts,
+		).toEqual({ ledTo: "the gate failed", options: "a or b" });
+		expect(read({ holdsUp: "x".repeat(400) })?.parts?.holdsUp).toHaveLength(
+			300,
+		);
+		for (const none of [undefined, null, {}, { ledTo: "" }, "led to it"]) {
+			expect(read(none), JSON.stringify(none)).not.toHaveProperty("parts");
+		}
 	});
 
 	it("is nothing without a kind it knows, a time, or what was said", () => {

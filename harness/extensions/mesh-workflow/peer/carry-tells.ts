@@ -18,7 +18,11 @@ import type { MeshState } from "./mesh.ts";
 /** What a note a carry writes into its conversation is typed as. */
 export const CARRY_NOTE = "mesh-carry-note";
 
-/** Writes a carry's note where `pi` talks: idle, pi logs it at once. */
+/**
+ * Writes a carry's note where `pi` talks: idle, pi logs it at once; in
+ * a run it is written only once that run's turn ends, so nothing that
+ * must be kept whatever the run does goes by it.
+ */
 export const carryNoteBy =
 	(pi: Pick<ExtensionAPI, "sendMessage">) =>
 	(text: string): void =>
@@ -32,7 +36,10 @@ export const carryNoteBy =
  * job still running: the carry names only those that read as waits,
  * since a fleet or a round is carried rather than stopped, so only a
  * shell job's label is read when its command wasn't kept among
- * `waiting`, the calls judged waits as they were handed off. `leave`
+ * `waiting`, the calls judged waits as they were handed off. A job its
+ * keeper runs again where the session lands, as a timer is, is no
+ * wait the carry stops for good, so it is named as none, and said
+ * `again` for a carry that finds nothing was left of it. `leave`
  * asks the jobs' keeper to write the ends of those it stops; a session
  * that can't be named is asked of nobody.
  */
@@ -47,7 +54,11 @@ export function carryJobs(
 			return (findJobHost(bus)?.running?.() ?? []).map((job) => ({
 				id: job.id,
 				label: job.label,
-				waits: job.kind === "shell" ? waits.has(job.id) || undefined : false,
+				waits:
+					job.kind === "shell" && job.again !== true
+						? waits.has(job.id) || undefined
+						: false,
+				...(job.again === true ? { again: true } : {}),
 			}));
 		},
 		leave: (ends) => {
@@ -65,9 +76,10 @@ export function carryJobs(
  * lease by its kind, which refuses a carry whatever its label reads
  * as. A job is noted before its hand-off is answered, so its waits are
  * said again once its call is judged. It stays too on a job its job
- * host runs under a wait for word's kind, which claims no lease: a
- * watch's word runs under that kind too, and the job workflow never
- * says `laidAgain` of one.
+ * host runs under a wait for word's kind, which claims no lease. And
+ * on a job its host says is run again where the session lands, which
+ * is a timer, such a wait for word or a watch's word: none claims a
+ * lease, however a timer's call came to this runtime.
  */
 export function waitsInPresence(
 	m: Pick<MeshState, "pi" | "waitingCalls">,
@@ -79,8 +91,8 @@ export function waitsInPresence(
 	if (!said) return;
 	const claimsNone = new Set(m.waitingCalls.values());
 	const running = m.pi.events ? findJobHost(m.pi.events)?.running?.() : [];
-	for (const { id, kind } of running ?? [])
-		if (kind === "sense") claimsNone.add(id);
+	for (const { id, kind, again } of running ?? [])
+		if (kind === "sense" || again === true) claimsNone.add(id);
 	peer.setWaits(
 		said.map(({ laidAgain, ...wait }) =>
 			laidAgain === true && claimsNone.has(wait.job)

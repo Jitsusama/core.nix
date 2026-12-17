@@ -19,11 +19,34 @@
   read mark passes it, beside that mark, the account saying them whole only once every
   history wanted was read; says one done still, as it was, once started again, from a file
   its owner alone may read where it's given one to keep them in, for no longer than its day,
-  and none given no file; and says each message a search finds by
+  and none given no file; says with what Joel set whose direct messages are a bot's, each
+  learned by its whole name as a round names it and marked so by Slack, none said that
+  goes by the name of a person he has a direct message with, and known still by the daemon
+  started after it, from its first answer, from a file its owner alone may read where it's
+  given one, written again at the next round where it couldn't be, none given no file,
+  and where a kept file stopped reading as what was written with none of what it held;
+  and says each message a search finds by
   where it is, who said it and its first words, the messages around one oldest first, and
   Slack too busy apart from signed out or out of reach; and says whether a channel's notice
   was a post there or a thread's reply, by its words and time in the channel's history, and
-  that it knows no channel by a name not yet held; and reads for the cells that sense Slack
+  that it knows no channel by a name not yet held, a notice short of a line being a post only
+  as the whole of one unless it ends as one cut short does, and whether a post it may be names
+  Joel by his id or a group he's in, his groups read for it, and the same of a thread's
+  reply, found sent to the channel too or in a thread of its newest hundred last replied
+  to near the notice, the first of three at most that holds it, of several alike the one
+  the notice trailed, a wait Slack asks of reading a thread costing no post its answer;
+  says what Joel set in
+  Slack, his
+  names and by name each channel he set to tell him every message, or where every channel does
+  those he set to less, one Slack won't name, a group's and a person's left out, each channel's
+  name asked once, groups Slack won't list costing none of it and one channel it faults on
+  naming all of it; journals how Slack has them all set as soon as that's read, and one
+  channel where it told him of a post that names neither him nor any group, by its id and
+  each setting's name, sixteen at most with the rest counted, and how loud it is, once and
+  again only as that changes, with no word he wrote and none of another sign-in's; keeps a
+  wait Slack asks of one notice's ask through the next notice's, his
+  unreads and what he set read all the same, and a wait asked of reading what he set from
+  costing a notice its answer; and reads for the cells that sense Slack
   only the units a stand-in mycelium says they want, handing it a channel's newest stamp, a
   thread's with its count of replies and what waits on Joel with where, asking Slack nothing
   while nothing is wanted; reads a direct message, one person's or a group's and however its

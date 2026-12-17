@@ -178,10 +178,12 @@ move was its own and that it runs the new version.
 
 reload-frees.test.ts reloads a hosted conversation onto new versions
 of such an install and reads the sealed host through its inspector:
-the heap after forced collections stays within a bound of the first
-reload, one copy of mesh-workflow's teller and timer still runs and no
-old copy's folder mirror keeps its clock, so each old runtime lets its
-copy of the harness go.
+a snapshot of its heap names no script of a replaced version held but
+the modules node loaded itself, one copy of mesh-workflow's teller and
+timer still runs and no old copy's folder mirror keeps its clock, so
+each old runtime lets its copy of the harness go. It counts what is
+held and waits on that count: the heap's size, which a machine's load
+moves by megabytes with nothing kept, is said and judges nothing.
 
 screen-reload.test.ts reloads a hosted conversation through its host,
 as the follower does, on the screen host: its screen draws the new
@@ -486,5 +488,6 @@ without it the check skips, or fails under `pnpm test:host`, saying so.
   screen drawn and read back, a viewer reading its screen through the
   socket, and a shell in a terminal of its own; what a quiet child's
   collection says it took off, read from its line, with the falls
-  child.test.ts holds it to; and the gate's reporter, failing a run in
-  which any case skipped.
+  child.test.ts holds it to; the gate's reporter, failing a run in
+  which any case skipped; and, in `held/`, what a reloaded host still
+  holds of the versions it replaced, counted from a heap snapshot.

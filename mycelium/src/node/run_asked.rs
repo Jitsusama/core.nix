@@ -21,11 +21,11 @@ use tokio::io::{AsyncBufReadExt as _, AsyncReadExt as _, BufReader};
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::sync::{mpsc, oneshot};
 
-use super::{Shared, write};
+use super::{Shared, run_at_commit, write};
 use crate::acts::TELLS;
 use crate::run::fed::{self, Counted, Feed, LINE_MOST, Pieces, Taken};
 use crate::store::Store;
-use crate::wire::{Ran, Reply, Response, Run};
+use crate::wire::{By, Ran, Reply, Response, Run};
 
 /// Runs what a client asks, writing where it runs and then what it says as
 /// it goes, each line written before the next is taken, so a client that
@@ -34,8 +34,8 @@ use crate::wire::{Ran, Reply, Response, Run};
 pub(super) async fn hand_on_run<S: Store>(
     shared: &Shared<S>,
     asked: Run,
-    mut lines: tokio::io::Lines<BufReader<OwnedReadHalf>>,
-    mut writing: OwnedWriteHalf,
+    lines: tokio::io::Lines<BufReader<OwnedReadHalf>>,
+    writing: OwnedWriteHalf,
 ) {
     if asked.fed.is_some() {
         return hand_on_fed(shared, asked, lines.into_inner(), writing).await;
@@ -43,7 +43,19 @@ pub(super) async fn hand_on_run<S: Store>(
     // A machine it names whose link this node let rest is dialled
     // before the run is placed.
     shared.dialled_for(&asked.work, "a run names it").await;
-    let (machine, mut said) = match shared.run(asked).await {
+    told(shared.run(asked).await, lines, writing).await;
+}
+
+/// Writes to a run's asker what `running` says of it: where it runs
+/// and then what it says as it goes, each line written before the
+/// next is taken, or why it doesn't run. An asker that hangs up, or
+/// says anything more on `lines`, stops it.
+pub(super) async fn told(
+    running: Result<(String, mpsc::Receiver<Ran>), String>,
+    mut lines: tokio::io::Lines<BufReader<OwnedReadHalf>>,
+    mut writing: OwnedWriteHalf,
+) {
+    let (machine, mut said) = match running {
         Ok(running) => running,
         Err(why) => {
             // A client that hung up hears nothing.
@@ -87,10 +99,13 @@ pub(super) struct Input {
 ///
 /// # Errors
 ///
-/// When it says an act, names a command of its own beside the one it
-/// is fed, or says more input follows than a run is fed: before
-/// anything starts.
+/// When it says an act, runs at a commit, names a command of its own
+/// beside the one it is fed, or says more input follows than a run
+/// is fed: before anything starts.
 fn named(asked: &mut Run) -> Result<Counted, String> {
+    if let Some(more) = (asked.commit.as_ref()).and(crate::run::at_commit::says_more(asked)) {
+        return Err(crate::run::at_commit::said_more(more));
+    }
     if asked.act.is_some() {
         return Err(format!(
             "an act takes no input, so nothing was started: {TELLS}"
@@ -135,7 +150,10 @@ pub(super) fn noted(
 /// says as it goes or why it can't be asked. One that is fed names
 /// its command beside its count alone again, as it came, and a
 /// link's refusal of its input is said in words that name both
-/// machines ([`fed::afar`]).
+/// machines ([`fed::afar`]). One at a commit names its command
+/// beside its commit alone again too, and what a node from before
+/// that word answers it is said as that
+/// ([`run_at_commit::heard_from`]).
 pub(super) async fn afar(
     asks: &crate::link::starts::Asks,
     (machine, here): (&str, &str),
@@ -145,8 +163,37 @@ pub(super) async fn afar(
     if asked.fed.is_some() {
         asked.command.clear();
     }
+    let at_commit = run_at_commit::carried(&mut asked);
     let said = asks.run_fed(machine, asked, input).await;
-    said.map_err(|why| fed::afar(why, (machine, here)))
+    let said = said.map_err(|why| fed::afar(why, (machine, here)))?;
+    Ok(if at_commit {
+        run_at_commit::heard_from(said, machine)
+    } else {
+        said
+    })
+}
+
+impl<S: Store> Shared<S> {
+    /// Asks `machine` to run `asked`, fed `input` where it is fed,
+    /// as [`afar`] asks it, once the one judge of what leaves this
+    /// machine lets its command and its input go there
+    /// ([`Shared::run_may_leave`]): `who` is who asked it, as this
+    /// node judged them before it recast any run, and `session`
+    /// the session it proved asks.
+    ///
+    /// # Errors
+    ///
+    /// The judge's refusal, with nothing said to any link; or why
+    /// the link takes no run now.
+    pub(super) async fn run_afar(
+        &self,
+        machine: &str,
+        (who, session): (By, Option<&str>),
+        (asked, input): (Run, Option<Pieces>),
+    ) -> Result<mpsc::Receiver<Ran>, String> {
+        self.run_may_leave((who, asked.from.as_deref()), session, machine)?;
+        afar(&self.asks, (machine, &self.machine), asked, input).await
+    }
 }
 
 /// Runs what a client asks with input, as [`hand_on_run`] runs any

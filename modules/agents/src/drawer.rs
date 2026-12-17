@@ -665,6 +665,13 @@ pub fn drawer(session: Session, orchestrates: bool, words: &Words, known: &Known
     drawn
 }
 
+/// Whether a drawer's card is of one asking him at length: its prose
+/// is its ask, cut to its lines at rest, so it alone is prose that
+/// isn't whole (`drawer`).
+pub(crate) fn at_length(card: &Value) -> bool {
+    card["prose"] == json!(true) && card["whole"] != json!(true)
+}
+
 /// The places of its glance that gave way to an ask at length, as
 /// they lead its fold: the landing it recorded has a place straight
 /// after the one its own words of a landing hold, and the step that
@@ -722,8 +729,7 @@ pub fn talked(drawn: &mut Value, talk: Vec<Value>, unread: Option<&str>) {
         return;
     }
     let card = &mut drawn["drawer"];
-    let at_length = card["prose"] == json!(true) && card["whole"] != json!(true);
-    if !at_length {
+    if !at_length(card) {
         if let Some(facts) = card["facts"].as_array_mut() {
             facts.splice(0..0, talk);
             if let Some(unread) = unread {
@@ -940,6 +946,10 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
         (known.needs)(quest)
     };
     let collection = known.spend.filter(|_| !known.sharing);
+    // Its runs are said by its id alone, its own amount by its quest
+    // where the watch's book by quest names that (`cell_spend.rs`).
+    let runs_short = cell_spend::began_today(session, known.today);
+    let short = cell_spend::short_today(known.spend, session, known.today);
     let family = collection
         .and_then(|collection| collection.get("families"))
         .and_then(|families| families.get(quest))
@@ -950,8 +960,9 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
         // a day nothing read it says no fact, where the page a step in
         // says so.
         || {
-            let own = cell_spend::amount(known.spend, known.sharing, id);
-            own.map_or_else(String::new, |(said, _)| said.to_owned())
+            let who = cell_spend::Who::of(session);
+            let own = cell_spend::amount(known.spend, known.sharing, who, short);
+            own.map_or_else(String::new, |(said, _)| said.into_owned())
         },
         |family| {
             words
@@ -965,7 +976,7 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
     let spent = if spent.is_empty() {
         spent
     } else {
-        joined(&[&spent, &helpers(collection, id)], DOT)
+        joined(&[&spent, &helpers(collection, id, runs_short)], DOT)
     };
     let budget = if known.sharing {
         String::new()
@@ -1041,8 +1052,9 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
 
 /// What of session `id`'s spend today went on its councils and fleets,
 /// each named by what it went on as spend-watch says it ("councils
-/// $4.00"), dotted.
-pub(crate) fn helpers(collection: Option<&Value>, id: &str) -> String {
+/// $4.00"), dotted, each a floor where `short`: the id began today
+/// after an earlier one held its address (`cell_spend.rs`).
+pub(crate) fn helpers(collection: Option<&Value>, id: &str, short: bool) -> String {
     let said: Vec<String> = collection
         .and_then(|collection| collection.get("helpers"))
         .and_then(|helpers| helpers.get(id))
@@ -1052,7 +1064,8 @@ pub(crate) fn helpers(collection: Option<&Value>, id: &str) -> String {
         .filter_map(|helper| {
             let on = helper.get("on")?.as_str()?;
             let spent = helper.get("spent")?.as_str()?;
-            Some(format!("{on} {spent}"))
+            let floor = if short { "+" } else { "" };
+            Some(format!("{on} {spent}{floor}"))
         })
         .collect();
     said.join(DOT)
@@ -1260,7 +1273,7 @@ mod tests {
         let fold = "Last Turn=38 s \u{b7} 4.1k out \u{b7} 0.9 s first token; \
                     Model=claude-opus-5-5; Turns Today=359; Tokens=126M in \u{b7} 272k out; \
                     Cache=99.0% read; Session=s-1; Context Rebuilt=$1.20; Hears=#desk; \
-                    Budget=Your AI proxy token \u{b7} $24,349 of $40,000; Quest=QEST-1";
+                    Budget=Your AI proxy token \u{b7} $24,349 of $40,000; Hypha=QEST-1";
         for (here, sixth, last) in [
             (false, "; Machine=skiff", ""),
             (true, "", "; Machine=skiff"),
@@ -2919,7 +2932,7 @@ mod tests {
         let presence = json!({"addresses": ["A"],
             "questInfo": {"id": "QEST-1", "title": "A Quest", "status": "paused"}});
         let drawn = alone(&presence);
-        assert_eq!(folded(&drawn), "Quest=QEST-1 \u{b7} paused; Machine=skiff");
+        assert_eq!(folded(&drawn), "Hypha=QEST-1 \u{b7} paused; Machine=skiff");
     }
 
     #[test]

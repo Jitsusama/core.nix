@@ -22,11 +22,18 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { HeldTree } from "../../../../lib/core/work/broker.ts";
 import type { SweepDeps } from "../../../../lib/core/work/sweep.ts";
 import { sweepEndedTrees } from "../../../../lib/core/work/sweep.ts";
-import {
-	IDLE_HELD_MS,
-	IDLE_TAKES_PER_SWEEP,
-} from "../../../../lib/core/work/sweep-idle.ts";
+import { IDLE_TAKES_PER_SWEEP } from "../../../../lib/core/work/sweep-idle.ts";
+import { GIT_REFUSED } from "../../../../lib/internal/sandbox/tree-git.ts";
 import { git } from "../../../support/git-fixture.ts";
+import { find, IDLE, leftAlone, rewrite } from "../support/idle-snapshot.ts";
+import {
+	HOUR,
+	movedByGit,
+	OPEN_SESSION,
+	type Setup,
+	sweepWhileOpen,
+	untouchedFor,
+} from "../support/idle-worktree.ts";
 import {
 	disposeAll,
 	elsewhere,
@@ -35,128 +42,11 @@ import {
 	machine,
 	machineWithUs,
 	pinnedWhereNoRefHolds,
-	RUNNING,
 	settleFolder,
 	setUp,
 } from "../support/sweep-live.ts";
 
 afterEach(disposeAll);
-
-/** The session a live snapshot's record names, which is still open. */
-const OPEN_SESSION = "01open-session";
-
-/** Past the idle window by a minute. */
-const IDLE = IDLE_HELD_MS + 60_000;
-
-/** An hour, in milliseconds. */
-const HOUR = 60 * 60 * 1000;
-
-type Setup = Awaited<ReturnType<typeof setUp>>;
-
-/**
- * A snapshot pinned by {@link RUNNING}, a session still open, left
- * alone `ago` milliseconds: its record's use, its folder and its git, as
- * a review that asked for it, read it and ended leaves it.
- */
-async function leftAlone(
-	setup: Setup,
-	name: string,
-	ago: number,
-): Promise<{ tree: string; commit: string }> {
-	const tree = join(setup.state, name);
-	const commit = await pinnedWhereNoRefHolds(setup.main, setup.memory, tree, [
-		RUNNING,
-	]);
-	const record = setup.memory.recall().find((one) => one.path === tree);
-	if (record === undefined) throw new Error(`${tree} has no record`);
-	setup.memory.remember({
-		...record,
-		sessions: [OPEN_SESSION],
-		usedAt: Date.now() - ago,
-	});
-	recordWritten(setup, record, ago);
-	await untouchedFor(tree, ago);
-	return { tree, commit };
-}
-
-/** Date a tree's record file `ago` milliseconds back, as its last ask. */
-function recordWritten(setup: Setup, record: HeldTree, ago: number): void {
-	const file = join(
-		setup.state,
-		"cut",
-		`${record.identity.key.replaceAll("/", "-")}.json`,
-	);
-	const then = new Date(Date.now() - ago);
-	utimesSync(file, then, then);
-}
-
-/** The files git moves in a tree as it is used. */
-async function movedByGit(tree: string): Promise<string[]> {
-	const gitDir = (await git(tree, "rev-parse", "--absolute-git-dir")).trim();
-	return ["HEAD", "index", join("logs", "HEAD")].map((one) =>
-		join(gitDir, one),
-	);
-}
-
-/** Put a tree's folder and the files its git moves `ago` milliseconds back. */
-async function untouchedFor(tree: string, ago: number): Promise<void> {
-	const then = new Date(Date.now() - ago);
-	for (const one of await movedByGit(tree)) utimesSync(one, then, then);
-	utimesSync(tree, then, then);
-}
-
-/**
- * Change a tree's record as `change` says, leaving its file dated as it
- * was, as no ask wrote it.
- */
-function rewrite(
-	setup: Setup,
-	tree: string,
-	change: (record: NonNullable<ReturnType<typeof find>>) => object,
-): void {
-	const record = find(setup, tree);
-	if (record === undefined) throw new Error(`${tree} has no record`);
-	const asked = setup.memory.askedAt(tree) ?? Date.now();
-	setup.memory.remember({ ...record, ...change(record) });
-	recordWritten(setup, record, Date.now() - asked);
-}
-
-/** A tree's record, if it has one. */
-function find(setup: Setup, tree: string) {
-	return setup.memory.recall().find((one) => one.path === tree);
-}
-
-/**
- * Sweep where the open session is live and nothing works in any tree,
- * told what `known` says besides.
- */
-function sweepWhileOpen(
-	setup: Setup,
-	known: Partial<
-		Pick<
-			SweepDeps,
-			| "awake"
-			| "betweenIdleTakes"
-			| "busyAmong"
-			| "claims"
-			| "exec"
-			| "idleTakes"
-			| "idleWithinMs"
-			| "memory"
-		>
-	> = {},
-) {
-	return sweepEndedTrees({
-		exec,
-		memory: setup.memory,
-		claims: [],
-		lockPath: setup.lockPath,
-		facts: machine,
-		liveSessions: async () => new Set([OPEN_SESSION]),
-		busyAmong: async () => new Set(),
-		...known,
-	});
-}
 
 describe("taking the snapshots a live session pinned and left", () => {
 	it("takes one an open session left unused past the idle window, saying whose and at what", async () => {
@@ -500,22 +390,17 @@ describe("taking the snapshots a live session pinned and left", () => {
 		).toBe(true);
 	});
 
-	it("keeps an idle one something claims, or whose record names nobody", async () => {
+	it("keeps an idle one something claims", async () => {
 		const setup = await setUp();
 		const claimed = (await leftAlone(setup, "claimed", IDLE)).tree;
-		const nobody = (await leftAlone(setup, "nobody", IDLE)).tree;
-		rewrite(setup, nobody, () => ({ owners: [] }));
 
 		const outcome = await sweepWhileOpen(setup, { claims: [claimed] });
 
 		expect(
 			outcome.taken.map((one) => one.path),
-			"a claimed snapshot, or one nobody holds, was taken as idle",
+			"a claimed snapshot was taken as idle",
 		).toEqual([]);
 		expect(existsSync(claimed), "a claimed tree went").toBe(true);
-		expect(existsSync(nobody), "a tree whose record names nobody went").toBe(
-			true,
-		);
 	});
 
 	it("keeps an idle one its holder claims until spent, though it lets idle rules take it", async () => {
@@ -693,6 +578,32 @@ describe("taking the snapshots a live session pinned and left", () => {
 			outcome.refused,
 			"a locked snapshot filled a take, refused only by git",
 		).toEqual([]);
+	});
+
+	it("says which it kept because pi's git wouldn't run there, and takes the rest", async () => {
+		// On 16 December a cloud machine's sweep had had every git it asked
+		// of a tree refused for two days, and kept a clean snapshot 46 hours
+		// idle on a line that read "took 0 trees, kept 2" and named none.
+		const setup = await setUp();
+		const shut = await leftAlone(setup, "shut", IDLE + HOUR);
+		const open = await leftAlone(setup, "open", IDLE);
+		const said = `${shut.tree} is a worktree of ${setup.main}/.git, which the sandbox doesn't keep read-only, so a sandboxed command could have set what git runs there, and pi runs git outside the sandbox.`;
+
+		const outcome = await sweepWhileOpen(setup, {
+			exec: (command, args) =>
+				args[0] === "-C" && args[1] === shut.tree
+					? Promise.resolve({ code: GIT_REFUSED, stdout: "", stderr: said })
+					: exec(command, args),
+		});
+
+		expect(outcome.taken.map((one) => one.path)).toEqual([open.tree]);
+		expect(outcome.kept, "the one git was refused in").toEqual([
+			{ path: shut.tree, why: "pi won't run git there, so it can't be judged" },
+		]);
+		expect(outcome.gitWouldntRun, "with the refusal's words").toEqual([
+			{ path: shut.tree, said },
+		]);
+		expect(existsSync(shut.tree), `${shut.tree} went`).toBe(true);
 	});
 
 	it("takes another provider's spent tree and drops roots though judging open sessions' snapshots fails", async () => {

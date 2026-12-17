@@ -6,7 +6,9 @@
 # it end as they would; a program the step started in a group of its
 # own is not ended; a step longer than the bound that is never as
 # long silent is left to end; the bound can be named shorter and
-# never longer; and a watch on main that runs no step passes no head.
+# never longer; a step of tests runs with the folder for temporary
+# files a link to a folder, said in the log and gone at its end; and
+# a watch on main that runs no step passes no head.
 # The rest of the gate's cases are in writers-gate-test.sh, which is
 # long.
 #
@@ -68,7 +70,7 @@ echo 'pub fn lent() {}' > src/lib.rs
 echo '#[test] fn holds() {}' > tests/held.rs
 git add scripts src tests Cargo.toml
 main=$(commit "a main")
-git checkout -q -b head "${main}"
+git checkout -q -b topic "${main}"
 echo 'pub fn more() {}' >> src/lib.rs
 git add src
 head=$(commit "a head that changes the library")
@@ -92,6 +94,23 @@ ran() {
   [[ ! -f ${work}/out/rc ]] || ended=$(< "${work}/out/rc")
 }
 every="doc-rc=0 lib-build-rc=0 lib-rc=0 red-first-rc=0 rest-build-rc=0 rest-rc=0 "
+# The link the last run's log says the step named ran under and the
+# folder it led to, as `link` and `led`, each empty where it says
+# none.
+linked() {
+  local said
+  said=$(sed -n "s/^the step $1 runs with the folder for temporary files a link, //p" <<< "${log}")
+  link=${said%%, which leads to *}
+  led=${said##*, which leads to }
+}
+# Whether what `linked` read last is gone, the link and the folder.
+gone() {
+  if [[ -z ${link} || -e ${link} || -L ${link} || -e ${led} ]]; then
+    echo "FAIL $1: the link «${link}» or the folder «${led}» it led to is not named, or" \
+      "stands yet" >&2
+    failed=1
+  fi
+}
 
 # A step that says nothing for the bound.
 orders
@@ -136,6 +155,8 @@ if ! kill "${apart}" 2> /dev/null; then
     "ran, where the gate says such a one stays: ${apart}" >&2
   failed=1
 fi
+linked lib
+gone "a step ended for its silence leaves no folder for temporary files behind"
 threads=$(< "${work}/out/lib.threads")
 if [[ -d /proc/self/task ]]; then
   if [[ $'\n'"${threads}" != *$'\n'"${stayed} "*" S (sleeping) "* ]]; then
@@ -161,6 +182,40 @@ if [[ ${log} == *"SILENT IS RED"* || -e ${work}/out/lib.silent || ${took:-0} -le
 fi
 if [[ ${log} != *$'\n'"a step of tests that says nothing for 10 seconds is ended and is red"$'\n'* ]]; then
   echo "FAIL the log says the bound the run holds a step of tests to: ${log}" >&2
+  failed=1
+fi
+
+# A step of tests runs with the folder for temporary files a link to
+# a folder, both under the one the run was handed, so a case that
+# awaits a temporary folder's path as it is named, where the code
+# says it as it leads, is red here; a build runs with the one handed.
+# The log says each link and where it leads, and both are gone once
+# the step ends, red or well.
+orders
+echo 1 > "${STUB}/rc-lib"
+mkdir "${work}/handed"
+TMPDIR="${work}/handed" ran ''
+ends 1 "doc-rc=0 lib-build-rc=0 lib-rc=1 red-first-rc=0 rest-build-rc=0 rest-rc=0 " \
+  "a red step of tests under a linked folder for temporary files is red, and the rest end"
+for step in lib rest doc; do
+  linked "${step}"
+  under=${work}/handed/
+  if [[ ${link} != "${under}"* || ${led} != "${under}"* || ${link} == "${led}" ]]; then
+    echo "FAIL the log says the link the step ${step} ran under and where it leads, both" \
+      "under the folder the run was handed: «${link}» to «${led}», and its log: ${log}" >&2
+    failed=1
+  fi
+  if ! grep -q "^linked ${link} ${led} test " "${STUB}/cargo-tmp"; then
+    echo "FAIL the step ${step} ran with the folder for temporary files that link, which led" \
+      "to a folder as it ran: $(< "${STUB}/cargo-tmp")" >&2
+    failed=1
+  fi
+  gone "the step ${step} leaves no folder for temporary files behind"
+done
+builds=$(grep -c "^handed ${work}/handed test .*--no-run" "${STUB}/cargo-tmp") || builds=0
+if [[ ${builds} != 2 ]] || grep -q '^linked .*--no-run' "${STUB}/cargo-tmp"; then
+  echo "FAIL each build runs with the folder for temporary files the run was handed, and no" \
+    "link: $(< "${STUB}/cargo-tmp")" >&2
   failed=1
 fi
 

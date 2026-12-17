@@ -22,6 +22,7 @@ import { displayPath } from "../../../ui/path.ts";
 import { type Exec, run } from "../../exec/index.ts";
 import { withoutCredentials } from "../../remote/index.ts";
 import { fullRefRefusal } from "../author.ts";
+import { folderStands } from "../being-cut.ts";
 import type { TreeProvider } from "../broker.ts";
 import { ownReal, wayRefused } from "../confined.ts";
 import { FETCHED_LATELY_MS, refreshStart } from "../fresh-start.ts";
@@ -40,6 +41,7 @@ import {
 	namedIn,
 	namingCount,
 } from "../tree-entries.ts";
+import { clearLeft, leftAt } from "../tree-taken-file.ts";
 
 /**
  * The exit code the fence's guard answers a git it won't run with, as a
@@ -269,7 +271,10 @@ async function branchArgs(
  * What to say when git will not cut a tree: git's own words, and when
  * another checkout holds the branch, the remedy that works. Git keeps
  * one checkout per branch, so a tree on `main` beside the main checkout
- * can only be a new branch from it, or a snapshot to read.
+ * can only be a new branch from it, or a snapshot to read. The work
+ * tool turns such an ask into that new branch before it gets here
+ * (beside-held.ts), so this is said to a caller that asks the broker
+ * itself, or one a checkout took the branch from under as it asked.
  */
 function cutFailure(said: string, request: TreeRequest): string {
 	const words = said.trim();
@@ -277,7 +282,7 @@ function cutFailure(said: string, request: TreeRequest): string {
 		/already (?:used by worktree|checked out) at '([^']+)'/,
 	);
 	if (request.intent === "worktree" && held) {
-		return `${words}\n${request.branch} is checked out at ${displayPath(held[1] ?? "")}, and git keeps one checkout per branch. Cut this tree on a new branch, which is made from ${request.branch} when you name it as the base, or take a snapshot to read it.`;
+		return `${words}\n${request.branch} is checked out at ${displayPath(held[1] ?? "")}, and git keeps one checkout per branch. Cut this tree on a new branch, made from ${request.branch} when that is named as its base (the work tool's \`from\`), or take a snapshot to read it.`;
 	}
 	return `Cutting a tree for ${request.purpose} failed: ${words}`;
 }
@@ -477,6 +482,12 @@ export function createGitTreeProvider(deps: {
 	 * filesystem unless told.
 	 */
 	subvolumes?: (stateDir: string) => Promise<boolean>;
+	/**
+	 * Whether anything stands in one of `folders`: asked of the folders
+	 * a sweep left below a tree's path for a parked session, which a cut
+	 * there removes. Nothing is asked, and they go, where none is given.
+	 */
+	standsIn?: (folders: readonly string[]) => Promise<boolean>;
 }): TreeProvider {
 	const subvolumes = deps.subvolumes ?? onBtrfs;
 	const root = rootKeeper(deps.stateDir);
@@ -492,6 +503,12 @@ export function createGitTreeProvider(deps: {
 		id: ID,
 		specificity: GENERAL,
 		appliesTo: () => true,
+
+		// Named for what it is, so where it will stand is known uncut.
+		willStandAt: (request) => join(deps.stateDir, treeIdentity(request).key),
+
+		// A git worktree is its folder and nothing more that a record names.
+		stands: (held) => folderStands(held.path),
 
 		async ensure(request, options) {
 			const exec = execOf(options?.signal);
@@ -595,6 +612,17 @@ export function createGitTreeProvider(deps: {
 			// can only fail: on 20 November a snapshot cut from a clone the
 			// fence doesn't guard made every later one at its commit die on
 			// git's bare `already exists`, which says neither why nor what to do.
+			// What a sweep left there for a parked session is cleared first,
+			// unless a session stands in a folder of it that would go.
+			const left = leftAt(path);
+			if (left !== undefined) {
+				if (left.folders.length > 0 && (await deps.standsIn?.(left.folders))) {
+					throw new Error(
+						`${displayPath(path)} can't be cut now: a session stands in a folder below it that a sweep made again for a parked session, and a cut removes that folder. Ask once it has ended, or for a tree at a new branch.`,
+					);
+				}
+				clearLeft(left);
+			}
 			if (holdsAnything(path)) {
 				throw new Error(
 					unreadTree(

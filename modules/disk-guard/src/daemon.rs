@@ -13,12 +13,15 @@ mod left_behind;
 mod measuring;
 mod nix_garbage;
 mod outage;
+mod pained;
 mod passes;
 mod put_off;
 mod quest_trees;
 mod relist;
 mod revived;
+mod routine;
 mod runaways;
+mod running;
 mod short;
 mod spacing;
 mod status;
@@ -50,6 +53,7 @@ use crate::socket::Responder;
 use crate::state::Memory;
 use crate::writers::Writers;
 pub use hearing::LISTEN_TRIES;
+pub use routine::Waits;
 pub use status::{
     ClearedStatus, FilesystemStatus, LastPass, Passing, Preview, STATUS_VERSION, Status, Writing,
     news,
@@ -250,8 +254,11 @@ pub struct Guard {
     /// count beside it.
     measure: crate::filesystem::Measure,
     /// What looks up the pool a folder lies on, at every look the
-    /// step holds as out: its watch's and those beside it.
+    /// step holds as out: its watch's, those beside it, and each
+    /// file a writer it walks has open.
     lookup: crate::pool::Lookup,
+    /// What finds the file a disk first watched lives in.
+    image: crate::pool::Image,
     last: Option<LastPass>,
     /// The pass whose failing still stands: kept through passes elsewhere
     /// or ones that free nothing, until a pass on its disk frees some or
@@ -489,6 +496,9 @@ pub struct Guard {
     /// When the measures the last guard left began, until this one's
     /// first steps act on them.
     left: measuring::Left,
+    /// What a disk past its bound is said by, and which have been,
+    /// for a guard told to say its pain.
+    pained: Option<pained::Pained>,
 }
 
 /// What holds the disks, as a thread of its own measured it.

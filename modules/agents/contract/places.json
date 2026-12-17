@@ -44,7 +44,7 @@
           {
             "hue": "alert",
             "name": "Health",
-            "said": "Machines 1 out of reach · Cells 1 stuck · 2 more"
+            "said": "Machines 1 out of reach · Cells 1 stuck · 3 more"
           },
           {
             "name": "Landed",
@@ -305,7 +305,7 @@
       "glyph": "caution",
       "graph": {
         "shape": "strip",
-        "values": [0.7, 1.0, 0.1, 0.1, 0.1, 0.1, 0.7, 0.1, 0.7],
+        "values": [0.7, 1.0, 0.7, 0.1, 0.1, 0.1, 0.1, 0.7, 0.1, 0.7],
         "warn": true
       },
       "hue": "alert",
@@ -327,7 +327,7 @@
         },
         {
           "keep": 1,
-          "said": "2 more"
+          "said": "3 more"
         }
       ]
     }
@@ -2974,7 +2974,7 @@
       "depth": 1,
       "key": "row:cell/TIDE01:quest",
       "kind": "figure",
-      "name": "Quest",
+      "name": "Hypha",
       "order": 13312,
       "parent": "row:cell/TIDE01:work",
       "place": "cell/TIDE01",
@@ -4115,6 +4115,68 @@
     }
   },
   {
+    "key": "row:cell/TIDE01:spend:delivered",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "copy": "2 live · 1 merged, not live · 1 open",
+          "key": "verb:copy"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        }
+      ],
+      "depth": 1,
+      "drawer": {
+        "facts": [
+          {
+            "name": "Merged, Not Live",
+            "said": "reef#44 · Mark the Shoals at Low Water"
+          },
+          {
+            "name": "Live",
+            "said": "reef#41 · Chart the North Channel"
+          },
+          {
+            "name": "Live",
+            "said": "reef#38"
+          },
+          {
+            "name": "Open Changes",
+            "said": "1 open"
+          },
+          {
+            "name": "Counted Over",
+            "said": "the last seven days, as of 2026-12-14"
+          }
+        ],
+        "title": "Delivered"
+      },
+      "key": "row:cell/TIDE01:spend:delivered",
+      "kind": "figure",
+      "name": "Delivered",
+      "order": 48128,
+      "parent": "row:cell/TIDE01:spend",
+      "place": "cell/TIDE01",
+      "side": [
+        {
+          "keep": 3,
+          "said": "2 live"
+        },
+        {
+          "keep": 2,
+          "said": "1 merged, not live"
+        },
+        {
+          "keep": 1,
+          "said": "1 open"
+        }
+      ]
+    }
+  },
+  {
     "key": "row:cell/TIDE01:footprint",
     "kind": "row",
     "row": {
@@ -4130,7 +4192,7 @@
       "key": "row:cell/TIDE01:footprint",
       "kind": "part",
       "name": "Footprint",
-      "order": 48128,
+      "order": 49152,
       "place": "cell/TIDE01",
       "side": [
         {
@@ -4158,7 +4220,7 @@
       "key": "row:cell/TIDE01:footprint:processor",
       "kind": "figure",
       "name": "Processor",
-      "order": 49152,
+      "order": 50176,
       "parent": "row:cell/TIDE01:footprint",
       "place": "cell/TIDE01",
       "side": [
@@ -4182,7 +4244,7 @@
       "key": "row:cell/TIDE01:footprint:memory",
       "kind": "figure",
       "name": "Memory",
-      "order": 50176,
+      "order": 51200,
       "parent": "row:cell/TIDE01:footprint",
       "place": "cell/TIDE01",
       "side": [
@@ -4201,7 +4263,7 @@
       "key": "row:cell/TIDE01:footprint:processes",
       "kind": "figure",
       "name": "Processes",
-      "order": 52224,
+      "order": 53248,
       "parent": "row:cell/TIDE01:footprint",
       "place": "cell/TIDE01",
       "side": [
@@ -4220,7 +4282,7 @@
       "key": "row:cell/TIDE01:footprint:trees",
       "kind": "figure",
       "name": "Its Trees",
-      "order": 53248,
+      "order": 54272,
       "parent": "row:cell/TIDE01:footprint",
       "place": "cell/TIDE01",
       "side": [
@@ -4239,7 +4301,7 @@
       "key": "row:cell/TIDE01:footprint:log",
       "kind": "figure",
       "name": "Its Log",
-      "order": 54272,
+      "order": 55296,
       "parent": "row:cell/TIDE01:footprint",
       "place": "cell/TIDE01",
       "side": [
@@ -4258,7 +4320,7 @@
       "key": "row:cell/TIDE01:footprint:traffic",
       "kind": "figure",
       "name": "Traffic",
-      "order": 55296,
+      "order": 56320,
       "parent": "row:cell/TIDE01:footprint",
       "place": "cell/TIDE01",
       "side": [
@@ -4285,7 +4347,7 @@
       "key": "row:cell/TIDE01:landed",
       "kind": "part",
       "name": "Landed",
-      "order": 56320,
+      "order": 57344,
       "place": "cell/TIDE01",
       "side": [
         {
@@ -4310,7 +4372,7 @@
       "key": "row:cell/TIDE01:address",
       "kind": "figure",
       "name": "Address",
-      "order": 57344,
+      "order": 58368,
       "place": "cell/TIDE01",
       "side": [
         {
@@ -4333,8 +4395,8 @@
       "identifies": true,
       "key": "row:cell/TIDE01:quest-id",
       "kind": "figure",
-      "name": "Quest",
-      "order": 58368,
+      "name": "Hypha Id",
+      "order": 59392,
       "place": "cell/TIDE01",
       "side": [
         {
@@ -4358,7 +4420,7 @@
       "key": "row:cell/TIDE01:session",
       "kind": "figure",
       "name": "Session",
-      "order": 59392,
+      "order": 60416,
       "place": "cell/TIDE01",
       "side": [
         {
@@ -4382,7 +4444,7 @@
       "key": "row:cell/TIDE01:folder",
       "kind": "figure",
       "name": "Folder",
-      "order": 60416,
+      "order": 61440,
       "place": "cell/TIDE01",
       "side": [
         {
@@ -4411,7 +4473,7 @@
       "key": "row:cell/TIDE01:act:switch",
       "kind": "act",
       "name": "Go To",
-      "order": 61440,
+      "order": 62464,
       "place": "cell/TIDE01"
     }
   },
@@ -4434,7 +4496,7 @@
       "key": "row:cell/TIDE01:act:talk",
       "kind": "act",
       "name": "Talk",
-      "order": 62464,
+      "order": 63488,
       "place": "cell/TIDE01"
     }
   },
@@ -4458,7 +4520,7 @@
       "key": "row:cell/TIDE01:act:favourite",
       "kind": "act",
       "name": "Favourite",
-      "order": 63488,
+      "order": 64512,
       "place": "cell/TIDE01"
     }
   },
@@ -4478,7 +4540,7 @@
       "key": "row:cell/TIDE01:act:map",
       "kind": "act",
       "name": "Map",
-      "order": 64512,
+      "order": 65536,
       "place": "cell/TIDE01"
     }
   },
@@ -4501,7 +4563,7 @@
       "key": "row:cell/TIDE01:act:pause",
       "kind": "act",
       "name": "Pause",
-      "order": 65536,
+      "order": 66560,
       "place": "cell/TIDE01"
     }
   },
@@ -4526,7 +4588,7 @@
       "key": "row:cell/TIDE01:act:carry",
       "kind": "act",
       "name": "Carry Home",
-      "order": 66560,
+      "order": 67584,
       "place": "cell/TIDE01"
     }
   },
@@ -4549,7 +4611,7 @@
       "key": "row:cell/TIDE01:act:stop",
       "kind": "act",
       "name": "Stop",
-      "order": 67584,
+      "order": 68608,
       "place": "cell/TIDE01"
     }
   },
@@ -4562,7 +4624,7 @@
       "key": "row:cell/TIDE01:footprint:disk",
       "kind": "figure",
       "name": "Disk",
-      "order": 51200,
+      "order": 52224,
       "parent": "row:cell/TIDE01:footprint",
       "place": "cell/TIDE01",
       "side": [
@@ -4827,6 +4889,12 @@
           "said": "thinking"
         },
         {
+          "as": "moment",
+          "at": 1797248400000,
+          "name": "Last Spoke",
+          "said": "{time}"
+        },
+        {
           "figure": {
             "shape": "spark",
             "values": [0, 0, 0, 0, 0, 0, 0.1, 0.5, 1.0, 0.8],
@@ -4883,7 +4951,7 @@
           "said": "Your AI proxy token · $24,349 of $40,000"
         },
         {
-          "name": "Quest",
+          "name": "Hypha",
           "said": "QEST-20261203-TIDE01"
         },
         {
@@ -4958,7 +5026,7 @@
           "said": "#repo/kelp"
         },
         {
-          "name": "Quest",
+          "name": "Hypha",
           "said": "QEST-20261209-KELP01"
         }
       ],
@@ -5173,7 +5241,7 @@
       "key": "row:networks:heading:project",
       "place": "networks",
       "kind": "heading",
-      "name": "Quests",
+      "name": "Hyphae",
       "order": 6144,
       "depth": 0,
       "acts": []
@@ -7133,6 +7201,120 @@
     }
   },
   {
+    "key": "row:machine/heron:footprint:node",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        }
+      ],
+      "depth": 1,
+      "drawer": {
+        "facts": [
+          {
+            "name": "Processor",
+            "said": "0.400% of a core"
+          },
+          {
+            "name": "Memory",
+            "said": "61.0 MB"
+          },
+          {
+            "name": "Read",
+            "said": "120 kB a minute"
+          },
+          {
+            "name": "Written",
+            "said": "40.0 kB a minute"
+          },
+          {
+            "name": "Read Calls",
+            "said": "12 a minute · 4.10 kB"
+          },
+          {
+            "name": "Sent",
+            "said": "1.50+ MB in the last hour"
+          },
+          {
+            "name": "Received",
+            "said": "…"
+          },
+          {
+            "name": "Disk",
+            "said": "12.0 MB"
+          },
+          {
+            "name": "Busy Sessions",
+            "said": "0"
+          },
+          {
+            "name": "Measured Over",
+            "said": "the last 600 seconds"
+          },
+          {
+            "name": "Bar",
+            "said": "5.00% of a core · 10.0 MB read a minute · 1.00 MB written a minute"
+          }
+        ],
+        "title": "The Node Itself"
+      },
+      "key": "row:machine/heron:footprint:node",
+      "kind": "figure",
+      "name": "The Node Itself",
+      "order": 27648,
+      "parent": "row:machine/heron:footprint",
+      "place": "machine/heron",
+      "side": [
+        {
+          "keep": 4,
+          "said": "0.400% of a core"
+        },
+        {
+          "keep": 3,
+          "said": "61.0 MB memory"
+        },
+        {
+          "keep": 2,
+          "said": "1.50+ MB sent in the last hour"
+        },
+        {
+          "keep": 1,
+          "said": "12.0 MB on disk"
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:machine/heron:footprint:up-since",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "copy": {
+            "as": "moment",
+            "at": 1797076797000
+          },
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 1,
+      "key": "row:machine/heron:footprint:up-since",
+      "kind": "figure",
+      "name": "Up Since",
+      "order": 28672,
+      "parent": "row:machine/heron:footprint",
+      "place": "machine/heron",
+      "side": [
+        {
+          "as": "moment",
+          "at": 1797076797000
+        }
+      ]
+    }
+  },
+  {
     "key": "row:machine/heron:health",
     "kind": "row",
     "row": {
@@ -7148,7 +7330,7 @@
       "key": "row:machine/heron:health",
       "kind": "part",
       "name": "Health",
-      "order": 27648,
+      "order": 29696,
       "place": "machine/heron",
       "side": [
         {
@@ -7174,13 +7356,37 @@
       "key": "row:machine/heron:health:measured",
       "kind": "figure",
       "name": "Measured",
-      "order": 28672,
+      "order": 30720,
       "parent": "row:machine/heron:health",
       "place": "machine/heron",
       "side": [
         {
           "as": "moment",
           "at": 1797249597000
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:machine/heron:health:link-drops",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "copy": "2 today",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 1,
+      "key": "row:machine/heron:health:link-drops",
+      "kind": "figure",
+      "name": "Link Drops",
+      "order": 31744,
+      "parent": "row:machine/heron:health",
+      "place": "machine/heron",
+      "side": [
+        {
+          "said": "2 today"
         }
       ]
     }
@@ -7196,11 +7402,39 @@
       "key": "row:machine/heron:landed",
       "kind": "part",
       "name": "Landed",
-      "order": 29696,
+      "order": 33792,
       "place": "machine/heron",
       "side": [
         {
           "said": "1 today"
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:machine/heron:health:link-refused",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "copy": {
+            "as": "moment",
+            "at": 1797239700000
+          },
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 1,
+      "key": "row:machine/heron:health:link-refused",
+      "kind": "figure",
+      "name": "Link Refused",
+      "order": 32768,
+      "parent": "row:machine/heron:health",
+      "place": "machine/heron",
+      "side": [
+        {
+          "as": "moment",
+          "at": 1797239700000
         }
       ]
     }
@@ -7221,7 +7455,7 @@
       "key": "row:machine/heron:name",
       "kind": "figure",
       "name": "Name",
-      "order": 30720,
+      "order": 34816,
       "place": "machine/heron",
       "side": [
         {
@@ -7244,7 +7478,7 @@
       "key": "row:machine/heron:system",
       "kind": "figure",
       "name": "System",
-      "order": 31744,
+      "order": 35840,
       "place": "machine/heron",
       "side": [
         {
@@ -7273,7 +7507,7 @@
       "key": "row:machine/heron:act:start",
       "kind": "act",
       "name": "Start a Session Here",
-      "order": 32768,
+      "order": 36864,
       "place": "machine/heron"
     }
   },
@@ -7296,7 +7530,7 @@
       "key": "row:machine/heron:act:update",
       "kind": "act",
       "name": "Update It",
-      "order": 33792,
+      "order": 37888,
       "place": "machine/heron",
       "sure": true
     }
@@ -7317,7 +7551,7 @@
       "key": "row:machine/heron:act:copy-name",
       "kind": "act",
       "name": "Copy the Name",
-      "order": 34816,
+      "order": 38912,
       "place": "machine/heron"
     }
   },
@@ -7372,16 +7606,16 @@
     }
   },
   {
-    "key": "head:health",
-    "kind": "head",
     "head": {
-      "said": "Machines 1 out of reach · Cells 1 stuck · 2 more",
       "graph": {
         "shape": "strip",
-        "values": [0.7, 1.0, 0.1, 0.1, 0.1, 0.1, 0.7, 0.1, 0.7],
+        "values": [0.7, 1.0, 0.7, 0.1, 0.1, 0.1, 0.1, 0.7, 0.1, 0.7],
         "warn": true
-      }
-    }
+      },
+      "said": "Machines 1 out of reach · Cells 1 stuck · 3 more"
+    },
+    "key": "head:health",
+    "kind": "head"
   },
   {
     "key": "row:health:cells",
@@ -7444,22 +7678,39 @@
     }
   },
   {
+    "key": "row:health:links",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "machine/skiff"
+        }
+      ],
+      "depth": 0,
+      "glyph": "caution",
+      "held": {
+        "health": "watch"
+      },
+      "hue": "warning",
+      "key": "row:health:links",
+      "kind": "check",
+      "name": "Links",
+      "order": 3072,
+      "place": "health",
+      "side": [
+        {
+          "hue": "warning",
+          "said": "2 down · 1 refused · 3 dropped today"
+        }
+      ]
+    }
+  },
+  {
     "key": "row:health:queue",
     "kind": "row",
     "row": {
-      "key": "row:health:queue",
-      "place": "health",
-      "kind": "check",
-      "name": "Queue",
-      "order": 3072,
-      "depth": 0,
-      "side": [
-        {
-          "said": "1 running · 1 waiting"
-        }
-      ],
-      "glyph": "fine",
-      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
@@ -7467,28 +7718,28 @@
           "to": "queue"
         }
       ],
+      "depth": 0,
+      "glyph": "fine",
       "held": {
         "health": "good"
-      }
+      },
+      "hue": "program",
+      "key": "row:health:queue",
+      "kind": "check",
+      "name": "Queue",
+      "order": 4096,
+      "place": "health",
+      "side": [
+        {
+          "said": "1 running · 1 waiting"
+        }
+      ]
     }
   },
   {
     "key": "row:health:receptors",
     "kind": "row",
     "row": {
-      "key": "row:health:receptors",
-      "place": "health",
-      "kind": "check",
-      "name": "Receptors",
-      "order": 4096,
-      "depth": 0,
-      "side": [
-        {
-          "said": "all taking in"
-        }
-      ],
-      "glyph": "fine",
-      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
@@ -7496,32 +7747,45 @@
           "to": "receptors"
         }
       ],
+      "depth": 0,
+      "glyph": "fine",
       "held": {
         "health": "good"
-      }
+      },
+      "hue": "program",
+      "key": "row:health:receptors",
+      "kind": "check",
+      "name": "Receptors",
+      "order": 5120,
+      "place": "health",
+      "side": [
+        {
+          "said": "all taking in"
+        }
+      ]
     }
   },
   {
     "key": "row:health:starts",
     "kind": "row",
     "row": {
+      "acts": [],
+      "depth": 0,
+      "glyph": "fine",
+      "held": {
+        "health": "good"
+      },
+      "hue": "program",
       "key": "row:health:starts",
-      "place": "health",
       "kind": "check",
       "name": "Starts",
-      "order": 5120,
-      "depth": 0,
+      "order": 6144,
+      "place": "health",
       "side": [
         {
           "said": "starting"
         }
-      ],
-      "glyph": "fine",
-      "hue": "program",
-      "acts": [],
-      "held": {
-        "health": "good"
-      }
+      ]
     }
   },
   {
@@ -7557,7 +7821,7 @@
       "key": "row:health:carries",
       "kind": "check",
       "name": "Carried",
-      "order": 6144,
+      "order": 7168,
       "place": "health",
       "side": [
         {
@@ -7570,20 +7834,6 @@
     "key": "row:health:budgets",
     "kind": "row",
     "row": {
-      "key": "row:health:budgets",
-      "place": "health",
-      "kind": "check",
-      "name": "Budgets",
-      "order": 7168,
-      "depth": 0,
-      "side": [
-        {
-          "said": "Your plan 85% of 5 hours · warned",
-          "hue": "warning"
-        }
-      ],
-      "glyph": "caution",
-      "hue": "warning",
       "acts": [
         {
           "key": "verb:more",
@@ -7591,28 +7841,29 @@
           "to": "budget/plan"
         }
       ],
+      "depth": 0,
+      "glyph": "caution",
       "held": {
         "health": "watch"
-      }
+      },
+      "hue": "warning",
+      "key": "row:health:budgets",
+      "kind": "check",
+      "name": "Budgets",
+      "order": 8192,
+      "place": "health",
+      "side": [
+        {
+          "hue": "warning",
+          "said": "Your plan 85% of 5 hours · warned"
+        }
+      ]
     }
   },
   {
     "key": "row:health:spec",
     "kind": "row",
     "row": {
-      "key": "row:health:spec",
-      "place": "health",
-      "kind": "check",
-      "name": "Spec",
-      "order": 8192,
-      "depth": 0,
-      "side": [
-        {
-          "said": "all in spec"
-        }
-      ],
-      "glyph": "fine",
-      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
@@ -7620,29 +7871,28 @@
           "to": "spec"
         }
       ],
+      "depth": 0,
+      "glyph": "fine",
       "held": {
         "health": "good"
-      }
+      },
+      "hue": "program",
+      "key": "row:health:spec",
+      "kind": "check",
+      "name": "Spec",
+      "order": 9216,
+      "place": "health",
+      "side": [
+        {
+          "said": "all in spec"
+        }
+      ]
     }
   },
   {
     "key": "row:health:asked",
     "kind": "row",
     "row": {
-      "key": "row:health:asked",
-      "place": "health",
-      "kind": "check",
-      "name": "Asked For",
-      "order": 9216,
-      "depth": 0,
-      "side": [
-        {
-          "said": "3 with no one on it",
-          "hue": "warning"
-        }
-      ],
-      "glyph": "caution",
-      "hue": "warning",
       "acts": [
         {
           "key": "verb:more",
@@ -7650,33 +7900,47 @@
           "to": "asked"
         }
       ],
+      "depth": 0,
+      "glyph": "caution",
       "held": {
         "health": "watch"
-      }
+      },
+      "hue": "warning",
+      "key": "row:health:asked",
+      "kind": "check",
+      "name": "Asked For",
+      "order": 10240,
+      "place": "health",
+      "side": [
+        {
+          "hue": "warning",
+          "said": "3 with no one on it"
+        }
+      ]
     }
   },
   {
     "key": "row:health:act:pause-all",
     "kind": "row",
     "row": {
-      "key": "row:health:act:pause-all",
-      "place": "health",
-      "kind": "act",
-      "name": "Pause All Agents",
-      "order": 10240,
-      "depth": 0,
-      "glyph": "pause",
-      "hue": "action",
       "acts": [
         {
-          "key": "agents:pause-all",
           "ask": {
             "ask": "pause",
             "scope": "all"
-          }
+          },
+          "key": "agents:pause-all"
         }
       ],
+      "depth": 0,
       "gap": true,
+      "glyph": "pause",
+      "hue": "action",
+      "key": "row:health:act:pause-all",
+      "kind": "act",
+      "name": "Pause All Agents",
+      "order": 11264,
+      "place": "health",
       "sure": true
     }
   },
@@ -8196,6 +8460,102 @@
           "key": "verb:more",
           "step": "rows",
           "to": "footprint/disk"
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:footprint:node",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "footprint/node"
+        }
+      ],
+      "depth": 0,
+      "glyph": "program",
+      "hue": "machine",
+      "key": "row:footprint:node",
+      "kind": "part",
+      "name": "The Node Itself",
+      "order": 19456,
+      "place": "footprint",
+      "side": [
+        {
+          "hue": "warning",
+          "keep": 5,
+          "said": "2 over the bar"
+        },
+        {
+          "keep": 4,
+          "said": "0.326+ cores"
+        },
+        {
+          "keep": 3,
+          "said": "247+ MB memory"
+        },
+        {
+          "keep": 2,
+          "said": "45.7+ MB sent in the last hour"
+        },
+        {
+          "keep": 1,
+          "said": "43.4+ MB on disk"
+        },
+        {
+          "keep": 0,
+          "said": "4 of 5 machines read"
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:footprint:node:machine:harbour",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "copy": "10.7 MB written a minute, over its bar of 1.00 MB",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 1,
+      "key": "row:footprint:node:machine:harbour",
+      "kind": "figure",
+      "name": "harbour",
+      "order": 20480,
+      "parent": "row:footprint:node",
+      "place": "footprint",
+      "side": [
+        {
+          "said": "10.7 MB written a minute, over its bar of 1.00 MB"
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:footprint:node:machine:osprey",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "copy": "31.0% of a core, over its bar of 7.00%",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 1,
+      "key": "row:footprint:node:machine:osprey",
+      "kind": "figure",
+      "name": "osprey",
+      "order": 21504,
+      "parent": "row:footprint:node",
+      "place": "footprint",
+      "side": [
+        {
+          "said": "31.0% of a core, over its bar of 7.00%"
         }
       ]
     }

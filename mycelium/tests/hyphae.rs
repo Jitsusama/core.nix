@@ -9,15 +9,20 @@ use std::fs;
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::fs::DirBuilderExt as _;
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Child, Command, Output, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+mod one_line;
 mod process;
+mod socket_home;
 mod worker;
+
+use one_line::line;
+use socket_home::home;
 
 /// How long a node has to start, and then to have looked at its store.
 const PATIENCE: Duration = Duration::from_secs(60);
@@ -221,19 +226,6 @@ fn on_a_worker_machine(home: &Path, socket: &Path, words: &[&str]) -> (Output, S
     let ran = worker::on_worker(home, socket, "work", &args, "");
     let printed = String::from_utf8_lossy(&ran.stdout).into_owned();
     (ran, printed)
-}
-
-/// The one line of JSON `printed` is.
-fn line(printed: &str) -> Value {
-    assert_eq!(printed.lines().count(), 1, "one line is printed: {printed}");
-    serde_json::from_str(printed).expect("a line of JSON")
-}
-
-/// A home with a socket's path in it.
-fn home() -> (tempfile::TempDir, PathBuf) {
-    let home = tempfile::tempdir().expect("a home");
-    let socket = home.path().join("stand-in.sock");
-    (home, socket)
 }
 
 // Hyphae step 2 (BRIF-20261201-KW38WA), 5 December 2026: a node held

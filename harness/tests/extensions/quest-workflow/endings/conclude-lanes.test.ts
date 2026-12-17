@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import { sproutedLanesAtEnd } from "../../../../extensions/quest-workflow/verbs/lanes.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 
@@ -64,13 +65,22 @@ async function worker(answer: (asked: unknown) => unknown) {
 		});
 	});
 	servers.push(server);
-	await new Promise<void>((listening) => server.listen(socket, listening));
+	await new Promise<void>((listening) =>
+		server.listen(socketName(socket), listening),
+	);
 	return { socket, asked };
 }
 
 const sprouted = (lanes: readonly unknown[]) => ({
 	Ok: { SproutedOwn: { lanes } },
 });
+
+/**
+ * What the node is asked from a quest's making to its end: which cell
+ * started the session, as the quest is made, for the cell it split
+ * from and again for who asked for it, then its lanes.
+ */
+const ASKED = [{ StartedOwn: {} }, { StartedOwn: {} }, { SproutedOwn: {} }];
 
 async function loadedQuest() {
 	const state = createQuestState({ questsRoot: join(root, "quests") });
@@ -98,7 +108,7 @@ describe("concluding a quest on a room", () => {
 		const result = await conclude();
 
 		expect(result).toMatchObject({ ok: true });
-		expect(asked).toEqual([{ SproutedOwn: {} }]);
+		expect(asked).toEqual(ASKED);
 		expect(result.ok ? result.message : "").toContain("LANE02");
 	});
 
@@ -113,7 +123,7 @@ describe("concluding a quest on a room", () => {
 
 		expect(result).toMatchObject({ ok: true });
 		expect(state.questStatus).toBe("concluded");
-		expect(asked).toEqual([{ SproutedOwn: {} }]);
+		expect(asked).toEqual(ASKED);
 		expect(result.ok ? result.message : "").toContain(
 			"so none was ended; nothing is owed for that here",
 		);

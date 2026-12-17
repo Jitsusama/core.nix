@@ -1,8 +1,10 @@
 # Cache
 
-The model's prompt cache: what its prices make a compaction cost, and
+The model's prompt cache: what its prices make a compaction cost,
 keeping an idle session's hour-long entry warm, for
-`compaction-workflow` and the pi host's parked sessions.
+`compaction-workflow` and the pi host's parked sessions, and keeping
+the head of a running session's request as it was sent, and saying
+before a lay what it costs each running session's cache.
 
 ## Files
 
@@ -14,6 +16,19 @@ keeping an idle session's hour-long entry warm, for
 - **`calls.ts`**: whether a call is on, asked through `calls/`, for
   work that would cut into one, such as a warm's upload, counting one
   it can't tell as none.
+- **`head-hidden.ts`**: the declarations a session's requests leave
+  out, kept in its log as its head first left them out, so a restart
+  onto code that hides other names moves no tool the provider cached.
+- **`lay-cost.ts`**: what a restart cost a running session's cache,
+  read from the last request it sent before and the first after: each
+  reason the provider writes again, in the sentence a writer reads.
+- **`restart-probe.ts`**: those two requests, asked of pi itself: a
+  session begun on one tree of the package and restarted on another,
+  against a provider standing on this machine. `scripts/lay-cost.ts`
+  runs both by name.
+- **`retention.ts`**: the hour's retention a session asks for where
+  its environment names none, which `compaction-workflow` sets as it
+  loads.
 - **`warming-carry.ts`**: an idle session's warming as kept on disk
   while no pi runs it, which a pi host warms on while the session is
   parked, and the warms it sent for the session's next start to record.

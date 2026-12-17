@@ -44,6 +44,8 @@ row of a call no source names, a case no test declares, and a count of
 | `node --take-key` | `a_node_given_its_flag_again_takes_mycelium_by_each_key_and_says_which` | |
 | `run --folder _ -- _` | `a_run_refused_at_home_says_the_call_that_names_a_folder_and_it_runs` | Said by the node that would run it, in its own words; the case runs it at the realm's own socket, which a stand-in answers. |
 | `run --need machine=MACHINE -- _` | `a_session_with_no_node_socket_asks_its_run_of_the_worker_socket` | As the carry of itself above. |
+| `run --need machine=MACHINE --commit _ -- _` | `a_run_naming_no_commit_says_the_call_that_names_one_and_it_is_asked` | Said by the command and by the node that would lay the commit, to a run at a commit that says more or less than one does; the case runs it at the realm's own socket, which a stand-in answers. |
+| `run --need machine={machine} --commit _ -- _` | `a_run_at_a_commit_of_no_repository_declared_says_the_call_that_names_one_and_it_runs` | Said by the machine that would lay the commit, naming itself, of a repository it doesn't declare; the case runs it at the realm's own socket, which a stand-in answers. |
 | `said` | `the_persons_words_are_refused_saying_where_they_are_read` | The command refused, said back; no call that reads them is named, since none does there. |
 | `sessions` | `a_session_with_no_node_socket_reads_the_realm_through_its_worker_socket` | |
 | `share _` | unrun G2E0EI | No case runs a plain share that lifts a person's stop. |
@@ -54,5 +56,7 @@ row of a call no source names, a case no test declares, and a count of
 | `ssh --acts` | `the_acts_are_listed_with_no_realm_said` | |
 | `ssh --from` | unrun 20JEF4 | No case runs it and reads it answered. |
 | `stands _` | `a_worker_machines_session_asks_the_worker_socket_it_was_told_by_the_same_line` | |
+| `start --folder _ -- _` | `a_start_refused_at_home_says_the_call_that_names_a_folder_and_it_starts` | Said by the machine that would begin it, in its own words; the case runs it at the realm's own socket, which a stand-in answers. |
 | `starts resume` | unrun EBA482F1 | Its one case names a worker machine; said, it names none. |
 | `unshare _ --from _` | `an_unshare_takes_a_quest_back_from_one_machine_or_stops_its_share` | |
+| `vita --follow` | `the_call_no_count_kept_names_keeps_one` | Said to whoever asks for the count kept of a node that holds none. |

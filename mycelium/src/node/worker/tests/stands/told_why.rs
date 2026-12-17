@@ -5,9 +5,10 @@
 
 use serde_json::json;
 
-use super::super::presence;
 use super::connects;
+use super::grounds;
 use super::left_unsaid::{lists, started_alone};
+use super::on_own_quest as presence;
 use super::says;
 use super::unsaid::{answers, booked, hangs_up, later, presents, told};
 use crate::node::Shared;
@@ -50,13 +51,13 @@ async fn one_told_in_place_of_a_lead_nobody_answers_to_is_told_which_and_why() {
     let said = told(&shared);
     assert_eq!(said.len(), 2, "the starter and the owner: {said:?}");
     assert!(
-        said[0].1.contains(
+        grounds().contains(
             "It named an orchestrator, LONE01, that no other session this node reads of \
              answers to, so this is told to the starter and owner the book of starts names \
              for its hold."
         ),
-        "the notice names the lead passed over: {}",
-        said[0].1
+        "the log names the lead passed over: {}",
+        grounds()
     );
 }
 
@@ -87,12 +88,12 @@ async fn a_lead_told_alone_on_a_short_reading_is_told_that_it_is_alone() {
     let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
     assert_eq!(to, ["peer.lead01"], "the lead it named, alone");
     assert!(
-        said[0].1.contains(
+        grounds().contains(
             "so it did not check that a session answers to that orchestrator, whom alone \
              this is told: the book of starts names no other cell to tell for its hold."
         ),
-        "and the notice says so: {}",
-        said[0].1
+        "and the log says so: {}",
+        grounds()
     );
 }
 
@@ -166,7 +167,8 @@ async fn a_short_reading_tells_the_books_cells_the_orchestrator_went_unchecked()
     holdings.let_go_ended(&shared);
     let said = told(&shared);
     assert_eq!(said.len(), 3, "the lead and the book's two: {said:?}");
-    for (to, text) in &said {
+    let text = grounds();
+    for (to, _) in &said {
         assert!(
             text.contains(
                 "so is the orchestrator it named, LEAD01. This node could not read every \
@@ -203,7 +205,7 @@ async fn a_starter_whose_address_a_session_took_can_tell_by_its_hold_it_reads_of
     let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
     assert_eq!(to, ["peer.oar001"], "the starter the book names");
     assert!(
-        said[0].1.contains(
+        grounds().contains(
             "A reader at such an address whose own hold is 5e551011 on skiff reads here of \
              a connection made from its own hold, its own earlier one or that of another \
              session its hold ran, which may be another cell's; any other reader there \
@@ -211,7 +213,7 @@ async fn a_starter_whose_address_a_session_took_can_tell_by_its_hold_it_reads_of
              own hold reads only"
         ),
         "it reads which reader it is by its own hold: {}",
-        said[0].1
+        grounds()
     );
 }
 
@@ -260,10 +262,14 @@ async fn a_lead_a_read_session_answers_to_on_a_short_reading_is_told_alone_as_an
     let said = told(&shared);
     let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
     assert_eq!(to, ["peer.lead01"], "the lead it named, alone");
+    let why = grounds();
     assert!(
-        !said[0].1.contains("did not check") && !said[0].1.contains("could not read"),
-        "it says of no check left undone: {}",
-        said[0].1
+        !why.contains("did not check"),
+        "it says of no check left undone: {why}"
+    );
+    assert!(
+        !why.contains("could not read"),
+        "nor of a presence unread: {why}"
     );
 }
 
@@ -281,12 +287,11 @@ async fn a_notice_to_cells_the_session_never_answered_to_says_nothing_of_its_con
     holdings.let_go_ended(&shared);
     let said = told(&shared);
     assert_eq!(said.len(), 2, "the starter and the owner: {said:?}");
-    for (to, text) in &said {
-        assert!(
-            !text.contains("connection answered to"),
-            "{to} reads nothing of the seat's connection: {text}"
-        );
-    }
+    assert!(
+        !grounds().contains("connection answered to"),
+        "neither reads anything of the session's connection: {}",
+        grounds()
+    );
     assert_eq!(
         says("its own connection answered to"),
         0,
@@ -339,20 +344,18 @@ async fn a_session_the_book_names_alone_that_names_a_lead_nobody_answers_to_is_t
     let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
     assert_eq!(to, ["peer.3wrkr5"], "the cell the book names");
     assert!(
-        said[0].1.contains(
+        grounds().contains(
             "It named an orchestrator, LONE01, that no other session this node reads of \
              answers to, so this is told to the starter and owner the book of starts names \
              for its hold."
         ),
-        "the notice names the lead passed over: {}",
-        said[0].1
+        "the log names the lead passed over: {}",
+        grounds()
     );
     assert!(
-        said[0]
-            .1
-            .contains("By the session's own word its connection answered to 3WRKR5."),
+        grounds().contains("By the session's own word its connection answered to 3WRKR5."),
         "and says whose address it is read at: {}",
-        said[0].1
+        grounds()
     );
 }
 
@@ -376,11 +379,9 @@ async fn a_notice_names_a_cell_told_that_the_session_listed_after_its_first_addr
     let said = told(&shared);
     assert_eq!(said.len(), 2, "the starter and the owner: {said:?}");
     assert!(
-        said[0]
-            .1
-            .contains("By the session's own word its connection answered to OAR001."),
-        "the notice says whose address the starter's is: {}",
-        said[0].1
+        grounds().contains("By the session's own word its connection answered to OAR001."),
+        "the log says whose address the starter's is: {}",
+        grounds()
     );
 }
 
@@ -406,11 +407,9 @@ async fn a_notice_names_a_cell_told_that_was_the_first_address_the_session_took(
     let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
     assert_eq!(to, ["peer.oar001"], "the starter the book names");
     assert!(
-        said[0]
-            .1
-            .contains("By the session's own word its connection answered to OAR001."),
-        "the notice says whose address the starter's was: {}",
-        said[0].1
+        grounds().contains("By the session's own word its connection answered to OAR001."),
+        "the log says whose address the starter's was: {}",
+        grounds()
     );
 }
 
@@ -430,12 +429,11 @@ async fn a_notice_says_nothing_of_a_name_the_stored_presence_alone_lists() {
     holdings.let_go_ended(&shared);
     let said = told(&shared);
     assert_eq!(said.len(), 2, "the starter and the owner: {said:?}");
-    for (to, text) in &said {
-        assert!(
-            !text.contains("connection answered to"),
-            "{to} reads nothing of the seat's connection: {text}"
-        );
-    }
+    assert!(
+        !grounds().contains("connection answered to"),
+        "neither reads anything of the session's connection: {}",
+        grounds()
+    );
     assert_eq!(
         says("its own connection answered to"),
         0,
@@ -489,7 +487,8 @@ async fn a_notice_says_on_whose_word_a_session_answered_to_the_cells_it_is_told(
     holdings.let_go_ended(&shared);
     let said = told(&shared);
     assert_eq!(said.len(), 2, "the starter and the owner: {said:?}");
-    for (to, text) in &said {
+    let text = grounds();
+    for (to, _) in &said {
         assert!(
             text.contains(
                 "By the session's own word its connection answered to OAR001, OWN001. A \
@@ -503,10 +502,9 @@ async fn a_notice_says_on_whose_word_a_session_answered_to_the_cells_it_is_told(
                  in `MYCELIUM_WORKER_SOCKET`, as a room's session is, since a fence \
                  passes it no hold, reads it as the id of the record `mycelium holds` \
                  prints first; where that command says `the hold this runs in wasn't \
-                 read of its node`, which it says on its error output and still ends \
-                 well, any record it prints may be another hold's, and that reader can't \
-                 tell its own. One left neither was told of no hold and can't tell \
-                 its own either."
+                 read of its node`, which it says on its error output, any record it \
+                 prints may be another hold's, and that reader can't tell its own. One \
+                 left neither was told of no hold and can't tell its own either."
             ),
             "{to} reads whose word it is, and what it reads of: {text}"
         );
@@ -537,11 +535,10 @@ async fn a_lead_a_session_listed_reads_of_a_session_that_answered_to_its_address
     let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
     assert_eq!(to, ["peer.lead01"], "the lead alone");
     assert!(
-        said[0]
-            .1
+        grounds()
             .contains("any other reader there reads of a session that answered to its address,"),
         "the lead reads what it is to it: {}",
-        said[0].1
+        grounds()
     );
     assert_eq!(
         says(
@@ -574,7 +571,8 @@ async fn a_lead_that_is_the_books_own_starter_is_told_once_and_the_owner_beside_
         ["peer.oar001", "peer.own001"],
         "the starter once, and the owner"
     );
-    for (to, text) in &said {
+    let text = grounds();
+    for (to, _) in &said {
         assert!(
             text.contains(
                 "so is the orchestrator it named, OAR001. This is told to that orchestrator \
@@ -608,7 +606,8 @@ async fn a_lead_a_session_answers_to_is_told_beside_the_books_starter_and_owner(
         ["peer.lead01", "peer.oar001", "peer.own001"],
         "the lead, and the starter and owner beside it"
     );
-    for (to, text) in &said {
+    let text = grounds();
+    for (to, _) in &said {
         assert!(
             text.contains(
                 "so is the orchestrator it named, LEAD01. This is told to that orchestrator \
@@ -682,12 +681,12 @@ async fn a_lead_that_is_the_books_only_cell_is_told_alone_on_a_short_reading() {
     let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
     assert_eq!(to, ["peer.lead01"], "the one cell, once");
     assert!(
-        said[0].1.contains(
+        grounds().contains(
             "whom alone this is told: the book of starts, this node's own record, names \
              LEAD01 alone for its hold, as its starter or owner,"
         ),
-        "the notice says it is told alone, and by the book too: {}",
-        said[0].1
+        "the log says it is told alone, and by the book too: {}",
+        grounds()
     );
     assert_eq!(
         (
@@ -716,7 +715,8 @@ async fn a_lead_a_session_read_answers_to_is_checked_though_the_reading_is_short
     holdings.let_go_ended(&shared);
     let said = told(&shared);
     assert_eq!(said.len(), 3, "the lead and the book's two: {said:?}");
-    for (to, text) in &said {
+    let text = grounds();
+    for (to, _) in &said {
         assert!(
             text.contains("orchestrator it named, LEAD01. This is told to that orchestrator and,")
                 && !text.contains("could not read every presence"),
@@ -745,12 +745,12 @@ async fn a_lead_that_is_the_books_only_cell_is_told_the_book_names_it_too() {
     let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
     assert_eq!(to, ["peer.lead01"], "the one cell, once");
     assert!(
-        said[0].1.contains(
+        grounds().contains(
             "and so is the orchestrator it named, LEAD01, whom this is told; the book of \
              starts, this node's own record, names LEAD01 for its hold too,"
         ),
-        "the notice says both its grounds: {}",
-        said[0].1
+        "the log says both its grounds: {}",
+        grounds()
     );
 }
 
@@ -778,7 +778,7 @@ async fn a_notice_names_the_orchestrator_the_book_names_and_what_the_book_rests_
         holdings.let_go_ended(&shared);
         let said = told(&shared);
         assert_eq!(said.len(), 1, "the one cell, once: {said:?}");
-        let text = &said[0].1;
+        let text = &grounds();
         assert!(
             !text.contains("that address") && text.contains("record, names LEAD01 "),
             "the book's cell is named, cut short or not ({cut}): {text}"

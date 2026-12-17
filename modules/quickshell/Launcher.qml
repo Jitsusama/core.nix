@@ -100,6 +100,7 @@ import "launcher/Collector.js" as Collector
 import "launcher/Makings.js" as Makings
 import "launcher/Presented.js" as Presented
 import "launcher/ActsSaid.js" as ActsSaid
+import "launcher/Ahead.js" as Ahead
 import "launcher/ChangesPresented.js" as ChangesPresented
 import "launcher/Thrown.js" as Thrown
 import "launcher/OnceGone.js" as OnceGone
@@ -1618,9 +1619,15 @@ Scope {
                 if (!seen.has(id)) {
                     seen.add(id);
                     out.push(Catalogue.entry(row, id, names, onlyHis(row)));
+                    // A row that only regroups what the row above it listed in
+                    // one run, as For You's menus do (Now.qml's madeMenuRow),
+                    // counts no step of its own, so a walk reaches what it
+                    // reached before them: a session's answers under Agents,
+                    // a look's acts under To Look At.
                     if (Catalogue.descends(row, depth, above))
                         walk(catalogueHolds(row, above === null || collects({ row: above })),
-                            row, path, names.concat([row.name]), depth + 1);
+                            row, path, names.concat([row.name]),
+                            depth + (row.regroups === true ? 0 : 1));
                 }
             }
         };
@@ -3160,16 +3167,21 @@ Scope {
     // category's Shortcuts) is said once. A collection standing in a place
     // of its own, as the file picker's lists /, says it after its title
     // while nothing below it is held, as each folder below says its own,
-    // so the path never loses where he is (VKCF3Z, 2026-11-05).
-    readonly property var path: {
+    // so the path never loses where he is (VKCF3Z, 2026-11-05). A step
+    // whose row `keeps` is one the path never folds (Crumbs.js), as the
+    // menu a thing that needs him is filed in.
+    readonly property var pathSteps: {
         const steps = held.reduce((said, step) => {
             const own = step.row.title ?? step.row.name;
-            const last = said.length > 0 ? said[said.length - 1] : "";
-            return own.toLowerCase() === last.toLowerCase() ? said : said.concat([own]);
+            const last = said.length > 0 ? said[said.length - 1].text : "";
+            return own.toLowerCase() === last.toLowerCase() ? said
+                : said.concat([{ text: own, keeps: step.row.keeps === true }]);
         }, []);
         const place = held.length === 1 ? held[0].row.from?.collection?.place : undefined;
-        return typeof place === "string" && place !== "" ? steps.concat([place]) : steps;
+        return typeof place === "string" && place !== ""
+            ? steps.concat([{ text: place, keeps: false }]) : steps;
     }
+    readonly property var path: pathSteps.map(step => step.text)
 
     // Words with their first letter a capital, as a row's name starts.
     function capitalised(words) {
@@ -4259,8 +4271,24 @@ Scope {
     readonly property var footWays: ({
         drawerKeys: mode => drawerKeys(mode),
         visualKeys: choice => visualKeys(choice),
-        rowKeys: choice => rowKeys(choice)
+        rowKeys: choice => placeKeyed(rowKeys(choice))
     })
+
+    // A row's keys with the one key the place stood in says of its own,
+    // as an opened letter says the chord that opens the one after it
+    // (LetterPile.qml's footKey): drawn just before the last of them, the
+    // way to every key, so short of room it outlasts - and the colon,
+    // which give way furthest from Return first (E6N55C, 2026-12-15: it
+    // "must be one obvious press", "in place of ': commands' if room is
+    // short"). A place says none, nearly always, and the keys are as they
+    // were.
+    function placeKeyed(keys) {
+        const own = held.length > 0 ? held[held.length - 1].row.footKey?.() ?? null : null;
+        if (own === null)
+            return keys;
+        const before = keys.length > 1 ? keys.length - 1 : keys.length;
+        return keys.slice(0, before).concat([own], keys.slice(before));
+    }
 
     // Visual's foot, for the selection rather than the cursor row.
     function visualKeys(choice) {
@@ -6002,8 +6030,24 @@ Scope {
     // for three when we often have only 1?").
     property int numberDigits: 1
 
+    // How many rows lead the list with no number, one or none: the row
+    // saying what an opened letter is, which is his to stand on but none
+    // of what he chooses among, so the rows under it count from one and
+    // its answers read 1, 2, 3 (E6N55C, 2026-12-15: "the question's row
+    // carries no number; the answers are 1, 2, 3"). A count goes by the
+    // numbers drawn, as Vim's does, so :2 and 2G reach the row numbered 2
+    // (numberedAt).
+    readonly property int leadsUnnumbered: matches.length > 0
+        && matches[0]?.unnumbered === true ? 1 : 0
+    // Where the row a count named stands, `at` as the rows were counted
+    // with every one numbered, never past the last.
+    function numberedAt(at) {
+        return Math.min(matches.length - 1, at + leadsUnnumbered);
+    }
+
     function noteDigits() {
-        const digits = String(Math.max(1, matches.length - headingsAt.length)).length;
+        const digits = String(Math.max(1,
+            matches.length - headingsAt.length - leadsUnnumbered)).length;
         if (digits > gutterDigits)
             gutterDigits = digits;
         numberDigits = typed === "" ? digits : Math.max(numberDigits, digits);
@@ -6025,18 +6069,20 @@ Scope {
         const from = shown.contentY;
         const placed = [];
         // Rows alone are numbered, and counted, past the headings among
-        // them (Headings.js).
+        // them (Headings.js) and a row leading them unnumbered.
         const headings = shown === list ? headingsAt : [];
+        const leads = shown === list ? leadsUnnumbered : 0;
         for (let at = Math.max(0, shown.indexAt(shown.width / 2, from));
             at < shown.count && placed.length < rowsGutter.slots; at += 1) {
             const entry = shown.itemAtIndex(at);
             if (!entry || entry.y - from >= shown.height)
                 break;
-            // A heading, or a row the view's edge would cut and so isn't
-            // drawn, has no number.
-            if (shown === list && (Headings.isHeading(matches[at]) || !list.draws(entry)))
+            // A heading, a row leading unnumbered, or a row the view's
+            // edge would cut and so isn't drawn, has no number.
+            if (shown === list && (Headings.isHeading(matches[at]) || at < leads
+                    || !list.draws(entry)))
                 continue;
-            placed.push({ at: headings.length > 0 ? Headings.rank(headings, at) : at,
+            placed.push({ at: (headings.length > 0 ? Headings.rank(headings, at) : at) - leads,
                 base: shown.y + entry.y - from + entry.nameBaseline });
         }
         rowsGutter.rows = placed;
@@ -6241,6 +6287,7 @@ Scope {
         // found there): the next chord drew that place's rows as home
         // until its fill found home again (a council, 2026-12-12). So the
         // kept rows are put back first, as a closed card holds them.
+        placesAheadEnd("by an opening");
         if (!open && !opening && !homeHeld && homeKept.length > 0)
             homePut(homeKept);
         open = true;
@@ -6494,7 +6541,8 @@ Scope {
         }
         if (read.go !== undefined) {
             const last = matches.length - 1;
-            arrowed(read.go === "$" ? last : Headings.nth(headingsAt, read.go, last), ":");
+            arrowed(read.go === "$" ? last
+                : numberedAt(Headings.nth(headingsAt, read.go, last)), ":");
             return;
         }
         const entry = read.entry;
@@ -7003,9 +7051,10 @@ Scope {
         // A step into a place opens it as an opening does, the place made
         // then too: its frame is the opening's while one is awaited, and
         // otherwise taken as now, a step drawing in the frame after.
-        // A step into a row that watches a place only while it's held opens
-        // that place of its source's the same way, since its watch answers
-        // a frame later with what changed since it was last held.
+        // A step into a row that watches a place while it's held opens that
+        // place of its source's the same way, since its watch, where the
+        // selection hadn't rested on the row to begin it sooner, answers a
+        // frame later with what changed since it was last held.
         const opener = row.from ?? (row.watches ? Steady.sourceOver(held) : null);
         if (opener) {
             const steppedAt = Steady.unawaited(openAsked, KeyTimes.now());
@@ -8823,7 +8872,7 @@ Scope {
 
     function search(letters) {
         const searchBegan = Date.now();
-        lateAnswers.drop();
+        lateAnswers.searched(!steadying);
         // Only what's typed is a search of its own; a list said again in
         // place is a refresh. Its letters are counted, never kept.
         if (!steadying) {
@@ -11182,7 +11231,8 @@ Scope {
         // has ended, so a case lays its next step by what stands.
         function holdGone(hold: bool): string {
             if (!Options.reports) {
-                console.info("launcher: holdGone refused, as this shell doesn't report");
+                console.info("launcher: holdGone refused, as this shell doesn't report:"
+                    + " one built with jitsusama.quickshell.reports set takes it");
                 return "refused";
             }
             const waiting = `${root.pending.length} waiting, ${root.goneDue ? "due" : "not due"}`;
@@ -11215,7 +11265,31 @@ Scope {
             if (Options.reports)
                 root.wakeAlone = alone;
             else
-                console.info("launcher: wakeEachAlone refused, as this shell doesn't report");
+                console.info("launcher: wakeEachAlone refused, as this shell doesn't report:"
+                    + " one built with jitsusama.quickshell.reports set takes it");
+        }
+
+        // Hold the places' drawing ahead on the first place it draws
+        // (placeAheadDrawn), or let it go on, for a test to send a chord
+        // while the shut card holds a place however long its own calls
+        // take. Only a shell that reports takes it. It answers what it
+        // did, and "late" where the drawing was already tried, so a case
+        // knows the hold came in time before it leans on it.
+        function holdPlacesAhead(held: bool): string {
+            if (!Options.reports) {
+                console.info("launcher: holdPlacesAhead refused, as this shell doesn't report:"
+                    + " one built with jitsusama.quickshell.reports set takes it");
+                return "refused";
+            }
+            const late = root.placesAheadTried;
+            root.placesAheadHeld = held;
+            if (!held && root.placeAheadAt >= 0 && !primeOver.running) {
+                primeOver.restart();
+                root.placeAheadNext();
+            }
+            if (late)
+                return "late";
+            return held ? "held" : "let go";
         }
 
         // Hold the slice that finds what a kept opening's fill left to it
@@ -11224,7 +11298,8 @@ Scope {
         // knows the hold was taken before it leans on it.
         function holdFind(held: bool): string {
             if (!Options.reports) {
-                console.info("launcher: holdFind refused, as this shell doesn't report");
+                console.info("launcher: holdFind refused, as this shell doesn't report:"
+                    + " one built with jitsusama.quickshell.reports set takes it");
                 return "refused";
             }
             root.findHeld = held;
@@ -11648,10 +11723,15 @@ Scope {
         if (told && typeof row.drawerUnread === "function" && row.drawerUnread())
             told.unread = true;
         const drawer = own ? own : Showing.composed(row);
-        // One that would only repeat its row is never shown (Showing.adds);
-        // one shown lists its row's acts and their keys (Showing.acted),
-        // but not `bare`, as drawerWanted asks it (drawerActed).
-        if (!Showing.adds(drawer, row))
+        // One that would only repeat its row is never shown (Showing.adds),
+        // but the cursor row's whose note the row couldn't say whole, which
+        // is then said whole here and nowhere else (Showing.saysCutNote,
+        // cursorNoteCut). One shown
+        // lists its row's acts and their keys (Showing.acted), but not
+        // `bare`, as drawerWanted asks it (drawerActed).
+        const noteAside = row === selected
+            && Showing.saysCutNote(drawer, row, cursorNoteCut);
+        if (!Showing.adds(drawer, row) && !noteAside)
             return null;
         if (bare)
             return Object.assign({}, drawer, { actsToCome: true });
@@ -11667,6 +11747,13 @@ Scope {
         return wanted?.actsToCome === true && actsListed(drawerRow)
             ? Showing.acted(wanted, drawerRow) : wanted;
     }
+
+    // Whether the cursor row's note isn't said whole on its row (Choice's
+    // noteCut), as its delegate says while it's selected. drawerOf is
+    // asked of rows with no delegate too, the terminal's show among them,
+    // and a delegate asked by its index tells no binding when its fit
+    // moves, so the row says it here (Y2YBTS, 2026-12-16).
+    property bool cursorNoteCut: false
 
     // Whether a row's verbs are its acts: a place's, and a row whose
     // Return steps into what it holds, are the rows inside it, which its
@@ -12398,6 +12485,47 @@ Scope {
     readonly property real headTall: rowTall
     // What words composed under the path take of the rows' room (Prompt's composes).
     readonly property real composedTall: composing ? prompt.wrapsTall : 0
+    // What the place stood in says of itself above its rows, as an opened
+    // letter says what led to it and how it stands (LetterPile.qml's
+    // head), read again as its rows are; and the room that takes of the
+    // rows', as composed words do: none, with no such place held.
+    readonly property var letterSays: {
+        void matches;
+        return held.length > 0 ? held[held.length - 1].row.letter?.() ?? null : null;
+    }
+    readonly property real letterTall: letterHead.item?.tall ?? 0
+    // How the held letter's card is laid (Letters.js's laid, which the
+    // letter hands over as `lays`): how tall its room stands under the
+    // head's hairline, how many lines of what led to it are drawn and
+    // how many rows are on the glass, from the rows as tall as each
+    // stands in the list (tallOf), what its head takes whole and the
+    // screen's room. Home's height is only read here, never written, so
+    // a screen that shrinks under a letter still fits home's (fitOpen).
+    // It's laid as the letter opens and kept while he types in it, since
+    // rows found are fewer and the card must not move under him on one
+    // letter (Y2YBTS, 2026-12-16: "the height is settled once as a
+    // letter opens or ]b steps to another, and does not move while he is
+    // on that letter").
+    property var letterLaid: null
+    readonly property var letterLaidNow: {
+        const head = letterHead.item?.sized ?? null;
+        if (letterSays === null || head === null || typeof letterSays.lays !== "function")
+            return null;
+        return letterSays.lays(matches.map((row, at) =>
+            ({ tall: tallOf(row, at), below: row.below === true })), head,
+            { home: tall, most: listRoom });
+    }
+    Binding {
+        target: root
+        property: "letterLaid"
+        value: root.letterLaidNow
+        when: root.typed === ""
+        restoreMode: Binding.RestoreNone
+    }
+    // How tall the rows' room stands: as home's, but for a letter whose
+    // card is laid taller, or at the whole rows it holds.
+    readonly property real roomTall: letterSays !== null && letterLaid !== null
+        ? letterLaid.tall : tall
     // How a composed ask's start stands, said under its words: what its act's state
     // says, the mark it wears, and when it began, so the wait is counted out loud.
     readonly property string startSays: composing && typeof asking.state === "function"
@@ -12642,6 +12770,13 @@ Scope {
             questionWhole: prompt.askedWhole,
             questionShown: prompt.askedShown,
             placeSays: root.placeSays,
+            // What a letter says of itself above its rows, as it's drawn:
+            // its words, how many lines they take and whether they're cut,
+            // how it stands and since when; null with no letter.
+            letter: letterHead.item?.drawn ?? null,
+            // How its card is laid: how tall its rows' room stands, the
+            // lines of what led to it and the rows on the glass.
+            letterLaid: root.letterSays === null ? null : root.letterLaid,
             // What the mode word's room says: a count, a search, what's
             // chosen; and the foot's start, the mode in three capitals.
             modeSays: modeWord.visible ? modeWord.said : "",
@@ -12753,6 +12888,8 @@ Scope {
             completion: root.completion,
             // What the field asks while nothing's typed.
             hint: prompt.hint,
+            // Whether that's drawn whole, as a letter's count always is.
+            hintWhole: prompt.hintWhole,
             // How many the find found, said after what's typed in normal.
             found: prompt.narrowSaid ? prompt.narrowed : "",
             held: root.held.map(step => step.row.chip ?? step.row.name),
@@ -12867,6 +13004,10 @@ Scope {
             // it's said.
             stands: foot.saidStands,
             noted: list.itemAtIndex(root.current)?.drawnRow.noteWhole ?? "",
+            // Whether that note isn't said whole there, so its side says it.
+            noteCut: root.cursorNoteCut,
+            // The notes that stand on rows off the cursor, by each row's name.
+            notesStanding: list.notesStanding(),
             glance: standing.said,
             // Where Return's key starts, which holds still as the arrows go.
             keysAt: Math.round(foot.returnAt),
@@ -13216,6 +13357,7 @@ Scope {
     // the place typed them at home (two councils, 2026-12-13). So the kept
     // rows are put back first, as a viewer's line does (viewerCommandLine).
     function into(name, way, asks) {
+        placesAheadEnd("by an opening");
         // Gone into while the launcher is a viewer's, as by a chord pressed
         // over what its command line said, it shuts first, as :help on the
         // line does, so the place opens as it does from closed. What makes
@@ -13344,6 +13486,20 @@ Scope {
         if (asked)
             askDone();
     }
+    // Says the place just opened was opened by no key of his, as the next
+    // letter is once the one he stood on leaves (LetterPile's followed).
+    // A landing put from outside is taken as one he chose (into), so a
+    // Return meant for what left would act on what took its place (Joel,
+    // 2026-11-04, of a list that changed under his Return: "it is quite
+    // dangerous how in insert mode i can type in a name of a wifi network
+    // and then hitting enter disconnects from it"). So the Return pressed
+    // next is held once, the foot saying why, as after a step that left
+    // by itself (Held.landedAfter, Held.returnUnder); any other key first
+    // lets it act.
+    function unchosen() {
+        guessed = Held.landedAfter(Held.unguessed(), null, "",
+            { keys: prompt.keysTaken, open, depth: held.length, byKey: false });
+    }
     function landingOn(wanted, normal) {
         if (normal === true)
             prompt.toNormal();
@@ -13446,6 +13602,7 @@ Scope {
     // (keptListing) and a place a source leads to by ledListing, rather
     // than drawn as kept.
     function intoKept(name, listedNow) {
+        placesAheadEnd("by an opening");
         const underNow = keptUnder(name);
         const kept = Wanted.keptOver(placesKept[name], placesKeptOver[name], underNow);
         const refused = Wanted.keptRefused({ kept: !!kept, homeHeld, parting,
@@ -14431,6 +14588,7 @@ Scope {
         // found unheld is held again from rows that may be others than
         // those judged (homeRescued, keepHome), so what it then holds is
         // judged too, and no card is drawn that wasn't.
+        placesAheadEnd("by an opening");
         let drawn = homeKeptSeen();
         if (drawn && !homeHeld)
             drawn = homeRescued() && homeKeptSeen();
@@ -14467,6 +14625,7 @@ Scope {
     onScreenMayBeSharedChanged: {
         shareSpell += 1;
         Qt.callLater(sharedMidOpening);
+        placesAheadEnd("as the screen came to be shared");
     }
     // niri saying its casts, or no longer saying them, turns the spell
     // too, though the screen may be shared on both sides of it: Asks makes
@@ -14649,10 +14808,145 @@ Scope {
     property bool primeEnding: false
     // The frames swapped since priming began: the second has the card.
     property int primedFrames: 0
+    // Each chord's place is drawn so too, once home is, since only home
+    // was: a shell's first chord into a place was Qt Quick's first drawing
+    // of that place's rows. Of 47 shells' first openings over five days,
+    // those into home took 6 to 8 ms to their frames against 3 to 4
+    // later, and those into a chord's place 16 to 35 against 12 to 14:
+    // FM's and FN's took 35 and 32, 13 and 7 of it rendering, and stood
+    // on a 60 Hz screen 59 and 58 ms from the chord (Joel's journal,
+    // 2026-12-15). It waits for home's own two frames, which say frames
+    // are coming: a shell an update starts is held, its windows unshown,
+    // until the pass has kept home and the old shell has gone
+    // (shell-hands-over.sh), so a place drawn as the pass kept it would
+    // wait on frames that can't come. Each place's kept rows are put in
+    // the shut card for two frames, as an opening into it lays them
+    // (intoKept), and home is put back and drawn last, so the card is
+    // left as the pass left it. One wait bounds them all (primeOver). An
+    // opening ends it at once, and so does a share beginning, the card
+    // being whole. It's tried once a start, so the places an opening cut
+    // it short of are first drawn by their own chords, as before. Only
+    // the plain places are drawn (chordPlaces): Shortcuts, kept over each
+    // window, and the places a source leads to are not.
+    //
+    // The turn among placesAhead of the place the card holds, home's
+    // being the one past them (Ahead.turn); -1 while none is being drawn.
+    property int placeAheadAt: -1
+    property var placesAhead: []
+    property int placesAheadDrawn: 0
+    // Whether it was tried since the shell started, drawn or not, so the
+    // journal says it once.
+    property bool placesAheadTried: false
+    // Whether a test holds it on the first place it draws
+    // (holdPlacesAhead).
+    property bool placesAheadHeld: false
+    // Begins it as home's own drawing ends, or says why no place is
+    // drawn: `unable` where that drawing's frames didn't come.
+    function placesAheadBegin(unable) {
+        if (placesAheadTried)
+            return;
+        placesAheadTried = true;
+        const why = Ahead.undrawn({ unable: unable, opened: openingsDrawn > 0,
+            shut: !cardUp && parting === "" && !fading, homeHeld: homeHeld,
+            shared: screenShared() });
+        // What's kept is read only where the card may be drawn, which an
+        // opening's own handler, asking here, never finds.
+        const names = why !== "" ? [] : Ahead.places(chordPlaces.map(
+            name => ({ name: name, rows: placesKept[name]?.matches.length ?? 0 })));
+        if (names.length === 0) {
+            console.info(`launcher: ${Ahead.said({ drawn: 0, of: 0, at: "", why: why })}`);
+            return;
+        }
+        placesAhead = names;
+        placesAheadDrawn = 0;
+        placeAheadAt = -1;
+        // A led place's rows are laid once the card is shut and holds
+        // home (layLedAhead), which the drawing's end asks for again.
+        ledAhead.stop();
+        primedWhole = true;
+        priming = true;
+        primeOver.restart();
+        placeAheadNext();
+    }
+    // Puts the next place in the card for its two frames, or home after
+    // the last.
+    function placeAheadNext() {
+        placeAheadAt += 1;
+        const what = Ahead.turn(placeAheadAt, placesAhead.length);
+        if (what === "") {
+            placesAheadEnd("");
+            return;
+        }
+        // Worked out afresh at each, as every gate on a share is
+        // (screenShared), so none is put in whole on a binding's word.
+        if (screenShared()) {
+            placesAheadEnd("as the screen came to be shared");
+            return;
+        }
+        if (what === "home") {
+            keepHome();
+        } else {
+            const kept = placesKept[placesAhead[placeAheadAt]];
+            // At each, not once: nothing holds home again meanwhile as
+            // this file stands, and were something to, the card would
+            // hold this place as home.
+            unhold("its places were being drawn ahead");
+            cardPut(kept.held, kept.depth, kept.matches, homeKept);
+        }
+        primedFrames = 0;
+        card.Window.window?.update();
+    }
+    // Its second frame is swapped: the place is drawn, and the next has
+    // its turn, unless a test holds it there, the wait stopped with it.
+    // A frame swapped while it's held so has been counted.
+    function placeAheadDrawn() {
+        if (!primeOver.running)
+            return;
+        if (Ahead.turn(placeAheadAt, placesAhead.length) === "place")
+            placesAheadDrawn += 1;
+        if (placesAheadHeld)
+            primeOver.stop();
+        else
+            placeAheadNext();
+    }
+    // Ends the places' drawing, after home's last frame ("") or cut
+    // short, `why` saying by what. Home is held again first, so a chord
+    // that cut it short is drawn from what's kept rather than made whole
+    // over a card left on a place: each road that judges what's kept
+    // asks here before it does (toggled, intoKept, into, the viewer's
+    // line). A walk from outside opens before it asks, through the
+    // card's own rise (primeEnd), where home can't be held again, and
+    // its opening finds home afresh as it does over a card the warm pass
+    // left on a place. It does nothing while none is drawn.
+    function placesAheadEnd(why) {
+        if (placeAheadAt < 0)
+            return;
+        primeOver.stop();
+        const at = Ahead.cutAt(placeAheadAt, placesAhead);
+        placeAheadAt = -1;
+        if (!homeHeld)
+            keepHome();
+        primeEnding = true;
+        try {
+            priming = false;
+        } finally {
+            primeEnding = false;
+        }
+        console.info(`launcher: ${Ahead.said({ drawn: placesAheadDrawn,
+            of: placesAhead.length, at: at, why: why })}`);
+        ledSoon();
+    }
 
     // Ends priming, saying `how` it ended, so a first opening that still
-    // draws long can be told from one the drawing didn't reach.
-    function primeEnd(how) {
+    // draws long can be told from one the drawing didn't reach. Ended by
+    // its frames (`drawn`), the places' drawing follows it; ended any
+    // other way, the journal says why none is drawn.
+    function primeEnd(how, drawn) {
+        // While the places are drawn only an opening ends it here.
+        if (placeAheadAt >= 0) {
+            placesAheadEnd("by an opening");
+            return;
+        }
         primeOver.stop();
         if (!priming) {
             return;
@@ -14666,6 +14960,8 @@ Scope {
             primeEnding = false;
         }
         ledSoon();
+        placesAheadBegin(drawn === true ? ""
+            : cardUp ? "an opening came as home was drawn" : "home's own frames didn't come");
     }
 
     // An opening while priming ends it, since the card is then drawn
@@ -14689,7 +14985,12 @@ Scope {
     Timer {
         id: primeOver
         interval: 3000
-        onTriggered: root.primeEnd(`after 3 s, ${root.primedFrames} frames swapped`)
+        onTriggered: {
+            if (root.placeAheadAt >= 0)
+                root.placesAheadEnd("as its frames were slow or didn't come");
+            else
+                root.primeEnd(`after 3 s, ${root.primedFrames} frames swapped`);
+        }
     }
     property real warmedTook: 0
     // Where the pass's time went between its turns, said as it ends: at a
@@ -14824,6 +15125,8 @@ Scope {
             priming = true;
             primedWhole = !screenShared();
             primeOver.restart();
+        } else {
+            placesAheadBegin("");
         }
         // Home not held as the pass ends says why, since its first chord
         // is then made whole with nothing saying so: Joel's first after
@@ -14869,8 +15172,13 @@ Scope {
     // history), kept as the chords' are: only a chord's were, so each
     // shell's first Super+N opened them whole, 99 ms to its frame after
     // both of Joel's starts, while every later one drew from what was kept
-    // in 13 to 30 (2026-11-15 and 16).
-    readonly property var ledPlaces: ["onScreen", "notices"]
+    // in 13 to 30 (2026-11-15 and 16). The place an opened letter stands
+    // in is kept with them, since by default it's the one Super+N opens
+    // (LetterPile.qml), but never laid ahead: only a place listing
+    // notices is (ledNoticing), and a letter's rows are listed as they
+    // stand as it opens, as theirs are.
+    readonly property var ledNoticing: ["onScreen", "notices"]
+    readonly property var ledPlaces: ledNoticing.concat(["next"])
 
     // Keeps a place a source leads to as its walk would leave it, each row
     // it steps through held as a step, but stepping into none, since a
@@ -14909,7 +15217,7 @@ Scope {
     // it's laid once the shell has had a moment with it. With each laid
     // already it owes nothing (Wanted.ledAllLaid).
     function ledCame() {
-        if (Wanted.ledAllLaid(ledPlaces.map(name => ({ laid: ledLaid[name] === true })))) {
+        if (Wanted.ledAllLaid(ledNoticing.map(name => ({ laid: ledLaid[name] === true })))) {
             Report.say("laid ahead already");
             return;
         }
@@ -14959,7 +15267,7 @@ Scope {
     }
     function layLedAhead() {
         const stands = {
-            places: ledPlaces.map(name => ({ name: name, kept: !!placesKept[name],
+            places: ledNoticing.map(name => ({ name: name, kept: !!placesKept[name],
                 laid: ledLaid[name] === true })),
             warmed: warmingDone,
             // Clear, not `fading`, which stays set from a parting word's
@@ -16072,19 +16380,26 @@ Scope {
     // Home's rows put under an empty line with nothing held, as a closed
     // card holds them, searching nothing.
     function homePut(home) {
+        cardPut([], 0, home, home);
+    }
+    // What's `listed` put in the shut card under an empty line, searching
+    // nothing: home's rows, or a kept place's under the `steps` to it and
+    // at its `depth`, at the height of the rows `sized`, which for a
+    // place is home's, as an opening into it is sized (intoKept).
+    function cardPut(steps, depth, listed, sized) {
         keeping = true;
         try {
-            held = [];
-            homeDepth = 0;
+            held = steps;
+            homeDepth = depth;
             listing = false;
             listedInDrawer = false;
             steadying = false;
             typed = "";
             candidates = [];
             prompt.text = "";
-            matches = home;
+            matches = listed;
             current = 0;
-            tall = sizedFor(matches);
+            tall = sizedFor(sized);
         } finally {
             keeping = false;
         }
@@ -17093,6 +17408,9 @@ Scope {
         watchMost: 2000 })
     property var feltWatch: Felt.begun(0)
     property var feltTicks: Pacing.feltBegun(0)
+    // The heap as each tick reads it, kept for the one before the longest
+    // stall (Collector.stoodTicked), which the opening's line says.
+    property var feltStood: Collector.stoodBegun(null)
     property real feltFrom: -1
     property bool feltFromChord: false
     function feltBegin(from, fromChord) {
@@ -17104,6 +17422,7 @@ Scope {
         feltWatch = Felt.begun(KeyTimes.now(),
             Object.assign(feltClocks(), { asked: openAskedHeap }));
         feltTicks = feltWatch.first;
+        feltStood = Collector.stoodBegun(openAskedHeap);
         feltCollectedFrom = feltTicks.collected;
         // Each daemon line heard from here is noted too, until it's said.
         Hearing.listen(true);
@@ -17203,10 +17522,13 @@ Scope {
         // A key, a click or the closing since its first frame is Joel's
         // own, which the watch past usable leaves out, and before it's
         // usable keeps apart from the opening's own (Felt.ticked).
+        const longest = feltTicks.stall;
         const acted = !cardUp || KeyTimes.lastInputHeard() > feltWatch.from;
         feltWatch = Felt.ticked(feltWatch, now, feltPace,
             Object.assign(feltClocks(), { acted }));
         feltTicks = Felt.told(feltWatch);
+        feltStood = Collector.stoodTicked(feltStood, feltTicks.stall > longest,
+            Heap.standing());
         if (feltWatch.done || !cardUp || now - feltFrom > feltGiveUp)
             feltSaid(false, now);
     }
@@ -17247,6 +17569,7 @@ Scope {
         const tail = Collector.collectorSaid(feltTicks.stallCollected,
             Heap.collected() - feltCollectedFrom)
             + Collector.standingSaid(feltTicks.stallCollected, feltTicks.asked)
+            + Collector.beganSaid(feltTicks.stallCollected, feltStood.stall, feltTicks.asked)
             + Thread.said(feltTicks.stall, feltTicks.stallThread, "the stall")
             + (stalled > 0 ? turned(stallAt, stallAt + feltTicks.stall) : "");
         feltSpans = [];
@@ -17787,10 +18110,12 @@ Scope {
 
             function onFrameSwapped() {
                 root.primedFrames += 1;
-                if (root.primedFrames >= 2) {
-                    root.primeEnd(`in ${root.primedFrames} frames`);
-                } else {
+                if (root.primedFrames < 2) {
                     card.Window.window.update();
+                } else if (root.placeAheadAt >= 0) {
+                    root.placeAheadDrawn();
+                } else {
+                    root.primeEnd(`in ${root.primedFrames} frames`, true);
                 }
             }
         }
@@ -18000,8 +18325,9 @@ Scope {
                         // words carrying lines, as a talk does, never run
                         // down over the rows.
                         chips: home ? [{ text: Words.field.home ?? "", yields: false }]
-                            : root.path.map(step => ({ text: step.replace(/\s+/g, " ").trim(),
-                                yields: /^[~/]/.test(step) }))
+                            : root.pathSteps.map(step => ({
+                                text: step.text.replace(/\s+/g, " ").trim(),
+                                yields: /^[~/]/.test(step.text), keeps: step.keeps }))
                         // Asked only where the line asks something in
                         // particular, as a name to save by or a file a
                         // program wants: on a find, the mark and the caret
@@ -18017,6 +18343,9 @@ Scope {
                         readonly property string asks: standsIn === null ? ""
                             : (standsIn.from?.heading ?? "") || (standsIn.ask ?? "")
                         hint: asks !== Words.anyAsk ? asks : ""
+                        // A letter's hint counts it among those waiting,
+                        // which its path never cuts (Prompt.qml).
+                        hintKept: root.letterSays !== null
                         ghost: root.completion
                         // An answer's headline, which y copies, is said in
                         // its ghost, so that flashes in its row's place.
@@ -18438,7 +18767,7 @@ Scope {
                                 return;
                             }
                             const view = list.inView();
-                            const to = Headings.moved(act, count, {
+                            const moved = Headings.moved(act, count, {
                                 at: root.current,
                                 highest,
                                 last: root.matches.length - 1,
@@ -18447,6 +18776,10 @@ Scope {
                                 screen: root.rows,
                                 runOf: at => root.runOf(at)
                             }, root.headingsAt);
+                            // A row named by its number, as 2G names one,
+                            // is the row drawn with it (numberedAt).
+                            const to = count > 0 && (act === "first" || act === "last")
+                                ? root.numberedAt(moved) : moved;
                             if (act === "halfDown" || act === "halfUp")
                                 list.scrollRows(to - root.current);
                             // Timed under the arrows' names, as they were
@@ -18553,6 +18886,27 @@ Scope {
                     opacity: root.wordsShown
                 }
 
+                // What an opened letter says of itself, under the head's
+                // hairline and over its rows, which give it its room
+                // (listBox), so the frame keeps its height wherever that
+                // holds them both, and stands taller only for a letter
+                // it doesn't (roomTall): made only while a place that
+                // says one is held.
+                Loader {
+                    id: letterHead
+                    width: parent.width
+                    height: root.letterTall
+                    active: root.letterSays !== null
+                    opacity: root.wordsShown
+
+                    sourceComponent: Letter {
+                        says: root.letterSays
+                        most: root.letterLaid?.lines ?? least
+                        inset: card.inset
+                        textAt: root.columns.text
+                    }
+                }
+
                 // The rows and the foot, from frame to frame: the rows' bands
                 // a tie from the head's hairline and from the foot's, so a
                 // ground never touches a rule (VKCF3Z, 2026-11-06), and the
@@ -18579,7 +18933,7 @@ Scope {
                         height: root.over !== null
                             ? Math.min(commandRows.count, 10) * root.rowTall
                             : root.talkAsked ? Math.min(root.tall, talksShown.tall)
-                            : root.tall - root.composedTall
+                            : root.roomTall - root.composedTall - root.letterTall
                         opacity: root.wordsShown
                         // It cuts the rows at its edges rather than the list
                         // at its own, so a row's ground reaches out over the
@@ -18855,8 +19209,9 @@ Scope {
                             // On the : line, its menu's chosen line, which
                             // its numbers count as the rows' are counted.
                             current: root.commanding !== null ? commandRows.chosen
-                                : root.headingsAt.length > 0
-                                ? Headings.rank(root.headingsAt, root.current) : root.current
+                                : (root.headingsAt.length > 0
+                                    ? Headings.rank(root.headingsAt, root.current)
+                                    : root.current) - root.leadsUnnumbered
                             relative: root.numbersCounted
                             digits: root.gutterDigits
                             // On the : line, as many as its lines need.
@@ -19495,6 +19850,19 @@ Scope {
                                 return drawn;
                             }
 
+                            // The notes that stand off the cursor as each
+                            // is drawn, by its row's name, for the report:
+                            // cut at a whole word where one didn't fit.
+                            function notesStanding() {
+                                const said = {};
+                                for (let at = 0; at < root.matches.length; at += 1) {
+                                    const drawn = list.itemAtIndex(at)?.drawnRow ?? null;
+                                    if (drawn?.noteStands && at !== root.current)
+                                        said[drawn.name] = drawn.noteWhole;
+                                }
+                                return said;
+                            }
+
                             // Whether the selection's ground, as drawn
                             // (picked, which follows no row's opacity), is
                             // partly outside the list's box, so a check
@@ -19682,6 +20050,16 @@ Scope {
                                 // words' place from.
                                 readonly property alias drawnRow: choice
 
+                                // The cursor's row says whether it said its
+                                // note whole, for its drawer (cursorNoteCut).
+                                Binding {
+                                    target: root
+                                    property: "cursorNoteCut"
+                                    value: choice.noteCut
+                                    when: choice.selected
+                                    restoreMode: Binding.RestoreNone
+                                }
+
                                 Choice {
                                     id: choice
                                     anchors.bottom: parent.bottom
@@ -19759,8 +20137,13 @@ Scope {
                                     say: selected ? foot.saidStands : ""
                                     // Its note, after its name and what it
                                     // holds, giving way first (VKCF3Z,
-                                    // 2026-11-09 [6918348b]).
-                                    note: selected ? foot.saidNote : ""
+                                    // 2026-11-09 [6918348b]). The cursor
+                                    // row's is the foot's, held through the
+                                    // card's hand-over; one that stands says
+                                    // off the cursor what it says under it.
+                                    noteStands: entry.modelData.noteStands === true
+                                    note: selected ? foot.saidNote
+                                        : noteStands ? entry.modelData.note ?? "" : ""
                                     also: entry.modelData.byWord ? root.saidAs(entry.modelData) : ""
                                     // Gone since it was shown, it stays dimmed
                                     // in its place until a key (Steady.js).

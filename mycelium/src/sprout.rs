@@ -18,18 +18,22 @@ use crate::declared::{NeedsIn, PrefersIn};
 use crate::flow::{Code, Refusal};
 use crate::placement::Need;
 use crate::places::{self, Kind, Place, Unfound};
-use crate::wire::{Model, Sprout, Start};
+use crate::wire::{Sprout, Start};
 
+mod asker;
 mod asks;
 mod guards;
 mod left_out;
 mod quest;
+mod runs;
 
-use asks::placed_by_needs;
+pub use asker::cells_first;
 pub use asks::start;
+use asks::{placed_by_needs, start_as};
 pub use left_out::{LeftOut, RefusedAt, keys_refused, keys_said, rules_not_known};
-pub use quest::{QUEST_KEY, a_quests_id, came_from, quest_refused, works_in};
-use quest::{SEED_QUESTED, left_to_first_words, makes_first, told_first};
+pub use quest::{QUEST_KEY, a_quests_id, came_from, first_words, made_as, quest_refused, works_in};
+use quest::{SEED_QUESTED, left_to_first_words, left_with};
+pub use runs::{command, is_a_sprouts, less_its_model, reads_as_a_prompt, runs_on};
 
 /// What a sprout is given: a link, which the session seeds its quest
 /// from, or words, which name the work themselves.
@@ -972,21 +976,6 @@ pub(crate) fn said_back(word: &str) -> String {
     format!("{word:?}").replace('`', "\\u{60}")
 }
 
-/// The words a sprouted session is told first: to make the work its own
-/// quest at the top of the tree, seeded from the link or named by the
-/// words, and to own all of it, the cell it came `from` named beside
-/// who sprouted it ([`came_from`]) and tied by no call: no map reads
-/// a tie a session makes. Where its sprout names the `quest` it works,
-/// it is told to load that one and make none ([`works_in`]), owning
-/// no quest of its own.
-#[must_use]
-pub fn first_words(seed: &Seed, from: Option<&str>, quest: Option<&str>) -> String {
-    quest.map_or_else(
-        || makes_first(seed, from),
-        |quest| told_first(seed, from, quest),
-    )
-}
-
 /// What an older build's guard says where it ends a session beginning in
 /// home: a command behind it is known a sprout's still ([`guards::known`]).
 const IN_HOME: &str = "mycelium sprout: that machine has no such folder, so this session would begin in its home; nothing was started";
@@ -1275,7 +1264,7 @@ fn tell_too(command: &mut Vec<String>, more: &str) -> Option<String> {
             "its seed is left out, its id with it: {} UTF-16 units it was told, past the \
              {SEED_MOST} a session reads, {}",
             told.encode_utf16().count(),
-            left_to_first_words(data.contains_key("quest"))
+            left_with(&data)
         ));
     }
     data.insert("told".to_owned(), told.into());
@@ -1291,81 +1280,6 @@ fn told_too(command: &mut Vec<String>, more: &str, left_out: &mut Vec<String>) {
     if let Some(gone) = tell_too(command, more) {
         *left_out = vec![gone];
     }
-}
-
-/// The command a sprout starts: pi, told its first words and given its
-/// seed where there is one, behind a guard that ends it before it starts
-/// where it would begin in home.
-#[must_use]
-pub fn command(first_words: &str, seed: Option<&str>) -> Vec<String> {
-    let mut said = vec![
-        "sh".to_owned(),
-        "-c".to_owned(),
-        guards::guard(LINGER),
-        "sprout".to_owned(),
-        "env".to_owned(),
-        format!("{FIRST_TEXT}{first_words}"),
-    ];
-    said.extend(seed.map(|seed| format!("{SEED_VARIABLE}={seed}")));
-    said.push("pi".to_owned());
-    said
-}
-
-/// Whether `text`, given pi as its first words, reads as a prompt alone
-/// once the spaces before it are let go, as the node judges a word of a
-/// command that tells what it opens: not empty, and not a flag (`-`), a
-/// file to read in (`@`), a shell command (`!`) or one of pi's own
-/// commands (`/`).
-#[must_use]
-pub fn reads_as_a_prompt(text: &str) -> bool {
-    let text = text.trim_start();
-    !text.is_empty() && !text.starts_with(['-', '@', '!', '/'])
-}
-
-/// The flag that tells pi the model a sprout names, before that model,
-/// as the last two words of its command.
-const MODEL_FLAG: &str = "--model";
-
-/// Has `command`, a sprout's, end with the `model` it names, as
-/// [`is_a_sprouts`] reads one.
-pub fn runs_on(command: &mut Vec<String>, model: &Model) {
-    command.extend([MODEL_FLAG.to_owned(), model.as_str().to_owned()]);
-}
-
-/// `words` less the model they end with, where they end with one as
-/// [`runs_on`] has a sprout's command name it: the flag, then what
-/// names a model ([`Model`]). None where they end otherwise.
-#[must_use]
-pub fn less_its_model(words: &[String]) -> Option<&[String]> {
-    match words {
-        [rest @ .., flag, model] if flag == MODEL_FLAG && Model::names(model) => Some(rest),
-        _ => None,
-    }
-}
-
-/// Whether `asked` is a sprout's own command, as [`command`] makes it,
-/// word for word behind either guard one is known behind
-/// ([`guards::known`]): the guard, then pi told first words that read
-/// as a prompt, and its seed where there is one; and after pi, at most the
-/// model a sprout names ([`Model`]), which chooses nothing pi loads,
-/// reads or opens.
-#[must_use]
-pub fn is_a_sprouts(asked: &[String]) -> bool {
-    let asked = less_its_model(asked).unwrap_or(asked);
-    let (first, seed) = match asked {
-        [.., first, last] if last == "pi" && !first.starts_with(SEED_VARIABLE) => (first, None),
-        [.., first, seed, last] if last == "pi" => (first, Some(seed)),
-        _ => return false,
-    };
-    let Some(words) = first.strip_prefix(FIRST_TEXT) else {
-        return false;
-    };
-    let seed = match seed.map(|seed| seed.strip_prefix(SEED_VARIABLE)?.strip_prefix('=')) {
-        Some(None) => return false,
-        Some(Some(seed)) => Some(seed),
-        None => None,
-    };
-    reads_as_a_prompt(words) && guards::known(asked, &command(words, seed), LINGER)
 }
 
 /// What the sprout `asked` starts, asked from `cwd` by someone whose home
@@ -1388,9 +1302,9 @@ pub fn is_a_sprouts(asked: &[String]) -> bool {
 ///
 /// # Errors
 ///
-/// When it says no work, names a cell that isn't one or a quest that
-/// is no quest's id ([`a_quests_id`]), or finds no folder a sprout may
-/// begin in ([`folder`]).
+/// When it says no work, names a cell that isn't one, a quest that is
+/// no quest's id or an id it may not ([`quest::named`]), or finds no
+/// folder a sprout may begin in ([`folder`]).
 pub fn starting(
     asked: &Sprout,
     cwd: &Path,
@@ -1411,12 +1325,7 @@ pub fn starting(
         .map(origin_cell)
         .transpose()
         .map_err(|why| Refusal::new(Code::NotACell, why))?;
-    let quest = asked
-        .quest
-        .as_deref()
-        .map(|quest| a_quests_id(quest, QUEST_KEY, None))
-        .transpose()
-        .map_err(|why| Refusal::new(Code::NotACell, why))?;
+    let (quest, under) = quest::named(asked, here)?;
     // Naming this machine is asking here, so its folder is judged here;
     // one placed by its needs may go elsewhere, so it's judged as there.
     let on_here = asked.on.as_deref().is_none_or(|on| on == here) && asked.needs.is_empty();
@@ -1454,6 +1363,7 @@ pub fn starting(
         None if kept_here => Some(here),
         None => None,
     };
+    let cell = asker::said(asked, &seed)?;
     let id = sprout_id();
     // Named by its id from home, never as this machine's disk spells
     // the way there, so the node it lands on reads its own by its
@@ -1463,7 +1373,8 @@ pub fn starting(
     } else {
         within_home(found, home)
     };
-    let mut sprouted = start(
+    let mut sprouted = start_as(
+        cell,
         machine,
         Some(begun.clone()),
         &seed,
@@ -1471,23 +1382,24 @@ pub fn starting(
         &id,
     );
     sprouted.out = out.map(|zone| {
-        let plain = start(machine, Some(begun), &seed, (from, None, quest), &id);
+        let plain = start_as(cell, machine, Some(begun), &seed, (from, None, quest), &id);
         Out {
             zone,
             command: plain.start.command,
             reasons: plain.left_out.reasons,
         }
     });
+    if let Some(under) = under {
+        sprouted.made_under(under);
+    }
     sprouted.kept_here = kept_here;
     sprouted.took = took;
     here.clone_into(&mut sprouted.here);
     placed_by_needs(&mut sprouted.start.work, asked);
     sprouted.start.unattended = asked.unattended;
-    if let Some(model) = &asked.model {
-        runs_on(&mut sprouted.start.command, model);
-        if let Some(out) = &mut sprouted.out {
-            runs_on(&mut out.command, model);
-        }
+    let out = sprouted.out.as_mut().map(|out| &mut out.command);
+    for command in std::iter::once(&mut sprouted.start.command).chain(out) {
+        runs::as_asked(command, asked);
     }
     Ok(sprouted)
 }
@@ -5502,7 +5414,10 @@ pub(crate) mod tests {
     mod guard;
 
     // A place no manifest names, the quest a sprout's session works,
-    // and what it tolerates, in files of their own for this one's length.
+    // what it tolerates and the cell it says asks it, in files of
+    // their own for this one's length.
+    mod asker;
+    mod made_as;
     mod named;
     mod quest;
     mod tolerated;

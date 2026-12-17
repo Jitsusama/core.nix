@@ -40,6 +40,7 @@ import { wholeWait } from "../../lib/internal/priority/only-waits.ts";
 import {
 	deadlineOf,
 	isCarriedShell,
+	timerOfCarried,
 	turnsRead,
 } from "../../lib/internal/shell/carried.ts";
 import {
@@ -169,7 +170,9 @@ function notedJob(
 ): Noted {
 	const work = job.spec.carry?.what();
 	const shell = isCarriedShell(work) ? work : undefined;
-	const started = work?.startedAt;
+	// A timer run again waits since its first start, wherever that was.
+	const started =
+		(shell && timerOfCarried(shell)?.startedAt) ?? work?.startedAt;
 	const since =
 		timeOf(typeof started === "number" ? started : undefined) ??
 		timeOf(job.startedAt);

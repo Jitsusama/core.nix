@@ -6,11 +6,12 @@
  * back to a built-in default, so the user can see and trust what
  * the harness is doing without guessing paths. Given a `ref`, it sets a
  * quest's own setting instead: how its sessions hear the mesh, the
- * subjects they say they work on, or whether it is the person's
- * steward; given only an `id`, it says all three.
+ * subjects they say they work on, whether it is the person's steward,
+ * or the quest whose Context it works to; given only an `id`, it says
+ * all four.
  */
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { hosted, sessionEnv } from "../../../lib/core/session/index.ts";
@@ -30,15 +31,25 @@ import {
 import { askedSandbox } from "../../../lib/internal/fence/fence-stage.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { dataDir, packageConfigPath } from "../../../lib/internal/paths.ts";
+import { heavySaid } from "../../../lib/internal/priority/heavy-said.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { parseQuestFrontMatter } from "../../../lib/internal/quest/documents/frontmatter.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
 import { stewards } from "../../../lib/internal/quest/fields/orchestration.ts";
+import {
+	WORKS_TO,
+	worksTo,
+} from "../../../lib/internal/quest/fields/works-to.ts";
+import {
+	isQuest,
+	readmeFor,
+} from "../../../lib/internal/quest/workspace/above.ts";
 import { SANDBOX_NAMES } from "../../../lib/internal/sandbox/sandbox.ts";
 import {
 	settledChangeHost,
 	whyNoChangeHost,
 } from "../../../lib/internal/workplace/change-host.ts";
+import { settledHeavy } from "../../../lib/internal/workplace/heavy.ts";
 import {
 	ownConfig,
 	STRAYED,
@@ -80,6 +91,7 @@ import {
 	summarizeQuestConfig,
 } from "../config.ts";
 import type { QuestState } from "../state.ts";
+import { defaultWorkspaceRoot } from "../workspace.ts";
 import { addressOf } from "./address.ts";
 import {
 	ok,
@@ -90,23 +102,29 @@ import {
 
 /** How the report says a quest's hearing is set, and the refusal too. */
 const HEARS_USAGE =
-	"config with id and ref hears=addressed or hears=all sets how a quest's sessions hear the mesh: addressed hears in full only what is put to them, all as every peer does.";
+	"config with id and ref hears=addressed or hears=all sets how a hypha's sessions hear the mesh: addressed hears in full only what is put to them, all as every peer does.";
 
 /** How the report says a quest's subjects are set, and the refusal too. */
-const SUBJECTS_USAGE = `config with id and ref subjects=a,b sets the subjects a quest's sessions say they work on, after the owner prefixes the machine's config names its address for, ${MOST_SUBJECTS} places in all, so a need on the mesh finds them by those; subjects= clears them.`;
+const SUBJECTS_USAGE = `config with id and ref subjects=a,b sets the subjects a hypha's sessions say they work on, after the owner prefixes the machine's config names its address for, ${MOST_SUBJECTS} places in all, so a need on the mesh finds them by those; subjects= clears them.`;
 
 /** The ref that sets a quest's subjects, before its list. */
 const SUBJECTS_REF = "subjects=";
 
 /** How the report says a quest is made the person's steward. */
 const STEWARD_USAGE =
-	"config with id and ref steward=true makes a quest the person's steward, whose session carries what needs the person from every quest below it, up to the next steward, and nothing else; steward=false clears it.";
+	"config with id and ref steward=true makes a hypha the person's steward, whose session carries what needs the person from every hypha below it, up to the next steward, and nothing else; steward=false clears it.";
 
 /** The ref that says whether a quest is the person's steward. */
 const STEWARD_REF = "steward=";
 
+/** The ref that names the quest whose Context a quest works to. */
+const WORKS_TO_REF = `${WORKS_TO}=`;
+
+/** How the report says a quest names the Context it works to. */
+const WORKS_TO_USAGE = `config with id and ref ${WORKS_TO_REF}QEST-… names the hypha whose Context section a hypha's sessions read in their prompt, any hypha at all, which is told nothing and orders nothing by it; ${WORKS_TO_REF} clears it.`;
+
 /** Every setting a quest's own `ref` can name, for a refusal or report. */
-const USAGE = `${HEARS_USAGE} ${SUBJECTS_USAGE} ${STEWARD_USAGE}`;
+const USAGE = `${HEARS_USAGE} ${SUBJECTS_USAGE} ${STEWARD_USAGE} ${WORKS_TO_USAGE}`;
 
 /** How a quest's hearing reads, said as its sessions doing it. */
 const ONLY_PUT = "only what is put to them, glancing at the rest";
@@ -127,6 +145,9 @@ export async function config(
 	if (params.ref?.trim().startsWith(STEWARD_REF)) {
 		return setSteward(state, params);
 	}
+	if (params.ref?.trim().startsWith(WORKS_TO_REF)) {
+		return setWorksTo(state, params);
+	}
 	if (params.ref?.trim()) return setHearing(state, params);
 	if (params.id?.trim()) return hearingOf(state, params);
 	return configReport();
@@ -141,7 +162,7 @@ function questNamed(
 	if ("refusal" in target) return target;
 	if (target.documentId) {
 		return {
-			refusal: `${target.documentId} is a document; a quest hears the mesh. Name its quest, ${target.questId}, instead.`,
+			refusal: `${target.documentId} is a document; a hypha hears the mesh. Name its hypha, ${target.questId}, instead.`,
 		};
 	}
 	return target;
@@ -165,7 +186,7 @@ function hearingOf(state: QuestState, params: QuestToolParams): QuestResult {
 	if (!fm) {
 		return refuse(`${target.questId}'s README has no readable front matter.`);
 	}
-	const declare = `${subjectsSaid(target.questId, fm)}${stewardSaid(fm)}`;
+	const declare = `${subjectsSaid(target.questId, fm)}${stewardSaid(fm)}${worksToSaid(fm)}`;
 	const stray = fm._extra?.hears;
 	if (stray !== undefined) {
 		const said = JSON.stringify(stray);
@@ -400,13 +421,81 @@ function setSteward(state: QuestState, params: QuestToolParams): QuestResult {
 	});
 	if (!outcome.ok) return refuse(outcome.guidance);
 	const what = next
-		? "is the person's steward, carrying what needs the person from every quest below it"
+		? "is the person's steward, carrying what needs the person from every hypha below it"
 		: "is not the person's steward";
 	if (!changed) return ok(`${target.questId} already ${what}.`);
 	appendJourneyByPath(target.questDir, `It now ${what}.`);
 	return ok(
-		`${target.questId} now ${what}, from each session's next refresh of its quest.`,
+		`${target.questId} now ${what}, from each session's next refresh of its hypha.`,
 	);
+}
+
+/**
+ * Name the quest whose Context the quest `id` names (else the loaded
+ * one) works to, or none, on its front matter: its sessions read that
+ * section in their prompt from their next turn. One this machine holds
+ * no README of is refused, since nothing would be read of it, as is
+ * the quest itself, whose own Context stands by `context-stands`.
+ */
+function setWorksTo(state: QuestState, params: QuestToolParams): QuestResult {
+	const said = (params.ref?.trim() ?? "").slice(WORKS_TO_REF.length).trim();
+	if (said !== "" && !isQuest(said)) {
+		return refuse(
+			`Nothing changed: ${JSON.stringify(said)} is no hypha's id. ${WORKS_TO_USAGE}`,
+		);
+	}
+	const target = questNamed(state, params);
+	if ("refusal" in target) return refuse(target.refusal);
+	if (said === target.questId) {
+		return refuse(
+			`Nothing changed: ${said} is the hypha itself. Its own Context stands in its sessions' prompts where its README says context-stands: true.`,
+		);
+	}
+	// Read where its sessions' prompts read it: the quests root, or the
+	// copy a carry brought for this quest.
+	const held = readmeFor(state.questsRoot, said, {
+		workspaces: defaultWorkspaceRoot(),
+		quest: target.questId,
+	});
+	if (said !== "" && !existsSync(held.path)) {
+		return refuse(
+			`Nothing changed: this machine holds no README of ${said}, so nothing of its Context would be read here.`,
+		);
+	}
+	let changed = false;
+	const outcome = mutateQuestFrontMatter(target.questDir, (fm) => {
+		const stray = fm._extra?.[WORKS_TO];
+		if ((said === "" ? undefined : said) === stray) return undefined;
+		changed = true;
+		const { [WORKS_TO]: _dropped, ...others } = fm._extra ?? {};
+		return {
+			...fm,
+			_extra: said === "" ? others : { ...others, [WORKS_TO]: said },
+		};
+	});
+	if (!outcome.ok) return refuse(outcome.guidance);
+	const what =
+		said === ""
+			? "names no hypha whose Context it works to"
+			: `works to ${said}'s Context`;
+	if (!changed) return ok(`${target.questId} already ${what}.`);
+	appendJourneyByPath(target.questDir, `It now ${what}.`);
+	return ok(
+		`${target.questId} now ${what}, from each session's next turn on it${said === "" ? "" : `: that section stands in their prompts, and ${said} is told nothing of it`}.`,
+	);
+}
+
+/**
+ * The quest whose Context a quest works to, said after its steward,
+ * naming one written by hand that names no quest, which is read as
+ * none.
+ */
+function worksToSaid(fm: QuestFrontMatter): string {
+	const named = worksTo(fm);
+	if (named !== undefined) return ` It works to ${named}'s Context.`;
+	const stray = fm._extra?.[WORKS_TO];
+	if (stray === undefined) return "";
+	return ` Its front matter says ${WORKS_TO}: ${JSON.stringify(stray)}, which names no other hypha, so it works to no hypha's Context.`;
 }
 
 /**
@@ -579,7 +668,7 @@ async function configReport(): Promise<QuestResult> {
 
 	const lines = [
 		`Config file: ${summary.configPath}`,
-		`Quests root: ${summary.questsRoot} (${summary.questsRootSource})`,
+		`Hyphae root: ${summary.questsRoot} (${summary.questsRootSource})`,
 		`Auto-load from cwd: ${summary.autoloadFromCwd} (${summary.autoloadFromCwdSource})`,
 		`Spawn into a host: ${summary.spawnHost} (${summary.spawnHostSource})`,
 		`Start into a host: ${summary.startHost} (${summary.startHostSource})`,
@@ -589,6 +678,7 @@ async function configReport(): Promise<QuestResult> {
 	lines.push(
 		ownMachineSaid(place),
 		timedProjectsSaid(place),
+		...heavySaid(settledHeavy(loaded)),
 		hiddenSaid(
 			machineHidden(home),
 			home,
@@ -597,7 +687,7 @@ async function configReport(): Promise<QuestResult> {
 		...launcherFactsSaid(ownConfig()),
 	);
 	if (section.warning) lines.push(`Warning: ${section.warning}`);
-	lines.push(`A quest's own: ${USAGE}`);
+	lines.push(`A hypha's own: ${USAGE}`);
 
 	return ok(lines.join("\n"), { summary, warning: section.warning });
 }

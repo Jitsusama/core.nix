@@ -42,12 +42,15 @@ function kept(named: { session: string | undefined } = { session: "sess-1" }) {
 	const again: AskedAgain[] = [];
 	let saves = 0;
 	const inner: OwnWants = {
-		say: (kind, line, now, asked, _held, answer) =>
-			said.push(
-				answer
-					? [kind, line, now?.toISOString(), asked, "an answer"]
-					: [kind, line, now?.toISOString(), asked],
-			),
+		say: (kind, line, now, asked, _held, answer, more) =>
+			said.push([
+				kind,
+				line,
+				now?.toISOString(),
+				asked,
+				...(answer ? ["an answer"] : []),
+				...(more?.firstSince ? [{ firstSince: more.firstSince }] : []),
+			]),
 		settle: (kind) => said.push([kind, null]),
 	};
 	const wants = keptWants(inner, {
@@ -454,7 +457,7 @@ describe("a question the session took back and asks again", () => {
 		writeFileSync(
 			join(dir, "sess-1.json"),
 			JSON.stringify({
-				wants: [{ kind: "question", said: "Which room?", since }],
+				wants: [{ kind: "question", said: "say which room.", since }],
 				taken: { said: ASK, since, at: TOOK.toISOString() },
 			}),
 		);
@@ -525,5 +528,194 @@ describe("a question the session took back and asks again", () => {
 
 		expect(read).toBe(since);
 		expect(unread).toEqual(unread.map(() => LATER.toISOString()));
+	});
+});
+
+// A line of the person's ends the question, so by the time it is
+// asked again it has been off their list: it must reach them as any
+// ask does. What it keeps is when it first stood, so whoever orders
+// what waits by how long it has can still say how long that is.
+describe("a question their words ended that is asked again", () => {
+	const WROTE = new Date("2026-12-05T05:10:00.000Z");
+	const LATER = new Date("2026-12-05T05:20:00.000Z");
+	const ASK = "Shall I merge the footer head now that its gate passed?";
+	const AGAIN =
+		"Shall I merge the footer head now that its gate passed, or hold it for the release?";
+	/** `ms` after their words ended the question. */
+	const sinceWrote = (ms: number) => new Date(WROTE.getTime() + ms);
+
+	it("is raised anew, saying when it first stood, in near words as in the same", () => {
+		const { wants, said, onDisk, remembered, again } = kept();
+		wants.say("question", ASK, AT);
+		wants.endedByWord("question", WROTE);
+		expect(onDisk(), "ended").toEqual([]);
+		const ended = { said: ASK, since, at: WROTE.toISOString(), by: "word" };
+		expect(remembered(), "and remembered as theirs to have ended").toEqual(
+			ended,
+		);
+
+		wants.say("question", AGAIN, LATER);
+
+		expect(said.at(-1), "raised from now, with its first start").toEqual([
+			"question",
+			AGAIN,
+			LATER.toISOString(),
+			undefined,
+			{ firstSince: since },
+		]);
+		expect(onDisk()).toEqual([
+			{
+				kind: "question",
+				said: AGAIN,
+				since: LATER.toISOString(),
+				firstSince: since,
+			},
+		]);
+		expect(again, "and its log says which").toEqual([
+			{ asked: AGAIN, taken: ended },
+		]);
+	});
+
+	it("was last raised when it was asked again, so words written before then answer nothing", () => {
+		const { wants } = kept();
+		wants.say("question", ASK, AT);
+		wants.endedByWord("question", WROTE);
+		wants.say("question", ASK, LATER);
+
+		expect(wants.raised("question")).toBe(LATER.getTime());
+	});
+
+	it("keeps when it first stood through their writing again, and through its session taking it back", () => {
+		const { wants, onDisk } = kept();
+		wants.say("question", ASK, AT);
+		wants.endedByWord("question", WROTE);
+		wants.say("question", ASK, LATER);
+		wants.endedByWord("question", sinceWrote(15 * 60_000));
+		const third = sinceWrote(20 * 60_000);
+		wants.say("question", ASK, third);
+		expect(onDisk()?.[0], "after their second line").toMatchObject({
+			since: third.toISOString(),
+			firstSince: since,
+		});
+
+		wants.takeBack("question", sinceWrote(25 * 60_000));
+		wants.say("question", ASK, sinceWrote(30 * 60_000));
+
+		expect(onDisk()?.[0], "taken back and asked again").toMatchObject({
+			since: third.toISOString(),
+			firstSince: since,
+		});
+	});
+
+	it("is new in every way past an hour from their words, or a day from when it first stood", () => {
+		const first = (session: string, wrote: Date, asked: Date) => {
+			const one = kept({ session });
+			one.wants.say("question", ASK, AT);
+			one.wants.endedByWord("question", wrote);
+			one.wants.say("question", ASK, asked);
+			return one.onDisk(session)?.[0]?.firstSince;
+		};
+		const lateInTheDay = new Date(AT.getTime() + SAME_ASK_FOR_MS - 60_000);
+
+		expect(
+			first("sess-1", WROTE, sinceWrote(SAME_ASK_WITHIN_MS)),
+			"at the hour",
+		).toBe(since);
+		expect(
+			first("sess-2", WROTE, sinceWrote(SAME_ASK_WITHIN_MS + 1)),
+			"past the hour",
+		).toBeUndefined();
+		expect(
+			first("sess-3", lateInTheDay, new Date(AT.getTime() + SAME_ASK_FOR_MS)),
+			"at the day",
+		).toBe(since);
+		expect(
+			first(
+				"sess-4",
+				lateInTheDay,
+				new Date(AT.getTime() + SAME_ASK_FOR_MS + 1),
+			),
+			"past the day",
+		).toBeUndefined();
+	});
+
+	it("is new in every way where it asks something else", () => {
+		const { wants, onDisk, again } = kept();
+		wants.say("question", ASK, AT);
+		wants.endedByWord("question", WROTE);
+
+		wants.say("question", "Which room should carry the release?", LATER);
+
+		expect(onDisk()).toEqual([
+			{
+				kind: "question",
+				said: "Which room should carry the release?",
+				since: LATER.toISOString(),
+			},
+		]);
+		expect(again).toEqual([]);
+	});
+
+	it("is said again at a start with when it first stood, and by the process that wakes it after a park", () => {
+		// A start drops a kept line that only ends on a question, as one
+		// a closing question raised, so this one ends on none.
+		const marked = "merge the footer head now, or hold it for the release";
+		const first = kept();
+		first.wants.say("question", marked, AT);
+		first.wants.endedByWord("question", WROTE);
+
+		const woken = kept();
+		woken.wants.say("question", marked, LATER);
+		const started = kept();
+		started.wants.restore(() => false);
+
+		expect(woken.onDisk()?.[0]?.firstSince, "asked by another process").toBe(
+			since,
+		);
+		expect(started.said, "said again at a start").toEqual([
+			[
+				"question",
+				marked,
+				LATER.toISOString(),
+				undefined,
+				{ firstSince: since },
+			],
+		]);
+	});
+
+	it("remembers no block their words ended, and no answer nobody read", () => {
+		const { wants, remembered } = kept();
+		wants.say("blocked", "the login needs their hands", AT);
+		wants.endedByWord("blocked", WROTE);
+		expect(remembered(), "a block").toBeUndefined();
+
+		wants.sayAnswered("It is done.", "It is done.");
+		wants.endedByWord("question", WROTE);
+
+		expect(remembered(), "an answer to be read").toBeUndefined();
+	});
+
+	it("reads from its file no first standing that is not a time before the start", () => {
+		const write = (firstSince: unknown) =>
+			writeFileSync(
+				join(dir, "sess-1.json"),
+				JSON.stringify({
+					wants: [{ kind: "question", said: ASK, since, firstSince }],
+					taken: { said: ASK, since, at: since, by: "word", firstSince },
+				}),
+			);
+		const read = (firstSince: unknown) => {
+			write(firstSince);
+			return [
+				readKept("sess-1", dir)?.[0]?.firstSince,
+				readTaken("sess-1", dir)?.firstSince,
+			];
+		};
+		const earlier = "2026-12-05T04:00:00.000Z";
+
+		expect(read(earlier), "earlier").toEqual([earlier, earlier]);
+		expect(read(since), "its own start").toEqual([undefined, undefined]);
+		expect(read(LATER.toISOString()), "later").toEqual([undefined, undefined]);
+		expect(read("then"), "no time").toEqual([undefined, undefined]);
 	});
 });

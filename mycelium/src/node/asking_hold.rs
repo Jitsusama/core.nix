@@ -238,6 +238,13 @@ pub(super) struct Asking {
     /// The session the node proved asks it, by its id, and the
     /// address of the cell that session answers to.
     pub(super) session: Option<(String, String)>,
+    /// Set once its start is refused since no machine takes it and
+    /// none is made for it ([`Shared::start_on_made`]), so the sprout
+    /// answers that by its code ([`crate::flow::Code::NoMachine`]).
+    pub(super) no_machine: std::sync::atomic::AtomicBool,
+    /// What the node was fed, where it asks the sprout itself for a
+    /// desk that had no cell, for its start's line of the book.
+    pub(super) fed: Option<super::starts::Fed>,
 }
 
 /// How the asker of a sprout at the node's own socket stood, as

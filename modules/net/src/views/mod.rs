@@ -7,6 +7,8 @@
 //! One device's page is device.rs, its sources' own words said.rs, what
 //! the line carried carried.rs, the game consoles off it offline.rs, the
 //! device a word names finding.rs; the rest, and the answers, are here.
+//! Long because its tests sit beside the answers they hold, and finding's
+//! cases need the whole record those tests already build.
 
 mod carried;
 mod device;
@@ -227,25 +229,15 @@ fn worth_a_look(network: &Network, pen: &Pen, room: Room) -> Vec<Vec<String>> {
     blocks
 }
 
-/// `net`: whether each source answers, what the devices do, what's worth
-/// a look, and the commands that go further.
+/// `net status`: whether each source answers, what the devices do and
+/// what's worth a look. It ends there: where to look next is help's to
+/// say (docs/commands.md, Every Line Is an Answer).
 pub fn home(network: &Network, now: u64, pen: &Pen, room: Room) -> String {
     let sources: Vec<Vec<String>> = network
         .sources
         .iter()
         .map(|source| source_row(source, now))
         .collect();
-    let further = [
-        (
-            "net devices",
-            "every device, what it does and where it's reached",
-        ),
-        (
-            "net devices NAME",
-            "one device in full, from each of its sources",
-        ),
-    ]
-    .map(|(command, shows)| vec![command.to_owned(), shows.to_owned()]);
     let mut blocks = vec![
         head(network, now, pen),
         layout::table_in(&SOURCES, &sources, pen, room, &[2]),
@@ -253,13 +245,6 @@ pub fn home(network: &Network, now: u64, pen: &Pen, room: Room) -> String {
     ];
     blocks.extend(offline::line(network, now, pen, room));
     blocks.extend(worth_a_look(network, pen, room));
-    blocks.push(layout::table_in(
-        &[("further", Align::Left), ("shows", Align::Left)],
-        &further,
-        pen,
-        room,
-        &[],
-    ));
     layout::joined(blocks)
 }
 
@@ -300,7 +285,7 @@ pub fn devices(network: &Network, now: u64, pen: &Pen, room: Room) -> String {
 
 /// The names of net's own times, which an answer says in RFC 3339
 /// (docs/commands.md, The Answer), where the record keeps seconds.
-const TIMES: [&str; 4] = ["collected_at", "read_at", "since", "at"];
+const TIMES: [&str; 5] = ["collected_at", "read_at", "since", "at", "last_on"];
 
 /// A value as an answer says it: each of net's times in RFC 3339. What a
 /// source said, under `detail`, stays in its own words.
@@ -398,7 +383,10 @@ mod tests {
                 ),
                 "{text}"
             );
-            assert!(text.contains("net devices NAME"), "{text}");
+            assert!(
+                !text.contains("net devices"),
+                "the page ends on other places to look, which are help's to say: {text}"
+            );
         }
     }
 
@@ -562,13 +550,16 @@ mod tests {
         assert_eq!(failure.exit, Exit::Usage, "{failure:?}");
         assert_eq!(
             failure.why.as_deref(),
-            Some(&*format!("10.0.0.40 on Study{ITEMS}10.0.0.23 on Hall")),
-            "each isn't told by where it is alone: {failure:?}"
+            Some(&*format!(
+                "10.0.0.40 on Study, id mac:02:00:00:00:00:03{ITEMS}\
+                 10.0.0.23 on Hall, id mac:02:00:00:00:00:05"
+            )),
+            "each isn't told by where it is and the id a try line reads: {failure:?}"
         );
         assert_eq!(
             failure.then.as_deref(),
-            Some("net devices 10.0.0.40"),
-            "the try-line isn't an address a person types: {failure:?}"
+            Some("net devices mac:02:00:00:00:00:03"),
+            "the try-line isn't the first one's id, which a lease can't move: {failure:?}"
         );
         assert_eq!(
             find(&network, "mac:02:00:00:00:00:05").map(|d| &d.name),
@@ -577,33 +568,81 @@ mod tests {
     }
 
     #[test]
-    fn devices_sharing_an_address_too_are_told_apart_by_their_ids() {
+    fn an_id_two_devices_bear_is_refused_and_each_named_by_what_picks_it_out() {
         let mut network = network();
-        let first = network
-            .devices
-            .iter()
-            .position(|device| device.id == "mac:02:00:00:00:00:03")
-            .expect("the first phone");
-        let second = network
-            .devices
-            .iter()
-            .position(|device| device.id == "mac:02:00:00:00:00:05")
-            .expect("the second phone");
+        let at = |network: &Network, id: &str| {
+            let found = network.devices.iter().position(|device| device.id == id);
+            found.expect("a phone")
+        };
+        let (first, second) = (
+            at(&network, "mac:02:00:00:00:00:03"),
+            at(&network, "mac:02:00:00:00:00:05"),
+        );
+        let id = "mac:02:00:00:00:00:03";
+        network.devices[second].id = id.to_owned();
+        network.devices[second].name = "Hall phone".to_owned();
+        let failure = find(&network, id).expect_err("two phones bear the id");
+        assert_eq!(
+            (
+                failure.exit,
+                failure.why.as_deref(),
+                failure.then.as_deref()
+            ),
+            (
+                Exit::Usage,
+                Some(&*format!(
+                    "phone 1 at 10.0.0.40{ITEMS}Hall phone at 10.0.0.23"
+                )),
+                Some("net devices")
+            ),
+            "a shared id reached one of its bearers, or said them by it: {failure:?}"
+        );
+        // Each word `naming` gives is taken back to that very phone.
+        let reaches = |network: &Network, index: usize, word: &str| {
+            let device = &network.devices[index];
+            assert_eq!(
+                naming(network, device),
+                word,
+                "{} is named otherwise",
+                device.name
+            );
+            let found = find(network, word).expect("its word finds a device");
+            assert!(
+                std::ptr::eq(found, device),
+                "{word} reached the other phone"
+            );
+        };
+        reaches(&network, second, "Hall phone");
+        reaches(&network, first, "phone 1");
+        network.devices[second].name = "phone 1".to_owned();
+        reaches(&network, second, "10.0.0.23");
         network.devices[second].addresses = network.devices[first].addresses.clone();
-        let failure = find(&network, "phone 1").expect_err("two phones are called phone 1");
+        let failure = find(&network, "10.0.0.40").expect_err("two phones hold the address");
+        assert_eq!(failure.exit, Exit::Usage, "{failure:?}");
         assert_eq!(
-            failure.why.as_deref(),
-            Some(&*format!(
-                "10.0.0.40 on Study, id mac:02:00:00:00:00:03{ITEMS}\
-                 10.0.0.40 on Hall, id mac:02:00:00:00:00:05"
-            )),
-            "a shared address doesn't add each one's id: {failure:?}"
+            naming(&network, &network.devices[second]),
+            id,
+            "an address another holds too picks nothing out"
         );
+        network.devices[second].addresses.clear();
         assert_eq!(
-            failure.then.as_deref(),
-            Some("net devices mac:02:00:00:00:00:03"),
-            "{failure:?}"
+            naming(&network, &network.devices[second]),
+            id,
+            "with no address of its own, its word isn't the id find refuses"
         );
+    }
+
+    #[test]
+    fn a_device_calling_itself_an_absent_ones_handle_isnt_reached_by_it() {
+        let mut network = network();
+        for (index, handle) in ["mac:02:00:00:00:00:ee", "02:00:00:00:00:ee", "10.0.0.250"]
+            .into_iter()
+            .enumerate()
+        {
+            network.devices[index].name = handle.to_owned();
+            let failure = find(&network, handle).expect_err("no device holds it");
+            assert_eq!(failure.exit, Exit::NotFound, "{handle} was taken as a name");
+        }
     }
 
     #[test]
@@ -624,6 +663,54 @@ mod tests {
         );
         let failure = find(&network, "garage").expect_err("garage isn't a device");
         assert_eq!(failure.then.as_deref(), Some("net devices"), "{failure:?}");
+    }
+
+    #[test]
+    fn a_nearest_name_two_devices_share_leads_to_the_refusal_telling_them_apart() {
+        let network = network();
+        let failure = find(&network, "phon 1").expect_err("phon 1 isn't a device");
+        assert_eq!(
+            failure.then.as_deref(),
+            Some("net devices 'phone 1'"),
+            "the first phone's id chose for the reader: {failure:?}"
+        );
+        let failure = find(&network, "pho").expect_err("pho isn't a device");
+        assert_eq!(
+            failure.then.as_deref(),
+            Some("net devices 'phone 1'"),
+            "a shared name isn't offered for a word it starts with: {failure:?}"
+        );
+        let mut network = network;
+        for device in &mut network.devices {
+            if device.name == "phone 1" {
+                device.name = "phone\u{2800}1".to_owned();
+            }
+        }
+        let failure = find(&network, "phone\u{2800}11").expect_err("it isn't a device");
+        assert_eq!(
+            failure.then.as_deref(),
+            Some("net devices"),
+            "a shared name drawn as another, or the first one's id, was offered: {failure:?}"
+        );
+    }
+
+    #[test]
+    fn a_nearest_name_that_draws_otherwise_is_offered_as_its_id() {
+        let mut network = network();
+        let study = network
+            .devices
+            .iter()
+            .position(|device| device.name == "Study")
+            .expect("the study's eero");
+        // Its y is Cyrillic, which draws as the Latin one.
+        network.devices[study].name = "Stud\u{443}".to_owned();
+        let id = network.devices[study].id.clone();
+        let failure = find(&network, "Stud\u{443}y").expect_err("it isn't a device");
+        assert_eq!(
+            failure.then,
+            Some(format!("net devices {id}")),
+            "a name that may draw as another device's was offered: {failure:?}"
+        );
     }
 
     #[test]

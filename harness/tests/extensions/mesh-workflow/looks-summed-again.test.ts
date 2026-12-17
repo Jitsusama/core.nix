@@ -278,8 +278,9 @@ describe("the clock a start sets, over a look whose file is written again", () =
 	it("says the file's new sum on the look, in its presence and on its want, the look as old as it was", async () => {
 		vi.useFakeTimers();
 		const { m, peer, told } = mesh();
-		keepLooksClock(m, peer);
-		await vi.advanceTimersByTimeAsync(1);
+		const clock = keepLooksClock(m, peer);
+		// A tick that came while the first word still read would be passed over.
+		await clock.first;
 		const target = join(quests, QUEST, "attachments", "plan.md");
 		writeFileSync(target, LONG);
 		const look = laid("plan.md", place(hashOf(LONG)));
@@ -313,7 +314,8 @@ describe("the clock a start sets, over a look whose file is written again", () =
 		clearInterval(m.looksClock);
 		vi.useRealTimers();
 
-		await vi.waitFor(() => expect(copies()).toEqual([hashOf(again)]));
+		await clock.kept();
+		expect(copies()).toEqual([hashOf(again)]);
 		expect(told.at(-1)?.map((one) => one.copy)).toEqual([place(hashOf(again))]);
 		expect(heard.at(-1)).toEqual({
 			...first,

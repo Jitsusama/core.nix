@@ -48,6 +48,16 @@
     # the speed the view's animation began at, before the layouts that say
     # where it comes to rest. It adds no setting.
     #
+    # niri says a workspace active once a gesture lets go onto it, so
+    # workspaces held between two under his fingers were said nowhere, and
+    # the cat, her puppy and her mail stayed on the glass as her window
+    # went up or down (Joel, 16 December). The patch
+    # (says-a-dragged-switch.patch, made on the rest) says in an event of
+    # its own how far below its rest the active workspace's tiles are
+    # drawn, and how fast, and says its letting go with the speed the
+    # switch's animation began at, before the workspace it comes to rest
+    # on is said active. It adds no setting.
+    #
     # niri casts a screen in every pixel of its mode, so a call took the
     # 4K monitor as 3840x2160, and Tuple, which ignores the size its viewer
     # asks for, squeezed it into 10 Mbit/s. The patch
@@ -115,8 +125,8 @@
     # is locked, and answers that it handled it, so a session another
     # session handed the shell then was lost outright. The patch
     # (spawn-behind-the-lock.patch) starts a spawn asked for then behind
-    # the lock, with no activation token; every other action, and every
-    # key binding, is still refused while locked.
+    # the lock, with no activation token; every other action niri
+    # refuses then, and every key binding, is still refused while locked.
     #
     # niri counts only its own input as activity, and a virtual keyboard's
     # keys go straight to the window, so typing through one, as dictation
@@ -318,6 +328,23 @@
     # cat or a clock, keeps the deadline. It stamps that buffer whatever
     # niri logs at, and the line says where one asked for keys. It adds
     # no setting.
+    #
+    # A line for every frame after idle, and one for every layer
+    # surface's first buffer after quiet, came to 4,259 in an hour on
+    # Joel's laptop: an eighth of its journal's entries and about a
+    # quarter of their bytes, in a journal that cost its drive 23 GiB of
+    # writes a day (16 December), and what they were made to find is
+    # found. The patch (says-frames-by-the-minute.patch, made on the
+    # rest) counts them instead, and says one line over every output
+    # once a minute has passed since the first it counts: how many of
+    # each reached the screen, and the slowest's own line. `niri msg
+    # action measure-frames 10` has each said in a line of its own again
+    # for ten minutes, in the count's place, for a measure, and 0 ends it
+    # sooner, locked or not; it ends itself, after a day at the most, so
+    # one forgotten or mistyped can't bring the lines back, and niri
+    # says the figure asked for where it cut one to a day. Buffers are
+    # stamped and frames rendered as before. Its action is IPC's alone,
+    # so it adds no setting.
     package = pkgs.niri.overrideAttrs (old: {
       patches = (old.patches or [ ]) ++ [
         ./touchscreen-gestures.patch
@@ -364,6 +391,8 @@
         ./blur-kept-for-its-size.patch
         ./renders-a-first-buffer-at-once.patch
         ./says-a-dragged-view.patch
+        ./says-a-dragged-switch.patch
+        ./says-frames-by-the-minute.patch
       ];
     });
     # The GTK file chooser, rather than installing Nautilus to provide one.

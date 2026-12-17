@@ -4,24 +4,58 @@ How the code is laid out: a domain owns its seams, a helper lives once, a
 relative import names its `.ts` file, a program lives in its own file,
 a long file says why it is long, an empty catch says why its error can
 go, each catch in the cloud guard is counted for its file, a linter is turned off no more often
-than before, a test imports each shell script it runs, a host case
+than before, a test is skipped where it is written no more often than
+before, a test imports each shell script it runs, a host case
 marked as one platform's alone names Linux, one script alone runs ssh
-itself, and googleapis' types come from each API's own module, so a
+itself, no code asks for the hypha tool by the name it had, and googleapis' types come from each API's own module, so a
 typecheck reads six APIs rather than 328, and the model providers'
 SDKs stay out of it. That no file names what builds on the package (a
 machine, an employer, a machine repository or the work's own) is
 core.nix's to hold, by its `stands-alone` and `stands-alone-waits`
 checks over this folder.
 
-Three lists wait here and only shrink: `long-files-waiting.txt`, the long
+Five lists wait here and only shrink: `long-files-waiting.txt`, the long
 files not yet split, `suppressions-waiting.txt`, each file's suppression
-comments not yet fixed away, and `embedded-programs.txt`, the programs
-still written inside another file. Nothing imports the first two rules
-for `pnpm check` to reach, so `scripts/merge-gate.sh` runs main's copy of
-them at every merge, with main's `package-files.ts`, which lists the
+comments not yet fixed away, `skips-waiting.txt`, each test file's skips
+not yet taken off (`tests-stay-on.test.ts`), `lint-rules-off.txt`, each
+lint rule Biome's config turns off or lowers beneath its preset's level
+(`lint-rules-stay-on.test.ts`), and `embedded-programs.txt`,
+the programs still written inside another file. Nothing imports the first
+four's rules for `pnpm check` to reach, so `scripts/merge-gate.sh` runs
+main's copy of them at every merge, with main's `package-files.ts`, which lists the
 package's files for them as code-health does. They judge the tree the
 merge would make, so a line main took off since a branch was cut stays
 off.
+
+`the-type-check-stays-strict.test.ts` has no list, since nothing waits:
+it writes down every setting `pnpm typecheck` runs with, and the gate
+runs main's copy of it beside the four, so a change that loosens one,
+or sets one the rule doesn't know, is refused by a rule it can't have
+changed. A setting changes in two changes: one that has the rule allow
+the new value beside the old, then the one that sets it.
+`the-checks-stay-whole.test.ts` has none either, and the gate runs
+main's copy of it the same way: it writes down what the other checks
+the gates run by name run (`pnpm lint`, `knip`, `load-check` and
+`test:host`), and holds whole, each by a digest of its text, the
+three files that set which tests a lane runs and how a failure
+counts: vitest's two configs and the plugin they load. So a change
+to those scripts or files that has a name run something else, takes a
+test the digest holds out of the process lane or has a failed case
+asked again is refused, wherever in them it is written. One more test
+named at the end of the process lane's list changes no digest, and
+is free to leave again until a digest is next taken and the entry
+before it has left the rule; any other change
+to a line the digest takes in lands in two changes, the first putting
+in the rule the entry the refusal names. Its header says what it
+leaves free, the setup files, a test's own retry, a test's file
+emptied or made a link, and the browser lane among them.
+`lint-rules-stay-on.test.ts` does the same for Biome's config, which
+judges a head by the head's own copy: every setting but the rules'
+levels is written in it, and a rule turned off, or lowered beneath the
+level the preset gives it, is a line of its list. That list never
+gains a line: one that must come takes a change to the gate first.
+Its header says what it leaves free, the preset's own levels, a
+rule's options and the plugin's own file among them.
 
 `package-files.test.ts` holds that list to what git keeps of the package
 whether it is a repository's top or a folder of one, and the package's
@@ -37,3 +71,11 @@ last case keeps, in `gate-lines-naming-main.txt`, every line of those
 scripts that names main by a name the case knows, and fails where one
 changes or a new one comes, so the list is weighed again: a guard
 against forgetting, which a read under another name passes.
+
+`hidden-declarations-are-kept-by-session.test.ts` holds a tool that
+hides a declaration to the names its session kept
+(`hiddenAtHead` in `lib/internal/cache/head-hidden.ts`): a name the
+code starts or stops hiding moves every tool after it in the list
+that leads a running session's request, and the session's next call
+reads no cache. It reads the file only, so a name hidden beside the
+call is not found; `pnpm lay-cost` asks pi itself.

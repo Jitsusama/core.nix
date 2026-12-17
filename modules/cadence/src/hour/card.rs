@@ -871,7 +871,7 @@ mod tests {
             "target": 30.0, "lower_is_better": true, "owner": "OWNER"}}]}}"#
         );
         let key = "apps:launcher usable ms p99";
-        let (again, _) = apps::anew(Some(&hour), at + 3600, Some(at));
+        let (again, _) = apps::anew(Some(&hour), None, at + 3600, Some(at));
         let (card, next) = compose("22:12", &again, &held(key, 107.0, 3), &none());
         assert!(
             card.contains(&format!(
@@ -884,7 +884,7 @@ mod tests {
             Some((key.to_owned(), 3)),
             "one reading counted as an hour more, or the drag was let go"
         );
-        let (anew, _) = apps::anew(Some(&hour), at + 3600, None);
+        let (anew, _) = apps::anew(Some(&hour), None, at + 3600, None);
         let (card, next) = compose("22:12", &anew, &held(key, 107.0, 3), &none());
         assert!(card.contains("hasn't moved in 4 hours"), "{card}");
         assert_eq!(
@@ -1367,7 +1367,7 @@ mod tests {
                 kept.sends,
                 kept.heavy_through
             ),
-            "the hour forgot what it saw of a hold on core's switches, of the quests no \
+            "the hour forgot what it saw of a hold on core's switches, of the hyphae no \
              cell ran or those one sat on, of when a build last left for a builder, or \
              where it stopped counting heavy runs"
         );
@@ -1391,7 +1391,7 @@ mod tests {
                 kept.sends,
                 kept.heavy_through
             ),
-            "hour.json lost what the hour saw of a hold, of the quests no cell ran or \
+            "hour.json lost what the hour saw of a hold, of the hyphae no cell ran or \
              those one sat on, of when a build last left for a builder, or where it \
              stopped counting heavy runs"
         );

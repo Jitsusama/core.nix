@@ -1,6 +1,7 @@
 //! When a machine booted and what its network has carried since, as
 //! its kernel says them: read each time the machine is measured, from
-//! four files of its `/proc`.
+//! four files of its `/proc`. And the id its system mints at each
+//! boot, which names the boot as a second on a clock can't.
 
 use std::path::Path;
 
@@ -46,14 +47,29 @@ impl Booted {
     }
 }
 
+/// This boot's id, where the system mints one at each boot: the id the
+/// harness writes in a session's owner, so the two agree on which parks
+/// this boot made. None where the system names no boot, or hasn't said.
+#[must_use]
+pub fn boot_id() -> Option<String> {
+    said_boot(&super::here::boot()?)
+}
+
+/// A boot's id as the system said it, its line's end let go; none where
+/// nothing is left.
+pub(super) fn said_boot(said: &str) -> Option<String> {
+    let id = said.trim();
+    (!id.is_empty()).then(|| id.to_owned())
+}
+
 /// What another node said of a machine's boot, or none where the word
 /// is in no shape known here: so a newer node's word costs its record
 /// only this, never the whole machine. A word that can't be read at
 /// all is none said too, where [`crate::heard::word`] reads it
 /// apart.
 pub(super) fn heard<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Booted>, D::Error> {
-    let said = crate::heard::word(said)?;
-    Ok(serde_json::from_value(said).ok().flatten())
+    let said = crate::heard::misread::word("booted", said)?;
+    Ok(crate::heard::misread::mapped("booted", said))
 }
 
 /// The second a kernel booted, from the `btime` line of its `stat`.

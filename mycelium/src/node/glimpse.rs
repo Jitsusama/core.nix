@@ -148,6 +148,30 @@ impl Asked {
     }
 }
 
+/// The most names a refusal lists of what its node was given.
+const LISTED_MOST: usize = 4;
+
+/// The most letters a refusal that lists names runs to.
+const LISTED_LETTERS: usize = 240;
+
+/// `opening`, then the first of `names`, four or as many fewer as keep
+/// it within [`LISTED_LETTERS`], and how many more there are past
+/// those. At least one is named, which every opening leaves room for:
+/// a machine of 64 letters, a daemon and a kind of 32 and a name of 32
+/// come to 222.
+fn listing(opening: &str, names: &[&str]) -> String {
+    let said = |first: usize| match names.len() - first {
+        0 => format!("{opening}{}", names.join(", ")),
+        more => format!("{opening}{} and {more} more", names[..first].join(", ")),
+    };
+    let most = names.len().min(LISTED_MOST);
+    (1..=most)
+        .rev()
+        .map(said)
+        .find(|one| one.len() <= LISTED_LETTERS)
+        .unwrap_or_else(|| said(most.min(1)))
+}
+
 /// The kind of reason a glimpse is refused for, which paces what its
 /// log says of it, beside the daemon where the node was given it: a
 /// name the asker chose is never part of what the log keeps.
@@ -237,23 +261,21 @@ impl Glimpses {
                     ),
                 ));
             }
-            let given = self.daemons.iter().map(|daemon| daemon.name.as_str());
-            return Err((
-                Refusal::Daemon,
-                format!(
-                    "{machine}'s node was given no daemon named {of} to glimpse; it was given: {}",
-                    given.collect::<Vec<_>>().join(", ")
-                ),
-            ));
+            let given: Vec<&str> = self
+                .daemons
+                .iter()
+                .map(|daemon| daemon.name.as_str())
+                .collect();
+            let opening = format!(
+                "{machine}'s node was given no daemon named {of} to glimpse; it was given: "
+            );
+            return Err((Refusal::Daemon, listing(&opening, &given)));
         };
         if let Some(kind) = kinds.iter().find(|kind| !daemon.kinds.contains(kind)) {
-            return Err((
-                Refusal::Kind,
-                format!(
-                    "{machine}'s node reads no {kind} of its daemon {of}; it reads of it: {}",
-                    daemon.kinds.join(", ")
-                ),
-            ));
+            let read: Vec<&str> = daemon.kinds.iter().map(String::as_str).collect();
+            let opening =
+                format!("{machine}'s node reads no {kind} of its daemon {of}; it reads of it: ");
+            return Err((Refusal::Kind, listing(&opening, &read)));
         }
         Ok(daemon)
     }
@@ -391,5 +413,114 @@ async fn lines_until(
         };
         bytes += text.len();
         lines.push(text);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    // The cases that hold the reading and its refusals' lists to what
+    // this file says of them, on a clock no load moves: the third line
+    // ends a reading at once, silence ends it five seconds from its
+    // start, and a list names one name whole however long it runs.
+
+    use tokio::io::{DuplexStream, duplex};
+
+    use super::*;
+
+    /// How long a case waits on a reading before it fails rather than
+    /// hangs, on a clock that moves only when every task waits.
+    const PATIENCE: Duration = Duration::from_secs(30);
+
+    /// What a reading of `daemon` stops at, and how long after it began.
+    async fn read_of(daemon: DuplexStream) -> (Vec<String>, Ended, Duration) {
+        let began = tokio::time::Instant::now();
+        let reading = lines_until(BufReader::new(daemon), began + READING);
+        let (lines, ended) = tokio::time::timeout(PATIENCE, reading)
+            .await
+            .expect("the reading ends within its patience");
+        (lines, ended, began.elapsed())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_third_line_ends_a_reading_before_any_time_passes() {
+        let (mut daemon, reading) = duplex(1024);
+        daemon
+            .write_all(b"1\n2\n3\n")
+            .await
+            .expect("the duplex takes the lines");
+        let (lines, ended, took) = read_of(reading).await;
+        drop(daemon);
+        assert_eq!(
+            lines,
+            ["1", "2", "3"],
+            "the three lines the daemon wrote, in order"
+        );
+        assert_eq!(
+            ended,
+            Ended::Lines,
+            "the third line ends it, not its five seconds"
+        );
+        assert_eq!(
+            took,
+            Duration::ZERO,
+            "the third line ends it before the clock moves"
+        );
+    }
+
+    // The second line comes three seconds in, so a reading that waited
+    // five seconds from its last line rather than from its start would
+    // end at eight.
+    #[tokio::test(start_paused = true)]
+    async fn a_daemon_silent_after_two_lines_is_read_for_five_seconds_from_its_start() {
+        let (mut daemon, reading) = duplex(1024);
+        let writing = tokio::spawn(async move {
+            daemon
+                .write_all(b"1\n")
+                .await
+                .expect("the duplex takes a line");
+            tokio::time::sleep(Duration::from_secs(3)).await;
+            daemon
+                .write_all(b"2\n")
+                .await
+                .expect("the duplex takes a line");
+            tokio::time::sleep(PATIENCE).await;
+        });
+        let (lines, ended, took) = read_of(reading).await;
+        writing.abort();
+        assert_eq!(
+            lines,
+            ["1", "2"],
+            "the two lines the daemon wrote, in order"
+        );
+        assert_eq!(
+            ended,
+            Ended::Time,
+            "its five seconds end it, the daemon still open"
+        );
+        assert_eq!(
+            took,
+            Duration::from_secs(5),
+            "it reads five seconds from its start, not from its last line"
+        );
+    }
+
+    #[test]
+    fn one_name_past_the_letters_alone_is_named_whole() {
+        let long = "n".repeat(LISTED_LETTERS + 60);
+        assert_eq!(
+            listing("given: ", &[&long]),
+            format!("given: {long}"),
+            "the one name is named whole, with nothing counted"
+        );
+    }
+
+    #[test]
+    fn a_first_name_past_the_letters_is_named_and_the_rest_counted() {
+        let long = "n".repeat(LISTED_LETTERS + 60);
+        assert_eq!(
+            listing("given: ", &[&long, "b"]),
+            format!("given: {long} and 1 more"),
+            "the first name is named whole, and the one past it counted"
+        );
     }
 }

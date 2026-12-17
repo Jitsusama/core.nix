@@ -18,8 +18,9 @@ use crate::hear::heard::Heard;
 use crate::hear::troubles::CELLLESS_AT_MOST_MS;
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
-use std::path::Path;
+
+mod file;
+pub use file::{Routes, set_up};
 
 /// How many pains one finding names; the rest wait for the next run.
 pub const NAMED_AT_MOST: usize = 5;
@@ -131,28 +132,57 @@ fn opened_on(one: &serde_json::Value) -> Option<String> {
 }
 
 /// The address each live cell went by before, read whatever its case, to
-/// the one it has now: none another cell has now, ended or not, since its
-/// misses are that cell's, nor one of the sessions `unnamed` holds, nor
-/// one two cells went by, an ended one among them, since a quest's short
-/// taken up again names a new cell, nor to one the `routes` say never to
-/// send to, as no pain goes there.
+/// the one it has now, as [`readdressed`] gives each cell's: none to a
+/// cell that has ended, nor to one the `routes` say never to send to, as
+/// no pain goes there.
 #[must_use]
 pub fn renamed(
     cells: &BTreeMap<String, Cell>,
     unnamed: &BTreeSet<String>,
     routes: &Routes,
 ) -> BTreeMap<String, String> {
-    let now: BTreeSet<String> = cells
-        .values()
-        .map(|cell| cell.address.to_uppercase())
-        .chain(unnamed.iter().map(|address| address.to_uppercase()))
-        .collect();
     // Each address a cell has now, and whether any session at it is live,
     // so sessions at one address are one cell, ended or not.
     let mut live_at: BTreeMap<&str, bool> = BTreeMap::new();
     for cell in cells.values() {
         *live_at.entry(cell.address.as_str()).or_default() |= cell.live;
     }
+    readdressed(cells, unnamed)
+        .into_iter()
+        .filter(|(_, at)| live_at.get(at.as_str()).is_some_and(|live| *live))
+        .filter(|(_, at)| !routes.refuses(at))
+        .collect()
+}
+
+/// Both readings of the addresses cells went by before, for one run:
+/// [`renamed`], and after it [`readdressed`].
+#[must_use]
+pub fn addresses_now(
+    cells: &BTreeMap<String, Cell>,
+    unnamed: &BTreeSet<String>,
+    routes: &Routes,
+) -> (BTreeMap<String, String>, BTreeMap<String, String>) {
+    (renamed(cells, unnamed, routes), readdressed(cells, unnamed))
+}
+
+/// The address each cell went by before, live or ended, read whatever
+/// its case, to the one it has now: none another cell has now, ended or
+/// not, since its misses are that cell's, nor one of the sessions
+/// `unnamed` holds, nor one two cells went by, an ended one among them,
+/// since a quest's short taken up again names a new cell. What the
+/// routes keep apart is judged by this, as a cell that has ended, or
+/// that the routes refuse, is kept apart by its new address all the same
+/// (round 20261216T065003337, F11, F24).
+#[must_use]
+pub fn readdressed(
+    cells: &BTreeMap<String, Cell>,
+    unnamed: &BTreeSet<String>,
+) -> BTreeMap<String, String> {
+    let now: BTreeSet<String> = cells
+        .values()
+        .map(|cell| cell.address.to_uppercase())
+        .chain(unnamed.iter().map(|address| address.to_uppercase()))
+        .collect();
     // Each address gone by, to the one cell that went by it, or none for
     // two.
     let mut to: BTreeMap<String, Option<&str>> = BTreeMap::new();
@@ -171,106 +201,14 @@ pub fn renamed(
         }
     }
     to.into_iter()
-        .filter_map(|(was, at)| at.filter(|at| live_at[at]).map(|at| (was, at.to_owned())))
-        .filter(|(_, at)| !routes.refuses(at))
+        .filter_map(|(was, at)| Some((was, at?.to_owned())))
         .collect()
 }
 
-/// What the routes file, beside the listener's state, says: who findings
-/// are from, where those no live cell takes go, and who keeps the misses
-/// ledger.
-///
-/// A key it doesn't know is refused rather than skipped, so "nevr" can't
-/// leave the void unguarded.
-#[derive(Debug, Default, Clone, PartialEq, Eq, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Routes {
-    #[serde(default)]
-    pub from: Option<String>,
-    #[serde(default)]
-    pub fallback: Option<String>,
-    #[serde(default)]
-    pub ledgers: Option<String>,
-    /// Cells nothing is ever sent to, the void's among them, so a void
-    /// begun somewhere its folder doesn't say is still never written to.
-    #[serde(default)]
-    pub never: Vec<String>,
-    /// Read for nothing now. It named the cells the keeper was only told
-    /// of a pain sent to; the keeper hears of no pain an owner was sent,
-    /// so every cell is as one named here was. The key is still taken, as
-    /// a routes.json naming it would else be refused whole and send
-    /// nothing.
-    #[serde(default, rename = "told")]
-    pub(super) _told: Vec<String>,
-    /// Cells whose work lies outside the ledgers, as his own errands do:
-    /// a pain said in one goes to that cell alone, never the fallback
-    /// nor the keeper, and isn't written into the misses ledger, since
-    /// its owner carries it and the misses ledger doesn't hold that
-    /// work. A build from before this key refuses the file whole,
-    /// so take `apart` out of routes.json before rolling back past it.
-    #[serde(default)]
-    pub apart: Vec<String>,
-}
-
-impl Routes {
-    /// Whether `address` is one nothing is ever sent to, in any case.
-    pub fn refuses(&self, address: &str) -> bool {
-        self.never.iter().any(|n| n.eq_ignore_ascii_case(address))
-    }
-
-    /// Whether the keeper hears nothing of a pain sent to `address`, in
-    /// any case: never the fallback's, which went to no owner of its own,
-    /// nor the ledgers' keeper's, which each late pain goes to for the
-    /// misses ledger (#6842's round, F170).
-    pub fn keeps_apart(&self, address: &str) -> bool {
-        let named = |n: &Option<String>| {
-            n.as_deref()
-                .is_some_and(|n| n.eq_ignore_ascii_case(address))
-        };
-        !named(&self.fallback)
-            && !named(&self.ledgers)
-            && self.apart.iter().any(|n| n.eq_ignore_ascii_case(address))
-    }
-
-    /// Why routes.json can't be used, when it's there but can't be read.
-    pub fn trouble(state: &Path) -> Option<String> {
-        // Only a routes file that isn't there is a listener nobody set up;
-        // one there but unreadable, or naming no one to send as, is a
-        // listener set up wrong, which must not read as a quiet hour.
-        let text = match fs::read(state.join("routes.json")) {
-            Ok(text) => text,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return None,
-            Err(e) => {
-                return Some(format!(
-                    "routes.json can't be read ({e}), so nothing was sent"
-                ));
-            }
-        };
-        match serde_json::from_slice::<Self>(&text) {
-            Err(e) => Some(format!(
-                "routes.json can't be read ({e}), so nothing was sent"
-            )),
-            Ok(routes) if routes.from.is_none() => {
-                Some("routes.json names no one to send as, so nothing was sent".into())
-            }
-            Ok(_) => None,
-        }
-    }
-
-    /// Whether anything may be sent: only with someone to send as, and
-    /// cells named never to send to, as a routes file that names none
-    /// most likely lost the void's line rather than meant it.
-    pub fn sends(&self) -> bool {
-        self.from.is_some() && !self.never.is_empty()
-    }
-
-    /// The routes file in the listener's state, or none named.
-    pub fn read(state: &Path) -> Self {
-        fs::read(state.join("routes.json"))
-            .ok()
-            .and_then(|text| serde_json::from_slice(&text).ok())
-            .unwrap_or_default()
-    }
+/// The address the cell a pain went `to` has now, where `renamed` names
+/// one for the address it went by then; else `to` as it stands.
+pub fn now_at<'a>(to: &'a str, renamed: &'a BTreeMap<String, String>) -> &'a str {
+    renamed.get(&to.to_uppercase()).map_or(to, String::as_str)
 }
 
 /// Each session `mycelium sessions` prints, read on its own, so one in a
@@ -530,7 +468,7 @@ fn clock(at: i64, offset_s: i64) -> String {
 /// 6 December an owner asked of 13:25 couldn't tell its own of the two
 /// there. A stall, or what he said in the void, has no line to name, so
 /// it keeps his time of day.
-fn when(pain: &Heard, offset_s: i64) -> String {
+pub(super) fn when(pain: &Heard, offset_s: i64) -> String {
     if super::stalled::is(pain) || pain.void {
         clock(pain.at, offset_s)
     } else {
@@ -541,12 +479,12 @@ fn when(pain: &Heard, offset_s: i64) -> String {
 /// What a session's log named, as a send can carry it: a control
 /// character, which no send's arguments can hold and which would fail the
 /// whole finding with every other pain in it, said as a space.
-fn flat(named: &str) -> String {
+pub(super) fn flat(named: &str) -> String {
     named.replace(char::is_control, " ")
 }
 
 /// Where a pain was heard, as a link into the mycelium where it can be.
-fn place(pain: &Heard, cells: &BTreeMap<String, Cell>) -> String {
+pub(super) fn place(pain: &Heard, cells: &BTreeMap<String, Cell>) -> String {
     let (session, entry) = (flat(&pain.session), flat(&pain.entry));
     match cells.get(&pain.session) {
         _ if pain.void => format!("in the void (mycelium:session/{session}#{entry})"),
@@ -563,7 +501,7 @@ fn place(pain: &Heard, cells: &BTreeMap<String, Cell>) -> String {
 const TITLE_AT_MOST: usize = 80;
 
 /// His words, cut short where they run long.
-fn quoted(words: &str) -> String {
+pub(super) fn quoted(words: &str) -> String {
     // His words can't close their own quote and speak outside it, as a
     // window's title can't, nor carry a control character, which a send's
     // arguments can't hold.

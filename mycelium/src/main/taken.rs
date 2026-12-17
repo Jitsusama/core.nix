@@ -78,13 +78,20 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Entries { .. }
         | Action::Messages { .. }
         | Action::Unanswered(_)
+        | Action::Vita(_)
         | Action::Forage(_) => Taken::Read,
         Action::Receptors(ReceptorsAsked { act }) => match act {
-            ReceptorAct::Wants(_) | ReceptorAct::Found(_) => Taken::Read,
-            // Written to a file of the account's own.
-            ReceptorAct::Say(_) => Taken::Apart,
+            // The list of them is read as the cells are.
+            ReceptorAct::List { .. } => Taken::Begun,
+            // A say is written by the node, since the account's own
+            // folder is read by nobody.
+            ReceptorAct::Wants(_) | ReceptorAct::Found(_) | ReceptorAct::Say(_) => Taken::Read,
         },
-        Action::Sprout(_) | Action::Cells(_) | Action::Networks(_) => Taken::Begun,
+        Action::Sprout(_)
+        | Action::Regrow(_)
+        | Action::Cells(_)
+        | Action::Networks(_)
+        | Action::Act(_) => Taken::Begun,
         Action::Share(sharing) => match sharing.to {
             None => Taken::Begun,
             Some(_) => Taken::Only(SHARE),
@@ -111,6 +118,12 @@ pub(super) fn of(action: &Action) -> Taken {
             ForgeAct::Serve { .. } => Taken::Apart,
         },
         Action::Said(_) => Taken::Said,
+        Action::Bearing(asked) => match asked.act {
+            // Laid at the node no machine made, by its own account.
+            super::bearing::BearingAct::Lay { .. } => Taken::Nodes,
+            // Printed from the file the node shows.
+            super::bearing::BearingAct::Show => Taken::Apart,
+        },
         Action::Machine { name: None }
         | Action::Link { .. }
         | Action::Shown(_)
@@ -132,7 +145,6 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Start(_)
         | Action::Fork(_)
         | Action::Places { .. }
-        | Action::Act(_)
         | Action::Steer { .. }
         | Action::Orchestrates { .. }
         | Action::Watch { .. } => Taken::Nodes,

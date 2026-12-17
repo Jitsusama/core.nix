@@ -19,7 +19,8 @@ import { stateDir } from "../paths.ts";
 import { isRecord } from "../record.ts";
 import { scrubSecrets } from "../secrets/secrets.ts";
 import { writeWhole } from "../write-whole.ts";
-import { ASKED_CHARS, oneLine, wholeAsk } from "./wants.ts";
+import { partsOf, type WantParts } from "./want-parts.ts";
+import { ASKED_CHARS, firstSinceOf, oneLine, wholeAsk } from "./wants.ts";
 
 /** How long a file nothing wrote to is kept: its session is long gone. */
 export const KEPT_FOR_MS = 30 * 24 * 60 * 60 * 1000;
@@ -50,6 +51,20 @@ export interface KeptWant {
 	/** When it first stood, as an ISO time. */
 	readonly since: string;
 	/**
+	 * When its ask stood before this, as an ISO time earlier than
+	 * `since`: the person's words ended it then and it was asked again,
+	 * so it began anew at `since` and has waited from here in all.
+	 */
+	readonly firstSince?: string;
+	/** What makes its ask whole, where its reply said any part. */
+	readonly parts?: WantParts;
+	/**
+	 * When a line of its person's came for it, as an ISO time, where
+	 * the reply to that line has not ended yet: the run under way
+	 * settles it, so a session starting takes the mark off.
+	 */
+	readonly writtenTo?: string;
+	/**
 	 * It says only that a reply answered the person unseen, so their
 	 * looking at it settles it.
 	 */
@@ -63,17 +78,26 @@ export interface KeptWant {
 }
 
 /**
- * A question its session took back by its own word, kept beside what
- * stands so the same ask said again soon after is known for the one
- * that stood, through a park as through a reload.
+ * A question that ended, by its session's own word or by a line of
+ * its person's, kept beside what stands so the same ask said again
+ * soon after is known for the one that stood, through a park as
+ * through a reload.
  */
 export interface TakenAsk {
 	/** Its one line, as it was kept. */
 	readonly said: string;
-	/** When it first stood, as an ISO time. */
+	/** When it began, as an ISO time. */
 	readonly since: string;
-	/** When it was taken back, as an ISO time. */
+	/** When it ended, as an ISO time. */
 	readonly at: string;
+	/** When its ask stood before `since`, where it did. */
+	readonly firstSince?: string;
+	/**
+	 * Set where a line of its person's ended it, and not its session's
+	 * own word: asked again it is raised anew, since by then it has
+	 * been off their list, and keeps only when it first stood.
+	 */
+	readonly by?: "word";
 }
 
 /** A taken ask read from a file, or nothing when it isn't one. */
@@ -85,7 +109,14 @@ function takenFrom(data: unknown): TakenAsk | undefined {
 	if (Number.isNaN(Date.parse(since)) || Number.isNaN(Date.parse(at))) {
 		return undefined;
 	}
-	return { said, since, at };
+	const firstSince = firstSinceOf(data.firstSince, since);
+	return {
+		said,
+		since,
+		at,
+		...(firstSince === undefined ? {} : { firstSince }),
+		...(data.by === "word" ? { by: data.by } : {}),
+	};
 }
 
 /** Where sessions' kept wants are, one file a session. */
@@ -105,11 +136,25 @@ function keptFrom(data: unknown): KeptWant | undefined {
 	if (!isKept(kind)) return undefined;
 	if (typeof said !== "string" || typeof since !== "string") return undefined;
 	if (Number.isNaN(Date.parse(since))) return undefined;
+	// Only a question is asked again: a block that ends is over.
+	const firstSince =
+		kind === "question" ? firstSinceOf(data.firstSince, since) : undefined;
+	// Only a question is put whole: a block says what it is in its line.
+	const parts = kind === "question" ? partsOf(data.parts) : undefined;
+	// Only a question stands through a line written to it.
+	const { writtenTo } = data;
+	const written =
+		kind === "question" &&
+		typeof writtenTo === "string" &&
+		!Number.isNaN(Date.parse(writtenTo));
 	return {
 		kind,
 		said,
 		...(typeof asked === "string" ? { asked } : {}),
 		since,
+		...(firstSince === undefined ? {} : { firstSince }),
+		...(parts === undefined ? {} : { parts }),
+		...(written ? { writtenTo } : {}),
 		// Only a question is kept as an answer: a block is never only read.
 		...(answered === true && kind === "question" ? { answered } : {}),
 		...(kind === "question" ? lookFrom(look) : {}),
@@ -241,7 +286,8 @@ export function writeKept(
  * that redraws a screen and no credential, and a want whose line says
  * nothing is none. When it first stood is spelled afresh as a time,
  * no later than `now` and no earlier than a kept file lies, since a
- * launcher orders what waits by how long it has. The look a question
+ * launcher orders what waits by how long it has. Its parts go with
+ * it, each held and scrubbed as its line is. The look a question
  * was asked by is left out: whether that look stands where the
  * session lands is not known here, so the question is said there.
  */
@@ -258,11 +304,15 @@ export function carriedWants(list: unknown, now = Date.now()): KeptWant[] {
 			Math.max(Date.parse(want.since), now - KEPT_FOR_MS),
 			now,
 		);
+		const parts = partsOf(want.parts, (part) =>
+			scrubSecrets(part).text.replace(LONE_HALF, " "),
+		);
 		carried.push({
 			kind: want.kind,
 			said,
 			...(asked === undefined ? {} : { asked }),
 			since: new Date(since).toISOString(),
+			...(parts === undefined ? {} : { parts }),
 			...(want.answered === true ? { answered: want.answered } : {}),
 		});
 	}

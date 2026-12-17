@@ -65,10 +65,9 @@ Pieces, so a change to one piece touches that piece's note.
   waiting to cross elsewhere (`forRealm`) is shown to nobody.
 - **Scope:** a group a peer is in because of its work rather
   than because it joined: its quest's, named down the parent
-  chain from the root (`#quest/5gv2ah/luq49e`), each
-  repository's its work is in (`#repo/agentic-harness-pi`),
-  and each orchestration's it is in
-  (`#orchestration/wcjqsg`). A message to `#quest/5gv2ah`
+  chain from the root (`#quest/5gv2ah/luq49e`), and each
+  repository's its work is in (`#repo/agentic-harness-pi`).
+  A message to `#quest/5gv2ah`
   reaches every peer on that quest or under it. Scopes follow
   the work and are not left while it is there.
 - **Orchestration:** a quest marked `orchestrator: true`, played
@@ -128,12 +127,7 @@ Pieces, so a change to one piece touches that piece's note.
   says which peers have it and which not yet, and under each
   one withdrawn, what replaced it. Under each question it
   asked, it says who answered and in which message, who is
-  answering, or for how long it has gone unanswered. Under each
-  pivot it sent, it says who can't take it up (a session asks a
-  question re it), who has it by read marker or by anything else
-  it sent re the pivot, who not yet, and whose take-up is
-  unknown, being on another machine, whose marker stays there.
-  It keeps
+  answering, or for how long it has gone unanswered. It keeps
   the newest that fit in 12 KB, at most 50, and names the
   oldest shown, so `before` with that id reads on.
 - `mesh_join`, `mesh_leave` and `mesh_groups`: the groups this
@@ -149,7 +143,18 @@ Pieces, so a change to one piece touches that piece's note.
   hour and today. A message ties its sender to each peer its
   `to` names and to the one it answers; one only to groups ties
   no one. With no node, or one before ties, it says nothing of
-  them. A bare name joins a peer's
+  them. It ends on whether a person is behind this session, as
+  the harness reads it, and what says so: a line of theirs in
+  its log, its node's word that they asked its start, or the
+  word of the cell that asked it, which goes one start and no
+  further (`tools/behind.ts`), on a line of its own that opens
+  `Person behind:`. It is one thing an act in their name is
+  judged by, and no proof of who asked or word of what they
+  asked for. It asks the node once a call at the most, bounded
+  at three seconds, and not at all where the log holds a line
+  of theirs, the node has said yes before, or a pi host runs
+  the session.
+  A bare name joins a peer's
   home group when some peer goes by it, and a named group
   otherwise; joining a group nobody is in makes it. A join
   answers with the group's last ten messages, a line each, so
@@ -182,21 +187,126 @@ Pieces, so a change to one piece touches that piece's note.
   keeps nothing. A bearing is kept only for a group the hearer
   is in that keeps one, and never from a peer it stopped.
   Loaded on demand.
+- `mesh_recall`: find which cell holds context this one lacks,
+  live or ended, and read it in that cell's own words
+  (`lib/mesh/recall.ts`). Given what the context is about, it
+  reads the quests' records this machine holds (each quest's
+  summary, the entries of its journey, its plans, research,
+  briefs and reports) for a passage of at most 360 characters
+  saying the words together, and names up to five records that
+  hold it, best first: the quest, the passages it was found by,
+  the cells on the quest now to ask by address, and where none
+  is, what its last cell left in the humus. The asker's own
+  quest is never one of them: where its record holds the words,
+  one sentence after the records says so, with the other cells
+  on that quest, and the line kept names it nowhere. A need is
+  counted in things, an id such as `merge-gate` being one thing however
+  many words it joins, and a need of several things is held
+  only by a passage saying two or more, never by one shared
+  word; a thing counts for more the fewer records say it, and a
+  record holds the need only where one passage carries half its
+  weight, or two fifths where it says four or more of its things,
+  so a need said in many words is still held. It sends nothing
+  and costs no cell a turn. A need said with an `about` that
+  finds no live cell is answered the same
+  way at the end of its refusal, shorter: two records, read for
+  at most three seconds; so is one that went to a cell found by
+  one word alone while other words of it found nobody, after
+  the word of where it went. A pass reads within bounds (twenty
+  seconds, each file's first 4 MB, a quest's newest sixty
+  journey days and forty documents) and opens only plain files,
+  never a link; its answer says how many quests were read, read
+  in part, left unread or could not be read. Each recall is kept
+  as a line of the day's count: of its words only those some
+  record says, and the records named, never a passage. Only
+  quests kept on this machine are read: on a room, those shared
+  with it.
 - `mesh_stop`: stop a peer reaching this one, or with `lift`,
   lift that stop. The stopped peer is told, with why.
-- `mesh_end`: for an orchestrator, end a session of its
-  orchestration on this machine by address (`lib/mesh/end.ts`), as
-  Joel asked on 4 November: "make sure we are closing any pi
-  processes and/or kitty windows that are no longer needed". Its pi
-  gets SIGTERM, which pi takes as a closed window, and the window
-  closes with it; the pid is signalled only while its start still
-  matches the presence's. Anyone else is refused, as is a session
-  on another machine. A conversation a pi host holds may also end
-  itself by its own address, orchestrator or not: the host closes
-  it once the turn that asked ends (`selfEndTarget`). Loaded on
-  demand.
+- `mesh_end`: a session ends itself, by its own address
+  (`lib/mesh/end.ts`), as Joel asked on 4 November: "make sure we
+  are closing any pi processes and/or kitty windows that are no
+  longer needed". On any other address it ends nothing and says
+  so: until 16 December a session marked an orchestrator ended
+  those under its mark on its machine, each sent a pivot first
+  asking for its necromass line, and no session orders another's
+  end now. One that should end is asked, by its address, to end
+  itself. Loaded on demand.
+  - On its own address any session ends itself
+    with its work unfinished (`selfEndTarget`,
+    `tools/end-self.ts`): the cell that read from its own flow
+    that nothing comes to it (`lib/mesh/own-flow.ts`) is the one
+    that ends it, and no other session may. A conversation a pi
+    host holds is closed by its host once the turn that asked
+    ends; a pi of its own quits then as it does once its quest has
+    ended, and is never signalled. Words that reach it before that
+    turn is over, or a close that fails, leave it running, and a
+    `carried-on` line and its quest's Journey say so.
+  - It first owes the work it leaves (`lib/mesh/remains.ts`), and
+    a call that can't do a step ends nothing. Where its quest's
+    record names the person as asker and nothing it holds is known
+    to have reached them, or names nobody and no cell is live on
+    its mission, one row is laid for their say and the session
+    waits on it. The row is the cell's own
+    (`ends-unfinished-<address>`, a name mesh_wait refuses), and
+    their say is their own answer to it, kept as it is taken
+    (`wait.ts`): a row gone by any other hand is no say and is
+    laid anew, and one say stands for one end. On a cloud machine it counts as laid only where the
+    steward's relay reached. Then its remains (what its quest holds open by
+    kind, its own words of what it learnt and leaves undone, and
+    what it asks the person, which leaves their list as it ends)
+    go as one question to the cells live on its mission, three at
+    most: those on its quest, above it, under it, and the cell
+    its record or its node names as having started it
+    (`lib/mesh/started-by.ts`). A cell is live there by the
+    census a send reads, and on its mission by the quest group
+    its work puts it in, never one it only joined. It ends at a
+    later call, once a cell they were put to answered; with
+    `carryOn` it forgets them instead. Remains put stand for an
+    end for a day, and only while the call brings no words they
+    don't hold: otherwise they are put anew.
+  - With no cell live on its mission, or none answering in two
+    hours, the remains as they were put go to the network as a
+    need, as a finding about the quest's title, and it ends in
+    the same call, the quest left open with a Journey line that
+    says who holds them. Its own process tells it once the two
+    hours have passed (standing-widget's `flow.ts`). A need the
+    network took and found no other cell for is put all the same
+    (`lost` in the send's details says which); one that could not
+    be asked ends nothing, and neither does an end whose line, or
+    whose Journey line where no cell took the remains, can't be
+    written.
+  - Each end is one line of the machine's fallow record (`kind:
+    "end"`, by itself, the question its remains went as, who they
+    were put to and who took them, whether the person had their
+    say), a file a UTC day under the state folder's `fallow/`,
+    beside the readings that told it. A session on no quest holds
+    nothing a record names and closes at once.
+  - A session that ends for good by a choice, by this, by a
+    Close, by its hypha's end or by a quit asked at its window,
+    takes back the acts it holds for its person's word
+    (`peer/asks-end.ts`, `lib/mesh/asks-ended.ts`): each is
+    settled while its peer still stands, so the presence before
+    its end and the one that says it ended both say no such want,
+    and its hypha's Journey keeps one line of what was held. From
+    that presence on it says `endChosen`, at every such end and at
+    no other, since every end that is no reload says `ended`. A
+    question, an answer left to read and a blocked line stand as
+    they did, for the next session of its hypha. A park, a restart
+    in place, a reload and a rollover keep every ask, and so does
+    a quit a signal made, a host's stop, a quit nobody asked, a
+    carry's close and one whose record can't be read: that session
+    may be started again and take the answer. A reader lets an ask
+    go once it hears the session without it; one that only sees
+    the session vanish, as when its process is killed, still keeps
+    the ask.
 - `mesh_sprout`: start new work as a cell of its own, in one
-  step, from words or a link (`lib/mesh/sprout.ts`). It runs
+  step, from words or a link (`lib/mesh/sprout.ts`). Its words,
+  and its rule in the index of tools every session reads, tell a
+  session to start a cell by its own judgement for a piece of
+  work with an outcome of its own, asking nobody, unless a live
+  quest already holds it; a strict session is told no such rule.
+  It runs
   `mycelium sprout` from the session's folder, as the launcher's
   Start New Work and a terminal do, rather than asking the node's
   socket itself: the program judges the folder on this disk first,
@@ -223,10 +333,25 @@ Pieces, so a change to one piece touches that piece's note.
   lane that did begin is joined and none begun twice. A start
   below its own hold is answered before the lane's program
   stands, so it is said to be asked, not begun, and the node's
-  finding says if it ends at once. A call that
+  finding says if it ends at once. Such a start names no folder:
+  its node takes one only within the folder the asking hold began
+  in, where a room cuts its trees, and only one its own account
+  can read, so a zone's path, the session's own tree and the
+  room's checkout are each refused. The answer to that refusal
+  says the node's words of the folder and then what to ask, the
+  folder left out or a room beside named with the zone, in place
+  of mycelium's own command and of the same ask again. A call that
   brings a name where none is taken starts nothing, since
   mycelium would drop it without a word and the start would read
-  as safe to ask again. Loaded on demand.
+  as safe to ask again. A call may ask for the strict fence
+  (`fence: "strict"`), for a session that will read, build or run
+  what a stranger wrote: it goes to mycelium as `--fence=strict`,
+  first of its flags, and where this machine's mycelium takes no
+  such word nothing starts, since a start asked strict is never
+  begun looser. The answer says the fence the node declared for
+  the lane, its `fence` key, and says of a lane asked strict and
+  declared anything else, or nothing, that no stranger's text
+  goes to it. Loaded on demand.
 - `mesh_sense`: ask for word of something outside the machine
   rather than polling it ([`mesh_sense`](notes/mesh-sense.md)).
   Loaded on demand.
@@ -234,8 +359,11 @@ Pieces, so a change to one piece touches that piece's note.
   waiting on the person that only they can do, or with `done`
   that it no longer waits ([`mesh_wait`](notes/mesh-wait.md)).
 - `show_person`: point the person at something to look at (a
-  pull request, a page, a file, a diff, a terminal) rather than
-  open it ([`show_person`](notes/show-person.md)).
+  pull request, a page, a file, a diff) rather than open it, or
+  ask them something with choices at the session's own window;
+  a look that asks nothing back and would open only a session's
+  window is refused ([`show_person`](notes/show-person.md)). It
+  loads on demand.
 - `person_needs`: read what waits on the person across the
   machine ([`person_needs`](notes/person-needs.md)).
 
@@ -297,6 +425,15 @@ the person is shown before ending it carries its words bare.
   `unanswered` lists those still waiting.
 - [Subjects](notes/subjects.md): the subjects a session says it
   works on, which a need is routed by.
+- [A Need Nobody Holds](notes/need-starts.md): a need no live
+  cell works on starts a cell of its own, and what holds that
+  start.
+- [A Need Sent On](notes/need-sent-on.md): the cell a need
+  reached says it is not its work with one word, and the need goes
+  on by itself to the cell that holds it or a cell of its own.
+- [A Cell's Own Overload](notes/strain-need.md): a session put
+  more by address in an hour than a cell can take puts one need
+  about its own work, past itself, with no turn of its model.
 - [Quiet](notes/quiet.md): attention decides what the model
   reads; quiet decides only what the person sees.
 - [Damping](notes/damping.md): what a message is worth is held
@@ -336,8 +473,34 @@ the person is shown before ending it carries its words bare.
   the mesh sends to its repository's network.
 - [Shared Hosts](notes/shared-hosts.md): each conversation in a
   shared host publishes its own presence; with how `mesh_end`
-  closes one, the move between plain pi and a host, and the
+  closes its own, the move between plain pi and a host, and the
   `/host` command.
+
+## The Realm's Bearing
+
+What every session of a realm is to hold, the person's standing
+words among it, is no hypha's: the realm's node keeps it as one
+text, the realm's bearing, laid whole by `mycelium bearing lay
+FILE` at the machine no machine made, by the person or an
+unfenced session of theirs there, told to each machine that one
+makes, and written read-only beside the node's socket as
+`<realm>.bearing`. A session is told it as the realm's bearing and
+never as the person's own words, since a session may lay it: a
+line is theirs where it carries their words and their date.
+Every session on the mesh reads that file as a
+standing context (`lib/mesh/realm-bearing.ts`): its words are
+frozen into the system prompt at the session's first turn, with
+the opening of their sha256, and after a laying the session is
+told once which lines no longer stand and which are new, against
+the words in its prompt, or the words whole where that is
+shorter. That is about 9 KB in each session's prompt. A session
+reads the file beside the worker socket where its machine names
+one, else beside its realm's own socket, so a session of another
+realm reads another file, and none where that realm's node keeps
+none. A subagent reads none: it is its parent's hands. No file
+and no socket reads as not known, and what the session was told
+stands. A group's bearing (`mesh_bearing`) is another thing: a
+group's note, kept by a peer.
 
 ## Where the Mesh Lives
 
@@ -391,6 +554,13 @@ Under `$XDG_STATE_HOME/pi/agentic-harness.pi/mesh-workflow/`:
   held no longer and told to the session, naming it and saying
   that nobody has it; one still unanswered when the session
   reloads or ends is in no folder.
+- `recalls/`: one file a UTC day, a line for each recall: who
+  asked, the need's words that a record says, each record named
+  with the cells on its quest then, how many records were read,
+  and whether the tool or a need asked (a lost one, or one a
+  single word found a cell for)
+  (`lib/mesh/recall-kept.ts`). No passage is kept. It goes with
+  the day's needs, a week on.
 - `bearings/`: one file per named group that keeps a bearing,
   `{ group, version, keeper, when, text }`, named for the group
   with a dot for each `/`, written whole and renamed into place
@@ -437,6 +607,15 @@ its allowance.
 
 ## Not Yet
 
+- A pi begun whole inside a fence that empties the runtime
+  folder sees no `<realm>.bearing` there and reads no standing
+  words. A session under way when its harness first reads the
+  bearing has no words in its prompt, so it is told them whole
+  once and whole again at each laying. On the machine no machine
+  made, the node and an unfenced session are one account, so any
+  unfenced session there can lay a bearing: the node's log and
+  the sum each session is told say that one was laid, not whose
+  hand laid it.
 - A group's bearing is kept only on machines where a peer laid
   it or heard it laid: a peer joining on a machine where nobody
   was in the group is handed none, and nothing asks the keeper

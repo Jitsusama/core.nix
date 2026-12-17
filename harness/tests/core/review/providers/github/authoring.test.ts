@@ -334,7 +334,42 @@ describe("merging", () => {
 
 		const outcome = await githubAuthoring(exec).merge(ref, {});
 
-		expect(outcome).toEqual({ kind: "merged" });
+		expect(outcome).toEqual({ kind: "merged", how: "merge" });
+	});
+
+	// What undoes a merge differs by how it was made, and the session
+	// that merged tells its person what undoes it, so the outcome says
+	// which: a merge commit where no method was named, else the one named.
+	it.each([
+		["a merge commit where none is named", {}, "merge"],
+		["a squash where one is named", { method: "squash" }, "squash"],
+		["a rebase where one is named", { method: "rebase" }, "rebase"],
+	] as const)("says how it landed: %s", async (_name, request, how) => {
+		const { exec } = fakeExec([
+			{ when: ["merge"], stdout: '{"merged":true,"sha":"f00dcafe1234"}' },
+		]);
+
+		const outcome = await githubAuthoring(exec).merge(ref, request);
+
+		expect(outcome).toEqual({ kind: "merged", commit: "f00dcafe1234", how });
+	});
+
+	it("says a squash where the repo takes no merge commits and none is named", async () => {
+		const { exec } = fakeExec([
+			{ when: ["merge"], stdout: '{"merged":true,"sha":"f00dcafe1234"}' },
+			{
+				when: ["repos/o/r"],
+				stdout: '{"allow_merge_commit":false,"allow_squash_merge":true}',
+			},
+		]);
+
+		const outcome = await githubAuthoring(exec).merge(ref, {});
+
+		expect(outcome).toEqual({
+			kind: "merged",
+			commit: "f00dcafe1234",
+			how: "squash",
+		});
 	});
 
 	it("guards on the commit it was told to expect", async () => {

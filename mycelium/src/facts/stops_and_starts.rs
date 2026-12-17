@@ -37,10 +37,12 @@ pub const HEARD_WITHIN: Duration = Duration::from_secs(180);
 /// What tells the log of the word said in a way that isn't read.
 const WHAT: &str = "a machine's word that it stops and starts machines";
 
-/// That a machine's node stops and starts machines, as it says in
-/// its machine's record: only a node that holds its provider's
-/// sign-in and has the stopping and starting on lays it, and
-/// measuring says none.
+/// That a machine's node looks at what it would stop or start, as
+/// it says in its machine's record: today a node a hand gave the
+/// word `dry`, which acts on nothing, and to be one that holds its
+/// provider's sign-in and has the stopping and starting of machines
+/// on. The node lays it as it measures its own machine, and
+/// measuring says none otherwise.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct StopsAndStarts {
     /// When it last looked, by its own clock: a reader's to show,
@@ -60,19 +62,20 @@ pub(super) fn serialize<S: serde::Serializer>(
 /// What another node said of stopping and starting machines, or none
 /// where it names no instant it looked at: so a newer node's word
 /// costs its record only this, never the whole machine, and the log
-/// is told ([`super::known_here::unknown`]). The instant is kept as
+/// is told ([`super::known_here::misshapen`]). The instant is kept as
 /// the instant it is, never as the text that said it, so a record
 /// passes on no words a machine chose. A word that can't be read at
 /// all is none said too, where [`crate::heard::word`] reads it apart.
 pub(super) fn deserialize<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<Option<StopsAndStarts>, D::Error> {
-    let said = crate::heard::word(said)?;
+    let said = crate::heard::misread::word("stops_and_starts", said)?;
     let looked = (said.get("looked"))
         .and_then(serde_json::Value::as_str)
         .and_then(|at| at.parse().ok());
     if looked.is_none() {
-        super::known_here::unknown(WHAT, &said, "reads as none said");
+        crate::heard::misread::lost("stops_and_starts", &said);
+        super::known_here::misshapen(WHAT, &said, "reads as none said");
     }
     Ok(looked.map(|looked| StopsAndStarts { looked }))
 }
@@ -99,6 +102,10 @@ struct Met {
     first: Instant,
     /// When the judging node last saw the word change, where it has.
     changed: Option<Instant>,
+    /// Whether its record said the word at the last look.
+    says: bool,
+    /// The last look at which the store held its record.
+    held: Instant,
 }
 
 impl Met {
@@ -115,57 +122,131 @@ impl Met {
     }
 }
 
-/// What a node has seen of each machine that says it stops and
-/// starts machines, kept in memory alone: a node that starts again
-/// meets each anew.
+/// What a node has seen of each machine that has said it stops and
+/// starts machines and whose record the node's store holds, or held
+/// inside [`HEARD_WITHIN`], and when the node first looked; kept in
+/// memory alone: a node that starts again begins anew and meets each
+/// anew.
 #[derive(Debug, Default)]
-pub struct Looks(BTreeMap<String, Met>);
+pub struct Looks {
+    /// When it first took machines in.
+    began: Option<Instant>,
+    /// Each machine met, by its name.
+    met: BTreeMap<String, Met>,
+}
 
 impl Looks {
     /// Takes in `machines`, as the node's store holds them at a look
     /// made at `now`. A word that differs from the one last seen,
     /// earlier or later, has changed at `now`; one met for the first
-    /// time has not. A machine that says the word no more, or whose
-    /// record the store holds no longer, is forgotten, and met anew
-    /// where it says it again.
+    /// time has not. A machine that says the word no more stays met
+    /// as it was, with the word it last said: were it met anew when
+    /// it says one again, a record that drops the word for a look
+    /// would stand unknown look after look and hold every node that
+    /// hears it from acting. One whose record the store holds no
+    /// longer stays met so too, [`HEARD_WITHIN`] from the last look
+    /// that held it, and is then forgotten: a record that comes and
+    /// goes is no machine met anew at each return, and what is kept
+    /// is bounded by the records held in that long.
     pub fn see(&mut self, machines: &[Machine], now: Instant) {
-        let mut before = std::mem::take(&mut self.0);
+        self.began.get_or_insert(now);
+        let mut before = std::mem::take(&mut self.met);
         for machine in machines {
-            let Some(StopsAndStarts { looked }) = machine.stops_and_starts else {
-                continue;
-            };
-            let met = match before.remove(&machine.name) {
-                Some(met) if met.looked == looked => met,
-                Some(met) => Met {
-                    looked,
-                    changed: Some(now),
+            let met = match (machine.stops_and_starts, before.remove(&machine.name)) {
+                (Some(StopsAndStarts { looked }), Some(met)) if met.looked == looked => Met {
+                    says: true,
+                    held: now,
                     ..met
                 },
-                None => Met {
+                (Some(StopsAndStarts { looked }), Some(met)) => Met {
+                    looked,
+                    changed: Some(now),
+                    says: true,
+                    held: now,
+                    ..met
+                },
+                (Some(StopsAndStarts { looked }), None) => Met {
                     looked,
                     first: now,
                     changed: None,
+                    says: true,
+                    held: now,
                 },
+                (None, Some(met)) => Met {
+                    says: false,
+                    held: now,
+                    ..met
+                },
+                (None, None) => continue,
             };
-            self.0.insert(machine.name.clone(), met);
+            self.met.insert(machine.name.clone(), met);
         }
+        before.retain(|_, gone| {
+            gone.says = false;
+            now.saturating_duration_since(gone.held) < HEARD_WITHIN
+        });
+        self.met.append(&mut before);
     }
 
-    /// How each machine that says the word stands at `now`, in the
-    /// order of their names.
+    /// How each machine that said the word at the last look stands
+    /// at `now`, in the order of their names.
     #[must_use]
     pub fn seen(&self, now: Instant) -> Vec<(String, Seen)> {
-        (self.0.iter())
+        (self.met.iter())
+            .filter(|(_, met)| met.says)
             .map(|(name, met)| (name.clone(), met.seen(now)))
             .collect()
     }
+
+    /// What the node on `own` reads at `now` of whether it is the
+    /// one to act: the whole of it in one reading, so none asks who
+    /// acts and leaves out that the node listens still.
+    #[must_use]
+    pub fn judged(&self, own: &str, now: Instant) -> Judged {
+        let seen = self.seen(now);
+        let listens =
+            (self.began).is_none_or(|began| now.saturating_duration_since(began) < HEARD_WITHIN);
+        let others = || seen.iter().filter(|(name, _)| name != own);
+        Judged {
+            listens,
+            acts: !listens && acts(own, &seen),
+            unknown: others()
+                .filter(|(_, seen)| *seen == Seen::Unknown)
+                .map(|(name, _)| name.clone())
+                .collect(),
+            yields_to: others()
+                .find(|(name, seen)| *seen == Seen::Heard && name.as_str() < own)
+                .map(|(name, _)| name.clone()),
+        }
+    }
+}
+
+/// What a node that stops and starts machines reads, at one look,
+/// of whether it is the one to act ([`Looks::judged`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Judged {
+    /// Whether it began to look less than [`HEARD_WITHIN`] ago, or
+    /// never: a link may not yet have spoken of a machine that
+    /// looks, so it is the one to act on nothing whatever it has
+    /// seen.
+    pub listens: bool,
+    /// Whether it is the one to act ([`acts`]), which it never is
+    /// while it listens.
+    pub acts: bool,
+    /// Each other machine met and not yet seen to change, in the
+    /// order of their names: any one keeps it from acting.
+    pub unknown: Vec<String>,
+    /// The machine it stands down to: the first by name that it
+    /// hears and that is before its own.
+    pub yields_to: Option<String>,
 }
 
 /// Whether the node on `own`, which stops and starts machines, is
 /// the one to act, by what it has `seen` ([`Looks::seen`]): only
 /// where no other is unknown, and none that is heard has a name
 /// before its own, names held byte against byte. Its own name among
-/// them is read past, and so is each that is silent.
+/// them is read past, and so is each that is silent. It says nothing
+/// of whether the node listens still ([`Looks::judged`]).
 #[must_use]
 pub fn acts(own: &str, seen: &[(String, Seen)]) -> bool {
     let others = || seen.iter().filter(|(name, _)| name != own);

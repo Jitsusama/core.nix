@@ -4,11 +4,14 @@
 //! the next link.
 
 use crate::link::messages::sent::have::REACH;
+use crate::link::said_together::Kind;
 use crate::link::tally::Counted;
 use crate::link::{End, Here, Homed, There, millis, now, set_aside, usable};
 use crate::store;
 use crate::store::Store;
+use crate::unanswered;
 use serde_json::Value;
+use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
 use std::io;
 use std::time::Duration;
@@ -25,7 +28,27 @@ mod for_a_hold;
 /// week of them made a record of megabytes rewritten at every message,
 /// and every first presence there judged them all again from disk. A
 /// peer that comes there within the hour still gets its messages.
+/// An answer stays held for the two hours a node counts a question
+/// as waiting ([`unanswered::WITHIN_MS`]), and until the ten minutes
+/// they end in have turned ([`ANSWERS_TURN`]), where the link may
+/// send it after its sender ([`HeldBack::kept_for`]) and keeps who
+/// that is ([`usable::Aim::may_follow`]): a session that comes to
+/// live at the other end in those is sent what it answered, and so
+/// isn't counted there as owing an answer it gave. Such a link is
+/// one to a machine this end reached as a worker, and an answer is
+/// some of what it holds, so it keeps that much more of each such
+/// hour's lines.
 pub(in crate::link) const HELD_FOR: Duration = Duration::from_secs(60 * 60);
+
+/// The ten minutes, in milliseconds, at whose turn an answer held
+/// past its hour is set aside: the folders keep what is held from
+/// before the hour in a file written whole as it moves, at the turn
+/// of each ten minutes (`TEN_MINUTES` in `src/store/held_back.rs`),
+/// so answers set aside a minute apart would have every worker's
+/// link write that file each minute. Set aside at those turns,
+/// they leave it near when others come to it: a writing or two at
+/// a turn, and none for them in the minutes between.
+const ANSWERS_TURN: i64 = 10 * 60 * 1000;
 
 /// What a link holds back from the other end, and what it let go or set
 /// aside of that, kept for the next link ([`End::keep_held_back`]).
@@ -76,6 +99,14 @@ pub(in crate::link) struct HeldBack {
     waits_said: Option<Instant>,
     /// What is held for a machine a reach holds ([`HeldBy::Hold`]).
     for_a_hold: for_a_hold::Counts,
+    /// Whether an answer goes to the other end for its own sender's
+    /// sake ([`usable::Lives::following`]), so one is held for as
+    /// long as its question waits ([`HELD_FOR`]).
+    follows: bool,
+    /// Since when the link's first catch-up judges what was said,
+    /// where that is further back than the link reaches
+    /// ([`Self::kept_for`]), until that catch-up takes it.
+    first_from: Option<i64>,
 }
 
 /// The most words a link reads again each minute while they wait on
@@ -148,6 +179,55 @@ impl HeldBack {
         }
     }
 
+    /// What the last link to `machine` kept as held back, held back
+    /// again ([`Self::of`]), on a link over which an answer goes
+    /// after its sender, or doesn't, as `follows` says. Where it
+    /// does and no link to `machine` ever stood, none kept anything
+    /// and this link reaches back to nothing, so its first catch-up
+    /// judges what was said in the two hours a node counts a
+    /// question as waiting ([`unanswered::WITHIN_MS`]), reading
+    /// each line of them, and takes of them only what names peers
+    /// alone ([`usable::Aim::owed_from_before`]): a session
+    /// carried to a machine made for it is sent what was said to
+    /// it within the hour a line is held, and what it answered in
+    /// those two. A line for a group or for nobody from before the
+    /// link is never that machine's to hear, as nothing is from
+    /// before the link to any other machine never linked: every
+    /// session there would take talk it was never part of as new.
+    /// A link that ends before that catch-up leaves the machine
+    /// linked, so the link after reads no two hours: it names what
+    /// its catch-up would have taken in the record it leaves
+    /// ([`Self::hand_on`]), and the link after judges each as a
+    /// word it is handed.
+    pub(in crate::link) fn kept_for(store: &impl Store, machine: &str, follows: bool) -> Self {
+        let kept = store.held_back(machine, now() - millis(REACH));
+        let unlinked = follows && store.linked_until(machine).is_none();
+        Self {
+            follows,
+            first_from: unlinked.then(|| now() - unanswered::WITHIN_MS),
+            ..Self::of(kept.into_iter().collect())
+        }
+    }
+
+    /// Since when the link's first catch-up judges what was said,
+    /// where that is further back than the link reaches, taken so
+    /// that no catch-up after it reads so far ([`Self::kept_for`]).
+    pub(super) const fn take_first_from(&mut self) -> Option<i64> {
+        self.first_from.take()
+    }
+
+    /// Holds the message `id` as one a link is handed
+    /// ([`HeldBy::Handed`]), where it isn't held: one this link's
+    /// first catch-up would have taken from before its reach, as the
+    /// link ends before that catch-up, so the record it leaves names
+    /// it for the link after.
+    pub(super) fn hand_on(&mut self, id: String) {
+        if let Entry::Vacant(unheld) = self.held.entry(id) {
+            unheld.insert(HeldBy::Handed);
+            self.changed = true;
+        }
+    }
+
     /// Whether nothing is held back.
     pub(in crate::link) fn is_empty(&self) -> bool {
         self.held.is_empty()
@@ -156,7 +236,9 @@ impl HeldBack {
     /// Every message held back, each to be judged by its file at its
     /// next judging and not by what this link kept of it
     /// ([`HeldBy::Unread`]), as one the last link held is: what was
-    /// kept of one says who it is aimed at and not who said it.
+    /// kept of one says who it is aimed at, and of an answer who
+    /// signed it, and not whose session said it, this machine's or
+    /// another's.
     pub(super) fn read_again(&mut self) -> Vec<String> {
         for by in self.held.values_mut() {
             if matches!(by, HeldBy::Aim(_)) {
@@ -343,11 +425,19 @@ impl HeldBack {
     /// judged ([`HeldBy::Handed`]) is set aside, and one held for a
     /// machine a reach holds ([`HeldBy::Hold`]) only where it wasn't
     /// sent since `since` either, past which no record names it: it
-    /// stays held till then, for the record to name.
+    /// stays held till then, for the record to name. An answer that
+    /// may yet go after its sender is set aside only once sent
+    /// before `held_since` by as long again as a question waits past
+    /// that hour ([`HELD_FOR`]), and before the turn of the ten
+    /// minutes that falls in ([`ANSWERS_TURN`]).
     fn age(&mut self, held_since: i64, since: i64, aside: &mut set_aside::Gathered) {
+        let longer = unanswered::WITHIN_MS - millis(HELD_FOR);
+        let turned = (held_since - longer).div_euclid(ANSWERS_TURN) * ANSWERS_TURN;
+        let answers_since = if self.follows { turned } else { held_since };
         let past = |id: &str, by: &HeldBy| match by {
             HeldBy::Handed => false,
             HeldBy::Hold => !store::folders::sent_since(id, since),
+            HeldBy::Aim(aim) if aim.may_follow() => !store::folders::sent_since(id, answers_since),
             _ => !store::folders::sent_since(id, held_since),
         };
         let aged: Vec<String> = (self.held.iter())
@@ -528,7 +618,9 @@ impl<S: Store> End<S> {
     /// held past [`HELD_FOR`] is set aside here, judged no more on this
     /// link and left out of the record at its next writing, but for one
     /// held for a machine a reach holds, set aside only past the week
-    /// ([`HeldBack::age`]). Those let go
+    /// ([`HeldBack::age`]), and an answer that may yet go after its
+    /// sender, set aside past the two hours its question waits, at
+    /// the turn of ten minutes. Those let go
     /// on this link are kept with them within the week, since the far end
     /// may not hold what was sent as the link dropped, however late in its
     /// hour it went; the next link takes each off once its Have says the
@@ -545,18 +637,27 @@ impl<S: Store> End<S> {
     /// is said in one line of all since the last ([`set_aside`]), by
     /// the first keep to set any aside, then once in ten minutes, and
     /// where the link is `ending`: a link that stands for hours
-    /// judges little of it again, and nothing else says so.
+    /// judges little of it again, and nothing else says so. A keep's
+    /// line is one in a minute of all the links of this end's node
+    /// ([`Self::say_together`]); an ending link's is said. A link
+    /// to a worker never linked before that ends before a catch-up
+    /// of its own keeps what that catch-up would have taken
+    /// ([`Self::hand_on_what_is_owed`]).
     pub(in crate::link) fn keep_held_back(&mut self, ending: bool) {
+        if ending {
+            self.hand_on_what_is_owed();
+        }
         let since = now() - millis(REACH);
         (self.held_back).age(now() - millis(HELD_FOR), since, &mut self.aside);
-        let line = if ending {
-            (self.aside).left(&self.other, HELD_FOR, now())
+        if ending {
+            if let Some(line) = (self.aside).left(&self.other, HELD_FOR, now()) {
+                said!("{line}");
+            }
         } else {
-            let at = Instant::now();
-            (self.aside).owed(&self.other, HELD_FOR, now(), at)
-        };
-        if let Some(line) = line {
-            said!("{line}");
+            let (at, aside) = (Instant::now(), self.aside.count());
+            if let Some(line) = (self.aside).owed(&self.other, HELD_FOR, now(), at) {
+                self.say_together(Kind::SetAside, aside, line);
+            }
         }
         self.say_what_a_hold_holds();
         if ending {

@@ -20,7 +20,8 @@
 # acts in a file of its own, an offered entry at the end reads that list, and
 # an act in it the table doesn't name fails, so a gained act can't go unseen.
 # Two are read: the launcher's session row, its verb:agent: ids, and the
-# ways out of a cell the map opens, their words in site/opened.ts.
+# ways out of a cell the map opens, their words in site/opened.ts, with
+# what he can do to it there, in site/acts.ts.
 # The pi tools and commands aren't read, since the harness that holds them
 # isn't an input of core.nix; each session has says where its tool or its
 # command does the act.
@@ -90,7 +91,7 @@ why = "a session's steer is a cell's: his word from a pi window waits on a typed
 
 [act.map.owed]
 by = "1HE06W"
-due = "2026-12-16 13:00"
+due = "2026-12-20 13:00"
 why = "it hands talk to the launcher, and shows nothing back"
 
 # A talk to a cell that asks shows what it asks first, and his words
@@ -138,10 +139,12 @@ by = "XL4N3E"
 due = "2026-12-18 13:00"
 why = "a session's steer is a cell's: his word from a pi window waits on a typed line the node can take as his; `/cell ADDRESS go` takes him there"
 
-[act.map.owed]
-by = "1HE06W"
-due = "2026-12-16 13:00"
-why = "it hands an answer to the launcher's talk"
+# A cell that asks is offered each choice it names, by its place's digit,
+# pressed twice; the launcher's daemon sends the pick. His own words are
+# answered in the launcher: no page says a line of his yet.
+[act.map.has]
+file = "modules/mycelium/site/acts.ts"
+holds = 'answer: "Answer"'
 
 [act.launcher.has]
 file = "modules/quickshell/launcher/TalkAnswers.js"
@@ -212,10 +215,9 @@ holds = "pause, resume, stop or close"
 [act.session.has]
 tool = "/cell"
 
-[act.map.owed]
-by = "1HE06W"
-due = "2026-12-17 13:00"
-why = "the ways out of a cell the map opens hold no pause or resume"
+[act.map.has]
+file = "modules/mycelium/site/acts.ts"
+holds = ['pause: "Pause"', 'resume: "Resume"']
 
 [act.launcher.has]
 file = "modules/quickshell/launcher/words/agents.json"
@@ -235,10 +237,9 @@ by = "XL4N3E"
 due = "2026-12-18 13:00"
 why = "a session's steer is a cell's: his word from a pi window waits on a typed line the node can take as his; `/cell ADDRESS go` takes him there"
 
-[act.map.owed]
-by = "1HE06W"
-due = "2026-12-17 13:00"
-why = "the ways out of a cell the map opens hold no stop"
+[act.map.has]
+file = "modules/mycelium/site/acts.ts"
+holds = 'stop: "Stop"'
 
 [act.launcher.has]
 file = "modules/quickshell/launcher/words/agents.json"
@@ -258,10 +259,9 @@ by = "XL4N3E"
 due = "2026-12-18 13:00"
 why = "a session's steer is a cell's: his word from a pi window waits on a typed line the node can take as his; `/cell ADDRESS go` takes him there"
 
-[act.map.owed]
-by = "1HE06W"
-due = "2026-12-18 13:00"
-why = "the ways out of a cell the map opens hold no close"
+[act.map.has]
+file = "modules/mycelium/site/acts.ts"
+holds = 'close: "Close"'
 
 [act.launcher.has]
 file = "modules/quickshell/launcher/words/agents.json"
@@ -281,10 +281,9 @@ by = "XL4N3E"
 due = "2026-12-18 13:00"
 why = "a session's steer is a cell's: his word from a pi window waits on a typed line the node can take as his; `/cell ADDRESS go` takes him there"
 
-[act.map.owed]
-by = "1HE06W"
-due = "2026-12-17 13:00"
-why = "the ways out of a cell the map opens hold no park"
+[act.map.has]
+file = "modules/mycelium/site/acts.ts"
+holds = ['park: "Park"', 'wake: "Wake"']
 
 # Park is a row of a cell's page in Agents, beside Wake's place for one
 # parked, as the agents daemon serves it for a cell in reach that listens.
@@ -307,10 +306,11 @@ why = "no command reads the look list"
 [act.session.has]
 tool = "/needs"
 
-[act.map.owed]
-by = "1HE06W"
-due = "2026-12-18 13:00"
-why = "the map draws cells, and none of his looks"
+# The map shows each look that waits under the cell that pointed him at
+# it, and counts them in its foot; it opens and clears none.
+[act.map.has]
+file = "modules/mycelium/site/foot.ts"
+holds = '"look waits" : "looks wait"'
 
 [act.launcher.has]
 file = "modules/quickshell/launcher/words/on.json"
@@ -380,3 +380,18 @@ talk = "talk"
 
 [offered.apart]
 code = "it steps from the map to the cell's repository on Code, and does nothing to the cell"
+
+# And what he can do to the session it is, by their words' keys.
+[[offered]]
+surface = "map"
+file = "modules/mycelium/site/acts.ts"
+pattern = '^  ([a-z]+): "'
+
+[offered.acts]
+pause = "hold"
+resume = "hold"
+park = "park"
+wake = "park"
+stop = "stop"
+close = "close"
+answer = "answer"

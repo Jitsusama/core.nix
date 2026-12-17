@@ -38,11 +38,19 @@ export async function questRecordOf(
 
 /** Where this machine keeps `quest`'s record, as `questRecordOf` finds it. */
 export async function questRecordFor(quest: string): Promise<QuestRecord> {
+	return { quest, dir: join(await questsRootHere(), quest) };
+}
+
+/**
+ * Where this machine keeps its quests' records, as `questRecordOf`
+ * reads the config: what a script with no session asks, as `pi-carry`
+ * does.
+ */
+export async function questsRootHere(): Promise<string> {
 	const loaded = await loadPackageConfig();
 	const section = loaded.ok
 		? getSection(loaded.config, QUEST_WORKFLOW_SLUG, parseQuestWorkflowConfig)
 				.value
 		: {};
-	const root = resolveQuestsRoot(section, dataDir("quest-workflow"));
-	return { quest, dir: join(root, quest) };
+	return resolveQuestsRoot(section, dataDir("quest-workflow"));
 }

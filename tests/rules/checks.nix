@@ -16,7 +16,9 @@
   ...
 }:
 let
-  waitingLists = import ./waiting.nix { inherit (pkgs) lib; };
+  # Read as a machine repository reads its own, so what core gives it for
+  # that is what every list here passes through.
+  waitingLists = self.lib.waitingLists pkgs;
   # Held counts as held-counts.nix might be edited, each with what it
   # should be read as: the day each figure was set on, or refused.
   dated = import ./held-counts-name-their-days.nix;
@@ -154,6 +156,18 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
     waiting = waitingLists.counts ./every-timed-step-allows-for-load-waiting;
   };
 
+  # A folder's rules are read by every session that works there before it
+  # does anything else, so each line added to them is paid for by all of
+  # them, and the harness says a tree's rules to a session whole only up to
+  # 16 KB. Rules grow a correction at a time and nothing takes one out.
+  # Those past the limit before the rule wait, each at its size in
+  # kilobytes, in tests/rules/every-rules-file-can-be-said-whole-waiting/,
+  # and a size may only fall.
+  every-rules-file-can-be-said-whole = pkgs.callPackage ./every-rules-file-can-be-said-whole.nix { } {
+    src = ../..;
+    waiting = waitingLists.counts ./every-rules-file-can-be-said-whole-waiting;
+  };
+
   # A failure that says only "assertion failed" makes the reader run the test
   # again to learn anything, so an assertion the language can't show both
   # sides of carries a message. Those before the rule wait, counted by
@@ -207,7 +221,9 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # change may not raise any above its figure in held-counts.nix, so one
   # that does is asked of its author at its own review, and raising a
   # figure is an edit there its reviewer weighs. A change bringing one down
-  # lowers its figure to keep it; the check says to.
+  # lowers its figure to keep it; the check says to. VM tests' lines stand
+  # apart while held-counts.nix holds them a block above their count: a
+  # change under the block edits nothing there.
   no-change-raises-a-held-count = self.lib.noChangeRaisesAHeldCount pkgs {
     src = ../..;
     inherit (self.lib.heldCounts) held;
@@ -275,6 +291,38 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           ];
         };
       };
+
+  # A machine repository holds only what is its owner's, so each of its
+  # modules says in its opening what of its owner's it holds, and one that
+  # names nothing is told it belongs here. Core holds nothing of an
+  # owner's, so the rule is a machine repository's alone and judges no
+  # tree of core's: given an empty one, the check is the rule seen to
+  # judge its planted repository as planted
+  # (every-module-says-whose-it-is.sh).
+  every-module-says-whose-it-is-refuses-one-that-names-nothing =
+    self.lib.everyModuleSaysWhoseItIs pkgs
+      {
+        name = "every-module-says-whose-it-is-refuses-one-that-names-nothing";
+        src = pkgs.emptyDirectory;
+        under = [ ];
+        names = [ "Acme" ];
+        whose = "Acme";
+      };
+
+  # A repository built on core reads it by its outputs and never by a path
+  # into its source (docs/architecture.md, The Library's Interface), since
+  # such a path breaks when core moves the file. The examples are machines
+  # built as a machine repository builds them, so they're held to it, once
+  # the rule is seen to judge its planted repository as planted
+  # (core-is-read-by-its-outputs.sh). None reads inside core, so none waits.
+  # It sees a path after the name `core` alone: one written from a file's
+  # own folder, or after `self`, as core's tests name their own files, is
+  # unseen. rules-here gives every rule the whole tree, so there it holds
+  # all of core to the same, which names no path after `core` either.
+  the-examples-read-core-by-its-outputs = self.lib.coreIsReadByItsOutputs pkgs {
+    name = "the-examples-read-core-by-its-outputs";
+    src = ../../examples;
+  };
 }
 # The example laptop is a NixOS machine, which a Mac doesn't evaluate, and
 # the linters read Linux's Python, as the formatting check does.
@@ -409,14 +457,25 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           script "mycelium-empties-a-machine" ../../modules/mycelium/empties/a-machine.sh
             { };
         mycelium-map-check = script "mycelium-map-check" ../../modules/mycelium/site/map-check.sh { };
+        mycelium-node = script "mycelium-node" ../../modules/gcp-node/node-starts.sh { };
         mycelium-refs-git = script "mycelium-refs-git" ../../modules/mycelium/readers/refs-git.sh { };
         mycelium-system-since =
           script "mycelium-system-since" ../../modules/mycelium-built-from/since.sh
             { };
+        mycelium-keeps-up = script "mycelium-keeps-up" ../../modules/mycelium-keeps-up/keeps-up.sh { };
+        mycelium-lays-a-commit =
+          script "mycelium-lays-a-commit" ../../modules/mycelium-repositories/lays-a-commit.sh
+            { };
         mycelium-says-needed = script "mycelium-says-needed" ../../modules/mycelium/tells/needed.sh { };
         mycelium-tells-paid = script "mycelium-tells-paid" ../../modules/mycelium/tells/paid.sh { };
+        mycelium-tells-unlisted =
+          script "mycelium-tells-unlisted" ../../modules/mycelium/tells/unlisted.sh
+            { };
         mycelium-tells-unneeded =
           script "mycelium-tells-unneeded" ../../modules/mycelium/tells/unneeded.sh
+            { };
+        mycelium-typed-lines =
+          script "mycelium-typed-lines" ../../modules/mycelium/readers/typed-lines.sh
             { };
         # Only its help is asked, which needs no libraries beside mypy.
         mypy = pkgs.callPackage ../../modules/treefmt/mypy.nix {
@@ -440,11 +499,14 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         pi-host-down = script "pi-host-down" ../../modules/pi/host-down.sh { };
         pi-sweep-room = script "pi-sweep-room" ../../modules/pi/timers/sweep-room.sh { };
         pi-settings = script "pi-settings" ../../modules/pi/settings.sh { };
+        pi-unit-pain = script "pi-unit-pain" ../../modules/pi/unit-pain/said.sh { };
+        roots-its-kit = script "roots-its-kit" ../../modules/mycelium/kits/roots-its-kit.sh { };
         qt-javascript-lint = script "qt-javascript-lint" ../../modules/treefmt/qt-javascript-lint.sh { };
         quickshell-starts-warm =
           script "quickshell-starts-warm" ../../modules/quickshell/starts-warm.sh
             { };
         recording-sound = script "recording-sound" ../../modules/quickshell/recording-sound.sh { };
+        rests-on-battery = script "rests-on-battery" ../../modules/rests-on-battery/rests-on-battery.sh { };
         saves-while-open = script "saves-while-open" ../../modules/backlight/saves-while-open.sh { };
         say-back = script "say-back" ../../modules/quickshell/say-back.sh { };
         screen-kept = script "screen-kept" ../../modules/swayidle/screen-kept.sh { };
@@ -498,6 +560,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         call-transcripts = dictation;
         call-under-load = pkgs.callPackage ../../modules/call-under-load/package.nix { };
         calls-heard = pkgs.callPackage ../../modules/calls/package.nix { };
+        calls-senses = pkgs.callPackage ../../modules/call-transcripts/package.nix { };
         camera-guard = pkgs.callPackage ../../modules/camera-guard/package.nix { };
         changed-checks = pkgs.callPackage ../../tools/changed-checks/package.nix { };
         changes-github = pkgs.callPackage ../../modules/mycelium/changes-github/package.nix { };
@@ -519,17 +582,22 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         disk-account = pkgs.callPackage ../../modules/disk-account/package.nix { };
         disk-guard = pkgs.callPackage ../../modules/disk-guard/package.nix { };
         eero = pkgs.callPackage ../../modules/eero/package.nix { };
-        elsewhere = pkgs.callPackage ../../modules/elsewhere/package.nix { };
         file-preview = pkgs.callPackage ../../modules/open-with/file-preview.nix { };
         firmware-errors = pkgs.callPackage ../../modules/firmware-errors/package.nix { };
         firmware-notice = pkgs.callPackage ../../modules/firmware-notice/package.nix { };
         firmware-settings = pkgs.callPackage ../../modules/firmware-settings/package.nix { };
         gcloud-broker = pkgs.callPackage ../../modules/gcloud-broker/package.nix { };
+        gcp-image = pkgs.callPackage ../../modules/gcp-image/package.nix { };
+        # On the settings its own checks make up, since it has none of its own.
+        gcp-provider = pkgs.callPackage ../../modules/gcp-provider/package.nix (
+          import ../../modules/gcp-provider/made-up.nix { inherit pkgs; }
+        );
         git-engine = pkgs.callPackage ../../modules/git-engine/package.nix { };
         github-broker = pkgs.callPackage ../../modules/github-broker/package.nix { };
         inherit google;
         google-people = google;
         google-rows = google;
+        google-senses = google;
         guide = pkgs.callPackage ../../modules/guide/package.nix { };
         health = pkgs.callPackage ../../modules/health/package.nix { };
         hibernate-unlock = pkgs.callPackage ../../modules/hibernate/unlock/package.nix { };
@@ -559,6 +627,9 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         network-revive = pkgs.callPackage ../../modules/network-revive/package.nix { };
         night-shift = pkgs.callPackage ../../modules/night-shift/package.nix { };
         nix-offload = pkgs.callPackage ../../modules/nix-offload/offload/package.nix { };
+        node-keys = pkgs.callPackage ../../modules/node-keys/package.nix { };
+        node-maker = script "node-maker" ../../modules/gcp-node/node-maker.sh { };
+        node-said = import ../../modules/gcp-node/node-said.nix { inherit pkgs; };
         noise-cancelled = dictation;
         notices = pkgs.callPackage ../../modules/notices/package.nix { };
         omni = pkgs.callPackage ../../modules/omni/package.nix { };
@@ -590,6 +661,8 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         programs = pkgs.callPackage ../../modules/programs/package.nix { };
         quarantine-at = quarantineList;
         quarantine-holds = quarantineList;
+        quest-backup = pkgs.callPackage ../../modules/quest-backup/package.nix { };
+        quest-backup-notice = script "quest-backup-notice" ../../modules/quest-backup/notice.sh { };
         quests = pkgs.callPackage ../../modules/quests/package.nix { };
         quickshell-hands-over = import ../../modules/quickshell/hands-over.nix { inherit pkgs; };
         reader = pkgs.callPackage ../../modules/reader/package.nix { };
@@ -1055,7 +1128,12 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # pass. A level it can't reach is said as well, where neither its options
   # nor a line that starts it would be held: a stand-in command lists, under
   # a name, a word that answers no help, or its level's, and a level that
-  # lists itself without end, and with no name another that does.
+  # lists itself without end, and with no name another that does. And a
+  # wrapper whose programs' names Nix works out, which the tree's own are
+  # too few to show: over commands-agree-planted.nix, the programs of one
+  # given to it are held by name, whatever file it reads first, to what
+  # they exit with as built, one given none of and two that spell no name
+  # fail it, and all three pass once the programs agree and the rest wait.
   commands-agree-refuses-an-unlisted-unit-option =
     let
       inherit (pkgs) lib;
@@ -1188,6 +1266,43 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         "stand-in deep x deep x deep x deep x deep x lists commands deeper than the check walks"
         "stand-in far far far far far far far far far lists commands deeper than the check walks"
       ];
+      # The planted wrappers' own programs, each ending with `text`, and
+      # the check over a tree that holds their file and the script it reads.
+      planted =
+        text:
+        (import ./commands-agree-planted.nix {
+          inherit (pkgs) lib writeShellApplication writeShellScriptBin;
+          inherit text;
+        }).acts;
+      wrapped =
+        name: given:
+        self.lib.commandsAgree pkgs (
+          {
+            inherit name;
+            src = pkgs.runCommandLocal "planted-wrappers" { } ''
+              mkdir $out
+              cp ${./commands-agree-planted.nix} $out/planted.nix
+              cp ${./commands-agree-planted-act.sh} $out/commands-agree-planted-act.sh
+            '';
+          }
+          // given
+        );
+      named = wrapped "named-wrappers-agree" {
+        commands = planted "exit 64";
+        waiting = {
+          planted-door-NAME = [ "helps" ];
+          "planted.nix" = [ "helps" ];
+        };
+      };
+      unnamed = pkgs.testers.testBuildFailure (
+        wrapped "unnamed-wrappers-agree" { commands = planted "exit 3"; }
+      );
+      unseen = [
+        "planted-act-one (planted.nix) breaks exits; it exits 3"
+        "planted-act-two (planted.nix) breaks exits; it exits 3"
+        "planted-door-NAME (planted.nix) breaks helps; it's each program its wrapper builds"
+        "planted.nix breaks helps; it's what a wrapper builds at lines"
+      ];
       # The lines that have each of these words in a failed build's log.
       says = failed: words: ''
         log=${failed}/testBuildFailure.log
@@ -1234,6 +1349,8 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
       test -e ${sound}
       ${says failed said}
       ${says unreached lost}
+      test -e ${named}
+      ${says unnamed unseen}
       ${says noUnits [ (none "a machine's units" "machine") ]}
       ${says noJobs [ (none "a Mac's jobs" "mac") ]}
       ${says noJobsBeside [ (none "a Mac's jobs" "mac") ]}

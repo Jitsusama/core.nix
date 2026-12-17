@@ -28,11 +28,19 @@
 //! with the rest that would hold back a fault of the daemon's own,
 //! whose reason is in the line left unsaid.
 //!
+//! Each line of a show ends on how long its ask was answered in, from
+//! the daemon taking it off its socket to having its answer. The journal stamps
+//! a line as it is told, which is as the ask is answered, so the two
+//! together say when the ask came: what whoever times a press from
+//! his launcher to the frame has no other word of.
+//!
 //! And of its own start, once, where the daemon itself reads as a
 //! session's: every show it passes on is then refused by its window,
-//! and nothing else would say why.
+//! and nothing else would say why. And once it answers its socket,
+//! how long that took, which is what a restart of it is timed to.
 
 use std::io;
+use std::time::Duration;
 
 use serde_json::Value;
 // What was said written so it breaks no line, as a program's path is.
@@ -49,11 +57,22 @@ const INFO: u8 = 6;
 /// The journal's priority for what a person would want to look into.
 const WARNING: u8 = 4;
 
-/// Tells `journal` of one show `asked` by `by`, answered as `said` by
-/// the window of the process `of`, where one was asked.
-pub fn tell(journal: &Journal, by: &Asker, asked: &Value, said: &Value, of: Option<u32>) {
+/// How an ask was answered: what was `said` to it, the process of the
+/// window it was asked `of`, where one was, and how long it was
+/// `answered_in`.
+pub struct Answer<'a> {
+    pub said: &'a Value,
+    pub of: Option<u32>,
+    pub answered_in: Duration,
+}
+
+/// Tells `journal` of one show `asked` by `by` and `how` it was
+/// answered.
+pub fn tell(journal: &Journal, by: &Asker, asked: &Value, how: &Answer) {
+    let (said, of) = (how.said, how.of);
     let why = by.refused.as_ref();
-    let line = journalled(by.caller.as_ref(), asked, said, why, of);
+    let shown = journalled(by.caller.as_ref(), asked, said, why, of);
+    let line = shown + &answered_in(how.answered_in);
     match paced_as(said, why, of) {
         Some(kind) => journal.say(INFO, kind, line),
         None => journal.tell(INFO, &line),
@@ -169,21 +188,8 @@ pub fn journalled(
     why: Option<&Refused>,
     of: Option<u32>,
 ) -> String {
-    // What was said is between quotes, and what wasn't is the journal's
-    // own words for it.
-    let word = |said: &Value| match said.as_str() {
-        Some(said) if !said.is_empty() => quoted(written(said.as_bytes(), WORD)),
-        _ => "no word".to_owned(),
-    };
     let cell = cell_of(asked);
-    let by = match caller {
-        None => "no process the kernel names".to_owned(),
-        Some(Caller { process, program }) => {
-            let program = program.as_deref().map(quoted);
-            let program = program.unwrap_or_else(|| "a program that can't be read".to_owned());
-            format!("process {process}, {program},")
-        }
-    };
+    let by = asked_by(caller);
     let how = if let Some(shown) = said.get("shown") {
         format!("{} in {}", word(&shown["state"]), word(&shown["window"]))
     } else if let Some(error) = said.get("error") {
@@ -198,6 +204,50 @@ pub fn journalled(
     };
     let of = of.map_or_else(String::new, |of| format!(", asked of process {of}"));
     format!("a show of {cell} asked by {by} was {how}{of}{since}")
+}
+
+/// How the line of an ask ends: how long it `took` the daemon to
+/// answer, in milliseconds, to the hundredth, since a show is passed
+/// on in about one.
+pub(crate) fn answered_in(took: Duration) -> String {
+    format!("; answered in {:.2} ms", took.as_secs_f64() * 1000.0)
+}
+
+/// A word the ask or a window said, as the journal is told it: between
+/// quotes, and where there is none the journal's own words for that.
+pub(crate) fn word(said: &Value) -> String {
+    match said.as_str() {
+        Some(said) if !said.is_empty() => quoted(written(said.as_bytes(), WORD)),
+        _ => "no word".to_owned(),
+    }
+}
+
+/// Who asked, as the journal is told it: the process the kernel named
+/// as `caller` and its program, or that it named none.
+pub(crate) fn asked_by(caller: Option<&Caller>) -> String {
+    match caller {
+        None => "no process the kernel names".to_owned(),
+        Some(Caller { process, program }) => {
+            let program = program.as_deref().map(quoted);
+            let program = program.unwrap_or_else(|| "a program that can't be read".to_owned());
+            format!("process {process}, {program},")
+        }
+    }
+}
+
+/// Tells `journal` the daemon is ready, its socket answered from now,
+/// and how long that `took` from its start. Health times a service's
+/// restart from systemd stopping it to this line (../health), and
+/// only to its start where it says none, which leaves out the
+/// windows it must hear before it answers.
+pub fn ready(journal: &Journal, took: Duration) {
+    journal.tell(INFO, &ready_in(took));
+}
+
+/// The daemon's ready line, in the words health reads one by: how
+/// long its start `took`, in whole milliseconds.
+fn ready_in(took: Duration) -> String {
+    format!("ready in {} ms", took.as_millis())
 }
 
 /// What the journal is told as the daemon starts, where `own` says
@@ -280,6 +330,20 @@ mod tests {
 
     use super::*;
     use crate::caller::refusal;
+
+    #[test]
+    fn the_ready_line_says_whole_milliseconds_as_health_reads_them() {
+        assert_eq!(
+            ready_in(Duration::from_micros(37_900)),
+            "ready in 37 ms",
+            "health reads a whole number between «in» and «ms»"
+        );
+        assert_eq!(
+            ready_in(Duration::from_secs(2)),
+            "ready in 2000 ms",
+            "a start of seconds is said in milliseconds too"
+        );
+    }
 
     #[test]
     fn a_start_is_said_only_where_the_daemon_reads_as_a_sessions() {
@@ -611,6 +675,25 @@ mod tests {
             journalled(None, &asked, &refusal(&unnamed), Some(&unnamed), None),
             "a show of \"K7QF2M\" asked by no process the kernel names was refused as \
              \"not-the-persons\""
+        );
+    }
+
+    #[test]
+    fn how_long_an_ask_was_answered_in_is_said_in_milliseconds_to_the_hundredth() {
+        assert_eq!(
+            answered_in(Duration::from_micros(8_753)),
+            "; answered in 8.75 ms",
+            "a show passed on in a few milliseconds"
+        );
+        assert_eq!(
+            answered_in(Duration::from_secs(6)),
+            "; answered in 6000.00 ms",
+            "one a window took for all of the daemon's wait"
+        );
+        assert_eq!(
+            answered_in(Duration::from_micros(4)),
+            "; answered in 0.00 ms",
+            "one refused before any window was looked for"
         );
     }
 

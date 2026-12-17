@@ -76,7 +76,7 @@ use crate::reach::Asked;
 
 /// The most squares of a choice's label a note says, so the name of
 /// the cell told and how it went keep the rest of a narrow line.
-const PICKED: usize = 32;
+pub(super) const PICKED: usize = 32;
 
 /// The most looks kept as told he saw them, and the most kept
 /// for `g x`: more than the node lists of looks its sessions have
@@ -155,7 +155,7 @@ impl<Out: Write> Window<Out> {
     /// here and the node holds that cell: the one Return on such a
     /// look shows. A session's own question leads to its cell too,
     /// which is all it points at.
-    pub(super) fn led_by(&self, look: &Look) -> Option<Cell> {
+    pub(in crate::window) fn led_by(&self, look: &Look) -> Option<Cell> {
         let copied = self.opener.is_some() && look.whole.is_some();
         let leads = match look.kind {
             Kind::There => !copied,
@@ -497,6 +497,7 @@ impl<Out: Write> Window<Out> {
     /// cell's name, as being told until its session has taken it,
     /// and once the node has it the list is asked for again.
     pub(in crate::window) fn opened(&mut self, pointed: Pointed) {
+        let words = matches!(pointed, Pointed::Said(_));
         let opened = match pointed {
             Pointed::Page(opened) => opened,
             Pointed::Unopened(Steered { by, of, went }) => {
@@ -508,7 +509,8 @@ impl<Out: Write> Window<Out> {
                 }
                 return;
             }
-            Pointed::Seen(Lowered { by, went, picked }) => {
+            Pointed::Seen(Lowered { by, went, picked })
+            | Pointed::Said(Lowered { by, went, picked }) => {
                 // A look its session was told of is no longer the
                 // node's to list: the list is asked for again, so
                 // the row leaves with no key of his.
@@ -516,11 +518,12 @@ impl<Out: Write> Window<Out> {
                     self.read_lines();
                 }
                 // What he did is said as he did it: a choice by
-                // what it read as.
+                // what it read as, and words of his as he said them.
                 let pick = picked.is_some();
+                let verb = if words { "said" } else { "picked" };
                 let did = picked.map_or_else(
                     || "saw it".to_owned(),
-                    |label| format!("picked \"{}\"", cut(&label, PICKED)),
+                    |gave| format!("{verb} \"{}\"", cut(&gave, PICKED)),
                 );
                 let told = went.is_ok();
                 if !told {

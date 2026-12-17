@@ -684,7 +684,7 @@ describe("a quest no folder or parent names a budget for", () => {
 			expect(titles).not.toContainEqual({ title: "Old Delta Work" });
 			expect(titles).not.toContainEqual({ title: "Delta Under Mine" });
 			expect(swept.message.split("\n")[0]).toBe(
-				"Swept 3 live quests drawing on no budget: 1 named, 1 judged personal, 1 unsure, 0 unjudged.",
+				"Swept 3 live hyphae drawing on no budget: 1 named, 1 judged personal, 1 unsure, 0 unjudged.",
 			);
 			expect(swept.message).toContain(`- ${walgit}: delta, judged by "judge"`);
 			expect(swept.message).toContain(`- ${vague}: best guess cistern`);
@@ -864,7 +864,7 @@ describe("a quest no folder or parent names a budget for", () => {
 			const swept = succeeded(await run({ action: "budget-sweep" }));
 
 			expect(swept.message.split("\n")[0]).toBe(
-				"Swept 6 live quests drawing on no budget: 0 named, 0 judged personal, 0 unsure, 0 unjudged, 6 not reached.",
+				"Swept 6 live hyphae drawing on no budget: 0 named, 0 judged personal, 0 unsure, 0 unjudged, 6 not reached.",
 			);
 			expect(handed, "judged until the stop").toHaveLength(1);
 			expect(
@@ -1691,7 +1691,7 @@ describe("the budget of a session on no quest", () => {
 		expect(process.env[KEY]).toBe("cistern");
 		expect(judged).toEqual([]);
 		expect(notices).toEqual([
-			`This session is on no quest, so it draws on budget cistern, which "judge" says work in ${JSON.stringify(tmpRoot)} draws on.`,
+			`This session is on no hypha, so it draws on budget cistern, which "judge" says work in ${JSON.stringify(tmpRoot)} draws on.`,
 		]);
 	});
 
@@ -1714,7 +1714,7 @@ describe("the budget of a session on no quest", () => {
 			},
 		]);
 		expect(notices).toEqual([
-			'This session is on no quest, so it draws on budget delta, which "judge" judged from its folder and first prompt: its prompt.',
+			'This session is on no hypha, so it draws on budget delta, which "judge" judged from its folder and first prompt: its prompt.',
 		]);
 	});
 
@@ -2731,7 +2731,7 @@ describe("a budget that can't be drawn on, in the journal", () => {
 
 		expect(lines).toEqual([
 			expect.stringContaining(
-				`quest ${top} names budget delta, which can't be drawn on: no budget provider is installed`,
+				`hypha ${top} names budget delta, which can't be drawn on: no budget provider is installed`,
 			),
 		]);
 	});

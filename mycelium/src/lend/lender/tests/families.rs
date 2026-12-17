@@ -7,6 +7,8 @@
 use super::spending::{STREAMED, asking, cached, chunk};
 use super::*;
 
+mod as_written;
+
 /// A lend of `agents-` machines through `models`, asked where a chat
 /// completion's request and a responses request are, whose `a-model`
 /// costs $3 a million tokens asked, $0.30 a million read from its cache

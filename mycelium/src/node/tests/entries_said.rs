@@ -221,7 +221,8 @@ async fn the_persons_own_login_is_said_a_sessions_entries_as_the_reader_says_the
 }
 
 // What a session wrote is read to the person's own login and to
-// the session that started it, so an agent's process the node
+// a session, any the node keeps or, to a strictly fenced one, only
+// what it started, so an agent's process the node
 // proves no session for is refused: the refusal says who is read
 // what, that no session is proved to ask, and why none is, and no
 // reader is run for it.
@@ -237,8 +238,9 @@ async fn an_agent_no_session_is_proved_for_is_refused_saying_who_is_read_what() 
         next(&mut said).await,
         json!({"Err": "this asker, judged a strictly fenced agent, can't read a session's \
                        entries: the person's own login reads any session's, a session reads \
-                       those of a session it started, and no session is proved to ask here: \
-                       this asks from no session this node knows"}),
+                       any this node keeps, or only those it started where it is strictly \
+                       fenced, and no session is proved to ask here: this asks from no \
+                       session this node knows"}),
         "wanted an agent proved no session refused, saying who is read what"
     );
     assert_eq!(handed(dir.path()), None, "and no reader heard its ask");

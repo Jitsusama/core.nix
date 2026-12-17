@@ -2,8 +2,29 @@
 
 What `../run.rs` keeps apart from itself:
 
+- `maker.rs`: a run asked of the machine that made this one, which
+  is no worker beside it: asked of it as a strictly fenced agent's,
+  whatever fence its asker's hold runs in, and refused where no link
+  here reaches it.
+- `through.rs`: a run naming a machine that is no worker beside
+  this one and that no link here reaches, asked through the machine
+  that made this one, which places it or refuses it in its own
+  words, and kept in the record of runs with the machine it was
+  asked through. Taken only where this node can name the machine no
+  other way.
 - `tests.rs`: a run a room's session asks through the worker socket.
   It is asked only from a hold its room's node says it started looser
   than strict, of a room beside this one alone, for the quest its
   session's presence says, as an agent in the agent fence, and a hold
-  is held to no count of its own: the room asked counts.
+  is held to no count of its own: the room asked counts. One refused
+  the machine it names is counted as a difference from a machine
+  made for the person.
+- `tests/`: the tests `tests.rs` keeps apart, each by what it holds
+  (`tests/README.md`).
+
+An ask may name an act in its command's place, which `../run.rs`
+itself reads: asked by the same roads as the act's name, its machine
+and the asking session's address alone. Beside its command it may
+name a commit, which `../run.rs` reads too: asked by the same roads
+as the run the node's own socket takes, its command inside its
+commit, and kept in the record of runs with that commit.

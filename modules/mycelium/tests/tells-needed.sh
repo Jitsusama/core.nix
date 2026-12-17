@@ -4,7 +4,11 @@
 # with, a notice's words with no dollars in them, and whether more were
 # up than the work needed; a stretch too short to judge by said as its
 # own count, one with no paid machine up given none, and a fault printing
-# no record at all. What the need is worked out from, case by case, is
+# no record at all; and, where the readings say the most the work took
+# and held waiting together, the need worked out from that, runs that
+# waited for a machine among it, so machines that stood half idle beside
+# runs nobody could place aren't said as more than the work needed. What
+# the need is worked out from, case by case, is
 # held through the telling that reads it (tests/tells-unneeded.sh).
 #
 # Usage: tests/tells-needed.sh SAYS-NEEDED
@@ -32,22 +36,22 @@ cat "$work/says"
 EOF
 chmod +x "$work/mycelium"
 
-# Two hours of fifty-one machines of 96 cores, whose busiest minute's 512
-# busy cores fill nine and whose 118 sessions fill three: eleven needed
-# with the two beside, forty more than that; the newest reading a minute
-# old.
+# Two hours of fifty-one machines of 96 cores, whose busiest minute's 432
+# busy cores fill nine at half of 96 and whose 118 sessions fill three:
+# eleven needed with the two beside, forty more than that; the newest
+# reading a minute old.
 newest=$(date -u -d '-1 minute' +%FT%TZ)
 jq -cn --arg to "$newest" '{
 	measures: "paid-1", hours: 2, readings: 118,
 	from: "2026-12-15T02:17:03Z", to: $to,
 	mean: { machines: 102, ready: 51, stopped: 51, measured: 51,
-		cores: 4896, cores_busy: 256, holding: 51, sessions: 118 },
+		cores: 4896, cores_busy: 216, holding: 51, sessions: 118 },
 	used: 0.1,
-	busiest: { at: "2026-12-15T03:41:07Z", cores: 4896, cores_busy: 512 }
+	busiest: { at: "2026-12-15T03:41:07Z", cores: 4896, cores_busy: 432 }
 }' >"$work/many"
 
 count='51 paid machines were up and the work needed 11 (40 more than needed)'
-over=' · over the last 2 hours, 118 readings, the busiest minute (03:41Z) had 512 of 4896'
+over=' · over the last 2 hours, 118 readings, the busiest minute (03:41Z) had 432 of 4896'
 over+=' cores busy and there were 118 sessions on average; 2 of the 11 are kept spare'
 
 # More than needed, with no rent kept: the line whole, the count for an
@@ -89,6 +93,57 @@ record=$("$says" "$work/mycelium" home) || fail "two past the need failed"
 got=$(jq -r '"\(.more) \(.needs)"' <<<"$record")
 want='false over the last 2 hours 13 paid machines were up and the work needed 11 (no more than needed)'
 [ "$got" = "$want" ] || fail "two past the need read: $got"
+
+# Where the readings say the most the work took and held waiting at one
+# reading, the need is worked out from that: 1,318 cores, 552 of them
+# runs waiting to be placed, fill twenty-eight at half of 96, thirty
+# with the two beside, where the busiest minute's 432 busy cores read as
+# eleven. The line says the cores and how many of them waited.
+jq -c '.mean.ready = 22 | .mean.measured = 22 | .mean.cores = 2112 | .busiest.cores = 2112
+	| .needed = { at: "2026-12-15T03:32:33Z", cores: 1318, unplaced: 552 }' \
+	"$work/many" >"$work/says"
+record=$("$says" "$work/mycelium" home) || fail "two hours with runs waiting failed"
+got=$(jq -r '"\(.more) \(.needs)"' <<<"$record")
+want='false over the last 2 hours 22 paid machines were up and the work needed 30 (no more than needed)'
+[ "$got" = "$want" ] || fail "runs waiting for a machine read: $got"
+got=$(jq -r '.line' <<<"$record")
+waited=' · over the last 2 hours, 118 readings, at its most (03:32Z) the work took 1318 cores,'
+waited+=' 552 of them runs waiting for want of a machine, and there were 118 sessions on'
+waited+=' average; 2 of the 30 are kept spare'
+[ "$got" = "home · ${want#false over the last 2 hours }$waited" ] ||
+	fail "the line with runs waiting read: $got"
+
+# With none of it waiting the line says the cores alone, and a time kept
+# as no time is left out with whatever it held.
+jq -c '.needed = { at: "<b>no time</b>", cores: 1318, unplaced: 0 }' "$work/says" >"$work/none"
+cp "$work/none" "$work/says"
+record=$("$says" "$work/mycelium" home) || fail "two hours with none waiting failed"
+got=$(jq -r '.line' <<<"$record")
+alone='118 readings, at its most the work took 1318 cores, and there were 118 sessions'
+[[ "$got" == *"needed 30 (no more than needed) · over the last 2 hours, $alone"* ]] ||
+	fail "the line with none waiting read: $got"
+
+# The most taken is never read as less than the busiest minute's busy
+# cores, and a word of it in no shape known is passed over: each reads
+# as the readings of a build that doesn't say it do.
+for most in '{ at: "2026-12-15T03:32:33Z", cores: 400, unplaced: 0 }' \
+	'{ at: "2026-12-15T03:32:33Z", cores: "1318", unplaced: 552 }' \
+	'{ at: "2026-12-15T03:32:33Z", cores: -5 }' '1318' 'null' '[1318, 552]'; do
+	jq -c ".needed = $most" "$work/many" >"$work/says"
+	record=$("$says" "$work/mycelium" home) || fail "the most taken said as $most failed"
+	got=$(jq -r '.line' <<<"$record")
+	[ "$got" = "home · $count$over" ] || fail "the most taken said as $most read: $got"
+done
+
+# Cores waiting said as no number, or as more than were taken, are said
+# as none waiting rather than guessed at; the need stands by the cores.
+for waiting in '"552"' '2000' '-1' 'null'; do
+	jq -c ".needed.unplaced = $waiting" "$work/none" >"$work/says"
+	record=$("$says" "$work/mycelium" home) || fail "cores waiting said as $waiting failed"
+	got=$(jq -r '.line' <<<"$record")
+	[[ "$got" == *"needed 30 (no more than needed) · over the last 2 hours, $alone"* ]] ||
+		fail "cores waiting said as $waiting read: $got"
+done
 
 # Too few readings to judge by are said as the count, and are no more.
 jq -c '.readings = 59' "$work/many" >"$work/says"

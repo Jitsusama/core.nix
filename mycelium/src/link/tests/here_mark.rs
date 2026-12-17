@@ -6,6 +6,11 @@
 //! reads none of the files of the machine the person works at, so it
 //! couldn't tell here from away. The word is spelt here as it
 //! crosses, so these tests name nothing that came with it.
+//!
+//! A line the person typed crosses by the same proof: words said
+//! as typed read in their session as the person's own line, so an
+//! end writes them only from the machine that made this one, over
+//! a link a key proved, and refuses the steer whole from any other.
 
 use super::*;
 
@@ -136,6 +141,42 @@ async fn a_word_its_makers_node_did_not_answer_takes_back_no_mark() {
         kept_once_said(&skiff, HOME, "third").await,
         None,
         "a node that answered and read no word says there is none"
+    );
+}
+
+// A mark said in a way this build doesn't read is none kept, and
+// the log is told once, by the name the link proved, which key the
+// machine's record was read without; the record kept holds no such
+// key, and a machine said again at once has no second line.
+#[tokio::test]
+async fn a_mark_this_build_doesnt_read_is_told_once_of_the_machine_that_said_it() {
+    let (skiff, kept) = (Memory::default(), tempfile::tempdir().expect("a folder"));
+    let (_end, _lines, mut writing) = skiff_linking(&skiff, (kept.path(), true), HOME).await;
+    let told = || crate::lines::said_holding("build doesn't read");
+    for tag in ["first", "second"] {
+        let said = saying(HOME, tag, &Value::Null);
+        let mut said = serde_json::to_value(said).expect("a frame is JSON");
+        said["Machine"]["here_mark"] = json!(7);
+        (writing.write_all(format!("{said}\n").as_bytes()).await).expect("the far end speaks");
+        let mark = kept_once_said(&skiff, HOME, tag).await;
+        assert_eq!(mark, None, "a mark that is a count is kept as one");
+    }
+    let kept = (skiff.machines().into_iter()).find(|one| one.name == HOME.machine);
+    let misread = kept.map(|kept| kept.misread);
+    assert_eq!(
+        misread,
+        Some(Vec::new()),
+        "the record kept holds the keys it was read without"
+    );
+    let line = format!(
+        "{} said `here_mark` in a way skiff's build doesn't read, so each is read as none said, \
+         or without what isn't read; where the two builds differ, update the older",
+        HOME.machine
+    );
+    assert_eq!(
+        told(),
+        [line],
+        "one line, of the machine as its link names it"
     );
 }
 
@@ -352,4 +393,89 @@ async fn a_far_end_that_takes_no_facts_costs_a_link_no_measure_at_a_wake() {
         count.load(Ordering::SeqCst) <= 1,
         "the machine is measured as the link begins and at no wake of the word it holds"
     );
+}
+
+/// The session on skiff a line is typed to.
+const TYPED_TO: &str = "LANE09";
+
+/// A line the person typed to [`TYPED_TO`], as the node that saw
+/// their login say it sends it across.
+fn typed_line() -> Value {
+    json!({"text": "carry on", "from": "joel", "typed": true})
+}
+
+/// What skiff's end answers a steer said to it as `ask`.
+async fn steer_answered(lines: &mut FarLines, ask: u64) -> Result<Response, String> {
+    let its = |frame: &Frame| matches!(frame, Frame::Started { ask: of, .. } if *of == ask);
+    match heard_until(lines, its).await.pop() {
+        Some(Frame::Started { reply, .. }) => reply,
+        other => panic!("wanted the steer answered: {other:?}"),
+    }
+}
+
+/// The steers written in the inbox [`TYPED_TO`] has under `kept`.
+fn typed_to_holds(kept: &std::path::Path) -> Vec<Value> {
+    let inbox = std::fs::read_dir(kept.join("inboxes").join(TYPED_TO));
+    let files = inbox.into_iter().flatten().flatten();
+    files
+        .filter(|entry| entry.path().extension().is_some_and(|it| it == "json"))
+        .map(|entry| std::fs::read_to_string(entry.path()).expect("a steer reads"))
+        .map(|steer| serde_json::from_str(&steer).expect("a steer is JSON"))
+        .collect()
+}
+
+// A line the person typed in a window on the machine they work at
+// reaches a session on a machine that one made. The made machine's
+// end writes it bearing the word only of its maker, over a link a
+// key proved, whose node saw the person ask; said by any other end,
+// or by its maker's with no such word, the steer is refused whole,
+// in words that end on a way, and nothing of it is written: a desk
+// let in by no key never passes a line off as the person's own, and
+// a worker beside is refused as every steer of a worker's is.
+#[tokio::test]
+async fn a_line_the_person_typed_crosses_only_from_the_machine_that_made_this_one() {
+    let steer = |checked| Frame::Steer {
+        ask: 7,
+        address: TYPED_TO.to_owned(),
+        steer: typed_line(),
+        checked,
+    };
+    let (skiff, kept) = (Memory::default(), tempfile::tempdir().expect("a folder"));
+    let (_end, mut lines, mut writing) = skiff_linking(&skiff, (kept.path(), true), HOME).await;
+    says(&mut writing, &[steer(true)]).await;
+    let told = steer_answered(&mut lines, 7).await;
+    assert!(told.is_ok(), "wanted its maker's typed line told: {told:?}");
+    assert_eq!(
+        typed_to_holds(kept.path()),
+        [typed_line()],
+        "wanted the line written bearing the word, as its maker's node laid it"
+    );
+    let only = "a line the person typed crosses a link only from the machine that made this \
+                one, where its node saw the person's own login say it: say it on that machine, \
+                or without `typed`";
+    assert!(only.len() < 240, "a refusal under 240: {}", only.len());
+    let a_worker_s = "skiff takes no steers from a worker";
+    let unproved = [
+        (BY_NO_KEY, true, only),
+        (DESK, true, only),
+        (SIBLING, true, a_worker_s),
+        (HOME, false, only),
+    ];
+    for (far, checked, refused) in unproved {
+        let (skiff, kept) = (Memory::default(), tempfile::tempdir().expect("a folder"));
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (kept.path(), true), far).await;
+        says(&mut writing, &[steer(checked)]).await;
+        assert_eq!(
+            steer_answered(&mut lines, 7).await,
+            Err(refused.to_owned()),
+            "{} didn't prove both that it made this machine and that it saw who asked",
+            far.machine
+        );
+        assert_eq!(
+            typed_to_holds(kept.path()),
+            Vec::<Value>::new(),
+            "wanted nothing of a steer {} said typed written",
+            far.machine
+        );
+    }
 }

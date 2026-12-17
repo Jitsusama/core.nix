@@ -6,6 +6,7 @@
 use super::super::{Flag, Pack, Runs, Verdict, VerdictHeld};
 use super::*;
 
+mod band;
 #[test]
 fn wide_words_wrap_by_the_cells_they_take() {
     // Each word takes four cells, so three after `held:` fill twenty,
@@ -257,7 +258,7 @@ fn at_eighty_columns_the_table_keeps_whole_columns_and_names_the_rest() {
     assert_eq!(
         lines[2..5],
         [
-            "                      load  memory  processors  stall  busy  idle  per core",
+            "                      LOAD  MEMORY  PROCESSORS  STALL  BUSY  IDLE  PER CORE",
             "  kestrel  no room     90%     50%         90%    10%    28     3      1.75",
             "  osprey   no room     40%     50%         40%    10%    13     3      1.08",
         ],
@@ -276,7 +277,7 @@ fn a_column_is_kept_while_it_reaches_the_edge_and_no_further() {
         at(82)
             .lines()
             .nth(2)
-            .is_some_and(|line| line.ends_with("per core  facts"))
+            .is_some_and(|line| line.ends_with("PER CORE  FACTS"))
             && !at(82).contains("left out"),
         "at 82 the facts reach the edge, so they stay:\n{}",
         at(82)
@@ -420,7 +421,7 @@ fn drawn_whole_every_column_is_there_and_none_is_said_left_out() {
         shown
             .lines()
             .nth(2)
-            .is_some_and(|line| line.ends_with("per core  facts"))
+            .is_some_and(|line| line.ends_with("PER CORE  FACTS"))
             && shown
                 .lines()
                 .nth(3)
@@ -508,7 +509,7 @@ fn a_wide_name_keeps_the_columns_in_line_and_within_the_edge() {
     assert!(
         shown
             .lines()
-            .any(|line| line.trim_end().ends_with(" stall  busy"))
+            .any(|line| line.trim_end().ends_with(" STALL  BUSY"))
             && shown
                 .lines()
                 .any(|line| line == "  left out to fit: idle, per core, facts"),
@@ -600,9 +601,9 @@ fn a_figure_wider_than_its_header_widens_its_column() {
         false,
     );
     let lines: Vec<&str> = shown.lines().collect();
-    let busy = |line: &str| line.find("busy").map(|at| at + "busy".len());
+    let busy = |line: &str| line.find("BUSY").map(|at| at + "BUSY".len());
     assert!(
-        lines[2].contains(" busy  idle")
+        lines[2].contains(" BUSY  IDLE")
             && lines[3].contains("12345     7")
             && lines[4].contains("   13     3")
             && busy(lines[2]) == lines[3].find("12345").map(|at| at + 5),
@@ -1693,6 +1694,7 @@ fn three_packing() -> Pack {
             sessions: 2,
             cores: 96,
             cores_taken: 4.0,
+            in_hand: Some(0),
         }),
         verdict: Some(Verdict::OneFewer),
         ..Pack::default()
@@ -1724,7 +1726,7 @@ const THOSE: &str = "the 3 machines that cost money and take work";
 // reading a line of JSON.
 #[test]
 fn the_machines_that_cost_money_say_whether_they_pack() {
-    use super::super::{Emptiest, Pack, Verdict};
+    use super::super::{Pack, Verdict};
     let three = three_packing();
     let shown = packing(three.clone());
     let fewer = format!(
@@ -1751,27 +1753,23 @@ fn the_machines_that_cost_money_say_whether_they_pack() {
     // One session is one, and a name that couldn't be a machine's is
     // said in quotes, with nothing a terminal would act on.
     let mut one_held = three.clone();
-    one_held.emptiest = Some(Emptiest {
-        machine: "te\x1b[31mrn".to_owned(),
-        sessions: 1,
-        cores: 96,
-        cores_taken: 4.2,
-    });
+    let tern = one_held.emptiest.as_mut().expect("an emptiest");
+    (tern.machine, tern.sessions, tern.cores_taken) = ("te\x1b[31mrn".to_owned(), 1, 4.2);
     let shown = packing(one_held);
     assert!(
         shown.contains(r#", "te\u{1b}[31mrn" going first with its 1 session;"#)
             && !shown.contains('\x1b'),
         "{shown}"
     );
-    // One more is wanted where less than the overhead is free, which
+    // One more is wanted where more is taken than may be filled, which
     // is said first, or where none of them has room.
     let mut tight = three.clone();
     tight.verdict = Some(Verdict::OneMore);
     tight.cores_taken = Some(250.0);
     let shown = packing(tight.clone());
     let wanted = format!(
-        "pack: this minute {THOSE} want one more, since 38 of their 288 cores are free, \
-         fewer than the 96 kept free"
+        "pack: this minute {THOSE} want one more, since 250 of their 288 cores are taken, \
+         more than 96, half of those left with 96 set aside"
     );
     assert!(shown.trim_end().ends_with(&wanted), "{shown}");
     tight.cores_taken = Some(41.4);
@@ -1806,7 +1804,7 @@ fn the_machines_that_cost_money_say_whether_they_pack() {
     assert!(
         shown.trim_end().ends_with(
             "pack: this minute the 1 machine that costs money and takes work wants one more, \
-             since 90 of its 96 cores are free, fewer than the 96 kept free"
+             since 6 of its 96 cores are taken, more than 0, half of those left with 96 set aside"
         ),
         "{shown}"
     );
@@ -1962,7 +1960,7 @@ fn no_verdict_of_a_part_short_of_the_overhead_says_it_is_short() {
     let shown = packing(short);
     let said = format!(
         "pack: no verdict this minute on {THOSE}, since kestrel doesn't say what its runs \
-         in hand take{RUNS_SAID}; those that say haven't the overhead free among themselves"
+         in hand take{RUNS_SAID}; those that say hold more than they may fill among themselves"
     );
     assert!(shown.trim_end().ends_with(&said), "{shown}");
 }
@@ -2260,8 +2258,8 @@ fn one_more_short_of_cores_says_the_memory_and_no_figure_is_guessed() {
     short.memory_used = Some(183 << 30);
     let shown = packing(short);
     let said = format!(
-        "pack: this minute {THOSE} want one more, since 37 of their 288 cores are free, \
-         fewer than the 96 kept free; 61% of their memory is in use"
+        "pack: this minute {THOSE} want one more, since 251 of their 288 cores are taken, \
+         more than 96, half of those left with 96 set aside; 61% of their memory is in use"
     );
     assert!(shown.trim_end().ends_with(&said), "{shown}");
     for (verdict, bare) in [
@@ -2466,15 +2464,15 @@ fn the_pack_says_only_the_reasons_and_figures_it_holds() {
         shown.trim_end().ends_with(&plain),
         "no reason is made up:\n{shown}"
     );
-    more.cores_taken = Some(192.5);
+    more.cores_taken = Some(96.5);
     let shown = packing(more);
     let short = format!(
-        "pack: this minute {THOSE} want one more, since 95 of their 288 cores are free, \
-         fewer than the 96 kept free"
+        "pack: this minute {THOSE} want one more, since 97 of their 288 cores are taken, \
+         more than 96, half of those left with 96 set aside"
     );
     assert!(
         shown.trim_end().ends_with(&short),
-        "a part of a core free isn't a core free:\n{shown}"
+        "a part of a core taken is a core taken:\n{shown}"
     );
     let mut steady = three_packing();
     steady.verdict = Some(Verdict::AsIs);
@@ -2517,9 +2515,9 @@ fn the_pack_says_only_the_reasons_and_figures_it_holds() {
 }
 
 // The same reading: one machine alone is said as one whatever its
-// verdict, and two as many. As many cores free as are kept free
-// aren't fewer, which until 7 December 2026 read as it having no
-// room, and more taken than there are leaves none free.
+// verdict, and two as many. As many cores taken as may be filled
+// aren't more, so no reason is given, never that it has no room,
+// and more taken than there are is said as the pack holds it.
 #[test]
 fn one_machine_alone_and_two_are_said_as_they_are() {
     use super::super::{Pack, Verdict};
@@ -2551,22 +2549,21 @@ fn one_machine_alone_and_two_are_said_as_they_are() {
             .ends_with("stays as it is; 6 of its 192 cores are taken, with 96 kept free"),
         "{shown}"
     );
-    // As many free as are kept free aren't fewer, and more taken than
-    // there are leaves none free, never fewer than none.
+    // As many taken as may be filled aren't more, whatever is taken.
     alone.verdict = Some(Verdict::OneMore);
-    alone.cores_taken = Some(96.0);
+    alone.cores_taken = Some(48.0);
     let shown = packing(alone.clone());
     assert!(
         shown
             .trim_end()
-            .ends_with("wants one more; 96 of its 192 cores are taken, with 96 kept free"),
+            .ends_with("wants one more; 48 of its 192 cores are taken, with 96 kept free"),
         "{shown}"
     );
     alone.cores_taken = Some(200.0);
     let shown = packing(alone.clone());
     assert!(
         shown.trim_end().ends_with(
-            "wants one more, since 0 of its 192 cores are free, fewer than the 96 kept free"
+            "200 of its 192 cores are taken, more than 48, half of those left with 96 set aside"
         ),
         "{shown}"
     );

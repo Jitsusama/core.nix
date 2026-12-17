@@ -17,12 +17,13 @@ use super::{
     Aside, Builds, Cell, EventLine, Is, MACHINES, Mycelium, Network, Places, Shape, Share,
     Subjects, Tree, Usage, kept,
 };
-use crate::receptor::{self, Counts, Source};
+use crate::receptor;
 use crate::swarm::{self, Standing};
 
 mod begun;
 mod led;
 mod read;
+mod receptor_cell;
 mod said;
 mod session;
 mod titled;
@@ -62,7 +63,7 @@ impl Mycelium {
     pub fn of_records(
         realm: &str,
         teams: &[Value],
-        sessions: impl IntoIterator<Item = Value>,
+        sessions: impl IntoIterator<Item = impl std::borrow::Borrow<Value>>,
         machines: &[Value],
         receptors: &[Value],
         builders: &[Value],
@@ -75,7 +76,7 @@ impl Mycelium {
         let mut read = Sessions::room_for(room);
         read.formed.clone_from(formed);
         for session in sessions {
-            read.add(&session);
+            read.add(std::borrow::Borrow::borrow(&session));
         }
         Self::whole(realm, teams, read, machines, receptors, builders)
     }
@@ -346,7 +347,7 @@ impl Mycelium {
     /// names no source a receptor senses, or no machine, makes nothing.
     #[must_use]
     pub fn sensing(mut self, receptors: &[Value]) -> Self {
-        let cells: Vec<Cell> = receptors.iter().filter_map(receptor_cell).collect();
+        let cells: Vec<Cell> = receptors.iter().filter_map(receptor_cell::cell).collect();
         if cells.is_empty() {
             return self;
         }
@@ -408,6 +409,7 @@ fn bare(name: String, is: Is) -> Cell {
         aside: None,
         counts: None,
         wanted: None,
+        counted: None,
         builds: None,
         trees: Vec::new(),
         shares: Vec::new(),
@@ -415,36 +417,6 @@ fn bare(name: String, is: Is) -> Cell {
         woven: None,
         also: Box::default(),
     }
-}
-
-/// A receptor's record as a cell, named for its source and its machine,
-/// or none for one naming no source a receptor senses, or no machine.
-fn receptor_cell(record: &Value) -> Option<Cell> {
-    let source = Source::of(record["source"].as_str()?)?;
-    let machine = record["machine"].as_str()?.to_owned();
-    // A record is what its receptor wrote, which nothing vouches for, so
-    // only a time is drawn as its since and only a state's word as its
-    // state: nothing else a field holds reaches the map. Its machine is
-    // the node's own word, put there as the node serves it.
-    let since = record["since"]
-        .as_str()
-        .and_then(|said| said.parse::<jiff::Timestamp>().ok())
-        .map(|at| at.to_string());
-    let state = serde_json::from_value::<receptor::State>(record["state"].clone())
-        .ok()
-        .and_then(|state| serde_json::to_value(state).ok())
-        .and_then(|word| word.as_str().map(str::to_owned));
-    let name = format!("{}@{machine}", source.name());
-    Some(Cell {
-        title: Some(source.title().to_owned()),
-        machine: Some(machine),
-        since,
-        state,
-        counts: serde_json::from_value::<Counts>(record["counts"].clone()).ok(),
-        wanted: record["wanted"].as_u64(),
-        networks: vec![source.network()],
-        ..bare(name, Is::Receptor)
-    })
 }
 
 /// The most subjects a cell is held to declare, as the harness reads

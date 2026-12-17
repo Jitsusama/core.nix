@@ -11,6 +11,7 @@ import {
 	mkdtempSync,
 	readFileSync,
 	rmSync,
+	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,6 +23,7 @@ import {
 import { openDb } from "../../lib/core/internal/sqlite/db.ts";
 import { openTurnStore } from "../../lib/core/observability/index.ts";
 import { stateDir } from "../../lib/internal/paths.ts";
+import { keepOwnLine } from "../../lib/internal/session/own-lines.ts";
 import { measure, whileBusy } from "../../scripts/measure.ts";
 
 /** Five tries, each meeting a 5 s busy timeout, fit well inside this. */
@@ -103,15 +105,41 @@ describe("a measure beside a pass holding the ledger", () => {
 			const release = claimLease(dir);
 			expect(release, "the case's own pass took the lease").toBeDefined();
 			const freed = setTimeout(() => release?.(), 200);
+			// One live cell and one line typed to it, where the mesh and the
+			// record of his lines keep them, so the section on what cells
+			// are for is in the report and reads the folders they are in.
+			const session = "019a0000-0000-7000-8000-0000abcd1234";
+			const presences = join(stateDir("mesh-workflow"), "presence");
+			mkdirSync(presences, { recursive: true });
+			writeFileSync(
+				join(presences, `${session}.json`),
+				JSON.stringify({ session, addresses: ["CELL01"], groups: [] }),
+			);
+			const now = Date.now();
+			expect(
+				keepOwnLine(stateDir("own-lines"), {
+					at: now - 60_000,
+					session,
+					machine: "kestrel",
+					words: "what is your purpose?",
+					how: "typed",
+				}),
+				"the line was kept",
+			).toBeUndefined();
 			try {
 				const out = await measure({
-					now: Date.now(),
+					now,
 					span: "day",
 					out: join(home, "measure.md"),
 					leaseWaitMs: 60_000,
 					leaseLookMs: 50,
 				});
 
+				const report = readFileSync(out, "utf8");
+				expect(report).toContain("## What Cells Are For");
+				expect(report).toContain("## Cell Load, ");
+				expect(report).toContain("Of 1 live cell on 1 machine");
+				expect(report).toContain("Joel typed 1 line, to 1 cell");
 				expect(readFileSync(out, "utf8")).not.toContain("didn't index");
 				expect(readStamp(dir)).toMatchObject({ ok: true, by: "measure" });
 			} finally {
@@ -131,10 +159,106 @@ describe("a measure beside a pass holding the ledger", () => {
 				out: join(home, "measure.md"),
 			});
 
-			expect(readFileSync(out, "utf8")).not.toContain("didn't index");
+			const report = readFileSync(out, "utf8");
+			expect(report).not.toContain("didn't index");
+			expect(report).toContain("\n## Pains This Machine Read on Itself\n");
+			expect(report).toContain("\n## Waits on One Named Cell or Machine\n");
+			expect(report).not.toContain("Not counted this time");
 			expect(readStamp(stateDir("observability"))).toMatchObject({
 				ok: true,
 				by: "measure",
+			});
+		},
+		PAST_EVERY_RETRY_MS,
+	);
+
+	it(
+		"holds the nodes behind where it is given what asks the node, and not otherwise",
+		async () => {
+			const machines = JSON.stringify({
+				Ok: {
+					Machines: [{ name: "kestrel", state: "ready", revision: 1797400000 }],
+				},
+			});
+			const without = await measure({
+				now: Date.now(),
+				span: "day",
+				out: join(home, "without.md"),
+			});
+			const out = await measure({
+				now: Date.now(),
+				span: "day",
+				out: join(home, "measure.md"),
+				nodes: async (program, args) =>
+					program === "mycelium" && args[0] === "machines"
+						? machines
+						: undefined,
+			});
+
+			expect(readFileSync(without, "utf8")).not.toContain("Nodes Behind");
+			expect(readFileSync(out, "utf8")).toMatch(
+				/\n## Nodes Behind Green\n\n.*behind: \*\*none\*\* of 1 that said/,
+			);
+		},
+		PAST_EVERY_RETRY_MS,
+	);
+
+	it(
+		"ends a day by writing the runs as a count a run from another machine may read",
+		async () => {
+			const now = Date.now();
+			const day = new Date(now - 86_400_000).toISOString().slice(0, 10);
+			const nodes = join(home, ".local", "state", "mycelium");
+			mkdirSync(nodes, { recursive: true });
+			writeFileSync(join(nodes, "realm"), "work\n");
+			writeFileSync(
+				join(nodes, "runs.jsonl"),
+				`${JSON.stringify({
+					run: "kestrel.1",
+					at: `${day}T12:00:00Z`,
+					by: { Agent: "fence" },
+					sessions: [],
+					from: "kestrel",
+					on: "osprey",
+					folder: null,
+					command: ["true"],
+				})}\n`,
+			);
+
+			const out = await measure({
+				now,
+				span: "day",
+				out: join(home, "measure.md"),
+			});
+			const week = await measure({
+				now,
+				span: "week",
+				out: join(home, "week.md"),
+			});
+
+			const report = readFileSync(out, "utf8");
+			expect(report).toContain(
+				"\n## Counts a Run From Another Machine May Read\n",
+			);
+			expect(report).toContain("- runs-by-pair: written, ");
+			expect(report).toContain(
+				"\n## What the Judge Let Leave This Machine, on ",
+			);
+			expect(report).toContain("- judge-answers: ");
+			expect(readFileSync(week, "utf8")).not.toContain(
+				"Counts a Run From Another Machine May Read",
+			);
+			const written: unknown = JSON.parse(
+				readFileSync(
+					join(stateDir("counts"), day, "runs-by-pair.json"),
+					"utf8",
+				),
+			);
+			expect(written).toMatchObject({
+				schema: "pi.counts/1",
+				section: "runs-by-pair",
+				day,
+				rows: [{ kind: "pair", began: 1, "no-end": 1 }],
 			});
 		},
 		PAST_EVERY_RETRY_MS,

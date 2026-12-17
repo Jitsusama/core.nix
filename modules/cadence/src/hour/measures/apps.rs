@@ -25,6 +25,53 @@ const OWNER: &str = "5193FV";
 /// write is forgiven and a stopped one isn't taken for passing.
 const STALE: i64 = 2 * 3600;
 
+/// Where apps-under-load keeps its rests on battery, beside the state
+/// home: `{"at": seconds, "read": seconds, "unrested": seconds}`, or
+/// `{"at": seconds}` alone as it was first written. A run on battery
+/// makes no test call, so no hour comes, by design and by no fault.
+pub const RESTED: &str = "apps-under-load/on-battery.json";
+
+/// What apps-under-load keeps of its rests (call-under-load's
+/// src/power.rs), each a second since 1970 or a count of seconds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rest {
+    /// When a run last made no call for a machine on battery.
+    pub at: i64,
+    /// When a run last read the power, resting or not.
+    pub read: i64,
+    /// How long since the last hour the machine was off its battery
+    /// with a run and no hour, each gap between two runs counted as an
+    /// hour at most, so a night asleep counts as none.
+    pub unrested: i64,
+}
+
+impl Rest {
+    /// The rests `kept` in the file, or none where it doesn't say when
+    /// the last was: one holding `at` alone was read at its rest, with
+    /// nothing unrested, and a count below nought is none.
+    fn of(kept: &Value) -> Option<Self> {
+        let at = when(&kept["at"])?;
+        Some(Self {
+            at,
+            read: when(&kept["read"]).unwrap_or(at),
+            unrested: kept["unrested"].as_i64().unwrap_or(0).max(0),
+        })
+    }
+
+    /// The seconds with no hour read at `now`, rests left out: those
+    /// unrested, and those since a run last read the power, so a
+    /// machine whose runs stopped still counts up. Never more than the
+    /// seconds since the last `hour`, which no count can pass.
+    fn counted(self, hour: Option<i64>, now: i64) -> i64 {
+        let unrested = self.unrested + (now - self.read).max(0);
+        hour.map_or(unrested, |hour| unrested.min(now - hour))
+    }
+}
+
+/// How the one line says what its hours count where a rest followed the
+/// last hour: see [`Rest::counted`].
+const LEFT_OUT: &str = "hours with no hour read, rests left out";
+
 /// What each figure's key opens with, before its name in the hour.
 pub const FIGURE: &str = "apps:";
 
@@ -51,7 +98,13 @@ pub fn read(state_home: &Path, seen: Option<i64>) -> (Vec<Measure>, Option<i64>)
     // An hour unread is not taken as his apps fine: `anew` says there's no
     // hour, unjudged, when none comes.
     let text = std::fs::read_to_string(state_home.join(FILE)).ok();
-    anew(text.as_deref(), crate::now_ms() / 1000, seen)
+    // A rest unread is none: the hours with no figures then count from
+    // the last hour, as on a machine that never rests.
+    let rested = std::fs::read_to_string(state_home.join(RESTED))
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .and_then(|rest| Rest::of(&rest));
+    anew(text.as_deref(), rested, crate::now_ms() / 1000, seen)
 }
 
 /// Each figure in apps-under-load's `hour.json`, written as code-health
@@ -78,8 +131,21 @@ pub fn read(state_home: &Path, seen: Option<i64>) -> (Vec<Measure>, Option<i64>)
 /// counts no hour more on the drag (see [`read_before`]). Beside the
 /// figures comes when the hour read was written, for the card after to
 /// be given as `seen`; an hour unread leaves `seen` as it was.
+///
+/// `rested` is what apps-under-load keeps of its rests on battery (see
+/// [`RESTED`]). Where the last rest is after the last hour, and not
+/// ahead of the clock, the hours with no figures are counted with the
+/// rests left out ([`Rest::counted`]), so a night on battery is no
+/// fault, and six hours off it with no hour still are, however many
+/// rests come between. The one line says the rest while it's under two
+/// hours old, and after that that no hour has come since it.
 #[must_use]
-pub fn anew(text: Option<&str>, now: i64, seen: Option<i64>) -> (Vec<Measure>, Option<i64>) {
+pub fn anew(
+    text: Option<&str>,
+    rested: Option<Rest>,
+    now: i64,
+    seen: Option<i64>,
+) -> (Vec<Measure>, Option<i64>) {
     let read: Value = text
         .and_then(|text| serde_json::from_str(text).ok())
         .unwrap_or_default();
@@ -96,7 +162,12 @@ pub fn anew(text: Option<&str>, now: i64, seen: Option<i64>) -> (Vec<Measure>, O
         Vec::new()
     };
     let kept = if fresh { at } else { seen };
-    let since = at.map(|at| super::hours_of((now - at).max(0)));
+    let hour = at.filter(|at| *at <= now);
+    let rest = rested.filter(|rest| rest.at <= now && hour.is_none_or(|hour| hour < rest.at));
+    let since = rest
+        .map(|rest| rest.counted(hour, now))
+        .or(at.map(|at| (now - at).max(0)))
+        .map(super::hours_of);
     let line = |says: String| Measure {
         key: UNREAD.to_owned(),
         class: Class::Apps,
@@ -107,20 +178,42 @@ pub fn anew(text: Option<&str>, now: i64, seen: Option<i64>) -> (Vec<Measure>, O
         behind: Vec::new(),
     };
     if figures.is_empty() {
-        let says = if fresh {
-            "his apps under load, unread: this hour holds no figure to read"
-        } else {
+        let says = match rest.map(|rest| rest.at) {
+            _ if fresh => {
+                "his apps under load, unread: this hour holds no figure to read".to_owned()
+            }
+            // A rest writes no hour, so the figures that cost no call,
+            // as Chrome's waits, go unread with the call's.
+            Some(rest) if rest > now - STALE => format!(
+                "his apps under load, resting: this machine was on battery at {}, so no \
+                 test call ran and none of the hour's figures was read; {LEFT_OUT}",
+                clock(rest)
+            ),
+            Some(rest) => format!(
+                "his apps under load, unread: no hour since this machine rested on battery \
+                 at {}, a call or a fault; {LEFT_OUT}",
+                clock(rest)
+            ),
             // apps-under-load leaves its hour unwritten while a call is on.
-            "his apps under load, unread: no hour in 2 h, a call or a fault; hours since one"
+            None => "his apps under load, unread: no hour in 2 h, a call or a fault; hours \
+                     since one"
+                .to_owned(),
         };
-        return (vec![line(says.to_owned())], kept);
+        return (vec![line(says)], kept);
     }
     if fresh && at == seen {
-        figures.push(line(format!(
-            "{AGAIN}: the hour written at {} wasn't written again, a call or a fault; hours \
-             since it",
-            clock(at.unwrap_or_default())
-        )));
+        let written = clock(at.unwrap_or_default());
+        figures.push(line(match rest {
+            Some(rest) => format!(
+                "{AGAIN}: the hour written at {written} wasn't written again, this machine \
+                 on battery at {}; {LEFT_OUT}",
+                clock(rest.at)
+            ),
+            None => format!(
+                "{AGAIN}: the hour written at {written} wasn't written again, a call or a \
+                 fault; hours since it"
+            ),
+        }));
     }
     (figures, kept)
 }
@@ -139,7 +232,7 @@ pub fn read_before(measures: &[Measure]) -> bool {
 #[cfg(test)]
 #[must_use]
 pub fn apps(text: Option<&str>, now: i64) -> Vec<Measure> {
-    anew(text, now, None).0
+    anew(text, None, now, None).0
 }
 
 /// The second `at`, counted from 1970, as its hour and minute in UTC.
@@ -210,13 +303,17 @@ fn figure(m: &Value) -> Option<Measure> {
     })
 }
 
+/// The cases of a rest on battery beside the hour.
+#[cfg(test)]
+mod rests;
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const NOW: i64 = 1_794_700_000;
+    pub(super) const NOW: i64 = 1_794_700_000;
 
-    fn hour(at: i64) -> String {
+    pub(super) fn hour(at: i64) -> String {
         serde_json::json!({"at": at, "measures": [
             {"measure": "call fps p10", "now": 24.0, "target": 30.0,
              "lower_is_better": false, "owner": "5193FV", "behind": ["encoder starved"]},
@@ -342,14 +439,14 @@ mod tests {
     #[test]
     fn an_hour_the_last_card_read_is_no_new_reading_and_says_when_it_was_written() {
         let written = NOW - 5820;
-        let (first, kept) = anew(Some(&hour(written)), NOW - 3600, None);
+        let (first, kept) = anew(Some(&hour(written)), None, NOW - 3600, None);
         assert_eq!(first.len(), 5, "an hour no card had read wasn't read");
         assert_eq!(kept, Some(written), "when it was written isn't kept");
         assert!(
             !read_before(&first),
             "an hour first read says it was read before"
         );
-        let (again, kept) = anew(Some(&hour(written)), NOW, kept);
+        let (again, kept) = anew(Some(&hour(written)), None, NOW, kept);
         assert_eq!(
             again[..5],
             first[..],
@@ -373,11 +470,11 @@ mod tests {
             "the card isn't told it was read before"
         );
         assert_eq!(kept, Some(written), "the hour read before is forgotten");
-        let (next, kept) = anew(Some(&hour(NOW - 60)), NOW, kept);
+        let (next, kept) = anew(Some(&hour(NOW - 60)), None, NOW, kept);
         assert_eq!(next.len(), 5, "an hour written since wasn't read");
         assert!(!read_before(&next), "a newer hour says it was read before");
         assert_eq!(kept, Some(NOW - 60), "the newer hour isn't the one kept");
-        let (none, kept) = anew(None, NOW, kept);
+        let (none, kept) = anew(None, None, NOW, kept);
         assert!(none[0].says.contains("no hour in 2 h"), "{}", none[0].says);
         assert_eq!(kept, Some(NOW - 60), "an hour unread forgot the last read");
     }

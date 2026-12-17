@@ -24,7 +24,10 @@
  * log beside each.
  */
 
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type {
+	ExtensionAPI,
+	ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
 import { isAway } from "../../lib/internal/away/state.ts";
 import {
 	registerStandingContext,
@@ -54,6 +57,23 @@ const AWAY_STANDS: StandingContextWording = {
 	inPrompt: (text) => `\n\n${LABEL} ${text}`,
 	changed: (text) => `${LABEL} Now: ${text ?? HERE} ${SUPERSEDES}`,
 };
+
+/**
+ * Say something to the model with the person's next message, or
+ * alongside the run under way when there is one, so it is read now
+ * rather than a turn late.
+ */
+export function sayWithTurn(
+	pi: ExtensionAPI,
+	ctx: ExtensionContext,
+	customType: string,
+	content: string,
+): void {
+	pi.sendMessage(
+		{ customType, content, display: true },
+		{ deliverAs: ctx.isIdle() ? "nextTurn" : "steer" },
+	);
+}
 
 /** Keep the session told of whether the person is away. */
 export function tellOfAway(pi: ExtensionAPI): void {

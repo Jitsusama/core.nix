@@ -10,6 +10,9 @@ each a module of it:
 - `read.rs`: reading a node. What its socket is asked for the
   mycelium and what is made of its answer, by the node's own socket
   and by the worker socket a worker's session is told.
+- `receptor_cell.rs`: a receptor's record made its cell. Its source, its
+  machine, how it stands and what it brought in, and what its node
+  counted of the cells it reads for.
 - `said.rs`: a network as its line of JSON says it, its lead by the
   name of the cell.
 - `session.rs`: a session's record made its cell. What the cell says

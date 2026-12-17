@@ -134,8 +134,9 @@ async fn a_sprout_beside_is_answered_the_address_its_lane_is_present_as() {
             "machine": "tern",
             "held": "7a7a7a7a",
             "address": "T7A7A7",
+            "fence": "fence",
         }}}),
-        "the address tern's link tells the lane's session as"
+        "the address tern's link tells its session as, and the agent fence declared for it"
     );
 }
 
@@ -163,9 +164,10 @@ async fn answered_where(sessions: &[(&str, &str)]) -> Value {
     shown::answered_saying(&said).await
 }
 
-/// A sprout on tern answered, with `address` where one is said.
+/// A sprout on tern answered, in the agent fence a lane beside a
+/// worker is declared, with `address` where one is said.
 pub(super) fn sprouted_as(address: Option<&str>) -> Value {
-    let mut lane = json!({"machine": "tern", "held": "7a7a7a7a"});
+    let mut lane = json!({"machine": "tern", "held": "7a7a7a7a", "fence": "fence"});
     if let Some(address) = address {
         lane["address"] = json!(address);
     }
@@ -399,7 +401,7 @@ async fn a_lane_beside_that_two_sessions_claim_is_sent_to_end_for_no_starter() {
 
 /// What 4UHC5Q is refused of the lane it sprouted on tern while two
 /// sessions there claim it.
-const SHARED: &str = "7e7e7e7e is held on tern, and more than one session there claims it, so \
+pub(super) const SHARED: &str = "7e7e7e7e is held on tern, and more than one session there claims it, so \
                       this node's book can't say which of them 4UHC5Q started, and nothing is \
                       ended: only the person ends it, from a machine they work on";
 

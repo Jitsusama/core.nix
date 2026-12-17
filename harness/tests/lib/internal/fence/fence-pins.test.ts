@@ -12,19 +12,17 @@ import {
 	existsSync,
 	lstatSync,
 	mkdirSync,
-	mkdtempSync,
 	readFileSync,
-	realpathSync,
 	rmSync,
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fenceArgs } from "../../../../lib/internal/fence/fence.ts";
 import { pinnedAbove } from "../../../../lib/internal/fence/fence-pins.ts";
 import { makeFoldersFirst } from "../../../../lib/internal/sandbox/sandbox.ts";
+import { linkedOver, madeHome, ranFenced } from "./support/fenced-home.ts";
 import { workingBwrap } from "./support/working-bwrap.ts";
 
 const bwrap = workingBwrap();
@@ -41,6 +39,9 @@ const SHELL = ".local/state/quickshell";
 /** Where the person's portal keeps its state, in a home folder. */
 const PORTAL = ".local/state/portal";
 
+/** Where the agents daemon keeps its own records, in a home folder. */
+const AGENTS = ".local/state/agents";
+
 /** Where the desktop shell caches the code it compiled, in a home folder. */
 const SHELL_CACHE = ".cache/quickshell";
 
@@ -54,21 +55,15 @@ describe.skipIf(bwrap === undefined)(
 
 		/** Whether `script` succeeds as a fenced command in `home`. */
 		function fenced(script: string): boolean {
-			const args = fenceArgs({
-				home,
-				runtimeDir: undefined,
-				scratch: { root: scratches, own },
-			});
-			const ran = spawnSync(
-				bwrap ?? "bwrap",
-				["--unshare-user", ...args, "sh", "-c", script],
-				{ encoding: "utf8" },
+			return ranFenced(
+				bwrap,
+				{ home, runtimeDir: undefined, scratch: { root: scratches, own } },
+				script,
 			);
-			return ran.status === 0;
 		}
 
 		beforeAll(() => {
-			home = realpathSync(mkdtempSync(join(tmpdir(), "fence-pins-")));
+			home = madeHome("fence-pins-");
 			hosts = join(home, ".local/state/pi/agentic-harness.pi/hosts");
 			mkdirSync(hosts, { recursive: true });
 			writeFileSync(join(hosts, "1-2.json"), "{}");
@@ -84,6 +79,8 @@ describe.skipIf(bwrap === undefined)(
 			writeFileSync(join(home, ROADS, "push-from-room"), "#!/bin/sh\n");
 			mkdirSync(join(home, SHELL));
 			writeFileSync(join(home, SHELL, "started-in-boot"), "one\n");
+			mkdirSync(join(home, AGENTS));
+			writeFileSync(join(home, AGENTS, "wants-kept.json"), "[]\n");
 			mkdirSync(join(home, PORTAL, "history"), { recursive: true });
 			writeFileSync(join(home, PORTAL, "last"), "one\n");
 			writeFileSync(join(home, PORTAL, "history/home"), "a line typed\n");
@@ -125,6 +122,31 @@ describe.skipIf(bwrap === undefined)(
 			expect(readFileSync(mark, "utf8")).toBe("one\n");
 		});
 
+		it("lays, removes and moves nothing of what the agents daemon keeps beside itself, and still reads it", () => {
+			const agents = join(home, AGENTS);
+			const asks = join(agents, "wants-kept.json");
+			const state = join(home, ".local/state");
+
+			expect(fenced(`echo '[{}]' > ${asks}`), "its file of asks written").toBe(
+				false,
+			);
+			expect(fenced(`rm ${asks}`), "its asks removed").toBe(false);
+			expect(fenced(`touch ${agents}/landed.json`), "a file made").toBe(false);
+			expect(fenced(`mv ${agents} ${state}/moved`), "the folder moved").toBe(
+				false,
+			);
+			// Its own name: a link there would have every write of the
+			// daemon's followed, and the home's whole state bound read-only.
+			expect(fenced(`rm -r ${agents}`), "the folder removed").toBe(false);
+			expect(
+				fenced(linkedOver(agents, `${home}/.ssh`)),
+				"a link laid in its place",
+			).toBe(false);
+			expect(lstatSync(agents).isDirectory(), "still a folder").toBe(true);
+			expect(fenced(`cat ${asks}`), "its asks read").toBe(true);
+			expect(readFileSync(asks, "utf8")).toBe("[]\n");
+		});
+
 		it("writes, links, removes and moves nothing of the person's portal's state, and still reads it", () => {
 			const portal = join(home, PORTAL);
 			const place = join(portal, "last");
@@ -142,7 +164,7 @@ describe.skipIf(bwrap === undefined)(
 			// The folder's own name, which nothing but this entry closes.
 			expect(fenced(`rm -r ${portal}`), "the folder removed").toBe(false);
 			expect(
-				fenced(`ln -sfn ${home}/.ssh ${portal}`),
+				fenced(linkedOver(portal, `${home}/.ssh`)),
 				"a link laid in the folder's place",
 			).toBe(false);
 			expect(lstatSync(portal).isDirectory(), "still a folder").toBe(true);
@@ -326,11 +348,81 @@ describe.skipIf(bwrap === undefined)(
 			).toBe(true);
 		});
 
+		// What a fenced command read whole until 16 December 2026: every
+		// site the person is signed in to, by its cookies.
+		it("reads nothing of a browser's profile, nor the key pi caches that opens Chrome's sealed cookies", () => {
+			const profiles = [
+				[".config/google-chrome", "Default/Cookies"],
+				[".config/chromium", "Default/Cookies"],
+				[".config/BraveSoftware", "Brave-Browser/Default/Cookies"],
+				[".mozilla/firefox", "one.default/cookies.sqlite"],
+				[".config/mozilla/firefox", "one.default/cookies.sqlite"],
+				// The browser a tool drives, with his cookies set into it.
+				[
+					".local/state/pi/agentic-harness.pi/web-sealed",
+					"chrome/1-ab/Default/Cookies",
+				],
+			].map(([profile, kept]) => ({
+				profile: join(home, profile ?? ""),
+				kept: join(home, profile ?? "", kept ?? ""),
+			}));
+			const key = join(home, ".config/agentic-harness/chrome-cookie-key");
+			for (const path of [...profiles.map(({ kept }) => kept), key]) {
+				mkdirSync(dirname(path), { recursive: true });
+				writeFileSync(path, "sealed\n");
+			}
+
+			for (const { profile, kept } of profiles) {
+				expect(fenced(`cat '${kept}'`), `${kept} read`).toBe(false);
+				expect(
+					fenced(`test -z "$(ls -A '${profile}')"`),
+					`${profile} holds nothing`,
+				).toBe(true);
+				expect(
+					fenced(`mkdir '${profile}/laid'`),
+					`a folder laid in ${profile}`,
+				).toBe(false);
+				expect(readFileSync(kept, "utf8"), "as it was outside").toBe(
+					"sealed\n",
+				);
+			}
+			// The null device stands over it, which the fence opens for none.
+			expect(fenced(`test -s ${key}`), "the key holds anything").toBe(false);
+			expect(fenced(`cat ${key}`), "the key read").toBe(false);
+			expect(readFileSync(key, "utf8")).toBe("sealed\n");
+		});
+
+		// Made first, as the server may not have written yet: a command
+		// would otherwise make the folder, or a link, at its name.
+		it("reads, lays, links and moves nothing of the folder the sites' server keeps its word in, made before the fence", () => {
+			const folder = join(home, ".local/state/local-sites-word");
+			const word = join(folder, "word");
+
+			// Made by this where no case above made it the same way.
+			makeFoldersFirst(home);
+			expect(lstatSync(folder).mode & 0o777, "the person's alone").toBe(0o700);
+			// As the server writes it, outside every fence.
+			writeFileSync(word, "a word\n");
+
+			expect(fenced(`cat ${word}`), "the word read").toBe(false);
+			expect(fenced(`test -z "$(ls -A ${folder})"`), "it holds nothing").toBe(
+				true,
+			);
+			expect(fenced(`echo x > ${folder}/laid`), "a file laid").toBe(false);
+			for (const [what, moved] of [
+				["moved", `mv ${folder} ${folder}-moved`],
+				["removed", `rm -r ${folder}`],
+				["replaced by a link", linkedOver(folder, `${home}/.ssh`)],
+			]) {
+				expect(fenced(moved ?? ""), `the folder ${what}`).toBe(false);
+			}
+			expect(lstatSync(folder).isDirectory(), "still a folder").toBe(true);
+			expect(readFileSync(word, "utf8")).toBe("a word\n");
+		});
+
 		// Its records lie past the link, so they name no fence (session-host).
 		it("leaves a home whose state is a link as writable as it was", () => {
-			const linked = realpathSync(
-				mkdtempSync(join(tmpdir(), "fence-pins-link-")),
-			);
+			const linked = madeHome("fence-pins-link-");
 			try {
 				const place = join(linked, "home");
 				const elsewhere = join(linked, "state");

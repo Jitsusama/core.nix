@@ -1,21 +1,43 @@
 /**
- * The quest tool as pi sees it: its description and guidelines, how a
+ * The hypha tool as pi sees it: its description and guidelines, how a
  * call runs through the stage machine and answers, and how its call
  * and result are drawn. It changes when the tool says or shows
  * something new, not when an action does.
+ *
+ * The tool was named quest until 16 December 2026. A session resumed
+ * from before, a skill or a habit may still call it so, and a call to
+ * a tool pi doesn't know is refused, so the old name stays registered
+ * beside the new one, taking the same calls, with its declaration left
+ * out of every request: it answers and is never listed. A session
+ * keeps what its head left out (`lib/internal/cache/head-hidden.ts`),
+ * so the day the old name goes, or another is hidden beside it, moves
+ * no tool in a running session's request.
  */
 
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type {
+	ExtensionAPI,
+	ToolDefinition,
+} from "@earendil-works/pi-coding-agent";
 import { keyHint } from "@earendil-works/pi-coding-agent";
 import type { Static } from "@sinclair/typebox";
+import {
+	endsWhat,
+	HYPHA_TOOL,
+	keptAction,
+	keptKind,
+	keptPriority,
+	keptStatus,
+	OLD_TOOL,
+} from "../../../lib/core/quest/said.ts";
 import { boundedByDetails } from "../../../lib/core/result/details.ts";
 import { openSessionStore } from "../../../lib/core/result/location.ts";
+import { hiddenAtHead } from "../../../lib/internal/cache/head-hidden.ts";
 import { keepDoingSaid } from "../../../lib/internal/quest/sessions/doing.ts";
 import { sayDid, stageTitle } from "../../../lib/internal/session/events.ts";
 import { asText, drawInto, renderToolCall } from "../../../lib/ui/tool-call.ts";
 import { firstText } from "../../../lib/ui/tool-result.ts";
 import { spawnedBy, watchFirstTurn } from "../first-turn-watch.ts";
-import { withRenamedAction } from "../renames.ts";
+import { withRenamedAction, withTagsNamed } from "../renames.ts";
 import {
 	collapseListingPreview,
 	collapseText,
@@ -29,41 +51,105 @@ import { currentSessionId } from "../verbs/shared.ts";
 import { QUEST_PARAMETERS } from "./parameters.ts";
 import { updateScoreboard } from "./scoreboard.ts";
 
-/** Register the quest tool, which acts on the given state. */
+/** The actions that take a hypha's kind, where others take a document's. */
+const TAKES_HYPHA_KIND: ReadonlySet<string> = new Set([
+	"create",
+	"reclassify",
+	"list",
+	"find",
+]);
+
+/** The act that puts a hypha straight into each priority that has one. */
+const JUMP_TO: Readonly<Record<string, string>> = {
+	driving: "drive",
+	bench: "park",
+	someday: "defer",
+};
+
+/** A hypha call as the model says it: the workflow's, and what it renamed. */
+type SaidCall = QuestToolParams & { leading?: string };
+
+/**
+ * A call in the words the workflow keeps: its action, a hypha's kind
+ * and priority, the hypha a ramus branches from, and what an ending
+ * ends. `autolyse` and `regress` are a hypha's and `sporulate` and
+ * `abort` a document's, so none ends what a session happens to have
+ * focused or loaded in the other's place. `feed` and `starve` given a
+ * priority that has a straight act go to it.
+ */
+export function keptCall(said: SaidCall): QuestToolParams {
+	const { leading, ...rest } = said;
+	const priority = keptPriority(said.priority);
+	const shifts = said.action === "feed" || said.action === "starve";
+	const action =
+		(shifts && priority ? JUMP_TO[priority] : undefined) ??
+		keptAction(said.action);
+	const scope = endsWhat(said.action);
+	const kind = TAKES_HYPHA_KIND.has(action) ? keptKind(said.kind) : undefined;
+	return {
+		...rest,
+		action,
+		...(leading !== undefined ? { parent: leading } : {}),
+		...(scope ? { scope } : {}),
+		...(kind ? { kind } : {}),
+		...(priority ? { priority } : {}),
+		...(said.status ? { status: keptStatus(said.status) } : {}),
+	};
+}
+
+/** Register the hypha tool, which acts on the given state. */
 export function registerQuestTool(pi: ExtensionAPI, state: QuestState): void {
+	const hypha = hyphaTool(pi, state);
+	pi.registerTool(hypha);
+	// The name it had, taken and never listed: the tool above leaves its
+	// declaration out, and with it its guidelines, which are the same.
 	pi.registerTool({
-		name: "quest",
-		label: "Quest",
+		...hypha,
+		name: OLD_TOOL,
+		prepareLoadout: () => undefined,
+	});
+}
+
+/** The hypha tool's definition over the given state. */
+function hyphaTool(
+	pi: ExtensionAPI,
+	state: QuestState,
+): ToolDefinition<typeof QUEST_PARAMETERS> {
+	// The old name is left out for a session begun since it was, and for
+	// one that ran this before: what a head left out, it keeps leaving out.
+	const hidden = hiddenAtHead(pi, HYPHA_TOOL, [OLD_TOOL]);
+	return {
+		name: "hypha",
+		label: "Hypha",
 		description:
-			"Drive quests, subquests and sidequests through their lifecycle. Create, load, focus, run the document stage machine, conclude or retire.",
+			"Grow hyphae, each a thread of the person's work, and their rami: germinate one, extend it, focus a document and take it through forage, colonise and fruit, then autolyse the hypha or let it regress.",
 		promptSnippet:
-			"Drive quest work with the quest tool. Create from titles (and " +
-			"eventually URLs); load by id; focus a document and run its " +
-			"think/draft/build/conclude/retire stage machine. Read the quest " +
-			"convention skill for the README format.",
+			"Grow a hypha's work with the hypha tool: germinate one from a " +
+			"title, extend one by its tag, focus a document and take it " +
+			"through forage, colonise and fruit until it sporulates or aborts.",
 		promptGuidelines: [
-			"Use action `create` to mint a new quest; a session with none loaded is put on it, and one already on a quest stays there. Use action `load` to switch to an existing one. The status line shows the loaded quest at all times.",
-			"Edit a quest document's body with `journal` (add a Journey entry), `tick`/`untick` (a checkbox item) and `section` (replace one `##` section), not with edit or write: the workflow rewrites these files between reads, and hand edits miss. They act on the focused document, or the README when nothing is focused; `id` names any document or any quest's README, loaded or not, and `journal` takes a document's id as its quest's. Never load a quest just to write to it. Stage changes go through think/draft/build/conclude/retire.",
-			"Read a quest document with `show` rather than reading or grepping its file: its `id` gives the outline (sections and their sizes, open items, the next), `title` one section, `query` one item and its notes, by its number or first words. Plans grow past 400 KB.",
-			"`unload` puts a quest down and changes nothing on disk. `conclude` seals one for good (status, priority, documents, trees) and needs its `id`; never conclude to put a quest down. When unsure which was meant, unload.",
-			"`focus` and `unfocus` set or clear the focused document. While a plan is focused in think or draft, edits to already-tracked code in the quest's trees (any tree, while it tracks none) defer to build; the plan itself, attachments, any scratch folder and brand-new files still flow.",
-			"A quest folder holds only its README, its Journey (written by journal, a file for each day and machine in attachments/journey/), its ID documents and attachments/ (cited charts, notes and summaries within the limits). Clones, raw data, labs, runs and builds go in the quest's scratch folder, ~/.cache/pi/agentic-harness.pi/quest-workspace/<ID>/, whose tmp/ is $TMPDIR while the quest is loaded: use $TMPDIR or mktemp for temporary files, never a path named in /tmp. Conclude and retire remove the whole scratch folder, so move what is worth keeping into attachments/ first. When a result says a call left a record out of shape, move the files where it says.",
-			"Stage transitions are think → draft → build → concluded (or retired). `think` accepts a kind on a fresh loop (default plan); `draft` writes the document and mints its id; `build` lets you implement. With nothing in hand, `draft` given a note and a title thinks and drafts in one call. Concluding or retiring the focused document puts it down, and a finished document is never reopened: think or draft beside it starts a fresh loop. `think` with a kind, or `draft` with a title, beside a document in draft or build puts that one down where it stands and starts the new one; `think` with no kind sends the focused document back to think.",
-			"A refused transition returns guidance and changes nothing. Nobody approves a transition and nothing prompts for one.",
+			"A hypha is one thread of the mycelium: a piece of the person's work, with its purpose, documents and journey. A ramus is a branch off one, part of its work; an anastomosis is a hypha fused to the one it came up beside. A hypha is named by its tag, six letters and digits such as F0BKO3; a long id ending in that tag (QEST-20261128-F0BKO3) names the same one.",
+			"`germinate` starts a hypha; a session at no hypha's tip is put at its tip, and one already extending a hypha stays there. `extend` takes up an existing one: this session becomes its growing tip. `inoculate` starts a new session on one. The status line shows the hypha this session extends at all times.",
+			"Edit a hypha's document with `journal` (add a Journey entry), `tick`/`untick` (a checkbox item) and `section` (replace one `##` section), not with edit or write: the workflow rewrites these files between reads, and hand edits miss. They act on the focused document, or the README when nothing is focused; `id` names any document or any hypha's README, loaded or not, and `journal` takes a document's id as its hypha's. Never extend a hypha just to write to it. A document's stage moves only by forage, colonise, fruit, sporulate and abort.",
+			"Read a hypha's document with `show` rather than reading or grepping its file: its `id` gives the outline (sections and their sizes, open items, the next), `title` one section, `query` one item and its notes, by its number or first words. Plans grow past 400 KB.",
+			"`retract` puts a hypha down and changes nothing on disk. `autolyse` seals one that has landed, for good (status, priority, documents, trees), `regress` one that is abandoned, closing the drafts it proposed that nobody else spoke on, and each needs its `id`; never autolyse a hypha to put it down. When unsure which was meant, retract.",
+			"`focus` and `unfocus` set or clear the focused document. While a plan is focused and being foraged for or colonised, edits to already-tracked code in the hypha's trees (any tree, while it tracks none) wait until it fruits; the plan itself, attachments, any scratch folder and brand-new files still flow.",
+			"A hypha's folder holds only its README, its Journey (written by journal, a file for each day and machine in attachments/journey/), its ID documents and attachments/ (cited charts, notes and summaries within the limits). Clones, raw data, labs, runs and builds go in its scratch folder, whose tmp/ is $TMPDIR while this session extends it: use $TMPDIR or mktemp for temporary files, never a path named in /tmp. Autolyse and regress remove the whole scratch folder, so move what is worth keeping into attachments/ first. When a result says a call left a record out of shape, move the files where it says.",
+			"A document grows as a mycelium does: `forage` explores for what it is about, `colonise` settles on it, writing the document and minting its id, `fruit` lets you implement, and it ends sporulated, or aborted. `forage` accepts a kind on a fresh loop (default plan). With nothing in hand, `colonise` given a note and a title forages and colonises in one call. `sporulate` or `abort` puts the focused document down, and a finished document never regrows: forage or colonise beside it starts a fresh loop. `forage` with a kind, or `colonise` with a title, beside a document being colonised or fruited puts that one down where it stands and starts the new one; `forage` with no kind sends the focused document back to foraging.",
+			"A refused act returns guidance and changes nothing. Nobody approves one and nothing prompts for one.",
 		],
 		parameters: QUEST_PARAMETERS,
+		prepareLoadout: () => ({ hiddenDeclarations: hidden() }),
 		// pi checks what this returns against the schema next, as it
 		// does for its own edit tool's rewritten arguments.
 		prepareArguments: (args) =>
-			withRenamedAction(args) as Static<typeof QUEST_PARAMETERS>,
-		async execute(_toolCallId, params, signal, _onUpdate, ctx) {
-			const result = await handle(
-				state,
-				pi,
-				ctx,
-				params as QuestToolParams,
-				signal,
-			);
+			withTagsNamed(
+				withRenamedAction(args, state.documentId != null),
+				state.questsRoot,
+			) as Static<typeof QUEST_PARAMETERS>,
+		async execute(_toolCallId, said, signal, _onUpdate, ctx) {
+			const params = keptCall(said as SaidCall);
+			const result = await handle(state, pi, ctx, params, signal);
 			if (!result.ok) {
 				return {
 					content: [{ type: "text", text: result.guidance }],
@@ -93,7 +179,7 @@ export function registerQuestTool(pi: ExtensionAPI, state: QuestState): void {
 							text: result.message,
 							details: result.details,
 							narrowing:
-								cutReadAdvice(params as QuestToolParams) ??
+								cutReadAdvice(params) ??
 								"Page with 'limit' and 'offset', or narrow with " +
 									"'find', 'status' or 'priority'.",
 						}),
@@ -113,7 +199,7 @@ export function registerQuestTool(pi: ExtensionAPI, state: QuestState): void {
 			const a = args as QuestToolParams;
 			return renderToolCall(
 				{
-					tool: "quest",
+					tool: HYPHA_TOOL,
 					action: a.action,
 					subject: a.title ?? a.id ?? a.note ?? a.url ?? a.reason,
 				},
@@ -175,5 +261,5 @@ export function registerQuestTool(pi: ExtensionAPI, state: QuestState): void {
 				),
 			);
 		},
-	});
+	};
 }

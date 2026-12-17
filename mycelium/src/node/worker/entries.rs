@@ -1,19 +1,27 @@
 //! A session's entries asked at the worker socket, by a session
 //! that runs as another account than its node and so opens no
-//! socket of the node's own: it is read the entries of a session
-//! it started, as one that asks at the node's own socket is
-//! ([`crate::node::entries`]), and of no other.
+//! socket of the node's own: it is read as one that asks at the
+//! node's own socket is ([`crate::node::entries`]), by the fence
+//! its hold was started in.
 //!
-//! The node takes no word of the asker's for which session asks.
-//! The kernel names the process, the node's record of holds names
-//! the hold that process runs in, the node lists one session in
-//! that hold, and the node's own record of which session each hold
-//! is for must keep that session alone there: a presence says its
-//! own id, so a hold that has said two is read to neither. The
-//! session so proved is judged by the book of starts and takes the
-//! turns a session that asks at the node's own socket takes. The
-//! fence its hold was started in is not weighed: a strict hold is
-//! read what a session it began anew wrote.
+//! The node takes no word of the asker's for which session asks
+//! or how it is fenced. The kernel names the process, the node's
+//! record of holds names the hold that process runs in, and the
+//! node lists one session in that hold. Where the node itself says
+//! it started that hold looser than strict
+//! ([`sprout::said_looser`]), that session is read the entries of
+//! any session this node's record keeps: a worker machine's
+//! sessions are the person's, of one realm, and a cell that reads
+//! no other's talk can judge none of its work. Which of two
+//! sessions a hold has said asks then changes nothing but whose
+//! turns the ask takes. A hold the node says is strict, and one it
+//! said no fence of, is read what a session it began anew wrote
+//! and no more, as before: there the node's own record of which
+//! session each hold is for must keep that session alone in its
+//! hold, since a presence says its own id and a hold that has
+//! said two is read to neither, and the session so proved is
+//! judged by the book of starts. Either takes the turns a session
+//! that asks at the node's own socket takes.
 //!
 //! The log says which hold asks for whose entries of an ask begun,
 //! and of one refused the hold alone, counted
@@ -26,18 +34,22 @@ use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 
 use super::super::Shared;
 use super::{own, reads, sprout};
+use crate::node::entries::Reads;
 use crate::store::Store;
 use crate::wire::Entries;
 
 /// The one session this node proves asks from `hold`, the hold
-/// its asker's process runs in.
+/// its asker's process runs in, and which sessions' entries it is
+/// read: any session's where this node says it started `hold`
+/// looser than strict, and else those of a session it started.
 ///
 /// # Errors
 ///
 /// That the node lists no session in that hold, or more than one;
-/// or that its own record doesn't keep the one listed alone there.
+/// or, of a hold it doesn't say it started looser than strict,
+/// that its own record doesn't keep the one listed alone there.
 /// Each of the three ends on whose quest to ask.
-fn asking<S: Store>(shared: &Shared<S>, hold: &str) -> Result<String, String> {
+fn asking<S: Store>(shared: &Shared<S>, hold: &str) -> Result<(String, Reads), String> {
     let session = sprout::listed_in(shared, hold).map_err(|several| {
         if several {
             format!(
@@ -51,6 +63,9 @@ fn asking<S: Store>(shared: &Shared<S>, hold: &str) -> Result<String, String> {
             )
         }
     })?;
+    if sprout::said_looser(shared, hold).is_ok() {
+        return Ok((session.id, Reads::Any));
+    }
     if !shared.in_holds.sits_alone(&session.id, hold) {
         return Err(format!(
             "this node's record doesn't say session {} stands alone in {hold}, so it reads no \
@@ -58,7 +73,7 @@ fn asking<S: Store>(shared: &Shared<S>, hold: &str) -> Result<String, String> {
             session.id
         ));
     }
-    Ok(session.id)
+    Ok((session.id, Reads::ItsStarts))
 }
 
 /// Answers the entries `asked` names on the connection they were

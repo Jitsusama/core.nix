@@ -37,9 +37,9 @@ export type FollowState = (typeof FOLLOW_STATES)[number];
 /** What a session runs, as said. */
 export interface SaidCode {
 	/**
-	 * The version it runs: its commit where it is a checkout, and else
-	 * the name of the folder it was loaded from, which an install names
-	 * by its commit.
+	 * The version it runs: its commit, as its checkout, its build or
+	 * its version folder's name says it, and where none says one the
+	 * name of the folder it was loaded from (reload/loaded.ts, `runsOf`).
 	 */
 	readonly runs: string;
 	/** Whether it follows its install; left out by one that follows none. */

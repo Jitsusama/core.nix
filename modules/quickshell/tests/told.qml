@@ -23,8 +23,8 @@ QtObject {
             // can be undone, by the time its day file keeps the line at
             // (8GYNJ6, 2026-11-12 [e7d88599]).
             Expect.same("where it went is kept, the undo taken off it to be an act",
-                Told.went("→ Delta · undo 22:54\n· 22:54 \"ship it\" → a quest"),
-                { reply: "→ Delta\n· 22:54 \"ship it\" → a quest", undo: "22:54" });
+                Told.went("→ Ridge · undo 22:54\n· 22:54 \"ship it\" → a quest"),
+                { reply: "→ Ridge\n· 22:54 \"ship it\" → a quest", undo: "22:54" });
             Expect.same("to his orchestrator, the same",
                 Told.went("→ your orchestrator · undo 9:05 "),
                 { reply: "→ your orchestrator", undo: "9:05" });
@@ -38,8 +38,8 @@ QtObject {
                 { reply: "→ for you: call the bank", undo: "" });
             Expect.same("nor what it kept", Told.went("kept"), { reply: "kept", undo: "" });
             Expect.same("an undo said later in the reply is only words",
-                Told.went("Lit.\n→ Delta · undo 22:54"),
-                { reply: "Lit.\n→ Delta · undo 22:54", undo: "" });
+                Told.went("Lit.\n→ Ridge · undo 22:54"),
+                { reply: "Lit.\n→ Ridge · undo 22:54", undo: "" });
             Expect.same("what the void is told to undo it", Told.undoing("22:54"), "undo 22:54");
 
             const talks = [

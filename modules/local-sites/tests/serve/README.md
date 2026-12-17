@@ -18,10 +18,24 @@ each as a module.
 - `acting.rs`: the acting name, which serves only what Nix built and each
   feed, sends every other path to the first plain name and forbids the
   framing of every answer, where a plain name serves as it did.
-- `acts.rs`: an act asked of a feed, refused to a page on a plain name and
+- `acts.rs`: what a page's hello says it may ask (the feed's acts on the
+  acting name, none on a plain name with the origin that may, none and
+  nowhere on a feed naming none), and an act asked of a feed, refused to
+  a page on a plain name and
   on a feed naming none, each of the seven sent as the steer the server
-  writes, a second for a session refused while the first waits, one never
-  sent told from one sent and unanswered, and the node's refusal told.
+  writes, an answer asked of the launcher's daemon and never of the node,
+  whole, with a pick no session heard told as kept and the daemon's
+  refusal told in its words, a second for a session refused while the first waits, one never
+  sent told from one sent and unanswered, the node's refusal told, and
+  the line kept of each act asked, which holds none of a talk's words
+  and no line a page made.
+- `proving.rs`: a browser proven as the person's, where the server keeps
+  a word: a page in one that isn't is told no act and the link that
+  proves it, and its act is refused and kept; the prover's ticket proves
+  a browser once, on the acting name alone; a ticket nobody laid proves
+  nothing; a server told no folder asks for no proof, and takes no talk
+  and no answer; and a word is kept
+  in nothing but a folder of the account's alone.
 - `waits.rs`: a try kept waiting, by a socket that takes no connection or
   a daemon that never answers, and what a page is told meanwhile.
 - `relapses.rs`: a daemon that answers and then fails, try after try,

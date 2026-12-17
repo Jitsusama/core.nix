@@ -108,9 +108,9 @@ export const SESSION_ENDING_RULE = [
 	"",
 	"A log-out, reboot, restart, shut-down or switch of users ends every pi",
 	"session on the machine. Never ask the person to do one, in a reply, an",
-	"ask, a look or a wait, while other sessions are live there; say what",
-	"needs it to the orchestrator, or wait until the machine is quiet. An",
-	"ask, look or wait that does is refused before it runs.",
+	"ask, a look or a wait, while other sessions are live there; send what",
+	"needs it to person (mesh_send to: person), or wait until the machine is",
+	"quiet. An ask, look or wait that does is refused before it runs.",
 ].join("\n");
 
 /** What a report of an ask that went uncounted is titled. */

@@ -9,10 +9,17 @@
  */
 
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { answerWaits, type JobWait } from "../../../lib/jobs/waits.ts";
 import { createPresences } from "../../../lib/mesh/presence.ts";
-import { fixture, noNode, session, startSession } from "./support/mesh.ts";
+import { quietFor } from "../../support/until.ts";
+import {
+	fixture,
+	noNode,
+	ownBoard,
+	session,
+	startSession,
+} from "./support/mesh.ts";
 
 const COMMAND: JobWait = {
 	job: "j3",
@@ -104,5 +111,66 @@ describe("the jobs a session's presence says it waits on", () => {
 			]);
 		});
 		expect(presence()?.waits).toEqual([{ ...word, laidAgain: true }, fleet]);
+	});
+
+	it("say it of a timer its host runs again where the session lands, however its call came here", async () => {
+		// Taken up from a carry's record, so no call of this runtime was
+		// judged for it, and its label is cut short of what would say so.
+		const timer = {
+			job: "j11",
+			label: "sleep 3420; date -u +%FT%TZ; echo ...",
+		};
+		const poll = { job: "j12", label: "while ! grep -q rc= log; do sleep ..." };
+		const running = [
+			{ id: "j11", kind: "shell", label: timer.label, again: true },
+			{ id: "j12", kind: "shell", label: poll.label },
+		];
+		await startSession(noNode(), {}, [], undefined, undefined, (emit, on) => {
+			on("jobs:ask:v1", (answer) =>
+				(answer as (host: unknown) => void)({ running: () => running }),
+			);
+			answerWaits({ emit, on } as never, () => [
+				{ ...timer, laidAgain: true },
+				{ ...poll, laidAgain: true },
+			]);
+		});
+		expect(presence()?.waits).toEqual([{ ...timer, laidAgain: true }, poll]);
+	});
+
+	it("say it of a timer taken up here as one, which claims no lease for its cut label", async () => {
+		const timer = {
+			job: "j13",
+			label: "sleep 3420; date -u +%FT%TZ; echo ...",
+		};
+		const laid = { ...timer, laidAgain: true as const };
+		const { emit } = await startSession(
+			noNode(),
+			{},
+			[],
+			undefined,
+			undefined,
+			(emit, on) => answerWaits({ emit, on } as never, () => [laid]),
+		);
+		expect(presence()?.waits, "nothing says it only waits").toEqual([timer]);
+
+		const takenUp = {
+			jobId: "j13",
+			kind: "shell",
+			label: timer.label,
+			toolCallId: "call-13",
+		};
+		emit("jobs:taken-up:v1", { ...takenUp, waits: true });
+		emit("jobs:waits:v1", { session, waits: [laid] });
+		expect(presence()?.waits).toEqual([laid]);
+		// A claim is made within a turn of the loop of the word that
+		// asks for one, so five of ten milliseconds would show it.
+		await quietFor(10);
+		expect(ownBoard(), "a lease would refuse its carry").toEqual([]);
+
+		// The same call taken up with no such word is read by its label.
+		emit("jobs:taken-up:v1", { ...takenUp, jobId: "j14", toolCallId: "c14" });
+		await vi.waitFor(() =>
+			expect(ownBoard()).toMatchObject([{ kind: "heavy" }]),
+		);
 	});
 });

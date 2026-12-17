@@ -143,7 +143,7 @@
           "actions": [
             {
               "name": "list",
-              "runs": ["mycelium", "receptors"],
+              "runs": ["mycelium", "receptors", "list"],
               "about": "how each receptor stands"
             }
           ]
@@ -170,11 +170,6 @@
           "plural": "jobs",
           "about": "heavy work, placed where it suits",
           "actions": [
-            {
-              "name": "new",
-              "runs": ["elsewhere", "run"],
-              "about": "runs one wherever it's placed"
-            },
             {
               "name": "place",
               "runs": ["mycelium", "place"],

@@ -94,6 +94,19 @@ export interface TreeClaims {
 	 */
 	idleMayTake?: string[];
 	/**
+	 * Of {@link untilSpent}, the trees a holder keeps from the idle rules
+	 * no more where they are snapshots pinned to a commit: a snapshot
+	 * among them is judged as one nobody claims, taken once it is clean
+	 * at its pin and unused, and a worktree on a branch among them stays
+	 * as before. Offered by an asker whose idle rules take snapshots,
+	 * and one list for every holder, as {@link idleMayTake} is, so a
+	 * tree named here is let go whichever holder claims it. The holder
+	 * of the hyphae is the only one that names any: the trees whose
+	 * every listing hypha has had no living session for a week. A
+	 * second holder that keeps snapshots needs a list of its own.
+	 */
+	idleMayTakePinned?: string[];
+	/**
 	 * For a tree in {@link untilSpent}, the ids of the holders' quests
 	 * that list it, keyed by the path as listed. Offered by an asker
 	 * that weighs a claimed tree by its quests' own records; a holder
@@ -101,6 +114,12 @@ export interface TreeClaims {
 	 * tree unweighed, so kept.
 	 */
 	claimedBy?: Map<string, string[]>;
+	/**
+	 * Written by a holder whose claims may leave a tree out: why they
+	 * couldn't all be read, as when a quest was left out of its reading.
+	 * An asker then takes no tree only a claim would have kept.
+	 */
+	unread?: string;
 	/**
 	 * Offered by an asker that can wait: a holder whose quick answer may
 	 * be out of date pushes a promise here that ends once it has written

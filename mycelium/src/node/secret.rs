@@ -40,22 +40,39 @@ pub(super) fn request_said(line: String) -> Result<Request, String> {
     request
 }
 
+/// Whether `handed` is what the end of a link hands a node for the
+/// machine it links, each answered by [`Shared::of_an_end`].
+pub(super) const fn is_an_ends(handed: &Request) -> bool {
+    matches!(
+        handed,
+        Request::Unbegun(_)
+            | Request::Secret(_)
+            | Request::Stops(_)
+            | Request::StartsOf(_)
+            | Request::RelayedEnded(_)
+            | Request::EndedFrom(_)
+    )
+}
+
 impl<S: Store> Shared<S> {
     /// Answers what the end of a link hands this node for the machine
     /// it links: an ask after an arrival ([`Self::unbegun`]), a
     /// secret's value ([`Self::secret`]), a stop's record to keep or
-    /// drop ([`Self::stop_kept`]) or its starts to stop, resume or
-    /// list ([`Self::starts_of`]); the last two the person asks of
-    /// this node too, of another machine.
+    /// drop ([`Self::stop_kept`]), its starts to stop, resume or
+    /// list ([`Self::starts_of`]), the last two asked by the person
+    /// of this node too, of another machine; or how the holds of
+    /// relayed starts ended, asked ([`Self::relayed_ended`]) or told
+    /// ([`Self::ended_from`]).
     pub(super) async fn of_an_end(&self, handed: Request) -> Reply {
         match handed {
             Request::Unbegun(asked) => self.unbegun(asked).await,
             Request::Secret(given) => self.secret(given).await,
             Request::Stops(asked) => self.stop_kept(asked).await,
             Request::StartsOf(asked) => self.starts_of(asked).await,
+            Request::RelayedEnded(asked) => self.relayed_ended(asked).await,
+            Request::EndedFrom(told) => self.ended_from(told).await,
             _ => Err(
-                "only an arrival's ask, a secret's value, a stop's record and a room's \
-                 starts are answered so"
+                "only what the end of a link hands a node for its machine is answered so"
                     .to_owned(),
             ),
         }

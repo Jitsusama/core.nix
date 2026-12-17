@@ -1,5 +1,6 @@
 //! Cases of asker.rs: which unit, program and process is the shell's, which
-//! window, program and parent is a portal's, and what each refusal says.
+//! window, program and parent is a portal's, which unit, program and
+//! process is the sites' server's, and what each refusal says.
 
 use super::*;
 
@@ -425,6 +426,151 @@ fn a_process_not_the_shells_is_refused() {
         refused == REFUSED || refused.contains("names no peer by pidfd"),
         "it says why: {refused}"
     );
+}
+
+const BACKGROUND: &str = "0::/user.slice/user-1000.slice/user@1000.service/background.slice";
+
+const SITES: &str = "/nix/store/7q1cfb2k-local-sites-0.1.0/bin/local-sites";
+
+fn in_the_sites_unit(pid: u32, exe: &str) -> Seen {
+    Seen {
+        pid,
+        parent: 2_210,
+        cgroup: format!("{BACKGROUND}/local-sites.service\n"),
+        exe: exe.to_owned(),
+    }
+}
+
+#[test]
+fn only_the_sites_servers_own_unit_is_the_sites() {
+    assert!(
+        of_the_sites(&format!("{BACKGROUND}/local-sites.service\n"), 1000),
+        "the sites' server's unit wasn't taken for it"
+    );
+    assert!(
+        !of_the_sites(&format!("{BACKGROUND}/local-sites.service\n"), 1001),
+        "the sites' server's unit under another account was taken for it"
+    );
+    for other in [
+        // The unit that builds the sites' home, in the same slice.
+        format!("{BACKGROUND}/local-sites-home.service\n"),
+        format!("{BACKGROUND}/local-sites.service/fenced.scope\n"),
+        format!("{BACKGROUND}/local-sites.service.d\n"),
+        format!("{BACKGROUND}/agents.service\n"),
+        format!("{SESSION}/local-sites.service\n"),
+        format!("{APPS}/local-sites.service\n"),
+        format!("{SESSION}/quickshell.service\n"),
+        "0::/user.slice/user-1000.slice/user@1001.service/background.slice/local-sites.service\n"
+            .to_owned(),
+        "0::/system.slice/background.slice/local-sites.service\n".to_owned(),
+        "0::/system.slice/local-sites.service\n".to_owned(),
+        "0::/\n".to_owned(),
+        String::new(),
+        "1:name=systemd:/local-sites.service\n".to_owned(),
+    ] {
+        assert!(
+            !of_the_sites(&other, 1000),
+            "{other:?} was taken for the sites' server's unit"
+        );
+    }
+    assert!(
+        !of_the_shell(&format!("{BACKGROUND}/quickshell.service\n"), 1000),
+        "a unit by the shell's name in the sites' server's slice was taken for the shell's"
+    );
+}
+
+#[test]
+fn only_the_stores_own_sites_server_is_the_sites_program() {
+    assert!(
+        the_sites_program(SITES),
+        "{SITES} wasn't taken for the sites' server's"
+    );
+    for other in [
+        "/home/someone/bin/local-sites",
+        "/tmp/nix/store/x-local-sites/bin/local-sites",
+        "/nix/store/local-sites",
+        "/nix/store//bin/local-sites",
+        "/nix/store/x-local-sites-0.1.0/bin/local-sites-prove",
+        "/nix/store/x-local-sites-0.1.0/libexec/local-sites",
+        "/nix/store/x-local-sites-0.1.0/bin/sub/local-sites",
+        "/nix/store/x-local-sites-0.1.0/bin/local-sites (deleted)",
+        "/nix/store/x-coreutils-9.8/bin/mkdir",
+        PORTALS,
+        WRAPPED,
+        "",
+    ] {
+        assert!(
+            !the_sites_program(other),
+            "{other:?} was taken for the sites' server's"
+        );
+    }
+    assert!(
+        !the_portals_program(SITES) && !the_shells_program(SITES),
+        "the sites' server's program was taken for a portal's or the shell's"
+    );
+}
+
+#[test]
+fn only_the_sites_servers_main_process_is_the_sites() {
+    let unasked = || -> io::Result<u32> { panic!("the manager was asked") };
+    let sites = in_the_sites_unit(3_301, SITES);
+    assert!(
+        is_the_sites(&sites, 1000, || Ok(3_301)).expect("asked"),
+        "the unit's main process, running the sites' server's program, wasn't taken for it"
+    );
+    assert!(
+        !is_the_sites(&in_the_sites_unit(3_400, SITES), 1000, || Ok(3_301)).expect("asked"),
+        "a process beside the unit's main one was taken for the sites' server"
+    );
+    assert!(
+        !is_the_sites(&sites, 1000, || Ok(0)).expect("asked"),
+        "with no main process, as while the unit restarts, one was taken for the sites' server"
+    );
+    assert!(
+        is_the_sites(&sites, 1000, || Err(io::Error::other("no bus"))).is_err(),
+        "a manager that couldn't be asked didn't refuse"
+    );
+    // What the unit runs before its server, and the server's own
+    // program run from his browser's link to prove it, in a scope.
+    let before = in_the_sites_unit(3_301, "/nix/store/x-coreutils-9.8/bin/mkdir");
+    let prover = Seen {
+        cgroup: format!("{APPS}/app-local\\x2dsites\\x2dprove-77.scope\n"),
+        ..in_the_sites_unit(3_301, SITES)
+    };
+    let elsewhere = Seen {
+        cgroup: format!("{SESSION}/quickshell.service\n"),
+        ..in_the_sites_unit(3_301, SITES)
+    };
+    for (other, which) in [
+        (before, "another program in the unit"),
+        (prover, "the server's program outside its unit"),
+        (elsewhere, "the server's program in the shell's unit"),
+    ] {
+        assert!(
+            !is_the_sites(&other, 1000, unasked).expect("not asked"),
+            "{which} was taken for the sites' server"
+        );
+    }
+    assert!(
+        !takes(&sites, 1000, unasked).expect("not asked"),
+        "the sites' server was taken for the shell"
+    );
+    assert!(
+        !is_the_sites(&in_the_shells_unit(4_106_561, WRAPPED), 1000, unasked).expect("not asked"),
+        "the shell was taken for the sites' server"
+    );
+}
+
+#[test]
+fn a_process_not_the_sites_servers_is_told_so() {
+    let (ours, _theirs) = UnixStream::pair().expect("a socket pair");
+    let refused = the_sites(&ours).expect_err("this test isn't the sites' server");
+    // As of the shell: the lent builders' kernel names no peer by pidfd.
+    assert!(
+        refused == NOT_THE_SITES || refused.contains("names no peer by pidfd"),
+        "it says why: {refused}"
+    );
+    assert_eq!(PAGE, "page", "the surface a page's words are said on");
 }
 
 #[test]

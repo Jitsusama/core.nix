@@ -15,6 +15,7 @@ pub struct RecallFor {
     /// `sessions`, `most` and `within`. The node that answers holds
     /// it to a recall's bounds itself, whatever the node that asked
     /// read of it.
+    #[serde(deserialize_with = "super::words::word")]
     pub asked: serde_json::Value,
     /// Whether the link's key proved `from` the machine asking, said
     /// by the link's end. Left out when not.
@@ -73,6 +74,13 @@ pub struct EntriesAs {
     /// the link's end says it. Left out when not.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub made: bool,
+    /// Whether `from`'s node judged `asker` to run looser than
+    /// strictly fenced, as the link's end passes that node's word
+    /// on. Left out when not. The node that answers weighs it only
+    /// of a machine the link proved, and then reads `asker` any
+    /// session it keeps and not only one `asker` started.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub looser: bool,
 }
 
 /// Reads the session that asks ([`EntriesAs::asker`]).

@@ -36,25 +36,7 @@ fn pain(session: &str, entry: &str, words: &str, hits: usize) -> Heard {
         tools: vec!["bash".into(), "edit".into()],
         failed: vec!["edit".into()],
         hits,
-        carried: false,
-        apart_at: None,
-        apart_in: None,
-        given_up_at: None,
-        to: None,
-        routed_at: None,
-        tries: 0,
-        tried_at: None,
-        sends_failed_at: Vec::new(),
-        sent_late_at: None,
-        taken_by: None,
-        answered_at: None,
-        closed_by: None,
-        closed_at: None,
-        thread: Vec::new(),
-        shared: false,
-        landed: Vec::new(),
-        none: None,
-        fixed: None,
+        ..Heard::default()
     }
 }
 

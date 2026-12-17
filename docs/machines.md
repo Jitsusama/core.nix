@@ -3,7 +3,10 @@
 Machines live in the machine repositories that build on core.nix, never in
 core.nix itself. This is how one is defined, changed and applied.
 [`examples/`][1] has a whole machine of each kind, evaluated by
-`nix flake check`.
+`nix flake check`, `cloud-node.nix`, the least machine a cloud provider
+makes for a realm, and `in-a-realm.nix`, what a machine adds so agents work
+on it: its realm, the pi its sessions start as and the agents daemon. A VM
+test boots that one from core's outputs alone.
 
 ## Defining One
 
@@ -73,6 +76,99 @@ home-on-nixos-personal = core.lib.evaluates pkgs "home-on-nixos-personal" (
 );
 ```
 
+A machine repository holds only what is its owner's: a module any machine
+could use belongs in core.nix, where every machine takes it. So each of its
+modules says in its opening what of its owner's it holds, and a check holds
+them to it, given what the owner's things are called, since core names
+nothing that builds on it:
+
+```nix
+every-module-says-whose-it-is = core.lib.everyModuleSaysWhoseItIs pkgs {
+  src = ./.;
+  # The owner, as a failure says it, and what its things are called.
+  whose = "Example";
+  names = [
+    "Example"
+    "\\bForge\\b"
+  ];
+  # Each module that waits, with the points it waits on.
+  waiting = (core.lib.waitingLists pkgs).points ./every-module-says-whose-it-is-waiting;
+};
+```
+
+A module is each folder of `modules/`, or of the folders `under` names. Its
+opening is the comment its `home.nix`, `nixos.nix`, `darwin.nix`,
+`system.nix` or `package.nix` begins with, its `SKILL.md`'s front matter or
+its `README.md`'s title and first paragraph; `openings` names others. One
+whose opening names nothing of its owner's fails, told it belongs in
+core.nix, unless it waits on `says`; a module a reader found to hold what any
+machine could use, whatever its opening names, waits on `holds` until it has
+moved or been split. One waiting on `says` that says, or waiting and gone,
+fails too, so the list only shrinks.
+
+It reads core by its outputs, as [architecture.md][8] asks, through another:
+
+```nix
+core-is-read-by-its-outputs = core.lib.coreIsReadByItsOutputs pkgs {
+  src = ./.;
+  # What the flake calls core, each name it takes it by.
+  inputs = [ "core" ];
+  # How many lines reading inside core each file holds while core gives an
+  # output for what each reads.
+  waiting = (core.lib.waitingLists pkgs).counts ./core-is-read-by-its-outputs-waiting;
+};
+```
+
+A line of Nix that follows the input with a path, as
+`"${core}/modules/calls/package.nix"` does, breaks when core moves the file.
+A file holding more such lines than it waits with fails, told to ask core
+for an output, and one holding fewer fails until its count is lowered. The
+rule sees a path that follows the input's own name, so `inputs` lists every
+name the repository takes core by, and a path built through another name is
+unseen.
+
+Three things such lines have read are outputs already:
+
+```nix
+# The command that exits 0 while a call is on, 1 while none is and 69 when
+# it can't tell; given --here it asks about this machine alone. Work held
+# only on 0, as core's daily read of its code is, runs when it can't tell;
+# work that must never run beside a call runs on 1 alone.
+aCallIsOn = lib.getExe (core.lib.aCallIsOn pkgs);
+# The terminal kit's crate alone, which a Rust package lays beside its own
+# crate (commands.md says how its Cargo.toml names it).
+kit = core.lib.terminalKit;
+# A VM test whose tests are a file of pytest tests, run by the host with the
+# package set given. Core hands its own a set whose virtiofsd and tester
+# are wrapped (checks.nix says why); a plain set runs with nixpkgs' own.
+boots = core.lib.pytestVmTest pkgs {
+  name = "boots";
+  tests = ./boots-vm-test.py;
+  nodes.machine = { };
+};
+```
+
+Each list is a folder of a file an entry, as core keeps its own
+(`tests/rules/README.md`), and code-health counts both for a repository it
+reads each day, wherever the folders lie: `modules-for-core`, the modules
+that wait, `module-lines-for-core`, the lines in them, and
+`paths-into-core`, the lines reading inside core. It finds a list by its
+folder's name alone, `every-module-says-whose-it-is-waiting` and
+`core-is-read-by-its-outputs-waiting`, and reads each entry as
+`{ "name" = held; }` written out: a list kept under another name, or given
+to its rule as a set written in place, passes the rule and has no figure,
+and an entry written another way is counted as one and said unread. Nothing
+judges a figure until the machine gives it a target among code-health's
+`targets` for that repository: set each to the day's count, and lower it in
+the change that takes an entry off its list.
+
+An entry's file is named for its path, each "/" as "+", so a path holding a
+"+" or an "@" can't wait: rename it, or mend it in the change that meets
+the rule. What counts as a path into core is core's to say, at the commit
+the repository locks, so a move of that lock may raise or lower a file's
+count with no line of the repository changed; whoever moves the lock moves
+the list with it.
+
 ## The Machine's Own Directory
 
 It holds what belongs to that machine alone:
@@ -122,6 +218,26 @@ home-manager.users.jitsusama.jitsusama.niri.outputs."eDP-1" = [
   "position x=560 y=1440"
 ];
 ```
+
+A laptop's account names the timed units that rest while it's on battery,
+since a battery is the person's, each by the service its timer starts:
+
+```nix
+home-manager.users.jitsusama.jitsusama.rests-on-battery.units = {
+  repos-count = { };
+  night-shift-repack = {
+    longestHours = 72;
+    ran = "%S/night-shift/repack.done";
+  };
+};
+```
+
+A run due off the charger is skipped and never made up, and the timer keeps
+its beat. A unit naming `longestHours` runs anyway once it has rested that
+long, on a battery over half, or over the `overCharge` it names, which is 0
+for a light unit other work depends on. The condition is the service's, so a start by
+hand is skipped too: a unit something starts and waits on isn't named. The
+option's own words in `modules/rests-on-battery/home.nix` say the rest.
 
 An unfree package is allowed only by name, so a machine that installs one of
 its own names it in its system configuration, even when its home
@@ -763,3 +879,4 @@ each run adds a line to
 [5]: conventions.md#long-files-say-why
 [6]: conventions.md#scripts-stay-files
 [7]: conventions.md#a-failed-read-says-so
+[8]: architecture.md#the-librarys-interface

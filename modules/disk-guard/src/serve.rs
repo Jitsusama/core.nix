@@ -5,7 +5,7 @@
 #[cfg(target_os = "linux")]
 use crate::anchor::Dir;
 use crate::daemon::{Guard, Hearing, Senses};
-use crate::moments::Power;
+use crate::moments::{Power, Powers};
 use crate::notices::Change;
 use crate::socket::{self, Reply, Request, Responder, Server};
 use crate::vouch;
@@ -118,11 +118,7 @@ pub fn answering(
                             Reply::Error(socket::NOT_THE_GUARD.to_owned())
                         }
                         Request::Collect { path, band } => {
-                            // The guard's step names the path it looks up
-                            // in its own lines, as it is: one no line can
-                            // say so is passed to no step.
-                            let said = crate::sayable(&path);
-                            if !said || store.is_none() || device(&path) != store {
+                            if store.is_none() || device(&path) != store {
                                 Reply::Error(format!(
                                     "no garbage is collected on {}",
                                     crate::quoted(&path)
@@ -313,16 +309,18 @@ pub fn footprints(paths: &[PathBuf], uid: u32) -> Vec<Option<u64>> {
         .collect()
 }
 
-/// Why the desktop last refused a notice, so a refusal said once isn't
-/// said again on every pass: a session with no notification server would
-/// otherwise fill its journal with it.
+/// Why the desktop last refused a notice, or the power last couldn't
+/// be read, so a refusal said once isn't said again on every pass: a
+/// session with no notification server would otherwise fill its
+/// journal with it.
 #[derive(Debug, Default)]
 pub struct Unheard {
     last: Option<String>,
 }
 
 impl Unheard {
-    /// What to say of how the desktop took a notice, if anything.
+    /// What to say of how the desktop took a notice, or of how a
+    /// reading went, if anything.
     pub fn said(&mut self, told: Result<(), String>) -> Option<String> {
         let why = told.err();
         let changed = why != self.last;
@@ -354,10 +352,22 @@ pub fn steps(
     // step held that move already: a disk a failed step measured with
     // room again kept its notice of being full for good.
     let mut told_by: Option<crate::daemon::Status> = None;
+    // What the last look took of the power, and why it last couldn't
+    // be read, said once as a refused notice is.
+    let (mut powers, mut unread) = (Powers::default(), Unheard::default());
     loop {
         let stepped = crate::sys::tick().and_then(|tick| {
             let before = told_by.get_or_insert_with(|| guard.status(tick.wall));
-            guard.step(&tick, &desk.senses())?;
+            let read = desk.power();
+            if let Some(why) = unread.said(read.as_ref().map(|_| ()).map_err(Clone::clone)) {
+                let _ = writeln!(
+                    err,
+                    "disk-guard: reading the power: {why}: the last reading stands until \
+                     it reads again"
+                );
+            }
+            let power = powers.taking(read.ok(), tick.wall);
+            guard.step(&tick, &desk.senses(power))?;
             let after = guard.status(tick.wall);
             let newer = crate::notices::change(before, &after);
             let change = crate::notices::to_tell(newer, untold.take(), &after);
@@ -736,24 +746,28 @@ pub trait Desk {
     fn saving(&mut self) -> bool;
     fn tell(&mut self, change: &Change) -> Result<(), String>;
 
-    /// What the machine is doing, read from it unless the desk says
-    /// otherwise, as a test's does: read, a busy machine's stalls would
-    /// decide what the guard spares.
-    fn senses(&mut self) -> Senses {
-        senses(self.saving())
+    /// Where the machine's power comes from at this look, read from it
+    /// unless the desk says otherwise, as a test's does. The loop weighs
+    /// it against its last look, so a reading that fails says why
+    /// rather than standing in for one.
+    fn power(&mut self) -> Result<Power, String> {
+        crate::sys::power(Path::new("/sys/class/power_supply")).map_err(|error| error.to_string())
+    }
+
+    /// What the machine is doing on the `power` the loop took, read
+    /// from it unless the desk says otherwise, as a test's does: read,
+    /// a busy machine's stalls would decide what the guard spares.
+    fn senses(&mut self, power: Power) -> Senses {
+        senses(self.saving(), power)
     }
 }
 
-/// What the machine is doing, with `saver` saying whether its person
-/// asked to save power. What can't be read is taken as least in the way:
-/// a machine with no supplies to read is taken as on the charger, and no stall to read
-/// is no stall.
-pub fn senses(saver: bool) -> Senses {
+/// What the machine is doing on `power`, with `saver` saying whether
+/// its person asked to save power. A stall that can't be read is taken
+/// as least in the way: no stall to read is no stall.
+pub fn senses(saver: bool, power: Power) -> Senses {
     Senses {
-        power: crate::sys::power(Path::new("/sys/class/power_supply")).unwrap_or(Power {
-            on_charger: true,
-            battery: None,
-        }),
+        power,
         saver,
         pressure: crate::sys::pressure(Path::new("/proc/pressure")).unwrap_or_default(),
     }

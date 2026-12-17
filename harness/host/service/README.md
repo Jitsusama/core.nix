@@ -7,10 +7,18 @@ input pipeline or screen. No unit or running host is installed yet.
 - address.ts: the host's realm (MYCELIUM_REALM, else PI_HOME_REALM),
   its realm-kind key and its socket in the login's runtime folder
   (AGENTS_RUNTIME_DIR, else XDG_RUNTIME_DIR, else a Mac's cache folder).
+  Every socket of the host's and its children's is bound and reached
+  by its short name (lib/internal/socket-name.ts), since a Mac's cache
+  folder puts a child's socket past what a Unix address holds. The
+  host's own is refused only where its path passes that and no shorter
+  name can be made for it; a child's the same, by the supervisor, and
+  the host then runs every conversation itself and says so.
 - attach-waits.ts: what the journal says of a window's attach that
   waits past ATTACH_SLOW_MS: the step it is on, each later step that
   holds it again, how it ended (answered, or refused and why), and the
-  clock server.ts's first-frame lines share.
+  clock server.ts's first-frame lines share; and the refusal, before
+  any of those waits, of an attach to a conversation held with no
+  screen of pi's (`no-screen`), which no wake starts for a window.
 - backend.ts: the control backend over the engine's live ownership and
   the roster. Open and adopt hold durably before the engine registers;
   a start that never registered is undone, one that registered and
@@ -517,15 +525,23 @@ input pipeline or screen. No unit or running host is installed yet.
   Also cuts what a screen drew into the frames it is sent in.
 - dispatch.ts: validates before engine calls and binds targeted calls
   through core/session's withSession; forwards failures to the host journal.
+- claim-socket.ts: how a host claims the path it listens on. The
+  folder is this user's alone, and it takes over only this user's
+  socket that nothing answers, as a killed host leaves, once the caller
+  holds the roster lock; a live socket, a file or another user's socket
+  is refused. The socket is then made private.
 - server.ts: private Unix listener, bounded writes, scoped viewer input
-  and disconnect cleanup. It takes over only this user's socket that
-  nothing answers, as a killed host leaves, once the caller holds the
-  roster lock; a live socket, a file or another user's socket is refused.
+  and disconnect cleanup. A connection made between the bind and the
+  socket being made private is held and taken once it is, not ended: a
+  window that attaches as its host starts retries a socket that refuses
+  and ends at one that resets.
   A request naming a conversation a child runs is asked of the child,
   and a window attaching to one is handed to the child as bytes. A
   window whose attach names the `direct` feature (protocol.ts
   `DIRECT_ATTACH`) is instead answered with the child's `socket`, once
-  the host has reached it, and attaches there itself; its keys and
+  the host has reached it, and attaches there itself (or asks again
+  to be passed on, where the socket's path passes what a Unix address
+  holds and it can't connect); its keys and
   frames then never cross the host's thread, and a host restart leaves
   it attached. A child the host can't reach is said as
   `child_unreachable`, as for any window.

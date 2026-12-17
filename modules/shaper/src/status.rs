@@ -13,7 +13,7 @@ use terminal_kit::layout::{self, Align, Room};
 use terminal_kit::{Context, Exit, Failure, Pen};
 
 use crate::rate::{float, whole};
-use crate::{LinkStatus, Uncapped, cpu, lanes, mbit, qdisc, realtime, sh, words};
+use crate::{HeldFor, LinkStatus, Uncapped, cpu, lanes, mbit, qdisc, realtime, sh, words};
 
 /// CAKE's four tins, in the order `tc` gives them.
 const TINS: [&str; 4] = ["bulk", "best effort", "video", "voice"];
@@ -120,14 +120,49 @@ fn said(link: &LinkStatus, room: Room) -> Vec<String> {
             )
         });
     }
+    // Why the cap holds is said beside it, so a cap held only because
+    // calls-heard can't answer isn't read as a call (agents' cap round
+    // 2's F25).
+    let held = format!(
+        "agents' downloads here are held to {}",
+        mbit(qdisc::AGENTS_DOWN)
+    );
+    // A cap asked off that still stands is said with what asked it off,
+    // not a call's reason, which may still be heard beside it (the cap's
+    // reason round 1's B). calls-heard unanswered is said with what lifts
+    // it, as a start's first minute or a stopped calls-heard read alike
+    // (D).
+    let standing = "but it couldn't be taken off here, and is tried again each second";
     match (link.capped, link.uncapped) {
-        (Some(true), _) => say(format!(
-            "agents' downloads here are held to {}, a cap shared with any link holding it",
-            mbit(qdisc::AGENTS_DOWN)
-        )),
+        (Some(true), Some(Uncapped::SwitchedOff)) => {
+            say(format!("{held}: the switch asks it off, {standing}"));
+        }
+        (Some(true), Some(Uncapped::NoCall)) => {
+            say(format!("{held}: no call is on to hold it, {standing}"));
+        }
+        (Some(true), _) => say(match link.held_for {
+            Some(HeldFor::Call) => format!("{held} while a call is on"),
+            Some(HeldFor::Silent) => {
+                format!("{held}: calls-heard went silent in a call, so one may still be on")
+            }
+            Some(HeldFor::Unanswered) => {
+                format!(
+                    "{held}: calls-heard hasn't said whether a call is on, so one may be, \
+                     until it says none is"
+                )
+            }
+            Some(HeldFor::Ending) => {
+                format!("{held} a few seconds past a call's end, in case it starts again")
+            }
+            None => format!("{held}, a cap shared with any link holding it"),
+        }),
         (Some(false), Some(Uncapped::SwitchedOff)) => {
             say("agents' downloads go uncapped: the cap is switched off".to_owned());
         }
+        (Some(false), Some(Uncapped::NoCall)) => say(format!(
+            "agents' downloads go uncapped while no call is on, and are held to {} in one",
+            mbit(qdisc::AGENTS_DOWN)
+        )),
         (Some(false), _) => say(
             "agents' downloads go uncapped: the cap couldn't be put on here, and is tried \
              again each second"

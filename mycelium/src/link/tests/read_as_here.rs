@@ -2,38 +2,37 @@
 //! book of starts started: read to it as to the same session here,
 //! whatever its machine was given, where the worker's node says the
 //! hold it runs in and this machine's node says of its book that the
-//! hold reads so. Home judges: a hold its book never started, one it
-//! started strict, and a node that gives no yes each read nothing
-//! more than the machine was given; a node that gives no answer is
-//! one to ask again; and a machine beside this one, or a worker
-//! whose name was only said, is never read to so.
+//! hold reads so. Home judges: a hold its book started strict and a
+//! node that gives no yes each read nothing more than the machine
+//! was given, in whatever words the node gives; a node that gives no
+//! answer is one to ask again; and a machine beside this one, or a
+//! worker whose name was only said, is never read to so.
 
 use super::*;
 
 /// The hold the asking session runs in on tern, as tern's node says.
-const HELD: &str = "5e551011";
+pub(super) const HELD: &str = "5e551011";
 
 /// The session tern's node lists in [`HELD`].
-const SESSION: &str = "20261205-0a1b2c3d4e5f";
+pub(super) const SESSION: &str = "20261205-0a1b2c3d4e5f";
 
 /// Who asked tern's node, in its words.
-const BY: &str = "the worker's session in 5e551011";
+pub(super) const BY: &str = "the worker's session in 5e551011";
 
 /// A quest skiff holds, shares with nobody and gave to no machine.
-const OURS: &str = "QEST-20261124-SKIFF7";
+pub(super) const OURS: &str = "QEST-20261124-SKIFF7";
 
 /// What an end is told of a quest it doesn't reach, held here or not.
 const UNREACHED: &str = "skiff answers tern for a quest it was given that is shared still, and \
                          for one under such a quest, and this is neither. Nothing above a quest \
                          is answered yet. Ask for a share of it";
 
-/// The node's yes: its book started the hold, and not strict.
-const YES: &str = r#"{"Ok":{"ReadsAsHere":"Yes"}}"#;
+/// The node's yes: its book holds no strict start of the hold.
+pub(super) const YES: &str = r#"{"Ok":{"ReadsAsHere":"Yes"}}"#;
 
-/// The node's no for a hold its book never started, with its reason
-/// in the node's own words.
-const NO_START: &str =
-    r#"{"Ok":{"ReadsAsHere":{"No":"skiff's book holds no start of that hold"}}}"#;
+/// The node's no for a hold its book started strict, with its reason
+/// in the node's own words: the one reason a node gives with a no.
+pub(super) const STRICT: &str = r#"{"Ok":{"ReadsAsHere":{"No":"that hold was started strict"}}}"#;
 
 /// What [`book_node`] is given to say where it hears an ask of a
 /// hold and hangs up on it, saying nothing.
@@ -277,11 +276,7 @@ async fn a_session_read_as_here_is_read_no_quest_that_keeps_its_documents_home()
 #[tokio::test]
 async fn a_hold_this_machines_book_reads_as_none_of_its_own_is_refused_with_a_call_that_works() {
     for (reads, reason) in [
-        (NO_START, "skiff's book holds no start of that hold"),
-        (
-            r#"{"Ok":{"ReadsAsHere":{"No":"that hold was started strict"}}}"#,
-            "that hold was started strict",
-        ),
+        (STRICT, "that hold was started strict"),
         // The node's reason is told as it said it, and the log says
         // it on the line it has.
         (
@@ -518,21 +513,24 @@ async fn a_ledger_this_machine_cant_read_keeps_no_quest_from_a_session_read_as_h
     // told so as of any quest, which tells it nothing of what skiff
     // holds, and the fault of this machine's disk is the one the log
     // says.
-    let mut home = Home::linked(NO_START, Some("# Ours\n")).await;
+    let mut home = Home::linked(STRICT, Some("# Ours\n")).await;
     spoil(&home);
     let before = crate::lines::said().len();
     let (answer, _) = home.answers(1, &runs).await;
     assert_eq!(
         answer,
-        Err(not_as_here("skiff's book holds no start of that hold")),
+        Err(not_as_here("that hold was started strict")),
         "refused as a session the book doesn't read as here"
     );
     let said = asked_since(before);
+    assert_eq!(said.len(), 1, "the log says it once: {said:?}");
     assert!(
-        said.len() == 1
-            && said[0].contains("which it can't say it reaches (")
-            && !said[0].contains("book holds no start"),
-        "and the log says once which mark couldn't be read, not what the book said: {said:?}"
+        said[0].contains("which it can't say it reaches ("),
+        "and says which mark couldn't be read: {said:?}"
+    );
+    assert!(
+        !said[0].contains("started strict"),
+        "and not what the book said: {said:?}"
     );
     // And where its node gives no yes, the mark is still the fault
     // the log says: the node's is no fault of this machine's disk.
@@ -570,7 +568,7 @@ fn where_a_session_runs_crosses_a_link_with_its_quests_ask_and_is_left_out_where
 // the session that asks: the book reads a session more, never less.
 #[tokio::test]
 async fn a_quest_its_machine_was_given_is_read_whatever_the_book_says_of_the_session() {
-    let mut home = Home::linked(NO_START, Some("# Ours\n")).await;
+    let mut home = Home::linked(STRICT, Some("# Ours\n")).await;
     (home.here.ledgers().hold(OURS).expect("its ledger held"))
         .keep()
         .expect("the quest shared");
@@ -580,7 +578,7 @@ async fn a_quest_its_machine_was_given_is_read_whatever_the_book_says_of_the_ses
         .await;
     assert!(
         matches!(answer, Ok(Response::Hypha(_))),
-        "a quest tern was given is answered to a session of a hold the book never started: \
+        "a quest tern was given is answered to a session of a hold the book started strict: \
          {answer:?}"
     );
     let asked_by = json!({"machine": "tern", "by": BY});
@@ -723,4 +721,48 @@ async fn a_quest_kept_home_from_a_session_read_as_here_is_said_so_in_the_log() {
             "{why}: wanted the log to say the session read as here and the quest is kept home"
         );
     }
+}
+
+// A session at home reads any quest home holds; a worker's is
+// refused each its machine wasn't given, unless home's book reads
+// its session as one here. The end is told the same of every such
+// quest and the log's lines are paced, so how often it happens is
+// known only where each is counted as it is refused. One home
+// answers is counted as nothing.
+#[tokio::test]
+async fn a_quest_refused_an_end_that_doesnt_reach_it_is_counted_on_this_machine() {
+    let mut home = Home::linked(STRICT, Some("# Ours\n")).await;
+    std::fs::create_dir_all(&home.here.state).expect("skiff's own folder");
+    let began = jiff::Timestamp::now().as_second();
+    let runs = json!({"held": HELD, "session": SESSION});
+    assert_eq!(
+        home.answers(1, &json!({})).await,
+        (Err(UNREACHED.to_owned()), Vec::new()),
+        "an ask that names no hold is refused a quest tern wasn't given"
+    );
+    assert_eq!(
+        home.answers(2, &runs).await,
+        (
+            Err(not_as_here("that hold was started strict")),
+            vec![of_the_book(HELD)]
+        ),
+        "as is one of a hold skiff's book started strict"
+    );
+    let ledger = home.here.ledgers().hold(OURS).expect("its ledger held");
+    ledger.keep().expect("the quest shared");
+    home.here.give("tern", OURS).expect("the quest given");
+    let (given, _) = home.answers(3, &runs).await;
+    assert!(
+        matches!(given, Ok(Response::Hypha(_))),
+        "the quest is answered once tern was given it: {given:?}"
+    );
+    let kept = crate::unlike::kept_in(&home.here.state, "work");
+    let counts: Vec<(String, u64)> = (crate::unlike::read(&kept, began).kinds.into_iter())
+        .map(|(name, counted)| (name, counted.count))
+        .collect();
+    assert_eq!(
+        counts,
+        [("link:quest-read".to_owned(), 2)],
+        "each refusal is counted in skiff's own folder, and the answer as none"
+    );
 }

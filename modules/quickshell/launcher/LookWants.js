@@ -149,14 +149,15 @@ function keyOf(wants) {
     return since === null ? "" : `${wants.kind}@${new Date(since).toISOString()}`;
 }
 
-// What a want offers, as a look's choices: each by its value, labelled, with what follows it.
+// What a want offers, as a look's choices: each by its value, labelled, with what follows it
+// and what picking it bids where it says (ForYouAsks.js's bidOf reads that).
 function offersOf(wants) {
     const choices = Array.isArray(wants.ask?.choices) ? wants.ask.choices : [];
-    return choices.filter(one => named(one?.value)).slice(0, OFFERED).map(one => ({
+    return choices.filter(one => named(one?.value)).slice(0, OFFERED).map(one => Object.assign({
         value: one.value,
         label: named(one.label) ? one.label : one.value,
         follows: named(one.description) ? one.description : ""
-    }));
+    }, one.bid === undefined ? {} : { bid: one.bid }));
 }
 
 // The look a want that only shows Joel something is where nothing here opens what it points

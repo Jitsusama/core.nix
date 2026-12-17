@@ -4,7 +4,6 @@
 use std::collections::BTreeMap;
 
 use serde::Serialize;
-use serde_json::Value;
 
 /// What the log calls it.
 const WHAT: &str = "what a machine reaches";
@@ -17,8 +16,18 @@ const MOST: usize = 64;
 /// How long a network's name may be, in bytes, to be kept.
 const LONGEST: usize = 64;
 
-/// What the log is told was said where any of it is left out.
-const MORE: &str = "more than 64 networks, each named in 64 bytes at most with a yes or a no";
+/// What the log is told was said where a network is left out for
+/// its name's length.
+const LONG: &str = "a network named in more than 64 bytes";
+
+/// And where it is left out for the name it is under.
+const WRITTEN: &str = "a network under the name one library keeps for a word's own text";
+
+/// And where it says neither that it answered nor that it didn't.
+const UNANSWERED: &str = "a network with no yes or no";
+
+/// And where it is one more than are kept.
+const MORE: &str = "more than 64 networks";
 
 /// What a machine reaches as its record says it: whether each
 /// network answered, by its name, left out by the record where it
@@ -41,22 +50,43 @@ pub(super) fn serialize<S: serde::Serializer>(
 /// didn't answer. A word that is no map of names, or holds a word
 /// past reading, is none said. So a newer node's word costs its
 /// record only what this build can't read of it, never the whole
-/// machine, and the log is told, of what is no map by its shape
-/// alone ([`super::known_here::misshapen`]).
+/// machine, and the log is told: of what is no map by its shape
+/// alone ([`super::known_here::misshapen`]), and of what is left out
+/// by which of these it was, once each.
 pub(super) fn deserialize<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<BTreeMap<String, bool>, D::Error> {
-    let said = crate::heard::word(said)?;
+    let said = crate::heard::misread::word("reached", said)?;
     let Some(named) = said.as_object() else {
+        crate::heard::misread::lost("reached", &said);
         super::known_here::misshapen(WHAT, &said, "reads as none said");
         return Ok(BTreeMap::new());
     };
-    let network = |name: &str| name.len() <= LONGEST && !crate::heard::written(name);
-    let read = |(name, answered): (&String, &Value)| Some((name.clone(), answered.as_bool()?));
-    let networks = named.iter().filter(|(name, _)| network(name));
-    let reached: BTreeMap<_, _> = networks.filter_map(read).take(MOST).collect();
-    if reached.len() < named.len() {
-        super::said_unknown(WHAT, MORE, "reads without the rest");
+    let mut reached = BTreeMap::new();
+    let mut left = Vec::new();
+    for (name, answered) in named {
+        let why = match answered.as_bool() {
+            _ if crate::heard::written(name) => WRITTEN,
+            _ if name.len() > LONGEST => LONG,
+            None => UNANSWERED,
+            Some(_) if reached.len() >= MOST => MORE,
+            Some(answered) => {
+                reached.insert(name.clone(), answered);
+                continue;
+            }
+        };
+        if !left.contains(&why) {
+            left.push(why);
+        }
+    }
+    for why in left {
+        let reads = if why == MORE {
+            "reads the first 64 by name"
+        } else {
+            "reads without it"
+        };
+        crate::heard::misread::note("reached");
+        super::known_here::said_shape(WHAT, why, reads);
     }
     Ok(reached)
 }

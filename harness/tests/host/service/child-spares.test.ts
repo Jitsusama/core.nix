@@ -4,6 +4,7 @@ import { readFile, rm } from "node:fs/promises";
 import { describe, expect, it, vi } from "vitest";
 import { slotOf } from "../../../host/service/child-units.ts";
 import { spareMarks } from "../../../host/service/spare.ts";
+import { until } from "../../support/until.ts";
 import {
 	a,
 	b,
@@ -630,13 +631,19 @@ describe("a warm spare", () => {
 		const first = supervisor.resume(entry(a));
 		const second = supervisor.resume(entry(b));
 
-		// The first holds the other turn until it listens, so the second
-		// starts only on the turn the spare gave back.
-		await vi.waitFor(() =>
-			expect(units.started).toContain(slotOf(folder, key, b).unit),
+		// The first holds the other turn, and gives it back at the same
+		// bound: which of the two turns comes back first is the machine's to
+		// say, and on 16 December, at a load of 160 on 48 cores, the first's
+		// did in 3 runs of 24, before the spare had said a word. So each is
+		// waited on by itself: the spare says it gave its turn back, and the
+		// second starts.
+		await until("the spare to say it gave its turn back", () =>
+			said.some((line) =>
+				line.includes(`${spare}: a spare held its turn to start`),
+			),
 		);
-		expect(said).toContainEqual(
-			expect.stringContaining(`${spare}: a spare held its turn to start`),
+		await until("the second to start", () =>
+			units.started.includes(slotOf(folder, key, b).unit),
 		);
 		listen.settle();
 		await Promise.all([first, second]);

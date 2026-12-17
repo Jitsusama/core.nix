@@ -133,7 +133,7 @@ describe("the mesh's own word, on a quest with no mark", () => {
 		const answer = await send(tools, "orchestrator", "fyi", "The run ended.");
 
 		expect(answer).toContain("Not sent:");
-		expect(answer).toContain("no live cell on a quest above it");
+		expect(answer).toContain("no live cell on a hypha above it");
 		expect(sent()).toHaveLength(1);
 	});
 
@@ -299,7 +299,7 @@ describe("the mesh's own word, on a quest with no mark", () => {
 	// The person's asks go where the advisory says, and a quest with no
 	// mark has its hub there. The advisory stands in the prompt, said once,
 	// so a delivery by either road carries only the message.
-	it("names the hub from use in the advisory beside a delivery handed over by itself", async () => {
+	it("reads the hub from use for the advisory beside a delivery handed over by itself, naming no cell to ask", async () => {
 		const { sent: handed, fire } = await keptHub();
 
 		fromElsewhere({ intent: "fyi", to: ["@7M6JKG"], text: "merged #950" });
@@ -311,13 +311,16 @@ describe("the mesh's own word, on a quest with no mark", () => {
 		);
 		const sections: Record<string, string> = {};
 		await fire("before_agent_start", { systemPromptOptions: { sections } });
+		// Said only of a session with something above it: one with nothing
+		// asks the person who owns it.
 		expect(sections["mesh-advisory"]).toContain(
-			"ask your hub from use (mesh_send to: orchestrator) who owns it",
+			"find the owner in mesh_groups and ask it by address",
 		);
+		expect(sections["mesh-advisory"]).not.toContain("hub from use");
 		// Room for finding the hub first on a busy machine.
 	}, 15_000);
 
-	it("names the hub from use in a delivery a run something else starts takes", async () => {
+	it("reads the hub from use for a delivery a run something else starts takes, naming no cell to ask", async () => {
 		// Settling long enough that the run comes first and takes it.
 		const { fire } = await keptHub(
 			{ isIdle: () => true },
@@ -339,8 +342,9 @@ describe("the mesh's own word, on a quest with no mark", () => {
 		const taken = String(opened?.message?.content ?? "");
 		expect(taken).toContain("why?");
 		expect(sections["mesh-advisory"]).toContain(
-			"ask your hub from use (mesh_send to: orchestrator) who owns it",
+			"find the owner in mesh_groups and ask it by address",
 		);
+		expect(sections["mesh-advisory"]).not.toContain("hub from use");
 		// Room for the pause above, and for finding the hub first on a busy machine.
 	}, 15_000);
 

@@ -49,7 +49,12 @@
 //! kept run weighed the folder git makes of the two by main's rules
 //! as well (`harness/merged.rs`), and its pass is then read over
 //! whichever base it named that main holds. With no such run it is refused before
-//! any folder of a pass is read, and told to be made again on main.
+//! any pass is read, and told to be made again on main.
+//!
+//! A kept run told a main to join the head with gates what git makes
+//! of the two instead, and a folder holding its `join.txt` is read as
+//! that join's pass in the head's place, with nothing pushed by the
+//! head's writer (`harness/join.rs`).
 //!
 //! The two gates leave files of the same names, so the log is held to
 //! the line the harness's gate alone writes of what it judged. A
@@ -90,6 +95,8 @@ pub(super) const JUDGES: &str = "the folder harness, judged";
 /// The gate's own text, as the tree keeps it.
 const PROGRAM: &str = "harness/scripts/merge-gate.sh";
 
+mod by_rules;
+mod join;
 pub mod merged;
 mod stacked;
 
@@ -109,6 +116,74 @@ pub type Since<'a> = (
     &'a dyn Fn() -> Result<(), String>,
     &'a dyn Fn() -> Result<String, merged::Unweighed>,
 );
+
+/// How a refusal reads: of what the change moved that asks for a
+/// pass and why it has none, with how one is made where the last is
+/// set.
+pub type Worded<'a> = &'a dyn Fn(&str, &str, bool) -> String;
+
+/// Why a head main moved past is no longer what its gate ran.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Cut {
+    /// Git didn't say, and what it said instead.
+    Unread(String),
+    /// Main moved the folder since the commit the head left it at.
+    Moved(String),
+    /// Git makes of the two a folder that isn't the head's own,
+    /// though main's is as it was at the commit the head left it at.
+    Crossed(String),
+}
+
+impl Cut {
+    /// What a head asked of itself is told.
+    pub fn said(&self) -> String {
+        match self {
+            Self::Unread(why) => format!(
+                "whether origin's main has moved {JUDGED}/ since the head left it wasn't \
+                 read: {why}"
+            ),
+            Self::Moved(left) => format!(
+                "origin's main has moved {JUDGED}/ since the head left it at {}, so what \
+                 would land is a folder git makes of the two, which no gate ran: make the \
+                 head again on origin's main, and run the harness's gate at the head that \
+                 makes, or lay a kept run told `MAIN_SHA` origin's main, which gates what \
+                 git makes of the two with nothing pushed",
+                short(left)
+            ),
+            Self::Crossed(left) => format!(
+                "git makes of origin's main and the head a {JUDGED}/ that isn't the head's \
+                 own, though main's is as the head left it at {}: a file crossed the \
+                 folder's edge on one side and changed on the other, so what would land is \
+                 a folder no gate ran: make the head again on origin's main, and run the \
+                 harness's gate at the head that makes",
+                short(left)
+            ),
+        }
+    }
+
+    /// What a head is told where it is a join that stands in its
+    /// place, which no writer makes again.
+    pub fn joined(&self) -> String {
+        match self {
+            Self::Unread(_) => self.said(),
+            Self::Moved(left) => format!(
+                "origin's main has moved {JUDGED}/ since main {}, which the join was made \
+                 over, so what would land is a folder git makes of the join and origin's \
+                 main, which no gate ran: lay the join again by a kept run told \
+                 `MAIN_SHA` origin's main",
+                short(left)
+            ),
+            Self::Crossed(left) => format!(
+                "git makes of origin's main and the join a {JUDGED}/ that isn't the \
+                 join's own, though main's is as it was at main {}: a file crossed the \
+                 folder's edge on one side and changed on the other, so what would land \
+                 is a folder no gate ran: lay the join again by a kept run told \
+                 `MAIN_SHA` origin's main",
+                short(left)
+            ),
+        }
+    }
+}
 
 /// The entry at the top of a tree that `file` lies in, or is.
 fn top(file: &str) -> &str {
@@ -181,8 +256,8 @@ pub fn passed(
 /// head against, in the repository at `repo`: why the pass doesn't
 /// stand where it doesn't. A merged run weighs what lands whatever
 /// main the pass met, but a base of no main's line is no run of the
-/// gate against this repository's main at all, and one main has since
-/// moved a judge past is asked of main's list besides (`stacked.rs`).
+/// gate against this repository's main at all. Whether main has moved
+/// a judge is asked from the merged run's own main (`merged.rs`).
 fn on_main(repo: &Path, base: &str, main: &str) -> Result<(), String> {
     crate::git_at(repo, &["merge-base", "--is-ancestor", base, main])
         .map(|_| ())
@@ -241,22 +316,12 @@ fn folder_at(repo: &Path, commit: &str) -> Result<String, String> {
 /// the two the head's own: what the head is told where main has moved
 /// the folder since, where what git makes is another, or where git
 /// didn't say.
-fn uncut(repo: &Path, commit: &str, main: &str) -> Result<(), String> {
-    let unread = |why: String| {
-        format!(
-            "whether origin's main has moved {JUDGED}/ since the head left it wasn't \
-             read: {why}"
-        )
-    };
+fn uncut(repo: &Path, commit: &str, main: &str) -> Result<(), Cut> {
+    let unread = Cut::Unread;
     let left = crate::said_at(repo, &["merge-base", main, commit]).map_err(unread)?;
     let left = left.trim();
     if folder_at(repo, left).map_err(unread)? != folder_at(repo, main).map_err(unread)? {
-        return Err(format!(
-            "origin's main has moved {JUDGED}/ since the head left it at {}, so what would \
-             land is a folder git makes of the two, which no gate ran: make the head again \
-             on origin's main, and run the harness's gate at the head that makes",
-            short(left)
-        ));
+        return Err(Cut::Moved(left.to_owned()));
     }
     // A file one side takes across the folder's edge and the other
     // changes where it lay is in neither folder's change, and git lands
@@ -267,21 +332,24 @@ fn uncut(repo: &Path, commit: &str, main: &str) -> Result<(), String> {
     if folder_at(repo, &made).map_err(unread)? == folder_at(repo, commit).map_err(unread)? {
         return Ok(());
     }
-    Err(format!(
-        "git makes of origin's main and the head a {JUDGED}/ that isn't the head's own, \
-         though main's is as the head left it at {}: a file crossed the folder's edge on \
-         one side and changed on the other, so what would land is a folder no gate ran: \
-         make the head again on origin's main, and run the harness's gate at the head \
-         that makes",
-        short(left)
-    ))
+    Err(Cut::Crossed(left.to_owned()))
+}
+
+/// What a head with no pass opens on: what it `moved` that asks for
+/// one and `why` it has none.
+pub fn owed(commit: &str, moved: &str, why: &str) -> String {
+    format!(
+        "{} moves {}, which merges on the harness's gate passed at the head, and {why}",
+        short(commit),
+        super::plainly(moved)
+    )
 }
 
 /// What a head with no pass is told: what it `moved` that asks for
 /// one and `why` it has none, then how one is made and read.
 fn refusal(commit: &str, moved: &str, why: &str) -> String {
     format!(
-        "{} moves {}, which merges on the harness's gate passed at the head, and {why}; \
+        "{}; \
          on a cloud room, in a tree of this repository at the head with the harness's \
          packages installed in its harness folder (`pnpm install --frozen-lockfile` \
          there), run main's copy of the gate from that folder, `cd harness && \
@@ -290,9 +358,19 @@ fn refusal(commit: &str, moved: &str, why: &str) -> String {
          this head's alone, and ask again as `{FOLDER}=FOLDER merge-net ready \
          {commit}` wherever such a folder lies: on that machine, or where the `out` \
          folder of a kept run (`harness/scripts/hgate-run.sh`) was carried back",
-        short(commit),
-        super::plainly(moved)
+        owed(commit, moved, why)
     )
+}
+
+/// How a head asked of itself, `commit`, is refused.
+fn as_itself(commit: &str) -> impl Fn(&str, &str, bool) -> String + '_ {
+    move |moved, why, how| {
+        if how {
+            refusal(commit, moved, why)
+        } else {
+            owed(commit, moved, why)
+        }
+    }
 }
 
 /// Whether the harness's gate lets `commit`, whose change is `files`,
@@ -302,13 +380,14 @@ fn refusal(commit: &str, moved: &str, why: &str) -> String {
 /// asked, and the refusal where one is owed or where no pass could
 /// let the change by. A head main moved the harness under is let by
 /// where a merged run is `weighed` to, and `stands` is then told so
-/// with the base.
+/// with the base. A refusal reads as `worded` has it.
 pub fn judged(
     commit: &str,
     files: &[String],
     named: Option<&Path>,
     (cut, weighed): Since,
     stands: &dyn Fn(&Based, bool) -> Result<String, String>,
+    worded: Worded,
 ) -> Result<Option<String>, String> {
     if let Some(never) = barred(commit, files) {
         return Err(never);
@@ -320,20 +399,14 @@ pub fn judged(
         Ok(()) => None,
         Err((_, Ok(over))) => Some(over),
         Err((why, Err(unweighed))) => {
-            return Err(format!(
-                "{} moves {}, which merges on the harness's gate passed at the head, and \
-                 {why}{}",
-                short(commit),
-                super::plainly(moved),
-                unweighed.said()
-            ));
+            return Err(worded(moved, &format!("{why}{}", unweighed.said()), false));
         }
     };
     let Some(folder) = named else {
-        return Err(refusal(
-            commit,
+        return Err(worded(
             moved,
             &format!("{FOLDER} names no folder here to read that pass from"),
+            true,
         ));
     };
     let shown = super::plainly(&folder.display().to_string());
@@ -349,13 +422,13 @@ pub fn judged(
             "the harness's gate passed at {} ({shown}), and {over}",
             short(commit)
         ))),
-        (Err(wrong), _) => Err(refusal(
-            commit,
+        (Err(wrong), _) => Err(worded(
             moved,
             &format!(
                 "the folder {FOLDER} names, {shown}, is no pass of it: {wrong}{}",
                 super::writers::without(folder, &left)
             ),
+            true,
         )),
     }
 }
@@ -363,9 +436,12 @@ pub fn judged(
 /// [`judged`], of the folders this ask's environment, `named`, names
 /// by the pass's word and the merged run's, and what git reads of
 /// `main` in the repository at `repo`. An empty word names no folder.
+/// Where the pass's folder holds a join's word, the pass is read at
+/// the commit of that join in the head's place, over the main the
+/// join names, and a refusal is worded for the head (`join.rs`).
 pub fn here(
     repo: &Path,
-    commit: &str,
+    head: &str,
     main: &str,
     files: &[String],
     named: &dyn Fn(&str) -> Option<OsString>,
@@ -375,23 +451,56 @@ pub fn here(
             .filter(|folder| !folder.is_empty())
             .map(PathBuf::from)
     };
-    judged(
-        commit,
-        files,
-        folder(FOLDER).as_deref(),
-        (&|| uncut(repo, commit, main), &|| {
-            merged::lets(repo, commit, main, folder(merged::FOLDER).as_deref())
-        }),
-        &|based, weighed| {
-            if weighed {
-                on_main(repo, based.name, main)
-                    .and_then(|()| stacked::judged_alike(repo, based.name, main))
-                    .map(|()| String::new())
-            } else {
-                unmoved(repo, based, (main, commit))
-            }
-        },
-    )
+    let gate = folder(FOLDER);
+    let at = |commit: &str, join: Option<&join::Join>| {
+        let itself = as_itself(commit);
+        judged(
+            commit,
+            files,
+            gate.as_deref(),
+            (
+                &|| {
+                    uncut(repo, commit, main)
+                        .map_err(|cut| join.map_or_else(|| cut.said(), |_| cut.joined()))
+                },
+                &|| merged::lets(repo, commit, main, folder(merged::FOLDER).as_deref()),
+            ),
+            &|based, weighed| {
+                if let Some(join) = join {
+                    join.over(based.name)?;
+                }
+                if weighed {
+                    on_main(repo, based.name, main).map(|()| String::new())
+                } else {
+                    unmoved(repo, based, (main, commit))
+                }
+            },
+            &|moved, why, how| match join {
+                Some(join) => join.refused(head, moved, why),
+                None => itself(moved, why, how),
+            },
+        )
+    };
+    let joined = match (barred(head, files), asked_of(files), &gate) {
+        (None, Some(moved), Some(gate)) => {
+            join::left_in(repo, gate, head, main).map_err(|why| {
+                let shown = super::plainly(&gate.display().to_string());
+                let why = format!(
+                    "the folder {FOLDER} names, {shown}, is no pass of it: {why}; that \
+                     file is read in the place of the head's own pass, so it is taken out \
+                     of the folder for a pass at the head itself to be read"
+                );
+                refusal(head, moved, &why)
+            })?
+        }
+        _ => None,
+    };
+    match &joined {
+        None => at(head, None),
+        Some(join) => {
+            at(&join.commit, Some(join)).map(|told| told.map(|told| join.told(head, &told)))
+        }
+    }
 }
 
 #[cfg(test)]

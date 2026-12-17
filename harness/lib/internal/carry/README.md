@@ -17,8 +17,31 @@ handover's shape (`handover.ts`), leaving (`carry-away.ts`, `rest.ts`,
 `quest-trees-along.ts` for the trees a quest holds that go with
 its last session here and those it leaves, `stayed-said.ts` for
 how a carry that went says what it left,
-`stays-unsaid.ts`, `stays-scratch.ts` for what its quest's
-scratch folder holds that no carry takes, `above-left.ts`,
+`stays-unsaid.ts`, `stays-scratch.ts` for what of its quest's
+scratch folder stays, `scratch-goes.ts`, `scratch-packed.ts` and
+`scratch-tar.ts` for the archive a carry takes of that folder,
+`scratch-parts.ts` for the parts a scratch past one archive's
+bounds goes in, as its done file names them (`scratch.parts`, each
+a name, its bytes and their SHA-256; they lie under
+`bulk/<the machine left>/` right in the scratch, which the node
+takes by a road of its own),
+`scratch-tagged.ts` for a folder of it that a cache's tag marks,
+left as made again, and the bytes such a folder holds,
+`scratch-keep.ts` for the list a session writes of what it keeps
+of the folders left so (`KEEP`, right in its scratch, read to
+64 KiB and 256 lines, past either of which it keeps nothing and
+stays itself, named and needed, as each line that is no path is
+named; it takes a path out of «made again» alone, so a hidden name,
+a name for a secret, a link, a checkout and the harness's own names
+stay whatever it says; the bytes a walk read are the ones packed,
+first in the archive, and what it took out of a folder left goes
+last),
+`scratch-bulk.ts` for the folder `bulk` right in a scratch, kept
+for a carry's parts and named as staying where it holds anything
+else,
+`above-left.ts`, `above-realm.ts` for whether the README of a hypha
+above the carried one names the node's realm, asked before it leaves
+a machine nothing made,
 `set-aside.ts`,
 `second-name.ts`,
 `closed-here.ts` for whether a carry closed a session on this
@@ -40,16 +63,48 @@ the session and whoever ordered its carry are told,
 another harness than its machine has in place, and
 `left-unseen.ts` for whether
 a session may have left with its node not seeing it go, by one look
-at every quest's handover and at what is staged), arriving
+at every quest's handover and at what is staged, and
+`left.ts` for whether each session this machine holds left it by a
+carry, which whoever would stop the machine asks,
+`start-folder.ts` for whether a carry would bring the checkout a
+session was started in, read by the carry's own git only where the
+fence keeps its git settings from a sandboxed command,
+`start-fenced.ts` for one whose settings such a command can write,
+read and packed by pi-carry run inside the session's fence and
+taken off a pipe as a stranger's, `fenced-forms.ts` for the two
+forms of pi-carry that run there, `start-taken.ts` for that
+checkout as the session's own carry takes it by its folder, `start-placed.ts` for where its
+done file names it and the session's folder,
+`brings.ts` for `pi-carry brings`, which whoever moves idle
+sessions off a machine asks of a folder, `fenced-ran.ts` for what a run
+inside a fence is to whoever asks one, `fenced-run.ts` for a
+command the carry runs inside its session's fence, taking what it
+wrote off a pipe to a size, and `asked-to-read.ts`
+for the two forms of pi-carry that only read), arriving
 (`arrive.ts`, `arrive-tree.ts`,
 `arrival-*.ts`, `cut.ts`, `twin.ts`, `origin-view.ts`, `room-tree.ts`,
 `room-store.ts`, `room-takes.ts`, `earlier-tree.ts`, `held-folder.ts`, `stands-as.ts`,
 `arriving-here.ts`, `clone-aside.ts`, `older-logs.ts`, `log-in-use.ts`,
+`scratch-laid.ts` for the archive laid where its session lands,
+`scratch-told.ts` for the session told what of its scratch it lacks,
+`scratch-parts-laid.ts` for its parts laid from where the node
+brought them, each counted against its done file's sum before any
+is laid and taken away once it is,
+`scratch-parts-record.ts` for what this machine writes down of
+that laying before a part goes, so an arrival asked again takes it
+up where it stood (`scratch-laid-stands.ts` is where a laying
+stands between two archives),
+`trees-left.ts` for the trees a carry left where they stood, which
+its done file names and arriving says on,
+`listed-here.ts` for the quest's record of a tree that came, written
+for the machine it came to (the end of its hypha gives such a tree
+back, by `../quest/workspace/carried-here.ts`),
 `unlaid-told.ts`, `above-copied.ts`, `arrived-wants.ts` for
 the question and `Blocked:` a session keeps where it lands, and
 `looks-along.ts` for the looks it has standing on its person's
 list, which its done file names and arriving writes into the looks
-folder there),
+folder there, `proposed-along.ts` for the record of the changes its
+quest put up, kept beside that folder),
 where a start made again begins what arrived, or why no one folder is
 told (`begins.ts`), settling (`settle.ts`,
 `settle-tree.ts`), the notes and runs that go along (`notes.ts`,

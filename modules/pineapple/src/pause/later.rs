@@ -83,11 +83,17 @@ pub(super) enum Unasked {
     /// being typed, which a later look finds done.
     Held,
     /// The pause folder's lock couldn't be opened or asked for, and
-    /// why: nothing was sent.
-    Shut(String),
-    /// The machine couldn't be noted as asked, so nothing was sent,
-    /// and why.
-    Unsent(String),
+    /// why: nothing was sent. With it, whether the record named the
+    /// machine as asked before this, so that it may hold the stop
+    /// from an ask before: by the read that found the stop standing,
+    /// made with no lock, none being had. The record errs toward
+    /// naming a machine: it names one as asked ahead of each ask,
+    /// and keeps it so where the note after couldn't be made.
+    Shut(String, bool),
+    /// The machine couldn't be noted as asked, so nothing was sent:
+    /// why, and whether the record named it as asked before this,
+    /// read under the lock.
+    Unsent(String, bool),
 }
 
 /// How a machine that was asked the stop took it.
@@ -104,6 +110,13 @@ pub(super) struct Asked {
     /// names a step that failed: it answered that it holds it, and
     /// only noting that failed ([`UNNOTED`]).
     pub landed: bool,
+    /// Whether the press's record named the machine as asked before
+    /// this ask, read under the lock ahead of it. The note after
+    /// goes by the same read, so the machine's line and the record
+    /// agree on whether it was named before this ask. Where the
+    /// note after can't be made the record names it from this ask
+    /// on, which the line's reason says.
+    pub before: bool,
 }
 
 /// Why how a machine took the stop wasn't noted once it answered.
@@ -171,6 +184,7 @@ pub(super) fn asked(
         fell,
         unsure,
         landed,
+        before: begun.was_asked,
     })
 }
 
@@ -181,13 +195,16 @@ fn begin(state: &Path, name: &str, machine: &Reached, runs: &dyn Runs) -> Result
     // this stop, and a resume typed while a machine before this one
     // was asked holds the lock through each machine it asks. A stop
     // resumed so is none to ask, and its look left no stop alone.
-    if both::standing(state, name).is_none() {
+    let Some(unlocked) = both::standing(state, name) else {
         return Err(Unasked::Nothing);
-    }
+    };
     let held = match try_lock(state) {
         Ok(Some(held)) => held,
         Ok(None) => return Err(Unasked::Held),
-        Err(why) => return Err(Unasked::Shut(why.to_string())),
+        Err(why) => {
+            let before = named_asked(&unlocked.paused, machine);
+            return Err(Unasked::Shut(why.to_string(), before));
+        }
     };
     let Some(both::Stop {
         id,
@@ -216,9 +233,10 @@ fn begin(state: &Path, name: &str, machine: &Reached, runs: &dyn Runs) -> Result
             sent,
             was_asked,
         }),
-        Err(why) => Err(Unasked::Unsent(format!(
-            "couldn't note that it is asked, so it wasn't asked to stop: {why}"
-        ))),
+        Err(why) => {
+            let why = format!("couldn't note that it is asked, so it wasn't asked to stop: {why}");
+            Err(Unasked::Unsent(why, was_asked))
+        }
     }
 }
 
@@ -323,16 +341,6 @@ fn entry<'a>(paused: &'a Value, machine: &Reached) -> Option<&'a Value> {
 /// its realm.
 fn named_asked(paused: &Value, machine: &Reached) -> bool {
     entry(paused, machine).is_some_and(|kept| kept["asked"] == json!(true))
-}
-
-/// Whether the press's record of the stop on everything kept under
-/// `name` beneath `state` names `machine` as asked already, so that
-/// it may hold the stop from an ask before, whatever the next comes
-/// to. Read with no lock, for a line's words alone. The record errs
-/// toward naming a machine: it names one as asked ahead of each ask,
-/// and keeps it so where the note after took no write.
-pub(super) fn asked_before(state: &Path, name: &str, machine: &Reached) -> bool {
-    both::standing(state, name).is_some_and(|stop| named_asked(&stop.paused, machine))
 }
 
 /// Whether `paused`, a press's record, says `machine` holds the stop

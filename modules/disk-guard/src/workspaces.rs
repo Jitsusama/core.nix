@@ -31,15 +31,13 @@ pub struct Workspace {
     pub born: f64,
 }
 
-// A quest's id: `QEST-20261023-Y2YBTS`, or its short id alone, as every
-// hypha is minted from 9 Dec 2026 (85PKB2). Either is read alike: its
+// A quest's id: `QEST-20261023-Y2YBTS`, the same under `HYPH-`, the prefix
+// a hypha's id takes next, or its short id alone. Each is read alike: its
 // README has to say the quest is over before its workspace is taken whole,
 // and while it's open only what its tmp/ left unwritten goes (survey's
 // offer_workspaces).
 pub(crate) static QUEST_ID: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(?:QEST-\d{8}-)?[0-9A-Z]{6}$").unwrap());
-static FIELD: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?m)^(status|updated|priority):[ \t]*(\S+)[ \t]*$").unwrap());
+    LazyLock::new(|| Regex::new(r"^(?:(?:QEST|HYPH)-\d{8}-)?[0-9A-Z]{6}$").unwrap());
 static DATE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\d{4})-(\d{2})-(\d{2})$").unwrap());
 
 /// The end of a `YYYY-MM-DD` day in local time. A README has no
@@ -83,13 +81,13 @@ pub fn find(root: &Path, quests: &Path) -> Vec<Workspace> {
             continue;
         };
         let (mut status, mut updated) = (None, None);
-        for field in FIELD.captures_iter(frontmatter) {
-            let slot = match &field[1] {
+        for (name, value) in quests::fields(frontmatter) {
+            let slot = match name {
                 "status" => &mut status,
                 "updated" => &mut updated,
                 _ => continue,
             };
-            *slot = Some(field[2].to_owned());
+            *slot = Some(value.to_owned());
         }
         let (Some(status), Some(updated)) = (status, updated) else {
             continue;

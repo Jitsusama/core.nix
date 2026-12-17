@@ -52,7 +52,7 @@ import {
 } from "../internal/secrets/secrets.ts";
 import { count, verb } from "../ui/count.ts";
 import { firstText } from "../ui/tool-result.ts";
-import { findJobHost, type JobCarry } from "./host.ts";
+import { findJobHost, type Job, type JobCarry } from "./host.ts";
 import { onSteered, steerWaiting } from "./steer.ts";
 
 /** How long a call may hold the session before it is handed off. */
@@ -320,68 +320,14 @@ export async function runOrHandOff<T>(
 	// Job ids start again in every conversation, several of which a host
 	// runs in one process, and the file outlives them all.
 	const fileName = `${call.session}-${startedAt}-${job.id}`;
-	running.then(
-		(settled) => {
-			const took = spoken(now() - startedAt);
-			// How it ended holds no output, so it is said even when the
-			// output can't be, lest a command that worked read as one to rerun.
-			const code = exitCodeOf(settled);
-			const status =
-				code === undefined
-					? `${settled.isError ? "failed" : "finished"} after ${took}`
-					: `exited ${code} after ${took}`;
-			let result: AgentToolResult<T>;
-			try {
-				result = scrubbed(settled, call.input);
-			} catch (failure) {
-				// A result the scrub cannot read is never said as it stands.
-				job.finish({
-					summary: withheldSummary(call.label, status, failure),
-					...(settled.isError ? { failed: true } : {}),
-				});
-				return;
-			}
-			job.finish({
-				summary: finishedSummary(
-					call.label,
-					status,
-					saidBy(result),
-					fileName,
-					keep,
-				),
-				...(result.isError ? { failed: true } : {}),
-			});
-		},
-		(error: unknown) => {
-			// A command that throws says its output in its error's words.
-			const status = `stopped after ${spoken(now() - startedAt)}`;
-			let said: string;
-			try {
-				const words = error instanceof Error ? error.message : String(error);
-				said = saidBy(
-					scrubbed(
-						{
-							content: [{ type: "text", text: words }],
-							details: undefined,
-							isError: true,
-						},
-						call.input,
-					),
-				);
-			} catch (failure) {
-				// An error the scrub cannot read is never said as it stands.
-				job.finish({
-					summary: withheldSummary(call.label, status, failure),
-					failed: true,
-				});
-				return;
-			}
-			job.finish({
-				summary: finishedSummary(call.label, status, said, fileName, keep),
-				failed: true,
-			});
-		},
-	);
+	finishWhenSettled(job, running, {
+		label: call.label,
+		input: call.input,
+		startedAt,
+		now,
+		fileName,
+		keep,
+	});
 
 	return {
 		content: [
@@ -398,6 +344,91 @@ export async function runOrHandOff<T>(
 		],
 		details: undefined,
 	};
+}
+
+/** What saying a job's end needs, once its work has settled. */
+export interface Ending {
+	/** One line naming the work, as its job has it. */
+	readonly label: string;
+	/** The call's input, as it started, by which its end is scrubbed. */
+	readonly input?: unknown;
+	/** When the work started, which its end counts from. */
+	readonly startedAt: number;
+	readonly now: () => number;
+	/** The name its whole output is kept under, where it is long. */
+	readonly fileName: string;
+	readonly keep: (name: string, text: string) => string;
+}
+
+/**
+ * Say through `job` how `running` ended, once it has: its status, its
+ * last lines scrubbed as the call's answer would have been, and where
+ * the rest is kept. A call handed off says its end so, and so does
+ * work run again under the job it had (a timer, where its session
+ * lands), which counts from when it first started.
+ */
+export function finishWhenSettled<T>(
+	job: Pick<Job, "finish">,
+	running: Promise<AgentToolResult<T>>,
+	ending: Ending,
+): void {
+	const { label, input, startedAt, now, fileName, keep } = ending;
+	running.then(
+		(settled) => {
+			const took = spoken(now() - startedAt);
+			// How it ended holds no output, so it is said even when the
+			// output can't be, lest a command that worked read as one to rerun.
+			const code = exitCodeOf(settled);
+			const status =
+				code === undefined
+					? `${settled.isError ? "failed" : "finished"} after ${took}`
+					: `exited ${code} after ${took}`;
+			let result: AgentToolResult<T>;
+			try {
+				result = scrubbed(settled, input);
+			} catch (failure) {
+				// A result the scrub cannot read is never said as it stands.
+				job.finish({
+					summary: withheldSummary(label, status, failure),
+					...(settled.isError ? { failed: true } : {}),
+				});
+				return;
+			}
+			job.finish({
+				summary: finishedSummary(label, status, saidBy(result), fileName, keep),
+				...(result.isError ? { failed: true } : {}),
+			});
+		},
+		(error: unknown) => {
+			// A command that throws says its output in its error's words.
+			const status = `stopped after ${spoken(now() - startedAt)}`;
+			let said: string;
+			try {
+				const words = error instanceof Error ? error.message : String(error);
+				said = saidBy(
+					scrubbed(
+						{
+							content: [{ type: "text", text: words }],
+							details: undefined,
+							isError: true,
+						},
+						input,
+					),
+				);
+			} catch (failure) {
+				// An error the scrub cannot read is never said as it stands.
+				job.finish({
+					summary: withheldSummary(label, status, failure),
+					failed: true,
+				});
+				return;
+			}
+			job.finish({
+				summary: finishedSummary(label, status, said, fileName, keep),
+				failed: true,
+			});
+		},
+	);
 }
 
 /**

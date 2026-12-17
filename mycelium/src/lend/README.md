@@ -24,3 +24,8 @@ across the link.
 
 Each folder keeps its own: `serve/tests.rs`, `forge/tests.rs`, and
 `lender/tests.rs` with the folder `lender/tests/` beside it.
+`tests.rs` here holds how what a lender hands a machine it made is
+read off the wire: its lend as the map its lender wrote. It holds,
+too, the line a lend is asked of a node by and the line of each piece
+of its answer to their letters, since a `lend serve` and the node it
+asks may be of two builds.

@@ -176,12 +176,13 @@ pub(super) fn fenced_by(given: &Path) -> Option<&'static str> {
 }
 
 /// What `machine` answers the sprout `asked` of it by this process, as
-/// the worker socket reads one.
+/// the worker socket reads one: the lane, less the fence said with it.
 pub(super) async fn sprouts(machine: &Shared<Memory>, asked: Value) -> Result<Started, String> {
     let asked: Sprouting = serde_json::from_value(asked).map_err(|error| error.to_string())?;
     let pid = i32::try_from(std::process::id()).expect("a process id");
     let client = (pid, crate::node::started_at(Some(pid), &machine.processes));
-    sprout(machine, client, &asked).await
+    let began = sprout(machine, client, &asked).await;
+    began.map(|(lane, _)| lane)
 }
 
 // Joel, 5 December 2026 (b4b38cff): "a mycelial network that is self

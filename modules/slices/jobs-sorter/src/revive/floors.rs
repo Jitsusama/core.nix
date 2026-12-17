@@ -5,6 +5,7 @@
 //! read, and `src/revive/each.rs` asks by them.
 
 use super::asks::idle;
+use crate::lists::Lists;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -110,13 +111,17 @@ pub(super) struct Own {
     spare: u64,
     /// What its `memory.stat` counts as surely idle, in bytes.
     idle: u64,
+    /// The lists that was counted by, which the groups inside it are
+    /// counted by too.
+    lists: Lists,
 }
 
-/// Reads the own files of the group at `folder`.
-pub(super) fn own(folder: &Path) -> Result<Own, Unread> {
+/// Reads the own files of the group at `folder`, on a kernel that
+/// ranks pages by `lists`.
+pub(super) fn own(folder: &Path, lists: Lists) -> Result<Own, Unread> {
     let spare = spare(folder)?;
-    let idle = idle(&text(folder, "memory.stat")?).map_err(Unread::Why)?;
-    Ok(Own { spare, idle })
+    let idle = idle(&text(folder, "memory.stat")?, lists).map_err(Unread::Why)?;
+    Ok(Own { spare, idle, lists })
 }
 
 /// The text of `file` in the group at `folder`.
@@ -252,7 +257,7 @@ pub(super) fn weigh(
     depth: usize,
     still: &mut usize,
 ) -> Result<Weighed, Unread> {
-    let Own { spare, idle } = own;
+    let Own { spare, idle, lists } = own;
     // What a group not read to its end keeps isn't known, and is in
     // this group's count, so all this one counts as idle counts as
     // kept.
@@ -281,7 +286,7 @@ pub(super) fn weigh(
     let mut kept = 0u64;
     let mut deeper = false;
     for group in inside {
-        let under = self::own(&group).and_then(|own| weigh(&group, own, depth + 1, still));
+        let under = self::own(&group, lists).and_then(|own| weigh(&group, own, depth + 1, still));
         let under = match under {
             Ok(under) if under.past => return Ok(Weighed { deeper, ..past }),
             Ok(under) => under,

@@ -330,6 +330,7 @@ impl Guard {
         let parks = self.parks(&boot, tick);
         let (uses, (short, calm)) = (self.uses_now(), self.short_and_calm(part.is_none()));
         let (predicates, answers) = (&self.predicates, &mut self.answers);
+        let installs = std::cell::RefCell::new(finished::Tracked::default());
         // A tree a finished quest cut is finished with it, whatever its
         // branch says: its builds were the quest's. So is one nobody holds
         // any more, its builds having been its holders'. A pid holds its
@@ -345,7 +346,7 @@ impl Guard {
         let listed = &mut self.memory.quests_listed;
         let trees = spent_trees(&self.config, running, (&tick.boot, &boot), &parks, listed);
         self.said.surveyed(&trees);
-        let held = held_trees(&self.config, running, &parks);
+        let (held, spending) = (held_trees(&self.config, running, &parks), trees.spending());
         let snapshots = pinned_trees(&self.config);
         // A build's checkout is its sources' git top, which is the path a
         // snapshot's record names; a checkout nested inside one is its own.
@@ -354,23 +355,11 @@ impl Guard {
             if held.iter().any(|tree| dir.starts_with(tree)) {
                 return false;
             }
-            if trees.spends(dir) {
-                return true;
-            }
-            let Some(checkout) = finished::read(dir) else {
-                return false;
-            };
-            let Some(predicate) = finished::predicate_for(predicates, &checkout.remote) else {
-                return false;
-            };
-            // Asked afresh each time, before what's remembered of its head:
-            // a merged head stays merged while someone goes on editing.
-            if finished::changed(dir) {
-                return false;
-            }
-            answers.finished(dir, &checkout.head, tick.wall, || {
-                finished::ask(predicate, dir, &checkout)
-            })
+            spending.spends(dir) || answers.done(dir, predicates, tick.wall)
+        };
+        let tracked = |dir: &Path, folder: &Path| {
+            let ask = || finished::tracked_installs(dir);
+            installs.borrow_mut().tracks(dir, folder, ask)
         };
         self.sizes.began(tick.wall);
         let mut world = World {
@@ -383,6 +372,7 @@ impl Guard {
             awake: &self.memory.awake,
             now: tick.wall,
             finished: &mut finished,
+            tracked: &tracked,
             pinned: &pinned,
             ran: &self.memory.ran,
             said: &self.memory.said,
@@ -405,6 +395,7 @@ impl Guard {
             unread: Vec::new(),
             parks: &parks,
             parked: (0, Vec::new()),
+            carried: crate::carried::Held::default(),
             stop: &*self.stop,
         };
         let mut offers = survey(part.unwrap_or(&self.config), &mut world);
@@ -428,8 +419,7 @@ impl Guard {
         if part.is_some() {
             return Ok((scan, offers));
         }
-        (self.kept, self.survey_said) = (kept, Some(said));
-        self.ledgers_noted = ledger_notes;
+        (self.kept, self.survey_said, self.ledgers_noted) = (kept, Some(said), ledger_notes);
         self.offered = Some(offered(&offers));
         offers.extend(self.generation_offers(tick));
         offers.extend(self.garbage_offers(tick));
@@ -571,6 +561,7 @@ impl Guard {
             };
             self.upkeep_judged = Some((tick.wall, before));
             let kept = self.kept_unvouched(scan, report);
+            self.memory.upkeep_ran = Some(tick.wall);
             if let Some((upkept, unheard)) =
                 upkept_after(self.memory.upkept, (tick.wall, retry), before, kept)
             {

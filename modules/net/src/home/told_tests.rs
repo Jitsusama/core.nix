@@ -149,6 +149,38 @@ fn a_typed_act_refused_says_the_refusal_and_his_own_names_no_session() {
 }
 
 #[test]
+fn a_power_step_s_line_is_told_under_its_device_once_whatever_its_end() {
+    let said = "Living Room says it's in standby; nothing was pressed.";
+    for line in [said.to_owned(), format!("{said}\n"), format!("{said}\n\n")] {
+        assert_eq!(
+            came("mac:02:00:00:00:00:90", &line),
+            "net: home: mac:02:00:00:00:00:90: Living Room says it's in standby; nothing \
+             was pressed.",
+            "the step's line wasn't told under its device, without a newline of its own"
+        );
+    }
+}
+
+#[test]
+fn a_failure_is_told_whole_each_line_under_its_device_its_try_line_kept() {
+    let text = "\n✕ net couldn't open what Living Room allowed\n  because it's unreadable\n\n  \
+                try rm FILE && home devices mac:02:00:00:00:00:90 press KEY\n";
+    assert_eq!(
+        failed("mac:02:00:00:00:00:90", text),
+        "net: home: mac:02:00:00:00:00:90: ✕ net couldn't open what Living Room allowed\n\
+         net: home: mac:02:00:00:00:00:90:   because it's unreadable\n\
+         net: home: mac:02:00:00:00:00:90:   try rm FILE && home devices \
+         mac:02:00:00:00:00:90 press KEY\n",
+        "a failure's lines weren't each told under its device, blank ones left out"
+    );
+    assert_eq!(
+        failed("mac:02:00:00:00:00:90", "\n  \n"),
+        "",
+        "a failure that says nothing was told as lines"
+    );
+}
+
+#[test]
 fn a_line_that_only_reads_tells_nothing() {
     let zsh = typist("/bin/zsh", None);
     for words in [
@@ -164,6 +196,11 @@ fn a_line_that_only_reads_tells_nothing() {
         let words = ["devices", "Hall", act];
         assert!(entry(&words, &Ok(()), &zsh).is_some(), "{act}");
     }
+    let standby = ["devices", "Living Room", "power", "standby"];
+    assert!(
+        entry(&standby, &Ok(()), &zsh).is_some(),
+        "a TV's power set wasn't told"
+    );
 }
 
 #[test]

@@ -239,7 +239,7 @@ pub(super) fn ground(said: &Rests) -> usize {
 /// declares it once, and one from the
 /// year 3000 on is a provider's word that it keeps the machine for
 /// good, which nothing reads as a leaving.
-fn kept(seen: Seen, own: Option<&Machine>, now: jiff::Timestamp) -> Vec<String> {
+pub(super) fn kept(seen: Seen, own: Option<&Machine>, now: jiff::Timestamp) -> Vec<String> {
     if !seen.worker {
         return vec!["lasting".to_owned()];
     }

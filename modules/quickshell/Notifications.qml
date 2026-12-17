@@ -1,7 +1,8 @@
 // The notices, as the notices daemon serves them (Notices.qml): what each one does as it
 // comes, rests and is chosen, and the shell's asks for them. The one that still waits on Joel
 // shows on the arrival line (NoticeLine.qml), at the top centre where the launcher stands, a
-// critical one before the rest; and Super+N opens them in the launcher, Now's Desktop
+// critical one before the rest; and Super+N opens them in the launcher, or with none on
+// screen the next thing that needs him (launcher/LetterPile.qml); Now's Desktop holds
 // those unread and History what's read, where the launcher's keys, acts and drawer do what
 // can be done with each (PLAN-20261113-821NSZ). They're one system: there's no other place a
 // notice shows (Joel, 2026-11-13: "just make it all one system"). While notices are held
@@ -114,15 +115,29 @@ Scope {
     // The notices in the launcher: those on screen while any wait on the arrival line, in
     // normal, so j and k go through them at once and Return acts on one, the cursor on the
     // one the line shows, as the daemon chose it (Joel, 2026-11-14: "super-n no longer lets
-    // me interact with the one in focus"); with none, or under Do Not Disturb,
-    // Desktop, those unread and then History (launcher/Now.qml's leadsTo).
+    // me interact with the one in focus"); with none, or under Do Not Disturb, the next
+    // thing that needs him, opened by itself as a letter (launcher/LetterPile.qml; Joel,
+    // 2026-12-14: "i don't really want the concept of a list of desktop things though,
+    // they are never related to my desktop anyways. also, i really only care to step
+    // through the important stuff"), or, where the machine is set to the list
+    // (`notices.opens`), Desktop, those unread and then History (launcher/Now.qml's
+    // leadsTo).
     function history() {
         const front = line.chosen;
         const onScreen = !Quiet.on && (Notices.front.order ?? []).length > 0;
-        if (launcher)
+        if (!launcher)
+            return;
+        if (!onScreen && letters !== null)
+            letters.open();
+        else
             launcher.intoOn(onScreen ? "onScreen" : "notices",
                 row => front >= 0 && row.notice === front, onScreen);
     }
+
+    // The pile Super+N goes through a letter at a time, which Now holds, or null where
+    // the machine is set to the list of notices instead.
+    readonly property var letters: Options.notices.opens !== "next" ? null
+        : (launcher?.collections ?? []).find(one => one.settings.name === "on")?.letters ?? null
 
     function since(then, now) {
         const minutes = Math.floor((now - then) / 60000);
@@ -147,10 +162,15 @@ Scope {
             root.putAway();
         }
 
-        // Super+N: the notices in the launcher, on the one in front; pressed again while the
-        // launcher shows them, it closes.
+        // Super+N: the notices in the launcher, on the one in front, or the next thing that
+        // needs him. Pressed again on a thing of the pile's it opened, a letter or For You
+        // on the row of one that opens there, it opens the one after, so going through
+        // them is one key (E6N55C, 2026-12-15); pressed again on anything else it opened,
+        // the notices or For You past the last, it closes.
         function take(): void {
-            if (root.launcher?.open && Notices.gathered)
+            if (root.letters?.goesOn() === true)
+                root.letters.next();
+            else if (root.launcher?.open && (Notices.gathered || root.letters?.shown() === true))
                 root.launcher.toggled();
             else
                 root.history();
@@ -204,16 +224,41 @@ Scope {
     // One arriving is said to show, unless the daemon held it, as one is while notices are
     // (Quiet.qml) or when its sender's level never shows it; then it rests from the start,
     // never shown but keeping its actions. Which one the line shows is the daemon's front.
+    // One that comes in a call is said to wait it out, where the line leaves it unshown
+    // until the call ends (NoticeLine.qml's waitsOut).
     // Shown or held, the launcher is told one came, so the rows Super+N would open on are
     // laid ahead of it (Launcher.qml's ledCame).
     Connections {
         target: Notices
 
         function onCame(notification, notice) {
-            Report.say(`${notice.held ? "held" : "shows card"} ${notification.summary}`);
+            const waits = !notice.held && line.waitsOut(notification.id);
+            const how = notice.held ? "held" : waits ? "waits out a call" : "shows card";
+            Report.say(`${how} ${notification.summary}`);
+            if (waits)
+                root.waited = root.waited.concat([Notices.kindOf(notification.id)]);
             if (notice.held)
                 root.spare(notification);
             root.launcher?.ledCame();
+        }
+    }
+
+    // The kind of each notice left waiting through the call that's on, as the daemon says
+    // it, in the order they came.
+    property var waited: []
+
+    // A call beginning or ending is said, so the journal tells why a notice waited and
+    // when the line took it up; and as one ends, how many it held and of which kinds,
+    // where the machine has them wait (NoticeLine.js's heldSaid).
+    Connections {
+        target: CallHeard
+
+        function onOnChanged() {
+            Report.say(CallHeard.on ? "a call is on" : "no call is on");
+            if (CallHeard.on || Options.notices.waitOutCalls !== true)
+                return;
+            Report.say(Line.heldSaid(root.waited));
+            root.waited = [];
         }
     }
 

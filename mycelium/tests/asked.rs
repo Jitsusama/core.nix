@@ -1,14 +1,24 @@
 //! How the command line itself ends, before any node is asked: a wrong
-//! ask exits 64 and help, the version or a bare `mycelium` exits 0, as
-//! core.nix's terminal kit has every command end (its docs/commands.md),
-//! rather than clap's own 2. Each is asked with a realm set and without,
-//! since a person's shell most often sets one.
+//! ask exits 64 and help, the version, a bare `mycelium` or a group
+//! typed with none of its commands exits 0, as core.nix's terminal kit
+//! has every command end (its docs/commands.md), rather than clap's own
+//! 2. Each is asked with a realm set and without, since a person's
+//! shell most often sets one.
 
 use std::process::{Command, Output};
 
 /// The realms each case is asked under: none, and one set as a shell sets
 /// it.
 const REALMS: [Option<&str>; 2] = [None, Some("work")];
+
+/// Each command that has commands under it.
+const GROUPS: [&str; 6] = ["stops", "lend", "forge", "web", "hyphae", "receptors"];
+
+/// Each of [`GROUPS`] under each of [`REALMS`].
+fn groups() -> impl Iterator<Item = (Option<&'static str>, &'static str)> {
+    let under = |realm| GROUPS.map(|group| (realm, group));
+    REALMS.into_iter().flat_map(under)
+}
 
 fn mycelium(words: &[&str], realm: Option<&str>) -> Output {
     let home = tempfile::tempdir().expect("a home");
@@ -112,20 +122,55 @@ fn a_missing_argument_is_named() {
     );
 }
 
+// Only a leaf acts: a group typed with none of its commands prints its
+// help where a help is read, starts nothing and ends done.
 #[test]
-fn a_group_asked_with_none_of_its_commands_shows_its_help_and_is_asked_wrongly() {
-    for realm in REALMS {
-        let ran = mycelium(&["lend"], realm);
-        let stderr = said(&ran.stderr);
-        assert_eq!(ran.status.code(), Some(64), "{realm:?}: {stderr}");
-        assert!(ran.stdout.is_empty(), "{realm:?}: {}", said(&ran.stdout));
+fn a_group_typed_with_none_of_its_commands_prints_its_help_and_ends_done() {
+    for (realm, group) in groups() {
+        let ran = mycelium(&[group], realm);
+        let (stdout, stderr) = (said(&ran.stdout), said(&ran.stderr));
+        assert_eq!(ran.status.code(), Some(0), "{realm:?} {group}: {stderr}");
+        assert_eq!(stderr, "", "{realm:?} {group}");
         // The help itself, not a line saying a command is missing, which
         // clap says alone where the realm counts as an argument given.
         assert!(
-            stderr.contains("Usage: mycelium lend") && stderr.contains("Commands:"),
+            stdout.contains(&format!("Usage: mycelium {group}")) && stdout.contains("Commands:"),
+            "{realm:?} {group}: {stdout}"
+        );
+    }
+}
+
+// A group holds no record to give, so asked for a machine's form it is
+// asked wrongly rather than answered with help a program would read.
+#[test]
+fn a_group_typed_alone_and_asked_for_json_is_asked_wrongly() {
+    for (realm, group) in groups() {
+        let ran = mycelium(&[group, "-o", "json"], realm);
+        let (stdout, stderr) = (said(&ran.stdout), said(&ran.stderr));
+        assert_eq!(ran.status.code(), Some(64), "{realm:?} {group}: {stderr}");
+        assert_eq!(stdout, "", "{realm:?} {group}");
+    }
+}
+
+// A group whose line goes on past it and still names none of its
+// commands asked wrongly, whatever the group says typed alone.
+#[test]
+fn a_group_whose_line_goes_on_and_names_none_of_its_commands_is_asked_wrongly() {
+    for realm in REALMS {
+        let ran = mycelium(&["web", "QEST-20261112-HARBOR"], realm);
+        let stderr = said(&ran.stderr);
+        assert_eq!(ran.status.code(), Some(64), "{realm:?}: {stderr}");
+        assert!(ran.stdout.is_empty(), "{realm:?}: {}", said(&ran.stdout));
+        assert!(
+            stderr.contains("Usage: mycelium web"),
             "{realm:?}: {stderr}"
         );
-        assert!(stderr.contains("serve"), "{realm:?}: {stderr}");
+
+        let ran = mycelium(&["hyphae", "lst"], realm);
+        let stderr = said(&ran.stderr);
+        assert_eq!(ran.status.code(), Some(64), "{realm:?}: {stderr}");
+        assert!(ran.stdout.is_empty(), "{realm:?}: {}", said(&ran.stdout));
+        assert!(stderr.contains("'lst'"), "it names the word: {stderr}");
     }
 }
 
@@ -237,16 +282,18 @@ fn help_of(words: &[&str]) -> String {
         .join(" ")
 }
 
-// A session held on a machine is read the entries of a session it
+// A session of a machine is read the entries of any session its
+// node keeps, and a strictly fenced one only those of a session it
 // started, beside the person's own login, so the help of `entries`
-// says both are answered.
+// says who is answered what.
 #[test]
-fn entries_help_says_a_held_session_is_answered_for_a_session_it_started() {
+fn entries_help_says_which_sessions_a_session_is_answered() {
     let help = help_of(&["entries", "--help"]);
     assert!(
         help.contains(
-            "The person's own login is answered, and a session held on this machine for a \
-             session it started."
+            "The person's own login is answered, and a session of this machine: any \
+             session's its node keeps, or only those it started where it is strictly \
+             fenced."
         ),
         "wanted the help to say who is answered: {help}"
     );
@@ -469,14 +516,18 @@ fn the_machines_made_for_agents_are_asked_of_by_either_word() {
 }
 
 #[test]
-fn bare_says_what_it_is_and_where_its_help_is() {
+fn bare_prints_its_help_and_ends_done() {
     for realm in REALMS {
         let ran = mycelium(&[], realm);
         assert_eq!(ran.status.code(), Some(0), "{realm:?}");
         let stdout = said(&ran.stdout);
-        assert!(stdout.starts_with("mycelium: "), "{stdout}");
-        assert!(stdout.contains("mycelium networks"), "an example: {stdout}");
-        assert!(stdout.contains("mycelium --help"), "its help: {stdout}");
+        assert!(stdout.starts_with("Usage: mycelium "), "{stdout}");
+        assert!(stdout.contains("\nSessions:\n"), "its commands: {stdout}");
+        assert_eq!(
+            stdout,
+            said(&mycelium(&["-h"], realm).stdout),
+            "{realm:?}: the help `-h` draws"
+        );
         assert!(ran.stderr.is_empty(), "{}", said(&ran.stderr));
     }
 }

@@ -1,12 +1,22 @@
 //! The words of a notice of a seat nothing said again: who the cells
 //! told are, what became of the seat, and what is said of a cell its
 //! own connection answered to. Whom and when are its parent's.
+//!
+//! A session judged not presenting is said in one short notice
+//! ([`SessionStood::not_presenting`]), under [`MOST`] characters and
+//! ending on a way: it goes to a session's whole web, and who reads
+//! it acts on it. What the longer notices say of whose word each
+//! name is, it keeps in a few words where that bears: of an
+//! orchestrator the session itself named, and of a cell told by a
+//! name the session goes by. The log keeps the rest.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
 use super::super::holding::Holding;
-use super::{Became, Closed, address};
+use super::judge::MACHINE_MOST;
+use super::works::Found;
+use super::{Closed, address};
 use crate::forage;
 use crate::node::ended::lost::plain_id;
 use crate::node::stood;
@@ -14,6 +24,13 @@ use crate::record::Session;
 
 /// The most characters of a session's title a notice repeats.
 pub(super) const TITLE_MOST: usize = 80;
+
+/// The most characters of a notice of a session judged not
+/// presenting, as it is written: under 240.
+pub(super) const MOST: usize = 239;
+
+/// The most of a session's own names such a notice repeats.
+const OWN_MOST: usize = 2;
 
 /// Whom the book of starts names for a seat's hold, beside the
 /// orchestrator its last presence named.
@@ -93,29 +110,116 @@ pub(super) struct SessionStood<'a> {
 }
 
 impl SessionStood<'_> {
-    /// What a cell is told became of it.
-    pub(super) fn told(&self, became: &Became) -> String {
+    /// What a cell is told of it as it is judged not presenting,
+    /// `hang` living sessions hanging on it and `own` the cells told
+    /// that its own connection answered to: who and where it is, its
+    /// hold and how long that has run a program with no session,
+    /// whether that program has used no processor or works still
+    /// where the judge read it ([`super::works`]), how
+    /// many hang on it, that an orchestrator among the cells told is
+    /// one it named itself, and a way to see what it waits at, in
+    /// [`MOST`] characters at the most. Where that is too few, of
+    /// a notice that says what its program uses «a program» goes
+    /// first; then how many hang on it goes, which its record says too, and then its
+    /// machine's name is cut; the way, the word of an orchestrator
+    /// and the word of its own names stay, two of those names at the
+    /// most and how many more: a reader at one may be that session
+    /// started again, which must not take the notice for another
+    /// cell's. A hold that is no id to repeat is named by none, and
+    /// no way is said.
+    pub(super) fn not_presenting(&self, hang: usize, own: Option<&str>) -> String {
+        let said = self.last.map(|last| last.address.as_str());
+        let who = (said.filter(|said| forage::is_address(said))).unwrap_or("A session");
+        let held = stood::repeated(self.held);
+        let id = held.map_or_else(String::new, |held| format!(" {held}"));
+        let ran = self.closed.seconds();
+        let found = self.closed.found();
+        let mut runs = match found {
+            Some(Found::Working) => format!("is still working after {ran} s"),
+            _ => format!("has run a program {ran} s"),
+        };
+        let still = match found {
+            Some(Found::Still(still)) => format!(", the last {still} s using no processor"),
+            _ => String::new(),
+        };
+        let lead = (self.last)
+            .and_then(|last| last.orchestrated_by.as_deref())
+            .and_then(address)
+            .filter(|_| matches!(self.by, By::Lead { .. } | By::Both { .. }));
+        let named = lead.map_or_else(String::new, |lead| {
+            format!(" {lead}: named by it, unchecked.")
+        });
+        let way = held.map_or_else(String::new, |held| {
+            format!(" `mycelium attach {held}` there shows what it waits at.")
+        });
+        let mut hangs = match hang {
+            0 => String::new(),
+            1 => " 1 live session hangs on it.".to_owned(),
+            many => format!(" {many} live sessions hang on it."),
+        };
+        let own = own.map_or_else(String::new, |own| {
+            let each: Vec<&str> = own.split(", ").collect();
+            let more = match each.len().saturating_sub(OWN_MOST) {
+                0 => String::new(),
+                more => format!(" (+{more})"),
+            };
+            let first: Vec<&str> = each.iter().take(OWN_MOST).copied().collect();
+            let first = first.join(", ");
+            format!(" {first}{more}: its own name.")
+        });
+        let mut machine: String = forage::one_line(self.machine)
+            .chars()
+            .take(MACHINE_MOST)
+            .collect();
+        loop {
+            let text = format!(
+                "{who} on {machine} is not presenting: its hold{id} {runs} with no \
+                 session{still}.{hangs}{named}{own}{way}"
+            );
+            let over = text.chars().count().saturating_sub(MOST);
+            if over == 0 || machine.is_empty() {
+                return text;
+            }
+            // What the program uses is said before what it is.
+            if !still.is_empty() && runs.contains(" a program") {
+                runs = format!("has run {ran} s");
+            } else if hangs.is_empty() {
+                let kept = machine.chars().count().saturating_sub(over);
+                machine = machine.chars().take(kept).collect();
+            } else {
+                hangs.clear();
+            }
+        }
+    }
+
+    /// What a cell is told of it as `other`, another session,
+    /// presents in its hold.
+    pub(super) fn another(&self, other: &str) -> String {
+        self.ended(&format!(
+            "another session, {}, has presented in its hold since, so this node holds it as \
+             ended",
+            Some(other)
+                .filter(|other| plain_id(other))
+                .unwrap_or("whose id is no plain word")
+        ))
+    }
+
+    /// What a cell is told of it as its hold parks with no word of
+    /// a park from it.
+    pub(super) fn parked(&self) -> String {
+        self.ended(
+            "its hold has parked with no word from it of a park, which a holder does to a \
+             program that quits unasked too often and this node can't tell from another \
+             park, so this node holds it as ended; a key in its window starts its hold's \
+             program again",
+        )
+    }
+
+    /// What a cell is told of it as it is let go, `what` saying what
+    /// became of it.
+    fn ended(&self, what: &str) -> String {
         let machine = forage::one_line(self.machine);
         let held = stood::repeated(self.held);
-        let what = match became {
-            Became::Unsaid => format!(
-                "nothing in its hold has said itself as it since, though the hold has run a \
-                 program for the last {} min, which may sit at a prompt nobody answers",
-                self.closed.minutes()
-            ),
-            Became::Another(other) => format!(
-                "another session, {}, has presented in its hold since, so this node holds it \
-                 as ended",
-                Some(*other)
-                    .filter(|other| plain_id(other))
-                    .unwrap_or("whose id is no plain word")
-            ),
-            Became::Parked => "its hold has parked with no word from it of a park, which a \
-                               holder does to a program that quits unasked too often and \
-                               this node can't tell from another park, so this node holds it \
-                               as ended; a key in its window starts its hold's program again"
-                .to_owned(),
-        };
         let address = self.last.map(|last| last.address.as_str());
         let mut text = format!(
             "{} on {machine}, held {}, {}: the program that said it hung up at {}, and {what}",
@@ -142,6 +246,17 @@ impl SessionStood<'_> {
             );
         }
         text
+    }
+
+    /// What the log keeps of whom a notice of it judged not
+    /// presenting is told and on what ground, which that notice is
+    /// too short to say and the longer ones say whole: whose words
+    /// it repeats ([`Self::whose`]), and what a reader at an address
+    /// of its own reads ([`Self::itself`]).
+    pub(super) fn grounds(&self, own: Option<&str>) -> String {
+        let mut text = String::new();
+        self.whose(&mut text);
+        text + &self.itself(own)
     }
 
     /// Adds to `text` whose words a notice of it repeats, whom it is
@@ -280,21 +395,11 @@ impl SessionStood<'_> {
     /// its node's own, its own among them unmarked, reads only that
     /// a session, which may be
     /// its own, answered to its address. Nothing where there is
-    /// none.
-    pub(super) fn itself(&self, session: &Holding, cells: &BTreeSet<String>, of: &str) -> String {
-        let names: BTreeSet<String> = (session.names.iter())
-            .chain(session.first.iter())
-            .filter_map(|name| address(name))
-            .collect();
-        let own: Vec<&str> = (cells.intersection(&names).map(String::as_str)).collect();
-        if own.is_empty() {
+    /// none: `own` is those cells ([`Self::own`]).
+    pub(super) fn itself(&self, own: Option<&str>) -> String {
+        let Some(own) = own else {
             return String::new();
-        }
-        let own = own.join(", ");
-        said!(
-            "of the cells to be told that {of}, its own connection answered to {own}, by the \
-             session's word"
-        );
+        };
         let machine = forage::one_line(self.machine);
         let unknown = "reads only that a session, which may be its own earlier one, answered \
                        to its address.";
@@ -315,13 +420,34 @@ impl SessionStood<'_> {
              named a worker socket in `{}`, as a room's session is, since a fence passes \
              it no hold, reads it as the id of the record `mycelium holds` prints first; \
              where that command says `the hold this runs in wasn't read of its node`, \
-             which it says on its error output and still ends well, any record it prints \
-             may be another hold's, and that reader can't tell its own. One left neither \
+             which it says on its error output, any record it prints may be another \
+             hold's, and that reader can't tell its own. One left neither \
              was told of no hold and can't tell its own either.",
             crate::hold::HELD_SAID,
             crate::hold::start::WORKER_SOCKET_SAID
         )
     }
+}
+
+/// Which of `cells`, to be told that `of`, the connection of
+/// `session` itself answered to, by the presence it said last or by
+/// the first address it took, joined in their order, which the log
+/// says too; none where there is none.
+pub(super) fn own(session: &Holding, cells: &BTreeSet<String>, of: &str) -> Option<String> {
+    let names: BTreeSet<String> = (session.names.iter())
+        .chain(session.first.iter())
+        .filter_map(|name| address(name))
+        .collect();
+    let own: Vec<&str> = (cells.intersection(&names).map(String::as_str)).collect();
+    if own.is_empty() {
+        return None;
+    }
+    let own = own.join(", ");
+    said!(
+        "of the cells to be told that {of}, its own connection answered to {own}, by the \
+         session's word"
+    );
+    Some(own)
 }
 
 #[cfg(test)]
@@ -347,7 +473,7 @@ mod tests {
             groups: Vec::new(),
         };
         let cells = BTreeSet::from(["OAR001".to_owned()]);
-        stood.itself(&answered, &cells, "a seat was not said again")
+        stood.itself(own(&answered, &cells, "a seat was not said again").as_deref())
     }
 
     // Council 000070 (F3, F15, F18 and F19): the notice told a
@@ -414,10 +540,11 @@ mod tests {
     // Councils 000082 (F1, F7, F11 and F17) and 000085 (F3, F13 and
     // F21): the record `mycelium holds` prints first is a room's
     // reader's own only where its node answered it. Where it did
-    // not, the command says so and still ends well, and the notice
-    // said the first record it then prints is another's: it
-    // prints none where the account holds nothing, and nothing said
-    // its words come on the error output of a run that ends well.
+    // not, the command says so, and the notice said the first
+    // record it then prints is another's: it prints none where the
+    // account holds nothing, and nothing said its words come on the
+    // error output. How that run ends is A Held Session's to say,
+    // and the notice says nothing of it.
     // It said after that each record then printed is another's,
     // which our council on it (000088) found untrue off a room.
     #[test]
@@ -427,8 +554,8 @@ mod tests {
         assert!(
             said.contains(
                 "where that command says `the hold this runs in wasn't read of its node`, \
-                 which it says on its error output and still ends well, any record it \
-                 prints may be another hold's, and that reader can't tell its own."
+                 which it says on its error output, any record it prints may be another \
+                 hold's, and that reader can't tell its own."
             ),
             "it says where the words come and what is printed then: {said}"
         );

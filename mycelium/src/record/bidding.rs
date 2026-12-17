@@ -2,9 +2,9 @@
 //! keeps it.
 
 use jiff::Timestamp;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, de};
 
-use super::letters::within;
+use super::letters::spelled;
 
 /// The most letters of the change a bidding is on. A longer one is no
 /// bidding: it is half of the key, and one cut would stand for another
@@ -20,13 +20,17 @@ const PERSON_MOST: usize = 100;
 /// loses no bidding; a longer one is no word.
 const WORD_MOST: usize = 64;
 
+/// How many letters name a showing: the hex of a SHA-256 sum.
+const SHOWING: usize = 64;
+
 /// What a person bids of a post in their name on one change. It bears
 /// no session: a review done for them is posted, held or dropped by
 /// it on whichever machine holds the review, and after the session that
 /// did it has gone.
 ///
 /// One that can't be read whole is none, and so is one that says more
-/// than this node reads. A reader that took what it could would post
+/// than this node reads, or a word a reader couldn't spell again: one
+/// that holds a letter that doesn't show, or a blank at either end. A reader that took what it could would post
 /// where the person bid a thing this node doesn't know, where a newer
 /// writer narrowed the bidding, or by one no surface was proved for.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -52,6 +56,17 @@ pub struct Bidding {
     pub surface: String,
     /// When they bid it.
     pub at: Timestamp,
+    /// The showing it was pressed on, where its surface named one: the
+    /// sum its harness made of what the row showed, in exactly
+    /// [`SHOWING`] lowercase hex letters, kept whole and never read
+    /// into. A review posts by it only the draft that was shown. One
+    /// in any other shape is no bidding.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "showing"
+    )]
+    pub showing: Option<String>,
 }
 
 /// What a person bids of a post in their name on a change, in order
@@ -67,6 +82,33 @@ pub enum Mode {
     Decline,
 }
 
+/// What picking one answer of an ask bids of a post in the person's
+/// name: the change and the mode of the bidding that pick makes, and
+/// no more of one. Who bids, at which surface and when are what the
+/// node that takes the pick proves, never what a session says.
+///
+/// It is read as a bidding is: whole or none, so one that says more
+/// than this node reads, a mode it doesn't know or a change past a
+/// bidding's bound is no offer of a bidding at all.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Pick {
+    /// The change a pick bids on, held as a bidding's is: never
+    /// empty, and at most [`CHANGE_MOST`] letters.
+    #[serde(deserialize_with = "change")]
+    pub change: String,
+    /// What a pick bids of a post there.
+    pub mode: Mode,
+    /// The showing a pick bids on, where the choice names one, held
+    /// as a bidding's is.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "showing"
+    )]
+    pub showing: Option<String>,
+}
+
 impl Bidding {
     /// The change and the person it is kept by: a node holds one
     /// bidding of a person on a change.
@@ -79,31 +121,51 @@ impl Bidding {
     /// key: where it was bid later, and of two bid at the same instant,
     /// where it holds more back, a decline over a show over a post, or
     /// with the same mode says the greater `by`, then `surface`, by
-    /// their bytes. One that is neither writes over nothing, so whatever
-    /// order biddings reach a node in, it ends holding the same one.
+    /// their bytes, then names a showing where the other names none, or
+    /// the greater one. One that is neither writes over nothing, so
+    /// whatever order biddings reach a node in, it ends holding the
+    /// same one.
     #[must_use]
     pub fn replaces(&self, held: &Self) -> bool {
         let order = |bid: &Self| (bid.at, bid.mode);
-        (order(self), &self.by, &self.surface) > (order(held), &held.by, &held.surface)
+        (order(self), &self.by, &self.surface, &self.showing)
+            > (order(held), &held.by, &held.surface, &held.showing)
     }
 }
 
-/// The change a bidding is on, where it is 1 to [`CHANGE_MOST`] letters.
+/// The change a bidding is on, where it is 1 to [`CHANGE_MOST`] letters
+/// a reader spells again ([`spelled`]).
 fn change<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
-    within(String::deserialize(said)?, CHANGE_MOST, "change")
+    spelled(String::deserialize(said)?, CHANGE_MOST, "change")
 }
 
-/// Who bids, where it is 1 to [`PERSON_MOST`] letters.
+/// Who bids, where it is 1 to [`PERSON_MOST`] letters, spelled so.
 fn person<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
-    within(String::deserialize(said)?, PERSON_MOST, "person")
+    spelled(String::deserialize(said)?, PERSON_MOST, "person")
 }
 
-/// How it was bid, where it is 1 to [`WORD_MOST`] letters.
+/// How it was bid, where it is 1 to [`WORD_MOST`] letters, spelled so.
 fn by<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
-    within(String::deserialize(said)?, WORD_MOST, "by")
+    spelled(String::deserialize(said)?, WORD_MOST, "by")
 }
 
-/// The surface it was bid at, where it is 1 to [`WORD_MOST`] letters.
+/// The showing it was pressed on, where it is said and is exactly
+/// [`SHOWING`] lowercase hex letters; refused, naming the field, where
+/// it is any other text. One left out is read as none by the field's
+/// default, and never comes here.
+fn showing<'de, D: Deserializer<'de>>(said: D) -> Result<Option<String>, D::Error> {
+    let said = String::deserialize(said)?;
+    let hex = |letter: u8| matches!(letter, b'0'..=b'9' | b'a'..=b'f');
+    if said.len() != SHOWING || !said.bytes().all(hex) {
+        return Err(de::Error::custom(format_args!(
+            "`showing` is {SHOWING} lowercase hex letters"
+        )));
+    }
+    Ok(Some(said))
+}
+
+/// The surface it was bid at, where it is 1 to [`WORD_MOST`] letters,
+/// spelled so.
 fn surface<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
-    within(String::deserialize(said)?, WORD_MOST, "surface")
+    spelled(String::deserialize(said)?, WORD_MOST, "surface")
 }

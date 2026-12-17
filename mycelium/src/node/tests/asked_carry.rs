@@ -416,13 +416,6 @@ async fn a_session_is_told_nothing_of_a_programs_carry_its_node_would_not_carry(
             why.len()
         );
     }
-    hold::say_fenced(&machine.held, "5e551011", crate::declared::Kind::Strict)
-        .expect("said strict");
-    let told = answered(&end, Ok(asks("tern"))).await;
-    assert!(
-        refused(&told).contains("this node says 5e551011 runs strictly fenced"),
-        "a strict hold's seat is carried at no program's asking: {told:?}"
-    );
     let other = json!({"session": "01b3", "addresses": ["8WRKR2"], "groups": [],
                        "busy": false, "state": "listening", "quest": QUEST,
                        "at": jiff::Timestamp::now().to_string()});
@@ -430,10 +423,20 @@ async fn a_session_is_told_nothing_of_a_programs_carry_its_node_would_not_carry(
     machine.read_sessions();
     let told = answered(&end, Ok(asks("tern"))).await;
     assert!(
-        refused(&told).contains("more than one session of"),
-        "with a second session of its quest standing here: {told:?}"
+        refused(&told).contains("this node names no hold of its own that 8WRKR2 runs in"),
+        "a second session of its quest that no hold of this node's runs keeps both: {told:?}"
     );
-    assert!(untold(dir.path()), "and its seat was told nothing by any");
+    hold::say_fenced(&machine.held, "5e551011", crate::declared::Kind::Strict)
+        .expect("said strict");
+    let told = answered(&end, Ok(asks("tern"))).await;
+    assert!(
+        refused(&told).contains("this node says 5e551011 runs strictly fenced"),
+        "a session in a strict hold is carried at no program's asking, judged first: {told:?}"
+    );
+    assert!(
+        untold(dir.path()),
+        "and no session was told anything by any"
+    );
 }
 
 // A carry's share step gives the room it goes to the quest to write,
@@ -452,11 +455,66 @@ async fn a_programs_carry_gives_nothing_again_that_a_person_took_back() {
     let shares = machine.shares.clone().expect("skiff shares quests");
     shares.take_back("tern", QUEST).expect("taken back by hand");
     let told = answered(&end, Ok(asks("tern"))).await;
-    let why = format!("{QUEST} was taken back from tern here at ");
+    let why = format!("{QUEST} was taken back from tern on skiff at ");
     assert!(
         refused(&told).contains(&why)
-            && refused(&told).contains("isn't carried there at a program's asking"),
+            && refused(&told).contains("isn't carried to tern at a program's asking"),
         "what a person took back stays back: {told:?}"
     );
     assert!(untold(dir.path()), "and its seat is told nothing");
+}
+
+// A person's stop of a whole quest keeps no time for any machine, and
+// a carry's share step shares the quest by name, which lifts it. So
+// a program's carry of a session of that quest is refused before the
+// session is told, in words that name the machine the stop was made
+// on.
+#[tokio::test]
+async fn a_programs_carry_shares_nothing_again_that_a_person_stopped_sharing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let machine = skiff_given_a_session(dir.path(), &store).await;
+    let end = as_its_links_end(dir.path(), &machine);
+    let shares = machine.shares.clone().expect("skiff shares quests");
+    shares.ledgers().stop(QUEST).expect("a person stopped it");
+
+    let told = answered(&end, Ok(asks("tern"))).await;
+
+    assert_eq!(
+        refused(&told),
+        format!(
+            "a person stopped sharing {QUEST} on skiff and nobody shared it by name since, so \
+             7WRKR1 isn't carried at a program's asking"
+        ),
+        "wanted the carry refused for the person's stop, naming the machine it was made on"
+    );
+    assert!(untold(dir.path()), "wanted its session told nothing");
+}
+
+// Where what a taking back kept can't be read, a program's carry is
+// refused rather than give the quest again on a guess: its asker is
+// told the machine whose record can't be read and that its node's
+// log says why.
+#[tokio::test]
+async fn a_programs_carry_is_refused_where_a_taking_back_cant_be_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let machine = skiff_given_a_session(dir.path(), &store).await;
+    let end = as_its_links_end(dir.path(), &machine);
+    let shares = machine.shares.clone().expect("skiff shares quests");
+    shares.take_back("tern", QUEST).expect("taken back by hand");
+    let kept = said_given(dir.path()).join("tern").join(QUEST);
+    fs::write(kept.join("taken-back"), "no time").expect("written over");
+
+    let told = answered(&end, Ok(asks("tern"))).await;
+
+    assert_eq!(
+        refused(&told),
+        format!(
+            "whether {QUEST} was taken back from tern on skiff can't be read now, as this \
+             node's log says why, so 7WRKR1 isn't carried to tern at a program's asking"
+        ),
+        "wanted the carry refused for a taking back that can't be read, naming both machines"
+    );
+    assert!(untold(dir.path()), "wanted its session told nothing");
 }

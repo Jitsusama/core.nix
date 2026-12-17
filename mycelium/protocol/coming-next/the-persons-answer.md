@@ -132,7 +132,7 @@ what the person read before answering.
 | --- | --- | --- |
 | An answer between two machines neither of which made the other | A node takes the person's word from its maker alone | A proof a node gives another that its asker is the person |
 | A hold whose session is misjudged | It rests on the hold's command or a presence, with the open ends `AgainOwn` lists, and would be told `person` of another session's want | The hold's session kept by the node as it starts |
-| A session carried between its answer and its ask | The book is its machine's own | The line carried with the session, or the want shown again and said so |
+| A session carried between its answer and its ask | The book is its machine's own | The ask's record carried with the session ([An Ask That Outlasts Its Session](an-ask-that-outlasts-its-session.md#a-session-that-moved)) |
 | An answer given where the person has no login, such as a phone | No node hears one | A surface there that a node can prove |
 | A machine with no person whose sessions run as its node's account | Its node believes no `proven`, so it would keep no line and every answer there would read `unknown` | A word in `by` for a link's end told only by its unit, or sessions there run apart |
 | Whether a look needs it | A look takes a choice of its own and never words | The harness's word on which looks grant what a session may not |

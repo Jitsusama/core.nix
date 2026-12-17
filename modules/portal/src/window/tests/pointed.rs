@@ -431,7 +431,7 @@ fn return_on_a_look_that_offers_choices_lists_them_and_a_pick_tells_its_session(
             address: "MIRROR".to_owned(),
             names: answer::Names::Look("L30".to_owned()),
             raised: Some(raised),
-            picked: Some(Box::new(answer::Pick {
+            picked: Some(Box::new(answer::Pick::Choice {
                 value: label.to_owned(),
                 label: label.to_owned(),
             })),
@@ -660,11 +660,11 @@ fn a_file_on_another_machine_is_copied_here_where_its_look_names_a_copy() {
     assert_eq!(under(&opened).trim(), "opening plan.md");
     // A copy that couldn't be made is said with why, and its
     // session is told nothing: he hasn't seen it.
-    let went = Err("it isn't in the quest's folder here yet".to_owned());
+    let went = Err("it isn't in the hypha's folder here yet".to_owned());
     let ended = page_ended(far, went, None, None);
     opened.window.hear(ended).expect("it hears");
     let said = under(&opened);
-    let why = "couldn't open it: it isn't in the quest's folder here yet";
+    let why = "couldn't open it: it isn't in the hypha's folder here yet";
     assert!(said.trim().starts_with(why), "{said}");
     assert_eq!(opened.lowered.try_iter().count(), 0, "told he saw it");
     assert_eq!(opened.asked(), [""; 0], "a copy asked the node");

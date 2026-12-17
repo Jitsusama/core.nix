@@ -60,6 +60,7 @@ mod goings;
 pub mod gone;
 pub mod lost;
 pub mod relayed;
+mod reopened;
 pub mod sessions_held;
 
 /// The kind of an ended session's records.

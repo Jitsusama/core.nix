@@ -23,7 +23,9 @@ mod far;
 pub(crate) mod folder;
 pub mod folders;
 mod held_back;
+pub mod leaves;
 mod left;
+mod marked_left;
 #[cfg(test)]
 pub mod memory;
 mod presences;
@@ -33,9 +35,10 @@ pub mod stuck;
 pub(crate) mod tidy;
 mod waited;
 
-pub use dropped::{ended_unmarked, mark_dropped};
+pub use dropped::{ended_unmarked, last_linked, mark_dropped};
 pub use far::{FarEnds, NOTED_WITHIN};
 pub use left::{Ended, Leavings};
+pub(crate) use marked_left::{held_left, left_by};
 pub use presences::{LetGo, Presence, Reading};
 pub use revived::{Revived, reached, taken_over, unsaid_still};
 pub use tidy::{Tidied, hourly as tidy_hourly};
@@ -451,7 +454,7 @@ impl Changes {
 pub type Claim = Box<dyn Send>;
 
 /// Where a node keeps the mesh's messages and presence.
-pub trait Store: Clone + Send + Sync + 'static {
+pub trait Store: leaves::Marked + Clone + Send + Sync + 'static {
     /// The ids of the messages held that were sent at or after `since`, in
     /// milliseconds since the epoch, in the order of their ids: an id
     /// starts with when it was sent, so the oldest first while each
@@ -685,8 +688,7 @@ pub trait Store: Clone + Send + Sync + 'static {
 
     /// The far ends a link noted as having the message `id`
     /// ([`Self::note_far_has`]), none where no link did; or nothing
-    /// where what is kept can't say, as more were noted than it
-    /// keeps.
+    /// where what is kept can't say, as more were noted than kept.
     fn far_has(&self, id: &str) -> Option<FarEnds>;
 
     /// Hands `leavings`, what a link with `machine` left to be
@@ -720,6 +722,13 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// Why a link with `machine` was last refused, if none was admitted
     /// since, as [`Store::refuse_link`] kept it.
     fn link_refused(&self, machine: &str) -> Option<String>;
+
+    /// When the refusal [`Store::link_refused`] answers was kept, in
+    /// whole seconds since the epoch by this machine's clock; none
+    /// where none stands or its time can't be told. A read apart from
+    /// the why's: a refusal or a link admitted may fall between the
+    /// two, so the two read together may be of two refusals.
+    fn link_refused_at(&self, machine: &str) -> Option<i64>;
 
     /// Forgets why a link with `machine` was refused, once one is admitted.
     fn link_admitted(&self, machine: &str) -> io::Result<()>;
@@ -1005,6 +1014,16 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// node, and a session may write them.
     fn machines(&self) -> Vec<Machine>;
 
+    /// The machines [`Store::machines`] answers but the one named `but`
+    /// and each that has left by `now`, as it reads there. A node asks
+    /// this many times a second of records that outlive their machines,
+    /// so a store that keeps many judges each before it copies it out.
+    fn machines_staying(&self, but: &str, now: jiff::Timestamp) -> Vec<Machine> {
+        let mut machines = self.machines();
+        machines.retain(|one| one.name != but && !left_by(one, None, now));
+        machines
+    }
+
     /// Whether a machine named `machine` said what it is here
     /// ([`Store::put_machine`]), or why that can't be told. It is
     /// asked by the name alone, so a store that keeps each in a file
@@ -1089,24 +1108,6 @@ pub trait Store: Clone + Send + Sync + 'static {
 
     /// Starts telling of each change.
     fn changes(&self) -> io::Result<Changes>;
-}
-
-/// Has `machine` read as left at `left`, where its node said so
-/// ([`Store::mark_left`]): its `leaves_at` is then no later than that,
-/// whatever its record says. One that declared nothing has no `leaves_at`
-/// to say it by, so it reads out of reach instead, as [`left`] leaves it,
-/// though its link puts it back as one that takes work: a worker whose
-/// release failed may link again declaring nothing.
-pub(crate) fn held_left(machine: &mut Machine, left: Option<jiff::Timestamp>) {
-    let Some(at) = left else {
-        return;
-    };
-    match machine.declared.as_mut() {
-        Some(declared) => {
-            declared.leaves_at = Some(declared.leaves_at.map_or(at, |own| own.min(at)));
-        }
-        None => machine.state = Readiness::Unreachable,
-    }
 }
 
 /// Lets go of every session `machine` carried here but those `kept`.
@@ -1507,18 +1508,6 @@ pub fn out_of_reach_unwritten(
         }
     }
     unwritten
-}
-
-/// When this store last stood linked with `machine`, if it ever did: the
-/// link's mark ([`Store::linked_until`]), or when a link was last let in
-/// where that is later. A new link keeps the mark where the last left
-/// it, maybe days back, until its catch-up has stood, so the next link
-/// reaches as far; a node stopped or killed before then would otherwise
-/// read the machine as out of reach since those days.
-pub fn last_linked(store: &impl Store, machine: &str) -> Option<i64> {
-    let until = store.linked_until(machine);
-    let admitted = store.admitted_at(machine);
-    until.max(admitted)
 }
 
 /// Marks out of reach the sessions of every machine no link carries now,

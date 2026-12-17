@@ -2,11 +2,12 @@
  * A seat on a room parking as its person asks, through its node: no
  * holder named a wake file for it, so the node names what a wake starts
  * and marks its hold parked, and only then does it say it parks and
- * exit. The idle clock parks no seat there.
+ * exit. The idle clock's park of one is worker-clock-park.test.ts's.
  */
 
 import {
 	existsSync,
+	mkdirSync,
 	mkdtempSync,
 	readFileSync,
 	rmSync,
@@ -17,19 +18,18 @@ import { join } from "node:path";
 import { createEventBus, type EventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+	keepsNone,
 	mayPark,
 	noteNeverParks,
 	OWES_PARK,
 	type Parkable,
 	ROOM_KEEPS_NONE,
-	ROOM_PARKS_ASKED,
 	watch,
 } from "../../../extensions/park-workflow/watch.ts";
 import { installHost } from "../../../lib/core/session/index.ts";
 import {
 	type HolderSteers,
 	isParking,
-	NAMED_PARK_AFTER_MS,
 	PARK_ASK,
 	PARK_NOW_ASK,
 	PARK_UNDONE,
@@ -42,15 +42,22 @@ import {
 	type RestartAsk,
 	readParked,
 } from "../../../lib/internal/session/park.ts";
+import { NAMING_TAKEN_BACK } from "../../../lib/internal/session/record-named.ts";
 import { CALL_VARIABLE } from "../../../lib/internal/shell/reap.ts";
 import type { keepOwnHold } from "../../../lib/mesh/own-hold.ts";
 import { quietFor, until } from "../../support/until.ts";
 
 const SESSION = "01a1af3c-26bc-7b80-990f-37848859ff67";
-/** A room whose launcher keeps a seat's conversation across a start. */
+/**
+ * A room whose launcher keeps a seat's conversation across a start
+ * and begins a wake where the conversation was made. The seat's folder
+ * is not there, which holds the idle clock and not its person. A room
+ * that says nothing of where a wake begins is worker-asked.test.ts's.
+ */
 const ROOM = {
 	MYCELIUM_WORKER_SOCKET: "/run/mycelium/work-worker.sock",
 	PI_ROOM_KEEPS_SESSIONS: "1",
+	PI_ROOM_BEGINS_WHERE_HELD: "1",
 };
 /** What its node answers stands once the hold is named and marked. */
 const STANDS = "its hold here is marked parked and named";
@@ -112,9 +119,13 @@ const keepOwn: typeof keepOwnHold = async ({ command, cwd }) => {
 const watching = (
 	env: NodeJS.ProcessEnv = ROOM,
 	args: readonly string[] = [],
+	// Where its machine's launcher lays what it says: nothing, unless a
+	// case lays it, and never the path of the machine this runs on.
+	saysAt: string = join(folder, "launcher-says"),
 ) =>
 	watch(session(), events, {
 		env,
+		saysAt,
 		args,
 		switchPath: parkSwitch(folder),
 		folder,
@@ -124,6 +135,13 @@ const watching = (
 		clock: false,
 		say: (line) => said.push(line),
 		keepOwn,
+		// Its person's Park asks nothing of its node's build or its joins.
+		nodeWakes: () => {
+			throw new Error("its node's build was asked");
+		},
+		joined: () => {
+			throw new Error("its hold's joins were asked");
+		},
 		endOwn: async (env) => {
 			ended.push(env);
 			return endWhy;
@@ -186,6 +204,8 @@ describe("a room's seat parking as its person asks", () => {
 		};
 		const undone: unknown[] = [];
 		events.on(PARK_UNDONE, (data) => undone.push(data));
+		const takenBack: unknown[] = [];
+		events.on(NAMING_TAKEN_BACK, (data) => takenBack.push(data));
 		const watched = watching();
 
 		expect(ask()).toEqual({ session: SESSION, parked: true });
@@ -193,6 +213,9 @@ describe("a room's seat parking as its person asks", () => {
 
 		// It said nothing as parked, so there is nothing to take back.
 		expect(undone).toEqual([]);
+		// What its node named for the park went, and with it the command
+		// that carries its record on, which is named again on hearing so.
+		expect(takenBack).toEqual([{ session: SESSION }]);
 
 		expect(said).toEqual([
 			"It wasn't parked, and goes on here: its hold here couldn't be marked parked: mycelium said (exit 1): this process runs in no hold here.",
@@ -362,7 +385,7 @@ describe("a room's seat parking as its person asks", () => {
 		await until("it to say why it goes on", () => said.length > 0);
 
 		expect(watched.look()).toBe(
-			`${ROOM_PARKS_ASKED}; its last wasn't made: its hold here couldn't be marked parked: no hold`,
+			"its last park failed, so it tries again half an hour on: its hold here couldn't be marked parked: no hold",
 		);
 
 		node = async () => STANDS;
@@ -555,40 +578,6 @@ describe("a room's seat parking as its person asks", () => {
 		},
 	);
 
-	it("asks its node once where the clock's park of a seat the switch names is refused, not at every look", async () => {
-		writeFileSync(parkSwitch(folder), `${SESSION}\n`);
-		node = async () => {
-			throw new Error("its node wouldn't name what a wake starts it with");
-		};
-		let at = 1_000;
-		const watched = watch(session(), events, {
-			env: ROOM,
-			args: [],
-			switchPath: parkSwitch(folder),
-			folder,
-			startReads: folder,
-			now: () => at,
-			exitWith: (code) => exits.push(code),
-			clock: false,
-			say: (line) => said.push(line),
-			keepOwn,
-		});
-		at += NAMED_PARK_AFTER_MS;
-		watched.look();
-		await until("it to say why it goes on", () => said.length > 0);
-
-		at += 60_000;
-		const why = watched.look();
-		await quietFor(5, 4);
-
-		expect(why).toContain(
-			"its last park failed, so it tries again half an hour on: its node wouldn't name what a wake starts it with",
-		);
-		expect(kept, "its node was asked once").toHaveLength(1);
-		expect(said, "its window was told once").toHaveLength(1);
-		expect(exits).toEqual([]);
-	});
-
 	// Room C, 7 December: its hold named a wake file and ran the seat
 	// through the room's fence program, pid 2 in a pid space of its own,
 	// so the holder's record never named it and no seat there parked.
@@ -648,12 +637,52 @@ describe("a room's seat parking as its person asks", () => {
 	it("refuses on a room that keeps no conversation across a start, which a wake would open empty", () => {
 		watching({ MYCELIUM_WORKER_SOCKET: ROOM.MYCELIUM_WORKER_SOCKET });
 
-		expect(ask().why).toBe(ROOM_KEEPS_NONE);
+		expect(ask().why).toBe(
+			"this machine's launcher did not say, as this session began, that it keeps a conversation across a start, so a wake would open an empty one",
+		);
 		expect(ask(true)).toEqual({
 			session: SESSION,
 			check: true,
 			why: ROOM_KEEPS_NONE,
 		});
+		expect(kept).toEqual([]);
+	});
+
+	it("parks once the file its machine lays says it keeps one, though its environment says nothing", async () => {
+		const saysAt = join(folder, "says");
+		watching(
+			{ MYCELIUM_WORKER_SOCKET: ROOM.MYCELIUM_WORKER_SOCKET },
+			[],
+			saysAt,
+		);
+		expect(ask(true).why, "with no file laid").toBe(ROOM_KEEPS_NONE);
+
+		// A person's Park is held too to where its wake begins, so the
+		// file says that word beside the one that it keeps a conversation.
+		writeFileSync(saysAt, "keeps-sessions\nbegins-where-held\n");
+
+		expect(ask()).toEqual({ session: SESSION, parked: true });
+		await until("it to exit as parked", () => exits.length > 0);
+	});
+
+	it("refuses where that file says nothing, though its environment says it keeps one", () => {
+		const saysAt = join(folder, "says");
+		writeFileSync(saysAt, "begins-where-held\n");
+		watching(ROOM, [], saysAt);
+
+		expect(ask().why).toBe(
+			"this machine's launcher does not say, in the file it lays, that it keeps a conversation across a start, so a wake would open an empty one",
+		);
+		expect(kept).toEqual([]);
+	});
+
+	it("refuses where what is laid there can't be read, which says nothing", () => {
+		const saysAt = join(folder, "says");
+		mkdirSync(saysAt);
+		watching(ROOM, [], saysAt);
+
+		expect(ask().why).toBe(keepsNone("nowhere"));
+		expect(ask().why).toContain("can't be read");
 		expect(kept).toEqual([]);
 	});
 
@@ -668,52 +697,17 @@ describe("a room's seat parking as its person asks", () => {
 		expect(kept).toEqual([]);
 	});
 
-	it("is parked by the idle clock where the switch names it, which proves a wake on one seat", async () => {
-		writeFileSync(parkSwitch(folder), `${SESSION}\n`);
-		let at = 1_000;
-		const watched = watch(session(), events, {
-			env: ROOM,
-			args: [],
-			switchPath: parkSwitch(folder),
-			folder,
-			startReads: folder,
-			now: () => at,
-			exitWith: (code) => exits.push(code),
-			clock: false,
-			keepOwn,
+	it("says nothing of the idle clock to what else it asks", async () => {
+		const asks: ParkAsk[] = [];
+		events.on(PARK_ASK, (data) => {
+			asks.push({ ...(data as ParkAsk) });
 		});
+		watching();
 
-		at += NAMED_PARK_AFTER_MS - 1;
-		watched.look();
-		expect(kept, "short of a named session's wait").toEqual([]);
-
-		at += 1;
-		expect(watched.look(), "once it is due").toBeUndefined();
+		ask();
 		await until("it to exit as parked", () => exits.length > 0);
-		expect(kept, "its node was asked once").toHaveLength(1);
-		expect(exits).toEqual([PARKED_EXIT]);
-	});
 
-	it("is never parked by the idle clock where the switch only says on", () => {
-		writeFileSync(parkSwitch(folder), "on\n");
-		let at = 1_000;
-		const watched = watch(session(), events, {
-			env: ROOM,
-			args: [],
-			switchPath: parkSwitch(folder),
-			folder,
-			startReads: folder,
-			now: () => at,
-			exitWith: (code) => exits.push(code),
-			clock: false,
-			keepOwn,
-		});
-
-		// A day idle, far past every rule's wait.
-		at += 86_400_000;
-		expect(watched.look()).toBe(ROOM_PARKS_ASKED);
-		expect(kept).toEqual([]);
-		expect(exits).toEqual([]);
+		expect(asks.at(0)?.clockOnWorker).toBeUndefined();
 	});
 });
 

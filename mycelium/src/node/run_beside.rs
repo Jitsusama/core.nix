@@ -45,6 +45,15 @@ pub(super) struct Going {
     taken: u64,
 }
 
+/// Why one more run isn't counted: as many go already for the machine
+/// that asked as one is run at once, or for all such machines.
+pub(super) enum Full {
+    /// How many go for the machine that asked.
+    Its(usize),
+    /// How many go for every machine counted here.
+    All(usize),
+}
+
 impl Going {
     /// Counts one more run going for `machine`, until it is said
     /// [`Self::ended`].
@@ -54,18 +63,33 @@ impl Going {
     /// When [`AT_ONCE`] go for it already, or [`AT_ONCE_FOR_ALL`] for
     /// all the rooms beside, saying which.
     pub(super) fn takes(&mut self, machine: &str) -> Result<(), String> {
+        self.counts(machine).map_err(|full| match full {
+            Full::Its(its) => format!(
+                "{its} runs for it go here already, the most one room beside is run at once"
+            ),
+            Full::All(all) => format!(
+                "{all} runs for rooms beside go here already, the most they are run at once"
+            ),
+        })
+    }
+
+    /// Counts one more run going for `machine`, as [`Self::takes`]
+    /// does, for an asker that says the refusal in its own words: a
+    /// worker this machine dialled is counted here with the rooms
+    /// beside, in the same four and eight.
+    ///
+    /// # Errors
+    ///
+    /// When as many go already, saying which count is full.
+    pub(super) fn counts(&mut self, machine: &str) -> Result<(), Full> {
         let going = &mut self.machines;
         let its = going.get(machine).copied().unwrap_or(0);
         if its >= AT_ONCE {
-            return Err(format!(
-                "{its} runs for it go here already, the most one room beside is run at once"
-            ));
+            return Err(Full::Its(its));
         }
         let all: usize = going.values().sum();
         if all >= AT_ONCE_FOR_ALL {
-            return Err(format!(
-                "{all} runs for rooms beside go here already, the most they are run at once"
-            ));
+            return Err(Full::All(all));
         }
         *going.entry(machine.to_owned()).or_default() += 1;
         Ok(())
@@ -176,21 +200,52 @@ pub(super) fn bounded(mut said: mpsc::Receiver<Ran>) -> mpsc::Receiver<Ran> {
     heard
 }
 
+/// What is wrong with `ground`, where the folder a worker machine
+/// beside's run `asked` enters was judged to stand, told `temporary`:
+/// nothing where it is the folder this machine chose for the run
+/// itself ([`stands_in`]). That is the folder its commit was laid in
+/// for a run at a commit, which names it by then, and the scratch of
+/// its quest, or the one kept for that machine, for any other.
+pub(super) fn strays(
+    asked: &Run,
+    ground: Option<&Ground>,
+    temporary: Option<&Path>,
+) -> Option<&'static str> {
+    let (chosen, other) = if asked.commit.is_some() {
+        let other = "the folder it would enter isn't the one its commit was laid in";
+        (asked.folder.as_deref(), other)
+    } else if asked.made_alike {
+        // One let on which machine made both rooms has no quest's
+        // scratch, so it is told of its room's.
+        let other = "the folder it would enter isn't the scratch kept for that room itself";
+        (temporary, other)
+    } else {
+        (
+            temporary,
+            "the folder it would enter isn't the scratch of its quest itself",
+        )
+    };
+    (!stands_in(ground, temporary, chosen)).then_some(other)
+}
+
 /// Whether `ground`, where the folder a room beside's run enters was
-/// judged to stand, is `temporary`, the scratch of its quest, itself:
-/// in no work tree, and the folder of that very name by the kernel's
-/// own path for what was opened, below no link. The scratch is told
-/// as a path, which a session of that quest may change before the run
-/// enters it, so what was entered is read again.
-pub(super) fn stands_in(ground: Option<&Ground>, temporary: Option<&Path>) -> bool {
-    let (Some(Ground::Plain(entered)), Some(temporary)) = (ground, temporary) else {
+/// judged to stand, is `chosen` itself, a folder in or at `temporary`,
+/// the scratch it is told: in no work tree, and the folder of that
+/// very name by the kernel's own path for what was opened, below no
+/// link. The scratch is told as a path, which a session of that quest
+/// may change before the run enters it, and a commit is laid by a
+/// program that may leave a link where its folder should be, so what
+/// was entered is read again.
+fn stands_in(ground: Option<&Ground>, temporary: Option<&Path>, chosen: Option<&Path>) -> bool {
+    let (Some(Ground::Plain(entered)), Some(temporary), Some(chosen)) = (ground, temporary, chosen)
+    else {
         return false;
     };
-    // The quests' scratch, two above: `<scratch>/<quest>/tmp`.
+    // The scratch they all lie in, two above: `<scratch>/<quest>/tmp`.
     let Some(scratch) = temporary.ancestors().nth(2) else {
         return false;
     };
-    let Ok(below) = temporary.strip_prefix(scratch) else {
+    let Ok(below) = chosen.strip_prefix(scratch) else {
         return false;
     };
     fs::canonicalize(scratch).is_ok_and(|real| real.join(below) == *entered)

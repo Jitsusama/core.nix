@@ -27,8 +27,9 @@ let
   # by the profile's link (../../mycelium/home.nix), so none starts
   # again when the copy does move. That holds while a Mac's node is told
   # no other program of this copy by its store path: the reader of
-  # sessions' logs is one, and is told on Linux alone
-  # (../recall-reader/home.nix).
+  # sessions' logs is one, which pi tells a node on Linux alone, and
+  # which a Mac that says its own names by the link pi lays to it
+  # (../recall-reader/home.nix's `recallReader`).
   #
   # An import either program makes as it starts that reaches outside the
   # copy fails its checks (checks.nix, ../recall-reader/checks.nix) at

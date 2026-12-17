@@ -2,12 +2,13 @@ import { initTheme } from "@earendil-works/pi-coding-agent";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { registerQuestTool } from "../../../../extensions/quest-workflow/wiring/tool.ts";
+import { HIDDEN_ENTRY } from "../../../../lib/internal/cache/head-hidden.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 
 /**
- * The quest tool as pi is handed it: its name, its guidelines, and how
- * its call and result are drawn, pinned so moving where the tool is
- * registered keeps each.
+ * The hypha tool as pi is handed it: its name, the name it had, its
+ * guidelines, and how its call and result are drawn, pinned so moving
+ * where the tool is registered keeps each.
  */
 
 interface Drawn {
@@ -30,13 +31,27 @@ const theme = {
 	bold: (text: string) => text,
 };
 
-function registered() {
+function tools() {
 	const pi = fakePi();
 	registerQuestTool(pi, createQuestState({ questsRoot: "/nowhere" }));
-	expect(pi.recorded.tools, "one tool registered").toHaveLength(1);
-	const [tool] = pi.recorded.tools;
+	return pi.recorded.tools;
+}
+
+function registered() {
+	const [tool] = tools();
 	if (tool === undefined) throw new Error("no tool registered");
 	return tool;
+}
+
+/** Every word of the tool's the model reads on every turn. */
+function declared(): string {
+	const tool = registered();
+	return [
+		tool.description,
+		tool.promptSnippet,
+		...(tool.promptGuidelines ?? []),
+		JSON.stringify(tool.parameters),
+	].join("\n");
 }
 
 function drawing(): Drawing {
@@ -59,27 +74,85 @@ function answer(body: string, details: object) {
 	return { content: [{ type: "text", text: body }], details };
 }
 
-describe("the quest tool", () => {
+describe("the hypha tool", () => {
 	// A collapsed answer ends in pi's expand hint, which reads the theme.
 	beforeAll(() => {
 		initTheme();
 	});
 
-	it("is named quest and tells the agent how to drive it", () => {
+	it("is named hypha and tells the agent how to grow one", () => {
 		const tool = registered();
 
-		expect(tool.name).toBe("quest");
-		expect(tool.promptGuidelines?.join("\n")).toContain("quest");
+		expect(tool.name).toBe("hypha");
+		expect(tool.promptGuidelines?.join("\n")).toContain("`germinate`");
+	});
+
+	it("declares no word the mycelium's replaced", () => {
+		// The long id is how every record made before is still named.
+		const said = declared().replaceAll("QEST-", "");
+
+		for (const old of [
+			/quest/i,
+			/\bspawn/i,
+			/\bparent/i,
+			/\bdriving\b/,
+			/\bbench\b/,
+			/"create"/,
+			/"conclude"/,
+			/"retire"/,
+			/"load"/,
+			/"think"/,
+			/"draft"/,
+			/"build"/,
+		]) {
+			expect(said, `the declaration says ${old}`).not.toMatch(old);
+		}
+	});
+
+	it("still answers to quest, the name it had, and never lists it", () => {
+		const [hypha, old] = tools();
+
+		expect(tools(), "the tool and the name it had").toHaveLength(2);
+		expect(old?.name).toBe("quest");
+		expect(old?.execute, "the old name runs the same calls").toBe(
+			hypha?.execute,
+		);
+		expect(old?.parameters).toBe(hypha?.parameters);
+		expect(
+			hypha?.prepareLoadout?.({} as never),
+			"the tool leaves the old name's declaration out of every request",
+		).toEqual({ hiddenDeclarations: ["quest"] });
+	});
+
+	it("leaves out what a session's head left out, whatever it would now", async () => {
+		const pi = fakePi();
+		registerQuestTool(pi, createQuestState({ questsRoot: "/nowhere" }));
+		const kept = {
+			type: "custom",
+			customType: HIDDEN_ENTRY,
+			data: { owner: "hypha", names: [] },
+		};
+
+		for (const handler of pi.recorded.handlers.get("session_start") ?? [])
+			await handler(
+				{ type: "session_start", reason: "startup" },
+				{ sessionManager: { getEntries: () => [kept] } },
+			);
+
+		expect(
+			pi.recorded.tools[0]?.prepareLoadout?.({} as never),
+			"a session whose head declared the old name keeps it declared",
+		).toEqual({ hiddenDeclarations: [] });
 	});
 
 	it("draws its call as the action and the title it was given", () => {
 		const drawn = drawing().renderCall(
-			{ action: "create", title: "Split the index", id: "QEST-X" },
+			{ action: "germinate", title: "Split the index", id: "QEST-X" },
 			theme,
 			undefined,
 		);
 
-		expect(text(drawn)).toMatch(/quest.* create.*Split the index/);
+		expect(text(drawn)).toMatch(/hypha.* germinate.*Split the index/);
 	});
 
 	it("draws a refusal as its guidance, in the error colour", () => {

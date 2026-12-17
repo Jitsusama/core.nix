@@ -54,6 +54,37 @@ export function runRootBase(platform: NodeJS.Platform, base: string): string {
 export const SOCKET_ROOT = "PI_TEST_SOCKET_ROOT";
 
 /**
+ * A fresh folder for a test's own sockets, named from `prefix`: in the
+ * run's short folder where the run names one, and in the temp folder
+ * where it names none, as on a machine whose temp folder is short. A
+ * socket's path past 108 bytes can't be listened on, and under a
+ * session's temp folder a test's own folder is that deep already, so a
+ * test that serves a socket makes its folder here rather than with
+ * `mkdtempSync` in the temp folder. The test removes it; what a killed
+ * one left goes with the run's short folder.
+ */
+export function socketFolder(prefix: string): string {
+	return mkdtempSync(join(process.env[SOCKET_ROOT] ?? tmpdir(), prefix));
+}
+
+/**
+ * What names, to the harness, the folder it keeps the short names of
+ * long sockets in (lib/internal/socket-name.ts's `SOCKET_NAMES_ENV`),
+ * and what that folder is called in the run's short one. A socket whose
+ * path passes what a Unix address holds is bound and reached through a
+ * link to its folder, and under a session's temp folder nearly every
+ * folder a test serves a socket in is that long, while a worker's own
+ * runtime folder, where the harness would keep the links, lies as deep.
+ * So the run names its short folder for them, and they go with it at
+ * the run's end, or at a later run's sweep after a kill. Written here
+ * rather than read from the harness, since what this setup loads the
+ * host's gate counts as a host's own code; temp-root.test.ts holds it
+ * to the harness's.
+ */
+export const SOCKET_NAMES = "PI_SOCKET_NAMES";
+const NAMES_FOLDER = "names";
+
+/**
  * What names the run's folder of what jiti transpiled, which the sealed
  * hosts of a run share (tests/host/end-to-end/support/seal.ts). Only this
  * setup sets it, so a seal made outside a run, as the soak run by hand,
@@ -125,15 +156,16 @@ const REFUSED = new Set(["EACCES", "EPERM", "EROFS"]);
 const MISSING = new Set(["ENOENT", "ENOTDIR"]);
 
 /**
- * Point TMPDIR at the run's own directory, name a short one for sockets,
- * and remove both at the end, so what a killed worker left in either
- * goes too. A run killed outright leaves its short folder in /tmp, out
- * of any session's scratch, so each run first sweeps those whose run is
- * gone.
+ * Point TMPDIR at the run's own directory, name a short one for sockets
+ * and for the short names of long ones, and remove both at the end, so
+ * what a killed worker left in either goes too. A run killed outright
+ * leaves its short folder in /tmp, out of any session's scratch, so
+ * each run first sweeps those whose run is gone.
  */
 export default function setup(): () => void {
 	const previous = process.env.TMPDIR;
 	const previousSockets = process.env[SOCKET_ROOT];
+	const previousNames = process.env[SOCKET_NAMES];
 	const previousTranspiled = process.env[TRANSPILED_ROOT];
 	sweepShortFolders(SHORT_PARENT);
 	// Resolved, since a Mac's /tmp is a link to /private/tmp and the host
@@ -157,8 +189,13 @@ export default function setup(): () => void {
 		throw error;
 	}
 	// One inherited from an outer run names a folder this run doesn't own.
-	if (sockets === undefined) delete process.env[SOCKET_ROOT];
-	else process.env[SOCKET_ROOT] = sockets;
+	if (sockets === undefined) {
+		delete process.env[SOCKET_ROOT];
+		delete process.env[SOCKET_NAMES];
+	} else {
+		process.env[SOCKET_ROOT] = sockets;
+		process.env[SOCKET_NAMES] = join(sockets, NAMES_FOLDER);
+	}
 	const fresh = sockets === undefined ? undefined : keptFresh(sockets);
 	return () => {
 		clearInterval(fresh);
@@ -166,6 +203,7 @@ export default function setup(): () => void {
 		else process.env.TMPDIR = previous;
 		if (previousSockets === undefined) delete process.env[SOCKET_ROOT];
 		else process.env[SOCKET_ROOT] = previousSockets;
+		restore(SOCKET_NAMES, previousNames);
 		restore(TRANSPILED_ROOT, previousTranspiled);
 		// The short folder first and apart, since it sits in the shared
 		// /tmp: a root a test left unremovable mustn't keep it there.

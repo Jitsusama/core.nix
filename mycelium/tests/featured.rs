@@ -16,6 +16,7 @@
 use std::ffi::OsStr;
 use std::fs;
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};
+use std::net::Shutdown;
 use std::os::unix::fs::DirBuilderExt as _;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
@@ -323,13 +324,19 @@ fn joined_as(keyed: bool, features: Option<&OsStr>, beside: Beside) -> Joined {
     };
     // A join of the test's own, behind any the attach made, so its
     // holder says what the first join it heard opened with, and one
-    // that heard none of the attach's is told apart with no wait.
-    if let Ok(mut behind) = UnixStream::connect(held.join("ab12.sock")) {
+    // that heard none of the attach's is told apart with no wait. It
+    // shuts its writing way alone and stands until its holder has
+    // said, since a Mac refuses to bound a read on a socket whose two
+    // ways are both shut.
+    let behind = UnixStream::connect(held.join("ab12.sock")).ok();
+    if let Some(mut behind) = behind.as_ref() {
         let _ = behind.write_all(&[NONE_BEFORE, 0, 0]);
+        let _ = behind.shutdown(Shutdown::Write);
     }
     let first = heard
         .recv_timeout(PATIENCE)
         .expect("its holder says what the first join it heard opened with");
+    drop(behind);
     let own = [(NONE_BEFORE, Vec::new())];
     Joined {
         code,

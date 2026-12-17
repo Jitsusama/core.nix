@@ -34,28 +34,31 @@
 //! reading yet.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::fs;
-use std::io::{self, Write};
+use std::io;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
 use crate::facts::{Machine, Readiness, Stopped};
+use crate::kept::line as keep;
 use crate::placement;
 use crate::record::{Session, State};
 use crate::room::Limit;
 
 mod hours;
-mod moves;
+pub(crate) mod moves;
 mod pack;
 mod paid;
+mod part;
 mod shown;
+mod would;
 
-pub use hours::{Busiest, Mean, Stretch, over, stretch_said, within};
+pub use hours::{Busiest, Mean, Needed, Stretch, over, stretch_said, within};
 pub use moves::WouldMove;
 pub use pack::{Emptiest, Lacks, Overhead, Pack, Unsaid, Verdict, VerdictHeld};
 pub use paid::Paid;
 pub use shown::said;
+pub use would::{Act, Would};
 
 /// The name of these measures' definitions, said in every reading.
 pub const MEASURES: &str = "balance/2";
@@ -109,9 +112,9 @@ pub const OVER_MEMORY_PRESSURE: f64 = 10.0;
 /// The most a machine with room may stall, 0 to 1.
 pub const ROOM_STALL: f64 = 0.25;
 
-/// The most of its processors a machine with room may spend, 0 to 1: a
-/// quarter of its cores free.
-pub const ROOM_PROCESSOR: f64 = 0.75;
+/// The most of its processors a machine with room may spend, 0 to 1,
+/// and of their cores the machines that cost money may ([`pack`]).
+pub const ROOM_PROCESSOR: f64 = 0.5;
 
 /// The most memory a machine with room may use, 0 to 1.
 pub const ROOM_MEMORY: f64 = 0.8;
@@ -169,7 +172,7 @@ pub struct Reading {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "pack::or_none"
+        deserialize_with = "part::or_none"
     )]
     pub pack: Option<Box<Pack>>,
     /// What is wrong now.
@@ -566,7 +569,7 @@ fn deviation(values: &[f64]) -> f64 {
 pub struct Watch {
     seen: VecDeque<Vec<Flag>>,
     held: BTreeSet<Flag>,
-    packs: pack::Verdicts,
+    packs: would::Packs,
 }
 
 impl Watch {
@@ -597,15 +600,12 @@ impl Watch {
 
     /// Takes `reading` in and writes into it what is held now: its
     /// flags ([`Watch::take`]) and, in its pack where it has one, what
-    /// is held of the verdict ([`pack::Verdicts::take`]), by the time
-    /// the reading says it was read at.
+    /// is held of the verdict and what the watch would do by it
+    /// ([`would::Packs::hold`]), by the time the reading says it was
+    /// read at.
     pub fn hold(&mut self, reading: &mut Reading) {
         reading.held = Some(self.take(reading));
-        let at = reading.at.parse().ok();
-        let held = self.packs.take(reading.pack.as_deref(), at);
-        if let Some(pack) = reading.pack.as_mut() {
-            pack.held = Some(held);
-        }
+        self.packs.hold(reading.pack.as_deref_mut(), &reading.at);
     }
 }
 
@@ -613,51 +613,14 @@ impl Watch {
 /// node to serve as a kind of its own.
 pub const NOW_FILE: &str = "now.json";
 
-/// Keeps `reading` in `folder` as a line of the day's file, `<day>.jsonl`,
-/// which hindsight reads.
-///
-/// # Errors
-///
-/// When the day's file can't be written.
-fn keep(folder: &Path, reading: &Reading, day: jiff::civil::Date) -> io::Result<()> {
-    let mut line = serde_json::to_vec(reading).map_err(io::Error::other)?;
-    line.push(b'\n');
-    // Appended in one write, so two writers' lines can't interleave.
-    fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(folder.join(format!("{day}.jsonl")))?
-        .write_all(&line)
-}
-
-/// Keeps `reading` whole in `folder`'s [`NOW_FILE`], for a node to serve:
-/// written to a file of this process's own, made new so no link there is
-/// followed, synced, then renamed into place, so a reader never sees half
-/// a reading, even with two followers on one folder or a crash between.
-/// It stays once readings stop, so a reader judges how fresh it is by its
-/// `at`.
+/// Keeps `reading` whole in `folder`'s [`NOW_FILE`], for a node to serve,
+/// as [`crate::kept::latest`] keeps any follower's.
 ///
 /// # Errors
 ///
 /// When it can't be written; nothing is left beside it then.
 fn keep_latest(folder: &Path, reading: &Reading) -> io::Result<()> {
-    let whole = serde_json::to_vec(reading).map_err(io::Error::other)?;
-    let writing = folder.join(format!("{NOW_FILE}.{}.new", std::process::id()));
-    let written = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&writing)
-        .and_then(|mut file| {
-            file.write_all(&whole)?;
-            file.sync_all()
-        })
-        .and_then(|()| fs::rename(&writing, folder.join(NOW_FILE)));
-    if written.is_err() {
-        // Best effort: what is left is only a staging file, and the error
-        // that made it is the one worth saying.
-        let _ = fs::remove_file(&writing);
-    }
-    written
+    crate::kept::latest(folder, NOW_FILE, reading)
 }
 
 /// Takes `reading` in for a follower: writes into it what `watch` holds
@@ -698,6 +661,7 @@ mod tests {
     use crate::facts::{self, Sources};
     use crate::room::{Pressure, Room, Takes};
     use serde_json::json;
+    use std::fs;
 
     const NOW: &str = "2026-11-15T23:39:00Z";
 

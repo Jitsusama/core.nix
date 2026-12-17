@@ -123,6 +123,12 @@ Provider {
     // size, modified }, and each of those by its own path.
     property var listed: ({})
     property var known: ({})
+    // Each file's and folder's row as it was last made for the ask shown, by
+    // where it's listed, its kind and its path, with what it was made from,
+    // and each row a gap was put on, by its key, with its copy that has one
+    // (rowKept, gapped). Changed in place, never said to change: nothing
+    // draws from it.
+    readonly property var rowsMade: ({ ask: "", by: {}, gapped: {} })
     // What the one file-preview kept for the ask said and is asked
     // (FilePreview.qml), which its checks read and set here.
     property alias previews: previewer.previews
@@ -274,10 +280,50 @@ Provider {
         const rows = [];
         for (const group of groups) {
             if (group.length > 0 && rows.length > 0)
-                group[0] = Object.assign(copied(group[0]), { gap: true });
+                group[0] = gapped(group[0]);
             rows.push(...group);
         }
         return rows;
+    }
+
+    // A row's copy with a gap before it, the one made of it before where
+    // there is one, so a group's first row is the same row at each listing.
+    function gapped(row) {
+        const before = rowsMade.gapped[row.key];
+        if (before?.of === row)
+            return before.copy;
+        const copy = Object.assign(copied(row), { gap: true });
+        rowsMade.gapped[row.key] = { of: row, copy: copy };
+        return copy;
+    }
+
+    // A file's or a folder's row for the ask shown, the one made before
+    // where the folder holding it still says the same of it and it's counted
+    // the same, else made now (`make`). A folder is listed again at every
+    // change said here, each folder read on the way, each batch of counts
+    // and the files opened lately, and made every row anew each time: two
+    // of Joel's openings made 428 and 327 rows for folders of about 130,
+    // the launcher's thread held 33 and 21 ms at a listing, and were usable
+    // 221 and 143 ms from the ask (2026-12-15). What a row says of how it
+    // stands it reads as it's drawn, so one kept says what one made now
+    // would. Another ask's rows are let go, since they were made for what
+    // that one asked: to save, to open several, to pick a folder.
+    function rowKept(kind, path, away, make) {
+        const ask = asking?.reply ?? "";
+        if (rowsMade.ask !== ask) {
+            rowsMade.ask = ask;
+            rowsMade.by = {};
+            rowsMade.gapped = {};
+        }
+        const entry = known[path];
+        const from = [entry?.modified, entry?.size, previewer.counts[path]].join(" ");
+        const key = `${away ? "away" : "here"} ${kind} ${path}`;
+        const before = rowsMade.by[key];
+        if (before?.from === from)
+            return before.row;
+        const row = make();
+        rowsMade.by[key] = { row: row, from: from };
+        return row;
     }
 
     function copied(row) {
@@ -307,6 +353,10 @@ Provider {
     // and then one folder, "~/Downloads", which changes in place as - goes
     // up, rather than a crumb a folder (VKCF3Z, 2026-10-29).
     function folderRow(path, away) {
+        return rowKept("folder", path, away === true, () => folderMade(path, away === true));
+    }
+
+    function folderMade(path, away) {
         const acts = !folders ? [] : [act(mode === "save-files" ? "verb:file-chooser:here"
             : "verb:file-chooser:folder", path, [path])];
         const row = Object.assign(Files.folder(path, thing, acts, () => rowsOf(readIn(path))), {
@@ -330,7 +380,7 @@ Provider {
             title: { get: () => provider.titled(Files.shown(path)), enumerable: true },
             ask: { get: () => provider.question(), enumerable: true }
         });
-        return described(row, path, away === true);
+        return described(row, path, away);
     }
 
     // What a folder a save is asked in gives the launcher's line: the name
@@ -608,6 +658,10 @@ Provider {
     // A file's row: opened by Return, or, saving, stepped into to Replace It,
     // or, where several may be opened, opening what's gathered.
     function fileRow(path, away) {
+        return rowKept("file", path, away === true, () => fileMade(path, away === true));
+    }
+
+    function fileMade(path, away) {
         const made = saving
             ? Files.file(path, thing, [act("verb:file-chooser:replace", path, [path])], () => [])
             : several ? gatheringRow(path, acts => Files.file(path, thing, acts))
@@ -618,7 +672,7 @@ Provider {
         // What a V selection's Return answers of it (takes).
         if (!saving)
             made.gathers = path;
-        return described(made, path, away === true);
+        return described(made, path, away);
     }
 
     // A file where several may be opened: Return opens it, or rather

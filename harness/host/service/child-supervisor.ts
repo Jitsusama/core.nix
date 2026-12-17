@@ -67,6 +67,7 @@ import { resolve } from "node:path";
 import type { RosterEntry } from "../../lib/core/session/roster.ts";
 import { isRecord } from "../../lib/internal/record.ts";
 import { carriedEnvironment } from "../../lib/internal/session/carried-environment.ts";
+import { noSocketName } from "../../lib/internal/socket-name.ts";
 import { sessionAddress } from "../../lib/mesh/address.ts";
 import {
 	askOnce,
@@ -480,7 +481,8 @@ function vouched(entry: RosterEntry, base: Vouched | undefined): RosterEntry {
 
 /**
  * Supervise the children of the host keyed `key`, whose slots are in
- * `folder`; throws when a child's socket there would be too long a path.
+ * `folder`; throws on a key no host goes by, and where a child's socket
+ * there could be neither bound nor reached.
  */
 export function childSupervisor(options: {
 	key: string;
@@ -566,8 +568,14 @@ export function childSupervisor(options: {
 	spareWarmWithinMs?: number;
 }): ChildSupervisor {
 	const { roster, routes, units } = options;
-	// Refused now rather than at each start, for a key too long to fit.
-	slotOf(options.folder, options.key, LONGEST_NAME);
+	// Refused now rather than at each start: a key no host goes by, and a
+	// folder so long that no shorter name can be made for a child's socket.
+	const { socket: longest } = slotOf(options.folder, options.key, LONGEST_NAME);
+	const unnamed = noSocketName(longest);
+	if (unnamed !== undefined)
+		throw new Error(
+			`A child's socket could be neither bound nor reached at ${longest}: ${unnamed}`,
+		);
 	const withinMs = options.listensWithinMs ?? LISTENS_WITHIN_MS;
 	const answersWithinMs = options.answersWithinMs ?? ANSWERS_WITHIN_MS;
 	const exitsWithinMs = options.exitsWithinMs ?? EXITS_WITHIN_MS;

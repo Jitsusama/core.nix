@@ -241,11 +241,16 @@ in
   # refuses, the last two in its journal,
   # as it refuses to say how a source's search stands, its head saying none,
   # and it names no row its sources made and gives no trace of his steps
-  # (modules/quickshell/tests/lagging-keys-on-niri-test.py).
+  # (modules/quickshell/tests/lagging-keys-on-niri-test.py). The bar a key
+  # is said past is set below zero, so each key's line is written however
+  # soon its frame came: left at a frame's 8 ms, a program's drawer drew
+  # sooner six times over on a machine of 88 cores and the check went red
+  # once of three runs at one commit.
   the-launcher-says-a-lagging-keys-kind-on-niri = launcherOnNiri {
     name = "the-launcher-says-a-lagging-keys-kind-on-niri";
     tests = ../tests/lagging-keys-on-niri-test.py;
     shell.reports = lib.mkForce false;
+    shell.feltPast = -1;
   };
 
   # Each of Super+E's groups has its emoji centred on its name as niri shows
@@ -800,9 +805,12 @@ in
 
   # Answers a key's sources find after its search, heard in one turn, are taken
   # in once, and a key's own search drops what's gathered (VKCF3Z's owed red for
-  # #4647). Three sources answering in one turn can't be made to on niri, so
+  # #4647), where a list only said again in place, as a refresh's is, leaves it
+  # to be taken in. Three sources answering in one turn can't be made to on
+  # niri, nor a refresh made in the turn an answer came, so
   # modules/quickshell/tests/gathering.qml holds launcher/Gathering.qml, the
-  # very component Launcher.qml gathers with, in Qt's own engine.
+  # very component Launcher.qml gathers with, in Qt's own engine, and reads in
+  # Launcher.qml's source that its search says which of the two it is.
   late-answers-are-taken-in-once =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -810,9 +818,11 @@ in
     pkgs.runCommandLocal "late-answers-are-taken-in-once" { } ''
       cp ${../tests/gathering.qml} gathering.qml
       cp ${../launcher/Gathering.qml} Gathering.qml
+      cp ${../Launcher.qml} launcher-view.txt
+      cp ${../../../tests/lib/Beside.js} Beside.js
       cp ${../../../tests/lib/Expect.js} Expect.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
-      export FONTCONFIG_FILE=${noFonts}
+      export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml gathering.qml
       touch $out
@@ -1059,6 +1069,7 @@ in
       cp ${../../../tests/lib/Beside.js} Beside.js
       cp ${../Launcher.qml} launcher-view.txt
       cp ${../launcher/ActsSaid.js} ActsSaid.js
+      cp ${../launcher/Ahead.js} Ahead.js
       cp ${../launcher/ChangesPresented.js} ChangesPresented.js
       cp ${../launcher/Collector.js} Collector.js
       cp ${../launcher/DrawerSaid.js} DrawerSaid.js
@@ -1166,9 +1177,13 @@ in
   # (modules/quickshell/tests/trials-kept.qml, through Quickshell). With
   # reports off, a slow key's line says how many letters were typed and a
   # slow step's keeps its arrow, so neither names the row, and an arrow's
-  # says what its move spent (modules/quickshell/tests/trials-kept-heard.sh).
+  # says what its move spent, and a key or a drawer is said past the bar the
+  # account names and never under it
+  # (modules/quickshell/tests/trials-kept-heard.sh).
   the-launcher-keeps-its-trials-one-by-one =
-    # procps gives the case pkill, to end the pipe as a full disk would.
+    # procps gives the case pkill, to end the pipe as a full disk would. The
+    # account's stand-in is copied over the one every check takes, forced,
+    # so this check alone names the bar a key is said past.
     pkgs.runCommandLocal "the-launcher-keeps-its-trials-one-by-one"
       {
         nativeBuildInputs = [ pkgs.procps ];
@@ -1176,6 +1191,8 @@ in
         QT_QPA_PLATFORM = "offscreen";
         FONTCONFIG_FILE = noFonts;
       }
+      # Kept in Nix because each line copies a file Nix gives it beside the
+      # cases, or sets what Quickshell runs them with.
       ''
         export HOME=$TMPDIR XDG_STATE_HOME=$PWD/state XDG_RUNTIME_DIR=$TMPDIR/runtime
         mkdir -m 700 launcher $XDG_RUNTIME_DIR
@@ -1183,6 +1200,7 @@ in
           "Options.qml"
           "Trials.qml"
         ]}
+        cp -f ${../tests/stand-ins/trials-options.qml} Options.qml
         cp ${../tests/trials-kept.qml} shell.qml
         cp ${../../../tests/lib/Expect.js} Expect.js
         ${shellFolderLint}
@@ -1364,8 +1382,8 @@ in
     pkgs.runCommandLocal "a-long-name-reads-at-one-pace" { } ''
       cp ${../tests/reading.qml} reading.qml
       ${copied [
+        "Crumbs.js"
         "Measures.js"
-        "Reading.js"
       ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}

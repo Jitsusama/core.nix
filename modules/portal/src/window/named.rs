@@ -227,13 +227,15 @@ impl<Out: Write> Window<Out> {
     /// window always has a time for, or to draw a record's page
     /// once it has come (recording/pouring.rs), or to look at the
     /// wait for the session shown (finding/rejoined.rs), or to say
-    /// he looks at it once a focus gained has stood (focus.rs).
+    /// he looks at it once a focus gained has stood (focus.rs), or
+    /// to say a buffer's end that has stood (finding/buffers/ended).
     pub fn wakes(&self) -> Option<Instant> {
         let looks = Some(self.focus.looks()).into_iter();
         let looks = looks.chain(self.focus.settles());
         let comes = self.record_comes(Instant::now());
         let waits = self.rejoins.wakes().into_iter().chain(self.counts_on());
-        waits.chain(looks).chain(comes).min()
+        let ends = self.rejoins.ends.wakes();
+        waits.chain(looks).chain(comes).chain(ends).min()
     }
 
     /// When the window next does something of its own that he'd
@@ -246,13 +248,14 @@ impl<Out: Write> Window<Out> {
 
     /// Takes down, at a wake-up come at `at`, what stood for a
     /// moment that has passed: the line's note and the cell's name.
-    /// What counts on is counted on, and the wait for the session
-    /// shown is looked at, which may end the window as its join's
-    /// end would have.
+    /// What counts on is counted on, a buffer's end that has stood
+    /// is said, and the wait for the session shown is looked at,
+    /// which may end the window as its join's end would have.
     pub(super) fn woke(&mut self, at: Instant) -> Option<Ended> {
         self.modes.woke(at);
         self.named_until(at);
         self.sprouts_counted(at);
+        self.says_ends_stood(at);
         self.waits_to_rejoin(at)
     }
 

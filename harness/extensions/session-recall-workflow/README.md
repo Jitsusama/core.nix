@@ -46,6 +46,31 @@ read a second time to pair a call as a whole read would, and how long
 it took. A parent it finds no history in is named there, with why, and
 the search stops at it.
 
+## How Far Back a Call Reads
+
+The logs are read newest first, and a call begins no older log once
+those it has read pass 10,000 entries or a gibibyte, whichever comes
+first. What a read leaves in the machine's page cache is the size of
+its logs, and one wide recall read 50,530 entries of a long session's
+history and left about 8.3 GiB there. So a call costs at most a
+gibibyte and the rest of the log that passed it, and nothing a call
+says lifts that.
+
+- **An answer says where its read stopped:** the oldest entry it read,
+  by id and time, how much it read, and the size of the nearest log it
+  left. A search that stopped says so whether or not it found hits.
+- **`olderThan` goes on from there.** A call naming that entry reads
+  the same query, or the same `entryId`, in the logs older than it,
+  under the same bound, and leaves the branch and the newer logs out.
+  Where a read stopped is kept in memory, the newest eight, and never
+  taken from the call; after a reload the same search names it again.
+- **A read by id stops at the log that holds the entry** and something
+  said before it, since the answer names its neighbour. An entry the
+  branch itself holds past its first reads nothing from disk.
+- **A hit keeps its window only on the page shown.** The stored hits
+  hold the id and score of the rest. A window is a copy, so the entry
+  it was cut from is let go as soon as it is marked.
+
 ## The Summary Note
 
 Every summary the harness writes ends with one line saying the log can

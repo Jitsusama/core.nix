@@ -378,3 +378,106 @@ describe("what a quest's commands carry", () => {
 		expect(questCommandEnvironment(workspaces, null, links)).toBeUndefined();
 	});
 });
+
+describe("a quest's name under the cache's own workspaces", () => {
+	// A session is told its scratch is under the cache, whatever root
+	// the machine keeps scratches under.
+	const named: (
+		workspaces: string,
+		quest: string,
+		links: string,
+		cache: string,
+	) => unknown = questCommandEnvironment;
+	const dropped: (
+		quest: string,
+		links: readonly string[],
+		cache: string,
+	) => void = dropTempLink;
+	const linkAt = (at: string) =>
+		lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink() === true;
+	let cache: string;
+
+	beforeEach(() => {
+		cache = join(root, "cache");
+	});
+
+	it("is a link to its scratch where scratches lie under another root", () => {
+		named(workspaces, QUEST, links, cache);
+
+		const name = join(cache, QUEST);
+		expect(linkAt(name), `${name} is a link`).toBe(true);
+		expect(readlinkSync(name)).toBe(join(workspaces, QUEST));
+	});
+
+	it("takes the place of an empty folder, and leaves one that holds a file and the scratch itself", () => {
+		const held = "QEST-20261022-HELD01";
+		mkdirSync(join(cache, QUEST), { recursive: true });
+		mkdirSync(join(cache, held));
+		writeFileSync(join(cache, held, "notes.md"), "kept here\n");
+
+		named(workspaces, QUEST, links, cache);
+		named(workspaces, held, links, cache);
+		named(workspaces, QUEST, links, workspaces);
+
+		expect(linkAt(join(cache, QUEST)), "the empty one is a link").toBe(true);
+		expect(readdirSync(join(cache, held))).toEqual(["notes.md"]);
+		expect(linkAt(join(cache, held)), "the one holding a file").toBe(false);
+		expect(linkAt(join(workspaces, QUEST)), "the scratch itself").toBe(false);
+		expect(readdirSync(join(workspaces, QUEST))).toContain("tmp");
+	});
+
+	it("leaves a scratch that is itself a link, where scratches lie under the cache", () => {
+		const kept = join(root, "kept-elsewhere");
+		mkdirSync(kept);
+		mkdirSync(workspaces, { recursive: true });
+		symlinkSync(kept, join(workspaces, QUEST));
+
+		named(workspaces, QUEST, links, workspaces);
+
+		expect(readlinkSync(join(workspaces, QUEST))).toBe(kept);
+		expect(readdirSync(kept)).toContain("tmp");
+	});
+
+	it("leaves a link there that leads elsewhere", () => {
+		const elsewhere = join(root, "elsewhere");
+		mkdirSync(elsewhere);
+		mkdirSync(cache);
+		symlinkSync(elsewhere, join(cache, QUEST));
+
+		named(workspaces, QUEST, links, cache);
+
+		expect(readlinkSync(join(cache, QUEST))).toBe(elsewhere);
+	});
+
+	it("takes the place of a link there that leads nowhere", () => {
+		mkdirSync(cache);
+		symlinkSync(join(root, "gone"), join(cache, QUEST));
+
+		named(workspaces, QUEST, links, cache);
+
+		expect(readlinkSync(join(cache, QUEST))).toBe(join(workspaces, QUEST));
+	});
+
+	it("leaves a link there whose end can't be read", () => {
+		const name = join(cache, QUEST);
+		mkdirSync(cache);
+		symlinkSync(name, name);
+
+		named(workspaces, QUEST, links, cache);
+
+		expect(readlinkSync(name)).toBe(name);
+	});
+
+	it("is taken away once the scratch folder is gone, and only where it led there", () => {
+		const other = "QEST-20260101-OTHERS";
+		mkdirSync(cache);
+		symlinkSync(join(workspaces, QUEST), join(cache, QUEST));
+		symlinkSync(join(root, "elsewhere"), join(cache, other));
+
+		dropped(QUEST, [links], cache);
+		dropped(other, [links], cache);
+
+		expect(linkAt(join(cache, QUEST)), "its own link").toBe(false);
+		expect(linkAt(join(cache, other)), "one that led elsewhere").toBe(true);
+	});
+});

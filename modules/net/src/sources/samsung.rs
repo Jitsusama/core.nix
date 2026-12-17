@@ -420,6 +420,12 @@ pub fn on_now(answer: &str) -> bool {
     power(answer).as_deref() == Some("on")
 }
 
+/// Whether `answer` is a TV's page: a JSON object whose device calls
+/// itself a Samsung TV, whatever hardware address it gives.
+pub fn from_a_tv(answer: &str) -> bool {
+    television(String::new(), answer).is_ok()
+}
+
 /// What `answer` says of the TV's power, in its own word (`on`,
 /// `standby`), or none where it doesn't say or isn't a TV's.
 pub fn power(answer: &str) -> Option<String> {

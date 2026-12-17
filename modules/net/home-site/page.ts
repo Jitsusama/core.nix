@@ -5,7 +5,7 @@
 // kit's outline's; what the page watches and what its keys do are
 // site.ts's.
 
-import { ageless, ageSaid, type Form, momentsOf } from "./words.ts";
+import { ageless, ageSaid, formOf, momentsOf } from "./words.ts";
 
 const MILLISECONDS = 1000;
 
@@ -26,14 +26,6 @@ let written: string | undefined;
 /** Each age the outline holds, as words.ts's `age` draws one. */
 const AGED = ".age[data-at]";
 
-/** How the age `each` is said, by the mark words.ts's `age` gave it. */
-function formOf(each: HTMLElement): Form {
-  if (each.dataset["for"] !== undefined) {
-    return "for";
-  }
-  return each.dataset["aged"] === undefined ? "ago" : "aged";
-}
-
 /**
  * Tells every age the outline holds again, in place and only where its words change, each
  * first given the moment `moments` holds for it, by its place, where a drawing moved it.
@@ -45,7 +37,7 @@ function agesAgain(tree: HTMLElement, moments: readonly string[] = []): void {
     if (moment !== undefined && each.dataset["at"] !== moment) {
       each.dataset["at"] = moment;
     }
-    const said = ageSaid(Number(each.dataset["at"]), now, formOf(each));
+    const said = ageSaid(Number(each.dataset["at"]), now, formOf({ aged: each.dataset["aged"] }));
     if (each.textContent !== said) {
       each.textContent = said;
     }

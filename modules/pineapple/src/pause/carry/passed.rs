@@ -101,8 +101,8 @@ const GAP_MS: u64 = 5 * AGAIN_MS;
 /// two a minute apart may each have met a moment's hold.
 const LOOKS: u32 = 3;
 
-/// Looks on end that left a stop alone: since when, less what was
-/// left out of the count, when the last look that met the holder
+/// Looks on end that left a stop alone: since when, moved later by
+/// each stretch left out of the count, when the last look that met the holder
 /// was, counted or only stamped, and how many were counted.
 #[derive(Clone, Copy, Debug)]
 struct Run {
@@ -203,7 +203,9 @@ impl Passed {
     /// a look at `at` that met the holder and couldn't say whether a
     /// machine is owed: no look of the count, and nothing told, but
     /// the time up to it is the count's, so looks that can't say for
-    /// longer than [`GAP_MS`] don't read as the machine asleep.
+    /// longer than [`GAP_MS`] don't read as the machine asleep. One
+    /// that comes more than [`GAP_MS`] after the last look that met
+    /// the holder has that time left out, as between any two.
     fn met(&mut self, name: &str, at: u64) {
         if let Some(count) = self.counts.get_mut(name) {
             count.run = count.run.map(|run| run.met(at));

@@ -1,6 +1,6 @@
 /**
- * The spend tool's reports other than the total: resources, audit, a
- * query, repeats, regret, verify and payback. Each reads the ledger as
+ * The spend tool's reports other than the total: resources, audit,
+ * missions, a query, repeats, regret, verify and payback. Each reads the ledger as
  * the tool's pass left it, and one read while another pass held the
  * ledger says so first, so a stale figure never reads as a current one.
  */
@@ -14,10 +14,18 @@ import type {
 } from "../../lib/core/observability/index.ts";
 import { citeListing } from "../../lib/core/result/listing.ts";
 import type { openSessionStore } from "../../lib/core/result/location.ts";
-import { LEDGER_SCOPE } from "../../lib/ledger/index.ts";
+import { thisMachine } from "../../lib/internal/machine/machine.ts";
+import { questsDir, stateDir } from "../../lib/internal/paths.ts";
+import { ledgerScope, toldLedgerTools } from "../../lib/ledger/index.ts";
+import type { BuiltFrom } from "../../lib/mesh/built-from.ts";
+import { ownChangesBeside } from "../../lib/mesh/looks/own-changes.ts";
+import { type RunGh, trunkHeldDir } from "../../lib/mesh/looks/trunk-held.ts";
+import { questsListed } from "../../lib/mesh/open-on-quest.ts";
 import { formatAudit } from "./audit.ts";
 import { gatherAudit } from "./audit-input.ts";
 import { sessionsDir } from "./indexer.ts";
+import { formatMissions, missionsOrdered } from "./missions.ts";
+import { gatherMissions } from "./missions-input.ts";
 import {
 	formatPaybackReplay,
 	formatQueryAnswer,
@@ -56,6 +64,7 @@ const ROWS_SHOWN = 12;
 export interface ReportAsked {
 	readonly resources?: boolean | undefined;
 	readonly audit?: boolean | undefined;
+	readonly missions?: boolean | undefined;
 	readonly query?: string | undefined;
 	readonly repeats?: boolean | undefined;
 	readonly regret?: boolean | undefined;
@@ -78,6 +87,25 @@ export interface ReportSources {
 	readonly resourcesDir: string;
 	/** The tool's pass, or undefined when another pass held the ledger. */
 	readonly index: IndexOutcome | undefined;
+	/** Runs `gh`, which the missions report asks two hosts through. */
+	readonly gh: RunGh;
+	/** The machines that say what they are built from, as the node tells them. */
+	readonly built: () => Promise<readonly BuiltFrom[] | undefined>;
+}
+
+/**
+ * The title of each quest this machine holds, by its id; none where
+ * the quests can't be read, since a row without its title still reads.
+ */
+export function questTitles(): (quest: string) => string | undefined {
+	let index: ReturnType<typeof questsListed>;
+	try {
+		index = questsListed(questsDir());
+	} catch {
+		// Quests that can't be read title no row.
+		index = undefined;
+	}
+	return (quest) => index?.quests.get(quest)?.doc.title ?? undefined;
 }
 
 /**
@@ -121,10 +149,14 @@ async function reportFor(
 		};
 	}
 
+	if (asked.missions) return missionsReport(from, limit);
+
 	if (asked.query !== undefined) return queryReport(asked.query, asked, from);
 
 	if (asked.repeats) {
-		const repeats = await opened.repeatedCalls(LEDGER_SCOPE);
+		const repeats = await opened.repeatedCalls(
+			ledgerScope(toldLedgerTools().retrievals),
+		);
 		return listed(from, {
 			view: formatRepeats(repeats, limit),
 			records: repeats,
@@ -134,7 +166,9 @@ async function reportFor(
 	}
 
 	if (asked.regret) {
-		const regret = await opened.regret(LEDGER_SCOPE);
+		const regret = await opened.regret(
+			ledgerScope(toldLedgerTools().retrievals),
+		);
 		return listed(from, {
 			view: formatRegret(regret),
 			records: regret.reAsked,
@@ -153,6 +187,37 @@ async function reportFor(
 		return said(formatPaybackReplay(replay));
 	}
 	return undefined;
+}
+
+/** What each mission spent in seven days, against what it landed that is live. */
+async function missionsReport(
+	from: ReportSources,
+	limit: number,
+): Promise<AgentToolResult<CostDetails>> {
+	const read = await from.reader();
+	const input = await gatherMissions(
+		async (sql) => (await read.query(sql)).rows,
+		{
+			now: Date.now(),
+			ownChanges: ownChangesBeside(stateDir("looks")),
+			trunkHeld: trunkHeldDir(),
+			built: await from.built(),
+			gh: from.gh,
+			titleOf: questTitles(),
+			shared: { quests: questsDir(), machine: thisMachine() },
+		},
+	);
+	const rows = missionsOrdered(input.rows);
+	return {
+		...listed(from, {
+			view: formatMissions(input, limit),
+			records: rows,
+			unit: "missions",
+			elided: rows.length > limit,
+			narrowing: "Ask for a larger limit to see more.",
+		}),
+		details: { ok: true, index: from.index },
+	};
 }
 
 /** The resources each quest's sessions used, heaviest first. */

@@ -1,19 +1,22 @@
 /**
- * A quest made with no parent by a session inside an orchestration is
- * refused, naming the parents it could use: made at the top, it answers
- * to no orchestrator, and its sessions join no orchestration's group
- * (Sunday's miss, a Mac cell left unattached that way). A session in no
- * orchestration, or with no quest loaded, makes a top-level quest as
- * before.
+ * A session whose hypha sits under a marked one, or carries the mark
+ * itself, makes a hypha that branches from none like any other session:
+ * where a piece of work belongs is its maker's to say, and no cell
+ * above it is owed a place over what it makes. Until 16 December such
+ * a make was refused, so that the new one "would answer to" the marked
+ * one. What it is made under is written as lineage, and only where the
+ * maker names it.
  */
 
+import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
+import { parseQuestFrontMatter } from "../../../../lib/internal/quest/documents/frontmatter.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 import { fakeCtx } from "../_helpers.ts";
 import { buildState, fixture } from "../support/verbs.ts";
 
-/** A session's quest state and a way to run its verbs. */
+/** A session's state and a way to run its verbs. */
 function session() {
 	const state = buildState();
 	const run = (params: Parameters<typeof handle>[3]) =>
@@ -21,110 +24,143 @@ function session() {
 	return { state, run };
 }
 
-/** The id a create made, failing the test with its guidance when refused. */
+/** What a make answered with, failing the test with its guidance when refused. */
 async function made(
 	run: ReturnType<typeof session>["run"],
 	params: Parameters<typeof handle>[3],
-): Promise<string> {
+): Promise<{ id: string; path: string }> {
 	const result = await run(params);
 	if (!result.ok) throw new Error(result.guidance);
-	return (result.details as { id: string }).id;
+	return result.details as { id: string; path: string };
 }
 
-/** A session on a quest under an orchestrating quest, and both ids. */
-async function inOrchestration() {
+/** What a README at `path` says it branches from. */
+function leadingOf(path: string): string | null | undefined {
+	return parseQuestFrontMatter(readFileSync(path, "utf8"))?.frontMatter.parent;
+}
+
+/** Whose work a README at `path` says it was made for, as an address. */
+function askerOf(path: string): unknown {
+	return parseQuestFrontMatter(readFileSync(path, "utf8"))?.frontMatter._extra
+		?.asker;
+}
+
+/**
+ * The mark, as a README written before 16 December carries it: no
+ * verb writes one now (verbs/orchestrate.ts).
+ */
+function markByHand(path: string): void {
+	writeFileSync(
+		path,
+		readFileSync(path, "utf8").replace(
+			"\n---\n",
+			"\norchestrator: true\n---\n",
+		),
+	);
+	expect(
+		parseQuestFrontMatter(readFileSync(path, "utf8"))?.frontMatter.orchestrator,
+		"the mark written by hand reads",
+	).toBe(true);
+}
+
+/** A session on a hypha under a marked one, and both ids. */
+async function underAMark() {
 	const { state, run } = session();
-	const orchestrator = await made(run, {
+	const { id: marked, path: markedAt } = await made(run, {
 		action: "create",
 		kind: "quest",
-		title: "Orchestrator",
+		title: "Marked",
 	});
-	await run({ action: "orchestrate" });
-	const child = await made(run, {
+	markByHand(markedAt);
+	const { id: under } = await made(run, {
 		action: "create",
 		kind: "subquest",
-		title: "Child",
-		parent: orchestrator,
+		title: "Under",
+		parent: marked,
 	});
-	await run({ action: "load", id: child });
-	expect(state.questId, "the child is loaded").toBe(child);
-	return { state, run, orchestrator, child };
+	await run({ action: "load", id: under });
+	expect(state.questId, "the one under the mark is loaded").toBe(under);
+	return { state, run, marked, under };
 }
 
-describe("making a quest from inside an orchestration", () => {
-	it("refuses one with no parent, naming the loaded quest and its orchestrator", async () => {
-		const { run, orchestrator, child } = await inOrchestration();
+describe("making a hypha from under a marked one", () => {
+	it("makes one that branches from none", async () => {
+		const { run } = await underAMark();
 
-		const result = await run({ action: "create", title: "Stray" });
+		const { path } = await made(run, { action: "create", title: "Its Own" });
 
-		expect(result.ok, "a parentless quest was made").toBe(false);
-		if (result.ok) return;
-		expect(result.guidance, "names the loaded quest").toContain(child);
-		expect(result.guidance, "names the orchestrator").toContain(orchestrator);
-		expect(result.guidance, "says how to make one at the top").toContain(
-			"reparent",
+		expect(leadingOf(path), "it branches from none").toBeNull();
+	});
+
+	// What the refusal guarded, on 15 November, was a cell nobody could
+	// trace: one made at the top says in its own record whose work made it.
+	it("says in its record which hypha's session made it", async () => {
+		const { run, under } = await underAMark();
+
+		const { path } = await made(run, { action: "create", title: "Its Own" });
+
+		expect(askerOf(path), "it names the one its maker was on").toBe(
+			under.split("-").pop(),
 		);
 	});
 
-	it("refuses a parent given as null the same way", async () => {
-		const { run, child } = await inOrchestration();
+	it("makes one whose leading hypha is given as null the same way", async () => {
+		const { run } = await underAMark();
 
-		const result = await run({
+		const { path } = await made(run, {
 			action: "create",
-			title: "Stray",
+			title: "Its Own",
 			parent: null as unknown as string,
 		});
 
-		expect(result.ok, "a quest with a null parent was made").toBe(false);
-		if (!result.ok) expect(result.guidance).toContain(child);
+		expect(leadingOf(path), "it branches from none").toBeNull();
 	});
 
-	it("refuses the orchestrating session's own parentless quest, naming its quest", async () => {
+	it("makes one that branches from none where the session's own carries the mark", async () => {
 		const { run } = session();
-		const orchestrator = await made(run, {
+		const own = await made(run, {
 			action: "create",
 			kind: "quest",
-			title: "Orchestrator",
+			title: "Marked",
 		});
-		await run({ action: "orchestrate" });
+		markByHand(own.path);
 
-		const result = await run({ action: "create", title: "Stray" });
+		const { path } = await made(run, { action: "create", title: "Its Own" });
 
-		expect(result.ok, "a parentless quest was made").toBe(false);
-		if (!result.ok) expect(result.guidance).toContain(orchestrator);
+		expect(leadingOf(path), "it branches from none").toBeNull();
 	});
 
-	it("makes one under a parent it names", async () => {
-		const { run, child } = await inOrchestration();
+	it("makes one under the hypha it names", async () => {
+		const { run, under } = await underAMark();
 
-		const result = await run({
+		const { path } = await made(run, {
 			action: "create",
 			kind: "sidequest",
 			title: "Kept",
-			parent: child,
+			parent: under,
 		});
 
-		expect(result.ok, result.ok ? "" : result.guidance).toBe(true);
+		expect(leadingOf(path), "it branches from the one named").toBe(under);
 	});
 });
 
-describe("making a quest from outside any orchestration", () => {
-	it("makes a top-level quest while a quest in no orchestration is loaded", async () => {
+describe("making a hypha from under no mark", () => {
+	it("makes one that branches from none while another is loaded", async () => {
 		const { state, run } = session();
 		await made(run, { action: "create", kind: "quest", title: "Plain" });
-		expect(state.questId, "a quest is loaded").toBeDefined();
+		expect(state.questId, "one is loaded").toBeDefined();
 
-		const result = await run({ action: "create", title: "Another" });
+		const { path } = await made(run, { action: "create", title: "Another" });
 
-		expect(result.ok, result.ok ? "" : result.guidance).toBe(true);
+		expect(leadingOf(path), "it branches from none").toBeNull();
 	});
 
-	it("makes a top-level quest with no quest loaded", async () => {
+	it("makes one that branches from none with nothing loaded", async () => {
 		const { state, run } = session();
 		expect(state.questId, "nothing is loaded").toBeFalsy();
 
-		const result = await run({ action: "create", title: "First" });
+		const { path } = await made(run, { action: "create", title: "First" });
 
-		expect(result.ok, result.ok ? "" : result.guidance).toBe(true);
+		expect(leadingOf(path), "it branches from none").toBeNull();
 	});
 });

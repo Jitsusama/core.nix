@@ -308,3 +308,61 @@ fn two_consoles_docked_of_one_name_each_take_the_wifi_address_left_before_joinin
         );
     }
 }
+
+#[test]
+fn a_console_eero_lists_off_twice_is_said_once_on_or_away() {
+    // The first row is taken, by the console docked or as the one away,
+    // so the second, in any case, is the same console listed again. Its
+    // Wi-Fi was last on just before the console joined, as one docking,
+    // or days after, which alone would be a second console's.
+    let at = "2026-11-02T21:38:27.775Z";
+    let later = "2026-11-07T21:38:27.775Z";
+    let away = |last: &str, since| {
+        (
+            vec![(format!("mac:{}", switch_mac(last)), Some(since))],
+            vec![switch_mac("01")],
+        )
+    };
+    for (case, on, rows, want) in [
+        (
+            "its Wi-Fi twice, docked since",
+            ("Switch", "game_console", true),
+            json!([switch_off_at("1b", at), switch_off_at("1b", at)]),
+            (vec![], vec![switch_mac("01"), switch_mac("1b")]),
+        ),
+        (
+            "its Wi-Fi twice, once as it docked and once days after",
+            ("Switch", "game_console", true),
+            json!([switch_off_at("1b", later), switch_off_at("1b", at)]),
+            (vec![], vec![switch_mac("01"), switch_mac("1b")]),
+        ),
+        (
+            "its Wi-Fi twice in two cases, away beside a phone",
+            ("laptop", "phone", false),
+            json!([switch_off_at("1c", at), switch_off_at("1C", at)]),
+            away("1c", EARLIER),
+        ),
+        (
+            "its Wi-Fi twice at two times, away beside a phone",
+            ("laptop", "phone", false),
+            json!([switch_off_at("1c", at), switch_off_at("1c", later)]),
+            away("1c", LATER),
+        ),
+        (
+            "away by its dock and its Wi-Fi, its Wi-Fi twice",
+            ("laptop", "phone", false),
+            json!([
+                dock_off_at("1e", later),
+                switch_off_at("1c", at),
+                switch_off_at("1c", at)
+            ]),
+            away("1e", LATER),
+        ),
+    ] {
+        assert_eq!(
+            on_since(on, Some("2026-11-02T21:40:00Z"), rows),
+            want,
+            "{case}: a console listed off twice was said off beside on, or away twice"
+        );
+    }
+}

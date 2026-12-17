@@ -151,6 +151,18 @@ let
     acts = lib.optionalAttrs ((osConfig.jitsusama.mycelium.account or null) == config.home.username) (
       osConfig.jitsusama.mycelium.actsDeclared or { }
     );
+    # What the nodes start as, and what the link keys run: the build the
+    # system names for them (`linkEndFrom`) where one holds this home and
+    # names one, else core's own, which the account's path names first.
+    builds = [
+      nodeFrom
+      (
+        let
+          named = osConfig.jitsusama.mycelium.linkEndFrom or null;
+        in
+        if named == null then mycelium else named
+      )
+    ];
   } cfg;
   # The node reads the declaration from the store, where only root writes,
   # never from the account's config folder: anything running as the account
@@ -179,15 +191,14 @@ let
     pkgs.websocat
   ];
   # Each realm's kit as one folder, and the words that give a node its
-  # own (kits.nix). The home realm's is named last, so no further realm
+  # own (kits/given.nix). The home realm's is named last, so no further realm
   # of its name, which is refused below, stands in for it.
-  kits = import ./kits.nix {
+  kits = import ./kits/given.nix {
     inherit
       config
       lib
       pkgs
       osConfig
-      isLinux
       ;
     made = kitMade;
     tools = lib.mapAttrs (_: joined: joined.kit) cfg.alsoJoins // {
@@ -209,10 +220,10 @@ let
   # when a node is named, which starts the node again anyway. Core's
   # own commit alone is never said: it moves at every pin of core,
   # whatever the commit touched, and written into the kit it moves
-  # the kit's path, a word of each node, so a Mac's node would start
-  # again at every switch that moved core; a machine whose node is
-  # named ahead of core pays that at each pin until core passes the
-  # node. Never a build's clock. A count from before 2020 began is no
+  # the kit's path, a word of each node given its kit by the folder,
+  # so such a Mac's node would start again at every switch that moved
+  # core; a machine whose node is named ahead of core pays that at
+  # each pin until core passes the node. Never a build's clock. A count from before 2020 began is no
   # date, as a tree with edits says 0 or 1, and is left out; where
   # none counts no file is laid and the node says none.
   kitMade =
@@ -328,7 +339,10 @@ let
   ];
   # Which units of outside sources the machine's cells may sense
   # (senses.nix).
-  senses = import ./senses.nix { inherit config lib pkgs; };
+  senses = import ./senses.nix {
+    inherit config lib pkgs;
+    mycelium = nodeFrom;
+  };
   # What reads the outside sources those cells sense, and the unit that
   # makes its rounds (readers/default.nix).
   readers = import ./readers {
@@ -350,6 +364,13 @@ let
       realms
       ;
     inherit (readers) rounds;
+  };
+  # That the person typed a line to a session here, and the reader that
+  # reads it from the harness's record for the home realm's cells
+  # (readers/typed.nix).
+  typed = import ./readers/typed.nix {
+    inherit config lib pkgs;
+    inherit (readers) roundsIn;
   };
   sources = import ./sources.nix;
   name = lib.types.strMatching "[a-z0-9-]+";
@@ -395,12 +416,13 @@ let
     kit holds it. It holds the tools every machine shares, and a machine's
     own configuration adds to it, such as an account's cloud tools, a
     tool given as `lib.hiPrio` winning over a shared one of the same name;
-    empty, the node is given no kit. A Linux node whose system links its
-    account's packages is given the kit by a link the system lays, which a
-    switch repoints, so a session the node holds finds a kit changed since
-    without the node starting again; a run it starts, and its machine's
-    record, keep the kit as the node found it when it started. Any other
-    node is given the kit's own folder, and holds its sessions to it.
+    empty, the node is given no kit. A node whose system links its
+    account's packages, a Mac's as a Linux machine's, is given the kit by
+    a link the system lays, which a switch repoints, so a session the node
+    holds finds a kit changed since without the node starting again; a run
+    it starts, and its machine's record, keep the kit as the node found it
+    when it started, which its service roots then. Any other node is given
+    the kit's own folder, and holds its sessions to it.
   '';
   # What a machine may say of itself, and the flows between realms
   # (declares.nix).
@@ -472,7 +494,8 @@ let
     # machine.
     ++ here.args;
   # The harness's files a realm's node serves, and on the home realm's the
-  # machine's own and the balance's latest reading (serves.nix).
+  # machine's own, the balance's latest reading and the vita's latest
+  # count (serves.nix).
   servesIn = import ./serves.nix { inherit config cfg lib; };
   servesFile = realm: "${config.xdg.configHome}/mycelium/serves-${realm}.json";
   # Where a realm's node reads the machines it reaches through a provider's
@@ -637,11 +660,26 @@ let
     "balance"
     "--follow"
   ];
+  # Each machine counts, each minute, the home realm's health from its
+  # node's own records (cells and how they stand, ends, questions, talk,
+  # receptors, what waits on the person) and keeps the latest count where
+  # its node serves it and each a line of its day beside it. A surface
+  # then reads one small record at any number of cells, and the day's
+  # lines say whether it was read each minute and how long it took, with
+  # no cell keeping that count (`mycelium vita --day`).
+  vita = [
+    (lib.getExe package)
+    "--realm"
+    cfg.realm
+    "vita"
+    "--follow"
+  ];
 in
 {
   # A machine still naming the pack loop's option, which went with the
   # loop, is told why nothing reads it now.
   imports = [
+    ../mycelium-repositories/home.nix
     ../signing/home.nix
     ./state-subvolume.nix
     (lib.mkRemovedOptionModule
@@ -848,9 +886,10 @@ in
         count of a hundred billion or more is refused: no seconds of
         this age count so many, and one in milliseconds would rank
         its kit over every other. A
-        later date moves each kit's path, one of its node's words: on
-        Linux it takes hold at the node's next start, and on a Mac the
-        switch starts the node again.
+        later date moves each kit's path: a node given its kit by a link
+        says it at its next start, and one given the folder, of whose
+        words it is one, takes it at its next start on Linux and is
+        started again by the switch on a Mac.
       '';
     };
     nodeFrom = lib.mkOption {
@@ -867,7 +906,9 @@ in
         and what the switch reads of a node's source come from it: the
         guards a node carries by, the mark of the person's being here,
         its taints' file, the networks it guards and its two readers,
-        each told only where that source names its flag. Every other word a node is told is the
+        each told only where that source names its flag; and whether
+        it reads the words a source says stay (`stays`), which a
+        machine saying one is refused without. Every other word a node is told is the
         one core's module writes, held to the mycelium core holds alone, so a
         build from before such a word ends as it starts: name a build
         that knows them. The command, each program that asks a node and the
@@ -1057,6 +1098,25 @@ in
     # run's folder and the account's temporary folder. For one release the
     # node's socket is there too, beside the cache folder's, for a session
     # that still looks there, so a fenced run can reach it.
+    laidAt = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = kits.laid;
+      defaultText = lib.literalExpression ''
+        "/etc/profiles/per-user/\''${config.home.username}/share/mycelium" where the
+        system links the account's packages and that folder of them, else null
+      '';
+      internal = true;
+      readOnly = true;
+      description = ''
+        The folder the system lays what this home's packages hold under
+        share/mycelium at, every folder and link on its way root's alone,
+        or null where no system lays it. What a node is told by a path
+        under it, as its kit is, follows what each switch lays there and
+        moves no word of the node: a module that hands a node a program,
+        as pi's hands it a reader of its sessions' logs, lays a link to
+        it there and names the link.
+      '';
+    };
     fenceRuns = lib.mkOption {
       type = lib.types.nullOr (lib.types.listOf lib.types.str);
       default = [
@@ -1089,9 +1149,9 @@ in
     };
   }
   // senses.options
-  # Both readers' options are under `readers`, so they are merged
-  # beneath it rather than one taking the other's place.
-  // lib.recursiveUpdate readers.options refs.options
+  # Each reader's options are under `readers`, so they are merged
+  # beneath it rather than one taking another's place.
+  // lib.recursiveUpdate (lib.recursiveUpdate readers.options refs.options) typed.options
   // eases.options
   // agentsSocket.options
   // gates.options
@@ -1121,6 +1181,9 @@ in
     { inherit (readers) assertions warnings; }
     { inherit (refs) assertions; }
     { jitsusama.mycelium.senses.sources = refs.source; }
+    { inherit (typed) warnings; }
+    { jitsusama.mycelium.senses.sources = typed.source; }
+    { jitsusama.mycelium.stays = typed.stays; }
     # The reader runs as a systemd unit, so it reads on Linux alone, where
     # the machine has a node to ask and opens a change to a cell's senses.
     (lib.mkIf isLinux {
@@ -1131,6 +1194,9 @@ in
     })
     (lib.mkIf (isLinux && serving && refs.sensed) {
       systemd.user = refs.units;
+    })
+    (lib.mkIf (isLinux && serving && typed.sensed) {
+      systemd.user = typed.units;
     })
     # Warned of rather than refused, so a machine lending models before
     # its lend caps their spend still evaluates; mycelium refuses each such
@@ -1289,6 +1355,10 @@ in
           message = "jitsusama.mycelium.alsoJoins names a realm balance, whose node's unit would be the one that reads the home realm's balance.";
         }
         {
+          assertion = !(cfg.alsoJoins ? vita);
+          message = "jitsusama.mycelium.alsoJoins names a realm vita, whose node's unit would be the one that counts the home realm's health.";
+        }
+        {
           assertion = lib.all (lib.types.strMatching "[a-z0-9-]+").check (lib.attrNames cfg.alsoJoins);
           message = "jitsusama.mycelium.alsoJoins names a realm in other than lowercase letters, digits and dashes.";
         }
@@ -1303,8 +1373,8 @@ in
       # Ahead of any other package holding a program of its name, so the
       # link the launcher names is never another's unsaid.
       ++ lib.optional isDarwin (lib.hiPrio fenceRunPackage)
-      # The links a Linux node is given its kits by, where the system
-      # lays the account's packages (kits.nix).
+      # The links a node is given its kits by, where the system lays
+      # the account's packages (kits/given.nix).
       ++ kits.packages;
       # Every realm's kit holds the shared tools; a machine adds its own.
       jitsusama.mycelium.kit = shared;
@@ -1371,6 +1441,19 @@ in
           };
           Install.WantedBy = [ "default.target" ];
         };
+        mycelium-vita = {
+          # Unordered against the node, and begun again, as the balance's
+          # reader is and for its reasons.
+          Unit.Description = "Counts the ${cfg.realm} realm's health each minute, for its node to serve";
+          Service = {
+            ExecStart = lib.escapeShellArgs vita;
+            StandardOutput = "null";
+            Restart = "always";
+            RestartSec = "30s";
+            Slice = "agents.slice";
+          };
+          Install.WantedBy = [ "default.target" ];
+        };
       }
       # Every session's socket goes through the machine's own node, so it
       # keeps a hard floor among the sessions it serves, which agents.slice
@@ -1431,6 +1514,33 @@ in
         Install.WantedBy = [ "timers.target" ];
       };
     })
+    # Five minutes before each hour, a machine that asks providers asks
+    # each which machines it rents, once, and mycelium lays them against
+    # its node's book (tells/unlisted.sh), so the hour's line, on the
+    # hour, ends with what that found. A provider answers within a
+    # minute or is given up on, so a run held past two is stopped. It
+    # rests while the machine is off its charger, as timed work that
+    # isn't the person's does: what it kept grows old then, and the
+    # hour's line says it as old rather than as now.
+    (lib.mkIf (isLinux && tells.unlisted.start != null) {
+      systemd.user.services.${tells.unlisted.unit} = {
+        Unit = {
+          Description = "Says the machines the ${cfg.realm} realm's providers rent on no list of its node";
+          ConditionACPower = true;
+        };
+        Service = {
+          Type = "oneshot";
+          ExecStart = lib.escapeShellArgs tells.unlisted.start;
+          TimeoutStartSec = "2min";
+          Slice = "agents.slice";
+        };
+      };
+      systemd.user.timers.${tells.unlisted.unit} = {
+        Unit.Description = "Says the machines the ${cfg.realm} realm's providers rent on no list, each hour";
+        Timer.OnCalendar = "*:55";
+        Install.WantedBy = [ "timers.target" ];
+      };
+    })
     (lib.mkIf (isDarwin && serving) {
       launchd.agents = {
         mycelium = macNode node "mycelium" cfg.realm;
@@ -1442,6 +1552,16 @@ in
             KeepAlive = true;
             ThrottleInterval = 30;
             StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/mycelium-balance.log";
+          };
+        };
+        mycelium-vita = {
+          enable = true;
+          config = {
+            ProgramArguments = vita;
+            RunAtLoad = true;
+            KeepAlive = true;
+            ThrottleInterval = 30;
+            StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/mycelium-vita.log";
           };
         };
       }

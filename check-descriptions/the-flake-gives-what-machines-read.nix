@@ -1,0 +1,6 @@
+''
+  the three outputs the flake gives for what a machine repository read by a path into core's
+  source are what they say: the command that says a call is on is the one modules/calls builds,
+  the terminal kit is everything in its folder but what core alone reads there, and the pytest VM
+  test, given a package set and a test, is that test running its file
+''

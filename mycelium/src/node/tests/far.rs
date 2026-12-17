@@ -72,7 +72,11 @@ fn asker() -> Session {
 /// Asks `skiff`'s node for a start of `command` pinned to tern: as the
 /// cell on [`QUEST`], whose its book keeps it as, or as the person where
 /// `person`. What tern's node answered.
-async fn started_on_tern(skiff: &Shared<Memory>, command: &[&str], person: bool) -> Started {
+pub(super) async fn started_on_tern(
+    skiff: &Shared<Memory>,
+    command: &[&str],
+    person: bool,
+) -> Started {
     let started = asked_of_tern(skiff, command, person).await;
     let Ok(Response::Started(started)) = started else {
         panic!("tern's node answers {command:?} as started: {started:?}");
@@ -666,7 +670,7 @@ async fn a_start_begun_here_is_started_though_its_hold_lies_here() {
     let digit = "[0-9a-f]";
     let leaves = format!(
         "#!/bin/sh\nfor word in \"$@\"; do\n  case \"$word\" in\n    {}) : > {}/\"$word\".json ;;\n  \
-         esac\ndone\necho held\n",
+         esac\ndone\n{HOLDS}",
         digit.repeat(8),
         skiff.held.display()
     );

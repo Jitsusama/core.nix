@@ -49,12 +49,7 @@ fn a_host_is_told_whole_why_its_word_for_a_spawner_is_not_taken() {
             kernel.clone(),
             "process 78's start couldn't be read, so its spawner isn't told",
         ),
-        (
-            named,
-            "s-three",
-            kernel.clone(),
-            "process 78 is no pi host proving the session, so it can't say its spawner",
-        ),
+        (named, "s-three", kernel.clone(), NO_OWNER),
     ] {
         assert_eq!(
             refused(host, session, &processes),
@@ -95,19 +90,39 @@ fn a_host_another_could_speak_through_is_told_whole_what_lets_it() {
     );
 }
 
+/// What a host is told where no owner this node proves names it for
+/// the session.
+const NO_OWNER: &str = "this machine takes no spawner from process 78: no owner this node proves \
+                        names that process for the session. Say it again once its presence and \
+                        its host's record name that process, which holds its log open.";
+
+/// What a host is told where no claim says a host holds the session
+/// at its process and start.
+const NO_CLAIM: &str = "this machine takes no spawner from process 78: no presence here says a \
+                        host holds the session at that process and start. Say it again once its \
+                        presence names a host, that process and that start.";
+
+/// What a host is told where the kernel tells another start of its
+/// process than its connection was taken with, or none.
+const NO_START: &str = "this machine takes no spawner from process 78: the kernel no longer \
+                        tells the start that process connected with. Say it again on a new \
+                        connection.";
+
 // A host's word is taken only where each thing its proof reads says
-// it holds the session: the owners this node proves, and a claim of
-// that very session, process and start. Any one of them amiss is no
-// host, in the same words.
+// it holds the session: the owners this node proves, a claim of that
+// very session, process and start, and the kernel's word of that
+// start. A refusal that says only that the process is no host leaves
+// its reader every one of them to look through, so each is told the
+// first that is amiss, and when saying the word again works.
 #[test]
-fn a_host_is_refused_as_no_host_by_each_thing_its_proof_reads() {
+fn a_host_that_proves_none_is_told_which_term_of_its_proof_failed() {
     let procs = a_host_and_its_spawners();
     let kernel = folder(procs.path());
     let its = [("s-one".to_owned(), 78)];
     let anothers = [("s-one".to_owned(), 79)];
-    let said = |owners: &[(String, i32)], claims: &[Claim]| {
+    let said = |start: u64, owners: &[(String, i32)], claims: &[Claim]| {
         Spawners::default().register(
-            (Some(78), Some(1)),
+            (Some(78), Some(start)),
             (82, 82),
             "s-one",
             &kernel,
@@ -116,38 +131,97 @@ fn a_host_is_refused_as_no_host_by_each_thing_its_proof_reads() {
         )
     };
     assert_eq!(
-        said(&its, &[claim("s-one", 78, Some(1), Some("work"))]),
+        said(1, &its, &[claim("s-one", 78, Some(1), Some("work"))]),
         Ok(()),
         "taken, where the owners and a claim say process 78, started at 1, holds s-one"
     );
-    let no_host =
-        Err("process 78 is no pi host proving the session, so it can't say its spawner".to_owned());
-    for (owners, claimed, amiss) in [
+    for (start, owners, claimed, wanted, amiss) in [
         (
+            1,
             &anothers,
             claim("s-one", 78, Some(1), Some("work")),
+            NO_OWNER,
             "the owners say the session is process 79's",
         ),
         (
+            1,
             &its,
             claim("s-one", 78, Some(2), Some("work")),
+            NO_CLAIM,
             "the claim says another start",
         ),
         (
+            1,
             &its,
             claim("s-one", 79, Some(1), Some("work")),
+            NO_CLAIM,
             "the claim names another process",
         ),
         (
+            1,
+            &its,
+            claim("s-one", 78, Some(1), None),
+            NO_CLAIM,
+            "the claim names no host",
+        ),
+        (
+            1,
             &its,
             claim("s-two", 78, Some(1), Some("work")),
+            NO_CLAIM,
             "the only claim is of another session",
+        ),
+        (
+            2,
+            &its,
+            claim("s-one", 78, Some(2), Some("work")),
+            NO_START,
+            "the kernel says process 78 started at 1, and its connection and its claim at 2",
         ),
     ] {
         assert_eq!(
-            said(owners, &[claimed]),
-            no_host,
-            "refused whole as no host, where {amiss}"
+            said(start, owners, &[claimed]),
+            Err(wanted.to_owned()),
+            "refused whole by the first term amiss, where {amiss}"
+        );
+    }
+}
+
+// A refusal is read on one line of a host's own log and of its
+// node's, so each term's stays under 240 characters with its machine
+// named in 35 and its process in ten digits, names its machine first
+// and ends on what its reader does next.
+#[test]
+fn each_term_a_host_is_told_stays_under_240_characters_and_ends_on_what_to_do() {
+    let procs = a_host_and_its_spawners();
+    let kernel = folder(procs.path());
+    let said = |start: u64, owner: i32, claimed: u64| {
+        let owners = [("s-one".to_owned(), owner)];
+        let claims = [claim("s-one", 78, Some(claimed), Some("work"))];
+        Spawners::default()
+            .register(
+                (Some(78), Some(start)),
+                (82, 82),
+                "s-one",
+                &kernel,
+                &owners,
+                &claims,
+            )
+            .expect_err("a refusal, where a term of the host's proof fails")
+    };
+    let named_longer = "kestrel-of-a-name-as-long-as-any-is".len() - "this machine".len();
+    let numbered_longer = "2147483647".len() - "78".len();
+    for told in [said(1, 79, 1), said(1, 78, 2), said(2, 78, 2)] {
+        let most = told.chars().count() + named_longer + numbered_longer;
+        assert!(most < 240, "{most} characters at the most: {told}");
+        assert!(
+            told.starts_with("this machine takes no spawner from process 78: "),
+            "the machine first, then what it takes from whom: {told}"
+        );
+        let (_, last) = told.rsplit_once(". ").expect("a last sentence");
+        assert!(
+            last.starts_with("Say it again "),
+            "it ends on when saying it again works: {told}"
         );
     }
 }

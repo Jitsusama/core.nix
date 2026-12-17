@@ -11,6 +11,16 @@
  * package config turns this on. Off is the default, so a machine
  * nobody has judged takes outright what it took before.
  *
+ * A Mac's owner says one thing more by it. There the word is sound
+ * only while every pi's fence keeps the node's socket folders
+ * (lib/internal/fence/fence-node-folders.ts), and a pi lays its fence
+ * from the code it loaded, which no sweep can read of another. So on
+ * a Mac this is turned on only once the install that carries that
+ * fence has restarted every pi there, a bind in the node's folder
+ * under `pi-fence --kind fence` is refused, and every socket in the
+ * node's two folders is one a node holds open (`lsof -U`): the fence
+ * keeps what a command bound there before it as it keeps the node's.
+ *
  * It guards the outright take and no more. A sweep that paces its
  * removals puts the work of a claimed tree aside by the node's whole
  * word with this off as with it on (sweep.ts): the tree leaves its

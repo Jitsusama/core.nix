@@ -88,8 +88,25 @@ export const MOST_STOPS_KEPT = MOST_GROUPS;
 /** A session's id as a stop may name it: plain, and no longer than this. */
 const SESSION = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/;
 
+/**
+ * Whether `value` names a session as a log's entry may name the one
+ * that kept it: by a plain id, held to a length.
+ */
+export function isSessionNamed(value: unknown): value is string {
+	return typeof value === "string" && SESSION.test(value);
+}
+
 /** The longest name an entry's machine is read by: a host name's. */
 const LONGEST_MACHINE = 253;
+
+/**
+ * Whether `value` names a machine as a log's entry may name the one
+ * that kept it: by a machine's name, held to a host name's length,
+ * since a session is told it.
+ */
+export function isKeptMachine(value: unknown): value is string {
+	return isMachineName(value) && value.length <= LONGEST_MACHINE;
+}
 
 /** What a {@link HEARD_KEPT} entry holds. */
 export interface KeptHeard {
@@ -236,7 +253,9 @@ function mayBeOf(session: string | undefined, on: StartedOn): boolean {
  * newest entry among `entries` already keeps the same as said there
  * by it, or it holds none in a log that never kept any. So over an
  * entry naming another session or none, it keeps its own at once,
- * also where it holds none.
+ * also where it holds none. `entries` is the branch the session
+ * stands on, which is all a start reads: a session whose leaf moves
+ * makes its keeper again over the branch it moved to.
  */
 export function heardKeeper(
 	entries: readonly unknown[],
@@ -298,8 +317,7 @@ function saidIn(entry: { readonly data?: unknown }): Said | undefined {
 	const data = entry.data;
 	if (
 		!isRecord(data) ||
-		!isMachineName(data.machine) ||
-		data.machine.length > LONGEST_MACHINE ||
+		!isKeptMachine(data.machine) ||
 		!Array.isArray(data.joined) ||
 		!Array.isArray(data.stops)
 	) {
@@ -312,9 +330,7 @@ function saidIn(entry: { readonly data?: unknown }): Said | undefined {
 	};
 	const session = data.session;
 	if (session === undefined) return said;
-	return typeof session === "string" && SESSION.test(session)
-		? { ...said, session }
-		: undefined;
+	return isSessionNamed(session) ? { ...said, session } : undefined;
 }
 
 /** What the newest {@link HEARD_KEPT} entry says, where it reads as one. */
@@ -349,9 +365,7 @@ function heldToCount(said: Said): Held {
 				all.findIndex((other) => other.address === one.address) === index,
 		)
 		.map(({ session, ...stop }) =>
-			session !== undefined && SESSION.test(session)
-				? { ...stop, session }
-				: stop,
+			isSessionNamed(session) ? { ...stop, session } : stop,
 		);
 	const stops = sound.slice(0, MOST_STOPS_KEPT);
 	return {

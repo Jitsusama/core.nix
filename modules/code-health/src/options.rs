@@ -24,7 +24,7 @@ const FLAGS: [&str; 9] = [
 
 /// Every measure it reads (measure.rs, merges.rs, and main.rs's stray
 /// owners).
-pub const MEASURES: [&str; 22] = [
+pub const MEASURES: [&str; 26] = [
     "crowded-folders",
     "daemons-waiting",
     "duplicated-lines",
@@ -33,6 +33,10 @@ pub const MEASURES: [&str; 22] = [
     "folders-without-notes",
     "lints-off",
     "long-files",
+    "module-lines-for-core",
+    "modules-for-core",
+    "names-held",
+    "paths-into-core",
     "quarantined-tests",
     "shared-files",
     "stale-paths",
@@ -395,7 +399,9 @@ mod tests {
             text: "{}".to_owned(),
         };
         let health = measure::measure(&[], &[quarantine], &[]);
-        for measure in health.figures.keys() {
+        // The measures a tree is read for only where it keeps what they
+        // count, which this one doesn't, are each held to as well.
+        for measure in health.figures.keys().chain(&measure::COUNTED) {
             assert!(MEASURES.contains(measure), "{measure} isn't in MEASURES");
         }
     }

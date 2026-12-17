@@ -20,11 +20,11 @@
  * such a tree aside once its claim is spent (sweep.ts).
  */
 export const CLAIMED_UNHELD_COMMIT =
-	"its quest claims it, and no remote holds the commit it sits at";
+	"its hypha claims it, and no remote holds the commit it sits at";
 export const CLAIMED_UNHELD_HISTORY =
-	"its quest claims it, and its history holds a commit no remote holds";
+	"its hypha claims it, and its history holds a commit no remote holds";
 export const CLAIMED_UNHELD_BRANCH =
-	"its quest claims it, and no remote holds its branch";
+	"its hypha claims it, and no remote holds its branch";
 
 /**
  * Why a claimed tree a stash was made on is kept, whatever else it
@@ -32,7 +32,7 @@ export const CLAIMED_UNHELD_BRANCH =
  * and a sweep keeps such a tree though its claim is spent (sweep.ts).
  */
 export const CLAIMED_STASHED =
-	"its quest claims it and a stash was made on it, which exists nowhere else";
+	"its hypha claims it and a stash was made on it, which exists nowhere else";
 
 /**
  * Why a tree nobody asked is kept: nothing said it is clean. Its
@@ -58,15 +58,33 @@ export const KEPT_UNCOMMITTED =
 export const KEPT_UNHELD_COMMIT =
 	"nothing holds it, but no branch or tag holds the commit it sits at, so the tree may be all that keeps that commit";
 
+/**
+ * Why a repository's main checkout is kept, whatever it holds and
+ * whichever tree asked: git keeps every other tree's bookkeeping in it,
+ * and it is a person's own clone, which no session cut.
+ */
+export const KEPT_MAIN_CHECKOUT = "it is the checkout the others hang off";
+
 /** One worktree, as git describes it. */
 export interface WorktreeOnDisk {
 	path: string;
+	/**
+	 * Whether it is the repository's main checkout, which git lists
+	 * first: the one the others hang off, wherever the listing was asked.
+	 */
+	main?: true;
 	/** The branch checked out there, when one is. */
 	branch?: string;
 	/** The commit it sits at, when git said. */
 	commit?: string;
 	/** Whether it holds changes that are not committed anywhere. */
 	dirty?: boolean;
+	/**
+	 * The commit a snapshot was pinned at and still sits at, when its
+	 * only changes are files deleted and not staged: the commit holds
+	 * each, so it is judged as a clean one is. Never set beside `dirty`.
+	 */
+	deletedAt?: string;
 	/** Whether git failed to say, or ran out of time saying, if it is dirty. */
 	unread?: boolean;
 	/** Whether it was never asked, its caller's time for asking having run out. */
@@ -103,10 +121,32 @@ export interface WorktreeOnDisk {
 	leftUnpushed?: boolean;
 }
 
-/** What is known when asking which trees were left behind. */
-export interface OrphanAsk {
-	/** The checkout the worktrees hang off, which is never an orphan. */
-	mainPath: string;
+/**
+ * What is known when asking which trees were left behind, with at least
+ * one tree its caller knows to stay: no plan rests on git's mark alone,
+ * which the trees of a bare repository never carry.
+ */
+export type OrphanAsk = OrphanFacts &
+	(
+		| Required<Pick<OrphanFacts, "mainPath">>
+		| Required<Pick<OrphanFacts, "askedFrom">>
+	);
+
+/** What a caller may know when asking which trees were left behind. */
+interface OrphanFacts {
+	/**
+	 * The checkout the worktrees hang off, which is never an orphan,
+	 * where the caller read it from git. A tree git marked `main` is
+	 * kept as that checkout without it: a survey knows only where it was
+	 * asked from, and on 16 December one asked from a worktree of a
+	 * person's clone, given that worktree here, offered the clone.
+	 */
+	mainPath?: string;
+	/**
+	 * The tree the question was asked from, kept too: whoever asks stands
+	 * in it, or named it to ask by.
+	 */
+	askedFrom?: string;
 	/** Every worktree git knows about, the main checkout included. */
 	worktrees: WorktreeOnDisk[];
 	/**
@@ -207,6 +247,12 @@ export interface Reclaimable {
 	 * no branch or tag holds it: what goes with the tree, knowingly.
 	 */
 	atPin?: string;
+	/**
+	 * The commit a snapshot sits at, its pin, where its only changes are
+	 * files deleted and not staged: git would refuse to remove it, and
+	 * it is removed all the same while that is still all it holds.
+	 */
+	deletedAt?: string;
 }
 
 /** A tree being left alone, and the reason. */
@@ -247,13 +293,21 @@ export function orphanedTrees(ask: OrphanAsk): OrphanPlan {
 	const reclaimable: Reclaimable[] = [];
 	const retained: Retained[] = [];
 
+	// By its path and not its record: git's list can name one path
+	// twice, and only the first record carries the mark.
+	const marked = ask.worktrees.find((tree) => tree.main)?.path;
+
 	for (const tree of ask.worktrees) {
 		const keep = (why: string, decide?: boolean): void => {
 			retained.push({ path: tree.path, why, ...(decide ? { decide } : {}) });
 		};
 
-		if (tree.path === ask.mainPath) {
-			keep("it is the checkout the others hang off");
+		if (tree.path === marked || tree.path === ask.mainPath) {
+			keep(KEPT_MAIN_CHECKOUT);
+			continue;
+		}
+		if (tree.path === ask.askedFrom) {
+			keep("it is the tree this was asked from");
 			continue;
 		}
 		if (held.has(tree.path)) {
@@ -333,17 +387,19 @@ export function orphanedTrees(ask: OrphanAsk): OrphanPlan {
 			// ignore are taken like build output, as only a reader wrote them.
 			// A quest's tree may sit at a commit its session made and never
 			// pushed, which a local ref or the pin alone would let go.
+			const deleted =
+				tree.deletedAt === undefined ? {} : { deletedAt: tree.deletedAt };
 			if (claimed && !tree.pushed) {
 				keep(CLAIMED_UNHELD_COMMIT);
 			} else if (claimed && tree.leftUnpushed) {
 				keep(CLAIMED_UNHELD_HISTORY);
 			} else if (tree.commitKept) {
-				reclaimable.push({ path: tree.path });
+				reclaimable.push({ path: tree.path, ...deleted });
 			} else if (
 				tree.commit !== undefined &&
 				ask.stillPinned?.(tree.path, tree.commit)
 			) {
-				reclaimable.push({ path: tree.path, atPin: tree.commit });
+				reclaimable.push({ path: tree.path, atPin: tree.commit, ...deleted });
 			} else {
 				keep(KEPT_UNHELD_COMMIT, true);
 			}

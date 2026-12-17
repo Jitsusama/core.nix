@@ -25,22 +25,34 @@ use crate::offer::Costs;
 use crate::placement::Need;
 
 mod basin;
+mod escapes;
 pub mod for_a_person;
 mod keeper;
 mod kept_sealed;
+mod kind;
+mod leaves_by;
+mod lends;
 mod raw;
+mod rules_told;
 mod seal;
 mod surfaces;
+mod takes_bulk;
 mod trees;
 
 use basin::basin_or_none;
+pub use escapes::controls_escaped;
+pub(crate) use escapes::escaped;
 use for_a_person::{called_or_none, costs_or_none};
 pub use keeper::{NotKnown, kept, known};
 use kept_sealed::kept_sealed;
 pub(crate) use kept_sealed::{UNANSWERED, text_sealed};
+pub use kind::Kind;
+use leaves_by::unit_or_none;
+pub use lends::Lends;
 pub(crate) use seal::{sealed, trusted};
 pub use surfaces::ProvesSurfaces;
 use surfaces::proves_or_none;
+pub use takes_bulk::{TakesBulk, takes_bulk};
 pub use trees::Trees;
 use trees::trees_or_none;
 
@@ -219,6 +231,10 @@ pub struct Declared {
     /// number where it says none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sessions_at_most: Option<u32>,
+    /// The share of its cores it lends to runs while it holds sessions
+    /// ([`Lends`]); all of them where it says none.
+    #[serde(default, skip_serializing_if = "Lends::is_none")]
+    pub lends_with_sessions: Lends,
     /// The command an agent session starts with there, by realm, such as
     /// `pi` in one and `pi-claude` in another, for whatever starts one.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -346,6 +362,14 @@ pub struct Declared {
         deserialize_with = "carry_takes_or_none"
     )]
     pub carry_takes: Option<String>,
+    /// Whether its node takes a bulk stream ([`crate::bulk`]): the
+    /// build its link keys run lands the parts of a carried session's
+    /// scratch, so a session carried there may pack its scratch in
+    /// parts. Said as `true`, by its built configuration alone; one
+    /// saying nothing, as one built before the word, or saying it in
+    /// any other shape takes none ([`takes_bulk()`]).
+    #[serde(default, skip_serializing_if = "TakesBulk::is_unsaid")]
+    pub takes_bulk: TakesBulk,
     /// What a node here proves a surface by, as a sprout says which
     /// of the person's surfaces asks it ([`ProvesSurfaces`]); none
     /// where it declares none, and where it says so in a shape this
@@ -356,6 +380,17 @@ pub struct Declared {
         deserialize_with = "proves_or_none"
     )]
     pub proves_surfaces: Option<ProvesSurfaces>,
+    /// The one unit whose asking carries a session off this machine
+    /// to a machine made for agents, by its own name, the last part
+    /// of its path below the person's service manager; none where it
+    /// declares none, and where it says so in a shape this build
+    /// doesn't read.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "unit_or_none"
+    )]
+    pub leaves_by: Option<String>,
 }
 
 /// The name of the file beside a machine's configuration that says
@@ -776,28 +811,6 @@ pub struct NeedsIn {
     pub needs: Vec<Need>,
 }
 
-/// The fence an agent session runs in, as the harness names it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Kind {
-    /// None: the session runs as its account does.
-    None,
-    /// The agent fence, open through the doors it names.
-    Fence,
-    /// The strict fence, shut but for the doors it names.
-    Strict,
-}
-
-impl std::fmt::Display for Kind {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Kind::None => "unfenced",
-            Kind::Fence => "fenced",
-            Kind::Strict => "strictly fenced",
-        })
-    }
-}
-
 /// What a fence lets a session reach: each by the name the machine's
 /// configuration gives it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1049,26 +1062,26 @@ fn without_a_runs_needs(mut rule: serde_json::Value, key: &str, at: usize) -> se
         let all = named.len();
         named.retain(|need| need.get("cores").is_none());
         if named.len() < all {
-            said!(
+            rules_told::of_own(format_args!(
                 "{key} rule {at} names cores, and cores are a run's need, never a start's, \
                  so they're left out of it and the rest of it stands"
-            );
+            ));
         }
         let all = named.len();
         named.retain(|need| need.get("memory").is_none());
         if named.len() < all {
-            said!(
+            rules_told::of_own(format_args!(
                 "{key} rule {at} names memory, and memory is a run's need, never a start's, \
                  so it's left out of it and the rest of it stands"
-            );
+            ));
         }
     }
     rule
 }
 
 /// The rules declared as `key`, each one not in the shape this build
-/// reads left out with why on the node's log, and each read without the
-/// cores and the memory it names ([`without_a_runs_needs`]).
+/// reads left out, the log told ([`rules_told`]), and each read without
+/// the cores and the memory it names ([`without_a_runs_needs`]).
 fn listed<'de, D, R>(said: D, key: &str) -> Result<Vec<R>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -1078,7 +1091,7 @@ where
         serde_json::Value::Array(rules) => rules,
         serde_json::Value::Null => Vec::new(),
         other => {
-            said!("what's declared of {key} isn't a list, so it's left out: {other}");
+            rules_told::no_list(key, &other);
             Vec::new()
         }
     };
@@ -1086,11 +1099,9 @@ where
         .into_iter()
         .enumerate()
         .filter_map(|(at, rule)| {
-            serde_json::from_value(without_a_runs_needs(rule, key, at))
-                .inspect_err(|error| {
-                    said!("{key} rule {at} isn't read, so it's left out: {error}");
-                })
-                .ok()
+            let rule = without_a_runs_needs(rule, key, at);
+            let told = |error: &_| rules_told::unread(key, at, &rule, error);
+            R::deserialize(&rule).inspect_err(told).ok()
         })
         .collect())
 }
@@ -1624,60 +1635,6 @@ pub fn kit_said_at_start(kit: &Kit) -> String {
     }
 }
 
-/// `text` with each control character and line or paragraph separator
-/// escaped, so a name within it can't start a line of its own, and each
-/// format character and point of the tags' block too, so none turns its
-/// line or hides in it; the rest, such as its apostrophes, as is.
-#[must_use]
-pub fn controls_escaped(text: &str) -> String {
-    text.chars()
-        .map(|c| {
-            if escaped(c) {
-                c.escape_debug().to_string()
-            } else {
-                c.to_string()
-            }
-        })
-        .collect()
-}
-
-/// Whether [`controls_escaped`] escapes `c`: a control, a line or
-/// paragraph separator, a format character or a point of the tags' block.
-pub(crate) fn escaped(c: char) -> bool {
-    c.is_control() || matches!(c, '\u{2028}' | '\u{2029}') || formatting(c)
-}
-
-/// Whether `c` is a format character, Unicode's category Cf: unseen, it
-/// steers how what is around it shows, such as the marks that turn or
-/// isolate a run's direction. The standard library doesn't say, so the
-/// ranges are Unicode 16's, and the tags' block whole, since a point
-/// of it that has no character yet draws as nothing all the same.
-fn formatting(c: char) -> bool {
-    matches!(
-        c,
-        '\u{ad}'
-            | '\u{600}'..='\u{605}'
-            | '\u{61c}'
-            | '\u{6dd}'
-            | '\u{70f}'
-            | '\u{890}'..='\u{891}'
-            | '\u{8e2}'
-            | '\u{180e}'
-            | '\u{200b}'..='\u{200f}'
-            | '\u{202a}'..='\u{202e}'
-            | '\u{2060}'..='\u{2064}'
-            | '\u{2066}'..='\u{206f}'
-            | '\u{feff}'
-            | '\u{fff9}'..='\u{fffb}'
-            | '\u{110bd}'
-            | '\u{110cd}'
-            | '\u{13430}'..='\u{1343f}'
-            | '\u{1bca0}'..='\u{1bca3}'
-            | '\u{1d173}'..='\u{1d17a}'
-            | '\u{e0000}'..='\u{e007f}'
-    )
-}
-
 /// The ceiling `said` reads as from a declaration of its own, and each
 /// line its read said naming that declaration, so a test reads only the
 /// lines about that ceiling, whatever others run beside it.
@@ -1709,10 +1666,15 @@ mod standing;
 
 #[cfg(test)]
 mod tests {
+    mod basin;
     mod fells;
     mod for_a_person;
+    mod leaves_by;
+    mod lends;
     mod on_no_pipe;
+    mod rules_heard;
     mod surfaces;
+    mod takes_bulk;
     use std::os::unix::fs::PermissionsExt;
 
     use super::*;
@@ -3953,100 +3915,6 @@ mod tests {
             told(guest),
             1,
             "a guest's word keeps nothing, and its node's log says to say it of its host"
-        );
-    }
-
-    #[test]
-    fn a_cell_names_the_basin_it_is_one_of() {
-        let folder = tempfile::tempdir().expect("a temporary folder");
-        let file = folder.path().join("declared.json");
-        fs::write(
-            &file,
-            r#"{"reach": ["internet", "moorage"], "outlives": [],
-                "costs_money": true, "taints": [], "basin": "shoal"}"#,
-        )
-        .expect("the configuration is written");
-        let declared = read(&file).expect("it reads");
-        assert_eq!(
-            declared.basin.as_deref(),
-            Some("shoal"),
-            "the basin reads as declared"
-        );
-        let longest = format!("b{}", "-1".repeat(31));
-        for named in ["basin-1", "9", longest.as_str()] {
-            fs::write(
-                &file,
-                format!(
-                    r#"{{"reach": [], "outlives": [], "costs_money": false, "taints": [],
-                        "basin": "{named}"}}"#
-                ),
-            )
-            .expect("written");
-            assert_eq!(
-                read(&file).expect("it reads").basin.as_deref(),
-                Some(named),
-                "{named} is a basin's name"
-            );
-        }
-        let said = serde_json::to_value(&declared).expect("it says itself");
-        assert_eq!(
-            said["basin"], "shoal",
-            "and is said again when the declaration is written out"
-        );
-        for misshapen in [
-            "7",
-            r#"{"name": "shoal"}"#,
-            r#""""#,
-            r#""Shoal Basin""#,
-            r#""Shoal""#,
-            r#""shoal<script>""#,
-            r#""-""#,
-            r#""-shoal""#,
-            r#""shoal-""#,
-        ] {
-            fs::write(
-                &file,
-                format!(
-                    r#"{{"reach": ["internet"], "outlives": [], "costs_money": true,
-                        "taints": [], "basin": {misshapen}}}"#
-                ),
-            )
-            .expect("written");
-            let spoiled = read(&file).expect("a misshapen basin spoils only itself");
-            assert_eq!(spoiled.basin, None, "{misshapen} names no basin");
-            assert!(
-                spoiled.costs_money,
-                "{misshapen} leaves the rest of the declaration standing"
-            );
-        }
-        fs::write(
-            &file,
-            format!(
-                r#"{{"reach": [], "outlives": [], "costs_money": false, "taints": [],
-                    "basin": "{}"}}"#,
-                "b".repeat(64)
-            ),
-        )
-        .expect("written");
-        assert_eq!(
-            read(&file).expect("it reads").basin,
-            None,
-            "a basin's name past 63 characters names none"
-        );
-        fs::write(
-            &file,
-            r#"{"reach": [], "outlives": [], "costs_money": false, "taints": []}"#,
-        )
-        .expect("written");
-        let lasting = read(&file).expect("it reads");
-        assert_eq!(lasting.basin, None, "a machine of no basin names none");
-        assert_eq!(lasting.kept_lively, None, "nor is it kept lively");
-        assert!(
-            serde_json::to_value(&lasting)
-                .expect("it says itself")
-                .get("basin")
-                .is_none(),
-            "and says nothing of one"
         );
     }
 }

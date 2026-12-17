@@ -83,6 +83,8 @@ struct Held {
     fed: Option<(Fed, i64)>,
     /// When its last mint failed, in seconds since the epoch, and why.
     failed: Option<(i64, String)>,
+    /// Whether the log was told that the token held ran out.
+    ended: bool,
 }
 
 impl Held {
@@ -127,7 +129,8 @@ impl Feeds {
     /// nothing and feeds only the tokens held still standing, and this
     /// lender's log says why once a change: so a worker keeps what it was
     /// fed till it runs out, unless none held stands and a take-back
-    /// then carries none.
+    /// then carries none. A token held that runs out with none minted
+    /// in its place is said in the log once, with why.
     pub async fn fed(&self, now: i64) -> Vec<Fed> {
         let written = match self.written() {
             Ok(written) => written,
@@ -140,6 +143,7 @@ impl Feeds {
                         self.file.display()
                     );
                 }
+                self.says_ends(Some(&why), now);
                 *unread = Some(why);
                 return self.standing(now);
             }
@@ -159,7 +163,33 @@ impl Feeds {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .retain(|name, _| written.contains_key(name));
+        self.says_ends(None, now);
         self.standing(now)
+    }
+
+    /// Says in the log, once a token, each token held that has run
+    /// out by `now` with none minted in its place, and why: `unread`,
+    /// why the file isn't taken, where it mints nothing, else why its
+    /// last mint failed. A mint's failing is said once while its
+    /// reason stays, which may be long before the token it would
+    /// have followed ends, so the end is said when it comes.
+    fn says_ends(&self, unread: Option<&str>, now: i64) {
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        for (name, one) in held.iter_mut().filter(|(_, one)| !one.ended) {
+            let Some((fed, _)) = one.fed.as_ref().filter(|(fed, _)| fed.until <= now) else {
+                continue;
+            };
+            let why = match (unread, &one.failed) {
+                (Some(why), _) => format!("its file isn't taken: {why}"),
+                (None, Some((_, why))) => format!("its mint failed: {why}"),
+                (None, None) => "no mint was tried".to_owned(),
+            };
+            said!(
+                "mycelium: the {name} feed ran out at {} with none minted in its place: {why}",
+                stamp(fed.until)
+            );
+            one.ended = true;
+        }
     }
 
     /// Each token held still standing at `now`.
@@ -270,8 +300,10 @@ impl Feeds {
                     "mycelium: minted the {name} feed, which runs out at {}",
                     stamp(fed.until)
                 );
-                one.fed = Some((fed, now));
-                one.failed = None;
+                *one = Held {
+                    fed: Some((fed, now)),
+                    ..Held::default()
+                };
             }
             Err(why) => {
                 if one.failed.as_ref().is_none_or(|(_, said)| *said != why) {

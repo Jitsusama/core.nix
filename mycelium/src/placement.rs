@@ -16,8 +16,9 @@
 //! saturated, then those whose room hasn't been said lately, with a
 //! machine its configuration keeps lively after every other heard one
 //! with room or over, and past its ceiling after every heard one. Within a
-//! tier, machines are ranked by the preferences each meets,
-//! then by their [`headroom`], where each taint that would rather not is
+//! tier, machines are ranked by which preferences each meets, earliest
+//! most, then by how new its kit is as the work weighs it, then by
+//! their [`headroom`], where each taint that would rather not is
 //! only a weight, and one of those near the best is chosen at random. A
 //! start this node placed counts against its machine
 //! until the machine's room shows it ([`Starts`]), so a burst spreads.
@@ -51,19 +52,32 @@ use serde::{Deserialize, Serialize};
 use crate::awake;
 use crate::declared::Declared;
 use crate::declared::{Effect, Lively, Taint};
-use crate::disk::Band;
 use crate::facts::{AcceleratorKind, HeldFor, Machine, Readiness};
 use crate::guarded::Guarded;
 use crate::offer::Offer;
 use crate::room::{Limit, Room};
 
+mod asked;
+mod disks;
 mod fill;
+mod lends;
+mod newest;
 mod said;
 mod saturation;
+mod taken;
+mod unkept;
+pub use asked::{asked_on, emptied_for};
+pub use disks::a_return_tolerates;
+use disks::costs;
 use fill::{fills, tightest};
+use lends::cores_of;
+use newest::kits_weighed;
 use said::LACK_SAID;
 pub use said::{ending_to, reasons_to, said, said_to};
 pub use saturation::Saturation;
+use taken::cores_free;
+pub(crate) use taken::{HELD, cores_taken};
+pub use unkept::Unkept;
 
 /// The key a worker's refusal carries: a machine lent or paid for takes
 /// only work that names it.
@@ -155,13 +169,11 @@ pub enum FenceFrom {
 ///
 /// # Errors
 ///
-/// Only where what is said can't be read at all.
+/// Only where what is said is no JSON at all, as text cut short.
 pub fn declared_or_none<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<Option<DeclaredFence>, D::Error> {
-    let Some(declared) = Option::<serde_json::Value>::deserialize(said)? else {
-        return Ok(None);
-    };
+    let declared = crate::heard::word(said)?;
     let Some(kind) = read_field::<FenceKind>(&declared, "kind") else {
         return Ok(None);
     };
@@ -416,7 +428,7 @@ pub const LOW_BATTERY: &str = "low-battery";
 pub const MEMORY_PRESSURE: &str = "memory-pressure";
 
 /// The key of the taint a machine whose home's disk is past healthy
-/// carries: filling, nearly full or critically full.
+/// carries, or whose work disk is past either of its lines.
 pub const DISK_FILLING: &str = "disk-filling";
 
 /// The key [`DISK_FILLING`] had before, by which work still tolerates it:
@@ -459,7 +471,7 @@ fn saturated(room: &Room) -> bool {
 }
 
 /// The key of the taint a machine whose home's disk is critically full
-/// carries, which takes no work: what it starts would fail to write.
+/// or whose work disk is past its last line carries: it takes no work.
 pub const DISK_FULL: &str = "disk-full";
 
 /// What the key of a taint begins with that a machine carries for each
@@ -735,15 +747,6 @@ impl Default for Weights {
     }
 }
 
-/// What `taint`, which would rather not have the work, costs `machine`.
-fn costs(machine: &Machine, taint: &Taint, weights: &Weights) -> f64 {
-    if taint.key == DISK_FILLING && machine.disk_band == Some(Band::Filling) {
-        weights.filling
-    } else {
-        weights.rather_not
-    }
-}
-
 /// How much room `machine` has for more work, carrying `load` and taints
 /// that would rather not have the work costing `rather_not` between them,
 /// where its room was `heard` lately: one sum of what is free of its
@@ -856,10 +859,10 @@ pub type Loads = BTreeMap<String, Load>;
 /// The starts a node placed lately, and the runs taking cores or
 /// holding memory, kept in memory only: each is load on its machine
 /// until that machine says its room [`A_START_SHOWS_AFTER`] it or
-/// later, as its room then shows it, or for [`STARTS_COUNT_FOR`] at
-/// most, and is then forgotten. A run is forgotten as soon as it ends
-/// besides ([`Starts::ended`]), so its cores and its memory are counted
-/// only while it may hold them.
+/// later, as its room then shows it (a run's cores later still where
+/// its machine shows only what they use, [`taken::shows_after`]), or
+/// for [`STARTS_COUNT_FOR`] at most, and is then forgotten. A run ended
+/// is forgotten at once ([`Starts::ended`]): it counts while it holds.
 #[derive(Debug, Default)]
 pub struct Starts {
     placed: Vec<(String, jiff::Timestamp)>,
@@ -932,19 +935,19 @@ impl Starts {
             .iter()
             .map(|one| (one.name.as_str(), said_at(one)))
             .collect();
-        let counts = |machine: &str, at: jiff::Timestamp| {
-            let shown = said
-                .get(machine)
-                .copied()
-                .flatten()
-                // By this node's clock at the latest, so a machine whose
-                // clock leads shows no start the moment it is placed.
-                .is_some_and(|said| said.min(now).duration_since(at) >= A_START_SHOWS_AFTER);
+        let counts = |machine: &str, at: jiff::Timestamp, after: jiff::SignedDuration| {
+            let said = said.get(machine).copied().flatten();
+            // By this node's clock at the latest, so a machine whose
+            // clock leads shows no start the moment it is placed.
+            let shown = said.is_some_and(|said| said.min(now).duration_since(at) >= after);
             !shown && now.duration_since(at) < STARTS_COUNT_FOR
         };
-        self.placed.retain(|(machine, at)| counts(machine, *at));
-        self.ran.retain(|(machine, _, at)| counts(machine, *at));
-        self.held.retain(|(machine, _, at)| counts(machine, *at));
+        let soon = A_START_SHOWS_AFTER;
+        let after = |machine: &str| taken::shows_after(machines, machine, now);
+        self.placed.retain(|(name, at)| counts(name, *at, soon));
+        self.ran
+            .retain(|(name, _, at)| counts(name, *at, after(name)));
+        self.held.retain(|(name, _, at)| counts(name, *at, soon));
         let mut loads: Loads = machines
             .iter()
             .map(|one| (one.name.clone(), Load::default()))
@@ -988,7 +991,8 @@ pub fn cores_counted(
         Need::Cores(asked) => Some(asked.get()),
         _ => None,
     };
-    let free = |asked: &u32| cores_free(machine, *asked, load.cores, now) == Some(true);
+    let taken = lends::counted(machine, load);
+    let free = |asked: &u32| cores_free(machine, *asked, taken, now) == Some(true);
     let needed = work.needs.iter().filter_map(named).max();
     needed.or_else(|| work.prefers.iter().filter_map(named).filter(free).max())
 }
@@ -1059,9 +1063,17 @@ pub struct Judgement {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub cordoned: bool,
     /// How many of the work's preferences it met, each count of cores
-    /// the work needs being one more, met where the machine had them
-    /// free of the runs counted there too ([`Load::cores`]).
+    /// or of memory the work needs being one more, met where the
+    /// machine had them free of the runs counted there too
+    /// ([`Load::cores`]).
     pub preferred: usize,
+    /// Which of them it met, in the order placing weighs them,
+    /// earliest most: each count the work needs first, as the work
+    /// names them, then each preference in the work's order. Left out
+    /// where there are none. Records kept before it was kept read as
+    /// none, and are judged by the count.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub met: Vec<bool>,
     /// The room it had for more work, as [`headroom`] weighs it.
     pub headroom: f64,
     /// The chance it was the one chosen: one in as many as the draw was
@@ -1076,6 +1088,16 @@ pub struct Judgement {
     /// read as not.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub filled: bool,
+}
+
+impl Judgement {
+    /// Whether this machine met the work's preferences as well as
+    /// `chosen` did, as placing ranks them: by which each met,
+    /// earliest most, and by how many where neither says which.
+    #[must_use]
+    pub fn met_as_well_as(&self, chosen: &Self) -> bool {
+        (&self.met, self.preferred) >= (&chosen.met, chosen.preferred)
+    }
 }
 
 /// Places `work` among `machines`, each carrying its `loads`.
@@ -1299,33 +1321,6 @@ impl Kits {
                     .map_or(Newness::Unheard, |at| Newness::Heard(*at)),
             },
             None => Newness::Unheard,
-        }
-    }
-}
-
-/// Kits newly heard, to be kept in the file their [`Kits`] reads.
-#[derive(Debug)]
-#[must_use]
-pub struct Unkept {
-    file: std::path::PathBuf,
-    lines: String,
-}
-
-impl Unkept {
-    /// Appends them to their file. One it can't keep there is said, and
-    /// heard while the node runs.
-    pub fn keep(self) {
-        use std::io::Write as _;
-        let kept = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&self.file)
-            .and_then(|mut kept| kept.write_all(self.lines.as_bytes()));
-        if let Err(error) = kept {
-            said!(
-                "the kits this node heard aren't kept past it in {}: {error}",
-                self.file.display()
-            );
         }
     }
 }
@@ -1657,6 +1652,7 @@ fn decide_at(
             kept_lively: !matches!(one.kept, Kept::Not),
             cordoned: is_cordoned(&one.rather_not),
             preferred: one.preferred.iter().filter(|&&met| met).count(),
+            met: one.preferred.clone(),
             headroom: one.headroom,
             chance: if near.contains(&at) { chance } else { 0.0 },
             filled: near.contains(&at) && passed.is_some_and(|roomier| roomier > one.headroom),
@@ -1668,54 +1664,6 @@ fn decide_at(
         judged: judgements,
         weights: *weights,
     }
-}
-
-/// How new the kit of each of `machines` is as `work` weighs it, in
-/// their order. Work needing a cloud machine weighs every machine's
-/// own. Other work weighs a kit only where its placing fills machines
-/// (`filling`, as a start's does and a run's never, which goes where
-/// the most room is whatever kit is there), and only among the machines to
-/// fill ([`fills`]): a machine's kit says which image it was made from, so
-/// a start that says nothing goes to the newest kit's machines before an
-/// older one's, as cloud work does, and lands on no image left behind
-/// while a newer has room. A machine that is none to fill was made
-/// from no such image. It is weighed as the newest of the machines to
-/// fill that qualify and are ranked alike with it, meeting the same
-/// preferences, so it stands among those machines as it stood among all,
-/// and each machine keeps one place in the order.
-fn kits_weighed(
-    work: &Work,
-    machines: &[Machine],
-    judged: &[Judged],
-    (kits, now): (&Kits, jiff::Timestamp),
-    filling: bool,
-) -> Vec<Newness> {
-    let own: Vec<Newness> = machines.iter().map(|one| kits.newness(one, now)).collect();
-    if work.needs.contains(&Need::Cloud) {
-        return own;
-    }
-    if !filling {
-        return vec![Newness::Unheard; machines.len()];
-    }
-    let alike =
-        |one: &Judged, other: &Judged| rank(one) == rank(other) && one.preferred == other.preferred;
-    let newest_beside = |at: usize| {
-        (0..machines.len())
-            .filter(|&machine| fills(&machines[machine]) && judged[machine].hard.is_empty())
-            .filter(|&machine| alike(&judged[machine], &judged[at]))
-            .map(|machine| own[machine])
-            .max()
-            .unwrap_or(Newness::Unheard)
-    };
-    (0..machines.len())
-        .map(|at| {
-            if fills(&machines[at]) {
-                own[at]
-            } else {
-                newest_beside(at)
-            }
-        })
-        .collect()
 }
 
 /// Which tier `one` ranks in, first first: heard and neither over nor
@@ -2085,28 +2033,7 @@ fn apart_from_its_lacks(machine: &Machine) -> Vec<Taint> {
             },
         });
     }
-    let full = match machine.disk_band {
-        Some(Band::Filling) => Some("filling"),
-        Some(Band::NearlyFull) => Some("nearly full"),
-        Some(Band::CriticallyFull) => Some("critically full"),
-        Some(Band::Healthy) | None => None,
-    };
-    if let Some(full) = full {
-        taints.push(condition(
-            DISK_FILLING,
-            &format!("its disk guard says its disk is {full}"),
-        ));
-    }
-    if machine.disk_band == Some(Band::CriticallyFull) {
-        taints.push(Taint {
-            key: DISK_FULL.to_owned(),
-            effect: Effect::Never,
-            why: format!(
-                "its disk guard says its disk is critically full, so what it starts would \
-                 fail to write (work that frees it may tolerate {DISK_FULL})"
-            ),
-        });
-    }
+    taints.extend(disks::laid(machine));
     taints.extend(room_unsaid(machine));
     taints
 }
@@ -2196,18 +2123,21 @@ struct Judged {
 }
 
 impl Judged {
-    /// Whether it may be the tightest machine taken: heard and neither
-    /// over nor saturated, minding nothing, with [`KEEPS_PART`] of its
-    /// memory and of its processors free, and fewer than
-    /// [`PACKS_AT_ONCE`] starts its room doesn't yet show. Its headroom
-    /// is one sum, which idle processors alone lift past what a machine
-    /// is to keep, and which each taint lowers as work would, so neither
-    /// may make a machine the one to fill.
+    /// Whether it has space of every kind: heard and neither over nor
+    /// saturated, with [`KEEPS_PART`] of its memory and of its
+    /// processors free, and fewer than [`PACKS_AT_ONCE`] starts its
+    /// record doesn't yet show.
+    fn has_space(&self) -> bool {
+        tier(self) == 0 && self.scarcest >= KEEPS_PART && self.unshown < PACKS_AT_ONCE
+    }
+
+    /// Whether it may be the tightest machine taken: with space of
+    /// every kind and minding nothing. Its headroom is one sum, which
+    /// idle processors alone lift past what a machine is to keep, and
+    /// which each taint lowers as work would, so neither may make a
+    /// machine the one to fill.
     fn packs(&self) -> bool {
-        tier(self) == 0
-            && self.rather_not.is_empty()
-            && self.scarcest >= KEEPS_PART
-            && self.unshown < PACKS_AT_ONCE
+        self.has_space() && self.rather_not.is_empty()
     }
 }
 
@@ -2330,30 +2260,6 @@ fn worker_refuses() -> Because {
     })
 }
 
-/// `work` asked on `here`, as it is to be placed: where `here` is a worker
-/// and the work names no worker of `machines`, it stays on `here`, so an
-/// agent on a machine lent for its work runs that work where it was lent,
-/// never on the person's own machines, which it was never given. Only a
-/// need names another worker here: a preference for one by name only
-/// ranks, so it lifts no pin, else work would rather a worker with no
-/// room could leave for the person's own machines.
-#[must_use]
-pub fn asked_on(work: &Work, here: &Machine, machines: &[Machine], guarded: &Guarded) -> Work {
-    let mut work = work.clone();
-    let given =
-        |one: &Machine| (one.declared.as_ref()).is_some_and(|said| said.given_as_worker(guarded));
-    let names_one = names_worker(&work, &lasting_reach(machines, guarded))
-        || work.needs.iter().any(|need| {
-            machines
-                .iter()
-                .any(|one| given(one) && *need == Need::Machine(one.name.clone()))
-        });
-    if (here.declared.as_ref()).is_some_and(|said| said.held_as_worker(guarded)) && !names_one {
-        work.needs.push(Need::Machine(here.name.clone()));
-    }
-    work
-}
-
 fn judge(
     work: &Work,
     machine: &Machine,
@@ -2388,8 +2294,9 @@ fn judge(
     // placed there that its room doesn't yet show, as well as of those
     // it shows. That only ranks it: its room may show such a run
     // already, so a run its room's own word fits is never kept from it.
+    // Those kept for sessions count as taken too ([`lends::counted`]).
     let free = |need: &Need| match need {
-        Need::Cores(asked) => cores_free(machine, asked.get(), load.cores, now),
+        Need::Cores(asked) => cores_free(machine, asked.get(), lends::counted(machine, load), now),
         Need::Memory(asked) => memory_free(machine, asked.get(), load.memory, now),
         _ => is(machine, need, now),
     };
@@ -2502,77 +2409,9 @@ fn is(machine: &Machine, need: &Need, now: jiff::Timestamp) -> Option<bool> {
     }
 }
 
-/// Whether `machine` has `asked` of its cores free as of `now`, or
-/// unknown where what is taken of them is ([`cores_taken`]). That is
-/// the rule by which a machine's own queue turns a run away, with the
-/// cores busy where the queue reads its load, each counted whole, so a
-/// run sent by this is seldom turned away there, and the queue's word
-/// is still the last.
-///
-/// Taken besides are `placed`, the cores of the runs placed there that
-/// its room doesn't yet show ([`Starts::ran`]): none where a need is
-/// judged, which a machine's own word alone refuses, and those counted
-/// where a machine is ranked ([`judge`]). Its room may already show a
-/// run still counted, which is then counted twice, so the count only
-/// ever sends a run elsewhere first and never keeps one from a machine.
-fn cores_free(machine: &Machine, asked: u32, placed: u32, now: jiff::Timestamp) -> Option<bool> {
-    let (cores, taken) = cores_taken(machine, now)?;
-    Some(taken + f64::from(placed) + f64::from(asked) <= f64::from(cores))
-}
-
 /// Whether `need` is of cores.
 fn names_cores(need: &Need) -> bool {
     matches!(need, Need::Cores(_))
-}
-
-/// The cores work on `machine` may use and how many of them are taken
-/// as of `now`, or unknown: where it says neither the cores work there
-/// may use nor those it has, where its room, said within
-/// [`ROOM_HEARD_WITHIN`], says no heavy runs in hand, or where some of
-/// those runs said no cores and nothing covers them. One count, for
-/// placing a run that names its cores and for weighing whether the
-/// machines that cost money pack ([`crate::balance`]), so the two agree
-/// on which machines may take a run; which of them a run is sent to
-/// first also minds the runs just placed ([`cores_free`]).
-///
-/// Its cores are those it declares work may use, as [`headroom`] counts
-/// them, else those it shows ([`cores_of`]). Taken are the greater of
-/// the cores its runs in hand said, running and waiting, and the cores
-/// busy now ([`busy_cores`]), never their sum: a run in hand isn't
-/// counted twice, while work nobody said still counts.
-///
-/// A run running that said no cores is covered by the cores busy, which
-/// may all be its own, so there the two are summed, and it is unknown
-/// where the cores busy are unsaid. A run waiting uses nothing yet, so
-/// one that said none, or whose cores its harness doesn't say, is
-/// covered by nothing.
-pub(crate) fn cores_taken(machine: &Machine, now: jiff::Timestamp) -> Option<(u32, f64)> {
-    let cores = cores_of(machine)?;
-    let in_hand = machine
-        .room
-        .as_ref()?
-        .in_hand
-        .filter(|_| heard(machine, now))?;
-    let waiting = match in_hand.waiting_cores {
-        Some(waiting) if waiting.unsaid == 0 => waiting.said,
-        None if in_hand.waiting == 0 => 0,
-        _ => return None,
-    };
-    let busy = busy_cores(machine, now);
-    let said = f64::from(in_hand.cores.said) + f64::from(waiting);
-    let taken = if in_hand.cores.unsaid > 0 {
-        said + busy?
-    } else {
-        said.max(busy.unwrap_or(0.0))
-    };
-    Some((cores, taken))
-}
-
-/// The cores work on `machine` may use: those it declares, else those
-/// it shows.
-fn cores_of(machine: &Machine) -> Option<u32> {
-    let declared = machine.declared.as_ref().and_then(|said| said.cores);
-    declared.or(machine.cpu.cores)
 }
 
 /// Whether `machine`, away now, could have `asked` of its cores free
@@ -2595,30 +2434,6 @@ fn cores_ever(machine: &Machine, asked: u32) -> Option<bool> {
 /// says its cores free.
 pub(crate) fn cores_free_later(machine: &Machine, asked: u32, now: jiff::Timestamp) -> bool {
     heard(machine, now) && cores_ever(machine, asked) == Some(true)
-}
-
-/// How many of `machine`'s cores are busy as of `now`, counted whole as
-/// a queue counts its load, so part of a busy core takes none: the share
-/// busy of those it shows, one below none read as none busy, since a
-/// share is a peer's word and less than none would give back cores its
-/// runs said. None where it says no share, or one that is
-/// no number, where it shows no cores, or where the share was measured
-/// longer from now than a room is heard within ([`ROOM_HEARD_WITHIN`]),
-/// either way, or at no time it says. None too of a machine that
-/// declares its cores: it is given a share of its host, its busy share
-/// is of the processors that host lists ([`crate::busy`]), and it says
-/// only the cores it is given, so the share is of a count nobody says.
-fn busy_cores(machine: &Machine, now: jiff::Timestamp) -> Option<f64> {
-    let declares = |said: &Declared| said.cores.is_some();
-    if machine.declared.as_ref().is_some_and(declares) {
-        return None;
-    }
-    let measured = machine.measured_at.parse::<jiff::Timestamp>().ok()?;
-    if now.duration_since(measured).abs() > ROOM_HEARD_WITHIN {
-        return None;
-    }
-    let busy = machine.cpu.busy.filter(|busy| busy.is_finite())?;
-    Some((busy * f64::from(machine.cpu.cores?)).floor().max(0.0))
 }
 
 /// Whether `need` is of memory.
@@ -2718,10 +2533,19 @@ fn reaches(
 
 #[cfg(test)]
 pub(crate) mod tests {
+    mod disks;
+    mod disks_as_before;
+    mod emptied;
+    mod heard;
+    mod judged;
+    mod kits_with_space;
+    mod lends;
+    pub(crate) mod taken;
     use super::*;
     use std::collections::BTreeMap;
 
     use crate::declared::{Declared, Probe};
+    use crate::disk::Band;
     use crate::facts::{self, Accelerator, Power, Sources};
     use crate::room::{Pressure, Room, Takes};
 
@@ -6742,7 +6566,7 @@ pub(crate) mod tests {
     fn a_cloud_need_goes_first_to_the_kit_first_heard_latest() {
         let realm = [
             carrying("kestrel", 30, "/nix/store/aaaa-kit-1"),
-            carrying("osprey", 4, "/nix/store/bbbb-kit-2"),
+            carrying("osprey", 17, "/nix/store/bbbb-kit-2"),
         ];
         let cloud = needing(vec![Need::Cloud]);
         assert_eq!(

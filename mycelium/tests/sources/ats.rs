@@ -243,6 +243,11 @@ const READS_A_SESSIONS_AT: &[(&str, &str)] = &[
         "the one mark of a lane's idleness where it says no other",
     ),
     (
+        "node/judged_apart.rs",
+        "when a presence was written, set in what the last judgement kept of its session \
+         where only words for a viewer moved; nothing is judged by it",
+    ),
+    (
         "node/mod.rs",
         "when a session spoke last, what a going and a leaving are dated by, when it was \
          heard, and how lately a presence a host here woke was written",
@@ -309,15 +314,20 @@ const READS_ANOTHERS_AT: &[&str] = &[
     "node/document/open.rs",
     "node/ended/gone.rs",
     "node/joins.rs",
+    "node/marks/own.rs",
+    "node/proved.rs",
+    "node/regrown.rs",
     "node/secret_asks.rs",
+    "node/seen_on.rs",
     "node/sensing.rs",
     "node/starts.rs",
     "node/stuck.rs",
     "node/tie/mod.rs",
+    "node/worker/own/marks.rs",
     "node/worker/unsaid.rs",
     "node/worker/unsaid/notice.rs",
+    "node/worker/unsaid/web.rs",
     "node/woven.rs",
-    "steer.rs",
     "store/folders/gone.rs",
     "swarm/steers.rs",
     "wake.rs",

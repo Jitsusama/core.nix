@@ -1,5 +1,5 @@
 # A switch that changes a realm's kit reaches a session its node already
-# holds (modules/mycelium/kits.nix): the node isn't restarted, and the
+# holds (modules/mycelium/kits/given.nix): the node isn't restarted, and the
 # session, begun before the switch, finds a tool only the switch's kit
 # holds. Four things meet here that no check below this one runs
 # together: NixOS laying the links a home adds to its packages under
@@ -8,7 +8,10 @@
 # refuses one an account could repoint; the session it holds being told
 # the kit by the path the node was given; and a switch repointing the
 # link while sd-switch leaves the running node be. So the second system
-# only adds a tool to the kit. The node dials nothing, since a realm with
+# only adds a tool to the kit. The step before the node's start roots
+# the kit the link led to then (modules/mycelium/kits/roots-its-kit.sh),
+# which the store, asked for its roots, must name before the switch and
+# after it. The node dials nothing, since a realm with
 # no machine named still starts one. The tests are
 # switch-lays-a-node-s-kit-vm-test.py, which pytest runs inside
 # the driver (tests/lib/vm_pytest.py).

@@ -274,6 +274,7 @@ impl<Out: Write> Window<Out> {
             let Some(does) = self.pasting(does) else {
                 continue;
             };
+            let ended = self.joins_nothing();
             match does {
                 Does::Record(of) => self.records(of),
                 Does::Messages { clear, newest } => self.messages(clear, newest),
@@ -286,6 +287,9 @@ impl<Out: Write> Window<Out> {
                     self.unrecords();
                 }
                 Does::Send(bytes) => match &self.recorded.shown {
+                    // A session that ended hears nothing, on its
+                    // screen or under its own record (rejoined.rs).
+                    Some(shown) if shown.whose == Whose::TheCell && ended => self.says_it_ended(),
                     Some(shown) if shown.whose == Whose::TheCell => shown.under.write(bytes),
                     Some(shown) => {
                         let kept = if cancels(&bytes) { "cancelled" } else { "sent" };
@@ -296,7 +300,14 @@ impl<Out: Write> Window<Out> {
                         let why = why.to_owned();
                         self.modes.note = Some(vec![format!("nothing {kept}"), why]);
                     }
-                    None => rest.push(Does::Send(bytes)),
+                    // A wait keeps it, and it goes behind what
+                    // one kept (rejoined/kept.rs).
+                    None if self.keeps_typed() => self.keeps(bytes),
+                    None if ended => self.says_it_ended(),
+                    None => {
+                        self.sends_kept();
+                        rest.push(Does::Send(bytes));
+                    }
                 },
                 other => rest.push(other),
             }
@@ -589,9 +600,13 @@ impl<Out: Write> Window<Out> {
     }
 
     /// How many cells need Joel and how many are stuck, as the node
-    /// last said; none while it isn't answering.
+    /// last said; none while it isn't answering. A cell elsewhere
+    /// that wants him only to have seen a look read in that cell
+    /// is counted out, as next passes it (waiting.rs).
     pub(super) fn counts(&self) -> Option<(usize, usize)> {
-        self.answering.then(|| cells::wanting(&self.held))
+        let (needs, stuck) = cells::wanting(&self.held);
+        self.answering
+            .then(|| (needs.saturating_sub(self.shown_only()), stuck))
     }
 }
 

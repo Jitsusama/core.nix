@@ -271,10 +271,61 @@ QtObject {
             ".find(one => one.settings.name === name) ?? null;",
             "under: row => provider.placeUnder(row)",
             "onTalksMovesChanged: places.underMoved()",
-            "onSaidToChanged: places.underMoved()"]
+            "onSaidToChanged: places.underMoved()",
+            // A quest's row and a repository's are read from their collection's
+            // `served` rows, which is what the places hear say each change
+            // (MyceliumPlaces.qml's lentCame): read by another name than is
+            // heard, a row's own coming late would leave it a line.
+            "return held?.served?.rowAt(`row:quests:${ours.quest}`) ?? null;",
+            "return held?.served?.rowAt(`row:code:${ours.repository}`) ?? null;"]
             .filter(said => !view.includes(said)).join(" | ");
         if (heard !== "")
             failures.push(`the view hears what the rows it stands in for wait on: ${heard}`);
+        // And each of those collections names its served rows so, which is the
+        // one word that hearing hangs on.
+        const alias = "readonly property alias served: ready";
+        const unserved = ["code-view.txt", "quests-view.txt"]
+            .filter(file => !Beside.text(Qt.resolvedUrl(file)).includes(alias)).join(" ");
+        if (unserved !== "")
+            failures.push(`a collection Agents reads a row of names its served rows: ${unserved}`);
+        // What a cell's Return that leads with its answer is made of comes to the view
+        // apart from its row: its session, and what that asks. So the view keeps every
+        // such row with what its Return was made of, whichever that was, and looks at
+        // them again as a want is told and as a session comes, goes, parks or wakes.
+        // Kept only where no session was heard, a row made before what its session
+        // asks had come stood a Go To under a drawer saying Answer. The note is written
+        // whatever the Return was made of, so it's pinned with the line before it; a want
+        // told with no row moving is looked at too, so its hook is pinned above the
+        // leaving for no row; and a row let go for its Return alone says the line it said
+        // before, so the view says the change itself, pinned with the count it hangs on.
+        // The drawer's line reads what the Return is made of, and so is pinned as that.
+        const answered = [
+            "const made = answerMade(address);\n"
+                + "        Mycelium.noted(answersKept, ready.place, key, "
+                + "{ address: address, line: made });\n"
+                + "        if (made === \"unheard\")",
+            "return answerMade(String(row?.held?.address ?? \"\")) === \"answers\" ? \"\"",
+            "const turned = Mycelium.forgot(answersKept, (one, place, key) =>\n"
+                + "            places.holds(place, key) ? provider.answerMade(one.address) "
+                + ": null);\n"
+                + "        let gone = 0;\n"
+                + "        for (const [place, keys] of turned)\n"
+                + "            gone += places.remadeAt(place, keys);\n"
+                + "        if (gone === 0)\n"
+                + "            return;",
+            "came: ${gone}`);\n"
+                + "        provider.changedWhy = \"its own rows\";\n"
+                + "        provider.changed();",
+            "if (moved.some(key => String(key).startsWith(\"want:\")))\n"
+                + "            answersCome();\n"
+                + "        if (!moved.some(rowKey))\n"
+                + "            return;",
+            "function onRunningChanged() {\n            provider.answersCome();",
+            "function onParkedChanged() {\n            provider.answersCome();"]
+            .filter(said => !view.includes(said)).join(" | ");
+        if (answered !== "")
+            failures.push(`the view makes a cell's answer again as what it's made of comes: `
+                + answered);
         // Carry Home's own wiring is the view's alone to hold, as no check
         // lays a session on a second machine: it takes the act where the
         // daemon serves it on a row of its own too, sends it only to this

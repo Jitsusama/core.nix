@@ -10,8 +10,8 @@
  * away only while their own machine's mark says they left (home-mark.ts)
  * or they said so in it. What it holds while away is said as a want
  * in its own presence, which crosses to the person's launcher, so it
- * is told what a session at a desk is and passes nothing to its
- * orchestrator.
+ * is told what a session at a desk is and passes nothing to a cell
+ * above it.
  */
 
 import { workerSocket } from "../../mesh/worker-socket.ts";

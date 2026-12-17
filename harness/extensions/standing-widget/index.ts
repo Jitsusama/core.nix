@@ -41,6 +41,10 @@
  * see what that landing left open. It rides the answer and nothing
  * else, so it starts no turn and the strip shows none of it.
  *
+ * The answer to a call that newly says a wait on one cell or machine
+ * for a merge ends with when that merge is the session's own to make
+ * (`roadFor` in `answer.ts`).
+ *
  * On a cloud room only the hour counts. Its sessions once went away
  * as they started, since nobody sits at its screen, and one from then
  * may be away still; with that counted, every line ten minutes after
@@ -89,6 +93,7 @@ import type { ReadingLine } from "../../lib/mesh/own-reading.ts";
 import { type Docked, dock } from "../../lib/ui/dock.ts";
 import { asText, drawInto, renderToolCall } from "../../lib/ui/tool-call.ts";
 import { firstText } from "../../lib/ui/tool-result.ts";
+import { answerFor, roadFor, saidIn, subjectOf } from "./answer.ts";
 import {
 	COUNT_EVERY_MS,
 	type Counted,
@@ -112,6 +117,8 @@ import {
 	wentOn,
 	workedTurn,
 } from "./ended.ts";
+import { flowWatch } from "./flow.ts";
+import { tellOutgrown } from "./outgrown.ts";
 import {
 	countedFrom,
 	hasPassed,
@@ -125,23 +132,21 @@ import {
 import { registerPersonSaid } from "./person-said.ts";
 import {
 	carryReadingHome,
+	type LandingPlaces,
 	lastReadingIn,
 	OWN_READING_ENTRY,
-	type ReadingPlaces,
 	type ReadingSaid,
 	readingAtLanding,
 	readingPlaces,
 } from "./reading.ts";
 import {
-	oneLine,
 	STANDING_ENTRY,
 	type Standing,
-	type StandingSaid,
 	saysAnything,
 	standingAfter,
 	standingOf,
 } from "./standing.ts";
-import { BESIDE, personZone, stripRows, timeOf } from "./strip.ts";
+import { personZone, stripRows, timeOf } from "./strip.ts";
 import {
 	carriedStretch,
 	isMerge,
@@ -160,6 +165,7 @@ import {
 	waitKept,
 } from "./told.ts";
 import { STANDING_TOOL } from "./tool-words.ts";
+import { willWatch } from "./will.ts";
 
 /** The id of the entry a `branch` ends at, where it has one. */
 function leafOf(branch: readonly unknown[]): string | undefined {
@@ -181,11 +187,12 @@ export default function standingWidget(
 	pi: ExtensionAPI,
 	env: NodeJS.ProcessEnv = process.env,
 	places: CountPlaces = countPlaces(),
-	reading: ReadingPlaces = readingPlaces(),
+	reading: LandingPlaces = readingPlaces(pi),
 ) {
 	// Council 000072, D: a subagent's tool would cost every one of its
 	// requests the tool's words for a strip nobody sees.
 	if (isSubagent(env)) return;
+	tellOutgrown(pi, reading);
 	let standing: Standing = {};
 	let docked: Docked | undefined;
 	/** The count of the quest's changes, as last read, where it has one. */
@@ -252,6 +259,8 @@ export default function standingWidget(
 	 * was said one; before that, its log says (`lastReadingIn`).
 	 */
 	let readBefore: ReadingLine | undefined;
+	flowWatch(pi, reading, () => standing.waitingOn !== undefined);
+	willWatch(pi, reading, () => standing.waitingOn !== undefined);
 
 	/**
 	 * The session's own reading at a landing said at `now`, kept in its
@@ -686,6 +695,7 @@ export default function standingWidget(
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
 			const said = Date.now();
 			const before = standing.now?.text;
+			const waitedOn = standing.waitingOn?.text;
 			standing = standingAfter(standing, saidIn(params), said);
 			// A Now line said, the same words or new, has no work behind it,
 			// and one cleared claims nothing. Words kept as they were after a
@@ -712,11 +722,13 @@ export default function standingWidget(
 			const answer = answerFor(standing, shown, count);
 			// The session's own reading rides the answer to a landing, last.
 			const read = landed ? await readingFor(ctx, said) : undefined;
+			const kept = standing.waitingOn?.text;
+			const road = roadFor(params.waitingOn, waitedOn, kept);
 			return {
 				content: [
 					{
 						type: "text",
-						text: [answer, wait, read]
+						text: [answer, wait, road, read]
 							.filter((part) => part !== undefined)
 							.join("\n"),
 					},
@@ -739,58 +751,4 @@ export default function standingWidget(
 		},
 	});
 	registerPersonSaid(pi);
-}
-
-/** What a call says of each line, from its arguments. */
-function saidIn(params: StandingSaid): StandingSaid {
-	return {
-		...(params.landed === undefined ? {} : { landed: params.landed }),
-		...(params.now === undefined ? {} : { now: params.now }),
-		...(params.waitingOn === undefined ? {} : { waitingOn: params.waitingOn }),
-	};
-}
-
-/**
- * The tool's answer: the strip as it now reads, that it is down, or that
- * it is kept but `shown` nowhere, as in a session with no terminal.
- * `count` is what the Landed row says by itself of the quest's changes,
- * which a session that said nothing still shows.
- */
-function answerFor(
-	standing: Standing,
-	shown: boolean,
-	count?: Counted,
-): string {
-	if (!saysAnything(standing)) {
-		return count && shown
-			? `The standing says nothing now, so the strip shows only its quest's count:\nLanded: ${count.words}`
-			: "The standing says nothing now, so no strip shows.";
-	}
-	const landed = [count?.words, standing.landed?.text]
-		.filter((one) => one !== undefined)
-		.join(BESIDE);
-	const said = [
-		landed !== "" && `Landed: ${landed}`,
-		standing.now && `Now: ${standing.now.text}`,
-		standing.waitingOn && `Waiting on: ${standing.waitingOn.text}`,
-	].filter((line): line is string => typeof line === "string");
-	return shown
-		? `The strip above the input now reads:\n${said.join("\n")}`
-		: `The standing is kept, but this session has no terminal to show a strip on. It reads:\n${said.join("\n")}`;
-}
-
-/**
- * The call's row: the newest line it says, as the person reads it, held
- * to one row as the strip's lines are, since the transcript draws it to
- * the same terminal (council 000059, A).
- */
-function subjectOf(args: unknown): string | undefined {
-	if (typeof args !== "object" || args === null) return undefined;
-	for (const part of ["now", "landed", "waitingOn"]) {
-		const words: unknown = Reflect.get(args, part);
-		if (typeof words !== "string") continue;
-		const row = oneLine(words);
-		if (row !== "") return row;
-	}
-	return undefined;
 }

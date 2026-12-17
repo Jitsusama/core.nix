@@ -116,8 +116,18 @@
     return links.length >= (block.matches(navs) ? 2 : 3) && held * 2 >= wordsIn(block);
   };
   const address = (url) => url.split("#")[0];
+  // Where a link goes, as text: one drawn in a picture gives an object as
+  // its `href`, so the attribute is read against the page's base. One the
+  // browser can't read goes nowhere on this page.
+  const whole = (link) => {
+    try {
+      return new URL(link.getAttribute("href"), page.baseURI).href;
+    } catch {
+      return "";
+    }
+  };
   const here = (link) =>
-    link.getAttribute("href").includes("#") && address(link.href) === address(location.href);
+    link.getAttribute("href").includes("#") && address(whole(link)) === address(location.href);
   const stops = (block) => linksOf(block).every(here);
   const sharesARow = (block) => {
     const boxes = linksOf(block)

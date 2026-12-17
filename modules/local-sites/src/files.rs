@@ -215,6 +215,8 @@ mod tests {
             documents,
             mounts: BTreeMap::from([("kit".to_owned(), kit), ("code".to_owned(), code)]),
             feeds: BTreeMap::new(),
+            proof: None,
+            opener: None,
         };
         Folders { config, top }
     }

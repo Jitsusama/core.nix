@@ -17,6 +17,10 @@ the log naming which view and never of what; refused a machine
 beside this one before the node is asked; and anything but a cell's
 view beside no record refused at the link.
 
+`refused.rs` holds what the log says of a quest this machine's node
+refused: why, in the node's own words on one line, while the asker
+is told them as the node said them.
+
 `unread.rs` holds what the log says of a quest this machine can't
 say an end reaches, since a ledger or a README of its own on the way
 couldn't be read, or a worker's mark of a quest it began couldn't be
@@ -31,4 +35,9 @@ refused.
 `once.rs` holds that one look reads each of this machine's quests
 once, however many machines it judges, and asks the disk for each
 mark once too; and that an end's own ask rides on neither, so a gift
-taken back is refused by the ask at once.
+taken back is refused by the ask at once. It holds too that a round
+lists the marks of the quests workers began once, that its links
+judge by that listing until the round after, that a quest a worker
+begins inside a round anchors nothing to a link that judges after,
+and that it reads a quest as begun or not as an end's own ask does,
+a mark that can't be looked at among them.

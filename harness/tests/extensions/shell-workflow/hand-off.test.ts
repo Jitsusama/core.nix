@@ -23,6 +23,7 @@ import {
 	type JobSpec,
 	jobStopReason,
 } from "../../../lib/jobs/index.ts";
+import { said } from "../../support/bash-said.ts";
 import { installTestHost } from "../../support/session-host.ts";
 import { until } from "../../support/until.ts";
 
@@ -64,18 +65,6 @@ function recordingHost() {
 	);
 	return { bus, specs, outcomes, controllers };
 }
-
-const said = (text: string, exit = 0): AgentToolResult<undefined> => ({
-	content: [{ type: "text", text }],
-	details: undefined,
-	structuredContent: {
-		output: text,
-		truncated: false,
-		exit_code: exit,
-		wall_time_seconds: 1,
-	},
-	...(exit !== 0 ? { isError: true } : {}),
-});
 
 /** A command that runs until it is told to end or is stopped. */
 function controllable() {

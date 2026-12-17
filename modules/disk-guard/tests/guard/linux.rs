@@ -2,7 +2,7 @@ use crate::mounted_again::own_id_of;
 use disk_guard::band::BtrfsSpace;
 use disk_guard::linux::{
     Commits, boot, btrfs_allocation, commits, committed, mount_reached, patiently, power, pressure,
-    space, tick,
+    space, supply_left, tick,
 };
 use disk_guard::moments::{Power, Stall};
 use std::cell::Cell;
@@ -319,13 +319,95 @@ fn power_comes_from_any_system_supply_and_the_systems_battery() {
             battery: Some(40)
         }
     );
-    supplies(root.path(), "0\n", "0\n", "40\n");
+    // A USB supply on a contract whose voltage is programmed reads 2.
+    let programmed = ["2\n", "0\n"].map(|usb| {
+        supplies(root.path(), "0\n", usb, "40\n");
+        power(root.path()).unwrap().on_charger
+    });
+    assert_eq!(
+        programmed,
+        [true, false],
+        "whether a USB supply that reads 2 and then 0, beside a charger that is out, is one"
+    );
+}
+
+// A desktop shows a USB port that can give power as a supply of the
+// system's, offline for good: read as off the charger with no battery,
+// its routine work waited for a charger that never comes.
+#[test]
+fn a_machine_with_no_battery_is_on_mains_whatever_its_supplies_read() {
+    let root = tempfile::tempdir().unwrap();
+    text(root.path(), "ucsi-source-psy-USBC000:001/type", "USB\n");
+    text(root.path(), "ucsi-source-psy-USBC000:001/scope", "System\n");
+    text(root.path(), "ucsi-source-psy-USBC000:001/online", "0\n");
+    // A mouse's battery is no battery of the machine's.
+    text(root.path(), "hidpp_battery_0/type", "Battery\n");
+    text(root.path(), "hidpp_battery_0/scope", "Device\n");
+    text(root.path(), "hidpp_battery_0/capacity", "5\n");
     assert_eq!(
         power(root.path()).unwrap(),
         Power {
-            on_charger: false,
-            battery: Some(40)
+            on_charger: true,
+            battery: None
         }
+    );
+}
+
+// One supply that couldn't be read failed the whole reading, which was
+// then taken as a desktop's: a headset's battery leaving as the guard
+// looked, or a battery whose charge refused a read, put a laptop on its
+// battery to its routine work for that look.
+#[test]
+fn a_supply_that_left_says_nothing_and_a_battery_unread_is_a_battery_still() {
+    let root = tempfile::tempdir().unwrap();
+    supplies(root.path(), "0\n", "0\n", "40\n");
+    let on_battery = |battery| Power {
+        on_charger: false,
+        battery,
+    };
+    // Listed, and gone before its kind was read.
+    fs::create_dir(root.path().join("hidpp_battery_1")).unwrap();
+    let left = power(root.path()).ok();
+    // A charge that won't read, as a folder in its place won't.
+    fs::remove_file(root.path().join("BAT0/capacity")).unwrap();
+    fs::create_dir(root.path().join("BAT0/capacity")).unwrap();
+    let unread = power(root.path()).ok();
+    assert_eq!(
+        [left, unread],
+        [Some(on_battery(Some(40))), Some(on_battery(None))],
+        "a laptop off its charger, beside a supply that left and then with a charge unread"
+    );
+}
+
+// A kind that won't read though its supply is there says nothing of
+// the machine: passed over, a laptop whose battery's kind failed to
+// read was a desktop on mains.
+#[test]
+fn a_supply_whose_kind_will_not_read_fails_the_reading() {
+    let root = tempfile::tempdir().unwrap();
+    supplies(root.path(), "0\n", "0\n", "40\n");
+    fs::remove_file(root.path().join("BAT0/type")).unwrap();
+    fs::create_dir(root.path().join("BAT0/type")).unwrap();
+    assert!(
+        power(root.path()).is_err(),
+        "a reading with the battery's kind unread: {:?}",
+        power(root.path())
+    );
+    // A supply has left where its file is gone or its device went as
+    // the file was read, and by no other failure.
+    let left = [
+        libc::ENOENT,
+        libc::ENODEV,
+        libc::EIO,
+        libc::EISDIR,
+        libc::EACCES,
+    ]
+    .map(|errno| supply_left(&std::io::Error::from_raw_os_error(errno)));
+    assert_eq!(
+        left,
+        [true, true, false, false, false],
+        "whether a supply has left, by a file not there, no such device, a failed read, \
+         a folder in a file's place and a refusal"
     );
 }
 

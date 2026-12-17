@@ -1,6 +1,6 @@
 /**
  * The mesh's tools: send, read back, join, leave or list groups, stop
- * a peer reaching this one, end a session of this orchestration,
+ * a peer reaching this one, end this session itself,
  * sprout new work as a cell of its own, and ask for word of something
  * outside the machine.
  *
@@ -26,6 +26,10 @@ import {
 } from "../../lib/core/session/index.ts";
 import { askAuthored } from "../../lib/internal/session/authored.ts";
 import { noPersonRefusal } from "../../lib/internal/session/no-person.ts";
+import {
+	NOTICE_KIND_WORDS,
+	SAID_NOTICE_KINDS,
+} from "../../lib/internal/session/notice-kind.ts";
 import { findJobHost } from "../../lib/jobs/index.ts";
 import { takesUpCarried } from "../../lib/jobs/take-up.ts";
 import {
@@ -46,38 +50,46 @@ import {
 	proposedIn,
 	proposedKey,
 } from "../../lib/mesh/looks/own-changes.ts";
-import { INTENTS } from "../../lib/mesh/message.ts";
+import { SENT_INTENTS } from "../../lib/mesh/message.ts";
 import { SENSE_WAIT_WORK } from "../../lib/mesh/sense.ts";
 import { findSenseWatcher } from "../../lib/mesh/sense-watch.ts";
 import { commandTray, WAIT_MOST_SECONDS } from "../../lib/mesh/sensed.ts";
 import { leasesText } from "./leases.ts";
 import {
 	crossingRefusal,
+	listedSaid,
 	looksCross,
 	lowerLook,
 	pickTeller,
 	targetSaid,
 	tellLooksThrough,
-	whereSaid,
 } from "./look-want.ts";
 import { sayLookCopy, sayLooks } from "./looks-clock.ts";
 import { refusedSection } from "./refusals.ts";
 import { sendDrawing } from "./send-drawing.ts";
 import { looksTakenBack, lookTold, waitTold } from "./tools/ask.ts";
 import { BEARING_TOOL, bearing } from "./tools/bearing.ts";
-import { end } from "./tools/end.ts";
+import { behindSaid } from "./tools/behind.ts";
+import { END_TOOL, type EndParams, end } from "./tools/end.ts";
 import {
 	groupsText,
 	join,
+	LEAVE_TOOL,
 	leave,
 	listable,
 	peersText,
 	tiesText,
 } from "./tools/groups.ts";
 import { type Answer, answer, type Local, peers } from "./tools/local.ts";
+import { carryingBy, onlyWindowRefusal } from "./tools/look-only-window.ts";
 import { NO_LIST, NOT_TAKEN, refusalsMet } from "./tools/look-refused.ts";
-import { pointingSaid, type ShowPersonParams } from "./tools/look-said.ts";
-import { NEED_GRANTS_NOTHING } from "./tools/need.ts";
+import {
+	NOTICE_KIND_LEFT_OFF,
+	noticeKindLeftOff,
+	pointingSaid,
+	type ShowPersonParams,
+} from "./tools/look-said.ts";
+import { NEED_GRANTS_NOTHING, NEED_TAKES } from "./tools/need.ts";
 import {
 	type AsksFrom,
 	forAModel,
@@ -87,7 +99,9 @@ import {
 	whatWaitsText,
 } from "./tools/person.ts";
 import { MOST_READ, read } from "./tools/read.ts";
+import { RECALL_TOOL, recall } from "./tools/recall.ts";
 import {
+	asAModelSaid,
 	type SendParams,
 	send,
 	sendAcross,
@@ -102,9 +116,14 @@ import {
 } from "./tools/sense.ts";
 import { SENSE_SAYS } from "./tools/sense-words.ts";
 import { raisedShared } from "./tools/shared-look.ts";
-import { type SproutParams, seatOf, sproutFrom } from "./tools/sprout.ts";
+import {
+	type SproutParams,
+	seatOf,
+	sproutFrom,
+	sproutTool,
+} from "./tools/sprout.ts";
 import { stop } from "./tools/stop.ts";
-import { sayToDos, waitOnPerson } from "./wait.ts";
+import { sayToDos, waitAsked } from "./wait.ts";
 
 export type { Local } from "./tools/local.ts";
 
@@ -117,7 +136,7 @@ const WEB_ADDRESS = /^https?:\/\//i;
 /** What the pointing agent reads of when `look` leaves the person's list. */
 function leavingOf(look: Look): string {
 	const ended =
-		"its session ends with nobody on its quest to carry it on, or this session takes it back with withdraw once it no longer applies";
+		"its session ends with nobody on its hypha to carry it on, or this session takes it back with withdraw once it no longer applies";
 	if ((look.choices?.length ?? 0) > 0 || look.wants?.words === true) {
 		return `It stays there until they answer or clear it, a day after they open it, or ${ended}.`;
 	}
@@ -179,18 +198,18 @@ export function registerTools(
 		// one a session reading it after a reload concluded it had no mesh
 		// tools and went through codemode; one line names them all.
 		promptSnippet:
-			"Message the other pi sessions on this machine; mesh_read, mesh_groups, mesh_join, mesh_leave and mesh_stop read the mesh and shape who hears what, mesh_wait says what waits on the person, mesh_sprout starts new work as a cell of its own, mesh_bearing reads the one bearing a group keeps or lays the next, mesh_sense sets up a receptor that watches (monitors) a pull request (PR) or Slack rather than polling it, and mesh_end lets an orchestrator end a session of its own.",
-		description: `Send a message to other pi sessions (peers) on this machine; it joins their conversation as context. Only a question or hold put to a peer, an answer to its question or its orchestrator's pivot starts its turn; an fyi or finding is read with its next turn. Send only what changes what a peer should do (a hold before a reboot, a switch or a merge; a question only it can answer) or concerns what it owns (a finding). Never send progress, acknowledgements, thanks or word of heavy work, which the machine's queue orders by itself. Address the narrowest group that reaches everyone affected: a peer's address (5GV2AH), alone for a question to it, since everyone in a group reads what goes there; its quest's (#quest/5gv2ah, quests under it too) or repository's (#repo/agentic-harness-pi); a named group (#harness), which sending joins; or #machine, which everyone hears and which takes only holds and the answers ending them. When you don't know who holds what you need, send to need with about saying what it is about: it goes to the one live cell that works on it, found by the node's hubs and ties, and is refused, passed to nobody in its place, when none is within reach. ${NEED_GRANTS_NOTHING} A question goes to peers' addresses alone: with a named group in \`to\`, or with \`to\` left out where the mesh would pick one, it is refused, since it would start a turn in every member. A question to several peers asks each. A message opening by naming peers ('P9R1KI: may I') goes to them alone. When the person asks to pause other sessions' work, as before a reboot, send a hold to #machine asking each peer to answer once parked, then answer it yourself with re and endsHold when work may resume; a reboot ends it too. Answering your own hold without endsHold leaves it held. A pause sent as a question or fyi leaves sessions parked. When the person says another peer's hold is over, answer it with endsHold. Leave \`to\` out and the mesh picks, saying where. mesh_groups lists the groups.`,
+			"Message the other pi sessions on this machine; mesh_read, mesh_groups, mesh_join, mesh_leave and mesh_stop read the mesh and shape who hears what, mesh_wait says what waits on the person, mesh_sprout starts new work as a cell of its own, mesh_bearing reads the one bearing a group keeps or lays the next, mesh_recall finds which cell, live or ended, holds context you lack and says it in that cell's own words, mesh_sense sets up a receptor that watches (monitors) a pull request (PR), Slack, a meeting on the calendar, a call or a main branch's head rather than polling it, and mesh_end ends this session itself with its work unfinished, what it held put to its web first; no session ends another.",
+		description: `Send a message to other pi sessions (peers) on this machine; it joins their conversation as context. Only a question or hold put to a peer, or an answer to its question, starts its turn; an fyi or finding is read with its next turn. Send only what changes what a peer should do (a hold before a reboot, a switch or a merge; a question only it can answer) or concerns what it owns (a finding). Never send progress, acknowledgements, thanks or word of heavy work, which the machine's queue orders by itself. Address the narrowest group that reaches everyone affected: a peer's address (5GV2AH), alone for a question to it, since everyone in a group reads what goes there; its hypha's (#quest/5gv2ah, hyphae under it too) or repository's (#repo/agentic-harness-pi); a named group (#harness), which sending joins; or #machine, which everyone hears and which takes only holds and the answers ending them. When you don't know who holds what you need, send to need with about saying what it is about: it goes to the one live cell that works on it, found by the node's hubs and ties, and is refused, passed to nobody in its place, when none is within reach. A question or finding about words no listed cell works on at all starts a cell for it, with nobody's word, where the session's node can say who asked (on a cloud machine), and the answer says where; so put a need to the network before asking a named cell that only might know. A need that reached you and is no work of yours is not yours to answer in its asker's place: answer it with re and notMine, and it goes on by itself. ${NEED_GRANTS_NOTHING} A question goes to peers' addresses alone: with a named group in \`to\`, or with \`to\` left out where the mesh would pick one, it is refused, since it would start a turn in every member. A question to several peers asks each. A message opening by naming peers ('P9R1KI: may I') goes to them alone. When the person asks to pause other sessions' work, as before a reboot, send a hold to #machine asking each peer to answer once parked, then answer it yourself with re and endsHold when work may resume; a reboot ends it too. Answering your own hold without endsHold leaves it held. A pause sent as a question or fyi leaves sessions parked. When the person says another peer's hold is over, answer it with endsHold. Leave \`to\` out and the mesh picks, saying where. mesh_groups lists the groups.`,
 		parameters: Type.Object({
 			to: Type.Optional(
 				Type.String({
 					description:
-						"Comma-separated groups: peer addresses such as P9R1KI, groups such as #harness, need for the live cell that works on what it is about, person for the person's steward, which carries only what needs the person (where no steward is set, it reads as orchestrator), orchestrator for the orchestrator above this peer's quest (or, where its quest has none, its hub from use: the live cell above it is most tied to, an address only), or machine. Leave it out and the mesh picks, saying where and why",
+						"Comma-separated groups: peer addresses such as P9R1KI, groups such as #harness, need for the live cell that works on what it is about, person for the person's steward, which carries only what needs the person (where no steward is set, it reads as orchestrator), orchestrator for the orchestrator above this peer's hypha (or, where its hypha has none, its hub from use: the live cell above it is most tied to, an address only), or machine. Leave it out and the mesh picks, saying where and why",
 				}),
 			),
-			intent: StringEnum(INTENTS, {
+			intent: StringEnum(SENT_INTENTS, {
 				description:
-					"hold: put off something until you say it is over; question: wants an answer; finding: for whoever owns what it is about, saying what you checked it against; fyi: context only; pivot: an orchestrator changing what its sessions do, each taking it up unanswered, and asking it a question re the pivot only when it can't",
+					"hold: put off something until you say it is over; question: wants an answer; finding: for whoever owns what it is about, saying what you checked it against; fyi: context only",
 			}),
 			text: Type.String({
 				description: "The message, plain and short, standing on its own",
@@ -219,18 +238,13 @@ export function registerTools(
 						"Another realm to send into by address, such as work, as an fyi, finding or question; only realms this node has a flow to, and nothing there can answer back. Leave it out for this realm",
 				}),
 			),
-			about: Type.Optional(
-				Type.String({
-					description:
-						"With need in to: what the need is about, in a few words of the work, such as 'mycelium carry'; matched against what each cell works on. Left out, the text's words are used",
-				}),
-			),
+			...NEED_TAKES,
 		}),
 		execute: using(async (at, params: SendParams) =>
 			unsentIsAnError(
 				await (params.realm?.trim()
 					? sendAcross(at, params)
-					: send(at, params)),
+					: send(at, asAModelSaid(params))),
 			),
 		),
 		// Under /mesh quiet the session's own sends leave the screen too.
@@ -270,7 +284,7 @@ export function registerTools(
 		exposure: "deferred",
 		label: "Mesh",
 		description:
-			"Join a mesh group, so this peer hears what is sent to it and to the groups it is part of, and bring other peers into it without asking them. This peer is already in its quest's and repository's groups. Join, or make, a group for work shared beyond those (#harness, #harness/gate), not every group there is; join a peer's address to follow its home group.",
+			"Join a mesh group, so this peer hears what is sent to it and to the groups it is part of, and bring other peers into it without asking them. This peer is already in its hypha's and repository's groups. Join, or make, a group for work shared beyond those (#harness, #harness/gate), not every group there is; join a peer's address to follow its home group.",
 		parameters: Type.Object({
 			group: Type.String({
 				description:
@@ -293,18 +307,9 @@ export function registerTools(
 
 	pi.registerTool({ ...BEARING_TOOL, execute: using(bearing) });
 
-	pi.registerTool({
-		name: "mesh_leave",
-		// Called in 1 of 40 sessions from 18 October: loaded on demand.
-		exposure: "deferred",
-		label: "Mesh",
-		description:
-			"Leave a mesh group this peer joined and no longer works on, so its messages stop reaching it. The groups its work puts it in are left with the work.",
-		parameters: Type.Object({
-			group: Type.String({ description: "The group to leave" }),
-		}),
-		execute: using(leave),
-	});
+	pi.registerTool({ ...RECALL_TOOL, execute: using(recall) });
+
+	pi.registerTool({ ...LEAVE_TOOL, execute: using(leave) });
 
 	pi.registerTool({
 		name: "mesh_stop",
@@ -347,21 +352,16 @@ export function registerTools(
 
 	pi.registerTool({
 		name: "mesh_end",
-		// For an orchestrator alone: loaded on demand.
+		// Called seldom, and named by a flow reading: loaded on demand.
 		exposure: "deferred",
 		label: "Mesh",
-		description:
-			"End a session of this orchestration, by its address, once it is no longer needed: its pi is asked to quit, as a closed window would, and the window it is shown in closes with it. Only the session playing an orchestrator's role may, only for sessions whose quests it orchestrates on this machine, and a turn running there ends with it. It first asks the session for its necromass line and waits about two minutes at most for it. A session whose quest is concluded or retired ends itself, so this is for the rest. A session a pi host holds may also end its own conversation by its own address, orchestrator or not: the host closes it once this turn ends.",
-		parameters: Type.Object({
-			peer: Type.String({
-				description: "The address of the session to end, such as 5GV2AH",
-			}),
-		}),
-		execute: using((at, params: { peer: string }, _ctx, signal) =>
-			end(at, params, signal, (run) => {
+		...END_TOOL,
+		execute: using((at, params: EndParams, ctx) => {
+			const after = (run: () => Promise<unknown>) => {
 				atTurnEnd = run;
-			}),
-		),
+			};
+			return end(at, params, after, ctx);
+		}),
 	});
 
 	pi.registerTool({
@@ -371,11 +371,11 @@ export function registerTools(
 		exposure: "deferred",
 		label: "Mesh",
 		description:
-			"Say that this session's quest has something waiting on the person that only they can do (a login, a look, a decision, a yes), or that it no longer waits. It shows in the launcher's Needs You and outlives this session. Every item says how it will be known done (doneWhen), so it can clear itself: a check the desktop's daemon runs, or this session itself in its own fence where no daemon does or the session is fenced, a signal the daemon hears, or the person saying so where nothing else can tell. An item is ready at once unless readyWhen says what it waits for; ready raises a notice. The answer says when nothing hears signals yet, and then an item waiting on one moves on only when you say it again. A switch signal with a commit means a switch to that commit or past it. Say it again with the same id to change it, and with done: true to settle it sooner. Not for a push of a branch to the remote its checkout fetches from, which needs nobody's word unless it replaces what the remote holds or goes to trunk: push it. Not for a message saved as a draft for them to send (a Slack draft, a mail draft or any other tool's; not a review's draft): carry on, and say once, in the reply that ends the run, where it is and that nothing was sent. Not to hold back a review they asked for, either: publish it with review_draft once you are confident in it, and only their own line asking to see it before it is posted (as \"show me first\" or \"give me an overview before posting\") makes it wait: said to you, or passed on to you word for word, with its time, by the session they said it to.",
+			"Say that this session's hypha has something waiting on the person that only they can do (a login, a look, a decision, a yes), or that it no longer waits. It shows in the launcher's Needs You and outlives this session. Every item says how it will be known done (doneWhen), so it can clear itself: a check the desktop's daemon runs, or this session itself in its own fence where no daemon does or the session is fenced, a signal the daemon hears, or the person saying so where nothing else can tell. An item is ready at once unless readyWhen says what it waits for; ready raises a notice. The answer says when nothing hears signals yet, and then an item waiting on one moves on only when you say it again. A switch signal with a commit means a switch to that commit or past it. Say it again with the same id to change it, and with done: true to settle it sooner. Not for a push of a branch to the remote its checkout fetches from, which needs nobody's word unless it replaces what the remote holds or goes to trunk: push it. Not for a message saved as a draft for them to send (a Slack draft, a mail draft or any other tool's; not a review's draft): carry on, and say once, in the reply that ends the run, where it is and that nothing was sent. Not to hold back a review they asked for, either: publish it with review_draft once you are confident in it, and only their own line asking to see it before it is posted (as \"show me first\" or \"give me an overview before posting\") makes it wait: said to you, or passed on to you word for word, with its time, by the session they said it to.",
 		parameters: Type.Object({
 			id: Type.String({
 				description:
-					"A short name for the item within this quest, such as eero-login, used to change or settle it",
+					"A short name for the item within this hypha, such as eero-login, used to change or settle it",
 			}),
 			title: Type.Optional(
 				Type.String({ description: "What they are to do, in a few words" }),
@@ -445,13 +445,13 @@ export function registerTools(
 				Type.Boolean({ description: "It no longer waits: settles the item" }),
 			),
 		}),
-		execute: using(async (at, params: Parameters<typeof waitOnPerson>[1]) => {
+		execute: using(async (at, params: Parameters<typeof waitAsked>[1]) => {
 			if (!at.waiting) {
 				return answer(
 					"Nothing was kept: this pi keeps no folder for what waits on the person.",
 				);
 			}
-			const outcome = waitOnPerson(at.waiting, params, at.onARoom === true);
+			const outcome = waitAsked(at.waiting, params, at.onARoom === true);
 			if (outcome.written) sayToDos(at.waiting, at.peer);
 			const told = await waitTold(at, outcome);
 			// No launcher reads such a machine: only the steward's line reaches.
@@ -470,15 +470,18 @@ export function registerTools(
 
 	pi.registerTool({
 		name: "show_person",
+		// Loaded on demand: on 16 December one cloud room's sessions read
+		// its 4,983 characters on every turn, and 14 of 146 called it.
+		exposure: "deferred",
 		label: "Mesh",
 		promptSnippet:
-			"Point the person at something to look at (a PR, a page, a file, a diff, a terminal): it goes on their look list, never opened for them.",
+			"Point the person at something to look at (a PR, a page, a file, a diff): it goes on their look list, never opened for them.",
 		description:
-			"Point the person at something to look at: a pull request, a page, a file, a diff or a session's terminal. It goes on their look list in the launcher, newest first, where they open it in its place or clear it; nothing opens by itself. It stays until they do, through reboots, apart from notices and Needs You, naming this session, what it is and why they should look. A look that offers no choices and takes none of their words is a read: it leaves once they open it, and one that asks nothing back (an act of 'Just See') leaves a day on unopened too. A look with choices leaves a day after they open it unanswered, and you are told. Any look leaves once its session ends with no session left on its quest or at its address to carry it on. Pointing at the same thing again from this session or another on its quest replaces the look in its place rather than adding it twice: a pull request's tabs and diffs count as the pull request, and a page's fragment as the page. Use it whenever you would otherwise tell them a link or a path to go and find, but never for a pull request you or another session put up: review it yourself, take it out of draft and ask for review (Joel, 24 November); one this session or its quest proposed is refused, whatever kind it is said as. Never lay one to hold back a review they asked for, either: publish it with review_draft once you are confident in it, and only their own line asking to see it before it is posted (as \"show me first\" or \"give me an overview before posting\") makes it wait: said to you, or passed on to you word for word, with its time, by the session they said it to. Write title, happened, matters, act and follows for the person reaching it hours later, in plain words: no message or quest ids, session addresses, paths or code. When it no longer applies (the question was answered, the work moved on), take it back with withdraw.",
+			"Point the person at something to look at: a pull request, a page, a file or a diff. It goes on their look list in the launcher, newest first, where they open it in its place or clear it; nothing opens by itself. It stays until they do, through reboots, apart from notices and Needs You, naming this session, what it is and why they should look. A look that offers no choices and takes none of their words is a read: it leaves once they open it, and one that asks nothing back (an act of 'Just See') leaves a day on unopened too. A read is refused where all it would open is a session's window, which holds nothing for them to read: kind terminal, and from a worker machine a diff, an address that is not https or a file none of whose words go with it; point at the thing you report, or say it in your reply to them and lay no look. A look with choices leaves a day after they open it unanswered, and you are told. Any look leaves once its session ends with no session left on its hypha or at its address to carry it on. Pointing at the same thing again from this session or another on its hypha replaces the look in its place rather than adding it twice: a pull request's tabs and diffs count as the pull request, and a page's fragment as the page. Use it whenever you would otherwise tell them a link or a path to go and find, but never for a pull request you or another session put up: review it yourself, take it out of draft and ask for review (Joel, 24 November); one this session or its hypha proposed is refused, whatever kind it is said as. Never lay one to hold back a review they asked for, either: publish it with review_draft once you are confident in it, and only their own line asking to see it before it is posted (as \"show me first\" or \"give me an overview before posting\") makes it wait: said to you, or passed on to you word for word, with its time, by the session they said it to. Write title, happened, matters, act and follows for the person reaching it hours later, in plain words: no message or hypha ids, session addresses, paths or code. When it no longer applies (the question was answered, the work moved on), take it back with withdraw.",
 		parameters: Type.Object({
 			kind: StringEnum([...LOOK_KINDS], {
 				description:
-					"What it opens: pr or page (a URL, in their browser), file or diff (a file's absolute path, or a diff's URL, in their editor), terminal (a session's window)",
+					"What it opens: pr or page (a URL, in their browser), file or diff (a file's absolute path, or a diff's URL, in their editor), terminal (a session's window, taken only with choices, for what you ask them where nothing else opens)",
 			}),
 			target: Type.String({
 				description:
@@ -496,7 +499,7 @@ export function registerTools(
 			matters: Type.Optional(
 				Type.String({
 					description:
-						"Why it matters to him, at most 200 characters, e.g. 'At 76 columns it showed only the folder, so you couldn't see what a session cost.'",
+						"Why it matters to him, at most 200 characters, e.g. 'At 76 columns it showed only the folder, so you couldn't see what a session cost.' Where its choices ask a decision, say here which you would choose and why, within the 200 characters.",
 				}),
 			),
 			stake: Type.Optional(
@@ -514,7 +517,7 @@ export function registerTools(
 			choices: Type.Optional(
 				Type.Array(Type.String(), {
 					description:
-						"When it wants a word back, its answers as labels in Title Case (at most 4, at most 4 words each, no two alike), e.g. ['Keep It', 'Roll It Back']: the person picks one where they are, and it comes back to this session, or the one on its quest, as a message",
+						"When it wants a word back, its answers as labels in Title Case (at most 4, at most 4 words each, no two alike), e.g. ['Keep It', 'Roll It Back']: the person picks one where they are, and it comes back to this session, or the one on its hypha, as a message",
 				}),
 			),
 			follows: Type.Optional(
@@ -529,10 +532,15 @@ export function registerTools(
 						"A label of yours that folds looks whatever they open, e.g. the mesh question's id they serve: a later look on the same thread replaces the earlier one. Never shown to the person",
 				}),
 			),
+			noticeKind: Type.Optional(
+				StringEnum([...SAID_NOTICE_KINDS], {
+					description: `For a look that asks nothing back, which of the person's kinds of notice it is: ${NOTICE_KIND_WORDS}. Left out, it reads as interest. Never on a look with choices: that one needs the person, by what it is`,
+				}),
+			),
 			withdraw: Type.Optional(
 				Type.Boolean({
 					description:
-						"true to take back the look at kind and target that this session, or an earlier one on its quest, put up, opened or not, since it no longer applies; title, happened, matters, act and follows are then left out",
+						"true to take back the look at kind and target that this session, or an earlier one on its hypha, put up, opened or not, since it no longer applies; title, happened, matters, act and follows are then left out",
 				}),
 			),
 		}),
@@ -585,6 +593,15 @@ export function registerTools(
 				);
 				if (authored) return refusals.answer(authored, at.quests, quest);
 			}
+			// One that asks nothing back and would open only a session's
+			// window gives the person nothing: refused before anything is kept.
+			const windowed = onlyWindowRefusal(
+				pointing,
+				looksCross(),
+				quest,
+				carryingBy(pointing, ctx, quest),
+			);
+			if (windowed) return refusals.answer(windowed, at.quests, quest);
 			const now = new Date();
 			const pointer = {
 				session: at.peer.session,
@@ -604,46 +621,17 @@ export function registerTools(
 				? await raisedShared(look, tellPick, ctx, quest, signal, (copy) =>
 						sayLookCopy(at.peer, dir, pointer, look, copy),
 					)
-				: whereSaid(look.title, true);
+				: listedSaid(look);
 			return answer(
-				`${where} ${leavingOf(look)}${look.choices ? " What they pick comes back as a message." : ""}${told.note ? ` ${told.note}` : ""}`,
+				`${where} ${leavingOf(look)}${look.choices ? " What they pick comes back as a message." : ""}${noticeKindLeftOff(params) ? ` ${NOTICE_KIND_LEFT_OFF}` : ""}${told.note ? ` ${told.note}` : ""}`,
 				{ look, ...(told.record ? { ask: told.record } : {}) },
 			);
 		}, "shown"),
 	});
 
 	pi.registerTool({
-		name: "mesh_sprout",
-		// New: loaded on demand until sessions are seen to call it.
-		exposure: "deferred",
-		label: "Mesh",
-		description:
-			"Start new work as a cell of its own, in one step: words or a link (a PR, an issue, a Slack thread) go to the node, which starts a new pi session in the work's repository, on the machine named or, naming none, on a cloud machine the node chooses (this machine or another where none takes it, which the answer says). That session makes its own top-level quest, which records that it split from this cell; or it joins a live quest already holding the work beside whoever works there, which doesn't. It takes no quest to work on: for a session on a quest that already exists, use quest spawn with that quest's id and a machine or needs, which shares the quest with that machine before the session starts. From a cloud room, where quest spawn starts nothing, sprout all the same and name the quest in the words. Where this session holds a line of the person's own, or they asked its start themselves, the start says they are behind it, so the session it starts may post in their name as this one may; that goes one start and no further, so a session started on such a word says nothing with a start of its own, and the one it starts posts by their list alone. The answer says so where this machine's mycelium or its node is from before the word. A strict session's start says nothing of who is behind it, whoever is; the answer to a start that began, or may have, says that too. Use it when the person says to start, branch out or hand off a piece of work rather than do it here. Nothing opens on their screen: the answer says how to reach it.",
-		parameters: Type.Object({
-			words: Type.String({
-				description:
-					"The work: a link alone, or the person's words for it, which the new session reads first",
-			}),
-			folder: Type.Optional(
-				Type.String({
-					description:
-						"The folder it works in: a repository's, or one within it such as a World zone's, which it starts in as named; left out, the link's repository under ~/src, else this session's folder when it is a repository. Never home. From a cloud room's session naming a room beside it, the zone alone, as a path within that room's checkout, never an absolute folder",
-				}),
-			),
-			machine: Type.Optional(
-				Type.String({
-					description:
-						"The machine it starts on, by its mycelium node's name; left out, a cloud machine the node chooses, so name this one to keep the work here",
-				}),
-			),
-			name: Type.Optional(
-				Type.String({
-					description:
-						"Only when asking again: the name an earlier answer said to ask again under, with the same words, folder and machine, which joins the start if it began and begins no second. Left out on a first ask",
-				}),
-			),
-		}),
-		execute: async (_id, params: SproutParams, signal, _onUpdate, ctx) => {
+		...sproutTool(),
+		execute: async (id, params: SproutParams, signal, _onUpdate, ctx) => {
 			// Refreshed first, as every mesh tool is, so --from names this
 			// session as it stands now.
 			const at = local();
@@ -654,7 +642,7 @@ export function registerTools(
 				at?.peer.signature,
 				undefined,
 				signal,
-				await seatOf(ctx),
+				await seatOf(ctx, id),
 			);
 		},
 	});
@@ -730,15 +718,19 @@ export function registerTools(
 		name: "mesh_groups",
 		label: "Mesh",
 		description:
-			"List the peers on the mesh and what each works on, the groups, who is in each, and which this peer is in, the leases peers hold (what each is changing, answering, holding or waiting on, and the heavy work it runs or waits its turn for in the machine's queue), and the peers this one is tied to by who has talked with whom in the last day, strongest first.",
+			"List the peers on the mesh and what each works on, the groups, who is in each, and which this peer is in, the leases peers hold (what each is changing, answering, holding or waiting on, and the heavy work it runs or waits its turn for in the machine's queue), and the peers this one is tied to by who has talked with whom in the last day, strongest first. It ends on whether a person is behind this session, as the harness reads it, and what says so.",
 		parameters: Type.Object({}),
-		execute: using(async (at) => {
-			const [census, ties] = await Promise.all([peers(at), at.ties?.()]);
+		execute: using(async (at, _params: unknown, ctx) => {
+			const [census, ties, behind] = await Promise.all([
+				peers(at),
+				at.ties?.(),
+				behindSaid(ctx),
+			]);
 			// A presence says its strings as it likes; listed, each keeps to
 			// its own line.
 			const standing = listable(census);
 			return answer(
-				`${groupsText(standing, at.peer, census.present)}${refusedSection(standing.present, at.presences.refusal)}${peersText(standing.present, at.peer, Date.now(), standing.resuming)}${leasesText(at.board.all(), standing.present, Date.now(), at.queue?.())}${tiesText(ties, standing.present)}`,
+				`${groupsText(standing, at.peer, census.present)}${refusedSection(standing.present, at.presences.refusal)}${peersText(standing.present, at.peer, Date.now(), standing.resuming)}${leasesText(at.board.all(), standing.present, Date.now(), at.queue?.())}${tiesText(ties, standing.present)}${behind}`,
 				{ groups: at.peer.groups },
 			);
 		}),
@@ -750,7 +742,7 @@ export function registerTools(
 		exposure: "deferred",
 		label: "Mesh",
 		description:
-			"Read what waits on the person across the machine: every cell that needs them (asked, held at an approval or blocked), longest waiting first, with what it asks; their look list, newest first; what they said to sessions from outside their windows in the last day, with whether each was taken up, is being worked on or was answered; and what the quests have waiting on them in Needs You, ready first. It only reads: the person acts on these with /needs or in the launcher, and no tool answers, opens or clears anything in their name. Use it when asked what needs them, what is waiting or what is on their list.",
+			"Read what waits on the person across the machine: every cell that needs them (asked, held at an approval or blocked), longest waiting first, with what it asks; their look list, newest first; what they said to sessions from outside their windows in the last day, with whether each was taken up, is being worked on or was answered; and what the hyphae have waiting on them in Needs You, ready first. It only reads: the person acts on these with /needs or in the launcher, and no tool answers, opens or clears anything in their name. Use it when asked what needs them, what is waiting or what is on their list.",
 		parameters: Type.Object({}),
 		execute: async (_id, _params, signal, _onUpdate, ctx) => {
 			const now = Date.now();
@@ -768,7 +760,7 @@ export function registerTools(
 					view: whatWaitsText(waits, now),
 					trailer: ONLY_THE_PERSON_ACTS,
 					records: waitingRecords(waits),
-					unit: "cells needing the person, their looks, what they said, then what the quests have waiting",
+					unit: "cells needing the person, their looks, what they said, then what the hyphae have waiting",
 					narrowing:
 						"Query the cited records by type (need, look, said or ask), then a need by name or machine, a look by kind or state, a said row by address or standing, and an ask by quest or ready.",
 				}),

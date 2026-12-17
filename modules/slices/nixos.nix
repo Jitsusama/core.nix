@@ -82,6 +82,38 @@
 let
   sorter = pkgs.callPackage ./jobs-sorter/package.nix { };
   myceliumProgram = lib.getExe mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  # What the sorter says a give-up of the kernel's reclaim by, into the count
+  # the agents' harness keeps of a machine's own pains: for each account
+  # that holds the harness, the script that takes a program's pain and the
+  # node that runs it, as `--pain` takes them (jobs-sorter/src/pain.rs).
+  # Where the harness is installed is the account's own setting, said once
+  # (modules/pi-packages/home.nix), and the sorter's unit is every account's,
+  # so each script is named from its account's home, `%h`: an account runs
+  # only what lies under its own home, an install outside it is given none,
+  # and an account with no harness there finds no file and says nothing.
+  # node starts in a scope of its own in background.slice, as the call
+  # summarizer's model does (modules/call-transcripts/barred.nix), not in
+  # the sorter's own session.slice, whose floor is the desktop's: a give-up
+  # is said when it is over or a minute old, but memory may still be short.
+  painBy = lib.unique (
+    lib.concatMap (
+      home:
+      let
+        packages = home.jitsusama.pi-packages or null;
+        folder = "${home.home.homeDirectory}/";
+        inBackground = pkgs.writeShellScript "own-pain-in-the-background" ''
+          exec ${lib.getExe' config.systemd.package "systemd-run"} --user --scope --quiet \
+            --collect --slice=background.slice -- ${lib.getExe packages.node} "$@"
+        '';
+      in
+      lib.optional (packages != null && lib.hasPrefix folder packages.harness.install) (
+        # systemd would read a lone % in the path as a specifier.
+        "%h/"
+        + lib.replaceStrings [ "%" ] [ "%%" ] (lib.removePrefix folder packages.harness.install)
+        + "/current/scripts/own-pain.ts=${inBackground}"
+      )
+    ) (lib.attrValues (config.home-manager.users or { }))
+  );
   asks = pkgs.callPackage ./agents-ask.nix { inherit (config.jitsusama.slices) agentsMayRepeat; };
   openFiles = "524288:524288";
   limits = {
@@ -1347,6 +1379,21 @@ in
             "--orchestrators"
             "%h/.local/state/pi/agentic-harness.pi/mesh-workflow/presence"
           ]
+          # Each give-up of the kernel's reclaim is said into the count the
+          # harness keeps of the machine's own pains, by the script of each
+          # account that holds the harness: until it was, a give-up was found
+          # only by whoever read the sorter's journal. It is said once the
+          # give-up is over or a minute old, and no oftener than a minute
+          # apart (jobs-sorter/src/revive/watch.rs).
+          + lib.optionalString (painBy != [ ]) (
+            " "
+            + lib.escapeShellArgs (
+              lib.concatMap (by: [
+                "--pain"
+                by
+              ]) painBy
+            )
+          )
           # The share of the processors a call holds a slice to, where the
           # machine gives one other than the sorter's quarter.
           + lib.optionalString (config.jitsusama.slices.callBrake != { }) (
@@ -1431,6 +1478,10 @@ in
             "-${letGo "--user" "jobs.slice" "CPUQuota="}"
             "-${letGo "--system" "build.slice" "CPUQuota="}"
             "-${letGo "--user" "agents.slice" "CPUQuota="}"
+            # The hold it lays on agents' work while the machine runs on
+            # its battery (jobs-sorter/src/battery.rs), let go the same
+            # way and for the same reason.
+            "-${letGo "--user" "jobs-work.slice" "CPUQuota="}"
           ]
           ++ map fallTo falls
           ++ [ "-${letGo "--user" "jobs.slice" "MemoryHigh=${unitPercent jobsHigh}"}" ];

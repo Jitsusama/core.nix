@@ -80,7 +80,7 @@ its own refusal
 ([`askedWhole`](../../../lib/mesh/thread.ts)).
 
 One send goes and is said to its sender: an orchestrator's
-pivot or question that limits a verdict in the person's
+question that limits a verdict in the person's
 name (approve, block, request changes, comment-only)
 without its source: his words quoted just after his name, a
 message id, a standing rule on something, a document or a
@@ -91,9 +91,27 @@ left alone
 ([`unasked-limits.ts`](../../../lib/orchestration/unasked-limits.ts)).
 On 16 November one told a review cell to post no approval
 or block, which he had never asked. Until 8 December such a
-send was refused whole; on 7 December that held back a
-pivot carrying a rule of the person's own, a turn lost
+send was refused whole; on 7 December that held back an
+order carrying a rule of the person's own, a turn lost
 while he watched.
+
+So does a send that puts work off to a day or an hour
+still to come, the sender's or a peer's ("mine by 18:00Z
+Mon 21 Dec", "Friday's head", "due Tue", "tomorrow"): the
+answer names the words and says what an open row is
+instead: done now, waiting on a named thing that is not
+the clock, handed on, or dropped. A date stands only where
+the person passed it in. It reads the clock, so a time that
+has passed only reports, and it leaves alone quoted words,
+a date said to be his, and the bound that ends a wait ("no
+answer by 21:00Z is read as none"). A line the person typed
+is never read, nor the message that replaces the sender's
+own, so it is said once
+([`put-off.ts`](../../../lib/mesh/put-off.ts)). On 16
+December he asked for flow and not scheduling; of the 5,604
+sends one cloud room held from that day before he asked,
+408 named such a day, and 5 of the 618 in the half hour
+after.
 
 A message stating why something happened is never refused
 for how it says it. Until 6 December a classifier judged

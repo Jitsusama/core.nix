@@ -18,7 +18,8 @@ pub(super) struct Gathered {
     pub(super) holds: Vec<Say>,
     /// The quests whose whole record it carries, not the README alone.
     pub(super) whole: BTreeSet<String>,
-    /// The quests it passed over, as those above are withheld.
+    /// The quests it passed over: those above, as they are withheld,
+    /// and one ended here that is shared again for another machine.
     pub(super) passed_over: BTreeSet<String>,
 }
 
@@ -26,8 +27,9 @@ impl Exchange {
     /// Looks at quest `id`, one this look serves, as
     /// [`Self::look_quests`] looks at each: it stops one that has
     /// ended or is spent, which only a look that has to `decide` it
-    /// asks, passes over one withheld, and of any other walks what
-    /// changed and gathers in `look` what is said of it.
+    /// asks, passes over one withheld or shared again for another
+    /// machine's sake ([`Self::ends_for_another`]), and of any other
+    /// walks what changed and gathers in `look` what is said of it.
     pub(super) fn looks_at_quest(
         &mut self,
         ledgers: &Ledgers,
@@ -36,8 +38,14 @@ impl Exchange {
         look: &mut Gathered,
     ) -> io::Result<()> {
         let ended = self.ended_as_looked(&id);
-        if ended && self.has_ended_there(&id) && self.stops_ended(ledgers, &id)? {
-            return Ok(());
+        if ended && self.has_ended_there(&id) {
+            if self.ends_for_another(ledgers, &id) {
+                look.passed_over.insert(id);
+                return Ok(());
+            }
+            if self.stops_ended(ledgers, &id)? {
+                return Ok(());
+            }
         }
         if decide && self.spent_here(ledgers, &id)? {
             let why = "was shared for the quests under it, and none is shared now";
@@ -69,17 +77,13 @@ impl Exchange {
         let carried = self.quest_as(&id, &looked, ended);
         // A file laid before a folder's group was given its bits is
         // given them as a link first says the file's quest: here,
-        // with neither the quest's lock nor its ledger held.
-        let given = if self.told.contains_key(&id) {
-            0
-        } else {
-            carried.give_group().unwrap_or(0)
-        };
-        if given > 0 {
-            said!(
-                "{id}: the folder's group is now given what the owner has on {given} of \
-                 the files laid here earlier"
-            );
+        // with neither the quest's lock nor its ledger held. What
+        // the walk gave, left or failed at is said, never dropped.
+        if !self.told.contains_key(&id) {
+            let walked = carried.give_group();
+            for found in walked.links_said(&id).into_iter().chain(walked.said(&id)) {
+                said!("{found}");
+            }
         }
         let reopened = self.told.get(&id).is_some_and(|told| told.ended && !ended);
         let anew = !self.told.contains_key(&id)
@@ -97,7 +101,7 @@ impl Exchange {
         // is read here, the ledger unheld ([`scans_for`]).
         let found = quest.clones()?;
         let scans = record || walk.iter().any(|folder| scans_for(&looked, &found, folder));
-        let writes = scans || clones_from(&looked, &walk, &found) != looked.clones;
+        let writes = scans || clones_from(&looked, &walk, &found) != *looked.clones;
         let held = if writes {
             let shape = |ledger: &Ledger| {
                 let quest = self.quest(&id, ledger).walking(&walk);

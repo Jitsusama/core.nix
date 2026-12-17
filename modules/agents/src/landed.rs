@@ -427,6 +427,11 @@ pub(crate) const TRY_FOR_MS: i64 = 24 * 60 * 60 * 1000;
 /// What stands where its time would in what a post's sayings fold by.
 const POSTS: &str = "posts";
 
+/// The kinds of notice a landing's session may say it is (the harness's
+/// `noticeKind`), by which the launcher places it; any other word is
+/// no kind.
+const NOTICE_KINDS: [&str; 3] = ["important", "interest", "none"];
+
 /// Who landed a landing, as its row and drawer say it, and whether that
 /// session `lives`, running or parked, so it can still be steered.
 struct Lander {
@@ -547,6 +552,14 @@ fn landing(lander: &Lander, one: &Value, now: i64) -> (String, Option<i64>, Valu
     if let Some(post) = post {
         said["posted"] = post;
     }
+    // Which of his kinds of notice it is, only where its session said
+    // one of them: one that said none is placed as before.
+    if let Some(kind) = one["noticeKind"]
+        .as_str()
+        .filter(|kind| NOTICE_KINDS.contains(kind))
+    {
+        said["noticeKind"] = json!(kind);
+    }
     (key, at, said)
 }
 
@@ -629,8 +642,12 @@ impl Listing {
 fn tried(record: &Value) -> Option<Value> {
     let said = &record["landed"];
     (said["tries"] == true && !said["read"].is_boolean()).then(|| {
+        let mut waits = json!({"landing": record["key"], "read": said["read"]});
+        if let Some(kind) = said.get("noticeKind") {
+            waits["noticeKind"] = kind.clone();
+        }
         json!({"key": format!("{TRY}:{PLACE}:{}", text(said, "key")), "kind": TRY,
-            "order": record["order"], "try": {"landing": record["key"], "read": said["read"]}})
+            "order": record["order"], "try": waits})
     })
 }
 
@@ -983,6 +1000,48 @@ mod tests {
             ],
             "newest first: what landed within the day still asks, the one before is only landed"
         );
+    }
+
+    #[test]
+    fn a_landing_says_which_kind_of_notice_it_is_only_where_it_said_one_of_three() {
+        let said = |kind: Value| {
+            let mut one = kept(
+                "s",
+                "o#1",
+                "2026-11-11T11:00:00Z",
+                "After the next switch, open Agents.",
+            );
+            one["noticeKind"] = kind;
+            let (records, _) = landed([one].iter(), &[], &Reading::default(), now());
+            let tried = records
+                .iter()
+                .find(|record| record["kind"] == TRY)
+                .expect("a landing that asks him to try something waits in To Try");
+            (
+                records[0]["landed"].get("noticeKind").cloned(),
+                tried["try"].get("noticeKind").cloned(),
+            )
+        };
+        for kind in ["important", "interest", "none"] {
+            assert_eq!(
+                said(json!(kind)),
+                (Some(json!(kind)), Some(json!(kind))),
+                "a landing said {kind} says so in Landed and where it waits in To Try"
+            );
+        }
+        for other in [
+            json!("needs"),
+            json!("loud"),
+            json!(""),
+            json!(3),
+            Value::Null,
+        ] {
+            assert_eq!(
+                said(other.clone()),
+                (None, None),
+                "a landing saying {other} for its kind, none of the three, says no kind"
+            );
+        }
     }
 
     fn keys(records: &[Value]) -> Vec<&str> {
@@ -1405,7 +1464,7 @@ mod tests {
                 ],
                 "body": "Nothing changes on screen.",
                 "nerd": [{"label": "Change", "value": "core.nix#2140"},
-                    {"label": "Quest", "value": "QEST-1"}],
+                    {"label": "Hypha", "value": "QEST-1"}],
             }),
             "who landed it by its session's title, when as a time the shell words, its ids folded"
         );
@@ -1477,7 +1536,7 @@ mod tests {
                 ],
                 "body": "It reads slow chips every five seconds.",
                 "nerd": [{"label": "Change", "value": "core.nix#2140"},
-                    {"label": "Quest", "value": "QEST-1"},
+                    {"label": "Hypha", "value": "QEST-1"},
                     {"label": "Repository", "value": "o/r"},
                     {"label": "Machine", "value": "skiff"}],
             }),
