@@ -5,7 +5,8 @@
 use std::path::Path;
 use std::process::Command;
 
-use super::{JUDGED, NOTE, rust};
+use super::kinds::rust;
+use super::{JUDGED, NOTE};
 use crate::ready::plainly;
 use crate::state::short;
 
