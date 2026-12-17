@@ -146,7 +146,7 @@ onLinux {
   # after her in sight. Every file is the account's own, as
   # home.nix lays the shell, the theme and the margin's word with them, so a
   # file the ledge imports and the account isn't given fails here too. It
-  # runs on the clock, about 30 s of it and under a second of its own, and
+  # runs on the clock, about 100 s of it and under a second of its own, and
   # counts no frames, so a busy builder only makes it longer.
   the-ledge-plays-what-her-screen-hands-it =
     let
@@ -156,6 +156,7 @@ onLinux {
       ledge = lib.filterAttrs (
         name: _:
         name == "quickshell/surfaces/MarginCatLedge.qml"
+        || name == "quickshell/surfaces/MarginCatRow.qml"
         || lib.hasPrefix "quickshell/surfaces/MarginCat" name && lib.hasSuffix ".js" name
       ) shell;
       laid = lib.concatStrings (

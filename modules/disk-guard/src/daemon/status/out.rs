@@ -108,6 +108,11 @@ impl Out {
         Out { done, ..self }
     }
 
+    /// What its asker says itself done by, where it has one.
+    pub(super) fn done(&self) -> Option<Arc<AtomicBool>> {
+        self.done.clone()
+    }
+
     /// Whether its asker is out on it still: not once that has
     /// said itself done, though it is listed until its asker has
     /// the status to be let go in. The step holds the status
@@ -115,7 +120,10 @@ impl Out {
     /// and may hold it again for its next asking before a thread
     /// that waited is given it: found out all that while, a
     /// write that had returned was warned of as unanswered, and
-    /// said back after as long as the step's own write took.
+    /// said back after as long as the step's own write took; and
+    /// a measure of the heartbeat's thread that had answered was
+    /// warned of the same way, and kept a pacer's beat from its
+    /// disk.
     pub(super) fn is_out(&self) -> bool {
         let done = |done: &Arc<AtomicBool>| done.load(Ordering::Acquire);
         !self.done.as_ref().is_some_and(done)

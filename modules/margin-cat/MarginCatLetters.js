@@ -399,11 +399,11 @@ function slid(rode, now) {
 const BLINKS = 100;
 
 // Whether her seat is unsettled, from her `home` and what she does `now`:
-// unsaid, or moved from under her and her ride on it not set off yet, a
+// unsaid, or moved from under her, and no ride of hers set off yet, a
 // report or two. Nothing is settled until it is, or BLINKS has passed.
 function unsettled(home, now) {
-    return !home || Boolean(now.sitting && !now.departing && !now.riding && now.place
-        && !there(now.place, home));
+    return !now.riding && (!home || Boolean(now.sitting && !now.departing && now.place
+        && !there(now.place, home)));
 }
 
 // What she does `now` as the ledge takes it, from where it `lay` and is
