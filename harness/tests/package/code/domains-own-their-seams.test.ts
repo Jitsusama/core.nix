@@ -99,6 +99,7 @@ describe("bus names are declared by a library, not an extension", () => {
 			"jobs:carried:v1",
 			"jobs:finished:v1",
 			"jobs:leave:v1",
+			"jobs:move-above:v1",
 			"jobs:steer-waiting:v1",
 			"jobs:steered:v1",
 			"jobs:take-up:v1",

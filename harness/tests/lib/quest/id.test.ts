@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
 	dateOf,
+	documentFolderOf,
+	documentKindOf,
 	findIds,
 	isHyphaId,
 	isId,
@@ -35,12 +37,85 @@ describe("mintId", () => {
 			"QEST",
 			"HYPH",
 			"PLAN",
+			"RHIZ",
 			"RSCH",
+			"HAUS",
 			"BRIF",
+			"INOC",
 			"RPRT",
+			"PRNT",
 		] as const) {
 			expect(prefixOf(mintId(prefix))).toBe(prefix);
 		}
+	});
+});
+
+describe("a document's id", () => {
+	it("names its kind under the prefix it was made with or the mycelium's", () => {
+		const kinds = [
+			"PLAN-20260603-AB12CD",
+			"RHIZ-20260603-AB12CD",
+			"RSCH-20260603-AB12CD",
+			"HAUS-20260603-AB12CD",
+			"BRIF-20260603-AB12CD",
+			"INOC-20260603-AB12CD",
+			"RPRT-20260603-AB12CD",
+			"PRNT-20260603-AB12CD",
+		].map(documentKindOf);
+		expect(kinds).toEqual([
+			"plan",
+			"plan",
+			"research",
+			"research",
+			"brief",
+			"brief",
+			"report",
+			"report",
+		]);
+	});
+
+	it("is kept in its kind's folder whichever prefix it opens with", () => {
+		const folders = [
+			"PLAN-20260603-AB12CD",
+			"RHIZ-20260603-AB12CD",
+			"HAUS-20260603-AB12CD",
+			"INOC-20260603-AB12CD",
+			"PRNT-20260603-AB12CD",
+		].map(documentFolderOf);
+		expect(folders).toEqual([
+			"plans",
+			"plans",
+			"research",
+			"briefs",
+			"reports",
+		]);
+	});
+
+	it("is no hypha's, and a hypha's id or a bare word names no kind", () => {
+		const none = [
+			"QEST-20260603-AB12CD",
+			"HYPH-20260603-AB12CD",
+			"AB12CD",
+			"",
+			"toString-1",
+		].map(documentKindOf);
+		expect(none).toEqual([
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+		]);
+		expect(documentFolderOf("HYPH-20260603-AB12CD")).toBeUndefined();
+	});
+
+	it("is found in prose under the mycelium's prefix as under the old", () => {
+		const text =
+			"see RHIZ-20260603-AB12CD and PLAN-20260603-CD34EF, not rhiz-1";
+		expect(findIds(text)).toEqual([
+			"RHIZ-20260603-AB12CD",
+			"PLAN-20260603-CD34EF",
+		]);
 	});
 });
 

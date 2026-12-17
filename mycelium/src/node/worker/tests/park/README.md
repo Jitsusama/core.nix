@@ -9,8 +9,11 @@ The tests of a hold that named its next program, past those in
   said the person is behind it, as the book's line keeps them of a
   sprout counted here and of its maker's relay; no hash of a seed
   of a start that handed its session none; none of them once the
-  hold named another program; and nothing of who asked a relay
-  taken as an agent's, though its line keeps which session did.
+  hold named another program; of a relay taken as an agent's that
+  a link's key proved as its own end's, the cell its line says
+  asked and the machine that relayed it, and nothing more; and of
+  such a relay unproved or naming no session, nothing of who
+  asked.
 - `fed.rs`: what a hold's session is told its node was fed, where
   the node asked the hold's start by itself for a desk that had no
   cell: as the book's line keeps it, beside a starter it names none

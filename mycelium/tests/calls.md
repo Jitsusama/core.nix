@@ -58,5 +58,6 @@ row of a call no source names, a case no test declares, and a count of
 | `stands _` | `a_worker_machines_session_asks_the_worker_socket_it_was_told_by_the_same_line` | |
 | `start --folder _ -- _` | `a_start_refused_at_home_says_the_call_that_names_a_folder_and_it_starts` | Said by the machine that would begin it, in its own words; the case runs it at the realm's own socket, which a stand-in answers. |
 | `starts resume` | unrun EBA482F1 | Its one case names a worker machine; said, it names none. |
+| `stood _` | `stood_prints_what_a_machine_says_of_its_take_alone_and_fails_where_none_is_said` | Said by a node at its own socket to whoever asks how sessions stand on a machine from before that ask; the case runs it at a node's socket, which a stand-in answers. |
 | `unshare _ --from _` | `an_unshare_takes_a_quest_back_from_one_machine_or_stops_its_share` | |
 | `vita --follow` | `the_call_no_count_kept_names_keeps_one` | Said to whoever asks for the count kept of a node that holds none. |

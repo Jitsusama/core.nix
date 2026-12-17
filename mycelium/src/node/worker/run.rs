@@ -50,6 +50,12 @@
 //! and non cloud machines need to be treated the same"). Where the
 //! commit is fetched from stays the word of the machine that lays
 //! it, and the run is strictly fenced there whoever asks.
+//!
+//! And an ask may say the code it runs is a stranger's
+//! ([`crate::run::stranger`]): the session's own mark, which the
+//! machine asked runs only through the words it declares for one.
+//! It is handed on only to a machine this node keeps as saying those
+//! words, and an act said one is refused.
 
 use std::sync::Arc;
 
@@ -95,6 +101,9 @@ pub(super) struct Running {
     /// lays first: none beside an act.
     #[serde(default)]
     commit: Option<At>,
+    /// Whether the code it runs is not the person's own.
+    #[serde(default)]
+    stranger: bool,
 }
 
 /// Answers a connection whose first ask is the run `asked`, for the
@@ -150,7 +159,8 @@ pub(super) async fn run<S: Store>(
 /// machine: where the command is empty or longer than
 /// [`COMMAND_MOST`]; where it names an act and a command too, or an
 /// act by what is no act's name; where it names a commit beside an
-/// act, or one in no shape a machine lays a commit by; where the
+/// act, or one in no shape a machine lays a commit by; where it
+/// says a stranger's beside an act; where the
 /// process runs in no hold here; where
 /// that hold is none a room's node itself says it started looser than
 /// strict ([`sprout::said_looser`]), which is told nothing of the
@@ -171,8 +181,12 @@ fn asking<S: Store>(
         command,
         act,
         commit,
+        stranger,
     } = asked;
     names_what_runs(&command, act.as_deref())?;
+    if stranger && act.is_some() {
+        return Err(crate::run::stranger::no_act(&named));
+    }
     names_where_it_runs(commit.as_ref(), act.is_some(), &named)?;
     let hold = own::asker_hold(&shared.held, client, &shared.processes)?;
     // Judged before any machine is named, so a hold that asks none is
@@ -242,11 +256,7 @@ fn asking<S: Store>(
         None if its_maker => format!(", which made {},", shared.machine),
         None => String::new(),
     };
-    let what = match &act {
-        Some(name) => format!("the act {name}"),
-        None if commit.is_some() => "a run at a commit".to_owned(),
-        None => "a run".to_owned(),
-    };
+    let what = asked_as(act.as_deref(), commit.is_some(), stranger);
     said!(
         "{} in {hold} asks {what} on {named}{which} for {quest}",
         session.address
@@ -265,6 +275,7 @@ fn asking<S: Store>(
         Run {
             quest: Some(quest),
             by: said_by,
+            stranger: stranger.into(),
             ..a_run(a_machine(named), commit, command)
         }
     };
@@ -280,6 +291,17 @@ fn asking<S: Store>(
         sprouted_from: None,
     }));
     Ok((node, run, through))
+}
+
+/// What the log says is asked: the `act` by its name, a run at a
+/// `commit`, a `stranger`'s run, or a run.
+fn asked_as(act: Option<&str>, commit: bool, stranger: bool) -> String {
+    match act {
+        Some(name) => format!("the act {name}"),
+        None if commit => "a run at a commit".to_owned(),
+        None if stranger => "a stranger's run".to_owned(),
+        None => "a run".to_owned(),
+    }
 }
 
 /// Whether an ask names what it runs as one may: a `command` of

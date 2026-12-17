@@ -1841,14 +1841,14 @@ async fn a_machine_a_person_works_on_holds_a_machine_besides_run_to_the_same() {
 }
 
 /// What `link`'s machine declares, as it is written.
-fn declared(link: &Shared<Memory>) -> Value {
+pub(super) fn declared(link: &Shared<Memory>) -> Value {
     let said = fs::read(&link.declared).expect("it declares");
     serde_json::from_slice(&said).expect("it is JSON")
 }
 
 /// The words every strictly fenced run goes through on `link`'s
 /// machine: its launcher's stand-in, a shell and its script.
-fn strict_runs(link: &Shared<Memory>) -> Vec<String> {
+pub(super) fn strict_runs(link: &Shared<Memory>) -> Vec<String> {
     let runs = declared(link)["fence"]["strict"]["runs"].clone();
     serde_json::from_value(runs).expect("its strict fence's words")
 }

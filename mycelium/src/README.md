@@ -33,8 +33,8 @@ reader finds the file before reading any.
   it.
 - `guarded.rs`, `guarded/`: the networks a node guards, as its judges
   are handed them.
-- `busy.rs`, `disk.rs`, `room.rs`, `within.rs`, `reach.rs`,
-  `own_health.rs`: one measured fact each.
+- `busy.rs`, `disk.rs`, `room.rs`, `room/`, `within.rs`,
+  `reach.rs`, `own_health.rs`: one measured fact each.
 - `itself.rs`: a node counting what it itself takes of its machine.
 - `awake.rs`, `handover.rs`: a machine kept awake, and one leaving.
 - `unlike.rs`, `unlike/`: what a machine refused a session because it runs on a

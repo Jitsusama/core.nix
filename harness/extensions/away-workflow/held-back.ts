@@ -11,6 +11,11 @@
  */
 
 import { join } from "node:path";
+import type {
+	ExtensionAPI,
+	ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
+import { isAway } from "../../lib/internal/away/state.ts";
 import { stateDir } from "../../lib/internal/paths.ts";
 import { isRecord } from "../../lib/internal/record.ts";
 import { readMoveNote } from "../../lib/internal/session/move.ts";
@@ -24,6 +29,9 @@ export const HELD_BACK_ENTRY = "away-held-back";
  * was called off, as the move itself looks (mesh-workflow moving.ts).
  */
 export const HELD_LOOK_MS = 2_000;
+
+/** A send-back a move held back, sent on where the session opened next. */
+const SENT_ON_MESSAGE = "away-sent-on";
 
 /** What a held-back send-back keeps: the words it would have sent. */
 export interface HeldBack {
@@ -75,4 +83,26 @@ export function heldBackIn(branch: readonly unknown[]): string | undefined {
 		}
 	}
 	return undefined;
+}
+
+/**
+ * A session opening on a log whose last word is a send-back held back
+ * for a move, while the person is still away: send it on now. Said as
+ * a message rather than through a job, since the job host may not be
+ * up yet as the session starts.
+ */
+export function sendOnHeldBack(pi: ExtensionAPI, ctx: ExtensionContext): void {
+	if (!isAway()) return;
+	let text: string | undefined;
+	try {
+		text = heldBackIn(ctx.sessionManager.getBranch());
+	} catch {
+		// No history to read: nothing was held back in it.
+		return;
+	}
+	if (text === undefined) return;
+	pi.sendMessage(
+		{ customType: SENT_ON_MESSAGE, content: text, display: true },
+		{ triggerTurn: true },
+	);
 }
