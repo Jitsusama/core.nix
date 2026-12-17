@@ -148,6 +148,11 @@ describe("the turns the harness starts itself", () => {
 			isSpawnedText(logged),
 			`the logged spawn words read as a spawn: ${logged}`,
 		).toBe(true);
+		const inoculated =
+			"[Automated message, no human input: hypha inoculate started this session on QEST-20261116-42P0R4.] Carry on with QEST-20261116-42P0R4: read its README.";
+		expect(startWordsOf(inoculated), "as the tool is named now").toBe(
+			"Carry on with QEST-20261116-42P0R4: read its README.",
+		);
 		expect(
 			isSpawnedText(automatedText(START_WORDS_REASON, "x")),
 			"automated start words are no spawn",

@@ -510,3 +510,68 @@ fn a_hello_says_whether_its_end_takes_an_arrangement_told() {
     );
     assert_eq!(back["biddings"], true, "which takes a bidding yet: {back}");
 }
+
+// A steer's frame may say which of the person's surfaces asked it,
+// and an end from before that word drops it unread and delivers the
+// steer with no mark, which its session reads as the person's own
+// line. So an end says in its hello that it reads the word, and one
+// that doesn't is sent no steer a page asked. This build's says so,
+// and one from before the word reads as saying it reads none.
+#[test]
+fn a_hello_says_whether_its_end_reads_a_steers_surface() {
+    let mut said =
+        serde_json::to_value(realm("work", "kestrel").hello()).expect("a hello is written");
+    assert_eq!(
+        said["steers_surface"], true,
+        "wanted this build's hello to say it reads a steer's surface: {said}"
+    );
+
+    let reads: Hello = serde_json::from_value(said.clone()).expect("a hello is read");
+    let back = serde_json::to_value(reads).expect("a hello is written");
+    assert_eq!(
+        back["steers_surface"], true,
+        "wanted a hello that says it read as saying it: {back}"
+    );
+
+    (said.as_object_mut().expect("a hello is an object")).remove("steers_surface");
+    let older: Hello = serde_json::from_value(said).expect("an older hello is read");
+    let back = serde_json::to_value(older).expect("a hello is written");
+    assert_eq!(
+        back["steers_surface"], false,
+        "wanted a hello from before the word read as reading no surface: {back}"
+    );
+    assert_eq!(
+        back["steers"], true,
+        "wanted such an end to carry a steer yet: {back}"
+    );
+}
+
+// An end is told how the holds its machine's relayed starts began
+// ended only where its hello says it takes the telling, in a word of
+// its own: an end from before the frame would skip it. This build's
+// says so, and one from before the word reads as saying it takes
+// none.
+#[test]
+fn a_hello_says_whether_its_end_takes_how_relayed_holds_ended() {
+    let mut said =
+        serde_json::to_value(realm("work", "kestrel").hello()).expect("a hello is written");
+    assert_eq!(
+        said["ended_here"], true,
+        "what this build's hello says: {said}"
+    );
+
+    let reads: Hello = serde_json::from_value(said.clone()).expect("a hello is read");
+    let back = serde_json::to_value(reads).expect("a hello is written");
+    assert_eq!(
+        back["ended_here"], true,
+        "a hello that says it, written back: {back}"
+    );
+
+    (said.as_object_mut().expect("a hello is an object")).remove("ended_here");
+    let older: Hello = serde_json::from_value(said).expect("an older hello is read");
+    let back = serde_json::to_value(older).expect("a hello is written");
+    assert_eq!(
+        back["ended_here"], false,
+        "an older hello, written back: {back}"
+    );
+}

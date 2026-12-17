@@ -13,18 +13,61 @@ What `../stops_starts.rs` keeps in files of their own:
   machine the file says the place and asker of that says this
   node made it, on which the machine's own record and the node
   say nothing is there.
-- `empties.rs`: how an armed node empties a machine its watch
-  would empty: the second file of root's that says which program
-  moves a machine's sessions, where they land, the cordon it keeps
-  on the machine meanwhile, and how a machine emptied is stopped
-  at a later look, or left up and given work again.
+- `cordons.rs`: how an armed node cordons a machine its watch
+  would empty before it empties it: which look cordons one and
+  that it moves nothing then, that one machine is cordoned to be
+  emptied at a time, which later look begins the emptying, once
+  the machine says no heavy run in hand, what the node's record
+  says of it, and when the cordon comes off; and that a machine
+  its watch would stop where it stands is cordoned three minutes
+  before its stop is asked.
+- `empties.rs`: how an armed node empties a machine it cordons:
+  the second file of root's that says which program moves a
+  machine's sessions, where they land, and how a machine emptied
+  is stopped at a later look, or left up, cordoned still, to be
+  emptied again.
 - `starts.rs`: how an armed node starts a machine where its
   watch would start one: the file of the machines it stopped by
   a look, which of them a look starts and how seldom, which
   machine another stopped it starts where it has none of its
   own to ask, and the asking itself, by the book's make or the
   arming file's line.
-- `tests/`: the cases of those four.
+- `timed.rs`: how long a start or a stop the node asked took,
+  step by step, as a line of the node's timings: a stop's is its
+  provider's call, and a start's goes on, by a watch of the
+  machine, to its first run or session.
+- `fills.rs`: how an armed node fills a machine it started: the
+  third file of root's that says which program lays on a machine
+  what a session there needs, which link of the machine's counts
+  as its coming up, and the program's run with the machine's name
+  alone.
+- `needs.rs`: how an armed node starts machines between its
+  looks, the second need rises: how often it reads the realm's
+  balance, how many readings together have it ask, how many
+  machines at once, how long a start it asked counts against
+  the next reading, and that only a stop still under way holds
+  a start of its machine back.
+- `whys.rs`: why an armed node stops no machine at a look: for
+  each machine root's file names, the one thing that keeps the
+  node from stopping it then, read from the look's own line, its
+  reading and the count its watch holds, and how the look's line
+  is kept with that beside it.
+- `unstarted.rs`: why an armed node starts no machine that reads
+  stopped at a look: the one thing that holds each one's start
+  then, read from what the node holds of its askings and of
+  need, its file of the machines it stopped and the records it
+  keeps of the others, and said in the look's line beside why
+  the machine isn't stopped.
+- `passes.rs`: which machines an armed node's look reads the
+  balance past, so that one it may never stop holds back no
+  stop of another: its own and each root's file doesn't name;
+  and what its kept line says of those its reading passed.
+- `stops_itself.rs`: how a node asks for its own machine to be
+  stopped: the file of root's that arms it by naming its machine,
+  which look has it judge, what keeps the machine up, that one
+  machine goes at a time, and the asking itself, a line of the
+  day's file and then one request for root to read.
+- `tests/`: the cases of those twelve.
 - `tests.rs`: the cases of a node's dry look at the machines that
   cost money: when it is the one to act and how long it listens
   first, what its line says, how its log is told that it stood back

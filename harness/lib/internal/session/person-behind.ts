@@ -20,7 +20,17 @@
  *   it is whoever started pi's: a start writes what it was handed to
  *   the log ({@link START_HANDED}), so a pi started again by that log
  *   alone leaves the same words out. A roll says whether the person
- *   spoke in the log it left ({@link SPOKE_CARRY});
+ *   spoke in the log it left ({@link SPOKE_CARRY}). A line a page
+ *   said is none either (lib/mesh/steer-whose.ts): a page proves no
+ *   key of theirs, only the program that takes a page's words, so it
+ *   starts the session's turn as their words and nothing is done in
+ *   their name on it alone. What their writing holds back for their
+ *   word still reads it ({@link personWroteIn}). The first words a
+ *   pi host's open handed a conversation are its start's too, kept
+ *   the same way, since the open is any process of the account's to
+ *   make. Either start's words are theirs only where the machine's
+ *   node vouches that their own login asked the start and typed
+ *   them, which the log keeps ({@link START_ASKED});
  * - its node says the person asked its start (lib/mesh/started-own.ts):
  *   at their own machine, or of a session that said they were
  *   behind it as it asked. That last is a session's word about
@@ -69,6 +79,7 @@ import {
 	type SessionRef,
 	sessionSlot,
 } from "../../core/session/index.ts";
+import { lineSha } from "../../mesh/line-need.ts";
 import { drivenBeforeRoll } from "../../mesh/own-window.ts";
 import {
 	type BehindSaid,
@@ -78,11 +89,19 @@ import {
 	STARTED_GOING_MS,
 } from "../../mesh/started-own.ts";
 import { RESUMED_TEXT } from "../../mesh/steer.ts";
+import { isPageLine } from "../../mesh/steer-whose.ts";
+import {
+	type StartMark,
+	startTheirs,
+	type WasStartedAnswer,
+} from "../../mesh/typed-mark.ts";
 import { workerSocket } from "../../mesh/worker-socket.ts";
-import { zonedTimeOf } from "../../mesh/zoned-time.ts";
+import { namedToStarter } from "../quest/sessions/kept-seed.ts";
 import { isRecord } from "../record.ts";
+import type { NamedModel } from "./asked-models.ts";
 import { isPersonsOwnText, userTextOf } from "./driven.ts";
 import { type StartWords, startWords, takeStartWords } from "./first-prompt.ts";
+import { openedTheirs, openedWith } from "./first-prompt-slot.ts";
 import { noPersonHere } from "./no-person.ts";
 import { rolledFrom } from "./rollover.ts";
 import { personLastWroteAt } from "./said-line.ts";
@@ -90,8 +109,21 @@ import { personLastWroteAt } from "./said-line.ts";
 /** The log entry that keeps what a command line handed a session. */
 export const START_HANDED = "session-start-handed";
 
+/**
+ * The log entry that keeps what a session's node said of its start's
+ * first text, asked once (lib/mesh/typed-mark.ts): the text's sum,
+ * which answer came, and the mark where one did.
+ */
+export const START_ASKED = "session-start-asked";
+
 /** What a roll carries of whether the person spoke in the log it left. */
 export const SPOKE_CARRY = "person-spoke";
+
+/**
+ * What a roll carries where the log it left held a line of the
+ * person's that only {@link personWroteIn} counts: one a page said.
+ */
+export const WROTE_CARRY = "person-wrote";
 
 /** Who is behind a session, by what says so. */
 export type Behind =
@@ -224,23 +256,24 @@ const NODE_WITHIN_MS = 3_000;
  * Ask the node at `socket` once who is behind this process's start,
  * giving a start it says is still going no time.
  */
-const askedOnce = (socket: string): Promise<BehindSaid> =>
+export const askedOnce = (socket: string): Promise<BehindSaid> =>
 	behindStart(socket, NODE_WITHIN_MS, 1, 0);
 
 /** What a session keeps of its node's word, for its life in this process. */
-interface Kept {
+export interface Kept {
 	/** The node's word of who is behind the start, once it said one. */
 	start?: PersonAsked | SaidBehind;
 	/** When a reading first found the node saying the start still goes. */
 	goingSince?: number;
 }
 
-function kept(session: SessionRef): Kept {
+/** What `session` keeps of its node's word, made empty where it keeps none. */
+export function kept(session: SessionRef): Kept {
 	return sessionSlot<Kept>("pi:person-behind", session, () => ({}));
 }
 
 /** The socket of the node that can say who asked this pi's start. */
-function nodeToAsk(env: NodeJS.ProcessEnv): string | undefined {
+export function nodeToAsk(env: NodeJS.ProcessEnv): string | undefined {
 	return hosted() ? undefined : workerSocket(env);
 }
 
@@ -249,12 +282,22 @@ function nodeToAsk(env: NodeJS.ProcessEnv): string | undefined {
  * command line is the host's own launch line and no conversation's
  * words, so a hosted process was handed none.
  */
-function commandLine(): readonly string[] {
+export function commandLine(): readonly string[] {
 	return hosted() ? [] : process.argv.slice(2);
 }
 
+/** What a start kept of the words it was handed, and by which road. */
+export interface Handed extends StartWords {
+	/**
+	 * They are the first words a pi host's open handed a conversation,
+	 * and not a command line's: words nobody vouched, which may be the
+	 * person's all the same.
+	 */
+	readonly open?: true;
+}
+
 /** What each {@link START_HANDED} entry of `branch` keeps, oldest first. */
-function handedIn(branch: readonly unknown[]): StartWords[] {
+export function handedIn(branch: readonly unknown[]): Handed[] {
 	return branch.flatMap((entry) => {
 		if (
 			!isRecord(entry) ||
@@ -264,7 +307,7 @@ function handedIn(branch: readonly unknown[]): StartWords[] {
 		) {
 			return [];
 		}
-		const { first, files, later } = entry.data;
+		const { first, files, later, open } = entry.data;
 		return [
 			{
 				...(typeof first === "string" ? { first } : {}),
@@ -272,23 +315,90 @@ function handedIn(branch: readonly unknown[]): StartWords[] {
 				later: Array.isArray(later)
 					? later.filter((words) => typeof words === "string")
 					: [],
+				...(open === true ? { open } : {}),
 			},
 		];
 	});
 }
 
 /**
- * What a start with the command line `args` writes under
- * {@link START_HANDED} to the log `branch`, or nothing where the log
- * keeps the same already. A log that holds no message yet is written
- * a start that handed nothing too, which says its first line was no
- * start's; one begun before starts were kept is written none.
+ * What a session's node said of its start's first text, as the log
+ * keeps it under {@link START_ASKED}.
+ */
+export function startAskedSaid(
+	sha: string,
+	answer: WasStartedAnswer,
+): Record<string, unknown> {
+	return {
+		sha,
+		answer: answer.kind,
+		...(answer.kind === "marked" ? answer.mark : {}),
+		...(answer.kind === "refused" ? { why: oneLine(answer.why) } : {}),
+	};
+}
+
+/** What each {@link START_ASKED} entry of `branch` keeps, oldest first. */
+function askedIn(branch: readonly unknown[]): Record<string, unknown>[] {
+	return branch.flatMap((entry) =>
+		isRecord(entry) &&
+		entry.type === "custom" &&
+		entry.customType === START_ASKED &&
+		isRecord(entry.data)
+			? [entry.data]
+			: [],
+	);
+}
+
+/**
+ * Whether the log `branch` keeps its node's word of the first text
+ * with the sum `sha`, whatever the word was: a node answers for a
+ * start once, so a start made again on the log asks no more.
+ */
+export function startAskedOf(branch: readonly unknown[], sha: string): boolean {
+	return askedIn(branch).some((said) => said.sha === sha);
+}
+
+/** A start's first text its node vouched as the person's: its sum and the mark. */
+interface Vouched extends StartMark {
+	readonly sha: string;
+}
+
+/**
+ * Each start of `branch` whose first text its node vouched as the
+ * person's, oldest first: a {@link START_ASKED} entry that keeps a
+ * mark whole, saying they typed the words.
+ */
+function vouchedIn(branch: readonly unknown[]): Vouched[] {
+	return askedIn(branch).flatMap((said) => {
+		const { sha, answer, surface, at, typed } = said;
+		if (typeof sha !== "string" || answer !== "marked") return [];
+		if (typeof surface !== "string" && surface !== null) return [];
+		if (typeof at !== "number" || !Number.isSafeInteger(at)) return [];
+		if (typeof typed !== "boolean") return [];
+		const mark = startTheirs({ kind: "marked", mark: { surface, at, typed } });
+		return mark === undefined ? [] : [{ sha, ...mark }];
+	});
+}
+
+/**
+ * What a start writes under {@link START_HANDED} to the log `branch`,
+ * or nothing where the log keeps the same already: the words the
+ * command line `args` handed it, or in a pi host, told no `args`, the
+ * first words its open handed `session`, said as an open's. A log
+ * that holds no message yet is written a start that handed nothing
+ * too, which says its first line was no start's; one begun before
+ * starts were kept is written none.
  */
 export function startHandedFor(
 	branch: readonly unknown[],
-	args: readonly string[] = commandLine(),
-): StartWords | undefined {
-	const handed = startWords(args);
+	args?: readonly string[],
+	session?: SessionRef,
+): Handed | undefined {
+	const opened = args === undefined ? openedWith(session) : undefined;
+	const handed: Handed =
+		opened === undefined
+			? startWords(args ?? commandLine())
+			: { first: opened, files: false, later: [], open: true };
 	const kept = handedIn(branch);
 	const fresh = !branch.some(
 		(entry) => isRecord(entry) && entry.type === "message",
@@ -302,7 +412,7 @@ export function startHandedFor(
 }
 
 /** A log entry that is a line of the person's own, with its words. */
-interface OwnLine {
+export interface OwnLine {
 	readonly entry: unknown;
 	readonly text: string;
 }
@@ -310,9 +420,14 @@ interface OwnLine {
 /**
  * The person's own lines in the log `branch`, oldest first. A line
  * `args`, pi's command line, handed it is whoever started pi's and is
- * none of theirs, nor is one an earlier start wrote down as handed.
- * With `doubted`, said where a node can be asked of the start, a log
- * that keeps no start has its first line left out.
+ * none of theirs, nor is one an earlier start wrote down as handed,
+ * nor one a page said. With `unsure`, the lines that may be theirs
+ * are read as theirs too: a page's, and the first words a pi host's
+ * open handed the session, which nobody vouched. A start's
+ * words are theirs all the same where the log keeps its node's vouch
+ * of their sum ({@link vouchedIn}). With `doubted`, said where a node
+ * can be asked of the start, a log that keeps no start has its first
+ * line left out.
  *
  * The sentence the harness writes for a resume with no words is none
  * of theirs either, as the lines they said leave it out
@@ -320,13 +435,22 @@ interface OwnLine {
  * account can lay a pause and a resume in a session's inbox, so a
  * session they never typed in would read as theirs by it.
  */
-function ownLines(
+export function ownLines(
 	branch: readonly unknown[],
 	args: readonly string[],
 	doubted: boolean,
+	unsure = false,
 ): OwnLine[] {
 	const kept = handedIn(branch);
-	const starts = [startWords(args), ...kept];
+	const starts = [
+		startWords(args),
+		...kept.filter((start) => !(unsure && start.open)),
+	];
+	const vouched = new Set(vouchedIn(branch).map((start) => start.sha));
+	const handed = (text: string): boolean =>
+		starts.some((start) =>
+			takeStartWords({ ...start, later: [...start.later] }, text),
+		) && !vouched.has(lineSha(text));
 	let unread = doubted && kept.length === 0;
 	return branch.flatMap((entry) => {
 		const text = userTextOf(entry);
@@ -334,10 +458,7 @@ function ownLines(
 		if (text === RESUMED_TEXT) return [];
 		const first = unread;
 		unread = false;
-		return first ||
-			starts.some((start) =>
-				takeStartWords({ ...start, later: [...start.later] }, text),
-			)
+		return first || (!unsure && isPageLine(text)) || handed(text)
 			? []
 			: [{ entry, text }];
 	});
@@ -348,8 +469,9 @@ function personsLines(
 	branch: readonly unknown[],
 	args: readonly string[],
 	doubted: boolean,
+	unsure = false,
 ): string[] {
-	return ownLines(branch, args, doubted).map((line) => line.text);
+	return ownLines(branch, args, doubted, unsure).map((line) => line.text);
 }
 
 /**
@@ -369,6 +491,11 @@ export function startDoubted(env: NodeJS.ProcessEnv = process.env): boolean {
  * session never say otherwise: `at` as that entry is dated, left out
  * where its date can't be read, and nothing where the log holds no
  * line of theirs. What a roll says of the log it left is not read.
+ *
+ * A start's first text its node vouched dates it too, by the node's
+ * clock, where it is the later: a session reads the words of a start
+ * its node made under the start's header, so the log holds them as no
+ * line of theirs, and the vouch alone says when they wrote them.
  */
 export function personLastSpoke(
 	branch: readonly unknown[],
@@ -376,36 +503,29 @@ export function personLastSpoke(
 	doubted: boolean = startDoubted(),
 ): { readonly at?: number } | undefined {
 	const lines = ownLines(branch, args, doubted);
-	if (lines.length === 0) return undefined;
-	const at = personLastWroteAt(lines.map((line) => line.entry));
-	return at === undefined ? {} : { at };
+	const started = vouchedIn(branch).map((start) => start.at);
+	if (lines.length === 0 && started.length === 0) return undefined;
+	const wrote = personLastWroteAt(lines.map((line) => line.entry));
+	const dated = wrote === undefined ? started : [wrote, ...started];
+	return dated.length === 0 ? {} : { at: Math.max(...dated) };
 }
 
 /**
  * Whether `text`, a line pi reads now, is one {@link personSpokeIn}
  * will read as the person's own once the log holds it: theirs by how
- * it opens, and none `args`, pi's command line, handed this start. A
- * line typed later in a start's very words is left out too, as it is
- * when the log is read.
+ * it opens, and none `args`, pi's command line, handed this start,
+ * nor, in a pi host, the first words its open handed `session`, until
+ * its node vouches those. A line typed later in a start's very words
+ * is left out too, as it is when the log is read.
  */
 export function personSpeaksNow(
 	text: string,
 	args: readonly string[] = commandLine(),
+	session?: SessionRef,
 ): boolean {
-	return isPersonsOwnText(text) && !takeStartWords(startWords(args), text);
-}
-
-/**
- * When a log entry was written, in milliseconds, or nothing where its
- * date can't be read: pi has dated entries by a count of milliseconds
- * and by an ISO time, and a time with no zone is none, since two
- * machines would read it as different instants.
- */
-export function writtenAt(entry: unknown): number | undefined {
-	const dated = isRecord(entry) ? entry.timestamp : undefined;
-	const at =
-		typeof dated === "number" ? dated : Date.parse(zonedTimeOf(dated) ?? "");
-	return Number.isFinite(at) ? at : undefined;
+	if (!isPersonsOwnText(text)) return false;
+	if (text === openedWith(session)) return openedTheirs(session);
+	return !takeStartWords(startWords(args), text);
 }
 
 /**
@@ -455,90 +575,40 @@ export function personSpokeIn(
 }
 
 /**
- * The node's word of who asked `session`'s start: asked once, where a
- * node can be asked, and kept for the session's life in this process.
- * Nothing where none can be asked, or it says nobody it can name.
+ * Whether the person wrote in the log `branch`, a line a page said
+ * and the first words a pi host's open handed it, unvouched, among
+ * theirs: {@link personSpokeIn}, or such a line there or in the
+ * log it rolled from. Read only where their writing holds something
+ * back for their word, as a hypha's seal is held, and never where it
+ * lets something go in their name: a page's line and an open's
+ * words may be theirs, and unsure is theirs to decide.
  */
-async function startSaidOf(
-	session: SessionRef,
-	reads: BehindReads,
-): Promise<PersonAsked | SaidBehind | undefined> {
-	const state = kept(session);
-	if (state.start === undefined) {
-		const socket = nodeToAsk(reads.env ?? process.env);
-		if (socket === undefined) return undefined;
-		const ask = reads.ask ?? askedOnce;
-		try {
-			const said = await ask(socket);
-			if ("who" in said) state.start = said.who;
-		} catch {
-			// A node that can't be asked says nothing of who asked.
-		}
-	}
-	return state.start;
-}
-
-/**
- * The words a start after the instant `since` handed the session: by
- * pi's command line `args`, by each start the log `branch` kept
- * since, and the log's first line where it kept no start and that
- * line is dated since, which is the start's where a node says who
- * asked it.
- */
-function startSaid(
+export function personWroteIn(
 	branch: readonly unknown[],
-	args: readonly string[],
-	since: number,
-): string[] {
-	const later = branch.filter((entry) => (writtenAt(entry) ?? 0) > since);
-	const handed = [startWords(args), ...handedIn(later)].flatMap((start) => [
-		...(start.first === undefined ? [] : [start.first]),
-		...start.later,
-	]);
-	if (handedIn(branch).length > 0) return handed;
-	const first = branch.find((entry) => {
-		const text = userTextOf(entry);
-		return text !== undefined && isPersonsOwnText(text);
-	});
-	const text = later.includes(first) ? userTextOf(first) : undefined;
-	return text === undefined ? handed : [...handed, text];
+	args: readonly string[] = commandLine(),
+	doubted: boolean = nodeToAsk(process.env) !== undefined,
+): boolean {
+	return (
+		personSpokeIn(branch, args, doubted) ||
+		personsLines(branch, args, doubted, true).length > 0 ||
+		rolledFrom(branch)?.carried[WROTE_CARRY] === true
+	);
 }
 
 /**
- * Whether what the person said to `session` after the instant
- * `since`, in milliseconds, is what `says` hears, given oldest first:
- * each line of their own in its log dated later, read as
- * {@link personSpokeIn} reads one, and before those the words of its
- * start where they asked it themselves, counted later by the node
- * that says so. A line whose date can't be read is not after
- * anything, and a start a cell said they were behind is that cell's
- * word, so neither is given.
- *
- * What they bid of a post on a change holds until they say otherwise
- * of that change, and a line typed to the session since is their
- * newer say where it speaks of it
- * (extensions/review-integration/posting.ts).
+ * What a roll or a held log carries of `branch` under
+ * {@link SPOKE_CARRY} and, only where a page's line or an open's
+ * unvouched words are all it holds of the person's, under
+ * {@link WROTE_CARRY}.
  */
-export async function personSaidSince(
-	session: SessionRef,
-	reads: BehindReads,
-	since: number,
-	says: (lines: readonly string[]) => boolean,
-): Promise<boolean> {
-	const env = reads.env ?? process.env;
-	if (env.SUBAGENT_RUN_ID || noPersonHere()) return false;
-	const args = reads.args ?? commandLine();
-	const lines = ownLines(reads.branch, args, nodeToAsk(env) !== undefined)
-		.filter((line) => (writtenAt(line.entry) ?? 0) > since)
-		.map((line) => line.text);
-	if (lines.length > 0 && says(lines)) return true;
-	// Asked whatever the log holds: a start they asked since may be
-	// newer than every line of theirs in it.
-	const start = await startSaidOf(session, reads);
-	if (start === undefined || "cell" in start || !(start.at > since)) {
-		return false;
-	}
-	return says([...startSaid(reads.branch, args, since), ...lines]);
+export function spokeCarry(
+	branch: readonly unknown[],
+	args: readonly string[] = commandLine(),
+	doubted: boolean = nodeToAsk(process.env) !== undefined,
+): Record<string, boolean> {
+	const spoke = personSpokeIn(branch, args, doubted);
+	const wrote = !spoke && personWroteIn(branch, args, doubted);
+	return { [SPOKE_CARRY]: spoke, ...(wrote ? { [WROTE_CARRY]: true } : {}) };
 }
 
 /** What {@link personBehind} reads a session by. */
@@ -609,4 +679,57 @@ export async function personBehind(
 			...(surface === undefined ? {} : { surface }),
 		},
 	};
+}
+
+/** A session's log as a kept seed is read from it: its entries, and whose it is. */
+export interface SeedsLog {
+	readonly entries: readonly unknown[];
+	readonly id: string;
+}
+
+/**
+ * The log of `session` a kept seed is read from, or nothing where it
+ * has none to read: a context handed to a tool outside a session, as
+ * a fleet's own callers hand one, holds no session manager.
+ */
+export function seedsLogOf(session: {
+	readonly sessionManager?: {
+		readonly getEntries?: () => readonly unknown[];
+		readonly getSessionId?: () => string;
+	};
+}): SeedsLog | undefined {
+	const manager = session.sessionManager;
+	if (!(manager?.getEntries && manager.getSessionId)) return undefined;
+	return { entries: manager.getEntries(), id: manager.getSessionId() };
+}
+
+/** A log that holds no line, so only a node's word of the start is read. */
+const NO_LINES: readonly unknown[] = [];
+
+/**
+ * The models the person named to the session that asked `session`'s
+ * start, as the seed its `log` keeps says them, where its node says
+ * a person is behind that start: they asked it, or the cell that
+ * asked said they were behind it. A seed is whoever started pi's to
+ * write and a log its session's shell's, and a model gate is a gate
+ * on the person's money, so a seed alone names nothing: not in a
+ * session only a line in its log speaks for, since that line is no
+ * word of the start the seed came with, nor where its node was not
+ * asked or has not said, nor in one that runs for another's.
+ *
+ * The node's word is read as {@link personBehind} reads it, with
+ * every refusal of its own, over a log of no lines. The node is
+ * asked only where the seed names a model, and a session with no
+ * `log` to read keeps no seed.
+ */
+export async function namesStartCarried(
+	session: SessionRef,
+	log: SeedsLog | undefined,
+	reads: Pick<BehindReads, "env" | "ask"> = {},
+): Promise<readonly NamedModel[]> {
+	if (log === undefined) return [];
+	const named = namedToStarter(log.entries, log.id);
+	if (named.length === 0) return [];
+	const read = await personBehind(session, { ...reads, branch: NO_LINES });
+	return read.behind?.by === "start" ? named : [];
 }

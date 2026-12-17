@@ -116,7 +116,7 @@ async fn a_worker_the_maker_doesnt_name_is_no_made_machine_unless_its_node_says_
         says(&machine, "tern", attended);
         let refused = sprouts(&machine, beside("tern")).await.expect_err(said);
         assert!(
-            refused.contains(said) && refused.contains("names it under no quest"),
+            refused.contains(said) && refused.contains("names it under no hypha"),
             "what its node says, and that its maker's record names it not: {refused}"
         );
     }
@@ -182,7 +182,10 @@ async fn the_makers_record_names_neither_this_machine_nor_the_one_that_made_it()
     let (shared, given, _book) = skiff_beside_machines(dir.path());
     let kestrel = shared.asks.starting_as("kestrel", "0f0f0f0f");
     let skiff = shared.asks.starting_as("skiff", "5c5c5c5c");
-    for (on, said) in [("kestrel", "made skiff"), ("skiff", "is this machine")] {
+    for (on, said) in [
+        ("kestrel", "made skiff"),
+        ("skiff", "declares no way to cut a tree"),
+    ] {
         says(&shared, on, Attended::ByAPerson);
         maker_said(dir.path(), on, "given");
         let refused = sprouts(&shared, beside(on)).await.expect_err(said);
@@ -514,7 +517,7 @@ async fn a_worker_whose_node_says_another_maker_or_none_is_no_worker_machine_and
         .expect_err("another");
     assert!(
         refused.contains("its node says \"heron\" made it, where \"kestrel\" made this one")
-            && refused.contains("names it under no quest"),
+            && refused.contains("names it under no hypha"),
         "which machine it says, beside what the maker's record lacks: {refused}"
     );
     // A word that is no machine's name is no word.
@@ -525,7 +528,7 @@ async fn a_worker_whose_node_says_another_maker_or_none_is_no_worker_machine_and
             .expect_err("no word");
         assert!(
             refused.contains("nor does its node say which machine made it")
-                && refused.contains("names it under no quest"),
+                && refused.contains("names it under no hypha"),
             "{no_name}: that its node says none: {refused}"
         );
     }

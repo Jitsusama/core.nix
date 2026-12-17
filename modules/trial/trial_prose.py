@@ -26,6 +26,25 @@ LONG_WORDS = 30
 # A run of words this short isn't a sentence: a heading's end, a label.
 FEW_WORDS = 2
 
+# A paragraph that is one line of heading and nothing else, which says nothing by itself.
+HEADING = re.compile(r"\s*#+ .*")
+
+
+def first_paragraph(text: str) -> str:
+    """Give a piece's first paragraph, the one a reader who stops early has read.
+
+    A heading standing alone above it isn't one: the paragraph is the first that says
+    something. None where the piece holds no paragraph at all.
+    """
+    for part in re.split(r"\n\s*\n", text.strip()):
+        if part.strip() and not HEADING.fullmatch(part.strip()):
+            return part.strip()
+    return ""
+
+
+# How an item's piece is cut from another's, by the name an item gives under `cut`.
+CUTS = {"first-paragraph": first_paragraph}
+
 # Each count's name, and what a table's column says of it.
 COLUMNS = (
     ("words", "words"),

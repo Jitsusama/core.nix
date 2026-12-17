@@ -323,11 +323,14 @@ export function cellStartedIn(answer: unknown): string | undefined {
 
 /** A start a cell asked, as its node's answer says it. */
 export interface CellStarted {
-	/** The cell the node's book counted the start toward. */
+	/**
+	 * The cell the node's book counted the start toward, or, where it
+	 * counted it toward none, the cell a relayed ask names.
+	 */
 	readonly cell: string;
 	/**
-	 * When the node counted it, in milliseconds, or nothing where it
-	 * says no time a date holds.
+	 * When the node that counted it counted it, in milliseconds, or
+	 * nothing where it says no time a date holds.
 	 */
 	readonly at?: number;
 	/**
@@ -347,6 +350,15 @@ const MOST_TIME = 8.64e15;
  * whether a person's word stands anywhere beside it. Nothing where
  * it names no cell.
  *
+ * A start a cell asked on another machine is counted toward nobody
+ * where it was taken, so on 17 December ten of ten hyphae such starts
+ * made on one machine named the cell that asked and no cell they
+ * split from. There the cell is the one the relayed ask names, read
+ * as the hypha's asker is ({@link cellRelayedIn}) and only where a
+ * session answers to it, so the two records name one cell; and the
+ * time is the one that ask says, the clock of the node that counted
+ * it.
+ *
  * Whether a person's word stands is read wider than whose ask a
  * start was ({@link personAskedIn}): anything that names the person
  * there, in whatever shape, is their word here, since this is read to
@@ -354,11 +366,15 @@ const MOST_TIME = 8.64e15;
  * doubt is not one.
  */
 export function cellStartedWholeIn(answer: unknown): CellStarted | undefined {
-	const cell = cellStartedIn(answer);
+	const toward = cellStartedIn(answer);
+	const over = toward === undefined ? cellRelayedIn(answer) : undefined;
+	const cell =
+		toward ?? (over !== undefined && isAddress(over) ? over : undefined);
 	const done = isRecord(answer) ? answer.Ok : undefined;
 	const started = isRecord(done) ? done.StartedOwn : undefined;
 	if (cell === undefined || !isRecord(started)) return undefined;
-	const { at, asked } = started;
+	const { asked } = started;
+	const at = toward === undefined && isRecord(asked) ? asked.at : started.at;
 	const counted =
 		typeof at === "number" && Number.isFinite(at) && at > 0 && at <= MOST_TIME;
 	const persons =
@@ -370,7 +386,8 @@ export function cellStartedWholeIn(answer: unknown): CellStarted | undefined {
 
 /**
  * Ask the node at `socket` which cell the start of the hold this
- * process runs in was counted toward, and what else it says of that
+ * process runs in was counted toward, or which a relayed ask names
+ * where it was counted toward none, and what else it says of that
  * start ({@link cellStartedWholeIn}). A start
  * still going is asked of again as {@link personAskedStart} asks, and
  * one with no person is read like any other: a lane nobody attends
@@ -475,6 +492,29 @@ export async function cellAskedStart(
 	const kept = await keptStart(socket, withinMs, againMs, goingMs);
 	if (!("said" in kept) || mayBePersonsIn(kept.said)) return undefined;
 	return cellStartedIn(kept.said) ?? cellRelayedIn(kept.said);
+}
+
+/**
+ * Ask the node at `socket` whether the person may have asked the start
+ * of the hold this process runs in, or stood behind it: its answer
+ * says an ask that isn't a cell's ({@link mayBePersonsIn}), or the
+ * asking session's word that they are behind it. False where it says
+ * neither, whatever cell it names or none, where it gives no answer,
+ * and where the start is still going when its time is up.
+ *
+ * It is read to ring the person as work that names nobody closes, so
+ * a start nothing says is theirs is not: the narrow side of
+ * {@link cellAskedStart}, which takes that same silence as no cell.
+ */
+export async function personMayHaveAskedStart(
+	socket: string,
+	withinMs: number = STARTED_GOING_MS,
+	againMs: number = STARTED_AGAIN_MS,
+	goingMs: number = STARTED_GOING_MS,
+): Promise<boolean> {
+	const kept = await keptStart(socket, withinMs, againMs, goingMs);
+	if (!("said" in kept)) return false;
+	return mayBePersonsIn(kept.said) || saidBehindIn(kept.said) !== undefined;
 }
 
 /**

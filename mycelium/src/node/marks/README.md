@@ -7,8 +7,16 @@ apart from itself:
   taken from the one process the node proves owns its session; a
   steer's mark is answered to the one it proves goes by the address
   the steer was sent to; a steer that crossed a link is marked for
-  the end of the node's link with the machine that made it; and each
-  refusal is said in the words the protocol's page says.
+  the end of the node's link with the machine that made it, by the
+  surface that end says; a start's mark is answered to a process it
+  proves owns the session it asks for; and each refusal is said in
+  the words the protocol's page says.
+- `started.rs`: a start's mark, as a sprout lays it. The node lays
+  it before it asks the start, for an asker it saw was the person's
+  own login, by the sum of the first words the start hands its
+  session, and takes it back where the start began nothing on this
+  machine; and a sprout that says its words were typed where it was
+  asked is refused of a link alone and of any other asker.
 
 The marks at a worker socket are in `../worker/own/marks.rs`. The
 store has no cases beside it: what its two bounds let go, that a

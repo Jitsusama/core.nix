@@ -17,6 +17,14 @@
  * log is opened refusing a link, never waiting on a pipe, and written
  * only where it is a plain file. A line that can't be written never
  * fails the carry it times.
+ *
+ * That log stays on the machine that wrote it, under the account that
+ * wrote it, so a session's move was timed in three logs on two machines
+ * and no one read it whole: on 17 December 2026 a move of forty seconds
+ * had to be joined by hand to find the twenty its tree took. So a
+ * handover's time also goes in its done file and an arrival's in the
+ * word it sends home ({@link timedAs}), the two files the node already
+ * reads, for the node to join with its own steps as one line a move.
  */
 
 import {
@@ -57,6 +65,12 @@ const LOG_FOLDERS = ["mycelium", "timings"];
 const CUT = "cut";
 
 /**
+ * The most steps of an act a file of a carry says: a step a tree, so
+ * past them the rest are said as one, and no file grows by its trees.
+ */
+const MOST_STEPS_SAID = 100;
+
+/**
  * What an act that threw before any step finished failed at, since it
  * went no further than its start.
  */
@@ -95,6 +109,46 @@ export interface Act {
 	readonly subject: string;
 	readonly from: string;
 	readonly to?: string;
+}
+
+/**
+ * An act's time as a file of a carry says it: how long it took, each
+ * step, and the step it failed at where it failed. When it finished is
+ * left out, since the file says its own.
+ */
+export interface TimedSaid {
+	readonly ms: number;
+	readonly steps: readonly Step[];
+	readonly failed?: string;
+}
+
+/**
+ * What a done file, for a handover, or an arrival's word home, for an
+ * arrival, says of how long `act` took: `timed`, under the act's own
+ * word, in whole milliseconds, its first {@link MOST_STEPS_SAID} steps
+ * and the time of the rest as one cut step. A file without the key is
+ * read as before, and nothing reads the key to judge the file by.
+ */
+export function timedAs(
+	act: Act["act"],
+	timed: Timed,
+): { readonly timed: { readonly [said in Act["act"]]?: TimedSaid } } {
+	const dropped = timed.steps.slice(MOST_STEPS_SAID);
+	const steps = [
+		...timed.steps.slice(0, MOST_STEPS_SAID),
+		...(dropped.length === 0
+			? []
+			: [{ step: CUT, ms: dropped.reduce((all, one) => all + one.ms, 0) }]),
+	];
+	return {
+		timed: {
+			[act]: {
+				ms: Math.round(timed.ms),
+				steps: steps.map(({ step, ms }) => ({ step, ms: Math.round(ms) })),
+				...(timed.failed === undefined ? {} : { failed: timed.failed }),
+			},
+		},
+	};
 }
 
 /** Times an act's steps one after another, from when it was started. */

@@ -29,12 +29,15 @@ mod escapes;
 pub mod for_a_person;
 mod keeper;
 mod kept_sealed;
+mod kind;
+mod launchers;
 mod leaves_by;
 mod lends;
 mod raw;
 mod rules_told;
 mod seal;
 mod surfaces;
+mod takes_bulk;
 mod trees;
 
 use basin::basin_or_none;
@@ -44,11 +47,14 @@ use for_a_person::{called_or_none, costs_or_none};
 pub use keeper::{NotKnown, kept, known};
 use kept_sealed::kept_sealed;
 pub(crate) use kept_sealed::{UNANSWERED, text_sealed};
+pub use kind::Kind;
+pub use launchers::{launcher_beside, launcher_stranger};
 use leaves_by::unit_or_none;
 pub use lends::Lends;
 pub(crate) use seal::{sealed, trusted};
 pub use surfaces::ProvesSurfaces;
 use surfaces::proves_or_none;
+pub use takes_bulk::{TakesBulk, takes_bulk};
 pub use trees::Trees;
 use trees::trees_or_none;
 
@@ -358,6 +364,14 @@ pub struct Declared {
         deserialize_with = "carry_takes_or_none"
     )]
     pub carry_takes: Option<String>,
+    /// Whether its node takes a bulk stream ([`crate::bulk`]): the
+    /// build its link keys run lands the parts of a carried session's
+    /// scratch, so a session carried there may pack its scratch in
+    /// parts. Said as `true`, by its built configuration alone; one
+    /// saying nothing, as one built before the word, or saying it in
+    /// any other shape takes none ([`takes_bulk()`]).
+    #[serde(default, skip_serializing_if = "TakesBulk::is_unsaid")]
+    pub takes_bulk: TakesBulk,
     /// What a node here proves a surface by, as a sprout says which
     /// of the person's surfaces asks it ([`ProvesSurfaces`]); none
     /// where it declares none, and where it says so in a shape this
@@ -774,7 +788,7 @@ pub struct PrefersIn {
     pub begins_in: Option<PathBuf>,
     /// What its session is told after its first words, as how to cut a
     /// tree of its own there and keep its work. Joined with the rest it
-    /// is told past the 4000 UTF-16 units a seed holds, it leaves the
+    /// is told past the 16384 UTF-16 units a seed holds, it leaves the
     /// seed out, its id with it, and the node's log says so of each
     /// sprout it starts so.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -799,31 +813,9 @@ pub struct NeedsIn {
     pub needs: Vec<Need>,
 }
 
-/// The fence an agent session runs in, as the harness names it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Kind {
-    /// None: the session runs as its account does.
-    None,
-    /// The agent fence, open through the doors it names.
-    Fence,
-    /// The strict fence, shut but for the doors it names.
-    Strict,
-}
-
-impl std::fmt::Display for Kind {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Kind::None => "unfenced",
-            Kind::Fence => "fenced",
-            Kind::Strict => "strictly fenced",
-        })
-    }
-}
-
 /// What a fence lets a session reach: each by the name the machine's
 /// configuration gives it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Doors {
     /// The machines it may build on.
     pub builders: BTreeSet<String>,
@@ -845,6 +837,12 @@ pub struct Doors {
     /// unfit ones.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub runs_beside: Option<Vec<String>>,
+    /// The words a stranger's run is put after to run in this fence
+    /// there, held to all `runs` is and read of the strict fence
+    /// alone; none where the machine runs no stranger's code
+    /// (`launcher_stranger`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runs_stranger: Option<Vec<String>>,
     /// The doors another machine, by its name, may open beyond these for
     /// a session in this fence carried from here, or run or started there
     /// by an agent here, each allowed by the person; none where every door
@@ -1409,92 +1407,7 @@ const SHARED_TREE: &str = "--shared-tree";
 /// program outside the store, doesn't end with `--`, or says
 /// `--shared-tree`.
 pub fn launcher(file: &Path, kind: Kind, declarers: &[u32]) -> Result<Vec<String>, String> {
-    launcher_of(file, kind, declarers, |doors| doors.runs)
-}
-
-/// The words a command a room beside asked is put after to run in the
-/// `kind` fence here: its `runs_beside` where `file` declares any,
-/// read and held as [`launcher`] holds `runs`, and never `runs` in
-/// their place where they are unfit, since they tell the launcher what
-/// it is to refuse; `runs` where it declares none, as a machine from
-/// before a launcher took the word does.
-///
-/// # Errors
-///
-/// As [`launcher`], of the words it reads, naming `runs_beside` where
-/// those were the ones.
-pub fn launcher_beside(file: &Path, kind: Kind, declarers: &[u32]) -> Result<Vec<String>, String> {
-    let mut beside = false;
-    let words = launcher_of(file, kind, declarers, |doors| {
-        beside = doors.runs_beside.is_some();
-        doors.runs_beside.unwrap_or(doors.runs)
-    });
-    words.map_err(|why| {
-        if beside {
-            format!(
-                "{why} (these are its `runs_beside`, the words a room beside's run goes through)"
-            )
-        } else {
-            why
-        }
-    })
-}
-
-/// The words `of` picks of what the `kind` fence declares in `file`,
-/// held as [`launcher`] says.
-fn launcher_of(
-    file: &Path,
-    kind: Kind,
-    declarers: &[u32],
-    of: impl FnOnce(Doors) -> Vec<String>,
-) -> Result<Vec<String>, String> {
-    // The words and where their program leads, of the one reading.
-    let taken = kept_sealed(file, declarers, |raw| {
-        let runs = takes_fault_kept(|fault| raw.declared(file, fault))
-            .and_then(|declared| declared.fence)
-            .and_then(|mut fences| fences.remove(&kind))
-            .map(of)
-            .unwrap_or_default();
-        let led = runs.first().map(|program| raw.led(program));
-        (runs, led)
-    });
-    let (runs, led) = taken.map_err(|why| {
-        format!(
-            "what {} declares can't say how a {kind} command runs: {why}",
-            file.display()
-        )
-    })?;
-    let declares_none =
-        || format!("this machine declares no way to run a command as its {kind} sessions run");
-    let (Some(program), Some(led)) = (runs.first(), led) else {
-        return Err(declares_none());
-    };
-    let found = led
-        .map_err(|error| format!("its {kind} sessions' launcher {program} isn't there: {error}"))?;
-    if !found.starts_with(STORE) {
-        return Err(format!(
-            "its {kind} sessions' launcher {program} isn't in the Nix store, so it isn't \
-             trusted to fence"
-        ));
-    }
-    match unrunnable(&runs) {
-        Some(Unrunnable::SparesATree(spare)) => Err(format!(
-            "its {kind} sessions' launcher in {} says {spare}, which spares a tree shared \
-             to the asker; only the node asks that, of a run it found in such a tree: take \
-             it out of the declaration",
-            file.display()
-        )),
-        Some(Unrunnable::Unended) => Err(format!(
-            "its {kind} sessions' launcher in {} doesn't end with --, so what an ask says \
-             after it could be read as the launcher's own options",
-            file.display()
-        )),
-        // Words that run nothing never pass, though the guard above
-        // already refuses them, since an empty launcher runs a command
-        // unfenced.
-        Some(Unrunnable::Nothing) => Err(declares_none()),
-        None => Ok(runs),
-    }
+    launchers::launcher_of(file, kind, declarers, |doors| doors.runs)
 }
 
 /// Why a fence's declared `runs` runs no agent's command, as its words
@@ -1684,6 +1597,7 @@ mod tests {
     mod on_no_pipe;
     mod rules_heard;
     mod surfaces;
+    mod takes_bulk;
     use std::os::unix::fs::PermissionsExt;
 
     use super::*;
@@ -2777,11 +2691,7 @@ mod tests {
         let strict = Doors {
             builders: BTreeSet::from(["remote".to_owned()]),
             forges: BTreeSet::new(),
-            secrets: BTreeSet::new(),
-            runs: Vec::new(),
-            runs_beside: None,
-            accepts: BTreeMap::new(),
-            holds_no_agent: false,
+            ..Doors::default()
         };
         assert_eq!(
             read(&file).and_then(|declared| declared.fence),

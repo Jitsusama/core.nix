@@ -89,6 +89,27 @@ pub(super) const NONE_GOES_BY: &str = "this connection holds no presence that go
                                        so it is told nothing of a steer sent there: ask on the \
                                        connection that holds that session's presence";
 
+/// A `WasStarted` that names less than its two words.
+pub(super) const WAS_STARTED_ALL: &str = "`WasStarted` names a session and a sha, as \
+                                          {\"session\", \"sha\"}, and this doesn't: say both";
+
+/// A start asked of by an asker the kernel names no process for.
+pub(super) const UNNAMED_STARTED: &str = "the node can't tell which process is at the other \
+                                          end, so it is told nothing of a start: ask from the \
+                                          session's own pi on this machine";
+
+/// A start asked of by any process but the pi of the session it
+/// asks for.
+pub(super) const NOT_ITS_PI_STARTED: &str = "process PID isn't the pi this node proves owns \
+                                             SESSION, so it is told nothing of its start: ask \
+                                             from that session's own pi";
+
+/// A start asked of on a worker's connection that holds no presence
+/// of the session it asks for.
+pub(super) const NOT_HELD_STARTED: &str = "SESSION isn't the session this connection holds, so \
+                                           it is told nothing of its start: ask on the \
+                                           connection that holds its presence";
+
 /// A `SteerCrossed` that names less than its five words.
 pub(super) const CROSSED_ALL: &str = "`SteerCrossed` names where a steer crossed from, its \
                                       address, its name, its sha and whether it was typed, and \
@@ -98,13 +119,18 @@ pub(super) const CROSSED_ALL: &str = "`SteerCrossed` names where a steer crossed
 pub(super) const FROM: &str = "`from` is the machine a steer crossed from, by its name, and this \
                                is no machine's name: say the machine at the link's other end";
 
+/// A `surface` that is no word a surface is named by.
+pub(super) const SURFACE: &str = "HERE takes no such `surface`: it is which of the person's \
+                                  surfaces asked a steer, in 1 to 32 lowercase letters. Say the \
+                                  word its node proved, or leave it out";
+
 /// A steer said crossed by any asker but the end of the maker's link.
 pub(super) const UNPROVED_END: &str = "HERE marks a steer that crossed only for the end of its \
                                        link with the machine that made it, and this asker isn't \
                                        proved that end: deliver it unmarked";
 
 /// Every refusal the page says, in the order of its rows.
-pub(super) const ALL: [&str; 21] = [
+pub(super) const ALL: [&str; 26] = [
     TYPED_ALL,
     SESSION,
     SHA,
@@ -123,8 +149,13 @@ pub(super) const ALL: [&str; 21] = [
     UNNAMED_ASKS,
     NOT_GOING_BY,
     NONE_GOES_BY,
+    WAS_STARTED_ALL,
+    UNNAMED_STARTED,
+    NOT_ITS_PI_STARTED,
+    NOT_HELD_STARTED,
     CROSSED_ALL,
     FROM,
+    SURFACE,
     UNPROVED_END,
 ];
 

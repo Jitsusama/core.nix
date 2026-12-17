@@ -28,6 +28,13 @@
  * nobody's word, as a message to a parked peer doesn't: a woken session
  * that finds its quest open just carries on as before.
  *
+ * The holder is asked through the wake file a marker names. A session
+ * parked on a worker machine names none, and one parked on another
+ * machine has no marker here: each is woken by its node for a message
+ * alone, so the call that seals asks the mesh to send it the ask
+ * below (lib/internal/session/sealed-parks.ts), whose words say to
+ * disregard it where the quest reads open again, and it ends the same.
+ *
  * Before it ends, a session is asked once to write its necromass line,
  * what it learnt and left undone, for the next cell on its quest
  * (lib/internal/quest/sessions/necromass.ts), unless its log already
@@ -52,6 +59,7 @@ import {
 	isParkAsk,
 	parkedWithQuest,
 } from "../../lib/internal/session/park.ts";
+import { wakesByFile } from "../../lib/internal/session/sealed-parks.ts";
 import { sessionAddress } from "../../lib/mesh/address.ts";
 import { refreshLoadedSlice } from "./lifecycle.ts";
 import type { QuestState } from "./state.ts";
@@ -308,6 +316,10 @@ export interface WakingSealed {
 /**
  * Wake every session parked with this quest loaded, so each ends
  * itself; answers what to say of it, or nothing when none was parked.
+ * One whose marker names no wake file, parked on a worker machine, is
+ * woken by its node for a message alone: it is left to the ask the
+ * mesh sends it, which the call says of after this, naming it where
+ * nothing was sent (lib/internal/session/sealed-parks.ts).
  */
 export function wakeSealedQuestParks(
 	questId: string,
@@ -319,6 +331,7 @@ export function wakeSealedQuestParks(
 	const woken: string[] = [];
 	const unwoken: string[] = [];
 	for (const parked of parkedWithQuest(questId, waking.folder)) {
+		if (!wakesByFile(parked)) continue;
 		const name = parked.addresses[0] ?? parked.session;
 		let asked = false;
 		try {

@@ -59,7 +59,7 @@ import type {
 	HostEngine,
 } from "./contract.ts";
 import { conversationBuilds, type Live } from "./conversation-build.ts";
-import { leaveToStart, restGivenUp } from "./given-up.ts";
+import { leaveToStart, restGivenUp, restsOn } from "./given-up.ts";
 import type { StandingOpen } from "./gone-folder.ts";
 import { type HarnessRequest, launchSettings } from "./harness-settings.ts";
 import { heldLogs } from "./held-logs.ts";
@@ -216,12 +216,11 @@ export async function createEngine(
 	// V8 keeps the pages its collections free until a memory-reducing one, so the host collects once it goes quiet.
 	const quiet: QuietCollection =
 		options.collectWhenQuiet === false
-			? { stirred() {}, parked() {}, viewed() {}, stop() {} }
+			? { stirred() {}, building() {}, parked() {}, viewed() {}, stop() {} }
 			: quietCollection({
 					reading: quietReading,
 					report,
-					// A child's long pause holds only its own quiet conversation.
-					forgetsPaces: kept !== undefined,
+					oneConversation: kept !== undefined,
 				});
 	const builds = conversationBuilds({
 		parts: {
@@ -259,6 +258,7 @@ export async function createEngine(
 	): Promise<T> {
 		let counted = true;
 		buildsRunning++;
+		quiet.building();
 		const countOut = (): void => {
 			if (!counted) return;
 			counted = false;
@@ -740,8 +740,7 @@ export async function createEngine(
 		restsParked(entry) {
 			const { sessionId } = entry;
 			if (host.holds(sessionId) !== undefined) return false;
-			if (readParked(sessionId)?.wake !== parked.wakeFile(sessionId))
-				return false;
+			if (!restsOn(sessionId, parked.wakeFile(sessionId))) return false;
 			takeOnResting(entry);
 			return true;
 		},

@@ -36,7 +36,9 @@
 //! which says when each of core's merges reached the machine; QUESTS the
 //! folder of the quests' own, where a quest kept home is read for its
 //! title (`kept_titles`). A machine with no realm runs no node, so it's
-//! started with none, and serves the sessions to reopen alone. Its help,
+//! started with none, and serves the sessions to reopen alone. A check
+//! whose shell runs outside its unit adds `--reads-from-any` (read.rs),
+//! which the unit never gives. Its help,
 //! its failures and its exits take the terminal kit's shape (`help()`).
 
 use std::path::{Path, PathBuf};
@@ -59,6 +61,7 @@ use agents::inputs::Inputs;
 use agents::kept_places::KeptPlaces;
 use agents::landed::Reading;
 use agents::peered::{Answers, Presses, sprouts_for_the_shell};
+use agents::read::{self, Reads};
 use agents::reopen::Kept;
 use agents::row::Words;
 use agents::seen::Seen;
@@ -69,6 +72,7 @@ use agents::starts::{self, Keeping};
 use agents::starts_stopped;
 use agents::tell::{self, Routes};
 use agents::turns::{Part, Turns};
+use agents::unreached;
 use agents::wants::kept::Gave;
 use agents::wants::{self, PUT_OFF_FOR_MS, PutOff, Wants};
 use agents::watching;
@@ -140,10 +144,11 @@ fn help() -> Help {
         .option("--switches FILE", "the switches made, with --clone")
         .option(
             "--quests FOLDER",
-            "the quests' own folders, where kept here",
+            "the hyphae's own folders, where kept here",
         )
         .option("--map URL", "the realm's map, where the machine serves one")
         .option("--void-with WORDS", "what does a line said into the void")
+        .option(read::FROM_ANY, "a check's alone: any program says he read")
         .option("--socket FILE", "where it serves the rows")
         .exit(Exit::Failed, "it couldn't serve or hear its sources")
         .exit(Exit::Config, "the vocabulary couldn't be read")
@@ -179,6 +184,7 @@ struct Args {
     quests: Option<PathBuf>,
     map: Option<String>,
     void: Option<Vec<String>>,
+    reads_from_any: bool,
     socket: PathBuf,
 }
 
@@ -217,6 +223,7 @@ fn args(args: &[String]) -> Result<Args, Failure> {
         quests: named("--quests"),
         map: said("--map"),
         void: agents::void::words_of(said("--void-with").as_deref()),
+        reads_from_any: args.iter().any(|one| one == read::FROM_ANY),
         socket: needed("--socket")?,
     })
 }
@@ -292,21 +299,8 @@ fn own(
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.as_millis());
-        // Joel reads landings, by their keys, as he opens one or its drawer.
-        if said["ask"] == "read" {
-            let Some(keys) = said["keys"].as_array() else {
-                return Some(json!({"error": {"code": "not-an-ask",
-                    "message": "a read names no `keys`"}}));
-            };
-            let keys: Vec<String> = keys
-                .iter()
-                .filter_map(Value::as_str)
-                .map(str::to_owned)
-                .collect();
-            let count = keys.len();
-            let _ = told.send(Heard::Read(keys, i64::try_from(now).unwrap_or(0)));
-            return Some(json!({"read": count}));
-        }
+        // That he read a landing is answered by the connection it came
+        // on, since only the launcher may say so (read.rs).
         if let Some(answer) = by_address(said, i64::try_from(now).unwrap_or(0), &told) {
             return Some(answer);
         }
@@ -358,14 +352,16 @@ fn own(
                     let _ = told.send(Heard::KeptAnswer(address.clone(), answer, at));
                     json!({"kept": address})
                 }
-                Err(refused) => refused,
+                Err(refused) => unreached::said(said, refused),
             });
         }
         if let Some(answered) = wants.answer_by(said, node.as_deref(), now, pressed) {
             if node_took(&answered) {
                 let _ = told.send(Heard::Asked);
             }
-            return Some(answered);
+            // One the node wouldn't hand on is kept, never refused him.
+            let on = (now, pressed);
+            return Some(unreached::kept(&wants, said, answered, on, &told));
         }
         acts::steer_for(said, (&landings, &routes), now).map(|steer| {
             let _ = told.send(Heard::Asked);
@@ -410,15 +406,7 @@ fn give_kept(inputs: &Inputs, node: Option<&Path>, to: &mpsc::Sender<Heard>, ms:
             let now = u128::try_from(ms).unwrap_or(0);
             let gave = match kept_steer(&give, now) {
                 Err(why) => Gave::Refused(why),
-                Ok(steer) => {
-                    let answer = acts::done_by(Ok(steer), &node, give.surface);
-                    let why = || answer["error"]["message"].as_str().unwrap_or("").to_owned();
-                    if node_took(&answer) {
-                        Gave::Took
-                    } else {
-                        Gave::Missed(why())
-                    }
-                }
+                Ok(steer) => unreached::gave(&acts::done_by(Ok(steer), &node, give.surface)),
             };
             let _ = to.send(Heard::WantGiven(give.address, gave));
         });
@@ -460,7 +448,7 @@ fn kept_steer(give: &wants::kept::Give, now: u128) -> Result<Value, String> {
 /// to say (Steady.js's making).
 fn openings_for_the_shell(shared: &Shared, told: mpsc::Sender<Heard>) {
     shared.on_unpaced(Box::new(move || {
-        let _ = told.send(Heard::Asked);
+        let _ = told.send(Heard::Unpaced);
     }));
 }
 
@@ -680,7 +668,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         &shared,
         args.node.clone(),
         keeping.clone(),
-        to.clone(),
+        (to.clone(), Reads::of(landings.clone(), args.reads_from_any)),
         (Arc::clone(&starts_told), words.starts.clone()),
         Presses::by_the_shell(pressed),
         args.void.clone(),

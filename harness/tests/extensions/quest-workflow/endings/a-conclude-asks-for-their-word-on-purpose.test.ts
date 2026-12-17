@@ -85,13 +85,13 @@ describe("a conclude of their hypha with something open, and no reason given", (
 		const held = refusal(await concludes());
 
 		expect(held).toContain(
-			"it has 1 item of its plan unchecked, so this session's word alone doesn't conclude it.",
+			"it has 1 item of its plan unchecked, so this session's word alone doesn't autolyse it.",
 		);
 		expect(held).toContain("No row is raised for them by this call.");
 		expect(held).toContain(
-			"Close what is open and conclude again, which needs no word of theirs",
+			"Close what is open and autolyse again, which needs no word of theirs",
 		);
-		expect(held).toContain("conclude by the same call with a `reason`");
+		expect(held).toContain("autolyse by the same call with a `reason`");
 		expect(row(), "a row was raised nobody asked for").toBeUndefined();
 		expect(state.questStatus).toBe("active");
 	});
@@ -147,7 +147,7 @@ describe("a conclude of their hypha with something open, and a reason given", ()
 
 		const held = refusal(await concludes(WHY));
 
-		expect(held).toContain("The conclude is held on a row in their launcher");
+		expect(held).toContain("The autolyse is held on a row in their launcher");
 		expect(row()?.said).toContain(
 			"Held for your word: autolysing the hypha Calm Water, with 1 item of its plan unchecked; its session says: ",
 		);
@@ -160,13 +160,15 @@ describe("a conclude of their hypha with something open, and a reason given", ()
 		expect(state.questStatus).toBe("concluded");
 	});
 
-	it("says a later reason on its row in place of the first", async () => {
+	// A later reason once took the first one's place, and the row put
+	// back rang them again: a-held-close-is-one-ask.test.ts has the rest.
+	it("keeps the reason first said on its row where a later call says another", async () => {
 		const { concludes, row } = await quest("- [ ] open item");
 		await concludes(WHY);
 
 		await concludes("it waits on a vendor");
 
-		expect(row()?.asked).toContain("; its session says: it waits on a vendor.");
+		expect(row()?.asked).toContain(`; its session says: ${WHY}.`);
 	});
 
 	it("keeps the row as it stands where a call gives no reason after", async () => {
@@ -213,7 +215,7 @@ describe("a seal that follows a refused conclude", () => {
 			"Autolysed the hypha, with 2 items of its plan reworded, not ticked.",
 		);
 		expect(sealed.message).toContain(
-			"2 items of its plan were reworded, not ticked, since its conclude was refused.",
+			"2 items of its plan were reworded, not ticked, since its autolyse was refused.",
 		);
 	});
 

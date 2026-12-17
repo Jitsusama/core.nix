@@ -10,17 +10,16 @@
 //! library's that read the document would let a head that changed
 //! the document or the value alone merge green and stand red at main.
 
+mod frames_written;
 use std::path::Path;
 
 use mycelium::feed::{Desked, Fed, Ground, Item, Named, Reason};
 use mycelium::link::too_old;
-use mycelium::node::CORES_TAKEN_NOW;
-use mycelium::node::Processes;
-use mycelium::node::entries_bounds;
 use mycelium::node::recall_bounds::{
     ID_LONGEST, LINE_LONGEST, LINES_MOST, SESSIONS_MOST, TEXT_MOST, WAITS_LONGEST, WAITS_UNSAID,
     WORD_LONGEST, WORDS_MOST,
 };
+use mycelium::node::{CORES_TAKEN_NOW, Processes, entries_bounds};
 use mycelium::receptor::Source;
 use mycelium::run::fed;
 use mycelium::share::exchange::{
@@ -30,6 +29,8 @@ use mycelium::stop_kept::{CARRIED_FROM, Ended, MAKES_ROOM_AT, MOST_RECORDS, NO_I
 
 /// The line of PROTOCOL.md that its list of pages follows.
 const PAGES_FOLLOW: &str = "Its pages, one for each subject, read in this order:";
+/// The page of a link's frames, which `frames_written` reads: a program's own file names its pages.
+const LINK_PAGE: &str = "protocol/a-link.md";
 
 /// PROTOCOL.md as it reads: its opening, then each page under
 /// protocol/ in the order its list names them, read when the test runs

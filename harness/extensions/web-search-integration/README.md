@@ -38,6 +38,25 @@ hosted conversation, no host holds it; unknown ownership is kept
 rather than guessed from age. The old temp-dir layouts are still
 swept.
 
+A capture also goes a week after anything was last written in it,
+whoever owns its folder (`lib/core/web/aging.ts`): a conversation a
+host holds for weeks would else keep every page it read. A session's
+start runs the pass, awaited by nothing and at most once a day for
+the machine, by a stamp in the root. It takes whole captures only,
+the folders a read makes, never a session's folder or its ownership
+record, and at most 20,000 entries or 256 MiB a pass, the rest an
+hour on. The cost is a manifest's path, cited over a week ago in a
+session still open, naming a file that is gone: read the page again.
+A browser session idle for the week loses its capture's folder so
+too, and its sink makes the folder again at its next write. A
+capture past the bound that won't go is counted in the pass's stamp.
+A machine takes nothing until a pass of it has counted a capture
+past the bound: that pass counts them and the bytes they hold, the
+work sweep's journal says both, and the pass after it takes them.
+Nothing takes a hosted conversation's captures when its host closes
+it, since a closed conversation is opened again, by its host or in
+plain pi, and cites them still.
+
 ## Tokens
 
 Some pages let a reader in by a token a command on the machine hands

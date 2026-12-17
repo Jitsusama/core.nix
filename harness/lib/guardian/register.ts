@@ -34,6 +34,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { record, register } from "../internal/guardian/registry.ts";
 import { stripHeredocBodies, stripShellData } from "../shell/index.ts";
+import { unfold, withoutHeredocs } from "../shell/unfold.ts";
 import { blockIfUnsupported } from "./enforce.ts";
 import { declareGuard, type GuardDeclaration, guardMode } from "./policy.ts";
 import { reportGuard } from "./report.ts";
@@ -125,6 +126,50 @@ export interface RegisterGuardianOptions {
 	 * being refused as one the gate can't read.
 	 */
 	readsShell?: boolean;
+	/**
+	 * The guardian reads what a command substitution holds as a line of
+	 * its own. Detect is then handed the skeleton unfolded: the line with
+	 * each substitution cut down to `$_`, a double-quoted word's too, then
+	 * each substitution's own line, with the words a heredoc's opening
+	 * line holds after its delimiter kept. So a command that stands only
+	 * in a quoted substitution is detected, and one there in a shape the
+	 * gate can't read is refused as it is outside one. Detect is asked
+	 * of the skeleton as written too, since a word a substitution is
+	 * joined to reads as another word once it is cut. Only a
+	 * substitution's line that detect fires on is held to a shape the
+	 * gate reads: one that names nothing the guardian holds runs what
+	 * it ran before.
+	 */
+	readsSubstitutions?: boolean;
+}
+
+/**
+ * A command as its guardian reads it: what detect is handed, the
+ * skeleton as written where that is another, and the substitutions'
+ * lines.
+ */
+interface Read {
+	readonly detectable: string;
+	readonly asWritten?: string;
+	readonly within: readonly string[];
+}
+
+/** `command` as a guardian registered with `options` reads it. */
+function readAs(
+	command: string,
+	options: RegisterGuardianOptions | undefined,
+): Read {
+	if (options?.detectsData) return { detectable: command, within: [] };
+	if (!options?.readsSubstitutions) {
+		const detectable = stripShellData(stripHeredocBodies(command));
+		return { detectable, within: [] };
+	}
+	const { lines } = unfold(withoutHeredocs(command));
+	return {
+		detectable: lines.map(stripShellData).join("\n"),
+		asWritten: stripShellData(stripHeredocBodies(command)),
+		within: lines.slice(1),
+	};
 }
 
 /**
@@ -184,14 +229,18 @@ export function registerGuardian<T>(
 	 * this guard and what it says it holds there, or nothing for a shape
 	 * the gate reads.
 	 */
-	const unreadRefusal = (detectable: string, command: string) =>
-		blockIfUnsupported(command, () => {
-			const holds = guardian.unreadHolds?.(detectable, command);
-			return {
-				...(trackedName ? { guard: trackedName } : {}),
-				...(holds === undefined ? {} : { holds }),
-			};
-		});
+	const unreadRefusal = ({ detectable, within }: Read, command: string) =>
+		blockIfUnsupported(
+			command,
+			() => {
+				const holds = guardian.unreadHolds?.(detectable, command);
+				return {
+					...(trackedName ? { guard: trackedName } : {}),
+					...(holds === undefined ? {} : { holds }),
+				};
+			},
+			within.filter((line) => guardian.detect(stripShellData(line))),
+		);
 
 	/** One command through the pipeline: its refusal, or nothing. */
 	const reviewed = async (
@@ -215,10 +264,12 @@ export function registerGuardian<T>(
 		}
 
 		const command = held.command;
-		const detectable = options?.detectsData
-			? command
-			: stripShellData(stripHeredocBodies(command));
-		if (!guardian.detect(detectable)) {
+		const read = readAs(command, options);
+		const detectable = read.detectable;
+		const detected =
+			guardian.detect(detectable) ||
+			(read.asWritten !== undefined && guardian.detect(read.asWritten));
+		if (!detected) {
 			if (trackedName)
 				record(trackedName, { kind: "skipped", why: "detect-miss" });
 			return;
@@ -230,7 +281,7 @@ export function registerGuardian<T>(
 		// what it saw, so it says it could not and lets it run.
 		const unsupported = options?.readsShell
 			? undefined
-			: unreadRefusal(detectable, command);
+			: unreadRefusal(read, command);
 		// Unless the guardian reads enough of it to say it holds nothing
 		// of its own, which counts as a line it never detected.
 		if (unsupported && guardian.unreadGoes?.(detectable, command)) {

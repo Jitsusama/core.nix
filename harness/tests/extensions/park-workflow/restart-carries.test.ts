@@ -2,11 +2,15 @@
  * A plain pi starting again on the log it runs on, with bash calls
  * out: where the job workflow on its bus answers that it carries them,
  * the calls go with it rather than holding the start, and the watch
- * marks the log its exit starts again on, for the quit to carry by.
+ * marks the log its exit starts again on, for the quit to carry by. A
+ * wait for word goes the same way: it keeps nothing running, and the
+ * pi that opens the log waits on in its place.
  *
  * On 9 December three sessions ran code ten to seventeen hours old,
  * each refused a start every ten minutes for a command it laid again
- * each time the last ended.
+ * each time the last ended. On 17 December a session that always held
+ * a wait for word, grown past 1,300 MB, was refused its start for that
+ * wait at a lay and kept what it held.
  */
 
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -29,6 +33,7 @@ import {
 } from "../../../lib/internal/session/restart-carries.ts";
 import { CALLS_WATCHED_MS } from "../../../lib/internal/shell/carried.ts";
 import { announceJobHost } from "../../../lib/jobs/index.ts";
+import { SENSE_WAIT_WORK } from "../../../lib/mesh/sense.ts";
 
 const SESSION = "01a1af3c-26bc-7b80-990f-37848859ff67";
 const HELD_PID = 4242;
@@ -76,6 +81,14 @@ const call = (id: string, label: string, over = {}): Out => ({
 	kind: "shell",
 	label,
 	carry: shell(over),
+});
+
+/** A wait for word out, carried as mesh_sense's own says it. */
+const wait = (id: string): Out => ({
+	id,
+	kind: "sense",
+	label: "word of 11 senses",
+	carry: { kind: SENSE_WAIT_WORK, until: NOW + 60_000, cell: "5GV2AH" },
 });
 
 beforeEach(() => {
@@ -239,7 +252,7 @@ describe("starting again on the log it runs on, with bash calls out", () => {
 	});
 
 	// A fleet and a review round say a carry of their own, which a
-	// move to a host takes: only the shell's goes with a start again.
+	// move to a host takes: neither goes with a start again.
 	it.each([
 		["subagent", "subagent", "a fleet is out (j3: k7-read)"],
 		["review", "review-round", "a review watch is out (j3: k7-read)"],
@@ -292,6 +305,80 @@ describe("starting again on the log it runs on, with bash calls out", () => {
 
 		expect(asked()).toMatchObject({ restarting: true });
 		expect(carries(), "marked").toBe(true);
+		watched.stop();
+	});
+});
+
+describe("starting again on the log it runs on, with a wait for word out", () => {
+	it("goes, and marks its log for the quit to carry the wait by", () => {
+		out.push(wait("j601"));
+		const watched = watching();
+
+		const ask = asked();
+
+		expect(ask).toMatchObject({ restarting: true });
+		expect(ask.why).toBeUndefined();
+		expect(restarts).toEqual([log()]);
+		expect(carries(), "marked").toBe(true);
+		watched.stop();
+	});
+
+	it("goes with a call out beside it", () => {
+		out.push(wait("j601"), call("j1", "until grep -q rc= run.log"));
+		const watched = watching();
+
+		expect(asked()).toMatchObject({ restarting: true });
+		watched.stop();
+	});
+
+	// One loaded from before it carried stops the wait at the quit.
+	it("stays where nobody on its bus carries a start again", () => {
+		carrier = false;
+		out.push(wait("j601"));
+		const watched = watching();
+
+		expect(asked().why).toBe("a sense job is out (j601: word of 11 senses)");
+		expect(carries(), "marked").toBe(false);
+		expect(shutdowns).toBe(0);
+		watched.stop();
+	});
+
+	it("stays for a fleet beside it, and names the fleet alone", () => {
+		out.push(wait("j601"), { id: "j2", kind: "subagent", label: "k7-read" });
+		const watched = watching();
+
+		expect(asked().why).toBe("a fleet is out (j2: k7-read)");
+		expect(carries(), "marked").toBe(false);
+		watched.stop();
+	});
+
+	it("stays for a heavy run beside it", () => {
+		out.push(wait("j601"), call("j6", "pnpm test"));
+		const watched = watching();
+
+		expect(asked().why).toBe("a command is out (j6: pnpm test)");
+		watched.stop();
+	});
+
+	it("stays for an end not yet said beside it", () => {
+		out.push(wait("j601"));
+		unsaid = 1;
+		const watched = watching();
+
+		expect(asked().why).toBe("background jobs are out");
+		expect(carries(), "marked").toBe(false);
+		watched.stop();
+	});
+
+	// A rollover's fresh log reads nothing this quit writes of the wait.
+	it("stays where it would start on another log", () => {
+		out.push(wait("j601"));
+		const watched = watching();
+
+		expect(asked(rolled()).why).toBe(
+			"a sense job is out (j601: word of 11 senses)",
+		);
+		expect(carries(), "marked").toBe(false);
 		watched.stop();
 	});
 });

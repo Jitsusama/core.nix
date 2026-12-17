@@ -117,7 +117,7 @@ function untoldWords(
 }
 
 /** What the foot says as the network is let go, which a screen reader hears. */
-const NETWORK_LET_GO = "No network held.";
+const NETWORK_LET_GO = "Every network shown.";
 
 export type { Holding, Network };
 export { holdingOf, NETWORK_LET_GO, networksOf, networkWords, ownOf, unknownWords, untoldWords };

@@ -3,7 +3,9 @@
 //! those the other end can use now, and the keeping of the rest for
 //! the next link.
 
+use crate::link::messages::sent::got::Awaited;
 use crate::link::messages::sent::have::REACH;
+use crate::link::said_together::Kind;
 use crate::link::tally::Counted;
 use crate::link::{End, Here, Homed, There, millis, now, set_aside, usable};
 use crate::store;
@@ -106,6 +108,11 @@ pub(in crate::link) struct HeldBack {
     /// where that is further back than the link reaches
     /// ([`Self::kept_for`]), until that catch-up takes it.
     first_from: Option<i64>,
+    /// The copies held back for the other end's word that it got
+    /// each ([`got`]), of which no record is kept.
+    ///
+    /// [`got`]: crate::link::messages::sent::got
+    pub(super) awaited: Awaited,
 }
 
 /// The most words a link reads again each minute while they wait on
@@ -380,6 +387,7 @@ impl HeldBack {
 
     /// Holds the message `id` back no more, as the other end holds it.
     pub(super) fn let_go(&mut self, id: &str) {
+        self.awaited.let_go(id);
         self.changed |= self.dropped(id).is_some();
     }
 
@@ -636,7 +644,9 @@ impl<S: Store> End<S> {
     /// is said in one line of all since the last ([`set_aside`]), by
     /// the first keep to set any aside, then once in ten minutes, and
     /// where the link is `ending`: a link that stands for hours
-    /// judges little of it again, and nothing else says so. A link
+    /// judges little of it again, and nothing else says so. A keep's
+    /// line is one in a minute of all the links of this end's node
+    /// ([`Self::say_together`]); an ending link's is said. A link
     /// to a worker never linked before that ends before a catch-up
     /// of its own keeps what that catch-up would have taken
     /// ([`Self::hand_on_what_is_owed`]).
@@ -646,14 +656,15 @@ impl<S: Store> End<S> {
         }
         let since = now() - millis(REACH);
         (self.held_back).age(now() - millis(HELD_FOR), since, &mut self.aside);
-        let line = if ending {
-            (self.aside).left(&self.other, HELD_FOR, now())
+        if ending {
+            if let Some(line) = (self.aside).left(&self.other, HELD_FOR, now()) {
+                said!("{line}");
+            }
         } else {
-            let at = Instant::now();
-            (self.aside).owed(&self.other, HELD_FOR, now(), at)
-        };
-        if let Some(line) = line {
-            said!("{line}");
+            let (at, aside) = (Instant::now(), self.aside.count());
+            if let Some(line) = (self.aside).owed(&self.other, HELD_FOR, now(), at) {
+                self.say_together(Kind::SetAside, aside, line);
+            }
         }
         self.say_what_a_hold_holds();
         if ending {

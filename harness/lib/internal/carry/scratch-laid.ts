@@ -117,6 +117,13 @@ export interface ScratchLaid extends StayedSaid {
 	readonly partsHere?: true;
 }
 
+/**
+ * How an archive's why opens where it wasn't beside its done file as
+ * the arrival laid it: the one why a later landing mends
+ * (scratch-late.ts).
+ */
+export const ARCHIVE_ABSENT = "the archive isn't here";
+
 /** What laying an archive needs. */
 export interface Laying {
 	/** The archive, beside the done file that names it. */
@@ -202,7 +209,7 @@ export function laidSaid(laid: ScratchLaid, from: string): string | undefined {
 }
 
 /** How the archive is opened: no link followed, no pipe waited on. */
-const READ_AS_FILE =
+export const READ_AS_FILE =
 	constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
 
 /** How a file is laid: made new, through no link. */
@@ -213,11 +220,11 @@ const WRITE_NEW =
 	constants.O_NOFOLLOW;
 
 /** How a folder is held open: as a folder, through no link. */
-const HOLD_FOLDER =
+export const HOLD_FOLDER =
 	constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW;
 
 /** Where a system gives each file a program holds open a path. */
-const HELD_PATHS = "/proc/self/fd";
+export const HELD_PATHS = "/proc/self/fd";
 
 /** The most folders held open at once, but for those on the way to one. */
 const HELD_MOST = 64;
@@ -229,7 +236,7 @@ const NOT_LOOKED_AT = "its folder here is not the one the laying looked at";
 const PATH_SAID = 120;
 
 /** How many bytes of a file are read from the archive at once. */
-const READ_AT_ONCE = 1024 * 1024;
+export const READ_AT_ONCE = 1024 * 1024;
 
 /** An archive held open, and the bytes it holds. */
 interface Opened {
@@ -411,7 +418,7 @@ function readInto(
 		archive = openSync(laying.archive, READ_AS_FILE);
 	} catch (error) {
 		return errnoOf(error) === "ENOENT"
-			? (laying.absent ?? "the archive isn't here")
+			? (laying.absent ?? ARCHIVE_ABSENT)
 			: `the archive couldn't be opened (${errnoOf(error) ?? messageOf(error)})`;
 	}
 	try {

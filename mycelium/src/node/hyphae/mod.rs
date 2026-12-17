@@ -49,7 +49,8 @@
 //! lists named where a fault is sorted (`walk::of_one_quest`). The kind is the node's own socket's: the worker socket lists
 //! no kind of it, and answers a session that reads the realm by an ask
 //! of its own ([`super::worker`]), a page of records at a time
-//! ([`Hyphae::after`]) or one ([`Hyphae::holding`]).
+//! ([`Hyphae::after`]) or one, by its id or by the tag its id ends
+//! in ([`Hyphae::named`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -72,6 +73,7 @@ use super::Shared;
 use crate::daemon;
 use crate::store::Store;
 
+mod by_tag;
 mod elsewhere;
 mod readme;
 #[cfg(test)]
@@ -140,7 +142,8 @@ fn stands(found: &io::Result<Indexed>, most: &Most) -> Option<String> {
         Ok(found) => found,
         Err(error) => {
             return Some(format!(
-                "mycelium: the quest store can't be read, so its index stands as it was: {error}"
+                "mycelium: the store of hyphae can't be read, so its index stands as it \
+                 was: {error}"
             ));
         }
     };
@@ -152,21 +155,21 @@ fn stands(found: &io::Result<Indexed>, most: &Most) -> Option<String> {
     });
     let past = (found.past > 0).then(|| {
         format!(
-            "holds {} more quests than the {} the node indexes, so those last by id are in no \
+            "holds {} more hyphae than the {} the node indexes, so those last by id are in no \
              list",
             found.past, most.held
         )
     });
     let unread = (found.unread > 0).then(|| {
         format!(
-            "holds {} quests a look had no bytes left to read the README of, past the {} it \
+            "holds {} hyphae a look had no bytes left to read the README of, past the {} it \
              reads, so they are in no list until a later look",
             found.unread, most.reads
         )
     });
     let unwalked = (found.unwalked > 0).then(|| {
         format!(
-            "holds {} quests whose folders a look had no entries left to walk, past the {} it \
+            "holds {} hyphae whose folders a look had no entries left to walk, past the {} it \
              walks, so they name their README and journey alone",
             found.unwalked, most.walked_in_all
         )
@@ -192,7 +195,7 @@ fn stands(found: &io::Result<Indexed>, most: &Most) -> Option<String> {
         .chain(unwalked)
         .chain(left_out)
         .collect();
-    (!said.is_empty()).then(|| format!("mycelium: the quest store {}", said.join(", and ")))
+    (!said.is_empty()).then(|| format!("mycelium: the store of hyphae {}", said.join(", and ")))
 }
 
 /// What the log is told of the READMEs a look read that say a word
@@ -210,7 +213,7 @@ fn unsaid(quieted: &[(String, Quieted)]) -> Option<String> {
     };
     (!named.is_empty()).then(|| {
         format!(
-            "mycelium: a quest's README says a word shaped like a token, which its record \
+            "mycelium: a hypha's README says a word shaped like a token, which its record \
              leaves unsaid: {}{more}",
             named.join(", ")
         )
@@ -239,6 +242,10 @@ pub(super) enum Holding {
     /// The last look left its folder out for a fault of the disk
     /// under it, so nothing says whether the store holds it.
     LeftOut,
+    /// It was asked for by a tag more than one quest's id ends in
+    /// ([`Hyphae::named`]): how many, and what its asker is told,
+    /// which names them.
+    Many(usize, String),
 }
 
 /// What a look reads and leaves, which the node shares with the
@@ -272,6 +279,9 @@ struct Kept {
 
 /// The quests this machine's store holds, as last looked at.
 pub(super) struct Hyphae {
+    /// The machine whose quests these are, as a refusal that names
+    /// it says it ([`Self::on`]).
+    here: String,
     /// What a look reads and leaves.
     kept: Arc<Kept>,
     /// Woken as a watch of the kind begins, which looks at once.
@@ -287,6 +297,8 @@ pub(super) struct Hyphae {
     told_of: Mutex<BTreeMap<String, (Instant, BTreeSet<String>)>>,
     /// The quests read from another machine, and which.
     pub(super) elsewhere: elsewhere::Elsewhere,
+    /// The quests no machine beside this one held, a while.
+    pub(super) unheld: elsewhere::Unheld,
 }
 
 /// What a look keeps for the next, and how the one under way stands.
@@ -339,6 +351,7 @@ impl Hyphae {
         walk: Box<dyn Walk>,
     ) -> Self {
         Self {
+            here: "this node".to_owned(),
             kept: Arc::new(Kept {
                 store,
                 most,
@@ -357,7 +370,15 @@ impl Hyphae {
             asking_wait: ASKING_WAIT,
             told_of: Mutex::default(),
             elsewhere: elsewhere::Elsewhere::default(),
+            unheld: elsewhere::Unheld::default(),
         }
+    }
+
+    /// This index, a refusal of its own naming `machine` as the one
+    /// that holds its quests, where it would else say «this node».
+    pub(super) fn on(mut self, machine: &str) -> Self {
+        machine.clone_into(&mut self.here);
+        self
     }
 
     /// Told as what is held changes. A watch begins by asking this, so
@@ -466,7 +487,7 @@ impl Hyphae {
             return;
         }
         if said.len() == TOLD_MOST {
-            said!("{who} read more of the quests than the log names in a minute");
+            said!("{who} read more of the hyphae than the log names in a minute");
         } else {
             said!("{who} {read}");
         }
@@ -552,7 +573,7 @@ impl Hyphae {
                 }
                 Ok(_) => {}
                 Err(error) => said!(
-                    "mycelium: a look at the quest store stopped, so its index stands: {error}"
+                    "mycelium: a look at the store of hyphae stopped, so its index stands: {error}"
                 ),
             }
         }
@@ -600,7 +621,7 @@ impl Kept {
     fn unbegun(&self, mut looking: MutexGuard<'_, Looking>, error: &io::Error) {
         self.read.store(Reading::Cant as u8, Ordering::Relaxed);
         let line = format!(
-            "mycelium: a look at the quest store couldn't begin, so its index stands as it \
+            "mycelium: a look at the store of hyphae couldn't begin, so its index stands as it \
              was: {error}"
         );
         let said = looking.said.replace(line.clone());
@@ -697,7 +718,7 @@ impl Kept {
                 Vec::new()
             } else {
                 vec![format!(
-                    "mycelium: a look at the quest store is still under way after {:?}, so \
+                    "mycelium: a look at the store of hyphae is still under way after {:?}, so \
                      readers are answered with what the look before it found until it ends",
                     self.patience
                 )]

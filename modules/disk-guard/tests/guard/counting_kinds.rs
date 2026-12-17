@@ -4,7 +4,8 @@
 //! cases beside these are.
 
 use crate::counting_by_night::{
-    ELSEWHERE, NIGHT, also, begins, declaring, found, heard_only, hearing, still, until,
+    ELSEWHERE, NIGHT, also, begins, declaring, found, heard_only, hearing, hearing_all, still,
+    until,
 };
 use crate::daemon::{Home, walks};
 use disk_guard::accounting::{Counted, kept};
@@ -416,8 +417,16 @@ fn a_root_that_isnt_there_on_a_disk_of_another_kind_is_asked_of_the_folder_above
     // isn't there lies where the nearest folder above it does, and
     // /proc is on no disk a count reads. A VM's disk shows the other
     // answer.
+    heard_of_a_root_never_made(false, &[]);
+}
+
+/// Holds what a guard says of a night to `said` alone: one whose
+/// roots are another disk's and one never made, on /proc, its one
+/// count refused and taken up, walking by night where `walks`.
+fn heard_of_a_root_never_made(walks: bool, said: &[&str]) {
     let home = Home::new();
     let mut config = elsewhere(&home);
+    config.account.walks = walks;
     also(
         &mut config,
         "never made",
@@ -427,7 +436,14 @@ fn a_root_that_isnt_there_on_a_disk_of_another_kind_is_asked_of_the_folder_above
     let (heard, asked) = refusing(&mut guard);
     until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
     taken_up(&mut guard);
-    heard_only(&heard, &[]);
+    heard_only(&heard, said);
+}
+
+// Where the night walks, /proc is a disk a count reads, so the same
+// root never made may be all there is of one to count.
+#[test]
+fn a_root_that_isnt_there_on_a_disk_the_night_walks_keeps_no_night_silent() {
+    heard_of_a_root_never_made(true, &[NOTHING_COUNTED]);
 }
 
 /// A machine's config whose one class is rooted on a disk of another
@@ -541,6 +557,10 @@ fn a_real_count_of_a_disk_of_another_kind_says_so_by_its_own_word() {
     let counted = disk_guard::counting::disk(proc, &classes, &[], &state, &|| false);
     let error = counted.map(|_| ()).unwrap_err();
     assert!(is_another_kind(&error), "by its payload: {error:?}");
+    // A Btrfs disk whose trees are out of reach is answered the same
+    // way, so a night passes it by as it does this one.
+    let unreached = disk_guard::counting::said::unreached();
+    assert!(is_another_kind(&unreached), "{unreached:?}");
     // A call the kernel doesn't offer has the same kind of error and
     // is a count that failed, by night and by hand.
     let unoffered = std::io::Error::from_raw_os_error(libc::ENOSYS);
@@ -558,4 +578,190 @@ fn a_real_count_of_a_disk_of_another_kind_says_so_by_its_own_word() {
     let leased = std::io::Error::from(std::io::ErrorKind::WouldBlock);
     assert_eq!(held.kind(), leased.kind(), "one kind of error");
     assert_eq!(uncounted(&leased, proc).exit, Exit::Failed, "{leased}");
+}
+
+/// A config whose one class has its one root in /proc, which is no
+/// Btrfs disk on any machine and whose folders are any account's to
+/// list: so the guard's own count, handed no other, shows what a night
+/// makes of a disk that keeps no trees.
+fn declaring_the_kernel_s(home: &Home) -> (Config, &'static std::path::Path) {
+    let mut config = declaring(home);
+    let root = std::path::Path::new("/proc/sys/vm");
+    let class = Class {
+        roots: vec![root.to_owned()],
+        ..Class::default()
+    };
+    config.account.classes = [("the kernel's".to_owned(), class)].into();
+    (config, root)
+}
+
+#[test]
+fn a_disk_of_another_kind_is_walked_by_night_where_its_machine_asks_and_its_count_kept() {
+    let home = Home::new();
+    let (mut config, root) = declaring_the_kernel_s(&home);
+    config.account.walks = true;
+    // A second class's root on the same disk, which the one walk
+    // counts too: the night comes to it and walks nothing again.
+    let second = std::path::Path::new("/proc/sys/kernel");
+    also(&mut config, "the kernel's own", second);
+    let mut guard = home.guard(config);
+    still(&mut guard);
+    let heard = hearing_all(&mut guard);
+    until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
+    taken_up(&mut guard);
+    let kept = kept(&home.root.join("state"));
+    let of: Vec<_> = kept.iter().map(|count| count.walked_of.clone()).collect();
+    assert_eq!(
+        (of, root.starts_with("/proc")),
+        (vec![Some("/proc".into())], true),
+        "the walk's count isn't kept, under the topmost folder of its root's disk: {:?}",
+        heard.lock().unwrap()
+    );
+    let walks = walks(&home, "account");
+    let line = (
+        walks.len(),
+        walks[0].get("cut_short"),
+        walks[0]["spared"].as_u64(),
+    );
+    assert_eq!(
+        line,
+        (1, None, Some(0)),
+        "one line for the two roots' disk, of a count that ran through and spared no \
+         read: {walks:?}"
+    );
+    heard_only(&heard, &[" begins at ", "every disk was tried"]);
+    let begins = heard.lock().unwrap()[0].clone();
+    assert!(
+        begins.contains("walks each class's roots on a disk that keeps no trees"),
+        "what the pass said it reads: {begins}"
+    );
+}
+
+// The walk is its machine's to ask for by one word, and off without it.
+#[test]
+fn a_machine_asks_for_the_night_s_walk_by_one_word_and_has_none_unasked() {
+    let asks = |account: &str| {
+        let config = Config::parse(&crate::config::with_account(account));
+        config.unwrap().account.walks
+    };
+    assert_eq!(
+        (asks(r#"{"walks": true}"#), asks("{}")),
+        (true, false),
+        "asked for, and not"
+    );
+}
+
+// A walk lists every folder beneath its roots, a root disk's store
+// among them, so a machine that hasn't asked for one has none: its
+// disk of another kind is passed by without a word, as it was before
+// a night could walk.
+#[test]
+fn a_disk_of_another_kind_is_left_unwalked_by_a_night_its_machine_asked_no_walk_of() {
+    let home = Home::new();
+    let (config, _) = declaring_the_kernel_s(&home);
+    let mut guard = home.guard(config);
+    still(&mut guard);
+    let heard = hearing_all(&mut guard);
+    // The night's pass begins all the same, and asks the disk's count.
+    let mut waited = crate::waiting::Waited::begun();
+    while !begins(&mut guard, NIGHT) {
+        waited.pauses(|| "the night's pass to have begun".to_owned());
+    }
+    taken_up(&mut guard);
+    let made = (
+        kept(&home.root.join("state")).len(),
+        walks(&home, "account").len(),
+        heard.lock().unwrap().clone(),
+    );
+    assert_eq!(made, (0, 0, Vec::new()), "a count kept, a line or a word");
+    assert!(begins(&mut guard, NIGHT + 20.0 * 3600.0), "but tomorrow");
+}
+
+// A walk reads every root it can, and says how many it was handed and
+// how many of those it read: the difference is roots it couldn't
+// read, where a count of trees says there the subvolumes it spared.
+#[test]
+fn a_walk_s_line_says_no_read_spared_of_the_roots_it_couldn_t_read() {
+    let home = Home::new();
+    let mut guard = home.guard(declaring(&home));
+    let counter: Counter = Arc::new(|root, _, _, _, _| {
+        let walked = found(root)?.map(|counted| Counted {
+            walked_of: Some(root.to_owned()),
+            ..counted
+        });
+        Ok(walked)
+    });
+    guard.count_with(counter);
+    still(&mut guard);
+    until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
+    let walks = walks(&home, "account");
+    assert_eq!(
+        walks[0]["spared"].as_u64(),
+        Some(0),
+        "a walk of three roots that read two: {walks:?}"
+    );
+}
+
+// A look at a root on a share whose server is gone waits as long as
+// the mount does, so one placed there is looked at no further: it is
+// on no disk of this machine's, and lost to none. It is said once,
+// with its mount: a program's mount is refused as a share is, and
+// unsaid, a root a walk counted until then held nothing with no word.
+#[test]
+fn a_root_on_a_mount_served_from_elsewhere_is_no_disk_s_and_is_looked_at_no_further() {
+    let home = Home::new();
+    let (config, first, second) = two_roots(&home);
+    let own = first.clone();
+    let (mut guard, heard, asked) = answering(&home, config, move |root| found_on(&own, root));
+    let away = second.clone();
+    let placing: Placing = Arc::new(move |root| {
+        if root.starts_with(&away) {
+            return Err(disk_guard::pool::away(&away));
+        }
+        Ok(Some(OWN))
+    });
+    guard.count_placed_with(placing);
+    let looked = Asked::default();
+    let noted = Arc::clone(&looked);
+    let lost: Lost = Arc::new(move |root| {
+        noted.lock().unwrap().push(root.to_owned());
+        true
+    });
+    guard.count_lost_with(lost);
+    until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
+    taken_up(&mut guard);
+    assert_eq!(
+        (
+            asked.lock().unwrap().clone(),
+            looked.lock().unwrap().contains(&second)
+        ),
+        (vec![first], false),
+        "a root on a mount served from elsewhere was counted through, or asked whether \
+         it lies where a count reads"
+    );
+    let said = "isn't counted by night: it lies on";
+    heard_only(&heard, &[said]);
+    let (line, named) = (heard.lock().unwrap()[0].clone(), second.display());
+    assert!(
+        line.starts_with(&format!("disk-guard: {named} isn't"))
+            && line.contains(&format!("lies on {named}, which is served")),
+        "the root and its mount aren't named: {line}"
+    );
+    // Alone on a machine it leaves a night with no more to say, and
+    // none begun again: said as a night that counted nothing, every
+    // night of a machine whose roots are a share's named a mend that
+    // nobody can make.
+    let solitary = Home::new();
+    let mut config = solitary.config("100%", "100%");
+    (config.scope, config.account.hours) = (Scope::System, None);
+    let share = solitary.root.join("share");
+    also(&mut config, "shared", &share);
+    let (mut guard, heard, asked) = answering(&solitary, config, |_| Ok(None));
+    let refused: Placing = Arc::new(move |_| Err(disk_guard::pool::away(&share)));
+    guard.count_placed_with(refused);
+    until(&mut guard, NIGHT, &|| !heard.lock().unwrap().is_empty());
+    taken_up(&mut guard);
+    heard_only(&heard, &[said]);
+    assert_eq!(asked.lock().unwrap().len(), 0, "no disk is tried");
+    assert!(!begins(&mut guard, NIGHT), "nor the night begun again");
 }

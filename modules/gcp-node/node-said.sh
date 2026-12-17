@@ -15,6 +15,12 @@
 # there is left as it is, since what was kept on the first boot is the
 # provider's: kept outside /run, a reset after the metadata was changed
 # reads nothing again, but for a later end (later_end).
+#
+# Asked by the one word `takes`, as whatever lays the machine a newer
+# harness asks it once it has, it lays again beside what's kept the one
+# line of what a carry's arrival takes here (takes_said) and does
+# nothing else; before anything is kept it keeps nothing. Any other
+# word is asked wrongly and ends 64.
 set -euo pipefail
 # Asked what it does, it says so and ends before it asks the metadata
 # or touches what is kept, so the ask is safe on a made machine.
@@ -24,14 +30,16 @@ case ${1-} in
 node-said  keeps what a made machine's metadata says
 
 USAGE
-  node-said
+  node-said [takes]
 
   Run by root as the machine boots. It keeps the realm, the
   machine's name, its end and its maker for the node, once,
-  and takes a later end at a later boot.
+  and takes a later end at a later boot. With takes, it lays
+  again only the line of what a carry's arrival takes here.
 
 EXIT
   0 kept, or kept before · 1 not kept, with why on stderr
+  64 asked by another word
 EOF
   exit 0
   ;;
@@ -41,12 +49,109 @@ esac
 # locale the unit is given: under en_US.UTF-8, [a-z] takes in letters
 # such as ö.
 LC_ALL=C
-# What the image's own pi-carry's arrival takes on a room's disk, as
-# `pi-carry takes` says it there (the harness's #3137), kept beside the
-# declaration as the one line mycelium reads strictly: a room makes a
-# carried tree in its shared trees, so a leaving machine sends one only
-# where this says so (PUR3W9 63314177; DU4LUY).
-takes='{"takes":1,"roomTrees":true}'
+(($# == 0)) || [[ $# == 1 && $1 == takes ]] || {
+  printf 'node-said: asked with no word, or with takes alone\n' >&2
+  exit 64
+}
+# One run at a time changes what's kept: a run for the line alone and
+# the unit's own each copy what's kept and swap it in whole, so two at
+# once could swap an older copy over a newer. The lock is a file of
+# root's alone under /run, made here open to no other account, held
+# until this ends and gone at a boot, so nothing is left beside what's
+# kept; the tests name another (said_lock). No account but root opens
+# it, so none but root holds it: a lock on anything worker can open,
+# as the folder above ${said} is, is worker's to take and keep, and
+# every run would then wait at its start for good. The wait for it
+# ends: each run that holds it ends in its own time, by the limits on
+# its asks, and the lock is handed to nothing worker runs (takes_said),
+# which could otherwise hold it past this run's end. A lock that can't
+# be opened ends the run, nothing changed.
+said_lock=${said_lock:-/run/node-said.lock}
+masked=$(umask)
+umask 077
+if ! { exec {held}>>"${said_lock}"; } 2>/dev/null; then
+  printf 'node-said: its lock, %s, could not be opened, so nothing is changed\n' "${said_lock}" >&2
+  exit 1
+fi
+umask "${masked}"
+flock "${held}"
+# What this machine's pi-carry says its arrival takes, as `pi-carry
+# takes` prints it here (the harness's #3137), kept beside the
+# declaration as the one line mycelium reads strictly. A session about
+# to leave for this machine acts on a word of that line only where the
+# line it is told holds it, so the line is asked of the pi-carry the
+# machine's sessions run, the one node-said.nix is given, and its words
+# are written nowhere here: a harness that says more is said to say
+# more once it's the one run (PUR3W9 63314177; DU4LUY; MXXB0I
+# e08686e1). It's asked as worker, the account sessions run as, in
+# worker's groups and never to gain a right again, with nothing of
+# root's environment, and given ${takes_within} seconds, since a boot
+# waits on it. What it says on stderr is read by nobody: it is worker's
+# to write, and this unit's stderr is the console's too.
+asks_takes() {
+  timeout -k 5 "${takes_within:?}" setpriv --reuid=worker --regid=worker --init-groups --no-new-privs -- \
+    env -i HOME=/home/worker USER=worker LOGNAME=worker PATH=/run/current-system/sw/bin "${carry:?}" takes 2>/dev/null
+}
+# The line said before any pi-carry was asked, which every image's
+# arrival has taken since a room made a carried tree in its shared
+# trees: what's kept where the pi-carry says no line, and where the
+# machine is given no pi-carry to ask.
+takes_unasked='{"takes":1,"roomTrees":true}'
+# The longest line taken, the longest mycelium reads as one (its
+# declared.rs, CARRY_TAKES_LONGEST) and the harness judges by.
+takes_longest=400
+# takes_said: the line to keep, on stdout. What the pi-carry prints is
+# taken only as exactly one line and its end, of ${takes_longest} bytes
+# at most, printable ASCII alone, that is one JSON object, and no more
+# than that is ever read of it: a session of worker's can reach a
+# process of worker's, so the line is worker's word at most, as the
+# harness reads it (its arrival-takes.ts). One that fails, runs past
+# its time or prints anything else keeps ${takes_unasked}, and the run
+# says why on stderr; a machine given none keeps that line unsaid.
+takes_said() {
+  local printed ended line why='' braced='^\{[ -~]*\}$'
+  [[ -n ${carry-} ]] || {
+    printf '%s\n' "${takes_unasked}"
+    return 0
+  }
+  # What it printed, cut two bytes past the longest line, then an x
+  # and how the pi-carry ended, so the ends of its lines are kept and a
+  # failure is read here rather than ending the run. The lock is
+  # closed there first, so the pi-carry is never handed it. The read
+  # has its own limit, a second past the pi-carry's last: a process
+  # the pi-carry left holding its output would otherwise hold the read,
+  # and so the boot, for as long as it lived. It is read a byte at a
+  # time, by dd, which writes each on as it comes: head keeps what it
+  # read to itself until its input ends, and loses it when stopped.
+  printed=$(
+    set +o errexit
+    exec {held}<&-
+    asks_takes | timeout "$((takes_within + 6))" dd bs=1 count="$((takes_longest + 2))" status=none
+    printf 'x%s' "${PIPESTATUS[0]}"
+  )
+  ended=${printed##*x}
+  printed=${printed%x*}
+  line=${printed%$'\n'}
+  if [[ ! ${ended} =~ ^[0-9]+$ ]]; then
+    why='ended unsaid'
+  elif ((ended != 0)); then
+    why="ended ${ended}"
+  elif [[ ${printed} != *$'\n' || ${line} == *$'\n'* ]]; then
+    why='printed other than one line and its end'
+  elif ((${#line} > takes_longest)); then
+    why="printed a line past ${takes_longest} bytes"
+  elif [[ ! ${line} =~ ${braced} ]]; then
+    why='printed other than printable ASCII between braces'
+  elif ! jq -e -s 'length == 1 and (.[0] | type == "object")' <<<"${line}" >/dev/null 2>&1; then
+    why='printed no one JSON object'
+  fi
+  if [[ -n ${why} ]]; then
+    printf 'node-said: pi-carry takes %s, so what it takes is kept as the line said before it was asked, %s\n' \
+      "${why}" "${takes_unasked}" >&2
+    line=${takes_unasked}
+  fi
+  printf '%s\n' "${line}"
+}
 
 # A machine the person keeps (gcp-provider's keep) is stopped, its end
 # put off in the metadata, and started again, and its node acts on the
@@ -162,15 +267,36 @@ named() {
 # A machine root keeps for one purpose says `kept`, so the fleet's
 # reading never names it the one to go: by root's own mark on the boot
 # disk, in the folder that holds ${said}, which is /var/lib: room-kept,
-# laid by hand or at its making, or the room's no-seats marker
-# (room-kept.sh), whatever lies there, a link that names nothing too.
+# laid by hand or at its making, or the room's no-seats marker,
+# whatever lies there, a link that names nothing too.
 # What such a machine refuses sessions by doesn't last: the bar's taint
 # is dropped each time the declaration is laid anew here, and a
 # builder's seats word lies under /run, so only this word holds through
 # a boot and a switch. A mark laid on a running machine is read at its
 # next boot or switch, or once this unit is started again by hand.
+# A machine its builder names says its word with no mark: `kept` where the
+# name kept in FOLDER is one of ${namedKept}'s words, and, where it is one
+# of ${namedAside}'s, that it is set aside from new work, as the one
+# taint mycelium reads so (`cordoned`, refusing never), laid over any
+# of that key the system declares and beside its others. Both are the
+# lists node-said.nix is given, the same on every machine, so the
+# name alone says which machine means them: a name that is only the
+# start or the end of a listed one says nothing, nor does one not
+# kept, and a machine taken off a list stops saying its word at the
+# switch that brings the list, where no mark of root's keeps it. A
+# machine kept, by the list or by root's mark, is never said set
+# aside, since one never to be emptied isn't one being emptied: the
+# lists can't name it both (node-said.nix), and a mark laid on a machine
+# a list sets aside wins here, said in a line. Each word the list
+# gives is said in a line too, so the journal says why a declaration
+# was laid anew.
+# asideWhy is why such a machine refuses new work, for a person reading
+# where work went.
+asideWhy="set aside from new work by its system's list of named machines"
 declares() {
-  local leaves carries starts=none kept=none above mark
+  local leaves carries starts=none kept=none aside=none above mark name one keptNamed asideNamed
+  read -ra keptNamed <<<"${namedKept-}"
+  read -ra asideNamed <<<"${namedAside-}"
   leaves=$(<"$1/leaves-at")
   carries=$(<"$1/carries")
   [[ ! -e $1/starts-carried ]] || starts=$(<"$1/starts-carried")
@@ -178,9 +304,27 @@ declares() {
   for mark in "${above}/room-kept" "${above}/room-bar/no-seats"; do
     [[ ! -e ${mark} && ! -L ${mark} ]] || kept=true
   done
+  name=$(<"$1/name")
+  for one in "${keptNamed[@]}"; do
+    [[ ${one} != "${name}" ]] || {
+      kept=true
+      printf 'node-said: %s is named kept by its system'\''s list, so it declares kept\n' "${name}" >&2
+    }
+  done
+  for one in "${asideNamed[@]}"; do
+    [[ ${one} != "${name}" ]] || aside=true
+  done
+  if [[ ${aside} == true && ${kept} == true ]]; then
+    aside=none
+    printf 'node-said: %s is set aside by its system'\''s list but is kept, so it declares kept alone\n' "${name}" >&2
+  elif [[ ${aside} == true ]]; then
+    printf 'node-said: %s is set aside from new work by its system'\''s list, so it declares the cordoned taint\n' "${name}" >&2
+  fi
   jq --arg leaves "${leaves}" --arg carries "${carries}" --arg starts "${starts}" --arg kept "${kept}" \
+    --arg aside "${aside}" --arg why "${asideWhy}" \
     '. + (if $leaves == "none" then {} else {leaves_at: $leaves} end) + (if $carries == "takes" then {takes_carries: true} else {} end)
-    + (if $starts == "true" then {starts_carried: true} else {} end) + (if $kept == "true" then {kept: true} else {} end)' \
+    + (if $starts == "true" then {starts_carried: true} else {} end) + (if $kept == "true" then {kept: true} else {} end)
+    + (if $aside == "true" then {taints: (((.taints // []) | map(select(.key != "cordoned"))) + [{key: "cordoned", effect: "never", why: $why}])} else {} end)' \
     "${declared:?}"
 }
 # The kept declaration follows the system. A room switched in place to a
@@ -193,6 +337,12 @@ declares() {
 # declaration is laid anew with what was kept beside it. The kept
 # folder is swapped whole, as later_end swaps it, only where the result
 # differs, and the node is started again if it runs, to read it.
+#
+# The line of what a carry's arrival takes follows the room's pi-carry
+# the same way: asked again at each such run, and laid again where it
+# says another line than the one kept, as it does once the node took a
+# harness that says more, or less. `follows takes` lays that line
+# alone, the declaration left as kept.
 follows() {
   # A folder kept by an older image may hold no carries, and then the
   # declaration it keeps stays, rather than the node being kept down.
@@ -200,6 +350,12 @@ follows() {
     printf 'node-said: %s keeps no end or carries, so its declaration stays as kept\n' "${said}" >&2
     return 0
   }
+  # The pi-carry is asked before what's kept is copied, since it may
+  # take its whole time to answer and a machine's maker may swap the
+  # same folder, under no lock, to declare its carried starts: a copy
+  # made before the wait would be swapped in over that.
+  local laid='' differs='' takes kept=''
+  takes=$(takes_said)
   # next, the new folder, isn't local, for the EXIT trap later_end's
   # also reads.
   next=$(mktemp -d "${said:?}.later-XXXXXX")
@@ -208,21 +364,34 @@ follows() {
   chmod 644 "${next}"/*
   # A folder a boot kept before node-said wrote takes (10 Dec)
   # holds none, so the node there says nothing of what a carry's
-  # program takes; it's laid here once, and a line the machine already
-  # keeps stands (9R6RA6, KP0L6A fdd897d9, on the machine ending 442102).
+  # program takes; it's laid here (9R6RA6, KP0L6A fdd897d9, on the
+  # machine ending 442102), and a line kept is laid again where it is
+  # byte for byte other than the one the pi-carry says now and its end.
   # The node reads it at each measuring, so it alone starts no node again.
-  local laid='' differs=''
-  [[ -e ${next}/takes ]] || { printf '%s\n' "${takes}" >"${next}/takes" && laid=1; }
-  declares "${next}" >"${next}/declared.json"
-  [[ $(<"${next}/declared.json") == "$(<"${said}/declared.json")" ]] || differs=1
+  [[ ! -e ${next}/takes ]] || kept=$(
+    cat -- "${next}/takes"
+    printf x
+  )
+  if [[ ${kept} != "${takes}"$'\n'x ]]; then
+    printf '%s\n' "${takes}" >"${next}/takes"
+    laid=first
+    [[ -z ${kept} ]] || laid=again
+  fi
+  if [[ ${1-} != takes ]]; then
+    declares "${next}" >"${next}/declared.json"
+    [[ $(<"${next}/declared.json") == "$(<"${said}/declared.json")" ]] || differs=1
+  fi
   [[ -n ${differs} || -n ${laid} ]] || return 0
   chmod 444 "${next}"/*
   chmod 755 "${next}"
   sync "${next}"/* "${next}"
   mv --exchange -T "${next}" "${said}"
   sync "$(dirname "${said}")"
-  [[ -z ${laid} ]] ||
-    printf 'node-said: %s/takes laid, since the boot that kept %s kept none\n' "${said}" "${said}" >&2
+  case ${laid} in
+  first) printf 'node-said: %s/takes laid, since the boot that kept %s kept none\n' "${said}" "${said}" >&2 ;;
+  again) printf 'node-said: %s/takes laid again, now saying %s\n' "${said}" "${takes}" >&2 ;;
+  *) ;;
+  esac
   [[ -n ${differs} ]] || return 0
   printf 'node-said: the declaration follows the system, laid anew from %s\n' "${declared}" >&2
   restarts_node ||
@@ -232,7 +401,16 @@ follows() {
 # synced again, since the run that kept it may have failed to, and a reset
 # before it's on the disk would ask the metadata afresh. Only its end may
 # then be put off, by later_end above, and its declaration follow the
-# system's, by follows.
+# system's, by follows. Asked for the line alone, only that line is
+# laid again, and before anything is kept nothing is.
+if [[ ${1-} == takes ]]; then
+  if [[ -e ${said:?} ]]; then
+    follows takes
+  else
+    printf 'node-said: %s is not kept yet, so what a carry takes there is laid when it is\n' "${said}" >&2
+  fi
+  exit 0
+fi
 if [[ -e ${said:?} ]]; then
   sync "$(dirname "${said}")" || {
     printf 'node-said: %s was kept earlier, but the folder above it is not synced\n' "${said}" >&2
@@ -351,8 +529,8 @@ carries=$(<"${taking}/carries")
 # dropped unread. The strict and fenced levels' launchers make a
 # carried arrival a session; the unfenced level's reads no arrival, so
 # one placed there runs as worker like any of its commands, unfenced
-# (run-as-worker.sh; 1OGSE7 e07071b4).
-printf '%s\n' "${takes}" >"${taking}/takes"
+# (worker/run-as-worker.sh; 1OGSE7 e07071b4).
+takes_said >"${taking}/takes"
 declares "${taking}" >"${taking}/declared.json"
 chmod 444 "${taking}"/*
 chmod 755 "${taking}"

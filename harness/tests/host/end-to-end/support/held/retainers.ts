@@ -208,6 +208,16 @@ export function heapOf(json: string): Heap {
 }
 
 /**
+ * How many of the scripts named the walk from the heap's roots reached,
+ * past node's cache or past V8's. A snapshot names a script whether or
+ * not that walk got to it, so a walk that reached nothing counts none
+ * here where `named` would count them all.
+ */
+export function reached(scripts: Scripts): number {
+	return scripts.loaded.length + scripts.kept.length;
+}
+
+/**
  * What holds the scripts `scripts` says are kept, as lines: how many
  * scripts were named and how many each cache or the program holds, then
  * the commonest chains holding the kept ones, up to `most`, each with

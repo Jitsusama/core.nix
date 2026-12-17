@@ -401,6 +401,24 @@ describe("a folder in a tree cut under a sprout's name", () => {
 		).toBe(true);
 	});
 
+	// A tree a machine cuts of a repository for a sprout stands as
+	// `r-<sprout>/src`, its session's folder the tree's own top: told
+	// by the sprout's name as a zone's `w-<sprout>/src` is.
+	it("is the top of a tree its machine cut of a repository", () => {
+		const folder = treeAt(`r-${NAME}`, `ref: refs/heads/${NAME}\n`, "");
+
+		expect(inSproutsTree(folder), "a repository's tree").toBe(true);
+		expect(treeMoved(folder, {}), "on its sprout's branch").toBeUndefined();
+	});
+
+	it("is a repository's tree that moved, which is said as a zone's is", () => {
+		const folder = treeAt(`r-${NAME}`, "ref: refs/heads/joel/a-fix\n", "docs");
+
+		expect(treeMoved(folder, {})).toBe(
+			`its tree was cut as ${NAME} and stands on joel/a-fix, which a start made again would not take, and would begin outside it`,
+		);
+	});
+
 	it("is none where no tree stands beneath its sprout's folder", () => {
 		expect(inSproutsTree(treeAt(`w-${NAME}`)), "no tree was cut").toBe(false);
 	});

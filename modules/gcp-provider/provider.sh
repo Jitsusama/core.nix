@@ -15,8 +15,9 @@
 #   gcp-provider make SHAPE --lasting SECONDS     (MYCELIUM_ASKER said)
 #     [--no-seats WHY] [--builder]                (a machine for one purpose)
 #   gcp-provider link --realm REALM PLACE
+#   gcp-provider bulk --realm REALM PLACE
 #   gcp-provider run PLACE -- WORDS
-#   gcp-provider release PLACE
+#   gcp-provider release PLACE [--lines-lost]
 #   gcp-provider stop PLACE                       (MYCELIUM_ASKER said)
 #   gcp-provider start PLACE                      (MYCELIUM_ASKER said)
 #   gcp-provider adopt-boot PLACE DISK-ID         (MYCELIUM_ASKER said)
@@ -79,9 +80,9 @@
 # starting it or touching its disks; `let-read` is how the stopped
 # place's asker lets another asker's place read them, and `unread`
 # deletes the copies. Each is written down in `stops` as well.
-# `link` and `release` are asked by the node, which says no asker for
-# them (PROTOCOL.md, "Offers"): its booking of each machine to the asker
-# its make was told is what holds them, and a caller reaching this
+# `link`, `bulk` and `release` are asked by the node, which says no
+# asker for them (PROTOCOL.md, "Offers"): its booking of each machine
+# to the asker its make was told is what holds them, and a caller reaching this
 # program directly isn't held by it (ISXEG8 98c311e4).
 #
 # Long because it is one program package.nix builds from one file: its
@@ -89,6 +90,11 @@
 # same rules of who asked and which VM was made here, and a check hurries
 # its waits by a text swap in this file.
 set -euo pipefail
+# Every shape below is held in C's order of letters, whatever locale the
+# node that runs this was started in: under en_US.UTF-8, [a-z] takes in
+# letters such as ö, and a name is held to these so it reaches gcloud,
+# ssh and a machine's metadata as plain words.
+LC_ALL=C
 
 project=${GCP_PROVIDER_PROJECT:?package.nix names the project}
 acts_as=${GCP_PROVIDER_ACTS_AS:?package.nix names the account the provider acts as}
@@ -190,6 +196,13 @@ gather=${GCP_PROVIDER_GATHER?package.nix names where the necromass gatherer is l
 # whose env_reset would drop CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT and
 # leave the call as the feed's own account. The judge reads the flag as
 # plain when written with = (HBZALA c79381be).
+#
+# The seconds one call has, and the second a make's asks after its own
+# end are over by, are each set by the call or the make it bounds and by
+# nothing else: read from whatever started this program, one could take
+# a bound off and the other put words into a sum.
+within=
+settle_by=
 gcloud() {
   local as=()
   if [[ -n "${CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT:-}" ]]; then
@@ -282,6 +295,14 @@ data_type=${GCP_PROVIDER_DATA_TYPE:?package.nix names the kind of the data disk}
 # package.nix says it on every build, blank where it names none, so a
 # provider never takes one from whoever runs it.
 room_bar=${GCP_PROVIDER_ROOM_BAR?package.nix names the startup script, or says there is none}
+# Files each machine made here is given as keys of its metadata, as
+# KEY=FILE words with commas between, passed beside the startup script,
+# where package.nix names any: what its image reads at its first boot,
+# as a room's door, which no image holds either. Said on every build,
+# blank where none is named, and looked for before a place is kept, as
+# the startup script is. package.nix refuses a key the make writes
+# itself, and a key or a file with a comma, `=` or space in it.
+metadata_files=${GCP_PROVIDER_METADATA_FILES?package.nix names the files a make gives as metadata, or says there are none}
 # The snapshot each machine's data disk is made of, as "NAME ID" on one
 # line, kept by the hand that snapshotted the disk it was filled on, or
 # no file. As with the image, it's taken only by the id kept: described
@@ -799,6 +820,13 @@ make_machine() {
   # A comma would end the file's name where gcloud reads the next key.
   [[ -z "${room_bar}" || (-f "${room_bar}" && -r "${room_bar}" && "${room_bar}" != *,*) ]] ||
     fail "${room_bar} is no file to read as the startup script package.nix names, so nothing is made"
+  local -a given=()
+  local each
+  IFS=, read -r -a given <<<"${metadata_files}"
+  for each in "${given[@]}"; do
+    [[ -f "${each#*=}" && -r "${each#*=}" ]] ||
+      fail "${each#*=} is no file to read as the metadata ${each%%=*} package.nix names, so nothing is made"
+  done
   if is_room "${shape}"; then
     [[ "${seconds}" -le "${room_lasts}" ]] || seconds=${room_lasts}
   else
@@ -950,7 +978,7 @@ make_machine() {
       "${account[@]}" \
       "--labels=${made_labels}" \
       "--metadata=block-project-ssh-keys=TRUE,enable-oslogin=FALSE,enable-guest-attributes=TRUE,mycelium-realm=${realm},mycelium-from=${from},mycelium-leaves-at=${leaves_said},mycelium-carries=${carries}${room_words}" \
-      "--metadata-from-file=mycelium-link-key=${dir}/key.pub,mycelium-run-key=${dir}/run.pub${room_bar:+,startup-script=${room_bar}}" \
+      "--metadata-from-file=mycelium-link-key=${dir}/key.pub,mycelium-run-key=${dir}/run.pub${room_bar:+,startup-script=${room_bar}}${metadata_files:+,${metadata_files}}" \
       --quiet --format='value(id)' 2>"${dir}/answer") ||
       made_id=$(still_making "$?" "${name}" "${zone}"); then
       # Its end counts from now, the create, not from before the wait.
@@ -1199,6 +1227,13 @@ host_key() {
   mv -f "${new}" "${dir}/known_hosts"
 }
 
+# The place whose VM and boot disk a start or a stop read by the
+# cloud's API (api.sh's api_reads, which keeps what it said of each);
+# none where it wasn't read. And why that road was last left, for the
+# verb's line in `stops`; nothing where there is none here.
+api_of=
+api_left=
+
 # Whether the VM named $1, in folder $2 and zone $3, is still the instance
 # made here, by the id make kept, booting the disk made with it, which was
 # never detached: one gone, made again, or whose disk was swapped or
@@ -1206,10 +1241,13 @@ host_key() {
 # place's asker adopted (adopt_boot) stands in for the one made, by the
 # name and id its record keeps, attached when the record says and
 # detached since by no hand: any later attach or detach is refused as a
-# swap no record names is.
+# swap no record names is. Where its verb read the VM and its disk by
+# the cloud's API (api.sh's api_reads), a start's or a stop's, what the
+# API said of both is judged, by the same rules, and gcloud isn't asked.
 same_vm() {
   local name=$1 dir=$2 zone=$3 answer now source disk detached said
-  local boot=${name} kept_disk attached='' attach
+  local boot=${name} kept_disk attached='' attach by_api=
+  [[ "${api_of}" != "${name}" ]] || by_api=yes
   kept_disk=$(<"${dir}/disk")
   if [[ -e "${dir}/boot" ]]; then
     { read -r boot && read -r kept_disk && read -r attached; } <"${dir}/boot" ||
@@ -1217,18 +1255,24 @@ same_vm() {
     named_for "${name}" "${boot}" && [[ "${kept_disk}" =~ ^[0-9]+$ && -n "${attached}" ]] ||
       fail "${name}'s adopted boot disk is kept torn, so whether it's the VM made here is unknown"
   fi
-  said=$(mktemp)
-  # Gone only when Compute Engine says it found no instance of the name;
-  # any other failure to ask is said as that, never as gone.
-  if ! answer=$(gcloud compute instances describe "${name}" --project="${project}" --zone="${zone}" \
-    --format='value(id,disks[0].source)' 2>"${said}"); then
-    answer=$(<"${said}")
+  if [[ -n "${by_api}" ]]; then
+    IFS='|' read -r now source < <(api_says vm || true) || true
+    IFS='|' read -r disk attach detached < <(api_says disk || true) || true
+  else
+    said=$(mktemp)
+    # Gone only when Compute Engine says it found no instance of the name;
+    # any other failure to ask is said as that, never as gone.
+    if ! answer=$(gcloud compute instances describe "${name}" --project="${project}" \
+      --zone="${zone}" --format='value(id,disks[0].source)' 2>"${said}"); then
+      answer=$(<"${said}")
+      rm -f "${said}"
+      [[ "${answer}" != *"/zones/${zone}/instances/${name}' was not found"* ]] ||
+        fail "${name} is gone"
+      fail "${name} can't be asked after, so whether it's the VM made here is unknown: ${answer//$'\n'/ }"
+    fi
     rm -f "${said}"
-    [[ "${answer}" != *"/zones/${zone}/instances/${name}' was not found"* ]] || fail "${name} is gone"
-    fail "${name} can't be asked after, so whether it's the VM made here is unknown: ${answer//$'\n'/ }"
+    read -r now source <<<"${answer}" || true
   fi
-  rm -f "${said}"
-  read -r now source <<<"${answer}" || true
   [[ "${now}" = "$(<"${dir}/id")" ]] ||
     fail "${name} is instance ${now}, not the $(<"${dir}/id") made here"
   # By its whole address, so a regional disk of the name is never taken
@@ -1236,17 +1280,21 @@ same_vm() {
   [[ "${source}" = */zones/"${zone}"/disks/"${boot}" ]] ||
     fail "${name} boots the disk ${source:-none}, not its own"
   if [[ -z "${attached}" ]]; then
-    answer=$(gcloud compute disks describe "${name}" --project="${project}" --zone="${zone}" \
-      --format='value(id,lastDetachTimestamp)' 2>/dev/null) || fail "${name}'s disk is gone"
-    read -r disk detached <<<"${answer}" || true
+    if [[ -z "${by_api}" ]]; then
+      answer=$(gcloud compute disks describe "${name}" --project="${project}" --zone="${zone}" \
+        --format='value(id,lastDetachTimestamp)' 2>/dev/null) || fail "${name}'s disk is gone"
+      read -r disk detached <<<"${answer}" || true
+    fi
     [[ "${disk}" = "${kept_disk}" && -z "${detached}" ]] ||
       fail "${name}'s disk is ${disk:-none}, detached ${detached:-never}, not the ${kept_disk} made"
     return 0
   fi
-  answer=$(gcloud compute disks describe "${boot}" --project="${project}" --zone="${zone}" \
-    --format='value(id,lastAttachTimestamp,lastDetachTimestamp)' 2>/dev/null) ||
-    fail "${name}'s adopted disk ${boot} is gone"
-  read -r disk attach detached <<<"${answer}" || true
+  if [[ -z "${by_api}" ]]; then
+    answer=$(gcloud compute disks describe "${boot}" --project="${project}" --zone="${zone}" \
+      --format='value(id,lastAttachTimestamp,lastDetachTimestamp)' 2>/dev/null) ||
+      fail "${name}'s adopted disk ${boot} is gone"
+    read -r disk attach detached <<<"${answer}" || true
+  fi
   if [[ "${disk}" != "${kept_disk}" || "${attach}" != "${attached}" ]] || ! before "${detached}" "${attached}"; then
     fail "${name}'s disk is ${disk:-none}, attached ${attach:-never}, detached ${detached:-never}, not the ${kept_disk} adopted as attached ${attached}"
   fi
@@ -1530,26 +1578,38 @@ tunnel_keeps='k=; { echo "start $(date -u -Iseconds)" >>"$0"; } 2>/dev/null && e
 # 300: a tunnel's bash and its gcloud hold its file, and a master its
 # own, for as long as they live, and a tunnel writes last as it starts,
 # so one standing for hours was swept while it stood and its last words
-# went with it (20JEF4 c8fa78ea). Where no /proc lists what is open, as
-# on a Mac, every file is swept as before.
+# went with it (20JEF4 c8fa78ea). Nor is a file that says how its
+# WebSocket closed, or an error, swept before its day or counted among
+# the 300: nine tunnels reset together one night had their files
+# swept within hours, under a morning's dials, before anyone read why
+# (JS1WM0 51cdbbca). Such files still count to the 3,000.
+# Where no /proc lists what is open, as on a Mac, every file is swept
+# as before.
 # One sweep runs at a time, so a herd of dials reads /proc once rather
 # than once a dial; one that finds another under way leaves it to that.
 sweep_tunnels() {
-  local open
+  local open told
   if command -v flock >/dev/null 2>&1; then
     { exec 9>>"${tunnels}/.sweeping" && flock -n 9; } 2>/dev/null || return 0
   fi
   open=$(open_tunnel_files)
+  # Named as find names them, the folder's path then the file's.
+  told=$(grep -l -s -E 'Close message|^ERROR:' -- "${tunnels}"/*.log) || told=
   # -H follows the folder named, where it is a link, and no link in it.
   find -H "${tunnels}" -maxdepth 1 -type f -name '*.log' -mmin +1440 -printf '%p\n' 2>/dev/null |
     awk -v open="${open}" 'BEGIN { n = split(open, o, "\n"); for (i = 1; i <= n; i++) held[o[i]] } !($0 in held)' |
     xargs -r -d '\n' rm -f -- 2>/dev/null || true
   find -H "${tunnels}" -maxdepth 1 -type f -name '*.log' -printf '%T@ %p\n' 2>/dev/null |
-    sort -rn | awk -v open="${open}" -v before="$(($(date +%s) - 10800))" '
-      BEGIN { n = split(open, o, "\n"); for (i = 1; i <= n; i++) held[o[i]] }
+    sort -rn | awk -v open="${open}" -v told="${told}" -v before="$(($(date +%s) - 10800))" '
+      BEGIN {
+        n = split(open, o, "\n"); for (i = 1; i <= n; i++) held[o[i]]
+        n = split(told, s, "\n"); for (i = 1; i <= n; i++) says[s[i]]
+      }
       { t = $1; sub(/^[^ ]+ /, "") }
       $0 in held { next }
-      ++kept > 300 && (kept > 3000 || t < before) { print }' |
+      { ++all }
+      $0 in says { if (all > 3000) print; next }
+      ++kept > 300 && (all > 3000 || t < before) { print }' |
     xargs -r -d '\n' rm -f -- 2>/dev/null || true
 }
 
@@ -1907,8 +1967,26 @@ shared() {
 }
 
 link() {
-  local asked name dir
-  [[ "${1:-}" = --realm ]] || fail "link takes --realm REALM PLACE"
+  carried link "$@"
+}
+
+# A bulk stream, which mycelium asks where it asks a link, to carry a
+# session's scratch parts across: its own stream on this program's input
+# and output, raw both ways, with no terminal and nothing else written
+# to the output, since the node reads the stream's first byte there as
+# the word that the far end has it. It goes as the link does, by the
+# link's key, which the place's sshd pins to `mycelium ssh --from`, and
+# that takes `bulk` beside `link` (mycelium/src/ssh.rs, ASKS).
+bulk() {
+  carried bulk "$@"
+}
+
+# Carries the stream mycelium asks as $1, `link` or `bulk`, to the far
+# end of the same name on the place the rest of the words name.
+carried() {
+  local word=$1 asked name dir
+  shift
+  [[ "${1:-}" = --realm ]] || fail "${word} takes --realm REALM PLACE"
   asked=${2:-}
   name=${3:-}
   [[ "${asked}" = "${realm}" ]] || fail "machines here join realm ${realm}, not ${asked}"
@@ -1928,7 +2006,7 @@ link() {
   # which it waits five seconds for once the link has ended (its
   # src/node/mod.rs, `said_why`), so what ssh said last isn't lost for
   # being passed on after ssh ended.
-  reach "${name}" "${dir}" mycelium "${dir}/key" -T yes mycelium link --realm "${realm}" \
+  reach "${name}" "${dir}" mycelium "${dir}/key" -T yes mycelium "${word}" --realm "${realm}" \
     2> >(far_said || true)
 }
 
@@ -2241,30 +2319,169 @@ shared_said() {
   printf 'gcp-provider: %s\n' "you are worker on $1, as its sessions are; nothing typed here is private from them, and what runs there can write to this terminal" >&2
 }
 
-# Runs the realm's necromass gatherer on the VM at place $1, as a
-# release asked at $2 by the asker $3 lets it go, for at most ten
-# minutes: `once --leaving` brings home the line each ended session there
+# How the gatherer ended the last time gather_before ran it, and the
+# last line it said, for the stop's own line in `stops`; empty where it
+# didn't run.
+gathered=
+
+# Runs the realm's necromass gatherer on the VM at place $1, as a $4,
+# release or stop, asked at $2 by the asker $3 lets it go, for at most
+# ten minutes: `once --leaving` brings home the line each session there
 # owes. It ends 0 where every log has its line or needs none, and 75
-# where one is owed, as on a VM with no necromass, whose image holds none
-# yet. The VM goes whichever, since it bills while it stands, and a
-# gather that didn't end 0 is written down in `stops`. With no gatherer
-# linked, a release gathers nothing, and says so there too. Its --by is
-# one word, gcp-provider-for-ASKER, since the gatherer takes a who of
-# letters, digits and ._:@/- alone and refused the spaced words, so no
-# release gathered (necromass-gather's WHO).
+# where one is owed, saying last what is owed. A stop goes whatever it
+# ends, its line in `stops` saying how (KP0L6A fb267f90). A release
+# goes on a 0 or another failure, one that didn't end 0 written down
+# in `stops`, and is held by a 75 (this ends 1) while the VM still
+# runs, unless all its last line owes is that the VM has no necromass,
+# whose image holds none yet, so nothing there could read a log. A VM
+# that doesn't run, as one stopped or gone, can't be reached, so a 75
+# there is read by how its lines were last taken (lines_taken): it
+# goes where our own stop since it last ran gathered every line, or
+# where the cloud preempted it, which a spot VM's common end is, and
+# otherwise where the release says $5, `--lines-lost`, its holder's
+# word; else it is held, said once in `stops` with its disks and their
+# cost a day, since a release is the one step here nothing puts back
+# (KP0L6A c96bf77d, 74f6472c). With no gatherer linked, nothing is gathered, and a
+# release says so there too. Its --by is one word,
+# gcp-provider-for-ASKER, since the gatherer takes a who of letters,
+# digits and ._:@/- alone and refused the spaced words, so no release
+# gathered (necromass-gather's WHO).
 gather_before() {
-  local by ended=0
+  local by ended=0 said last status
+  gathered=
   by=$(printf '%s' "$3" | tr -cd 'A-Za-z0-9_.-' | cut -c1-64)
   if [[ -z "${gather}" ]]; then
     return 0
   fi
   if [[ ! -x "${gather}" ]]; then
-    printf '%s %s release gathered nothing, no gatherer is linked at %s\n' "$2" "$1" "${gather}" >>"${stops}"
+    gathered="no gatherer is linked at ${gather}"
+    [[ "$4" != release ]] ||
+      printf '%s %s release gathered nothing, %s\n' "$2" "$1" "${gathered}" >>"${stops}"
     return 0
   fi
-  timeout -k 10 600 "${gather}" once --leaving "$1" --by "gcp-provider-for-${by:-its-node}" </dev/null >&2 || ended=$?
-  ((ended == 0)) ||
-    printf '%s %s release gathered not every line, the gatherer ended %s\n' "$2" "$1" "${ended}" >>"${stops}"
+  said=$(timeout -k 10 600 "${gather}" once --leaving "$1" --by "gcp-provider-for-${by:-its-node}" </dev/null 2>&1) ||
+    ended=$?
+  [[ -z "${said}" ]] || printf '%s\n' "${said}" >&2
+  last=${said##*$'\n'}
+  last=$(printf '%s' "${last}" | tr -cd '[:print:]' | sed 's/^ *//' | cut -c1-300)
+  gathered="the gatherer ended ${ended}${last:+: ${last}}"
+  [[ "$4" = release ]] || return 0
+  ((ended != 0)) || return 0
+  if ((ended == 75)) && [[ "${last}" != "$1 has no necromass, so no log there has its line" ]]; then
+    status=$(vm_runs "$1")
+    if [[ "${status}" = runs ]]; then
+      printf '%s %s release refused, %s\n' "$2" "$1" "${gathered}" >>"${stops}"
+      return 1
+    fi
+    gathered+=", its VM is ${status}"
+    if ! lines_taken "$1" "$5" "$3"; then
+      held_once "$1" "$2"
+      gathered+=", and nothing took its lines; release it with --lines-lost once they may go"
+      return 1
+    fi
+  fi
+  printf '%s %s release gathered not every line, %s\n' "$2" "$1" "${gathered}" >>"${stops}"
+}
+
+# Whether the lines of the VM at place $1, which doesn't run, were taken
+# or may go, adding to $gathered how: our own stop since it last ran
+# (its last line in `stops` of `stopped` or `started`) gathered every
+# line, or found no necromass; or Compute Engine preempted it after
+# that line, losing every line since the last gather here that ended
+# 0; or $2 is `--lines-lost`, said by the asker $3.
+lines_taken() {
+  local last at zone since preempted by ran=0 when=0
+  last=$(awk -v n="$1" '$2 == n && $4 ~ /^(stopped,?|started)$/ { l = $0 } END { print l }' "${stops}" 2>/dev/null) || last=
+  at=${last%% *}
+  if [[ "${last}" =~ ^[^\ ]+\ [^\ ]+\ [^\ ]+\ stopped ]]; then
+    if [[ "${last}" =~ ,\ the\ gatherer\ ended\ ([0-9]+) && "${BASH_REMATCH[1]}" = 0 ]] ||
+      [[ "${last}" == *"$1 has no necromass, so no log there has its line"* ]]; then
+      gathered+=", its stop at ${at} gathered every line"
+      return 0
+    fi
+  fi
+  zone=$(cat "${places}/$1/zone" 2>/dev/null) || zone=
+  if [[ -n "${zone}" ]]; then
+    preempted=$(gcloud compute operations list --project="${project}" --zones="${zone}" \
+      --filter="operationType=compute.instances.preempted AND targetLink~/instances/$1\$" \
+      --format='value(insertTime)' 2>/dev/null </dev/null | sort | tail -n 1) || preempted=
+    preempted=$(printf '%s' "${preempted}" | tr -cd '0-9TZ:.+-')
+    [[ -z "${preempted}" ]] || when=$(date -u -d "${preempted}" +%s 2>/dev/null) || when=0
+    [[ -z "${at}" ]] || ran=$(date -u -d "${at}" +%s 2>/dev/null) || ran=0
+    if [[ -n "${preempted}" ]] && ((when > ran)); then
+      since=$(awk -v n="$1" '$2 == n && / the gatherer ended 0(:| said |$)/ { l = $1 } END { print l }' "${stops}" 2>/dev/null) || since=
+      gathered+=", preempted at ${preempted}, so every line since ${since:-its make} is lost"
+      return 0
+    fi
+  fi
+  if [[ "$2" = --lines-lost ]]; then
+    by=$(printf '%s' "$3" | tr -cd 'A-Za-z0-9_.-' | cut -c1-64)
+    gathered+=", its lines let go by ${by:-its-node}"
+    return 0
+  fi
+  return 1
+}
+
+# Writes once in `stops`, at $2, that the release of the VM at place $1
+# is held, with $gathered, the size of its disks and their cost a day,
+# each GiB priced at the dearer of the two disks' kinds as a month of 30
+# days, so the cost said is never below what it is; once, as the node
+# asks a release again and again, unless it ran or stopped since.
+held_once() {
+  local zone sizes gib=0 size price cost list=()
+  if awk -v n="$1" '$2 == n && ($4 ~ /^(stopped,?|started)$/ || / release held, /) { l = $0 } END { exit l ~ / release held, / ? 0 : 1 }' "${stops}" 2>/dev/null; then
+    return 0
+  fi
+  zone=$(cat "${places}/$1/zone" 2>/dev/null) || zone=
+  sizes=$(gcloud compute instances describe "$1" --project="${project}" --zone="${zone}" \
+    --format='value(disks[].diskSizeGb)' 2>/dev/null </dev/null) || sizes=
+  IFS=';' read -r -a list <<<"${sizes}" || true
+  for size in "${list[@]}"; do
+    if [[ "${size}" =~ ^[0-9]{1,6}$ ]]; then
+      gib=$((gib + size))
+    fi
+  done
+  price=0.10
+  [[ "${disk_type} ${data_type}" != *pd-ssd* ]] || price=0.17
+  if ((gib > 0)); then
+    cost=$(awk -v g="${gib}" -v p="${price}" 'BEGIN { printf "%.2f", g * p / 30 }')
+    printf '%s %s release held, %s, and no stop here gathered every line since it last ran; its disks hold %s GiB, about %s USD a day, till a release says --lines-lost\n' \
+      "$2" "$1" "${gathered}" "${gib}" "${cost}" >>"${stops}"
+  else
+    printf '%s %s release held, %s, and no stop here gathered every line since it last ran; its disks could not be read, till a release says --lines-lost\n' \
+      "$2" "$1" "${gathered}" >>"${stops}"
+  fi
+}
+
+# Says `runs` where the VM at place $1 runs, or may (Compute Engine
+# can't be asked, or says it is being made, started or repaired), and
+# otherwise its state, as TERMINATED of one stopped, or `gone`, where
+# Compute Engine found no VM of the name or no zone is kept for it.
+vm_runs() {
+  local zone answer said
+  zone=$(cat "${places}/$1/zone" 2>/dev/null) || zone=
+  if [[ -z "${zone}" ]]; then
+    printf 'gone'
+    return 0
+  fi
+  said=$(mktemp)
+  if ! answer=$(gcloud compute instances describe "$1" --project="${project}" --zone="${zone}" \
+    --format='value(status,scheduling.maxRunDuration.seconds)' 2>"${said}" </dev/null); then
+    answer=$(<"${said}")
+    rm -f "${said}"
+    if [[ "${answer}" == *"/zones/${zone}/instances/$1' was not found"* ]]; then
+      printf 'gone'
+    else
+      printf 'runs'
+    fi
+    return 0
+  fi
+  rm -f "${said}"
+  answer=${answer%%[[:space:]]*}
+  case "${answer}" in
+  STOPPING | TERMINATED | SUSPENDING | SUSPENDED) printf '%s' "${answer}" ;;
+  *) printf 'runs' ;;
+  esac
 }
 
 # Deletes the VM at place $1 and forgets it. One already gone, as Compute
@@ -2285,8 +2502,9 @@ gather_before() {
 # the realm's necromass gatherer brings home each session's last lines
 # from the VM, whose disks hold them (gather_before).
 release() {
-  local name=${1:-} said=${MYCELIUM_ASKER:-} owner dir zone at read named pair source asker keeps=
+  local name=${1:-} lost=${2:-} said=${MYCELIUM_ASKER:-} owner dir zone at read named pair source asker keeps=
   [[ "${name}" =~ ^${prefix}[a-z0-9]+-[0-9]+$ ]] || fail "${name} isn't a place made here"
+  [[ -z "${lost}" || "${lost}" = --lines-lost ]] || fail "a release takes only --lines-lost after its place"
   if [[ -e "${places}/${name}/kept" && "${said}" != person ]]; then
     owner=$(cat "${places}/${name}/asker" 2>/dev/null) || owner=
     [[ -e "${places}/${name}/room" && -n "${said}" && "${said}" = "${owner}" ]] ||
@@ -2312,7 +2530,8 @@ release() {
   # (8VBQXO): a key removed there leaves every commit it signed
   # unverified, and a VM released can sign none again, so a removal
   # can't be undone. Its private half goes with the VM's disks.
-  gather_before "${name}" "${at}" "${said}"
+  gather_before "${name}" "${at}" "${said}" release "${lost}" ||
+    fail "${name} still owes a line its necromass hasn't brought home (${gathered}): release it once that is gathered"
   mark_released "${name}"
   rooms_say "${name}" gone
   unmake "${name}"
@@ -2384,9 +2603,23 @@ system_of() {
 # its line in `stops`; a system that can't be read leaves that line as
 # it was and holds up nothing, since a VM that answers nothing is the
 # one a stop most needs to reach. The system's store hash is laid on the
-# VM as its label `mycelium-stopped-system`.
+# VM as its label `mycelium-stopped-system`. Before all that, the
+# realm's necromass gatherer brings home each session's line, as a
+# release's does, and the stop goes whatever it ends, its line in
+# `stops` saying how and the last line it said (gather_before).
+# Where the cloud's API is read (api.sh), the VM and its disk are read
+# by it, the label is laid by it, or else by gcloud, and the stop is
+# asked by it and waited out, the label first as by gcloud, so a stop
+# cut off as it waits leaves no VM stopped under another stop's label.
+# By gcloud the two reads, the labelling and the stop's own start were
+# four Python processes, some fifteen seconds beside the gather and the
+# system's read, before the cloud heard a stop; by the API they are
+# three asks of it. Where the API isn't read, or its answer to the stop
+# or to the wait on it isn't, the stop goes by gcloud as it stood, a
+# stop asked twice being one stop, and a line in `stops` says why; a
+# stop the cloud took and then ended with an error isn't asked again.
 stop_place() {
-  local name=${1:-} dir at said asker kept as lock system hash
+  local name=${1:-} dir zone at said asker kept as lock system hash ended went=no
   said=$(asker_said)
   dir=$(made "${name}")
   at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -2399,28 +2632,55 @@ stop_place() {
     printf '%s %s %s refused%s\n' "${at}" "${name}" "${asker}" "${as}" >>"${stops}"
     fail "${name} was made for another asker than ${asker}, so only that asker or the person stops it"
   fi
-  if ! (same_vm "${name}" "${dir}" "$(<"${dir}/zone")"); then
+  zone=$(<"${dir}/zone")
+  api_reads "${name}" "${dir}" "${zone}" || [[ -z "${api_left}" ]] ||
+    printf '%s %s %s stop goes by gcloud, %s%s\n' "${at}" "${name}" "${asker}" "${api_left}" \
+      "${as}" >>"${stops}"
+  if ! (same_vm "${name}" "${dir}" "${zone}"); then
     printf '%s %s %s refused, not the VM made here%s\n' "${at}" "${name}" "${asker}" "${as}" >>"${stops}"
     fail "${name} isn't the VM made here, so it isn't stopped for its place"
   fi
+  gather_before "${name}" "${at}" "${said}" stop
   system=$(system_of "${name}" 60)
   if [[ -n "${system}" ]]; then
     printf '%s\n' "${system}" >"${dir}/stopped-system"
     # Labelled too, by its store hash, so a list read on any machine says
     # which system each stopped VM would start on (list.sh), and a starter
-    # can start first the one on the system now wanted.
+    # can start first the one on the system now wanted: by the API where
+    # it read the VM and takes the label, else by gcloud.
     hash=${system#/nix/store/}
-    gcloud compute instances add-labels "${name}" --project="${project}" --zone="$(<"${dir}/zone")" \
-      --labels="mycelium-stopped-system=${hash%%-*}" --quiet --format=none 2>/dev/null ||
+    api_labels "${name}" "${zone}" mycelium-stopped-system "${hash%%-*}" ||
+      gcloud compute instances add-labels "${name}" --project="${project}" --zone="${zone}" \
+        --labels="mycelium-stopped-system=${hash%%-*}" --quiet --format=none 2>/dev/null ||
       printf '%s %s %s stop labelled no system%s\n' "${at}" "${name}" "${asker}" "${as}" >>"${stops}"
   else
     rm -f "${dir}/stopped-system"
   fi
   # Compute Engine stops a shape with local disks only when told to drop
   # them, so every stop is (PUR3W9 6d3a2237): what it held there goes.
-  if ! gcloud compute instances stop "${name}" --project="${project}" --zone="$(<"${dir}/zone")" \
-    --discard-local-ssd=true --quiet --format=none; then
-    printf '%s %s %s stop failed%s\n' "${at}" "${name}" "${asker}" "${as}" >>"${stops}"
+  if [[ "${api_of}" = "${name}" ]]; then
+    if api_posts "${zone}" "instances/${name}/stop?discardLocalSsd=true&prettyPrint=false" \
+      "the stop of ${name}" --data ''; then
+      ended=0
+      api_waits "${zone}" "the stop of ${name}" || ended=$?
+      case ${ended} in
+      0) went=yes ;;
+      # Taken, and ended by the cloud with an error: its refusal.
+      2) went=failed ;;
+      *) ;;
+      esac
+    fi
+    [[ "${went}" != no ]] ||
+      printf '%s %s %s stop goes by gcloud, %s%s\n' "${at}" "${name}" "${asker}" "${api_left}" \
+        "${as}" >>"${stops}"
+  fi
+  if [[ "${went}" = no ]] &&
+    gcloud compute instances stop "${name}" --project="${project}" --zone="${zone}" \
+      --discard-local-ssd=true --quiet --format=none; then
+    went=yes
+  fi
+  if [[ "${went}" != yes ]]; then
+    printf '%s %s %s stop failed%s%s\n' "${at}" "${name}" "${asker}" "${gathered:+, ${gathered}}" "${as}" >>"${stops}"
     fail "the cloud didn't stop ${name}"
   fi
   # A start cut off before it ended left the place marked `starting`,
@@ -2439,7 +2699,8 @@ stop_place() {
     exec {lock}>&-
   fi
   mark_stopped "${dir}"
-  printf '%s %s %s stopped%s%s\n' "${at}" "${name}" "${asker}" "${system:+ on ${system}}" "${as}" >>"${stops}"
+  printf '%s %s %s stopped%s%s%s\n' "${at}" "${name}" "${asker}" "${system:+ on ${system}}" \
+    "${gathered:+, ${gathered}}" "${as}" >>"${stops}"
   node_hears "${name}" stopped "gcp-provider for ${asker}"
 }
 
@@ -2474,8 +2735,20 @@ stop_place() {
 # comes back on is read by `system`, once its node answers, not here: a
 # boot takes two to four minutes to answer, and a start held that long
 # would hold its node's call on a clock.
+# Where the cloud's API is read (api.sh), the three guards read what it
+# said of the VM and its boot disk in one curl, the start is asked by
+# one POST and its operation waited out, so the cloud hears the start
+# in about a second, and how long after the verb was asked it heard is
+# written down in `stops`; by gcloud three Python processes came first,
+# 16.8 s on 17 December. Where the API isn't read, or its answer to the
+# start or to the wait on it isn't, the verb goes by gcloud as it
+# stood, a start asked twice being one start, and a line in `stops`
+# says why; a start the cloud took and then ended with an error isn't
+# asked again. The list a start at the most asks is gcloud's either
+# way.
 start_place() {
   local name=${1:-} dir zone at said asker kept as answer status lasting lock mark now fold failed ended reading begun
+  local asked=${EPOCHREALTIME} heard went=no
   said=$(asker_said)
   dir=$(made "${name}")
   zone=$(<"${dir}/zone")
@@ -2498,13 +2771,20 @@ start_place() {
     printf '%s %s %s start refused, it reads a disk%s\n' "${at}" "${name}" "${asker}" "${as}" >>"${stops}"
     fail "${name} still reads another place's disks, whose copies a boot could take for its own: unread them first"
   fi
+  api_reads "${name}" "${dir}" "${zone}" || [[ -z "${api_left}" ]] ||
+    printf '%s %s %s start goes by gcloud, %s%s\n' "${at}" "${name}" "${asker}" "${api_left}" \
+      "${as}" >>"${stops}"
   if ! (same_vm "${name}" "${dir}" "${zone}"); then
     printf '%s %s %s start refused, not the VM made here%s\n' "${at}" "${name}" "${asker}" "${as}" >>"${stops}"
     fail "${name} isn't the VM made here, so it isn't started for its place"
   fi
-  answer=$(gcloud compute instances describe "${name}" --project="${project}" --zone="${zone}" \
-    --format='value(status,scheduling.maxRunDuration.seconds)' 2>/dev/null) || answer=
-  read -r status lasting <<<"${answer}" || true
+  if [[ "${api_of}" = "${name}" ]]; then
+    IFS='|' read -r status lasting < <(api_says state || true) || true
+  else
+    answer=$(gcloud compute instances describe "${name}" --project="${project}" --zone="${zone}" \
+      --format='value(status,scheduling.maxRunDuration.seconds)' 2>/dev/null) || answer=
+    read -r status lasting <<<"${answer}" || true
+  fi
   if [[ "${status}" != TERMINATED ]]; then
     printf '%s %s %s start refused, %s%s\n' "${at}" "${name}" "${asker}" "${status:-undescribed}" "${as}" >>"${stops}"
     fail "${name} is ${status:-undescribed}, not stopped, so it isn't started"
@@ -2544,8 +2824,32 @@ start_place() {
   printf '%s %s %s start asked%s\n' "${at}" "${name}" "${asker}" "${as}" >>"${stops}"
   exec {lock}>&-
   failed=
-  if ! gcloud compute instances start "${name}" --project="${project}" --zone="${zone}" \
-    --quiet --format=none; then
+  if [[ "${api_of}" = "${name}" ]]; then
+    if api_posts "${zone}" "instances/${name}/start?prettyPrint=false" "the start of ${name}" \
+      --data ''; then
+      heard=$(api_heard_after "${asked}")
+      [[ -z "${heard}" ]] ||
+        printf '%s %s %s start heard by the cloud %s s after it was asked%s\n' "${at}" "${name}" \
+          "${asker}" "${heard}" "${as}" >>"${stops}"
+      ended=0
+      api_waits "${zone}" "the start of ${name}" || ended=$?
+      case ${ended} in
+      0) went=yes ;;
+      # Taken, and ended by the cloud with an error: its refusal.
+      2) went=failed ;;
+      *) ;;
+      esac
+    fi
+    [[ "${went}" != no ]] ||
+      printf '%s %s %s start goes by gcloud, %s%s\n' "${at}" "${name}" "${asker}" "${api_left}" \
+        "${as}" >>"${stops}"
+  fi
+  if [[ "${went}" = no ]] &&
+    gcloud compute instances start "${name}" --project="${project}" --zone="${zone}" \
+      --quiet --format=none; then
+    went=yes
+  fi
+  if [[ "${went}" != yes ]]; then
     answer=$(gcloud compute instances describe "${name}" --project="${project}" --zone="${zone}" \
       --format='value(status,scheduling.maxRunDuration.seconds)' 2>/dev/null) || answer=
     read -r status _ <<<"${answer}" || true
@@ -2917,8 +3221,9 @@ USAGE
   gcp-provider offers
   gcp-provider make SHAPE --lasting SECONDS
   gcp-provider link --realm REALM PLACE
+  gcp-provider bulk --realm REALM PLACE
   gcp-provider run PLACE -- WORDS
-  gcp-provider release PLACE
+  gcp-provider release PLACE [--lines-lost]
   gcp-provider stop PLACE
   gcp-provider start PLACE
   gcp-provider system PLACE
@@ -2946,6 +3251,7 @@ case ${1:-} in
 offers) offers ;;
 make) make_machine "${@:2}" ;;
 link) link "${@:2}" ;;
+bulk) bulk "${@:2}" ;;
 run) run_words "${@:2}" ;;
 release) release "${@:2}" ;;
 stop) stop_place "${@:2}" ;;
@@ -2958,5 +3264,5 @@ unread) unread_place "${@:2}" ;;
 keep) keep_place "${@:2}" ;;
 list) list_machines "${@:2}" ;;
 masters) masters_of "${@:2}" ;;
-*) fail "asked as offers, make, link, run, release, stop, start, system, adopt-boot, let-read, read, unread, keep, list or masters" ;;
+*) fail "asked as offers, make, link, bulk, run, release, stop, start, system, adopt-boot, let-read, read, unread, keep, list or masters" ;;
 esac

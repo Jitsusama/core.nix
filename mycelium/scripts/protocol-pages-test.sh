@@ -69,10 +69,10 @@ told=""
 if [[ -r ${crate}/AGENTS.md ]]; then
   told=$(tr '\n' ' ' < "${crate}/AGENTS.md" | tr -s ' ')
 fi
-opens="Where the only files of the head main moved are \`PROTOCOL.md\`, a page under "
-opens+="\`protocol/\` or \`RETRIES.md\`, that run is "
+opens="Where the only files of the head main moved are \`PROTOCOL.md\`, \`RETRIES.md\`, a "
+opens+="page under \`protocol/\` or \`retries/\`, that run is "
 closes="on the newest merge's tree"
-names_a_page='"([^" ]*/)?(PROTOCOL\.md|RETRIES\.md|protocol(/[^" ]+)?)"'
+names_a_page='"([^" ]*/)?(PROTOCOL\.md|RETRIES\.md|protocol(/[^" ]+)?|retries/[^" ]*)"'
 # red-first-test.sh lays a PROTOCOL.md of its own in the repositories
 # it makes, and reads none of the crate's.
 lays_its_own="red-first-test.sh"
@@ -104,7 +104,7 @@ else
   for script in "${crate}"/scripts/*.sh; do
     name=${script##*/}
     [[ " ${lays_its_own} " != *" ${name} "* ]] || continue
-    opened=$(grep -E 'PROTOCOL\.md|RETRIES\.md|protocol/' "${script}" |
+    opened=$(grep -E 'PROTOCOL\.md|RETRIES\.md|protocol/|retries/' "${script}" |
       grep -vE '^[[:space:]]*#' || true)
     if [[ -n ${opened} ]]; then
       scripts+="${name} "

@@ -11,6 +11,7 @@ use crate::commands::{self, Job, Ran};
 use crate::garbage;
 use crate::journal::{DEDUPE, Line};
 use crate::pass::Outcome;
+use crate::units::Span;
 use regex_lite::Regex;
 use serde::{Deserialize, Serialize};
 use std::ffi::OsString;
@@ -82,9 +83,13 @@ pub fn freed(said: &str) -> Option<u64> {
     Some(crate::units::whole((size * 1024f64.powi(power)).round()))
 }
 
-/// Whether a run is due, `every` seconds after the last one, or a month
-/// after one that freed under 1% of the filesystem's `total`.
-pub fn due(last: Option<&Deduped>, now: f64, every: f64, total: u64) -> bool {
+/// Whether a run is due, `every` after the last one, or a month after
+/// one that freed under 1% of the filesystem's `total`. With no `every`
+/// none ever is, whether or not one finished before.
+pub fn due(last: Option<&Deduped>, now: f64, every: Option<Span>, total: u64) -> bool {
+    let Some(every) = every.map(|every| every.0.as_secs_f64()) else {
+        return false;
+    };
     let Some(last) = last else {
         return true;
     };

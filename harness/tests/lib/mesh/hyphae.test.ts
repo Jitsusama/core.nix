@@ -58,6 +58,21 @@ describe("reading a node's answer for a quest", () => {
 		});
 	});
 
+	it("says whose record it is, and which machine was asked and said nothing", () => {
+		const far = { record: record(), from: "home-1" };
+		const copied = { ...far, from: "beside-1", asked: "home-1" };
+		const unshaped = { ...far, from: "a machine\nnamed so", asked: 4 };
+
+		expect(hyphaFrom(answered(far), QUEST)).toMatchObject({ from: "home-1" });
+		expect(hyphaFrom(answered(far), QUEST)).not.toHaveProperty("asked");
+		expect(hyphaFrom(answered(copied), QUEST)).toMatchObject({
+			from: "beside-1",
+			asked: "home-1",
+		});
+		expect(hyphaFrom(answered(unshaped), QUEST)).not.toHaveProperty("from");
+		expect(hyphaFrom(answered(unshaped), QUEST)).not.toHaveProperty("asked");
+	});
+
 	it("hands a document's text on whole beside its record", () => {
 		const text = "---\nid: x\n---\n# Title\n\n## Summary\n\nWords.\n";
 
@@ -199,6 +214,24 @@ describe("reading a node's answer for a quest", () => {
 
 		expect(read).toEqual({
 			unanswered: `its node's answer held no record of ${QUEST}`,
+		});
+	});
+
+	it("takes for a tag the record of the one quest whose id ends in it, saying that id", () => {
+		const read = hyphaFrom(answered({ record: record() }), "1OGSE7");
+
+		expect(read).toMatchObject({ record: { id: QUEST } });
+	});
+
+	it.each([
+		["a quest whose id ends in another tag", PARENT],
+		["the tag alone", "1OGSE7"],
+		["a document's id ending in the tag", "PLAN-20261204-1OGSE7"],
+	])("takes for a tag a record of %s as no answer", (_, id) => {
+		const read = hyphaFrom(answered({ record: record({ id }) }), "1OGSE7");
+
+		expect(read).toEqual({
+			unanswered: "its node's answer held no record of 1OGSE7",
 		});
 	});
 

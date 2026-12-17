@@ -1,0 +1,322 @@
+//! A quest two workers of one maker were both given, crossing
+//! between them over their own link: what the maker's word of who
+//! writes it lets a worker take, with the maker silent, and what
+//! never crosses so.
+
+use super::*;
+
+/// The key and the path of the file these cases write.
+const NOTES: &str = "attachments/notes.md";
+
+/// The maker's end and a worker's, talking as their link would
+/// until neither has more to say: osprey's as of a worker it made,
+/// the worker's as made by it over a link a pinned key proved.
+fn told_by(maker: &Machine, worker: &Machine) {
+    let mut near = maker.exchange(worker).for_worker();
+    near.made = Made::ByThisEnd;
+    let mut far = worker.exchange(maker).made(Made::ByTheOther, true);
+    talk(&mut near, &mut far);
+}
+
+/// Osprey, which shares [`QUEST`] and made skiff and tern; skiff,
+/// given the quest to write; and tern, given it to write too or
+/// only to read, as `tern_writes` says. Each worker has talked with
+/// osprey once, so each holds the quest and osprey's word of the
+/// other, and osprey says nothing after.
+fn made_two(tern_writes: bool) -> (Machine, Machine, Machine) {
+    let osprey = Machine::new("osprey");
+    let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+    shared(&osprey, QUEST, "# Shared\n");
+    let places = &osprey.places;
+    places
+        .give_to_write("skiff", QUEST)
+        .expect("given to skiff");
+    let given = if tern_writes {
+        places.give_to_write("tern", QUEST)
+    } else {
+        places.give("tern", QUEST)
+    };
+    given.expect("given to tern");
+    told_by(&osprey, &skiff);
+    told_by(&osprey, &tern);
+    (osprey, skiff, tern)
+}
+
+/// Skiff and tern talk over their own link until neither has more
+/// to say, on ends that live as long as the link would.
+fn talk_beside(ends: &mut (Exchange, Exchange)) {
+    talk(&mut ends.0, &mut ends.1);
+}
+
+/// The names in the folder [`NOTES`] lies in, on `machine`.
+fn attached(machine: &Machine) -> Vec<String> {
+    let folder = machine.places.quests.join(QUEST).join("attachments");
+    let names = fs::read_dir(folder).expect("the folder").flatten();
+    let mut names: Vec<String> = names
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+// KP0L6A's row 8e2ba492: no machine in the middle between two cloud
+// machines. The machine that made both says nothing from before the
+// file is written until the worker beside has it.
+#[test]
+fn a_file_a_worker_writes_reaches_the_worker_beside_it_with_their_maker_silent() {
+    let (_osprey, skiff, tern) = made_two(false);
+    skiff.write(NOTES, "written on skiff\n");
+    talk_beside(&mut beside(&skiff, &tern));
+    assert_eq!(
+        tern.read(NOTES).as_deref(),
+        Some("written on skiff\n"),
+        "tern was given the quest and skiff writes it, by their maker's kept word"
+    );
+}
+
+#[test]
+fn a_change_by_a_worker_its_maker_never_said_writes_is_turned_away_and_said_once() {
+    let (_osprey, skiff, tern) = made_two(false);
+    skiff.write(NOTES, "written on skiff\n");
+    let mut ends = beside(&skiff, &tern);
+    talk_beside(&mut ends);
+    assert!(
+        tern.read(NOTES).is_some(),
+        "the control: skiff's file crossed"
+    );
+    let turned = "which the machine that made both never said it writes";
+    assert!(
+        said_holding(turned).is_empty(),
+        "what tern holds as skiff sent it is no change of tern's"
+    );
+
+    tern.write(NOTES, "written over on tern, which only reads the quest\n");
+    talk_beside(&mut ends);
+    talk_beside(&mut ends);
+    assert_eq!(
+        skiff.read(NOTES).as_deref(),
+        Some("written on skiff\n"),
+        "skiff takes nothing of a worker its maker never said writes the quest"
+    );
+    let said = said_holding(turned);
+    assert_eq!(said.len(), 1, "said once a link for the quest: {said:?}");
+    let line = said.first().map_or("", String::as_str);
+    assert!(
+        line.starts_with("tern, a worker beside this one, changed"),
+        "the machine comes first: {line}"
+    );
+    assert!(
+        line.ends_with("a share to write made on that machine does"),
+        "it ends on what gives the quest to write: {line}"
+    );
+    assert!(line.len() < 240, "under 240 characters: {line}");
+}
+
+#[test]
+fn what_two_workers_wrote_apart_waits_for_the_machine_that_made_them() {
+    let (_osprey, skiff, tern) = made_two(true);
+    skiff.write("attachments/only.md", "on skiff alone\n");
+    skiff.write(NOTES, "skiff's text\n");
+    tern.write(NOTES, "tern's text\n");
+    let mut ends = beside(&skiff, &tern);
+    talk_beside(&mut ends);
+    talk_beside(&mut ends);
+    assert_eq!(
+        tern.read("attachments/only.md").as_deref(),
+        Some("on skiff alone\n"),
+        "the control: a file one of them wrote crosses"
+    );
+    let held = (skiff.read(NOTES), tern.read(NOTES));
+    assert_eq!(
+        held,
+        (
+            Some("skiff's text\n".to_owned()),
+            Some("tern's text\n".to_owned())
+        ),
+        "each keeps its own text of the file both wrote"
+    );
+    let names = ["notes.md", "only.md"];
+    assert_eq!(
+        attached(&skiff),
+        names,
+        "and nothing is laid beside on skiff"
+    );
+    assert_eq!(attached(&tern), names, "nor on tern");
+}
+
+/// Whether `machine`, on a link to osprey begun now, says it holds
+/// [`NOTES`] as its first look says all it holds.
+fn says_notes_home(machine: &Machine, osprey: &Machine) -> bool {
+    let mut home = machine.exchange(osprey).made(Made::ByTheOther, true);
+    home.watch.hear_anything();
+    let says = home.look().expect("the look stands");
+    let key = format!("record/{NOTES}");
+    says.iter().any(|say| match say {
+        Say::Holds { quest, files } => quest == QUEST && files.contains_key(&key),
+        _ => false,
+    })
+}
+
+// Said on, the maker would ask for the file as tern's own writing,
+// judge it against what tern last said it held, and lay it beside
+// its own copy.
+#[test]
+fn a_text_taken_from_the_worker_beside_is_said_to_the_maker_only_once_the_maker_holds_it() {
+    let (osprey, skiff, tern) = made_two(true);
+    skiff.write(NOTES, "written on skiff\n");
+    talk_beside(&mut beside(&skiff, &tern));
+    assert!(
+        tern.read(NOTES).is_some(),
+        "the control: tern took skiff's file"
+    );
+    assert!(
+        !says_notes_home(&tern, &osprey),
+        "tern says nothing to osprey of a text skiff wrote, which osprey hasn't said"
+    );
+
+    told_by(&osprey, &skiff);
+    told_by(&osprey, &tern);
+    assert!(
+        says_notes_home(&tern, &osprey),
+        "osprey holds the text now and said so, so tern says it holds it too"
+    );
+    assert_eq!(
+        attached(&osprey),
+        ["notes.md"],
+        "and osprey laid no copy beside"
+    );
+}
+
+#[test]
+fn a_worker_the_maker_gives_a_quest_no_longer_is_said_and_taken_nothing_more() {
+    let (osprey, skiff, tern) = made_two(true);
+    tern.write(NOTES, "written on tern\n");
+    let mut ends = beside(&skiff, &tern);
+    talk_beside(&mut ends);
+    assert!(
+        skiff.read(NOTES).is_some(),
+        "the control: skiff took tern's file"
+    );
+
+    osprey.places.take_back("tern", QUEST).expect("taken back");
+    told_by(&osprey, &skiff);
+    tern.write(
+        "attachments/later.md",
+        "written once the quest was taken back\n",
+    );
+    skiff.write("attachments/after.md", "written on skiff after\n");
+    talk_beside(&mut ends);
+    assert_eq!(
+        skiff.read("attachments/later.md"),
+        None,
+        "skiff's maker names tern no longer, so skiff takes nothing more from it"
+    );
+    assert_eq!(
+        tern.read("attachments/after.md"),
+        None,
+        "and says it nothing more of the quest"
+    );
+}
+
+#[test]
+fn no_deletion_and_no_harness_log_cross_between_two_workers() {
+    let (_osprey, skiff, tern) = made_two(true);
+    skiff.write(NOTES, "written on skiff\n");
+    skiff.write("harness.log", "a line of skiff's harness\n");
+    let mut ends = beside(&skiff, &tern);
+    talk_beside(&mut ends);
+    assert!(
+        tern.read(NOTES).is_some(),
+        "the control: skiff's file crossed"
+    );
+    assert_eq!(
+        tern.read("harness.log"),
+        None,
+        "a harness log is no file a worker may write on another machine"
+    );
+
+    let notes = skiff.places.quests.join(QUEST).join(NOTES);
+    fs::remove_file(notes).expect("deleted on skiff");
+    talk_beside(&mut ends);
+    talk_beside(&mut ends);
+    assert_eq!(
+        tern.read(NOTES).as_deref(),
+        Some("written on skiff\n"),
+        "a deletion on the worker beside is never taken"
+    );
+}
+
+#[test]
+fn a_file_cut_to_nothing_on_a_worker_is_not_taken_by_the_worker_beside_it() {
+    let (_osprey, skiff, tern) = made_two(true);
+    skiff.write(NOTES, "written on skiff\n");
+    let mut ends = beside(&skiff, &tern);
+    talk_beside(&mut ends);
+    assert!(
+        tern.read(NOTES).is_some(),
+        "the control: skiff's file crossed"
+    );
+
+    skiff.write(NOTES, "");
+    talk_beside(&mut ends);
+    talk_beside(&mut ends);
+    assert_eq!(
+        tern.read(NOTES).as_deref(),
+        Some("written on skiff\n"),
+        "a copy that holds nothing loses what a deletion does, and is let be"
+    );
+}
+
+#[test]
+fn a_readme_a_secret_and_a_large_attachment_stay_from_the_worker_beside() {
+    let (_osprey, skiff, tern) = made_two(true);
+    let large = "x".repeat(usize::try_from(READER_LARGEST).expect("it fits") + 1);
+    skiff.write(NOTES, "written on skiff\n");
+    skiff.write("README.md", "# Shared\n\nChanged on skiff.\n");
+    skiff.write("attachments/large.txt", &large);
+    skiff.write("attachments/id_rsa", "a key held on skiff\n");
+    let mut ends = beside(&skiff, &tern);
+    talk_beside(&mut ends);
+    talk_beside(&mut ends);
+    assert!(
+        tern.read(NOTES).is_some(),
+        "the control: skiff's file crossed"
+    );
+    assert_eq!(
+        tern.read("README.md").as_deref(),
+        Some("# Shared\n"),
+        "a README crosses by the maker alone, which keeps the rules of a quest's end"
+    );
+    assert_eq!(
+        attached(&tern),
+        ["notes.md"],
+        "and what stays home from a worker that only reads stays from one beside"
+    );
+}
+
+#[test]
+fn the_makers_word_of_who_writes_is_kept_as_a_mark_and_taken_out_as_it_says() {
+    let (osprey, skiff, _tern) = made_two(true);
+    let pair = skiff.places.state.join("siblings/tern").join(QUEST);
+    assert!(
+        pair.join("given").is_file(),
+        "osprey gave tern the quest, and skiff keeps that word"
+    );
+    assert!(
+        pair.join("writes").is_file(),
+        "osprey gave tern the quest to write, and skiff keeps that word too"
+    );
+
+    let places = &osprey.places;
+    places.take_back("tern", QUEST).expect("taken back");
+    places.give("tern", QUEST).expect("given to read");
+    told_by(&osprey, &skiff);
+    assert!(
+        pair.join("given").is_file(),
+        "given it only to read now, tern is kept as given the quest still"
+    );
+    assert!(
+        !pair.join("writes").exists(),
+        "given it only to read now, tern is kept as writing it no more"
+    );
+}

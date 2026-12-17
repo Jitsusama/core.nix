@@ -1,19 +1,17 @@
 //! What the tray keeps of what receptors found, what it tells each
 //! sense and when, who may say what was found, and how it rests.
 
-use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
-use std::path::Path;
+use std::{fs, os::unix::fs::PermissionsExt as _, path::Path};
 
 use serde_json::json;
 
-use super::found::Found;
-use super::*;
+use super::{found::Found, *};
 use crate::link::membership::{Membership as _, Realm};
 use crate::sense::{Refused, Sense, Wanted, changes};
 use crate::store::memory::Memory;
 
 mod again;
+mod again_moved;
 mod asked;
 mod behind;
 mod bounds;
@@ -32,6 +30,8 @@ mod keys;
 mod links;
 mod machines;
 mod named;
+mod older;
+mod overdue;
 mod passed;
 mod refusals;
 mod rest;
@@ -42,6 +42,7 @@ mod taken;
 mod ties;
 mod unread;
 mod waits;
+mod whole;
 
 const TERN: &str = "changes/git.example/jsama/tern";
 
@@ -367,20 +368,14 @@ fn what_a_change_holds_outlasts_its_senses_and_goes_a_day_after_it_was_last_said
             ("bbbbbb", cell("BBBBBB", &[TERN])),
         ])
     };
-    let told = |tray: &Tray| tray.of("bbbbbb", "BBBBBB", 0, Proof::Alone)[0]["told"].clone();
     let day = 24 * 60 * 60;
-    tray.stand(&both(), (day + 3) * 1000);
-    assert_eq!(
-        told(&tray).as_array().map(Vec::len),
-        Some(1),
-        "within a day of its last saying it stands"
-    );
     tray.stand(&one(&[TERN]), (day + 4) * 1000);
     tray.stand(&both(), (day + 5) * 1000);
+    let after = found(&tray, &[said()], day + 6);
     assert_eq!(
-        told(&tray),
-        json!([]),
-        "a day after, a gathering lets it go though no receptor says a word"
+        (after.same, after.moved),
+        (0, 1),
+        "a day after, a gathering let it go though no receptor said a word, so its next line is new"
     );
 }
 
@@ -715,9 +710,9 @@ fn what_changes_hold_rests_for_the_nodes_account_alone_and_is_taken_up_again() {
         "counted on from nine by one, for the one unit taken, which rested with no count"
     );
     planted.stand(&one(&[TERN]), 1_000);
-    found(&planted, &[line(13, json!({"draft": "yes"}))], 2);
+    let same = found(&planted, &[line(13, json!({"draft": "yes"}))], 2).same;
     let told = &read(&planted, 0)[0]["told"];
-    assert_eq!(told.as_array().map(Vec::len), Some(1), "{told}");
+    assert_eq!((same, told.as_array().map(Vec::len)), (1, Some(1)));
     assert_eq!(told[0]["fields"], json!({"draft": "yes"}));
     fs::write(&file, "[1, 2").expect("written");
     let (empty, why) = Tray::at(Some(&folder));

@@ -24,6 +24,7 @@ import {
 } from "../../lib/guardian/policy.ts";
 import {
 	GUARD_REPORT_ENTRY,
+	sayGuardReport,
 	setGuardReportSink,
 } from "../../lib/guardian/report.ts";
 import {
@@ -61,6 +62,9 @@ export default function guardPolicyWorkflow(pi: ExtensionAPI) {
 		const session = ctx.sessionManager.getSessionId();
 		setGuardReportSink((report) => {
 			pi.appendEntry(GUARD_REPORT_ENTRY, report);
+			// For whoever counts what the guards did: a session's peer says
+			// calls refused in a row in its presence (lib/mesh/own-stuck.ts).
+			if (pi.events) sayGuardReport(pi.events, report);
 			// Counted for `/guards` in any session; never waited on. The
 			// mode is this conversation's, which a report is made in.
 			void tally(tallyFolder(), {

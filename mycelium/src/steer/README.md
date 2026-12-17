@@ -11,11 +11,18 @@ The parts of `../steer.rs` kept apart from it:
   of it and what the node lays on its line once it proved it: which
   of the person's surfaces asked, and that the person typed its
   words, laid at the node's own socket or at a link's far end on
-  the proof each has, and refused whole without it.
+  the proof each has, and refused whole without it. A steer a link
+  takes to another machine is handed to it bearing the surface, and
+  the link's end takes that off its words to say on its frame.
 - `marked.rs`: a steer's file written into an inbox in two steps,
   its bytes first and its name after, so whoever writes it can have
-  its node mark it between them, and the one sum both writers of an
-  inbox name a steer's mark by.
+  its node mark it between them, a steer's file named and summed
+  before either step, for a writer that asks its mark of another
+  process, and the one sum both writers of an inbox name a steer's
+  mark by.
+- `node_lays.rs`: what only its node lays on an ordered carry's
+  steer, and the passing over of an asker's word of it that has a
+  shape the node never gives it.
 - `waking.rs`: the wake file a steer writes where a parked session's
   holder looks for it, which steers wake none and so count for none
   waiting unread, and what is said of a wake that can't be written

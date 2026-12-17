@@ -38,7 +38,7 @@
   # and ended, as the quests daemon makes their rows from a stand-in for
   # the realm's node, and open pi on one or go to its session
   # (modules/quickshell/tests/quests.qml), with niri and pi's sessions stood in.
-  the-launcher-finds-the-quests =
+  the-launcher-finds-the-hyphae =
     let
       quests = lib.getExe (pkgs.callPackage ../../quests/package.nix { });
       niri = singleton "Niri.qml" ''
@@ -69,7 +69,7 @@
         function startOn(on, quest, folder) { startedOn = [on, quest, folder]; }
       '';
     in
-    pkgs.runCommandLocal "the-launcher-finds-the-quests" { } ''
+    pkgs.runCommandLocal "the-launcher-finds-the-hyphae" { } ''
       mkdir launcher
       cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
       ${copied [

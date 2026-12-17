@@ -40,6 +40,7 @@ import type { QuestSession, QuestTree } from "../../../lib/quest/index.ts";
 import { count, noun } from "../../../lib/ui/count.ts";
 import { displayPath } from "../../../lib/ui/path.ts";
 import { inventoryWorktrees, logHarnessEntry } from "../lifecycle.ts";
+import { NOBODYS, type OwnTree } from "../own-tree.ts";
 import type { QuestState } from "../state.ts";
 import {
 	currentSessionId,
@@ -52,7 +53,10 @@ import {
 	askedWhoElse,
 	atItsEnd,
 	blockedMoved,
+	clearedUnrecorded,
 	forceUntaken,
+	forgetTree,
+	goneEntryCleared,
 	heardOf,
 	heldByAnotherQuest,
 	keptForAnother,
@@ -174,11 +178,13 @@ export async function treeAdd(
  * without creating anything, marked `adopted` so conclude and retire
  * never auto-prune it. This is the deliberate, explicit alternative
  * to scaffolding a fresh worktree; the act of running it is the
- * consent, so there is no inference and no silent binding.
+ * consent, so there is no inference and no silent binding. `own` says
+ * the tree is one this session asked the work tool for (own-tree.ts).
  */
 export function treeAdopt(
 	state: QuestState,
 	params: QuestToolParams,
+	own = false,
 ): QuestResult {
 	if (!state.questDir || !state.questId) {
 		return refuse("Extend a hypha first.");
@@ -187,6 +193,7 @@ export function treeAdopt(
 		state,
 		defaultRepoRoot(state, params),
 		params.force === true,
+		own,
 	);
 	if (!adopted.ok) return refuse(adopted.reason);
 	const { tree } = adopted;
@@ -243,6 +250,7 @@ function adoptTreeAt(
 	state: QuestState,
 	start: string,
 	force: boolean,
+	own: boolean,
 ): Adoption {
 	if (!state.questDir) return { ok: false, reason: "Extend a hypha first." };
 	const root = gitTreeRootOf(start);
@@ -259,7 +267,8 @@ function adoptTreeAt(
 	// silently; tree-adopt stays first-class, the guard just makes a
 	// shared bind a deliberate act. A repository with no commits yet is
 	// one just made, by this quest, so nobody shares it and it is adopted
-	// as any tree is: one quest got Joel woken to run `git init`.
+	// as any tree is: one quest got Joel woken to run `git init`. Nor is
+	// a main checkout shared that this session asked the work tool for.
 	if (!force) {
 		const otherQuest = heldByAnotherQuest(state, root);
 		if (otherQuest) {
@@ -268,7 +277,7 @@ function adoptTreeAt(
 				reason: `${root} is already tracked by ${otherQuest}. Adopting one checkout on several hyphae is what makes a fresh session resolve to an arbitrary hypha. Pass force:true to adopt it here as well, or scaffold a private worktree with tree-add.`,
 			};
 		}
-		if (isMainWorkingTree(root) && !hasNoCommits(root)) {
+		if (!own && isMainWorkingTree(root) && !hasNoCommits(root)) {
 			return {
 				ok: false,
 				reason: `${root} is a repository's main working tree, not a scaffolded worktree. Adopting a shared main checkout binds this hypha to it. Pass force:true to confirm, or scaffold a private worktree with tree-add.`,
@@ -415,13 +424,15 @@ function namedTree(
  * a tree another quest holds, or a repository's main checkout, is still
  * refused, as `tree-adopt` refuses it.
  */
-function treeToExpand(
+async function treeToExpand(
 	state: QuestState,
 	trees: QuestTree[],
 	named: string | undefined,
-):
+	own: OwnTree,
+): Promise<
 	| { ok: true; tree: QuestTree; adopted: boolean }
-	| { ok: false; reason: string } {
+	| { ok: false; reason: string }
+> {
 	const recorded =
 		trees.length > 0
 			? namedTree(hereFirst(trees), named, "tree-expand")
@@ -434,7 +445,7 @@ function treeToExpand(
 		};
 	}
 	const path = resolve(expandHome(named));
-	const adoption = adoptTreeAt(state, path, false);
+	const adoption = adoptTreeAt(state, path, false, await own(path));
 	if (!adoption.ok) {
 		return {
 			ok: false,
@@ -467,17 +478,23 @@ export async function treeRelease(
 	}
 	const listing = listTreesOnQuest(state.questDir);
 	if (!listing.ok) return refuse(listing.reason);
-	if (listing.trees.length === 0) {
-		return refuse("No trees on the hypha this session extends to release.");
-	}
 	// `ref` is accepted for the prune alone, because it is what this
 	// verb matched on before `cwd` named the tree.
-	const chosen = namedTree(
-		hereFirst(listing.trees),
-		params.cwd ?? params.target ?? params.ref,
-		"tree-release",
-	);
-	if (!chosen.ok) return refuse(chosen.reason);
+	const named = (params.cwd ?? params.target ?? params.ref)?.trim();
+	// A gone tree the quest never recorded has only git's entry to clear.
+	const unrecorded = () =>
+		clearedUnrecorded(state, named && resolve(expandHome(named)), [
+			cwd,
+			...listing.trees.map((tree) => tree.repoRoot),
+		]);
+	if (listing.trees.length === 0) {
+		return (
+			unrecorded() ??
+			refuse("No trees on the hypha this session extends to release.")
+		);
+	}
+	const chosen = namedTree(hereFirst(listing.trees), named, "tree-release");
+	if (!chosen.ok) return unrecorded() ?? refuse(chosen.reason);
 	const target = chosen.tree;
 	// A tree moved here under the record of the machine it left gets a
 	// plain release and no more (tree-ended.ts), and no record goes.
@@ -535,7 +552,7 @@ export async function treeRelease(
 		resolveTreeProvider(target.repoRoot ?? target.path) ??
 		(cwd ? resolveTreeProvider(cwd) : undefined);
 	if (!provider) {
-		if (gone) return forgetTree(state, target.path);
+		if (gone) return forgetTree(state, target, cwd);
 		return refuse(
 			`No tree provider applies to ${target.repoRoot ?? target.path}.`,
 		);
@@ -594,9 +611,9 @@ export async function treeRelease(
 			...(signal ? { signal } : {}),
 		});
 	} catch (error) {
-		// The provider found nothing to remove; git forgets its own note
-		// of the worktree at its next `git worktree prune`.
-		if (gone) return forgetTree(state, target.path, told());
+		// The provider found nothing to remove; git's own note of the
+		// worktree is cleared with the record (tree-ended.ts).
+		if (gone) return forgetTree(state, target, cwd, told());
 		const message = error instanceof Error ? error.message : String(error);
 		// A moved tree is found again only by its folder, so one whose
 		// folder went as its provider failed could never be released
@@ -654,10 +671,16 @@ export async function treeRelease(
 	logHarnessEntry(state, `Released tree at ${target.path}.`);
 	// The tilde form for the person reading; the absolute path stays in details,
 	// which is what a caller acts on.
-	return ok(`Tree at ${displayPath(target.path)} released.${told()}`, {
-		path: target.path,
-		prunesSaid: said,
-	});
+	const cleared = gone
+		? goneEntryCleared(state, target.path, [target.repoRoot, cwd])
+		: "";
+	return ok(
+		`Tree at ${displayPath(target.path)} released.${cleared}${told()}`,
+		{
+			path: target.path,
+			prunesSaid: said,
+		},
+	);
 }
 
 /**
@@ -699,22 +722,10 @@ function workTreeKey(path: string): string | undefined {
 	return within.split(sep)[0];
 }
 
-/** Drop the record of a tree whose folder is already gone. */
-function forgetTree(state: QuestState, path: string, also = ""): QuestResult {
-	if (!state.questDir) return refuse("Extend a hypha first.");
-	const removal = removeTreeFromQuest(state.questDir, path);
-	if (!removal.ok) return refuse(`${removal.reason}${also}`);
-	setPendingPrune(state.questDir, null, { clearPath: path });
-	logHarnessEntry(state, `Forgot tree at ${path}, already gone.`);
-	return ok(
-		`Tree at ${displayPath(path)} was already gone, so only its record was dropped.${also}`,
-		{ path },
-	);
-}
-
 export async function treeExpand(
 	state: QuestState,
 	params: QuestToolParams,
+	own: OwnTree = NOBODYS,
 ): Promise<QuestResult> {
 	if (!state.questDir) return refuse("Extend a hypha first.");
 	const zone = params.ref?.trim();
@@ -731,7 +742,7 @@ export async function treeExpand(
 			"No trees on the hypha this session extends. Name the tree to expand with `cwd`, or run tree-add first.",
 		);
 	}
-	const chosen = treeToExpand(state, listing.trees, named);
+	const chosen = await treeToExpand(state, listing.trees, named, own);
 	if (!chosen.ok) return refuse(chosen.reason);
 	const { tree: target, adopted } = chosen;
 	const refused = notOursToChange(target, "expand", false);
@@ -757,7 +768,7 @@ export async function treeExpand(
 	}
 	try {
 		// A provider may say what it left undone, as the work's does on the
-		// desktop, where no dev up runs. Anything else it returns is logged,
+		// desktop, where no setup runs. Anything else it returns is logged,
 		// not said.
 		const said = await expander.call(provider, { path: target.path, zone });
 		logHarnessEntry(state, `Expanded ${target.path} with zone ${zone}.`);

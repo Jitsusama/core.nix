@@ -33,7 +33,9 @@
 //! Still as before, each weighed as it was (`overlap.rs`) or taking
 //! main in (`stale.rs`): a head git can't merge; one that shares the
 //! flake's own file or its lock with main's moves, which every
-//! check's derivation is read from; one that shares a list each
+//! check's derivation is read from, or a list of modules the flake
+//! reads from beside it, which until 17 December was lines of that
+//! file and no record here says which checks read; one that shares a list each
 //! change adds to beside another file, since a list is judged by its
 //! own check (`lists.rs`) and this builds none; one whose change took
 //! a path away that what main moved still names once git has merged
@@ -55,11 +57,17 @@ use std::process::ExitCode;
 use serde_json::json;
 
 use super::merged::among;
+use crate::apart::BESIDE_THE_FLAKE;
 use crate::state::{State, now, short};
 
 /// The files that end this say where main's moves share one with the
-/// change: the flake's own file and its lock.
-const THE_FLAKES: [&str; 2] = ["flake.nix", "flake.lock"];
+/// change: the flake's own file and its lock, and the lists of modules
+/// and the `lib` outputs that file reads (`apart::BESIDE_THE_FLAKE`).
+fn the_flakes() -> impl Iterator<Item = &'static str> {
+    ["flake.nix", "flake.lock"]
+        .into_iter()
+        .chain(BESIDE_THE_FLAKE)
+}
 
 /// What `ready` says, by `passes`, of the head `commit`, whose change
 /// passed at `checked` before origin's main, now `main`, moved
@@ -131,7 +139,8 @@ fn left_to_the_net(
 ) -> Option<String> {
     let weighed = shared
         .iter()
-        .any(|file| THE_FLAKES.contains(&file.as_str()) || crate::lists::list(file).is_some());
+        .map(String::as_str)
+        .any(|file| the_flakes().any(|own| own == file) || crate::lists::list(file).is_some());
     (!weighed && !ends.iter().any(|ends| ends())).then(|| {
         format!(
             "ready: {stands} and changed-checks built what it named at {}, the same \
@@ -227,6 +236,10 @@ mod tests {
         for weighed in [
             "flake.nix",
             "flake.lock",
+            "darwin-modules.nix",
+            "home-modules.nix",
+            "lib-outputs.nix",
+            "nixos-modules.nix",
             "check-descriptions/a-check.nix",
             "tests/rules/a-rule-waiting/an-entry.nix",
         ] {

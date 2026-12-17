@@ -1,9 +1,11 @@
 //! The person's marks at the node's own socket: a line said typed is
 //! taken from the one process the node proves owns its session, a
 //! steer's mark is answered to the one it proves goes by the address
-//! the steer was sent to, and a steer that crossed a link is marked
-//! for the end of the node's own link with the machine that made
-//! this one. Whether a line was typed is answered to whoever asks.
+//! the steer was sent to, a start's mark to a process it proves
+//! owns the session it asks for, and a steer that crossed a link is
+//! marked for the end of the node's own link with the machine that
+//! made this one. Whether a line was typed is answered to whoever
+//! asks.
 //!
 //! Each refusal here is one line under 240 characters that ends on
 //! what its asker does next, in the words the protocol's page says,
@@ -19,7 +21,8 @@ use super::Share;
 use crate::declared::Kind;
 use crate::hold;
 use crate::store::Store;
-use crate::wire::marked::{self, SteerCrossed, SteerMark, TypedLine, TypedMark, WasSteered};
+use crate::wire::marked::{self, SteerCrossed, SteerMark, TypedLine, TypedMark};
+use crate::wire::marked::{WasStarted, WasSteered};
 use crate::wire::{Reply, Request, Response};
 
 /// How far from the node's clock the time a line is said typed at
@@ -36,6 +39,12 @@ const NO_PROCESS: &str = "the node can't tell which process is at the other end,
 const NO_PROCESS_ASKS: &str = "the node can't tell which process is at the other end, so it is \
                                told nothing of a steer: ask from the session's own pi on this \
                                machine";
+
+/// Why a start's mark is answered to no asker the kernel names no
+/// process for.
+const NO_PROCESS_STARTED: &str = "the node can't tell which process is at the other end, so \
+                                  it is told nothing of a start: ask from the session's own pi \
+                                  on this machine";
 
 /// Why nothing is proved of an asker while the node's look at its
 /// processes gives no answer ([`super::super::looks`]).
@@ -133,7 +142,14 @@ impl<S: Store> Shared<S> {
                 Ok(Response::WasTyped(mark))
             }
             Request::WasSteered(said) => self.was_steered(said.0?).await,
-            Request::SteerCrossed(said) => self.steer_crossed(said.0?).await,
+            Request::WasStarted(said) => self.was_started(said.0?).await,
+            Request::SteerCrossed(said) => match said.0 {
+                // The one refusal of a shape that says its machine.
+                Err(marked::SURFACE) => {
+                    Err(format!("{} {}", named(&self.machine), marked::SURFACE))
+                }
+                said => self.steer_crossed(said?).await,
+            },
             _ => Err("only an ask to lay a mark or of one is answered so".to_owned()),
         }
     }
@@ -247,6 +263,28 @@ impl<S: Store> Shared<S> {
         Ok(Response::WasSteered(mark))
     }
 
+    /// Answers the mark of the start that handed its session the
+    /// first words `asked` sums, and drops it, to the process this
+    /// node proves owns the session `asked` names, and to no other.
+    /// The mark is named by the sum alone: which session a start
+    /// made the node can't tell before that session stands, so the
+    /// first proved pi that asks of the sum is told. A refusal drops
+    /// no mark.
+    async fn was_started(&self, asked: WasStarted) -> Reply {
+        let client = (self.client.ok_or(NO_PROCESS_STARTED)?, self.client_started);
+        let refused = format!(
+            "process {} isn't the pi this node proves owns {}, so it is told nothing of its \
+             start: ask from that session's own pi",
+            client.0,
+            named(&asked.session)
+        );
+        let (read, session) = (self.read_for_a_mark(), asked.session);
+        let look = move || read.owns(client, &session).map(drop);
+        let looked = self.looked_for_a_mark(look).await?;
+        looked.map_err(|why| why.unwrap_or(refused))?;
+        Ok(Response::WasStarted(self.marks.was_started(&asked.sha)))
+    }
+
     /// Marks the steer `asked` names, which crossed a link and which
     /// that link's end is about to name into an inbox here. It is
     /// taken only from the end of this node's own link with the
@@ -254,8 +292,9 @@ impl<S: Store> Shared<S> {
     /// it a secret is ([`Self::relays_as_end_of`]), and only where
     /// that machine is the one this node's record says made this
     /// one: a session's process can say a link's words at this
-    /// socket. The mark bears no surface, since this node proved
-    /// none.
+    /// socket. The mark bears the surface the end says, which the
+    /// node of that machine proved and its link carried, and none
+    /// where it says none: this node proves no surface of it.
     async fn steer_crossed(&self, asked: SteerCrossed) -> Reply {
         let refused = || {
             format!(
@@ -275,7 +314,7 @@ impl<S: Store> Shared<S> {
             return Err(refused());
         }
         let mark = SteerMark {
-            surface: None,
+            surface: asked.surface,
             at: jiff::Timestamp::now().as_millisecond(),
             typed: asked.typed,
         };

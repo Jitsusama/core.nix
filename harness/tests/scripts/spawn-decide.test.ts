@@ -22,7 +22,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { SPAWN_STAYS } from "../../extensions/quest-workflow/launched-spawn.ts";
+import { SPAWN_STAYS } from "../../extensions/quest-workflow/starts/launched-spawn.ts";
 import { leaveFirstWords } from "../../lib/internal/quest/sessions/first-words.ts";
 import { socketNamesEnv } from "../host/service/support/socket-names-env.ts";
 
@@ -138,6 +138,27 @@ it("stays, saying why, for the launcher's own start when startHost's host isn't 
 	expect(out).toMatch(
 		/^quest-workflow\.startHost is attended, but no work-attended host is listening[^\n]*\n$/,
 	);
+});
+
+// The launcher's Orchestrate entry passes the flag until its holder takes
+// the entry out, so it is never a usage error; it changes nothing.
+it("takes --orchestrate and decides the start as it does without it", async () => {
+	configure({ startHost: "attended" });
+	const env = { QUEST_WORKFLOW_AUTOLOAD_ID: QUEST };
+
+	const plain = await decideWith(["--start"], env);
+	const asked = await decideWith(["--start", "--orchestrate"], env);
+
+	expect(asked).toEqual(plain);
+	expect(asked.code).toBe(SPAWN_STAYS);
+	expect(asked.out).toContain("no work-attended host is listening");
+	expect(
+		readFileSync(
+			join(packageDir("state"), "quest-workflow", "launched-spawns.log"),
+			"utf8",
+		),
+		"its record says a start, and no role",
+	).not.toMatch(/orchestrat/i);
 });
 
 it("stays, saying why, with its words still waiting, when spawnHost's host isn't listening", async () => {

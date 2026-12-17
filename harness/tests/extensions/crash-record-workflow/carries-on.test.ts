@@ -31,6 +31,28 @@ const SEED = "say the seed";
 const STARTED_AS = ["--session-id", SESSION, SEED];
 const CARRIES_ON = ["pi", "--session", SESSION];
 
+// What a pi says in its machine's own log is kept here: said there, a
+// run of these cases would be counted on that machine as a first pi
+// named no command.
+const log = vi.hoisted(() => ({ said: [] as string[] }));
+vi.mock("../../../lib/internal/session/journal.ts", async (original) => {
+	const real =
+		await original<typeof import("../../../lib/internal/session/journal.ts")>();
+	const command: typeof real.journalCommand = (level) => ({
+		program: "kept-by-the-cases",
+		args: [level],
+	});
+	const keep: typeof real.sayInJournal = (text) => {
+		log.said.push(text);
+	};
+	return {
+		...real,
+		journalCommand: command,
+		sayInJournal: keep,
+		writeJournal: keep,
+	};
+});
+
 let dir: string;
 let record: string;
 const argv = process.argv;
@@ -38,6 +60,7 @@ const argv = process.argv;
 useStandInNode();
 
 beforeEach(() => {
+	log.said.length = 0;
 	dir = mkdtempSync(join(tmpdir(), "carries-on-"));
 	const sessions = join(dir, "agent", "sessions");
 	mkdirSync(sessions, { recursive: true });
@@ -176,6 +199,10 @@ describe("a held pi names the command that carries its record on", () => {
 		await quietFor(10);
 		expect(hold.asked).toEqual(["HeldOwn"]);
 		expect(hold.begins()).toEqual(["pi", SEED]);
+		expect(log.said).toHaveLength(1);
+		expect(log.said[0]).toContain(
+			`pi: session ${SESSION} is named no command to carry its record on, a first pi: `,
+		);
 		await pi.ends();
 	});
 

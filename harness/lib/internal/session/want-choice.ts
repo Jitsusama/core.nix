@@ -46,6 +46,24 @@ export function choiceFrom(one: unknown): WantChoice | undefined {
 	};
 }
 
+/**
+ * The choice a want offers for `one` a look offers: its label as the
+ * value picked, what follows it as its description, and what a press
+ * on it bids where the look says so.
+ */
+export function choiceOfLook(one: {
+	readonly label: string;
+	readonly follows?: string;
+	readonly bid?: ChoiceBid;
+}): WantChoice {
+	return {
+		value: one.label,
+		label: one.label,
+		...(one.follows ? { description: one.follows } : {}),
+		...(one.bid ? { bid: one.bid } : {}),
+	};
+}
+
 /** One choice as said on the bus: its own fields and nothing beside. */
 export function choiceSaid(one: WantChoice): WantChoice {
 	return {

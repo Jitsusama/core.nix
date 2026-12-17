@@ -6,7 +6,9 @@
  */
 
 import { titleSaid } from "../../lib/guardian/unanswered.ts";
+import type { HeldAct, TakenBack } from "../../lib/guardian/wanted.ts";
 import type { HeldCall, Return } from "../../lib/internal/away/state.ts";
+import type { LandingWithdrawSaid } from "../../lib/internal/session/landing-withdrawn.ts";
 
 /**
  * What the model is told of a held call it asked to take back: that it
@@ -20,17 +22,93 @@ export function takenBackSaid(
 ): string {
 	if (!taken) {
 		const still =
-			held.length > 0
-				? `Held: ${held.map((one) => `#${one.id} (${titleSaid(one.title)})`).join(", ")}.`
-				: "Nothing is held.";
+			held.length > 0 ? `Held: ${callsSaid(held)}.` : "Nothing is held.";
 		return `⊘ No held call goes by #${id}. ${still}`;
 	}
 	return `Took back #${taken.id} (${titleSaid(taken.title)}): it waits on the user no longer, and the call was not made. They are still told of it when they are back.`;
 }
 
+/** The held calls of an absence, each by its number, as a list says them. */
+const callsSaid = (held: readonly HeldCall[]): string =>
+	held.map((one) => `#${one.id} (${titleSaid(one.title)})`).join(", ");
+
+/**
+ * What the model is told of an act held for the person's word that it
+ * asked to take back by `name`: that its row is gone and the act
+ * stays undone and unasked; that they left it, where they did, and
+ * nothing changed; or, where none went by the name, what is `held`,
+ * and which `calls` an absence holds, since those go by number. One
+ * whose file still holds it is said so: a start would raise it again.
+ */
+export function actTakenBackSaid(
+	name: string,
+	taken: TakenBack | undefined,
+	held: readonly HeldAct[],
+	calls: readonly HeldCall[],
+): string {
+	if (!taken) {
+		const acts = held.filter((one) => !one.left);
+		const still =
+			acts.length > 0
+				? `Held for their word: ${acts.map((one) => `"${one.key}" (${one.what})`).join(", ")}.`
+				: "Nothing is held for their word.";
+		const numbered =
+			calls.length > 0
+				? ` Calls held while they are away go by number: ${callsSaid(calls)}.`
+				: "";
+		return `⊘ Nothing this session holds for the user's word goes by "${name}", and nothing was changed. ${still}${numbered}`;
+	}
+	if (taken.left) {
+		return `⊘ The user left ${taken.what} undone on its row: no row stands, nothing asks them and nothing was changed. Don't try it again or ask them another way.`;
+	}
+	const gone = taken.kept
+		? "so nothing asks the user for it, but this session's file of rows could not be rewritten, so a start of the session may raise it again: take it back again then"
+		: "so nothing asks the user for it, and no start of this session raises it again";
+	return `Took back "${taken.key}" (${taken.what}): its row is gone, ${gone}. It was not done and nothing was closed: it stays undone and unasked. If it is wanted again, make the call again and they are asked anew.`;
+}
+
+/** How a `withdraw` opens that names a landing: its ref follows. */
+export const LANDING_NAME = "landing:";
+
+/**
+ * What the model is told of a landing it asked back by `ref`, given
+ * what its session's peer `said`: that it is taken back and what that
+ * means; that it was before; that it is the person's record, and
+ * stays; or, where the session said none by that ref, what it can
+ * take back, since another session's is out of its reach. Nothing
+ * said means nobody keeps its landings yet.
+ */
+export function landingTakenBackSaid(
+	ref: string,
+	said: LandingWithdrawSaid | undefined,
+): string {
+	if (said === undefined) {
+		return "⊘ No landing of this session's is in reach: nothing that keeps its presence answered, as before its peer on the mesh is made. Nothing was changed.";
+	}
+	const { took } = said;
+	if (took.how === "none") {
+		const holds =
+			said.holds.length > 0
+				? `It can take back: ${said.holds.map((one) => `"${LANDING_NAME}${one.ref}" (${one.what})`).join(", ")}.`
+				: "It holds no landing it can take back.";
+		return `⊘ No landing this session said goes by "${ref}", and nothing was changed. Only its own landings are in reach: another session's is that session's to take back. ${holds}`;
+	}
+	const named = `landing "${took.landing.ref}" (${took.landing.what})`;
+	if (took.how === "theirs") {
+		const record = took.landing.approval
+			? "a review this session approved"
+			: "what this session posted on a change";
+		return `⊘ The ${named} is the user's record of ${record} in their name, which no session takes back: it stays as it is, and nothing was changed.`;
+	}
+	if (took.how === "already") {
+		return `The ${named} was taken back already, at ${took.mark.withdrawn}: nothing was changed.`;
+	}
+	return `Took back the ${named}: this session's presence says it withdrawn from now on, so it leaves the user's list of what landed wherever their machine reads that. Nothing is marked read, nothing is undone or closed and the user is asked nothing: what landed stays landed, and the landing stays in this session's record. Nothing puts it back on their list; if it lands again it is said anew.`;
+}
+
 /** What the model is told when a take-back is asked beside something else. */
 export const TAKE_BACK_ALONE =
-	"⊘ withdraw takes back one held call and does nothing else: call away with withdraw alone, then again for the rest. Nothing was changed.";
+	"⊘ withdraw takes back one thing held and does nothing else: call away with withdraw alone, then again for the rest. Nothing was changed.";
 
 /** Said on a room where the person's leave is said for their own machine. */
 const SAID_HOME =

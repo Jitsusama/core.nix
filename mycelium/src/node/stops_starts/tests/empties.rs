@@ -1,8 +1,9 @@
-//! How an armed node empties a machine its watch would empty, in
-//! cases: what root's file must say of the program, where a
-//! machine's sessions land, what the program's end makes of the
-//! machine, and that a machine emptied is stopped only once nothing
-//! is there and nothing that may be needed stayed.
+//! How an armed node empties a machine it cordons, in cases: what
+//! root's file must say of the program, where a machine's sessions
+//! land, what the program's end makes of the machine, that a
+//! machine emptied is stopped only once nothing is there and
+//! nothing that may be needed stayed, and that its cordon comes off
+//! at its stop and at no end before it.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -35,7 +36,7 @@ fn empties_at(dir: &Path) -> PathBuf {
 /// A program under `dir` that keeps what it was asked in `emptied`,
 /// a word a line, and ends as `ends` says; and the folder of
 /// arrivals it is run with.
-fn program(dir: &Path, ends: &str) -> With {
+pub(super) fn program(dir: &Path, ends: &str) -> With {
     let program = dir.join("empties-a-machine");
     crate::stand_in::program(
         &program,
@@ -52,7 +53,7 @@ fn program(dir: &Path, ends: &str) -> With {
 
 /// What the program under `dir` was asked, a word a line, none where
 /// it wasn't run.
-fn emptied_with(dir: &Path) -> Option<Vec<String>> {
+pub(super) fn emptied_with(dir: &Path) -> Option<Vec<String>> {
     let asked = fs::read_to_string(dir.join("emptied")).ok()?;
     Some(asked.lines().map(str::to_owned).collect())
 }
@@ -65,7 +66,7 @@ pub(super) fn looks(dir: &Path) -> PathBuf {
 }
 
 /// Each line of the day's file in `folder`, the first kept first.
-fn kept_lines(folder: &Path) -> Vec<Value> {
+pub(super) fn kept_lines(folder: &Path) -> Vec<Value> {
     let day = Timestamp::now().to_zoned(jiff::tz::TimeZone::UTC).date();
     let kept = fs::read_to_string(folder.join(format!("{day}.jsonl"))).expect("the day's file");
     (kept.lines())
@@ -87,11 +88,12 @@ pub(super) fn only_kept_line(folder: &Path) -> Value {
     lines.remove(0)
 }
 
-/// Whether `skiff`'s node keeps work off osprey by a cordon of its
-/// own.
-fn cordoned(skiff: &crate::node::Shared<crate::store::memory::Memory>) -> bool {
+/// Whether `skiff`'s node turns new work from osprey by a cordon of
+/// its own, one that only prefers not: a cordon that refused would
+/// take osprey out of the pack its watch holds a verdict of.
+pub(super) fn cordoned(skiff: &crate::node::Shared<crate::store::memory::Memory>) -> bool {
     (skiff.demand.tainted().get("osprey")).is_some_and(|taints| {
-        (taints.iter()).any(|one| one.key == CORDONED && one.effect == Effect::Never)
+        (taints.iter()).any(|one| one.key == CORDONED && one.effect == Effect::PreferNot)
     })
 }
 
@@ -168,9 +170,9 @@ fn a_node_empties_by_roots_program_and_its_own_scratch_or_says_why_not_once() {
     };
     assert_eq!(hands.with(on(), Some(scratch)), (Some(with), None));
     let (with, said) = hands.with(on(), None);
-    assert_eq!(with, None, "a node that shares no quests empties nothing");
+    assert_eq!(with, None, "a node that shares no hyphae empties nothing");
     let said = said.expect("its log is told why");
-    assert!(said.contains("shares no quests"), "{said}");
+    assert!(said.contains("shares no hyphae"), "{said}");
     assert_eq!(hands.with(on(), None), (None, None), "told once");
     let untaken = || Emptying::Untaken("another user owns it".to_owned());
     let (with, said) = hands.with(untaken(), Some(scratch));
@@ -345,16 +347,17 @@ fn a_machine_emptied_waits_to_be_stopped_while_armed_and_not_for_long() {
     );
 }
 
-// An emptying keeps work off the machine and runs the program with
-// the machine left, the machine to land on, every session, the
-// node's realm, a reason, the folder of arrivals and a state folder
-// of the node's own. A program that ends well leaves the machine
-// cordoned and waiting to be stopped, its end kept as a line, and
-// lets the next emptying begin.
+// An emptying runs the program with the machine left, the machine
+// to land on, every session, the node's realm, a reason, the folder
+// of arrivals and a state folder of the node's own. A program that
+// ends well leaves the machine cordoned as it was and waiting to be
+// stopped, its end kept as a line, and lets the next emptying
+// begin.
 #[tokio::test]
-async fn an_emptying_cordons_the_machine_and_runs_the_program_over_its_sessions() {
+async fn an_emptying_runs_the_program_over_the_sessions_of_a_machine_cordoned() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let skiff = skiff_that_made_osprey(dir.path(), &osprey(Some(0), 0, 0), "exit 0");
+    skiff.demand.cordon("osprey", "cordoned at an earlier look");
     let folder = looks(dir.path());
     let (emptying, emptied) = (Acting::default(), Emptied::default());
     assert!(emptying.begin("osprey", Instant::now()), "it begins");
@@ -382,7 +385,7 @@ async fn an_emptying_cordons_the_machine_and_runs_the_program_over_its_sessions(
         ["--arrivals", arrivals.as_str(), "--state", state.as_str()],
         "the folder of arrivals and its own state folder: {ran:?}"
     );
-    assert!(cordoned(&skiff), "work is kept off the machine");
+    assert!(cordoned(&skiff), "new work is turned from it still");
     let may: May = [("osprey".to_owned(), None)].into();
     assert_eq!(
         emptied.waiting(&may, Instant::now() + SETTLED_AFTER),
@@ -441,13 +444,15 @@ async fn an_emptying_cordons_the_machine_and_runs_the_program_over_its_sessions(
 }
 
 // A program that ends any other way emptied nothing the node can
-// tell: the cordon is lifted, the machine waits for no stop, and
-// the line keeps the code it ended with and its last words, so a
-// carry not read back is read by whoever keeps the program.
+// tell: the machine waits for no stop, and the line keeps the code
+// it ended with and its last words, so a carry not read back is
+// read by whoever keeps the program. Its cordon stays: lifted, the
+// machine took work again and was emptied of it twenty minutes on.
 #[tokio::test]
-async fn a_program_that_ends_badly_lifts_the_cordon_and_says_its_last_words() {
+async fn a_program_that_ends_badly_leaves_the_cordon_and_says_its_last_words() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let skiff = skiff_that_made_osprey(dir.path(), &osprey(Some(0), 0, 0), "exit 0");
+    skiff.demand.cordon("osprey", "cordoned at an earlier look");
     let folder = looks(dir.path());
     let (emptying, emptied) = (Acting::default(), Emptied::default());
     let with = program(
@@ -457,7 +462,7 @@ async fn a_program_that_ends_badly_lifts_the_cordon_and_says_its_last_words() {
     (skiff.clone())
         .asks_empty(asked(with), (emptying, emptied.clone()), folder.clone())
         .await;
-    assert!(!cordoned(&skiff), "the cordon is lifted");
+    assert!(cordoned(&skiff), "the cordon stays");
     let may: May = [("osprey".to_owned(), None)].into();
     let later = Instant::now() + SETTLED_AFTER;
     assert_eq!(emptied.waiting(&may, later), Vec::<String>::new());
@@ -522,19 +527,27 @@ async fn a_machine_not_the_nodes_to_stop_or_with_no_landing_is_not_emptied() {
 
 // A machine the program emptied is stopped as any is, once nothing
 // is there: its provider stops it, it waits no more and its cordon
-// is lifted. One a session stayed on is left up and takes work
-// again; one kept only by what passes of itself, as a machine not
-// heard of late whose record was said too long ago, waits on,
-// cordoned.
+// is lifted. One a session stayed on is left up and waits for no
+// stop; one kept only by what passes of itself, as a machine not
+// heard of late whose record was said too long ago, waits on. Each
+// of those two stays cordoned: the stop was refused, and a cordon
+// lifted at a refused stop gave the machine work to be moved off it
+// again.
 #[tokio::test]
-async fn a_machine_emptied_is_stopped_once_nothing_is_there() {
+async fn a_machine_emptied_stays_cordoned_until_it_is_stopped() {
     let may: May = [("osprey".to_owned(), None)].into();
-    for (said, ends, waits) in [
-        (osprey(Some(0), 0, 0), json!("stopped"), false),
-        (osprey(Some(2), 0, 0), json!({"kept": ["holds"]}), false),
+    for (said, ends, waits, stays) in [
+        (osprey(Some(0), 0, 0), json!("stopped"), false, false),
+        (
+            osprey(Some(2), 0, 0),
+            json!({"kept": ["holds"]}),
+            false,
+            true,
+        ),
         (
             osprey(Some(0), 0, 300),
             json!({"kept": ["unheard", "old"]}),
+            true,
             true,
         ),
     ] {
@@ -570,7 +583,7 @@ async fn a_machine_emptied_is_stopped_once_nothing_is_there() {
             usize::from(waits),
             "{ends}"
         );
-        assert_eq!(cordoned(&skiff), waits, "its cordon, where it ended {ends}");
+        assert_eq!(cordoned(&skiff), stays, "its cordon, where it ended {ends}");
     }
 }
 

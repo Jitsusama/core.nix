@@ -54,13 +54,19 @@ const LISTEN_MS = 30_000;
  * held 714 to 1226 MB, but the first one measured (20 November) held 527
  * MB, perhaps uncollected, so it is the heap's and the Pss's required
  * falls (HEAP_FALL_MB, PSS_FALL_MB), not this bound, that fail a
- * collection freeing nothing.
+ * collection freeing nothing. By 17 December the harness a child loads
+ * had grown: 44 children whose load went well held 445 to 479 MB, 33 MB
+ * under this at the most, and nine the host collected beside their build
+ * (quiet-collection.ts) held 468 to 480, where ten it left alone held
+ * 495 to 543.
  */
 const CHILD_RSS_MB = 512;
 /** How long after an open a quiet child may take to collect: its settle of 5 s, a pause, and a margin. */
 const COLLECTED_MS = 30_000;
 /** What a child says once it has collected while quiet. */
 const COLLECTED = "Collected while quiet";
+/** What a child says once it has collected beside its build, its heap past what a build may use. */
+const COLLECTED_BESIDE = "Collected beside a build";
 /** How long a child's first open on pi's engine may take: it loads the whole harness, cold in a fresh seal. */
 const OPEN_MS = 90_000;
 /** A real-engine case: a start, a cold open, its collection and a close. */
@@ -117,7 +123,7 @@ const run = await runHost({
 	child: { slot: started.slot, life: started.life },
 	engine: (host) => {
 		started.hosts(host);
-		return engine(host);
+		return engine(host, started);
 	},
 });
 await run.stopped;
@@ -345,8 +351,9 @@ it(
 				await saying(child.errors, COLLECTED, COLLECTED_MS);
 				const held = residentMb(child.process.pid);
 				const falls = collectedFalls(child.errors());
+				const beside = child.errors().includes(COLLECTED_BESIDE);
 				process.stdout.write(
-					`a child on pi's engine listened in ${child.listenedMs} ms, opened its conversation in ${openedMs} ms, and holds ${atOpen.toFixed(0)} MB with it open, then ${held.toFixed(0)} MB once collected, its heap ${falls.words}, its Pss ${falls.pss === undefined ? "unread" : `${falls.pss} MB less`}\n`,
+					`a child on pi's engine listened in ${child.listenedMs} ms, opened its conversation in ${openedMs} ms, and holds ${atOpen.toFixed(0)} MB with it open, then ${held.toFixed(0)} MB once collected, its heap ${falls.words}, its Pss ${falls.pss === undefined ? "unread" : `${falls.pss} MB less`}, its build ${beside ? "collected beside" : "left alone"}\n`,
 				);
 				// F6 on #2104: the collection itself freed the open's load, from a
 				// heap of 208 MB or more to 121 MB or less, or shrank a heap an

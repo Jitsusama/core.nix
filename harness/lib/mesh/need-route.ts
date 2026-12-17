@@ -186,11 +186,17 @@ export interface NeedRecord
 	/**
 	 * `worker` where it was routed at the door a worker machine's node
 	 * serves its sessions, which lists the realm's cells and hubs whole
-	 * and only the ties its own machine's messages make: a need lost
-	 * there may be lost for want of a far tie. Left out at a node's own
-	 * socket.
+	 * and only the ties its own machine's messages make. Left out at a
+	 * node's own socket.
 	 */
 	readonly door?: "worker";
+	/**
+	 * Set where it went by the list of cells, no hub or tie reaching its
+	 * fit where {@link Reach.far} is set, or a listed cell working on
+	 * more of it than any they reach once a cell turned it away, so the
+	 * measure tells a need the list placed from one the web did.
+	 */
+	readonly byList?: true;
 	/**
 	 * Set where a worker machine's need was never looked for, neither
 	 * its door nor its node's own socket listing cells and ties: kept so
@@ -227,6 +233,13 @@ export interface Reach {
 	 * cell has.
 	 */
 	readonly stopped?: (address: string) => boolean;
+	/**
+	 * Set where `ties` are only one machine's, as at a worker machine's
+	 * door: a need no hub or tie reaches then goes to the cell there to
+	 * take it that works on most of it, rather than being lost for a tie
+	 * kept elsewhere. Left out, such a need is lost.
+	 */
+	readonly far?: true;
 }
 
 /** The most ties a need passes along before it counts as lost. */
@@ -234,8 +247,7 @@ export const MOST_HOPS = 3;
 
 /**
  * How long after the last message along any of its ties an ended cell
- * may still own a need: six hours, the age a tie may reach and still
- * make a hub (hub-from-use.ts). It is an age, not a faded strength, so
+ * may still own a need: six hours. It is an age, not a faded strength, so
  * a crashed cell's busy tie to its orchestrator holds it no longer than
  * a quiet one. Ties never fade to nothing, so without it a cell that
  * crashed a week ago would own its words for as long as the node kept
@@ -1015,11 +1027,25 @@ function routeAs(
 		if (path !== undefined && fit !== undefined)
 			finds.push({ word, path, fit });
 	}
+	// A session a need started on a worker machine has no tie there, so
+	// its own needs found nobody though the list held their cells. And a
+	// need a cell turned away has shown the nearest cell is not its
+	// holder: three near cells sharing a word or two each turned one
+	// away, and a cell was started for it, while a listed cell working
+	// on five of its words was never asked.
+	const reached = finds.length;
+	if ((reached === 0 && reach.far === true) || turned.length > 0) {
+		for (const { word } of within) {
+			const fit = best(holders(word).map(({ address }) => address));
+			if (fit !== undefined) finds.push({ word, path: [fit], fit });
+		}
+	}
 	// Hubs' finds first, then walks', each rarest word first, so of fits
 	// working on as much of the need the first found wins, as before.
 	const foundFit = best(finds.map(({ fit }) => fit));
 	const found = finds.find(({ fit }) => fit === foundFit);
 	if (found === undefined) return lost();
+	const byList = finds.indexOf(found) >= reached;
 	if (back !== undefined) return record(found.path, found.fit, new Set());
 	// Routed again as if each cell heard from lately that works on more of
 	// what the asker lacks than the fit found were back, one at a time,
@@ -1084,7 +1110,12 @@ function routeAs(
 			named.add(address);
 		}
 	}
-	return { ...record(found.path, found.fit, named), ...saidUnheld, by };
+	return {
+		...record(found.path, found.fit, named),
+		...saidUnheld,
+		by,
+		...(byList ? { byList } : {}),
+	};
 
 	/**
 	 * The chain along ties, strongest first, from the asker to the
@@ -1493,6 +1524,7 @@ export async function needAt(
 			hubs: hubs === undefined ? [] : hubsFrom(hubs),
 			live: how.live,
 			stopped: how.stopped,
+			...(workers ? { far: true as const } : {}),
 		});
 		const record: NeedRecord = workers ? { ...routed, door: "worker" } : routed;
 		await keep(record);

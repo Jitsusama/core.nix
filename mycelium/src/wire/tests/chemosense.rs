@@ -49,6 +49,22 @@ fn a_chemosense_with_a_key_not_known_here_or_no_most_is_no_request() {
     assert!(named(&unsaid, "`most`"), "wanted `most` named: {unsaid:?}");
 }
 
+// A link asks its own node for an end it proves alone, and says the
+// answer is of the quests that name the node's realm: a node from
+// before the key reads no request, and one never said false is
+// written as it was before the key.
+#[test]
+fn an_ask_of_the_realms_quests_says_so_and_any_other_leaves_the_key_out() {
+    let of_realm = json!({"Chemosense": {"words": ["night"], "most": 5, "of_realm": true}});
+    let unsaid = json!({"Chemosense": {"words": ["night"], "most": 5, "of_realm": false}});
+    let plain = json!({"Chemosense": {"words": ["night"], "most": 5}});
+
+    let (kept, left_out) = (asked(&of_realm), asked(&unsaid));
+
+    assert_eq!(kept, Ok(of_realm), "the key as it is written back");
+    assert_eq!(left_out, Ok(plain), "and left out where it says no");
+}
+
 // `machine` and `silent` are the asking node's words and `said` the
 // answering node's, so a reader tells whose each is; `more` is left
 // out where none, and a title a hypha doesn't say is null.

@@ -51,7 +51,10 @@
  *
  * The mesh once also held a peer to twelve turns an hour, and six from
  * any one sender. Once a finding stopped starting turns (2026-11-03),
- * nothing those limits applied to could start one, so they went.
+ * nothing those limits applied to could start one, so they went. A
+ * line the person typed, carried as a need, has started one since
+ * 2026-12-17 and is held to no hour here, only to a repeat: its bounds
+ * are its senders' (attention.ts says which, and what that leaves).
  *
  * A damped message is never dropped. One that would have started a
  * turn is noted instead, in full, with the next turn there is; a

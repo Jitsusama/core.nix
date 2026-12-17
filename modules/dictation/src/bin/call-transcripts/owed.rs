@@ -210,6 +210,19 @@ impl Owed {
         true
     }
 
+    /// When Joel was told the summary of the call `key`, which ended
+    /// at `ended`, waits for memory, where that's the last he was told
+    /// of it and he was told since: kept across runs, and let go once
+    /// it's summed up or given up on. A call that went on after,
+    /// rejoined, is another matter; its wait isn't told anew (`waits`),
+    /// so it has no such time again.
+    pub fn told_it_waits(&self, key: &str, ended: u64) -> Option<u64> {
+        match self.told.get(key) {
+            Some((Told::Waits, at)) if *at >= ended => Some(*at),
+            _ => None,
+        }
+    }
+
     /// Lets go of what's kept of the call `key`, summed up at `now`.
     pub fn summed(&mut self, key: &str, now: u64) {
         if self.told.remove(key).is_some() {
@@ -264,7 +277,7 @@ fn told_in(file: &Path) -> (BTreeMap<String, (Told, u64)>, bool) {
         );
         (BTreeMap::new(), true)
     };
-    let text = match text_of(file) {
+    let text = match text_of(file, LARGEST) {
         Ok(text) => text,
         Err(why) if why.kind() == std::io::ErrorKind::NotFound => return (BTreeMap::new(), true),
         Err(why) => return unread(&why),
@@ -295,9 +308,10 @@ fn told_in(file: &Path) -> (BTreeMap<String, (Told, u64)>, bool) {
 
 /// The file's text. A link isn't followed and a pipe isn't waited on,
 /// as book.rs reads a call's record, since the summarizer's thread
-/// reads this before anything else; and no more is read than the
-/// daemon would have written.
-fn text_of(file: &Path) -> std::io::Result<String> {
+/// reads this before anything else, and the thread that writes a call
+/// down reads the voices kept (kept/store.rs) as it ends; and no more
+/// is read than `largest`, the most the daemon would have written.
+pub fn text_of(file: &Path, largest: u64) -> std::io::Result<String> {
     let held = std::fs::OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
@@ -306,8 +320,8 @@ fn text_of(file: &Path) -> std::io::Result<String> {
         return Err(std::io::Error::other("it isn't a plain file"));
     }
     let mut text = String::new();
-    held.take(LARGEST + 1).read_to_string(&mut text)?;
-    if !u64::try_from(text.len()).is_ok_and(|read| read <= LARGEST) {
+    held.take(largest + 1).read_to_string(&mut text)?;
+    if !u64::try_from(text.len()).is_ok_and(|read| read <= largest) {
         return Err(std::io::Error::other(
             "it's larger than the daemon writes it",
         ));
@@ -549,6 +563,11 @@ mod tests {
         let book = book([call(calls.path(), "rejoined", NOW - 3 * MINUTE)]);
         let (mut next, look) = next_run(&file);
         assert_eq!(
+            next.told_it_waits("call:rejoined", 0),
+            None,
+            "a call given up on is read as told that it waits for memory"
+        );
+        assert_eq!(
             next.take_up(&book, look),
             ["call:rejoined"],
             "a call given up on, then rejoined with the daemon stopped during it, \
@@ -557,6 +576,11 @@ mod tests {
         assert!(
             next.waits("call:rejoined", look),
             "its wait for memory isn't told, for a mark made before it went on"
+        );
+        assert_eq!(
+            [look, look + 1].map(|ended| next.told_it_waits("call:rejoined", ended)),
+            [Some(look), None],
+            "when Joel was told a call waits isn't kept, or is for a call that went on after"
         );
     }
 
@@ -567,9 +591,15 @@ mod tests {
         let file = state.path().join("summaries.json");
         let book = book([call(calls.path(), "e1", NOW - DAY)]);
         let mut owed = Owed::read(Some(file.clone()), 0);
+        assert_eq!(owed.told_it_waits("call:e1", 0), None);
         assert!(owed.waits("call:e1", NOW), "the first wait isn't told");
         assert!(!owed.waits("call:e1", NOW), "a wait is told at every look");
         let (mut next, look) = next_run(&file);
+        assert_eq!(
+            next.told_it_waits("call:e1", NOW - DAY),
+            Some(NOW),
+            "when Joel was told a call waits isn't kept across runs, or moved with the run"
+        );
         assert_eq!(
             next.take_up(&book, look),
             ["call:e1"],
@@ -580,6 +610,7 @@ mod tests {
             "a wait told before the daemon restarted is told again after"
         );
         next.summed("call:e1", look);
+        assert_eq!(next.told_it_waits("call:e1", 0), None);
         assert_eq!(
             std::fs::read_to_string(&file).unwrap(),
             "{}",

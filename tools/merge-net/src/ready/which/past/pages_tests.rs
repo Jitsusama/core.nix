@@ -108,6 +108,32 @@ fn a_line_main_changed_in_the_sentence_the_head_changed_in_a_page_fails_no_term(
 }
 
 #[test]
+fn a_line_main_laid_two_from_the_heads_in_a_page_passes_the_first_term_by_its_own_lines() {
+    // Inside the three lines git reads around the head's change: the
+    // page's id moves over the merge, and its own lines' doesn't.
+    let repo = scratch("past-page-beside");
+    let base = laid(&repo, &[(PAGE, &page(0))]);
+    let head = laid(&repo, &[(PAGE, &page(30))]);
+    git_in(&repo, &["checkout", "-q", &base]);
+    let main = laid(&repo, &[(PAGE, &page(28))]);
+    let said = told(&repo, &head, &main, None, &[PAGE]);
+    fs::remove_dir_all(&repo).unwrap();
+    assert!(
+        said.contains(": (1) passed: git merges the two with no conflict as the tree ")
+            && said.contains(
+                " and each file's change reads the same over it as at the head, 1 file by \
+                 its own lines alone, made with `--unified=0`; (2) passed: in the 0 files \
+                 both moved since, 1 page aside, which no nearness fails, 1 of them read \
+                 by a case,"
+            )
+            && !said.contains("remade"),
+        "a head whose line of a page main laid a line two above, its own lines the same \
+         over the merge, wasn't passed by the first term by those lines and the page set \
+         aside with what reads it: {said}"
+    );
+}
+
+#[test]
 fn a_line_of_code_main_changed_near_the_heads_fails_the_term_whatever_page_moved() {
     let failed = pages_told("past-page-code", &[PAGE], 23);
     assert!(

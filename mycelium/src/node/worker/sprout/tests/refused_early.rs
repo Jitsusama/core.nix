@@ -73,7 +73,7 @@ async fn a_sprout_refused_before_its_askers_hold_is_read_says_one_line_and_no_ty
         (
             on_tern(json!({"quest": typed})),
             "no quest's id",
-            Some("the quest it names isn't a quest's id"),
+            Some("the hypha it names isn't a hypha's id"),
         ),
         (
             on_tern(json!({"tolerates": keys})),

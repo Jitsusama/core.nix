@@ -136,7 +136,7 @@ export function arrivals(made: string[]) {
 		ranIn?: string,
 		moved: Pick<
 			Carrying,
-			"fence" | "notes" | "largestFile" | "above" | "scratch"
+			"fence" | "notes" | "largestFile" | "above" | "scratch" | "parts"
 		> = {},
 		shaped: (tree: string) => Promise<void> = async () => {},
 	) {
@@ -222,8 +222,10 @@ export function arrivals(made: string[]) {
 				| "wantsLeft"
 				| "looksInto"
 				| "waitingInto"
+				| "turns"
 				| "scratchLaid"
 				| "treesLeft"
+				| "fenceFor"
 			>
 		> = {},
 		through: Exec = exec,

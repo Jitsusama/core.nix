@@ -10,45 +10,7 @@ import { mkdirSync, symlinkSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { arrangementAt, biddingAt } from "../../../lib/mesh/biddings.ts";
 import { dir, node, useStandInNode } from "../../support/worker-node.ts";
-
-const CHANGE = "https://harbour.example/wren/oars/pull/12";
-const AT = "2026-12-15T18:00:00.000Z";
-
-/** A bidding's record as a node lists it, saying `mode`. */
-const bid = (mode: string) => ({
-	key: `bidding:["${CHANGE}","person"]`,
-	kind: "bidding",
-	heard: Date.parse(AT),
-	change: CHANGE,
-	person: "person",
-	mode,
-	by: "press",
-	surface: "launcher",
-	at: AT,
-});
-
-/** An arrangement's record as a node lists it, saying `mode`. */
-const arranged = (mode: string) => ({
-	key: 'arrangement:["person","harbour.example","morgan","wren/oars"]',
-	kind: "arrangement",
-	heard: Date.parse(AT),
-	person: "person",
-	host: "harbour.example",
-	author: "morgan",
-	repository: "wren/oars",
-	paths: [],
-	mode,
-	state: "stands",
-	by: "press",
-	surface: "launcher",
-	at: AT,
-});
-
-const OF = {
-	host: "harbour.example",
-	author: "morgan",
-	repository: "wren/oars",
-};
+import { arranged, bid, CHANGE, OF } from "./support/bidden-records.ts";
 
 /**
  * A node that lists `held` by kind, reached as a machine's own node is
@@ -68,7 +30,7 @@ describe("a node listening where the reader's own account could", () => {
 	useStandInNode();
 
 	it("is heard, and a post it lists of a change is read as nothing bid", async () => {
-		const sockets = await listsAtHome({ bidding: [bid("post")] });
+		const sockets = await listsAtHome({ bidding: [bid()] });
 
 		expect(await biddingAt(sockets, CHANGE)).toEqual({
 			heard: true,
@@ -79,7 +41,7 @@ describe("a node listening where the reader's own account could", () => {
 	it.each([["decline"], ["show"]])(
 		"is read for a bidding that holds a post back: %s",
 		async (mode) => {
-			const sockets = await listsAtHome({ bidding: [bid(mode)] });
+			const sockets = await listsAtHome({ bidding: [bid({ mode })] });
 
 			expect(await biddingAt(sockets, CHANGE)).toMatchObject({
 				heard: true,
@@ -90,13 +52,15 @@ describe("a node listening where the reader's own account could", () => {
 	);
 
 	it("answers no arrangement that posts, and one that shows first", async () => {
-		const posts = await listsAtHome({ arrangement: [arranged("post")] });
+		const posts = await listsAtHome({ arrangement: [arranged()] });
 
 		expect(await arrangementAt(posts, OF)).toBeUndefined();
 	});
 
 	it("answers an arrangement that each review is shown first", async () => {
-		const shows = await listsAtHome({ arrangement: [arranged("show")] });
+		const shows = await listsAtHome({
+			arrangement: [arranged({ mode: "show" })],
+		});
 
 		expect((await arrangementAt(shows, OF))?.mode).toBe("show");
 	});

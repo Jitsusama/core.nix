@@ -1,0 +1,7 @@
+{
+	"name": "BUNDLE_MAX_AGE_MS",
+	"where": "lib/core/web/aging.ts",
+	"number": 7,
+	"unit": "d",
+	"why": "How long a page capture is kept after anything was last written in it, whoever owns its session's folder. A week, as a stored result is kept: a manifest's path is cited in a conversation's context as a handle is, few turns still show one a week on, and a path that went costs one page read again. Shorter would take captures a conversation parked over a weekend still names; longer leaves a conversation held for weeks keeping every screenshot it took."
+}

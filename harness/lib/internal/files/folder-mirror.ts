@@ -47,6 +47,7 @@
 import { type FSWatcher, readdirSync, statSync, watch } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
+import type { Feed, MirroredFiles } from "./mirrored-files.ts";
 import { runningMirrors } from "./mirrors-running.ts";
 import { readStamped, readStampedOff, type Stamped } from "./stamped-read.ts";
 
@@ -86,7 +87,15 @@ const FEED_READY_MS = 10_000;
 const FEED_REFRESH_MS = 300_000;
 
 /** How long a mirror keeps polling after its last synchronous ask. */
-const IDLE_MS = 60_000;
+export const IDLE_MS = 60_000;
+
+/**
+ * The name of the function a running mirror's clock calls. A host's
+ * proof of one copy running counts its timers by it
+ * (tests/host/end-to-end/reload-frees.test.ts), and a name that
+ * matched none would read as no mirror running.
+ */
+export const MIRROR_ON_THE_CLOCK = "mirrorOnTheClock";
 
 /**
  * How many idle spells old a listing may be and still answer a first
@@ -100,39 +109,6 @@ const STALE_SPELLS = 2;
  * change in the same tick the same mtime.
  */
 const FOLDER_SETTLED_MS = 1000;
-
-/** The files a mirror keeps, and how it parses one. */
-export interface MirroredFiles<T> {
-	/** The ending of a file the mirror keeps, such as `.json`. */
-	readonly suffix: string;
-	/** A path's file parsed on the thread, handed what it read as (reread.ts); none unreadable. */
-	read(path: string, was?: T): T | undefined;
-	/** A path's file parsed off the thread, handed what it read as; none when unreadable. */
-	readOff(path: string, was?: T): Promise<T | undefined>;
-	/**
-	 * Follow the folder `dir` through what already follows it once for
-	 * every process, telling `events` each file; none when nothing does,
-	 * and then none is asked again.
-	 */
-	feed?(dir: string, events: FeedEvents<T>): Feed | undefined;
-}
-
-/** What a feed tells its mirror, as it hears it. */
-export interface FeedEvents<T> {
-	/** The file of this name holds this, first or changed; none when unreadable. */
-	put(name: string, value: T | undefined): void;
-	/** The file of this name is gone. */
-	gone(name: string): void;
-	/** Every file the folder held has been put: changes follow. */
-	ready(): void;
-	/** The feed ended, to be asked again later. */
-	ended(): void;
-}
-
-/** A feed, to end once its mirror no longer wants it. */
-export interface Feed {
-	close(): void;
-}
 
 /** How long a mirror waits, for a test that can't wait a minute. */
 export interface MirrorTimes {
@@ -209,13 +185,24 @@ export function folderMirrors<T>(
  * pi lists presence for each message it takes, and on 2 December one
  * idle pi spent 4.65 s of its 11.7 s busy in two minutes listing those
  * 580 files. Each file is still stat'd at each ask, so one written in
- * place is read again.
+ * place is read again; of a kind only ever laid whole, one whose time
+ * alone moved is answered unread, and all that is kept goes once what
+ * the kind's parses go by says other (mirrored-files.ts).
  */
 export function folderRead<T>(
 	dir: string,
 	kind: MirroredFiles<T>,
 ): FolderMirror<T> {
 	const kept = new Map<string, Stamped<T>>();
+	const whole = kind.laidWhole === true;
+	// What the kind's parses went by when what is kept was parsed, asked
+	// before anything kept is answered: once it says other, none of it is.
+	let by: string | undefined;
+	const current = (): void => {
+		const now = kind.by?.();
+		if (now !== by) kept.clear();
+		by = now;
+	};
 	// What the folder last listed, answered as kept while it can't be read.
 	let last: string[] = [];
 	// The folder's stamp at a listing that came once it had settled, while
@@ -235,6 +222,7 @@ export function folderRead<T>(
 		new Map(
 			pathsIn(dir, kind, last).map((path) => [path, kept.get(path)?.value]),
 		);
+	const read = (path: string) => readStamped(kept, path, kind.read, whole);
 	const listed = (names: string[], values: (T | undefined)[]): Mirrored<T> => {
 		last = names;
 		const paths = pathsIn(dir, kind, names);
@@ -244,6 +232,7 @@ export function folderRead<T>(
 	};
 	return {
 		files() {
+			current();
 			let names: string[];
 			try {
 				names = namesNow();
@@ -254,14 +243,14 @@ export function folderRead<T>(
 				// No folder yet: nothing written there.
 				names = [];
 			}
-			const paths = pathsIn(dir, kind, names);
-			return listed(
-				names,
-				paths.map((path) => readStamped(kept, path, kind.read)),
-			);
+			return listed(names, pathsIn(dir, kind, names).map(read));
 		},
-		file: (path) => readStamped(kept, path, kind.read),
+		file(path) {
+			current();
+			return read(path);
+		},
 		async refresh() {
+			current();
 			const names = await readdir(dir).catch((error: unknown) => {
 				// No folder yet is nothing written there; else unreadable now.
 				if (isMissing(error)) return [];
@@ -270,7 +259,7 @@ export function folderRead<T>(
 			if (names === undefined) return lastRead();
 			const paths = pathsIn(dir, kind, names);
 			const values = await Promise.all(
-				paths.map((path) => readStampedOff(kept, path, kind.readOff)),
+				paths.map((path) => readStampedOff(kept, path, kind.readOff, whole)),
 			);
 			// This listing may be older than one files() stamped meanwhile, so
 			// no stamp vouches for it and the next ask lists again.
@@ -705,7 +694,7 @@ function mirrorOf<T>(
 		unwatch();
 		unfeed();
 	};
-	// Named for a host's proof of one copy running, which counts its timers.
+	// Named as MIRROR_ON_THE_CLOCK says, which its test holds it to.
 	const mirrorOnTheClock = (): void => {
 		if (Date.now() - asked > idleMs) {
 			rest();

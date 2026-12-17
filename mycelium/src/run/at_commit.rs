@@ -63,6 +63,59 @@ pub struct Commit {
     pub command: Vec<String>,
 }
 
+/// The commit a run asked through a worker socket runs at: its
+/// repository and its id, as a [`Commit`] says them. The command
+/// stays beside it in that ask, which a node from before the word
+/// refuses whole for the key it doesn't know, so none there runs the
+/// command with no commit laid. Any other word is refused.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct At {
+    /// The repository, as [`Commit::repository`].
+    pub repository: String,
+    /// The commit's whole id, as [`Commit::id`].
+    pub id: String,
+}
+
+impl At {
+    /// Whether a machine lays a commit by these: a name a repository
+    /// goes by ([`named`]) and a commit's whole id ([`whole`]).
+    #[must_use]
+    pub fn shaped(&self) -> bool {
+        named(&self.repository) && whole(&self.id)
+    }
+
+    /// The run of `command` for `work` at this commit, as the node's
+    /// own socket takes one: its command beside its commit.
+    #[must_use]
+    pub fn run(self, work: Work, command: Vec<String>) -> Run {
+        let Self { repository, id } = self;
+        Run {
+            commit: Some(Box::new(Commit {
+                repository,
+                id,
+                command,
+            })),
+            ..super::asked(work, None, Vec::new())
+        }
+    }
+}
+
+/// What refuses an ask through a worker socket that names an act and
+/// a commit too: neither is asked, since which was meant is not the
+/// node's to choose. It ends with the ask that works.
+pub const BESIDE_AN_ACT: &str = "an act runs the words its machine declares, at no commit: \
+                                 this ask names a commit too, so nothing is asked; ask the \
+                                 act by its name alone, as `mycelium act NAME --on MACHINE`";
+
+/// The command `run` runs: the one beside its commit where it runs
+/// at one, and else its own.
+#[must_use]
+pub fn command(run: &Run) -> &[String] {
+    let at_commit = run.commit.as_deref().map(|commit| &commit.command);
+    at_commit.unwrap_or(&run.command)
+}
+
 /// Whether `name` is one a repository goes by: one to [`NAME_MOST`]
 /// letters, digits, dashes and underscores. The folder its commit is
 /// laid in is named by it, and it is said in refusals and kept in
@@ -93,6 +146,15 @@ pub fn whole(id: &str) -> bool {
 ///
 /// When `at` holds no `@`, in the words that refuse it.
 pub fn asked(work: Work, at: &str, command: Vec<String>) -> Result<Run, String> {
+    Ok(typed(at)?.run(work, command))
+}
+
+/// The commit `at` names, as `--commit` takes it.
+///
+/// # Errors
+///
+/// When `at` holds no `@`, in the words that refuse it.
+fn typed(at: &str) -> Result<At, String> {
     let Some((repository, id)) = at.rsplit_once('@') else {
         return Err(format!(
             "--commit names a repository and a commit of it, and this names no commit, so \
@@ -100,14 +162,23 @@ pub fn asked(work: Work, at: &str, command: Vec<String>) -> Result<Run, String> 
         ));
     };
     let (repository, id) = (repository.to_owned(), id.to_owned());
-    Ok(Run {
-        commit: Some(Box::new(Commit {
-            repository,
-            id,
-            command,
-        })),
-        ..super::asked(work, None, Vec::new())
-    })
+    Ok(At { repository, id })
+}
+
+/// A run of `command` on `machine` at the commit `at` names, as a
+/// worker machine's session asks one of its worker socket: the
+/// machine, the commit and the command, and nothing else of a run.
+///
+/// # Errors
+///
+/// When `at` holds no `@`, in the words that refuse it.
+pub fn asked_below(
+    machine: &str,
+    at: &str,
+    command: &[String],
+) -> Result<serde_json::Value, String> {
+    let commit = typed(at)?;
+    Ok(serde_json::json!({"on": machine, "commit": commit, "command": command}))
 }
 
 /// What `asked`, a run at a commit, says beside its commit that no
@@ -188,36 +259,13 @@ pub fn refused(why: String) -> String {
     }
 }
 
-/// What refuses a run at a commit asked by a worker machine's
-/// session, whose asks go through its worker socket: that socket
-/// takes a machine and a command, or an act, and no more.
-#[must_use]
-pub fn not_by_a_worker_socket() -> String {
-    format!(
-        "this run would be asked through a worker socket, which takes no run at a commit \
-         yet, so nothing was asked and nothing ran: no call of mycelium's runs at a commit \
-         from a worker machine's session until a build that does: {TELLS}"
-    )
-}
-
-/// What `machine` refuses a run at a commit with that its link's end
-/// let as a worker machine beside it asked: such a run begins in the
-/// scratch kept for that machine and nowhere else.
-#[must_use]
-pub fn not_for_a_worker_beside(machine: &str) -> String {
-    format!(
-        "{machine} lays no commit for a run a worker machine beside it asks yet, so nothing \
-         was laid and nothing ran: {TELLS}"
-    )
-}
-
 /// What `machine` refuses a run at a commit with where it keeps no
 /// scratch to lay one in.
 #[must_use]
 pub fn no_scratch(machine: &str) -> String {
     format!(
         "{machine} keeps no scratch to lay a commit in, so nothing was laid and nothing \
-         ran. What mends it is {machine}'s node being told where its quests' scratch is, \
+         ran. What mends it is {machine}'s node being told where its hyphae's scratch is, \
          which is for whoever keeps {machine} to bring about. No ask runs at a commit \
          there until then: {TELLS}"
     )

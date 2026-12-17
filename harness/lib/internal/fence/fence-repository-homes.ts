@@ -1,8 +1,8 @@
 /**
  * Repository homes outside the home folder, named in the person's own
  * settings as `sections.fence.repositoryHomes`, which the fence keeps
- * read-only as it keeps `~/src`: a room keeps its sessions' clones under
- * `/world/runs`, where no repository home reached before, so the work
+ * read-only as it keeps `~/src`: a room keeps its sessions' clones in a
+ * folder of its root, where no repository home reached before, so the work
  * tool refused every tree cut there (WCJQSG 3f2fa40c).
  *
  * Read only from `~/.config/pi/agentic-harness.pi/config.json`, which the

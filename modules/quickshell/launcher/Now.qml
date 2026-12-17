@@ -199,6 +199,14 @@ Provider {
             provider.launcher?.tellOnOpen([[Words.name("on:waiting"),
                 waitingSaid("unfound", {}), Theme.alert]]);
         }
+
+        // His word on a to-do a session on another machine says that the
+        // to-do daemon refused as no press mends: its row stands again, so
+        // it says why here rather than coming back with nothing said.
+        function onUnkept(item, how) {
+            provider.launcher?.tellOnOpen([[Words.name("on:waiting"),
+                waitingSaid("unkept", {}), Theme.alert]]);
+        }
     }
 
     Connections {
@@ -882,11 +890,13 @@ Provider {
 
     // An item as ForYou.js weighs it: a thing to do, ready while Joel can do
     // it and hasn't put it off, due by its deadline, waiting since it was
-    // raised, and blocking each session whose want is it.
+    // raised, and blocking each session whose want is it. One a session on
+    // another machine says blocks none here: its quest and its owner are
+    // that session's own words, which name no session of this machine's.
     function itemThing(each) {
         return {
             kind: "todo",
-            blocks: ForYou.blocked(each, provider.wantingHeard),
+            blocks: each.far === undefined ? ForYou.blocked(each, provider.wantingHeard) : 0,
             due: each.deadline ?? null,
             ready: each.ready === true && !each.putOff,
             since: each.raisedAt ?? null
@@ -1061,9 +1071,14 @@ Provider {
             // The page of the cell that left it, ahead of Talk to it.
             const cell = session === null ? []
                 : provider.itsCell(session.address, session.title ?? "");
+            // One a session on another machine says offers Done only where
+            // the to-do daemon does: a session that gives no address and
+            // name has nobody a done could be told to (modules/to-do).
+            const told = one.far === undefined || one.far.asks.done !== null;
             return (own ? [does(one), deal(one)].concat(cell, [talk])
                 : [deal(one)].concat(cell, [talk, does(one)])).concat([
-                act(one, "done", { stays: true, run: () => WaitingOnYou.settle(one, "done") }),
+                !told ? null : act(one, "done", { stays: true,
+                    run: () => WaitingOnYou.settle(one, "done") }),
                 // Its ending, so d on the row puts it off (Operators.js's
                 // endingOf): it leaves what needs Joel now for Later until
                 // its owner says something new of it (Waiting.js's sorted).
@@ -1249,17 +1264,17 @@ Provider {
     // Each look's text, by its file's name, as the stream last told it,
     // with each Joel settled laid over it until the stream says so too.
     property var lookTexts: ({})
-    // Each look is kept by its text, in looksParsed.by, so only a look
-    // that changed is parsed again.
-    // Beside the folder's, the looks each session's presence says stand, a room's and a
-    // session's on any machine (LookStands.js), each read as a file's is and left out where
-    // the folder holds it. Said as one string, the same while no presence says its looks
-    // otherwise, so a session working makes no look anew.
+    // Each look is kept by its text, in looksParsed.by, so only a look that changed is
+    // parsed again. Beside the folder's, the looks each session's presence says stand, a
+    // room's and a session's on any machine (LookStands.js), each read as a file's is and
+    // left out where the folder holds it. Said as one string, the same while no presence
+    // says its looks otherwise, so a session working makes no look anew. One that asks
+    // nothing and would open only its session's window is on neither list (openable).
     readonly property string looksStoodSaid: LookStands.said(
         Sessions.running.concat(Sessions.parked))
-    readonly property var looksSplit: LookStands.once(Looks.looks(Object.keys(lookTexts)
-        .map(file => ({ file: file, text: lookTexts[file] })).concat(JSON.parse(looksStoodSaid)),
-        looksParsed, looksHour * 3600000))
+    readonly property var looksSplit: LookStands.openable(LookStands.once(Looks.looks(
+        Object.keys(lookTexts).map(file => ({ file: file, text: lookTexts[file] }))
+            .concat(JSON.parse(looksStoodSaid)), looksParsed, looksHour * 3600000)))
     // An answer kept for another showing of a file's look than the one it now names is let
     // go (LookWants.js's shownAgain), so the look shown again is his to read and answer:
     // kept, it stood in History as answered, though its session had refused the answer.
@@ -2445,9 +2460,13 @@ Provider {
             bidShown(choice));
         const chose = Object.assign({ label: choice.label, typed: choice.label, answers: drawn },
             look?.besides === true ? { beside: String(look.title ?? "") } : {});
-        agents.answerKept(told.address, fields, chose, (put, why, unheard, refused) => {
+        agents.answerKept(told.address, fields, chose, (put, why, unheard, refused, held) => {
             if (refused === true)
                 heard(put === true, null, true, String(why ?? ""));
+            else if (held === true)
+                // Kept by the daemon for a session the node couldn't tell just then, and
+                // owed it: heard as one that went.
+                heard(true, null, true);
             else
                 heard(put, put || unheard ? null : { error: { message: String(why ?? "") } },
                     true);
@@ -3862,9 +3881,13 @@ Provider {
             const agents = provider.source("agents");
             // One nothing said of may have arrived, so the foot says so rather than nothing;
             // one refused (a second, as answerKept refuses) says why, as it never went.
-            const answered = (put, why, unheard, refused) => {
+            // One the daemon kept, the node refusing to hand it on just then (Agents.qml's
+            // answerKept's held), says it's kept: it's owed its session, not yet heard by it.
+            const answered = (put, why, unheard, refused, held) => {
                 if (refused === true)
                     provider.launcher?.say([[why, ""]], true);
+                else if (held === true)
+                    provider.launcher?.say([[filledIn(said.answerKept ?? "", { label }), ""]]);
                 else if (put)
                     provider.launcher?.say([[filledIn(said.answered ?? "", { label }), ""]]);
                 else if (unheard === true)
@@ -4071,6 +4094,11 @@ Provider {
     // on him alone (DM2UB0's shape, VV0WMB's ruling, 2026-12-16). Where
     // the wake can't happen the record says no `parked`, and the row is
     // as any unheard one.
+    //
+    // One whose session's machine is out of reach (`beyondReach`, which
+    // Sessions.qml's unheardAsks marks) says that, in the words a look
+    // out of reach is said by, whatever its record reads of its session:
+    // no wake is coming, and nothing reaches it until its machine does.
     function unheardRow(record) {
         const address = String(record.address).toUpperCase();
         const before = forYouSaid(Date.now()).clock(record.answeredAt);
@@ -4087,8 +4115,9 @@ Provider {
         const answers = record.answers ?? null;
         const whole = TalkAnswers.whole(record);
         const lost = words => before === "" ? "" : filledIn(words ?? "", { clock: before });
-        const wakes = record.parked === true || record.parked === false;
-        const stands = (record.parked === true ? said.sessionParked
+        const beyond = record.beyondReach === true;
+        const wakes = !beyond && (record.parked === true || record.parked === false);
+        const stands = (beyond ? said.outOfReach : record.parked === true ? said.sessionParked
             : wakes ? said.sessionWaking : said.sessionUnheard) ?? "";
         // The foot says what the daemon did with his answer: kept, its own
         // refusal, or that it wasn't there to hear, which keeps nothing.
@@ -4647,11 +4676,16 @@ Provider {
     // sessions' presence, which says nothing of a whole read, so neither
     // is let go as unlisted (ForYouGone.js). A row another source gives and
     // a notice say no such thing, so their names are kept as they were,
-    // the newest two hundred a row holds no more.
+    // the newest two hundred a row holds no more. The to-dos sessions on
+    // other machines say are the to-do daemon's to list (WaitingOnYou's
+    // afar), which says when its read is whole: while it isn't, no to-do
+    // is listed, or each of those he took out would end as unlisted and
+    // come back once the daemon answered.
     function heldListed() {
         const listed = {};
-        if (WaitingOnYou.heardNow === true && WaitingOnYou.asked.length > 0)
-            listed["item:"] = WaitingOnYou.asked.map(itemNamed);
+        const items = WaitingOnYou.asked.concat(WaitingOnYou.afar ?? []);
+        if (WaitingOnYou.heardNow === true && WaitingOnYou.afarNow !== false && items.length > 0)
+            listed["item:"] = items.map(itemNamed);
         if (looksWhole)
             listed["look:"] = looksSplit.waiting.concat(looksSplit.reading ?? [])
                 .map(ForYouAsks.lookNamed);

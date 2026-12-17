@@ -144,8 +144,8 @@ const SHIPPED: ReadonlyArray<readonly [key: string, program: string]> = [
  * Settings with a value that turns them off, set to the machine's value
  * or to that one, and only where the repository's own settings hold
  * one: set on every run, it would stop git reading an alternate's refs
- * its own way, which starts no program and which a room's World
- * checkout, borrowing `world.git`'s objects, leans on.
+ * its own way, which starts no program and which a room's heavy
+ * checkout, borrowing its bare repository's objects, leans on.
  */
 const TURNED_OFF: ReadonlyArray<readonly [key: string, off: string]> = [
 	["core.alternaterefscommand", ""],

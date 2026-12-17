@@ -14,7 +14,7 @@ import {
 	SPAWN_STAYS,
 	STAYED_VARIABLE,
 	settleLaunchedSpawn,
-} from "../../../../extensions/quest-workflow/launched-spawn.ts";
+} from "../../../../extensions/quest-workflow/starts/launched-spawn.ts";
 import {
 	type ControlCall,
 	OPEN_PATIENCE_MS,
@@ -414,14 +414,12 @@ describe("deciding the launcher's own start headless", () => {
 		).toEqual({
 			questId: QUEST,
 			cwd: root,
-			orchestrate: true,
 			model: { provider: "proxy", id: "claude-opus" },
 			thinkingLevel: "high",
 		});
 		expect(launchedStart(["--start"], envOf(), root)).toEqual({
 			questId: QUEST,
 			cwd: root,
-			orchestrate: false,
 		});
 		expect(launchedStart([], envOf(), root)).toBeUndefined();
 		expect(launchedStart(["--start"], {}, root)).toBeUndefined();
@@ -449,20 +447,29 @@ describe("deciding the launcher's own start headless", () => {
 		expect(patience.get("open")).toBe(OPEN_PATIENCE_MS);
 	});
 
-	it("opens an Orchestrate orchestrating, on the model it names", async () => {
-		await started(
-			"attended",
-			opening(randomUUID()),
-			"--orchestrate",
-			"--model",
-			"proxy/claude-opus",
-		);
+	// The launcher's Orchestrate entry still passes the flag. Until 16
+	// December the open it sent asked the host to mark the hypha.
+	it("opens an Orchestrate as any start, on the model it names, asking no role of the host", async () => {
+		const hosted = randomUUID();
 
-		expect(sent.find((one) => one.op === "open")).toMatchObject({
+		expect(
+			await started(
+				"attended",
+				opening(hosted),
+				"--orchestrate",
+				"--model",
+				"proxy/claude-opus",
+			),
+		).toEqual({
+			code: SPAWN_HOSTED,
+			lines: ["opening work-attended", `hosted work-attended ${hosted}`],
+		});
+		const open = sent.find((one) => one.op === "open");
+		expect(open).toMatchObject({
 			quest: QUEST,
-			orchestrate: true,
 			model: { provider: "proxy", id: "claude-opus" },
 		});
+		expect(open).not.toHaveProperty("orchestrate");
 	});
 
 	it("answers stays, saying nothing and asking no host, while startHost is off or unset", async () => {

@@ -5,6 +5,8 @@
 use super::*;
 use std::path::PathBuf;
 
+mod fenced;
+
 fn words(line: &str) -> Vec<String> {
     line.split_whitespace().map(str::to_owned).collect()
 }
@@ -352,6 +354,7 @@ fn runs_at_once_take_the_kept_mirror_in_turn() {
     for part in [
         "git init -q --bare",
         "fetch -q https://github.com",
+        "repack -q -d --geometric=2",
         "symbolic-ref",
         "git clone",
     ] {
@@ -365,6 +368,100 @@ fn runs_at_once_take_the_kept_mirror_in_turn() {
         given < at("checkout -q -B"),
         "the lock is let go before the run's own checkout: {}",
         sent.command
+    );
+    assert!(
+        at("fetch -q https://github.com") < at("repack -q -d --geometric=2"),
+        "the mirror's packs are folded once it has fetched: {}",
+        sent.command
+    );
+}
+
+// Each fetch into the kept mirror left a pack, about 50 a day, and
+// nothing folded them.
+#[test]
+fn the_kept_mirrors_packs_are_folded_and_a_mirror_that_cant_be_stops_nothing() {
+    let folder = tempfile::tempdir().expect("no folder for a mirror");
+    let git = |within: &Path, arguments: &[&str]| {
+        let ran = Command::new("git")
+            .arg("-C")
+            .arg(within)
+            .args([
+                "-c",
+                "user.name=someone",
+                "-c",
+                "user.email=someone@example.com",
+            ])
+            .args(arguments)
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .output()
+            .expect("git didn't start");
+        assert!(ran.status.success(), "git {arguments:?} failed: {ran:?}");
+        String::from_utf8_lossy(&ran.stdout).trim().to_owned()
+    };
+    let (source, mirror) = (
+        folder.path().join("source"),
+        folder.path().join("mirror.git"),
+    );
+    git(folder.path(), &["init", "-q", "-b", "main", "source"]);
+    git(folder.path(), &["init", "-q", "--bare", "mirror.git"]);
+    for round in 0..5 {
+        fs::write(source.join(format!("file-{round}")), "x").expect("no file to commit");
+        git(&source, &["add", "."]);
+        git(&source, &["commit", "-q", "-m", "more"]);
+        // Each fetch keeps its pack and folds none itself, as a git that
+        // tidies only past 50 packs leaves them.
+        git(
+            &mirror,
+            &[
+                "-c",
+                "fetch.unpackLimit=1",
+                "-c",
+                "maintenance.auto=false",
+                "fetch",
+                "-q",
+                "../source",
+                "+refs/heads/main:refs/heads/main",
+            ],
+        );
+    }
+    let packs = || {
+        fs::read_dir(mirror.join("objects/pack"))
+            .expect("the mirror has no packs folder")
+            .flatten()
+            .filter(|entry| entry.file_name().to_string_lossy().ends_with(".pack"))
+            .count()
+    };
+    assert_eq!(packs(), 5, "a fetch left other than one pack");
+    let went = |mirror: &Path| {
+        let folding = folded(&there::quoted(&mirror.to_string_lossy()));
+        let ran = Command::new("sh")
+            .args(["-c", &format!("set -e; {folding}echo went")])
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .output()
+            .expect("sh didn't start");
+        format!(
+            "{}{}",
+            String::from_utf8_lossy(&ran.stdout),
+            String::from_utf8_lossy(&ran.stderr)
+        )
+    };
+    assert_eq!(
+        went(&mirror),
+        "went\n",
+        "folding said something or stopped the shell"
+    );
+    assert_eq!(packs(), 1, "the mirror's packs weren't folded into one");
+    assert_eq!(
+        git(&mirror, &["rev-list", "--count", "main"]),
+        "5",
+        "folding lost a commit"
+    );
+    assert_eq!(
+        went(&folder.path().join("none.git")),
+        "went\n",
+        "a mirror that can't be folded said so or stopped the shell"
     );
 }
 

@@ -36,6 +36,7 @@ import { writeWhole } from "../write-whole.ts";
 import { limited } from "./limited.ts";
 import type { Outcome } from "./outcome.ts";
 import type { Job } from "./queue.ts";
+import { WALK } from "./walk-kind.ts";
 
 /** How long a read of main may take, in seconds. */
 const MAIN_READ_S = 10;
@@ -76,7 +77,7 @@ export function answerable(jobs: readonly Job[]): Job[] {
 		(job) =>
 			job.started === undefined &&
 			!job.planning &&
-			job.kind === "world-walk" &&
+			job.kind === WALK &&
 			job.walk === "main-fetch",
 	);
 }

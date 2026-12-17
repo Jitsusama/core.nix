@@ -24,7 +24,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
 	follow,
 	MOVE_TAKEN_AS_ASKED,
-	RESTARTING_ENTRY,
 	RESTS,
 	WAITING_ENTRY,
 } from "../../../extensions/reload-workflow/follow.ts";
@@ -32,6 +31,7 @@ import {
 	HELD_ENTRY,
 	HELD_MS,
 } from "../../../extensions/reload-workflow/held.ts";
+import { RESTARTING_ENTRY } from "../../../extensions/reload-workflow/start-over.ts";
 import { holdForCarry } from "../../../lib/internal/carry/under-way.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { noteRun, REST_MS } from "../../../lib/internal/reload/rest.ts";

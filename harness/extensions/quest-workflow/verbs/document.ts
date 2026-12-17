@@ -17,6 +17,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import {
+	alternativesOf,
 	type EditRefused,
 	type FoundLine,
 	itemOf,
@@ -28,6 +29,11 @@ import {
 	splitAtBody,
 	subsectionOf,
 } from "../../../lib/internal/quest/documents/body-edits.ts";
+import type { JourneyRead } from "../../../lib/internal/quest/documents/far-journey.ts";
+import {
+	type FoundJourneyLine,
+	journeyLinesHolding,
+} from "../../../lib/internal/quest/documents/journey.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
 import {
 	atomicWriteFile,
@@ -140,7 +146,14 @@ export function read(state: QuestState, params: QuestToolParams): QuestResult {
 		return refuse(`Cannot read ${shown}: ${reasonOf(err)}`);
 	}
 	return readText(
-		{ name: target.documentId ?? target.questId, where: shown, text },
+		{
+			name: target.documentId ?? target.questId,
+			where: shown,
+			text,
+			...(target.documentId
+				? { hypha: target.questId }
+				: { journeyIn: target.questDir }),
+		},
 		params,
 	);
 }
@@ -153,6 +166,55 @@ export interface DocumentText {
 	readonly text: string;
 	/** Read and never written here, so its outline names no verb that writes. */
 	readonly readOnly?: boolean;
+	/**
+	 * The folder of the hypha whose README this is, where its files are
+	 * here: a search of the README reads the Journey kept there too.
+	 */
+	readonly journeyIn?: string;
+	/**
+	 * The Journey of the hypha whose README this is, where its files
+	 * are another machine's and were searched as they were answered.
+	 */
+	readonly journey?: JourneyRead;
+	/**
+	 * The hypha a document other than its README belongs to, whose
+	 * Journey a search of the document doesn't read.
+	 */
+	readonly hypha?: string;
+}
+
+/**
+ * The words a read of `text` finds lines by: a `query` that names no
+ * item of it, with no `title` beside it. None where the read is of a
+ * section, an item or the outline, which search nothing.
+ */
+export function wordsSought(
+	text: string,
+	params: QuestToolParams,
+): string | undefined {
+	const words = params.query?.trim();
+	if (!words || params.title?.trim()) return undefined;
+	const { body } = splitAtBody(text);
+	if (itemOf(body, words).ok) return undefined;
+	// A bare number names an item wherever the document has any; in
+	// one with none it can only be words to find, as a change's number.
+	const numbers = /^\d+$/.test(words) && outlineOf(body).items.length > 0;
+	return numbers ? undefined : words;
+}
+
+/** What a found line of a document's front matter is said to sit under. */
+const FRONT_MATTER = "its front matter";
+
+/**
+ * The lines of a document's front matter holding the words asked for,
+ * numbered as the file counts them. A search of the body alone told 2
+ * sessions on one machine, on 17 December, that no line held `status`
+ * or `asker`, words a README says only there.
+ */
+function frontMatterHolding(head: string, query: string): FoundLine[] {
+	return linesHolding(head, query)
+		.filter((one) => one.text.trim() !== "---")
+		.map(({ line, text }) => ({ line, section: FRONT_MATTER, text }));
 }
 
 /** How an outline says to read further into its document. */
@@ -164,7 +226,15 @@ const READ_FURTHER =
  * from: a file here, or a node's answer for a quest kept elsewhere.
  */
 export function readText(
-	{ name, where: shown, text, readOnly }: DocumentText,
+	{
+		name,
+		where: shown,
+		text,
+		readOnly,
+		journeyIn,
+		journey: answered,
+		hypha,
+	}: DocumentText,
 	params: QuestToolParams,
 ): QuestResult {
 	const { head, body } = splitAtBody(text);
@@ -175,14 +245,40 @@ export function readText(
 			? subsectionOf(body, heading)
 			: itemOf(body, item ?? "");
 		if (!found.ok) {
-			if (heading || !item || /^\d+$/.test(item)) return refuse(found.reason);
-			const held = linesHolding(body, item);
-			if (held.length === 0) {
-				return refuse(`${found.reason}\nNo line holds it either.`);
+			if (!item || wordsSought(text, params) === undefined) {
+				return refuse(found.reason);
 			}
 			const above = head.split("\n").length - 1;
-			const lines = held.map((one) => ({ ...one, line: one.line + above }));
-			return ok(foundLines(name, item, lines), { document: name, lines });
+			const lines = [
+				...frontMatterHolding(head, item),
+				...linesHolding(body, item).map((one) => ({
+					...one,
+					line: one.line + above,
+				})),
+			];
+			const read = journeyIn ? journeyHere(journeyIn, item) : answered;
+			const journey = read?.lines ?? [];
+			if (lines.length === 0 && journey.length === 0) {
+				return refuse(`${found.reason}\n${heldNowhere(read, hypha)}`);
+			}
+			if (!read || (journey.length === 0 && !read.unread)) {
+				return ok(foundLines(name, item, lines), { document: name, lines });
+			}
+			const said = [
+				lines.length > 0
+					? foundLines(name, item, lines)
+					: `${name}: No line of the README holds "${item}", and no item reads it.`,
+			];
+			if (journey.length > 0) {
+				said.push("", foundInJourney(read.where, item, journey));
+			}
+			if (read.unread) said.push("", read.unread);
+			return ok(said.join("\n"), {
+				document: name,
+				lines,
+				journey,
+				...(read.unread ? { unread: read.unread } : {}),
+			});
 		}
 		// One read and never written here says where it is kept.
 		const kept = readOnly ? `, ${shown}` : "";
@@ -244,8 +340,53 @@ export function readText(
 	});
 }
 
+/** Whether a Journey's line holds what a search asks for, for `query`. */
+export function holding(query: string): (line: string) => boolean {
+	const wanted = alternativesOf(query);
+	return (line) => {
+		const lower = line.toLowerCase();
+		return wanted.some((one) => lower.includes(one));
+	};
+}
+
+/** The Journey kept in `questDir`, searched for what `query` asks for. */
+function journeyHere(questDir: string, query: string): JourneyRead {
+	return {
+		lines: journeyLinesHolding(questDir, holding(query)),
+		where: `under ${displayPath(questDir)}, each numbered as its file counts them, for read's offset`,
+	};
+}
+
+/**
+ * What a search that found no line says of where it read, and of where
+ * it didn't: a README's search reads its Journey, a plan's doesn't, and
+ * a session that searched a plan for a word of the hypha's history is
+ * told which call reads it. A Journey another machine keeps may be
+ * read in part or not at all, and its search says so rather than that
+ * it holds nothing.
+ */
+function heldNowhere(journey?: JourneyRead, hypha?: string): string {
+	if (journey?.unread) {
+		const read = journey.part
+			? ", nor does the part of its Journey that was read"
+			: "";
+		return `No line of its README holds it either${read}. ${journey.unread}`;
+	}
+	if (journey) return "No line holds it either, nor does its Journey.";
+	const searched = hypha
+		? ` Its hypha's Journey is searched by \`show\` with \`id\` ${hypha} and the same \`query\`.`
+		: "";
+	return `No line holds it either.${searched}`;
+}
+
 /** How many found lines an answer lists inline; the rest are stored. */
 const FOUND_LISTED = 40;
+
+/**
+ * How many of a Journey's found lines an answer lists inline, fewer
+ * than a document's since each is a part of a long entry.
+ */
+const JOURNEY_LISTED = 20;
 
 /** How much of a found line an answer shows. */
 const FOUND_CHARS = 200;
@@ -260,12 +401,13 @@ function foundLines(
 	lines: readonly FoundLine[],
 ): string {
 	const shown = lines.slice(0, FOUND_LISTED);
+	const wanted = alternativesOf(query);
 	const out = [
 		`${name}, ${lines.length === 1 ? "the line" : `${lines.length} lines`} holding "${query.trim()}" (no item reads it), numbered as the file counts them, for read's offset:`,
 		"",
 		...shown.map(
 			(one) =>
-				`- ${one.line}${one.section ? `, under ${one.section}` : ""}: ${cut(one.text.trim(), FOUND_CHARS)}`,
+				`- ${one.line}${one.section ? `, under ${one.section}` : ""}: ${partHolding(one.text.trim(), wanted, FOUND_CHARS)}`,
 		),
 	];
 	if (lines.length > FOUND_LISTED) {
@@ -274,6 +416,60 @@ function foundLines(
 		);
 	}
 	return out.join("\n");
+}
+
+/**
+ * The lines a search found in a hypha's Journey, under the file each is
+ * in, with its number there and its entry's stamp. An entry is one line
+ * of up to some 4 KB, so each shows the part that holds the words.
+ */
+function foundInJourney(
+	where: string,
+	query: string,
+	lines: readonly FoundJourneyLine[],
+): string {
+	const wanted = alternativesOf(query);
+	const out = [
+		`Its Journey, ${lines.length === 1 ? "the line" : `${lines.length} lines`} holding it, the newest day first, ${where}:`,
+	];
+	let file: string | undefined;
+	for (const one of lines.slice(0, JOURNEY_LISTED)) {
+		if (one.file !== file) out.push("", `${one.file}:`);
+		file = one.file;
+		out.push(
+			`- ${one.line}${one.stamp ? `, ${one.stamp}` : ""}: ${partHolding(one.text, wanted, FOUND_CHARS)}`,
+		);
+	}
+	if (lines.length > JOURNEY_LISTED) {
+		out.push(
+			"",
+			`And ${lines.length - JOURNEY_LISTED} more, stored in $.journey; name more of what you look for.`,
+		);
+	}
+	return out.join("\n");
+}
+
+/**
+ * A line cut to `chars` around the first of the words it holds, so a
+ * long one shows why it was found rather than how it opens.
+ */
+function partHolding(
+	text: string,
+	wanted: readonly string[],
+	chars: number,
+): string {
+	if (text.length <= chars) return text;
+	const lower = text.toLowerCase();
+	const starts = wanted
+		.map((one) => lower.indexOf(one))
+		.filter((at) => at >= 0);
+	if (starts.length === 0) return cut(text, chars);
+	const end = Math.min(
+		text.length,
+		Math.max(chars, Math.min(...starts) + Math.floor((chars * 2) / 3)),
+	);
+	const start = Math.max(0, end - chars);
+	return `${start > 0 ? "..." : ""}${text.slice(start, end)}${end < text.length ? "..." : ""}`;
 }
 
 /**
@@ -435,16 +631,19 @@ export function section(
  * where every listing reads a title from. The old title goes into the
  * quest's Journey, so a rename can be read back and undone by hand.
  *
- * It takes no default target: a title is the one thing a person
- * recognises a record by, so a rename always says what it renames.
+ * With no `id` it renames the hypha this session extends, which is
+ * what a cell with a hypha of its own means by it. A title is the one
+ * thing a person recognises a record by, so it never guesses between
+ * two: while a document is focused, where every other verb here would
+ * take the document, it refuses and names both.
  */
 export function retitle(
 	state: QuestState,
 	params: QuestToolParams,
 ): QuestResult {
-	if (!params.id?.trim()) {
+	if (!params.id?.trim() && state.questId && state.documentId) {
 		return refuse(
-			"Pass the hypha or document to retitle as `id`: a rename always names what it renames.",
+			`This session extends ${state.questId} with ${state.documentId} focused, and a rename never guesses between two: pass \`id\` ${state.questId} to retitle the hypha, or \`id\` ${state.documentId} to retitle the document.`,
 		);
 	}
 	const title = params.title?.trim();

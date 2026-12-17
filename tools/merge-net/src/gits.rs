@@ -23,9 +23,9 @@
 //! tell two changes to a binary file apart, so it only finds the
 //! commits worth asking of. Whether one of them is the head's own
 //! change is asked of the trees ([`same_tree`]). The merge that asks
-//! them heeds its asker's rename settings, which can cost a pass and
-//! never give one: whatever they are, a pass is carried only to the
-//! very tree that merge makes.
+//! them is the plain one ([`plain`]), and what that leaves to its
+//! asker can cost a pass and never give one: a pass is carried only
+//! to the very tree that merge makes.
 //!
 //! A git started here still heeds `GIT_DIR` and its kin. A hook's
 //! leftovers would have it answer for another repository than the
@@ -34,11 +34,28 @@
 //! a fenced command wrote, and which of the two an asker's are can't
 //! be told from here.
 //!
+//! The checkout the net keeps under its state is another matter
+//! ([`kept`]). A file named `commondir` in a git folder sends git to
+//! another folder for its config, hooks, refs and objects, as a
+//! linked worktree's does by design, and a fence that holds a clone's
+//! config and hooks can't hold a name not yet there. One a session's
+//! command planted in the net's checkout would have the net's next
+//! fetch read that folder's config and run its hooks as the account,
+//! outside any fence. So each git the net sends to its checkout
+//! ([`kept`]), and each program it starts there or in a tree cut from
+//! it whose git heeds the name ([`beside`]), is told the checkout's
+//! own git folder in `GIT_COMMON_DIR`, which outranks the file.
+//! changed-checks heeds it in every git it starts. nix-offload heeds
+//! it in the gits that find a comparison's base, what the tree
+//! changes from it and main's quarantine list, and takes it off the
+//! gits that read a tree to send it, so a run that only sends a tree,
+//! as an evaluation's `--run` is, is told nothing.
+//!
 //! Two gits are started elsewhere, and neither reads a diff:
 //! crate-reach's search for manifests and the build script's hash.
 
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use crate::state::short;
@@ -51,12 +68,97 @@ use crate::state::short;
 /// what a path asked of it says of its own kind, too: an asker whose
 /// shell has git read every path as written would have it find no
 /// file by a pattern, and refuse one named as written.
+/// `GIT_CONFIG` goes too, by which `git config` reads one file for the tree's config.
 pub fn git() -> Command {
     let mut git = Command::new("git");
     git.args(["-c", "diff.relative=false"]);
-    git.env_remove("GIT_DIFF_OPTS");
+    git.env_remove("GIT_DIFF_OPTS").env_remove("GIT_CONFIG");
     git.env("GIT_LITERAL_PATHSPECS", "0");
     git
+}
+
+/// The tree with no file in it, by the name a repository whose
+/// objects are named by SHA-1 gives it, as the one merge-net
+/// watches is: git knows it there with nothing written.
+pub const NO_FILE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+
+/// Git set to merge two commits in the repository at `repo` by the
+/// plain merge, the one the host is taken to make. Each merge
+/// `ready` weighs a head by starts here, but the harness's join,
+/// made by its run's own words (`ready/harness/join.rs`): read by
+/// one call as a clash and by another as a tree, a pair would be
+/// weighed at a tree the host never makes.
+///
+/// Pinned, whatever a tree, its asker's config or the machine says:
+/// attributes are read from a tree with no file in it, and neither
+/// the asker's list of them, its default driver nor the machine's
+/// list is heeded, so a file marked to merge by union clashes as on
+/// the host, and one marked `-merge` or `binary` merges by lines,
+/// which is what that gives up; renames are followed and line ends
+/// left as they are; and a file one side adds in a folder the other
+/// renamed is a clash, since git told to follow such a rename
+/// carries the file into a folder whose gate never read it.
+///
+/// Not pinned, and the asker's still: how many renames git looks
+/// for, a driver its config names `text`, the repository's own
+/// `info/attributes` and its replace refs. No head writes those.
+pub fn plain(repo: &Path) -> Command {
+    let mut git = git();
+    git.env("GIT_ATTR_NOSYSTEM", "1")
+        .args(["-c", "merge.renames=true", "-c", "merge.renormalize=false"])
+        .args(["-c", "merge.directoryRenames=conflict"])
+        .args(["-c", "merge.default=text", "-c", "core.attributesFile="])
+        .arg("-C")
+        .arg(repo)
+        .arg(format!("--attr-source={NO_FILE}"));
+    git
+}
+
+/// What names the folder a repository's config, hooks, refs and
+/// objects are in, over a `commondir` file in its git folder.
+pub const COMMON: &str = "GIT_COMMON_DIR";
+
+/// The git folder of `clone`, a checkout this program made by cloning,
+/// named from the root, or why it can't be: git reads a name that
+/// isn't as one from the folder it is sent to, where it would name a
+/// folder inside the tree, which a commit can make.
+pub fn own(clone: &Path) -> Result<PathBuf, String> {
+    named(clone, |own| std::path::absolute(own))
+}
+
+/// [`own`], its name made whole by `absolute`.
+fn named(
+    clone: &Path,
+    absolute: impl FnOnce(&Path) -> std::io::Result<PathBuf>,
+) -> Result<PathBuf, String> {
+    let own = clone.join(".git");
+    absolute(&own).map_err(|error| {
+        format!(
+            "{} can't be named from the root, so nothing is started on it: {error}",
+            own.display()
+        )
+    })
+}
+
+/// [`git`] sent to `clone`, a checkout this program keeps, with the
+/// checkout's own git folder named as the one its config, hooks, refs
+/// and objects are in, so a `commondir` file planted there sends it
+/// nowhere else; or why that folder can't be named.
+pub fn kept(clone: &Path) -> Result<Command, String> {
+    let mut git = git();
+    git.env(COMMON, own(clone)?).arg("-C").arg(clone);
+    Ok(git)
+}
+
+/// `program`, to be started in `folder`, which is the checkout `clone`
+/// or a tree cut from it, told the checkout's own git folder as
+/// [`kept`] tells git: a tree cut from the checkout shares that folder,
+/// so the name is true in one. The one way a program whose git heeds
+/// the name is started in either.
+pub fn beside(program: &str, clone: &Path, folder: &Path) -> Result<Command, String> {
+    let mut started = Command::new(program);
+    started.env(COMMON, own(clone)?).current_dir(folder);
+    Ok(started)
 }
 
 /// The files git names for `asked`, which ends each with a NUL (`-z`),
@@ -161,9 +263,7 @@ pub fn asked_tree(
         return Ok(true);
     }
     let from = format!("--merge-base={base}");
-    let merged = git()
-        .arg("-C")
-        .arg(repo)
+    let merged = plain(repo)
         .args(["merge-tree", "--write-tree", &from, candidate, branched])
         .output()
         .map_err(|error| format!("running git: {error}"))?;
@@ -304,6 +404,42 @@ mod tests {
             wrong.is_empty(),
             "a word that names HEAD in other letters passed, or one that doesn't was \
              refused: {wrong:?}"
+        );
+    }
+
+    #[test]
+    fn a_checkouts_git_folder_is_named_from_the_root_or_nothing_is_started_on_it() {
+        // A name that isn't from the root is read from the folder git is
+        // sent to, the checkout, where a commit can make the folder it names.
+        let whole = own(Path::new("state/core"));
+        let unnamed = named(Path::new("state/core"), |_| {
+            Err(std::io::Error::other("no folder to name it from"))
+        });
+        let started = [
+            kept(Path::new("state/core")).map(|_| ()),
+            beside("changed-checks", Path::new("state/core"), Path::new("cut")).map(|_| ()),
+        ];
+        assert!(
+            whole
+                .as_deref()
+                .is_ok_and(|own| own.is_absolute() && own.ends_with("state/core/.git")),
+            "a checkout named from the folder this runs in has its git folder named from \
+             there too: {whole:?}"
+        );
+        assert_eq!(
+            unnamed,
+            Err(
+                "state/core/.git can't be named from the root, so nothing is started on it: \
+                 no folder to name it from"
+                    .to_owned()
+            ),
+            "a git folder that can't be named from the root is named as it stands, which \
+             git reads from inside the checkout"
+        );
+        assert_eq!(
+            started,
+            [Ok(()), Ok(())],
+            "git or a program beside it isn't started on a checkout whose git folder is named"
         );
     }
 
@@ -549,6 +685,104 @@ mod tests {
             unbased,
             Err(true),
             "a base git couldn't give wasn't said with the name git couldn't read"
+        );
+    }
+
+    // Councils 000054, F24, and 000058, F4: a pass is carried where
+    // the plain merge of the change and its new base makes the
+    // head's tree. Each head here is the tree the asker's own git
+    // makes or refuses of the two, so each row turns on one word of
+    // [`plain`]; its word on line ends is held where a tree is weighed.
+    #[test]
+    fn a_pass_is_carried_by_the_plain_merge_whatever_the_tree_or_its_asker_says() {
+        let repo = scratch("plain-merge");
+        let lines = |lines: &str| lines.replace(' ', "\n") + "\n";
+        let put = |file: &str, text: &str| {
+            fs::create_dir_all(repo.join(file).parent().unwrap()).unwrap();
+            fs::write(repo.join(file), text).unwrap();
+            git_in(&repo, &["add", "-A"]);
+            git_in(&repo, &["commit", "-qm", file]);
+            git_in(&repo, &["rev-parse", "HEAD"])
+        };
+        put(".gitattributes", "u.txt merge=union\nb.txt -merge\n");
+        put("u.txt", &lines("a b c d e f g"));
+        put("b.txt", &lines("a b c d e f g"));
+        put("d/one", "one\n");
+        let base = put("d/two", "two\n");
+        git_in(&repo, &["config", "merge.directoryRenames", "true"]);
+        // A change and main's move beside it, each cut from the base.
+        let pair = |file: &str, change: &str, beside: &str| {
+            git_in(&repo, &["checkout", "-q", &base]);
+            let gated = put(file, change);
+            git_in(&repo, &["checkout", "-q", &base]);
+            (gated, put(file, beside))
+        };
+        let from = format!("--merge-base={base}");
+        // The head the asker's own git makes of a pair, on main.
+        let made = |gated: &str, main: &str| {
+            let tree = git_in(&repo, &["merge-tree", "--write-tree", &from, gated, main]);
+            git_in(&repo, &["commit-tree", &tree, "-p", main, "-m", "w"])
+        };
+        let asked = |gated: &str, (main, head): (&str, &str)| {
+            asked_tree(&repo, (&base, gated), (main, head))
+        };
+        let (gated, main) = pair(
+            "u.txt",
+            &lines("a b x c d e f g"),
+            &lines("a b z c d e f g"),
+        );
+        let union = asked(&gated, (&main, &made(&gated, &main)));
+        // A file marked to merge by no line: the asker's git refuses
+        // the two, and the head is made by hand.
+        let (gated, main) = pair("b.txt", &lines("a b x c d e f g"), &lines("a b c d e f G"));
+        let refused = git()
+            .arg("-C")
+            .arg(&repo)
+            .args(["merge-tree", "--write-tree", &from, &gated, &main])
+            .output()
+            .unwrap()
+            .status
+            .code();
+        let by_hand = put("b.txt", &lines("a b x c d e f G"));
+        let unmerged = asked(&gated, (&main, &by_hand));
+        // A file added in a folder main renamed, which the asker's
+        // git is set to carry along.
+        git_in(&repo, &["checkout", "-q", &base]);
+        let gated = put("d/new", "new\n");
+        git_in(&repo, &["checkout", "-q", &base]);
+        git_in(&repo, &["mv", "d", "e"]);
+        let main = commit(&repo, "main renames the folder");
+        let renamed = asked(&gated, (&main, &made(&gated, &main)));
+        // Council 000061, F8: a file the change takes away and main
+        // renames, under an asker whose git follows no rename and so
+        // makes a tree of the two.
+        git_in(&repo, &["config", "merge.renames", "false"]);
+        let gone = |how: &[&str]| {
+            git_in(&repo, &["checkout", "-q", &base]);
+            git_in(&repo, how);
+            commit(&repo, "one goes")
+        };
+        let gated = gone(&["rm", "-q", "d/one"]);
+        let main = gone(&["mv", "d/one", "d/uno"]);
+        let unfollowed = asked(&gated, (&main, &made(&gated, &main)));
+        // F10: the machine's list is read from a path built into
+        // git, so no row can show it unheeded: the word is held.
+        let unlisted = plain(&repo)
+            .get_envs()
+            .any(|(name, set)| name == "GIT_ATTR_NOSYSTEM" && set == Some("1".as_ref()));
+        fs::remove_dir_all(&repo).unwrap();
+        assert_eq!(
+            refused,
+            Some(1),
+            "the asker's own git merges a file marked `-merge`, so the case shows nothing"
+        );
+        assert_eq!(
+            [union, unmerged, renamed, unfollowed, Ok(unlisted)],
+            [Ok(false), Ok(true), Ok(false), Ok(false), Ok(true)],
+            "a pass was carried to a head only a union of lines, a folder's rename \
+             followed or a rename not followed makes, which the host's merge refuses, \
+             wasn't carried to one the host merges by lines for a mark of the tree's \
+             that it doesn't heed, or git is left to read the machine's attributes"
         );
     }
 

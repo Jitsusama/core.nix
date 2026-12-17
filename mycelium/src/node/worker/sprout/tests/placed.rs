@@ -42,7 +42,7 @@ fn full_beside_two_heard(skiff: &Shared<Memory>, cloud: bool) {
 /// in its sessions' home, and `skiff` be a cloud machine that is
 /// full beside two machines heard lately
 /// ([`full_beside_two_heard`]).
-fn at_home_and_full(skiff: &mut Shared<Memory>, home: &Path) {
+pub(super) fn at_home_and_full(skiff: &mut Shared<Memory>, home: &Path) {
     skiff.launches_home = Some(home.to_owned());
     full_beside_two_heard(skiff, true);
 }
@@ -174,7 +174,11 @@ async fn a_lane_naming_nothing_begins_on_its_own_machine_where_none_is_beside_it
 /// What the machine `sprouted` began on was asked, of `tern` and
 /// `wren`, the worker machines beside skiff that a sprout may name:
 /// its one start.
-fn asked_beside(sprouted: &Started, tern: &Mutex<Vec<Start>>, wren: &Mutex<Vec<Start>>) -> Start {
+pub(super) fn asked_beside(
+    sprouted: &Started,
+    tern: &Mutex<Vec<Start>>,
+    wren: &Mutex<Vec<Start>>,
+) -> Start {
     let asked = match sprouted.machine.as_str() {
         "tern" => tern.lock().expect("what tern was asked").clone(),
         "wren" => wren.lock().expect("what wren was asked").clone(),
@@ -234,10 +238,7 @@ async fn a_lane_placed_beside_begins_in_a_tree_cut_for_the_zone_its_askers_tree_
     let wren = skiff.asks.starting_as("wren", "3e3e3e3e");
     at_home_and_full(&mut skiff, dir.path());
     skiff.holds_kept = Some(dir.path().join("kept"));
-    let cut = Tree {
-        name: "lane-of-skiff".to_owned(),
-        zone: PathBuf::from("areas/rows"),
-    };
+    let cut = Tree::of_zone("lane-of-skiff".to_owned(), PathBuf::from("areas/rows"));
     (skiff.kept_holds().say_tree("5e551011", &cut)).expect("the hold's tree is kept");
     let sprouted = match sprouts(&skiff, naming_nothing()).await {
         Ok(sprouted) => sprouted,

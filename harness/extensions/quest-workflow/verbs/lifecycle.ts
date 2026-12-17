@@ -77,7 +77,7 @@ import {
 	showLoaded,
 	showQuestById,
 } from "../lookup.ts";
-import { livePeers, peersSaid } from "../peers.ts";
+import { countSecondLive, livePeers, peersSaid } from "../peers.ts";
 import { startedWith, trackSession } from "../session-registry.ts";
 import { splitAtBirth, splitWasSaid } from "../sessions/split-at-birth.ts";
 import { budgetAtBirth } from "./budget.ts";
@@ -116,6 +116,7 @@ import {
 	renderRowBrief,
 } from "../render-rows.ts";
 import type { QuestState } from "../state.ts";
+import { tiesSaid } from "../ties/tie.ts";
 import { subdirForDocumentId } from "./queries.ts";
 import {
 	currentSessionId,
@@ -510,7 +511,9 @@ export async function load(
 	const priorSessions = loaded?.frontMatter.sessions ?? [];
 	// Read before this session attaches, since attaching writes this
 	// process's identity over the record it finds.
-	const peers = peersSaid(state.questId ?? "", livePeers(priorSessions));
+	const alive = livePeers(priorSessions);
+	const peers = peersSaid(state.questId ?? "", alive);
+	if (state.questId) countSecondLive(state.questId, priorSessions, alive);
 
 	const { sid, attached, reconciled } = moveSessionOnto(state, ctx, {
 		questId: priorQuestId,
@@ -595,6 +598,8 @@ function renderShow(
 	const lines: string[] = [];
 	lines.push(`${fm.id}: ${projection.title ?? "(untitled)"}`);
 	lines.push(`  ${saidStanding(fm)}  updated: ${fm.updated}`);
+	const ties = tiesSaid(fm);
+	if (ties) lines.push(`  ties: ${ties}`);
 	if (projection.summary) lines.push(`  summary: ${projection.summary}`);
 	if (projection.purpose) lines.push(`  purpose: ${projection.purpose}`);
 	if (projection.cast.length > 0) {

@@ -1,7 +1,8 @@
 /**
  * Sending to `need` on a worker machine: the session hands its routing
  * the door its node serves its sessions, so a need asked there is
- * found and kept, and one lost there says what that door can't see.
+ * found and kept, and one none of that door's ties reaches goes by its
+ * list of cells.
  *
  * The routing is tested where it is made
  * (`tests/lib/mesh/need-at-a-workers-door.test.ts`); this drives a
@@ -31,20 +32,24 @@ import { closeNodes, node } from "./support/node.ts";
 
 afterEach(closeNodes);
 
-/** That a cell was started for a need, its asker named to the node's program. */
+/**
+ * That a cell was started for a need, its asker named to the node's
+ * program and a cloud machine asked for.
+ */
 function expectStartedForItsAsker(said: string, asked: string): void {
 	expect(said).toMatch(
 		/^Not sent to a live cell: no word of its about is one any cell works on\. So a cell was started for it, with nobody's word: a lane of its own on skiff, held there as 221afaaf\./,
 	);
 	const [, ...args] = readFileSync(asked, "utf8").split("\n");
-	expect(args.slice(0, 5)).toEqual([
+	expect(args.slice(0, 6)).toEqual([
 		"sprout",
 		"-o",
 		"json",
 		"--asker=7M6JKG",
+		"--need=cloud",
 		"--",
 	]);
-	expect(args[5]).toMatch(
+	expect(args[6]).toMatch(
 		/^A need no live cell holds started this session \(need 7M6JKG\//,
 	);
 	expectSentToNobody();
@@ -74,7 +79,28 @@ describe("sending to a need on a worker machine", () => {
 		});
 	});
 
-	it("says, of a need lost there, that the door holds only its machine's ties", async () => {
+	it("goes to the live cell the door lists where none of its ties reaches one", async () => {
+		peer("session-c", ["5HJZ8Z"], []);
+		const { tools } = await atADoor(
+			[asker, { key: "cell:5HJZ8Z", title: "Carry a Session" }],
+			[],
+		);
+
+		const said = await askingNeed(
+			tools,
+			"Does a carry keep its tree's network?",
+			"carry",
+		);
+
+		expect(said).toContain("went to 5HJZ8Z");
+		expect(JSON.parse(keptNeedFile())).toMatchObject({
+			fit: "5HJZ8Z",
+			door: "worker",
+			byList: true,
+		});
+	});
+
+	it("loses a need there whose only listed cell is not on the mesh, blaming no tie", async () => {
 		const { tools } = await atADoor(
 			[asker, { key: "cell:5HJZ8Z", title: "Carry a Session" }],
 			[tiedTo("5HJZ8Z")],
@@ -87,9 +113,7 @@ describe("sending to a need on a worker machine", () => {
 		);
 
 		expect(said).toContain("Not sent: no live cell within three ties");
-		expect(said).toContain(
-			"It was looked for at this machine's node, which holds only the ties this machine's messages make, so a cell tied to this one elsewhere may work on it.",
-		);
+		expect(said).not.toContain("holds only the ties");
 		expectLostToNobody(said);
 		expect(
 			existsSync(join(fixture.paths.mesh, "needs", "started")),

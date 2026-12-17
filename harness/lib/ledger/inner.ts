@@ -6,17 +6,20 @@
  * scripts reads as never calling what it called (Declared, Called, 12
  * November 2026). pi 1.5 keeps a script's calls on its result as
  * `nestedCalls`; the script's own `details.calls` carries the same for
- * logs pi kept none in. A gateway call names the tool it ran in its
- * arguments. Each becomes one record, never with its arguments, which
- * can hold secrets and run large.
+ * logs pi kept none in. A relay, a tool that runs another by name,
+ * names the tool it ran in its arguments; which tools are relays, and
+ * by which argument, is the machine's to tell
+ * (`../internal/workplace/ledger-tools.ts`). Each becomes one record,
+ * never with its arguments, which can hold secrets and run large.
  */
 
 import { createHash } from "node:crypto";
 import type { InnerCallRecord } from "../core/observability/index.ts";
 import { isRecord } from "../internal/record.ts";
-
-/** The tool that runs another tool by name, through the gateway. */
-export const GATEWAY_TOOL = "tool_gateway_run_tool";
+import {
+	type RelayTool,
+	relayedTool,
+} from "../internal/workplace/ledger-tools.ts";
 
 /** The tool whose result carries a script's calls. */
 const SCRIPT_TOOL = "codemode";
@@ -34,27 +37,22 @@ export interface OuterCall {
 	readonly name: string;
 }
 
-/** The tool a gateway call ran, from its arguments, if it names one. */
-export function gatewayTarget(args: unknown): string | undefined {
-	const named = recordOf(args)?.name;
-	return typeof named === "string" && named.length > 0 ? named : undefined;
-}
-
 /**
  * The calls an outer call made, from its result: a script's from pi's
  * record first and the script's details otherwise, or the one tool a
- * gateway call ran, `target`, named when the call was made.
+ * relay ran, `target`, named when the call was made. A call a relay
+ * carried says the relay's own name as what it went through.
  */
 export function innerCallsOf(
 	outer: OuterCall,
 	result: Record<string, unknown>,
 	target: string | undefined,
+	relays: readonly RelayTool[],
 ): InnerCallRecord[] {
-	if (outer.name === GATEWAY_TOOL) {
-		if (!target) return [];
+	if (target) {
 		const status = result.isError === true ? "error" : "ok";
 		return [
-			record(outer, outer.callId, target, "tool_gateway_run_tool", status, {
+			record(outer, outer.callId, target, outer.name, status, {
 				durationMs: result.durationMs,
 			}),
 		];
@@ -63,13 +61,13 @@ export function innerCallsOf(
 	return scriptCalls(result).flatMap((call, at) => {
 		const name = typeof call.name === "string" ? call.name : undefined;
 		if (!name) return [];
-		const through = name === GATEWAY_TOOL ? targetOf(call) : undefined;
+		const through = relayedTool(relays, name, argumentsOf(call));
 		const id = typeof call.id === "string" ? call.id : `${outer.callId}/${at}`;
 		const status = typeof call.status === "string" ? call.status : "ok";
 		return [
 			through
-				? record(outer, id, through, "tool_gateway_run_tool", status, call)
-				: record(outer, id, name, "codemode", status, call),
+				? record(outer, id, through, name, status, call)
+				: record(outer, id, name, SCRIPT_TOOL, status, call),
 		];
 	});
 }
@@ -88,14 +86,14 @@ function scriptCalls(
 }
 
 /**
- * The tool a gateway call inside a script ran: pi keeps its arguments
- * as an object, a script's details as JSON text.
+ * The arguments of a call inside a script: pi keeps them as an object,
+ * a script's details as JSON text.
  */
-function targetOf(call: Record<string, unknown>): string | undefined {
-	if (call.arguments !== undefined) return gatewayTarget(call.arguments);
+function argumentsOf(call: Record<string, unknown>): unknown {
+	if (call.arguments !== undefined) return call.arguments;
 	if (typeof call.args !== "string") return undefined;
 	try {
-		return gatewayTarget(JSON.parse(call.args));
+		return JSON.parse(call.args);
 	} catch {
 		// Arguments a script cut short aren't JSON: its tool stays unnamed.
 		return undefined;

@@ -1,0 +1,11 @@
+# rtk's settings, which home.nix beside this puts where rtk reads them on
+# each system.
+[hooks]
+exclude_commands = ["curl", "git diff", "git show"]
+
+[limits]
+grep_max_results = 200
+grep_max_per_file = 25
+status_max_files = 25
+status_max_untracked = 15
+passthrough_max_chars = 2000

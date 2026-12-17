@@ -31,8 +31,8 @@ Piece {
     answers: SlackUnreads.stands === "ok"
     kind: "wants"
     wants: true
-    // Muted while what's unread is only the many: where the machine says
-    // who Joel is in Slack, its mark lights strong once a notice for him
+    // Muted while what's unread is only the many: where Slack's notices
+    // are judged by who Joel is in it, its mark lights strong once a notice for him
     // (one the notices daemon says chimes, or is a reply in a thread he
     // follows, which makes no sound) comes, and goes muted again
     // once it's read or he's been in Slack's window since (VKCF3Z's ruling
