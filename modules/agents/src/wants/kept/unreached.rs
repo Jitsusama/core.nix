@@ -14,7 +14,7 @@
 
 use serde_json::Value;
 
-use super::{Kept, Stood, capitals, quoted};
+use super::{Kept, Reach, Stood, capitals, quoted};
 
 /// How a yes kept for reach ended: its session heard, raising no
 /// gate of that kind and asking him nothing.
@@ -52,7 +52,7 @@ impl Stood {
     /// Whether it holds his yes to a gate, kept for reach and owed
     /// still: the answer that is to one raising alone.
     pub(super) fn yes_for_reach(&self) -> bool {
-        self.beyond && self.owed() && self.record["wants"] == "approval"
+        self.reach == Reach::Beyond && self.owed() && self.record["wants"] == "approval"
     }
 
     /// The journal's line as that yes is let go at `now_ms`, `how`
@@ -84,8 +84,8 @@ impl Kept {
             let named = addresses
                 .iter()
                 .any(|address| capitals(address) == one.address);
-            if named && !one.beyond {
-                one.beyond = true;
+            if named && one.reach == Reach::Unmarked {
+                one.reach = Reach::Beyond;
                 self.unwritten = true;
             }
         }
@@ -440,7 +440,7 @@ mod tests {
         let _ = served(&mut kept, &made, Heard::Held, NOON);
         kept.beyond(&["skiff".to_owned()]);
         let reach = |kept: &Kept| -> Vec<(String, bool)> {
-            let of = |one: &Stood| (one.address.clone(), one.beyond);
+            let of = |one: &Stood| (one.address.clone(), one.reach == Reach::Beyond);
             kept.asks.iter().map(of).collect()
         };
         let named = vec![("SKIFF".to_owned(), true), ("YAWL".to_owned(), false)];

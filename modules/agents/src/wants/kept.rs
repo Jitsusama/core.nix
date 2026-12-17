@@ -197,7 +197,7 @@ struct Stood {
     /// was weighed (`Kept::beyond`, kept/unreached.rs), where an ask
     /// only `unheard` may be one no session says any more. Once so,
     /// it is so for as long as it is kept.
-    beyond: bool,
+    reach: Reach,
     /// Since when its session, unheard before, is heard without it.
     back_at: Option<i64>,
     /// His answer, owed its session or taken for it by the node:
@@ -257,6 +257,15 @@ enum Listing {
         since: i64,
         long: bool,
     },
+}
+
+/// Whether an ask kept was kept for reach (`Kept::beyond`): marked
+/// so once, or never marked.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Reach {
+    #[default]
+    Unmarked,
+    Beyond,
 }
 
 /// How an ask stands by a park of its session: never held through
@@ -545,7 +554,7 @@ impl Stood {
             address,
             record,
             unheard: false,
-            beyond: false,
+            reach: Reach::Unmarked,
             back_at: None,
             answer: None,
             taken: false,
@@ -867,7 +876,7 @@ impl Kept {
                 if one.park != Park::Never {
                     entry[PARKED] = json!(true);
                 }
-                if one.beyond {
+                if one.reach == Reach::Beyond {
                     entry[BEYOND] = json!(true);
                 }
                 if let Listing::Unnamed { since, .. } = one.listing {
@@ -1497,7 +1506,7 @@ impl Kept {
                     }
                 }
                 if one.out == Out::Words {
-                    let text = worded(&one.record, answer, one.beyond);
+                    let text = worded(&one.record, answer, one.reach == Reach::Beyond);
                     ask = json!({"ask": "talk", "address": one.address, "text": text});
                 }
                 if let Some(own) = one.said_alone().filter(|_| one.out == Out::Said) {
@@ -1587,7 +1596,7 @@ impl Kept {
             Gave::Refused(why) => Some(why),
         };
         let gave_at = one.answer.as_ref().and_then(|answer| answer["at"].as_i64());
-        let beyond = one.beyond;
+        let beyond = one.reach == Reach::Beyond;
         let after = one
             .tried_at
             .zip(gave_at)
@@ -1761,7 +1770,11 @@ fn entry(said: &Value) -> Option<(Stood, bool)> {
     let held = said["answeredAt"].as_i64();
     let stood = Stood {
         unheard: said["unheard"] == true,
-        beyond: said[BEYOND] == true,
+        reach: if said[BEYOND] == true {
+            Reach::Beyond
+        } else {
+            Reach::Unmarked
+        },
         back_at: said["backAt"].as_i64(),
         lost_at: held.or_else(|| said["lostAt"].as_i64()),
         park: if said[PARKED] == true {
