@@ -66,7 +66,8 @@ What `../facts.rs` keeps apart from itself for its length:
   only a whole listing kept.
 - `stops_and_starts.rs`: which node stops and starts machines. The
   word a node that does says in its machine's record, when it last
-  looked, and how another machine's node reads it; what a node
+  looked and which machines it cordons, and how another machine's
+  node reads it; what a node
   keeps, in memory alone, of each such word it saw change; and
   whether it is then the one to act.
 - `takes.rs`: what a machine's node's build takes that an older

@@ -3012,13 +3012,13 @@ describe("a run that ends on an ask nothing says yet", () => {
 		]);
 	});
 
-	it("leaves alone a run that says again an ask that stands, in any words", async () => {
+	it("leaves alone a run that says again an ask that stands, in near words", async () => {
 		const pi = activate();
 		await pi.fire("session_start");
 		await pi.runEnds(ASK);
 		await pi.runEnds(ASK);
 
-		await pi.runEnds("A peer wrote.\n\nNeeds you: pick one of the two ways.");
+		await pi.runEnds("A peer wrote.\n\nNeeds you: say which of the two now.");
 
 		expect(pi.jobs).toHaveLength(1);
 	});
@@ -3132,7 +3132,7 @@ describe("a run that ends on an ask where its node says there is no person", () 
 		await pi.runEnds(ASK);
 		await pi.runEnds(ASK);
 
-		await pi.runEnds("A peer wrote.\n\nNeeds you: pick one of the two ways.");
+		await pi.runEnds("A peer wrote.\n\nNeeds you: say which of the two now.");
 
 		expect(pi.jobs).toHaveLength(1);
 	});

@@ -1,10 +1,12 @@
 import { execFile } from "node:child_process";
 import {
 	existsSync,
+	mkdirSync,
 	mkdtempSync,
 	readFileSync,
 	realpathSync,
 	rmSync,
+	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -146,6 +148,41 @@ describe("tree-adopt", () => {
 		expect(again.message, "said at the adoption alone").toBe(
 			`Tree at ${realpathSync(wt)} is already tracked on this hypha.`,
 		);
+	});
+
+	// A lane a cell sprouts in another repository begins in a tree its
+	// machine cuts of that repository's checkout, `r-<sprout>/src` on a
+	// branch of the sprout's name, with the repository named beside it.
+	// Its hypha takes that tree as it takes a zone's, at its first write
+	// into it, which adopts by this verb and no force (guard.ts).
+	it("adopts the tree a machine cut of a repository for a sprout, unforced", async () => {
+		const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
+		const created = await handle(state, fakePi(), fakeCtx(tmpRoot), {
+			action: "create",
+			title: "Work in Another Repository",
+		});
+		if (!created.ok) throw new Error(created.guidance);
+		const name = "sprout-1796760210339-73680d05";
+		const lane = join(tmpRoot, `r-${name}`);
+		const wt = join(lane, "src");
+		mkdirSync(lane);
+		writeFileSync(join(lane, ".cut-of"), "github.com:owner/skiff\n");
+		await execFileAsync(
+			"git",
+			["worktree", "add", "--no-track", "-b", name, wt],
+			{ cwd: repoRoot },
+		);
+
+		const adopted = await handle(state, fakePi(), fakeCtx(wt), {
+			action: "tree-adopt",
+			cwd: join(wt, "docs"),
+		});
+
+		if (!adopted.ok) throw new Error(adopted.guidance);
+		expect(adopted.details?.tree).toMatchObject({
+			path: realpathSync(wt),
+			origin: "adopted",
+		});
 	});
 
 	it("refuses a path another quest already tracks without force", async () => {

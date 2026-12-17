@@ -53,7 +53,9 @@ pub use event::Event;
 mod fork;
 pub use fork::{Fork, Forked};
 mod hypha;
-pub use hypha::{AskedBy, Document, FROM_ITS_START, Hypha, HyphaPiece, Kept, Piece};
+pub use hypha::{
+    AskedBy, Document, FROM_ITS_START, Hypha, HyphaPiece, Kept, Piece, Shares, Taken, TakenUp,
+};
 mod joined;
 pub use joined::{Afar, Joined};
 mod laid;
@@ -269,6 +271,10 @@ pub enum Request {
     /// from it ([`crate::guarded`]): answered with
     /// [`Response::Guarded`].
     Guarded {},
+    /// The hyphae this node took up from the workers that began
+    /// them, for a reader that tells one left behind on a worker
+    /// from live work: answered with [`Response::TakenUp`].
+    TakenUp {},
     /// Whether a session in a hold on another machine reads a quest
     /// here as it would here, as an end of a link asks before it
     /// hands on that machine's ask for a quest it was not given:
@@ -1907,17 +1913,6 @@ pub struct Keeps {
     pub copies_in: Option<String>,
 }
 
-/// Where a node keeps the quests it shares.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Shares {
-    /// The quest store: a folder a quest.
-    pub quests: PathBuf,
-    /// The quests' scratch folders: one a quest, by its id.
-    pub scratch: PathBuf,
-    /// The account's home folder.
-    pub home: PathBuf,
-}
-
 /// How lines fared on a link with `machine`, as its end on this
 /// machine says to its node ([`Request::Fared`]). An end with nothing
 /// to say of any line still says so, naming none, so its node knows
@@ -2030,6 +2025,9 @@ pub enum Response {
     /// The networks the node was started to guard, in the order given;
     /// none where it was started with none ([`Request::Guarded`]).
     Guarded(Vec<String>),
+    /// The hyphae the node took up from the workers that began them;
+    /// none where it shares none ([`Request::TakenUp`]).
+    TakenUp(TakenUp),
     /// Whether the hold asked of reads a quest here as it would here
     /// ([`Request::ReadsAsHere`]).
     ReadsAsHere(ReadsAs),

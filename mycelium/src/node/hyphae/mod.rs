@@ -288,6 +288,8 @@ pub(super) struct Hyphae {
     told_of: Mutex<BTreeMap<String, (Instant, BTreeSet<String>)>>,
     /// The quests read from another machine, and which.
     pub(super) elsewhere: elsewhere::Elsewhere,
+    /// The quests no machine beside this one held, a while.
+    pub(super) unheld: elsewhere::Unheld,
 }
 
 /// What a look keeps for the next, and how the one under way stands.
@@ -358,6 +360,7 @@ impl Hyphae {
             asking_wait: ASKING_WAIT,
             told_of: Mutex::default(),
             elsewhere: elsewhere::Elsewhere::default(),
+            unheld: elsewhere::Unheld::default(),
         }
     }
 

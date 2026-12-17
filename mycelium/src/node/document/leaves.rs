@@ -738,7 +738,8 @@ fn none_of(store: &Path, quest: &str, realm: &str) -> Option<Stays> {
 /// matter. For the share, which serves a worker the README of a
 /// quest above one it writes only while that quest says so: a
 /// worker names what stands above, and a quest that names no realm
-/// may be the person's own.
+/// may be the person's own. And for a link, which reads a quest to
+/// a machine it gave nothing only where the quest says so.
 pub(crate) fn says_it_is_of(store: &Path, quest: &str, realm: &str) -> bool {
     let named = opened(store, quest).ok();
     let named = named.and_then(|(_, readme)| realm_named(readme));
