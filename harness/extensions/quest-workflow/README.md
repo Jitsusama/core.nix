@@ -998,8 +998,18 @@ while it waits its turn leaves without running.
   nothing. A
   refusal says the node's own words, on one line; a node from
   before the ask leaves the room's own refusal as it was. A
-  list or a `find` is still the room's own files alone. On a
-  machine that names no worker socket nothing is asked.
+  list or a `find` is still the room's own files alone. A
+  machine that names no worker socket, as a person's laptop,
+  asks its realm's node at that node's own socket instead, the
+  same way, and its words say this machine and no room. Where
+  the node says which machine's copy it read, `show` names it.
+  The verbs that only read say of such a hypha where it is
+  kept: `locate` answers it with the
+  call that reads it, `ancestors` the hypha its record names
+  above it, and `sessions` and `expand`, which read what only
+  the keeping machine's files say, are refused in words that
+  name that machine and `hypha show ID`. On a machine that
+  names neither a worker socket nor a realm nothing is asked.
 - The gates are guards under the guard policy:
   `quest-record`, `quest-owned-fields` and
   `quest-plan-stage` block. `quest-document-read` and
