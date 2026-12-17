@@ -153,7 +153,9 @@ folder for each thing asked.
   the carries that left it, and what that machine's end keeps of
   them: only over a link whose far name a make of its own node
   booked, and only lines that name that machine as where their
-  session left. Which worker's telling is dropped is here too.
+  session left. Which worker's telling is dropped is here too,
+  and the carries a made machine's node owes that machine past
+  their day, told after the day's and kept as told for its node.
 - `unlike.rs`: the asks an end answers no because the other end is
   a worker's, counted on this machine as refusals a machine made for
   the person wouldn't meet, and the answer each such refusal is:
