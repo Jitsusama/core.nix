@@ -597,9 +597,10 @@ mod tests {
     /// again as they end, and is then let go, the line saying
     /// another session began. Let go at once, the gate that session
     /// raised seconds on was asked of him again (DM2UB0,
-    /// 2026-12-17). What the node says of a handing made for the
-    /// session that ended is none of the new one's: taken as the
-    /// yes read, it ended the keep with no line.
+    /// 2026-12-17). A handing with the node as that session began
+    /// is heard out: taken, nothing says which session read it, so
+    /// the yes stands owed and the line says it may have gone, where
+    /// it said never given of a yes that session may have taken.
     #[test]
     fn a_yes_kept_for_reach_stands_thirty_seconds_once_another_session_begins() {
         let (mut kept, gate) = yes_kept_for_reach();
@@ -632,15 +633,97 @@ mod tests {
             heard_at(Heard::Without, began + 30_000).0,
             vec![
                 "agents: the person's yes kept for SKIFF while its machine was out of reach \
-                 is let go, never given: another session began under its address and raises \
-                 that gate no more. It was to what it asked (approval) at \
-                 2026-12-15T12:00:00.000Z, and was kept 32 s. It was asked (approval) at \
-                 2026-12-15T12:00:00.000Z. The person answered at 2026-12-15T12:00:01.000Z: \
-                 chose \"Yes\""
+                 is let go, and may have gone: the node took it as another session began \
+                 under its address, which raises that gate no more. It was to what it asked \
+                 (approval) at 2026-12-15T12:00:00.000Z, and was kept 32 s. It was asked \
+                 (approval) at 2026-12-15T12:00:00.000Z. The person answered at \
+                 2026-12-15T12:00:01.000Z: chose \"Yes\""
                     .to_owned()
             ],
-            "his yes wasn't let go, with its line, thirty seconds after another session \
-             began under its address and raised the gate no more"
+            "his yes the node took wasn't let go saying it may have gone, thirty seconds \
+             after another session began under its address and raised the gate no more"
+        );
+    }
+
+    /// His yes handed the node two seconds past noon, and another
+    /// session than the one that asked heard under SKIFF's address
+    /// without the gate a second on, how that handing went not heard
+    /// yet.
+    fn handed_as_another_began() -> (Kept, Value) {
+        let (mut kept, gate) = yes_kept_for_reach();
+        let _ = served(
+            &mut kept,
+            std::slice::from_ref(&gate),
+            Heard::Held,
+            NOON + 2_000,
+        );
+        kept.begun(&under_skiff(&["session:b"]), NOON + 3_000);
+        let _ = kept.heard(&[], |_| Heard::Without, NOON + 3_000);
+        (kept, gate)
+    }
+
+    /// The yes the node took as another session began is owed that
+    /// session still, the one that asked having perhaps ended with
+    /// it: the gate raised under the id and raising shown is handed
+    /// it again. Where that session asks something else instead, the
+    /// line says the node took it.
+    #[test]
+    fn a_yes_the_node_took_as_another_session_began_is_owed_that_session_still() {
+        let (mut other, _) = handed_as_another_began();
+        let _ = other.given("SKIFF", &Gave::Took);
+        let asked = asks("SKIFF", "2026-12-15T12:00:08.000Z", "bb");
+        let lines = other.heard(std::slice::from_ref(&asked), |_| Heard::Held, NOON + 9_000);
+        assert!(
+            lines.len() == 1
+                && lines[0].contains(
+                    "is let go, and may have gone: the node took it as another session \
+                     began under its address, which asks something else. It was to what it \
+                     asked (approval)"
+                ),
+            "his yes the node took wasn't let go saying it may have gone, as another \
+             session asked something else: {lines:?}"
+        );
+        let (mut same, gate) = handed_as_another_began();
+        let _ = same.given("SKIFF", &Gave::Took);
+        let lines = same.heard(std::slice::from_ref(&gate), |_| Heard::Held, NOON + 9_000);
+        assert_eq!(
+            (
+                lines,
+                same.to_give(NOON + 9_000)
+                    .first()
+                    .map(|give| &give.ask["ask"])
+            ),
+            (Vec::new(), Some(&json!("answer"))),
+            "his yes the node took as another session began wasn't handed the gate that \
+             session raised under the id and raising his row showed"
+        );
+    }
+
+    /// A handing the node says it missed went nowhere: it is said,
+    /// as any missed is, the yes waits its thirty seconds and no
+    /// longer for the handing, and the line says never given, which
+    /// is true of it.
+    #[test]
+    fn a_yes_the_node_missed_as_another_session_began_is_said_never_given() {
+        let (mut kept, _) = handed_as_another_began();
+        let missed = kept.given("SKIFF", &Gave::Missed(OUT.to_owned()));
+        assert!(
+            missed.is_some_and(|line| line.contains("couldn't hand the node")),
+            "a handing the node missed as another session began wasn't said"
+        );
+        assert_eq!(
+            kept.wait(NOON + 3_000),
+            Some(Duration::from_secs(30)),
+            "the rows aren't due as the thirty seconds of his yes end"
+        );
+        let lines = kept.heard(&[], |_| Heard::Without, NOON + 33_000);
+        assert!(
+            lines.len() == 1
+                && lines[0].contains(
+                    "is let go, never given: another session began under its address and \
+                     raises that gate no more"
+                ),
+            "his yes the node missed wasn't let go saying never given: {lines:?}"
         );
     }
 
