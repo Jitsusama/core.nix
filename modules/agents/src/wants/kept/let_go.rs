@@ -186,6 +186,16 @@ impl Gone {
     }
 }
 
+/// `why` as an ask says it and the journal quotes it: on one line
+/// (`quoted`), and `NO_REASON` where that leaves nothing.
+pub(super) fn said_why(why: &str) -> String {
+    let said = quoted(why);
+    if said.is_empty() {
+        return NO_REASON.to_owned();
+    }
+    said
+}
+
 impl Stood {
     /// Lets his answer go, never given, for `why`, and gives the
     /// journal's line of it. The ask stands again, and says from now
@@ -193,7 +203,7 @@ impl Stood {
     /// (`says_lost`): when is the answer's own time, else that of an
     /// answer lost before it, else `now_ms`.
     pub(super) fn let_go(&mut self, why: &str, now_ms: i64) -> String {
-        let why = quoted(why);
+        let why = said_why(why);
         let gave = self.answer.take().and_then(|answer| answer["at"].as_i64());
         self.lost_at = Some(gave.or(self.lost_at).unwrap_or(now_ms));
         self.taken = false;

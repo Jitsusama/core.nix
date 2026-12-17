@@ -1811,7 +1811,7 @@ fn entry(said: &Value) -> Option<(Stood, bool)> {
     let address = said["address"].as_str().filter(|one| !one.is_empty())?;
     let record = said["record"].as_object()?;
     let held = said["answeredAt"].as_i64();
-    let let_go = said["lostAt"].as_i64();
+    let gone = said["lostAt"].as_i64();
     let stood = Stood {
         unheard: said["unheard"] == true,
         reach: if said[BEYOND] == true {
@@ -1820,11 +1820,11 @@ fn entry(said: &Value) -> Option<(Stood, bool)> {
             Reach::Unmarked
         },
         back_at: said["backAt"].as_i64(),
-        lost_at: held.or(let_go),
+        lost_at: held.or(gone),
         lost_why: said["lostWhy"]
             .as_str()
-            .filter(|_| held.is_none() && let_go.is_some())
-            .map(quoted),
+            .filter(|_| held.is_none() && gone.is_some())
+            .map(let_go::said_why),
         park: if said[PARKED] == true {
             Park::Past
         } else {
