@@ -62,6 +62,7 @@ mod disks;
 mod fill;
 mod lends;
 mod newest;
+mod runs_alone;
 mod said;
 mod saturation;
 mod taken;
@@ -72,6 +73,7 @@ use disks::costs;
 use fill::{fills, tightest};
 use lends::cores_of;
 use newest::kits_weighed;
+pub use runs_alone::refuses_sessions_alone;
 use said::LACK_SAID;
 pub use said::{ending_to, reasons_to, said, said_to};
 pub use saturation::Saturation;
@@ -1914,18 +1916,6 @@ pub fn taints(machine: &Machine) -> Vec<Taint> {
     let mut taints = apart_from_its_lacks(machine);
     taints.extend(lacked(machine));
     taints
-}
-
-/// Whether all that refuses on `machine` is what its own record says
-/// a session started there would lack: a run is kept off by none of
-/// that ([`as_a_run_meets`]), so runs go there still, which what shows
-/// its refusal says beside it. Not so of a machine that refuses for
-/// any other reason too, a taint declared under such a key among
-/// them, nor of one that carries no taint of a lack.
-#[must_use]
-pub fn refuses_by_its_lacks_alone(machine: &Machine) -> bool {
-    let refuses = |taint: &Taint| taint.effect == Effect::Never;
-    lacked(machine).next().is_some() && !apart_from_its_lacks(machine).iter().any(refuses)
 }
 
 /// Whether `work` is kept off `machine` by a thing its own record says
