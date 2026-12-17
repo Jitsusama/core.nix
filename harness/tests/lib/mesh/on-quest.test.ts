@@ -3,14 +3,19 @@
  * are surely there, and none at rest.
  */
 
-import { describe, expect, it } from "vitest";
+import { mkdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Held } from "../../../lib/mesh/node.ts";
 import {
 	asMachineSays,
 	type LivenessAsked,
+	nodeReached,
 	othersOnQuest,
 } from "../../../lib/mesh/on-quest.ts";
 import type { Presence } from "../../../lib/mesh/presence.ts";
+import { socketFolder } from "../../setup/temp-root.ts";
+import { type MarkingNode, markingNode } from "./support/marking-node.ts";
 
 const QUEST = "QEST-20261021-7M6JKG";
 
@@ -171,5 +176,69 @@ describe("the live sessions on a quest where the machine can't tell a process", 
 		);
 
 		expect(others.map((one) => one.session)).toEqual(["near0001"]);
+	});
+});
+
+// A worker's session runs as an account apart from its node's, so its
+// own runtime folder holds no socket of the node's: the machine names
+// the one its node serves for the sessions it runs.
+describe("the node a session asks who of its machine runs", () => {
+	let root: string;
+	let node: MarkingNode | undefined;
+	const beside = [presence("self0001"), presence("idle0001")];
+
+	/** A node at `socket` that holds one session beside the asker, idle. */
+	const holdingAt = (socket: string) =>
+		markingNode(socket, (asked) =>
+			asked.ask === "list"
+				? JSON.stringify({
+						id: asked.id,
+						records: [{ id: "idle0001", state: "idle" }],
+					})
+				: JSON.stringify({ id: asked.id, domain: "node" }),
+		);
+
+	beforeEach(() => {
+		root = socketFolder("on-quest-");
+		mkdirSync(join(root, "mycelium"));
+	});
+
+	afterEach(async () => {
+		await node?.close();
+		node = undefined;
+		rmSync(root, { recursive: true, force: true });
+	});
+
+	it("is asked at the worker socket where the machine names one", async () => {
+		const socket = join(root, "worker.sock");
+		node = await holdingAt(socket);
+
+		const others = await othersOnQuest(
+			self,
+			beside,
+			asMachineSays(
+				nodeReached({
+					MYCELIUM_REALM: "tide",
+					XDG_RUNTIME_DIR: root,
+					MYCELIUM_WORKER_SOCKET: socket,
+				}),
+			),
+		);
+
+		expect(others.map((one) => one.session)).toEqual(["idle0001"]);
+	});
+
+	it("is asked at its own socket where the machine names none", async () => {
+		node = await holdingAt(join(root, "mycelium", "tide.sock"));
+
+		const others = await othersOnQuest(
+			self,
+			beside,
+			asMachineSays(
+				nodeReached({ MYCELIUM_REALM: "tide", XDG_RUNTIME_DIR: root }),
+			),
+		);
+
+		expect(others.map((one) => one.session)).toEqual(["idle0001"]);
 	});
 });

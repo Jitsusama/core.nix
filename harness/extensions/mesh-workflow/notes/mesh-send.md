@@ -43,7 +43,13 @@ either where no node says; then the hypha with its status,
 or the machine that keeps its record; and the way: the
 address of each other cell showing a presence on that
 hypha, or with none, `hypha show` with its id and
-`mesh_send` to `need`. A tag no record knows is refused as
+`mesh_send` to `need`. One the node let go while its work
+was being carried to another machine is said as that
+instead, for an hour from when the carry began: carried
+from which machine to which and since when, to be sent
+again once `mesh_groups` lists it there; past the hour,
+only that it left in a carry and no machine has told of it
+since. A tag no record knows is refused as
 an address nobody in this realm goes by.
 With `realm`, it goes into that realm through the node
 instead, if the node has a flow there (see Flow in [the map](../README.md)): refused

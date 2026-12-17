@@ -37,6 +37,7 @@ import {
 import { machineRecordOf } from "../../../../lib/internal/machine/machine.ts";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
 import { openRecord } from "../../../../lib/internal/quest/sessions/session-registry.ts";
+import { ROOM_BEFORE } from "../../../../lib/internal/room/layout-told-before.ts";
 import {
 	isSigningAsk,
 	SIGNING_ASK,
@@ -1778,6 +1779,39 @@ describe("spawn into a host", () => {
 		);
 		expect(unread).not.toContain("skiff print-key");
 		expect(unread).not.toContain("https://changes.tideline.example");
+	});
+
+	// The same section tells how the place's cloud machines are laid
+	// out: the report says the layout told, and of one untold or unread
+	// the layout the machine then goes by, which is the one held before.
+	it("says where a cloud machine keeps what its sessions share, told, untold and unread", async () => {
+		const { state } = await questNamed("Alpha");
+		const report = async () =>
+			said(
+				await handle(state, fakePi(), fakeCtx("spawner"), { action: "config" }),
+			);
+		const label = "Where a cloud machine keeps what its sessions share";
+		const before = `so as it was before a config could say, under ${ROOM_BEFORE.root}, marked by ${ROOM_BEFORE.store} there, with 2 further folders of repositories`;
+
+		expect(await report()).toContain(`${label}: none told, ${before}\n`);
+		setSections({
+			workplace: {
+				room: { root: "/atoll", store: "reef.git", repositories: ["holm"] },
+			},
+		});
+		expect(await report()).toContain(
+			`${label}: under /atoll, marked by reef.git there, with 1 further folder of repositories\n`,
+		);
+		setSections({ workplace: { room: { root: "/atoll", store: "reef.git" } } });
+		expect(await report()).toContain(
+			`${label}: under /atoll, marked by reef.git there, with no further folder of repositories\n`,
+		);
+		setSections({ workplace: { room: { root: "atoll", store: "reef.git" } } });
+		const unread = await report();
+		expect(unread).toContain(
+			`${label}: none read, since the workplace section of this machine's package config isn't in the shape read, where room, spelt so, is a set holding root, an absolute path of 1 to 16 plain parts`,
+		);
+		expect(unread).toContain(`none opening with the store, ${before}\n`);
 	});
 
 	// JSON's own parser quotes the file where it broke, a command's

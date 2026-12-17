@@ -63,7 +63,9 @@ onLinux {
   # daemon opens, and neither opens without it: a oneshot both require,
   # bounded so a hung one can't hold the boot, naming the machine's
   # mycelium as laid, its key trusted by the one line of root's file
-  # and no other way. Its daemons collect nothing as they build:
+  # and no other way. Its store links a file it already holds, by a
+  # Nix new enough that an add outlives a collector taking that link
+  # from under it. Its daemons collect nothing as they build:
   # root's one collector does, started by a change to the store, its
   # start ended as its look begins so no boot waits on it, and waiting
   # half a minute after each look, reading what root writes by the
@@ -76,7 +78,7 @@ onLinux {
       collectsStart = toString collects.serviceConfig.ExecStart;
     in
     holds "a-made-machine-signs-and-keeps-its-store"
-      "A machine given gcp-node no longer signs the store it was laid with before its Nix daemons open, or no longer keeps that store free by root's one collector, so a take of a build laid with it would be refused, or the store would fill or be collected by every build at once."
+      "A machine given gcp-node no longer signs the store it was laid with before its Nix daemons open, no longer links a file its store already holds or does so by a Nix before 2.35, or no longer keeps that store free by root's one collector, so a take of a build laid with it would be refused, or the store would fill with copies or be collected by every build at once."
       (
         lib.hasInfix "!include /var/lib/room-laid-key/trusted.conf\n" config.nix.extraOptions
         && (nix.secret-key-files or [ ]) == [ ]
@@ -94,6 +96,8 @@ onLinux {
           }
         && lib.hasSuffix "-laid-store-signs" (toString signs.serviceConfig.ExecStart)
         && lib.hasInfix "\nlaid=${plain "${mycelium}"}\n" (plain signs.serviceConfig.ExecStart.text)
+        && nix.auto-optimise-store
+        && lib.versionAtLeast config.nix.package.version "2.35"
         && !(nix ? min-free)
         && !(nix ? max-free)
         && !free.unitConfig.DefaultDependencies

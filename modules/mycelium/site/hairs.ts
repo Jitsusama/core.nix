@@ -7,6 +7,7 @@
 // in the web's middle must; being short is what keeps those few. What a
 // hair may cross, apart from which names stand where, which said.ts decides.
 
+import { roundsNear } from "./grid.ts";
 import type { Box } from "./layout.ts";
 import { type Point, stretchIn } from "./lines.ts";
 
@@ -98,14 +99,33 @@ function tangled(one: Led, other: Led, across: number, down: number): boolean {
 }
 
 /**
- * Whether `hair` runs clear of the ground it crosses: over none of `marks`,
- * its own left out by its starting past that mark's ring, and through none
- * of `kept`, the corners the head keeps and an opened cell's outline.
+ * Whether `hair` runs clear of the ground it crosses: over none of `marks`
+ * but any standing at `own`, its own mark's place, and through none of
+ * `kept`, the corners the head keeps and an opened cell's outline. Only the
+ * marks near it are asked (grid.ts), since a hair is short and a map large.
  */
-function runsClear(hair: Hair, marks: readonly Passed[], kept: readonly Box[]): boolean {
+function runsClear(
+  hair: Hair,
+  marks: readonly Passed[],
+  kept: readonly Box[],
+  own?: Point,
+): boolean {
+  const [[x0, y0], [x1, y1]] = hair;
+  const box = {
+    x0: Math.min(x0, x1),
+    y0: Math.min(y0, y1),
+    x1: Math.max(x0, x1),
+    y1: Math.max(y0, y1),
+  };
+  const mine = ({ at: [x, y] }: Passed): boolean =>
+    own !== undefined && x === own[0] && y === own[1];
   return !(
-    kept.some((box) => pierces(hair, box)) ||
-    marks.some((mark) => farFrom(mark.at, hair) < mark.r + MARK_ROOM)
+    kept.some((each) => pierces(hair, each)) ||
+    roundsNear(marks)(
+      box,
+      MARK_ROOM,
+      (mark) => !mine(mark) && farFrom(mark.at, hair) < mark.r + MARK_ROOM,
+    )
   );
 }
 

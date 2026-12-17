@@ -43,6 +43,7 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/ask-sensor.ts": () => import("../../../scripts/ask-sensor.ts"),
 	"scripts/ask-session.ts": () => import("../../../scripts/ask-session.ts"),
 	"scripts/ask-words.ts": () => import("../../../scripts/ask-words.ts"),
+	"scripts/asks-of-realm.ts": () => import("../../../scripts/asks-of-realm.ts"),
 	"scripts/behind-green.ts": () => import("../../../scripts/behind-green.ts"),
 	"scripts/carried-join.ts": () => import("../../../scripts/carried-join.ts"),
 	"scripts/cell-load.ts": () => import("../../../scripts/cell-load.ts"),

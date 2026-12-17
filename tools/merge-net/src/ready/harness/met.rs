@@ -33,9 +33,9 @@
 //!   the folder.
 //! - Main moved what the gate's reading takes from main for every
 //!   head: a script or a list at the top of `harness/scripts/`, as
-//!   the gate's own script, the rules a merged run runs and the two
-//!   lists are (`harness.rs`, `merged.rs`, `by_rules.rs`,
-//!   `stacked.rs`).
+//!   the gate's own script, the rules a merged run runs and the
+//!   three lists are (`harness.rs`, `merged.rs`, `by_rules.rs`,
+//!   `by_tests.rs`, `stacked.rs`).
 //! - Main moved what the package is installed from
 //!   ([`INSTALLED_FROM`]): the gate reads the head's copy, and what
 //!   lands is the head over an install its gate never ran.
@@ -292,6 +292,24 @@ pub fn by_main(
     Ok(held.is_none().then_some(Met::Joined))
 }
 
+/// How origin's main, which `moved` those files from `at` to `is` in
+/// the repository at `repo`, met the harness's gate by its list of
+/// judges alone, whatever head is asked of: main moved a path the
+/// list names, or the list can't say and may hide a judge among
+/// what main moved. A yes GitHub holds is kept past neither
+/// (`ready/pull/still/judge.rs`). Nothing where neither is so.
+pub fn by_list(
+    repo: &Path,
+    (at, is): (&str, &str),
+    moved: &[String],
+) -> Result<Option<Met>, String> {
+    Ok(match stacked::moved_a_judge(repo, at, is)? {
+        Ok(Some(file)) => Some(Met::Judge(file)),
+        Err(why) if why.may_hide(moved) => Some(Met::Unlisted { why, asks: true }),
+        Ok(None) | Err(_) => None,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -372,6 +390,11 @@ mod tests {
                 "met-both",
                 "harness/scripts/both-moved-by-rules.txt",
                 read("harness/scripts/both-moved-by-rules.txt"),
+            ),
+            (
+                "met-tests",
+                "harness/scripts/both-moved-by-tests.txt",
+                read("harness/scripts/both-moved-by-tests.txt"),
             ),
             (
                 "met-gate",

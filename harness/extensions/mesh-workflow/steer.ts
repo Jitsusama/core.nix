@@ -10,10 +10,12 @@
  *
  * An answer the person gives an open ask from the launcher goes to the
  * ask itself, not the conversation, so it is taken as if picked there.
+ * What its talk then says of it is marked in talks.ts.
  */
 
 import { type FSWatcher, watch } from "node:fs";
 import { withSession } from "../../lib/core/session/index.ts";
+import { approvalUnvouched } from "../../lib/guardian/approval-vouch.ts";
 import { automatedHeader } from "../../lib/internal/automated.ts";
 import { coalescing } from "../../lib/internal/process/single-flight.ts";
 import { type Earlier, unshown } from "../../lib/internal/session/askings.ts";
@@ -55,9 +57,11 @@ import {
 	FROM_PERSON,
 	isFromPerson,
 } from "../../lib/mesh/steer-who.ts";
-import { isTalkId, sayTalk } from "../../lib/mesh/talk.ts";
 import { ownWordsIn } from "../../lib/mesh/words-want.ts";
 import { earlierFrame, unshownFrame } from "./peer/steer-unshown.ts";
+
+/** What an answer's talk says the session made of it, said where talks are marked. */
+export { ANSWER_NOT_TAKEN, ANSWER_TAKEN } from "./talks.ts";
 
 /** What steering needs from the session it delivers to. */
 export interface SteeringHost {
@@ -89,6 +93,8 @@ export interface SteeringHost {
 	 * the name its file claims.
 	 */
 	readonly vouches?: AsksSteered;
+	/** Which steers the node is asked of, where not `asksVouch`'s own. */
+	readonly asks?: (steer: Steer) => boolean;
 }
 
 /** Steering for one session, until it is stopped. */
@@ -143,6 +149,7 @@ export function createSteering(host: SteeringHost): Steering {
 						still,
 						undefined,
 						host.vouches,
+						host.asks,
 					);
 					unread.delete(inbox);
 				} catch {
@@ -429,6 +436,12 @@ export function answerSteered(
 	earlier?: (want: string, raised: number | undefined) => Earlier | undefined,
 ): boolean {
 	const { want, given, raised } = steer;
+	// An approval said with no screen is given only what its node vouched.
+	const unvouched = withSession(session, () => approvalUnvouched(steer));
+	if (unvouched) {
+		tell(...unvouched);
+		return false;
+	}
 	const took =
 		mayAnswerWant(steer) &&
 		want !== undefined &&
@@ -682,53 +695,6 @@ export function lookAnswerText(look: Look, from?: string, page?: true): string {
 		? ` The look said this would follow, though his list may not have shown it, so it is no yes to it: ${picked.follows}`
 		: "";
 	return `[${asker(from)}${ANSWERED_A_LOOK}${fromPage(page)}, "${look.title}".${asked} ${said}${promised} Act on it, and take nothing back: the look is already off their list.]`;
-}
-
-/** What an answer's talk says the session made of it, when it took it. */
-export const ANSWER_TAKEN = "Taken: this session has the answer.";
-
-/** Why an answer's talk says it failed, when nothing took it. */
-export const ANSWER_NOT_TAKEN =
-	"nothing here waits for it any more, so nothing took it";
-
-/**
- * Why an answer's talk says it failed where its session is being
- * carried, or was, and takes nothing here: what it answers goes with the
- * session and waits where it lands, so the person's list must not
- * say nothing does. Said under no other failure, so the talks that
- * hold it are the answers of theirs turned back at a carry.
- */
-export const ANSWER_CARRIED =
-	"this session is moving, or has moved, to another machine and takes nothing here, so nothing took the answer: it still waits with the session, so answer it again in a moment, where it now shows";
-
-/**
- * Mark an answer under the talk the node gave it, as a talk is marked,
- * so the person's list says it was taken, or that nothing took it,
- * rather than leaving every answer "not taken up" (KP0L6A, 2 Dec).
- * Nothing took it for `why`, where what it answers gave a reason of
- * its own: a look shown again still waits, and his list must not say
- * nothing does.
- */
-export function markAnswer(
-	inbox: string,
-	talk: string,
-	session: string,
-	taken: boolean,
-	at: Date = new Date(),
-	why: string = ANSWER_NOT_TAKEN,
-): void {
-	if (!isTalkId(talk)) return;
-	try {
-		if (!taken) {
-			sayTalk(inbox, talk, { stage: "failed", why }, at);
-			return;
-		}
-		sayTalk(inbox, talk, { stage: "delivered", session, text: "" }, at);
-		sayTalk(inbox, talk, { stage: "replied", text: ANSWER_TAKEN }, at);
-	} catch {
-		// The answer stands either way; its mark only tells his list of it,
-		// and an inbox that can't be written says nothing either way.
-	}
 }
 
 /**

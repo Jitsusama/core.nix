@@ -155,9 +155,14 @@ machines need to be treated the same").
   says `decline` holds them too, and tells the session to write for
   the person alone.
 - A bidding that says `post` lets go one thing, once: a
-  `review_draft` publish of the draft they were shown before they
-  pressed, item for item, with its verdict and summary, none added
-  and none taken away (`lib/core/review/posting/shown.ts`). A
+  `review_draft` publish of the draft their press was made on,
+  item for item, with its verdict and summary, none added and none
+  taken away (`lib/core/review/posting/shown.ts`). The press says
+  which: the row's choices carry one mark of what the row shows,
+  `showing`, their node keeps it with the bidding, and the draft
+  of that mark goes and no other. A bidding that names none, from
+  a launcher or a node before the mark, is read by its time, as
+  the newest draft shown before they pressed. A
   publish it lets go keeps what was left of the draft once it
   ended, and the press then lets that remainder go and nothing
   else, so the rest of a review that landed in part still goes and
@@ -247,7 +252,8 @@ folder, which a fenced session's commands can't write, and is
 taken away thirty days on.
 The row's words and its two choices, Post It and Don't Post It, are
 the harness's own, and each choice carries what a press on it bids
-of the change; the person's surface asks that of their node and
+of the change and the mark of the review the row shows; the
+person's surface asks that of their node and
 then tells the session, which publishes again and is let go by the
 gate's own read of the node. Nothing the session is told opens the
 gate. One row stands for a change, the same review is shown once
@@ -289,13 +295,28 @@ the person's own node that a worker machine's node hears late finds
 the session's publish held: nothing publishes again by itself, so
 the review waits until the session next tries. A row leaves the
 list as its session ends, as any look does, and a press after that
-reaches no session. A press is read as made after a showing by two
-machines' clocks, the node's that kept the press and the session's
-that dated the showing; where they disagree by more than the time
-they took to press, the review is shown again, once; where the
-session's clock runs behind, a draft changed and shown again just
-after a press can read as shown before it, since a press names its
-change and not the showing it was made on. A line is read as
+reaches no session. A press that
+names no showing, which a press is where their launcher or their
+node is from before the mark, is read
+as made after a showing by two machines' clocks, the node's that
+kept the press and the session's that dated the showing; where
+they disagree by more than the time they took to press, the
+review is shown again, once; where the session's clock runs
+behind, a draft changed and shown again just after such a press
+can read as shown before it. A row laid by a harness that says
+the mark, pressed at a launcher from before it, keeps no bidding:
+that launcher can't read the bid and refuses the pick. A press
+that names a showing lets go the draft of that mark in whichever
+session's log holds a showing of it, made before the press or
+after, and what one session's publish left is kept in that
+session's log alone. So a press posts by one session of a
+machine: the gate reads the machine's record of posts
+(`lib/core/review/posting/posted.ts`), and where another session
+there posted a review of the change by that press, this one's is
+held. Two sessions on two machines that each showed the same
+review of one change can still each post it on the one press,
+since no record is shared between them. A line
+is read as
 typed after a hold by the same two clocks. The later line, the
 showing and what a press's publish left are read from the
 session's own log, which the session's shell can write, as whether
@@ -1191,8 +1212,27 @@ would cost the head its gate. A backend that doesn't report the head can't be
 gated, and says so before the gate runs. A push during the
 confirmation after the gate is left to the backend's own guard:
 the merge is held to the head the gate was handed. No backend
-guards the base, so it is read once more after the merge is
-approved, and one that moved meanwhile is refused too.
+guards the base but in the moment it merges, so it is read once
+more after the merge is approved, and one that moved meanwhile is
+refused too.
+
+GitHub does guard the base in that moment, and refuses a merge
+whose base took another commit just then ("Base branch was
+modified"). That no is not passed on at once: the head is held to
+its gate again, as at the merge's start, and the merge is asked
+again, three askings in all (`tools/offer-merge-again.ts`). So a
+yes still standing at the host is taken, a base that moved a path
+of the change's has the gate read the head again, and a head that
+moved, or one its gate now refuses, ends the merge with that
+refusal, said after why the merge was not asked again. The person
+is not asked again, since their yes was to the head, which the
+host is held to at every asking. A merge that then goes through
+says how often its host refused it first, and its details carry
+`askedAgain`; after a third such no the host's words are passed
+on with the count, and the word to merge again as it stands. Any
+other no of the host's is passed on at the first. It came of
+17 December, when a merge refused so went through seconds later,
+asked again unchanged.
 
 A forge that lands a change through a queue puts it onto main's
 newest tip itself and runs its own checks there, so comparing the

@@ -39,6 +39,26 @@ let
       words
       ;
   };
+  # The emptying program's giving of a quest, waited for as many
+  # seconds as it says.
+  gives =
+    within:
+    holds ./empties/gives.sh
+      [ "share \"$1\" --to \"$to\" --for-a-session --wait --within ${within} \\" ]
+      "share"
+      (
+        realm
+        ++ [
+          "share"
+          "QEST-20260101-ABCDEF"
+          "--to"
+          "osprey"
+          "--for-a-session"
+          "--wait"
+          "--within"
+          within
+        ]
+      );
   # A tell's one send: its line on standard input, from the name it was
   # given, to a group, as the intent it says.
   tells =
@@ -145,23 +165,10 @@ in
       "json"
     ]
   ))
-  (holds ./empties/a-machine.sh
-    [ "share \"$quest\" --to \"$to\" --for-a-session --wait --within 120" ]
-    "share"
-    (
-      realm
-      ++ [
-        "share"
-        "QEST-20260101-ABCDEF"
-        "--to"
-        "osprey"
-        "--for-a-session"
-        "--wait"
-        "--within"
-        "120"
-      ]
-    )
-  )
+  # A quest's giving asked with a second's wait, and the wait for a gift
+  # the landing machine doesn't hold by then.
+  (gives "1")
+  (gives "120")
   (holds ./empties/carries.sh
     [ "carry \"$1\" --to \"$to\" --why \"$why\" --stands \"$order_stands\"" "order_stands=1200" ]
     "carry"
@@ -179,6 +186,18 @@ in
       ]
     )
   )
+  # The same carry as it is asked of a mycelium that takes no `--stands`.
+  (holds ./empties/carries.sh [ "carry \"$1\" --to \"$to\" --why \"$why\" 2>&1 </dev/null" ] "carry" (
+    realm
+    ++ [
+      "carry"
+      "QEST-20260101-ABCDEF"
+      "--to"
+      "osprey"
+      "--why"
+      "emptying a machine"
+    ]
+  ))
   # The order such a carry left standing, taken back as a run ends or
   # is called off, and the list read for the quests it is taken back of.
   (holds ./empties/cordons.sh [ "carry \"$1\" --to \"$2\" --withdrawn" ] "carry" (

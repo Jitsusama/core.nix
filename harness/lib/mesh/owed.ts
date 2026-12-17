@@ -30,9 +30,9 @@
  * at worst asks once more or says once more.
  */
 
-import { saidByNode } from "./address.ts";
 import { homeOf } from "./group.ts";
 import type { Message } from "./message.ts";
+import { saidByNode } from "./node-word.ts";
 
 /** How long a question may go unanswered before it is asked again. */
 export const ASK_AGAIN_MS = 5 * 60 * 1000;
@@ -121,18 +121,20 @@ export function shortAgain(message: Message): Message {
 /**
  * Whether a message owes its sender an answer: a question, from
  * somebody an answer can reach. None reaches back to another realm,
- * and none is read by a machine's node, which signs a question only to
+ * and none is read by a machine's node, which asks a question only to
  * start a cell's turn (J181AW, 6 December: a desk cell's, in words that
  * say no answer is owed). So neither is owed, asked again, or listed as
- * waiting on the cell it was put to.
+ * waiting on the cell it was put to. A question is the node's only
+ * where the node vouched for it (node-word.ts): one merely signed with
+ * a node's name is a peer's, and is owed its answer.
  */
 export function owesAnswer(
-	message: Pick<Message, "intent" | "from" | "fromRealm">,
+	message: Pick<Message, "intent" | "fromRealm" | "saidByNode">,
 ): boolean {
 	return (
 		message.intent === "question" &&
 		message.fromRealm === undefined &&
-		!saidByNode(message.from)
+		!saidByNode(message)
 	);
 }
 

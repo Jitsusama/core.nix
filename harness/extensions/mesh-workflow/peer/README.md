@@ -16,6 +16,9 @@ add a level every import then names.
 - `state.ts`: the state as the extension loads, before any session
   starts: transport, presences, leases, and the helpers that pause,
   move and talk for it.
+- `worker-linked.ts`: the peer's link to its node's worker socket, on
+  a machine that keeps no mesh of its own, and how what the node
+  refuses or says of it is shown.
 - `waits.ts`: the clocks over the holds a peer waits on and what it
   raised for the person.
 - `own-checks.ts`: the checks nothing else judges, run by the
@@ -36,6 +39,10 @@ add a level every import then names.
   handed to whoever weighs it, and its answer sent to the asker.
 - `hearing.ts`: who is still there, taking each message once, judging
   the attention it gets, and chasing what went unanswered.
+- `vouched.ts`: what the machine's node vouches for of the messages
+  heard, settled before any is routed: a receptor's signal, the
+  node's own question, and a line that a session elsewhere holds
+  this one's address.
 - `heavy.ts`: leasing the files, checkouts and heavy work a session's
   tool calls change and run.
 - `start.ts`: a session starting as a peer: what every start
@@ -172,7 +179,12 @@ add a level every import then names.
   which build delivered which change. One with something else
   open, or with a landing undone, is left as it is, and the cell
   that asked for it is told once, from the machine; the person
-  is told nothing. A node or a host that gives no answer
+  is told nothing. So is a hypha a cell asked for that they
+  wrote in, which is theirs to close: the logs of the sessions
+  its record names are read as a seal reads them
+  (`lib/internal/quest/sessions/wrote-in-another.ts`), and a
+  line of theirs in one, or one this machine can't read, leaves
+  it open. A node or a host that gives no answer
   concludes nothing, and a hypha is tried three times against
   the same builds before it waits for others. All of it is read
   afresh just before the conclude, since the asks take a while.

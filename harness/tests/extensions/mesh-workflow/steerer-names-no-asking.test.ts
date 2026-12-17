@@ -10,12 +10,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HELD_TALK } from "../../../extensions/mesh-workflow/peer/steerer.ts";
 import {
 	ANSWER_GONE,
-	ANSWER_TAKEN,
 	ANSWER_UNNAMED,
 	ANSWER_UNNAMED_WHY,
 	EARLIER_ENTRY,
 	UNNAMED_ENTRY,
 } from "../../../extensions/mesh-workflow/steer.ts";
+import { ANSWER_TAKEN } from "../../../extensions/mesh-workflow/talks.ts";
 import { PERSON_TALKED } from "../../../lib/internal/priority/typed.ts";
 import {
 	type GivenAnswer,

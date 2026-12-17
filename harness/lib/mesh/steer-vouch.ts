@@ -33,6 +33,11 @@
  * window, a cell may hold and wake a session anyway, and nothing that
  * can't be undone rests on the other two.
  *
+ * One move does ask: a move to plain pi of a session with no screen of
+ * pi's. The window that shows such a session is not pi's, and the move
+ * takes the session out of it and onto pi's screen in its hold, so it
+ * is its person's alone, steered through the node as a typed steer is.
+ *
  * A page is the one surface that proves no key of the person's, only
  * the program that takes a page's words. A steer it said is still
  * his words to the session, marked `page` so that nothing is done in
@@ -81,18 +86,24 @@ export interface AskedOfNode {
  * What asking the node came to: its vouch; nothing, from a node that
  * knows the word and holds no mark; unanswered, by a node that knew
  * the word for an earlier steer and, asked again, said nothing of this
- * one; a node from before the word; or no node answering. On the last
- * two a steer is read by the name its file claims.
+ * one; no talk, where a worker's node left an answer that names none
+ * unvouched (`namesNoTalk`); a node from before the word; or no node
+ * answering. On the last three a steer is read by the name its file
+ * claims.
  */
 export type Vouching =
 	| { readonly kind: "vouched"; readonly vouch: SteerVouch }
 	| { readonly kind: "nothing" }
 	| { readonly kind: "unanswered" }
+	| { readonly kind: "no-talk" }
 	| { readonly kind: "older" }
 	| { readonly kind: "unreached" };
 
 /** Asks this machine's node whether it laid a steer. */
-export type AsksSteered = (asked: AskedOfNode) => Promise<Vouching>;
+export type AsksSteered = (
+	asked: AskedOfNode,
+	noTalk?: boolean,
+) => Promise<Vouching>;
 
 /**
  * Asks a worker's node whether it laid a steer, on the link that holds
@@ -120,14 +131,34 @@ export function steerSha(raw: string): string {
 	return createHash("sha256").update(raw, "utf8").digest("hex");
 }
 
+/** What a session asks its node of the file `name` in `address`'s inbox, its bytes `raw`. */
+export const askedOf = (
+	address: string,
+	name: string,
+	raw: string,
+): AskedOfNode => ({ address, name, sha: steerSha(raw) });
+
+/**
+ * Whether `steer` is an answer that names no talk, as a to-do he
+ * marks done is steered: unvouched, it has no talk to be turned back
+ * under, and dropped it would be an answer of his untaken and unsaid.
+ * So on a worker it is read by the name its file claims, as before a
+ * worker's node was asked, until every answer of his names a talk.
+ */
+export const namesNoTalk = (steer: Steer): boolean =>
+	steer.act === "answer" && steer.id === undefined;
+
 /**
  * Whether `steer` is one the node is asked about: it claims the person
- * and is a talk, a resume with words, an answer, a close or a carry.
+ * and is a talk, a resume with words, an answer, a close or a carry,
+ * or, of a session with no screen of pi's (`noScreen`), a move to
+ * plain pi.
  */
-export function asksVouch(steer: Steer): boolean {
+export function asksVouch(steer: Steer, noScreen = false): boolean {
 	if (steer.ordered !== undefined || !isFromPerson(steer.from)) return false;
 	if (steer.act === "answer" || steer.act === "close" || steer.act === "carry")
 		return true;
+	if (steer.act === "move") return noScreen && steer.to === "pi";
 	return (
 		(steer.act === undefined || steer.act === "resume") && steer.text !== ""
 	);
@@ -191,7 +222,8 @@ function saysPage(raw: string | undefined): boolean {
  * it: his, with what the node laid; a writer's no node vouched for,
  * where a node that knows the word says nothing or leaves it
  * unanswered, an answer among them turned back; and read by its
- * name where the node is from before the word or none answered. It
+ * name where the node is from before the word or none answered, or
+ * where it is a worker's answer that names no talk. It
  * is a page's where the node vouched that surface, or, read by its
  * name, where `raw`, its file's bytes, says so.
  */

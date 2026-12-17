@@ -16,6 +16,7 @@ import {
 	readKeptRows,
 	sweepKeptRows,
 	takeKeptRows,
+	touchKeptRows,
 	writeKeptRows,
 } from "../../../lib/guardian/kept-rows.ts";
 
@@ -265,6 +266,24 @@ describe("a sweep of kept rows", () => {
 		expect(readKeptRows("old", dir)).toEqual([]);
 		expect(readKeptRows("fresh", dir)).toEqual([CLOSE]);
 		expect(readKeptRows("s-1", dir)).toEqual([CLOSE]);
+	});
+
+	// A parked session writes nothing, and a start that raises its
+	// rows as they were kept writes nothing either.
+	it("leaves the file of a session that started within the time given, though nothing wrote to it", () => {
+		writeKeptRows("old", [CLOSE], dir);
+		writtenAt("old", NOON - 24 * HOUR);
+
+		touchKeptRows("old", NOON - HOUR, dir);
+		sweepKeptRows(NOON, 12 * HOUR, "s-1", dir);
+
+		expect(readKeptRows("old", dir)).toEqual([CLOSE]);
+	});
+
+	it("is told of no start by a session that keeps no file, which makes none", () => {
+		touchKeptRows("none", NOON, dir);
+
+		expect(fs.readdirSync(dir)).toEqual([]);
 	});
 
 	it("is made once a day for the machine", () => {

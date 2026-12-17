@@ -392,7 +392,7 @@ export function sharedOf(counted: Counted, day: string): Shared {
  * so a machine that keeps a second realm's folders is one whose
  * waits can't be told apart, and its count stays where it is.
  */
-function beyondWork(): string | undefined {
+export function beyondWork(): string | undefined {
 	if (nodesRealm() !== "work" || sessionRealm().kind !== "home") {
 		return "this machine's mesh is not the work realm's";
 	}
@@ -453,11 +453,15 @@ const CLOSED_DAYS = 7;
  * runs on: a worker machine has no timer, and its sessions start
  * the count of its closed day themselves (`idle-cells.ts --sums`).
  * A line still standing stands to the day's end and no further.
+ * `more` are other counts of the same day, written beside it.
  */
-export function shareClosedDay(day: string): string {
+export function shareClosedDay(
+	day: string,
+	more: readonly (Shared | LeftOut)[] = [],
+): string {
 	const closes = Date.parse(`${day}T00:00:00.000Z`) + 86_400_000;
 	const { counted } = waitsOfSpan(closes - 1, CLOSED_DAYS, day);
-	return shareCounts(day, [counted], undefined);
+	return shareCounts(day, [counted, ...more], undefined);
 }
 
 const USAGE =

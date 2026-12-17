@@ -34,7 +34,10 @@
  * 000011, F43).
  */
 
-import type { ContextEvent } from "@earendil-works/pi-coding-agent";
+import type {
+	ContextEvent,
+	ExtensionAPI,
+} from "@earendil-works/pi-coding-agent";
 import { isProgramsLineAsPerson } from "../../mesh/steer-whose.ts";
 import { isRecord } from "../record.ts";
 import { isPersonsOwnText } from "./driven.ts";
@@ -118,6 +121,26 @@ export function saidBehind(customType: string): SaidBehind {
 			return placed;
 		},
 	};
+}
+
+/**
+ * Hand each request `pi` sends the words `keeper` holds behind its
+ * lines, with every system message left where it stood. Never from
+ * `context`: pi answers a list changed there by folding the prompt and
+ * every tool change since into one leading system message, so the
+ * request's head moved at each tool a session loaded while a note
+ * stood in its context, and all behind the head was written to the
+ * provider's cache again: 28 of 29 such turns in eight sessions of
+ * 10 to 17 December 2026, and none of 927 with no note standing.
+ */
+export function sendsBehind(
+	pi: Pick<ExtensionAPI, "on">,
+	keeper: SaidBehind,
+): void {
+	pi.on("context_with_system", (event) => {
+		const messages = keeper.beside(event.messages);
+		return messages ? { messages } : undefined;
+	});
 }
 
 /**

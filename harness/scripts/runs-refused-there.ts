@@ -18,6 +18,12 @@
  * node that counted and refused none, since absence is not counted,
  * never none refused. Why is the name a refusal was counted under
  * and no more: a node says no word of what a session asked.
+ *
+ * A made machine that has left is listed no more, and its count went
+ * with it. A node says, as `left` in its own machine's `unlike`, what
+ * each of the machines that left last had counted, by its name, in
+ * the shape a listed machine's `unlike` has: those are counted with
+ * the rest, a machine once, and as listed where it is listed too.
  */
 
 import { execFileSync } from "node:child_process";
@@ -77,6 +83,11 @@ export interface RefusedThere {
 	readonly counted: number;
 	/** How many said no count for it. */
 	readonly uncounted: number;
+	/**
+	 * How many machines that have left a node still said that day's
+	 * count of, each counted in `by` and in neither number above.
+	 */
+	readonly left: number;
 }
 
 /**
@@ -103,6 +114,15 @@ function runsIn(kinds: Record<string, unknown>, name: string): number {
 	return typeof count === "number" && Number.isInteger(count) && count > 0
 		? count
 		: 0;
+}
+
+/**
+ * The machines a node's `unlike` says have left, each by its name
+ * with what it had counted; none where it says none.
+ */
+function leftIn(unlike: unknown): [string, unknown][] {
+	const left = isRecord(unlike) ? unlike.left : undefined;
+	return isRecord(left) ? Object.entries(left) : [];
 }
 
 /** A machine as a node lists it: its name, and what it says it refused. */
@@ -157,16 +177,11 @@ export function refusedThere(
 	const machines = machinesIn(printed);
 	if (machines === undefined) return undefined;
 	const by = new Map<string, RefusedFor>();
-	let counted = 0;
-	let uncounted = 0;
-	for (const machine of machines) {
-		const kinds = kindsOn(machine.unlike, day);
-		if (kinds === undefined) {
-			uncounted += 1;
-			continue;
-		}
-		counted += 1;
-		const name = named(machine.name);
+	/** Counts what `unlike` says for the day, where it says that day. */
+	const tally = (machine: string, unlike: unknown): boolean => {
+		const kinds = kindsOn(unlike, day);
+		if (kinds === undefined) return false;
+		const name = named(machine);
 		for (const [kind, why, says] of RUN_KINDS) {
 			const runs = runsIn(kinds, kind);
 			if (runs === 0) continue;
@@ -174,6 +189,22 @@ export function refusedThere(
 			const count = (by.get(key)?.count ?? 0) + runs;
 			by.set(key, { machine: name, why, says: says(name), count });
 		}
+		return true;
+	};
+	let counted = 0;
+	let uncounted = 0;
+	const gone = new Map<string, unknown>();
+	for (const machine of machines) {
+		if (tally(machine.name, machine.unlike)) counted += 1;
+		else uncounted += 1;
+		for (const [name, said] of leftIn(machine.unlike)) {
+			if (!gone.has(name)) gone.set(name, said);
+		}
+	}
+	for (const machine of machines) gone.delete(machine.name);
+	let left = 0;
+	for (const [name, said] of gone) {
+		if (tally(name, said)) left += 1;
 	}
 	const most = [...by.values()].sort(
 		(a, b) =>
@@ -181,7 +212,7 @@ export function refusedThere(
 			a.machine.localeCompare(b.machine) ||
 			a.why.localeCompare(b.why),
 	);
-	return { by: most, counted, uncounted };
+	return { by: most, counted, uncounted, left };
 }
 
 /** What this machine's node lists of its machines, or undefined where it lists none. */

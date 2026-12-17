@@ -19,10 +19,10 @@
  * `--sums` it writes the day as a few sums where the machine keeps
  * them to be taken home (`idle-cells-day.ts`), and prints no report.
  * Having written them it writes the day's waits on one named cell or
- * machine where a run from another machine reads them
- * (`waits-on-one.ts`): a session starts `--sums` for a closed day on
- * a machine no daily measure runs on, and that count has no other
- * start there.
+ * machine (`waits-on-one.ts`) and the asks that reached the person
+ * (`asks-of-realm.ts`) where a run from another machine reads them:
+ * a session starts `--sums` for a closed day on a machine no daily
+ * measure runs on, and those counts have no other start there.
  */
 
 import {
@@ -39,6 +39,7 @@ import { createInterface } from "node:readline";
 import { sessionsDir } from "../extensions/spend-workflow/indexer.ts";
 import { stateDir } from "../lib/internal/paths.ts";
 import { isRecord } from "../lib/internal/record.ts";
+import { closedAsks } from "./asks-of-realm.ts";
 import {
 	cacheLines,
 	dollars,
@@ -748,7 +749,9 @@ async function main(): Promise<void> {
 				() => undefined,
 			);
 		process.exitCode = await sumsRun(day, now, own);
-		if (process.exitCode === 0) console.log(shareClosedDay(day).trimEnd());
+		if (process.exitCode === 0) {
+			console.log(shareClosedDay(day, [closedAsks(day, now)]).trimEnd());
+		}
 		return;
 	}
 	const count = await countHere(day, now);

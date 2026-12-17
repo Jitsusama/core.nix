@@ -156,6 +156,15 @@ last_of() {
 	printf '%s\n' "$1" | tail -n 1 | jq -Rr 'gsub("\\p{Cc}"; " ")'
 }
 
+# The word a giving that failed says why by, in the answer it printed
+# (`reason`), or nothing where it printed none: `ended` of a quest
+# that ended, which the machine that gives shares no longer, so it is
+# given to no machine. Read from the line of JSON alone, since the
+# words beside it are for a person.
+ungiven_for() {
+	jq -Rr 'fromjson? | objects | .reason | strings' <<<"$1" | tail -n 1
+}
+
 # What a carry that was refused said: its last line and, where that
 # says only that a step failed «as it said», that step's own words
 # after it. A carry says each step as a line of JSON before the line

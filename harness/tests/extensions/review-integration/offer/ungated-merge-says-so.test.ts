@@ -25,7 +25,11 @@ import {
 } from "../../../../lib/guardian/policy.ts";
 import { GUARDS } from "../../../../lib/internal/guardian/guards.ts";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
-import { mergingBackend, panelChange } from "../../support/merging-backend.ts";
+import {
+	type MergeEndings,
+	mergingBackend,
+	panelChange,
+} from "../../support/merging-backend.ts";
 import {
 	activate,
 	HEADLESS,
@@ -59,11 +63,11 @@ const UNDONE = `What undoes it, to tell the person with what changed: ${UNDO}. $
 const TOLD_LATER =
 	"The person is told when it lands, with your line and what undoes it.";
 
-/** A backend whose merge ends as `ending` says, keeping what each was asked with. */
-function backend(ending: "merged" | "enqueued") {
+/** A backend whose merges end as `endings` says, keeping what each was asked with. */
+function backend(endings: MergeEndings) {
 	return mergingBackend(
 		panelChange(AT, "### 🌐 Situation\n\nIt did not.\n"),
-		ending,
+		endings,
 	);
 }
 
@@ -201,6 +205,26 @@ describe("a merge where this machine names no gate for the repo", () => {
 			enqueued: true,
 			mergeGate: "none",
 		});
+	});
+
+	it("asks again a merge its host refuses because the base moved as it merged, with no gate to hold the head to", async () => {
+		const { provider, merges } = backend((asked) =>
+			asked === 1
+				? {
+						refused:
+							"merging pull request 438 failed: gh: Base branch was modified. Review and try the merge again. (HTTP 405)",
+					}
+				: "merged",
+		);
+		registerReviewProvider(provider);
+
+		const { text, details } = await merged();
+
+		expect(merges, "it merged at the second asking").toHaveLength(1);
+		expect(text).toBe(
+			`✔ quay/world#438 merged at deadbeefcafe. Its host refused the merge once because its base moved as it merged, so the merge was asked again. ${UNGATED} ${UNDONE}`,
+		);
+		expect(details).toMatchObject({ merged: true, askedAgain: 1 });
 	});
 
 	it("says none ran before that it let go of a change it was attached to", async () => {

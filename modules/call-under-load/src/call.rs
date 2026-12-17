@@ -402,6 +402,71 @@ fn sweep(folder: &Path, prefix: &str, state: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Which end of the call a Chrome is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum End {
+    Near,
+    Far,
+}
+
+/// The call's two Chromes, near and far, each of the call's three
+/// starts made only once the one before it is up: `display` returns
+/// with the Weston's display open, and `up` with a Chrome that `start`
+/// started showing the call's page. Started together they took 796 MiB
+/// in four seconds on 17 December, faster than the kernel gave pages
+/// back, and Joel's apps stalled on memory (src/memory.rs); parted, each
+/// asks only for its own. Each is told from its readiness, never from a
+/// time gone by, and a start that never comes up starts nothing after it.
+fn parted<B>(
+    display: impl FnOnce() -> Result<(), Step>,
+    mut start: impl FnMut(End) -> Result<B, Step>,
+    mut up: impl FnMut(&mut B) -> Result<(), Step>,
+) -> Result<(B, B), Step> {
+    display()?;
+    let mut near = start(End::Near)?;
+    up(&mut near)?;
+    let mut far = start(End::Far)?;
+    up(&mut far)?;
+    Ok((near, far))
+}
+
+/// Starts the headless Weston the near end draws on, whose runtime
+/// folder is `memory`, and returns once it has opened its display.
+fn display(memory: &Path, started: &mut Started, watch: &Watch) -> Result<(), Step> {
+    let mut weston = Command::new("weston");
+    weston
+        .args([
+            "--backend=headless",
+            "--renderer=gl",
+            "--socket=wl",
+            "--no-config",
+        ])
+        .args([format!("--width={WIDTH}"), format!("--height={HEIGHT}")])
+        .env("XDG_RUNTIME_DIR", memory)
+        .stdout(Stdio::null());
+    // Its complaints go to the unit's journal, where a failed hour is read.
+    cdp::ends_with_us(&mut weston);
+    let weston = weston
+        .spawn()
+        .map_err(|e| format!("weston couldn't start: {e}"))?;
+    watch.ends(weston.id());
+    started.children.push(weston);
+    let socket = memory.join("wl");
+    let until = Instant::now() + WAIT;
+    while !socket.exists() {
+        if let Some(Ok(Some(status))) = started.children.last_mut().map(Child::try_wait) {
+            return Err(format!("weston ended before opening a display: {status}").into());
+        }
+        if Instant::now() > until {
+            return Err("weston opened no display".to_string().into());
+        }
+        watch.stop()?;
+        // Weston makes its socket a moment after it starts; nothing says when.
+        thread::sleep(Duration::from_millis(100));
+    }
+    Ok(())
+}
+
 /// The call's steps in their order, each followed by its check for Joel's call.
 fn steps(
     chrome: &Path,
@@ -426,59 +491,40 @@ fn steps(
     let config = memory.join("config");
     lay_out(&memory, &profile, &config).map_err(|e| e.to_string())?;
 
-    let mut weston = Command::new("weston");
-    weston
-        .args([
-            "--backend=headless",
-            "--renderer=gl",
-            "--socket=wl",
-            "--no-config",
-        ])
-        .args([format!("--width={WIDTH}"), format!("--height={HEIGHT}")])
-        .env("XDG_RUNTIME_DIR", &memory)
-        .stdout(Stdio::null());
-    // Its complaints go to the unit's journal, where a failed hour is read.
-    cdp::ends_with_us(&mut weston);
-    let weston = weston
-        .spawn()
-        .map_err(|e| format!("weston couldn't start: {e}"))?;
-    watch.ends(weston.id());
-    started.children.push(weston);
-    let socket = memory.join("wl");
-    let until = Instant::now() + WAIT;
-    while !socket.exists() {
-        if let Some(Ok(Some(status))) = started.children.last_mut().map(Child::try_wait) {
-            return Err(format!("weston ended before opening a display: {status}").into());
-        }
-        if Instant::now() > until {
-            return Err("weston opened no display".to_string().into());
-        }
-        watch.stop()?;
-        // Weston makes its socket a moment after it starts; nothing says when.
-        thread::sleep(Duration::from_millis(100));
-    }
-
-    let mut near = chrome_command(chrome, &profile, &memory, &config);
-    near.arg("--ozone-platform=wayland")
-        .env("WAYLAND_DISPLAY", "wl");
-    let mut near = Browser::start(near).map_err(|e| format!("Chrome couldn't start: {e}"))?;
-    watch.ends(near.pid());
-    watch.stop()?;
-    let mut far = chrome_command(chrome, &far_profile, &memory, &config);
-    far.arg("--headless=new");
-    let mut far = Browser::start(far).map_err(|e| format!("the far end's Chrome: {e}"))?;
-    watch.ends(far.pid());
     let profiles = [profile.as_path(), far_profile.as_path()];
-    unenrolled(&profiles, folders.state)?;
-    watch.stop()?;
-
     let url = format!("file://{}", page.display());
-    for browser in [&mut near, &mut far] {
+    let start = |end| {
+        let browser = match end {
+            End::Near => {
+                let mut near = chrome_command(chrome, &profile, &memory, &config);
+                near.arg("--ozone-platform=wayland")
+                    .env("WAYLAND_DISPLAY", "wl");
+                Browser::start(near).map_err(|e| format!("Chrome couldn't start: {e}"))
+            }
+            End::Far => {
+                let mut far = chrome_command(chrome, &far_profile, &memory, &config);
+                far.arg("--headless=new");
+                Browser::start(far).map_err(|e| format!("the far end's Chrome: {e}"))
+            }
+        }?;
+        watch.ends(browser.pid());
+        watch.stop()?;
+        Ok(browser)
+    };
+    // A Chrome is up once it shows the call's page: what it starts to
+    // show a page is started by then, and what's left to take is the call's.
+    let up = |browser: &mut Browser| {
         browser.attach(WAIT)?;
         watch.stop()?;
         browser.call("Page.navigate", json!({"url": url}), WAIT)?;
         loaded(browser, watch)?;
-    }
+        // Looked for as each end comes up, so an enrolled near end
+        // starts no far one.
+        unenrolled(&profiles, folders.state)?;
+        watch.stop()?;
+        Ok(())
+    };
+    let (mut near, mut far) = parted(|| display(&memory, &mut started, watch), start, up)?;
     // Held from the offer, which opens the fake camera and microphone, as
     // a call of Joel's is from his microphone going on.
     let _held = Held::on(folders.runtime);

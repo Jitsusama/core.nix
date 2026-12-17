@@ -421,7 +421,13 @@ Pieces, so a change to one piece touches that piece's note.
   room's checkout are each refused. The answer to that refusal
   says the node's words of the folder and then what to ask, the
   folder left out or a room beside named with the zone, in place
-  of mycelium's own command and of the same ask again. A call that
+  of mycelium's own command and of the same ask again. A start on
+  a machine beside its own always names a folder, since nothing
+  of the asking session's is there: a zone, a repository by its
+  host, or `none` for work with no repository. The folder's words
+  say so, and the answer to a node's refusal of one that named a
+  machine and no folder says the node's words and then those
+  three, in place of the same ask again. A call that
   brings a name where none is taken starts nothing, since
   mycelium would drop it without a word and the start would read
   as safe to ask again. A call may ask for the strict fence
@@ -554,6 +560,9 @@ the person is shown before ending it carries its words bare.
 - [Who Is Still There](notes/who-is-still-there.md): whether a
   peer is still there, asked of the machine through the process
   its presence names.
+- [The Node's Own Word](notes/node-word.md): what a session does
+  for its machine's node alone, and how it knows a line is the
+  node's rather than one signed with its name.
 - [What a Peer Waits On](notes/what-a-peer-waits-on.md): what a
   peer waits on its person for, said in its presence as `wants`;
   with what wakes a resting session, the address a spawn signs

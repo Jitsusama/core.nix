@@ -3,11 +3,13 @@
  * that answers as a host does. What it asks, what ends it, what it
  * asks of the host as its hold is stopped, and what it tells its
  * machine's mycelium node, against a socket that answers as one does.
+ * And what it becomes once its session left its host for plain pi: the
+ * program it was handed, in its place, standing in for pi here.
  */
 import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
-import { readFileSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -122,11 +124,13 @@ afterEach(async () => {
 
 /**
  * Start the tender of `sessionId`, answering how it ends; told of the
- * stand-in node only where `more` names it.
+ * stand-in node only where `more` names it, and started with `env`
+ * over this process's own.
  */
 function tending(
 	sessionId: string,
 	more: readonly string[] = [],
+	env: NodeJS.ProcessEnv = {},
 ): Promise<number | null> {
 	const child = spawn(
 		process.execPath,
@@ -139,7 +143,7 @@ function tending(
 			sessionId,
 			...more,
 		],
-		{ stdio: ["ignore", "pipe", "pipe"] },
+		{ stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...env } },
 	);
 	tender = child;
 	for (const stream of [child.stdout, child.stderr])
@@ -246,6 +250,118 @@ it("asks no close for a session the host no longer lists as its hold is stopped"
 
 	expect(await ended, wrote).toBe(0);
 	expect(asked.map((one) => one.op)).toEqual(["tend", "list"]);
+});
+
+/**
+ * A program standing in for pi: it writes what it was started as to
+ * the file its first word names, and ends with a code of its own.
+ */
+const STAND_IN = `import { writeFileSync } from "node:fs";
+writeFileSync(process.argv[2], JSON.stringify({
+	pid: process.pid,
+	argv: process.argv.slice(3),
+	cwd: process.cwd(),
+	screen: process.env.PI_SCREEN ?? null,
+	first: process.env.QUEST_WORKFLOW_FIRST_WORDS ?? null,
+	kept: process.env.TENDER_CASE_KEPT ?? null,
+}));
+process.exit(7);
+`;
+
+it("becomes the pi it was handed, on its session's log and in its folder, once the host says it left for plain pi", async () => {
+	const program = join(dir, "stand-in.mjs");
+	const was = join(dir, "was.json");
+	const work = join(dir, "work");
+	await writeFile(program, STAND_IN);
+	await mkdir(work);
+	const ended = tending(
+		"a",
+		[
+			"--without",
+			"PI_SCREEN,QUEST_WORKFLOW_FIRST_WORDS",
+			"--",
+			program,
+			was,
+			"--model",
+			"a-model",
+		],
+		{
+			PI_SCREEN: "none",
+			QUEST_WORKFLOW_FIRST_WORDS: "said once",
+			TENDER_CASE_KEPT: "yes",
+		},
+	);
+	const pid = tender?.pid;
+
+	const first = await ask(0);
+	first.ok({ sessionId: "a" });
+	first.say({ type: "released", file: "/logs/a.jsonl", cwd: work });
+
+	expect(await ended, wrote).toBe(7);
+	expect(JSON.parse(readFileSync(was, "utf8"))).toEqual({
+		// The same process, so its hold never saw an exit.
+		pid,
+		argv: ["--model", "a-model", "--session", "/logs/a.jsonl"],
+		cwd: realpathSync(work),
+		screen: null,
+		first: null,
+		kept: "yes",
+	});
+	expect(wrote).toContain("a left its host for plain pi");
+	expect(
+		asked.map((one) => one.op),
+		"it asks no close",
+	).toEqual(["tend"]);
+});
+
+it("ends, naming the log, where it was handed no pi to become", async () => {
+	const ended = tending("a");
+
+	const first = await ask(0);
+	first.ok({ sessionId: "a" });
+	first.say({ type: "released", file: "/logs/a.jsonl", cwd: dir });
+
+	expect(await ended, wrote).toBe(0);
+	expect(wrote).toContain(
+		"a left its host for plain pi, and this hold was handed no pi to become, so it ends: the session is opened again from its log, /logs/a.jsonl",
+	);
+});
+
+it("ends, saying why, where the folder its session ran in can't be entered", async () => {
+	const program = join(dir, "stand-in.mjs");
+	await writeFile(program, STAND_IN);
+	const gone = join(dir, "gone");
+	const ended = tending("a", ["--", program, join(dir, "was.json")]);
+
+	const first = await ask(0);
+	first.ok({ sessionId: "a" });
+	first.say({ type: "released", file: "/logs/a.jsonl", cwd: gone });
+
+	expect(await ended, wrote).toBe(1);
+	expect(wrote).toContain(
+		`a left its host for plain pi, and its folder, ${gone}, can't be entered`,
+	);
+	expect(wrote).toContain("opened again from its log, /logs/a.jsonl");
+});
+
+it("starts no pi where its hold was stopped before the host said its session left", async () => {
+	const program = join(dir, "stand-in.mjs");
+	const was = join(dir, "was.json");
+	await writeFile(program, STAND_IN);
+	const ended = tending("a", ["--", program, was]);
+	const first = await ask(0);
+	first.ok({ sessionId: "a" });
+
+	tender?.kill("SIGTERM");
+	// Its ask of what the host holds is out, and unanswered.
+	await ask(1);
+	first.say({ type: "released", file: "/logs/a.jsonl", cwd: dir });
+
+	expect(await ended, wrote).toBe(0);
+	expect(wrote).toContain(
+		"a left its host for plain pi as this hold was stopped, so it ends: the session is opened again from its log, /logs/a.jsonl",
+	);
+	expect(existsSync(was), "the pi it was handed never ran").toBe(false);
 });
 
 /** The stand-in node's `at`th word from the tender, once it is said. */

@@ -64,6 +64,7 @@ import {
 } from "../internal/quest/sessions/seat-sessions.ts";
 import { isParked } from "../internal/session/park.ts";
 import type { ParkedAsk } from "./liveness.ts";
+import { readsAsNode } from "./node-word.ts";
 
 /** Where the quest workflow keeps what addressing reads. */
 export interface QuestRecords {
@@ -128,37 +129,35 @@ export function isAddress(by: string): boolean {
 }
 
 /**
- * How the node names itself when it says what it refused a lane on a
- * room, as `mycelium@osprey` (a dash in the machine's name written as
- * an underscore), or as `machine` (FROM_MACHINE).
+ * Whether `from` is a name no cell goes by: the machine's own, or one
+ * that reads as a node's. Nothing said back to it is read by anyone,
+ * whoever wrote it, so this says where an answer can't go and nothing
+ * of whether a node said the line (node-word.ts has that).
  */
-const NODE_SPEAKS = /^(?:mycelium@[A-Za-z0-9._-]+|machine)$/i;
-
-/**
- * Whether `from` is how a machine's node signs what it says itself.
- * No cell goes by it, so nothing said back to it is read by anyone.
- */
-export function saidByNode(from: string): boolean {
-	return NODE_SPEAKS.test(from);
+export function namesNoCell(from: string): boolean {
+	return from.toLowerCase() === FROM_MACHINE || readsAsNode(from);
 }
 
-/** What the node says of a message it refused for signing as another's. */
+/** What a node says of a message it refused for signing as another's. */
 const HELD_ELSEWHERE =
 	/\bsigned as ([A-Za-z0-9]{6,8}), which a session on another machine answers to\b/;
 
 /**
- * The address the node says a session on another machine answers to,
- * when `message` is its word to the session whose address is `own`
+ * The address `message` says a session on another machine answers to,
+ * when it reads as a node's word to the session whose address is `own`
  * that it refused words signed with it; else nothing. A room links only
  * to some machines, so a second lane of a quest may not see the session
  * already holding the quest's address, and signs with it: on 3 December
  * the desktop's node refused DC1DC38C's words as 5UTLKM's from 04:00.
  *
- * Taken only from the node's names and only when sent to `own` alone,
- * so a word to the quest's address never makes its real holder give it
- * up. A planted file could still make one lane stop answering to its
- * quest until it restarts, which the account that can plant it can do
- * by other means.
+ * It says what the line claims, and nothing of who wrote it: the node
+ * that says such a word is another machine's, whose name any sender
+ * can write and no node here vouches for (node-word.ts). So it is the
+ * nudge to ask this machine's own node who answers to the address,
+ * and is taken at its name only where that node can't be asked
+ * (extensions/mesh-workflow/peer/vouched.ts). Read only from a node's
+ * name and only when sent to `own` alone, so a word to the quest's
+ * address never has its real holder asked to give it up.
  */
 export function heldElsewhereIn(
 	message: {
@@ -168,7 +167,7 @@ export function heldElsewhereIn(
 	},
 	own: string,
 ): string | undefined {
-	if (!NODE_SPEAKS.test(message.from)) return undefined;
+	if (!readsAsNode(message.from)) return undefined;
 	const toOwn = `@${own}`.toUpperCase();
 	const toOwnAlone =
 		message.to.length > 0 &&
