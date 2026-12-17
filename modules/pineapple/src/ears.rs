@@ -157,10 +157,10 @@ impl Ears for Api<'_> {
     }
 }
 
-/// A tool gateway reading Slack for Joel, its answers worded for a model
-/// (src/gateway.rs reads them).
+/// A tool gateway reading Slack for Joel, its searches answered in words
+/// for a model (src/gateway.rs reads them), a thread in Slack's own JSON.
 ///
-/// Its answers are prose a message's writer can type, so each is read
+/// A search's answer is prose a message's writer can type, so each is read
 /// only when a second ask for one fewer agrees with it: a typed result
 /// is numbered "of" one count, so the same text can't pass for both, as
 /// it could for one answer the gateway cut short where the real results
@@ -272,7 +272,7 @@ impl Through {
     /// What the round counts as, when it can't say.
     pub fn me(&mut self) -> Result<String, Round> {
         let said = self.called("slack_who_am_i", &json!({}))?;
-        let id = inner(&said, "result")
+        let id = gateway::wrapped(&said, "result")
             .lines()
             .find_map(|line| line.strip_prefix("User ID:"))
             .map(|id| id.trim().to_owned())
@@ -301,7 +301,7 @@ impl Through {
             asked["before"] = json!(before.to_string());
         }
         let said = self.called("slack_search_public_and_private", &asked)?;
-        Ok(inner(&said, "results"))
+        Ok(gateway::wrapped(&said, "results"))
     }
 
     /// What `tool` says, or what the round counts it as: a failure naming
@@ -684,13 +684,14 @@ impl Ears for Through {
     }
 
     fn root(&mut self, channel: &str, thread: &str) -> Option<String> {
-        let said = self
-            .called(
-                "slack_read_thread",
-                &json!({ "channel_id": channel, "message_ts": thread, "limit": 1 }),
-            )
-            .ok()?;
-        crate::gateway::root(&inner(&said, "messages"))
+        let asked =
+            json!({ "channel_id": channel, "message_ts": thread, "limit": 1, "format": "json" });
+        let said = self.called("slack_read_thread", &asked).ok()?;
+        let root = slack::root(&serde_json::from_str(&said).unwrap_or_default());
+        if root.is_none() {
+            eprintln!("<4>the gateway gave a thread's first message in no JSON of Slack's");
+        }
+        root
     }
 
     fn unread(&mut self, query: &str) -> Unread {
@@ -746,15 +747,6 @@ impl Ears for Through {
             }
         }
     }
-}
-
-/// The text a gateway's tool wraps under `key` in a JSON object, or its
-/// whole answer when it isn't wrapped.
-fn inner(said: &str, key: &str) -> String {
-    serde_json::from_str::<Value>(said)
-        .ok()
-        .and_then(|value| value.get(key).and_then(Value::as_str).map(str::to_owned))
-        .unwrap_or_else(|| said.to_owned())
 }
 
 #[cfg(test)]
