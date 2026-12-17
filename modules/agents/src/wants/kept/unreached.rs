@@ -1,12 +1,96 @@
 //! His answer kept for a session that reads heard: one the node
 //! refused to hand on (the crate's `unreached.rs`), so nothing can
 //! tell its session at that instant though the node lists it still.
+//!
+//! And what is kept for reach, apart from what is kept for a session
+//! nothing hears: the mark on an ask whose session stood listed on a
+//! machine out of reach, and how his answer to one ends once that
+//! session is heard again without the ask. A session unheard has
+//! ended or started again, and what it raises next is taken as what
+//! it asked before; one out of reach ran on all the while, so the
+//! ask it says no more it settled another way. His yes to its gate
+//! is then let go, and meets no later raising of that gate, and his
+//! answer to its question goes as words that say how it was kept.
 
 use serde_json::Value;
 
-use super::{Kept, Stood, capitals};
+use super::{Kept, Stood, capitals, quoted};
+
+/// How a yes kept for reach ended: its session heard, raising no
+/// gate of that kind and asking him nothing.
+pub(super) const NO_MORE: &str = "its session is heard again and raises that gate no more";
+
+/// As `NO_MORE`, its session asking him something else.
+pub(super) const ELSE: &str = "its session asks something else now and raises that gate no more";
+
+/// How a yes kept for reach ended: its session raises the gate under
+/// another id, or another raising, than the one his row showed him.
+pub(super) const ANEW: &str = "its session raises that gate anew, another raising than the one \
+    the person answered, so it is asked of them again";
+
+/// How the words of an answer kept for reach open, as the harness has
+/// a turn no person typed open, and while what they say it was kept.
+pub(super) const WORDS: (&str, &str) = (
+    "[Automated message, no human input: the agents daemon hands on an answer kept while \
+     a machine was out of reach.] ",
+    "the machine of the session at this address was out of reach, so their answer could \
+     not be handed over then",
+);
+
+/// The journal's line as his answer kept for reach went to the node
+/// as words for the session at `address`, `after` seconds from his
+/// giving it.
+pub(super) fn went_as_words(address: &str, after: i64) -> String {
+    format!(
+        "agents: the person's answer kept for {address} while its machine was out of reach \
+         went to the node for it as words, {after} s after they gave it: its session is \
+         heard again and asks that no more"
+    )
+}
+
+impl Stood {
+    /// Whether it holds his yes to a gate, kept for reach and owed
+    /// still: the answer that is to one raising alone.
+    pub(super) fn yes_for_reach(&self) -> bool {
+        self.beyond && self.owed() && self.record["wants"] == "approval"
+    }
+
+    /// The journal's line as that yes is let go at `now_ms`, `how`
+    /// saying what its session does now: whose it was, the gate's
+    /// kind and since when it stood, and how long the yes was kept.
+    pub(super) fn yes_let_go(&self, how: &str, now_ms: i64) -> String {
+        let at = self
+            .answer
+            .as_ref()
+            .and_then(|answer| answer["at"].as_i64());
+        let kept = at.map_or(0, |at| now_ms - at) / 1_000;
+        format!(
+            "agents: the person's yes kept for {} while its machine was out of reach is let \
+             go, never given: {how}. It was to what it asked (approval) at {}, and was kept \
+             {kept} s",
+            self.address,
+            quoted(self.record["since"].as_str().unwrap_or(""))
+        )
+    }
+}
 
 impl Kept {
+    /// Marks as kept for reach each ask kept under one of
+    /// `addresses`: those whose sessions the node lists on a machine
+    /// out of reach. The one writer of that mark, which the file
+    /// keeps; nothing takes it off an ask while that ask is kept.
+    pub fn beyond(&mut self, addresses: &[String]) {
+        for one in &mut self.asks {
+            let named = addresses
+                .iter()
+                .any(|address| capitals(address) == one.address);
+            if named && !one.beyond {
+                one.beyond = true;
+                self.unwritten = true;
+            }
+        }
+    }
+
     /// Keeps his `answer` to a thing the session at `address` asks,
     /// at `now_ms`, and gives whether it is kept, with the journal's
     /// line where it says one.
@@ -16,7 +100,8 @@ impl Kept {
     /// held as one nothing hears, which is what the node said of its
     /// session then, so the answer is kept as [`Kept::answered`] keeps
     /// any and goes to the node again as that session says the ask
-    /// anew (`Stood::said_again`), until the node takes it. The why is
+    /// anew (`Stood::said_again`), until the node takes it, and what
+    /// is kept under its address is marked kept for reach. The why is
     /// kept nowhere but in the line, which names the ask the answer is
     /// kept for. The daemon steers an answer only at a thing served
     /// unanswered, so one that finds nothing unanswered here met a
@@ -50,6 +135,7 @@ impl Kept {
             );
             return (false, Some(line));
         }
+        self.beyond(std::slice::from_ref(&address));
         let given = |one: &&Stood| {
             let at = one.answer.as_ref().map(|answer| &answer["at"]);
             one.address == address && at.is_some_and(|at| *at == now_ms)
