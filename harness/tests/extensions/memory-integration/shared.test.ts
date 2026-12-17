@@ -75,6 +75,7 @@ function notesOf(
 		notes: texts.map((text) => ({ text, tags: [] })),
 		held: [],
 		heldHere: 0,
+		alike: 0,
 		...more,
 	};
 }
@@ -141,7 +142,7 @@ function fileOf(
 	texts: readonly string[],
 	more: Partial<SharedNotes> = {},
 ): SharedNotes {
-	const { heldHere: _, ...file } = notesOf(machine, texts);
+	const { heldHere: _, alike: __, ...file } = notesOf(machine, texts);
 	return { ...file, ...more };
 }
 
@@ -733,6 +734,27 @@ describe("another machine's notes in a recall", () => {
 		expect(recalledNotes(viewOf([some, all]), { limit: 20 })?.view).toBe(
 			`${HEAD("1 note")} 2 more notes of its were held back here, as what must not reach this machine.\n- clean\n\nroom-7's file: 1 more note of its was held back here, as what must not reach this machine.`,
 		);
+	});
+
+	it("say how many of a machine's notes are shown once already, and name a machine with nothing else only when every note was asked for", () => {
+		const newest = notesOf("osprey", ["carried", "clean"]);
+		const some = notesOf("room-7", ["its own"], { alike: 2 });
+		const all = notesOf("room-8", [], { alike: 1 });
+		const view = viewOf([newest, some, all]);
+		const once = (count: string) =>
+			`${count} shown once already in the same words, under a file written later or its own.`;
+
+		expect(recalledNotes(view, { limit: 20 })?.view).toBe(
+			[
+				`${HEAD("2 notes")}\n- carried\n- clean`,
+				`${HEAD("1 note").replace("osprey", "room-7")} ${once("2 more notes of its are")}\n- its own`,
+				`room-8's file: ${once("1 more note of its is")}`,
+			].join("\n\n"),
+		);
+		expect(
+			recalledNotes(view, { query: "clean", limit: 20 })?.view,
+			"a machine that holds nothing asked for is not named for its copies",
+		).toBe(`${HEAD("1 note")}\n- clean`);
 	});
 
 	it("say a machine holds its notes back, and what was not read, apart from the notes", () => {

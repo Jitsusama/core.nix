@@ -167,7 +167,7 @@ function taken(
 	texts: readonly string[],
 	held: readonly number[] = [],
 ): MachineNotes {
-	return { ...written(machine, texts, held), heldHere: 0 };
+	return { ...written(machine, texts, held), heldHere: 0, alike: 0 };
 }
 
 /** A file that says only that its machine's notes are too much for it. */
@@ -479,7 +479,7 @@ describe("a machine's notes, written beside a hypha's record", () => {
 		expect(shared.kind).toBe("too-much");
 		expect(fileOf()).toEqual(withheld("osprey"));
 		expect((await read()).from).toEqual([
-			{ ...withheld("osprey"), heldHere: 0 },
+			{ ...withheld("osprey"), heldHere: 0, alike: 0 },
 		]);
 		expect((await share()).kind, "and it says so at each look").toBe(
 			"too-much",
@@ -780,7 +780,7 @@ describe("what a hypha's other machines keep", () => {
 		const view = await read(room, "room-4", door);
 
 		expect(view).toEqual({
-			from: [{ ...written("osprey", ["clean"]), heldHere: 3 }],
+			from: [{ ...written("osprey", ["clean"]), heldHere: 3, alike: 0 }],
 			dropped: [],
 			more: [],
 			holds: [
@@ -813,6 +813,57 @@ describe("what a hypha's other machines keep", () => {
 		const view = await read();
 
 		expect(view.from).toEqual([taken("osprey", ["kept at home"])]);
+	});
+
+	it("shows a note several machines' files hold in the same words once, under the file written last", async () => {
+		// A session that moved machines took its facts with it, so the
+		// machine it left and the one it reached each wrote them.
+		plant("osprey", {
+			...written("osprey", ["carried", "kept at home alone"]),
+			written: "2026-12-01T09:00:00.000Z",
+		});
+		plant("kestrel", written("kestrel", ["carried", "the Mac's own"]));
+
+		const view = await read();
+
+		expect(view.from).toEqual([
+			taken("kestrel", ["carried", "the Mac's own"]),
+			{
+				...taken("osprey", ["kept at home alone"]),
+				written: "2026-12-01T09:00:00.000Z",
+				alike: 1,
+			},
+		]);
+	});
+
+	it("shows a note one file holds twice once, and counts the other", async () => {
+		plant("osprey", written("osprey", ["said twice", "said twice"]));
+
+		expect((await read()).from).toEqual([
+			{ ...taken("osprey", ["said twice"]), alike: 1 },
+		]);
+	});
+
+	it("folds no note into one the drop rule held back", async () => {
+		// Held where it was written last, it is shown nowhere above, so
+		// the older file's copy is judged for itself and held too.
+		plant("osprey", {
+			...written("osprey", ["the owner is user_id 90210", "clean"]),
+			written: "2026-12-01T09:00:00.000Z",
+		});
+		plant("kestrel", written("kestrel", ["the owner is user_id 90210"]));
+
+		const view = await read();
+
+		expect(view.from).toEqual([
+			{ ...taken("kestrel", []), heldHere: 1 },
+			{
+				...taken("osprey", ["clean"]),
+				written: "2026-12-01T09:00:00.000Z",
+				heldHere: 1,
+			},
+		]);
+		expect(view.holds).toHaveLength(2);
 	});
 
 	it("says which facts a machine holds back, with none of its notes", async () => {
