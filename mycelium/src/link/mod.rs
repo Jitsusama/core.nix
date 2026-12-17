@@ -19987,11 +19987,12 @@ mod tests {
         );
     }
 
-    // KP0L6A (3043a61a): an ended starter's end, passed to its
-    // orchestrator, is asked only of an end that reads who it passed to,
-    // since an older one would take it as the starter's own.
+    // No session answers to one above it, so an ended starter's end,
+    // passed to its orchestrator, is asked of no end, whatever its hello
+    // says, and no hello says it takes one: a node that still asks it
+    // reads what ends such a start.
     #[test]
-    fn an_orphans_end_is_asked_only_of_an_end_that_takes_one() {
+    fn an_ended_starters_end_is_asked_of_no_end() {
         let end = Asked::End {
             held: "h-1".to_owned(),
             by: hold::end::Asker::Orphaned(hold::end::Orphaned {
@@ -20001,23 +20002,34 @@ mod tests {
                 tree: hold::end::Tree::Pushed,
             }),
         };
-        assert_eq!(cannot_carry(&end, &realm("kestrel").hello()), None);
-        let older = Hello {
-            ends_orphans: false,
-            ..realm("kestrel").hello()
-        };
+        let cannot = cannot_carry(&end, &realm("kestrel").hello());
         assert_eq!(
-            cannot_carry(&end, &older),
-            Some("end a start for its ended starter's orchestrator")
+            cannot,
+            Some("end a start for its ended starter's orchestrator"),
+            "of an end of this build"
         );
+        let why = asks::older::too_old_for("kestrel", "skiff", cannot.unwrap_or_default());
+        assert_eq!(why, ENDS_FOR_NO_ENDED_STARTER, "what its asker reads");
+        assert_eq!(
+            asks::older::refusal(&end, &why, "kestrel"),
+            why,
+            "and nothing after what still ends such a start"
+        );
+        let said = serde_json::to_value(realm("kestrel").hello()).expect("a hello is written");
+        assert_eq!(said.get("ends_orphans"), None, "no hello says it takes one");
         assert!(
-            serde_json::from_value::<Hello>(
-                json!({"machine": "tern", "realm": "work", "version": VERSION})
-            )
-            .is_ok_and(|said| !said.ends_orphans),
-            "an end whose hello doesn't say it takes none"
+            serde_json::from_value::<Hello>(json!({"machine": "tern", "realm": "work",
+                "version": VERSION, "ends_orphans": true}))
+            .is_ok(),
+            "a hello from before this that says it is read past the word"
         );
     }
+
+    /// What a node that still asks an end for an ended starter's
+    /// orchestrator reads from skiff's link, asking or asked.
+    const ENDS_FOR_NO_ENDED_STARTER: &str = "skiff carries no end of a start for the \
+        orchestrator of a starter that has ended: the person ends it, or the session itself, \
+        its starter while it stands, or a worker a provider lent, of the lane it sprouted";
 
     /// The presence of `session`, held unless `held` says not, as a far
     /// end says it with `started_by`, the presence itself naming a starter
@@ -22482,11 +22494,12 @@ mod tests {
         (reply, ended)
     }
 
-    // Council F12 on #609: an ended starter's end passed to its
-    // orchestrator goes to the node as the starter's end does, carrying
-    // who it passed to and the word on its tree, so the node bars it.
+    // An end from before this may still ask an ended starter's end for
+    // its orchestrator: it is refused in words that end on what ends
+    // such a start, proved or not, and this machine's node is asked
+    // nothing.
     #[tokio::test]
-    async fn an_orphans_end_goes_to_the_node_with_who_it_passed_to() {
+    async fn an_ended_starters_end_is_refused_and_its_node_asked_nothing() {
         let orphaned = hold::end::Orphaned {
             starter: "OSPREY".to_owned(),
             ender: "WCJQSG".to_owned(),
@@ -22497,28 +22510,13 @@ mod tests {
             by: realm("skiff"),
             far: "kestrel".to_owned(),
         };
+        let refused = Err(ENDS_FOR_NO_ENDED_STARTER.to_owned());
         let by = hold::end::Asker::Orphaned(orphaned.clone());
         let (reply, ended) = an_end_as_handed_on(proven, by).await;
-        assert_eq!(
-            reply,
-            Err("it starts nothing".to_owned()),
-            "the node's answer"
-        );
-        assert_eq!(
-            ended,
-            Some(crate::wire::Request::EndOrphan {
-                held: "h-1".to_owned(),
-                from: "kestrel".to_owned(),
-                orphaned: orphaned.clone(),
-            })
-        );
+        assert_eq!((reply, ended), (refused.clone(), None), "a proven link");
         let by = hold::end::Asker::Orphaned(orphaned);
         let (reply, ended) = an_end_as_handed_on(realm("skiff"), by).await;
-        assert!(
-            reply.is_err_and(|why| why.contains("only when asked over a link its key proved")),
-            "an unproven end is refused"
-        );
-        assert_eq!(ended, None, "its node is never asked");
+        assert_eq!((reply, ended), (refused, None), "one nothing proved");
     }
 
     // Only the node judges a starter's end, by its own book of starts, and
