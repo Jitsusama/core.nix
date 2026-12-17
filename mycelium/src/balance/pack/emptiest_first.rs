@@ -7,9 +7,25 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::super::Reading;
 use super::{Weighed, may_fill};
 use crate::balance::ROOM_MEMORY;
 use crate::facts::Machine;
+use crate::record::Session;
+
+/// Reads the realm's balance as [`super::super::read`] does, for a
+/// reader that may let none of `passed` go. A stand-in the cases
+/// are red on: the reading comes with the change.
+#[must_use]
+pub fn read_past(
+    machines: &[Machine],
+    sessions: &[Session],
+    now: jiff::Timestamp,
+    passed: &[String],
+) -> Reading {
+    let _ = (machines, sessions, now, passed);
+    todo!("the reading made past a reader's machines comes with the change")
+}
 
 /// Whether `machine` is kept: never software's to drain or stop, by
 /// what it declares ([`crate::declared::Declared::kept`]). This is the
