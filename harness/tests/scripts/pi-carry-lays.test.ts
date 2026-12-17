@@ -6,10 +6,17 @@
  * reads of it.
  */
 
-import { existsSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import {
+	existsSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	symlinkSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { arrivalHomeOf } from "../../lib/internal/carry/arrival-home.ts";
+import { recordRead } from "../../lib/internal/carry/arrival-record.ts";
 import { cameWithout } from "../lib/internal/carry/support/came-without.ts";
 import { folder, removeAll } from "../lib/internal/carry/support/machines.ts";
 import { linesOf, machineIn, piCarrySaid } from "./support/carry-machines.ts";
@@ -65,6 +72,39 @@ describe("pi-carry lays", () => {
 			existsSync(arrivalHomeOf(one.scratch, SESSION)),
 			"a word home from a machine that is no room",
 		).toBe(false);
+	});
+
+	it("takes the archive away once each file it holds stands in the scratch, and writes that down first", async () => {
+		const one = await cameOn();
+		one.lands();
+		const bytes = statSync(one.archive).size;
+
+		const laid = await one.lays();
+
+		const archive = {
+			file: `${SESSION}.scratch.tar`,
+			bytes,
+			sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+		};
+		expect(laid.code, laid.stderr).toBe(0);
+		expect(linesOf(laid.stdout).at(-1)).toEqual({
+			kind: "archive",
+			session: SESSION,
+			taken: true,
+			bytes,
+		});
+		expect(
+			existsSync(one.archive),
+			"the archive beside its done file, which the scratch stood beside twice",
+		).toBe(false);
+		expect(readFileSync(join(one.scratch, "labs/out.txt"), "utf8")).toBe(
+			"ran\n",
+		);
+		expect(recordRead(one.scratch, SESSION)).toMatchObject({
+			scratch: { laid: true, files: 1, bytes: 4 },
+			scratchArchive: archive,
+			scratchTaken: archive,
+		});
 	});
 
 	it("exits 1 on a room where the word home failed, saying so aside, and says it home once it can", async () => {
