@@ -354,6 +354,28 @@ async fn a_part_that_holds_other_bytes_than_its_done_file_says_is_never_sent() {
     );
 }
 
+// A scratch is its sessions' to write, and a session may lay a
+// part's name on a file of its machine's that is no part of it.
+#[tokio::test]
+async fn a_part_whose_file_bears_another_name_as_well_is_never_sent() {
+    let whole = bytes(100);
+    let (kestrel, said, mut sending) = Kestrel::holding(&[&whole]);
+    let file = kestrel.0.bulk("kestrel").join(&said[0].file);
+    fs::hard_link(&file, file.with_extension("elsewhere")).expect("it is named again");
+
+    let (over, after) = played(&mut sending, async |mut far| {
+        far.part().await;
+        far.answers(Answered::Staged(0)).await;
+        far.said().await
+    })
+    .await;
+
+    assert_eq!(after, None, "no chunk of it is sent");
+    assert_eq!(over, Over::Refused);
+    let words = unsent::unread("kestrel", &said[0].file, "it bears another name as well");
+    assert_eq!(fared(&sending), [(0, None, Some(words))]);
+}
+
 // A landing end that refuses a stream as it opens says so and ends,
 // having read nothing: over SSH the sender's first line may then be
 // written to nobody. Its words are what the sender tells, not that

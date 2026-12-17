@@ -44,8 +44,10 @@ import { usesDepth } from "../../../lib/core/sections/shape.ts";
 import { sessionCwd, sessionKeyOf } from "../../../lib/core/session/index.ts";
 import { askedSandbox } from "../../../lib/internal/fence/fence-stage.ts";
 import { GUARDS } from "../../../lib/internal/guardian/guards.ts";
+import { isRecord } from "../../../lib/internal/record.ts";
 import { SANDBOX_NAMES } from "../../../lib/internal/sandbox/sandbox.ts";
 import { sayClosed } from "../../../lib/internal/session/landings.ts";
+import { mendPlainSpellings } from "../../../lib/prose/index.ts";
 import { everyTouchedPath } from "../changed-paths.ts";
 import { REVIEW_COMMANDS, reviewExec } from "../commands.ts";
 import { gateRunner } from "../merge-gate.ts";
@@ -62,9 +64,9 @@ import {
 	whyKeptOn,
 } from "./change-size.ts";
 import {
+	checkoutEnds,
 	proposalSize,
 	proposingElsewhere,
-	withCheckoutEnds,
 } from "./offer-checkout.ts";
 import { endClosedBranchOf, restoreBranchOf } from "./offer-close.ts";
 import { edit } from "./offer-edit.ts";
@@ -184,6 +186,34 @@ export async function runOffer(
 	params: OfferParams,
 	ctx: ExtensionToolContext,
 ): Promise<Answer> {
+	const mended: { said?: string } = {};
+	const answer = await offered(pi, params, ctx, mended);
+	const [first, ...rest] = answer.content;
+	// Said only of a description that went: a call refused further on
+	// sent nothing, so nothing of it was mended anywhere.
+	if (
+		mended.said === undefined ||
+		first?.type !== "text" ||
+		(isRecord(answer.details) && "error" in answer.details)
+	) {
+		return answer;
+	}
+	return {
+		...answer,
+		content: [{ ...first, text: `${first.text}\n   ${mended.said}` }, ...rest],
+	};
+}
+
+/**
+ * {@link runOffer}'s work, writing into `mended` what it changed in a
+ * description on its way out, for the answer to say.
+ */
+async function offered(
+	pi: ExtensionAPI,
+	params: OfferParams,
+	ctx: ExtensionToolContext,
+	mended: { said?: string },
+): Promise<Answer> {
 	// Held outside the try so a failure can say which provider was
 	// asked. Most of what fails here fails against a backend, and the
 	// backend's own message is about its own request.
@@ -227,11 +257,23 @@ export async function runOffer(
 				deep && params.action === "propose"
 					? await proposalSize(params, sessionCwd(ctx))
 					: undefined;
-			const complaint = proposalComplaint(
+			let complaint = proposalComplaint(
 				params.title,
 				deferredBody ? undefined : params.body,
 				size,
 			);
+			// A description refused for nothing but characters with one plain
+			// spelling is mended and goes on, since a refusal there costs a
+			// second call carrying it whole and asks no judgement of its writer.
+			const plain =
+				complaint?.broke.join() === "prose" && params.body !== undefined
+					? mendPlainSpellings(params.body)
+					: undefined;
+			if (plain !== undefined) {
+				params = { ...params, body: plain.text };
+				mended.said = plain.said;
+				complaint = undefined;
+			}
 			if (complaint) {
 				const said = sayRefusal(
 					sessionKeyOf(ctx),
@@ -249,13 +291,12 @@ export async function runOffer(
 			}
 		}
 
-		bound = await boundFor(
-			pi,
+		const ends =
 			params.action === "propose"
-				? await withCheckoutEnds(params, sessionCwd(ctx))
-				: params,
-			sessionCwd(ctx),
-		);
+				? await checkoutEnds(params, sessionCwd(ctx))
+				: { params };
+		if (ends.unread !== undefined) return refuse(ends.unread);
+		bound = await boundFor(pi, ends.params, sessionCwd(ctx));
 		const authoring = bound.provider.authoring;
 
 		// Proposing takes its repo from the checkout whenever the call

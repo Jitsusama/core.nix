@@ -172,7 +172,7 @@ fn judged(
     let named = whose.says(&quests.iter().map(String::as_str).collect::<Vec<_>>());
     let Some(places) = shares else {
         return Err(format!(
-            "{refused} of {named}, and this machine shares no quest"
+            "{refused} of {named}, and this machine shares no hypha"
         ));
     };
     // Every quest the tree is held for must be shared, since a session
@@ -513,7 +513,7 @@ mod tests {
             machine.ground(&machine.tree("mixed"), "tern"),
             Err(format!(
                 "tern asked to run in {}, a work tree held by s-near, s-loose, where pi keeps \
-                 no quest for s-loose",
+                 no hypha for s-loose",
                 machine.tree("mixed").display()
             )),
             "s-loose's work in it is no quest's that tern shares"
@@ -740,7 +740,7 @@ mod tests {
             machine.ground(&machine.tree("unworked"), "tern"),
             Err(format!(
                 "tern asked to run in {}, a work tree held by s-gone, ../s-near, where pi \
-                 keeps no quest for s-gone, ../s-near",
+                 keeps no hypha for s-gone, ../s-near",
                 machine.tree("unworked").display()
             )),
             "a session pi keeps no record of, or an id that is a path, works nothing"
@@ -750,7 +750,7 @@ mod tests {
             ground("skiff", &tree, "tern", &machine.trees, None).map(|footing| footing.ground),
             Err(format!(
                 "tern asked to run in {}, a work tree of {SHARED}, and this machine shares \
-                 no quest",
+                 no hypha",
                 machine.tree("harbor").display()
             ))
         );

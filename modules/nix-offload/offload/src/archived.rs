@@ -22,6 +22,9 @@
 //! and a line refused is named by its number, never quoted, so a session
 //! can't have a file it can't read shown back to it.
 //!
+//! A replay's merge is made in such a repository too (`archived/apart.rs`),
+//! since a merge in the tree's own runs the merge driver the two pick.
+//!
 //! Each run packs in a folder of its own in the scratch, made afresh and
 //! locked for as long as its process lives, so a run in another fence,
 //! whose pids are counted apart, neither takes it nor sweeps it.
@@ -656,6 +659,8 @@ fn ended(dir: &Path) -> bool {
 /// and reads nothing else of it; gone when dropped.
 struct Borrowed {
     dir: PathBuf,
+    /// The tree's own objects, which it borrows.
+    objects: PathBuf,
 }
 
 impl Borrowed {
@@ -679,7 +684,7 @@ impl Borrowed {
         let objects = Path::new(&common).join("objects");
         let borrows = fs::create_dir_all(&info)
             .and_then(|()| fs::write(info.join("alternates"), format!("{}\n", objects.display())));
-        let borrowed = Self { dir };
+        let borrowed = Self { dir, objects };
         borrows.is_ok().then_some(borrowed)
     }
 
@@ -750,6 +755,9 @@ fn clean() -> Command {
         .stderr(Stdio::null());
     command
 }
+
+mod apart;
+pub use apart::Apart;
 
 #[cfg(test)]
 mod tests;

@@ -48,5 +48,8 @@ read a cell's records. Each module beside it keeps one part apart:
   to sense it, since a receptor last said it, told to no new asker
   until a receptor says it again, and then only to those that
   waited on it.
+- `whole.rs`: a unit that holds a name lies beneath no unit but
+  itself, for each road that weighs what is held against a sense
+  or a worker machine's ask above it.
 
 Its tests are `tests.rs`, and the cases in `tests/`.

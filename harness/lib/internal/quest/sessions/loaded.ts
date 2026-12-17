@@ -249,6 +249,25 @@ async function everyRecord(dir: string): Promise<SessionRecord[]> {
 	);
 }
 
+/**
+ * The hyphae that sessions nobody closed are on, by long id, across
+ * the registries at `dirs`. A session lost however long ago counts:
+ * what asks this renames a record's folder, and a session brought
+ * back holds the folder it was on by its path.
+ */
+export async function questsSessionsAreOn(
+	dirs: readonly string[] = [sessionRegistryDir()],
+): Promise<ReadonlySet<string>> {
+	const on = new Set<string>();
+	for (const dir of dirs) {
+		for (const record of await everyRecord(dir)) {
+			if (record.quest !== undefined && nobodyClosed(record))
+				on.add(record.quest);
+		}
+	}
+	return on;
+}
+
 /** Whether an error says only that nothing is there. */
 function isMissing(error: unknown): boolean {
 	return error instanceof Error && "code" in error && error.code === "ENOENT";

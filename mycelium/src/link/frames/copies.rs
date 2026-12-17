@@ -126,7 +126,7 @@ pub(in crate::link) fn its_own_way_alone(
         (Some(told), _) if told.eq_ignore_ascii_case(said) => format!(
             "{shown} said hello over a way that is not the dial held to a file of keys, \
              and this node is told that {told} is the machine that keeps copies of the \
-             quests this machine shares, which is reached by that dial alone: the link \
+             hyphae this machine shares, which is reached by that dial alone: the link \
              is refused, and nothing is kept or moved under that name"
         ),
         (_, Some(told)) if by_its_key && told == said => match (keyed_to, another) {
@@ -407,7 +407,7 @@ impl Side {
     /// What the log calls the machine at the other end.
     const fn whose(self) -> &'static str {
         match self {
-            Self::Dialled => "the machine that keeps copies of the quests this machine shares",
+            Self::Dialled => "the machine that keeps copies of the hyphae this machine shares",
             Self::DialledIn => {
                 "the machine this node is told keeps copies of the hyphae shared with this \
                  machine"
@@ -418,7 +418,7 @@ impl Side {
     /// What the log says is taken of what that machine says.
     const fn taken(self) -> &'static str {
         match self {
-            Self::Dialled => "its hello, what it says of its machine and what it says of a quest",
+            Self::Dialled => "its hello, what it says of its machine and what it says of a hypha",
             Self::DialledIn => {
                 "its hello, what it says of its machine and its answer to a hypha's open \
                  view this end asked of it"
@@ -464,6 +464,7 @@ pub(in crate::link) const fn crosses(frame: &Frame, side: Side, way: Way) -> boo
         | Frame::Back { .. }
         | Frame::Bidding { .. }
         | Frame::Arrangement { .. }
+        | Frame::EndedHere { .. }
         | Frame::Start { .. }
         | Frame::Steer { .. }
         | Frame::Update { .. }

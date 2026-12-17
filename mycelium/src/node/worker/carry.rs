@@ -440,7 +440,7 @@ async fn judged<S: Store>(
     let carried = shared.own_carrys_quest(target, &address)?;
     if carried.1 != quest {
         return Err(format!(
-            "{address} asks to be carried for a quest this node doesn't hold it in, so it \
+            "{address} asks to be carried for a hypha this node doesn't hold it in, so it \
              isn't carried: it is held in {}",
             carried.1
         ));

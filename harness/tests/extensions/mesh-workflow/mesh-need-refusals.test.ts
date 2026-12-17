@@ -1,9 +1,9 @@
 /**
  * Whom a lost need's refusal says to ask: the owner, found in the
  * census, wherever this peer sits. Never a cell above it: not the
- * orchestrator a mark names, the head of its quest, a hub from use or
- * the hub it keeps (Joel, 16 December: "i am finding too much that we
- * are still following a hub and spoke").
+ * orchestrator a mark names, the head of its quest or the cell above
+ * it talks with most (Joel, 16 December: "i am finding too much that
+ * we are still following a hub and spoke").
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -110,28 +110,27 @@ describe("a lost need's refusal", () => {
 		expectSentToTheOwner(said);
 	});
 
-	// Under no mark, 5GV2AH's cell above is this peer's hub from use. It
-	// is a hub by being talked to, which is no reason to ask it more, and
-	// finding it cost the node a second listing for every lost need.
-	it("names no hub from use above this peer, and asks the node for none", async () => {
+	// Under no mark, 5GV2AH's cell above is the one this peer talks with
+	// most, which until 16 December made it its hub from use: found at
+	// the session's start, every five minutes after and for every lost
+	// need, each a listing asked of the node. Being talked to is no
+	// reason to ask it more, so no session finds one.
+	it("names no cell above this peer that it talks with most, and asks the node for none", async () => {
 		let asks = 0;
 		const { tools } = await underHub(() => {
 			asks += 1;
 			return Promise.resolve();
 		});
-		// The session's own find at its start is let settle first.
-		await vi.waitFor(() => expect(asks).toBeGreaterThan(0), {
-			timeout: 5_000,
-		});
-		await new Promise((done) => setImmediate(done));
-		const before = asks;
+		// Time for a find at the session's start, were there one.
+		await new Promise((done) => setTimeout(done, 200));
+		expect(asks, "the session's start asks the node for no ties").toBe(0);
 
 		const said = await fontsNeed(tools);
 
 		expect(said).toContain("Not sent: no word of its about");
 		expectSentToTheOwner(said);
 		// The need's own ask alone: no find for a cell above follows it.
-		expect(asks - before, "the need's own ask, and no other").toBe(1);
+		expect(asks, "the need's own ask, and no other").toBe(1);
 	}, 15_000);
 
 	it("says the same when no node answers the need", async () => {
@@ -154,8 +153,8 @@ describe("a lost need's refusal", () => {
 
 /**
  * The fixture's session on 7M6JKG under 5GV2AH, with no mark, and
- * 5GV2AH's cell live on its own quest and tied to it, so it is the
- * session's hub from use; the node holds each ask for ties on `held`.
+ * 5GV2AH's cell live on its own quest and tied to it, the cell above
+ * it talks with most; the node holds each ask for ties on `held`.
  */
 async function underHub(held: () => Promise<unknown>) {
 	onQuest();
@@ -229,7 +228,6 @@ function holding(
 		peer,
 		presences: { all },
 		need: vi.fn().mockResolvedValue(found),
-		keptHub: () => "5GV2AH",
 	} as unknown as Local;
 }
 

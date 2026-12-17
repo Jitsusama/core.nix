@@ -1,4 +1,5 @@
 .pragma library
+.import "Presented.js" as Presented
 .import "Sprouting.js" as Sprouting
 
 // Where Start New Work's words can be said, each one of its In rows: the
@@ -66,7 +67,8 @@ function listable(places) {
 // was as long as any is read (MOST_PLACES) and so may be short of a place,
 // counted before the unlistable are left out, since a list cut there with
 // one row dropped read as whole by its length (a council, 2026-12-10), and
-// `journal` why to journal, said once as each new why comes, or null.
+// `journal` why to journal, said once as each new why comes, or null: the
+// daemon's own words quoted, as a text handed, and the shell's two bare.
 function heard(unlisted, answer) {
     if (Array.isArray(answer?.places)) {
         return { places: listable(answer.places), cut: answer.places.length >= MOST_PLACES,
@@ -74,7 +76,8 @@ function heard(unlisted, answer) {
     }
     const why = answer === null || answer === undefined ? NO_ANSWER
         : String(answer?.error?.message ?? "").trim() || NO_WHY;
-    return { places: null, cut: false, unlisted: why, journal: why === unlisted ? null : why };
+    const said = why === NO_WHY || why === NO_ANSWER ? why : Presented.quoted(why);
+    return { places: null, cut: false, unlisted: why, journal: why === unlisted ? null : said };
 }
 
 // What of a place its rows are made of (wheres).

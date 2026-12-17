@@ -44,11 +44,11 @@
  * outlives a reload that replaces the session's peer. A move carries
  * it as the time it ends at, its cell and what was read, and the
  * process that takes the session up waits on from there, as does the
- * pi a room's seat starts again as (restart-carries.ts). A park, the
- * park watch's start again and a host's restart carry only a bash
- * call today, so a wait keeps its session awake and is ended by a
- * host's restart, as a watch of a change's checks is; the node wakes
- * no parked cell yet (J181AW, 5 December).
+ * pi a room's seat or a park watch starts again (restart-carries.ts).
+ * A park and a host's restart carry only a bash call today, so a wait
+ * keeps its session awake and is ended by a host's restart, as a watch
+ * of a change's checks is; the node wakes no parked cell yet (J181AW,
+ * 5 December).
  *
  * A cell's presence also holds the senses this harness says for its
  * own watches (lib/mesh/sense-watch.ts), each marked as a watch's:
@@ -60,6 +60,7 @@
  * says it, and then outlives the watch.
  */
 
+import { startsAnew } from "../../../lib/internal/session/restart-carries.ts";
 import type { CarriedWork, Job, JobCarry } from "../../../lib/jobs/index.ts";
 import type { Taking } from "../../../lib/jobs/take-up.ts";
 import {
@@ -159,7 +160,7 @@ export interface Sensing extends Waiting {
 	readonly judgedWithin?: number;
 }
 
-/** A wait as a move, or a seat's start again, writes it down. */
+/** A wait as a move, or a start again, writes it down. */
 interface CarriedWait extends CarriedWork {
 	readonly kind: typeof SENSE_WAIT_WORK;
 	/** When it ends, or its hour does, in milliseconds since the epoch. */
@@ -431,9 +432,10 @@ interface Armed {
  * What a move carries of `at`'s wait ending at `until`, or standing
  * where it is `still`, written then with an hour's end from the move
  * for a version that knows no such wait; nothing once it ended. For
- * another machine it carries nothing of what was read: a node counts
- * its records by numbers of its own, and the first word of a want it
- * newly took, how its unit stands, must end the wait where it lands.
+ * another machine, or a plain pi its park watch starts again, whose
+ * node takes its senses anew, it carries nothing of what was read: a
+ * node counts its records by numbers of its own, and the first word of
+ * a want newly taken, how its unit stands, must end the wait there.
  */
 function carryOf(
 	at: Waiting,
@@ -455,7 +457,7 @@ function carryOf(
 					...(state.own ? { own: [...state.own] } : {}),
 				} satisfies CarriedWait);
 	return {
-		what: () => work(true),
+		what: () => work(!startsAnew()),
 		handed: () => under()?.stop(),
 		anywhere: () => work(false),
 	};

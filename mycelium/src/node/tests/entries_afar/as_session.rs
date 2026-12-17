@@ -164,7 +164,7 @@ pub(in crate::node::tests) fn refused(
 ) -> Value {
     json!({"Err": format!(
         "session {asker} reads none of session {session}'s entries: {machine}'s {says}; \
-         ask its quest for them"
+         ask its hypha for them"
     )})
 }
 

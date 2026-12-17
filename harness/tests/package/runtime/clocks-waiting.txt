@@ -86,10 +86,6 @@ extensions/mesh-workflow/peer/waits-swept.ts UNHEARD_OWNER_MS
 extensions/mesh-workflow/talks.ts CAME_MS
 extensions/mesh-workflow/talks.ts READING_MS
 extensions/mesh-workflow/talks.ts REPLYING_MS
-extensions/mesh-workflow/tools/above.ts HUB_KEEP_MS
-extensions/mesh-workflow/tools/above.ts HUB_LEAST_WAIT_MS
-extensions/mesh-workflow/tools/above.ts HUB_RETRY_MS
-extensions/mesh-workflow/tools/above.ts HUB_TRUST_MS
 extensions/mesh-workflow/tools/asks-true.ts RESTATES_AFTER_MS
 extensions/mesh-workflow/tools/groups.ts STEP_SAID_AFTER_MS
 extensions/mesh-workflow/tools/person.ts NEEDS_TIMEOUT_MS
@@ -813,7 +809,6 @@ lib/mesh/footer-tone.ts TONE_READ_EVERY_MS
 lib/mesh/footer-tone.ts TONE_READ_PATIENCE_MS
 lib/mesh/gone-elsewhere.ts GONE_FOR_MS
 lib/mesh/hand-lines.ts HAND_LINE_LASTS_MS
-lib/mesh/hub-from-use.ts HUB_TIE_AGE_MS
 lib/mesh/hyphae.ts HYPHA_PATIENCE_MS
 lib/mesh/landing-history.ts LANDINGS_KEPT_FOR_MS
 lib/mesh/lease.ts HEAVY_MS

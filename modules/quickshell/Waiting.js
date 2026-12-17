@@ -222,8 +222,10 @@ function said(item) {
 
 // What an item not ready yet waits for, from what its owner said makes it
 // ready: a signal as { signal, value } ("switch", or "device" and "dock"),
-// a check as { check }, or, in a file older than that, its when as
-// { words }; null when it says nothing.
+// a check as { check }, its own session's among them, as one raised on
+// another machine says it (`by: "session"`, modules/to-do's far.rs), or,
+// in a file older than that, its when as { words }; null when it says
+// nothing.
 function waitsFor(item) {
     const ready = item.readyWhen;
     if (typeof ready?.signal === "string") {
@@ -231,15 +233,16 @@ function waitsFor(item) {
         return colon < 0 ? { signal: ready.signal, value: "" }
             : { signal: ready.signal.slice(0, colon), value: ready.signal.slice(colon + 1) };
     }
-    if (typeof ready?.check === "string") {
+    if (typeof ready?.check === "string" || ready?.by === "session") {
         return { check: true };
     }
     return typeof item.when === "string" && item.when !== "" ? { words: item.when } : null;
 }
 
 // How an item will be known done, from what its owner said of it: a
-// signal as { signal, value }, a check as { check }, only Joel's word as
-// { person }, or null when it says nothing, as a file older than that.
+// signal as { signal, value }, a check as { check }, its own session's
+// among them, only Joel's word as { person }, or null when it says
+// nothing, as a file older than that.
 function doneBy(item) {
     const done = item.doneWhen;
     if (typeof done?.signal === "string") {
@@ -247,7 +250,7 @@ function doneBy(item) {
         return colon < 0 ? { signal: done.signal, value: "" }
             : { signal: done.signal.slice(0, colon), value: done.signal.slice(colon + 1) };
     }
-    if (typeof done?.check === "string") {
+    if (typeof done?.check === "string" || done?.by === "session") {
         return { check: true };
     }
     return done?.by === "person" ? { person: true } : null;
