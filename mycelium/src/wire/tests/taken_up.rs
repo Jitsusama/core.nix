@@ -60,3 +60,20 @@ fn a_word_a_later_node_says_beside_is_passed_over() {
         "an answer that says a word more isn't read as the words this build knows"
     );
 }
+
+// A node that says less of a hypha than this build writes is still
+// read: a hypha with no word of who names it is named by nobody, and
+// one with no word of its ledger has none. What this build writes of
+// such a hypha keeps both keys, so a reader of the line finds each
+// key of each hypha whatever the node knew.
+#[test]
+fn a_hypha_said_with_neither_its_ledger_nor_who_names_it_reads_as_having_none() {
+    let mut kept = answered(false);
+    kept["TakenUp"]["quests"][TERNS]["last_write"] = Value::Null;
+    kept["TakenUp"]["quests"][TERNS]["named_by"] = json!([]);
+    assert_eq!(
+        written_back(answered(false)),
+        Ok(kept),
+        "a hypha said with no ledger and no session isn't read as having none"
+    );
+}
