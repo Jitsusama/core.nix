@@ -278,9 +278,10 @@ fn forget(file: &Path) -> std::io::Result<bool> {
         Err(why) => Err(why),
     };
     let name = file.file_name().unwrap_or_default().to_string_lossy();
+    // Both are tried before either's failure is said.
     let part = gone(&file.with_file_name(format!(".{name}.part")));
-    let whole = gone(file);
-    Ok(whole? | part?)
+    let whole = gone(file)?;
+    Ok(part? || whole)
 }
 
 /// The store's cases, whose `keeps` call.rs's cases share.
