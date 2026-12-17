@@ -326,6 +326,22 @@ describe("a tree a carry brought, as its hypha is sealed", () => {
 		});
 	});
 
+	it("is given back all the same where its folder of hooks holds only a program for a commit", async () => {
+		const path = await carriedClone();
+		mkdirSync(join(path, ".git", "hooks"), { recursive: true });
+		writeFileSync(
+			join(path, ".git", "hooks", "prepare-commit-msg"),
+			"#!/bin/sh\n",
+			{ mode: 0o755 },
+		);
+		const { seal } = await hypha();
+
+		const sealed = succeeded(await seal());
+
+		expect(existsSync(path), "its folder stands").toBe(false);
+		expect(sealed.details).toMatchObject({ carriedBack: [path] });
+	});
+
 	it("stands where it holds a tree within it with settings of its own, and no fence is laid", async () => {
 		const path = await carriedClone();
 		await git(path, "config", "submodule.within.url", "elsewhere");
