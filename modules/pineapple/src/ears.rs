@@ -206,8 +206,7 @@ pub struct Through {
     /// What each search's last answer, by its query, gave that it
     /// couldn't read.
     unread: HashMap<String, Unread>,
-    /// Whether the last round's answers were refused as hidden by their
-    /// wording, so this round's ask for their newest page alone.
+    /// Whether a refusal for their wording stands, so each search asks its newest page alone.
     hidden: bool,
     /// Writes the row of its own saying what a search, by its query, is
     /// about to read on past, and says whether it was written: a gap is
@@ -709,9 +708,9 @@ impl Ears for Through {
     /// stops, as what no second ask agreed with is, and nothing is
     /// written down as heard and so never judged again. A search unasked
     /// is refused with them; one whose sign-in was refused or missing
-    /// keeps that meaning. A refusal ends only on writers enough showing
-    /// words of their own; that round read newest pages alone, so it's
-    /// unasked, what it gave kept the same way, and the next reads back.
+    /// keeps that meaning, as do two that weren't answered. A refusal ends
+    /// only on writers enough showing words of their own; that round read
+    /// newest pages alone, so it's unasked, and the next reads back.
     fn together(&mut self, answers: [(&str, &mut Result<Vec<Message>, Round>); 2]) {
         let mut seen = HashSet::new();
         let agreed = answers
@@ -721,6 +720,7 @@ impl Ears for Through {
                 answer.iter().flatten().chain(kept.into_iter().flatten())
             })
             .filter(|message| seen.insert(message.key()));
+        let heard = answers.iter().any(|(_, answer)| answer.is_ok());
         let turned = match gateway::wording(agreed) {
             gateway::Wording::Hides(why) => {
                 eprintln!("<4>what the gateway's searches gave can't be read: {why}");
@@ -730,7 +730,7 @@ impl Ears for Through {
                 eprintln!("<5>what the gateway's searches give reads as its writers' words again");
                 Round::Unasked
             }
-            gateway::Wording::Unshown if self.hidden => Round::Deaf(Deafness::Unreadable),
+            gateway::Wording::Unshown if self.hidden && heard => Round::Deaf(Deafness::Unreadable),
             _ => return,
         };
         self.hidden = turned != Round::Unasked;

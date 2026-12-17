@@ -581,7 +581,8 @@ fn keep_stop(
     // couldn't be read, may have stood for days and been resumed: that
     // resume was of this stop, which mustn't stand again once it's read,
     // nor when a copy of other words is kept, as the round a wording is
-    // read again keeps one (src/record.rs).
+    // read again keeps one (src/record.rs). Its writer's edit after reads
+    // the same, as a message read whole stops once however it's edited.
     let copies = record::copies(records, &message.key(), &by).unwrap_or_else(|error| {
         eprintln!("<3>couldn't look for a stop's unconfirmed copies: {error}");
         Vec::new()
@@ -618,18 +619,9 @@ fn keep_stop(
         // couldn't be kept in a round before for the reason said then.
         Ok(false) | Err(_) => {}
     }
-    if agreed
-        && kept.is_ok()
-        && let Err(error) = record::forget(records, &unconfirmed(message))
-    {
-        eprintln!("<3>couldn't take away a stop's unconfirmed copy: {error}");
-    }
-    // A copy of other words goes too, unless it stands and the record in
-    // place may not, as where one already there was resumed: a stop
-    // standing is never taken away for one that isn't.
-    let stands = matches!(kept, Ok(true)) && !resume::ended(stop);
+    // Kept whole, its copies go, but one that holds more than it does.
     for (name, copy) in copies.iter().filter(|_| agreed && kept.is_ok()) {
-        if (stands || resume::ended(copy))
+        if !record::stays(copy, stop)
             && let Err(error) = record::forget(records, name)
         {
             eprintln!("<3>couldn't take away a stop's unconfirmed copy: {error}");

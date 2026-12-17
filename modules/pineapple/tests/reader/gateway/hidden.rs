@@ -143,6 +143,43 @@ fn a_refusal_stands_while_too_few_writers_are_given_to_weigh() {
 }
 
 #[test]
+fn a_gateway_that_stops_answering_under_a_refusal_is_told_as_one_unreached() {
+    static ROUNDS: AtomicUsize = AtomicUsize::new(0);
+    let came = hearing(
+        |tool, asked, now| {
+            if tool != "slack_search_public_and_private" {
+                return said(tool, now);
+            }
+            if asked["query"] == "pineapple" && opens(asked) {
+                ROUNDS.fetch_add(1, Ordering::SeqCst);
+            }
+            // Refused for three rounds, then neither search is answered.
+            if ROUNDS.load(Ordering::SeqCst) > 3 {
+                return format!("{FAILS}Slack said: ratelimited");
+            }
+            if asked["query"] == "pineapple" {
+                return nothing();
+            }
+            let word = fenced("a word");
+            let found: Vec<(u64, &str)> = (0..6).map(|at| (now - 60 - at, &*word)).collect();
+            by_each(asked, &found)
+        },
+        // Until the row is told, and more rounds unanswered than a gateway
+        // may leave Slack unasked.
+        &Until {
+            judging: 0,
+            asks: 40,
+            read_at: Some(READ_WHOLE),
+        },
+    );
+    assert!(
+        came.why.contains("isn't answering"),
+        "rounds nothing answered in aren't told as answers that can't be read: {}",
+        came.why
+    );
+}
+
+#[test]
 fn a_refusal_that_lasts_weighs_a_page_read_in_part_then_asks_for_the_newest_alone() {
     let came = hearing(
         |tool, asked, now| {
@@ -314,25 +351,70 @@ fn a_stop_showing_through_answers_refused_is_kept_then_each_judged_once_they_rea
     );
 }
 
-/// Where the reader of the case below keeps its stops.
-static STOPS: Mutex<Option<PathBuf>> = Mutex::new(None);
+/// Where a case's reader keeps its stops, once the case has said.
+type Stops = Mutex<Option<PathBuf>>;
 
-/// Marks each stop kept in [`STOPS`] resumed by Joel, as his press does.
-fn joel_resumes_each() {
-    let stops = STOPS.lock().expect("where its stops are kept").clone();
+/// Marks each stop kept in `stops` as Joel's press does: `mark` is
+/// `resumed` or `widened`.
+fn joel_marks_each(stops: &Stops, mark: &str) {
+    let stops = stops.lock().expect("where its stops are kept").clone();
     let stops = stops.expect("the case said where its stops are kept");
     for entry in std::fs::read_dir(&stops).expect("its stops are listed") {
         let file = entry.expect("a stop's record").path();
         let kept = std::fs::read_to_string(&file).expect("the record is read");
         let mut kept: Value = serde_json::from_str(&kept).expect("a record");
-        kept["resumed"] = json!({ "at": 1, "by": "joel" });
-        std::fs::write(&file, kept.to_string()).expect("the record is kept resumed");
+        kept[mark] = json!({ "at": 1, "by": "joel" });
+        std::fs::write(&file, kept.to_string()).expect("the record is kept marked");
     }
+}
+
+#[test]
+fn a_stop_widened_while_its_answers_were_refused_keeps_that_copy_once_they_read() {
+    static ROUNDS: AtomicUsize = AtomicUsize::new(0);
+    static STOPS: Stops = Mutex::new(None);
+    let came = hearing_in(
+        |tool, asked, now| {
+            if tool != "slack_search_public_and_private" {
+                return said(tool, now);
+            }
+            if asked["query"] == "pineapple" {
+                return nothing();
+            }
+            // Joel widens the stop that showed through in the fifth round,
+            // while its answers are still refused.
+            if opens(asked) && ROUNDS.load(Ordering::SeqCst) == 4 {
+                joel_marks_each(&STOPS, "widened");
+            }
+            fenced_then_bare(&ROUNDS, asked, now, "a word")
+        },
+        // Until the row is told and, read at last, all six are judged.
+        &Until {
+            judging: 6,
+            asks: 0,
+            read_at: None,
+        },
+        |own: &Path| *STOPS.lock().expect("where its stops are kept") = Some(own.join("stops")),
+    );
+    let unconfirmed = |stop: &&Value| {
+        stop["said_by"]
+            .as_str()
+            .is_some_and(|by| by.ends_with("(unconfirmed)"))
+    };
+    let (copies, whole): (Vec<&Value>, Vec<&Value>) = came.stops.iter().partition(unconfirmed);
+    assert!(
+        matches!((&copies[..], &whole[..]), ([copy], [stop])
+            if copy["widened"]["by"] == "joel" && copy["resumed"].is_null()
+                && stop["resumed"].is_null()),
+        "the copy Joel widened holds more than the stop kept whole, so it stands on \
+         beside it, and the copy of its bare words goes: {:?}",
+        came.stops
+    );
 }
 
 #[test]
 fn a_stop_resumed_while_its_answers_were_refused_stays_resumed_once_they_read() {
     static ROUNDS: AtomicUsize = AtomicUsize::new(0);
+    static STOPS: Stops = Mutex::new(None);
     let came = hearing_in(
         |tool, asked, now| {
             if tool != "slack_search_public_and_private" {
@@ -344,7 +426,7 @@ fn a_stop_resumed_while_its_answers_were_refused_stays_resumed_once_they_read() 
             // Joel resumes the stop that showed through in the fifth round,
             // while its answers are still refused.
             if opens(asked) && ROUNDS.load(Ordering::SeqCst) == 4 {
-                joel_resumes_each();
+                joel_marks_each(&STOPS, "resumed");
             }
             fenced_then_bare(&ROUNDS, asked, now, "a word")
         },

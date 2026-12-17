@@ -90,7 +90,45 @@ fn a_stops_unconfirmed_copies_are_its_writers_alone_and_say_its_resume_once_each
         matches!(&none, Ok(none) if none.is_empty()),
         "no folder holds no copy: {none:?}"
     );
+    fs::create_dir_all(folder.join("slack-C1-1.2-unconfirmed-ff.json")).expect("one barred");
+    let barred = super::copies(&folder, "slack:C1:1.2", writer);
+    assert!(
+        barred.is_err(),
+        "a copy that can't be read may stand, so the rest say nothing of the stop: \
+         {barred:?}"
+    );
     fs::remove_dir_all(&folder).expect("the case's folder goes");
+}
+
+#[test]
+fn a_copy_that_holds_more_than_the_stop_kept_whole_stays_beside_it() {
+    let joel = json!({ "at": 7, "by": "joel" });
+    let record = |shadow: bool, widened: &Value, resumed: &Value| {
+        let (widened, resumed) = (widened.clone(), resumed.clone());
+        json!({ "shadow": shadow, "widened": widened, "resumed": resumed })
+    };
+    let (no, stop) = (Value::Null, record(false, &Value::Null, &Value::Null));
+    assert!(
+        !stays(&record(false, &no, &no), &stop) && !stays(&json!({}), &stop),
+        "a copy holding no more than the stop goes"
+    );
+    assert!(
+        stays(&record(false, &joel, &no), &stop),
+        "one Joel widened reaches more than the stop kept whole, so it stands on"
+    );
+    assert!(
+        !stays(&record(false, &joel, &joel), &stop)
+            && !stays(&record(false, &joel, &no), &record(false, &no, &joel)),
+        "but not once it was resumed, or beside a stop kept as resumed"
+    );
+    let shadowed = record(true, &no, &no);
+    assert!(
+        stays(&record(false, &no, &no), &shadowed)
+            && stays(&record(false, &no, &no), &record(true, &no, &joel))
+            && !stays(&record(true, &no, &no), &shadowed)
+            && !stays(&record(false, &no, &joel), &shadowed),
+        "a live copy standing isn't taken away for a stop kept in shadow, which holds nothing"
+    );
 }
 
 #[test]
