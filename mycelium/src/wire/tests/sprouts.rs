@@ -83,7 +83,7 @@ fn a_sprout_says_the_fence_its_lane_is_declared_and_is_written_as_it_was_read() 
 }
 
 /// The key a sprout says the models the person named under.
-const KEY: &str = "persons_model";
+const KEY: &str = crate::wire::PersonsModel::KEY;
 
 /// What refuses a sprout whose models are of any other shape,
 /// whole.
