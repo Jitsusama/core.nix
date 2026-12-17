@@ -364,6 +364,22 @@ function arcs(frames, high, how) {
     return { ys: how.falls ? ys.reverse() : ys, peak: (how.falls ? down : top) / span };
 }
 
+// Which of its air drawings a `share` of a jump is in, its `peak` at that share of it
+// and `frames` long: tucked about its peak, rising before and reaching down after;
+// and where the rise or the fall is over AIRS frames, as a long bound's from under
+// her top's level is, the half of it further from the peak is in the drawing the theme
+// has for that (`soars`, `stoops`), so none is held half a second (2026-12-17).
+const AIRS = 20;
+function aired(share, peak, frames) {
+    if (Math.abs(share - peak) < 0.1) {
+        return "tucks";
+    }
+    if (share < peak) {
+        return (peak - 0.1) * frames > AIRS && share < (peak - 0.1) / 2 ? "soars" : "rises";
+    }
+    return (0.9 - peak) * frames > AIRS && share > (peak + 1.1) / 2 ? "stoops" : "reaches";
+}
+
 // How long a way takes, in ms.
 function lasts(steps) {
     return steps.reduce((ms, step) => ms + step.ms, 0);

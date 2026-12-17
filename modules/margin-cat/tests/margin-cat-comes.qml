@@ -311,7 +311,8 @@ QtObject {
                 Comes.exits(lies, at, [tiles.lone, tiles.low])],
             [null, null]);
         // Each frame he's in the air: how far over her ground, and his drawing.
-        const flown = all => all.filter(on => /Leaping|Tucked|Reaching/.test(on.stands.puppy.pose))
+        const aired = /Rising|Leaping|Tucked|Reaching|Falling/;
+        const flown = all => all.filter(on => aired.test(on.stands.puppy.pose))
             .map(on => ({ x: on.stands.puppy.x, up: on.stands.puppy.lifted,
                 pose: on.stands.puppy.pose.replace(/^puppy(Posting|Bearing)/, "") }));
         const held = (air, pose) => air.filter(on => on.pose === pose).length;
@@ -329,8 +330,10 @@ QtObject {
                 came.to.some(on => on.stands.puppy.pose.includes("Dropping"))],
             [true, 42, 10, 9, -100, Follows.LEAPS.clear, 30, true, 1, false]);
         expect("his drawings follow the arc: leaping as he rises, tucked about its peak, "
-            + "reaching as he comes down",
-            [held(air, "Leaping"), held(air, "Tucked"), held(air, "Reaching")], [28, 8, 6]);
+            + "reaching as he comes down; and none is held past twenty frames, the long "
+            + "rise from under her top shared with the drawing the theme has for it",
+            ["Rising", "Leaping", "Tucked", "Reaching", "Falling"].map(pose => held(air, pose)),
+            [14, 14, 8, 6, 0]);
         const ran = came.to.slice(air.length, air.length + 40).map(on => on.stands.puppy);
         const strides = ran.slice(1).map((on, nth) => ran[nth].x - on.x);
         expect("he lands into his gallop with no drawing held, and eases along her top from "
@@ -352,21 +355,25 @@ QtObject {
             + "43 frames from where his stride left him, never up to the screen's top",
             [aloft.length, aloft[0].x - before[before.length - 2], ups(aloft).indexOf(11),
                 aloft[aloft.length - 1].up, aloft[aloft.length - 1].x > 700,
-                [held(aloft, "Leaping"), held(aloft, "Tucked"), held(aloft, "Reaching")],
+                ["Rising", "Leaping", "Tucked", "Reaching", "Falling"]
+                    .map(pose => held(aloft, pose)),
                 went.some(on => on.stands.puppy.pose.includes("Springing"))],
-            [43, 10, 8, -107, true, [6, 8, 29], false]);
+            [43, 10, 8, -107, true, [0, 6, 8, 15, 14], false]);
         const far = sought("third", 704, ["third"]);
-        expect("within 500 pixels of the glass and 48 frames at his gallop: a third alone on "
-            + "his laptop is 502 from the edge, and there he drops yet; his desk's half, 676 "
-            + "of his pixels and 451 of the glass, he bounds, and its third not",
-            [far.lies.screen.ends, far.way, Comes.exits(far.lies, at, [tiles.third]),
-                Comes.bounds({ ends: 200, pixel: 1, screen: { ends: 448 } }),
-                Comes.bounds({ ends: 200, pixel: 1, screen: { ends: 449 } }),
+        const third = flown(brought("third", ["third"], { seat: 704, count: 1 }).to);
+        expect("within 502 pixels of the glass and 54 frames at his gallop: a third alone on "
+            + "his laptop is 502 from the edge, his longest, which he comes over 117 under "
+            + "her top's level, his fall the lighter for it; his desk's half, 676 of his "
+            + "pixels and 451 of the glass, he bounds, and its third not; and never off a "
+            + "top too short for the pile",
+            [far.lies.screen.ends, far.way?.bound, Comes.exits(far.lies, at, [tiles.third])?.bound,
+                third.length, third[0].up, Math.max.apply(null, ups(third)),
+                Comes.bounds({ ends: 200, pixel: 1, screen: { ends: 502 } }),
+                Comes.bounds({ ends: 200, pixel: 1, screen: { ends: 503 } }),
                 Comes.bounds({ ends: 200, pixel: 2 / 3, screen: { ends: 676 } }),
-                Comes.bounds({ ends: 200, pixel: 2 / 3, screen: { ends: 689 } }),
                 Comes.bounds({ ends: 200, pixel: 2 / 3, screen: { ends: 885 } }),
                 Comes.bounds({ ends: 100, pixel: 1, screen: { ends: 300 } })],
-            [502, null, null, true, false, true, false, false, false]);
+            [502, true, true, 54, -117, Follows.LEAPS.clear, true, false, true, false, false]);
     }
 
     // Along the tops to her, galloping, and under five seconds or by
