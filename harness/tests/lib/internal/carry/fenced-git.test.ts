@@ -91,14 +91,14 @@ describe("a command an arrival runs inside a session's fence", () => {
 		expect([before, laid]).toEqual([0, [stood]]);
 	});
 
-	it.each([
+	it.each<[string, FenceAt, string]>([
 		["no fence can be laid", async () => undefined, "no fence can be laid"],
 		[
 			"laying it throws",
 			() => Promise.reject(new Error("a guard that can't be read")),
 			"a guard that can't be read",
 		],
-	] as const)(
+	])(
 		"answers a command as failed where %s, and runs nothing",
 		async (_where, fence, why) => {
 			const stood = folder(made, "stood");

@@ -149,14 +149,14 @@ describe("a carried tree arriving for a session that runs in a fence", () => {
 		expect(stood).toEqual([placed]);
 	}, 60_000);
 
-	it.each([
+	it.each<[string, FenceAt, string]>([
 		["no fence can be laid", async () => undefined, "no fence can be laid"],
 		[
 			"laying it throws",
 			() => Promise.reject(new Error("its ssh guard couldn't be read")),
 			"its ssh guard couldn't be read",
 		],
-	] as const)(
+	])(
 		"is refused where %s, and is made neither there nor out here",
 		async (_where, fence, why) => {
 			const { home, placed, outside, arrives } = await carried(fence);

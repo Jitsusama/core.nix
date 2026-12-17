@@ -118,6 +118,7 @@ import {
 	tellOfAbove,
 } from "../lib/internal/carry/above-copied.ts";
 import { aboveStaysHere } from "../lib/internal/carry/above-realm.ts";
+import { arrivalFence } from "../lib/internal/carry/arrival-fence.ts";
 import {
 	sayArrivalHome,
 	sayArriving,
@@ -395,6 +396,7 @@ if (arriving) {
 		steers: steerRoot(),
 		records: treeRecordDir(),
 		room: roomShared(),
+		fenceFor: arrivalFence,
 		say,
 		warn: (line) => process.stderr.write(`pi-carry: ${line}\n`),
 	});

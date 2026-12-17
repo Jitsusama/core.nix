@@ -19,7 +19,10 @@
  * person's keys. Two trees keep the arrival's own git, since their
  * settings and their origin are the person's, which no fenced command
  * writes: one cut from a checkout the fence guards, and one that
- * stands as such a checkout or a worktree of one.
+ * stands as such a checkout or a worktree of one. What looks for
+ * that checkout, and for a twin, stays the arrival's own as well: it
+ * reads the settings of the repositories beside the tree's place and
+ * gives git no address.
  *
  * A tree placed in the trees a room's sessions share is made another
  * way, from the room's own store ([`room-tree.ts`](room-tree.ts)), and
@@ -30,6 +33,7 @@
 import { existsSync, realpathSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import type { Exec, ExecResult } from "../../core/exec/index.ts";
+import type { FenceKind } from "../../mesh/presence.ts";
 import { guardsGitFolder } from "../fence/fence.ts";
 import { real, treeGit, within } from "../sandbox/tree-git.ts";
 import { placeJudged, placeRefused } from "./arrival-place.ts";
@@ -155,6 +159,43 @@ interface Here {
 		seen: string | undefined,
 		builtOn: boolean,
 	) => string | undefined;
+}
+
+/** What an arrival is handed of this machine for the trees it makes. */
+export interface TreesArriving {
+	/** The session asked to arrive, which a fence is laid for. */
+	readonly session: string;
+	/**
+	 * On a room, the trees folder its sessions share and the store they
+	 * borrow, where a tree placed in that folder is made; left out on any
+	 * other machine, which takes no tree there.
+	 */
+	readonly room?: Room;
+	/**
+	 * A session's runs inside its fence on this machine, for the fence
+	 * its done file names, or nothing where neither that nor this
+	 * machine's word for the session names one (arrival-fence.ts). Left
+	 * out, as a test does, every tree's git runs as the arrival does.
+	 */
+	readonly fenceFor?: (
+		session: string,
+		named: FenceKind | undefined,
+	) => FenceAt | undefined;
+}
+
+/**
+ * Where `arriving`'s trees are made, for a done file naming the fence
+ * `named`. The fence is laid for the session asked to arrive, never
+ * the one the done file names: a fenced command can write that file.
+ */
+export function treesHere(
+	arriving: TreesArriving,
+	named: FenceKind | undefined,
+): Pick<Here, "room" | "inFence"> {
+	return {
+		room: arriving.room,
+		inFence: arriving.fenceFor?.(arriving.session, named),
+	};
 }
 
 /** The whole seconds left of `seconds` from now, as `clock` reads it. */

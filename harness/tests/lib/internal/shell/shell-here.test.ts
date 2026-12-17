@@ -2,9 +2,9 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { profileBash } from "../../../../lib/internal/shell/profile-bash.ts";
 import {
 	bashHere,
-	profileBash,
 	type ShellLook,
 	shellHere,
 	shellPathHere,
