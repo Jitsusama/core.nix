@@ -243,36 +243,50 @@ async fn a_session_whose_start_handed_it_no_seed_is_told_its_askers_hold_and_no_
     );
 }
 
-// A relay a machine takes as an agent's keeps which session asked
-// on the relaying node's word, which nothing reads. A session is
-// told who asked, and its
-// record is drawn with who did, only by what its node read for
-// itself or its maker's node said: so of that line a session is
-// told of no asker and its record names none.
-#[tokio::test]
-async fn a_session_an_agents_relay_began_is_told_nothing_of_who_asked() {
-    let relayed = json!({
+/// A line as a machine's book keeps a lane a worker beside relayed,
+/// taken as an agent's: counted toward no cell here, relayed from
+/// tern, `proven` or not by the link's key as its own end's, and
+/// keeping `asked` of who asked it.
+fn relayed_from_beside(proven: bool, who: &Value) -> Value {
+    json!({
         "at": AT, "by": {"Agent": "fence"}, "started_by": null,
-        "relayed_from": "kestrel", "relay_proven": true,
-        "made_by": {"cell": "HERON1"},
-        "asked": {"by": {"cell": "HERON1"}, "at": AT, "words": "0a".repeat(32),
-                  "asker": "01b2"},
-    });
+        "relayed_from": "tern", "relay_proven": proven,
+        "made_by": {"cell": "HERON1"}, "asked": who,
+    })
+}
+
+// A cell begun on a worker beside for another cell's need asked
+// its node who started it and was told nobody: the answer said `by`
+// unknown and no `asked`, so its hypha named no asker and its end
+// was the person's to hear of. The line of a relay a machine takes
+// as an agent's keeps the cell that asked only where the link's key
+// proved the relay as its own end's and the relaying node named the
+// session that asked. The session such a line began is told that
+// cell, never the person, when this node counted the start, the
+// hash of what it was handed and the machine whose node said so,
+// and nothing of the asking hold or of which session asked. `by`
+// stays what this node counted, and the record is drawn with no
+// asker still.
+#[tokio::test]
+async fn a_session_a_worker_besides_proven_relay_began_is_told_which_cell_asked() {
+    let words = "0a".repeat(32);
+    let who = json!({"by": {"cell": "HERON1"}, "at": AT, "words": words, "asker": "01b2"});
     let dir = tempfile::tempdir().expect("a temporary folder");
     let machine = worker_machine(dir.path(), None);
-    booked(&machine, relayed, "skiff", "5e551011");
+    let line = relayed_from_beside(true, &who);
+    booked(&machine, line, "skiff", "5e551011");
 
     let answer = told(&machine).await;
-    let own = &answer["Ok"]["StartedOwn"];
     assert_eq!(
-        own["relayed_from"],
-        json!("kestrel"),
-        "wanted its own start told as the relay it is: {answer}"
-    );
-    assert_eq!(
-        own.get("asked"),
-        None,
-        "wanted nothing told of who asked an agent's relay: {answer}"
+        answer,
+        json!({"Ok": {"StartedOwn": {
+            "held": "5e551011",
+            "by": "unknown",
+            "at": AT,
+            "relayed_from": "tern",
+            "asked": {"by": {"cell": "HERON1"}, "at": AT, "words": words, "from": "tern"},
+        }}}),
+        "wanted the cell tern's node said asked, and that tern said so"
     );
     let named = machine.starts.named();
     let drawn = named.of("skiff", "5e551011").expect("its line names it");
