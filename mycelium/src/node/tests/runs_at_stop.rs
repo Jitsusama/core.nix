@@ -103,6 +103,22 @@ async fn a_run_in_hand_as_its_node_stops_is_told_so_before_the_node_has_stopped(
     );
 }
 
+// A run that writes more than its asker's socket holds, to an asker
+// that reads none of it, stands at a line it can't write: a node
+// asked to stop then waits on no such asker past a bound of its
+// own, and stops.
+#[tokio::test]
+async fn an_asker_that_reads_nothing_more_holds_no_node_from_stopping() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let (stop, node) = alone(&Memory::default(), "skiff", &socket);
+    asks_as_person(&socket);
+    let run = run_of("skiff", "head -c 8000000 /dev/zero; exec sleep 60");
+    let said = in_hand(socket.clone(), run).await;
+    stopped(stop, node).await;
+    drop(said);
+}
+
 // A fed run is told of by a road of its own, which hears its asker's
 // input as well: its asker is told the same.
 #[tokio::test]
