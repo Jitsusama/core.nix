@@ -412,9 +412,12 @@ onLinux {
   a-provider-tells-its-node-what-it-did =
     let
       # A stand-in for the realm's necromass gatherer: it writes down its
-      # words where GATHERED names and ends as GATHER_ENDS says.
+      # words where GATHERED names, says GATHER_SAYS last on its error
+      # output, as the gatherer says what is owed, and ends as
+      # GATHER_ENDS says.
       gatherer = pkgs.writeShellScript "necromass-gather-stand-in" ''
         printf '%s\n' "$*" >>"$GATHERED"
+        [ -z "''${GATHER_SAYS:-}" ] || printf '%s\n' "$GATHER_SAYS" >&2
         exit "''${GATHER_ENDS:-0}"
       '';
     in

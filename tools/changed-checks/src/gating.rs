@@ -545,7 +545,7 @@ mod tests {
                     let _ = std::process::Command::new("changed-checks-starts-nothing").status();
                 }
             });
-            let asking: Vec<_> = (0..crate::alone::AT_ONCE)
+            let asking: Vec<_> = (0..crate::alone::width::AT_ONCE)
                 .map(|_| scope.spawn(|| (0..200).filter(|_| a_gate_runs(&lock)).count()))
                 .collect();
             let seen = asking

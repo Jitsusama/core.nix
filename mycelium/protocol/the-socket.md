@@ -2401,7 +2401,11 @@ that hears a worker add to the file as they refuse, so no clock keeps
 it. A machine that counts and refused nothing says `day` and `bar`
 alone. A refusal whose count can't be written within 20 tries of the
 file's lock, a millisecond apart, is refused all the same and left
-out, so the count is a floor. `unlike` is absent
+out, so the count is a floor. The refusal that makes a kind's count of
+the day 3 is said in the log, once that day: `mycelium: NAME was
+refused 3 times this UTC day on this machine, the bar at which a
+refusal counts as a pain of the machine`, with the kind's name, in
+words that stay as they are for whatever follows the log. `unlike` is absent
 from a node built before the word, from a measure that stands in for
 another machine, where mycelium's folder doesn't stand, and where a
 node hears a count in a shape it doesn't know, under a name no kind
@@ -6444,13 +6448,15 @@ or stands, no session is told who is behind its asker, and nothing
 tells the asker so.
 
 A sprout a session asks through its node's worker socket (The Worker
-Socket) is said apart. Its command hands its lane no seed, and its
+Socket) is said apart. Its command hands its lane no seed, but
+where it names `quest_as`, and its
 node says an `asked` of it all the same: `by` the cell
 whose session asked, `at` when it counted the start, `words` the hash
 a seed of what the lane is told first and no link would have (the
 SHA-256 of those first words, byte for byte as the lane's command
 hands them to its session, then one line feed, so a session hashes what
-it was handed and parses nothing), `asker` the session that asked,
+it was handed and parses nothing), or the hash of its seed where it
+was handed one, `asker` the session that asked,
 above, and, where it could read how the asking hold stood, among
 those up to three keys more. A node from before this says one only
 where it could read how that hold stood. `"joined":
@@ -7699,9 +7705,8 @@ log says so by the sprout's id. A node from before `quest_as`
 refuses a sprout that says it, as any field it doesn't know, naming
 the field, and begins nothing: its asker asks once more without the
 key and learns the id once the session is up. A worker's session's
-sprout takes no `quest_as` in this build: the worker socket (The
-Worker Socket) refuses the key as one it doesn't know, so a cell on
-a worker machine asks without it.
+sprout names the id on these terms too (The Worker Socket), its
+lane handed a seed as a sprout naming its `asker` is.
 The person's sprout
 needing `cloud`, which names no fence, declares the agent fence,
 `{"kind": "fence", "from": "spawn"}`. A worker machine takes the start
@@ -8696,11 +8701,22 @@ The log says one line of each steer that says a surface, before
 anything else of the steer is judged, so whether it is then told or
 refused: the sprout's three lines, opening `a steer` where those
 open `a sprout`, each WHY the sprout's own. A wake leaves no line,
-so it bears none; an ordered carry and a session's own carry, which
-the node writes itself, bear none; and a steer that goes through a
-link to a session on another machine bears none, since no link
-carries the word. Each of those is answered no `surface`, though
-the log says its line. A node from before `surface` passes it over
+so it bears none; and an ordered carry and a session's own carry,
+which the node writes itself, bear none. Each of those is answered
+no `surface`, though the log says its line. A steer that goes
+through a link to a session on another machine bears no `asked` on
+its line either, which the far end writes: where the node checked
+who asked and proved the surface, its link says the word to that
+end (A Link, `Steer`), and where this machine made that one its
+node's mark of the steer bears it (The Person's Marks). The answer
+says `"surface": WORD` once that mark is laid, and no `surface`
+where none was: from a machine this one didn't make, of a steer
+that names another writer, where that node laid no mark in time,
+and from an end built before the word, which drops it unread. A
+steer a page asked crosses only so marked: the link sends it to no
+end built before the word, and the far end refuses it where no
+mark of it was laid, each saying the way (A Link, `Steer`). A
+node from before `surface` passes it over
 as any field it doesn't know, tells the steer and answers no
 `surface`: an asker reads from the answer whether its surface was
 laid, and asks nothing again.

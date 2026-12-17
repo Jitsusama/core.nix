@@ -2012,8 +2012,8 @@ says anything more.
 
 A connection may open with
 `{"Sprout": {"words", "folder"?, "on"?, "zone"?, "once"?, "model"?,
-"needs"?, "tolerates"?, "from"?, "quest"?, "typed"?, "behind"?,
-"unattended"?, "fence"?}}`, a
+"needs"?, "tolerates"?, "from"?, "quest"?, "quest_as"?, "typed"?,
+"behind"?, "unattended"?, "fence"?}}`, a
 lane sprouted below the hold the kernel shows the connection's
 process below here, as `mycelium sprout` asks where no socket is
 named with `--socket`, the node's own isn't there and
@@ -2079,12 +2079,54 @@ takes` and the call with no realm, its asker's own being the one it
 typed in.
 A node from before it took the key refuses a sprout
 that says it, as it does any key it doesn't know, and begins
-nothing. The id a quest is made under, `quest_as`, which a sprout
-at the node's own socket may name (`"Sprout"`), is such a key
-here: a worker's session's sprout takes no `quest_as` in this
-build. A sprout at the node's own socket names its quest on these
+nothing. A sprout at the node's own socket names its quest on these
 terms too (`"Sprout"`), and `mycelium sprout --quest` says the key to
-whichever socket it asks. It names no `asker`, as a sprout at the
+whichever socket it asks. It may name `quest_as`, the id its lane's
+quest is made under, on the terms of a sprout at the node's own
+socket (`"Sprout"`): an id its asker minted for a quest no session
+has made, one to 40 letters, digits and dashes with no dash first,
+so its asker can say the new cell's address, the id's last part,
+before a session of it is up. The node keeps no id and judges
+nothing of whose it is. It lays the id in the seed the lane's
+command hands its session, as `quest_as` there, and nowhere else:
+the lane's start has no such key, and its session is told first
+what a lane naming none is. A lane is handed no seed otherwise, so
+one that names the id runs a sprout's own command, below its
+asker's hold as on a worker machine beside: `sh -c GUARD sprout env
+QUEST_WORKFLOW_FIRST_TEXT=WORDS QUEST_WORKFLOW_SPROUT=SEED pi`, a
+model named after it, which is the command a sprout at the node's
+own socket naming its `asker` starts. Its seed is of the first
+shape, `v` 1, and says its `words` as asked; `from`, the cell named
+as where its work comes from where that is an address, else the
+asking cell, and no cell where one named is no address; an `id` of
+the sprout's own; `told`, what the lane is told after its words, as
+that it has no repository; and `quest_as`. Its start's `asked` says
+the hash of that seed's words and link, where a lane handed no seed
+says the hash of its first words. Its fence, its folder, the
+launcher it runs within on a worker machine, the cell and quest it
+counts toward and what its asker is answered are those of the lane
+naming no id. Named beside `quest`, or written otherwise, it is
+refused before its asker's hold is read, in the two lines the
+node's own socket says, `MACHINE` this node's own, and the node's
+log says `a sprout is refused at a worker socket: the id it names
+for its quest to be made under isn't one it may name`. Where the
+seed is left out, for words past the 4000 UTF-16 units one holds or
+for what the lane was told after, the id goes with it: the lane is
+the lane naming no id, its session makes its quest under an id of
+its own, and the node's log says `ADDRESS in HOLD sprouts a lane
+naming an id for its quest:` and why, a line for each thing the
+seed left out, as it does where the seed leaves out a cell that is
+no address. A known wrong: on a machine whose pi lays its own
+fence, a bare `pi` begins told that fence and a sprout's own
+command begins within the launcher the machine declares for it, so
+there a lane that names the id runs within the strict fence's
+launcher where the lane naming none runs as a pi fencing itself.
+No refusal comes of it: a machine that can run no such launcher is
+placed no lane, whichever it names. A node from
+before it took the key refuses a sprout that says it, as it does
+any key it doesn't know, and begins nothing: its asker asks once
+more without the key and learns the id once the session is up. It
+names no `asker`, as a sprout at the
 node's own socket may: the node here proves who asks by its hold,
 so one that says the key, in any shape, is refused before its
 asker's hold is read, `a sprout at a worker socket names no asker,
@@ -2186,8 +2228,9 @@ its number, where the node lists no session or
 more than one in that hold, or where the folder, named from the
 hold's tree or whole and every link followed, isn't that tree or a
 folder within it; none names the tree. Otherwise the node starts a
-`pi` told those words as a peer's, bare but for a model named, on
-this machine, in the
+`pi` told those words as a peer's, bare but for a model named, or
+behind a sprout's own guard and handed a seed where it names
+`quest_as`, as above, on this machine, in the
 strict fence or on a worker machine its agent fence, as below, through
 its own start as any agent's, counted toward the
 session in that hold and its quest, waiting for no room, so the
@@ -2553,8 +2596,8 @@ sprouted from another hold, since an address is what a session
 says of itself and the hold is the kernel's word. A cell reopened
 in a new hold ends its earlier lanes by its orchestrator's route
 or the person. A lane the book says landed on this machine the
-node ends itself, as its own socket ends a hold for its starter,
-and what that lane sprouted ends with it (below). For a lane that
+node ends itself, as its own socket ends a hold for its starter:
+that lane alone, and what it sprouted lives (below). For a lane that
 landed on another machine it asks
 that machine, through the link reaching it, to
 end the hold for that cell as the start's starter (`End`, frame
@@ -2687,11 +2730,13 @@ took one answers `{"Err": "not an ask of the worker socket: ..."}`,
 and nothing is ended or begun.
 
 A hold sprouted from another ends with it only where that one was
-ended by an act that means what it sprouted too: an end asked of it
-for another than the session in it. That is the person's end of it,
-at the node's own socket or over a proven link, its orchestrator's,
-its starter's (`End` as its starter, and `EndStarted` of a lane held
-here), and the node's own as it ends such a family. As such an end
+ended by an act that means what it sprouted too: the person's own
+end of it, at the node's own socket or over a proven link, and the
+node's own as it ends such a family. An end a cell asks ends the
+one hold, whoever the cell is to it: its orchestrator's, its
+starter's (`End` as its starter, and `EndStarted` of a lane held
+here) and an orphan's each leave what it sprouted living. As such
+an end
 is asked the node keeps that it was, in a folder of its own beside
 the folder of held sessions, that folder's path with the extension
 `families`: a file named by the hold's id, holding the id and a
@@ -2703,7 +2748,8 @@ saying so. Once a hold so kept
 is gone here, the node ends each hold sprouted from it, and each
 sprouted from that in turn, each as its parent was, as what is held
 changes and each minute after. A hold gone any other way ends
-nothing it sprouted: one its own session ended (`EndOwn`), one
+nothing it sprouted: one a session ended, its own (`EndOwn`) or
+another cell's, one
 carried to another machine, one parked, a fork's, one lost to a boot
 or to a machine short of memory, and one that went by no act at
 all, killed or its machine stopped, each leave their sprouts living,
