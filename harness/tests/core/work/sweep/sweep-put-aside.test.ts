@@ -43,7 +43,7 @@ const paced = { betweenIdleTakes: async () => {} };
 
 /** What it says where a quest claims the tree. */
 const CLAIMED =
-	"; not put aside: a quest claimed it, so its work may be wanted still";
+	"; not put aside: a hypha claimed it, so its work may be wanted still";
 
 /** What it says where the tree's HEAD has not stood still a day. */
 const UNSETTLED =
@@ -189,7 +189,7 @@ describe("putting an ended tree's work aside before it goes", () => {
 		expect(await asides(main)).toEqual([]);
 	});
 
-	it("keeps one a quest claims until its work is spent", async () => {
+	it("keeps one a hypha claims until its work is spent", async () => {
 		const { main, cut, sweep } = await setUp();
 		const tree = await leftWithWork(cut, "left-claimed");
 
@@ -215,7 +215,7 @@ describe("putting an ended tree's work aside before it goes", () => {
 		expect(outcome.kept).toEqual([
 			{
 				path: tree,
-				why: `${UNCOMMITTED_KEPT}${UNPACED}; and a quest claimed it, so its work may be wanted still; and its HEAD is not known to have stood still a day`,
+				why: `${UNCOMMITTED_KEPT}${UNPACED}; and a hypha claimed it, so its work may be wanted still; and its HEAD is not known to have stood still a day`,
 			},
 		]);
 		expect(await asides(main)).toEqual([]);

@@ -40,6 +40,7 @@ use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use serde_json::Value;
 
+use super::queues::WALK_KINDS;
 use super::{Class, Measure, count, lines, seconds};
 use crate::card::one_line;
 
@@ -47,8 +48,9 @@ use crate::card::one_line;
 pub const KEY: &str = "heavy-here";
 
 /// The kinds of run that are no load: a World git run, which waits its
-/// turn for the disk and books no cores.
-const LIGHT: [&str; 1] = ["world-walk"];
+/// turn for the disk and books no cores, under either word the queue
+/// records it by.
+const LIGHT: [&str; 2] = WALK_KINDS;
 
 /// The least a run lasts, in seconds, to count: by how long it ran, not
 /// by what the queue guessed of it before it started.

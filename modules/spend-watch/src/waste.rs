@@ -4,53 +4,35 @@
 //! only the logs know a turn's cache; the ratio of bill to list scales
 //! them when there's a bill.
 
-use crate::history::{History, sql as fail};
 use crate::stats;
 use crate::time::{hour_of, hour_start};
-use rusqlite::{OptionalExtension, ToSql};
-use std::collections::HashMap;
 
-/// A span's turns as the figures here sum them: its whole hours from
-/// `waste_hours`, and the ragged edges either side from the turns
-/// themselves, so any bounds read the very turns that summing them would,
-/// with sums alike but for rounding. Where the zone is a whole number of
-/// hours from UTC a day's start is a whole hour, so most spans read only
-/// their last, unfinished hour from the turns. Each edge is its own
-/// branch, so each is a range on `turns_at` alone. Turns are kept a
-/// week, so an edge further back has none to read and its span is read
-/// from that edge's hour (`Span::read`).
-const SPAN: &str = "WITH span AS (
-    SELECT session, quest, model, kind, cause, turns, cost, cost_cache_write, rebuilt_cost,
-        cache_read, prompt FROM waste_hours WHERE hour >= :first AND hour < :last
-    UNION ALL
-    SELECT session, quest, model, kind, cause, 1, cost, cost_cache_write, rebuilt_cost,
-        cache_read, input + cache_read + cache_write FROM turns
-        WHERE at >= :from AND at < :start
-    UNION ALL
-    SELECT session, quest, model, kind, cause, 1, cost, cost_cache_write, rebuilt_cost,
-        cache_read, input + cache_read + cache_write FROM turns
-        WHERE at >= :end AND at < :to)";
-
-/// From `from` to before `to`, split as `SPAN` reads it.
-struct Span {
-    from: f64,
-    to: f64,
+/// From `from` to before `to`, as the figures here sum a span's turns
+/// (`wasted`): its whole hours from `waste_hours`, and the ragged edges
+/// either side from the turns themselves, so any bounds read the very
+/// turns that summing them would, with sums alike but for rounding.
+/// Where the zone is a whole number of hours from UTC a day's start is a
+/// whole hour, so most spans read only their last, unfinished hour from
+/// the turns. Turns are kept a week, so an edge further back has none to
+/// read and its span is read from that edge's hour (`Span::held`).
+pub(crate) struct Span {
+    pub(crate) from: f64,
+    pub(crate) to: f64,
     /// The first whole hour, and the hour after the last.
-    first: i64,
-    last: i64,
+    pub(crate) first: i64,
+    pub(crate) last: i64,
     /// Where the whole hours start and end; `to` itself when there are none.
-    start: f64,
-    end: f64,
+    pub(crate) start: f64,
+    pub(crate) end: f64,
 }
 
 impl Span {
-    /// The span from `from` to before `to` as `history` can read it: an
-    /// edge from before the turns it surely still holds is moved back to
-    /// the start of its hour, which the hours kept answer whole. Left
-    /// ragged, it would read turns let go and so leave its part of an
-    /// hour out.
-    fn read(history: &History, from: f64, to: f64) -> Result<Span, String> {
-        let held = crate::aged::held_from(history)?;
+    /// The span from `from` to before `to` as a history that holds every
+    /// turn from `held` on can read it (`aged::held_from`): an edge from
+    /// before the turns it surely still holds is moved back to the start
+    /// of its hour, which the hours kept answer whole. Left ragged, it
+    /// would read turns let go and so leave its part of an hour out.
+    pub(crate) fn held(held: f64, from: f64, to: f64) -> Span {
         let whole = |at: f64| {
             if at < held {
                 hour_start(hour_of(at))
@@ -58,7 +40,7 @@ impl Span {
                 at
             }
         };
-        Ok(Span::of(whole(from), whole(to)))
+        Span::of(whole(from), whole(to))
     }
 
     fn of(from: f64, to: f64) -> Span {
@@ -84,23 +66,6 @@ impl Span {
             }
         }
     }
-
-    /// The span's bounds, by the names `SPAN` gives them.
-    fn named(&self) -> [(&'static str, &dyn ToSql); 6] {
-        [
-            (":from", &self.from),
-            (":to", &self.to),
-            (":first", &self.first),
-            (":last", &self.last),
-            (":start", &self.start),
-            (":end", &self.end),
-        ]
-    }
-}
-
-/// `select`, reading a span's turns as the table `span`.
-fn over(select: &str) -> String {
-    format!("{SPAN} {select}")
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -114,104 +79,9 @@ pub struct Waste {
     pub worst: Option<(String, f64)>,
 }
 
-/// The share of a span's spend that went on rebuilding context a session
-/// already had, counted as `waste` counts it, or none if it spent nothing.
-pub fn share(history: &History, from: f64, to: f64) -> Result<Option<f64>, String> {
-    let (spent, rebuilt): (f64, f64) = history
-        .db
-        .query_row(
-            &over(
-                "SELECT COALESCE(SUM(cost),0), COALESCE(SUM(CASE WHEN cause IS NOT NULL
-                 AND cause != 'fresh' THEN rebuilt_cost ELSE 0 END),0) FROM span",
-            ),
-            &Span::read(history, from, to)?.named()[..],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )
-        .map_err(fail)?;
-    Ok((spent >= 1.0).then(|| rebuilt / spent.max(rebuilt)))
-}
-
 /// Dollars under this are what a kept sum's rounding leaves of nothing,
 /// so a figure that names a session or a cause passes over them.
-const ROUNDING: f64 = 1e-9;
-
-/// What each session spent rebuilding context it already had in a span,
-/// by its whole id, counted as `waste` counts it: a session that rebuilt
-/// nothing isn't named.
-pub fn rebuilt_by_session(
-    history: &History,
-    from: f64,
-    to: f64,
-) -> Result<HashMap<String, f64>, String> {
-    let mut statement = history
-        .db
-        .prepare(&over(
-            "SELECT session, SUM(rebuilt_cost) FROM span
-             WHERE cause IS NOT NULL AND cause != 'fresh' GROUP BY session",
-        ))
-        .map_err(fail)?;
-    statement
-        .query_map(&Span::read(history, from, to)?.named()[..], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, f64>(1)?))
-        })
-        .map_err(fail)?
-        .filter(|row| {
-            row.as_ref()
-                .map_or(true, |(_, dollars)| *dollars > ROUNDING)
-        })
-        .collect::<Result<HashMap<_, _>, _>>()
-        .map_err(fail)
-}
-
-pub fn waste(history: &History, from: f64, to: f64) -> Result<Waste, String> {
-    let db = &history.db;
-    let span = Span::read(history, from, to)?;
-    let (spent, cache_write, rebuilt): (f64, f64, f64) = db
-        .query_row(
-            &over(
-                "SELECT COALESCE(SUM(cost),0), COALESCE(SUM(cost_cache_write),0),
-                 COALESCE(SUM(rebuilt_cost),0) FROM span",
-            ),
-            &span.named()[..],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
-        )
-        .map_err(fail)?;
-    let mut statement = db
-        .prepare(&over(
-            "SELECT cause, SUM(rebuilt_cost) FROM span
-             WHERE cause IS NOT NULL AND cause != 'fresh' GROUP BY cause ORDER BY 2 DESC",
-        ))
-        .map_err(fail)?;
-    let causes: Vec<(String, f64)> = statement
-        .query_map(&span.named()[..], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, f64>(1)?))
-        })
-        .map_err(fail)?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(fail)?
-        .into_iter()
-        .filter(|cause| cause.1 > ROUNDING)
-        .collect();
-    let worst = db
-        .query_row(
-            &over(
-                "SELECT session, SUM(rebuilt_cost) FROM span
-                 WHERE cause = 'gap' GROUP BY session ORDER BY 2 DESC LIMIT 1",
-            ),
-            &span.named()[..],
-            |row| Ok((row.get::<_, String>(0)?, row.get::<_, f64>(1)?)),
-        )
-        .optional()
-        .map_err(fail)?
-        .filter(|worst| worst.1 > ROUNDING);
-    Ok(Waste {
-        spent,
-        cache_write,
-        rebuilt: causes.iter().map(|cause| cause.1).sum::<f64>().min(rebuilt),
-        causes,
-        worst,
-    })
-}
+pub(crate) const ROUNDING: f64 = 1e-9;
 
 /// One session's work, for comparing it with its peers.
 #[derive(Debug, Clone, PartialEq)]
@@ -224,37 +94,6 @@ pub struct Work {
     /// The share of its input that came from cache.
     pub cached: f64,
     pub rebuilt_after_gaps: f64,
-}
-
-pub fn work(history: &History, from: f64, to: f64) -> Result<Vec<Work>, String> {
-    let mut statement = history
-        .db
-        .prepare(&over(
-            "SELECT session, MAX(quest), SUM(turns), SUM(cost), SUM(cache_read), SUM(prompt),
-             SUM(CASE WHEN cause = 'gap' THEN rebuilt_cost ELSE 0 END)
-             FROM span WHERE kind = 'agent' GROUP BY session",
-        ))
-        .map_err(fail)?;
-    let rows = statement
-        .query_map(&Span::read(history, from, to)?.named()[..], |row| {
-            // A count of turns is an integer, which rusqlite reads as an
-            // f64 just as a cast would.
-            let turns: f64 = row.get(2)?;
-            let dollars: f64 = row.get(3)?;
-            let read: f64 = row.get(4)?;
-            let prompt: f64 = row.get(5)?;
-            Ok(Work {
-                session: row.get(0)?,
-                quest: row.get(1)?,
-                turns,
-                dollars,
-                per_turn: dollars / turns.max(1.0),
-                cached: if prompt > 0.0 { read / prompt } else { 0.0 },
-                rebuilt_after_gaps: row.get(6)?,
-            })
-        })
-        .map_err(fail)?;
-    rows.collect::<Result<Vec<_>, _>>().map_err(fail)
 }
 
 /// A session costing far more per turn than its peers, after shrinking
@@ -323,6 +162,9 @@ pub fn outliers(sessions: &[Work], false_discovery: f64, floor: f64) -> Vec<Outl
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::history::History;
+    use crate::wasted::whole::{rebuilt_by_session, share, waste};
+    use std::collections::HashMap;
 
     fn work(session: &str, turns: f64, per_turn: f64) -> Work {
         Work {
@@ -468,7 +310,8 @@ mod tests {
                 by_session.into_iter().collect::<HashMap<_, _>>(),
                 "the span from {from} to {to} gave other sessions' rebuilding"
             );
-            let mut sessions = super::work(&history, from, to).expect("the work reads");
+            let mut sessions =
+                crate::wasted::whole::work(&history, from, to).expect("the work reads");
             sessions.sort_by(|one, other| one.session.cmp(&other.session));
             assert_eq!(
                 sessions,

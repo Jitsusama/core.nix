@@ -286,7 +286,7 @@ export function whyItStands({
 			: []),
 		...(left.length > 0
 			? [
-					`${noun(left.length, "session")} that left the quest and may still run within it: ${left.map(reasoned).join("; ")}`,
+					`${noun(left.length, "session")} that left the hypha and may still run within it: ${left.map(reasoned).join("; ")}`,
 				]
 			: []),
 	].join("; ");
@@ -384,17 +384,17 @@ export function whyWithheld(
 	provider: TreeProvider,
 	within: Within,
 ): string | undefined {
-	if (tree.origin !== "scaffolded") return "the quest didn't cut the tree";
+	if (tree.origin !== "scaffolded") return "the hypha didn't cut the tree";
 	if (treePlace(tree) === "elsewhere") return onPathAlone(tree);
 	if (tree.providerId !== provider.id) {
 		return `the tree's record doesn't name the provider asked, ${provider.id}`;
 	}
-	if (!within.whole) return "the quest's sessions couldn't be read whole";
+	if (!within.whole) return "the hypha's sessions couldn't be read whole";
 	if (within.attached.length > 0) return "a session stands within it";
 	const other = heldByAnotherQuest(state, tree.path);
 	return other === undefined
 		? undefined
-		: `another live quest, ${other}, tracks the tree`;
+		: `another live hypha, ${other}, tracks the tree`;
 }
 
 /** What the machine said of who else stands within a tree. */
@@ -514,7 +514,7 @@ export function heardOf(
 				}
 				if (!appendJourneyByPath(questDir, pruneSaid(heard))) {
 					throw new Error(
-						`The Journey of the quest at ${questDir} didn't take what was said of the tree at ${tree.path}.`,
+						`The Journey of the hypha at ${questDir} didn't take what was said of the tree at ${tree.path}.`,
 					);
 				}
 				lines.push(one);
@@ -554,9 +554,9 @@ export function atItsEnd(
 	const withheld = questDir
 		? (whyWithheld(state, tree, provider, within) ??
 			(asked === undefined
-				? "the quest's own record withheld the word a moment before, so the machine wasn't asked who else stands within it"
+				? "the hypha's own record withheld the word a moment before, so the machine wasn't asked who else stands within it"
 				: asked.stoodIn?.why))
-		: "no quest is loaded";
+		: "this session extends no hypha";
 	const heard = withheld === undefined ? heardOf(state, tree, said) : undefined;
 	if (!heard) return { told: {}, settled: () => undefined, withheld };
 	return { told: { ended: true, ...heard.told }, settled: heard.settled };

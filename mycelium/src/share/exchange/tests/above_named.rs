@@ -1,0 +1,373 @@
+//! The quests above a quest a worker writes, as the READMEs on the
+//! machine that made it name them, whoever wrote each: the README
+//! alone of each is served the worker, a quest it began or one whose
+//! README a worker writes among them, as far up as the first quest
+//! that says it is none of the realm's.
+
+use super::*;
+
+/// A quest tern began.
+const BEGAN: &str = "QEST-20261015-TERNQS";
+
+/// Another quest skiff shares, under none of the others.
+const OTHER: &str = "QEST-20261026-IZH11J";
+
+/// A README that names `above` as the quest above its own, with
+/// `more` lines of front matter before that one.
+fn under(above: &str, more: &str) -> String {
+    format!("---\n{more}parent: {above}\n---\n# Under\n")
+}
+
+/// Settles `realm` as the realm `machine` belongs to, as its node's
+/// start records it in its state.
+fn in_realm(machine: &Machine, realm: &str) {
+    fs::create_dir_all(&machine.places.state).expect("its state made");
+    fs::write(machine.places.state.join("realm"), format!("{realm}\n"))
+        .expect("its realm recorded");
+}
+
+/// Puts [`QUEST`] on `skiff` under [`ONE_ABOVE`], and that under
+/// [`TWO_ABOVE`], whose README is `top` and whose record holds a
+/// journey too, the middle one's README saying `middle` in its front
+/// matter.
+fn under_two(skiff: &Machine, top: &str, middle: &str) {
+    let quests = &skiff.places.quests;
+    put(quests, &format!("{TWO_ABOVE}/README.md"), top);
+    put(quests, &format!("{TWO_ABOVE}/JOURNEY.md"), "# Journey\n");
+    written(skiff, ONE_ABOVE, &under(TWO_ABOVE, middle));
+    written(skiff, QUEST, &under(ONE_ABOVE, ""));
+}
+
+/// Gives tern a session on [`QUEST`], which `skiff` shares with it,
+/// and has the two talk: tern, and each one's end of their link.
+fn session_on_tern(skiff: &Machine) -> (Machine, Exchange, Exchange) {
+    let tern = Machine::new("tern");
+    skiff
+        .places
+        .offer_to("tern", QUEST, &[])
+        .expect("shared with tern");
+    skiff
+        .places
+        .give_a_session("tern", QUEST)
+        .expect("a session given");
+    let mut near = skiff.exchange(&tern).for_worker();
+    let mut far = tern.exchange(skiff);
+    talk(&mut near, &mut far);
+    (tern, near, far)
+}
+
+// A session carried to a worker read none of what orchestrates its
+// quest where a worker had begun that quest: its README, a worker's
+// from the first, was walked for no quest above.
+#[test]
+fn a_session_on_a_quest_a_worker_began_is_served_the_readme_alone_above_it() {
+    let skiff = Machine::new("skiff");
+    under_top(&skiff, TWO_ABOVE, QUEST);
+    skiff
+        .places
+        .begun_beside("osprey", QUEST)
+        .expect("marked as a worker's");
+    let (tern, _near, _far) = session_on_tern(&skiff);
+    assert_eq!(
+        there(&tern, TWO_ABOVE, "README.md").as_deref(),
+        Some(TOP_README),
+        "the README its own, a worker's, names above is on the worker"
+    );
+    for beside in BESIDE_ITS_README {
+        assert_eq!(
+            there(&tern, TWO_ABOVE, beside),
+            None,
+            "{beside} of the quest above stays here"
+        );
+    }
+}
+
+#[test]
+fn a_gift_under_a_quest_a_worker_began_is_served_each_readme_above_that_one() {
+    let skiff = Machine::new("skiff");
+    under_two(&skiff, TOP_README, "");
+    skiff
+        .places
+        .begun_beside("osprey", ONE_ABOVE)
+        .expect("marked as a worker's");
+    let (tern, _near, _far) = session_on_tern(&skiff);
+    assert_eq!(
+        there(&tern, ONE_ABOVE, "README.md"),
+        Some(under(TWO_ABOVE, "")),
+        "the quest above, which a worker began, is served"
+    );
+    assert_eq!(
+        there(&tern, TWO_ABOVE, "README.md").as_deref(),
+        Some(TOP_README),
+        "and the one its README, a worker's, names above it"
+    );
+}
+
+// The known wrong of serving what a worker's README names: a worker
+// names what is above a quest it writes, so it reads the README of
+// any quest of the realm this machine holds by naming it there.
+#[test]
+fn a_worker_that_names_a_quest_above_one_it_writes_is_served_that_readme_alone() {
+    let skiff = Machine::new("skiff");
+    let wren = Machine::new("wren");
+    shared(&skiff, QUEST, &under(TWO_ABOVE, ""));
+    shared(&skiff, OTHER, "---\nparent: null\n---\n# Another's\n");
+    put(
+        &skiff.places.quests,
+        &format!("{OTHER}/JOURNEY.md"),
+        "a day\n",
+    );
+    skiff
+        .places
+        .give_to_write("wren", QUEST)
+        .expect("given to write");
+    let mut near = skiff.exchange(&wren).for_worker();
+    let mut far = wren.exchange(&skiff);
+    talk(&mut near, &mut far);
+    written(&wren, QUEST, &under(OTHER, ""));
+    for _ in 0..4 {
+        talk(&mut near, &mut far);
+    }
+    assert_eq!(
+        there(&skiff, QUEST, "README.md"),
+        Some(under(OTHER, "")),
+        "what the worker wrote of its quest came here"
+    );
+    assert_eq!(
+        there(&wren, OTHER, "README.md").as_deref(),
+        Some("---\nparent: null\n---\n# Another's\n"),
+        "the README of the quest it named above is on the worker"
+    );
+    assert_eq!(
+        there(&wren, OTHER, "JOURNEY.md"),
+        None,
+        "and nothing else of that quest"
+    );
+}
+
+#[test]
+fn a_gift_under_a_quest_a_worker_writes_is_served_what_that_readme_names_above() {
+    let skiff = Machine::new("skiff");
+    under_two(&skiff, TOP_README, "");
+    shared(&skiff, OTHER, "---\nparent: null\n---\n# Another's\n");
+    let wren = Machine::new("wren");
+    skiff
+        .places
+        .offer_to("wren", ONE_ABOVE, &[])
+        .expect("shared with wren");
+    skiff
+        .places
+        .give_to_write("wren", ONE_ABOVE)
+        .expect("given to write");
+    let mut to_wren = skiff.exchange(&wren).for_worker();
+    let mut from_wren = wren.exchange(&skiff);
+    talk(&mut to_wren, &mut from_wren);
+    written(&wren, ONE_ABOVE, &under(OTHER, ""));
+    for _ in 0..3 {
+        talk(&mut to_wren, &mut from_wren);
+    }
+    let (tern, mut near, mut far) = session_on_tern(&skiff);
+    talk(&mut near, &mut far);
+    assert_eq!(
+        there(&tern, ONE_ABOVE, "README.md"),
+        Some(under(OTHER, "")),
+        "the quest above is served as its writer has it"
+    );
+    assert!(
+        there(&tern, OTHER, "README.md").is_some(),
+        "and past it the quest its writer names above it now"
+    );
+    assert_eq!(
+        there(&tern, TWO_ABOVE, "README.md"),
+        None,
+        "not the one that README named before"
+    );
+}
+
+// A mark made by an older build kept nothing, and where it was the
+// only other writer's nothing was kept for the next.
+#[test]
+fn a_gift_beside_a_writer_that_kept_nothing_is_served_the_readme_above() {
+    let skiff = Machine::new("skiff");
+    under_top(&skiff, TWO_ABOVE, QUEST);
+    let marks = skiff.places.state.join("given/osprey");
+    fs::create_dir_all(&marks).expect("a folder of marks");
+    fs::write(marks.join(QUEST), "write\n").expect("a mark that kept nothing");
+    let wren = Machine::new("wren");
+    skiff
+        .places
+        .give_to_write("wren", QUEST)
+        .expect("given to write");
+    let mut near = skiff.exchange(&wren).for_worker();
+    let mut far = wren.exchange(&skiff);
+    talk(&mut near, &mut far);
+    assert_eq!(
+        there(&wren, TWO_ABOVE, "README.md").as_deref(),
+        Some(TOP_README),
+        "the READMEs here are walked for it, whoever else writes the quest"
+    );
+}
+
+// A quest made on a worker has no README on the machine that made
+// the worker as that machine first takes it up, so nothing stood
+// above it for as long as its gift stood.
+#[test]
+fn a_quest_a_worker_began_is_served_what_it_names_above_once_its_readme_is_here() {
+    let skiff = Machine::new("skiff");
+    let tern = Machine::new("tern");
+    let quests = &skiff.places.quests;
+    put(quests, &format!("{TWO_ABOVE}/README.md"), TOP_README);
+    put(quests, &format!("{TWO_ABOVE}/JOURNEY.md"), "# Journey\n");
+    shared(&tern, BEGAN, &under(TWO_ABOVE, ""));
+    let mut near = skiff.exchange(&tern).for_worker();
+    let mut far = tern.exchange(&skiff);
+    for _ in 0..4 {
+        talk(&mut near, &mut far);
+    }
+    assert_eq!(
+        there(&skiff, BEGAN, "README.md"),
+        Some(under(TWO_ABOVE, "")),
+        "the quest the worker began is taken up here"
+    );
+    assert_eq!(
+        there(&tern, TWO_ABOVE, "README.md").as_deref(),
+        Some(TOP_README),
+        "and the README of the quest it names above is on the worker"
+    );
+    assert_eq!(
+        there(&tern, TWO_ABOVE, "JOURNEY.md"),
+        None,
+        "with nothing else of that quest"
+    );
+    written(&tern, TWO_ABOVE, "# Rewritten there\n");
+    for _ in 0..4 {
+        talk(&mut near, &mut far);
+    }
+    assert_eq!(
+        there(&skiff, TWO_ABOVE, "README.md").as_deref(),
+        Some(TOP_README),
+        "and what the worker then writes of that README stays there"
+    );
+}
+
+// A person's stop of a quest is theirs to lift: a worker that names
+// the quest above one it writes shares it with no machine again.
+#[test]
+fn a_quest_a_person_stopped_sharing_is_shared_again_by_no_worker_that_names_it() {
+    let skiff = Machine::new("skiff");
+    let wren = Machine::new("wren");
+    shared(&skiff, QUEST, "---\nparent: null\n---\n# Written there\n");
+    shared(&skiff, OTHER, "---\nparent: null\n---\n# Another's\n");
+    skiff
+        .places
+        .ledgers()
+        .stop(OTHER)
+        .expect("stopped by a person");
+    skiff
+        .places
+        .give_to_write("wren", QUEST)
+        .expect("given to write");
+    let mut near = skiff.exchange(&wren).for_worker();
+    let mut far = wren.exchange(&skiff);
+    talk(&mut near, &mut far);
+    written(&wren, QUEST, &under(OTHER, ""));
+    for _ in 0..4 {
+        talk(&mut near, &mut far);
+    }
+    assert_eq!(
+        there(&skiff, QUEST, "README.md"),
+        Some(under(OTHER, "")),
+        "what the worker wrote of its quest came here"
+    );
+    assert!(
+        !skiff.places.ledgers().shares(OTHER),
+        "the quest it named above stays stopped here"
+    );
+    assert_eq!(
+        there(&wren, OTHER, "README.md"),
+        None,
+        "and its README is served to the worker by nothing"
+    );
+}
+
+// The stop is asked as a README above is served, not only as the
+// line of what stands above was kept.
+#[test]
+fn a_quest_above_marked_to_keep_its_documents_home_since_is_served_no_longer() {
+    let skiff = Machine::new("skiff");
+    under_two(&skiff, TOP_README, "");
+    let (tern, mut near, mut far) = session_on_tern(&skiff);
+    assert_eq!(
+        there(&tern, TWO_ABOVE, "README.md").as_deref(),
+        Some(TOP_README),
+        "the README two above is on the worker"
+    );
+    let home = "---\nparent: null\ndocuments: home\n---\n# Top, kept home\n";
+    put(
+        &skiff.places.quests,
+        &format!("{TWO_ABOVE}/README.md"),
+        home,
+    );
+    talk(&mut near, &mut far);
+    talk(&mut near, &mut far);
+    assert_eq!(
+        there(&tern, TWO_ABOVE, "README.md").as_deref(),
+        Some(TOP_README),
+        "marked since, it is sent as it now stands no more"
+    );
+}
+
+#[test]
+fn a_quest_that_names_a_realm_ends_what_is_served_above_where_none_is_recorded() {
+    let skiff = Machine::new("skiff");
+    let named = "---\nrealm: play\nparent: null\n---\n# Top\n";
+    under_two(&skiff, named, "");
+    let (tern, _near, _far) = session_on_tern(&skiff);
+    assert_eq!(
+        there(&tern, ONE_ABOVE, "README.md"),
+        Some(under(TWO_ABOVE, "")),
+        "the quest above, which names no realm, is served"
+    );
+    assert_eq!(
+        there(&tern, TWO_ABOVE, "README.md"),
+        None,
+        "and not the one above that, which names one this machine records none of"
+    );
+}
+
+#[test]
+fn a_quest_that_keeps_its_documents_home_ends_what_is_served_above() {
+    let skiff = Machine::new("skiff");
+    let home = "---\nparent: null\ndocuments: home\n---\n# Top\n";
+    under_two(&skiff, home, "");
+    let (tern, _near, _far) = session_on_tern(&skiff);
+    assert_eq!(
+        there(&tern, ONE_ABOVE, "README.md"),
+        Some(under(TWO_ABOVE, "")),
+        "the quest above is served"
+    );
+    assert_eq!(
+        there(&tern, TWO_ABOVE, "README.md"),
+        None,
+        "and not the one above that, which keeps its documents home"
+    );
+}
+
+#[test]
+fn a_quest_that_names_another_realm_ends_what_is_served_above() {
+    let skiff = Machine::new("skiff");
+    in_realm(&skiff, "work");
+    let anothers = "---\nrealm: play\nparent: null\n---\n# Top\n";
+    under_two(&skiff, anothers, "realm: work\n");
+    let (tern, _near, _far) = session_on_tern(&skiff);
+    assert_eq!(
+        there(&tern, ONE_ABOVE, "README.md"),
+        Some(under(TWO_ABOVE, "realm: work\n")),
+        "the quest above, which names this machine's realm, is served"
+    );
+    assert_eq!(
+        there(&tern, TWO_ABOVE, "README.md"),
+        None,
+        "and not the one above that, which names another"
+    );
+}

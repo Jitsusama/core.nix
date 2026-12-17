@@ -293,7 +293,7 @@ describe("what a session is told of them", () => {
 				{ at: "2026-12-09T11:00:00.000Z", trees: ["/home/w/src/lib"] },
 			]),
 		).toBe(
-			`A record of this session's arrival on this machine, kept in its quest's scratch (arrivals/${SESSION}.json), says it arrived with 2 trees the work tool's records don't name it on, and said nothing of that: a pi-carry older than this harness writes no such record, or the record went since. A carry of it onward from here leaves each such tree behind, with what is committed in it since. "/home/w/src/app" "/home/w/src/lib" That record is a file a command could have written, so check that each is a tree of this session's own before pushing from it. Nothing here writes the work tool's records, so push what is committed in such a tree before this session is carried on.`,
+			`A record of this session's arrival on this machine, kept in its hypha's scratch (arrivals/${SESSION}.json), says it arrived with 2 trees the work tool's records don't name it on, and said nothing of that: a pi-carry older than this harness writes no such record, or the record went since. A carry of it onward from here leaves each such tree behind, with what is committed in it since. "/home/w/src/app" "/home/w/src/lib" That record is a file a command could have written, so check that each is a tree of this session's own before pushing from it. Nothing here writes the work tool's records, so push what is committed in such a tree before this session is carried on.`,
 		);
 	});
 

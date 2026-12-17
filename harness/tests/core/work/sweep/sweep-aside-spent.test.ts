@@ -45,18 +45,18 @@ const QUEST = "QEST-20260101-ABCDEF";
 const SWITCHED_OFF = "the word isn't switched on to free on this machine";
 
 /** What kept a claimed tree on a branch no remote holds before. */
-const CLAIMED_BRANCH = "its quest claims it, and no remote holds its branch";
+const CLAIMED_BRANCH = "its hypha claims it, and no remote holds its branch";
 
 /** What kept a claimed tree at a commit no remote holds before. */
 const CLAIMED_COMMIT =
-	"its quest claims it, and no remote holds the commit it sits at";
+	"its hypha claims it, and no remote holds the commit it sits at";
 
 /** What a keep says after it where the tree's work was not put aside. */
 const NOT_ASIDE = "; not put aside: ";
 
 /** What keeps a claimed tree a stash was made on, whatever else it holds. */
 const STASHED =
-	"its quest claims it and a stash was made on it, which exists nowhere else";
+	"its hypha claims it and a stash was made on it, which exists nowhere else";
 
 /** A record's line of `tree`, whose one session ended as `by` says. */
 function line(
@@ -168,7 +168,7 @@ describe("a claimed tree whose claim the node's word counts spent, the switch of
 		).toBe("");
 	});
 
-	it("says in the ref's record which quest claimed it and the word it went by", async () => {
+	it("says in the ref's record which hypha claimed it and the word it went by", async () => {
 		const { made, tree, sweep } = await claimedAndLeft();
 
 		await sweep([line(tree, "free")]);
@@ -179,7 +179,7 @@ describe("a claimed tree whose claim the node's word counts spent, the switch of
 			`It was kept until then because ${CLAIMED_BRANCH}.`,
 		);
 		expect(record).toContain(
-			`A quest claimed it (${QUEST}), and its work went aside because ${CLAIM_SPENT_BY_NODE}.`,
+			`A hypha claimed it (${QUEST}), and its work went aside because ${CLAIM_SPENT_BY_NODE}.`,
 		);
 	});
 

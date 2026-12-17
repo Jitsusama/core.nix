@@ -20,6 +20,10 @@
 // stands is said under a key no row of the launcher's has.
 const KEY = "agents:line:start";
 
+// The door such a start is asked at, as the agents daemon names the talk line's
+// (modules/agents/src/asker.rs's LINE) and Agents' sprout is told.
+const DOOR = "line";
+
 // How a line being started is said in the list until the void is told of it.
 const STARTING = "starting";
 

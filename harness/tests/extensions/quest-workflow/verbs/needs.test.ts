@@ -462,7 +462,7 @@ describe("the fence a quest's spawns declare", () => {
 				"the mark that keeps it from the lift goes with it",
 			).toBe("1");
 			expect(result.message, "it says who declared it").toContain(
-				"It runs fence, as its quest declares.",
+				"It runs fence, as its hypha declares.",
 			);
 			expect(result.details, "the details carry it").toMatchObject({
 				fence: { kind: "fence", from: "quest" },
@@ -1011,7 +1011,7 @@ describe("the fence a whole spawn tells the realm's node", () => {
 		);
 
 		expect(result.guidance).toContain(
-			`a spawn onto elsewhere gives that machine quest ${id}, outside the sandbox. From inside a sandbox a spawn gives another machine only the quest this session was started on, and this one was started on none`,
+			`a spawn onto elsewhere gives that machine hypha ${id}, outside the sandbox. From inside a sandbox a spawn gives another machine only the hypha this session was started on, and this one was started on none`,
 		);
 		expect(shared(), "mycelium was asked to share").toBeUndefined();
 		expect(spawned, "a terminal was asked to start something").toBeUndefined();
@@ -1032,10 +1032,10 @@ describe("the fence a whole spawn tells the realm's node", () => {
 		);
 
 		expect(result.guidance).toContain(
-			`Nothing was started: this session's commands run in the fence sandbox, and a spawn onto elsewhere gives that machine quest ${other.id}, outside the sandbox.`,
+			`Nothing was started: this session's commands run in the fence sandbox, and a spawn onto elsewhere gives that machine hypha ${other.id}, outside the sandbox.`,
 		);
 		expect(result.guidance).toContain(
-			`only the quest this session was started on, which is ${mine.id}.`,
+			`only the hypha this session was started on, which is ${mine.id}.`,
 		);
 		expect(shared(), "mycelium was asked to share").toBeUndefined();
 		expect(spawned, "a terminal was asked to start something").toBeUndefined();
@@ -1057,7 +1057,7 @@ describe("the fence a whole spawn tells the realm's node", () => {
 		);
 
 		expect(result.guidance).toContain(
-			`only the quest this session was started on, which is ${mine.id}.`,
+			`only the hypha this session was started on, which is ${mine.id}.`,
 		);
 		expect(shared(), "mycelium was asked to share").toBeUndefined();
 	});
@@ -1074,7 +1074,7 @@ describe("the fence a whole spawn tells the realm's node", () => {
 		);
 
 		expect(result.guidance).toContain(
-			`a spawn onto elsewhere gives that machine quest ${other.id}, outside the sandbox.`,
+			`a spawn onto elsewhere gives that machine hypha ${other.id}, outside the sandbox.`,
 		);
 		expect(shared(), "mycelium was asked to share").toBeUndefined();
 	});
@@ -1110,7 +1110,7 @@ describe("the fence a whole spawn tells the realm's node", () => {
 			"the journal took it, so the answer doesn't say otherwise",
 		).not.toContain("could not be written in the quest's journal");
 		expect(journeyOf(dir)).toContain(
-			"A spawn onto elsewhere asked mycelium to share this quest there, which lifted the taking back of it from elsewhere made at 2026-12-07T06:00:00Z: elsewhere is served it again.",
+			"A spawn onto elsewhere asked mycelium to share this hypha there, which lifted the taking back of it from elsewhere made at 2026-12-07T06:00:00Z: elsewhere is served it again.",
 		);
 	});
 
@@ -1126,7 +1126,7 @@ describe("the fence a whole spawn tells the realm's node", () => {
 		const answer = await run({ action: "spawn-tab", id, machine: "elsewhere" });
 
 		expect(JSON.stringify(answer)).toContain(
-			"That could not be written in the quest's journal, so it is said here alone.",
+			"That could not be written in the hypha's journal, so it is said here alone.",
 		);
 	});
 

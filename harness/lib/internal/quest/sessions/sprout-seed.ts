@@ -23,6 +23,13 @@ const SPROUT_VERSION = 1;
 /** A sprout's id, as an alias value carries it. */
 const SPROUT_ID = /^[A-Za-z0-9._-]{1,64}$/u;
 
+/**
+ * An id for the quest as a node carries one: the shape it holds a
+ * Sprout's `quest` to. Whether it is used is the start's to judge
+ * (seeded-id.ts), so the start can say where it isn't.
+ */
+const CARRIED_ID = /^[A-Za-z0-9][A-Za-z0-9-]{0,39}$/u;
+
 /** The most words read, past the map's 1000 and the launcher's line. */
 const MOST_WORDS = 4000;
 
@@ -52,6 +59,11 @@ export interface SproutSeed {
 	readonly told?: string;
 	/** Why a told the seed held was left out, so the start can log it. */
 	readonly toldLeftOut?: string;
+	/**
+	 * The id whoever started it asks the quest to be made under, said on
+	 * the seed as `quest_as`, so they can say the cell's address at once.
+	 */
+	readonly under?: string;
 }
 
 /**
@@ -79,8 +91,9 @@ function webLink(text: string): string | undefined {
  * sprouted it matter more than its lineage, and a mesh that mints ids
  * another way would otherwise lose every sprout. What the start tells
  * that isn't a string of words, or runs past {@link MOST_WORDS}, is
- * left out alone too, since the work stands without it. Keys it doesn't
- * know are left alone.
+ * left out alone too, since the work stands without it, and so is an
+ * id to make the quest under (`quest_as`) that no node would carry. Keys it
+ * doesn't know are left alone.
  */
 export function sproutSeedFrom(
 	raw: string | undefined,
@@ -94,7 +107,7 @@ export function sproutSeedFrom(
 		return undefined;
 	}
 	if (!isRecord(parsed) || parsed.v !== SPROUT_VERSION) return undefined;
-	const { words, link, from, id, need, told } = parsed;
+	const { words, link, from, id, need, told, quest_as: under } = parsed;
 	const text = (value: unknown): string | undefined | false =>
 		value === undefined
 			? undefined
@@ -114,6 +127,8 @@ export function sproutSeedFrom(
 				? `it runs past ${MOST_WORDS} characters`
 				: undefined;
 	const said = t && toldLeftOut === undefined ? t : undefined;
+	const u = text(under);
+	const carried = u && CARRIED_ID.test(u) ? u : undefined;
 	if (!w && !l) return undefined;
 	if (w && w.length > MOST_WORDS) return undefined;
 	const href = l ? webLink(l) : undefined;
@@ -128,6 +143,7 @@ export function sproutSeedFrom(
 		...(served ? { need: served } : {}),
 		...(said ? { told: said } : {}),
 		...(toldLeftOut ? { toldLeftOut } : {}),
+		...(carried ? { under: carried } : {}),
 	};
 }
 
@@ -225,10 +241,10 @@ export function sproutAlias(
  */
 function alsoSaid(also: readonly string[]): string {
 	if (also.length === 1) {
-		return ` Quest ${also[0]} holds this work as well, where one quest should: tell the person, so the two can be made one.`;
+		return ` Hypha ${also[0]} holds this work as well, where one hypha should: tell the person, so the two can be made one.`;
 	}
 	const named = `${also.slice(0, -1).join(", ")} and ${also.at(-1)}`;
-	return ` Quests ${named} hold this work as well, where one quest should: tell the person, so all ${also.length + 1} can be made one.`;
+	return ` Hyphae ${named} hold this work as well, where one hypha should: tell the person, so all ${also.length + 1} can be made one.`;
 }
 
 /**
@@ -261,7 +277,7 @@ export function sproutedWords(
 	const asked = (words: string) => JSON.stringify(words);
 	const fill = joined
 		? " It is the work's source"
-		: " Read it and fill the quest's Summary and Purpose from it";
+		: " Read it and fill the hypha's Summary and Purpose from it";
 	const source = !seed.link
 		? ` from the words it was asked with: ${asked(seed.words ?? "")}.`
 		: linkIs === "place"
@@ -274,9 +290,9 @@ export function sproutedWords(
 		const peers = joined.peers ? ` ${joined.peers}` : "";
 		const others = (joined.also ?? []).filter(isId);
 		const also = others.length ? alsoSaid(others) : "";
-		return `This session was sprouted, and quest ${questId}, which already holds this work, is loaded for it${source}${seed.words ? whose : ""}${asker}${peers}${also} Read its README and Journey before you act, since others may have worked on it; carry it on from where it stands, merge what passes its checks, and tell the person what it needs from them as it comes.`;
+		return `This session was sprouted, and hypha ${questId}, which already holds this work, is extended for it${source}${seed.words ? whose : ""}${asker}${peers}${also} Read its README and Journey before you act, since others may have worked on it; carry it on from where it stands, merge what passes its checks, and tell the person what it needs from them as it comes.`;
 	}
-	return `This session was sprouted, and quest ${questId} is made and loaded for it${source}${seed.words ? whose : ""}${asker} The whole quest is yours: retitle it if its title says the work badly, plan it, build it, merge what passes its checks, and tell the person what it needs from them as it comes, each line saying the work, why it exists, where it stands and what you ask. Nobody else loads it.`;
+	return `This session was sprouted, and hypha ${questId} is germinated and extended for it${source}${seed.words ? whose : ""}${asker} The whole hypha is yours: retitle it if its title says the work badly, plan it, build it, merge what passes its checks, and tell the person what it needs from them as it comes, each line saying the work, why it exists, where it stands and what you ask. Nobody else extends it.`;
 }
 
 /**
@@ -302,7 +318,7 @@ export function toldSaid(seed: SproutSeed): string {
  */
 export function unrecordedSaid(costs: readonly string[]): string {
 	if (costs.length === 0) return "";
-	return ` This start couldn't write all it meant to on the quest, and no log holds what it missed: ${costs.join("; ")}. Tell the person, so a second start of this work has a reason they can find.`;
+	return ` This start couldn't write all it meant to on the hypha, and no log holds what it missed: ${costs.join("; ")}. Tell the person, so a second start of this work has a reason they can find.`;
 }
 
 /**

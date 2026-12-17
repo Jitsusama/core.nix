@@ -396,7 +396,7 @@ const SEAT_UNKNOWN = /unexpected argument '--seat'/;
 
 /** What a session is told whose quest reached its room to read only. */
 const READ_ONLY_TOLD =
-	"Your quest is shared with this room to read only, since the machine that started you has a mycelium from before share --seat. What you write of its record here, a tick or a journal line, stays on this room and reaches no other machine.";
+	"Your hypha is shared with this room to read only, since the machine that started you has a mycelium from before share --seat. What you write of its record here, a tick or a journal line, stays on this room and reaches no other machine.";
 
 /** The most characters quoted of why a quest couldn't be shared. */
 const MOST_SHARE_SAID = 200;
@@ -1174,7 +1174,7 @@ function roomRefuses(asked: HeldSpawn): string | undefined {
 	if (!startsPi(asked.command)) return undefined;
 	const own = ownMachine(asked);
 	if (asked.sandbox === "strict") {
-		return `Nothing was started: ${asked.machine} is a cloud room, which starts every session at its own fence level and none strict: handed strict, it either ends the session as it begins, though its start still answers as started, or starts it at fence all the same. This one would start strict: it was declared so, or nothing was declared and its spawner is strict. Declare fence: "fence" on the spawn, or on its quest with need-add. ${FENCE_TESTS} Work that fails either test starts on ${own.said}: ${own.naming}.${own.unread}`;
+		return `Nothing was started: ${asked.machine} is a cloud room, which starts every session at its own fence level and none strict: handed strict, it either ends the session as it begins, though its start still answers as started, or starts it at fence all the same. This one would start strict: it was declared so, or nothing was declared and its spawner is strict. Declare fence: "fence" on the spawn, or on its hypha with need-add. ${FENCE_TESTS} Work that fails either test starts on ${own.said}: ${own.naming}.${own.unread}`;
 	}
 	if (roomPiWords(asked.command) === undefined) {
 		return `Nothing was started: ${asked.machine} is a cloud room, which starts a session only for pi named bare with plain words, told word for word. Any other command it runs as its worker inside the fence, where the room's pi can't start, though the start still answers as started. This command isn't that: ${asked.command}. Spawn it as pi with options a shell reads as themselves, its first words given as the spawn's note, or start it on ${own.said}: ${own.naming}.${own.unread}`;
@@ -1393,7 +1393,7 @@ export async function spawnHeld(
 		try {
 			// True whatever comes of the share and the start after it.
 			noted = asked.journal(
-				`A spawn onto ${asked.machine} asked mycelium to share this quest there, which lifted the taking back of it from ${asked.machine} ${madeAt(shared.lifted)}: ${asked.machine} is served it again.`,
+				`A spawn onto ${asked.machine} asked mycelium to share this hypha there, which lifted the taking back of it from ${asked.machine} ${madeAt(shared.lifted)}: ${asked.machine} is served it again.`,
 			);
 		} catch {
 			// A journal that can't be written leaves the answer to say it.
@@ -1406,19 +1406,19 @@ export async function spawnHeld(
 	const draw = asked.mark ?? (() => randomBytes(6).toString("hex"));
 	const liftSaid =
 		shared.lifted !== undefined
-			? ` Sharing it lifted the taking back of ${asked.questId} from ${asked.machine} ${madeAt(shared.lifted)}, so ${asked.machine} is served it again.${noted === false ? " That could not be written in the quest's journal, so it is said here alone." : ""}`
+			? ` Sharing it lifted the taking back of ${asked.questId} from ${asked.machine} ${madeAt(shared.lifted)}, so ${asked.machine} is served it again.${noted === false ? " That could not be written in the hypha's journal, so it is said here alone." : ""}`
 			: "";
 	const sharedSaid =
 		shared.ok && shared.said
-			? `${liftSaid} As its quest was shared there, mycelium said, ${BETWEEN_MARKS}: ${betweenMarks(shared.said, draw)}`
+			? `${liftSaid} As its hypha was shared there, mycelium said, ${BETWEEN_MARKS}: ${betweenMarks(shared.said, draw)}`
 			: liftSaid;
 	const unshared = shared.ok
 		? `${
 				shared.readOnly
-					? ` Its quest was shared there to read only, since this machine's mycelium has no share --seat, so what the session writes of its record stays on ${asked.machine}.`
+					? ` Its hypha was shared there to read only, since this machine's mycelium has no share --seat, so what the session writes of its record stays on ${asked.machine}.`
 					: ""
 			}${sharedSaid}`
-		: ` Its quest wasn't shared there, mycelium saying why ${BETWEEN_MARKS} (${betweenMarks(shared.reason, draw)}), so it starts without the quest's record; run mycelium share ${asked.questId} --to ${asked.machine} --wait${shared.readOnly ? "" : writing} to give it one.${sharedSaid}`;
+		: ` Its hypha wasn't shared there, mycelium saying why ${BETWEEN_MARKS} (${betweenMarks(shared.reason, draw)}), so it starts without the hypha's record; run mycelium share ${asked.questId} --to ${asked.machine} --wait${shared.readOnly ? "" : writing} to give it one.${sharedSaid}`;
 	const words = (command: string, firstText = asked.firstText) =>
 		heldWords(
 			command,

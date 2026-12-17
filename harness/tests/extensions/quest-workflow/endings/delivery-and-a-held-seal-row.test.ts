@@ -211,7 +211,7 @@ describe("a hypha of theirs whose conclude was held by its merge alone", () => {
 			what: stood?.said ?? "concluding it",
 			at: NOON,
 			typed: false,
-			yes: "Conclude It",
+			yes: "Autolyse It",
 		});
 		writeKeptRows("gone", [
 			gone(`seal:conclude:${id}`),
@@ -324,7 +324,7 @@ describe("a hypha of theirs whose held conclude they answered Keep It Open", () 
 		vi.spyOn(Date, "now").mockReturnValue(Date.now() + 13 * 60 * MINUTE);
 		await concludes();
 		const left = leftOpen(changes, id);
-		expect(picks("Conclude It"), "the pick was taken").toBe(true);
+		expect(picks("Autolyse It"), "the pick was taken").toBe(true);
 
 		expect(await concludes()).toMatchObject({ ok: true });
 

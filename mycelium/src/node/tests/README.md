@@ -45,8 +45,8 @@ areas sharing one would hide one from a reader:
   line's most each stop the command, its asker told why. An asker
   that hangs up before the end stops it, the command reading no
   end, and so does one that hangs up while the command reads
-  nothing. An act, a second command and too many bytes start
-  nothing, and a run that says it came from another machine is fed
+  nothing. An act, a second command, a commit and too many bytes
+  start nothing, and a run that says it came from another machine is fed
   as any asked here. `run_fed/linked.rs` holds a fed run placed on
   another machine: fed across a link this node dialled and kept by
   both nodes, stopped there where its asker or the link goes before
@@ -691,7 +691,13 @@ areas sharing one would hide one from a reader:
   the machine that asked, and one naming a folder begins in it.
 - `runs_dialled/`: what else a worker asks of the machine that
   dialled it, each a module of that file: the lanes it sprouts
-  there, held to four at once for each worker.
+  there, held to four at once for each worker; where a run handed
+  on for one says it was asked; and, of a run any machine asks, one
+  at a commit: laid by the words its machine declares, run strictly
+  fenced in the folder laid whoever asks, refused whole where it
+  says more or its machine declares no such repository, handed on
+  with its command beside its commit, and kept a day past its end,
+  eight to a machine.
 - `lent.rs`: a carry to a machine a provider's link lent that says a
   carried session starts there. Its arrival is weighed as any other
   and the node's own carry to it goes on, where one that says nothing
@@ -916,8 +922,9 @@ areas sharing one would hide one from a reader:
   nothing; and only a machine that keeps its maker and declares
   itself a worker carries one its judge wasn't asked of.
   `shown/README.md` says what its parts hold, a typed line, a
-  run sent on to another machine and a session whose presence
-  says the person chose its realm. With the
+  run sent on to another machine, a session whose presence says
+  the person chose its realm and the documents of a quest of
+  another realm. With the
   fixture that shows the sessions of the cases that stood before
   the rule to be work, and the word by which a case's node keeps
   no store.
@@ -1076,6 +1083,13 @@ areas sharing one would hide one from a reader:
   the 10000 past which a trim is owed; one past that mark said so;
   one longer than the bytes a start counts lines in said by the
   lines those bytes hold; and one that can't be read said with why.
+  And the trim of a record past that mark, as its node starts and
+  at a look whose read finds it so: each line of a carry ordered
+  within the week kept whole and in order, a session's newest carry
+  and its newest from this machine, a failed carry owed a start and
+  a start left unanswered within the week; the rest let go, said in
+  the log; the record its own account's alone after; and one whose
+  new file can't be made left as it was, the log saying why.
 - `named_before.rs`: a carry's start asked under a name an earlier
   ask went out by and was never answered. The first ask may have
   begun where it went, so the name stays one to ask again under
@@ -1193,8 +1207,9 @@ areas sharing one would hide one from a reader:
   in a steer's own words, is left off its line. One the declared
   program says a surface asks lays who asked on its line, the
   person, the surface and when, and is answered the surface, the
-  log saying the proof; a word an agent's asker says, or one in no
-  plain word, is dropped, the log saying why, and the steer told
+  log saying the proof; a word an agent's asker says, one in no
+  plain word, or the word `command`, a sprout's alone, said from
+  another unit, is dropped, the log saying why, and the steer told
   without it; a wake, which leaves no line, is answered none; and
   a steer that is refused has the line of its surface said all the
   same. One that says the person typed its words bears that word as
@@ -1224,8 +1239,9 @@ areas sharing one would hide one from a reader:
   socket. One asked at a surface the node proves is kept and answered
   as kept, the node writing who bids and when, and a list of the kind
   says it; a later one takes the place of the one held and is stamped
-  later; one from a surface that isn't proved, one that names its
-  surface in no word, an agent's, and one whose change or word a
+  later; one from a surface that isn't proved, one that says the
+  word `command` from another unit, one that names its surface in
+  no word, an agent's, and one whose change or word a
   bidding can't hold are each refused saying why, and nothing is
   kept; and one the node's file can't take is refused, the bidding
   it held standing. In its `heard.rs`, a bidding a link's end hands

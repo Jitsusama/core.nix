@@ -28,6 +28,7 @@
 
 import { isRecord } from "../internal/record.ts";
 import { listAt, nodeSocket } from "./node.ts";
+import { standsApart } from "./stands-apart.ts";
 import { workerSocket } from "./worker-socket.ts";
 import { zonedTimeOf } from "./zoned-time.ts";
 
@@ -315,7 +316,8 @@ export function arrangementFrom(
  * node's place and say an arrangement. One that runs unfenced is
  * refused there, and asks the machine's node's own socket after it:
  * that lies in the account's own folder, which such a session's
- * commands can write as they can its log.
+ * commands can write as they can its log, so what is listed there
+ * may hold a post back and never lets one go ({@link biddingAt}).
  */
 export function biddingSockets(
 	fenced: boolean,
@@ -327,10 +329,11 @@ export function biddingSockets(
 }
 
 /**
- * The first of `sockets` whose node lists `kind`, as its answer line.
- * A node that answers and lists nothing when asked for `fields` is
- * asked once more for `older`, where given: the fields a node from
- * before the newest of them knows.
+ * The first of `sockets` whose node lists `kind`, as its answer line,
+ * and whether a command of this account could listen there in the
+ * node's place. A node that answers and lists nothing when asked for
+ * `fields` is asked once more for `older`, where given: the fields a
+ * node from before the newest of them knows.
  */
 async function listed(
 	sockets: readonly string[],
@@ -338,13 +341,18 @@ async function listed(
 	fields: readonly string[],
 	patience: number,
 	older?: readonly string[],
-): Promise<string | undefined> {
+): Promise<{ line: string; replaceable: boolean } | undefined> {
 	for (const socket of sockets) {
 		const line = await listAt(socket, kind, fields, patience);
-		if (recordsOf(line) !== undefined) return line;
-		if (line === undefined || older === undefined) continue;
+		if (line === undefined) continue;
+		if (recordsOf(line) !== undefined) {
+			return { line, replaceable: !standsApart(socket) };
+		}
+		if (older === undefined) continue;
 		const again = await listAt(socket, kind, older, patience);
-		if (recordsOf(again) !== undefined) return again;
+		if (again !== undefined && recordsOf(again) !== undefined) {
+			return { line: again, replaceable: !standsApart(socket) };
+		}
 	}
 	return undefined;
 }
@@ -376,6 +384,12 @@ export type BiddingHeard =
 			readonly heard: true;
 			/** What they bid on the change, where they bid anything. */
 			readonly bidding?: Bidding;
+			/**
+			 * The node listens where a command of this account could in
+			 * its place, so a post it lists is left out and no press to
+			 * post is read here.
+			 */
+			readonly replaceable?: true;
 	  }
 	| {
 			/** No node listed them, or one for the change didn't read whole. */
@@ -385,42 +399,57 @@ export type BiddingHeard =
 /**
  * What the person bid on `change`, as the first of `sockets` whose node
  * lists biddings holds it; not heard where none lists them, or a
- * record of that node's for the change doesn't read whole.
+ * record of that node's for the change doesn't read whole. A post
+ * listed where a command of this account could listen in the node's
+ * place is read as nothing bid: a session nobody is behind could
+ * have said it. What holds a post back is read from either.
  */
 export async function biddingAt(
 	sockets: readonly string[],
 	change: string,
 	patience: number = BIDDINGS_PATIENCE_MS,
 ): Promise<BiddingHeard> {
-	const line = await listed(
+	const listing = await listed(
 		sockets,
 		"bidding",
 		BIDDING_FIELDS_MARKED,
 		patience,
 		BIDDING_FIELDS,
 	);
-	if (line === undefined || biddingUnread(line, change)) {
+	if (listing === undefined || biddingUnread(listing.line, change)) {
 		return { heard: false };
 	}
-	const bidding = biddingFrom(line, change);
-	return { heard: true, ...(bidding === undefined ? {} : { bidding }) };
+	const { replaceable } = listing;
+	const said = biddingFrom(listing.line, change);
+	const bidding = replaceable && said?.mode === "post" ? undefined : said;
+	return {
+		heard: true,
+		...(bidding === undefined ? {} : { bidding }),
+		...(replaceable ? { replaceable } : {}),
+	};
 }
 
 /**
  * What the person arranged for `of`'s author and repository, as the
  * first of `sockets` whose node lists arrangements holds it while it
- * stands; nothing where none does or it holds none.
+ * stands; nothing where none does or it holds none, and nothing for
+ * one that posts where a command of this account could listen in
+ * the node's place.
  */
 export async function arrangementAt(
 	sockets: readonly string[],
 	of: Arranged,
 	patience: number = BIDDINGS_PATIENCE_MS,
 ): Promise<Arrangement | undefined> {
-	const line = await listed(
+	const listing = await listed(
 		sockets,
 		"arrangement",
 		ARRANGEMENT_FIELDS,
 		patience,
 	);
-	return line === undefined ? undefined : arrangementFrom(line, of);
+	if (listing === undefined) return undefined;
+	const arrangement = arrangementFrom(listing.line, of);
+	return listing.replaceable && arrangement?.mode === "post"
+		? undefined
+		: arrangement;
 }

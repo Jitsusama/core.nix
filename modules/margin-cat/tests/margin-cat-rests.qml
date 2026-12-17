@@ -57,6 +57,13 @@ QtObject {
             [[0.1, 0.5].map(roll => poses(idle(sat3, roll))),
                 [0.1, 0.5].map(roll => frames(idle(sat3, roll)))],
             [[blink, blink.concat(blink)], [[3, 3, 3, 1], [3, 3, 3, 9, 3, 3, 3, 1]]]);
+        // A dog's ear goes at a sound, and doesn't always go twice.
+        const flick = ["puppyOfferingFlicked", "puppyOffering"];
+        expect("or an ear twitches, up and back, one time in three twice, with a letter out too",
+            [poses(idle(sat3, 0.4)), frames(idle(sat3, 0.4)), poses(idle(sat3, 0.33)),
+                frames(idle(sat3, 0.33)), poses(idle(waiting, 0.5)),
+                Rests.large(idle(sat3, 0.4)), idle(waiting, 0.5).done],
+            [flick, [3, 1], flick.concat(flick), [3, 5, 2, 1], flick, false, waiting]);
         const inward = idle(sat3, 0.6);
         const outward = idle(inward.done, 0.1);
         expect("or he breathes in, a drawing, holds it for a rest of its own with no frame drawn, "
@@ -143,20 +150,46 @@ QtObject {
     // wants him has him up at once.
     function lies(expect) {
         const down = idle(sat3, 0.97);
-        const lain = Ledge.drawn(down).map(on => [on.stands.puppy.pose, on.stands.puppy.x]);
-        const after = (ms, roll) => Posts.idles(down.done, roll,
+        const placed = showing => Ledge.drawn(showing)
+            .map(on => [on.stands.puppy.pose, on.stands.puppy.x]);
+        const after = (from, ms, roll) => Posts.idles(from, roll,
             Object.assign({}, Ledge.pace, { since: ms }));
-        const up = after(25000, 0.9);
-        expect("or he lies down by his crouch, chin on his paws, lies on 25 seconds at the least "
-            + "and then through five rests in six, and is up and sat again; a letter has him up",
-            [lain, down.done.puppy.set, [idle(down.done, 0.9), after(24999, 0.9),
-                after(60000, 0.83)], poses(up).slice(0, 4), up.done.puppy, Rests.large(up),
-                Ledge.beats(Ledge.plan(down.done, 4, false))[0]],
-            [[["puppySettling", 77], [Mail.DRAWN.squats, 78], ["puppyStanding", 78],
-                ["puppyCrouchingA", 78], ["puppyCrouchingB", 79], ["puppyCrouchingC", 80],
-                [Mail.DRAWN.downs, 80], ["puppyLying", 80]], "lying", [null, null, null],
-                [Mail.DRAWN.downs, "puppyCrouchingC", "puppyCrouchingB", "puppyCrouchingA"],
-                sat3.puppy, true, "fetches"]);
+        // A dog slides his fore paws out from his sit: he never stands to lie.
+        expect("or he lies down, chin on his paws: he slides down from his sit, never standing "
+            + "for it, and never over two pixels a drawing",
+            [placed(down), frames(down), down.done.puppy.set, Rests.large(down)],
+            [[["puppySlidingA", 77], ["puppySlidingB", 79], ["puppyLying", 80]], [5, 7, 30],
+                "lying", true]);
+        // Lain he had no life: his eyes close to a doze and open before he
+        // rises. Lids that droop in a blink's time are a blink, so each
+        // way they're half down for a rest of their own.
+        const droops = idle(down.done, 0.3);
+        const dozed = idle(droops.done, 0.99);
+        const held = stands => [0, 0.5].map(roll => Math.round(Rests.rests(roll, 1, stands)));
+        expect("lain, his lids droop at his first rest, held most of a second with no frame "
+            + "drawn, and shut: a doze, the one drawing kept",
+            [placed(droops), frames(droops), held(droops.done), placed(dozed), frames(dozed),
+                [droops, dozed].map(showing => Rests.large(showing)), held(dozed.done),
+                [after(dozed.done, 24999, 0.9), after(dozed.done, 60000, 0.83)]],
+            [[["puppyLyingLidded", 80]], [1], [800, 1000], [["puppyLyingShut", 80]], [1],
+                [false, false], [2500, 4250], [null, null]]);
+        const stirs = after(dozed.done, 25000, 0.9);
+        const up = idle(stirs.done, 0);
+        expect("he lies on 25 seconds at the least and then through five rests in six; then he "
+            + "stirs, his lids half up for half a second, his eyes open, and he's up through "
+            + "his slide and sat again",
+            [placed(stirs), frames(stirs), held(stirs.done), Rests.large(stirs), placed(up),
+                frames(up), up.done.puppy, Rests.large(up)],
+            [[["puppyLyingLidded", 80]], [1], [400, 500], false, [["puppyLying", 80],
+                ["puppySlidingB", 79], ["puppySlidingA", 77], ["puppyOffering", 76]], [6, 5, 7, 6],
+                sat3.puppy, true]);
+        const called = Ledge.plan(dozed.done, 4, false);
+        expect("a letter has him up at once: his eyes open first, then onto his feet for it",
+            [Ledge.beats(called)[0], placed(called).slice(0, 3), frames(called).slice(0, 2),
+                Ledge.beats(Ledge.plan(down.done, 4, false))[0],
+                placed(Ledge.plan(down.done, 4, false))[0]],
+            ["fetches", [["puppyLyingLidded", 80], ["puppyLying", 80], [Mail.DRAWN.downs, 80]],
+                [6, 6], "fetches", [Mail.DRAWN.downs, 80]]);
     }
 
     // His head goes after her as she plays in sight of him.

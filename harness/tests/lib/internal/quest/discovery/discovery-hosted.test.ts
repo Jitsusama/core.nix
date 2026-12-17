@@ -768,7 +768,7 @@ describe("discovery on a host", () => {
 			readme("active").replaceAll(ID, OTHER),
 		);
 		const said = discoverQuests(root).errors.map((error) => error.message);
-		expect(said.join("\n")).toContain("Nested quest");
+		expect(said.join("\n")).toContain("Nested hypha");
 	});
 
 	it("keeps one copy of an entry's errors under a root named with a trailing slash", () => {

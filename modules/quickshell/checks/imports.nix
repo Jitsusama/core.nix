@@ -155,6 +155,7 @@
     "TalkHeld.js"
     "TalkLine.js"
   ];
+  "TalkVoid.js" = [ "TalkLine.js" ];
   "TalkThread.qml" = [ "TalkThread.js" ];
   "Taken.qml" = [ "Fuzzy.js" ];
   "Trials.qml" = [

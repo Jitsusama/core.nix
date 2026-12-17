@@ -97,7 +97,9 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   a node that recast it says asked it is written as read, and a run
   no node recast says nothing of it. Where the machine that passes
   it on says it was asked is written as it was read, and a run no
-  node passed on says nothing of it.
+  node passed on says nothing of it. A run at a commit names its
+  command beside the commit and none of its own, and one whose
+  commit says a word no commit holds is no run.
 - `senses.rs`: what a machine asks to be told of what its cells
   sense, and what a place that is no cell asks to sense of the node,
   as the socket writes each ask and reads it back.

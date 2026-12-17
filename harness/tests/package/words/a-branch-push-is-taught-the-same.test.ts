@@ -47,7 +47,7 @@ const wait =
 		.split("\n")
 		.find(
 			(one) =>
-				one.includes("Say that this session's quest has something waiting") &&
+				one.includes("Say that this session's hypha has something waiting") &&
 				one.includes("push of a branch"),
 		) ?? "";
 

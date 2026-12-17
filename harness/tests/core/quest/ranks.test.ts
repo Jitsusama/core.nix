@@ -18,7 +18,7 @@ describe("reorderSiblings", () => {
 		expect(reorderSiblings(s, "QEST-20260101-NOSUCH", { kind: "top" })).toEqual(
 			{
 				ok: false,
-				guidance: `No quest with id "QEST-20260101-NOSUCH" under ${s.questsRoot}.`,
+				guidance: `No hypha with id "QEST-20260101-NOSUCH" under ${s.questsRoot}.`,
 			},
 		);
 	});
@@ -28,7 +28,7 @@ describe("reorderSiblings", () => {
 		const id = questOnDisk(seedQuest(s, "A", { status: "concluded" })).id;
 		expect(reorderSiblings(s, id, { kind: "top" })).toEqual({
 			ok: false,
-			guidance: `Quest "${id}" is concluded; reopen it before reordering.`,
+			guidance: `Hypha "${id}" is autolysed; regrow it before reordering.`,
 		});
 	});
 

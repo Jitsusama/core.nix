@@ -169,18 +169,26 @@ sits side on, turned to her and the pile, wags, and looks up at her.
 Sat there it's alive and never busy (Joel, 2026-12-16: "he still needs
 a lot of refinement"; `MarginCatRests.js`). One thing each rest, the
 rests 2.5 to 6 seconds and never on a beat. At ease most are small: a
-blink of 150 ms, two, or a breath, which is one drawing in, a hold of
-under a second with no frame drawn, and one drawing out, about one rest
-in five, since at this size a breath is a sigh. About one in four is
-larger: a wag, a look up at her, a scratch, or lying down. A dog that
-lies down stays down: 25 seconds at the least, then up at one rest in
-six, so mostly half a minute to a minute, and at once for a letter, her
-leaving or a hail. After a larger one its next is small and its rest
-from the longer half, so no two come back to back. Holding a letter
+blink of 150 ms, two, an ear's twitch, up and back and one time in
+three twice, or a breath, which is one drawing in, a hold of under a
+second with no frame drawn, and one drawing out, about one rest in
+five, since at this size a breath is a sigh. About one in four is
+larger: a wag, a look up at her, a scratch, or lying down, which is a
+slide from its sit, its fore paws out under its head and its chest
+down after them, never a stand. A dog that lies down stays down: at
+its first rest its lids go half down and stay so most of a second, a
+rest of their own with no frame drawn, since lids that droop in a
+blink's time are a blink, and then shut, a doze held as one drawing,
+for 25 seconds at the least. Then, at one rest in six, so mostly
+after half a minute to a minute, it stirs: its lids half up for half
+a second, its eyes open, and up through its slide the other way
+about. For a letter, her leaving or a hail its eyes open at once and
+it's up. After a larger one its next is small and its rest from the
+longer half, so no two come back to back. Holding a letter
 out it blinks and breathes the same, the letter a row up with its
 mouth on the breath, and wags about once a minute and never within 25
 seconds of its last, since a letter held out must not nag. All of it
-clocks about 200 frames a minute at ease and 140 with a letter out,
+clocks about 165 frames a minute at ease and 136 with a letter out,
 where its idles before clocked 504 and 226.
 
 Its head goes after her as she plays in sight of it, sat at ease: up at
@@ -193,11 +201,9 @@ at a stop is kept for its hail beside her and for its waits; the
 fixed times of its round, a wait's sit-down and wags, a landing and a
 squat, are spread by a roll for each showing, a fifth either way or a
 frame; and a long shove of the pile is slower in its first drawing and
-over its last two pixels. Known wrong: no ear moves yet; holding a
-letter out its head doesn't go after her; sat with its bag on it has
-no blink or breath; lain it has no life, where its eyes should close
-to a doze and open before it rises; and it stands whole to lie down
-where a dog slides its forepaws out from its sit.
+over its last two pixels. Known wrong: holding a letter out its head
+doesn't go after her; sat with its bag on it has no blink or breath;
+and called from lying it gets to its feet through its old crouch.
 
 With somebody waiting it comes in with that letter in its jaws already,
 its bag on, shrugs the bag off its back with its jaws never letting go,
@@ -206,9 +212,12 @@ getting there; a forepaw flicks the others out of the bag, drawn back
 and then reached, and they slide out all together inside a third of a
 second as it goes to sit (`MarginCatFollows.js`'s `sweeps`). Those that
 come later, as it sits holding one out, still slide out by themselves
-as it wags. Come by her other side, it turns to her where the
-bag goes with both, the letter laid over it for the one drawing square
-on. Where it has no way in, her top ending short of the bag's place, or
+as it wags, and a pile that waited to close up, its top letters dealt
+with while its jaws were full, closes up as they come, two pixels a
+frame with them, so they lie where the pile's next letters do however
+often letters go and come. Come by her other side, it turns to her
+where the bag goes with both, the letter laid over it for the one
+drawing square on. Where it has no way in, her top ending short of the bag's place, or
 its bag is on beside her with no letter held, that letter is the first
 thing out of the bag. It backs no more than eight pixels: for a longer
 way it turns about and trots forwards. A letter he reads or answers is
@@ -283,7 +292,9 @@ and the puppy counted from there, `lifted` as far as its own top is
 over hers or under it; and it waits where it packed, turned the way
 she went: one wag, stood a second and a half, then sat with its bag
 on, since a dog that waits sits, still but for a wag about every three
-seconds (`Leaps.waits`). Every hold of its wait is one the script may
+seconds (`Leaps.waits`). It sits tall before its pack, and a letter
+in its jaws goes with them, a row lower and two pixels on as it sits
+(`Leaps.SAT`'s `jaws`, typed from the drawings). Every hold of its wait is one the script may
 stop at, and the want's key changes as her square is whole on her new
 top, so it's up and away within a tenth of a second (`Leaps.goes`).
 

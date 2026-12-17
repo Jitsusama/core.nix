@@ -184,7 +184,7 @@ ShellRoot {
         Sessions.reopenedHeld(Object.assign({ id, cwd: root.folder }, more), root.folder, "");
     }
     function keel() {
-        Sessions.start("QEST-KEEL", root.folder, false, "Keel");
+        Sessions.start("QEST-KEEL", root.folder, "Keel");
     }
     // Lays each begun unseen as begun longer ago than a begin stands.
     function aged() {

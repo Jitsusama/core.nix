@@ -177,7 +177,8 @@ it("answers a use as gone, and leaves no record on disk, once a sweep took the t
 	// tree the sweep just took writes it again; only the read that
 	// follows, which drops a record whose folder has gone, takes it
 	// back off. So the file is looked at before anything else recalls.
-	const memory = memoryAt();
+	// Its provider says the tree is gone, as a session's broker asks it.
+	const memory = createTreeMemory(join(root, "cut"), { stands: () => false });
 	const held = tree("snap");
 	memory.remember(held);
 	const broker = createTreeBroker({ providers: [], memory });
