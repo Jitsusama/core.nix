@@ -47,7 +47,10 @@ the asking end's node says runs in a hold, this machine's own book of
 starts, asked of its node once. A hold the book began as no strict
 one is read any quest that doesn't keep its documents home, as the
 same session would be here, on a worker, a machine made or a
-machine beside this one alike; any other answer of the node's is no
+machine beside this one alike, and on any other machine its link
+proved, for which the book alone is asked and no mark looked at,
+and which is read a quest only where its README names this
+machine's realm; any other answer of the node's is no
 yes, a node that gives none is one to ask again, and an end whose
 name was only said has its word of a hold taken for nothing. It
 holds too what an end refused a quest is told and how the log says

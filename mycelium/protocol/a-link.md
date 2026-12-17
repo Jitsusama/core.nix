@@ -2834,8 +2834,45 @@ The lines are:
     was given, from a sibling machine that holds it while the machine
     that made them both can't be reached; and a session there whose
     node says the hold it runs in reads any quest that sibling's
-    node holds that doesn't keep its documents home. Any other end
-    is refused.
+    node holds that doesn't keep its documents home.
+    Any other end whose link the answering machine proves, by a key
+    pinned to that end's name or by its own dial of a line of its
+    SSH file, is answered too where its ask names a hold: the
+    machine that made the answering one, a lasting machine a worker
+    links, and any machine a lasting one links. Only machines of one
+    realm link, and the realm bounds a read. The answering machine
+    gave such an end nothing and keeps nobody's word of what it was
+    given, so it asks no mark: its own book of starts is asked of
+    the hold, as for a worker's session, and a hold that book
+    started strict and a quest that keeps its documents home are
+    refused in the words a worker's session is told. Nothing but
+    the quest's own README shows such an end that the quest is the
+    realm's, so one whose README names no realm, more than one, or
+    another than the answering machine records as its own is read
+    as keeping its documents home, and is refused in those words;
+    the log says which it may be. A machine that records no realm
+    reads no quest to such an end. No record is
+    read under the end's name, so nothing rests on the name it said
+    but what the log calls it: the answer goes back over the link
+    that asked, to the place the key or the line holds it to. That
+    the end made this machine is its own word, and is weighed for
+    nothing here. An id shaped as no quest's is refused `<here>
+    answers <machine> no hypha by an id shaped as none's. Ask by a
+    hypha's id`, and a hold the answering node gave no word of
+    `<here> answers <machine> a hypha by its own book of starts
+    alone, and its node gave no word of the hold the ask names`,
+    which ends on no way, there being none the asker can take. An
+    ask of such an end that names no hold is of no session, and
+    with any ask of an end nothing proved that is no worker machine
+    beside is refused `<here> answers <machine> a hypha only over a
+    link it proves, for a hold the ask names: ask from a session
+    its node holds`. Each is under 240 letters with the longest
+    names two machines bear. Known wrongs: the book says yes of a
+    hold it holds no start of, so a strict session is kept out by
+    its own node, which names no hold it holds strict, and by this
+    book only for a hold this machine began; and a quest whose
+    README was written before READMEs named a realm is read to no
+    such end until its README names one.
     A worker, or a machine made, is answered only for a quest it
     reaches by the answering
     machine's own marks, never by the id it asks with alone: a quest

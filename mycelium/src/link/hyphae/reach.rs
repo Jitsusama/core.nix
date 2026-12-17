@@ -3,18 +3,18 @@
 //! quest given: this machine's own book of starts, which its node
 //! reads for the hold the asking session runs in.
 //!
-//! A session on a worker of this machine, on a machine it made or on
-//! a machine beside it is read a quest as the same session would be
-//! here: by the fence the book wrote for its hold, and not by what
-//! its machine was given, since the realm bounds a read and a share
-//! only what is copied unasked. The asking end's node says the hold
-//! and the session, which it reads of its own records and says of no
-//! hold it holds strict; whether they read as here is this machine's
-//! node's to say of its own book, asked once across its socket and
-//! never tried again. A node that doesn't know the ask, or
-//! says a word this build doesn't know, reads as no yes; one that
-//! gives no answer at all is said so, as it is of the quest's own
-//! ask, since asking again may find it there.
+//! A session on a worker of this machine, on a machine it made, on a
+//! machine beside it or on any other its link proved is read a quest
+//! as the same session would be here: by the fence the book wrote for
+//! its hold, and not by what its machine was given, since the realm
+//! bounds a read and a share only what is copied unasked. The asking
+//! end's node says the hold and the session, which it reads of its own
+//! records and says of no hold it holds strict; whether they read as
+//! here is this machine's node's to say of its own book, asked once
+//! across its socket and never tried again. A node that doesn't know
+//! the ask, or says a word this build doesn't know, reads as no yes;
+//! one that gives no answer at all is said so, as it is of the quest's
+//! own ask, since asking again may find it there.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -24,7 +24,8 @@ use super::{
     Answering, Between, NODE_WITHIN, Unreached, Went, one_lined, reaches, reaches_beside, unreached,
 };
 use crate::client::Client;
-use crate::node::document::kept_home;
+use crate::node::document::{kept_home, says_it_is_of};
+use crate::place::recorded_realm;
 use crate::share::exchange::Places;
 use crate::share::ledger::is_quest;
 use crate::unlike::Kind;
@@ -80,6 +81,14 @@ pub(in crate::link) enum Reach {
     /// runs where the reader says ([`reads_as_here`]): its worker, or
     /// a machine it made.
     Held(Reader),
+    /// By this machine's book of starts alone, as [`Self::Held`]: a
+    /// machine its link proved that is none of those, for the
+    /// session its node says runs where the reader says. This
+    /// machine gave it nothing and holds nobody's word of what it was
+    /// given, so no mark is looked at, and a quest is read to it
+    /// only where its README names this machine's realm as its own
+    /// ([`says_it_is_of`]): nothing else shows it to be the realm's.
+    Proved(Reader),
     /// By what this machine gave it alone, as [`Self::Given`]: its
     /// node said where the asker runs, and this end takes no such
     /// word of it, for the reason said. Nothing proved its name
@@ -89,9 +98,10 @@ pub(in crate::link) enum Reach {
 }
 
 impl Reach {
-    /// Whether it is of a machine beside this one.
+    /// Whether it is of a machine beside this one, or of one that
+    /// stands as near: none that hangs from this machine.
     pub(super) const fn beside(&self) -> bool {
-        matches!(self, Self::Beside | Self::BesideHeld(_))
+        matches!(self, Self::Beside | Self::BesideHeld(_) | Self::Proved(_))
     }
 
     /// Whether `between.other` reaches `quest` by it, asking the node
@@ -117,11 +127,21 @@ impl Reach {
             }
             Self::Held(reader) => (reader, reaches(places, other, quest)),
             Self::BesideHeld(reader) => (reader, reaches_beside(places, other, quest)),
+            Self::Proved(reader) => (reader, Err(Unreached::ByMarks)),
         };
         let Err(by_marks) = by_marks else {
             return Ok(Ok(()));
         };
         let by_book = reads_as_here(node, places, between, reader, quest)?;
+        // A proved end was given nothing here, so no word shows the
+        // quest to be its realm's but the quest's own: one whose
+        // README doesn't name this machine's realm stays as one
+        // that keeps its documents home, a person's own among them.
+        let shown = || says_it_is_of(&places.quests, quest, &recorded_realm(&places.state));
+        let by_book = match by_book {
+            Ok(()) if matches!(self, Self::Proved(_)) && !shown() => Err(Unreached::KeptHome),
+            by_book => by_book,
+        };
         Ok(by_book.map_err(|by_book| match (by_book, by_marks) {
             // The book's no is told the same whatever a mark says,
             // so the refusal tells nothing of what is held here; a
@@ -145,6 +165,9 @@ impl Reach {
                 "{here} answers {other}, a machine beside it, for a hypha {here} shares \
                  still that the machine that made {here} said {other} was given too or \
                  reaches, and this is none. Ask the machine that gave it"
+            ),
+            Self::Proved(_) => format!(
+                "{here} answers {other} no hypha by an id shaped as none's. Ask by a hypha's id"
             ),
         }
     }
@@ -176,9 +199,12 @@ impl Reach {
             Unreached::ByMarks => (by_marks(), Went::Unreached),
             Unreached::KeptHome => (
                 Err(no_document(between, quest)),
-                Went::UnreachedSo(kept_from(&between.here)),
+                Went::UnreachedSo(kept_from(&between.here, matches!(self, Self::Proved(_)))),
             ),
             Unreached::Unread(mark) => (by_marks(), Went::Unread(one_lined(&mark))),
+            Unreached::NoWord(why) if matches!(self, Self::Proved(_)) => {
+                (Err(no_word(between)), Went::NotAsHere(one_lined(&why)))
+            }
             Unreached::NoWord(why) => (by_marks(), Went::NotAsHere(one_lined(&why))),
             Unreached::NotAsHere(why, unread) => (
                 Err(not_as_here(between, &why, quest)),
@@ -189,6 +215,18 @@ impl Reach {
             ),
         }
     }
+}
+
+/// What `between.other`, an end proved alone ([`Reach::Proved`]), is
+/// told where `between.here`'s node gave no word of the hold its
+/// ask names: what is so, and no way, since nothing that end does
+/// mends it. It is the same whatever is held here.
+fn no_word(between: &Between) -> String {
+    let Between { here, other } = between;
+    format!(
+        "{here} answers {other} a hypha by its own book of starts alone, and its node gave no \
+         word of the hold the ask names"
+    )
 }
 
 /// What the log says more of a quest `other` doesn't reach, asked
@@ -205,11 +243,17 @@ fn named_none(other: &str) -> String {
 /// What the log says more of a quest the other end doesn't reach,
 /// asked for a session `here`'s book reads as one here: the quest
 /// keeps its documents home, which is read so of one `here` holds
-/// no README of that it can read ([`kept_home`]).
-fn kept_from(here: &str) -> String {
+/// no README of that it can read ([`kept_home`]), and of an end
+/// `proved` alone of one whose README doesn't name `here`'s realm.
+fn kept_from(here: &str, proved: bool) -> String {
+    let unnamed = if proved {
+        format!(" or its README doesn't name {here}'s realm")
+    } else {
+        String::new()
+    };
     format!(
-        "its session reads as here but the hypha keeps its documents home, or {here} holds no \
-         README of it that it can read"
+        "its session reads as here but the hypha keeps its documents home{unnamed}, or {here} \
+         holds no README of it that it can read"
     )
 }
 

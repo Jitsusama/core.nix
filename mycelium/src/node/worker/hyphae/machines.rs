@@ -67,7 +67,7 @@ pub(super) const NOR_PROVEN: &str =
 /// asked for it by no ask yet ([`rounded`]). It ends on when to
 /// ask, and not on the word an asker takes to ask again at once,
 /// which would be for the same answer.
-const NOR_LATELY: &str = "; and no machine beside it is asked for this quest yet: none of those \
+const NOR_LATELY: &str = "; and no machine beside it is asked for this hypha yet: none of those \
                           asked for it within the last minute held it. Ask again once that minute \
                           is out";
 
@@ -401,10 +401,10 @@ impl Unanswered {
 /// for the quest, the document and the asker `asked` names in that
 /// order; and where it was asked nothing ([`heard`]), or says it
 /// has no document of the quest to give ([`none_held`]), and this
-/// node is a `worker` that may ask them, what the machines beside
-/// it answer ([`unnamed`]), all within the one wait a quest's ask
-/// has, which begins here as `lender` is asked. `worker` is found
-/// only where `lender` gave no word that stands.
+/// node `may_ask` them, what the machines beside it answer
+/// ([`unnamed`]), all within the one wait a quest's ask has, which
+/// begins here as `lender` is asked. `may_ask` is found only where
+/// `lender` gave no word that stands.
 ///
 /// # Errors
 ///
@@ -414,7 +414,7 @@ pub(in super::super) async fn hung_then_beside<'by>(
     asks: &Asks,
     lender: &str,
     (quest, document, by): (&str, Option<&str>, impl Into<AskedFor<'by>>),
-    worker: impl Future<Output = bool>,
+    may_ask: impl Future<Output = bool>,
 ) -> Result<(String, Hypha), (String, Unanswered)> {
     let held: AskedFor<'by> = by.into();
     let asked = (quest, document, held);
@@ -429,7 +429,7 @@ pub(in super::super) async fn hung_then_beside<'by>(
         }
         Err(why) => why,
     };
-    if !worker.await {
+    if !may_ask.await {
         return Err((why, Unanswered::NONE));
     }
     // No record names another machine a link here reaches.

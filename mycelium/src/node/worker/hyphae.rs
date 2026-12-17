@@ -45,7 +45,7 @@
 //! it answers this room for is that machine's to say, by its own
 //! record of what it gave the room, and never this node's. A node
 //! that hangs from no machine answers as before, that its index holds
-//! no such quest, unless it is a room that a link reaches, as below.
+//! no such quest, unless a link reaches it, as below.
 //! Only an id shaped as a quest's, and a document named
 //! as an index could list one, is asked of it, and the log names a
 //! quest only once that machine has answered for it.
@@ -66,15 +66,18 @@
 //! room was given whose files haven't come or can't be read, and a
 //! quest under one it was given from the room that holds it.
 //!
-//! A room whose record names no machine for a quest, and that can't
-//! ask the machine it hangs from at all or is told by it that it
-//! has no document of the quest to give, asks the machines beside it
-//! that a link here reaches ([`unnamed`]), and none of them again
-//! for a minute where they held none ([`rounded`]): a room that never heard
-//! the machine that made it keeps no record, and one whose maker
-//! sleeps keeps none of a quest given since. That machine can't be
-//! asked where no link reaches it, where the link's own end asked it
-//! nothing ([`machines::asked_nothing`]), or where the node hangs from none.
+//! A machine whose record names no machine for a quest, and that
+//! can't ask the machine it hangs from at all or is told by it that
+//! it has no document of the quest to give, asks the machines that
+//! a link here reaches ([`unnamed`]), and none of them again for a
+//! minute where they held none ([`rounded`]): a worker that never
+//! heard the machine that made it keeps no record, one whose maker
+//! sleeps keeps none of a quest given since, and a lasting machine
+//! keeps none at all. The realm bounds a read, and only machines of
+//! one realm link, so a lasting machine asks as a worker does. The
+//! machine a node hangs from can't be asked where no link reaches
+//! it, where the link's own end asked it nothing
+//! ([`machines::asked_nothing`]), or where the node hangs from none.
 //! Each machine asked is told where the asker runs, and answers as
 //! it would the same session there, by its own book of starts, any
 //! quest its node holds that doesn't keep its documents home; so
@@ -82,8 +85,8 @@
 //! the maker's. This machine's end of a link asks a
 //! quest only over a link a key or a line of its SSH file proves, so
 //! an answer comes under the name that key or line holds its link
-//! to. Only a machine that declares itself a worker asks so, and
-//! none where its record can't be looked at.
+//! to. None asks so where its record can't be looked at, and none
+//! but for a session that asked for the quest.
 //!
 //! A quest another machine answered is said with that machine, by
 //! the name the link that answered knows it by, so a reader knows
@@ -368,25 +371,14 @@ async fn viewed<S: Store>(shared: &Shared<S>, by: &str, quest: &str) -> Reply {
 enum Hung {
     /// Of the machine this node hangs from, first.
     From(Arc<str>),
-    /// Of the machines beside it alone: it is a room that hangs from
-    /// no machine, and a link here reaches some.
+    /// Of the machines a link here reaches alone: it hangs from no
+    /// machine, a worker or not.
     FromNone,
 }
 
-/// Whether this machine declares itself a worker, as a room does. One
-/// that declares nothing, or whose declaration can't be read, is
-/// none: only a room asks the machines beside it with no record
-/// naming them ([`unnamed`]). Its file is read off the node's thread,
-/// for each ask that comes to that and no other.
-async fn is_a_worker_machine<S: Store>(shared: &Shared<S>) -> bool {
-    let file = shared.declared.clone();
-    let read = tokio::task::spawn_blocking(move || crate::declared::kept(&file));
-    (read.await.ok().flatten()).is_some_and(|declared| declared.is_worker(&shared.guarded))
-}
-
 /// Where `quest` is asked for in this node's place: of the machine it
-/// hangs from, or, for a room that hangs from none and that a link
-/// reaches, of the machines beside it alone; where its own index,
+/// hangs from, or, for one that hangs from none and that a link
+/// reaches, of the machines it links alone; where its own index,
 /// looked at for this reader, holds no such quest. None where the
 /// quest is this node's to answer or to refuse.
 ///
@@ -411,9 +403,6 @@ async fn hung_for<S: Store>(shared: &Shared<S>, quest: &str) -> Result<Option<Hu
     looked(&shared.hyphae).await?;
     match shared.hyphae.holding(quest) {
         Holding::Held(_) => Ok(None),
-        Holding::Unheld if matches!(hung, Hung::FromNone) && !is_a_worker_machine(shared).await => {
-            Ok(None)
-        }
         Holding::Unheld => Ok(Some(hung)),
         Holding::LeftOut => Err(CANT_READ.to_owned()),
     }
@@ -453,7 +442,7 @@ fn names_a_document(name: &str) -> bool {
 ///
 /// Where this machine's record names no machine beside for the quest
 /// that a link here reaches, and `lender` was asked nothing
-/// ([`machines::asked_nothing`]), a room asks the machines beside it that a
+/// ([`machines::asked_nothing`]), it asks the machines beside it that a
 /// link here reaches, within the one wait that began as `lender`
 /// was asked ([`hung_then_beside`]); unless its record couldn't be
 /// looked at: that names none, and nothing then says none was meant.
@@ -536,8 +525,7 @@ async fn elsewhere<S: Store>(
     } else if beside.is_empty() {
         // A record that can't be looked at names none, and nothing
         // then says none was meant.
-        let worker = async { !unlooked && is_a_worker_machine(shared).await };
-        hung_then_beside(&shared.asks, lender, whole, worker)
+        hung_then_beside(&shared.asks, lender, whole, async { !unlooked })
             .await
             .map_err(|(why, none)| {
                 none.told(&shared.hyphae, &by);
@@ -559,10 +547,12 @@ async fn elsewhere<S: Store>(
 
 /// What the machines beside this one answer for the quest `quest`,
 /// and its `document` where one is named, for the session in the
-/// hold `held` on a room that hangs from no machine ([`unnamed`]):
-/// those its record names for the quest and no other, where it
-/// names any a link here reaches, as the maker's word bounds what
-/// any room asks.
+/// hold `held` on a machine that hangs from none, a worker or a
+/// lasting one ([`unnamed`]): those its record names for the quest
+/// and no other, where it names any a link here reaches, as the
+/// maker's word bounds what any machine asks. A round that found
+/// none to hold the quest is remembered a while, and none of them
+/// is asked for it again until then ([`rounded`]).
 /// None where no machine was asked, since no link here is proven,
 /// no record could name the document, or this machine's record
 /// can't be looked at: the node then answers as it always did.
@@ -581,6 +571,12 @@ async fn beside_alone<S: Store>(
     let (named, unlooked) = beside(shared, "", quest, &by).await;
     if unlooked {
         return None;
+    }
+    let alone = format!("this node's index holds no {quest}, and it hangs from no machine");
+    // None of them is asked for a quest a round of them found none
+    // to hold a while ago.
+    if shared.hyphae.unheld.lately(quest) {
+        return Some(Err(rounded(&shared.hyphae, quest, true, alone)));
     }
     let Some(_turn) = shared.hyphae.asking().await else {
         let wait = "this node is asking the machines beside it for as many hyphae as it asks at \
@@ -603,10 +599,8 @@ async fn beside_alone<S: Store>(
             }
             let refused = "asked the machines beside it for a hypha and none answered it";
             shared.hyphae.told_of(&by, refused);
-            Some(Err(format!(
-                "this node's index holds no {quest}, and it hangs from no machine{}",
-                none.said()
-            )))
+            let why = format!("{alone}{}", none.said());
+            Some(Err(rounded(&shared.hyphae, quest, false, why)))
         }
     }
 }
