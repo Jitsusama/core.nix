@@ -49,9 +49,8 @@ Item {
     required property real ratio
     required property real wide
     required property real across
-    // Her seat on the window she sits on, or on the floor, and that
-    // window's tile, or null; and what she does now, as Letters.holds
-    // takes it.
+    // Her seat on the window she sits on, or on the floor, that window's
+    // tile, or null, and what she does now, as Letters.holds takes it.
     required property var home
     required property var column
     required property var doing
@@ -308,7 +307,7 @@ Item {
         const inward = next.puppy.x < puppyAt && next.puppy.x < her + Mail.OVER;
         if (up === 0)
             return inward;
-        if (perch === null || Letters.landed(doing.place, one, wide))
+        if (perch === null || Waits.landed(doing.place, one, wide))
             return false;
         const way = Math.sign(next.puppy.x - puppyAt);
         if (next.puppy.set !== "afoot" || way !== (trail.way * lies.side > 0 ? 1 : -1)
@@ -343,9 +342,9 @@ Item {
     // the slide done it's settled from what she's `read` as doing
     // (slides()).
     function settle(read: var): void {
-        if (rode.on || (blink.running && !read))
+        if (rode.on || (blink.running && !read && Letters.unsettled(home, doing)))
             return;
-        const now = read ?? Object.assign({ home }, doing);
+        const now = Letters.reads(read ?? Object.assign({ home }, doing), laidAt, drawnAt);
         trail = Letters.trails(trail, now);
         const lay = Letters.lays({ laid: laidAt, drawn: drawnAt, up }, now);
         if (JSON.stringify(lay.laid) !== JSON.stringify(laidAt)) {
@@ -353,7 +352,7 @@ Item {
             // Leaving one, her way is counted from there, so a wander
             // before it isn't taken for the way she went.
             if (lay.laid !== null)
-                came = -trail.way;
+                came = now.carried ? came : -trail.way;
             else
                 trail = { x: trail.x, way: 0 };
             laidAt = lay.laid;
@@ -455,7 +454,7 @@ Item {
             perch = null;
         }
         const to = behind !== null ? said : hops === null ? next : bent;
-        const lands = hops !== null && (set.here || Letters.landed(now.place, bent, wide));
+        const lands = hops !== null && (set.here || Waits.landed(now.place, bent, wide));
         const along = behind !== null ? `${tailed} trails` : heads === null && hops === null ? null
             : drawnAt === null || !Letters.there(drawnAt, to) ? "sets"
             : [to.x, to.y].join() + (hops === null || lands ? "" : " waits");
@@ -578,7 +577,10 @@ Item {
     }
     onWaitedChanged: later()
     onVisitedChanged: later()
-    onHomeChanged: later()
+    onHomeChanged: {
+        blink.running = Letters.unsettled(home, doing);
+        later();
+    }
     onDoingChanged: {
         slides();
         later();
@@ -631,13 +633,11 @@ Item {
         onTriggered: ledge.later()
     }
 
-    // Her screen saying no seat for her is taken as said only once it has
-    // said so for a blink, and nothing is settled until then (Letters.BLINKS).
+    // How long her seat may be unsettled, nothing settled (Letters.unsettled).
     Timer {
         id: blink
 
         interval: Letters.BLINKS
-        running: ledge.home === null
         onTriggered: ledge.later()
     }
 
