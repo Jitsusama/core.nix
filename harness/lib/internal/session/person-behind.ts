@@ -80,10 +80,11 @@ import {
 import { RESUMED_TEXT } from "../../mesh/steer.ts";
 import { workerSocket } from "../../mesh/worker-socket.ts";
 import { isRecord } from "../record.ts";
-import { isPersonsOwnText, personLastWroteAt, userTextOf } from "./driven.ts";
+import { isPersonsOwnText, userTextOf } from "./driven.ts";
 import { type StartWords, startWords, takeStartWords } from "./first-prompt.ts";
 import { noPersonHere } from "./no-person.ts";
 import { rolledFrom } from "./rollover.ts";
+import { personLastWroteAt } from "./said-line.ts";
 
 /** The log entry that keeps what a command line handed a session. */
 export const START_HANDED = "session-start-handed";

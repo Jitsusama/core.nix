@@ -254,7 +254,7 @@ impl<S: Store> Shared<S> {
             // Read as it starts, so a switch's new word counts from then.
             let known = crate::declared::known(&declared_at);
             let peer = (client, started);
-            let surface = super::asker::surface::read(surface, by, peer, &processes, &known);
+            let surface = super::asker::surface::of_a_sprout(surface, by, peer, &processes, &known);
             let connected = client.zip(started);
             let known = (&known, &guarded);
             let judged = sprouted_known(&asked, by, connected, &processes, &home, &here, known);
@@ -267,10 +267,10 @@ impl<S: Store> Shared<S> {
             // Said whether the sprout starts or not: what is proved
             // is its asker, and a word dropped is dropped either way.
             if let Some(surface) = &surface {
-                said!("{}", surface.line("sprout"));
+                said!("{}", surface.line());
             }
             (
-                surface.and_then(super::asker::surface::Read::proved),
+                surface.and_then(super::asker::surface::OfASprout::proved),
                 judged,
             )
         });

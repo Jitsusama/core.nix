@@ -14,9 +14,7 @@
 //! WINDOWS --spend SPEND --orchestrators ORCHESTRATORS --restore RESTORE
 //! --kept KEPT --landed LANDED --steer STEER --shells SHELLS [--switched
 //! SWITCHED --clone CLONE] [--harness HARNESS] [--switches SWITCHES]
-//! [--quests QUESTS]
-//! --socket SOCKET`, where
-//! WORDS is the launcher's
+//! [--quests QUESTS] --socket SOCKET`, where WORDS is the launcher's
 //! words.json, NODE the mycelium node's socket, TODO the to-do daemon's,
 //! WINDOWS the windows daemon's, SPEND spend-watch's collection (its
 //! budgets.json and its status.json, for the heartbeat that says the
@@ -34,14 +32,12 @@
 //! switch before To Try holds it (carried.rs; the core is kept beside
 //! KEPT, in carried.json), and with neither nothing waits; HARNESS is
 //! where pi-packages installs the harness, which says the same of its
-//! landings; SWITCHES the
-//! integration's record of switches, a line each, which says when each
-//! of core's merges reached the machine; QUESTS the folder of the quests'
-//! own, where a quest kept home is read for its title (`kept_titles`).
-//! A machine with no realm runs no node,
-//! so it's started with none, and serves the sessions to reopen alone.
-//! Its help, its failures and its exits take the terminal kit's shape
-//! (`help()`).
+//! landings; SWITCHES the integration's record of switches, a line each,
+//! which says when each of core's merges reached the machine; QUESTS the
+//! folder of the quests' own, where a quest kept home is read for its
+//! title (`kept_titles`). A machine with no realm runs no node, so it's
+//! started with none, and serves the sessions to reopen alone. Its help,
+//! its failures and its exits take the terminal kit's shape (`help()`).
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -147,6 +143,7 @@ fn help() -> Help {
             "the quests' own folders, where kept here",
         )
         .option("--map URL", "the realm's map, where the machine serves one")
+        .option("--void-with WORDS", "what does a line said into the void")
         .option("--socket FILE", "where it serves the rows")
         .exit(Exit::Failed, "it couldn't serve or hear its sources")
         .exit(Exit::Config, "the vocabulary couldn't be read")
@@ -181,6 +178,7 @@ struct Args {
     switches: Option<PathBuf>,
     quests: Option<PathBuf>,
     map: Option<String>,
+    void: Option<Vec<String>>,
     socket: PathBuf,
 }
 
@@ -218,6 +216,7 @@ fn args(args: &[String]) -> Result<Args, Failure> {
         switches: named("--switches"),
         quests: named("--quests"),
         map: said("--map"),
+        void: agents::void::words_of(said("--void-with").as_deref()),
         socket: needed("--socket")?,
     })
 }
@@ -660,7 +659,6 @@ fn serve(args: Args) -> Result<(), Failure> {
     // What the poll and Let Them Start last told of agents' starts, so
     // each tells only what moved since either.
     let starts_told = Arc::new(starts_stopped::Told::new(to.clone()));
-    let starts_said = words.starts.clone();
     let routes = Routes::default();
     let landings = Landings::default();
     let wants = Wants::default();
@@ -683,8 +681,9 @@ fn serve(args: Args) -> Result<(), Failure> {
         args.node.clone(),
         keeping.clone(),
         to.clone(),
-        (Arc::clone(&starts_told), starts_said),
+        (Arc::clone(&starts_told), words.starts.clone()),
         Presses::by_the_shell(pressed),
+        args.void.clone(),
     );
     openings_for_the_shell(&shared, to.clone());
     let mut mycelium = watching::follow(&shared, to.clone(), asks, &args.steer);

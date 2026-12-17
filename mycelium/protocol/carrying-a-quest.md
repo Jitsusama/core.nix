@@ -1034,7 +1034,11 @@ whether the arrival began no session there (`"Unbegun"`, The
 Socket), by the session and that hold where it kept one: of the
 newest carry of each session, ordered from here within a day, that
 stands failed at `answer`, whose session neither stands nor is held
-here nor is seen held where it went. It asks one carry of a machine
+here, and which no other machine says lives or said so since this
+node started: a session that lived somewhere began there, and the
+machine it ran on says nothing of it while it is carried on, so a
+carry asked after then would start it a second time. It asks one
+carry of a machine
 at a look and four at the most, and a carry not answered yes waits
 a minute before it is asked after again, doubled each time to a
 quarter hour, for as long as the node runs. A refusal, a node too
@@ -2126,6 +2130,24 @@ address is 36 and each machine's name 34. The reason is kept on the
 machine and never sent, a line of the day's file in the folder
 `leaves` whose `road` is `carry`, beside one that says `may-leave`
 for each session that went.
+
+One session is shown to be the realm's work without its quest
+saying so: one whose own presence, written on this machine, says
+`"realmChosenBy": "launcher"`, the word of a starter by which the
+person chose the session's realm as it began. It goes on no quest,
+and on a quest whose README can be opened and says no realm but
+this node's, read as a read reads one (`EntriesAs`), by a carry, a
+typed line and a run alike (The Socket), and the day's file says
+`may-leave` of it as of any other. A quest whose README says
+another realm, one whose README can't be opened, one kept home
+and, of a session on a quest, a node that keeps no store hold it
+back as they hold any other. The words that count are a closed
+list, and `launcher` is the whole of it: a cell's start, a
+session's own and a node's each take the realm of whatever asked
+them, which may itself have come to the realm by default, so the
+word of any other starter, one this node doesn't know and one that
+is no string are read as none. A node from before this reads
+nothing under the key.
 
 The person's own typed carry is judged with the rest, so a slip takes
 nothing of theirs off their machines, but its refusal is no dead end:

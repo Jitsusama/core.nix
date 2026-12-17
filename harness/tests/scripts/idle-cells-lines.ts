@@ -88,12 +88,21 @@ export function mesh(clock: string, head: string): string {
  * A delivery as the mesh writes it in a log, copied from one of
  * 16 December with its words cut: every message that waited, each with
  * its intent, whom it went to and what it answers, and whether the
- * delivery began a turn. Each says it was sent at `sent`, or half a
- * second before it reached the log.
+ * delivery began a turn. Each says it was sent at its own `sent`, else
+ * at the delivery's, else half a second before it reached the log, and
+ * each is kept with the mesh's reason for it: its own `why`, else that
+ * it answers the cell's question where it answers anything, else that
+ * it was sent to the cell.
  */
 export function delivered(
 	clock: string,
-	messages: readonly { intent: string; to: readonly string[]; re?: string }[],
+	messages: readonly {
+		intent: string;
+		to: readonly string[];
+		re?: string;
+		sent?: string;
+		why?: string;
+	}[],
 	turn = true,
 	sent?: string,
 ): string {
@@ -113,7 +122,9 @@ export function delivered(
 			messages: messages.map((one) => ({
 				v: 1,
 				id: "1797402735894-HARBOR-1-f937e8c3",
-				at: new Date(stamped).toISOString(),
+				at: new Date(
+					one.sent === undefined ? stamped : Date.parse(on(one.sent)),
+				).toISOString(),
 				from: "HARBOR",
 				to: one.to,
 				intent: one.intent,
@@ -124,7 +135,13 @@ export function delivered(
 			glanced: [],
 			at,
 			turn,
-			why: ["answering this peer's question"],
+			why: messages.map(
+				(one) =>
+					one.why ??
+					(one.re === undefined
+						? "sent to this peer"
+						: "answering this peer's question"),
+			),
 			forThisPeer: true,
 		},
 		id: "0ad05b70",

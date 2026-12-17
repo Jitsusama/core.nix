@@ -32,13 +32,18 @@ import type { MeshState } from "./mesh.ts";
 import { ownWindowNow } from "./own-window.ts";
 import type { Waits } from "./waits.ts";
 
-/** Give the new `peer` what the session noted and kept before it. */
+/**
+ * Give the new `peer` what the session noted and kept before it;
+ * `reloaded` where the start is a reload, whose runtime heard every
+ * line the log holds.
+ */
 export function pickUpKept(
 	m: MeshState,
 	f: Waits & Handing & HeavyWork,
 	started: ExtensionContext,
 	branch: readonly Entry[],
 	peer: Peer,
+	reloaded = false,
 ): void {
 	for (const want of m.wanting.values()) peer.want(want);
 	if (m.strip?.session === peer.session) peer.setStrip(m.strip.strip);
@@ -59,10 +64,13 @@ export function pickUpKept(
 	if (spoke !== undefined || drivenBeforeRoll(branch)) {
 		// A time held already is the one their input said. The log dates
 		// the same line later, as it is appended, so reading it at a
-		// reload would move the time with nobody writing.
-		const held = m.presences.of(peer.session)?.spoken_at;
+		// reload would move the time with nobody writing. Any other start
+		// takes the later of the two, as the peer keeps a time: a line no
+		// peer of this session heard, as one written while its presence
+		// stood on another machine, is dated by the log alone.
 		const read = spoke?.at ?? spokenBeforeRoll(branch);
-		peer.setDriven(held === undefined ? read : undefined);
+		const heard = reloaded && peer.spokenAt !== undefined;
+		peer.setDriven(heard ? undefined : read);
 	}
 	// Said in its presence from the start, for a sender to read.
 	ownWindowNow(m);

@@ -915,8 +915,10 @@ areas sharing one would hide one from a reader:
   person's own machines, as the node itself holds it, is asked
   nothing; and only a machine that keeps its maker and declares
   itself a worker carries one its judge wasn't asked of.
-  `shown/README.md` says what its parts hold, a typed line and a
-  run sent on to another machine. With the
+  `shown/README.md` says what its parts hold, a typed line, a
+  run sent on to another machine, a session whose presence says
+  the person chose its realm and the documents of a quest of
+  another realm. With the
   fixture that shows the sessions of the cases that stood before
   the rule to be work, and the word by which a case's node keeps
   no store.
@@ -1192,8 +1194,9 @@ areas sharing one would hide one from a reader:
   in a steer's own words, is left off its line. One the declared
   program says a surface asks lays who asked on its line, the
   person, the surface and when, and is answered the surface, the
-  log saying the proof; a word an agent's asker says, or one in no
-  plain word, is dropped, the log saying why, and the steer told
+  log saying the proof; a word an agent's asker says, one in no
+  plain word, or the word `command`, a sprout's alone, said from
+  another unit, is dropped, the log saying why, and the steer told
   without it; a wake, which leaves no line, is answered none; and
   a steer that is refused has the line of its surface said all the
   same. One that says the person typed its words bears that word as
@@ -1223,8 +1226,9 @@ areas sharing one would hide one from a reader:
   socket. One asked at a surface the node proves is kept and answered
   as kept, the node writing who bids and when, and a list of the kind
   says it; a later one takes the place of the one held and is stamped
-  later; one from a surface that isn't proved, one that names its
-  surface in no word, an agent's, and one whose change or word a
+  later; one from a surface that isn't proved, one that says the
+  word `command` from another unit, one that names its surface in
+  no word, an agent's, and one whose change or word a
   bidding can't hold are each refused saying why, and nothing is
   kept; and one the node's file can't take is refused, the bidding
   it held standing. In its `heard.rs`, a bidding a link's end hands

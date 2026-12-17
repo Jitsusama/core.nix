@@ -74,7 +74,7 @@ helpers:
   three minutes whatever it uses, said as still working.
 - `parked_weigh.rs`: what hangs on a session so judged where the
   sessions it started or leads are parked. Each whose hypha stands
-  open weighs as a living one does, by the index of quests' word
+  open weighs as a living one does, by the index of hyphae's word
   over its last presence's, and is told nothing; a judgement they
   alone raise is said in the log; and the weight goes once nothing
   hangs on the session, with nothing put back after.
