@@ -1856,6 +1856,33 @@ def test_a_second_move_holds_on_from_where_the_first_got_to(shell: Shell) -> Non
     assert again, "the second move set it on its seat, moving it no more"
 
 
+def test_its_window_taken_into_a_column_never_takes_it_to_the_floor(shell: Shell) -> None:
+    """Its window taken into a column as a lower row, it goes to that row's top, never the floor.
+
+    niri first tells that window's tile under the row it joins, at the screen's foot, the row
+    above not resized yet, and lays the column out again once it has. The cat rode that first
+    word to the floor, 856 px in three frames, walked the floor and climbed the column's side
+    from its foot (a pictured run, 2026-12-17; Joel, 2026-12-16 06:19Z: "i still see the cat
+    climbing up the side of the screen instead of the window often").
+    """
+    since = shell.mark()
+    shell.opened("a row its window joins from beside")
+    joins = shell.opened("a window taken into a column under the cat")
+    sits_over(shell, joins, since)
+    since = shell.mark()
+    shell.as_account("niri msg action consume-or-expel-window-left")
+    heard(shell, flush_on_a_lower_row(joins), since)
+    said, _ = shell.said_since(since)
+    places = [placed(report[len(SITS) :]) for report in said if report.startswith(SITS)]
+    told = told_briefly(said)
+    # Held where it sat through niri's first word, never gone and put on its seat at the next.
+    assert None not in places, f"the cat went from the screen: {told}"
+    seen = [at for at in places if at is not None]
+    floored = [at for at in seen if at["y"] + at["size"] >= at["reach"]]
+    assert not floored, f"the cat went to the screen's floor: {told}"
+    assert any(at.get("walk") for at in seen), f"the cat was put there, never walking: {told}"
+
+
 def test_a_row_closed_under_it_has_it_fall_at_once(shell: Shell) -> None:
     """A row of its column closed under it, it falls at once, never waiting for the keys to rest.
 
