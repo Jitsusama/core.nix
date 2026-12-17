@@ -603,7 +603,8 @@ reader on another clock asks only whether `until` has passed:
 before it the cost is a floor, after it the session made no
 call in the span that followed. `since` is the span's start,
 or later where the count can't reach back: past a log's roll,
-or after a span another clock began. A compaction's and a
+or after a span another clock began. The day says its end the same
+way, as `until` beside `day` and `since`. A compaction's and a
 side call's cost and the runs a session started are in none
 of them. A presence a version before them wrote says none,
 and its session counts them from its log at its next start.

@@ -97,6 +97,14 @@ export interface SessionUsage {
 	 * from one carried in whole from such a count.
 	 */
 	readonly since?: string;
+	/**
+	 * When the day `today` counts ends on the clock that counts it, as
+	 * an ISO time: a reader on another clock that is past it knows the
+	 * session has made no call in the day that followed, as of its last
+	 * call. Missing from a count a version before this one began, until
+	 * its next call.
+	 */
+	readonly until?: string;
 	readonly "gen_ai.request.model"?: string;
 	readonly "gen_ai.response.model"?: string;
 	readonly "gen_ai.provider.name"?: string;
@@ -250,9 +258,29 @@ function spanWith(
 	};
 }
 
+/**
+ * When the day `day` names ends on this clock, as an ISO time: the
+ * midnight after it. Nothing for a day that isn't written as one.
+ */
+function dayEnds(day: string): string | undefined {
+	const [year, month, date] = day.split("-").map(Number);
+	if (year === undefined || month === undefined || date === undefined) {
+		return undefined;
+	}
+	const ends = new Date(year, month - 1, date + 1);
+	return Number.isNaN(ends.getTime()) ? undefined : ends.toISOString();
+}
+
 /** Usage with nothing counted, for a day. */
 export function noUsage(day: string): SessionUsage {
-	return { day, today: NONE, turns: { today: 0 }, "pi.cost.usd": { today: 0 } };
+	const until = dayEnds(day);
+	return {
+		day,
+		...(until ? { until } : {}),
+		today: NONE,
+		turns: { today: 0 },
+		"pi.cost.usd": { today: 0 },
+	};
 }
 
 /**
@@ -344,9 +372,11 @@ export function withCall(
 	const end = timing.at.getTime();
 	const started = timing.startedAt;
 	const spans = spansSaid(usage["pi.cost.usd"]);
+	const until = dayEnds(day);
 	return {
 		day,
 		...(since ? { since } : {}),
+		...(until ? { until } : {}),
 		...(message.model ? { "gen_ai.request.model": message.model } : {}),
 		"gen_ai.response.model": message.responseModel ?? message.model ?? "",
 		...(message.provider ? { "gen_ai.provider.name": message.provider } : {}),

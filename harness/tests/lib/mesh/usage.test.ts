@@ -65,6 +65,7 @@ describe("a session's usage", () => {
 		expect(usage).toEqual({
 			day: "2026-11-06",
 			since: midnight.toISOString(),
+			until: new Date("2026-11-07T00:00:00").toISOString(),
 			"gen_ai.request.model": "claude-opus-5-5",
 			"gen_ai.response.model": "claude-opus-5-5",
 			"gen_ai.provider.name": "anthropic",
@@ -132,6 +133,25 @@ describe("a session's usage", () => {
 		expect(first.since).toBe(midnight.toISOString());
 		expect(later.since).toBe(midnight.toISOString());
 		expect(next.since).toBe(new Date("2026-11-07T00:00:00").toISOString());
+	});
+
+	it("says when the day it counts ends on its clock, so a reader on another asks only whether that has passed", () => {
+		const nextMidnight = new Date("2026-11-07T00:00:00").toISOString();
+		const late = withCall(noUsage(localDay(evening)), call(), { at: evening });
+		const next = withCall(late, call(), {
+			at: new Date("2026-11-07T00:00:05"),
+		});
+		const rested = carriedUsage(late, new Date("2026-11-08T02:36:00"));
+		// A count a version before this one began says none until its next call.
+		const { until: _, ...before } = late;
+
+		expect(noUsage("2026-11-06").until).toBe(nextMidnight);
+		expect(late.until).toBe(nextMidnight);
+		expect(next.until).toBe(new Date("2026-11-08T00:00:00").toISOString());
+		expect(rested?.until).toBe(new Date("2026-11-09T00:00:00").toISOString());
+		expect(carriedUsage(before, evening)).toEqual(before);
+		expect(withCall(before, call(), { at: evening }).until).toBe(nextMidnight);
+		expect(usageFromLog([], evening).until).toBe(nextMidnight);
 	});
 
 	it("says no beginning for a count under way that said none", () => {
