@@ -30,7 +30,11 @@
 //! 2026, 14,801 MiB sat idle at the top of the tree, at four fifths
 //! 11,841 where the model takes 6234, so the share turns back here
 //! only a machine with little idle cache in all, and what root's
-//! asks free of what they count has no measure yet.
+//! asks free of what they count has no measure yet. And so is one
+//! whose load the memory free and the machine's inactive file cache
+//! don't cover, by the figure the machine names, weighed here as the
+//! account's summarizer weighs it before it connects (ask.rs says
+//! what it guards against, and until when).
 //!
 //! It runs for whoever connects to its socket (the machine's
 //! modules/call-transcripts/nixos.nix says who may), takes nothing
@@ -162,6 +166,9 @@ pub struct Machine<W: Write> {
     /// The hundredths of the idle cache a making is counted on to
     /// free, or why what the machine names for it isn't read.
     counted: Result<u64, String>,
+    /// What a making's load must be covered by before it begins, or
+    /// why what the machine names for it isn't read.
+    covered: Result<u64, String>,
 }
 
 impl<W: Write> Machine<W> {
@@ -171,6 +178,7 @@ impl<W: Write> Machine<W> {
         Self {
             least: freed::least_free_here(),
             counted: freed::idle_counted_here(),
+            covered: freed::load_covered_here(),
             ..Self::in_tree(
                 Path::new(GROUPS),
                 Path::new("/proc"),
@@ -183,8 +191,8 @@ impl<W: Write> Machine<W> {
 
     /// A machine whose tree of groups is in `groups` and whose kernel
     /// says its memory in `proc`, ranking pages by `lists`, a making
-    /// beginning with any memory free and counted on to free all the
-    /// idle cache.
+    /// beginning with any memory free, counted on to free all the
+    /// idle cache and its load held to no cover.
     fn in_tree(groups: &Path, proc: &Path, lists: Lists, waits: W, stamp: &Path) -> Self {
         Self {
             groups: groups.to_owned(),
@@ -197,6 +205,7 @@ impl<W: Write> Machine<W> {
             rose: 0,
             least: Ok(0),
             counted: Ok(100),
+            covered: Ok(0),
         }
     }
 }
@@ -212,6 +221,14 @@ impl<W: Write> Memory for Machine<W> {
 
     fn idle_counted(&mut self) -> Result<u64, String> {
         self.counted.clone()
+    }
+
+    fn load_covered(&mut self) -> Result<u64, String> {
+        self.covered.clone()
+    }
+
+    fn machine_inactive(&mut self) -> Result<u64, String> {
+        freed::inactive_in(&self.groups)
     }
 
     fn available(&mut self) -> Result<u64, String> {
@@ -369,6 +386,9 @@ fn made(size: u64, memory: &mut dyn Memory) -> Rooted {
         return Rooted::Made;
     }
     if let Err(short) = ask::free_to_begin(free, memory) {
+        return turned_back(short);
+    }
+    if let Err(short) = ask::load_covered(free, memory) {
         return turned_back(short);
     }
     if let Err(short) = ask::within_reach(size, free, memory) {
