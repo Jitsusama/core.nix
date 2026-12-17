@@ -2,6 +2,12 @@
 
 What `../stubs.rs` keeps apart from itself for its length:
 
+- `before.rs`: what a making keeps of the one before it. What was
+  made of each presence is kept in the reading's own order, and the
+  next reading is walked beside it: a presence whose very body
+  stands where it stood is given the stub made of it, and only one
+  that moved, came or went is asked after by its session. A body
+  is held weakly, by its place.
 - `choice.rs`: what a link was last told, kept for the link, and how
   it follows the stubs as they are made again. A choice stands while
   all it was chosen by stands; where a making moved only what stubs
