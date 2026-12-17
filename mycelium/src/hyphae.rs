@@ -386,7 +386,7 @@ mod tests {
             "only what it read elsewhere, each column as wide as its widest word"
         );
         let none = json!({"records": [], "more": 0});
-        assert_eq!(listed(&none, None), "The node lists no quest.\n");
+        assert_eq!(listed(&none, None), "The node lists no hypha.\n");
         // One its own index answered names no machine.
         let own = json!({"record": of("QEST-A", "active")});
         let shown = shown(&own, None).expect("a hypha shown");

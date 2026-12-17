@@ -116,7 +116,7 @@ pub fn more(page: &Value) -> Option<String> {
 /// quest `after` where one was named.
 fn none_listed(after: Option<&str>) -> String {
     after.map_or_else(
-        || "The node lists no quest.\n".to_owned(),
+        || "The node lists no hypha.\n".to_owned(),
         |after| {
             format!(
                 "The node lists no hypha after {}.\n",
