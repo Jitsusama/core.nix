@@ -32,7 +32,7 @@
 import { isOwnEndRow } from "./remains.ts";
 import type { Steer } from "./steer.ts";
 import { TO_DO_WANT } from "./steer-laid.ts";
-import { YES_AWAITED } from "./typed-say.ts";
+import { YES_ASKED } from "./typed-say.ts";
 import {
 	addWaiting,
 	type WaitingItem,
@@ -233,13 +233,15 @@ export async function unlaidToTell(
 
 /**
  * What a session is told of the row `id` it wrote that stands
- * unmarked. The ask it writes offers no yes typed in its window: it
- * stands word for word through later replies, after which none is
- * awaited. Where the person's plain yes is awaited from the end of
+ * unmarked. Where the person's plain yes is awaited from the end of
  * the run this telling begins (`yes`, lib/mesh/typed-say.ts), the
- * session says so apart, in one plain line.
+ * ask it writes is one question, whether it may end, and offers
+ * nothing else a yes could be read of; elsewhere it offers that the
+ * session carry on or stay resting, and no yes typed in its window.
  */
 export function unlaidTold(id: string, yes = false): string {
-	const typed = yes ? ` ${YES_AWAITED}` : "";
-	return `Not confirmed at the person's side two minutes on: their machine's to-do daemon has not said the word \`laid\` for the row ${id} this session wrote for their say, so nothing here can tell whether they can read it. Put it to them by this session's own road, once: end this reply on a \`Needs you:\` line (\`Blocked:\` while they are away) saying what is undelivered and what ending now would leave undone, and offering that this session carry on or stay resting; it says nothing of a yes typed here. Where this session already wrote that line, it stands word for word: write no other.${typed} Nothing ends, and the row stands for their own answer.`;
+	const asks = yes
+		? `and asking ${YES_ASKED}`
+		: "and offering that this session carry on or stay resting; it says nothing of a yes typed here.";
+	return `Not confirmed at the person's side two minutes on: their machine's to-do daemon has not said the word \`laid\` for the row ${id} this session wrote for their say, so nothing here can tell whether they can read it. Put it to them by this session's own road, once: end this reply on a \`Needs you:\` line (\`Blocked:\` while they are away) saying what is undelivered and what ending now would leave undone, ${asks} Where this session already wrote that line, it stands word for word: write no other. Nothing ends, and the row stands for their own answer.`;
 }

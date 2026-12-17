@@ -271,8 +271,11 @@ Pieces, so a change to one piece touches that piece's note.
     writes it, so the row leaves their list at once; they are
     told what their yes takes, and the session to call mesh_end
     again. Any other line takes nothing and changes nothing: the
-    row stands as it was for their press, and the session is told
-    to say what each press does and to ask them to type nothing.
+    row stands as it was, and the session takes the line as work
+    and tells them to type yes after it next says it means to end.
+    On a row not confirmed at their side the ask is one question,
+    whether the session may end, and only words of assent are read
+    as their yes: «go ahead» and its like may mean carry on.
     The session's log keeps each with their line whole, as
     `mesh-end-hold-typed-yes` and `mesh-end-hold-typed-unread`,
     the second with why it was not read as a yes, so the judge is

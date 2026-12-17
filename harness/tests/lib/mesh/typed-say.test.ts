@@ -29,7 +29,7 @@ const into = (text: string) => ({ text, into: true });
 /** A session told its hold stands, whose run then ended on a reply. */
 function toldAndReplied(): TypedSay {
 	const state: TypedSay = {};
-	expect(holdTold(state, SINCE)).toEqual({ awaited: true });
+	holdTold(state, SINCE);
 	runEnded(state, true);
 	return state;
 }
@@ -37,7 +37,7 @@ function toldAndReplied(): TypedSay {
 describe("a plain yes typed to a session whose hold stands", () => {
 	it("takes the hold as their first line after the reply that told them of it", () => {
 		expect(lineTyped(toldAndReplied(), begins("yes"), SINCE)).toBe("takes");
-		expect(lineTyped(toldAndReplied(), begins("Go ahead."), SINCE)).toBe(
+		expect(lineTyped(toldAndReplied(), begins("Ok, sure."), SINCE)).toBe(
 			"takes",
 		);
 	});
@@ -69,7 +69,7 @@ describe("a plain yes typed to a session whose hold stands", () => {
 		holdTold(state, SINCE);
 		runEnded(state, false);
 
-		expect(lineTyped(state, begins("go ahead"), SINCE)).toBe("not-awaited");
+		expect(lineTyped(state, begins("yep"), SINCE)).toBe("not-awaited");
 	});
 
 	it("takes nothing once another run has ended since the reply that told them", () => {
@@ -113,15 +113,52 @@ describe("a plain yes typed to a session whose hold stands", () => {
 	});
 });
 
+describe("a line that tells a session to act", () => {
+	it.each(["go ahead", "proceed", "do it", "go", "carry on", "continue"])(
+		"is no yes on a row unconfirmed at their side: %s",
+		(text) => {
+			expect(lineTyped(toldAndReplied(), begins(text), SINCE, false)).toBe(
+				"no-yes",
+			);
+		},
+	);
+
+	it.each(["yes", "Yep.", "ok, sure", "yes please"])(
+		"leaves words of assent their yes there: %s",
+		(text) => {
+			expect(lineTyped(toldAndReplied(), begins(text), SINCE, false)).toBe(
+				"takes",
+			);
+		},
+	);
+
+	it.each(["go ahead", "do it", "yes"])(
+		"is their yes on a row confirmed at their side: %s",
+		(text) => {
+			expect(lineTyped(toldAndReplied(), begins(text), SINCE, true)).toBe(
+				"takes",
+			);
+		},
+	);
+});
+
 describe("a session told again that its hold stands", () => {
-	it("awaits no yes inside a run a line of theirs began, and is given that line", () => {
+	it("awaits no yes after a run a line of theirs began, where it called its end no more", () => {
 		const state = toldAndReplied();
 		lineTyped(state, begins("what is left undone?"), SINCE);
-
-		expect(holdTold(state, SINCE)).toEqual({ line: "what is left undone?" });
 		runEnded(state, true);
 
 		expect(lineTyped(state, begins("ok"), SINCE)).toBe("not-awaited");
+	});
+
+	it("awaits their yes anew where that run called its end again", () => {
+		const state = toldAndReplied();
+		lineTyped(state, begins("what is left undone?"), SINCE);
+
+		holdTold(state, SINCE);
+		runEnded(state, true);
+
+		expect(lineTyped(state, begins("ok"), SINCE)).toBe("takes");
 	});
 
 	it("awaits their yes anew from the end of a run no line of theirs is in", () => {
@@ -129,9 +166,9 @@ describe("a session told again that its hold stands", () => {
 		lineTyped(state, begins("hm"), SINCE);
 		runEnded(state, true);
 
-		expect(holdTold(state, SINCE)).toEqual({ awaited: true });
+		holdTold(state, SINCE);
 		runEnded(state, true);
 
-		expect(lineTyped(state, begins("do it"), SINCE)).toBe("takes");
+		expect(lineTyped(state, begins("ok"), SINCE)).toBe("takes");
 	});
 });

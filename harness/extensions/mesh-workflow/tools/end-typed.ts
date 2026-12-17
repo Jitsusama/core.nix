@@ -9,11 +9,11 @@
  * They are told in their window what it takes, and the session, in
  * the run their line begins, to call mesh_end again, which goes on.
  *
- * Any other line they type while the row stands takes nothing and
- * changes nothing: the row stands as it was for their press, with
- * its since and its saying, and rings nothing. The session is told
- * to say in one plain line what each press does and to ask them to
- * type nothing.
+ * Any other line they type while the row stands ends nothing and
+ * changes nothing of the row, with its since and its saying, and
+ * rings nothing. It is their word on the hold: the session does not
+ * end, takes the line as work, and tells them in one plain line to
+ * type yes after it next says it means to end.
  *
  * Each is written in the session's log with their line whole, so the
  * judge of a yes is widened from what they typed and it did not
@@ -56,12 +56,14 @@ import {
 	waitingKnown,
 	waitingOf,
 } from "../../../lib/mesh/waiting.ts";
+import { isLaid } from "../../../lib/mesh/waiting-laid.ts";
+import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { NOTED } from "../delivery.ts";
 import type { MeshState } from "../peer/mesh.ts";
 import { answerToDo, sayToDos, type Waiting } from "../wait.ts";
 
 /** What of a session's mesh its person's typed word reads and writes. */
-type On = Pick<MeshState, "waiting" | "peer"> & {
+type On = Pick<MeshState, "waiting" | "peer" | "env"> & {
 	readonly pi: Pick<ExtensionAPI, "appendEntry" | "sendMessage">;
 };
 
@@ -108,7 +110,6 @@ export function forgetTypedSay(session: SessionRef): void {
 	const state = typedSayOf(session);
 	delete state.since;
 	delete state.awaits;
-	delete state.theirLine;
 }
 
 /**
@@ -128,7 +129,8 @@ export function yesAwaitedOn(
 	if (session?.hasUI !== true || manager === undefined) return false;
 	const laid = rowLaid(flowFolder(), manager.getSessionId());
 	if (laid === undefined) return false;
-	return "awaited" in holdTold(typedSayOf({ sessionManager: manager }), laid);
+	holdTold(typedSayOf({ sessionManager: manager }), laid);
+	return true;
 }
 
 /** The hold of a session's own end that stands, and its row. */
@@ -215,9 +217,20 @@ const WHY_UNREAD: Record<Exclude<Read, "into-a-run">, string> = {
 		"the harness read it as their yes, which could not be written down, and they are told so",
 };
 
-/** What a session is told in the run such a line begins. */
-function unreadSaid(read: Exclude<Read, "into-a-run">): string {
-	return `The person typed a line in this session's window while the row laid for their say on its end stands, and ${WHY_UNREAD[read]}: it takes nothing and changes nothing, and the row stands as it was for their press. Answer what their line says, and say in one plain line what each press does: the row marked done at their side lets this session stop and hand on what is left. Ask them to type nothing, and raise nothing anew for it. If their line tells this session to carry on, call mesh_end with carryOn: true, which takes its own row back.`;
+/** What their one plain line says of why this session is not ending. */
+const NOT_ENDING: Record<Exclude<Read, "into-a-run">, string> = {
+	"no-yes": "your line was not a plain yes",
+	"not-awaited": "no yes was awaited when you typed that",
+	unwritten: "your yes could not be written down",
+};
+
+/**
+ * What a session is told in the run such a line begins; `laid` where
+ * its row is confirmed at their side, which alone can be pressed.
+ */
+function unreadSaid(read: Exclude<Read, "into-a-run">, laid: boolean): string {
+	const press = laid ? ", or press its row" : "";
+	return `The person typed a line in this session's window while the row laid for their say on its end stands, and ${WHY_UNREAD[read]}: it ends nothing, and the row is as it was, raised and rung no second time. Their line is their word on the hold: this session does not end, and takes the line as work. Do what it asks, where it asks anything, and tell them in one plain line: «Not ending: ${NOT_ENDING[read]}. Type yes after I next say I mean to end${press}.» Raise nothing anew for it, and call mesh_end again only after doing what they typed, which asks them again. If their line tells this session to carry on, call mesh_end with carryOn: true, which takes its own row back.`;
 }
 
 /**
@@ -228,7 +241,11 @@ function unreadSaid(read: Exclude<Read, "into-a-run">): string {
 function typed(m: On, session: ExtensionContext, line: TypedLine): void {
 	const { pi } = m;
 	const hold = holdOf(m);
-	const judged = lineTyped(typedSayOf(session), line, hold?.laid);
+	// Confirmed at their side: at home, or once their machine says so.
+	const confirmed =
+		hold !== undefined &&
+		(workerSocket(m.env) === undefined || isLaid(hold.row));
+	const judged = lineTyped(typedSayOf(session), line, hold?.laid, confirmed);
 	if (hold === undefined || judged === undefined) return;
 	const entry: TypedEntry = {
 		line: line.text,
@@ -255,7 +272,7 @@ function typed(m: On, session: ExtensionContext, line: TypedLine): void {
 	}
 	pi.appendEntry(TYPED_UNREAD, { ...entry, read });
 	// A run under way is told nothing more: the line reached it as it is.
-	if (read !== "into-a-run") tell(unreadSaid(read));
+	if (read !== "into-a-run") tell(unreadSaid(read, confirmed));
 }
 
 /** The name the hearing of typed lines tells this under. */

@@ -33,7 +33,7 @@ import {
 } from "../../../lib/guardian/typed-lines.ts";
 import { flowFolder } from "../../../lib/mesh/own-flow.ts";
 import { saidAt } from "../../../lib/mesh/remains.ts";
-import { YES_AWAITED } from "../../../lib/mesh/typed-say.ts";
+import { YES_ASKED, YES_AWAITED } from "../../../lib/mesh/typed-say.ts";
 import { waitingOf } from "../../../lib/mesh/waiting.ts";
 import {
 	UNLAID_AFTER_MS,
@@ -212,7 +212,7 @@ describe.each([
 	});
 
 	it("takes nothing by any other line of theirs, and leaves the row as it was for their press", async () => {
-		const { types, runEnds, told, entries, sent, end } = await held(home);
+		const { types, runEnds, told, entries, sent } = await held(home);
 		const row = rowNow();
 		await runEnds();
 
@@ -236,22 +236,14 @@ describe.each([
 		const note = sent.at(-1);
 		expect(note?.options).toEqual({ deliverAs: "nextTurn" });
 		expect(note?.message.content).toContain(
-			"it takes nothing and changes nothing, and the row stands as it was for their press",
+			"it ends nothing, and the row is as it was",
 		);
 		expect(note?.message.content).toContain(
-			"say in one plain line what each press does",
+			`«Not ending: your line was not a plain yes. Type yes after I next say I mean to end${home ? ", or press its row" : ""}.»`,
 		);
-		expect(note?.message.content).toContain("Ask them to type nothing");
-
-		// Called again inside the run their line began, it awaits no yes.
-		const again = await end();
-		expect(again).toMatch(/^Nothing ended: /u);
-		expect(again).toContain(
-			"The person typed a line here while the row stood, and it was not read as their yes",
-		);
-		expect(again).toContain("Ask them to type nothing");
-		expect(again).not.toContain("as their next line");
+		expect(note?.message.content).not.toMatch(/type nothing/iu);
 		expect(rowNow(), "raised no second time").toEqual(row);
+		// The run their line began answers it and calls its end no more.
 		await runEnds();
 
 		types("ok");
@@ -273,12 +265,12 @@ describe.each([
 		const row = rowNow();
 		await runEnds(stopReason, text);
 
-		types("go ahead");
+		types("ok");
 
 		expect(rowNow()).toEqual(row);
 		expect(told).toEqual([]);
 		expect(logged(entries, TYPED_UNREAD)).toMatchObject([
-			{ line: "go ahead", read: "not-awaited" },
+			{ line: "ok", read: "not-awaited" },
 		]);
 	});
 
@@ -323,7 +315,7 @@ describe("a session whose end no row holds", () => {
 });
 
 describe("a session on a worker machine whose ask for their say stands", () => {
-	it("is told an end comes on their plain yes, and its standing ask offers none", async () => {
+	it("is told its ask is one question, whether it may end, with no carrying on offered", async () => {
 		const { end } = await held(false);
 		// Told, at the bound, that the word has not come for its row.
 		await unlaidToTell(
@@ -338,18 +330,13 @@ describe("a session on a worker machine whose ask for their say stands", () => {
 
 		const again = await end();
 
-		// The ask stands word for word through later replies, where a yes
-		// is awaited no longer: the yes is said apart, and once.
-		expect(again).toContain(
-			"it says nothing of a yes typed there, which is said to them apart and once",
+		// A yes typed to an ask that offers carrying on beside its end
+		// could be read of either.
+		expect(again).toContain(YES_ASKED);
+		expect(again).not.toContain(YES_AWAITED);
+		expect(again).not.toMatch(
+			/carry on or stay resting|cannot end on a word typed there/u,
 		);
-		expect(again).toContain(
-			"an end comes on their plain yes where the harness reads one, or once the row is answered at their side",
-		);
-		expect(again).toContain(
-			"a plain yes typed here as their next line is taken as their done on the row",
-		);
-		expect(again).not.toMatch(/cannot end on a word typed there/u);
 	});
 
 	it("awaits their yes from the end of the run the telling at the bound begins", async () => {
@@ -361,7 +348,8 @@ describe("a session on a worker machine whose ask for their say stands", () => {
 		const awaited = yesAwaitedOn(ctx as never);
 
 		expect(awaited, "their yes is awaited from that run's end").toBe(true);
-		expect(unlaidTold(ROW, awaited)).toContain(YES_AWAITED);
+		expect(unlaidTold(ROW, awaited)).toContain(YES_ASKED);
+		expect(unlaidTold(ROW, awaited)).not.toMatch(/carry on or stay resting/u);
 		expect(unlaidTold(ROW, false)).not.toContain("plain yes");
 		expect(
 			yesAwaitedOn({ ...ctx, hasUI: false } as never),
@@ -377,16 +365,38 @@ describe("a session on a worker machine whose ask for their say stands", () => {
 		).toBeUndefined();
 	});
 
-	it("says of a line that took nothing that the row is pressed only once at their side", async () => {
-		const { end, runEnds, types } = await held(false);
+	it("reads no saying that tells a session to act as their yes, which may mean carry on", async () => {
+		const { runEnds, types, entries } = await held(false);
+		const row = rowNow();
+		await runEnds();
+
+		types("go ahead");
+
+		expect(rowNow(), "the row stands as it was").toEqual(row);
+		expect(logged(entries, TYPED_UNREAD).at(-1)).toMatchObject({
+			line: "go ahead",
+			read: "no-yes",
+		});
+	});
+
+	it("points at no row to press where none stands at their side, and awaits their yes anew", async () => {
+		const { end, runEnds, types, sent } = await held(false);
 		await runEnds();
 		types("hm");
 
-		const again = await end();
-
-		expect(again).toContain(
-			"marking the row done, once it stands at their side, lets this session stop",
+		const note = String(sent.at(-1)?.message.content);
+		expect(note).toContain(
+			"«Not ending: your line was not a plain yes. Type yes after I next say I mean to end.»",
 		);
-		expect(again).not.toContain("for their press");
+		expect(note).not.toMatch(/press its row|type nothing/iu);
+		// Having done what they typed, it calls its end again, which asks anew.
+		expect(await end()).toContain(YES_AWAITED);
+		await runEnds();
+		types("yes");
+
+		expect(
+			rowNow(),
+			"their yes after that reply takes the row",
+		).toBeUndefined();
 	});
 });
