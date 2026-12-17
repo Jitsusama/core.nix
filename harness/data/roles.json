@@ -1,0 +1,20 @@
+{
+	"table": {
+		"build": [
+			"anthropic/claude-fable-5-2:high",
+			"anthropic/claude-opus-5-5:high"
+		],
+		"find": ["openai/gpt-6.3-astra:high", "anthropic/claude-opus-5-5:high"],
+		"lead": ["anthropic/claude-opus-5-5:high"],
+		"config": ["anthropic/claude-opus-5-5:medium"],
+		"report": ["anthropic/claude-opus-5-5:high"],
+		"list": [
+			"anthropic/claude-fable-5-2:medium",
+			"anthropic/claude-opus-5-5:medium"
+		],
+		"watch": [
+			"anthropic/claude-sonnet-5-5:medium",
+			"claude-code/claude-sonnet-5:medium"
+		]
+	}
+}

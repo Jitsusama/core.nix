@@ -12,6 +12,7 @@ const sharedOnRouter = { provider: "router", id: "claude-opus-5-5" };
 const unkeyed = { provider: "nowhere", id: "quiet-1" };
 const slashed = { provider: "router", id: "meta/llama-9" };
 const coloned = { provider: "ollama", id: "qwen3:8b" };
+const finding = { provider: "role", id: "find" };
 
 /** A registry holding `all`, of which `available` have credentials. */
 function registry(
@@ -22,8 +23,8 @@ function registry(
 }
 
 const models = registry(
-	[opus, fable, sharedOnRouter, unkeyed, slashed, coloned],
-	[opus, fable, sharedOnRouter, slashed, coloned],
+	[opus, fable, sharedOnRouter, unkeyed, slashed, coloned, finding],
+	[opus, fable, sharedOnRouter, slashed, coloned, finding],
 );
 const current = { model: opus, thinkingLevel: "high" };
 
@@ -54,6 +55,20 @@ describe("spawnModelOf", () => {
 		expect(result.said).toBe(
 			"It runs on fable/fable-5.2 at high thinking, as the spawn named.",
 		);
+	});
+
+	it("runs a role at its table's effort, not the asking session's, unless the spawn names one", () => {
+		const bare = chosen({ model: "role/find" });
+		expect(modelWords(bare), "no level is carried").toBe("role/find");
+		expect(bare.said).toBe("It runs on role/find, as the spawn named.");
+		expect(
+			modelWords(chosen({ model: "role/find", thinking: "low" })),
+			"the spawn's thinking is carried",
+		).toBe("role/find:low");
+		expect(
+			modelWords(chosen({ model: "role/find:medium" })),
+			"the spawn's :level is carried",
+		).toBe("role/find:medium");
 	});
 
 	it("finds a model by an id only one provider with credentials has", () => {
