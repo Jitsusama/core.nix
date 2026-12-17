@@ -3554,15 +3554,15 @@ async fn keep_up(
 /// would take the other's over as a newer link from the machine, and
 /// the other's, dialled again, would take it back, for as long as both
 /// were named. A hold it has already, `held`, is kept as it is.
+/// Answers the hold, and whether the way gave way for it.
 async fn carrying_alone(
     dial: &impl Dial,
     carried: &refused::Carried,
     held: Option<refused::Carrying>,
-) -> Option<refused::Carrying> {
-    if held.is_some() {
-        return held;
-    }
-    let machine = dial.machine()?;
+) -> (Option<refused::Carrying>, bool) {
+    let Some(machine) = dial.machine().filter(|_| held.is_none()) else {
+        return (held, false);
+    };
     let mut gave_way = false;
     loop {
         let other = match carried.take(&machine, &dial.describe()) {
@@ -3573,7 +3573,7 @@ async fn carrying_alone(
                         dial.describe()
                     );
                 }
-                return Some(carrying);
+                return (Some(carrying), gave_way);
             }
             Err(other) => other,
         };
@@ -3740,10 +3740,11 @@ async fn linking(
         // the same machine is dialled meanwhile, and through the next
         // dial by a way whose link came up, so the way that carries a
         // machine goes on carrying it across a drop.
-        carrying = carrying_alone(&*dial, &refusals.carried, carrying).await;
+        let gave_way;
+        (carrying, gave_way) = carrying_alone(&*dial, &refusals.carried, carrying).await;
         let beside = |name: &str| beside(name, &store, shares.as_ref(), &starting, whose);
         let name = dial.machine().or_else(|| taken_over_by.take());
-        resting_on_its_dial(&*dial, &store, (&here, name), beside).await;
+        down.dialled(gave_way | resting_on_its_dial(&*dial, &store, (&here, name), beside).await);
         let turn = taking_a_turn(&dial, &store, &refusals.bringing).await;
         let started = tokio::time::Instant::now();
         // What names the machine as it is dialled, so one named afresh
@@ -4270,6 +4271,7 @@ async fn rested(
 /// past a minute. Of such a pair the name that sorts first dials, a
 /// rule both hold, and the other rests on that link, looking each
 /// [`REDIAL_LOOKED_EVERY`] and dialling once the claim here is free.
+/// Answers whether it rested so.
 ///
 /// This node's other ways that keep the machine's name gave way
 /// before ([`carrying_alone`]), and a link of this way's that ended
@@ -4313,13 +4315,10 @@ async fn resting_on_its_dial(
     store: &impl Store,
     (here, name): (&str, Option<String>),
     beside: impl Fn(&str) -> bool,
-) {
-    let Some(name) = name.filter(|name| here > name.as_str()) else {
-        return;
+) -> bool {
+    let Some(name) = name.filter(|name| here > name.as_str() && beside(name)) else {
+        return false;
     };
-    if !beside(&name) {
-        return;
-    }
     let mut resting = false;
     let unread = loop {
         match store.claim(&name) {
@@ -4348,6 +4347,7 @@ async fn resting_on_its_dial(
             dial.describe()
         ),
     }
+    resting
 }
 
 /// Whether `name` is a room beside this machine, as far as this node
