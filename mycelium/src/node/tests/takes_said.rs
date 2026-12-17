@@ -52,12 +52,12 @@ async fn a_machine_declaring_no_line_reads_unsaid_whatever_the_asker_says() {
     let socket = dir.path().join("skiff").join("work.sock");
     let (_stop, _node, _client) = orchestrated(&socket, &orchestrations(), &[]).await;
     steward_claims(&socket).await;
-    asks_below(&socket, P7001);
-    // The orchestrator's own command says a line for tern, which
-    // says none itself.
+    asks_below(&socket, P7003);
+    // The session's own command says a line for tern, which says
+    // none itself.
     let ordered = Request::Steer(Tell::to(
         "harbor",
-        json!({"act": "ordered-carry", "to": "tern", "why": "it needs the camera",
+        json!({"act": "self-carry", "to": "tern", "why": "it needs the camera",
                       "takes": TAKES_LINE}),
     ));
 
@@ -66,7 +66,7 @@ async fn a_machine_declaring_no_line_reads_unsaid_whatever_the_asker_says() {
             ask(socket.clone(), ordered).await,
             Ok(Response::Steered { .. })
         ),
-        "the carry is ordered"
+        "the carry is made"
     );
 
     let told = held_in(&inboxes(&socket).join("HARBOR"));
@@ -83,12 +83,12 @@ async fn an_askers_word_of_another_shape_is_passed_over_and_its_carry_made() {
     let socket = dir.path().join("skiff").join("work.sock");
     let (_stop, _node, _client) = orchestrated(&socket, &orchestrations(), &[]).await;
     steward_claims(&socket).await;
-    asks_below(&socket, P7001);
+    asks_below(&socket, P7003);
     // The word is the node's to lay, so whatever shape the
-    // orchestrator's command gave it, it refuses no carry.
+    // session's command gave it, it refuses no carry.
     let ordered = Request::Steer(Tell::to(
         "harbor",
-        json!({"act": "ordered-carry", "to": "tern", "why": "it needs the camera",
+        json!({"act": "self-carry", "to": "tern", "why": "it needs the camera",
                       "takes": 7}),
     ));
 
@@ -97,7 +97,7 @@ async fn an_askers_word_of_another_shape_is_passed_over_and_its_carry_made() {
             ask(socket.clone(), ordered).await,
             Ok(Response::Steered { .. })
         ),
-        "the carry is ordered all the same"
+        "the carry is made all the same"
     );
 
     let told = held_in(&inboxes(&socket).join("HARBOR"));

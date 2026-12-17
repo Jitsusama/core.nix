@@ -554,6 +554,9 @@ the person is shown before ending it carries its words bare.
 - [Who Is Still There](notes/who-is-still-there.md): whether a
   peer is still there, asked of the machine through the process
   its presence names.
+- [The Node's Own Word](notes/node-word.md): what a session does
+  for its machine's node alone, and how it knows a line is the
+  node's rather than one signed with its name.
 - [What a Peer Waits On](notes/what-a-peer-waits-on.md): what a
   peer waits on its person for, said in its presence as `wants`;
   with what wakes a resting session, the address a spawn signs

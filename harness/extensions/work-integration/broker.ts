@@ -51,7 +51,7 @@ import {
 	listTreeProviders,
 	registerTreeProvider,
 } from "../../lib/core/work/register.ts";
-import { roomConfinement, stateDir } from "../../lib/internal/paths.ts";
+import { stateDir } from "../../lib/internal/paths.ts";
 import {
 	QUEUED_LIMIT_MS,
 	queuedExec,
@@ -61,6 +61,7 @@ import {
 import { checkoutFolders } from "../../lib/internal/priority/told.ts";
 import { toldByConfig } from "../../lib/internal/priority/told-workplace.ts";
 import type { SpacedOwner } from "../../lib/internal/process-ticks.ts";
+import { roomConfinement } from "../../lib/internal/room/place.ts";
 import { gitRules } from "../../lib/internal/sandbox/sandbox.ts";
 import type { Staging } from "../../lib/internal/sandbox/staged-back.ts";
 import {

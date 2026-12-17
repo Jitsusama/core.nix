@@ -33,7 +33,7 @@ export function shownByPi(
 	if (!asksNoScreen(held?.launch ?? {})) return sessionId;
 	throw hostRefusal(
 		NO_SCREEN_CODE,
-		`${sessionAddress(sessionId)} (${sessionId}) has no screen of pi's to attach to: it was started with ${SCREEN_VARIABLE}=${NO_SCREEN}, so the window that reads its machine's node shows it and answers what it asks. It runs on as it was.`,
+		`${sessionAddress(sessionId)} (${sessionId}) has no screen of pi's to attach to: it was started with ${SCREEN_VARIABLE}=${NO_SCREEN}, so the window that reads its machine's node shows it and answers what it asks. It runs on as it was. Its person's steer through that node moving it to plain pi ({"act":"move","to":"pi"}) gives it pi's screen in its hold.`,
 	);
 }
 

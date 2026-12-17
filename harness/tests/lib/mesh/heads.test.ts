@@ -14,6 +14,7 @@ import {
 	MOST_CLASHES_SAID,
 	MOST_PATHS_SAID,
 	otherHeads,
+	UNNAMED_CELL,
 } from "../../../lib/mesh/heads.ts";
 import type { Presence } from "../../../lib/mesh/presence.ts";
 import {
@@ -305,6 +306,38 @@ describe("what a session is told of its head", () => {
 		);
 		expect(said).toContain("unmerged work on mine");
 		expect(said).toContain(HEADS_RULE);
+	});
+
+	it("names a head no cell is known on by its change, and how its cell is found", () => {
+		const said = headsSaid(
+			found({
+				clashes: [
+					{ branch: "far", cells: [], change: 7, paths: ["lib/a.ts"] },
+					{
+						branch: "near",
+						cells: [{ address: "ABC123" }],
+						change: 9,
+						paths: ["lib/b.ts"],
+					},
+				],
+			}),
+		);
+
+		expect(said).toContain("the cell that proposed #7, on far: lib/a.ts;");
+		expect(said).toContain("ABC123, on near: lib/b.ts.");
+		expect(said).toContain(UNNAMED_CELL);
+	});
+
+	it("says nothing of finding a cell where every clash names one", () => {
+		const said = headsSaid(
+			found({
+				clashes: [
+					{ branch: "near", cells: [{ address: "ABC123" }], paths: ["p"] },
+				],
+			}),
+		);
+
+		expect(said).not.toContain(UNNAMED_CELL);
 	});
 
 	it("counts what it doesn't name", () => {

@@ -56,7 +56,7 @@ import {
 	type ViewerBridge,
 	type WatchBridge,
 } from "./server.ts";
-import { tenders } from "./tended.ts";
+import { leftForPlain, tenders } from "./tended.ts";
 import {
 	settleHandOffs,
 	WAKE_TO_HOLD_SWITCH,
@@ -221,6 +221,7 @@ export async function serveHost(options: {
 				expectedHost: { key, owner },
 			}),
 		stopping: () => stopping !== undefined || startFailed,
+		leftForPlain,
 		report: options.report,
 		...(options.say ? { say: options.say } : {}),
 	});

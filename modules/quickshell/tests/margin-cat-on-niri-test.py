@@ -2377,6 +2377,60 @@ def scrolled_with_her_sat_on_it(shell: Shell, hers: Json, other: Json, since: in
     laid_beside(shell, other, since, letters=2)
 
 
+def gone_with_none_asked(said: str) -> bool:
+    """Say whether a report has the margin asking for no letter and the puppy gone."""
+    at = placed(said)
+    return at is not None and at["ledge"]["asked"] == 0 and at["ledge"]["puppy"] is None
+
+
+def comes_and_goes_by_an_edge(shell: Shell, window: Json, since: int) -> list[str]:
+    """Have the puppy come with a letter, go with none left and come again; say each drop or spring.
+
+    She sits on the last window opened, its column made a third wide, so both ends of her
+    top are out in the screen and the only way to the screen's edge is over the top of the
+    window beside it: the puppy comes in over that edge and along that top and, every missed
+    notice counted as seen, goes out the same way, never down from over the screen's top or
+    up to it (Joel, 2026-12-16 19:24Z: "the puppy is not racing across the screen, he jumps
+    up and down from the top"). Her screen has to say that window's tile for it, which at
+    rest it doesn't hear, the keys being in her own: the ledge asks for every tile as the
+    puppy means to come or go (its `scouts`). It said the tiles of the moment she came to
+    her workspace, this window opened since, and the first real pictures had a drop and a
+    spring beside such a top (2026-12-17). It gives each report
+    that has the puppy drawn dropping or springing; and, the column a half again, where her
+    own top ends beside the screen's edge, leaves one letter lying, brought in over that.
+    """
+    wide = seat(shell, window, since)
+    narrowed = shell.mark()
+    shell.as_account("niri msg action set-column-width 33%")
+    narrow = settled(shell, window, wide["x"], narrowed)
+    # A notice unread is one thing for Joel, so one letter beside her: held from the screen
+    # as it comes, as his machine holds every one (the check's `notices.reach`).
+    for words in ("call me", "call me again"):
+        came = shell.mark()
+        with shell.told("held Pat"):
+            shell.as_account(f"notify-send --expire-time=1000 'Pat' '{words}'")
+        laid_beside(shell, window, came)
+        went = shell.mark()
+        shell.as_account(f"qs -p {shell.folder} ipc call notices seen")
+        heard(shell, gone_with_none_asked, went)
+    said, _ = shell.said_since(narrowed)
+    seen = [placed(report[len(SITS) :]) for report in said if report.startswith(SITS)]
+    wake(shell)
+    widened = shell.mark()
+    shell.as_account("niri msg action set-column-width 50%")
+    settled(shell, window, narrow["x"], widened)
+    with shell.told("held Pat"):
+        shell.as_account("notify-send --expire-time=1000 'Pat' 'call me yet'")
+    laid_beside(shell, window, widened)
+    return [
+        f"{at['ledge']}"
+        for at in seen
+        if at is not None
+        and at["ledge"]["puppy"] is not None
+        and any(part in at["ledge"]["puppy"]["pose"] for part in ("Dropping", "Springing"))
+    ]
+
+
 def running_after_her(said: str) -> bool:
     """Say whether a report has the puppy packed and running after her along the tops."""
     at = placed(said)
@@ -2439,17 +2493,15 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     part on any such line. And from the first letter lying to the end, a change of window
     that scrolls the strip among them, the puppy is never gone from the glass but by a way
     it's drawn leaving by (gone_with_no_going); nor off the tops at all where the strip
-    scrolls as it runs after her (scrolled_as_it_runs).
+    scrolls as it runs after her (scrolled_as_it_runs). Its first coming, and its going with
+    no letter left, are over the screen's edge, never by its top (comes_and_goes_by_an_edge).
     """
     since = shell.mark()
     first = shell.opened("a top the puppy follows her to")
     second = shell.opened("a top the puppy first comes to")
     sits_over(shell, second, since)
-    # A notice unread is one thing for Joel, so one letter beside her: held from the screen
-    # as it comes, as his machine holds every one (the check's `notices.reach`).
-    with shell.told("held Pat"):
-        shell.as_account("notify-send --expire-time=1000 'Pat' 'call me'")
-    laid_beside(shell, second, since)
+    over = comes_and_goes_by_an_edge(shell, second, since)
+    assert not over, "the puppy came or went by the screen's top, not its edge:\n" + "\n".join(over)
     lain = shell.mark()
     wake(shell)
     since = shell.mark()

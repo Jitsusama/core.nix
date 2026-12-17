@@ -45,6 +45,10 @@ pub(super) enum Why {
     Kept,
     /// It refuses work, so it is none of those weighed.
     Refuses,
+    /// The look's reading weighs no such machine, and the node
+    /// keeps it as one another stopped that left its records
+    /// ([`super::left`]): nothing proves it stopped.
+    Left,
     /// The look's reading weighs no such machine.
     Unweighed,
     /// The node's watch counts no one fewer.
@@ -74,8 +78,8 @@ pub(super) struct Entry {
     in_hand: Option<u32>,
     /// What keeps this node from stopping it.
     why: Why,
-    /// What holds its start, where it reads stopped and the node
-    /// read what it holds of its starts ([`Start`]).
+    /// What holds its start, where it reads stopped or left and the
+    /// node read what it holds of its starts ([`Start`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     start: Option<Start>,
     /// The machine that why is about, where it is about another:
@@ -99,6 +103,16 @@ impl Entry {
     /// reads stopped.
     pub(super) fn stopped(&self) -> bool {
         self.why == Why::Stopped
+    }
+
+    /// Says it left the node's records, where the look's reading
+    /// weighs no row of it and so it says nothing else: answers
+    /// whether it says so now.
+    pub(super) fn left(&mut self) -> bool {
+        if self.why == Why::Unweighed {
+            self.why = Why::Left;
+        }
+        self.why == Why::Left
     }
 
     /// Says what holds its start, and the machine asked first where

@@ -58,6 +58,9 @@ pub enum What {
         /// Fields whose changes say only what moved inside them, of those
         /// the kind's `hello` names `deep`; others come whole.
         deep: Vec<String>,
+        /// At most how many, and only which of their fields, as a list
+        /// of the same reads them.
+        cut: super::cut::Cut,
     },
     /// The end of the watch asked with this id.
     Unwatch,
@@ -176,38 +179,41 @@ pub fn read(line: &str) -> Result<Ask, (Value, Refusal)> {
                 .collect::<Vec<_>>()
         })
     };
+    let limit = || {
+        value
+            .get("limit")
+            .and_then(Value::as_u64)
+            .and_then(|limit| usize::try_from(limit).ok())
+    };
+    let fields = || {
+        value
+            .get("fields")
+            .map(super::fields::read)
+            .transpose()
+            .map_err(|why| refused(Refusal::NotAnAsk(why)))
+    };
     let what = match ask {
         "hello" => What::Hello,
         "get" => What::Get(keys("keys").unwrap_or_default()),
         "list" => What::List {
             kind: kind()?,
-            limit: value
-                .get("limit")
-                .and_then(Value::as_u64)
-                .and_then(|limit| usize::try_from(limit).ok()),
-            fields: value
-                .get("fields")
-                .map(super::fields::read)
-                .transpose()
-                .map_err(|why| refused(Refusal::NotAnAsk(why)))?,
+            limit: limit(),
+            fields: fields()?,
         },
         "watch" => What::Watch {
             kind: kind()?,
             keys: keys("keys"),
             when: keys("when"),
             deep: keys("deep").unwrap_or_default(),
+            cut: super::cut::Cut {
+                limit: limit(),
+                fields: fields()?,
+            },
         },
         "unwatch" => What::Unwatch,
         "health" => What::Health,
         "steer" => What::Steer {
-            address: value
-                .get("address")
-                .and_then(Value::as_str)
-                .filter(|address| !address.is_empty())
-                .map(str::to_owned)
-                .ok_or_else(|| {
-                    refused(Refusal::NotAnAsk("a steer names no `address`".to_owned()))
-                })?,
+            address: named("address", "a steer names no `address`")?,
             said: value
                 .get("steer")
                 .filter(|said| said.is_object())
@@ -215,14 +221,7 @@ pub fn read(line: &str) -> Result<Ask, (Value, Refusal)> {
                 .ok_or_else(|| refused(Refusal::NotAnAsk("a steer says nothing".to_owned())))?,
         },
         "update" => What::Update {
-            machine: value
-                .get("machine")
-                .and_then(Value::as_str)
-                .filter(|machine| !machine.is_empty())
-                .map(str::to_owned)
-                .ok_or_else(|| {
-                    refused(Refusal::NotAnAsk("an update names no `machine`".to_owned()))
-                })?,
+            machine: named("machine", "an update names no `machine`")?,
         },
         "carry" => What::Carry(CarryAsk {
             quest: named("quest", "a carry names no `quest`")?,
@@ -268,6 +267,7 @@ mod tests {
                     keys: Some(vec!["session:a".to_owned()]),
                     when: None,
                     deep: Vec::new(),
+                    cut: crate::daemon::cut::Cut::default(),
                 },
             }),
             "a watch names its kind and keys"

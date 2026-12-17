@@ -8,7 +8,7 @@ use std::process::Command;
 use super::super::*;
 
 /// A folder of this case's own, empty.
-fn folder(name: &str) -> PathBuf {
+pub(super) fn folder(name: &str) -> PathBuf {
     let folder =
         std::env::temp_dir().join(format!("merge-net-parted-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);

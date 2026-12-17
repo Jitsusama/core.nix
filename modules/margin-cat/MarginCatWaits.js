@@ -218,8 +218,9 @@ function scrolled(was, now) {
 // the nearest; and where none are said, they're its own, the `column`
 // of her seat `to` be and each of the `tiles` said with it between the
 // two, all level and a leap apart at the most (Rounds.LEAPS of its
-// `pixel`s, as the strip's gaps are). As they were said where there's
-// no such run.
+// `pixel`s, as the strip's gaps are); a tile over either of the two is
+// what's seen of that one where the glass cuts it, and no tile more.
+// As they were said where there's no such run.
 function grounds(tops, perch, to, pixel) {
     if (!perch || !to?.column || to.column.floats) {
         return tops;
@@ -233,8 +234,9 @@ function grounds(tops, perch, to, pixel) {
         return level(tops[0]) && leapt(near) ? [perch].concat(tops) : tops;
     }
     const [low, high] = perch.left < to.column.left ? [perch, to.column] : [to.column, perch];
-    const run = [low].concat((to.tiles ?? []).filter(one => level(one) && one.left > low.left + 0.5
-        && one.left < high.left - 0.5).sort((one, other) => one.left - other.left), [high]);
+    const run = [low].concat((to.tiles ?? []).filter(one => level(one)
+        && one.left >= ends(low) - 0.5 && ends(one) <= high.left + 0.5)
+        .sort((one, other) => one.left - other.left), [high]);
     const whole = level(to.column) && high.left - low.left >= 0.5
         && run.every((one, nth) => nth === 0 || leapt(apart(one, run[nth - 1])));
     return whole ? run.map(one => ({ left: one.left, top: one.top, width: one.width })) : tops;

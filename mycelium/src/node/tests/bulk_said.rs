@@ -103,19 +103,19 @@ async fn a_machine_no_way_carries_a_bulk_stream_to_is_sent_no_parts() {
     }
 }
 
-// The word is the node's to lay: an orchestrator that says it of a
-// machine this node sends no parts to has its carry made, and its
-// session told nothing of parts.
+// The word is the node's to lay: a session that says it of a
+// machine this node sends no parts to has its carry made, and is
+// told nothing of parts.
 #[tokio::test]
 async fn an_askers_word_that_parts_are_sent_is_never_written() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("skiff").join("work.sock");
     let (_stop, _node, _client) = orchestrated(&socket, &orchestrations(), &[]).await;
     steward_claims(&socket).await;
-    asks_below(&socket, P7001);
+    asks_below(&socket, P7003);
     let ordered = Request::Steer(Tell::to(
         "harbor",
-        json!({"act": "ordered-carry", "to": "tern", "why": "it needs the camera",
+        json!({"act": "self-carry", "to": "tern", "why": "it needs the camera",
                       "bulk": true}),
     ));
 
@@ -124,13 +124,13 @@ async fn an_askers_word_that_parts_are_sent_is_never_written() {
             ask(socket.clone(), ordered).await,
             Ok(Response::Steered { .. })
         ),
-        "the carry is ordered"
+        "the carry is made"
     );
 
     let told = held_in(&inboxes(&socket).join("HARBOR"));
     assert_eq!(
         told.iter().map(|steer| &steer["bulk"]).collect::<Vec<_>>(),
         [&Value::Null],
-        "the one steer says nothing of parts, whatever its orchestrator said"
+        "the one steer says nothing of parts, whatever its session said"
     );
 }

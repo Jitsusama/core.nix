@@ -50,7 +50,9 @@
 # a reading of the machine's own state, which no session has to keep.
 # What whoever answers for a quest said of it, which no file of the
 # quest's holds, is read from `open-work-words.json` there where one is
-# kept. The unit is given no fence of its own, since the node takes a
+# kept; a cell that carries a hypha beside its own needs no such file,
+# since the hypha's record seats its session and the list passes that
+# on. The unit is given no fence of its own, since the node takes a
 # program in one for an agent's; the program itself reads every file
 # through no link, under a bound and against the index, and writes the
 # two files it lays and nothing else. A pass that can't read the list

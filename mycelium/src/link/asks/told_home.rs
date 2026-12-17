@@ -17,12 +17,20 @@
 //! left, and when, so the node can read them as heard.
 //!
 //! The word is a worker's. It is kept only over a link whose far
-//! name a make of this node's own booked, so no end's hello chooses
-//! whose carries these are, and only where every line names that
-//! machine as where its session left: a worker tells of what left
-//! it and of no other machine's. And all told under a worker's name
-//! is let go as its link opens, so none an earlier end told under
-//! that name reads as the worker's.
+//! end this node held to its name before it said one: a make of
+//! this node's own booked the name, or its own dial by a provider's
+//! program is at a place that is the name. So no end's hello
+//! chooses whose carries these are. And it is kept only where every
+//! line names that machine as where its session left: a worker
+//! tells of what left it and of no other machine's. All told under
+//! a worker's name is let go as its link opens, so none an earlier
+//! end told under that name reads as the worker's.
+//!
+//! A node dials each machine a line of its ways names at a place
+//! that is the machine's name, and books none of them. Kept by a
+//! make alone, the telling of such a worker was dropped: the node
+//! gave no hypha to the worker a session landed on, and the worker
+//! it left, which keeps what its maker gave, refused it back.
 
 use std::io;
 
@@ -31,18 +39,34 @@ use tokio::io::AsyncWrite;
 
 use crate::carry::kept;
 use crate::link::tally::Counted;
-use crate::link::{Arrivals, End, Frame, Refused, now, refusal, send};
+use crate::link::{Arrivals, Dialled, End, Frame, Refused, now, refusal, send};
 use crate::store::Store;
 
 impl<S: Store> End<S> {
     /// Whether the other end is a worker this node made, by a name
     /// a make of its own booked ([`Connection::booked`]), where both
-    /// ends show carries: the one end whose word of its own carries
-    /// this end keeps ([`Self::keep_made`]).
+    /// ends show carries: the one end this end says a key to swear
+    /// its carries by, and whose sworn lines it keeps, since the
+    /// node judges those by the makes its book holds. Its word of
+    /// its own carries is kept too ([`Self::keeps_carries_told`]).
     ///
     /// [`Connection::booked`]: crate::link::dial::Connection::booked
     pub(in crate::link) fn keeps_made(&self) -> bool {
         self.arrivals == Arrivals::Tells && self.worker && self.carrying_back.booked
+    }
+
+    /// Whether the other end is a worker whose word of its own
+    /// carries this end keeps ([`Self::keep_made`]), where both ends
+    /// show carries: one this node held to its name before it said
+    /// one, by a make of its own that booked the name
+    /// ([`Self::keeps_made`]) or by its own dial by a provider's
+    /// program at a place that is the name ([`Dialled::Placed`]).
+    /// A program's way at any other place, a line of the SSH file,
+    /// a key and a hello hold a worker to no name ahead of what it
+    /// says, and its telling is dropped.
+    pub(in crate::link) fn keeps_carries_told(&self) -> bool {
+        let placed = self.arrivals == Arrivals::Tells && self.dialled == Dialled::Placed;
+        self.keeps_made() || (self.worker && placed)
     }
 
     /// Whether what was told of carries under the other end's name
@@ -51,11 +75,12 @@ impl<S: Store> End<S> {
     /// that, and all that stands under the name of a worker. Either
     /// of the first tells again at once of what stands, and says
     /// nothing where nothing does, and so does a worker this node
-    /// made ([`Self::keeps_made`]). Any other worker's telling is
-    /// dropped, so what stands under a worker's name while its link
-    /// does is only ever what a made worker told over that link:
-    /// lines an end let in as no worker told under the name, which
-    /// may name any machine, are never read as a made worker's word
+    /// held to its name ([`Self::keeps_carries_told`]). Any other
+    /// worker's telling is dropped, so what stands under a worker's
+    /// name while its link does is only ever what such a worker
+    /// told over that link: lines an end let in as no worker told
+    /// under the name, which may name any machine, are never read
+    /// as such a worker's word
     /// (`crate::node::carried::told_beside`).
     pub(in crate::link) fn lets_told_go_as_it_opens(&self) -> bool {
         matches!(self.arrivals, Arrivals::Keeps | Arrivals::Unsaid) || self.worker
@@ -63,8 +88,9 @@ impl<S: Store> End<S> {
 
     /// Why a worker may not tell of carries, if it may not: quest
     /// ids and reasons aren't work, so any worker's are dropped but
-    /// those of one this node made ([`Self::keeps_made`]), which
-    /// are judged as they are kept ([`Self::keep_made`]).
+    /// those of one this node held to its name
+    /// ([`Self::keeps_carries_told`]), which are judged as they are
+    /// kept ([`Self::keep_made`]).
     pub(in crate::link) fn carries_refused_of_worker(&self) -> Option<Refused> {
         let dropped = || {
             let other = &self.other;
@@ -72,7 +98,7 @@ impl<S: Store> End<S> {
                 "{other}, a worker, told of carries, which aren't work"
             ))
         };
-        (!self.keeps_made()).then(dropped)
+        (!self.keeps_carries_told()).then(dropped)
     }
 
     /// Tells the end that made this machine of the carries this
@@ -170,8 +196,9 @@ impl<S: Store> End<S> {
         }
     }
 
-    /// Keeps `carries`, which a worker this node made told of its
-    /// own ([`Self::keeps_made`]), under that machine's name in
+    /// Keeps `carries`, which a worker this node held to its name
+    /// told of its own ([`Self::keeps_carries_told`]), under that
+    /// machine's name in
     /// place of what it told before, where they are no more than a
     /// machine may tell at once and every one names that machine as
     /// where its session left.

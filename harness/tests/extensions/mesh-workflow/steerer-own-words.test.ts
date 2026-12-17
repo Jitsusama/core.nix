@@ -9,10 +9,10 @@
 import { describe, expect, it } from "vitest";
 import { HELD_TALK } from "../../../extensions/mesh-workflow/peer/steerer.ts";
 import {
-	ANSWER_TAKEN,
 	EARLIER_ENTRY,
 	OVER,
 } from "../../../extensions/mesh-workflow/steer.ts";
+import { ANSWER_TAKEN } from "../../../extensions/mesh-workflow/talks.ts";
 import { withSession } from "../../../lib/core/session/index.ts";
 import {
 	PERSON_ANSWERED,

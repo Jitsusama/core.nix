@@ -84,6 +84,7 @@ import {
 	ownChangesBeside,
 } from "../../../lib/mesh/looks/own-changes.ts";
 import { type Message, senderIdentity } from "../../../lib/mesh/message.ts";
+import { saidByNode } from "../../../lib/mesh/node-word.ts";
 import {
 	askedUnanswered,
 	askerEnded,
@@ -121,6 +122,7 @@ import {
 	keepFaultRoad,
 	shareThisQuests,
 } from "./own-landed.ts";
+import { askNodeFor } from "./vouched.ts";
 
 /** The message a session is told its own changes went unkept with. */
 const OWN_CHANGES_UNKEPT = "mesh-own-changes-unkept";
@@ -667,16 +669,27 @@ export function onBus(m: MeshState, f: Handing) {
 	// A message's file never changes once it is written, so each is read
 	// once here, not again each time the peer rests: the last two hours
 	// were over a thousand files, 66 ms of reading on 10 November 2026.
+	// One that could be its node's own word and isn't vouched for yet is
+	// the exception, since the node's say can come after its file: it is
+	// read again each time, and the node asked for it once, or a question
+	// the node asked before a reload would count as waiting on this cell.
 	const recent = new Map<string, Message>();
+	const askedOfNode = new Set<string>();
 	const readRecent = (ids: readonly string[]): Message[] => {
 		const wanted = new Set(ids);
 		for (const id of recent.keys()) if (!wanted.has(id)) recent.delete(id);
+		for (const id of askedOfNode) if (!wanted.has(id)) askedOfNode.delete(id);
 		return ids.flatMap((id) => {
 			const kept = recent.get(id);
 			if (kept) return [kept];
 			const message = m.transport.read(id);
 			if (!message) return [];
-			recent.set(id, message);
+			if (!m.nodeWord.claims(message) || saidByNode(message)) {
+				recent.set(id, message);
+			} else if (!askedOfNode.has(id)) {
+				askedOfNode.add(id);
+				askNodeFor(m, [message]);
+			}
 			return [message];
 		});
 	};

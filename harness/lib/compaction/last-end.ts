@@ -35,7 +35,7 @@ export interface RequestEnd {
 }
 
 /** The most cache markers one request may carry. */
-const MOST_MARKERS = 4;
+export const MOST_MARKERS = 4;
 
 /** The last marked block of `payload`'s messages, or nothing when none is. */
 export function endOf(payload: unknown): RequestEnd | undefined {
@@ -117,7 +117,7 @@ function printOf(block: Record<string, unknown>): string {
 }
 
 /** How many cache markers `value` carries, anywhere in it. */
-function markersIn(value: unknown): number {
+export function markersIn(value: unknown): number {
 	if (Array.isArray(value)) {
 		return value.reduce<number>((sum, item) => sum + markersIn(item), 0);
 	}

@@ -277,7 +277,14 @@ steer, or nothing. What the answer is read as:
   a steer whose mark was lost on its way, so its talk is marked
   failed, with a why that says it still waits and to answer it
   again, and his list never reads a pick as taken that no session
-  took. A close or a line so read is dropped, and only logged.
+  took. A close or a line so read is dropped, and only logged. An
+  answer that names no talk, as a to-do he marks done is steered,
+  has none to be turned back under. On a worker, until every answer
+  of his names one, it is read by the name its file claims, as
+  before a worker's node was asked, and logged with a `read` of
+  `by-name-no-id`: a file laid by hand there can so still answer in
+  his name, as any could before, but his own done is never dropped
+  unsaid. At home such an answer is not taken, as it never was.
 - **The word refused as unknown**, by a node from before it, or a
   machine that names no node: the steer is read by the name its file
   claims, as before the word. The log says so once a session.
@@ -294,6 +301,12 @@ A stop, a park, a pause, a bare resume, a fill and a move ask
 nothing and are taken from anything of his account: a line or a
 window undoes a stop and a park, and a cell may hold and wake a
 session anyway.
+
+One move does ask: a move to plain pi of a session with no screen of
+pi's. The window that shows such a session is not pi's, and the move
+takes it out of that window and onto pi's screen in its hold
+(`host/tender/`), so it is taken only on the node's vouch, and one
+the node didn't lay is told to the session as an act not taken.
 
 A session on a worker asks its node too, on the link that holds its
 presence ([`lib/mesh/worker-link.ts`](../../../lib/mesh/worker-link.ts)):
