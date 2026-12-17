@@ -5,4 +5,4 @@ its own, against a socket that answers as a host does: what it asks,
 what ends it, what it asks of the host once its hold is stopped, and
 how much memory it holds. The whole road, a real pi handing a session
 to a real host and leaving its tender, is `../end-to-end/`'s
-no-screen-start.test.ts.
+no-screen-start.process.test.ts.
