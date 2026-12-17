@@ -322,6 +322,14 @@ The harness mesh's messages and presence, carried between machines:
   word that names no list is a file any command of its machine's
   account may write. A node that acts on it starts one at a look
   and reads again.
+  `waited` is the runs nodes SAY they turned away for want of cores
+  or memory, summed as `runs`, `cores` and `for_memory` over each
+  machine a reading counts that says it, weighed or not, with
+  `since`, the second the one that has waited longest was first
+  turned away: a machine silent, stopped, or whose facts are too
+  old to place by, counts as none, so the figure is a floor, and a
+  line leaves it out where none waits. No verdict reads it and
+  nothing is started by it.
   While any of them doesn't say its figures now
   it is listed in `unsaid` as `{"machine": "tern", "lacks":
   ["runs_in_hand"]}` and counted as no room and no load: the sums

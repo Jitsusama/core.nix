@@ -2,7 +2,9 @@
 //! machine, asked by their ids of the node's own socket and, on a
 //! worker, of the worker socket its session was told, by one line; a
 //! line printed for each in the order asked, or the node's answer as
-//! JSON; and a refusal said as it came, printing nothing.
+//! JSON; and a refusal said as it came, printing nothing. With
+//! `--on MACHINE` it asks the node of that machine's sessions, by
+//! one line that names it.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::UnixListener;
@@ -44,6 +46,9 @@ fn stand_in(path: &Path) -> Arc<Mutex<Vec<Value>>> {
 /// What a node answers `asked`: each of five sessions one way, any
 /// other as not known, and an ask naming `0bad` refused.
 fn node(asked: &Value) -> Value {
+    if asked.get("StandsOn").is_some() {
+        return elsewhere(&asked["StandsOn"]);
+    }
     let Some(ids) = asked["Stands"].as_array() else {
         return json!({"Err": "not a request: no ask of how sessions stand"});
     };
@@ -64,6 +69,21 @@ fn node(asked: &Value) -> Value {
         })
         .collect();
     json!({"Ok": {"Stands": stands}})
+}
+
+/// What a node answers `on`, an ask how sessions stand on another
+/// machine: of tern's as of its own; of gull's as a node from before
+/// the ask answers a line it can't read; of ibis's as a worker socket
+/// does; and of any other's that no link reaches it.
+fn elsewhere(on: &Value) -> Value {
+    let unread = "unknown variant `StandsOn`, expected one of `Present`, `Stands`";
+    match on["machine"].as_str() {
+        Some("tern") => node(&json!({"Stands": on["sessions"]})),
+        Some("gull") => json!({"Err": format!("not a request: {unread}")}),
+        Some("ibis") => json!({"Err": format!("not an ask of the worker socket: {unread}")}),
+        _ => json!({"Err": "wren is reached by no link here now, and this ask dials none; \
+                             ask again once `mycelium machines` says a link reaches it"}),
+    }
 }
 
 /// What `mycelium stands` and `words` did, asked of the node's
@@ -170,4 +190,80 @@ fn a_refusal_is_said_as_it_came_and_prints_nothing() {
         failed.contains("SESSIONS"),
         "it says what to name: {failed}"
     );
+}
+
+// A node says how its own sessions stand, so what reads the ends of
+// sessions on other machines had no command to ask them by: named
+// with `--on`, the machine is asked by the node this one reaches.
+#[test]
+fn sessions_on_a_machine_named_are_asked_of_this_node_by_one_line_that_names_it() {
+    let (home, socket) = home();
+    let asked = stand_in(&socket);
+
+    let words = ["--on", "tern", "0e54", "0e51", "-o", "json"];
+    let (ran, printed) = on_a_machine(home.path(), &socket, &words);
+    let failed = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "{failed}");
+    assert_eq!(printed.lines().count(), 1, "one line is printed: {printed}");
+    let line: Value = serde_json::from_str(&printed).expect("a line of JSON");
+    assert_eq!(
+        line,
+        json!({"0e51": {"is": "runs"},
+               "0e54": {"is": "ended", "since": "2026-12-08T06:00:00Z"}}),
+        "the node's answer, each id with how it is there"
+    );
+    assert_eq!(
+        *asked.lock().expect("what was asked"),
+        [json!({"StandsOn": {"machine": "tern", "sessions": ["0e54", "0e51"]}})],
+        "one line is asked, naming the machine and each session"
+    );
+
+    let (ran, printed) = on_a_machine(home.path(), &socket, &["--on", "tern", "0e52", "0e99"]);
+    assert!(ran.status.success(), "it ran");
+    let lines: Vec<&str> = printed.lines().collect();
+    assert_eq!(
+        lines,
+        [
+            "tern: 0e52 is parked here, to be woken",
+            "tern: 0e99 isn't known to have ended: nothing here says how it stands",
+        ],
+        "a line each, opening with the machine whose word it is"
+    );
+}
+
+// The node's refusal names the machine and is said as it came. A
+// node from before the ask, and a worker socket, which answers of
+// its own machine alone, each refuse the line as one they can't
+// read: that is said by the machine's name, with what to do.
+#[test]
+fn a_machine_that_cant_be_asked_is_said_by_its_name_with_what_to_do_and_nothing_printed() {
+    let (home, socket) = home();
+    let _asked = stand_in(&socket);
+    let said = [
+        (
+            "wren",
+            "wren is reached by no link here now, and this ask dials none",
+        ),
+        (
+            "gull",
+            "gull can't be asked how sessions stand from here: the node at this socket is from \
+             before it asked another machine",
+        ),
+        (
+            "ibis",
+            "ibis can't be asked how sessions stand from here: a worker socket answers of its \
+             own machine alone",
+        ),
+    ];
+    for (machine, why) in said {
+        let (ran, printed) = on_a_machine(home.path(), &socket, &["--on", machine, "0e51"]);
+        assert!(!ran.status.success(), "asking of {machine} fails");
+        assert!(printed.is_empty(), "nothing is printed: {printed}");
+        let failed = String::from_utf8_lossy(&ran.stderr);
+        assert!(failed.contains(why), "{failed}");
+        assert!(
+            machine == "wren" || failed.trim_end().ends_with("with --socket"),
+            "it ends on what to do: {failed}"
+        );
+    }
 }

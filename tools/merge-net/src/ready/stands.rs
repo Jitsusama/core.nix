@@ -54,10 +54,11 @@ thread_local! {
 /// `answer`, given back as it is, of a weighing that says no yes and
 /// learnt nothing of its head: its build was stopped, nix said
 /// nothing of its VM tests, its main or its draft couldn't be read
-/// again, no run of it is kept on this machine, or the ask was
-/// handed to another merge-net, which tells its own no. Such a no
-/// is written over no yes (`stamped.rs`): the head's next ask, which
-/// may learn of it, answers for it.
+/// again, no run of it is kept on this machine, no folder here names
+/// its writers' gate's pass (`writers.rs`), or the ask was handed to
+/// another merge-net, which tells its own no. Such a no is written
+/// over no yes (`stamped.rs`): the head's next ask, which may learn
+/// of it, answers for it.
 pub fn unjudged<T>(answer: T) -> T {
     UNJUDGED.set(true);
     answer
@@ -210,7 +211,7 @@ fn after(
 /// it. One that couldn't be learnt, that said it learnt nothing of
 /// the head ([`unjudged`]), or that every round's main moved under,
 /// is no judgement of the head and is told to nobody.
-fn asked_with(
+pub(super) fn asked_with(
     weigh: &dyn Fn(&str) -> Result<ExitCode, String>,
     now: &dyn Fn() -> Result<String, String>,
     say: &dyn Fn(&str),
@@ -220,7 +221,7 @@ fn asked_with(
     for round in 1..=ROUNDS {
         WEIGHED.set(Some((main.clone(), None)));
         UNJUDGED.set(false);
-        super::weighed::apart::begun();
+        super::weighed::apart::begun(round == ROUNDS);
         let answer = weigh(&main);
         let judged = !UNJUDGED.take();
         let Some(moved) = WEIGHED.take().and_then(|(_, moved)| moved) else {

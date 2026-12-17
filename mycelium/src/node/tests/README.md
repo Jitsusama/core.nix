@@ -492,7 +492,12 @@ areas sharing one would hide one from a reader:
   reopened here, though the node let its presence go as its hold
   ended and none of its sessions says it ended. One that went on to
   another machine, and one that never stood here, is refused as
-  never ended here.
+  never ended here. A reopening goes to its machine though that
+  machine's work disk takes no new work, taken there weighed ahead
+  and asked of it tolerating the one key that disk lays; there still,
+  a reopening is refused where its disk guard says critically full,
+  new work on a session is kept off it, and a reopening where the
+  work disk reads under its line says no toleration.
 - `end_how.rs`: how the hold a session ended in ended, said with its
   end. An end says whether its hold was ended as asked, exited and
   with what code, was killed and by what signal, or ended before its
@@ -1786,11 +1791,17 @@ areas sharing one would hide one from a reader:
   the line is the node's own to write. A line naming none, one
   another account could write, or one holding a later build's
   word, begins its session as left with no starter.
+  `begins_again/maker.rs` holds the same of who asked for a
+  session's cell: the line keeps the maker the book names of its
+  hold, the start that begins the session again says it, and the
+  session's row names them in the hold it runs in again.
 - `regrown.rs`: a session regrown as its machine's node is asked.
   One gone whose line stands is begun as pi's bare resume in the
   folder and on the model its line keeps, answered once present
   with how long it took, its new hold's line laid and the old one
-  taken away, and told so once by the machine. None is regrown,
+  taken away, and told so once by the machine. Its row names who
+  asked for its cell in the hold begun, as its line kept them. None
+  is regrown,
   each in its own words, where no line names it, it is another
   machine's, two lines keep it, it is present, it ended itself and
   took that back in no later line, its hold was ended as asked, the

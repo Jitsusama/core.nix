@@ -564,7 +564,7 @@ fn a_commondir_planted_in_the_keepers_clone_sends_its_git_to_no_other_folder() {
     // clone's own git folder, which a case can't change its own to do.
     let told = |arguments: &[&str]| {
         let mut git = asking(Some(&clone), arguments);
-        git.env(COMMON, own(&clone));
+        git.env(COMMON, own(&clone).expect("the clone's git folder, named"));
         said(git)
     };
     let planted = ["config", "--get", "planted.followed"];
@@ -615,9 +615,36 @@ fn only_the_git_that_makes_the_clone_isnt_told_the_clones_git_folder() {
             && !untold(&["fetch", "-q", "origin"]),
         "a git that reads a remote or the clone isn't told the clone's own git folder"
     );
+}
+
+#[test]
+fn the_clones_git_folder_is_named_from_the_root_or_no_head_is_kept_from_it() {
+    // A name that isn't from the root is read from the folder the keeper
+    // runs in, the clone, where a commit can make the folder it names.
+    let whole = own(Path::new("state/changed-checks/main"));
+    let unnamed = named(Path::new("state/changed-checks/main"), |_| {
+        Err(io::Error::other("no folder to name it from"))
+    });
     assert_eq!(
-        own(Path::new("/state/changed-checks/main")),
-        Path::new("/state/changed-checks/main/.git"),
+        own(Path::new("/state/changed-checks/main")).as_deref(),
+        Ok(Path::new("/state/changed-checks/main/.git")),
         "the clone's own git folder isn't the one git makes in it"
+    );
+    assert!(
+        whole
+            .as_deref()
+            .is_ok_and(|own| own.is_absolute() && own.ends_with("state/changed-checks/main/.git")),
+        "a clone named from the folder the keeper starts in has its git folder named \
+         from there too: {whole:?}"
+    );
+    assert_eq!(
+        unnamed,
+        Err(
+            "state/changed-checks/main/.git can't be named from the root, so no head is \
+             kept from it: no folder to name it from"
+                .to_owned()
+        ),
+        "a git folder that can't be named from the root is named as it stands, which \
+         git reads from inside the clone"
     );
 }

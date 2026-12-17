@@ -11,10 +11,11 @@
 use super::*;
 
 // Kept apart for this file's length: an act a worker this machine
-// dialled asks, an act refused, and one whose machine declares how
-// far apart its runs are held.
+// dialled asks, an act refused, one whose machine declares how far
+// apart its runs are held, and one it declares for named hyphae.
 mod dialled;
 mod held_apart;
+mod hyphae;
 mod refused;
 
 /// Where `name` is found on the path, as the store holds it.

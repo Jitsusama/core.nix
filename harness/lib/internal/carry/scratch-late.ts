@@ -1,0 +1,620 @@
+/**
+ * The archive of a scratch that landed after its arrival came on
+ * without it: laid by `pi-carry lays`, which the session's own pi
+ * asks as a run begins.
+ *
+ * An arrival that lacks only its scratch's archive waits a minute,
+ * or as long as the pace of its other files gives it, then starts
+ * its session without, told the size it lacks (crossing.ts). A slow
+ * share brings the archive minutes later, and nothing looked for it
+ * after: the session worked on without its notes and labs, and its
+ * arrival's word said for good that its scratch wasn't laid.
+ *
+ * So the session's pi looks, as a run of it begins: where its newest
+ * arrival here came whole but for an archive that wasn't there, and
+ * that archive now stands beside its done file, it asks `pi-carry
+ * lays` for the session and holds the run two seconds for it at the
+ * most. The laying is a program of its own because it reads and
+ * writes on its caller's thread, up to the bounds a scratch crosses
+ * within, and a pi's thread is every conversation's under a host.
+ *
+ * `pi-carry lays` reads the record and the done file afresh, so what
+ * another pi or a later arrival wrote since is what it acts on, and
+ * lays by the laying the arrival would have run (scratch-laid.ts).
+ * The arrival's record is then written anew: its `scratch` as that
+ * laying said, and `scratchLate`, a time, where the archive was laid
+ * to its end, or `scratchTried` where it wasn't. The two are told
+ * apart because whoever empties a machine ends its hold on `laid`
+ * and `scratchLate` together. On a room the same goes home by the
+ * node's outbox, as the arrival's own word did (arrival-home.ts);
+ * until it has, the record says `scratchOwed`, and the next asking
+ * says it home again, so a word home that failed, or a program
+ * killed before it, is not lost for good.
+ *
+ * The session is told from the record, once for each time it names,
+ * by the run that begins once the laying has ended: a pi that died
+ * meanwhile, or another that laid it, leaves a record the next pi
+ * tells from. It is told as the record's word, since the record, the
+ * done file and the archive all lie in a hypha's scratch, where a
+ * fenced command can write, under any hypha's and for any session.
+ * What such a command gains by it: a laying into its own hypha's
+ * scratch, within the laying's bounds and through no link, which it
+ * could write itself; a word home under that hypha's outbox; and a
+ * line in the named session's run, hedged, its names quoted and cut.
+ *
+ * The pi asks only for an archive that wasn't there, once for each
+ * pi. One that was read and didn't hold up is not asked for again by
+ * itself, since a second reading of the same bytes says the same,
+ * but the fault may have been this machine's, a full disk among
+ * them: `pi-carry lays --session ID` by hand reads any archive the
+ * record says wasn't laid, and what is laid already stays.
+ *
+ * What it doesn't do: look while the session takes no run, so an
+ * idle session's archive lies unlaid until its next; lay for a
+ * session whose pi runs a harness from before this, or on a machine
+ * whose `pi-carry` is; tell a landed archive from one still being
+ * written where its done file gives it no size, which is a hand's
+ * copy, since a share lands a file whole or not at all; lay one for
+ * an arrival that wasn't the session's newest here; or keep two pis
+ * of one session from asking at once, where the second lays over
+ * the first what the first laid. The row that keeps the machine left
+ * from being stopped is not this file's to end: the machine that
+ * emptied it reads `laid` and `scratchLate` and ends its own.
+ */
+
+import { execFile } from "node:child_process";
+import { lstatSync } from "node:fs";
+import { join } from "node:path";
+import { count as counted } from "../../ui/count.ts";
+import { isRecord } from "../record.ts";
+import { type Arrived, newestArrival } from "./arrival-from.ts";
+import { sayArrivalHome } from "./arrival-home.ts";
+import {
+	type ArrivalRecord,
+	arrivalRecordOf,
+	recordArrival,
+	recordRead,
+} from "./arrival-record.ts";
+import {
+	doneFileOf,
+	type Handover,
+	handoverOf,
+	readHandover,
+	sizeIn,
+} from "./handover.ts";
+import { ASKED_WRONGLY } from "./help.ts";
+import { messageOf } from "./message.ts";
+import { PI_CARRY } from "./ordered.ts";
+import {
+	ARCHIVE_ABSENT,
+	archiveNamedIn,
+	layScratch,
+	type ScratchLaid,
+	withPacked,
+} from "./scratch-laid.ts";
+import { scratchArchiveOf } from "./scratch-packed.ts";
+import { scratchLacks, scratchLacksSaid } from "./scratch-told.ts";
+
+/** What a note of a scratch's archive read late is typed as in a session's log. */
+export const LAID_LATE_TOLD = "carry-scratch-laid-late";
+
+/**
+ * How long a run's beginning is held for `pi-carry lays`: a scratch
+ * of notes is laid within it and told to the run that begins; a
+ * larger one runs on, and a later run is told.
+ */
+const HELD_FOR_MS = 2_000;
+
+/**
+ * How long `pi-carry lays` is given before it is stopped: a scratch
+ * at its bounds, 448 MiB in 16,384 files, on a loaded room's disk.
+ * One stopped leaves what it laid and a record that still awaits,
+ * which the next pi to start the session asks for again.
+ */
+const LAYS_WITHIN_MS = 10 * 60_000;
+
+/** An arrival that came on without its scratch's archive, still waited on. */
+export interface Awaited {
+	/** The hypha's scratch here, which the archive is laid into. */
+	readonly scratch: string;
+	/** The machine the session came from. */
+	readonly from: string;
+	/** Where the archive lands, beside its done file. */
+	readonly archive: string;
+	/** The bytes its done file gives it, where it says. */
+	readonly bytes?: number;
+	readonly handover: Handover;
+	/** The arrival's record as it was read. */
+	readonly record: Readonly<Record<string, unknown>>;
+}
+
+/** An archive that landed late, read. */
+export interface LaidLate {
+	readonly laid: ScratchLaid;
+	/** Where the arrival's record was written anew, or nothing where it wasn't. */
+	readonly record?: string;
+	/** Why the record wasn't written anew, or the same wasn't said home. */
+	readonly unsaid: readonly string[];
+}
+
+/**
+ * Whether `scratch`, as a record says one, wasn't laid for want of
+ * `archive`: one that wasn't there, or with `any` one unlaid for
+ * whatever its why.
+ */
+function lacksArchive(
+	scratch: unknown,
+	archive: string,
+	any: boolean,
+): boolean {
+	if (!isRecord(scratch) || scratch.laid !== false) return false;
+	if (!Array.isArray(scratch.stayed)) return false;
+	return scratch.stayed.some(
+		(one: unknown) =>
+			isRecord(one) &&
+			one.path === archive &&
+			typeof one.why === "string" &&
+			(any || one.why.startsWith(ARCHIVE_ABSENT)),
+	);
+}
+
+/**
+ * The archive the arrival `newest` of `session` still waits on, by
+ * its record and the done file beside it, or nothing: where it
+ * didn't come whole, its record holds no lines to write anew, it
+ * lacked no archive, or lacked it for another reason unless `any`,
+ * or its done file no longer names the archive for this session and
+ * the hypha its record lies under.
+ */
+function awaitedBy(
+	newest: Arrived,
+	workspaces: string,
+	session: string,
+	any: boolean,
+): Awaited | undefined {
+	const { under, from, record } = newest;
+	const name = scratchArchiveOf(session);
+	// A record with no lines can't be written anew (arrival-record.ts),
+	// so a laying for it would be asked again by every pi.
+	if (record.whole !== true || !Array.isArray(record.said)) return undefined;
+	if (!lacksArchive(record.scratch, name, any)) return undefined;
+	const dir = handoverOf(workspaces, under, from);
+	const handover = readHandover(doneFileOf(dir, session));
+	if (handover?.session !== session || handover.quest !== under) {
+		return undefined;
+	}
+	if (archiveNamedIn(handover) !== name) return undefined;
+	const bytes = sizeIn(handover, name);
+	return {
+		scratch: join(workspaces, under),
+		from,
+		archive: join(dir, name),
+		...(bytes === undefined ? {} : { bytes }),
+		handover,
+		record,
+	};
+}
+
+/**
+ * The archive `session`'s newest arrival here still waits on, under
+ * one of `workspaces`, or nothing ({@link awaitedBy}): one that
+ * wasn't there, or with `any` one its record says wasn't laid for
+ * whatever reason, as a hand asks.
+ */
+export function awaitsArchive(
+	workspaces: string,
+	session: string,
+	now: number = Date.now(),
+	any = false,
+): Awaited | undefined {
+	const newest = newestArrival(session, workspaces, now);
+	return newest && awaitedBy(newest, workspaces, session, any);
+}
+
+/** Whether the archive `awaited` names has landed, as far as can be told. */
+export function landed(awaited: Awaited): boolean {
+	try {
+		const stood = lstatSync(awaited.archive);
+		return awaited.bytes === undefined || stood.size >= awaited.bytes;
+	} catch {
+		// Not there yet, or not to be looked at: either way not landed.
+		return false;
+	}
+}
+
+/** What a late reading writes of itself in an arrival's record. */
+const OWED = "scratchOwed";
+const OF_LATE = ["scratchLate", "scratchTried", OWED];
+
+/** `record` without its fields named in `names`. */
+function without(
+	record: Readonly<Record<string, unknown>>,
+	names: readonly string[],
+): Record<string, unknown> {
+	return Object.fromEntries(
+		Object.entries(record).filter(([name]) => !names.includes(name)),
+	);
+}
+
+/**
+ * Says home what the record `anew` of `session` under `scratch` now
+ * says of its scratch, then writes that record without its mark of a
+ * word still owed. Answers why the word didn't go, where it didn't;
+ * a record whose mark then stays is said home again, which costs a
+ * file written over with the same.
+ */
+function saidHome(
+	scratch: string,
+	session: string,
+	anew: Record<string, unknown>,
+): readonly string[] {
+	const record = anew as unknown as ArrivalRecord;
+	try {
+		sayArrivalHome(scratch, session, record, []);
+	} catch (error) {
+		return [
+			`The machine it left still reads that the archive wasn't laid, since the same couldn't be said home: ${messageOf(error)}`,
+		];
+	}
+	try {
+		recordArrival(scratch, session, record);
+	} catch {
+		// Its mark stays, so the next asking says the same home again.
+	}
+	return [];
+}
+
+/**
+ * Lays the archive `awaited` names for `session`, once it has landed:
+ * nothing while it hasn't, by the size its done file gives it where
+ * it gives one. Laid or not, the arrival's record is written anew
+ * with what the laying said, under `scratchLate` where it was laid
+ * to its end and `scratchTried` where not, and, on a `room`, the
+ * same is said home; what of that couldn't be done is answered and
+ * fails nothing, and nothing is said home that the record here
+ * doesn't bear out.
+ */
+export function layLanded(
+	awaited: Awaited,
+	session: string,
+	at: { readonly now: number; readonly room: boolean },
+): LaidLate | undefined {
+	if (!landed(awaited)) return undefined;
+	const laid = withPacked(
+		layScratch({
+			archive: awaited.archive,
+			scratch: awaited.scratch,
+			now: at.now,
+		}),
+		awaited.handover,
+	);
+	const when = new Date(at.now).toISOString();
+	// As it was read, but for the scratch: what else it says, and what
+	// a later harness wrote there, is the arrival's still.
+	const anew = {
+		...without(awaited.record, OF_LATE),
+		scratch: laid,
+		...(laid.laid ? { scratchLate: when } : { scratchTried: when }),
+	};
+	try {
+		recordArrival(
+			awaited.scratch,
+			session,
+			(at.room ? { ...anew, [OWED]: true } : anew) as unknown as ArrivalRecord,
+		);
+	} catch (error) {
+		return {
+			laid,
+			unsaid: [
+				`Its arrival's record still says the archive wasn't laid, since it couldn't be written anew: ${messageOf(error)}`,
+			],
+		};
+	}
+	const record = arrivalRecordOf(awaited.scratch, session);
+	if (!at.room) return { laid, record, unsaid: [] };
+	return { laid, record, unsaid: saidHome(awaited.scratch, session, anew) };
+}
+
+/** What one asking of `pi-carry lays` did. */
+export type Lays =
+	| { readonly did: "read"; readonly late: LaidLate }
+	| { readonly did: "home"; readonly unsaid: readonly string[] };
+
+/**
+ * What `pi-carry lays` does for `session`, by its newest arrival
+ * under `workspaces` as its record reads now: says home a late
+ * reading whose word is still owed, on a room; or lays the archive
+ * that record says wasn't laid, whatever its why, once it has landed
+ * ({@link layLanded}). Nothing where there is neither.
+ */
+export function laysLate(at: {
+	readonly workspaces: string;
+	readonly session: string;
+	readonly now: number;
+	readonly room: boolean;
+}): Lays | undefined {
+	const { workspaces, session, now, room } = at;
+	const newest = newestArrival(session, workspaces, now);
+	if (newest === undefined) return undefined;
+	if (newest.record.scratchOwed === true) {
+		if (!room) return undefined;
+		const anew = without(newest.record, [OWED]);
+		const scratch = join(workspaces, newest.under);
+		return { did: "home", unsaid: saidHome(scratch, session, anew) };
+	}
+	const awaited = awaitedBy(newest, workspaces, session, true);
+	const late = awaited && layLanded(awaited, session, { now, room });
+	return late && { did: "read", late };
+}
+
+/** How `pi-carry lays` is asked. */
+const HOW = "Say which session's, alone: pi-carry lays --session <id>.";
+
+/** A session's id, as a carry names one. */
+const SESSION_ID = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
+
+/**
+ * Answers `pi-carry lays`, asked by `positionals` and the flags
+ * `values`, for the scratch under `workspaces` on a machine that is
+ * a `room` or not, and exits: 0 with a line where it read an archive
+ * or said one home, and with none where there was nothing to do; 1
+ * where the record or the word home couldn't be written, each said
+ * on stderr; and what an asking that is wrong gets, with its line.
+ */
+export function laysAsked(
+	positionals: readonly string[],
+	values: Readonly<Record<string, string | undefined>>,
+	at: { readonly workspaces: string; readonly room: boolean },
+): never {
+	const { session, ...others } = values;
+	const more = Object.values(others).some((word) => word !== undefined);
+	if (
+		positionals.length > 1 ||
+		more ||
+		session === undefined ||
+		!SESSION_ID.test(session)
+	) {
+		process.stdout.write(`${JSON.stringify({ kind: "failed", why: HOW })}\n`);
+		process.exit(ASKED_WRONGLY);
+	}
+	const did = laysLate({ ...at, session, now: Date.now() });
+	if (did === undefined) process.exit(0);
+	const unsaid = did.did === "home" ? did.unsaid : did.late.unsaid;
+	const line =
+		did.did === "home"
+			? { kind: "said-home", session }
+			: {
+					kind: "scratch",
+					session,
+					laid: did.late.laid.laid,
+					files: did.late.laid.files,
+					bytes: did.late.laid.bytes,
+				};
+	process.stdout.write(`${JSON.stringify(line)}\n`);
+	for (const why of unsaid) process.stderr.write(`pi-carry: ${why}\n`);
+	process.exit(unsaid.length > 0 ? 1 : 0);
+}
+
+/**
+ * Asks this machine's `pi-carry` to lay what has landed for
+ * `session`, off this thread, and answers once it ended, however it
+ * did: a machine with none, one that knows no `lays`, and one
+ * stopped at {@link LAYS_WITHIN_MS} all leave the record as it was.
+ * What it said aside goes to this process's own stderr.
+ */
+export function laysByName(session: string): Promise<void> {
+	return new Promise((ended) => {
+		execFile(
+			PI_CARRY,
+			["lays", "--session", session],
+			{ timeout: LAYS_WITHIN_MS },
+			(_error, _printed, aside) => {
+				if (aside !== "") process.stderr.write(aside);
+				ended();
+			},
+		);
+	});
+}
+
+/** A late reading as a record names it: when, and whether it laid the archive. */
+interface Late {
+	readonly at: string;
+	readonly laid: boolean;
+}
+
+/** The time `said` names, where it is one. */
+const timeIn = (said: unknown): string | undefined =>
+	typeof said === "string" && Number.isFinite(Date.parse(said))
+		? said
+		: undefined;
+
+/** The late reading `record` names, the laying before the one that didn't lay. */
+function lateOf(record: Readonly<Record<string, unknown>>): Late | undefined {
+	const laid = timeIn(record.scratchLate);
+	if (laid !== undefined) return { at: laid, laid: true };
+	const tried = timeIn(record.scratchTried);
+	return tried === undefined ? undefined : { at: tried, laid: false };
+}
+
+/** A scratch as a record says one was laid, as far as it reads as one. */
+function laidIn(scratch: unknown): ScratchLaid | undefined {
+	if (!isRecord(scratch) || typeof scratch.laid !== "boolean") return undefined;
+	const { laid, files, bytes, stayed, more } = scratch;
+	if (typeof files !== "number" || typeof bytes !== "number") return undefined;
+	if (!Array.isArray(stayed)) return undefined;
+	const named = stayed.flatMap((one: unknown) =>
+		isRecord(one) && typeof one.path === "string" && typeof one.why === "string"
+			? [{ path: one.path, why: one.why, needed: one.needed !== false }]
+			: [],
+	);
+	return {
+		laid,
+		files,
+		bytes,
+		stayed: named,
+		stayedNeeded: named.filter((one) => one.needed).length,
+		...(typeof more === "number" ? { more } : {}),
+	};
+}
+
+/**
+ * What `session` is told of the late reading the `record` of its
+ * arrival from `from`, under `scratch`, names, as that record's word
+ * and never the machine's own, or nothing where it names none: what
+ * was laid, or what it still lacks and where that is, as its arrival
+ * would have told it (scratch-told.ts); what a hand does where it
+ * wasn't laid; and that the same is still owed home, where it is.
+ */
+export function laidLateSaid(
+	session: string,
+	from: string,
+	scratch: string,
+	record: Readonly<Record<string, unknown>>,
+): { readonly said: string; readonly at: string } | undefined {
+	const late = lateOf(record);
+	const laid = laidIn(record.scratch);
+	if (late === undefined || laid === undefined) return undefined;
+	const opening = `A record of this session's arrival on this machine, kept in its hypha's scratch (arrivals/${session}.json), says the archive of that scratch landed after the session started here`;
+	const lacks = scratchLacks(laid)
+		? [scratchLacksSaid(session, laid, from, arrivalRecordOf(scratch, session))]
+		: [];
+	const parts = late.laid
+		? [
+				`${opening} and was laid at ${late.at}: ${counted(laid.files, "file")}, ${counted(laid.bytes, "byte")}. That record is a file a command could have written, so look that what the session kept there is in place before relying on it.`,
+				...lacks,
+			]
+		: [
+				`${opening} and was read at ${late.at}, and wasn't laid to its end. That record is a file a command could have written.`,
+				...lacks,
+				`Once what kept it is mended, \`pi-carry lays --session ${session}\` reads it again; nothing else does.`,
+			];
+	const owed =
+		record.scratchOwed === true
+			? [
+					`The same is still to be said to the machine it left: \`pi-carry lays --session ${session}\` says it again, as the next pi to start this session does.`,
+				]
+			: [];
+	return { said: [...parts, ...owed].join(" "), at: late.at };
+}
+
+/** What one pi watches of a session's late archive. */
+interface Watched {
+	readonly scratch: string;
+	readonly from: string;
+	/** The archive still to land, until it was asked for. */
+	awaited: Awaited | undefined;
+	/** Whether a word home is owed, until it was asked for. */
+	owed: boolean;
+	/** The asking under way. */
+	laying: Promise<void> | undefined;
+	/** Whether the record may name a late reading not yet looked at. */
+	fresh: boolean;
+}
+
+/** What `session`'s newest arrival under `workspaces` gives a pi to watch, if anything. */
+function watchedOf(
+	workspaces: string,
+	session: string,
+	now: number,
+): Watched | undefined {
+	const newest = newestArrival(session, workspaces, now);
+	if (newest === undefined) return undefined;
+	const watched: Watched = {
+		scratch: join(workspaces, newest.under),
+		from: newest.from,
+		awaited: awaitedBy(newest, workspaces, session, false),
+		owed: newest.record.scratchOwed === true,
+		laying: undefined,
+		fresh: lateOf(newest.record) !== undefined,
+	};
+	return watched.awaited !== undefined || watched.owed || watched.fresh
+		? watched
+		: undefined;
+}
+
+/** `asked`, waited on for `forMs` at the most. */
+async function within(asked: Promise<void>, forMs: number): Promise<void> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const waited = new Promise<void>((done) => {
+		timer = setTimeout(done, forMs);
+	});
+	try {
+		await Promise.race([asked, waited]);
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+/**
+ * One pi's look for its sessions' late archives: answers, as a run
+ * of `session` begins, what that run is told and the time it is told
+ * of, or nothing. The arrival's record is read once for each session
+ * the pi runs and again as an asking ends; the archive is looked for
+ * at each run until it is asked for, which is once; and the run is
+ * held {@link HELD_FOR_MS} at the most, `heldMs` where said, for an
+ * asking under way. `told` says whether the session's log already
+ * holds the telling of a time. Nothing here fails a run.
+ */
+export function lateArchives(at: {
+	readonly workspaces: () => string;
+	readonly now: () => number;
+	/** Lays what has landed for a session, off this thread. */
+	readonly lays?: (session: string) => Promise<void>;
+	readonly heldMs?: number;
+}): (
+	session: string,
+	told: (at: string) => boolean,
+) => Promise<{ readonly said: string; readonly at: string } | undefined> {
+	const lays = at.lays ?? laysByName;
+	let looked: string | undefined;
+	let watched: Watched | undefined;
+	return async (session, told) => {
+		try {
+			if (looked !== session) {
+				looked = session;
+				watched = watchedOf(at.workspaces(), session, at.now());
+			}
+			const watch = watched;
+			if (watch === undefined) return undefined;
+			const lands = watch.awaited !== undefined && landed(watch.awaited);
+			if (watch.laying === undefined && (watch.owed || lands)) {
+				watch.awaited = undefined;
+				watch.owed = false;
+				const ended = () => {
+					watch.laying = undefined;
+					watch.fresh = true;
+				};
+				watch.laying = lays(session).then(ended, ended);
+			}
+			if (watch.laying !== undefined) {
+				await within(watch.laying, at.heldMs ?? HELD_FOR_MS);
+			}
+			if (watch.laying !== undefined) return undefined;
+			if (watch.awaited === undefined) watched = undefined;
+			if (!watch.fresh) return undefined;
+			watch.fresh = false;
+			const record = recordRead(watch.scratch, session);
+			const said = isRecord(record)
+				? laidLateSaid(session, watch.from, watch.scratch, record)
+				: undefined;
+			return said === undefined || told(said.at) ? undefined : said;
+		} catch {
+			// A scratch that can't be looked for is no reason to fail a run:
+			// the record says what it said, and this pi looks no more.
+			watched = undefined;
+			return undefined;
+		}
+	};
+}
+
+/** The times `entries`, a session's log, already holds a late reading's telling of. */
+export function toldLateIn(entries: readonly unknown[]): ReadonlySet<string> {
+	const told = new Set<string>();
+	for (const entry of entries) {
+		if (!isRecord(entry) || entry.type !== "custom_message") continue;
+		if (entry.customType !== LAID_LATE_TOLD) continue;
+		const at = isRecord(entry.details) ? entry.details.late : undefined;
+		if (typeof at === "string") told.add(at);
+	}
+	return told;
+}

@@ -4,6 +4,7 @@
 //! word a session says and under its lock, so none may copy them:
 //! each is handed the sessions held, counted once more.
 
+mod carries_sighted;
 mod uses_said;
 
 use super::said_held::holds;

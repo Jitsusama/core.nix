@@ -5,7 +5,9 @@
 //! its node of the file's name and the sum of its bytes
 //! ([`crate::wire::marked::WasSteered`]), so the mark has to stand
 //! before the file can be read, and both writers of an inbox, the
-//! node and a link's end, sum a file by the one function here.
+//! node and a link's end, sum a file by the one function here. A
+//! link's end asks its mark of another process, its node, so it
+//! names and sums the file before it writes any of it.
 
 use std::fmt::Write as _;
 use std::fs;
@@ -28,6 +30,53 @@ pub fn sum(bytes: &[u8]) -> String {
         let _ = write!(said, "{byte:02x}");
     }
     said
+}
+
+/// A steer's file named and summed and not yet written: what a
+/// writer that asks another process for its mark says the mark by,
+/// so that nothing of the steer lies in its inbox while it waits.
+#[derive(Debug)]
+pub struct Named {
+    /// The address the inbox is named by.
+    address: String,
+    /// The name the file is given as it is named in.
+    name: String,
+    /// The file's bytes.
+    bytes: String,
+    /// The sum of its bytes.
+    sum: String,
+}
+
+impl Named {
+    /// The name the file is given as it is named in.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The sum of the file's bytes ([`sum`]).
+    #[must_use]
+    pub fn sum(&self) -> &str {
+        &self.sum
+    }
+
+    /// Writes its bytes into its address's folder in `inboxes`, made
+    /// if it isn't there yet, under a name no session reads.
+    ///
+    /// # Errors
+    ///
+    /// When the inbox refuses the file.
+    pub fn written(self, inboxes: &Path) -> io::Result<Written> {
+        let folder = inboxes.join(&self.address);
+        fs::create_dir_all(&folder)?;
+        let written = Written {
+            folder,
+            name: self.name,
+            sum: self.sum,
+        };
+        fs::write(written.writing(), self.bytes)?;
+        Ok(written)
+    }
 }
 
 /// A steer's file written and not yet named in: no session reads it
@@ -92,15 +141,19 @@ impl Steer {
     ///
     /// When the inbox refuses the file.
     pub fn written(&self, inboxes: &Path) -> io::Result<Written> {
-        let folder = inboxes.join(&self.address);
-        fs::create_dir_all(&folder)?;
+        self.named().written(inboxes)
+    }
+
+    /// The name its file is given and the sum of its bytes, with
+    /// nothing written yet ([`Named::written`]).
+    #[must_use]
+    pub fn named(&self) -> Named {
         let bytes = Value::Object(self.body.clone()).to_string();
-        let written = Written {
-            folder,
+        Named {
+            address: self.address.clone(),
             name: format!("{}.json", named_now()),
             sum: sum(bytes.as_bytes()),
-        };
-        fs::write(written.writing(), bytes)?;
-        Ok(written)
+            bytes,
+        }
     }
 }
