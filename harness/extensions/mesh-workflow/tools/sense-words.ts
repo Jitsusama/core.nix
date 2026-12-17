@@ -36,6 +36,13 @@ export const refusedWayOn = (
 		: "";
 
 /**
+ * What a wait's word says before any refusal's way on: the word ends the
+ * wait, and nothing wakes the cell for the next until it waits again.
+ */
+export const WAIT_AGAIN =
+	"\n\nThis wait has ended; its senses still stand: wait again with mesh_sense to be told of the next word.";
+
+/**
  * What a wait's word ends on where it holds a refusal. A wait runs
  * with no peer to name the steward by, a carried one above all, so it
  * says where the way on is said.
