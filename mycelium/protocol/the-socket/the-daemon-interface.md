@@ -1558,8 +1558,9 @@ order, a watch starts over, its records whole. A
 node whose `hello` offers nothing `deep` says every change whole. An ask
 it can't answer gets `{"id", "error": {"code", "message"}}`, the code
 one of `unknown-ask`, `unknown-kind`, `not-an-ask`, `not-a-steer` for a
-steer that is none by what it says, or `refused` for an ask understood
-that it couldn't do, its message saying why.
+steer that is none by what it says, `unreached` for a steer handed
+nowhere because its session's machine is out of reach, or `refused`
+for an ask understood that it couldn't do, its message saying why.
 
 A `steer` puts what the person says, in the shape `Steer` takes, into
 the inbox of the session going by `address`, on the one machine running
@@ -1579,8 +1580,18 @@ nobody, and nothing is handed on. The code is this node's reading
 alone: a steer it takes that the far machine's node refuses for what
 it says is `refused`, that node's words crossing the link as words,
 and a node from before this code answers `refused` for all of them.
-So a caller takes `not-a-steer` as final, the steer never to be sent
-again as it stands, and `refused` as not known to be.
+A steer this node reads as one and hands nowhere, because the
+machine its session runs on is out of reach, is `unreached`, its
+words saying which: its session is listed only as out of reach, no
+link reaches its machine now, or the link dropped as the steer was
+put to it. Nothing of it was written anywhere, so a caller keeps the
+steer and sends it again as it stands. One put to a link that went
+unanswered stays `refused`, since it may lie in its session's inbox
+already, and a node from before this code answers `refused` for all
+of them.
+So a caller takes `not-a-steer` as final, `unreached` as nothing
+written and to be sent again, and `refused` as not known to be
+either.
 An `update` asks `machine` to update itself, as `"Update"` does, and
 is answered once its updater says how it ended, the connection's other
 asks answered meanwhile; one no updater or link answers is `refused`.
