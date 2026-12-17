@@ -43,8 +43,9 @@ fn vms(count: usize) -> Vec<String> {
     (0..count).map(|n| format!("vm-{n:02}")).collect()
 }
 
-/// What a nix made by [`told`] says of `tests` at `commit`.
-fn at(commit: &str, tests: &[&str]) -> Vec<String> {
+/// What a nix made by [`told`] says of `tests` at `commit`: the
+/// derivation it gives each there.
+pub(super) fn at(commit: &str, tests: &[&str]) -> Vec<String> {
     let drv = |test: &&str| format!("/nix/store/{commit}-{test}.drv");
     tests.iter().map(drv).collect()
 }

@@ -725,7 +725,7 @@ mod tests {
             }),
         };
         let at = (&Value::Null, Path::new("/state"));
-        let head = "0123456789abcdef";
+        let merged = "0123456789abcdef";
         // Round 2 of #8124: needs asked at an earlier commit of the
         // change, the test passed there, then a rebase: the head merged
         // on that pass.
@@ -734,7 +734,7 @@ mod tests {
             _ => Vec::new(),
         };
         let none: Before = &|named, _| Ok(named.clone());
-        let said = held_at(head, &heard, at, &passed_before, none)
+        let said = held_at(merged, &heard, at, &passed_before, none)
             .expect_err("a pass at the commit needs was asked at let a later head merge");
         assert!(
             said.contains("vm-a") && said.contains("0123456789ab "),
@@ -745,7 +745,7 @@ mod tests {
             _ => Vec::new(),
         };
         assert_eq!(
-            held_at(head, &heard, at, &passed_at_it, none),
+            held_at(merged, &heard, at, &passed_at_it, none),
             Ok(Tests::Passed),
             "a pass at the head, brought beside this machine's empty record, held it"
         );
@@ -758,8 +758,8 @@ mod tests {
         let unsaid: Before = &|_, _| Err("nix said nothing: ask again".to_owned());
         assert_eq!(
             [
-                held_at(head, &heard, at, &passed_before, stands),
-                held_at(head, &heard, at, &passed_before, unsaid),
+                held_at(merged, &heard, at, &passed_before, stands),
+                held_at(merged, &heard, at, &passed_before, unsaid),
             ],
             [
                 Ok(Tests::Passed),

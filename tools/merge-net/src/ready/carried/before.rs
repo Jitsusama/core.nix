@@ -46,6 +46,10 @@ use crate::state::short;
 /// each at the head.
 pub(super) type Built = (Vec<String>, Vec<String>);
 
+/// What says how nix builds the tests named at an earlier commit and
+/// at the head, or why it didn't say.
+pub(super) type Builds<'a> = &'a dyn Fn(&str, &[&str]) -> Result<Built, Uncarried>;
+
 /// What says whether a pass kept before the head stands at it.
 pub(super) struct Asks<'a> {
     /// The earlier commits of the head's change, newest first, asked
@@ -54,8 +58,8 @@ pub(super) struct Asks<'a> {
     /// Each record of what passed at a commit.
     pub kept: &'a dyn Fn(&str) -> Vec<String>,
     /// How nix builds the tests named at an earlier commit and at the
-    /// head, or why it didn't say.
-    pub built: &'a dyn Fn(&str, &[&str]) -> Result<Built, Uncarried>,
+    /// head.
+    pub built: Builds<'a>,
     /// Says a line to whoever asked.
     pub say: &'a dyn Fn(&str),
 }

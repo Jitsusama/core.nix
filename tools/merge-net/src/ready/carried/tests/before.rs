@@ -6,8 +6,9 @@ use std::cell::RefCell;
 
 use serde_json::Value;
 
-use super::super::before::{Asks, Built, built_by, earlier_in, left};
+use super::super::before::{Asks, Builds, Built, built_by, earlier_in, left};
 use super::super::*;
+use super::parted::at as given;
 use super::{named, stand_in};
 use crate::ready::passes::held;
 
@@ -30,12 +31,6 @@ fn some(test: &str) -> String {
         "{}\n",
         serde_json::json!({ "dir": null, "out": "/tmp/x", "subtests": run })
     )
-}
-
-/// The derivation a nix gives each of `tests` at `commit`.
-fn given(commit: &str, tests: &[&str]) -> Vec<String> {
-    let drv = |test: &&str| format!("/nix/store/{commit}-{test}.drv");
-    tests.iter().map(drv).collect()
 }
 
 /// A nix that said nothing of the tests, so is asked `again`, or one
@@ -65,7 +60,7 @@ struct Asked {
 fn weighed(
     named: &Named,
     earlier: &[(&str, String)],
-    built: &dyn Fn(&str, &[&str]) -> Result<Built, Uncarried>,
+    built: Builds,
 ) -> (Result<Named, String>, Asked) {
     let asked = Asked::default();
     let commits = || -> Vec<String> { earlier.iter().map(|(at, _)| (*at).to_owned()).collect() };
@@ -75,8 +70,8 @@ fn weighed(
         theirs.map(|(_, record)| record.clone()).collect()
     };
     let nix = |commit: &str, tests: &[&str]| {
-        let names = tests.iter().map(|test| (*test).to_owned()).collect();
-        asked.nix.borrow_mut().push((commit.to_owned(), names));
+        let those = tests.iter().map(|test| (*test).to_owned()).collect();
+        asked.nix.borrow_mut().push((commit.to_owned(), those));
         built(commit, tests)
     };
     let say = |said: &str| asked.said.borrow_mut().push(said.to_owned());
