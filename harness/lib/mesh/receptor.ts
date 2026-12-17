@@ -14,9 +14,9 @@
  * and expiring) still reads files as they lie, as it does any sender's.
  */
 
-import { nodeGroupOf } from "./flow.ts";
 import type { Message } from "./message.ts";
 import { isUnread, type Unread } from "./message-file.ts";
+import { nodeGroupOf } from "./node-group.ts";
 import type { Transport } from "./transport.ts";
 
 /**

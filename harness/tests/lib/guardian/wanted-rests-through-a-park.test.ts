@@ -13,9 +13,19 @@
  * lacks the ask names it, and the daemon keeps the row on their list.
  * Their pick wakes the session, which raises the row again as the ask
  * it was and takes the pick.
+ *
+ * A session's approvals share one want, named by the start of the
+ * first of them raised, and extensions start in no promised order:
+ * a look laid on disk may be raised before the rows. Until
+ * 17 December the row then stood under the look's start, the name
+ * the park left matched nothing, and the answer that woke the
+ * session was taken by nothing. So a row raised again through a
+ * start is said under the start its want was kept under, and an ask
+ * that stood before it keeps the start it was said under.
  */
 
-import { rmSync } from "node:fs";
+import { rmSync, statSync, utimesSync } from "node:fs";
+import { join } from "node:path";
 import {
 	createEventBus,
 	type ExtensionContext,
@@ -39,6 +49,7 @@ import {
 	type createWants,
 	forgetWants,
 	onWants,
+	SEEN,
 	sessionWants,
 	type WantEvent,
 	wantId,
@@ -104,14 +115,18 @@ function parks(whileNamed: () => void = () => {}): HeldAsk[] {
 /**
  * The parked session's process is gone and another starts on the
  * same session, as their pick wakes it. Answers its rows, raised as a
- * start raises them.
+ * start raises them, after what the start does `first` on its wants.
  */
-function wakes(session: ExtensionContext | string = SESSION) {
+function wakes(
+	session: ExtensionContext | string = SESSION,
+	first: (next: ReturnType<typeof rows>) => void = () => {},
+) {
 	delete (globalThis as Record<symbol, unknown>)[
 		Symbol.for("pi:held-for-the-persons-word")
 	];
 	clock += 10_000;
 	const next = rows();
+	first(next);
 	tellHeldThrough(session, (text) => heardOfPick.push(text));
 	raiseKeptRows(session, { wants: next.wants, now: () => clock });
 	return next;
@@ -308,5 +323,159 @@ describe("a row held for the person's word, through a park of its session", () =
 
 		expect(standing(), "an ask that parked nothing lowered it").toEqual(was);
 		expect(restingAsks(SESSION)).toEqual([]);
+	});
+
+	// A file goes once nothing wrote to it in thirty days, and a start
+	// that raises its rows as they were kept writes nothing: the rows
+	// of a session woken each week would go a month after they were
+	// last answered or raised anew.
+	it("dates its file from the wake, so the file goes only where its session has not started for as long", () => {
+		const { wants } = rows();
+		holdsClose(wants);
+		parks();
+		const file = join(keptRowsDir(), "s-1.json");
+		utimesSync(file, NOON / 1000, NOON / 1000);
+
+		wakes();
+
+		expect(statSync(file).mtimeMs).toBe(clock);
+	});
+});
+
+describe("a row held for the person's word, where a look is raised before it at the wake", () => {
+	/** When the look was laid: half an hour after the act was held. */
+	const LAID = NOON + 30 * MINUTE;
+
+	/**
+	 * Raise a look of the session on `wants`, dated from when it was
+	 * laid, as a start raises one that lies on disk: one that asks for
+	 * a pick, or with `shows` one that asks nothing back.
+	 */
+	function looks(
+		wants: ReturnType<typeof createWants>,
+		shows = false,
+		at = LAID,
+	): void {
+		const lower: () => void = wants.raise(
+			"approval",
+			"Look: the room's page",
+			new Date(at),
+			{
+				choices: shows
+					? [{ value: SEEN, label: "Seen" }]
+					: [
+							{ value: "go", label: "Merge It" },
+							{ value: "wait", label: "Leave It" },
+						],
+				take: () => lower(),
+			},
+		);
+	}
+
+	/** The session holds the close on a row and parks. Answers the row as the park named it. */
+	function parked(): Row {
+		const before = rows();
+		holdsClose(before.wants);
+		const was = before.standing();
+		parks();
+		return was;
+	}
+
+	/**
+	 * The session wakes, its start raising a look before its rows.
+	 * Answers its rows beside the look as it stood alone.
+	 */
+	function wakesBesideLook(shows = false, at = LAID) {
+		const alone: Row[] = [];
+		const next = wakes(SESSION, ({ wants, standing }) => {
+			looks(wants, shows, at);
+			alone.push(standing());
+		});
+		return { ...next, look: alone[0] };
+	}
+
+	it("stands as the ask the park named, under the start it was kept under and its count", () => {
+		const was = parked();
+
+		const { standing } = wakesBesideLook();
+
+		expect(standing(), "it stood under the look's start").toEqual(was);
+		expect(nameOf(standing()).want).toBe(
+			wantId("approval", new Date(NOON).toISOString()),
+		);
+	});
+
+	it("takes the answer that woke its session, which names what the park named", () => {
+		const was = parked();
+		const { wants } = wakesBesideLook();
+
+		const taken = wants.answer?.(
+			nameOf(was).want,
+			{ value: was?.ask?.choices[0]?.value ?? "" },
+			nameOf(was).raised,
+		);
+
+		expect(taken, "the pick that woke it was taken by nothing").toBe(true);
+		expect(yesTo(SESSION, "seal:conclude:H1", clock)).toContain("Conclude It");
+		expect(heardOfPick.at(-1)).toContain("do it now");
+	});
+
+	it("leaves the look the name it was said under, which comes up again once the row is answered", () => {
+		parked();
+		const { standing, pick, look } = wakesBesideLook();
+
+		pick("Keep It Open");
+
+		expect(standing(), "the look came up as another ask").toEqual(look);
+		expect(look?.since).toBe(new Date(LAID).toISOString());
+	});
+
+	it("takes no answer that names the look's own start while the row stands over it, and lowers neither", () => {
+		const was = parked();
+		const { wants, standing, look } = wakesBesideLook();
+
+		const taken = wants.answer?.(
+			nameOf(look).want,
+			{ value: "go" },
+			nameOf(look).raised,
+		);
+
+		expect(taken, "an answer to the look was given to the row").toBe(false);
+		expect(standing(), "the row was lowered").toEqual(was);
+	});
+
+	it("stands over a look that asks nothing back, under the start it was kept under", () => {
+		const was = parked();
+
+		const { standing, look } = wakesBesideLook(true);
+
+		expect(standing(), "it stood under the look's start").toEqual(was);
+		expect(look?.since).toBe(new Date(LAID).toISOString());
+	});
+
+	it("gives an ask raised after it the start it stands under, kept once the row is answered", () => {
+		parked();
+		const { wants, standing, pick } = wakesBesideLook();
+		const row = standing();
+		clock += MINUTE;
+		wants.raise("approval", "Run a command?", new Date(clock), {
+			choices: [{ value: "run", label: "Run It" }],
+			take: () => {},
+		});
+		const gate = standing();
+
+		pick("Keep It Open", row);
+
+		expect(gate?.since, "the gate began a start of its own").toBe(row?.since);
+		expect(standing(), "the gate's name moved under it").toEqual(gate);
+	});
+
+	it("moves nothing where the look was laid at the start the row was kept under", () => {
+		const was = parked();
+
+		const { standing, look } = wakesBesideLook(false, NOON);
+
+		expect(standing()).toEqual(was);
+		expect(look?.since).toBe(was?.since);
 	});
 });

@@ -24,7 +24,7 @@ largest pieces.
 | `named/` | What holds the other end to its name, and which machine made which | `reached.rs`, `dialled.rs` | `pinned`, `known_as`, `bear_out`, `judge_again`, `weighed` |
 | `ways/` | What a link does with the ways a node keeps to machines like its own | `ways_passed.rs` | `ways_of`, `say_ways`, `hear_ways` |
 | `dialling/` | How, when and whether another machine is dialled | `dial.rs`, `dial/`, `discovery.rs`, `discovery/`, `budget.rs`, `refused.rs`, `at_rest.rs`, `aside.rs`, `moved.rs`, `successor.rs` | none |
-| `machines/` | What each machine declares and is: measured, said, kept, and whose links stand | `build_said.rs`, `declared_heard.rs`, `here_watch.rs`, `told_few.rs` | `Homed`, `keep_machine`, `say_machine`, `relink` |
+| `machines/` | What each machine declares and is: measured, said, kept, and whose links stand | `build_said.rs`, `declared_heard.rs`, `here_watch.rs`, `lacks_watch.rs`, `told_few.rs` | `Homed`, `keep_machine`, `say_machine`, `relink` |
 | `presence/heard/` | What is kept of the other end's sessions | `before.rs`, `twice.rs`, `shown.rs`, `other_words.rs`, `said_again.rs` | `hear_presence`, `names_back`, `put_unkept`, `settle_left` |
 | `presence/told/` | What is told of this machine's sessions | `paced.rs`, `stubs.rs` | `send_presence`, `fewer`, `retell` |
 | `messages/heard/` | The messages the other end sends | `waiting.rs`, `last_words.rs`, `filed.rs`, `late.rs`, `set_aside.rs`, `said_together.rs` | `hear_message`, `message_refused`, `take_waiting`, `tell_refused` |

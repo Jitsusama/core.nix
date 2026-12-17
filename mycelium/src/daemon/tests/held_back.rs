@@ -98,7 +98,7 @@ async fn watching(holds: &Arc<Quay>, when: &[&str], deep: &[&str]) -> Running {
     tokio::spawn(keep_watching(
         Arc::clone(holds),
         json!(1),
-        ("session".to_owned(), None, fields(deep)),
+        ("session".to_owned(), None, fields(deep), Cut::default()),
         holds.told.subscribe(),
         asked,
         answering,

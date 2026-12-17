@@ -34,12 +34,17 @@ export const MADE_AS_FLAG = "--quest-as";
 
 /**
  * The most words a node hands a session a seed for, counted as a
- * string counts them (SEED_MOST in mycelium/src/sprout.rs). A
- * session's reader takes more (quest/sessions/sprout-seed.ts), so
- * this rises only once every node a start is asked of holds more:
- * raised sooner, a start names an id its node then leaves out.
+ * string counts them (SEED_MOST in mycelium/src/sprout.rs), which is
+ * the most a session's reader takes (quest/sessions/sprout-seed.ts).
+ * It stood at 4000 until every node a start is asked of held a brief
+ * whole: a node's rose on 17 December 2026, and each follows main
+ * within the hour. Held lower, a start of longer words names no id, a
+ * worker's lane is then handed no seed, and its model copies the
+ * whole brief out as its hypha's note before its first act, 10.9 ms a
+ * token. It rises again only after a node's does: raised sooner, a
+ * start names an id its node then leaves out.
  */
-const SEED_HOLDS = 4000;
+const SEED_HOLDS = 16_384;
 
 /** The longest link that reader takes, as the URL it parses to. */
 const LINK_HOLDS = 2000;

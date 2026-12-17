@@ -197,9 +197,10 @@ describe("what the away tool says of withdraw", () => {
 
 	// A landing its session said by mistake goes by the same door
 	// (takes-a-landing-back.test.ts).
-	it("says the three things it takes back, and that it does nothing else", () => {
+	// So does an approval panel standing (takes-a-panel-back.test.ts).
+	it("says the four things it takes back, and that it does nothing else", () => {
 		expect(withdraw.description).toBe(
-			"What is held for the user and no longer wanted, or a landing said by mistake, sent alone: the number of a held call (the 2 of 'Held as #2'); the name of an act held for their word, whole, as its refusal quoted it; or `landing:` and the ref of a landing this session said, whole, which takes it off their list of what landed and marks nothing read. It stops waiting on them. Nothing else changes: the call or the act is not made, nothing is undone or closed and away mode is not switched on.",
+			"What is held for the user and no longer wanted, or a landing said by mistake, sent alone: the number of a held call (the 2 of 'Held as #2'); the name of an act held for their word, whole, as its refusal quoted it; the title of an approval panel standing, whole, as one a stopped or unwanted script asked; or `landing:` and the ref of a landing this session said, whole, which takes it off their list of what landed and marks nothing read. It stops waiting on them. Nothing else changes: the call or the act is not made, nothing is undone or closed and away mode is not switched on.",
 		);
 	});
 });

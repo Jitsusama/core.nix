@@ -23,7 +23,10 @@ build under test first on its far end's search path, since a far end
 ends its link a minute in where that path names another build; the
 table counts the links that ended or failed, which should be none,
 and apart from them those a newer link with the same machine took
-over, which lose nothing.
+over, which lose nothing, and those the far end took over as two
+workers' first dials crossed: each dial ends the other's and the pair
+dials anew, which the link keeps as what a start together costs. A
+pair that crosses again is counted as ended.
 Where one did, or the realm could not be held at all, the end of the
 person's node's log and of the first three such workers' is kept in a
 folder beside `--out`, named for it and the size (`grown.15000.logs`),

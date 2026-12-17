@@ -132,6 +132,7 @@ fn main() -> ExitCode {
         Asked::Ready { commit } => ready::stands::asked(&commit, &ready),
         Asked::Status => Ok(status::say()),
         Asked::RunAgain { commit } => rerun::again(&commit),
+        Asked::Read { commit, id } => ready::pull::his_side::write(&commit, &id),
     };
     done.unwrap_or_else(|why| {
         // Written: printed to a full log it panicked, ending 101, not failed.
@@ -298,14 +299,13 @@ fn ready(commit: &str, main: &str) -> Result<ExitCode, String> {
     if let Some(said) = ready::built::older_than(main) {
         return Ok(ready::handed::on(commit, main, &said));
     }
-    ready::stands::forewarn(commit);
-    if let Some(crosses) = ready::pull::crosses::crossing(Path::new("."), commit, main)? {
-        eprintln!("merge-net: {crosses}");
+    let stood = ready::stands::forewarn(commit);
+    if let Some(refused) = ready::pull::refused(Path::new("."), commit, main)? {
+        eprintln!("merge-net: {refused}");
         return Ok(ExitCode::FAILURE);
     }
-    if let Some(held) = ready::pull::held::told(commit, main)? {
-        eprintln!("merge-net: {held}");
-        return Ok(ExitCode::FAILURE);
+    if let Some(still) = ready::pull::still::stands(commit, main, &stood) {
+        return Ok(still);
     }
     let on_main = |base: &str| holds(base, main);
     if !holds(main, commit) {

@@ -231,7 +231,10 @@ onLinux {
   # taker what an ended quest left; holds a
   # quest a live cell is on, or is kept as carrying while that cell
   # lives, or several are kept as carrying between them while every one
-  # lives, and names one held by such a word alone; holds for half an
+  # lives, and names one held by such a word alone; holds the same way
+  # one whose own record seats a session that is a live cell, lists with
+  # the dormant one whose seated cells are all dormant, and holds nothing
+  # by a seat whose session is gone or parked; holds for half an
   # hour the quest of a cell that went out of reach; lists apart one its
   # owner put down and counts by its id one whose documents stay home;
   # lists what a quest that ended left, ten lines of it, until a word

@@ -306,6 +306,37 @@ describe("asking a worker's node whether it laid a steer", () => {
 			"AB12CD",
 		]);
 	});
+
+	it("reads an answer that names no talk by its name, logged under a read of its own", async () => {
+		const one = onAWorker({ kind: "nothing" }, { kind: "nothing" });
+		const done = { act: "answer", from: "joel", want: "to-do:Q:a" };
+
+		const taken = await takenWith(one.vouches, {
+			"1-a.json": { ...done, value: "done" },
+			"2-b.json": { ...done, value: "done", id: "answer-1-1" },
+		});
+
+		const [bare, named] = taken.steers;
+		expect(
+			bare,
+			"a to-do's done, with no talk to turn it back under",
+		).toMatchObject(done);
+		expect(bare?.unvouched, "as before any node was asked").toBeUndefined();
+		expect(named?.turnedBack?.talk, "one naming its talk is turned back").toBe(
+			"answer-1-1",
+		);
+		expect(one.entries.map(({ read }) => read)).toEqual([
+			"by-name-no-id",
+			"unvouched",
+		]);
+		expect(one.entries[0]?.why).toMatch(/1-a\.json.*names no talk/);
+	});
+
+	it("still takes no such answer at home, where it was never read by name", async () => {
+		const home = session({ kind: "nothing" });
+		expect(await home.vouches(ASKED, true)).toEqual({ kind: "nothing" });
+		expect(home.entries.map(({ read }) => read)).toEqual(["unvouched"]);
+	});
 });
 
 describe("what a session is given for a steer no node vouched for", () => {
@@ -362,6 +393,20 @@ describe("what a session is given for a steer no node vouched for", () => {
 				steerJudged(close, { kind }).turnedBack,
 				`a close read ${kind} answers no row of his`,
 			).toBeUndefined();
+	});
+
+	it("leaves a worker's answer that names no talk as its file says it", () => {
+		const done = steerFrom(
+			JSON.stringify({
+				act: "answer",
+				from: "joel",
+				want: "to-do:Q:a",
+				value: "done",
+			}),
+			"1-a.json",
+		);
+		if (done === undefined) throw new Error("not a steer");
+		expect(steerJudged(done, { kind: "no-talk" })).toEqual(done);
 	});
 
 	it("says, of one its node left unanswered, that the node didn't say", () => {

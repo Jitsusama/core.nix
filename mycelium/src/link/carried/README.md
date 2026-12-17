@@ -11,6 +11,11 @@ What `../carried.rs` keeps apart from itself for its length:
   is let go before it ended.
 - `feeds.rs`: a fed run's input as the node hands it to the link, a
   piece each time the link's process says it takes one.
+- `moved.rs`: the line a node writes a link as what its machine
+  says of itself moves, to a link that said it reads one, and the
+  waking of that link's end by it.
+- `node_said.rs`: what the link tells the log of its node going
+  away and answering again.
 - `readers.rs`: a link's reading, for its node, of what each lend,
   each run and each ask for a session's entries answers; and its
   taking, from its node, of the input of each fed run among them,
