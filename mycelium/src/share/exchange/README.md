@@ -20,6 +20,16 @@ in its own `tests`, under `tests/`, and:
   quest alone, and every worker's marks listed once, for a reader
   that asks of many quests and answers each by the one listing, one
   worker's listed again where that reader read its gifts since.
+- `beside_marks.rs`: what a worker keeps of the word of the machine
+  that made it, of the other machines that one made: which were
+  given each quest, which reach one without being given it and
+  which write one, each an empty file that stands while that
+  machine can't be reached.
+- `beside_record.rs`: a quest's record crossing between two
+  workers the same machine made, over their own link and by that
+  machine's kept word alone: what one says to the other, what it
+  takes, what it turns away, and what it holds back from its
+  maker until the maker says it.
 - `carry_named.rs`: what a carry's done file names beside it, which
   is what a worker the carry goes to is sent of a handover's large
   files: its session's file, each tree's bundle and patch, and the
