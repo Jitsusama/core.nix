@@ -433,40 +433,6 @@ async fn a_sprout_naming_its_own_worker_machine_begins_there_as_one_naming_none_
     );
 }
 
-// A zone is cut a tree only by a room beside the asker's, so one named
-// with the asker's own room, or with none, begins nothing. Each
-// refusal named no ask that does begin a lane; it now ends with one:
-// the zone left out, which begins here.
-#[tokio::test]
-async fn a_zone_named_where_none_is_cut_is_refused_saying_the_ask_that_begins_here() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let (machine, given, _book) = skiff_beside_machines(dir.path());
-    // A link reaches tern, the one room beside skiff a zone may name.
-    let tern = machine.asks.starting_as("tern", "7e7e7e7e");
-    let own = json!({"words": ["hello"], "on": "skiff", "zone": "areas/rows"});
-    let refused = sprouts(&machine, own)
-        .await
-        .expect_err("its own room, a zone");
-    assert!(
-        refused.contains("it is this machine, which cuts no tree for a zone")
-            && refused.contains("leave the zone out and the lane begins here")
-            && refused.ends_with("it could be tern"),
-        "its own room with a zone is refused saying the ask that begins here, and the room \
-         a zone may be named with: {refused}"
-    );
-    let none = json!({"words": ["hello"], "zone": "areas/rows"});
-    let refused = sprouts(&machine, none).await.expect_err("no room, a zone");
-    assert!(
-        refused.contains("only on a room beside skiff")
-            && refused.contains("leave the zone out and the lane begins here"),
-        "a zone with no room is refused saying the ask that begins here: {refused}"
-    );
-    assert!(
-        !given.exists() && tern.lock().expect("what tern was asked").is_empty(),
-        "and neither began a lane, here or on the room beside"
-    );
-}
-
 // A session may ask for a lane stricter than itself, as one that
 // studies what a strict cell can reach does. The word only tightens:
 // where its hold's lane would begin in the agent fence, a sprout

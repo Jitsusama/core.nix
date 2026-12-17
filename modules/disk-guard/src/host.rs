@@ -632,7 +632,7 @@ impl Reclaimer for Reclaim<'_> {
         // A pass can come hours after its survey, and a carry meanwhile.
         if action.carried_now() {
             let why =
-                "a carry took a session of its quest elsewhere, or its handover can't be read";
+                "a carry took a session of its hypha elsewhere, or its handover can't be read";
             return Outcome::Kept(why.to_owned());
         }
         let root_path = action.root();

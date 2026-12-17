@@ -66,6 +66,9 @@ add a level every import then names.
 - `local.ts`: what the mesh tools see of the peer.
 - `need-cell.ts`: the spend bound of a session a need started,
   held at its own tool calls and the start of its runs.
+- `overlaps.ts`: what a session is told, at each prompt, of the
+  other live sessions on its quest, and the line its quest's
+  record keeps of the telling.
 - `looks.ts`: asking hosts about the person's looks, and resolving
   those whose change or quest ended.
 - `looks-again.ts`: the looks a rollover's handing on left
@@ -77,6 +80,9 @@ add a level every import then names.
   a note in its own conversation before that is carried.
 - `refusal-kept.ts`: how a session keeps an ordered carry it
   refused, in its log at once and, idle, in its conversation.
+- `order-stands.ts`: how an ordered carry that says how long it
+  stands is kept through its refusal, looked at again at each tick
+  of the looks' clock, and let go at its time or once withdrawn.
 - `carry-stops.ts`: which background jobs a carry's close stops for
   good, an ordered one's or the person's own, the end it leaves of
   each, and which are named as stopped.

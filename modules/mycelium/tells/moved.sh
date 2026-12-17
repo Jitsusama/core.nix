@@ -21,15 +21,10 @@
 # which its node took home. So no node and no other machine is asked
 # for them, and a run costs one read of those folders.
 #
-# `mycelium send` ends well whatever the node answers, and prints the
-# answer: only one saying the message was sent counts, so an hour the
-# node refused or failed ends here as a failure with that answer.
-#
-# Asked with fewer words than its usage it ends 64 and reads nothing: a
-# name with no group would be sent to nobody and count as told.
-#
-# Its help takes the shape every command of ours does (docs/commands.md),
-# by hand.
+# As paid.sh beside it does, and for the reasons its notes give, it
+# counts only a node's answer that says the message was sent, ends 64
+# having read nothing where it is asked with fewer words than its usage,
+# and writes its help by hand.
 set -euo pipefail
 
 case "${1:-}" in

@@ -28,7 +28,10 @@
  * said. A standing is taken only where it was read later than the one
  * kept, and never over one that settled the change. One a file says
  * is settled is asked of no more here: it is that machine's word, as
- * what its sessions spent is, and nothing here checks it.
+ * what its sessions spent is, and nothing here checks it. One a file
+ * says is merged with no word of what it moved, as a machine on an
+ * older harness writes it, is asked of once, since nothing else says
+ * what it is held against to be live (grounds.ts).
  *
  * It stays another machine's word. Nothing of it is written into this
  * machine's own record, so this machine says no landing and refuses no

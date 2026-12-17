@@ -1,22 +1,19 @@
 //! The cases of the paths a yes stands by past a move of main: the
-//! names alone, a path main renamed, what stops a head of the
-//! harness's that main's move met nothing of, and the word such a
-//! head's yes is kept under.
+//! names alone, a page both moved, a path either took away, and
+//! the word a yes that stood is kept under.
 
 use std::fs;
 
 use serde_json::json;
 
 use super::super::tests::put;
-use super::tests::{ONE, heard, moved, stands, told};
+use super::tests::{ONE, heard, met_as, moved, stands, stopped_as, told};
 use super::*;
 use crate::tests::{commit, git_in, scratch};
 
 #[test]
 fn a_head_may_stand_by_its_names_where_main_moved_none_of_them_nor_what_it_is_built_from() {
-    let names =
-        |files: &[&str]| -> Vec<String> { files.iter().map(|file| (*file).to_owned()).collect() };
-    let stands = |head: &[&str], main: &[&str]| may_stand(&names(head), &names(main));
+    let stands = stood;
     assert_eq!(
         [
             stands(&["a", "docs/b"], &["mycelium/c", "harness/d"]),
@@ -52,14 +49,18 @@ fn a_head_may_stand_by_its_names_where_main_moved_none_of_them_nor_what_it_is_bu
             stands(&["mycelium/b"], &["Cargo.lock"]),
             stands(&["a"], &["flake.nix"]),
             stands(&["a"], &["c", "flake.lock"]),
+            // Council of 17 December, F60: each list has a row, so
+            // none can leave the names a yes stops at unseen.
+            stands(&["a"], &["c", "darwin-modules.nix"]),
+            stands(&["a"], &["c", "home-modules.nix"]),
             stands(&["a"], &["c", "nixos-modules.nix"]),
             stands(&["a"], &["c", "tools/merge-net/src/main.rs"]),
             stands(&[], &["b"]),
         ],
-        [false; 9],
+        [false; 11],
         "a head main moved a path of, a crate's head main moved a lock of its crate \
          under, a head under a main that moved the flake's file, its lock, a list of \
-         modules it reads or this \
+         modules the flake reads or this \
          program, or a head of no file, is read as one that may stand by its names"
     );
 }
@@ -69,7 +70,7 @@ fn a_head_may_stand_by_its_names_where_main_moved_none_of_them_nor_what_it_is_bu
 // would land a head judged by a script main has since replaced.
 #[test]
 fn a_crates_head_is_weighed_again_where_main_moved_what_its_gate_is_made_of() {
-    let past = |head: &str, main: &str| may_stand(&[head.to_owned()], &[main.to_owned()]);
+    let past = |head: &str, main: &str| stood(&[head], &[main]);
     let stands = |main: &str| past("mycelium/src/b.rs", main);
     assert_eq!(
         [
@@ -106,7 +107,7 @@ fn a_crates_head_is_weighed_again_where_main_moved_what_its_gate_is_made_of() {
 // past a main that replaced the lock it is built from.
 #[test]
 fn a_head_is_weighed_again_where_main_moved_what_a_file_of_its_own_is_built_from() {
-    let past = |head: &str, main: &str| may_stand(&[head.to_owned()], &[main.to_owned()]);
+    let past = |head: &str, main: &str| stood(&[head], &[main]);
     let deep = "modules/mycelium/x/src/deep/a.rs";
     assert_eq!(
         [
@@ -140,7 +141,7 @@ fn a_head_is_weighed_again_where_main_moved_what_a_file_of_its_own_is_built_from
 // together, and the harness's suite reads and counts its pages.
 #[test]
 fn a_page_both_moved_stops_no_yes_by_its_name_and_a_rules_file_or_a_harness_page_does() {
-    let both = |file: &str| may_stand(&[file.to_owned(), "c".to_owned()], &[file.to_owned()]);
+    let both = |file: &str| stood(&[file, "c"], &[file]);
     assert_eq!(
         [
             both("docs/net.md"),
@@ -196,16 +197,23 @@ fn a_page_both_moved_that_lies_in_a_crate_has_the_head_weighed_again() {
         shared("apart-crate-deep", "modules/net/tests/a/calls.md"),
         shared("apart-crate-beside", "modules/network/good.md"),
     );
-    let stopped = || (true, (None, vec![]));
+    let stopped = |page: &str| {
+        let read = "one lies in a crate, whose build or suite may read it";
+        let why = format!("of the pages both moved ({page}) {read}");
+        (true, (None, stopped_as(&why)))
+    };
     assert_eq!(
         [inside, deep],
-        [stopped(), stopped()],
-        "the case's two don't merge, or a yes stood past a page both moved that lies \
-         under a crate's Cargo.toml"
+        [
+            stopped("modules/net/good.md"),
+            stopped("modules/net/tests/a/calls.md")
+        ],
+        "the case's two don't merge, a yes stood past a page both moved that lies \
+         under a crate's Cargo.toml, or the head wasn't told which page"
     );
     let said = beside.1.0.unwrap_or_default();
     assert!(
-        beside.0 && said.contains("it moved only the page modules/network/good.md"),
+        beside.0 && said.contains("the page modules/network/good.md, and none of these"),
         "a page both moved in a folder named like a crate's had the head weighed \
          again: {said}"
     );
@@ -215,7 +223,7 @@ fn a_page_both_moved_that_lies_in_a_crate_has_the_head_weighed_again() {
 // lock its checks never met, as the head's would the other way.
 #[test]
 fn a_head_that_moves_what_a_crate_is_built_from_is_weighed_again_past_that_crates_files() {
-    let past = |head: &str, main: &str| may_stand(&[head.to_owned()], &[main.to_owned()]);
+    let past = |head: &str, main: &str| stood(&[head], &[main]);
     assert_eq!(
         [
             past("modules/net/Cargo.lock", "modules/net/src/y.rs"),
@@ -237,6 +245,16 @@ fn a_head_that_moves_what_a_crate_is_built_from_is_weighed_again_past_that_crate
         "the yes of a head that moves a crate's lock doesn't say main moved no file \
          under that lock's folder"
     );
+}
+
+/// Whether a head that moves `head` may stand past a main that moved
+/// `main`, by their names alone.
+fn stood(head: &[&str], main: &[&str]) -> bool {
+    let names = |files: &[&str]| -> Vec<String> {
+        let owned = files.iter().map(|file| (*file).to_owned());
+        owned.collect()
+    };
+    stopped_by(&names(head), &names(main)).is_none()
 }
 
 /// What a file of [`crossed`]'s holds at its base, under its name.
@@ -313,29 +331,95 @@ fn a_yes_that_stands_past_a_page_both_moved_names_the_page_and_what_reads_it_joi
             below(repo, "README.md")
         },
     );
-    let unmoved = "it moved none of these: a Cargo.toml or Cargo.lock in a folder above one \
-                   of the head's files, flake.nix, a list of modules it reads, \
-                   flake.lock, a file of merge-net's own. No \
-                   file either moved names a path the other took away, and git merges the \
-                   two with no conflict";
+    // Council 000054, F13: a head of pages alone, each moved by
+    // main, is told main moved its files, not "only" some of them.
+    let alone = crossed(
+        "apart-page-alone",
+        &["docs/b.md"],
+        &|repo| above(repo, "docs/b.md"),
+        &|repo| below(repo, "docs/b.md"),
+    );
+    let built = "a Cargo.toml or Cargo.lock in a folder above";
+    let unmoved = "flake.nix, a list of modules the flake reads, flake.lock, a file of \
+                   merge-net's own. No file either moved names a path the other took away, \
+                   and git merges the two with no conflict";
     let stands = "so the yes stands, said for AT, the main that was weighed; what the two \
                   make together";
-    let said = |of: &str, pages: &str, among: &str, joined: &str| {
+    let said = |moved: &str, among: &str, joined: &str| {
         let line = format!(
-            "origin's main moved from AT to IS while this was weighed. Of the 2 files the \
-             head moves it moved only the {of} {pages}, and {unmoved}, {among} among them, \
-             {stands}, the joined {joined} in it, is the net's to judge after the merge"
+            "origin's main moved from AT to IS while this was weighed. {moved}, {unmoved}, \
+             {among} among them, {stands}, the joined {joined} in it, is the net's to \
+             judge after the merge"
         );
         (true, (Some(line), vec![]))
     };
+    let some = format!(
+        "Of the 2 files the head moves it moved only the page docs/net.md, and it moved \
+         none of these: {built} one of the head's files"
+    );
+    let both = format!(
+        "It moved the 2 files the head moves, the pages README.md and docs/a.md, and none \
+         of these: {built} one of them"
+    );
+    let whole = format!(
+        "It moved the one file the head moves, the page docs/b.md, and none of these: \
+         {built} it"
+    );
     assert_eq!(
-        [one, two],
+        [one, two, alone],
         [
-            said("page", "docs/net.md", "that page", "page"),
-            said("pages", "README.md and docs/a.md", "those pages", "pages"),
+            said(&some, "that page", "page"),
+            said(&both, "those pages", "pages"),
+            said(&whole, "that page", "page"),
         ],
         "a yes didn't stand past a page both moved that git merges, or its line doesn't \
-         name each page main moved and say the net reads them joined after the merge"
+         name each page main moved, say whether those are every file of the head's, and \
+         say the net reads them joined after the merge"
+    );
+}
+
+// Council 000054, F12 and F18: a yes stands past a page both moved
+// on git's answer alone, so that answer is the plain merge's,
+// whatever the head's own attributes say of how a page merges.
+// Council 000058, F2: nor do the asker's default or its own list of
+// attributes steer it, and under each the asker's own git joins the
+// two, so the clash is this program's own word.
+#[test]
+fn a_page_both_moved_that_git_cant_join_has_the_head_weighed_again_whatever_its_attributes() {
+    let page = "docs/net.md";
+    let clash = |repo: &Path| put(repo, page, &format!("the head's\n{page}\n{LINES}"));
+    let joined = |repo: &Path| {
+        let head = clash(repo);
+        git_in(repo, &["merge-tree", "--write-tree", "main", &head]);
+        head
+    };
+    let by_tree = |repo: &Path| {
+        put(repo, ".gitattributes", "*.md merge=union\n");
+        joined(repo)
+    };
+    let by_default = |repo: &Path| {
+        git_in(repo, &["config", "merge.default", "union"]);
+        joined(repo)
+    };
+    let by_list = |repo: &Path| {
+        let listed = repo.join(".git/listed");
+        fs::write(&listed, "*.md merge=union\n").unwrap();
+        let listed = listed.to_str().unwrap();
+        git_in(repo, &["config", "core.attributesFile", listed]);
+        joined(repo)
+    };
+    let on_main = |repo: &Path| above(repo, page);
+    assert_eq!(
+        [
+            crossed("apart-page-clash", &[page], &on_main, &clash),
+            crossed("apart-page-union", &[page], &on_main, &by_tree),
+            crossed("apart-page-default", &[page], &on_main, &by_default),
+            crossed("apart-page-listed", &[page], &on_main, &by_list),
+        ],
+        [(); 4].map(|()| (false, (None, stopped_as(CLASH)))),
+        "a yes stood past a page the head and main both wrote the first line of, or \
+         the head's attributes, the asker's default or its own list of them had git \
+         join the two where the plain merge clashes"
     );
 }
 
@@ -351,14 +435,79 @@ fn a_file_one_moved_that_names_a_path_the_other_took_away_has_the_head_weighed_a
     };
     let names = |repo: &Path| put(repo, "list.txt", "run.sh\n");
     let files = ["run.sh", "list.txt"];
+    // Council 000054, F23: the file that was read to find the stop
+    // is the one the head is told.
+    let naming = "list.txt, which one of the two moved, names a path the other took away \
+                  or renamed";
     assert_eq!(
         [
             crossed("apart-gone-head", &files, &names, &takes),
             crossed("apart-gone-main", &files, &takes, &names),
         ],
-        [(true, (None, vec![])), (true, (None, vec![]))],
-        "the case's two don't merge, or a yes stood though a file one side moved names \
-         a path the other took away, which lands a name of nothing"
+        [(); 2].map(|()| (true, (None, stopped_as(naming)))),
+        "the case's two don't merge, a yes stood though a file one side moved names \
+         a path the other took away, which lands a name of nothing, or the head \
+         wasn't told which file"
+    );
+    // Council 000054, F7: a path taken away that no moved file names
+    // stops no yes.
+    let plain = |repo: &Path| put(repo, "c", "the head's\n");
+    let unnamed = crossed("apart-gone-unnamed", &files, &takes, &plain);
+    assert!(
+        unnamed.0 && unnamed.1.0.is_some() && unnamed.1.1.is_empty(),
+        "a yes didn't stand past a main that took away a path no file the head moved \
+         names: {unnamed:?}"
+    );
+}
+
+// Council 000054, F7: a file git can't show is no empty file, so
+// what it names is unread and said so. An ask's last weighing is
+// told to ask again by the next line, and not that it is weighed
+// again.
+#[test]
+fn a_move_git_cant_show_a_file_of_is_told_as_unread_and_not_as_weighed_again_at_an_asks_last() {
+    // Main takes a path away, so each file the head moved is read
+    // for its name.
+    let on_main = |repo: &Path| {
+        git_in(repo, &["rm", "-q", "old.sh"]);
+        commit(repo, "main takes a script away")
+    };
+    let marked = |repo: &Path| put(repo, "a\u{fffd}.txt", "the head's\n");
+    let unshown = crossed("apart-gone-unshown", &["old.sh"], &on_main, &marked).1;
+    begun(true);
+    let ending = crossed("apart-gone-last", &["old.sh"], &on_main, &marked).1;
+    begun(false);
+    let unread = "whether main's move from AT to IS left the head alone couldn't be read";
+    let told = |got: &(Option<String>, Vec<String>), then: &str| {
+        let begins = format!("{unread}{then}: ");
+        got.0.is_none() && got.1.iter().any(|line| line.starts_with(&begins))
+    };
+    assert!(
+        told(&unshown, ", so the head is weighed again") && told(&ending, ""),
+        "a file of the head's that git can't show was read as one that names nothing, \
+         or an ask's last weighing told the head it is weighed again: {unshown:?}, \
+         {ending:?}"
+    );
+}
+
+// Council 000054, F23: what is read of the files comes after what
+// met the gate, so a file git can't show keeps no harness head
+// from hearing how it was met, nor that move from being counted.
+#[test]
+fn a_harness_head_main_met_is_told_how_ahead_of_a_file_git_cant_show() {
+    let package = "harness/package.json";
+    let on_main = |repo: &Path| {
+        git_in(repo, &["rm", "-q", "old.txt"]);
+        put(repo, package, "{}\n")
+    };
+    let on_head = |repo: &Path| put(repo, "harness/a\u{fffd}.ts", "the head's\n");
+    let got = crossed("apart-met-unshown", &["old.txt"], &on_main, &on_head);
+    let how = format!("main moved {package}, which the harness is installed from");
+    assert_eq!(
+        got,
+        (true, (None, met_as(&how))),
+        "a harness head main met was told a file couldn't be read, and not how its \
+         gate was met"
     );
 }
 
@@ -386,12 +535,23 @@ fn a_file_that_would_land_in_the_harness_by_a_rename_has_the_head_weighed_again(
         },
         &|repo| {
             git_in(repo, &["mv", "tools/x", "harness/x"]);
-            commit(repo, "the head takes a folder into the harness")
+            let head = commit(repo, "the head takes a folder into the harness");
+            // Council 000054, F8: the asker's own git, told to follow
+            // the rename, merges the two, so the clash is this
+            // program's own word.
+            git_in(repo, &["merge-tree", "--write-tree", "main", &head]);
+            head
         },
     );
     assert_eq!(
         [taken, carried],
-        [(true, (None, vec![])), (false, (None, vec![]))],
+        [
+            (
+                true,
+                (None, stopped_as("moved w.ts, which the head moves too"))
+            ),
+            (false, (None, stopped_as(CLASH)))
+        ],
         "a yes stood past a main that moved a file the head takes into the harness, or \
          git was left to carry a file main added into the harness by a folder's \
          rename and call the two merged"
@@ -417,82 +577,23 @@ fn a_path_main_renamed_under_a_head_that_moves_it_has_the_head_weighed_again() {
     let merges = crate::earlier::merged_tree(&repo, &is, &head).is_some();
     let got = heard(&Past::of_in(&repo, &head), &at, &is);
     let _ = fs::remove_dir_all(&repo);
+    let both = "both moved page.md, which one of the two took away or renamed";
     assert_eq!(
         (merges, got),
-        (true, (None, vec![])),
-        "the case's two don't merge, or a yes stood past a main that renamed the \
-         file the head moves"
-    );
-}
-
-// Each stops a head of the harness's by itself, and main's move met
-// nothing of its gate: a lock its crate is built from, the flake's
-// lock, this program, a file both moved, and two git can't merge.
-#[test]
-fn a_harness_head_main_met_nothing_of_is_weighed_again_where_something_else_stops_it() {
-    for (name, on_main, on_head) in [
-        (
-            "apart-stop-lock",
-            &["mycelium/Cargo.lock"][..],
-            &["harness/b.ts", "mycelium/src/b.rs"][..],
-        ),
-        (
-            "apart-stop-flake",
-            &["flake.lock"][..],
-            &["harness/b.ts"][..],
-        ),
-        (
-            "apart-stop-program",
-            &["tools/merge-net/must-run.txt"][..],
-            &["harness/b.ts"][..],
-        ),
-        (
-            "apart-stop-both",
-            &["both"][..],
-            &["harness/b.ts", "both"][..],
-        ),
-        ("apart-stop-clash", &["a"][..], &["a/b", "harness/b.ts"][..]),
-    ] {
-        assert_eq!(
-            told(name, on_main, on_head),
-            (None, vec![]),
-            "a harness head's yes stood where {name} stops it, or a move that met \
-             nothing of its gate was told as one that did"
-        );
-    }
-}
-
-#[test]
-fn a_harness_head_whose_weighing_leant_is_weighed_again_and_told_what_went_unjudged() {
-    let (repo, at, is, head) = moved("apart-stop-leant", &[], &["docs/b.md"], &["harness/b.ts"]);
-    leant("the counts");
-    let got = heard(&Past::of_in(&repo, &head), &at, &is);
-    begun(false);
-    let _ = fs::remove_dir_all(&repo);
-    assert_eq!(
-        got,
-        (
-            None,
-            vec![
-                "origin's main moved from AT to IS while this was weighed, and in that \
-                 weighing the gate for the counts judged nothing; so the head is weighed \
-                 again at IS, that gate with it"
-                    .to_owned()
-            ]
-        ),
-        "a harness head's yes stood though a gate of its weighing judged nothing, or \
-         the head wasn't told what went unjudged"
+        (true, (None, stopped_as(both))),
+        "the case's two don't merge, a yes stood past a main that renamed the file \
+         the head moves, or the head wasn't told which file"
     );
 }
 
 /// A case of [`moved`]'s: the repository, the main weighed, the
 /// main that is and the head.
-type Case = (PathBuf, String, String, String);
+pub(super) type Case = (PathBuf, String, String, String);
 
 /// Whether the head of `case` is said to stand past its main's
 /// move, what an ask that came to `answer` then answers, and the
 /// line it keeps.
-fn kept(case: &Case, answer: ExitCode) -> (bool, ExitCode, Option<serde_json::Value>) {
+pub(super) fn kept(case: &Case, answer: ExitCode) -> (bool, ExitCode, Option<serde_json::Value>) {
     let (repo, at, is, head) = case;
     let state = repo.join(format!("state-{answer:?}"));
     let past = Past::of_in(repo, head);

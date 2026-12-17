@@ -19,8 +19,11 @@
 //! daemon says where it has one to ask (`set`), so nobody types them
 //! (2026-12-15, asked why channel names were typed into a list at all);
 //! with them it says whose direct messages are a bot's, as it learns
-//! them. The machine may still give names, bots and channels, since
-//! core names no one, and both are held to. Inside
+//! them. No machine gives any of the three: the read held a day with
+//! no reading failed, and the channels typed shared none with those he
+//! had set so. What the daemon last said is kept through a restart
+//! (store.rs); until it first says on a machine, nothing is known of
+//! him, so every notice of a known shape is to him. Inside
 //! the channels he set to every message, a post and a reply in a thread
 //! he follows read alike, so where the sender's daemon can say which
 //! from the channel's history (`posted`), it's asked, and a reply stands
@@ -41,7 +44,9 @@
 //! person's is.
 //!
 //! Known wrong, each reading as a thread's reply and making no sound: a
-//! mention by a group's handle that isn't among his names, or one past
+//! mention by a group's handle, which no machine can name for him, or
+//! by a name he goes by in a workspace the daemon isn't signed in to,
+//! or one past
 //! where Slack cut a long notice's words short, inside a thread's reply
 //! the daemon doesn't find, as one in a thread begun further back than
 //! it reads; a post or a reply that names him so
@@ -51,38 +56,37 @@
 //! can't be told from a private channel's notice, and which the
 //! sender's daemon knows by its people. And one that sounds wrongly: the ask names a channel
 //! with no workspace, so where two workspaces hold a channel of one
-//! name, the daemon's one may answer for the other's.
+//! name, the daemon's one may answer for the other's. And one quieter
+//! for a loud start: a channel's plain notice before the first reading
+//! knocks, and so spends the conversation's one knock (daemon.rs), and
+//! a mention there makes none while that lies unread.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-/// What's to Joel, for one sender, as the machine gives it.
+/// What's to Joel, for one sender: where the machine says to ask, and
+/// what was last read there.
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Addressed {
-    /// The names he's mentioned by, as his display name and his handle:
-    /// a mention reads as one of them. One given with its `@` is read
-    /// without it, and one that holds nothing is none.
-    pub names: Vec<String>,
-    /// Those whose direct messages are a program's, not a person's.
-    pub bots: Vec<String>,
-    /// The channels he set to tell him every message, without the `#`.
-    pub every_message: Vec<String>,
     /// The socket of the sender's daemon that says whether a channel's
     /// notice was a post, from the runtime folder where it isn't
     /// absolute, as `daemons/slack-unreads.sock`; none to ask none.
     pub posted: Option<String>,
-    /// What that daemon last said he set in the program itself: nothing
-    /// until it has, when only what the machine gives is held to.
+    /// What that daemon last said he set in the program itself, kept
+    /// through a restart: nothing until it first has.
     #[serde(skip)]
     pub set: Set,
 }
 
 /// What Joel set in a chat program itself, as its daemon reads it there
-/// and answers `addressed` with.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+/// and answers `addressed` with, and as the last one is kept through a
+/// restart (store.rs).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Set {
-    /// The names a mention of him reads as.
+    /// The names he's mentioned by, as his display name and his handle:
+    /// a mention reads as one of them. One said with its `@` is read
+    /// without it, and one that holds nothing is none.
     pub names: Vec<String>,
     /// The channels he set to tell him every message, without the `#`.
     pub every_message: Vec<String>,
@@ -127,7 +131,7 @@ impl Addressed {
     /// How a notice from this sender stands, by its summary and words.
     /// One in a shape this doesn't know is to him, as staying silent on
     /// one he'd want costs more than hearing one he wouldn't. So is a
-    /// channel's where the machine gives none of his names, since a
+    /// channel's where none of his names was read, since a
     /// mention can't then be told from a thread's reply, and so is one
     /// from a group named by its people, which is a direct message.
     pub fn to(&self, summary: &str, body: &str) -> To {
@@ -155,40 +159,38 @@ impl Addressed {
         }
     }
 
-    /// His names as a mention holds them, each without an `@` it was
-    /// given with, and none that holds nothing: an empty one would make
-    /// every lone `@` a mention, and one that can match nothing would
-    /// still count as a name given. They're the machine's and those he
-    /// goes by in the program itself, together.
+    /// His names as a mention holds them, those he goes by in the
+    /// program itself, each without an `@` it was said with, and none
+    /// that holds nothing: an empty one would make every lone `@` a
+    /// mention, and one that can match nothing would still count as a
+    /// name read.
     fn names(&self) -> impl Iterator<Item = &str> {
-        self.names
+        self.set
+            .names
             .iter()
-            .chain(&self.set.names)
             .map(|name| name.trim().trim_start_matches('@'))
             .filter(|name| !name.is_empty())
     }
 
-    /// Whether a place tells him every message: a channel the machine
-    /// gives, or one he set so in the program itself, which where a
-    /// channel he set nothing for tells him all is any but those he set
-    /// to less. A group's direct message named by its people is no
-    /// channel he set nothing for: the program's daemon names it in
-    /// neither list, and it's to him.
+    /// Whether a place tells him every message: a channel he set so in
+    /// the program itself, which where a channel he set nothing for
+    /// tells him all is any but those he set to less. A group's direct
+    /// message named by its people is no channel he set nothing for:
+    /// the program's daemon names it in neither list, and it's to him.
     fn every(&self, place: &str) -> bool {
         let channel = place.trim_start_matches('#');
         let among = |channels: &[String]| channels.iter().any(|one| one == channel);
-        let set = if self.set.every_unset {
+        if self.set.every_unset {
             !people(place) && !among(&self.set.not_every)
         } else {
             among(&self.set.every_message)
-        };
-        set || among(&self.every_message)
+        }
     }
 
     /// How a channel's notice that is a reply in a thread he follows
     /// stands, as one from a channel he reads every message of does once
     /// its sender's daemon said it wasn't a post: his to read with no
-    /// sound, or to him where the machine gives none of his names, since
+    /// sound, or to him where none of his names was read, since
     /// a mention can't then be told from such a reply.
     pub fn replied(&self) -> To {
         if self.names().next().is_none() {
@@ -198,15 +200,13 @@ impl Addressed {
         }
     }
 
-    /// Whether a notice is a direct message from a bot, one the machine
-    /// gives or one the program's daemon learned, by its sender's name
-    /// whole and as written.
+    /// Whether a notice is a direct message from a bot the program's
+    /// daemon learned, by its sender's name whole and as written.
     pub fn from_a_bot(&self, summary: &str) -> bool {
         let said = summary.strip_prefix('[');
         let said = said.and_then(|rest| rest.split_once("] "));
         let from = said.and_then(|(_, said)| said.strip_prefix("from "));
-        let mut bots = self.bots.iter().chain(&self.set.bots);
-        from.is_some_and(|from| bots.any(|bot| bot == from))
+        from.is_some_and(|from| self.set.bots.iter().any(|bot| bot == from))
     }
 
     /// How a channel's notice asked of stands once its sender's daemon
@@ -259,7 +259,7 @@ impl Addressed {
     }
 
     /// Whether its words name him, or everyone there with him, in any
-    /// case: a name the machine gives in one case and Slack writes in
+    /// case: a name he goes by in one case and Slack writes in
     /// another would else read as a thread's reply, and go unheard.
     fn mentions(&self, body: &str) -> bool {
         let body = body.to_lowercase();
@@ -318,19 +318,28 @@ mod tests {
     use super::*;
     use To::{Batched, Followed, Him};
 
+    /// One who goes by these names in the program, set these channels
+    /// there to tell every message, and is written to by one bot.
+    fn who(names: &[&str], every: &[&str]) -> Addressed {
+        let owned = |all: &[&str]| -> Vec<String> { all.iter().map(|one| (*one).into()).collect() };
+        Addressed {
+            set: Set {
+                names: owned(names),
+                every_message: owned(every),
+                bots: vec!["Merge Bot".into()],
+                ..Set::default()
+            },
+            ..Addressed::default()
+        }
+    }
+
     /// How a notice stands to Ada, who set two channels to tell her every
     /// message.
     fn to(summary: &str, body: &str) -> To {
-        let ada = Addressed {
-            names: vec!["ada".into(), "ada.l".into()],
-            bots: vec!["Merge Bot".into()],
-            every_message: vec!["busy".into(), "team chat".into()],
-            ..Addressed::default()
-        };
-        ada.to(summary, body)
+        who(&["ada", "ada.l"], &["busy", "team chat"]).to(summary, body)
     }
 
-    /// One the machine gives nothing of, who set this in the program.
+    /// One who set this in the program, as its daemon says it.
     fn set(said: &str) -> Addressed {
         Addressed {
             set: serde_json::from_str(said).expect("it reads"),
@@ -339,12 +348,11 @@ mod tests {
     }
 
     #[test]
-    fn what_he_set_in_the_program_itself_is_held_to_with_nothing_typed() {
+    fn what_he_set_in_the_program_itself_is_what_its_notices_are_judged_by() {
         let ada = set(r#"{"names": ["Ada L"], "everyMessage": ["busy"]}"#);
         assert_eq!(ada.to("[work] in #busy", "Grace: lunch?"), Batched);
         assert_eq!(ada.to("[work] in #busy", "Grace: @Ada L lunch?"), Him);
-        // A name read makes a reply tellable from a mention, as one
-        // given does.
+        // A name read makes a reply tellable from a mention.
         assert_eq!(ada.to("[work] in #quiet", "Grace: done"), Followed);
         let unset = Addressed::default();
         assert_eq!(unset.to("[work] in #busy", "Grace: lunch?"), Him);
@@ -366,16 +374,11 @@ mod tests {
     }
 
     #[test]
-    fn what_the_machine_gives_and_what_he_set_are_both_held_to() {
-        let ada = Addressed {
-            names: vec!["ada".into()],
-            every_message: vec!["typed".into()],
-            ..set(r#"{"names": ["Ada L"], "everyMessage": ["busy"]}"#)
-        };
-        assert_eq!(ada.to("[work] in #typed", "Grace: lunch?"), Batched);
-        assert_eq!(ada.to("[work] in #busy", "Grace: lunch?"), Batched);
-        assert_eq!(ada.to("[work] in #busy", "Grace: @ada lunch?"), Him);
-        assert_eq!(ada.to("[work] in #quiet", "Grace: @Ada L?"), Him);
+    fn what_a_machine_still_gives_of_him_is_held_to_by_nothing() {
+        let typed = r#"{"names": ["ada"], "bots": ["Merge Bot"], "everyMessage": ["busy"]}"#;
+        let ada: Addressed = serde_json::from_str(typed).expect("it reads");
+        assert_eq!(ada.to("[work] in #busy", "Grace: lunch?"), Him);
+        assert_eq!(ada.to("[work] from Merge Bot", "merged"), Him);
     }
 
     #[test]
@@ -385,17 +388,10 @@ mod tests {
     }
 
     #[test]
-    fn a_bot_the_programs_daemon_learned_is_batched_as_one_the_machine_gives() {
-        let learned = Addressed {
-            bots: vec!["Merge Bot".into()],
-            set: Set {
-                bots: vec!["Deploys".into()],
-                ..Set::default()
-            },
-            ..Addressed::default()
-        };
+    fn a_bot_the_programs_daemon_learned_is_batched_by_its_name_whole_as_written() {
+        let learned = set(r#"{"bots": ["Deploys"]}"#);
         assert_eq!(learned.to("[work] from Deploys", "shipped"), Batched);
-        assert_eq!(learned.to("[work] from Merge Bot", "merged"), Batched);
+        assert_eq!(learned.to("[work] from Merge Bot", "merged"), Him);
         assert_eq!(learned.to("[work] from Deploys Team", "hi"), Him);
         assert_eq!(learned.to("[work] from deploys", "hi"), Him);
     }
@@ -436,11 +432,7 @@ mod tests {
         let group = "[work] in Grace Hopper, Alan Kay";
         assert_eq!(to(group, "Grace: can you look now?"), Him);
         // One he set to every message is batched all the same.
-        let ada = Addressed {
-            names: vec!["ada".into()],
-            every_message: vec!["Grace Hopper, Alan Kay".into()],
-            ..Addressed::default()
-        };
+        let ada = who(&["ada"], &["Grace Hopper, Alan Kay"]);
         assert_eq!(ada.to(group, "Grace: lunch?"), Batched);
         // Its daemon knows a group by other names, so it's asked of none.
         let asked = Addressed {
@@ -453,16 +445,13 @@ mod tests {
     }
 
     #[test]
-    fn a_name_given_with_its_at_is_his_and_one_that_holds_nothing_is_none() {
-        let named = |names: &[&str]| Addressed {
-            names: names.iter().map(|name| (*name).to_owned()).collect(),
-            ..Addressed::default()
-        };
+    fn a_name_said_with_its_at_is_his_and_one_that_holds_nothing_is_none() {
+        let named = |names: &[&str]| who(names, &[]);
         let at = named(&["@ada"]);
         assert_eq!(at.to("[work] in #quiet", "Grace: @ada lunch?"), Him);
         assert_eq!(at.to("[work] in #quiet", "Grace: lunch?"), Followed);
         // An empty name would make every lone @ a mention, and count as
-        // a name given, which is what tells a reply from one.
+        // a name read, which is what tells a reply from one.
         let empty = named(&["", "ada"]);
         assert_eq!(
             empty.to("[work] in #quiet", "Grace: lunch @ noon"),
@@ -502,11 +491,8 @@ mod tests {
         assert_eq!(to("[work] in #quiet", "Grace: @ADA.L done?"), Him);
         assert_eq!(to("[work] in #busy", "Grace: @Here lunch"), Him);
         assert_eq!(to("[work] in #quiet", "Grace: @Adam done?"), Followed);
-        // And so is one the machine gives in another case than it's written.
-        let ada = Addressed {
-            names: vec!["Ada Lovelace".into()],
-            ..Addressed::default()
-        };
+        // And so is one he goes by in another case than it's written.
+        let ada = who(&["Ada Lovelace"], &[]);
         assert_eq!(ada.to("[work] in #quiet", "Grace: @ada lovelace?"), Him);
         assert_eq!(ada.to("[work] in #quiet", "Grace: @Ada Lovelace?"), Him);
     }
@@ -529,11 +515,8 @@ mod tests {
     #[test]
     fn a_channels_notice_naming_no_one_is_asked_of_where_there_is_a_daemon_to_ask() {
         let ada = Addressed {
-            names: vec!["ada".into()],
-            bots: vec!["Merge Bot".into()],
-            every_message: vec!["busy".into()],
             posted: Some("daemons/chat.sock".into()),
-            ..Addressed::default()
+            ..who(&["ada"], &["busy"])
         };
         let asked = ada.asks("[work] in #busy", "Grace: lunch: noon?");
         let wanted = Asked {
@@ -592,11 +575,7 @@ mod tests {
 
     #[test]
     fn a_post_he_was_told_of_in_a_quiet_channel_is_to_him_and_a_reply_stays_one() {
-        let ada = Addressed {
-            names: vec!["ada".into()],
-            every_message: vec!["busy".into()],
-            ..Addressed::default()
-        };
+        let ada = who(&["ada"], &["busy"]);
         let told = |summary: &str, post| ada.told(summary, "Grace: the deploy is out", post);
         // Slack tells him of a post there only for a reason these words
         // don't show, as a group's handle or a name past where it cut.
@@ -608,28 +587,24 @@ mod tests {
         assert_eq!(told("[work] in #busy", Some(true)), Batched, "a busy post");
         assert_eq!(told("[work] in #busy", Some(false)), Followed, "its reply");
         assert_eq!(told("[work] in #busy", None), Followed, "its silence");
-        // With no names given, no answer makes a channel's less his.
-        let nameless = Addressed {
-            every_message: vec!["busy".into()],
-            ..Addressed::default()
-        };
+        // With no name known, no answer makes a channel's less his. A
+        // reading with none of his names is refused (posted.rs), so
+        // this is one whose names hold nothing.
+        let nameless = who(&["@"], &["busy"]);
         let reply = nameless.told("[work] in #busy", "Grace: on it", Some(false));
-        assert_eq!(reply, Him, "a nameless machine's reply");
+        assert_eq!(reply, Him, "a reply to one no name was read of");
     }
 
     #[test]
-    fn with_nothing_given_only_a_bots_message_could_be_batched_and_none_is() {
+    fn with_nothing_read_yet_every_notice_of_a_known_shape_is_to_him() {
         let none = Addressed::default();
         assert_eq!(none.to("[work] in #busy", "Grace: lunch?"), Him);
         assert_eq!(none.to("[work] from Merge Bot", "merged"), Him);
     }
 
     #[test]
-    fn with_no_name_given_a_channels_notice_cant_be_told_a_reply_so_is_to_him() {
-        let nameless = Addressed {
-            every_message: vec!["busy".into()],
-            ..Addressed::default()
-        };
+    fn with_only_a_name_that_holds_nothing_read_a_channels_notice_is_to_him() {
+        let nameless = who(&["@"], &["busy"]);
         assert_eq!(nameless.to("[work] in #quiet", "Grace: done"), Him);
         assert_eq!(nameless.to("[work] in #busy", "Grace: lunch?"), Batched);
     }

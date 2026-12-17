@@ -35,10 +35,10 @@ and asking it by address, never a cell above,
 settle work shared with a peer between the two (a yes, ruling
 or grant still comes only from the person or from the work's
 owner, the peer whose own quest holds it, as `mesh_groups`
-names it, by address; only the person's steward, or with none
-the mark's orchestrator, passes on the person's yes), and
+names it, by address; only the person's steward passes on the
+person's yes), and
 take the rest as context, with no acknowledgement. A session
-with nobody above asks the person in its reply about work that
+with no steward asks the person in its reply about work that
 is theirs, and asks them who owns a question neither the owner
 nor `need` found. A refused need says it was passed to nobody
 in its place, and to find the owner in `mesh_groups`: from 23

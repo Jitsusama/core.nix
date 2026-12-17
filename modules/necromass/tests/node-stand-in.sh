@@ -28,6 +28,9 @@
 # whose last words were the machine's. Where it left `machines.fails` or
 # `sessions.fails` under $STAND_IN, that is answered as a node that isn't
 # there answers, as many times as the file says, and then taken away.
+# Where it left files in a folder `machines.then` there, the first of them
+# becomes what `machines` answers, one at each ask until none is left, as a
+# node's list changes between asks.
 # `stands --on <name> <session>... -o json` is answered as the node asked how
 # sessions stand on another machine answers: with what the test left as
 # `stands.says` in that machine's folder, and where it left none refused, in
@@ -48,6 +51,12 @@ case "$1" in
       echo "mycelium: no node answers" >&2
       exit 1
     fi
+    for next in "$STAND_IN/$1.then"/*; do
+      if [ -e "$next" ]; then
+        mv "$next" "$STAND_IN/$1.json"
+      fi
+      break
+    done
     cat "$STAND_IN/$1.json"
     ;;
   stands)

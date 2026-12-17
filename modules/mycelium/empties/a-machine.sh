@@ -44,7 +44,7 @@
 # so, or one whose scratch its file says wasn't laid where the session
 # landed, or says in a way that doesn't read, stops the asking: those
 # still out are read back, and the run says which session and ends 1,
-# so four carries at the most are ever in doubt.
+# so no more carries than are out at once are ever in doubt.
 #
 # The node keeps a turn of the two machines for each carry until it
 # sees that carry's session, as many as it says and an older node
@@ -162,7 +162,7 @@ help() {
 mycelium-empties-a-machine  move a machine's sessions away
 
   Moves the sessions on one machine made for agents onto
-  another, four at a time at the most, by the node's own
+  another, four at a time unless said, by the node's own
   carry. Each is read back on the landing machine. One
   at work is asked as any other, and one the person is
   at is passed over with a line saying why. It stops no
@@ -196,7 +196,7 @@ OPTIONS
                      1800 unless said and at the most,
                      and under 60 each is asked once
   --at-once CARRIES  how many carries are out at once, 1
-                     to 4; 4 unless said
+                     to 16; 4 unless said
   --arrivals FOLDER  where each quest's scratch folder is
                      kept here, whose arrival files say a
                      session came whole; with none, the
@@ -359,8 +359,8 @@ if [[ ! "$again_for" =~ ^[0-9]{1,4}$ ]] || ((10#$again_for > 1800)); then
 	wrong "--again wants whole seconds, 1800 at the most, and $again_for is none"
 fi
 again_for=$((10#$again_for))
-[[ "$at_once" =~ ^[1-4]$ ]] ||
-	wrong "--at-once wants how many carries are out at once, 1 to 4, and $at_once is none"
+[[ "$at_once" =~ ^([1-9]|1[0-6])$ ]] ||
+	wrong "--at-once wants how many carries are out at once, 1 to 16, and $at_once is none"
 # Whom the person typed to inside the day, where a file says it: one
 # that may be broken or old is refused whole, so none reads as nobody.
 typed=null typed_at="" typed_names=""

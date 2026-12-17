@@ -40,7 +40,7 @@ import {
 	liveHandFacts,
 	liveStartFacts,
 	SPAWN_STAYS,
-} from "../extensions/quest-workflow/launched-spawn.ts";
+} from "../extensions/quest-workflow/starts/launched-spawn.ts";
 
 const USAGE =
 	"Usage: spawn-decide.ts (--session-id ID | --start) [--model PROVIDER/ID[:LEVEL]]";

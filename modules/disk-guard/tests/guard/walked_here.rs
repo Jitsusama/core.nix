@@ -66,10 +66,18 @@ fn this_machine_s_walk_counts_a_file_s_second_name_once() {
     ]);
     let counted = walked(&opened(&dir), &dir, &classes);
     let counted = counted.unwrap().unwrap();
+    // Kept under the topmost folder above the path asked of that is
+    // still on its disk, which any account reaches: a root may lie in
+    // a folder only its owner opens.
+    let of = counted.walked_of.as_deref().unwrap();
+    let pool = |path: &Path| disk_guard::pool::pool(path).unwrap();
+    let above = of.parent().map(pool);
     assert_eq!(
-        counted.walked_of.as_deref(),
-        Some(dir.as_path()),
-        "the count doesn't keep the path it was asked of, to be found again by"
+        (dir.starts_with(of), pool(of), above == Some(counted.disk)),
+        (true, counted.disk, false),
+        "the count isn't kept under a folder above the path it was asked of, on its \
+         disk, with none above that on it too: {}",
+        of.display()
     );
     let took = |path: &Path| fs::metadata(path).unwrap().blocks() * 512;
     let (whole, own) = (took(&first.join("inner/file")), took(&second.join("own")));

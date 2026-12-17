@@ -16,6 +16,14 @@
 //! count, and the count of documents passed over, are of all the
 //! node holds and move with no word asked, for the same reason.
 //!
+//! An ask that says `of_realm` is a link's, for an end it proves
+//! alone: this machine gave that end nothing, so no word shows a
+//! quest to be its realm's but the quest's own. Such an ask reads
+//! only the quests whose README names this node's realm and surely
+//! bears no mark that keeps its documents home ([`Ours`]), and
+//! counts every other quest held as one kept home, so what it is
+//! told moves with no word asked either.
+//!
 //! What is read is a quest's README, each document its hypha names,
 //! and each day of its journey under `attachments/journey`, which an
 //! ask by name sends on a document's terms. A document is read again
@@ -36,8 +44,10 @@ use rustix::io::Errno;
 use serde_json::Value;
 
 use super::folders::{file_in, folder_below, folder_in, if_there, root_at};
+use super::front::realm_of;
 use super::pieces::MOST_WHOLE;
-use super::{Documents, Missing, SLOW, Text, attached, marked_home, text_within, words};
+use super::{Documents, Missing, SLOW, Text, attached, marked_home, says_it_is_of};
+use super::{text_within, words};
 use crate::wire::{Chemosense, OneSaid, Row};
 
 /// The folder of a quest's journey, a file a day.
@@ -97,7 +107,8 @@ impl Documents {
     /// on a thread of its own: one ask is answered at a time, and one
     /// that finds no turn, or whose reading is slow, is told to ask
     /// again. The log says who asked, how many words and how many
-    /// rows, never a word.
+    /// rows, and whether only of the quests that name this node's
+    /// realm, never a word.
     ///
     /// # Errors
     ///
@@ -113,6 +124,11 @@ impl Documents {
             return Err(BUSY.to_owned());
         };
         let (reader, words) = (Arc::clone(&self), asked.words.len());
+        let those = if asked.of_realm {
+            "hyphae that name its realm"
+        } else {
+            "hyphae"
+        };
         let read = move || {
             let _turn = turn;
             reader.matched(&asked)
@@ -125,9 +141,9 @@ impl Documents {
             .map_err(|error| format!("the reading of this node's hyphae stopped: {error}"))?
             .map_err(|missing| missing.said().to_owned())?;
         self.told(format!(
-            "mycelium: {by} asked which of this node's hyphae say {words} words, and was \
-             answered {} rows",
-            said.rows.len()
+            "mycelium: {by} asked which of this node's {those} say {}, and was answered {}",
+            counted(words, "word"),
+            counted(said.rows.len(), "row")
         ));
         Ok(said)
     }
@@ -153,11 +169,69 @@ impl Documents {
             .words
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let (kept_home, pending) = map.look((store, &root), &records)?;
-        let mut said = map.read((store, &root), &records, asked);
-        said.kept_home = kept_home;
-        said.unread += pending;
+        let looked = map.look((store, &root), &records)?;
+        let ours = asked.of_realm.then(|| Ours::among(store, &records));
+        let mut said = map.read((store, &root), &records, asked, ours.as_ref());
+        let waits = |quest: &&String| ours.as_ref().is_none_or(|ours| ours.said.contains(*quest));
+        let pending = looked.pending.iter().filter(waits).count();
+        // A quest that doesn't say it is this realm's is read for an
+        // asker of that realm no more than one kept home is.
+        let unsaid = (ours.as_ref()).map_or(0, |ours| looked.open.saturating_sub(ours.said.len()));
+        said.kept_home = u64::try_from(looked.kept_home + unsaid).unwrap_or(u64::MAX);
+        said.unread += u64::try_from(pending).unwrap_or(u64::MAX);
         Ok(said)
+    }
+}
+
+/// `count` of what `noun` names, the noun agreeing with it.
+fn counted(count: usize, noun: &str) -> String {
+    if count == 1 {
+        format!("1 {noun}")
+    } else {
+        format!("{count} {noun}s")
+    }
+}
+
+/// What a look found the store to hold ([`Map::look`]).
+#[derive(Default)]
+struct Looked {
+    /// How many quests keep their documents home.
+    kept_home: usize,
+    /// How many don't.
+    open: usize,
+    /// The quest of each document that waits to be read.
+    pending: Vec<String>,
+}
+
+/// The quests an ask that says `of_realm` is read: those whose
+/// README on the disk says they are of the realm of the node that
+/// keeps the store ([`says_it_is_of`]).
+struct Ours<'store> {
+    store: &'store Path,
+    /// That node's realm, or none where none said it keeps the
+    /// store: no quest says it is of none.
+    realm: Option<String>,
+    /// The quests that said so as the ask was taken.
+    said: BTreeSet<String>,
+}
+
+impl<'store> Ours<'store> {
+    /// Those among the quests `records` name, in `store`.
+    fn among(store: &'store Path, records: &[Value]) -> Self {
+        let mut ours = Self {
+            store,
+            realm: realm_of(store),
+            said: BTreeSet::new(),
+        };
+        let ids = records.iter().filter_map(|record| record["id"].as_str());
+        ours.said = ids.filter(|id| ours.says(id)).map(str::to_owned).collect();
+        ours
+    }
+
+    /// Whether `quest` says so now, read anew.
+    fn says(&self, quest: &str) -> bool {
+        let realm = self.realm.as_deref();
+        realm.is_some_and(|realm| says_it_is_of(self.store, quest, realm))
     }
 }
 
@@ -244,10 +318,10 @@ impl Map {
     /// `records`: each document of a quest that keeps nothing home is
     /// read where its stamp moved, [`READ_A_LOOK`] bytes at the most,
     /// and what the store holds no more is let go. How many quests
-    /// keep their documents home, and how many documents wait to be
-    /// read.
-    fn look(&mut self, root: Root<'_>, records: &[Value]) -> Result<(u64, u64), Errno> {
-        let (mut kept_home, mut pending, mut left) = (0, 0, READ_A_LOOK);
+    /// keep their documents home, how many don't, and which
+    /// documents wait to be read.
+    fn look(&mut self, root: Root<'_>, records: &[Value]) -> Result<Looked, Errno> {
+        let (mut looked, mut left) = (Looked::default(), READ_A_LOOK);
         let mut seen = BTreeSet::new();
         for record in records {
             let Some(id) = record["id"].as_str() else {
@@ -257,9 +331,10 @@ impl Map {
                 continue;
             };
             if home {
-                kept_home += 1;
+                looked.kept_home += 1;
                 continue;
             }
+            looked.open += 1;
             for name in names_of(&folder, record)? {
                 let Some(stamp) = stamp_of(&folder, &name)? else {
                     continue;
@@ -267,7 +342,7 @@ impl Map {
                 let key = (id.to_owned(), name);
                 let held = self.docs.get(&key).is_some_and(|doc| doc.stamp == stamp);
                 if !held && stamp.0 > left {
-                    pending += 1;
+                    looked.pending.push(key.0.clone());
                     self.docs.remove(&key);
                     continue;
                 }
@@ -280,13 +355,21 @@ impl Map {
             }
         }
         self.docs.retain(|key, _| seen.contains(key));
-        Ok((kept_home, pending))
+        Ok(looked)
     }
 
     /// What the map says of `asked`, with a passage cut from each of
     /// the quests whose documents say the most, read anew from the
-    /// store in `root` as an ask for each by name would be.
-    fn read(&self, root: Root<'_>, records: &[Value], asked: &Chemosense) -> OneSaid {
+    /// store in `root` as an ask for each by name would be: of the
+    /// quests of `ours` alone where the ask reads only those, each
+    /// judged anew as its document is opened.
+    fn read(
+        &self,
+        root: Root<'_>,
+        records: &[Value],
+        asked: &Chemosense,
+        ours: Option<&Ours<'_>>,
+    ) -> OneSaid {
         let parts = asked.parts();
         let wanted: Vec<Vec<u32>> = (parts.iter())
             .map(|word| word.iter().map(|part| words::key(part)).collect())
@@ -307,6 +390,9 @@ impl Map {
             }
         };
         for ((of, name), doc) in &self.docs {
+            if ours.is_some_and(|ours| !ours.said.contains(of)) {
+                continue;
+            }
             let Some(keys) = &doc.keys else {
                 said.unread += 1;
                 continue;
@@ -345,7 +431,8 @@ impl Map {
         for one in candidates.iter().take(OPENED_MOST) {
             let cut = || {
                 let (folder, home) = quest_in(root, one.quest).ok()??;
-                let text = text_of(&folder, one.name).filter(|_| !home)?;
+                let kept = home || ours.is_some_and(|ours| !ours.says(one.quest));
+                let text = text_of(&folder, one.name).filter(|_| !kept)?;
                 words::passage(&text, &parts)
             };
             let Some((passage, together)) = cut() else {

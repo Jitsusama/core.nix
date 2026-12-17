@@ -19,7 +19,7 @@
 //! only checked: the node carries the seat for the quest it holds it
 //! in, and refuses one that names another. The machine it names is
 //! taken where the machine that made this one said it was given that
-//! quest ([`Places::sibling_given`]), the word the machine asked
+//! quest ([`Shared::on_whose_word`]), the word the machine asked
 //! starts the session by first. Where that maker said nothing of the
 //! two, it is taken on this machine's own word: a worker machine
 //! beside this one, for a quest of this node's realm
@@ -56,7 +56,6 @@ use super::super::{Shared, Vouched, easing, write};
 use super::{Holdings, Reply, Said, own, reads, sprout};
 use crate::carry::ordered;
 use crate::declared::Kind;
-use crate::share::exchange::Places;
 use crate::store::Store;
 use crate::wire::By;
 
@@ -447,7 +446,7 @@ async fn judged<S: Store>(
     }
     // Where the machine that made this one said nothing of the two,
     // it goes on this machine's own word, and `to` is asked first.
-    let on_its_word = given(shared, places, (&to, &quest), (&address, &listed.id))?;
+    let on_its_word = shared.on_whose_word(places, (&to, &quest), (&address, &listed.id))?;
     if on_its_word {
         first.goes_on_its_word(&to);
     }
@@ -499,36 +498,6 @@ async fn judged<S: Store>(
     };
     said!("{address} in {hold} asks its own carry to {to} for {quest}{word}");
     Ok(Said::Carrying { quest, to })
-}
-
-/// Whether the carry of the session standing here by `address`,
-/// `session` by its id, to `to` in `quest` goes on this machine's
-/// own word: not where the machine that made this one said `to` was
-/// given `quest` ([`Places::sibling_given`]), the word the machine
-/// asked starts a session's own arrival by first; and where it said
-/// no such thing, only where this machine may carry it there on its
-/// own ([`Shared::carries_on_its_word`]). Read here so `address`
-/// isn't told to end for a start that machine would refuse.
-///
-/// # Errors
-///
-/// Where that machine said no such thing and the carry goes on no
-/// word of this machine's own; and where that word can't be read,
-/// which only the log says why, as it names this node's files, at a
-/// pace no session chooses ([`Shared::given_unread`]).
-fn given<S: Store>(
-    shared: &Shared<S>,
-    places: &Places,
-    (to, quest): (&str, &str),
-    (address, session): (&str, &str),
-) -> Result<bool, String> {
-    match places.sibling_given(to, quest) {
-        Ok(true) => Ok(false),
-        Ok(false) => shared
-            .carries_on_its_word(to, address, (session, quest))
-            .map(|()| true),
-        Err(error) => Err(shared.given_unread((address, to), &error)),
-    }
 }
 
 /// [`fence_proved`], for the tests of a seat's own carry: what the carry's

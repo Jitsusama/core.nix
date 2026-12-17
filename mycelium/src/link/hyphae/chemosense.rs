@@ -10,7 +10,11 @@
 //! as here. A worker beside this one, its name proved by its link,
 //! is answered the same way for a hold its node says, since a worker
 //! asks those beside it while the machine that made them all says
-//! nothing. Who asks, and the ask's own bounds, are judged before
+//! nothing. Any other end its link proves is answered for a hold
+//! its node says too, and this machine gave such an end nothing: its
+//! node is asked of the quests whose README names this machine's
+//! realm and of no other (`of_realm`), whatever the ask itself said
+//! of that. Who asks, and the ask's own bounds, are judged before
 //! the node hears of it, in words that are the same whatever this
 //! machine holds. The node then answers as its own socket does: it
 //! matches no quest that keeps its documents home, for anybody.
@@ -99,6 +103,10 @@ pub(in crate::link) struct Stands {
     /// runs, where it takes none; none of a worker beside it, whose
     /// hold this machine's node judges by its own book.
     pub(in crate::link) untaken: Option<String>,
+    /// Whether it is answered only of the quests whose README names
+    /// this machine's realm: an end its link proves that this
+    /// machine gave nothing.
+    pub(in crate::link) of_realm: bool,
     /// This machine's node's socket, where this link reaches one.
     pub(in crate::link) node: Option<PathBuf>,
 }
@@ -111,6 +119,7 @@ impl Stands {
         Self {
             unanswered: None,
             untaken: None,
+            of_realm: false,
             node: Some(node),
         }
     }
@@ -148,7 +157,9 @@ impl Answering {
     /// say why, or past [`A_MINUTE`]; refused where its turn doesn't
     /// come in time ([`Self::turn`]); and else by this machine's
     /// node, asked first whether the hold reads as here and then
-    /// the ask its own socket takes. One from an end
+    /// the ask its own socket takes, which reads the quests that
+    /// name this machine's realm alone where `stands` says so and
+    /// only there. One from an end
     /// that never said it reads the answer is dropped unanswered: it
     /// couldn't have asked, and an answer it can't read would end
     /// its link. The log says which end asked, how many words and for
@@ -160,9 +171,11 @@ impl Answering {
         &self,
         stands: &Stands,
         between: Between,
-        sought: Sought,
+        mut sought: Sought,
         reply: impl FnOnce(Reply) + Send + 'static,
     ) {
+        // By how the end stands, never by what its frame said.
+        sought.asked.of_realm = stands.of_realm;
         if !self.sensing.said {
             let Between { here, other } = &between;
             let dropped = format!(

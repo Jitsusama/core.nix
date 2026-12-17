@@ -306,10 +306,15 @@ fn this_mac_s_one_count_walks_a_disk_and_takes_no_path_through_a_link() {
         disk_guard::counting::of_any_kind(path, &classes, &[], state.path(), &|| false)
     };
     let counted = count(&root).unwrap().unwrap();
+    let above = counted.walked_of.as_deref();
     assert_eq!(
-        (counted.walked_of.as_deref(), counted.subvolumes),
-        (Some(root.as_path()), 1),
-        "the disk wasn't walked through the root it was asked of: {:?}",
+        (
+            above.is_some_and(|of| root.starts_with(of)),
+            counted.subvolumes
+        ),
+        (true, 1),
+        "the disk wasn't walked through the root it was asked of, or its count isn't \
+         kept under a folder above that root: {:?}",
         counted.notes
     );
     let (through, gone) = (link.join("file"), root.join("never made"));

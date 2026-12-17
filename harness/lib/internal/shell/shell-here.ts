@@ -30,7 +30,7 @@
 import { accessSync, constants, statSync } from "node:fs";
 import { delimiter, isAbsolute } from "node:path";
 import { getShellConfig } from "@earendil-works/pi-coding-agent";
-import { systemFolders, systemProgram } from "../sandbox/system-program.ts";
+import { profileBash } from "./profile-bash.ts";
 
 /** Where pi looks for bash first, on every machine but Windows. */
 const BASH = "/bin/bash";
@@ -57,25 +57,6 @@ const HERE: ShellLook = {
 		statSync(path, { throwIfNoEntry: false })?.isFile() === true,
 	system: () => profileBash(),
 };
-
-/**
- * The bash in the first of the system profile's `folders` that holds
- * one only root can change, by its name there; nothing where none
- * does, or where the profile can't be read, when pi looks as it did.
- */
-export function profileBash(
-	folders: () => readonly string[] = systemFolders,
-	sealed: (folder: string) => boolean = (folder) =>
-		systemProgram("bash", [folder]) !== undefined,
-): string | undefined {
-	try {
-		const folder = folders().find((one) => sealed(one));
-		return folder === undefined ? undefined : `${folder}/bash`;
-	} catch {
-		// A profile that can't be read holds no bash to take on trust.
-		return undefined;
-	}
-}
 
 /** Whether this user may reach `path` in the way `mode` says. */
 function allows(path: string, mode: number): boolean {

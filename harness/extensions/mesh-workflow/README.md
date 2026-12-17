@@ -70,9 +70,8 @@ Pieces, so a change to one piece touches that piece's note.
   A message to `#quest/5gv2ah`
   reaches every peer on that quest or under it. Scopes follow
   the work and are not left while it is there.
-- **Orchestration:** a quest marked `orchestrator: true`, played
-  by the session with it loaded, which orchestrates every quest
-  below it up to the next marked one
+- **Orchestration:** none. No session answers to one above it,
+  and a mark a hypha's README still carries is read by nothing
   ([Orchestration](notes/orchestration.md)).
 - **Steward:** a quest marked `steward: true` carries what needs
   the person from every quest below it, up to the next steward
@@ -221,6 +220,15 @@ Pieces, so a change to one piece touches that piece's note.
   record says, and the records named, never a passage. Only
   quests kept on this machine are read: on a room, those shared
   with it.
+
+- `mesh_settle`: say what this session holds of work it shares
+  with another cell, or read how that stands
+  (`lib/mesh/overlap.ts`). A session is told by its own harness
+  of the other live sessions on its quest, with a rule the cells
+  apply themselves, and each one's saying is a line in the
+  quest's record and an entry in its Journey. Loaded on demand.
+  [Overlaps](notes/overlaps.md) has the rule, the record and
+  what a session is told.
 - `mesh_stop`: stop a peer reaching this one, or with `lift`,
   lift that stop. The stopped peer is told, with why.
 - `mesh_end`: a session ends itself, by its own address
@@ -645,6 +653,17 @@ its allowance.
   unfenced session there can lay a bearing: the node's log and
   the sum each session is told say that one was laid, not whose
   hand laid it.
+- An overlap is sensed only between sessions on one quest. Two
+  quests after one outcome, and two cells whose unmerged work
+  changes the same files, are still found by the cells in talk
+  or at a merge; `mesh_settle` records what they then settle. A
+  session at rest that holds a quest is not named to a newcomer,
+  nor is one past a link that is down. A session hears of a
+  joiner at its next prompt, never mid-run, and a saying reaches
+  another machine only as fast as the node shares the quest's
+  folder. The quest workflow still says, at a load, that another
+  session on the same machine has the quest
+  (`extensions/quest-workflow/peers.ts`), beside this.
 - A group's bearing is kept only on machines where a peer laid
   it or heard it laid: a peer joining on a machine where nobody
   was in the group is handed none, and nothing asks the keeper
