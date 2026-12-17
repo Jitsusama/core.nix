@@ -1,6 +1,7 @@
-//! That each refusal of the landing end is one line a person reads
-//! whole: under 240 characters whatever names and figures fill it,
-//! and opening with the machine that refuses.
+//! That each refusal of a bulk stream's two ends is one line a
+//! person reads whole: under 240 characters whatever names and
+//! figures fill it, the landing end's opening with the machine that
+//! refuses.
 
 use super::super::refusals::{self, MOST, short};
 use super::super::unsent;
@@ -40,6 +41,25 @@ fn every_refusal_stays_under_its_bound_with_the_longest_names_and_figures() {
     }
 }
 
+// A fetch is refused in a sentence that says both machines twice,
+// so each is said shorter than where it is said once.
+#[test]
+fn a_fetch_is_refused_under_the_bound_in_words_that_open_with_the_machine_asked() {
+    let here = format!("kestrel-{}", "l".repeat(250));
+    let from = format!("tern-{}", "n".repeat(250));
+    let session = "0193-ab".repeat(40);
+
+    let words = refusals::no_carry_going(&here, &from, &session);
+
+    let many = words.chars().count();
+    assert!(many < MOST, "{many} characters: {words}");
+    assert!(
+        words.starts_with(&short(&here, 23)),
+        "it opens with its machine: {words}"
+    );
+    assert!(!words.contains('\n'), "one line: {words}");
+}
+
 #[test]
 fn every_word_a_part_is_unsent_in_stays_under_the_bound_with_the_longest_names() {
     let here = format!("kestrel-{}", "l".repeat(250));
@@ -47,11 +67,15 @@ fn every_word_a_part_is_unsent_in_stays_under_the_bound_with_the_longest_names()
     let session = "0193-ab".repeat(40);
     let file = format!("{session}.scratch.9999.tar");
     let why = "Input/output error (os error 5) ".repeat(20);
+    let program = format!("moorage-link-{}", "k".repeat(250));
     let all = u64::MAX;
     let said = [
         unsent::old_node(&to),
         unsent::unproved(&to),
-        unsent::by_program(&to),
+        unsent::by_program(&to, &program, u8::MAX),
+        unsent::unnamed(&to),
+        unsent::old_fetch_node(&to),
+        unsent::no_parts_held(&here, &to, &session),
         unsent::no_way(&to),
         unsent::no_parts_said(&here, &session),
         unsent::another_length(&here, &file, all, all),
@@ -75,6 +99,26 @@ fn every_word_a_part_is_unsent_in_stays_under_the_bound_with_the_longest_names()
         "tern's node is from before the bulk ask, so no part crosses to it; update tern's node \
          and carry again"
     );
+}
+
+// What is said of a provider's program says what was seen of it and
+// no more: nothing here reads why it ended, since a program with no
+// word for a stream and a far node that can't land one end alike.
+#[test]
+fn a_way_that_is_a_providers_program_is_given_up_on_in_words_that_end_on_a_way() {
+    assert_eq!(
+        unsent::by_program("tern", "moorage-link", 64),
+        "tern is reached by moorage-link, which ended with code 64 before any of a bulk stream \
+         crossed, as a program with no word for one or a node down or older would; carry \
+         again, or to a machine linked over SSH"
+    );
+    assert_eq!(
+        unsent::unnamed("tern"),
+        "tern is reached by a provider's program its machine has said no name over yet, so no \
+         bulk stream is dialled to it; carry again once tern's link stands"
+    );
+    let fixed = unsent::by_program("", "", 0).chars().count();
+    assert!(fixed < 200, "{fixed} characters before a name is said");
 }
 
 #[test]
