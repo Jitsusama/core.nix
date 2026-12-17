@@ -10,3 +10,6 @@ What `../starts.rs` keeps apart from itself for its length:
 - `steer_asked.rs`: the asking of a steer of another machine,
   through the link reaching it, and whether one left unanswered
   went to that link first.
+- `settle.rs`: the asking of another machine that it let go the
+  trees a carry left there, through the link reaching it, and how
+  long its answer is waited on.

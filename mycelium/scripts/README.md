@@ -573,6 +573,22 @@ Programs run beside the repository rather than built into the command:
   one. The log says each step's link and where it leads, or that
   none could be made, so a step that ran under none is seen. A
   build, red-first and the format check keep the folder handed.
+  Each test program of a step of tests stands as a build of the
+  tests under nix has one stand: with the home `/homeless-shelter`,
+  which nothing can open, and on Linux barred from gaining
+  privileges, under `setpriv --no-new-privs`, so a case that reads
+  its home or starts a program that would gain some is red here
+  and not first on main. Cargo runs each through a runner the watch
+  names it; cargo and the dev shell keep the machine's own home,
+  where their caches lie. The log says in a line how many of a
+  step's test programs ran so, and the step is a red, `BUILT IS
+  RED`, where that home stands on the machine, nothing run, where
+  no setpriv is on the path, where the kernel says a program ran
+  unbarred, and where fewer ran so than said a result. Known wrong:
+  red-first's own runs of a case keep the machine's home, and a
+  test program that says no line `test result:` is counted by
+  nothing, nor is one that says it ran no test, as rustdoc says
+  of doc tests that hold none and runs no program.
   A half whose build ended well and said no line of the crate
   compiled built nothing of this tree, so its tests are an earlier
   build's, of this tree or of another that built in the same target
@@ -702,10 +718,12 @@ Programs run beside the repository rather than built into the command:
   nothing here does: a pass of this run says nothing of them.
 
   WHAT IT CAN'T SEE. Nix runs the tests with git, openssh and
-  util-linux alone on its path, a home it can't write, no node's socket
-  and no network, where this run has the dev shell's programs and the
-  machine's home; so a test leaning on either passes here and may fail
-  in the flake's check. The tests run at the head, so they hold no
+  util-linux alone on its path, no node's socket and no network,
+  where this run has the dev shell's programs, the machine's
+  sockets and its network; so a test leaning on one of those passes
+  here and may fail in the flake's check. The home and the bar are
+  the two things a step's test programs do share with that build.
+  The tests run at the head, so they hold no
   test main gained since it was cut. And the tests under tests/ run
   while the library's test program still builds beside them, so a
   test holding a bar of time may fail here and nowhere else.
@@ -713,9 +731,10 @@ Programs run beside the repository rather than built into the command:
   a head's commits bear, which the gate reads from origin's main and
   runs within itself: it is no program of its own
 - `writers-gate-watched.sh`: the writers' gate's watch of a step of
-  tests, which runs one in a group of its own and ends it where it
-  falls silent, read from origin's main and run within the gate as
-  the rule is: it is no program of its own
+  tests, which runs one in a group of its own, each test program
+  standing as a build of the tests under nix has one stand, and
+  ends it where it falls silent, read from origin's main and run
+  within the gate as the rule is: it is no program of its own
 - `writers-gate-held.sh`: the writers' gate's held count, asked
   ahead of all that is built, read from origin's main and run
   within the gate as the rule is: it is no program of its own
@@ -726,7 +745,8 @@ Programs run beside the repository rather than built into the command:
   of the writers' gate's cases once the kit has named its folder,
   with what empties a case's orders, a repository whose main holds
   the rule of an address, the watch of a step of tests and the
-  twenty commits the run tells main's address by, and what judges a
+  twenty commits the run tells main's address by, one with a head
+  cut on that main that changes the library, and what judges a
   run's end by its rc, its rc file and its steps, and its log by a
   line it holds or lacks
 - `writers-gate-address-test.sh`: its cases of the address a head's
@@ -737,6 +757,10 @@ Programs run beside the repository rather than built into the command:
   says nothing and of a watch on main that runs no step, with a
   stand-in cargo that stays, or says a line a second and then nothing
   for less than the bound, run beside them
+- `writers-gate-stands-test.sh`: its cases of how a step's test
+  programs stand, their home and what bars them, with stand-ins of
+  its own for setpriv and for a cargo that names its runner
+  otherwise, run beside them
 - `writers-gate-stale-test.sh`: its cases of a build that built
   nothing of the tree, of a program named to cargo as its compiler
   and of a value, an address or a word of git's or cargo's said in

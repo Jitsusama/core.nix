@@ -70,12 +70,21 @@ is told the same way, as still waiting. A machine's finding is
 taken only for what the item says a machine can know (a check
 or a signal); what waits on the person's word is his to settle.
 On a worker machine a signal no machine would hear for the item
-keeps nothing: a file, a device, a sign-in or a switch to a
-commit, which only a daemon there could hear, and a boot or
-switch that names no machine, since the person's own machine
-judges one only for an item that names it. The name is not
-checked: one that names no machine with a launcher, or the
-worker machine itself, is kept and never judged. It carries
+keeps nothing: a file, a device or a sign-in, which only a
+daemon there could hear, and a boot or switch that names no
+machine, since the person's own machine judges one only for an
+item that names it. The name is not checked: one that names no
+machine with a launcher, or the worker machine itself, is kept
+and never judged. A switch to a commit is kept there and heard
+by the item's own session, in the looks it judges its checks
+in: its node says the commit each machine the person works at
+is built from, and the commit's host, asked through `gh`,
+which repository holds the commit and whether that build is
+the commit or ahead of it. An item that names a machine is
+held to that machine, and one that names none is heard once
+any of them is built so; where no node or host answers it
+waits, and it is heard by nothing once its session has ended,
+until the session that takes it up says it again. It carries
 `checkedAt`, when
 it was last found still true (said again, or found ready by the
 daemon), and its `owner.state` is `ended` once the session that

@@ -31,6 +31,8 @@ export interface StandingAsk {
 	readonly title: string;
 	/** The guard that asks, where one does. */
 	readonly guard?: string;
+	/** When it was asked, in ms: the start its row shows the person. */
+	readonly since: number;
 }
 
 /** A panel standing, and what takes it down for its session. */
@@ -67,6 +69,8 @@ export interface Standing {
 	readonly closer: PromptCloser;
 	/** It stands no longer, whatever took it down. */
 	leave(): void;
+	/** Whether the stop or the end of its call took it down. */
+	stopped(): boolean;
 }
 
 /**
@@ -79,7 +83,8 @@ export function standingBy(asked: Asked): Standing | undefined {
 	const call = callSignal();
 	if (call?.aborted) return undefined;
 	const closer = asked.closer;
-	if (closer?.listed) return { closer, leave: () => undefined };
+	if (closer?.listed)
+		return { closer, leave: () => undefined, stopped: () => false };
 	const taken = new AbortController();
 	let cause: keyof typeof VERDICT | undefined;
 	let down = false;
@@ -95,7 +100,7 @@ export function standingBy(asked: Asked): Standing | undefined {
 	// Read here, as the list is its session's: a taking back runs later.
 	const all = stood();
 	const self: Stood = {
-		ask: { title: asked.title ?? UNTITLED },
+		ask: { title: asked.title ?? UNTITLED, since: Date.now() },
 		takeBack: () => takeBack("withdrawn"),
 	};
 	// A question is no approval, and is its asker's to take back.
@@ -113,6 +118,7 @@ export function standingBy(asked: Asked): Standing | undefined {
 			...(closer?.touched ? { touched: closer.touched } : {}),
 			...(closer?.shown ? { shown: closer.shown } : {}),
 		},
+		stopped: () => cause === "stopped",
 		leave: () => {
 			down = true;
 			call?.removeEventListener("abort", callStopped);

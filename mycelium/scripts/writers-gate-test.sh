@@ -31,9 +31,6 @@ gate=$(realpath "${1:?Name the run: ${usage}}")
 # before the kit below names a copy of the run where a crate under a
 # folder is asked of.
 beside_run=${gate%/*}
-# A shell that names a main or a cargo to red-first, or a place to
-# fetch main from, names none to these cases.
-unset RED_FIRST_MAIN RED_FIRST_CARGO WRITERS_GATE_FROM
 # shellcheck source=scripts/gate-test-kit.sh
 source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
 

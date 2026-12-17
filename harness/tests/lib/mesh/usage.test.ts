@@ -10,6 +10,7 @@ import {
 	noUsage,
 	usageFromLog,
 	withCall,
+	withLogSpans,
 } from "../../../lib/mesh/usage.ts";
 
 const call = (over: Partial<CallMessage> = {}): CallMessage => ({
@@ -34,6 +35,17 @@ describe("a session's usage", () => {
 	const evening = new Date("2026-11-06T22:00:00");
 	/** When that evening's day began, on this machine's clock. */
 	const midnight = new Date("2026-11-06T00:00:00");
+	/** When that evening's hour, week and month end, on this clock. */
+	const ends = {
+		hour: new Date("2026-11-06T23:00:00").toISOString(),
+		week: new Date("2026-11-09T00:00:00").toISOString(),
+		month: new Date("2026-12-01T00:00:00").toISOString(),
+	};
+	const logged = (at: string, message: unknown) => ({
+		type: "message",
+		timestamp: new Date(at).toISOString(),
+		message,
+	});
 
 	it("counts a call under gen_ai's names, as its last and into today", () => {
 		const usage = withCall(noUsage(localDay(evening)), call(), {
@@ -47,10 +59,13 @@ describe("a session's usage", () => {
 			call({ responseModel: "claude-opus-5-5-20261101" }),
 			{ at: evening },
 		);
+		// With no span said before it, a count begins as its first call does.
+		const asked = new Date(evening.getTime() - 4_000).toISOString();
 
 		expect(usage).toEqual({
 			day: "2026-11-06",
 			since: midnight.toISOString(),
+			until: new Date("2026-11-07T00:00:00").toISOString(),
 			"gen_ai.request.model": "claude-opus-5-5",
 			"gen_ai.response.model": "claude-opus-5-5",
 			"gen_ai.provider.name": "anthropic",
@@ -75,7 +90,13 @@ describe("a session's usage", () => {
 					first_token_ms: 900,
 				},
 			},
-			"pi.cost.usd": { last: 0.25, today: 0.25 },
+			"pi.cost.usd": {
+				last: 0.25,
+				today: 0.25,
+				hour: { since: evening.toISOString(), until: ends.hour, cost: 0.25 },
+				week: { since: asked, until: ends.week, cost: 0.25 },
+				month: { since: asked, until: ends.month, cost: 0.25 },
+			},
 		});
 		expect(again).toMatchObject({
 			"gen_ai.response.model": "claude-opus-5-5-20261101",
@@ -112,6 +133,25 @@ describe("a session's usage", () => {
 		expect(first.since).toBe(midnight.toISOString());
 		expect(later.since).toBe(midnight.toISOString());
 		expect(next.since).toBe(new Date("2026-11-07T00:00:00").toISOString());
+	});
+
+	it("says when the day it counts ends on its clock, so a reader on another asks only whether that has passed", () => {
+		const nextMidnight = new Date("2026-11-07T00:00:00").toISOString();
+		const late = withCall(noUsage(localDay(evening)), call(), { at: evening });
+		const next = withCall(late, call(), {
+			at: new Date("2026-11-07T00:00:05"),
+		});
+		const rested = carriedUsage(late, new Date("2026-11-08T02:36:00"));
+		// A count a version before this one began says none until its next call.
+		const { until: _, ...before } = late;
+
+		expect(noUsage("2026-11-06").until).toBe(nextMidnight);
+		expect(late.until).toBe(nextMidnight);
+		expect(next.until).toBe(new Date("2026-11-08T00:00:00").toISOString());
+		expect(rested?.until).toBe(new Date("2026-11-09T00:00:00").toISOString());
+		expect(carriedUsage(before, evening)).toEqual(before);
+		expect(withCall(before, call(), { at: evening }).until).toBe(nextMidnight);
+		expect(usageFromLog([], evening).until).toBe(nextMidnight);
 	});
 
 	it("says no beginning for a count under way that said none", () => {
@@ -289,21 +329,174 @@ describe("a session's usage", () => {
 		);
 	});
 
-	it("counts a session's own log from local midnight", () => {
-		const logged = (timestamp: string, message: unknown) => ({
-			type: "message",
-			timestamp,
-			message,
+	it("counts a call into its hour, week and month until each ends", () => {
+		const first = withCall(noUsage(localDay(evening)), call(), { at: evening });
+		const second = withCall(first, call(), {
+			at: new Date("2026-11-06T22:59:59"),
 		});
+		const nextHour = withCall(second, call(), {
+			at: new Date("2026-11-06T23:00:00"),
+		});
+		const nextWeek = withCall(nextHour, call(), {
+			at: new Date("2026-11-09T08:00:00"),
+		});
+		const nextMonth = withCall(nextWeek, call(), {
+			at: new Date("2026-12-01T00:00:00"),
+		});
+
+		expect(second["pi.cost.usd"]).toMatchObject({
+			hour: { since: evening.toISOString(), until: ends.hour, cost: 0.5 },
+			week: { since: evening.toISOString(), until: ends.week, cost: 0.5 },
+			month: { since: evening.toISOString(), until: ends.month, cost: 0.5 },
+		});
+		expect(nextHour["pi.cost.usd"]).toMatchObject({
+			hour: {
+				since: ends.hour,
+				until: new Date("2026-11-07T00:00:00").toISOString(),
+				cost: 0.25,
+			},
+			week: { since: evening.toISOString(), until: ends.week, cost: 0.75 },
+		});
+		expect(nextWeek["pi.cost.usd"]).toMatchObject({
+			week: {
+				since: ends.week,
+				until: new Date("2026-11-16T00:00:00").toISOString(),
+				cost: 0.25,
+			},
+			month: { since: evening.toISOString(), until: ends.month, cost: 1 },
+		});
+		expect(nextMonth["pi.cost.usd"].month).toEqual({
+			since: ends.month,
+			until: new Date("2027-01-01T00:00:00").toISOString(),
+			cost: 0.25,
+		});
+	});
+
+	it("counts on under a span another clock began, and begins the next where that one ended", () => {
+		// A week begun on a clock five hours behind ends five hours into
+		// this clock's Monday: the calls made until then are that week's.
+		const until = new Date("2026-11-09T05:00:00").toISOString();
+		const carried = {
+			...noUsage("2026-11-09"),
+			"pi.cost.usd": {
+				today: 0,
+				week: { since: evening.toISOString(), until, cost: 3 },
+			},
+		};
+
+		const inside = withCall(carried, call(), {
+			at: new Date("2026-11-09T04:00:00"),
+		});
+		const after = withCall(inside, call(), {
+			at: new Date("2026-11-09T06:00:00"),
+		});
+
+		expect(inside["pi.cost.usd"].week).toEqual({
+			since: evening.toISOString(),
+			until,
+			cost: 3.25,
+		});
+		expect(after["pi.cost.usd"].week).toEqual({
+			since: until,
+			until: new Date("2026-11-16T00:00:00").toISOString(),
+			cost: 0.25,
+		});
+	});
+
+	it("begins a span that reads as none with the call, as one never said", () => {
+		const garbled = {
+			...noUsage(localDay(evening)),
+			"pi.cost.usd": { today: 0, hour: { since: "soon", until: 5, cost: -1 } },
+		} as unknown as ReturnType<typeof noUsage>;
+
+		expect(
+			withCall(garbled, call(), { at: evening })["pi.cost.usd"].hour,
+		).toEqual({ since: evening.toISOString(), until: ends.hour, cost: 0.25 });
+	});
+
+	it("counts its hour, week and month whole from a session's own log", () => {
 		const entries = [
-			logged(new Date("2026-11-05T23:59:00").toISOString(), call()),
-			logged(new Date("2026-11-06T08:00:00").toISOString(), call()),
+			logged("2026-10-31T23:00:00", call()),
+			logged("2026-11-01T12:00:00", call()),
+			logged("2026-11-02T08:00:00", call()),
+			logged("2026-11-06T21:59:00", call()),
+			logged("2026-11-06T22:00:00", call()),
+		];
+
+		expect(usageFromLog(entries, evening)["pi.cost.usd"]).toEqual({
+			last: 0.25,
+			today: 0.5,
+			hour: { since: evening.toISOString(), until: ends.hour, cost: 0.25 },
+			week: {
+				since: new Date("2026-11-02T00:00:00").toISOString(),
+				until: ends.week,
+				cost: 0.75,
+			},
+			month: {
+				since: new Date("2026-11-01T00:00:00").toISOString(),
+				until: ends.month,
+				cost: 1,
+			},
+		});
+	});
+
+	it("counts a rolled log's spans from its roll, which holds nothing before it", () => {
+		const rolled = new Date("2026-11-05T10:00:00").toISOString();
+		const entries = [
+			logged("2026-11-03T09:00:00", call()),
+			{ type: "custom", customType: "session-rollover", timestamp: rolled },
+			logged("2026-11-06T21:00:00", call()),
+		];
+
+		expect(usageFromLog(entries, evening)["pi.cost.usd"]).toMatchObject({
+			hour: { since: evening.toISOString(), cost: 0 },
+			week: { since: rolled, until: ends.week, cost: 0.25 },
+			month: { since: rolled, until: ends.month, cost: 0.25 },
+		});
+	});
+
+	it("takes its spans from the log only for a count that says none", () => {
+		const entries = [logged("2026-11-04T09:00:00", call())];
+		const before = {
+			...noUsage(localDay(evening)),
+			"pi.cost.usd": { last: 0.25, today: 0.5 },
+		};
+		const said = withCall(noUsage(localDay(evening)), call(), { at: evening });
+
+		expect(withLogSpans(before, entries, evening)).toEqual({
+			...before,
+			"pi.cost.usd": {
+				last: 0.25,
+				today: 0.5,
+				hour: { since: evening.toISOString(), until: ends.hour, cost: 0 },
+				week: {
+					since: new Date("2026-11-02T00:00:00").toISOString(),
+					until: ends.week,
+					cost: 0.25,
+				},
+				month: {
+					since: new Date("2026-11-01T00:00:00").toISOString(),
+					until: ends.month,
+					cost: 0.25,
+				},
+			},
+		});
+		expect(
+			withLogSpans(said, entries, evening),
+			"a count that says its spans is left as it stands",
+		).toBe(said);
+	});
+
+	it("counts a session's own log from local midnight", () => {
+		const entries = [
+			logged("2026-11-05T23:59:00", call()),
+			logged("2026-11-06T08:00:00", call()),
 			{ type: "compaction", timestamp: new Date().toISOString() },
-			logged(new Date("2026-11-06T09:00:00").toISOString(), {
+			logged("2026-11-06T09:00:00", {
 				role: "user",
 				content: "hi",
 			}),
-			logged(new Date("2026-11-06T21:00:00").toISOString(), call()),
+			logged("2026-11-06T21:00:00", call()),
 		];
 
 		expect(usageFromLog(entries, evening)).toMatchObject({
@@ -347,6 +540,14 @@ describe("a session's usage", () => {
 			turns: {
 				today: 0,
 				last: { at: evening.toISOString(), duration_ms: 4000 },
+			},
+			// Its hour, week and month are carried as said: a week and a
+			// month outlast the day, and the next call begins the hour again.
+			"pi.cost.usd": {
+				today: 0,
+				hour: yesterday["pi.cost.usd"].hour,
+				week: yesterday["pi.cost.usd"].week,
+				month: yesterday["pi.cost.usd"].month,
 			},
 		});
 	});

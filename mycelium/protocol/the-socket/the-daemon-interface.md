@@ -17,7 +17,7 @@ so several asks share one connection. A direct answer also carries
 | `shows` with `keys` | `shows`, how many sessions it took of them |
 | `health` | `state`, and each linked machine and served file, and the lend, as a source; a machine's state is `answering`, `refused` with `why`, or `stopped` with `why`, its provider's words, for one stopped on purpose, which is never read as broken |
 | `steer` with `address` and `steer` | `steered` with the `machine` whose session's inbox has it, or that judged it where a wake or a park written nowhere leaves no line there |
-| `update` with `machine` | `updated`, the ending its updater said, as `Updated` gives it |
+| `update` with `machine` | `updated`, the ending its updater said, as `Updated` gives it; at a worker socket, what was asked of its machine's follower |
 | `carry` with `quest` and `to`, and `why` where a program asks, and `stands` where its order stands | `carried`, where its sessions went, as `mycelium carry` says it; said with `why`, what the worker machine's node answered once its seat was told, with `standsUntil` where the order stands |
 | `carry-withdrawn` with `quest` and `to` | `carried`, with `step` `withdrawn` and `sessions`, each session told that the order a program's carry left is taken back |
 | `recall` with `sessions`, and `most` and `within` | `recalled`, what a machine's reader found in each session read, `unread`, each session not read, and `unread_why`, why each wasn't |
@@ -28,7 +28,8 @@ A record carries `key` (`session:<id>`, `machine:<name>`,
 `receptor:<source>`, `builder:<name>`, `forage:<address>`,
 `murmur:<cell>:<at>`, `tie:<cell>~<cell>`, `tie:<cell>`,
 `ended:<session>`, `hub:<subject>`, `woven:<name>`,
-`wanted:<unit>`, `leaves:<id>` or `hypha:<id>`), `kind`,
+`wanted:<unit>`, `leaves:<id>`, `talked:<start>` or
+`hypha:<id>`), `kind`,
 `heard` (milliseconds since the epoch)
 and the fields `Sessions`, `Machines` and `Messages` give it. A field
 its source named `key`, `kind` or `heard`, such as a
@@ -1576,6 +1577,42 @@ and changes it with the messages: a session taking another address,
 or a question passing two hours, shows with the next message. Ten
 thousand cells' two hours of messages are judged within 100 ms.
 
+The `talked` kind is the day's talk by ten-minute spans, which the
+node answers when asked and holds nothing of: a `list` or a `get` of
+it folds the messages the node holds at that ask, and a `watch` of it
+is `refused`, its message naming those two asks. A span begins on one
+of UTC's ten minutes and is keyed by its start, `talked:<START>`, an
+RFC 3339 time in UTC to the second, which ends `0:00Z`. A `list`
+answers each span of the last day that has a record, the earliest
+first, the day being the 24 hours before the ask, as long as a tie
+lives; a span in which no pair talked and no question waited at its
+end has none. A record says `at`, its start again, `pairs` and
+`waits`. `pairs` holds each two cells that talked in the span as
+`[A, B, a, b, strength]`: the cells named and ordered as their tie's
+key names them, how many messages each sent the other in the span,
+counted as the tie counts them, and their tie's `strength` as it
+stands at the record's `heard`, to three places. `waits` holds each
+peer a question still waited on at the span's end as
+`[from, waiting_on, since]`, judged as the `unanswered` kind judges
+one at that moment and named as its record names them, the oldest
+question first, and never a hold. A span's `heard` is its end, and
+the open span's is the ask, so a reader fades a strength from `heard`
+as it does a tie's. A strength counts the messages of the 24 hours
+before the ask alone, in the order they were sent: the open span's is
+its tie's own, and a span early in those hours says less than the tie
+stood at then, by what was said before them. What waits is judged of
+the two hours before each span's end, those before the day among
+them. A span says who, when and how many, never a word said, a
+message's id, a group or an intent. Each cell is named, and each
+peer's addresses are folded, as the sessions the node holds at the
+ask say, whatever they said when a message was sent. The node takes
+the messages under its lock and folds them once the lock is let go,
+and keeps nothing of the fold once it has answered: two asks fold
+twice, a `get` folds the day whole for the spans it names, and a node
+started again answers the same of the same messages. A day of twenty
+thousand messages is folded in about 130 ms on one core, and the
+answer to a `list` of it is a little over 1 MB.
+
 The `said` kind holds what the person said to sessions through this
 machine's node, keyed by its talk's id: each `steer` claiming the
 person that has words, its newest 200. It holds the `address` it went
@@ -1759,6 +1796,10 @@ either.
 An `update` asks `machine` to update itself, as `"Update"` does, and
 is answered once its updater says how it ended, the connection's other
 asks answered meanwhile; one no updater or link answers is `refused`.
+Asked through a worker socket it is an ask of that machine's own
+follower and of nothing else, answered at once with what was asked
+and before anything is taken
+([The Worker Socket](the-worker-socket.md#the-worker-socket)).
 A `carry` is the person's one act to carry `quest` to machine `to`,
 as a launcher asks it, and only the person's own login may ask it:
 one an agent's process asks is `refused`, as a `"Free"` is. The node
@@ -2654,8 +2695,8 @@ read are still served. A kind the node holds itself, `session`,
 `arrangement`, `cell`,
 `unanswered`, `said`,
 `event`, `receptor`, `builder`, `carry`, `forage`, `murmur`, `woven`,
-`wanted`, `hypha`, `leaves`, `gone` or `start`, can't be served, and
-a node told to serve one doesn't start.
+`wanted`, `hypha`, `leaves`, `gone`, `start` or `talked`, can't be
+served, and a node told to serve one doesn't start.
 
 A served record that waits on an act says which in `doneWhen`, an
 object naming its `probe`, and the node judges it each time the

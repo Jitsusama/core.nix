@@ -39,7 +39,8 @@
 //!   as `back.rs` and `failed.rs` both say it.
 //! - `looked_at.rs`: the carries the node ordered as far back as
 //!   settling looks, and those of the last day, read off its record,
-//!   which a look that finds it past its length trims first.
+//!   which a look that finds it past its length trims first; and
+//!   those shown, each with what settling it came to.
 //! - `counted.rs`: how long that record is, said in the node's log
 //!   once as it starts, and the trim of one past its length.
 //! - `told_beside.rs`: a carry a worker this node made told it of,
@@ -53,8 +54,15 @@
 //! - `order_stands.rs`: an order that stands through its session's
 //!   refusal: what the session is told, what the node holds of it
 //!   while it carries the carry on, and how it is taken back.
+//! - `settle_asked.rs`: a carry settled now, as the node of the
+//!   machine its session runs on asks over its link, honoured by what
+//!   this node itself keeps of the carry and sees of the session.
+//! - `asks_left.rs`: a session that runs here asks the machine it
+//!   was carried from, through this node, to let go the trees its
+//!   carry left there.
 
 mod arrival_said;
+mod asks_left;
 mod back;
 pub(super) mod counted;
 mod dated_before;
@@ -70,6 +78,7 @@ mod ordered;
 mod owed_home;
 mod own_failed;
 pub(super) mod paced;
+mod settle_asked;
 mod shared_from;
 mod stopped;
 mod sworn_beside;
@@ -77,5 +86,9 @@ pub(super) mod together;
 mod told;
 mod told_beside;
 mod whys;
+
+/// What the node's one answer says of two asks answered elsewhere.
+pub(super) const ANSWERED_BY: &str =
+    "an asked carry is answered by `carry_asked`, an ask to settle by `settle_for_asker`";
 
 pub(super) use own_failed::OwnFailed;

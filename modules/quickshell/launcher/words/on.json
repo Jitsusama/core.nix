@@ -441,6 +441,19 @@
         "due": "due {time}",
         "overdue": "overdue since {time}",
         "waitedFor": "waiting {span}",
+        "back": "back \u00b7 {why}",
+        "backAnewDone": "asked again since you said done",
+        "backAnewPutOff": "asked again since you put it off",
+        "backChangedDone": "{changed} changed since you said done",
+        "backChangedPutOff": "{changed} changed since you put it off",
+        "backUnreadDone": "what it asked when you said done can't be read",
+        "backUnreadPutOff": "what it asked when you put it off can't be read",
+        "askTitle": "its title",
+        "askSteps": "its steps",
+        "askAt": "its time",
+        "askDeadline": "its deadline",
+        "askDone": "how it's known done",
+        "askAnd": "{all} and {last}",
         "spanMinutes": "{count} min",
         "spanHours": "{count} h",
         "spanDays": "{count} d",
@@ -593,6 +606,21 @@
       "id": "on:waiting:checked",
       "in": "on:waiting",
       "name": "Last Checked"
+    },
+    {
+      "id": "on:waiting:back",
+      "in": "on:waiting",
+      "name": "Back"
+    },
+    {
+      "id": "on:waiting:saidDone",
+      "in": "on:waiting",
+      "name": "You Said Done"
+    },
+    {
+      "id": "on:waiting:putOff",
+      "in": "on:waiting",
+      "name": "You Put It Off"
     },
     {
       "id": "on:waiting:resolved",

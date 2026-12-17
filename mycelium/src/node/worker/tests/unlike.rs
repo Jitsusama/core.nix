@@ -84,8 +84,9 @@ fn counts(counted: &Unlike) -> Vec<(&str, u64)> {
 }
 
 /// What a message to the whole machine's group is refused in.
-const MACHINES: &str = "#machine is the whole machine's, which a worker hears and can't say to: \
-                        answer what is said there with a message of its own, by address";
+const MACHINES: &str = "#machine is the whole machine's, where a worker says only a hold or the \
+                        end of one: answer what is said there, or say anything else, with a \
+                        message of its own, by address";
 
 /// A hold another session said to the whole machine, as a store keeps
 /// it.
@@ -101,7 +102,10 @@ fn machines_hold() -> Value {
 // session that trips on one tells of it late, once, or never.
 #[tokio::test]
 async fn a_refusal_a_session_meets_because_it_is_a_workers_is_counted_on_its_machine() {
-    let (answered, counted) = counted_for(Some(machines_hold()), |now| {
+    // News the whole machine heard, which is no hold.
+    let mut news = machines_hold();
+    news["intent"] = json!("fyi");
+    let (answered, counted) = counted_for(Some(news), |now| {
         let mut answering = message(now + 5, &["@P9R1KI"], "fyi");
         answering["re"] = machines_hold()["id"].clone();
         vec![
@@ -109,7 +113,7 @@ async fn a_refusal_a_session_meets_because_it_is_a_workers_is_counted_on_its_mac
             message(now + 1, &["#peer/p9r1ki"], "fyi"),
             message(now + 2, &["#machine"], "fyi"),
             message(now + 3, &["#machine"], "fyi"),
-            message(now + 4, &["@P9R1KI"], "hold"),
+            message(now + 4, &["@P9R1KI"], "pivot"),
             answering,
         ]
     })
@@ -126,7 +130,7 @@ async fn a_refusal_a_session_meets_because_it_is_a_workers_is_counted_on_its_mac
                 "#peer/p9r1ki is no group of the mesh's, nor a peer by address",
                 MACHINES,
                 MACHINES,
-                "a worker can't say a hold",
+                "a worker can't say a pivot",
             ][..]
         ),
         "each refused in its own words, whole"
@@ -164,21 +168,64 @@ async fn a_refusal_a_session_meets_because_it_is_a_workers_is_counted_on_its_mac
     );
 }
 
+// A hold said to the whole machine parks its sessions and stays on
+// it, on a worker machine as on one made for the person: a session
+// there says one, answers one another said and ends its own. Any
+// other word to that group is still no worker's.
+#[tokio::test]
+async fn a_worker_holds_its_machine_answers_a_hold_said_there_and_ends_its_own() {
+    let (answered, counted) = counted_for(Some(machines_hold()), |now| {
+        let hold = message(now, &["#machine"], "hold");
+        let mut answering = message(now + 1, &["@P9R1KI"], "fyi");
+        answering["re"] = machines_hold()["id"].clone();
+        let mut ending = message(now + 2, &["#machine"], "fyi");
+        ending["re"] = hold["id"].clone();
+        ending["endsHold"] = json!(true);
+        let mut answers_there = message(now + 3, &["#machine"], "fyi");
+        answers_there["re"] = hold["id"].clone();
+        let mut ends_none = message(now + 4, &["#machine"], "fyi");
+        ends_none["endsHold"] = json!(true);
+        vec![hold, answering, ending, answers_there, ends_none]
+    })
+    .await;
+    let sent: Vec<_> = (answered.iter().take(3))
+        .map(|one| &one["Ok"]["Sent"])
+        .map(|sent| (&sent["to"], &sent["intent"], sent["endsHold"].as_bool()))
+        .collect();
+    assert_eq!(
+        sent,
+        [
+            (&json!(["#machine"]), &json!("hold"), None),
+            (&json!(["@P9R1KI"]), &json!("fyi"), None),
+            (&json!(["#machine"]), &json!("fyi"), Some(true)),
+        ],
+        "the hold, the answer to another's and the end of its own are kept: {answered:?}"
+    );
+    assert_eq!(answered[3]["Err"], json!(MACHINES), "an answer said there");
+    let unended = answered[4]["Err"]
+        .as_str()
+        .and_then(|why| why.split_once(" is "));
+    assert_eq!(
+        unended.map(|(_, steers)| steers),
+        Some("what is the whole machine's alone, which a worker can't say"),
+        "nor an end said there of no hold it names: {answered:?}"
+    );
+    assert_eq!(
+        counts(&counted),
+        [("socket:say-to-machine", 1), ("socket:steer", 1)],
+        "and only what was refused is counted"
+    );
+}
+
 #[tokio::test]
 async fn a_message_refused_because_its_sender_is_a_workers_is_counted_as_the_difference_it_is() {
     let (answered, counted) = counted_for(None, |now| {
-        let mut ending = message(now + 2, &["@P9R1KI"], "fyi");
-        ending["endsHold"] = json!(true);
         let mut named = message(now + 9, &["@P9R1KI"], "fyi");
         named["program"] = json!("backup");
         vec![
-            message(now, &["@P9R1KI"], "hold"),
             message(now + 1, &["#quest/wcjqsg"], "pivot"),
-            ending,
             message(now + 3, &["#machine"], "fyi"),
             message(now + 4, &["#repo/mycelium", "#All"], "fyi"),
-            message(now + 5, &["#quest"], "fyi"),
-            message(now + 6, &["#peer"], "question"),
             message(now + 7, &["#outside"], "fyi"),
             message(now + 8, &["#Outside/github"], "fyi"),
             named,
@@ -192,10 +239,8 @@ async fn a_message_refused_because_its_sender_is_a_workers_is_counted_as_the_dif
     assert_eq!(
         counts(&counted),
         [
-            ("socket:end-hold", 1),
-            ("socket:say-intent", 2),
+            ("socket:say-intent", 1),
             ("socket:say-program", 1),
-            ("socket:say-to-kind", 2),
             ("socket:say-to-machine", 2),
             ("socket:say-to-receptors", 2),
         ]

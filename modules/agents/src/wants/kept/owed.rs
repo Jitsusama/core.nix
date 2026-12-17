@@ -82,7 +82,7 @@ impl Store {
     /// `said` back to, or nothing.
     pub(super) fn holding(said: Option<&Value>) -> Self {
         Self {
-            last: said.map(|said| said["answers"].to_string()),
+            last: said.map(held),
         }
     }
 
@@ -108,15 +108,19 @@ impl Store {
     /// the newer of two handed back, should the manager ever hold two.
     fn keep_at(&mut self, socket: &OsStr, said: &Value, stamp: u64) -> io::Result<()> {
         let answers = &said["answers"];
-        let text = answers.to_string();
+        let text = held(said);
         if self.last.as_deref() == Some(text.as_str()) {
             return Ok(());
         }
         let to = manager(socket)?;
         let _ = to.send(format!("FDSTOREREMOVE=1\nFDNAME={NAME}").as_bytes())?;
-        if answers.as_array().is_some_and(|all| !all.is_empty()) {
-            let whole = json!({"v": 1, "stamp": stamp, "answers": answers}).to_string();
-            let file = sealed(whole.as_bytes())?;
+        let ungiven = ungiven_of(said);
+        if answers.as_array().is_some_and(|all| !all.is_empty()) || ungiven.is_some() {
+            let mut whole = json!({"v": 1, "stamp": stamp, "answers": answers});
+            if let Some(ungiven) = ungiven {
+                whole["ungiven"] = ungiven.clone();
+            }
+            let file = sealed(whole.to_string().as_bytes())?;
             sent_with(&to, format!("FDSTORE=1\nFDNAME={NAME}").as_bytes(), &file)?;
         }
         self.last = Some(text);
@@ -124,12 +128,30 @@ impl Store {
     }
 }
 
+/// What he answered of answers that reached nobody, as `said` holds
+/// it (ungiven.rs's `answers`); none where it holds none, so a store
+/// with none is the store it was before there were any.
+fn ungiven_of(said: &Value) -> Option<&Value> {
+    let ungiven = &said["ungiven"];
+    let any = ungiven.as_array().is_some_and(|all| !all.is_empty());
+    any.then_some(ungiven)
+}
+
+/// All of `said` that the manager is handed, as text, which tells
+/// whether it moved since.
+fn held(said: &Value) -> String {
+    let answers = said["answers"].to_string();
+    ungiven_of(said).map_or(answers.clone(), |ungiven| format!("{answers}{ungiven}"))
+}
+
 impl Kept {
     /// His answers held, each with what it answers: its session's
     /// address, the want's id, the sum of what it said, the count of
     /// its raising, whether it is a thing beside a first, and whether
     /// the node took it. And his words of each answer let go, with
-    /// what they answered and no answer.
+    /// what they answered and no answer. Beside them, what he
+    /// answered of each answer that reached nobody, which is in no
+    /// file either (`ungiven`).
     pub(super) fn answers_said(&self) -> Value {
         let answers: Vec<Value> = self
             .asks
@@ -151,7 +173,7 @@ impl Kept {
                 Some(said)
             })
             .collect();
-        json!({"v": 1, "answers": answers})
+        json!({"v": 1, "answers": answers, "ungiven": self.ungiven.answers()})
     }
 }
 

@@ -347,8 +347,9 @@ in
       alone. A switch writes that file over whatever stands
       there, so a machine's notes are said here or are moved aside at
       its next switch, which says where they went. What is said here is
-      kept in the Nix store, which every account of the machine reads,
-      so it holds nothing secret.
+      kept in the Nix store, as is any file it names by path, whole,
+      and every account of the machine reads it, so it holds and names
+      nothing secret.
     '';
   };
 

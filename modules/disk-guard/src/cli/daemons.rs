@@ -35,6 +35,40 @@ fn config_of(path: &Path, scope: Scope, name: &str) -> Result<Config, Failure> {
     Ok(config)
 }
 
+/// Where a daemon of `scope` keeps and reads things, and where the
+/// machine's listens: its own places, or with its state `named` by
+/// hand, that folder for all it writes. One tried beside the
+/// machine's own wrote its status over the one that guard's commands
+/// read, and a machine's guard so tried took the place of its
+/// socket, so the guard the machine runs answered no account until
+/// it was started again. An account's asks the machine's own guard
+/// wherever its state is, as the account's own does: a trial shows
+/// what a guard would do, and what it asks is that guard's to do.
+fn places_of(env: &Env, scope: Scope, named: Option<PathBuf>) -> (Places, Option<PathBuf>) {
+    let beside = |own: &Path, name: &str| {
+        named
+            .as_ref()
+            .map_or_else(|| own.to_owned(), |named| named.join(name))
+    };
+    let (status, listens) = match scope {
+        Scope::User => (beside(&env.status, "status.json"), None),
+        Scope::System => (
+            beside(&env.system_status, "status.json"),
+            Some(beside(&env.system_socket, "socket")),
+        ),
+    };
+    let (state, boot) = env.kept_by(scope, named);
+    let places = Places {
+        state,
+        status: Some(status),
+        boot,
+        processes: env.processes.clone(),
+        system: (scope == Scope::User).then(|| env.system_socket.clone()),
+        running: running(),
+    };
+    (places, listens)
+}
+
 /// Runs a daemon until it's told to stop.
 pub(super) fn daemon(
     env: &Env,
@@ -51,54 +85,37 @@ pub(super) fn daemon(
     };
     let config_path = config.unwrap_or_else(|| default_config.clone());
     let config = config_of(&config_path, scope, name)?;
-    let (state, boot) = env.kept_by(scope, state);
-    make_state(&state, scope).map_err(|error| {
+    let (places, listens) = places_of(env, scope, state);
+    let state = &places.state;
+    make_state(state, scope).map_err(|error| {
         Failure::new(
             Exit::Failed,
             format!("{} can't hold the daemon's state", state.display()),
         )
         .because(error.to_string())
     })?;
-    let Some(_held) = hold(&state).map_err(failed)? else {
+    let Some(_held) = hold(state).map_err(failed)? else {
         return Err(Failure::new(
             Exit::TryAgain,
             format!("a {name} daemon already runs with {}", state.display()),
         ));
     };
     let mut hearing = None;
-    let places = match scope {
-        Scope::User => Places {
-            state: state.clone(),
-            status: Some(env.status.clone()),
-            boot,
-            processes: env.processes.clone(),
-            system: Some(env.system_socket.clone()),
-            running: running(),
-        },
-        Scope::System => {
-            if let Some(dir) = env.system_socket.parent() {
-                fs::create_dir_all(dir).map_err(failed)?;
-            }
-            let store = crate::pool::pool(&config.nix.store).ok();
-            hearing = Some(
-                answering(
-                    &env.system_socket,
-                    &env.processes,
-                    crate::socket::ASK_EVERY,
-                    store,
-                )
-                .map_err(failed)?,
-            );
-            Places {
-                state: state.clone(),
-                status: Some(env.system_status.clone()),
-                boot,
-                processes: env.processes.clone(),
-                system: None,
-                running: running(),
-            }
+    if let Some(socket) = listens {
+        if let Some(dir) = socket.parent() {
+            fs::create_dir_all(dir).map_err(failed)?;
         }
-    };
+        let store = crate::pool::pool(&config.nix.store).ok();
+        let every = crate::socket::ASK_EVERY;
+        let heard = answering(&socket, &env.processes, every, store).map_err(|error| {
+            Failure::new(
+                Exit::Failed,
+                format!("the daemon can't listen at {}", socket.display()),
+            )
+            .because(error.to_string())
+        })?;
+        hearing = Some(heard);
+    }
     // Only the user daemon has a session to show a notice in.
     let mut desk = crate::desktop::desk(config.notify && scope == Scope::User);
     let builds = config
@@ -155,8 +172,8 @@ pub(super) fn daemon(
 /// before it left that nothing reads. What a guard killed part way
 /// through a write left is nobody's now, wherever it writes: in its
 /// state, in its folder for the boot, and beside its status, which is
-/// another folder for the machine's guard, for an account's on a Mac
-/// and for one whose state is named by hand. The machine's guard
+/// another folder for the machine's guard and for an account's on a
+/// Mac. The machine's guard
 /// keeps no survey, which no plan reads, so what a guard before it
 /// kept goes too: from beside its memory, and from beside its status,
 /// where one was kept for the boot and held in memory until the next.
@@ -201,9 +218,79 @@ fn make_state(state: &Path, scope: Scope) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Places, Scope, clear_what_was_left};
+    use super::{Env, Places, Scope, clear_what_was_left, places_of};
     use std::fs;
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
+
+    // A guard tried beside the machine's own writes all of its own in
+    // the state named for it: its status, and the machine's its
+    // socket too. Written where the machine's own are, the status
+    // that guard's commands read was the tried one's, and the guard
+    // the machine runs answered no account once its socket was
+    // taken. An account's asks the machine's own guard either way,
+    // and neither keeps anything for the boot outside the folder.
+    #[test]
+    fn a_guard_whose_state_is_named_by_hand_writes_and_listens_there_alone() {
+        let env = Env::for_os("linux", |_| None, 1000, None);
+        let tried = PathBuf::from("/tried");
+        let shown = |named: Option<&Path>| {
+            [Scope::User, Scope::System].map(|scope| {
+                let (places, listens) = places_of(&env, scope, named.map(Path::to_owned));
+                (
+                    places.state,
+                    places.boot,
+                    places.status,
+                    places.system,
+                    listens,
+                )
+            })
+        };
+        let asks = Some(env.system_socket.clone());
+        assert_eq!(
+            shown(None),
+            [
+                (
+                    env.state.clone(),
+                    env.boot.clone(),
+                    Some(env.status.clone()),
+                    asks.clone(),
+                    None
+                ),
+                (
+                    env.system_state.clone(),
+                    None,
+                    Some(env.system_status.clone()),
+                    None,
+                    asks.clone()
+                ),
+            ],
+            "a guard on its own state doesn't keep it, write its status or listen where \
+             its commands look, or the machine's asks a guard, as (state, for the boot, \
+             status, asks, listens) of an account's and the machine's"
+        );
+        assert!(
+            env.boot.is_some(),
+            "an account's guard here keeps nothing for the boot, so none is shown left"
+        );
+        let status = Some(tried.join("status.json"));
+        assert_eq!(
+            shown(Some(&tried)),
+            [
+                (tried.clone(), None, status.clone(), asks, None),
+                (
+                    tried.clone(),
+                    None,
+                    status,
+                    None,
+                    Some(tried.join("socket"))
+                ),
+            ],
+            "a guard whose state is named by hand keeps for the boot, writes its status \
+             or listens outside the folder named, or an account's asks another than the \
+             machine's own guard, as (state, for the boot, status, asks, listens) of an \
+             account's and the machine's"
+        );
+    }
 
     /// Whether what was seeded in `folder` is there still: the part a
     /// writer that ended left, the survey kept, and the status.

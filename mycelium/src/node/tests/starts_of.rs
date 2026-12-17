@@ -1,8 +1,9 @@
 //! The tests of a room's starts stopped, resumed or listed from where
 //! the person works: the node there hands the ask to the link that
-//! reaches the room now, for the person alone, and the room's node
-//! does it at the word of the machine that made it and of nobody
-//! else.
+//! reaches that machine now, for the person and for no agent in a
+//! fence, and that machine's node does it at the word of the machine
+//! that made it and of nobody else. What an agent shown unfenced has
+//! done is beside ([`super::machines_stopped::by_agents`]).
 //!
 //! The person stops agents starting sessions by a word said at the
 //! node of the machine they work at, taken only from their own login.
@@ -11,7 +12,7 @@
 
 use super::carried::{asks_to_carry, carried, handed, heard, said};
 use super::makers::{BESIDE, Keeps, MAKER, a_machine};
-use super::stops_asked::home;
+use super::stops_asked::{NOT_SHOWN, home, home_asked_by};
 use super::*;
 use crate::declared::Kind;
 
@@ -63,7 +64,7 @@ fn said_of_starts(before: usize) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn a_machines_starts_asked_where_the_person_works_cross_the_link_for_the_person_alone() {
+async fn a_machines_starts_asked_where_the_person_works_cross_the_link_for_no_agent_in_a_fence() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = home(dir.path(), By::Person);
     let (mut lines, mut writing) = carried(&shared, &carries()).await;
@@ -102,25 +103,33 @@ async fn a_machines_starts_asked_where_the_person_works_cross_the_link_for_the_p
             &json!({"refused": {"why": "wren's node couldn't be asked"}})
         )),
     );
-    // An agent's ask crosses no link, a list among them: it names
-    // the folders of the sessions begun there.
-    let agent = home(dir.path(), By::Agent(Kind::Fence));
-    let (mut lines, _writing) = carried(&agent, &carries()).await;
-    for act in ["stop", "resume", "list"] {
-        let asked = of_wren(act);
-        let refused = tokio::select! {
-            biased;
-            handed = heard(&mut lines) => panic!("an agent's ask was handed on: {handed}"),
-            refused = asks_to_carry(&agent, &asked) => refused,
-        };
-        assert_eq!(
-            refused,
-            ended(&json!({"unasked": {"why":
-                "only the person has a room's starts stopped, resumed or listed, and this \
-                 asks as a fenced agent"
-            }})),
-            "a room's starts are the person's to stop, and the room was asked nothing"
-        );
+    // The ask of an agent that isn't shown unfenced crosses no link,
+    // a list among them: it names the folders of the sessions begun
+    // there. Nor does a strictly fenced agent's, whatever is shown.
+    for (judged, shown, why) in [
+        (Kind::Fence, false, NOT_SHOWN),
+        (Kind::None, false, NOT_SHOWN),
+        (Kind::Strict, true, "this asks as a strictly fenced agent"),
+    ] {
+        let agent = home_asked_by(dir.path(), By::Agent(judged), shown);
+        let (mut lines, _writing) = carried(&agent, &carries()).await;
+        for act in ["stop", "resume", "list"] {
+            let asked = of_wren(act);
+            let refused = tokio::select! {
+                biased;
+                handed = heard(&mut lines) => panic!("an agent's ask was handed on: {handed}"),
+                refused = asks_to_carry(&agent, &asked) => refused,
+            };
+            assert_eq!(
+                refused,
+                ended(&json!({"unasked": {"why": format!(
+                    "only the person or an unfenced agent has a machine's starts stopped, \
+                     resumed or listed, and {why}; ask from a session begun outside every \
+                     fence"
+                )}})),
+                "an agent the judge names {judged} is refused, and wren asked nothing"
+            );
+        }
     }
 }
 

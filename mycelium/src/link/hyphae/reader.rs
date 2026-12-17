@@ -8,6 +8,10 @@
 //! The session is the one the node lists as held there, by the id
 //! that session said of itself: the node proved the hold it is
 //! listed in, and not the id.
+//! A session that runs in no hold there, as a conversation a pi host
+//! runs does, is said by its id alone where that node proved it the
+//! one that asks, by its own process or by the spawner its host said
+//! for it, and never by a name the asker gave.
 //! An end from before these words sends none and drops any it is
 //! sent, so each reads the other as it did before them.
 //!
@@ -26,8 +30,8 @@ pub const NONE_HELD: &str = "it holds none of it, or the hypha keeps its documen
 /// Where a session that asks for a quest runs on its machine.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Reader {
-    /// The hold its process runs in. None where the asker is no
-    /// session of a hold, or its end is from before the word.
+    /// The hold its process runs in. None where the asker runs in
+    /// no hold, or its end is from before the word.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held: Option<String>,
     /// The hold that one grew below, where its node says one: no
@@ -36,7 +40,8 @@ pub struct Reader {
     pub below: Option<String>,
     /// The session its node lists as held there: of `below` where
     /// that is said, and else of `held`. None where the node lists
-    /// none there, or more than one.
+    /// none there, or more than one. Where no hold is said, the
+    /// session its node proved asks, which runs in none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session: Option<String>,
 }
@@ -49,6 +54,15 @@ impl Reader {
     pub fn hold(&self) -> Option<&str> {
         self.below.as_deref().or(self.held.as_deref())
     }
+
+    /// Whether it says a session for the answering machine's book
+    /// to judge: one in a hold, or one its node proved asks that
+    /// runs in none. An ask that says neither is judged by what
+    /// its machine was given alone.
+    #[must_use]
+    pub fn judged(&self) -> bool {
+        self.hold().is_some() || self.session.is_some()
+    }
 }
 
 /// Who a quest is asked for.
@@ -57,7 +71,8 @@ pub struct AskedFor<'asked> {
     /// The asker, in the asking node's words, which the answering
     /// end's log says and nothing weighs.
     pub by: &'asked str,
-    /// Where its session runs, where it is a session of a hold.
+    /// Where its session runs, where its node says a hold or a
+    /// session it proved.
     pub reader: Option<&'asked Reader>,
 }
 

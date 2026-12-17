@@ -21,8 +21,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
 	folderFor,
 	roomFolderFor,
-	roomLaneFor,
 } from "../../../../extensions/quest-workflow/verbs/spawn-held.ts";
+import { roomLaneFor } from "../../../../lib/internal/room/lane.ts";
 import {
 	roomConfinement,
 	roomShared,

@@ -1,0 +1,7 @@
+{
+	"name": "SWITCH_HOST_PATIENCE_MS",
+	"where": "extensions/mesh-workflow/peer/own-signals.ts",
+	"number": 15,
+	"unit": "s",
+	"why": "How long one ask of a commit's host may take while a session hears, for an item of its own, whether a machine the person works at is built from a commit or past it. An ask that runs past it says nothing, so the item waits and the next look asks again; it is the delivery pass's own patience with the same host."
+}

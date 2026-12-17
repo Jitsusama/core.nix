@@ -71,11 +71,39 @@ fn asked(
     text: Option<&str>,
     head: &str,
     main: &str,
-) -> Result<Option<Join>, String> {
+) -> Result<Option<Join>, Unjoined> {
     let folder = folder(case, text);
     let said = left_in(repo, &folder, head, main);
     fs::remove_dir_all(&folder).unwrap();
     said
+}
+
+/// Whether `said` gives no join for a fault of the word that holds
+/// `of`: the kind is held with the words, so a refusal that changes
+/// kind, and so what its head is told to do, fails its case (council
+/// 000078, B).
+fn faulted(said: &Result<Option<Join>, Unjoined>, of: &str) -> bool {
+    matches!(said, Err(Unjoined::Word(why)) if why.contains(of))
+}
+
+/// Whether `said` gives no join for a word that names what git
+/// doesn't make here, told with `of`: no fault of the word's alone,
+/// so its head isn't told to take it out first (council 000079, C).
+fn differs(said: &Result<Option<Join>, Unjoined>, of: &str) -> bool {
+    matches!(said, Err(Unjoined::Differs(why)) if why.contains(of))
+}
+
+/// How a case's refusal is heard: its kind and a part of its words.
+type Heard = fn(&Result<Option<Join>, Unjoined>, &str) -> bool;
+
+/// Git by the join's pinned words with nothing asked of the
+/// repository at `repo`, which the join itself never hands over
+/// ([`evenly`]): built here alone, to show what that asking keeps
+/// from happening (council 000079, E).
+fn unasked(repo: &Path) -> std::process::Command {
+    let mut git = as_the_run(repo);
+    git.args(PINNED);
+    git
 }
 
 #[test]
@@ -185,46 +213,124 @@ fn a_word_git_does_not_make_here_is_no_join_of_the_heads() {
     git_in(&repo, &["checkout", "-q", "-b", "clash", &left]);
     let clash = laid(&repo, "harness/mains.ts", "c\n");
     let clashing = git_in(&repo, &["rev-parse", &format!("{clash}^{{tree}}")]);
+    git_in(&repo, &["checkout", "-q", "--orphan", "lone"]);
+    git_in(&repo, &["rm", "-rqf", "."]);
+    let lone = laid(&repo, "harness/lone.ts", "a\n");
     git_in(&repo, &["checkout", "-q", "main"]);
-    let cases = [
-        ("shape", "rc=0\n".to_owned(), &head, "isn't the three lines"),
+    let cases: [(&str, String, &String, Heard, &str); 8] = [
+        // Council 000079, D: the join's own merge couldn't say, of
+        // a head that shares no commit with main, which git joins
+        // with nothing and leaves by neither a tree nor a conflict.
+        // First, so that arm undone is seen here and not in a row
+        // after.
+        (
+            "unrelated",
+            word(&main, &lone, &tree),
+            &lone,
+            faulted,
+            "wasn't held to git here: git merge-tree --write-tree",
+        ),
+        (
+            "shape",
+            "rc=0\n".to_owned(),
+            &head,
+            faulted,
+            "isn't the three lines",
+        ),
         (
             "other",
             word(&main, &aside, &tree),
             &head,
+            faulted,
             "which isn't the one asked about",
         ),
         (
             "off",
             word(&aside, &head, &tree),
             &head,
+            faulted,
             "which is none of origin's main's first parents",
         ),
         (
             "holds",
             word(&main, &left, &tree),
             &left,
+            faulted,
             "which holds the head already",
         ),
-        ("tree", word(&main, &head, &heads), &head, "and git makes"),
+        (
+            "tree",
+            word(&main, &head, &heads),
+            &head,
+            differs,
+            "and the head here; where a run made the tree named",
+        ),
         (
             "clash",
             word(&main, &clash, &clashing),
             &clash,
-            "the two conflict",
+            differs,
+            "the two conflict; where a run made the tree named",
+        ),
+        // Council 000078, B: a git that couldn't say is a refusal,
+        // and no yes: the word's main is a whole name of no object,
+        // which the first git asked of it leaves on.
+        (
+            "unheld",
+            word(NAMED, &head, &tree),
+            &head,
+            faulted,
+            "wasn't held to git here: git rev-list",
         ),
     ];
     let said: Vec<_> = cases
         .iter()
-        .map(|(case, text, head, _)| asked(case, &repo, Some(text), head, &main))
+        .map(|(case, text, head, _, _)| asked(case, &repo, Some(text), head, &main))
         .collect();
     fs::remove_dir_all(&repo).unwrap();
-    for (said, (case, _, _, of)) in said.iter().zip(&cases) {
+    for (said, (case, _, _, heard, of)) in said.iter().zip(&cases) {
         assert!(
-            said.as_ref().is_err_and(|why| why.contains(of)),
-            "the case {case} should hear «{of}», and heard: {said:?}"
+            heard(said, of),
+            "the case {case} should hear «{of}» by the kind its row names, and heard: \
+             {said:?}"
         );
     }
+}
+
+// Council 000079, A: one ask holds a word to git several times, and
+// a repository whose own list of attributes couldn't be read was
+// told as that by the join's merge and as a fault of the word, the
+// word told out, by any git that met it first. Here the word's main
+// is no object, so the first git asked leaves on, in a repository
+// whose list is a folder: its head is told the list, and the word
+// is at no fault.
+#[test]
+fn a_git_that_fails_in_a_repository_that_could_not_be_read_is_no_fault_of_the_word() {
+    let (repo, [_, head, main]) = parted("join-unread");
+    let text = word(NAMED, &head, &tree_of(&repo, &main, &head));
+    let plain = asked("unread-plain", &repo, Some(&text), &head, &main);
+    fs::create_dir_all(repo.join(".git/info/attributes")).unwrap();
+    let unread = asked("unread", &repo, Some(&text), &head, &main);
+    fs::remove_dir(repo.join(".git/info/attributes")).unwrap();
+    git_in(&repo, &["config", "merge.text.name", "x"]);
+    let standing = asked("unread-set", &repo, Some(&text), &head, &main);
+    fs::remove_dir_all(&repo).unwrap();
+    assert!(
+        faulted(&plain, "wasn't held to git here: git rev-list"),
+        "the case's word isn't refused by the first git asked of it where the \
+         repository reads, so it shows nothing of what is told where it doesn't: \
+         {plain:?}"
+    );
+    assert!(
+        matches!(&unread, Err(Unjoined::Unread(why)) if why.starts_with("reading ")),
+        "a git that failed in a repository whose list of attributes couldn't be read \
+         was told as a fault of the join's word: {unread:?}"
+    );
+    assert!(
+        matches!(&standing, Err(Unjoined::Here(why)) if why.contains("merge.text.name")),
+        "a git that failed in a repository no plain merge is made in was told as a \
+         fault of the join's word: {standing:?}"
+    );
 }
 
 #[test]
@@ -236,8 +342,7 @@ fn a_join_main_has_since_moved_a_file_of_is_laid_again() {
     let said = asked("moved", &repo, Some(&text), &head, &main);
     fs::remove_dir_all(&repo).unwrap();
     assert!(
-        said.as_ref()
-            .is_err_and(|why| why.contains("git makes no one tree of origin's main and the head")),
+        faulted(&said, "git makes no one tree of origin's main and the head"),
         "a join made before main moved a file of the head's wasn't told to be laid \
          again: {said:?}"
     );
@@ -265,8 +370,7 @@ fn a_join_that_would_land_another_tree_than_the_head_is_laid_again() {
         "the case makes no two trees of main with the head and with the join"
     );
     assert!(
-        said.as_ref()
-            .is_err_and(|why| why.contains("isn't what it makes of origin's main and the head")),
+        faulted(&said, "isn't what it makes of origin's main and the head"),
         "a join whose landing is another tree than the head's wasn't refused as \
          that: {said:?}"
     );
@@ -292,8 +396,7 @@ fn a_main_origins_main_took_in_by_a_side_is_none_of_its_first_parents() {
     fs::remove_dir_all(&repo).unwrap();
     assert_eq!(within, "", "the case's main doesn't hold its side");
     assert!(
-        said.as_ref()
-            .is_err_and(|why| why.contains("which is none of origin's main's first parents")),
+        faulted(&said, "which is none of origin's main's first parents"),
         "a main origin's main holds by a side alone was taken for one of its first \
          parents: {said:?}"
     );
@@ -333,7 +436,7 @@ fn started_by(
     name: &str,
     (sets, marks): Named<'_>,
     words: fn(&Path) -> std::process::Command,
-) -> (bool, Result<Option<Join>, String>, bool) {
+) -> (bool, Result<Option<Join>, Unjoined>, bool) {
     let (repo, [head, main]) = one_file(name);
     let text = word(&main, &head, &tree_of(&repo, &main, &head));
     let trace = repo.with_extension("started");
@@ -361,30 +464,85 @@ fn started_by(
 // it refused. Council 000074, H: the join's own words are shown to
 // start the program, so the refusal is seen to keep something from
 // happening; G: the refusal names the one file to take the line out
-// of, and isn't said as a fault of the join's word.
+// of, and isn't said as a fault of the join's word. Council 000077,
+// A: the pin of `text` has git look that driver up among the
+// repository's own, which the run's words never did, so a driver
+// named `text` is started by the join's own merge and by nothing
+// before it: what keeps it out is asked beside the merge.
 #[test]
-fn a_join_is_made_in_no_repository_whose_own_list_marks_a_file_for_a_program() {
-    let named: Named<'_> = (&[["merge.probe.driver", "PROGRAM"]], "* merge=probe\n");
-    let (before, said, after) = started_by("join-marked", named, evenly);
-    assert!(
-        before,
-        "the join's own words started no program for a file the list marks, so the \
-         case shows nothing of what its refusal keeps from happening"
-    );
-    let unmade = "the join its join.txt names isn't made here: this tree's repository marks";
-    assert_eq!(
+fn a_join_is_made_in_no_repository_whose_own_git_starts_a_program_no_pin_reaches() {
+    let rows: [(&str, Named<'_>, &str); 2] = [
         (
-            after,
-            said.as_ref().is_err_and(|why| {
-                why.starts_with(unmade)
-                    && why.contains("in line 1 of")
-                    && why.contains("info/attributes")
-            }),
+            "join-named",
+            (&[["merge.text.driver", "PROGRAM"]], ""),
+            "this tree's git sets merge.text.driver,",
         ),
-        (false, true),
-        "a join was merged in a repository whose own list marks a file for a program, \
-         so the program was started, or its writer wasn't told the line that names \
-         it: {said:?}"
+        (
+            "join-marked",
+            (&[["merge.probe.driver", "PROGRAM"]], "* merge=probe\n"),
+            "this tree's repository marks how a file merges, or whether it is text, in line 1 ",
+        ),
+    ];
+    for (name, named, opens) in rows {
+        let (before, said, after) = started_by(name, named, unasked);
+        assert!(
+            before,
+            "{name}: the join's own words started no program here, so the case shows \
+             nothing of what its refusal keeps from happening"
+        );
+        assert_eq!(
+            (
+                after,
+                matches!(&said, Err(Unjoined::Here(why)) if why.starts_with(opens)),
+            ),
+            (false, true),
+            "{name}: a join was merged in a repository whose own git starts a program \
+             no pin reaches, so the program was started; or its writer wasn't told, \
+             apart from any fault of the join's word, what names it: {said:?}"
+        );
+    }
+}
+
+// Councils 000077, D, and 000078, C: a run's clone sets no key the
+// join pins, so what makes git here join the two otherwise than the
+// run did is this repository's own config. Main names a file anew and
+// the head moves a line of it: a run joins the two, and a repository
+// that has git find no renamed file makes no tree of them. Its head
+// is told that cause and where to read what is set, and not only that
+// the two conflict. Council 000079, C: it is told so apart from a
+// fault of the word, which isn't the first thing taken out, and the
+// command named reads every config the join's merge reads.
+#[test]
+fn a_join_this_repositorys_config_makes_otherwise_is_told_what_has_it_so() {
+    let repo = scratch("join-unrenamed");
+    laid(&repo, "harness/old.ts", &lines("1", "9"));
+    git_in(&repo, &["checkout", "-q", "-b", "topic"]);
+    let head = laid(&repo, "harness/old.ts", &lines("1", "head"));
+    git_in(&repo, &["checkout", "-q", "main"]);
+    git_in(&repo, &["mv", "harness/old.ts", "harness/new.ts"]);
+    git_in(&repo, &["commit", "-qm", "named anew"]);
+    let main = git_in(&repo, &["rev-parse", "main"]);
+    let text = word(&main, &head, &tree_of(&repo, &main, &head));
+    let made = asked("unrenamed-made", &repo, Some(&text), &head, &main);
+    git_in(&repo, &["config", "merge.renames", "false"]);
+    let said = asked("unrenamed", &repo, Some(&text), &head, &main);
+    fs::remove_dir_all(&repo).unwrap();
+    assert!(
+        made.as_ref().is_ok_and(Option::is_some),
+        "the case's join isn't made where the repository sets nothing, so it shows \
+         nothing of what a key set there changes: {made:?}"
+    );
+    let cause = "the two conflict; where a run made the tree named, its git isn't this one \
+                 or a config git reads here has it merge otherwise, as by finding no \
+                 renamed file (merge.renames, diff.renames): git config --show-scope \
+                 --show-origin --get-regexp renames names each place that sets one, and \
+                 the join reads all of them but the account's and the machine's (global, \
+                 system)";
+    assert!(
+        differs(&said, cause),
+        "a join a run made, in a repository whose own config has git find no renamed \
+         file, was taken, or its head wasn't told what has git here make no tree of \
+         the two and where to read it: {said:?}"
     );
 }
 

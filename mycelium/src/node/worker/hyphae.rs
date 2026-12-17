@@ -305,8 +305,8 @@ async fn asked<S: Store>(shared: &Shared<S>, asker: Asker, asking: Asking) -> Re
             Some(Hung::FromNone) => {
                 // Where none of them was asked, this node answers as
                 // it always did.
-                let by = session_in(&held);
-                if let Some(reply) = beside_alone(shared, (&held, &by), quest, document).await {
+                let (by, reader) = (session_in(&held), reader_in(shared, &held));
+                if let Some(reply) = beside_alone(shared, (&reader, &by), quest, document).await {
                     return reply;
                 }
             }
@@ -552,10 +552,10 @@ async fn elsewhere<S: Store>(
 }
 
 /// What the machines beside this one answer for the quest `quest`,
-/// and its `document` where one is named, for the session in the
-/// hold `held`, which the log names `by`, on a machine that hangs
-/// from none, a worker or a lasting one ([`unnamed`]): those its
-/// record names for the quest
+/// and its `document` where one is named, for the session that
+/// runs where `reader` says, which the log names `by`, on a
+/// machine that hangs from none, a worker or a lasting one
+/// ([`unnamed`]): those its record names for the quest
 /// and no other, where it names any a link here reaches, as the
 /// maker's word bounds what any machine asks. A round that found
 /// none to hold the quest is remembered a while, and none of them
@@ -565,7 +565,7 @@ async fn elsewhere<S: Store>(
 /// can't be looked at: the node then answers as it always did.
 async fn beside_alone<S: Store>(
     shared: &Shared<S>,
-    (held, by): (&str, &str),
+    (reader, by): (&Reader, &str),
     quest: &str,
     document: Option<&str>,
 ) -> Option<Reply> {
@@ -590,10 +590,9 @@ async fn beside_alone<S: Store>(
         return Some(Err(wait.to_owned()));
     };
     let began = tokio::time::Instant::now();
-    let reader = reader_in(shared, held);
     let asked_for = AskedFor {
         by,
-        reader: Some(&reader),
+        reader: Some(reader),
     };
     let asked = (quest, document, asked_for);
     match unnamed(&shared.asks, (None, &named), asked, began).await {

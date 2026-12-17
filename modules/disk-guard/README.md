@@ -203,13 +203,23 @@ name.
   A plan reads the later of that and one beside the memory, as a guard
   from before leaves after a rollback, and surveys for itself where
   neither is there, as after a boot. A guard whose `--state` is named by
-  hand keeps none for the boot, so one tried beside the machine's own
-  writes nothing where that one reads; a state moved by the environment
-  alone isn't told from the machine's own. Its status is another
-  matter: a guard tried by hand writes the account's where the
-  account's own does, on a Mac whatever the environment says while
-  macOS names the account's folder, unless its config leaves
-  `status_file` off.
+  hand keeps none for the boot and, unless its config leaves
+  `status_file` off, writes its status as `status.json`
+  in the folder named, where the machine's guard so tried listens too,
+  at `socket`: so one tried beside the machine's own writes nothing
+  where that one reads and takes no socket of its. No command reads a
+  status there, which is on a disk and so outlasts the boot, and no
+  account's guard asks a socket there: a machine's guard so tried is
+  spoken for by none, and takes the store's disk up by its own
+  judgement beside the one that runs. An account's guard so tried
+  still asks the machine's own, as the account's own does, so its asks
+  are that guard's to do and share its turn with the account's own.
+  The guard's own folder named by hand is a trial like any other. The
+  socket is opened to every account by its name, so the machine's
+  guard is tried only in a folder no other account can write; one
+  whose socket can't be bound, as where the folder's path is too long
+  for a socket's name, fails at its start, naming the socket. A state
+  moved by the environment alone isn't told from the machine's own.
 - **A tree's stamp is its subvolume's.** A folder that is a Btrfs
   subvolume of its own holding no other, as every tree a broker clones
   is, is stamped by the subvolume's record instead (`subvolume::whole`):
@@ -539,8 +549,9 @@ name.
   folder and, of each source's sessions' records, rosters and
   markers, the first unread, with why, and says of all alike that
   builds are kept as a live session's until it reads. A folder of either that is a link to one that
-  is gone is there and won't list, and a file of either refused by
-  a fault that stays is left out, as a torn one is. A snapshot such
+  is gone is there and won't list, and a file of either that a
+  fault that stays keeps unread makes its folder read short by
+  the file's name, where a torn one is left out. A snapshot such
   a record names is kept as any tree is. Known and left: a finished
   hypha's tree first found spent while the records don't read has
   its own pass then, which takes nothing, and its build waits for
@@ -571,10 +582,27 @@ name.
   session's hold lingers count from the first whole reading that
   finds its marker gone (`parks::Lingering`). Known and left: no
   week ends what is held so, and a fault that stays, a file where
-  the folder goes say, holds until a hand mends it; and a folder
-  above the markers' that is a link to one that is gone reads as
-  no folder, so as nobody parked, as it does for the sessions'
-  records and the rosters beside it. What
+  the folder goes say, holds until a hand mends it. A folder of
+  markers, of sessions' records, of rosters, of brokers' records
+  or of hyphae that lies past a link to one that is gone, as
+  under a state folder kept on a volume that isn't mounted, is
+  there as that link is and won't list (`parks::there`): read as
+  no folder, it said nobody parked, no session living and no tree
+  held. One under a folder that is there, or under none, is no
+  folder still, since nothing tells that from a machine the
+  harness never ran on. Known and left: a volume's mount point
+  left standing empty while the volume isn't mounted is a folder
+  that is there, so what lay under it reads as no folder. A
+  roster, a session's record and a broker's record are opened as
+  a marker is, once, through no link and waited on by nobody, and
+  read no further than 4 MiB (`workspaces::whole`): a pipe left
+  in any of the three folders stopped the guard at that step with
+  nothing in its log. What stands there that is a link, to
+  something or to nothing, a pipe, a socket, longer or unreadable
+  says nothing anybody can read, so its folder reads short by the
+  entry's name until a hand takes it away, under whatever name
+  among the sessions' and the brokers' records, which are read
+  by every name; a folder left there holds nothing, as before. What
   a marker holds
   is its quest's scratch, the trees its quest
   lists and the trees cut for its session, and it stays held five
@@ -4183,7 +4211,11 @@ the power and weighs each new look against it.
 - A Linux machine with no battery is on mains whatever its supplies read. A desktop's
   USB port that can give power shows as a supply of the system's, offline for good, and
   read as off the charger it kept routine work waiting for ever. A Mac on a UPS still
-  reads as off the charger with no battery, since `pmset` says so itself.
+  reads as off the charger with no battery, since `pmset` says so itself. A Mac's
+  reading gives `pmset` five seconds and then kills it, as its desktop's commands are:
+  asked with no bound, one that wedges would hold the step and every pass with it.
+  Known and left: one the kill can't end holds the step until the kernel lets it go,
+  and a step that also asks whether power is being saved may wait ten seconds.
 - One look that reads the charger come or gone is doubted until the next agrees. Gone,
   because a dock or a USB supply settling its contract anew reads so for a moment, and
   that look stopped a count or a deduplication under way, the deduplication to begin

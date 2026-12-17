@@ -9,23 +9,97 @@
 //! ([`End::stops`]): the link's key proved the other end, a hand
 //! pinned that key, and this machine's record names that machine as
 //! the one that made it.
+//!
+//! A worker machine's session has no node of its own account to ask
+//! such a thing of, so its node asks the machine that made it over
+//! the same frame, naming the machine whose starts they are
+//! ([`End::starts_named`]). That end hands it to its node only for a
+//! worker this machine dialled, as it hands on a worker's run.
 
 use super::membership::Pinned;
-use super::{End, Refused, starts};
-use crate::starts_of::{Answered, Ended, word};
+use super::{End, Frame, Refused, starts};
+use crate::starts_of::{Answered, Ended, Of, word};
 use crate::store::Store;
 use crate::wire::{Response, StartsAct};
 
 impl<S: Store> End<S> {
     /// Takes `frame`, what only the machine that made this one asks
     /// of it: a stop's record to keep or drop ([`Self::stops`]) or
-    /// its starts to stop, resume or list ([`Self::starts_of`]).
-    pub(super) fn of_its_maker(&self, frame: super::Frame) {
+    /// its starts to stop, resume or list ([`Self::starts_of`]); and
+    /// what a worker this machine dialled asks of it, a machine's
+    /// starts it names ([`Self::starts_named`]).
+    pub(super) fn of_its_maker(&self, frame: Frame) {
         match frame {
-            super::Frame::Stops { ask, act } => self.stops(ask, act),
-            super::Frame::StartsOf { ask, act } => self.starts_of(ask, act),
+            Frame::Stops { ask, act } => self.stops(ask, act),
+            Frame::StartsOf {
+                ask,
+                act,
+                machine: None,
+            } => self.starts_of(ask, act),
+            Frame::StartsOf {
+                ask,
+                act,
+                machine: Some(named),
+            } => self.starts_named(ask, act, named),
             _ => {}
         }
+    }
+
+    /// Whether `frame`, an ask of starts an end weighed as a worker
+    /// made, is refused whole ([`Self::starts_of_refused`]), or goes
+    /// on to be handed to this machine's node: only one that names a
+    /// machine, from a worker this machine dialled.
+    pub(super) fn starts_of_a_workers(&self, frame: &Frame) -> Option<Refused> {
+        let Frame::StartsOf { ask, act, machine } = frame else {
+            return None;
+        };
+        if machine.is_some() && self.lent() {
+            return None;
+        }
+        Some(self.starts_of_refused(*ask, *act))
+    }
+
+    /// Hands the ask of a worker this machine dialled, that the
+    /// starts of `named` be stopped, resumed or listed as `act`
+    /// says, to this machine's node, and answers how that ended. The
+    /// worker's node asks it for a session it started looser than
+    /// strict itself, and this machine's node takes it as an agent's,
+    /// judging again who hands it on. From any other end it is
+    /// refused in this end's own words, the node asked nothing.
+    fn starts_named(&self, ask: u64, act: StartsAct, named: String) {
+        let (here, other) = (&self.here, &self.other);
+        let word = asks(act);
+        let handed = match (self.lent(), self.node.clone()) {
+            (true, Some(node)) => Ok(node),
+            (true, None) => Err(format!(
+                "{here} is asked of a machine's starts over no link"
+            )),
+            (false, _) => Err(format!(
+                "{here} has another machine's starts stopped, resumed or listed only for a \
+                 worker it dialled, which {other} isn't to it; ask from a session on a \
+                 worker it made"
+            )),
+        };
+        let node = match handed {
+            Ok(node) => node,
+            Err(why) => {
+                said!("{other} asked {here} to {word} on {named:?}, refused: {why}");
+                let machine = named;
+                let ended = Ended::Refused { why };
+                let reply = Ok(Response::StartsOf(Answered { machine, ended }));
+                // The link outlives this call, so its loop is there to send it.
+                let _ = self.answering.send((ask, reply));
+                return;
+            }
+        };
+        said!("{other}, a worker this machine dialled, asked {here} to {word} on {named:?}");
+        let answering = self.answering.clone();
+        let from = other.clone();
+        tokio::spawn(async move {
+            let reply = starts::starts_of(node, named, from, act).await;
+            // A link that dropped meanwhile has nobody to answer.
+            let _ = answering.send((ask, reply));
+        });
     }
 
     /// Refuses the ask of this machine's starts an end weighed as a
@@ -39,7 +113,7 @@ impl<S: Store> End<S> {
         let why = self.does_nothing("stops, resumes and lists no agents' starts for");
         let (here, other) = (&self.here, &self.other);
         said!("{other} asked {here} to {}, refused: {why}", asks(act));
-        Refused::Answered(Box::new(super::Frame::Started {
+        Refused::Answered(Box::new(Frame::Started {
             ask,
             reply: Ok(self.starts_not_its_makers(why)),
         }))
@@ -117,6 +191,12 @@ impl<S: Store> End<S> {
             let _ = answering.send((ask, reply));
         });
     }
+}
+
+/// The frame that asks `of` as `ask`, as it crosses the link.
+pub(super) fn framed(ask: u64, of: Of) -> Frame {
+    let Of { act, machine } = of;
+    Frame::StartsOf { ask, act, machine }
 }
 
 /// What `act` asks of this machine's starts, as this end's log says

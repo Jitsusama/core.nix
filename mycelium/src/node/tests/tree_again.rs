@@ -10,6 +10,9 @@
 use super::begins_again::{asked, begun, booted, left_by_a_boot, line, looks_and_begins_none};
 use super::*;
 
+// And of a tree taken down once nothing there begins in it again.
+mod felled;
+
 /// A name a start here gives a tree it has cut, and a zone.
 const NAME: &str = "sprout-1796900000000-0a1b2c3d";
 const ZONE: &str = "areas/rows";

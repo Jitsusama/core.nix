@@ -95,6 +95,7 @@ import { NEED_GRANTS_NOTHING, NEED_TAKES } from "./tools/need.ts";
 import {
 	type AsksFrom,
 	forAModel,
+	toDosHere,
 	waitingRecords,
 	waitsTrailer,
 	whatWaits,
@@ -376,7 +377,7 @@ export function registerTools(
 		exposure: "deferred",
 		label: "Mesh",
 		description:
-			"Say that this session's hypha has something waiting on the person that only they can do (a login, a look, a decision, a yes), or that it no longer waits. It shows in the launcher's Needs You and outlives this session. Every item says how it will be known done (doneWhen), so it can clear itself: a check the desktop's daemon runs, or this session itself in its own fence where no daemon does or the session is fenced, a signal the daemon hears, or the person saying so where nothing else can tell. An item is ready at once unless readyWhen says what it waits for; ready raises a notice. The answer says when nothing hears signals yet, and then an item waiting on one moves on only when you say it again. A switch signal with a commit means a switch to that commit or past it. Say it again with the same id to change it, and with done: true to settle it sooner. Not for a push of a branch to the remote its checkout fetches from, which needs nobody's word unless it replaces what the remote holds or goes to trunk: push it. Not for a message saved as a draft for them to send (a Slack draft, a mail draft or any other tool's; not a review's draft): carry on, and say once, in the reply that ends the run, where it is and that nothing was sent. Not to hold back a review they asked for, either: publish it with review_draft once you are confident in it, and only their own line asking to see it before it is posted (as \"show me first\" or \"give me an overview before posting\") makes it wait: said to you, or passed on to you word for word, with its time, by the session they said it to.",
+			"Say that this session's hypha has something waiting on the person that only they can do (a login, a look, a decision, a yes), or that it no longer waits. It shows in the launcher's Needs You and outlives this session. Every item says how it will be known done (doneWhen), so it can clear itself: a check the desktop's daemon runs, or this session itself in its own fence where no daemon does or the session is fenced, a signal the daemon hears, or the person saying so where nothing else can tell. An item is ready at once unless readyWhen says what it waits for; ready raises a notice. The answer says when nothing hears signals yet, and then an item waiting on one moves on only when you say it again. A switch signal with a commit means a switch to that commit or past it. Say it again with the same id to change it, and with done: true to settle it sooner. An item the person answered comes back to them only by what it asks: one they put off, once its title, steps, at, deadline or doneWhen changes; one they said done, once it is settled and said anew. Rewording why or when brings nothing back. Not for a push of a branch to the remote its checkout fetches from, which needs nobody's word unless it replaces what the remote holds or goes to trunk: push it. Not for a message saved as a draft for them to send (a Slack draft, a mail draft or any other tool's; not a review's draft): carry on, and say once, in the reply that ends the run, where it is and that nothing was sent. Not to hold back a review they asked for, either: publish it with review_draft once you are confident in it, and only their own line asking to see it before it is posted (as \"show me first\" or \"give me an overview before posting\") makes it wait: said to you, or passed on to you word for word, with its time, by the session they said it to.",
 		parameters: Type.Object({
 			id: Type.String({
 				description:
@@ -755,7 +756,7 @@ export function registerTools(
 		exposure: "deferred",
 		label: "Mesh",
 		description:
-			"Read what waits on the person across the machine: every cell that needs them (asked, held at an approval or blocked), oldest session first, with what it asks; their look list, newest first; what they said to sessions from outside their windows in the last day, with whether each was taken up, is being worked on or was answered; and what the hyphae have waiting on them in Needs You, ready first. It only reads: the person acts on these with /needs or in the launcher, and no tool answers, opens or clears anything in their name. Use it when asked what needs them, what is waiting or what is on their list.",
+			"Read what waits on the person across the machine: every cell that needs them (asked, held at an approval or blocked), oldest session first, with what it asks; their look list, newest first; what they said to sessions from outside their windows in the last day, with whether each was taken up, is being worked on or was answered; the to-dos sessions on any machine have waiting on them, with whose each is and since when; and what the hyphae have waiting on them in Needs You, ready first. It only reads: the person acts on these with /needs or in the launcher, and no tool answers, opens or clears anything in their name. Use it when asked what needs them, what is waiting or what is on their list.",
 		parameters: Type.Object({}),
 		execute: async (_id, _params, signal, _onUpdate, ctx) => {
 			const now = Date.now();
@@ -766,6 +767,8 @@ export function registerTools(
 					now,
 					signal,
 					asksFrom(),
+					undefined,
+					toDosHere(),
 				),
 			);
 			return answer(
@@ -773,14 +776,15 @@ export function registerTools(
 					view: whatWaitsText(waits, now),
 					trailer: waitsTrailer(waits),
 					records: waitingRecords(waits),
-					unit: "cells needing the person, their looks, what they said, then what the hyphae have waiting",
+					unit: "cells needing the person, their looks, what they said, sessions' to-dos, then what the hyphae have waiting",
 					narrowing:
-						"Query the cited records by type (need, look, said or ask), then a need by name or machine, a look by kind or state, a said row by address or standing, and an ask by quest or ready.",
+						"Query the cited records by type (need, look, said, to-do or ask), then a need by name or machine, a look by kind or state, a said row by address or standing, a to-do by saidBy, saidOn or since, and an ask by quest or ready.",
 				}),
 				{
 					needs: waits.needs.ok ? waits.needs.needs.length : undefined,
 					looks: waits.looks.ok ? waits.looks.looks.length : undefined,
 					said: waits.said.ok ? waits.said.said.length : undefined,
+					toDos: waits.toDos?.ok ? waits.toDos.toDos.length : undefined,
 					asks: waits.asks?.ok ? waits.asks.asks.length : undefined,
 				},
 			);

@@ -58,6 +58,29 @@ describe("the memory of askings an owner keeps", () => {
 	});
 });
 
+describe("the want of a kind a session says now", () => {
+	const LATER = "2026-12-14T12:05:00.000Z";
+
+	it("is named by its id, for a kind that asks by no line too", () => {
+		const askings = heard(
+			{ kind: "approval", since: SINCE, said: "Push to main?" },
+			{ kind: "approval", since: LATER, said: "Rebase onto main?" },
+		);
+
+		expect(askings.standing("approval")).toBe(wantId("approval", LATER));
+		expect(askings.standing("question")).toBeUndefined();
+	});
+
+	it("is none once the kind's want has ended", () => {
+		const askings = heard(
+			{ kind: "approval", since: SINCE, said: "Push to main?" },
+			{ kind: "approval", said: null },
+		);
+
+		expect(askings.standing("approval")).toBeUndefined();
+	});
+});
+
 describe("the asking an answer was written to, once it gave way", () => {
 	it("is the same ask said again where the line it was shown under is one ask with the one standing", () => {
 		const reworded = `${FIRST.slice(0, -1)}, or wait for the morning?`;
@@ -356,6 +379,15 @@ describe("what a talk says of the asking its words were written to", () => {
 	it.each([
 		["names an asking nobody says", { asking: "same", kind: "question" }],
 		["names a kind that asks by no line", { asking: "none", kind: "approval" }],
+		["says words written to an approval that waits", { asking: "approval" }],
+		[
+			"says words written to an approval that was over",
+			{ asking: "approval-over" },
+		],
+		[
+			"says words written to an approval that was over while another waits",
+			{ asking: "approval-other", over: "approval@a", stands: "approval@b" },
+		],
 		["says it in no shape this reads", "again"],
 		["says it as nothing", null],
 	])("reads another ask, unnamed, where it %s", (_where, earlier) => {

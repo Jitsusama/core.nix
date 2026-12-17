@@ -31,6 +31,8 @@ import { until } from "../../support/until.ts";
 import { declareApproval } from "./declared-approval.ts";
 
 const GUARD = "t-stopped";
+/** When a panel was asked: the clock's own, so any time at all. */
+const ASKED_AT = expect.any(Number);
 
 /** What the guard reported, newest last. */
 let reports: GuardReport[];
@@ -114,6 +116,25 @@ describe("a guard's panel whose call is stopped", () => {
 		});
 		expect(rowStands(), "the row left with the call").toBe(false);
 		expect(standingAsks()).toEqual([]);
+	});
+
+	it("writes one entry that says how long it stood and that a stop took it", async () => {
+		const call = new AbortController();
+		const panel = askedIn(call.signal);
+		await rowUp();
+
+		call.abort();
+		await panel.answer;
+
+		expect(reports).toHaveLength(1);
+		expect(reports[0]).toMatchObject({
+			guard: GUARD,
+			kind: "unanswered",
+			answered: { road: "stop", waitedMs: expect.any(Number) },
+		});
+		expect(panel.closer?.guard, "the panel's entry is filed under it").toBe(
+			GUARD,
+		);
 	});
 
 	it("is refused in words that send nobody to wait for the person", async () => {
@@ -206,14 +227,14 @@ describe("a guard's panel its session takes back", () => {
 		const second = asked("Send mail to a@example.test");
 
 		expect(standingAsks()).toEqual([
-			{ title: "Send message to #ops", guard: GUARD },
-			{ title: "Send mail to a@example.test", guard: GUARD },
+			{ title: "Send message to #ops", guard: GUARD, since: ASKED_AT },
+			{ title: "Send mail to a@example.test", guard: GUARD, since: ASKED_AT },
 		]);
 
 		first.pick("approve");
 		await first.answer;
 		expect(standingAsks()).toEqual([
-			{ title: "Send mail to a@example.test", guard: GUARD },
+			{ title: "Send mail to a@example.test", guard: GUARD, since: ASKED_AT },
 		]);
 		second.pick("reject");
 		await second.answer;
@@ -225,7 +246,11 @@ describe("a guard's panel its session takes back", () => {
 
 		const taken = takeBackStanding("send message to #OPS");
 
-		expect(taken).toEqual({ title: "Send message to #ops", guard: GUARD });
+		expect(taken).toEqual({
+			title: "Send message to #ops",
+			guard: GUARD,
+			since: ASKED_AT,
+		});
 		expect(await panel.answer).toEqual({
 			takenBack: expect.stringContaining(
 				"this session took it back while its panel stood",
@@ -244,7 +269,7 @@ describe("a guard's panel its session takes back", () => {
 		expect(await second.answer).toHaveProperty("takenBack");
 		expect(first.closer?.signal.aborted, "the other still stands").toBe(false);
 		expect(standingAsks()).toEqual([
-			{ title: "Send message to #ops", guard: GUARD },
+			{ title: "Send message to #ops", guard: GUARD, since: ASKED_AT },
 		]);
 		first.pick("approve");
 		await first.answer;

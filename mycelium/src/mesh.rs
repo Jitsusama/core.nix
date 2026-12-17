@@ -64,29 +64,40 @@ pub fn to_machine(body: &Value) -> bool {
         .is_some_and(|to| to.iter().filter_map(Value::as_str).any(machine_wide))
 }
 
-/// What a mesh message says that steers the sessions of the machine it
-/// reaches, if it says any: a hold or a pivot, which park or turn every
-/// session it names, the end of a hold, which lets them go on, or
-/// anything to the machine-wide group or answering what was, which every
-/// session of the machine hears. A worker machine, shared with an account
-/// of its own, may say none of these here, as `earlier` finds what a
-/// message answers. Nor may it say a message of a shape the mesh doesn't
-/// know ([`known_shape`]), which a reader of another version might take
-/// for one of these where this one doesn't.
+/// What a mesh message says that a worker machine's session may say to
+/// no other machine, if it says any: a pivot, which turns every session
+/// it names, or anything to the machine-wide group or answering what
+/// was, which is its machine's alone, as `earlier` finds what a message
+/// answers. Nor may it say a message of a shape the mesh doesn't know
+/// ([`known_shape`]), which a reader of another version might take for
+/// one of these where this one doesn't. A hold and the end of one it
+/// says as every session does.
 #[must_use]
 pub fn steers(body: &Value, earlier: impl Fn(&str) -> Option<Value>) -> Option<&'static str> {
     if !known_shape(body) {
         return Some("a message of a shape the mesh doesn't know");
     }
-    match body.get("intent").and_then(Value::as_str) {
-        Some("hold") => return Some("a hold"),
-        Some("pivot") => return Some("a pivot"),
-        _ => {}
-    }
-    if body.get("endsHold").and_then(Value::as_bool) == Some(true) {
-        return Some("the end of a hold");
+    if body.get("intent").and_then(Value::as_str) == Some("pivot") {
+        return Some("a pivot");
     }
     stays_here(body, earlier).then_some("what is the whole machine's alone")
+}
+
+/// What a worker machine's session may not say on its own machine: as
+/// [`steers`] has it, but for a hold said to the machine-wide group,
+/// the end of a hold said there, which it answers there or elsewhere,
+/// and any other answer to one, said elsewhere. Those are its own as
+/// every session's are, since each stays on the machine it is said on.
+#[must_use]
+pub fn steers_here(body: &Value, earlier: impl Fn(&str) -> Option<Value>) -> Option<&'static str> {
+    let says = |said: &Value, intent| said.get("intent").and_then(Value::as_str) == Some(intent);
+    let answered = body.get("re").and_then(Value::as_str).and_then(&earlier);
+    let answers = answered.is_some_and(|hold| says(&hold, "hold") && to_machine(&hold));
+    let ends = body.get("endsHold").and_then(Value::as_bool) == Some(true);
+    let there = to_machine(body);
+    let own = known_shape(body) && !says(body, "pivot");
+    let own = own && ((there && says(body, "hold")) || (answers && (ends || !there)));
+    if own { None } else { steers(body, earlier) }
 }
 
 /// Whether a mesh message is of the shape the mesh writes, in each field
@@ -170,30 +181,18 @@ pub fn machine_wide(target: &str) -> bool {
         .any(|machine| machine.eq_ignore_ascii_case(target))
 }
 
-/// The kinds of group the mesh makes one of for every quest, repository,
-/// orchestration and peer, each named alone: every session in any quest
-/// is within `#quest`, so a message to it reaches the realm.
-const WHOLE_KINDS: [&str; 4] = ["#quest", "#repo", "#orchestration", "#peer"];
-
 /// Why a worker machine's session can't say to the group `target`, as
-/// the mesh writes it, lower case, if it can't: a whole kind named
-/// alone ([`WHOLE_KINDS`]), which every group of that kind is within,
-/// so it reaches wider than the machine's does; or the receptors'
-/// network and each source's under it, where a hearer weighs what is
-/// said as a fact a receptor sensed. Any other group it says to as
-/// every session does, on purpose (ruled on 4 December 2026): a root
-/// quest's, which every quest under it is within, and a group of one
-/// part such as `#harness` among them, where its work is talked of.
+/// the mesh writes it, lower case, if it can't: the receptors' network
+/// and each source's under it, where a hearer weighs what is said as a
+/// fact a receptor sensed. Any other group it says to as every session
+/// does, on purpose: a whole kind named alone, as `#quest`, which every
+/// group of that kind is within, a root quest's, which every quest
+/// under it is within, and a group of one part such as `#harness`
+/// among them, where its work is talked of.
 #[must_use]
 pub fn beyond_a_worker(target: &str) -> Option<&'static str> {
-    let outside = format!("#{}", crate::receptor::OUTSIDE);
-    if WHOLE_KINDS.contains(&target) {
-        Some("every group of its kind at once, which a worker can't say to: name one of them")
-    } else if within(target, &outside) {
-        Some("the receptors' network, where only a receptor of the machine speaks")
-    } else {
-        None
-    }
+    within(target, &format!("#{}", crate::receptor::OUTSIDE))
+        .then_some("the receptors' network, where only a receptor of the machine speaks")
 }
 
 /// The first group a worker's message saying `body` goes to that is

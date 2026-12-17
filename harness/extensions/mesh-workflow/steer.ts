@@ -24,7 +24,7 @@ import {
 import { automatedHeader } from "../../lib/internal/automated.ts";
 import { coalescing } from "../../lib/internal/process/single-flight.ts";
 import { type Earlier, unshown } from "../../lib/internal/session/askings.ts";
-import { askedGiver, givenBy } from "../../lib/internal/session/given-by.ts";
+import { givenBy } from "../../lib/internal/session/given-by.ts";
 import { LINE } from "../../lib/internal/session/line-ask.ts";
 import {
 	GONE,
@@ -66,7 +66,13 @@ import {
 	isFromPerson,
 } from "../../lib/mesh/steer-who.ts";
 import { ownWordsIn } from "../../lib/mesh/words-want.ts";
-import { earlierFrame, unshownFrame } from "./peer/steer-unshown.ts";
+import {
+	type AskingsRead,
+	earlierFrame,
+	type ToApproval,
+	unshownFrame,
+	writtenToApproval,
+} from "./peer/steer-unshown.ts";
 
 /** What steering needs from the session it delivers to. */
 export interface SteeringHost {
@@ -275,7 +281,7 @@ export const OVER = { asking: "over" } as const;
 /** The asking the person's words were written to, where it gave way before they arrived. */
 export interface WroteEarlier {
 	/** What became of that asking. */
-	readonly to: Earlier | typeof OVER;
+	readonly to: Earlier | typeof OVER | ToApproval;
 	/** The line of what the session asks now in its place, where it offers an answer. */
 	readonly asks?: string;
 	/** The line it asked before that, where what it asks now was said within the minute before words that named no asking. */
@@ -431,10 +437,14 @@ function mayAnswerWant(steer: Pick<Steer, "want" | "from">): boolean {
  *
  * An approval's take is told who gives the answer (`givenBy`), since a
  * gate said with no screen takes a pick only on the node's vouch. Their
- * own words to such a gate's raising answer none and run no call, so
- * they go to `line` whatever became of it; words to a row held for
- * their word are taken by nothing, as before. A pick nothing took,
- * while the session asks an approval, says that one still waits.
+ * own words to an approval that took none, a gate's or a row held for
+ * their word, answer none and run no call, so they go to `line` said
+ * written to an approval (`peer/steer-unshown.ts`): one that still
+ * waits where the session asks one, one that was over where it asks
+ * none, as a session opened anew from its log does of all it asked
+ * before, and one that was over while another waits where `askings`
+ * heard the one it asks go by another id. A pick nothing took, while
+ * the session asks an approval, says that one still waits.
  *
  * An answer that names no asking, for a want that has said more than
  * one ask, is taken by none of them (wants.ts): their own words are
@@ -448,7 +458,7 @@ export function answerSteered(
 	session: string | undefined,
 	tell: (text: string, onTheirList?: string) => void,
 	line?: (words: string, to?: WroteEarlier["to"]) => void,
-	earlier?: (want: string, raised: number | undefined) => Earlier | undefined,
+	askings?: AskingsRead,
 ): boolean {
 	const { want, given, raised } = steer;
 	const took =
@@ -459,23 +469,24 @@ export function answerSteered(
 			givenBy(steer, () => answerWant(want, given, undefined, raised)),
 		);
 	const approval = took !== true && want?.startsWith(APPROVAL) === true;
-	const gate = approval && withSession(session, () => askedGiver(want, raised));
+	const asks =
+		approval &&
+		withSession(session, () => sessionWants().stands?.("approval") === true);
 	const own = line ? ownWordsIn(steer) : undefined;
 	const gaveWay = took === false && own !== undefined && want !== undefined;
 	const over = took === GONE && own !== undefined ? OVER : undefined;
-	const named = gaveWay ? earlier?.(want, raised) : over;
+	const stands = askings?.standing("approval");
+	const asked = gaveWay && !approval ? askings?.of(want, raised) : over;
+	const named =
+		gaveWay && approval ? writtenToApproval(want, asks, stands) : asked;
 	const to = took === UNNAMED && want !== undefined ? unshown(want) : named;
-	const handed = took === LINE || to !== undefined || gate;
+	const handed = took === LINE || to !== undefined;
 	const words = handed ? own : undefined;
 	if (words !== undefined) line?.(words, to);
 	const taken = took === true || words !== undefined;
 	const said = typeof took === "string" && !taken ? UNTAKEN[took] : undefined;
 	const anew =
-		approval &&
-		took === false &&
-		given !== undefined &&
-		"value" in given &&
-		withSession(session, () => sessionWants().stands?.("approval") === true);
+		asks && took === false && given !== undefined && "value" in given;
 	if (said) tell(...said);
 	else if (anew && !taken) tell(APPROVAL_ASKED_ANEW, ANSWER_ASKED_ANEW);
 	else if (took === UNNAMED && !taken) tell(ANSWER_UNNAMED, ANSWER_UNNAMED_WHY);
