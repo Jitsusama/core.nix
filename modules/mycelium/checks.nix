@@ -385,6 +385,7 @@ let
   );
   tellingStart = toString telling.systemd.user.services.tells-paid-machines.Service.ExecStart;
   tellingUnneeded = toString telling.systemd.user.services.tells-unneeded-machines.Service.ExecStart;
+  tellingMoved = toString telling.systemd.user.services.tells-moved-sessions.Service.ExecStart;
   # The same machine asking two providers, whose programs its unit asks
   # each hour which machines they rent, and the words that unit starts
   # with.
@@ -1072,6 +1073,17 @@ onLinux {
       { nativeBuildInputs = [ pkgs.jq ]; }
       ''
         bash ${./tests/tells-unneeded.sh} ${lib.head (lib.splitString " " tellingUnneeded)}
+        touch "$out"
+      '';
+
+  # The hour's moves are read whole and their first line alone is sent,
+  # on standard input, to each group; an hour with no move sends nothing
+  # and fails nothing (tells/moved.sh). The script the unit runs is held
+  # to each case in tests/tells-moved.sh, with a stand-in mycelium.
+  mycelium-tells-moved-reads-then-sends =
+    pkgs.runCommandLocal "mycelium-tells-moved-reads-then-sends" { nativeBuildInputs = [ pkgs.jq ]; }
+      ''
+        bash ${./tests/tells-moved.sh} ${lib.head (lib.splitString " " tellingMoved)}
         touch "$out"
       '';
 
@@ -1880,6 +1892,31 @@ onLinux {
         && !((linux named).systemd.user.services ? tells-paid-machines)
         && refused (linux named)
         && refused (mac (both // named))
+      );
+
+  # The same machine tells the same groups each hour's moves, by a unit
+  # of its own beside the first, given the same words; one naming no
+  # group, or in no realm, has no such unit or timer.
+  mycelium-tells-the-hours-moves =
+    holds "mycelium-tells-the-hours-moves"
+      "A machine naming groups to tell doesn't tell them each hour's moves by a unit of its own given the words its first is, tells them outside the agents' slice, or one naming none or in no realm has a unit or a timer that tells."
+      (
+        let
+          service = telling.systemd.user.services.tells-moved-sessions.Service;
+          timer = telling.systemd.user.timers.tells-moved-sessions;
+          words = lib.splitString " " tellingMoved;
+        in
+        lib.hasSuffix "/bin/mycelium-tells-moved" (lib.head words)
+        && lib.tail words == lib.tail (lib.splitString " " tellingStart)
+        && service.Type == "oneshot"
+        && service.Slice == "agents.slice"
+        && service.TimeoutStartSec == "1min"
+        && timer.Timer.OnCalendar == "hourly"
+        && !(timer.Timer ? Persistent)
+        && timer.Install.WantedBy == [ "timers.target" ]
+        && !(bothLinux ? tells-moved-sessions)
+        && !(bothOn.systemd.user.timers ? tells-moved-sessions)
+        && !((linux { tellsPaid = [ "peer.kelp01" ]; }).systemd.user.services ? tells-moved-sessions)
       );
 
   # A machine that asks providers asks each, five minutes before each
@@ -18409,8 +18446,10 @@ onLinux {
         "frame Unentries"
         # A linked end naming the sessions of this machine that a viewer
         # on its own machine shows now, by their ids: whole each time,
-        # eight at most. Read in mycelium/ as the change that brings it
-        # in holds it, whole: src/link/presence/told/watched.rs
+        # sixty-four at most, the number this end's hello says
+        # (`WATCHED_MOST`, once eight). Read in mycelium/ as the change
+        # that brings it in holds it, whole:
+        # src/link/presence/told/watched.rs
         # (`hear_watched` and its two bounds), `Cuts::of` and
         # `Cuts::watches` of src/link/presence/told/interest.rs,
         # `Pacing::read` and `Pacing::watches` of src/link/paced.rs, the
@@ -18440,17 +18479,40 @@ onLinux {
         # did, named or not. A frame has no pace of its own: an end that
         # turns its names over is sent each session it is told whole
         # that says a `footer`, its step with it, as often as it names
-        # it or names it no more. A frame of more than eight is dropped
+        # it or names it no more. A frame of more than sixty-four is dropped
         # whole, what was named before standing, and the log says so
         # once a link, saying no name; a name past 128 bytes is left
-        # out, and counts toward the eight. So a pinned key that is told
+        # out, and counts toward the number. So a pinned key that is told
         # a session whole can also be told its status line as written,
-        # of eight sessions at one time at most, and the rest of a
+        # of sixty-four sessions at one time at most, and the rest of a
         # session that says such a line sooner: of each one it is told
-        # whole, in turn.
+        # whole, in turn. An end says the frame itself now, of what
+        # programs on its node's socket say they show
+        # (src/link/presence/told/shown.rs, read whole): the ids of the
+        # other machine's sessions alone, as that machine said them
+        # over the same link, so a frame tells its reader no name it
+        # didn't say.
         # Not read: what a harness puts in a `footer`, and the tests but
         # that one case.
         "frame Watched"
+        # A worker saying which lines it kept that it heard over another
+        # link, by their ids, 512 a frame at most. Only an end this
+        # machine reached as a worker is heard (`hear_got` of
+        # src/link/messages/sent/got.rs): from any other the frame is
+        # let go. This machine then sends that worker no copy of a line
+        # so named and holds none back for it, as for a line its `Have`
+        # names. So a pinned key that is a worker's can keep from its
+        # own machine the lines it names, its own to lose, and changes
+        # nothing any other machine is sent; it reads nothing by it, and
+        # an id says nothing of a line's words. An id past 255 bytes is
+        # passed over and a frame of more than 512 dropped whole, which
+        # the log says once a link. What is noted is forgotten as each
+        # line a link notes the far end has is, by the week. It crosses
+        # no link with the machine that keeps copies (`crosses` of
+        # src/link/frames/copies.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests.
+        "frame Got"
         # A linked end saying that its node answers it no more, with the
         # ids of the sessions that node's own process kept present, and
         # that the node answers again. No end says either yet. Each end

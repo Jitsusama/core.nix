@@ -2,9 +2,11 @@
 //! for a tool gateway, reading for its cells through that gateway
 //! (slack-senses): what is read and handed on is what slack-unreads
 //! reads and hands on of the same Slack, but for what waits on the
-//! person, which only their own machine counts; a direct message is
-//! read for nobody; each call carries the token lent; and no token
-//! lent asks the gateway nothing until one is, without a restart.
+//! person, which only their own machine counts, and for a direct
+//! message, read for the cell that names it as a channel is, since the
+//! token is the machine's, and told its sort beside; each call carries
+//! the token lent; and no token lent asks the gateway nothing until one
+//! is, without a restart.
 
 use super::*;
 
@@ -44,16 +46,34 @@ fn lend(token: &Path) {
 }
 
 /// What cells are handed of the planted Slack over `WANTS` through a
-/// gateway: a channel's newest stamp and a thread's with its replies.
+/// gateway: a channel's newest stamp and a thread's with its replies,
+/// a direct message's as well, each with its sort.
 fn handed_through_a_gateway() -> BTreeSet<String> {
+    let direct = |unit: &str| {
+        line(
+            unit,
+            serde_json::json!({"latest": DIRECT_AT, "sort": "direct"}),
+        )
+    };
     let mut handed = handed();
+    handed.retain(|line| !line.contains("direct"));
     handed.remove(&two_wait());
+    handed.extend([
+        direct("slack/harbour/channels/D1"),
+        direct("slack/harbour/channels/G1"),
+        direct("slack/harbour/channels/C7"),
+        line(
+            "slack/harbour/channels/C7/1796497200.000200",
+            serde_json::json!({"latest": "1796497800.000500", "replies": 2, "sort": "direct"}),
+        ),
+    ]);
     handed
 }
 
 /// What the journal says of a round over `WANTS` through a gateway: what
-/// waits on the person is one more unit nothing here reads.
-const ROUND_THROUGH_A_GATEWAY: &str = "<5>cells sense 11 units of Slack: 7 of no unit read \
+/// waits on the person is one more unit nothing here reads, and a
+/// direct message's are read.
+const ROUND_THROUGH_A_GATEWAY: &str = "<5>cells sense 11 units of Slack: 3 of no unit read \
                                        here, 2 Slack wouldn't read or kept failing on, the rest \
                                        read for the node as they change";
 
@@ -62,7 +82,7 @@ fn what_cells_sense_of_slack_is_read_through_a_gateway_as_with_a_sign_in_of_its_
     let stand_in = StandIn::gateway(planted);
     let sensing = Sensing::through_gateway("gateway", &stand_in, WANTS, true);
     let handed = handed_through_a_gateway();
-    let heard = read_as_slack_says(&sensing, &stand_in, &handed, ROUND_THROUGH_A_GATEWAY);
+    let heard = read_as_slack_says(&sensing, &stand_in, &handed, ROUND_THROUGH_A_GATEWAY, true);
     assert_eq!(
         times(&heard, "/api/unknown?"),
         0,
@@ -88,7 +108,7 @@ fn what_cells_sense_of_slack_is_read_through_a_gateway_as_with_a_sign_in_of_its_
     assert_eq!(
         sensing.found(),
         handed,
-        "and nothing more was ever handed on, of a direct message least of all"
+        "and nothing more was ever handed on, of a direct message its stamps and sort"
     );
     for (path, held) in files(&sensing.folder) {
         for word in PLANTED {

@@ -120,6 +120,7 @@ import { goesWith, tellOfStart } from "../../lib/internal/carry/start-taken.ts";
 import {
 	saidOnScreen,
 	saidUnseen,
+	stayedOf,
 } from "../../lib/internal/carry/stayed-said.ts";
 import { scratchHere } from "../../lib/internal/carry/stays-scratch.ts";
 import { tellOfUnnamedBy } from "../../lib/internal/carry/stays-unnamed.ts";
@@ -139,10 +140,9 @@ import {
 	holdForCarry,
 } from "../../lib/internal/carry/under-way.ts";
 import {
-	checksStaying,
 	type StandsFrom,
 	standsAlong,
-	waitingAlong,
+	waitingStays,
 } from "../../lib/internal/carry/waiting-along.ts";
 import { neverLeft } from "../../lib/internal/carry/went.ts";
 import { woundDown } from "../../lib/internal/carry/wind-down.ts";
@@ -640,7 +640,7 @@ async function carriedOnceTold(
 	const { to } = going;
 	const { id, quest } = gathered;
 	await tellOfLeft(gathered.left, places.note);
-	const staying = checksStaying(waitingAlong(id, quest, places.waitingFrom));
+	const staying = waitingStays(id, quest, places.waitingFrom);
 	if (staying !== undefined) await places.note?.(staying);
 	await tellAboveLeft(gathered.aboveLeft, to, places.note);
 	// The repositories under its folders that none of the above names.
@@ -662,13 +662,9 @@ async function carriedOnceTold(
 	);
 	// What stays now: its quest's trees left here, one of those refused
 	// as it was carried, and a skipped tree: on no branch, gone from
-	// here, or a snapshot whose checkout is gone.
-	const stayed = [
-		...gathered.left,
-		...carried.trees.flatMap((one) =>
-			one.kind === "carried" ? [] : [{ path: one.path, why: one.why }],
-		),
-	];
+	// here, or a snapshot whose checkout is gone; and of one that went,
+	// its other local branches that didn't.
+	const stayed = [...gathered.left, ...stayedOf(carried.trees)];
 	if (stayed.length > 0) {
 		const seen = saidOnScreen(ctx, to, stayed);
 		// A host's screen may have nobody at it, and it goes with the

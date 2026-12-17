@@ -24,8 +24,8 @@ async fn a_quest_that_is_no_id_is_refused_at_the_nodes_own_socket_naming_its_rea
         (refused.code, refused.why.as_str()),
         (
             flow::Code::NotACell,
-            "\"not a quest\" isn't a quest's id, so nothing was started: the key quest takes \
-             one to 40 letters, digits and dashes with no dash first, as a quest's id is \
+            "\"not a quest\" isn't a hypha's id, so nothing was started: the key quest takes \
+             one to 40 letters, digits and dashes with no dash first, as a hypha's id is \
              written: `mycelium --realm work hyphae list` lists them"
         ),
         "by the code a launcher knows, ending on the call that lists them in its realm"

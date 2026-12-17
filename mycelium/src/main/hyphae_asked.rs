@@ -25,17 +25,17 @@ use terminal_kit::layout::joined;
 use super::tabled::{self, Person};
 use super::{Output, print_line};
 
-/// What is asked of the quests, by the words after `hyphae`.
+/// What is asked of the hyphae, by the words after `hyphae`.
 #[derive(clap::Args)]
 pub(super) struct HyphaeAsked {
     #[command(subcommand)]
     pub(super) act: HyphaeAct,
 }
 
-/// What is read of the quests a node holds.
+/// What is read of the hyphae a node holds.
 #[derive(Subcommand)]
 pub(super) enum HyphaeAct {
-    /// Lists the quests the node holds, a page at a time.
+    /// Lists the hyphae the node holds, a page at a time.
     ///
     /// At a terminal, a table of those neither autolysed nor regressed,
     /// the one changed last at its end, and the rest counted under it,
@@ -44,7 +44,7 @@ pub(super) enum HyphaeAct {
     /// (concluded, retired).
     #[command(after_help = "Example:\n  mycelium hyphae list --after QEST-20261116-KESTRL")]
     List {
-        /// The quest's id the page begins after
+        /// The hypha's id the page begins after
         #[arg(long)]
         after: Option<String>,
         /// At a terminal, list the autolysed and the regressed too; a
@@ -54,14 +54,14 @@ pub(super) enum HyphaeAct {
         #[command(flatten)]
         output: Output,
     },
-    /// Shows a quest, one document of it, or what it leaves open.
+    /// Shows a hypha, one document of it, or what it leaves open.
     #[command(after_help = "Example:\n  mycelium hyphae show QEST-20261116-KESTRL --open")]
     Show {
-        /// The quest's id, as `list` says it
+        /// The hypha's id, as `list` says it
         id: String,
-        /// The document, by the name the quest's record lists
+        /// The document, by the name the hypha's record lists
         document: Option<String>,
-        /// Say what the quest leaves open: each document's stage and
+        /// Say what the hypha leaves open: each document's stage and
         /// unticked items, its Summary and who works on it
         #[arg(long, conflicts_with = "document")]
         open: bool,

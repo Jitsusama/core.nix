@@ -51,11 +51,17 @@ pub(super) fn line(
         ""
     };
     let named: Vec<String> = pages.iter().map(|page| plainly(page)).collect();
+    // A head of pages alone, each of which main moved, is told so:
+    // main moved no "only" of files it moved every one of.
     let only = |pages: &str| {
-        format!(
-            ". Of {own} it moved only the {pages}, and it moved none of these: {above} one \
-             of the head's files{below}"
-        )
+        if named.len() == *files {
+            format!(". It moved {own}, the {pages}, and none of these: {above} {them}{below}")
+        } else {
+            format!(
+                ". Of {own} it moved only the {pages}, and it moved none of these: {above} \
+                 one of the head's files{below}"
+            )
+        }
     };
     let (moved, among, joined) = match named.as_slice() {
         [] => (
@@ -88,7 +94,7 @@ pub(super) fn line(
     let on = short(at);
     format!(
         "origin's main moved from {on} to {} while this was weighed{moved}, flake.nix, \
-         a list of modules it reads, \
+         a list of modules the flake reads, \
          flake.lock, a file of merge-net's own{lock}{read}. No file either moved names a \
          path the other took away, and git merges the two with no conflict{among}, so the \
          yes stands, said for {on}, the main that was weighed; what the two make \

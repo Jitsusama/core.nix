@@ -55,7 +55,8 @@ import {
 	stageSettled,
 	takeEdits,
 } from "./resume-stage.ts";
-import { ask, conflictedIn, remoteTrunk } from "./tree-git.ts";
+import { ask, conflictedIn } from "./tree-git.ts";
+import { counted, trunkJudgedBy } from "./trunk-judged.ts";
 import { unattended } from "./unattended.ts";
 
 /**
@@ -114,7 +115,7 @@ export type RebaseOutcome =
 			onto: string;
 			commits: number;
 			trunk?: TrunkLeft;
-			/** There was no remote trunk to judge by, so every commit was replayed. */
+			/** There was no trunk to judge by, so every commit was replayed. */
 			unjudged?: true;
 	  } & Settling)
 	| { kind: "already-there"; branch: string; onto: string }
@@ -179,10 +180,13 @@ export type ResumeOutcome =
  * What a replay may ask of its caller: `freshenTrunk` fetches the remote
  * trunk named, and is asked only once the replay must judge which of the
  * branch's commits are trunk's, since a fetch of a large repository's
- * main costs minutes and most replays never need one.
+ * main costs minutes and most replays never need one. `trunk` is the
+ * caller's own word of what trunk is, judged by in place of the remote
+ * trunk the tree views (see `trunk-judged.ts`).
  */
 export interface RebaseOptions {
 	freshenTrunk?: (trunk: string) => Promise<void>;
+	trunk?: string;
 }
 
 /** Replaying work in a tree. */
@@ -595,27 +599,11 @@ async function isAncestor(
 	return said.code === 0;
 }
 
-/** How many commits, merges left out since a replay drops them, git counts. */
-async function counted(
-	exec: Exec,
-	treePath: string,
-	revisions: readonly string[],
-): Promise<number | undefined> {
-	const said = await ask(exec, treePath, [
-		"rev-list",
-		"--count",
-		"--no-merges",
-		...revisions,
-	]);
-	const count = said === undefined ? Number.NaN : Number(said);
-	return Number.isInteger(count) ? count : undefined;
-}
-
 /**
  * How a replay onto `onto` keeps trunk's commits off the branch.
  *
  * - `plain`: replay every commit the base lacks, as git does, since none
- *   of them is trunk's or there is no remote trunk to judge by;
+ *   of them is trunk's or there is no trunk to judge by and they are few;
  * - `cut`: replay only the commits trunk lacks too, from trunk itself,
  *   leaving off the `left` commits of trunk's the base lacks;
  * - `refused`: neither is right, and `reason` says why and what to do.
@@ -645,6 +633,8 @@ type TrunkCut =
  * trunk would pick again, so it is refused with the order that works. So
  * is a branch with nothing of its own above trunk, which would become the
  * base. A trunk git can't judge by refuses rather than replaying whole.
+ * Which trunk judges, and what a replay with none does, is
+ * `trunk-judged.ts`'s to say.
  *
  * Trunk is fetched first, when the caller can, and then judged and
  * replayed from by its commit rather than its name, so a fetch another
@@ -657,10 +647,11 @@ async function trunkCut(
 	branch: string,
 	onto: string,
 	ontoAt: string,
-	freshenTrunk?: (trunk: string) => Promise<void>,
+	{ freshenTrunk, trunk: named }: RebaseOptions,
 ): Promise<TrunkCut> {
-	const trunkRef = await remoteTrunk(exec, treePath);
-	if (trunkRef === undefined) return { kind: "plain", unjudged: true };
+	const replayed = { branch, onto, ontoAt };
+	const trunkRef = await trunkJudgedBy(exec, treePath, replayed, named);
+	if (typeof trunkRef !== "string") return trunkRef;
 	await freshenTrunk?.(trunkRef);
 	const trunkName = trunkRef.replace(/^refs\/remotes\//, "");
 	const cannot = (what: string): TrunkCut => ({
@@ -916,14 +907,7 @@ export function createGitRebaser(deps: { exec: Exec }): WorkRebaser {
 				`${ontoAt}..HEAD`,
 			]);
 
-			const cut = await trunkCut(
-				exec,
-				treePath,
-				branch,
-				onto,
-				ontoAt,
-				options.freshenTrunk,
-			);
+			const cut = await trunkCut(exec, treePath, branch, onto, ontoAt, options);
 			if (cut.kind === "refused") return cut;
 			// Merges aren't replayed, so they aren't counted; a count git can't
 			// give falls back to every commit above the base, never to none.

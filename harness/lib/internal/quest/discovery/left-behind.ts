@@ -155,6 +155,30 @@ export function leftBehind(
 	};
 }
 
+/**
+ * The marks a written list of open quests holds, by quest id: what the
+ * last pass the node answered said, for a pass it gives no answer to.
+ * None where it is no such list; a mark out of shape is left out.
+ */
+export function marksIn(list: unknown): ReadonlyMap<string, LeftBehind> {
+	const marks = new Map<string, LeftBehind>();
+	if (!isRecord(list) || !Array.isArray(list.quests)) return marks;
+	for (const entry of list.quests) {
+		if (!isRecord(entry) || typeof entry.id !== "string") continue;
+		const mark = entry.leftBehind;
+		if (!isRecord(mark)) continue;
+		const { on, written, takenUp } = mark;
+		if (typeof on !== "string" || typeof takenUp !== "string") continue;
+		if (written !== undefined && typeof written !== "string") continue;
+		marks.set(entry.id, {
+			on,
+			...(written === undefined ? {} : { written }),
+			takenUp,
+		});
+	}
+	return marks;
+}
+
 /** A moment as the node says one: RFC 3339 UTC to the second. */
 function said(ms: number): string {
 	return `${new Date(ms).toISOString().slice(0, 19)}Z`;

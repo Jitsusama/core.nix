@@ -1,0 +1,7 @@
+{
+	"name": "PART_LAID_WITHIN_MS",
+	"where": "lib/internal/carry/scratch-late-parts.ts",
+	"number": 2,
+	"unit": "min",
+	"why": "How much longer `pi-carry lays`, asked by a session's pi, is given for each GiB of the parts of a scratch it lays, past the ten minutes an archive is given: every byte is summed, then written and flushed, on a disk other sessions write to as well. One stopped leaves the parts it laid written down and taken away, and a record that still awaits the rest, which the next pi to start the session asks for again."
+}

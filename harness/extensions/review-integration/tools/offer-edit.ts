@@ -7,13 +7,16 @@
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import type {
-	BoundTarget,
-	FieldEdit,
-	SetEdit,
+import {
+	type BoundTarget,
+	type FieldEdit,
+	proposalComplaint,
+	type SetEdit,
 } from "../../../lib/core/review/index.ts";
+import { mendPlainSpellings } from "../../../lib/prose/index.ts";
 import { GLYPH, proposalLine } from "../render.ts";
 import { confirmWrite, editPanel } from "./offer-gates.ts";
+import { handedApart } from "./offer-handed.ts";
 import type { OfferParams } from "./offer-request.ts";
 import {
 	type Answer,
@@ -46,6 +49,34 @@ function setEditFor(
 	if (remove?.length) return { action: "remove", value: remove };
 	if (!add?.length) return undefined;
 	return { action: mode === "set" ? "set" : "add", value: add };
+}
+
+/** What a description is refused for, as its judge says it. */
+type Complaint = NonNullable<ReturnType<typeof proposalComplaint>>;
+
+/**
+ * What a description some of whose sections an edit replaced comes to
+ * once judged: the body to write, with what was mended in it, or what
+ * it is refused for.
+ *
+ * The judge reads its writer's words alone. A landing's line this
+ * tool left under the TL;DR is not theirs, and an edit of one section
+ * was refused for an ellipsis that stood only there. A body refused
+ * for nothing but characters with one plain spelling is mended and
+ * goes on, as one given whole is (offer.ts), the landing's line kept
+ * as it was written.
+ */
+export function judgedRevision(
+	body: string,
+	size: Parameters<typeof proposalComplaint>[2],
+): { body: string; said?: string } | { complaint: Complaint } {
+	const { own, whole } = handedApart(body);
+	const complaint = proposalComplaint(undefined, own, size);
+	if (complaint === undefined) return { body };
+	const plain =
+		complaint.broke.join() === "prose" ? mendPlainSpellings(own) : undefined;
+	if (plain === undefined) return { complaint };
+	return { body: whole(plain.text), said: plain.said };
 }
 
 /** Change a title, a body, a base, labels or assignees. */

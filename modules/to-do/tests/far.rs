@@ -3,12 +3,23 @@
 //! worded as one, its signal judged as this machine gives it, its check
 //! left to its session, Joel's word on it kept by the daemon alone, a
 //! key the folder says left the folder's, each gone once its session
-//! says it no more, and what is found of one and his word on one in no
+//! has twice said its to-dos without it, one its session settles as it
+//! ends gone with that one writing, one whose session is carried to
+//! another machine kept whatever it names there, one kept on this machine's disk
+//! told still by a daemon started where its session is gone, his done
+//! on it sent as to any and kept beside it, so a daemon started after
+//! tells it done from the first, a done resting for a session that
+//! ended handed to the one that says that saying as its own, and what
+//! is found of one and his word on one in no
 //! file and never standing for a to-do of the folder's that takes its
 //! key, an act on the far one he was shown refused once it has, his
 //! done on one holding for that saying of it alone, one whose session
 //! goes by no address offered its put-off alone, and his done handed
 //! to its session through the node, sent again by itself once refused.
+//!
+//! Long because every case here follows the one stand-in node, whose
+//! watches and steers the helpers below stand in: a second file would
+//! hold them again.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -31,8 +42,9 @@ use watching::{take, told};
 /// A stand-in node at `socket`, taking the two watches the daemon opens
 /// on it, whichever comes first. To the watch of the realm's machines,
 /// asked when a name moves, it says two whole, the one here named
-/// laptop; whatever is sent it, the sessions whole, it says to the watch
-/// of its sessions; a watch of any other kind it refuses, as a node does
+/// laptop; whatever is sent it, the sessions whole where it is a list and
+/// else the watch's own word ([`changed`]), it says to the watch of its
+/// sessions; a watch of any other kind it refuses, as a node does
 /// one it keeps no records of. It ends with its sender, and both watches
 /// with it. Both watches taken, it answers each steer asked of it
 /// ([`steering`]) and hands each on as the second it gives.
@@ -67,7 +79,11 @@ fn node_steering(socket: &Path) -> (Sender<Value>, Receiver<Value>) {
         };
         thread::spawn(move || steering(&listener, &steers));
         for sessions in said {
-            let answer = json!({"id": 2, "records": sessions});
+            let answer = if sessions.is_array() {
+                json!({"id": 2, "records": sessions})
+            } else {
+                sessions
+            };
             if writeln!(watch, "{answer}").is_err() {
                 return;
             }
@@ -108,6 +124,9 @@ fn steering(listener: &UnixListener, steers: &Sender<Value>) {
     }
 }
 
+/// When the process of the session on another machine began.
+const BEGAN: &str = "2026-12-17T03:00:00Z";
+
 /// A session on another machine, with QEST-F loaded, whose presence says
 /// `items`, beside one on this machine, which says no machine of its own:
 /// this machine's name is the node's to say, in its watch of machines.
@@ -115,11 +134,19 @@ fn elsewhere(items: &Value) -> Value {
     json!([{
         "key": "session:s-skiff", "kind": "session", "address": "SKIFF1", "here": false,
         "machine": "harbour", "state": "running",
-        "presence": {"session": "s-skiff", "quest": "QEST-F", "toDos": items},
+        "presence": {"session": "s-skiff", "quest": "QEST-F", "began": BEGAN, "toDos": items},
     }, {
         "key": "session:s-home", "kind": "session", "address": "HOME01", "here": true,
         "machine": "", "state": "running", "presence": {"session": "s-home"},
     }])
+}
+
+/// The watch's word that the session on another machine changed: its
+/// presence said again, with QEST-F loaded, saying `items`.
+fn changed(items: &Value) -> Value {
+    json!({"id": 2, "changed": [{"key": "session:s-skiff",
+        "presence": {"session": "s-skiff", "quest": "QEST-F", "began": BEGAN,
+            "toDos": items}}]})
 }
 
 /// An item of QEST-F as a session says one, with `more` said of it.
@@ -131,13 +158,15 @@ fn said(id: &str, more: &Value) -> Value {
     item
 }
 
-/// The daemon's command over `dir`, to follow the stand-in node there,
+/// The daemon's command over `dir`, to follow the stand-in node there
+/// and keep what sessions elsewhere say in `state/far.json` under it,
 /// and the socket it serves, its folder holding QEST-F's file with
 /// `items`.
 fn to_follow(dir: &Path, items: &Value) -> (Command, PathBuf) {
     let mut command = command(dir, Path::new("none"));
     let socket = dir.join("daemons/to-do.sock");
     command.arg("--node").arg(dir.join("node.sock"));
+    command.arg("--far").arg(dir.join("state/far.json"));
     command.arg("--settled").arg(dir.join("settled.json"));
     command.arg("--words");
     command.arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/words.json"));
@@ -167,6 +196,32 @@ fn following_heard(dir: PathBuf, items: &Value) -> (Daemon, Receiver<String>) {
         }
     });
     (Daemon::served(child, socket, dir), told)
+}
+
+/// A daemon following a stand-in node whose session on another machine
+/// says the one to-do `kept`, for him to do, once a watch of it has
+/// been told that to-do: the node's sender, the daemon, its journal,
+/// the watch and what it holds.
+fn kept_told() -> (
+    Sender<Value>,
+    Daemon,
+    Receiver<String>,
+    daemon_client::Client,
+    BTreeMap<String, Value>,
+) {
+    let dir = tempfile::tempdir().unwrap().keep();
+    let says = node(&dir.join("node.sock"));
+    let more = json!({"done": "person", "ready": true, "said": 1});
+    says.send(elsewhere(&json!([said("kept", &more)])))
+        .expect("the stand-in node runs");
+    let (daemon, journal) = following_heard(dir, &json!([]));
+    let mut client = daemon.client();
+    let mut held = BTreeMap::new();
+    take(&mut held, &client.ask(&json!({"id": 1, "ask": "watch"})));
+    told(&mut client, &mut held, |held| {
+        held.contains_key("to-do:QEST-F:kept")
+    });
+    (says, daemon, journal, client, held)
 }
 
 /// The journal's lines up to the first that holds `words`, that one
@@ -285,8 +340,12 @@ fn a_to_do_said_on_another_machine_is_told_judged_and_goes_with_its_saying() {
     told(&mut client, &mut held, |held| {
         held["to-do:QEST-F:checked"]["state"] == "done"
     });
-    says.send(elsewhere(&json!([])))
-        .expect("the stand-in node runs");
+    // Its session says its to-dos without them twice running, which is
+    // how one takes a to-do back (src/far/kept.rs).
+    for _ in 0..2 {
+        says.send(changed(&json!([])))
+            .expect("the stand-in node runs");
+    }
     told(&mut client, &mut held, |held| {
         !held.contains_key("to-do:QEST-F:booted") && !held.contains_key("to-do:QEST-F:checked")
     });
@@ -297,6 +356,330 @@ fn a_to_do_said_on_another_machine_is_told_judged_and_goes_with_its_saying() {
     assert!(
         !planted.exists(),
         "and the command its item named, as one outside every sandbox, never ran here"
+    );
+}
+
+// A session that ends, parks or leaves the node says its to-dos no
+// more, and nothing in that says one of them no longer waits on Joel.
+// So each is kept on this machine's disk until its own session takes it
+// back: a daemon started where the node no longer says that session
+// tells it still, its owner unheard, and sends his done on it as to
+// any session that hasn't ended. His done is kept beside it, so a
+// daemon started after that tells it done from the first, and owes
+// its session the done still.
+#[test]
+fn one_whose_session_is_gone_is_told_still_by_a_daemon_started_after() {
+    let dir = tempfile::tempdir().unwrap().keep();
+    let says = node(&dir.join("node.sock"));
+    let more = json!({"done": "person", "ready": true, "said": 1});
+    says.send(elsewhere(&json!([said("kept", &more)])))
+        .expect("the stand-in node runs");
+    let first = following(dir, &json!([]));
+    let mut client = first.client();
+    let mut held = BTreeMap::new();
+    take(&mut held, &client.ask(&json!({"id": 1, "ask": "watch"})));
+    told(&mut client, &mut held, |held| {
+        held.contains_key("to-do:QEST-F:kept")
+    });
+    let book = fs::read_to_string(first.folder().join("state/far.json")).unwrap_or_default();
+    assert!(
+        book.contains("QEST-F:kept"),
+        "what it keeps is on the disk by the time it is told: {book:?}"
+    );
+    drop((client, first, says));
+
+    let dir = tempfile::tempdir().unwrap().keep();
+    fs::create_dir_all(dir.join("state")).expect("the folder it keeps them in");
+    written(&dir.join("state/far.json"), &book);
+    let (says, steers) = node_steering(&dir.join("node.sock"));
+    let home = elsewhere(&json!([]))[1].clone();
+    says.send(json!([home])).expect("the stand-in node runs");
+    let (daemon, journal) = following_heard(dir, &json!([]));
+    let mut client = daemon.client();
+    let mut held = BTreeMap::new();
+    take(&mut held, &client.ask(&json!({"id": 1, "ask": "watch"})));
+    told(&mut client, &mut held, |held| {
+        held.contains_key("to-do:QEST-F:kept")
+    });
+    let record = &held["to-do:QEST-F:kept"];
+    assert_eq!(
+        (&record["state"], &record["far"], &record["of"]),
+        (&json!("now"), &json!(true), &json!("SKIFF1/s-skiff")),
+        "it waits on him as it did, said by the session that said it: {record}"
+    );
+    assert_eq!(
+        record["item"]["owner"],
+        json!({"session": "s-skiff", "address": "SKIFF1", "machine": "harbour",
+            "state": "unheard"}),
+        "its owner not heard"
+    );
+    let before = heard_until(&journal, "kept from before");
+    assert_eq!(
+        before.last().map(String::as_str),
+        Some("<6>1 to-do said on other machines is kept from before the to-do daemon started"),
+        "and the journal is told how many were kept: {before:?}"
+    );
+    let done = ask_of(&held, "kept", "done", 2);
+    let answer = client.ask_hearing(&done, |said| take(&mut held, said));
+    assert_eq!(answer["done"], true, "his done on it is taken: {answer}");
+    told(&mut client, &mut held, |held| {
+        held["to-do:QEST-F:kept"]["state"] == "done"
+    });
+    // The waits only bound how long a daemon that never sends is
+    // waited on.
+    let wait = Duration::from_secs(30);
+    let sent = |steer: &Value| {
+        let steer = &steer["steer"];
+        (steer["want"].clone(), steer["value"].clone())
+    };
+    let its = (json!("to-do:QEST-F:kept"), json!("done"));
+    let first = steers.recv_timeout(wait).unwrap_or_default();
+    assert_eq!(
+        (&first["address"], sent(&first)),
+        (&json!("SKIFF1"), its.clone()),
+        "his done is sent to its session, which hasn't ended, as to any: {first}"
+    );
+    let book = fs::read_to_string(daemon.folder().join("state/far.json")).unwrap_or_default();
+    let kept: Value = serde_json::from_str(&book).unwrap_or_default();
+    let done = &kept["kept"]["QEST-F:kept"]["done"];
+    assert_eq!(
+        (&done["of"], &done["raised"], done["at"].is_u64()),
+        (&json!("SKIFF1/s-skiff"), &json!(1), true),
+        "and is kept beside its to-do by the time its row is told done: {book}"
+    );
+    drop((client, daemon, says, steers));
+
+    let dir = tempfile::tempdir().unwrap().keep();
+    fs::create_dir_all(dir.join("state")).expect("the folder it keeps them in");
+    written(&dir.join("state/far.json"), &book);
+    let (says, steers) = node_steering(&dir.join("node.sock"));
+    says.send(json!([elsewhere(&json!([]))[1].clone()]))
+        .expect("the stand-in node runs");
+    let after = following(dir, &json!([]));
+    let mut client = after.client();
+    let mut held = BTreeMap::new();
+    take(&mut held, &client.ask(&json!({"id": 1, "ask": "watch"})));
+    told(&mut client, &mut held, |held| {
+        held.contains_key("to-do:QEST-F:kept")
+    });
+    assert_eq!(
+        held["to-do:QEST-F:kept"]["state"], "done",
+        "a row he answered is told done from the first by a daemon started after"
+    );
+    let again = steers.recv_timeout(wait).unwrap_or_default();
+    assert_eq!(
+        (&again["address"], sent(&again)),
+        (&json!("SKIFF1"), its),
+        "which owes its session the done still: {again}"
+    );
+}
+
+// His done on a to-do whose session's record reads ended rests: nothing
+// reaches that session. Where another session then says that saying of
+// the to-do as its own, the same count and the same words, his answer
+// was to what it asks: the done is its to take, and its row never
+// waits on him again.
+// The ordinary end of a session whose to-do is settled: it settles and
+// ends at once, in one writing of its presence, so it is never heard
+// to say its to-dos without it.
+#[test]
+fn one_its_session_settles_as_it_ends_leaves_with_that_one_writing() {
+    let (says, _daemon, journal, mut client, mut held) = kept_told();
+    let ended = json!({"id": 2, "changed": [{"key": "session:s-skiff", "state": "ended",
+        "presence": {"session": "s-skiff", "quest": "QEST-F", "began": BEGAN,
+            "ended": "2026-12-17T06:00:00Z", "toDosHeld": []}}]});
+    says.send(ended).expect("the stand-in node runs");
+    let lines = heard_until(&journal, "left the list");
+    assert_eq!(
+        lines.last().map(String::as_str),
+        Some(
+            "<6>the to-do kept of QEST-F left the list: the session SKIFF1, which said it, \
+             says which to-dos it still holds, and this is not one of them"
+        ),
+        "its session ended holding it no longer, and the journal is told so: {lines:?}"
+    );
+    told(&mut client, &mut held, |held| {
+        !held.contains_key("to-do:QEST-F:kept")
+    });
+    assert_eq!(held.get("to-do:QEST-F:kept"), None, "and no row stands");
+}
+
+// A carry brings a session's to-dos of the hypha it has loaded and no
+// others, so one arrives under its name and address naming as held
+// less than it holds.
+#[test]
+fn one_whose_session_is_carried_to_another_machine_stays_through_what_it_names_there() {
+    let (says, _daemon, journal, mut client, mut held) = kept_told();
+    let carried = json!({"id": 2, "changed": [{"key": "session:s-skiff", "machine": "quay",
+        "presence": {"session": "s-skiff", "quest": "QEST-F", "began": BEGAN,
+            "toDosHeld": []}}]});
+    says.send(carried).expect("the stand-in node runs");
+    let lines = heard_until(&journal, "the list");
+    assert_eq!(
+        lines.last().map(String::as_str),
+        Some(
+            "<6>the to-do kept of QEST-F is kept on the list: the session SKIFF1, which said \
+             it, runs on another machine than it said it from, so nothing says whether it \
+             still waits"
+        ),
+        "carried, its session names nothing held where it arrives, and the to-do is kept: \
+         {lines:?}"
+    );
+    let done = ask_of(&held, "kept", "done", 2);
+    let answer = client.ask_hearing(&done, |said| take(&mut held, said));
+    assert_eq!(
+        answer["done"], true,
+        "its row stands, so his done on it is taken: {answer}"
+    );
+}
+
+#[test]
+fn his_done_resting_for_a_session_that_ended_goes_to_one_that_says_it_as_its_own() {
+    let dir = tempfile::tempdir().unwrap().keep();
+    let (says, steers) = node_steering(&dir.join("node.sock"));
+    let more = json!({"done": "person", "ready": true, "said": 1});
+    says.send(elsewhere(&json!([said("passed", &more)])))
+        .expect("the stand-in node runs");
+    let (daemon, journal) = following_heard(dir, &json!([]));
+    let mut client = daemon.client();
+    let mut held = BTreeMap::new();
+    take(&mut held, &client.ask(&json!({"id": 1, "ask": "watch"})));
+    let mut ended = elsewhere(&json!([]));
+    ended[0]["presence"] = json!({"session": "s-skiff", "quest": "QEST-F",
+        "ended": "2026-12-17T04:00:00Z"});
+    says.send(ended.clone()).expect("the stand-in node runs");
+    told(&mut client, &mut held, |held| {
+        let passed = held.get("to-do:QEST-F:passed");
+        passed.is_none_or(|passed| passed["item"]["owner"]["state"] == "ended")
+    });
+    assert!(
+        held.contains_key("to-do:QEST-F:passed"),
+        "it stays listed once its session has ended, its owner ended: {held:?}"
+    );
+    let done = ask_of(&held, "passed", "done", 2);
+    let answer = client.ask_hearing(&done, |said| take(&mut held, said));
+    assert_eq!(answer["done"], true, "his done on it is taken: {answer}");
+    told(&mut client, &mut held, |held| {
+        held["to-do:QEST-F:passed"]["state"] == "done"
+    });
+    let mut sessions = ended;
+    let heir = json!({
+        "key": "session:s-yawl", "kind": "session", "address": "YAWL02", "here": false,
+        "machine": "harbour", "state": "running",
+        "presence": {"session": "s-yawl", "quest": "QEST-F",
+            "toDos": [said("passed", &more)]},
+    });
+    sessions.as_array_mut().expect("the sessions").push(heir);
+    says.send(sessions).expect("the stand-in node runs");
+    told(&mut client, &mut held, |held| {
+        held["to-do:QEST-F:passed"]["of"] == "YAWL02/s-yawl"
+    });
+    assert_eq!(
+        held["to-do:QEST-F:passed"]["state"], "done",
+        "said by another as its own, it is told done from the first, never waiting on him"
+    );
+    // The wait only bounds how long a daemon that never sends is waited
+    // on.
+    let first = steers
+        .recv_timeout(Duration::from_secs(30))
+        .unwrap_or_default();
+    assert_eq!(
+        (
+            &first["address"],
+            &first["steer"]["want"],
+            &first["steer"]["value"]
+        ),
+        (
+            &json!("YAWL02"),
+            &json!("to-do:QEST-F:passed"),
+            &json!("done")
+        ),
+        "the first send of his done is to that session, none having gone to the one \
+         that ended: {first}"
+    );
+    let told_of = heard_until(&journal, "is owed the session YAWL02 now");
+    assert_eq!(
+        told_of.last().map(String::as_str),
+        Some(
+            "<6>the done given on \"QEST-F:passed\" rested for the session SKIFF1, which has \
+             ended, and is owed the session YAWL02 now, which says that to-do as its own"
+        ),
+        "and the journal is told whose it is now: {told_of:?}"
+    );
+}
+
+#[test]
+fn his_done_resting_for_a_session_that_ended_goes_to_one_that_only_loads_its_hypha() {
+    let dir = tempfile::tempdir().unwrap().keep();
+    let (says, steers) = node_steering(&dir.join("node.sock"));
+    let more = json!({"done": "person", "ready": true, "said": 1});
+    says.send(elsewhere(&json!([said("loaded", &more)])))
+        .expect("the stand-in node runs");
+    let (daemon, journal) = following_heard(dir, &json!([]));
+    let mut client = daemon.client();
+    let mut held = BTreeMap::new();
+    take(&mut held, &client.ask(&json!({"id": 1, "ask": "watch"})));
+    let mut ended = elsewhere(&json!([]));
+    ended[0]["presence"] = json!({"session": "s-skiff", "quest": "QEST-F",
+        "ended": "2026-12-17T04:00:00Z"});
+    says.send(ended.clone()).expect("the stand-in node runs");
+    told(&mut client, &mut held, |held| {
+        let loaded = held.get("to-do:QEST-F:loaded");
+        loaded.is_none_or(|loaded| loaded["item"]["owner"]["state"] == "ended")
+    });
+    let done = ask_of(&held, "loaded", "done", 2);
+    let answer = client.ask_hearing(&done, |said| take(&mut held, said));
+    assert_eq!(answer["done"], true, "his done on it is taken: {answer}");
+    told(&mut client, &mut held, |held| {
+        held["to-do:QEST-F:loaded"]["state"] == "done"
+    });
+    // A session that takes the hypha up says none of the ended one's
+    // to-dos: no to-do reads otherwise by it.
+    let mut sessions = ended;
+    let next = json!({
+        "key": "session:s-yawl", "kind": "session", "address": "YAWL02", "here": false,
+        "machine": "harbour", "state": "running",
+        "presence": {"session": "s-yawl", "quest": "QEST-F", "toDos": [], "toDosHeld": []},
+    });
+    sessions.as_array_mut().expect("the sessions").push(next);
+    says.send(sessions).expect("the stand-in node runs");
+    // The wait only bounds how long a daemon that never sends is waited
+    // on.
+    let first = steers
+        .recv_timeout(Duration::from_secs(30))
+        .unwrap_or_default();
+    assert_eq!(
+        (
+            &first["address"],
+            &first["steer"]["want"],
+            &first["steer"]["value"],
+            &first["steer"]["raised"]
+        ),
+        (
+            &json!("YAWL02"),
+            &json!("to-do:QEST-F:loaded"),
+            &json!("done"),
+            &json!(1)
+        ),
+        "the first send of his done is to the session with the hypha loaded, under the \
+         saying he answered, none having gone to the one that ended: {first}"
+    );
+    let told_of = heard_until(&journal, "is owed the session YAWL02 now");
+    assert_eq!(
+        told_of.last().map(String::as_str),
+        Some(
+            "<6>the done given on \"QEST-F:loaded\" for the session SKIFF1, which has ended, \
+             is owed the session YAWL02 now, which has that to-do's hypha loaded"
+        ),
+        "and the journal is told whose it is now: {told_of:?}"
+    );
+    assert_eq!(
+        (
+            &held["to-do:QEST-F:loaded"]["state"],
+            &held["to-do:QEST-F:loaded"]["of"]
+        ),
+        (&json!("done"), &json!("SKIFF1/s-skiff")),
+        "it stays his done on the to-do the ended session said, never waiting on him"
     );
 }
 

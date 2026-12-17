@@ -621,7 +621,7 @@ impl<S: Store> Shared<S> {
         }
         let (pairs, _) = line.flags.as_chunks::<2>();
         let model = pairs.iter().find(|pair| pair[0] == "--model");
-        let (folder, tree) = match tree_again::place(kept, line) {
+        let (folder, tree) = match tree_again::place(kept, line, self.starts_apart) {
             Ok(place) => place,
             Err(why) => return Came::Ended(why),
         };

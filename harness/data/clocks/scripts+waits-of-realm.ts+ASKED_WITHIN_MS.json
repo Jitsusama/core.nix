@@ -1,0 +1,7 @@
+{
+	"name": "ASKED_WITHIN_MS",
+	"where": "scripts/waits-of-realm.ts",
+	"number": 20,
+	"unit": "s",
+	"why": "How long one machine is waited on for its day's count of waits on one named cell or machine, and so about the longest a read of the realm takes, the machines being asked together: a machine with room answered a run of cat in under three seconds on 17 December, and a run asked of a busy one waits its turn there, which is said as no answer rather than waited out."
+}

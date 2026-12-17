@@ -785,10 +785,10 @@ fn a_sessions_share_asked_of_a_node_started_before_it_took_one_says_who_to_tell(
     let said = String::from_utf8_lossy(&ran.stderr);
     let ask = format!(r#">{{"ShareOwn":{{"quest":"{quest}"}}}}"#);
     assert_eq!(taken(&asked), [ask], "asked of the worker socket, once");
-    let told = "so nothing is shared, and no ask of a seat's shares a quest here until this \
+    let told = "so nothing is shared, and no ask of a seat's shares a hypha here until this \
         room's node runs a build that does. Starting it on one isn't the person's to do by \
         hand: tell your orchestrator, as a finding, that this room's node runs a build from \
-        before a seat's share of a quest (\"not an ask of the worker socket: unknown variant \
+        before a seat's share of a hypha (\"not an ask of the worker socket: unknown variant \
         \\u{60}Sessions\\u{60}";
     assert!(!ran.status.success(), "it fails: {said}");
     assert!(

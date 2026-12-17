@@ -123,7 +123,7 @@ impl Places {
         };
         if !is_quest(id) || !sibling_name(from) {
             return Err(OnNoWord::Kept(format!(
-                "{id:?} and {from:?} name no quest and machine beside this one"
+                "{id:?} and {from:?} name no hypha and machine beside this one"
             )));
         }
         if self.held_on_its_word(from, id).map_err(unread)? {
@@ -135,13 +135,13 @@ impl Places {
         let (one, all) = self.held_on_words(from).map_err(unread)?;
         if one >= HELD_ON_ONE_WORD {
             return Err(OnNoWord::Kept(format!(
-                "this machine holds {one} quests on {from}'s own word, as many as it holds on \
+                "this machine holds {one} hyphae on {from}'s own word, as many as it holds on \
                  one machine's"
             )));
         }
         if all >= HELD_ON_WORDS {
             return Err(OnNoWord::Kept(format!(
-                "this machine holds {all} quests on the words of machines beside it, as many \
+                "this machine holds {all} hyphae on the words of machines beside it, as many \
                  as it holds so"
             )));
         }
@@ -225,7 +225,7 @@ impl Places {
         for (_, machine) in folders_in(&self.state.join("siblings"))? {
             let pair = machine.join(id);
             if stands(&pair)? && !old_word_alone(&pair)? {
-                return Ok(Some("a word of that quest and a machine beside it"));
+                return Ok(Some("a word of that hypha and a machine beside it"));
             }
         }
         Ok(None)
@@ -237,13 +237,13 @@ impl Places {
     fn holds_of_its_own(&self, id: &str) -> io::Result<Option<&'static str>> {
         let ledgers = self.ledgers();
         if ledgers.shares_surely(id)? || ledgers.unshared(id) {
-            return Ok(Some("a ledger of that quest, or a person's stop of it"));
+            return Ok(Some("a ledger of that hypha, or a person's stop of it"));
         }
         if stands(&self.record(id))? {
-            return Ok(Some("that quest's record"));
+            return Ok(Some("that hypha's record"));
         }
         if stands(&self.scratch.join(id))? {
-            return Ok(Some("that quest's scratch"));
+            return Ok(Some("that hypha's scratch"));
         }
         Ok(None)
     }
@@ -282,7 +282,7 @@ impl Places {
                 let _ = fs::remove_dir(&pair);
                 said!(
                     "carry: {quest} is held on {machine}'s own word no more: its mark was \
-                     made more than six hours ago and none of the quest is held here"
+                     made more than six hours ago and none of the hypha is held here"
                 );
             }
             let _ = fs::remove_dir(&folder);

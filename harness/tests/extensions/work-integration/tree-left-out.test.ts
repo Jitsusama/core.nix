@@ -93,6 +93,26 @@ function recordSays(more: (owners: object[]) => object): void {
 	forgetTreeBroker();
 }
 
+/**
+ * Have each record there is name an earlier process in place of this
+ * one, its row saying `row` of the conversation it ran and the record
+ * saying `more`, and forget the broker: what a session finds of its
+ * trees once it has started again in a new process.
+ */
+function startedAgain(row: object, more: object = {}): void {
+	const names = readdirSync(treeRecordDir());
+	expect(names, "no tree record, so this case tests nothing").not.toEqual([]);
+	for (const name of names) {
+		const file = join(treeRecordDir(), name);
+		const record = JSON.parse(readFileSync(file, "utf8")) as object;
+		writeFileSync(
+			file,
+			JSON.stringify({ ...record, ...more, owners: [{ ...ANOTHER, ...row }] }),
+		);
+	}
+	forgetTreeBroker();
+}
+
 /** What a call that names no tree is told where none is its session's. */
 const NONE_OWN = `${GLYPH.refused} Say which tree, by its key or its path: no worktree here is this session's own, and a snapshot, a carried tree, a hypha's tree or another session's is never acted on unnamed. Work's trees action lists what is held; work tree cuts one, naming the repo, the branch and what it is for.`;
 
@@ -223,5 +243,74 @@ describe("a call that names no tree, on a machine holding many", () => {
 		expect(answer.text).not.toContain(GLYPH.refused);
 		expect(answer.text).toContain("worktree-others-named");
 		expect(answer.text).not.toContain(own.key);
+	});
+});
+
+// A cloud room's session is a plain pi, whose row names its process
+// and the conversation it ran. Started again, as onto a newly laid
+// harness, it is a new process, and the record still says whose the
+// tree is. One such session, with one worktree, was told on 17
+// December that none was its own.
+describe("a call that names no tree, from a session that started again", () => {
+	it.each<[string, () => object]>([
+		["ran for this conversation", () => ({ ran: session() })],
+		["held as this conversation in a host", () => ({ session: session() })],
+	])("uses the one worktree an earlier process %s", async (_what, row) => {
+		const { key } = await cut();
+		startedAgain(row());
+		// Filed after, so only the session's own record names it.
+		sharedMachine();
+
+		const answer = await work({ action: "status" });
+
+		expect(answer.text).not.toContain(GLYPH.refused);
+		expect(answer.text).toContain(key);
+	});
+
+	it("asks which of two an earlier process ran for this conversation", async () => {
+		const first = await cut("first");
+		const second = await cut("second");
+		startedAgain({ ran: session() });
+
+		const answer = await work({ action: "status" });
+
+		expect(answer.text).toBe(
+			`${GLYPH.refused} Say which tree, by its key or its path. This session asked for 2 worktrees: ${first.key}, ${second.key}.`,
+		);
+	});
+
+	it.each<[string, object, object]>([
+		["ran for another conversation", { ran: "another-conversation" }, {}],
+		[
+			"ran for a lane this conversation started",
+			{ ran: "a-lane" },
+			{ sessions: ["a-lane", HEADLESS.sessionManager.getSessionId()] },
+		],
+		[
+			"ran for this conversation, whose record a carry filed",
+			{ ran: HEADLESS.sessionManager.getSessionId() },
+			{ providerId: CARRIED },
+		],
+		[
+			"ran for this conversation, whose record says how it arrived",
+			{ ran: HEADLESS.sessionManager.getSessionId() },
+			{ arrived: { stood: "a-folder" } },
+		],
+	])(
+		"never acts unnamed on one an earlier process %s",
+		async (_what, row, more) => {
+			await cut();
+			startedAgain(row, more);
+
+			expect((await work({ action: "status" })).text).toBe(NONE_OWN);
+		},
+	);
+
+	it("never acts unnamed on a snapshot an earlier process pinned for this conversation", async () => {
+		const commit = await git(checkout(), "rev-parse", "HEAD");
+		await work({ action: "snapshot", repo: REPO, purpose: "read", commit });
+		startedAgain({ ran: session() });
+
+		expect((await work({ action: "status" })).text).toBe(NONE_OWN);
 	});
 });

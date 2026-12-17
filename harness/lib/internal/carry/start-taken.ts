@@ -50,6 +50,7 @@ import type { Exec } from "../../core/exec/index.ts";
 import { codesShown } from "../../mesh/one-line.ts";
 import { automatedText } from "../automated.ts";
 import { sandboxFor } from "../sandbox/sandbox.ts";
+import { shellHere } from "../shell/shell-here.ts";
 import { nameFor } from "./carry-away.ts";
 import type { Fenced } from "./fenced-ran.ts";
 import { fencedFor } from "./fenced-run.ts";
@@ -93,7 +94,7 @@ export type FenceOf = (place: {
 }) => Promise<Fenced | undefined>;
 
 /** The fence this process's sessions run their commands in. */
-const fenceHere: FenceOf = (place) => fencedFor(place, sandboxFor());
+const fenceHere: FenceOf = (place) => fencedFor(place, sandboxFor(), shellHere);
 
 /**
  * The checkout `stands` names, read inside its session's fence as

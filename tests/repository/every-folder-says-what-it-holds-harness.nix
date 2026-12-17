@@ -248,7 +248,6 @@
   "harness/tests/lib/mcp/render"
   "harness/tests/lib/mcp/surface"
   "harness/tests/lib/memory"
-  "harness/tests/lib/mesh/looks"
   "harness/tests/lib/orchestration"
   "harness/tests/lib/people"
   "harness/tests/lib/prompt"

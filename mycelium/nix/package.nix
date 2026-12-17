@@ -36,8 +36,10 @@
 let
   # The tests that read PROTOCOL.md and its pages against the code. A
   # source that holds the pages holds them, and no other source does,
-  # so a change of pages builds anew the one check that runs them.
+  # so a change of pages builds anew the one check that runs them. The
+  # folder is a module of written.rs, which is full, and no program.
   pageReaders = lib.fileset.unions [
+    ../tests/frames_written
     ../tests/written.rs
     ../tests/mission_written.rs
     ../tests/idle_written.rs

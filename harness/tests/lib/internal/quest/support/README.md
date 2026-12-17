@@ -1,6 +1,6 @@
-# Quest Library Test Helpers
+# Hypha Library Test Helpers
 
-What the quest library's tests share: a quest tree of one quest and one
+What the hypha library's tests share: a hypha tree of one hypha and one
 plan, settled on disk, for the discovery tests that count what a walk
 reads and what its seed leaves for the next process; and a stand-in
 server listening at a path by its socket's name

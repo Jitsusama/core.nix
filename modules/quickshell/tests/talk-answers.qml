@@ -794,6 +794,15 @@ QtObject {
             Expect.same("as is one put", Answers.unheard(true, { steered: {} }), false);
             Expect.same("and none where there was no daemon to send it to",
                 Answers.unheard(false, null), false);
+            // One the daemon kept for a session the node couldn't tell just then is neither
+            // put nor refused (Agents.qml's answerWant, the daemon's unreached.rs).
+            Expect.same("a reply naming whom it's kept for says the daemon kept it",
+                Receipts.kept({ kept: "WANTE" }), true);
+            Expect.same("a refusal says none kept",
+                Receipts.kept({ error: { code: "refused", message: "out of reach" } }), false);
+            Expect.same("nor does one put",
+                Receipts.kept({ steered: { machine: "skiff" } }), false);
+            Expect.same("nor no reply at all", Receipts.kept(null), false);
 
             // Whether an answer goes at all, from any row, asked before it's kept (Agents.qml's
             // answerKept), so a refused one never shows in its Talk as his.

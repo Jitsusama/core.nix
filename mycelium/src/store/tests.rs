@@ -7,11 +7,13 @@ mod copies_named;
 mod gone_when;
 mod held;
 mod laid;
+mod measured;
 mod reached;
 mod refused_at;
 mod removed;
 mod stopped;
 mod stuck;
+mod together;
 mod unrecorded;
 
 /// How long a test waits on a change it needs before failing. Each wait

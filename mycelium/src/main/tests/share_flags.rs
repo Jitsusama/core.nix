@@ -101,7 +101,7 @@ fn the_help_of_a_share_says_what_its_flag_gives_by_no_older_word() {
     let said = said.expect("the flag's help").to_string();
     let said = said.split_whitespace().collect::<Vec<_>>().join(" ");
     for gives in [
-        "the quest for a session there: what a session there writes",
+        "the hypha for a session there: what a session there writes",
         "`--write` gives one given it for a session the rest",
     ] {
         assert!(said.contains(gives), "its help says {gives:?}: {said}");

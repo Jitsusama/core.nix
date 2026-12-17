@@ -12,11 +12,11 @@
 //! `PORTAL_RECORDED` which of these it is, a word to filter by,
 //! and in `PORTAL_AFTER_MS` how long after the record was asked
 //! for. Each thing is said the once, however often it is found
-//! to be so.
+//! to be so. A record its node didn't give is a pain (`pained`).
 
 use std::time::Instant;
 
-use super::{Journal, Weight, kept};
+use super::{Journal, Weight, kept, pained};
 
 /// What is said of one record, and what of it was said already.
 pub struct Recorded {
@@ -81,7 +81,7 @@ impl Recorded {
         if self.refused.as_ref() != Some(&why) {
             let said = format!("isn't given by the node {}: {why}", self.after());
             // He ended nothing, and reads a page that says no.
-            self.says(Weight::Odd, "refused", &said);
+            self.pains(Weight::Odd, "refused", &said, &pained::of_a_refusal());
             self.refused = Some(why);
         }
     }
@@ -118,8 +118,14 @@ impl Recorded {
     }
 
     fn says(&self, weight: Weight, word: &str, said: &str) {
+        self.pains(weight, word, said, &[]);
+    }
+
+    /// Says `said` of it under `word`, the fields of its `pain`
+    /// after its own.
+    fn pains(&self, weight: Weight, word: &str, said: &str, pain: &[(&'static str, String)]) {
         let message = format!("the record of {} {said}", self.session);
-        let fields = [
+        let own = [
             ("PORTAL_RECORD", self.session.clone()),
             ("PORTAL_RECORDED", word.to_owned()),
             (
@@ -127,7 +133,8 @@ impl Recorded {
                 self.asked.elapsed().as_millis().to_string(),
             ),
         ];
-        self.journal.send(weight, &message, &fields);
+        self.journal
+            .send(weight, &message, &[own.as_slice(), pain].concat());
     }
 }
 
@@ -230,6 +237,29 @@ mod tests {
         let ended = entry(gone_quiet, "", "unfollowed", false);
         assert_eq!(said(&heard), ended, "its end");
         assert_eq!(said(&heard), NONE, "nothing said twice");
+        gone(&folder);
+    }
+
+    #[test]
+    fn a_record_its_node_didn_t_give_is_a_pain_and_nothing_else_said_of_one_is() {
+        let (heard, journal, folder) = listening("recorded-pained");
+        let mut recorded = Recorded::asked(journal, "s1");
+        recorded.page("what the node says of it");
+        recorded.whole();
+        recorded.follows(true);
+        for word in ["asked", "page", "whole", "followed"] {
+            let entry = next(&heard).expect("an entry for what came of it");
+            assert!(!entry.contains("OWN_PAIN"), "a pain of {word}: {entry}");
+        }
+        recorded.refused("no link reaches kestrel now");
+        let entry = next(&heard).expect("an entry for the refusal");
+        let pain =
+            "\nOWN_PAIN=failed\nOWN_PAIN_WORDS=A session's record wasn't given by its node\n";
+        assert!(entry.ends_with(pain), "{pain:?} unsaid: {entry}");
+        assert!(
+            entry.contains("\nPORTAL_AFTER_MS="),
+            "its own fields: {entry}"
+        );
         gone(&folder);
     }
 }

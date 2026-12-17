@@ -42,7 +42,7 @@ writes into a folder first, as a person's yes would, since the host
 loads a folder's code only as it was allowed (the engine's planted-code
 step proves that). Every other case's folder is
 trusted in pi's store before it opens, so it asks nothing: pi counts any
-.agents/skills above a folder but HOME's as the project's, and a quest's
+.agents/skills above a folder but HOME's as the project's, and a hypha's
 TMPDIR is a link into a home that holds one. An extension that asks the
 person before the first words go on answers the open at once, so a
 viewer can attach to reply, whether it asks through one of pi's dialogs
@@ -99,7 +99,7 @@ stays idle. A hosted conversation forgets its presence as it
 closes, since its host lives on (the keying design's 2.5).
 
 budgets.test.ts is E3: two conversations in one host, each opened on
-its own quest whose budget names its own file of variables, and each on
+its own hypha whose budget names its own file of variables, and each on
 its own scripted model, run one command and commit once. Each command
 sees only its own budget, variable, session and commit credit, and each
 commit credits only its own model.
@@ -110,7 +110,7 @@ both, a steer to the old address reaches it and its query of the old
 handle answers. Neither is ever started twice, with the host dead or
 back: the next boot's restore file marks both hosted, so the launcher's
 Reopen Them All opens only a viewer of each, giving it its window back
-with no second pi, and `quest reopen-sessions` names neither. E34, in
+with no second pi, and `hypha reopen-sessions` names neither. E34, in
 the same file, removes a held conversation's engine folder while its
 host is dead, as the sweep's pass over engine folders removes one
 nothing has held for a week: the new host resumes it idle on its log,
@@ -126,13 +126,13 @@ publishes the same session under the same address as a pi of its own,
 not a hosted one. It pings the other conversation, still in the host,
 and hears pong. The plain pi loads the scripted model as an extension.
 
-spawn.test.ts is E6, a quest's session spawned into a host: a plain pi
-orchestrating a parent quest spawns its child quest's session into the
+spawn.test.ts is E6, a hypha's session spawned into a host: a plain pi
+orchestrating a leading hypha spawns its child hypha's session into the
 realm's attended host. The child's first words arrive, its presence and
 the node show it as the orchestration's, the orchestrator's `mesh_end`
 closes it alone through the host's socket, and `/quest-resume`, the
-first words of a conversation opened on the child quest, has the host
-adopt it again under the same id. Beside E6, a plain `quest spawn` that
+first words of a conversation opened on the child hypha, has the host
+adopt it again under the same id. Beside E6, a plain `hypha inoculate` that
 names no host, under the quest-workflow spawnHost setting, lands in the
 realm's background host's list, its first words arriving.
 
@@ -163,7 +163,7 @@ move into the attended and background hosts by who drives them, keeping
 their sessions and addresses, and each answers there. A stand-in `qs` on
 PATH answers the cutover's keepPlace, so the windows it couldn't put
 back are listed. The release hands all ten back: restore.json offers
-each as released, the first one's quest journal says what only the
+each as released, the first one's hypha journal says what only the
 host held, and each answers again in plain pi from the same file, the
 set in less than 45 minutes. Each plain pi runs in a terminal
 of its own under script(1) (support/terminal-pi.ts), as Joel's do,
@@ -289,7 +289,7 @@ under the same address.
 launched-spawn.test.ts is E14, a spawn from a spawner on code from
 before spawnHost: the old spawner's first words are left under a
 fresh id, and a terminal pi starts as the launcher's window starts
-one, with `--session-id` and the quest to load, under spawnHost
+one, with `--session-id` and the hypha to load, under spawnHost
 `background`. It ends cleanly before drawing anything, the background
 host lists a conversation in its folder that was told those words and
 answered, and the words are recorded as taken by that conversation.
@@ -401,7 +401,7 @@ among those. A change to them runs E33 by hand, on the host's pi:
 Each seal serves a realm of its own, since a host starting reaps what a
 dead host under its key left running. A seal goes under the run's temp
 folder only when its host's longest child socket fits the 103 bytes a
-Mac allows, and else under the run's short folder in /tmp, so a quest
+Mac allows, and else under the run's short folder in /tmp, so a hypha
 session's TMPDIR or a Mac's own doesn't leave a host without children.
 
 Every file here is in the process lane, since each spawns node from

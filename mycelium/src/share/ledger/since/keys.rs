@@ -14,32 +14,72 @@ pub(super) type Keys<V> = BTreeMap<String, Option<V>>;
 /// went whole.
 pub(super) type Deep<V> = BTreeMap<String, Option<Keys<V>>>;
 
-/// What moved from the map `was` to the map `is`.
-pub(super) fn moved<V: Clone + PartialEq>(
-    was: &BTreeMap<String, V>,
-    is: &BTreeMap<String, V>,
-) -> Keys<V> {
+#[cfg(test)]
+thread_local! {
+    /// How many keys this thread has had two maps compared by, so a
+    /// test can tell a keep that compares a map from one that passes
+    /// it by.
+    static COMPARED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many keys this thread has had two maps compared by.
+#[cfg(test)]
+pub(in crate::share::ledger) fn compared_here() -> usize {
+    COMPARED.with(std::cell::Cell::get)
+}
+
+/// What moved from the map `was` to the map `is`: the two walked
+/// once together in their keys' order, so a key is looked up in
+/// neither.
+fn moved<V: Clone + PartialEq>(was: &BTreeMap<String, V>, is: &BTreeMap<String, V>) -> Keys<V> {
+    #[cfg(test)]
+    COMPARED.with(|compared| compared.set(compared.get() + was.len() + is.len()));
     let mut moved = Keys::new();
+    let mut before = was.iter().peekable();
     for (key, held) in is {
-        if was.get(key) != Some(held) {
+        while let Some((gone, _)) = before.next_if(|(gone, _)| *gone < key) {
+            moved.insert(gone.clone(), None);
+        }
+        let stood = before.next_if(|(same, _)| *same == key);
+        if stood.is_none_or(|(_, stood)| stood != held) {
             moved.insert(key.clone(), Some(held.clone()));
         }
     }
-    for key in was.keys() {
-        if !is.contains_key(key) {
-            moved.insert(key.clone(), None);
-        }
+    for (gone, _) in before {
+        moved.insert(gone.clone(), None);
     }
     moved
+}
+
+/// What moved from the part `was` to the part `is`: nothing where
+/// the two are one in memory, as each part is that a ledger's holder
+/// didn't change, so a keep compares only what its holder changed.
+pub(super) fn moved_part<V: Clone + PartialEq>(
+    was: &Part<BTreeMap<String, V>>,
+    is: &Part<BTreeMap<String, V>>,
+) -> Keys<V> {
+    if was.same(is) {
+        Keys::new()
+    } else {
+        moved(was, is)
+    }
 }
 
 /// What moved from `was` to `is`, each kept by machine and then by
 /// key. A machine that `was` never held is named even holding
 /// nothing, since a ledger tells one so kept from one it never heard.
+/// A map the two hold as one in memory moved nothing, nor did a
+/// machine's column of it that they hold so.
 pub(super) fn moved_deep<V: Clone + PartialEq>(was: &Columns<V>, is: &Columns<V>) -> Deep<V> {
     let mut deep = Deep::new();
+    if was.same(is) {
+        return deep;
+    }
     let none = BTreeMap::new();
     for (machine, held) in is {
+        if was.same_column(is, machine) {
+            continue;
+        }
         let before = was.get(machine);
         let within = moved(before.unwrap_or(&none), held);
         if before.is_none() || !within.is_empty() {

@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import { sessionSlot } from "../core/session/index.ts";
 import { hold, isAway } from "../internal/away/state.ts";
 import { noPersonGate, noPersonHere } from "../internal/session/no-person.ts";
+import { CANT_ASK_HERE, drawsNothing } from "../internal/session/no-screen.ts";
 import { guardMode } from "./policy.ts";
 import { OVERRIDE_HINT, reportGuard } from "./report.ts";
 import type { GuardianResult } from "./types.ts";
@@ -295,8 +296,15 @@ const GO: Approval = { kind: "go" };
  * against the rule that nothing is sent without the person saying so. It
  * refuses instead, unless its guard was turned off, which is the person
  * saying so ahead of time.
+ *
+ * A session its host bound with no screen of pi's has a person, who
+ * reads it from a window that is not pi's and can't yet be asked this
+ * there. It is refused the same, in words that say so and send the
+ * agent to its own reply, which that window shows them.
  */
 export function unattendedRefusal(what: string): string {
+	if (drawsNothing())
+		return `Not done: ${what} waits on the person's yes, and ${CANT_ASK_HERE}. Say in your reply what waits on their yes and why, so they read it there. Nothing is done in their name unseen.`;
 	return `Not done: ${what} waits on the person's yes, and no one is at this session to give it, since it has no screen. It is refused so that nothing is done in the person's name by a run nobody is watching. Hand what you would have sent to the session's person, or to the cell that asked for this work, for them to send.`;
 }
 

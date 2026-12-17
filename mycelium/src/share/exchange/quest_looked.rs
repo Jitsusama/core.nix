@@ -38,7 +38,7 @@ impl Exchange {
         look: &mut Gathered,
     ) -> io::Result<()> {
         let ended = self.ended_as_looked(&id);
-        if ended && self.has_ended_there(&id) {
+        if ended && self.has_ended_at_other(&id) {
             if self.ends_for_another(ledgers, &id) {
                 look.passed_over.insert(id);
                 return Ok(());
@@ -48,7 +48,7 @@ impl Exchange {
             }
         }
         if decide && self.spent_here(ledgers, &id)? {
-            let why = "was shared for the quests under it, and none is shared now";
+            let why = "was shared for the hyphae under it, and none is shared now";
             self.stop(ledgers, &id, why)?;
             return Ok(());
         }

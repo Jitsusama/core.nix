@@ -1540,7 +1540,7 @@ Provider {
         const fields = Object.assign(TalkAnswers.naming(answers), answer.value !== undefined
             ? { value: answer.value } : { other: answer.other });
         const chose = { label: answer.label, typed: text, answers };
-        answerKept(session.address, fields, chose, (put, why, unheard, refused) => {
+        answerKept(session.address, fields, chose, (put, why, unheard, refused, held) => {
             // A second Return to an ask he answered goes nowhere, as it takes his first
             // (answerKept), so his words go and the foot says why rather than sent. So
             // with one its session took nothing of before the node said it was put: its
@@ -1555,11 +1555,16 @@ Provider {
             // only as not delivered, and the foot says why. Words not known to have arrived
             // go too, as they may have, so a second Return isn't laid out for him.
             const now = answersOf(sessionAt(session.address) ?? session);
-            if (!TalkAnswers.keepsWords(put || unheard === true,
+            // One the daemon kept (answerKept's held) is owed its session, so his words go
+            // as words that went do, and the foot says it's kept.
+            if (!TalkAnswers.keepsWords(put || unheard === true || held === true,
                 TalkAnswers.asked(now.want, now.asking), answers))
                 launcher?.drafts?.settle({ [to]: [{ words: text.trim(), stage: "answered" }] });
             if (unheard)
                 told = TalkAnswers.filled(said.unheardWhy ?? "", { name: session.title });
+            else if (held === true)
+                told = TalkAnswers.filled((Words.of("on:waiting").said ?? {}).answerKept ?? "",
+                    { label: answer.label });
             else if (!put && (why ?? "") !== "")
                 told = why;
         }, his);
@@ -3774,6 +3779,14 @@ Provider {
         provider.pressSaid(said);
         rowsKind.ask(said, reply => {
             const why = String(reply?.error?.message ?? "");
+            // One the daemon kept, the node refusing to hand it its session just then, is
+            // neither put nor refused (TalkReceipts.kept): Sessions says nothing of it as
+            // a steer's, and its giver hears it held.
+            if (TalkReceipts.kept(reply)) {
+                Report.say(`kept answer to ${String(address).toUpperCase()}`);
+                then(false, "", false, true);
+                return;
+            }
             if (!TalkAnswers.unheard(sent, reply)) {
                 then(Sessions.steered(address, reply), why, false);
                 return;
@@ -3844,7 +3857,14 @@ Provider {
             { talk: AnswerIds.minted(Date.now(), answersNamed) });
         keep(sent);
         const named = Object.assign({}, fields, { talk: sent.talk });
-        answerWant(address, named, fromJoel && his === true, (put, why, unheard) => {
+        answerWant(address, named, fromJoel && his === true, (put, why, unheard, held) => {
+            // One the daemon kept for a session the node couldn't tell stands as sent, the
+            // node having said nothing of putting it, and `then` hears it held as its
+            // fifth word: kept, and owed its session.
+            if (held === true) {
+                then(false, "", false, false, true);
+                return;
+            }
             // Its session may have said of it before the node did: what it said stands,
             // the node's word laid in its place or not, and where it said it took it,
             // `then` hears it answered, and refused where it said it took nothing of it

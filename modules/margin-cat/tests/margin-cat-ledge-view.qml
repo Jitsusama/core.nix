@@ -144,7 +144,10 @@ ShellRoot {
         interval: 150000
         running: true
         onTriggered: {
-            root.failures.push(`never came: ${root.waits?.name ?? "the end"}`);
+            // With how the ledge stood then, so a stall can be told from a wrong plan.
+            const stood = [ledge.pose, ledge.beat, ledge.lie.length, MarginSays.letters,
+                ledge.showing === null ? "at rest" : root.beats(ledge.showing)];
+            root.failures.push(`never came: ${root.waits?.name ?? "the end"}, at ${stood}`);
             root.ends();
         }
     }
@@ -193,7 +196,101 @@ ShellRoot {
             until("his head down again", () => rests(2) && turned() === "", () => {
                 expect("she lands: his head comes down to the pile again",
                     [ledge.pose, ledge.lie.length], ["puppyOffering", 2]);
-                leaves();
+                blinks();
+            });
+        });
+    }
+
+    // What's on the glass of the row: whether it's drawn at all, how many
+    // letters lie, whether he's about, and how often he has been nowhere.
+    function shown(): var {
+        return [ledge.lies !== null, ledge.lie.length, ledge.about, blank];
+    }
+
+    // Her screen says no seat for her for a report, she sat where she
+    // sat, as the keys go to another window (a real niri, 2026-12-17):
+    // nothing leaves the glass for it, and nothing is brought anew (Joel,
+    // 2026-12-16 19:24Z: "he jumps up and down from the top"). An idle of
+    // his own may begin meanwhile, so no drawing is held, only that he
+    // and the pile are there throughout and he never comes again.
+    function blinks(): void {
+        const [sat, was, drew] = [home, shown(), seen.length];
+        doing = does({});
+        home = null;
+        column = null;
+        after(20, () => {
+            expect("her seat unsaid for a moment: the pile and the puppy stay on the glass",
+                shown(), was);
+            home = sat;
+            column = wide;
+            after(300, () => {
+                expect("her seat said again: nothing went meanwhile and he came by no way in",
+                    [shown(), seen.slice(drew).some(on => on.beat === "comes")], [was, false]);
+                until("at rest by his pile again", () => rests(2), () => rides(40, ridesBack));
+            });
+        });
+    }
+
+    // Her window rides `by` across the screen with her sat on it, as niri
+    // scrolls the strip: her seat's tile is said moved first, her ride a
+    // report later, her place set to her seat at once (her screen's
+    // rideTo). The row goes with her whole, laid at her new seat in that
+    // turn, nothing packed and nothing brought anew (Joel, 2026-12-16
+    // 06:19Z: "staying fixed on the window it is perched on, same with
+    // the dog & mail &etc"); her screen draws it her lag short of there.
+    function rides(by: int, then: var): void {
+        const [was, drew] = [shown(), seen.length];
+        const anew = () => seen.slice(drew).some(on =>
+            ["comes", "packs", "loads", "unloads", "goes", "follows"].includes(on.beat));
+        column = { left: column.left + by, top: column.top, width: column.width };
+        home = { x: home.x + by, y: home.y };
+        after(20, () => {
+            expect(`her seat moved ${by} under her, her ride not yet said: the row stays as it lay`,
+                [shown(), ledge.drawnAt?.x], [was, home.x - by]);
+            doing = does({ riding: true });
+            after(60, () => {
+                expect(`her window rides ${by} with her sat on it: the row is laid at her new seat`,
+                    [shown(), ledge.drawnAt?.x, ledge.lies?.middle, anew()],
+                    [was, home.x, home.x + 32, false]);
+                doing = does({});
+                after(300, () => {
+                    expect(`her ride of ${by} done: nothing went and nothing was brought anew`,
+                        [shown(), ledge.drawnAt?.x, anew()], [was, home.x, false]);
+                    until("at rest after her ride", () => rests(2), then);
+                });
+            });
+        });
+    }
+
+    // And back, so the cases after find her where they left her.
+    function ridesBack(): void {
+        rides(-40, ridesOff);
+    }
+
+    // Her window rides part off the glass with her sat on it: her seat on
+    // it is the middle of what's seen by then, 12 over and not the 100
+    // she rode (a real niri, 2026-12-17: the row went bare for it). The
+    // row goes where she does, and back with her as the strip scrolls back
+    // before that ride is done.
+    function ridesOff(): void {
+        const [was, drew, sat, under] = [shown(), seen.length, home, column];
+        const anew = () => seen.slice(drew).some(on =>
+            ["comes", "packs", "loads", "unloads", "goes", "follows"].includes(on.beat));
+        column = { left: under.left - 100, top: under.top, width: under.width };
+        home = { x: sat.x - 12, y: sat.y };
+        doing = does({ riding: true, place: { x: sat.x - 100, y: sat.y } });
+        after(60, () => {
+            expect("her window rides part off the glass: the row goes where she rides to",
+                [shown(), ledge.drawnAt?.x, ledge.lies?.middle, anew()],
+                [was, sat.x - 100, sat.x - 68, false]);
+            column = under;
+            home = sat;
+            doing = does({ riding: true });
+            after(60, () => {
+                expect("and back before that ride is done: the row is beside her seat again",
+                    [shown(), ledge.drawnAt?.x, anew()], [was, sat.x, false]);
+                doing = does({});
+                until("at rest after her ride off the glass", () => rests(2), leaves);
             });
         });
     }
@@ -568,10 +665,23 @@ ShellRoot {
                             [ledge.fetchedAt - first >= ledge.fetchEvery, ledge.lie.length],
                             [true, 2]);
                         until("the last one fetched", () => offers() && ledge.lie.length === 3,
-                            ends);
+                            empties);
                     });
                 });
             });
+        });
+    }
+
+    // Her seat unsaid for longer than a blink is a seat gone, her last
+    // window closed or the overview up: the ground is gone from under the
+    // row, and so is the row, as ever (Letters.BLINKS).
+    function empties(): void {
+        home = null;
+        column = null;
+        after(400, () => {
+            expect("her seat unsaid for longer than a blink: the row is gone with its ground",
+                [ledge.about, ledge.lie.length], [false, 0]);
+            ends();
         });
     }
 }

@@ -11,4 +11,7 @@ into the talk between cells and makes its records.
   when the day must be folded again.
 - `named.rs`: the node as a fold reads it: its messages, what its
   arrivals brought, and the ties it says of the fold it keeps.
+- `names.rs`: the names every cell goes by as the ties name it, made
+  of every session and kept until a session comes, goes or moves a
+  word that bears a name, or one arrives.
 - `tests.rs`: what the talk and its records say of messages.

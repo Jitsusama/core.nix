@@ -17,6 +17,16 @@
  */
 export const EXIT_UNKEPT = 74;
 
+/**
+ * The shell a run is started in, and the words it takes ahead of a
+ * command's text. Never one found by `PATH`, which holds folders a
+ * fenced command can write: this shell lays the fence.
+ */
+export type FencedShell = () => {
+	readonly shell: string;
+	readonly args: readonly string[];
+};
+
 /** How far a run may go before it is stopped. */
 export interface FencedLimits {
 	/** The most bytes of its standard output that are taken. */

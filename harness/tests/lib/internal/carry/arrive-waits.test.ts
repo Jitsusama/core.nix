@@ -3,7 +3,9 @@
  * bytes still owed, counted from the last file that came, where the
  * done file sizes them, and ten minutes where it doesn't. On 7 December
  * a hub's 31 MB session file crossed at under 5 MB a minute, and its
- * arrival gave up at ten minutes with the file on its way.
+ * arrival gave up at ten minutes with the file on its way. And how
+ * often it looks while it waits: each tenth of a second for its first
+ * ten seconds, then each second.
  */
 
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -56,6 +58,61 @@ async function owing(
 function waits(said: readonly ArrivalLine[]): number {
 	return said.filter((line) => line.kind === "waiting").length;
 }
+
+/**
+ * An arrival whose bundle comes `at` milliseconds into its wait, and
+ * its done file `doneAt` where that is said; answers each time the
+ * clock was slept to, which is each look after the first. Each comes
+ * at the first look at or past its time, so a wrong pace shows in the
+ * looks and not as a file that never came.
+ */
+async function lookedUntil(at: number, doneAt?: number): Promise<number[]> {
+	const { from, bundle, take, come } = await owing(({ bundle }) => ({
+		[bundle]: MIB,
+	}));
+	const still = new Map([[bundle, at]]);
+	if (doneAt !== undefined) {
+		take(DONE);
+		still.set(DONE, doneAt);
+	}
+	const looks: number[] = [];
+	const clock = fakeClock((now) => {
+		looks.push(now);
+		for (const [name, due] of still) {
+			if (now < due) continue;
+			come(name);
+			still.delete(name);
+		}
+	});
+	const { whole } = await arriveAt(folder(made, "arriving"), from, clock);
+	expect(whole, "it came whole").toBe(true);
+	return looks;
+}
+
+// A share on its way lands within seconds, and a look each second made
+// a whole second of every such wait, whenever in it the file came.
+describe("how often a waiting arrival looks for what it lacks", () => {
+	it("takes up a file that comes three tenths of a second on at its next look, a tenth apart", async () => {
+		expect(await lookedUntil(300)).toEqual([100, 200, 300]);
+	});
+
+	it("looks each second once it has waited ten", async () => {
+		const looks = await lookedUntil(12_000);
+
+		expect(looks.length, "a hundred looks in ten seconds, then two").toBe(102);
+		expect(looks.slice(-3), "the last of them").toEqual([
+			10_000, 11_000, 12_000,
+		]);
+	});
+
+	it("counts those ten seconds from when it began to wait, not from when its done file came", async () => {
+		const looks = await lookedUntil(12_000, 9_500);
+
+		expect(looks.slice(-3), "the last of them").toEqual([
+			10_000, 11_000, 12_000,
+		]);
+	});
+});
 
 describe("how long an arrival waits for what its done file names", () => {
 	it("waits past ten minutes for a file the done file sizes, saying the bytes it still lacks", async () => {

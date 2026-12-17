@@ -323,19 +323,19 @@ impl<S: Store> End<S> {
     /// carry. A proven sibling room's goes whole to this machine's
     /// node ([`Self::starts_for_a_sibling`]), never as the person's
     /// carry: a sibling's word is no carry's but for the arrival its
-    /// maker told of ([`Self::answer_arrival`]). A worker's is
+    /// maker told of ([`Self::answer_arrival`]), nor of any quest but
+    /// one it gives ([`Self::answer_beside`]). A worker's is
     /// answered by the gates alone ([`Self::answer_gate`]), but for
     /// the arrival of a carry this end asked back
     /// ([`Self::answer_back`]) and a lane it sprouts here
     /// ([`Self::answer_sprouted`]); any other's goes whole to the node.
-    fn answer_start(&mut self, ask: u64, mut start: Start) {
+    fn answer_start(&mut self, ask: u64, start: Start) {
         if self.carried_back(&start) {
             self.answer_back(ask, start);
         } else if self.sprouts_as_its_worker(&start) {
             self.answer_sprouted(ask, start);
         } else if self.starts_for_a_sibling() {
-            start.carries = false;
-            self.answer(ask, start);
+            self.answer_beside(ask, start);
         } else if self.hears_a_worker() {
             self.answer_gate(ask, &start);
         } else {
@@ -400,11 +400,7 @@ impl<S: Store> End<S> {
     /// log says which it was once the mark is made or refused, as
     /// `arrival` names it.
     fn hand_on_marked(&self, ask: u64, start: Start, arrival: String, marking: Marking) {
-        let opens = if self.said.seats {
-            crate::wire::NOTHING_STARTED
-        } else {
-            ""
-        };
+        let opens = self.opens_unstarted();
         let handing = self.handing();
         let what = if marking.is_a_sessions_own() {
             "its seat's own"
@@ -531,11 +527,7 @@ impl<S: Store> End<S> {
                 said!("carry: refused an arrival {machine}, a sibling room, asked: {why}{besides}");
                 // Only to an end that reads the words: nothing was
                 // handed to this machine's node, so nothing started.
-                let opens = if self.said.seats {
-                    crate::wire::NOTHING_STARTED
-                } else {
-                    ""
-                };
+                let opens = self.opens_unstarted();
                 let refused = Err(format!(
                     "{opens}{here} starts no arrival for {machine}: {why}"
                 ));

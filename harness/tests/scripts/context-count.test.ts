@@ -59,7 +59,7 @@ function recalled(clock: string, cells: readonly string[]): RecallKept {
 	};
 }
 
-/** A day holding `messages`, with 7M6JKG's orchestrator 5HJZ8Z above it. */
+/** A day holding `messages`, with 5HJZ8Z the steward 7M6JKG's presence names. */
 function day(
 	messages: readonly Message[],
 	over: Partial<ContextDay> = {},
@@ -289,7 +289,7 @@ describe("the section a measure takes", () => {
 		);
 		writeFileSync(
 			join(mesh, "presence", "one.json"),
-			JSON.stringify({ addresses: ["7M6JKG"], orchestratedBy: "5HJZ8Z" }),
+			JSON.stringify({ addresses: ["7M6JKG"], stewardedBy: "5HJZ8Z" }),
 		);
 		writeFileSync(
 			needsFile(mesh, at("00:00:00")),

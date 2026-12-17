@@ -13,8 +13,9 @@
 //! connection; what is asked is read in `ask`, a record's shape and its
 //! changes are `records`, a record's fields are told apart in its bytes
 //! in `split`, each kind's records built once for its watches is
-//! `built`, a record kept until what it was made of moves is `made`,
-//! and a running watch is `watching`.
+//! `built`, what that building takes is counted in `building`, a
+//! record kept until what it was made of moves is `made`, and a
+//! running watch is `watching`.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -25,10 +26,12 @@ use tokio::io::{AsyncBufRead, AsyncWrite, AsyncWriteExt, Lines};
 use tokio::sync::{mpsc, watch};
 
 mod ask;
+pub mod building;
 mod built;
 pub mod fields;
 mod made;
 mod records;
+mod shows;
 mod split;
 #[cfg(test)]
 mod tests;
@@ -38,6 +41,7 @@ pub use ask::{Ask, Refusal, What, read, refused};
 pub use built::{Built, Given};
 pub use made::Made;
 pub use records::{Build, Record, changes, key, record};
+pub use shows::{SHOWS_MOST, Shown, Shows};
 use watching::{Watching, keep_watching};
 
 /// How many answers wait for a slow reader before a watch waits too; a
@@ -237,16 +241,19 @@ pub const BETWEEN_SENDS: std::time::Duration = std::time::Duration::from_secs(1)
 /// ask after it on `lines`, writing to `writing`, until it hangs up.
 pub async fn speak<H, R, W>(holds: Arc<H>, first: Ask, mut lines: Lines<R>, mut writing: W)
 where
-    H: Holds + Steers,
+    H: Holds + Steers + Shows,
     R: AsyncBufRead + Unpin,
     W: AsyncWrite + Unpin,
 {
     let (answering, mut answers) = mpsc::channel::<String>(WAITING_ANSWERS);
     let mut watches: HashMap<String, Watching> = HashMap::new();
+    // Let go as this ends, however it does, which takes back what
+    // the client said its viewers show.
+    let mut showing = shows::Showing::of(&holds);
     let mut asked = Some(Ok(first));
     loop {
         let now = match asked.take() {
-            Some(Ok(ask)) => match answer(&holds, ask, &answering, &mut watches) {
+            Some(Ok(ask)) => match answer(&holds, ask, &answering, &mut watches, &mut showing) {
                 Some(Answer::Said(said)) => Some(said),
                 // Made off the node's one async thread, but awaited here,
                 // so the connection asks one at a time as it always did,
@@ -395,12 +402,14 @@ enum Answer {
 /// watch, which answers through `answering` for as long as it lasts, a
 /// steer, which answers through it once its session's machine has it
 /// unless what it says is no steer, or an unwatch, which answers not
-/// at all.
-fn answer<H: Holds + Steers>(
+/// at all. What the client says its viewers show is held by
+/// `showing`, its connection's.
+fn answer<H: Holds + Steers + Shows>(
     holds: &Arc<H>,
     ask: Ask,
     answering: &mpsc::Sender<String>,
     watches: &mut HashMap<String, Watching>,
+    showing: &mut shows::Showing<H>,
 ) -> Option<Answer> {
     let begun = std::time::Instant::now();
     let Ask { id, what } = ask;
@@ -507,6 +516,7 @@ fn answer<H: Holds + Steers>(
             later_saying(answering, id, begun, recalled(Arc::clone(holds), asked));
             return None;
         }
+        What::Shows(shown) => showing.says(&id, shown),
     };
     let mut answer = answered.unwrap_or_else(|refusal| refused(&id, &refusal));
     if let Some(fields) = answer.as_object_mut() {

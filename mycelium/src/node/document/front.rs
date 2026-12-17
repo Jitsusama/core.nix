@@ -36,7 +36,7 @@ pub(super) fn kept_in(store: &Path, realm: &str) {
 
 /// The realm of the node that keeps `store`, or none where no node
 /// of this process said it keeps it ([`kept_in`]).
-fn realm_of(store: &Path) -> Option<String> {
+pub(super) fn realm_of(store: &Path) -> Option<String> {
     let realms = REALMS.lock().unwrap_or_else(PoisonError::into_inner);
     realms.get(store).cloned()
 }

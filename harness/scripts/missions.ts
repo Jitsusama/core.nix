@@ -12,7 +12,10 @@
  * next: how many missions spent, how many of their rows this machine
  * could read whole, and what the missions with nothing live spent.
  * The file is written whole, the newest gathering of a day standing
- * for it.
+ * for it: staged beside it and renamed into place, so no reader meets
+ * half a file. Every time in it is milliseconds since 1970, and each
+ * change carries the name it is said by, so a reader parses no host's
+ * address.
  *
  * The gathering is also the day's pass over each quest with spend
  * (lib/mesh/looks/changes-shared.ts): what this machine keeps of a
@@ -22,6 +25,7 @@
 
 import { join } from "node:path";
 import {
+	type Delivered,
 	formatMissions,
 	type MissionsInput,
 	missionsCounted,
@@ -36,15 +40,23 @@ import { spawnExec } from "../lib/core/exec/index.ts";
 import { thisMachine } from "../lib/internal/machine/machine.ts";
 import { questsDir, stateDir } from "../lib/internal/paths.ts";
 import { writeWhole } from "../lib/internal/write-whole.ts";
-import { builtFromAt } from "../lib/mesh/built-from.ts";
+import { machinesRunAt } from "../lib/mesh/code-run.ts";
 import { ownChangesBeside } from "../lib/mesh/looks/own-changes.ts";
 import { type RunGh, trunkHeldDir } from "../lib/mesh/looks/trunk-held.ts";
+import { refOf } from "../lib/mesh/looks/untold.ts";
 
 /** How long one ask of GitHub may take. */
 const GH_TIMEOUT_MS = 30_000;
 
-/** The version of a kept day's shape. */
-const DAY_VERSION = 1;
+/**
+ * The version of a kept day's shape. The first said when it was read
+ * as a date's text and named no change.
+ */
+const DAY_VERSION = 2;
+
+/** A change as a day keeps it: with the name it is said by, as «widgets#51». */
+const named = (changes: readonly Delivered[]) =>
+	changes.map((one) => ({ ...one, ref: refOf(one, undefined) }));
 
 /** `gh`, run with no prompt and stopped at its clock. */
 const gh: RunGh = async (args) =>
@@ -60,7 +72,7 @@ export async function missionsNow(
 		now,
 		ownChanges: ownChangesBeside(stateDir("looks")),
 		trunkHeld: trunkHeldDir(),
-		built: await builtFromAt(),
+		built: await machinesRunAt(),
 		gh: run,
 		titleOf: questTitles(),
 		shared: { quests: questsDir(), machine: thisMachine() },
@@ -80,13 +92,19 @@ export function missionsDayFile(dir: string, now: number): string {
 export function missionsDay(input: MissionsInput, machine: string): string {
 	return `${JSON.stringify({
 		v: DAY_VERSION,
-		at: new Date(input.now).toISOString(),
+		at: input.now,
 		machine,
-		count: missionsCounted(input.rows),
+		count: missionsCounted(input.rows, input.now),
 		unnamed: input.unnamed,
 		built: input.built ?? null,
 		held: input.held,
-		rows: missionsOrdered(input.rows),
+		reach: input.reach ?? null,
+		rows: missionsOrdered(input.rows).map((row) => ({
+			...row,
+			live: named(row.live),
+			merged: named(row.merged),
+			unknown: named(row.unknown),
+		})),
 	})}\n`;
 }
 

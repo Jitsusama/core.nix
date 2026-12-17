@@ -19,6 +19,7 @@ import {
 	createPresences,
 	type Presence,
 	presenceFileName,
+	rewritePresence,
 } from "../../../../lib/mesh/presence.ts";
 import { presence } from "./support/presences.ts";
 
@@ -116,5 +117,40 @@ describe("a presence file replaced", () => {
 			`sends ${scrubbedMark("KESTREL_TOKEN")}`,
 		);
 		expect(held).toBe(after);
+	});
+
+	it("shows a credential learnt between two listings in no answer of the second", async () => {
+		const token = `z9${randomBytes(19).toString("hex")}`;
+		const sends = { now: { text: `sends ${token}`, at } };
+		const shown = (all: Presence[]) => all.map((one) => one.strip?.now?.text);
+		const presences = createPresences(dir);
+		publish(said({ strip: sends }), 0);
+		presences.publish(said({ session: "s-3", strip: sends }));
+		const first = shown(presences.all());
+
+		// One file's time moves, as a node vouches; the other stands as it was.
+		process.env.KESTREL_TOKEN = token;
+		touch(1);
+		const scrubbed = `sends ${scrubbedMark("KESTREL_TOKEN")}`;
+
+		expect(first).toEqual([sends.now.text, sends.now.text]);
+		expect(shown(presences.all())).toEqual([scrubbed, scrubbed]);
+		expect(shown(await presences.listed())).toEqual([scrubbed, scrubbed]);
+		expect(presences.of("s-3")?.strip?.now?.text).toBe(scrubbed);
+	});
+
+	// A reader answers a touched presence unread, by its inode, birth and
+	// size, so no writer here may write one in place.
+	it("is laid as a new file by each of this harness's writers", () => {
+		const presences = createPresences(dir);
+		presences.publish(said());
+		const laid = statSync(path).ino;
+
+		presences.publish(said({ worksOn: "its tests" }));
+		const published = statSync(path).ino;
+		rewritePresence(dir, "s-2", (one) => ({ ...one, worksOn: "the mesh" }));
+
+		expect(published).not.toBe(laid);
+		expect(statSync(path).ino).not.toBe(published);
 	});
 });

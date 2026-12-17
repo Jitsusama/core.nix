@@ -68,6 +68,12 @@ export const CAPTURES_KEPT_MS = 30 * DAY_MS;
 /** How long one run sheds before it leaves the rest to the next. */
 export const SHED_AT_MOST_MS = 5 * 60_000;
 
+/** How long a shedding rests before it reads the apps' disk wait again. */
+const REST_MS = 1000;
+
+/** How long a shedding rests for one disk wait before it ends its run on it. */
+const REST_AT_MOST_MS = 60_000;
+
 /** What the ledger's file and its log may hold: 4 GiB, as the disk's owner ruled. */
 export const BOUND_BYTES = 4 * 1024 ** 3;
 
@@ -81,8 +87,12 @@ export interface ShedDeps {
 	readonly clock?: () => number;
 	/** Bytes free beside the ledger. */
 	readonly room?: (dir: string) => number;
-	/** The machine's stops, asked at each piece's end. */
+	/** The machine's stops, asked at each piece's end and again after each rest. */
 	readonly pause?: () => string | undefined;
+	/** Why the run rests before its next piece, asked until it says nothing. */
+	readonly waits?: () => string | undefined;
+	/** Rests the run this many milliseconds. */
+	readonly rest?: (ms: number) => Promise<void>;
 	/** The stops as last read, for the record. */
 	readonly stops?: () => StopsRead;
 	/** How long the apps' memory has stalled, read before and after a shrink. */
@@ -119,6 +129,8 @@ export interface ShedRecord {
 	readonly peakRssBytes: number;
 	/** What the run's process wrote to the disk, where the kernel says. */
 	readonly wroteBytes?: number;
+	/** How often it rested for the apps' disk wait, and for how long in all. */
+	readonly rests?: { readonly count: number; readonly ms: number };
 	readonly stops?: StopsRead;
 	readonly shrink?: {
 		readonly ms: number;
@@ -290,18 +302,38 @@ export async function settleShed(
 		const bytesBefore = ledgerBytes(dir);
 		const wroteBefore = wroteSoFar();
 		const capture = capturing(dir, now);
+		const rest =
+			deps.rest ??
+			((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
+		const rests = { count: 0, ms: 0 };
 		let shed: Awaited<ReturnType<typeof shedLedger>>;
 		try {
 			shed = await shedLedger(ledger, {
 				now,
 				...(deps.pieceRows === undefined ? {} : { pieceRows: deps.pieceRows }),
 				capture: capture.take,
-				pause: () => {
-					if (lost) return "The keepers' lease was lost to another pass.";
-					if (clock() - began > atMost) {
-						return `Its ${atMost} ms were spent; the next run takes the rest.`;
+				// Asked with the piece's hold of the ledger let go, so a rest
+				// keeps no writer out.
+				pause: async () => {
+					for (let rested = 0; ; rested += REST_MS) {
+						if (lost) return "The keepers' lease was lost to another pass.";
+						if (clock() - began > atMost) {
+							return `Its ${atMost} ms were spent; the next run takes the rest.`;
+						}
+						const paused = deps.pause?.();
+						if (paused !== undefined) return paused;
+						const waits = deps.waits?.();
+						if (waits === undefined) return undefined;
+						// The run's own deletes make the apps wait, and a rest
+						// lets that pass; a wait that outlasts a minute of rests
+						// is somebody else's, and the run leaves the disk to it.
+						if (rested >= REST_AT_MOST_MS) {
+							return `${waits} A minute of rests left it there.`;
+						}
+						await rest(REST_MS);
+						rests.count += 1;
+						rests.ms += REST_MS;
 					}
-					return deps.pause?.();
 				},
 			});
 		} finally {
@@ -336,6 +368,7 @@ export async function settleShed(
 			...(wroteBefore === undefined || wroteAfter === undefined
 				? {}
 				: { wroteBytes: wroteAfter - wroteBefore }),
+			...(rests.count === 0 ? {} : { rests }),
 			...(stops === undefined ? {} : { stops }),
 			...(shrink === undefined ? {} : { shrink }),
 			...(whole && keptAfter + bytesAfter.wal > bound
@@ -409,6 +442,7 @@ export async function shedHere(
 	const stops = homeStops();
 	return await settleShed(dir, {
 		pause: stops.pause,
+		waits: stops.waits,
 		stops: stops.reads,
 		appsStallUs: stops.stallUs,
 		...(asked.byHand ? { byHand: true } : {}),

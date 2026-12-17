@@ -146,7 +146,7 @@ as any ask is, and ends saying no answer came back.
   filler, a variation selector). Its item, why, variable and folder
   are held to it, and each word of its command, where a line's end
   and a tab are let by, as a script needs them. The refusal names the
-  part and the character. A quest's title is said as one short line
+  part and the character. A hypha's title is said as one short line
   with such characters taken out. So no mark changes what the line
   shows of the ask; how the launcher draws a word of many lines or a
   very long one is core's to say. Until 10 December only an ask sent

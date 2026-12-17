@@ -21,8 +21,8 @@
  * What counts, all of: a pi of its own with a window, never a
  * conversation in a pi host; on no worker machine; a person has
  * written in it; its log opens with no start's words, so no program
- * started it with a message; and it neither orchestrates nor stewards,
- * since those exist to be asked. A pi a program drives over its
+ * started it with a message; and it is not the person's steward,
+ * which exists to be asked. A pi a program drives over its
  * protocol has dialogs and no terminal, so is no window.
  *
  * Known gaps, by ruling and not by oversight. A hosted conversation
@@ -68,7 +68,7 @@ export interface Seat {
 	readonly started: boolean;
 	/** Whether a person has written in it. */
 	readonly driven: boolean;
-	/** Whether it heads an orchestration, or is the person's steward. */
+	/** Whether it is the person's steward. */
 	readonly asked: boolean;
 }
 
@@ -93,7 +93,7 @@ export function isOwnWindow(seat: Seat): boolean {
  * by that word alone. One whose roll says neither, as every roll from before the
  * mesh said it, is taken as a start's: its seat takes turns as it did
  * before there was such a window, rather than an agent's seat the
- * person typed in going quiet to its orchestrator.
+ * person typed in going quiet.
  */
 export function opensWithStartWords(
 	branch: readonly unknown[],

@@ -472,7 +472,7 @@ impl Asking {
     /// so what he changes there holds from the next; only a channel's
     /// name is asked once and kept. With it, `bots`: those whose direct
     /// messages are a bot's, by the names Slack's notices give them, as
-    /// the rounds have learned them so far. The groups he's in are read with
+    /// the rounds have learned them so far (`learning`, bots.rs). The groups he's in are read with
     /// it, an hour apart, for `posted` to tell a post that mentions one
     /// by.
     fn addressed(&self) -> Value {
@@ -591,7 +591,8 @@ impl Asking {
         self.keep_groups(slack, account);
         Ok(json!({
             "names": names, "everyMessage": told, "everyUnset": every.unset, "notEvery": untold,
-            "bots": self.bots.of(&account.team),
+            "bots": self.bots.of(&account.team), "notBots": self.bots.not_bots(&account.team),
+            "learning": self.bots.learning(&account.team),
         }))
     }
 

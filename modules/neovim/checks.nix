@@ -8,8 +8,10 @@
   pkgs,
   workstation,
   ...
-}:
+}@given:
 let
+  # The Mac beside the Linux workstation, which one check here reads.
+  inherit (given) macWorkstation;
   # Puts an account's Neovim where Neovim looks for it, under $PWD: every
   # file the account has in ~/.config/nvim, and the plugins.
   neovimAt =
@@ -335,6 +337,34 @@ onLinux {
         -c 'set verbose=0' -c 'luafile ${probe}' -c 'qa!'
       touch $out
     '';
+
+  # A Mac's Neovim takes octo.nvim built without its build check, which
+  # fails in the build sandbox there, and a Linux machine's takes nixpkgs'
+  # own, so nothing is built again where the built one is to be had
+  # (octo.nix). Nothing here builds on a Mac, so a change that dropped
+  # the choice would otherwise first be seen as a Mac that won't build.
+  a-mac-builds-octo-without-its-check =
+    let
+      octo =
+        isDarwin:
+        import ./octo.nix {
+          inherit isDarwin;
+          inherit (pkgs.vimPlugins) octo-nvim;
+        };
+      installed =
+        machine:
+        lib.findFirst (plugin: lib.getName plugin == "octo.nvim") null (
+          map (entry: entry.plugin or entry) (account machine).programs.neovim.plugins
+        );
+    in
+    holds "a-mac-builds-octo-without-its-check"
+      "octo.nvim keeps its build check on a Mac, or isn't nixpkgs' own on Linux."
+      (
+        !(octo true).doCheck
+        && (octo false).drvPath == pkgs.vimPlugins.octo-nvim.drvPath
+        && !(installed macWorkstation).doCheck
+        && (installed workstation).drvPath == pkgs.vimPlugins.octo-nvim.drvPath
+      );
 
   # Two builds of the list of what each waiting plugin brings, on one
   # machine, are the same bytes, which two machines that each build it need

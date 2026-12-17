@@ -30,8 +30,16 @@
  * left, and an archive that comes later is laid by `pi-carry lays`,
  * which the session's pi asks as a run of it begins
  * (scratch-late.ts).
+ *
+ * The bundle of a tree's other local branches is waited for as the
+ * archive is, and for the same cause: a tree stands without them,
+ * told which didn't come (arrive-branches.ts), and a bundle that
+ * never came would otherwise cost the session its arrival. Nothing
+ * takes one that comes later; its tree's line says where it lands.
  */
 
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { ARRIVAL_WAIT_MS } from "./carried-join.ts";
 import {
 	doneFileOf,
@@ -39,8 +47,10 @@ import {
 	handoverOf,
 	readHandover,
 	sizeIn,
+	treeFiles,
 } from "./handover.ts";
 import { ARCHIVE_ABSENT, archiveNamedIn } from "./scratch-laid.ts";
+import { takenBefore } from "./scratch-taken.ts";
 
 const MIB = 1024 * 1024;
 
@@ -102,26 +112,46 @@ export function namedIn(handover: Handover): string[] {
 	const archive = archiveNamedIn(handover);
 	return [
 		...(handover.sessionFile === undefined ? [] : [handover.sessionFile]),
-		...handover.trees.flatMap((tree) => [
-			...(tree.bundle === undefined ? [] : [tree.bundle]),
-			...(tree.patch === undefined ? [] : [tree.patch]),
-		]),
+		...handover.trees.flatMap(treeFiles),
 		...(archive === undefined ? [] : [archive]),
 	];
 }
 
 /**
- * Whether the archive of its quest's scratch is all an arrival by
- * `handover` still lacks, of the files `lacking`. A session comes
- * whole without its scratch, told so, where its log and trees would
- * stop it, so the archive alone is waited for by {@link waitsUntil}'s
- * shorter rule.
+ * Each file `handover` names that isn't in `from`, its handover
+ * folder, by name: but for the archive of its scratch where an
+ * earlier arrival's record says it was laid whole and then taken
+ * away (scratch-taken.ts), which an arrival asked again waits for
+ * no more than for a file that is there.
  */
-export function lacksScratchAlone(
+export function lackingIn(handover: Handover, from: string): string[] {
+	const taken =
+		takenBefore(handover, from) === undefined
+			? undefined
+			: archiveNamedIn(handover);
+	return namedIn(handover).filter(
+		(name) => name !== taken && !existsSync(join(from, name)),
+	);
+}
+
+/**
+ * Whether an arrival by `handover` comes without all it still lacks,
+ * of the files `lacking`: each is the archive of its hypha's scratch
+ * or the bundle of a tree's other local branches. A session comes
+ * whole without those, told so, where its log and trees would stop
+ * it, so they alone are waited for by {@link waitsUntil}'s shorter
+ * rule.
+ */
+export function comesWithout(
 	handover: Handover,
 	lacking: readonly string[],
 ): boolean {
-	return lacking.length === 1 && lacking[0] === archiveNamedIn(handover);
+	const spared = new Set([
+		archiveNamedIn(handover),
+		...handover.trees.map((tree) => tree.others?.bundle),
+	]);
+	spared.delete(undefined);
+	return lacking.length > 0 && lacking.every((name) => spared.has(name));
 }
 
 /**
@@ -149,13 +179,13 @@ export interface Waited {
 	readonly known?: number;
 	/** When its done file was first read, or a file it names last came. */
 	readonly came: number;
-	/** The least it waits from its start, unless the archive of its scratch is all it lacks. */
+	/** The least it waits from its start, unless it comes without all it lacks. */
 	readonly least: number;
 	/** The bytes still to come, none where its done file sizes none. */
 	readonly owed: number;
 	/** The most bytes it lacked at any look so far. */
 	readonly most: number;
-	/** Whether the archive of its scratch is all it lacks. */
+	/** Whether it comes without all it lacks: its scratch's archive, its trees' other branches ({@link comesWithout}). */
 	readonly alone?: boolean;
 }
 

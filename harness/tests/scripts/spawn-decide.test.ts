@@ -22,7 +22,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { SPAWN_STAYS } from "../../extensions/quest-workflow/launched-spawn.ts";
+import { SPAWN_STAYS } from "../../extensions/quest-workflow/starts/launched-spawn.ts";
 import { leaveFirstWords } from "../../lib/internal/quest/sessions/first-words.ts";
 import { socketNamesEnv } from "../host/service/support/socket-names-env.ts";
 

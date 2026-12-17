@@ -15,7 +15,10 @@
 //!   below it. So a session goes whole, but for the launcher's fields,
 //!   only where one of the worker's sessions shares a quest with it, by a
 //!   quest group of one at or under the other's, or by the quest itself,
-//!   or names it as what orchestrates or stewards it. Every
+//!   or names it as its steward. One named as what orchestrates a
+//!   session draws nothing: only a session started on a harness from
+//!   before it stopped writing that word says it, and the cell it
+//!   names is told as any other. Every
 //!   other goes as a stub of who it is ([`STUB`]): what mesh routing,
 //!   need routing, carries and wakes read of it, so the worker's
 //!   sessions still find it and stop it, and the stub changes only
@@ -29,7 +32,7 @@
 //! it is paused and when its last turn ended, which a room's node reads
 //! of the lanes its hub started on the rooms beside it. And it works
 //! with one more kind of session: one that names a session of its own
-//! as what orchestrates or stewards it, or that this machine's node
+//! as its steward, or that this machine's node
 //! says one of its own started ([`Interest::works_with`]). What its
 //! node acts on goes with every session it is told of, a stub too
 //! ([`Reads::StubBeside`]): that node watches each lane its own book
@@ -49,6 +52,7 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
+use crate::hyphae::begins_id;
 use crate::link::usable::group_written;
 use crate::store::Reading;
 
@@ -209,10 +213,11 @@ fn told_code(code: &Value) -> Option<Value> {
     Some(Value::Object(told))
 }
 
-/// The fields of a worker's session naming a cell it works for, by its
-/// address. Its starter isn't one: a link drops what a worker says of
-/// who started its sessions.
-const NAMING: [&str; 2] = ["orchestratedBy", "stewardedBy"];
+/// The field of a worker's session naming a cell it works for, by its
+/// address: its steward. Its starter isn't one: a link drops what a
+/// worker says of who started its sessions. Nor is what it says
+/// orchestrates it, which draws nothing.
+const NAMING: &str = "stewardedBy";
 
 /// The quests a worker's sessions work in, as their groups and quests
 /// say, and the cells they name as working for.
@@ -222,8 +227,8 @@ pub struct Interest {
     groups: BTreeSet<String>,
     /// Each quest a worker's session works on, by its id.
     quests: BTreeSet<String>,
-    /// Each cell a worker's session names as what orchestrates or
-    /// stewards it, by its address uppercased.
+    /// Each cell a worker's session names as its steward, by its
+    /// address uppercased.
     named: BTreeSet<String>,
     /// Each session of a room beside this one, by its id and by each
     /// of its addresses, uppercased: who a session here may name as
@@ -245,12 +250,9 @@ impl Interest {
             interest
                 .quests
                 .extend(presence.body["quest"].as_str().map(str::to_owned));
-            interest.named.extend(
-                NAMING
-                    .iter()
-                    .filter_map(|field| presence.body[*field].as_str())
-                    .map(str::to_ascii_uppercase),
-            );
+            interest
+                .named
+                .extend(presence.body[NAMING].as_str().map(str::to_ascii_uppercase));
         }
         interest
     }
@@ -276,7 +278,7 @@ impl Interest {
 
     /// Whether `named`, an address or a session's id, is a session
     /// of the room beside this one: whether that room leads what
-    /// names it so, as its starter, its orchestrator or its steward.
+    /// names it so, as its starter or its steward.
     fn leads(&self, named: &str) -> bool {
         self.own.contains(&named.to_ascii_uppercase())
     }
@@ -294,10 +296,7 @@ impl Interest {
     /// Whether a worker reads the session saying `body` whole.
     #[must_use]
     pub fn wants(&self, body: &Value) -> bool {
-        let led = NAMING
-            .iter()
-            .filter_map(|field| body[*field].as_str())
-            .any(|named| self.leads(named));
+        let led = body[NAMING].as_str().is_some_and(|named| self.leads(named));
         led || body["quest"]
             .as_str()
             .is_some_and(|quest| self.quests.contains(quest))
@@ -378,7 +377,7 @@ pub const HOME: [&str; 19] = [
 pub fn quest_of(body: &Value) -> Option<&str> {
     body["quest"]
         .as_str()
-        .or_else(|| strings(&body["owns"]).find(|owned| owned.starts_with("QEST-")))
+        .or_else(|| strings(&body["owns"]).find(|owned| begins_id(owned)))
 }
 
 /// How far a worker reads a session of the machine that tells it.
