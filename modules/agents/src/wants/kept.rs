@@ -754,7 +754,7 @@ impl Stood {
             .or(named);
         let Some(thing) = found else {
             if self.yes_for_reach() && !self.with_the_node(now_ms) {
-                bore.made(self, ungiven::BACK_ASKING_ELSE, now_ms);
+                bore.made(self, self.back_why(true), now_ms);
                 return (false, Some(self.yes_asked_else(now_ms)));
             }
             if self.seen_owed() {
@@ -1079,7 +1079,7 @@ impl Kept {
                     let gone = one.yes_unasked(stands == Heard::Anew, now_ms);
                     let kept = gone.is_none();
                     if !kept {
-                        self.ungiven.made(one, ungiven::BACK_WITHOUT, now_ms);
+                        self.ungiven.made(one, one.back_why(false), now_ms);
                     }
                     lines.extend(gone);
                     kept
