@@ -119,6 +119,15 @@ pub fn promisor(folder: &Path, top: &Path) -> String {
     url
 }
 
+/// Have the git tree `top` record origin's main as a commit it lacks, as
+/// a session can write the reference: what asks git for that commit.
+pub fn lacks_origins_main(top: &Path) -> [&'static str; 3] {
+    let theirs = top.join(".git/refs/remotes/origin");
+    fs::create_dir_all(&theirs).expect("a folder for origin's references");
+    fs::write(theirs.join("main"), format!("{}\n", "1".repeat(40))).expect("a reference");
+    ["rev-parse", "--verify", "refs/remotes/origin/main^{commit}"]
+}
+
 /// Fail unless `roles` alone, of what was [`planted`] in `folder`, ran
 /// once git in the tree's own repository was asked what the case asks
 /// it last: a plant that never fires would pass a case that says

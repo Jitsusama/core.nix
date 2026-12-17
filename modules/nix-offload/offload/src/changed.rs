@@ -349,13 +349,16 @@ pub struct Held {
 /// The quarantine list as origin's main holds it in the tree at `folder`,
 /// read from main rather than the tree, so a branch can't quarantine its
 /// own failure. A tree without one quarantines nothing, and so does a list
-/// that doesn't read, said so, so every failure still blocks.
+/// that doesn't read, said so, so every failure still blocks. A main the
+/// tree lacks isn't fetched: the promisor remote a fenced session's tree
+/// names would run its transport as the person.
 pub fn held_on_main(folder: &Path) -> Vec<Held> {
     let git = |arguments: &[&str]| {
         let shown = Command::new("git")
             .arg("-C")
             .arg(folder)
             .args(arguments)
+            .env("GIT_NO_LAZY_FETCH", "1")
             .stderr(Stdio::null())
             .output()
             .map_err(|error| format!("running git: {error}"))?;

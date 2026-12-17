@@ -1,9 +1,9 @@
-//! The cases of the commit a run compares with, found in a tree a fenced
-//! session can write: what the tree replaces or lacks moves no base and
-//! starts no program.
+//! The cases of what a run reads in a tree a fenced session can write,
+//! the commit it compares with and main's quarantine list: what the tree
+//! replaces or lacks moves no base and starts no program.
 
 use super::*;
-use crate::testing::{fired_in_its_own, git_does, git_in, promisor, ran};
+use crate::testing::{fired_in_its_own, git_does, git_in, lacks_origins_main, promisor, ran};
 
 /// An empty commit in the git tree `top` that says `what`: its id.
 fn committed(top: &Path, what: &str) -> String {
@@ -63,6 +63,26 @@ fn a_base_the_tree_lacks_starts_no_promisor_remote_for_it() {
     assert!(ran.is_empty(), "the repository's {ran:?} ran");
     assert!(
         !git_does(&top, &["merge-base", "HEAD", &lacked]),
+        "git in the tree's own repository found a commit it lacks"
+    );
+    fired_in_its_own(here, &["promisor"]);
+}
+
+// Main's quarantine list is read from the origin's main the tree records,
+// and a reference a session wrote to a commit the tree lacks had git
+// fetch it from the promisor remote the tree's config names.
+#[test]
+fn a_main_the_tree_lacks_starts_no_promisor_remote_for_its_list() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let here = folder.path();
+    let (top, _) = tree_in(here);
+    promisor(here, &top);
+    let has = lacks_origins_main(&top);
+    assert_eq!(held_on_main(&top), [], "a main the tree lacks held a test");
+    let ran = ran(here);
+    assert!(ran.is_empty(), "the repository's {ran:?} ran");
+    assert!(
+        !git_does(&top, &has),
         "git in the tree's own repository found a commit it lacks"
     );
     fired_in_its_own(here, &["promisor"]);

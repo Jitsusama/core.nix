@@ -342,16 +342,14 @@ fn origins_main_is_fetched_and_bundled_with_nothing_of_the_trees_repository_run(
 // side: a reference a session wrote to a commit the tree lacks ran it.
 #[test]
 fn a_tree_that_lacks_its_origins_main_starts_no_promisor_remote_for_it() {
-    use crate::testing::{fired_in_its_own, git_does, git_in, promisor, ran};
+    use crate::testing::{fired_in_its_own, git_does, git_in, lacks_origins_main, promisor, ran};
     let folder = tempfile::tempdir().expect("a folder");
     let here = folder.path();
     let top = here.join("tree");
     git_in(here, &["init", "-q", "-b", "main", "tree"]);
     git_in(&top, &["commit", "-q", "--allow-empty", "-m", "mine"]);
     let url = promisor(here, &top);
-    let theirs = top.join(".git/refs/remotes/origin");
-    fs::create_dir_all(&theirs).expect("a folder for origin's references");
-    fs::write(theirs.join("main"), format!("{}\n", "1".repeat(40))).expect("a reference");
+    let has = lacks_origins_main(&top);
 
     let why = since_main(&top, &url, &here.join("scratch")).err();
     assert_eq!(
@@ -361,7 +359,6 @@ fn a_tree_that_lacks_its_origins_main_starts_no_promisor_remote_for_it() {
     );
     let ran = ran(here);
     assert!(ran.is_empty(), "the repository's {ran:?} ran");
-    let has = ["rev-parse", "--verify", "refs/remotes/origin/main^{commit}"];
     assert!(
         !git_does(&top, &has),
         "git in the tree's own repository found a commit it lacks"
