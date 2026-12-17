@@ -163,11 +163,14 @@ fn said(tool: &str, now: u64) -> String {
             "=== THREAD PARENT MESSAGE ===\nFrom: Someone (U0OTHER001)\nTime: today\n\
              Message TS: {THREAD}\n\
              {}\n\n\
-             === THREAD REPLIES (0 total) ===\n",
+             === THREAD REPLIES (1 of 2 replies) ===\n\n--- Reply 1 of 1 ---\n\
+             From: Someone Else <someone@example.com> (U0OTHER001)\nTime: today\n\
+             Message TS: {ts}\n{}\n",
             quoted(
                 "a review, please: https://code.example.com/example/shop/pull/12\n\
-                 Thread: 1 replies (latest: today)"
-            )
+                 Thread: 2 replies (latest: today)"
+            ),
+            quoted(&format!("<@{JOEL}|Joel Gerber> pineapple override"))
         ) }),
         _ => json!({}),
     };
