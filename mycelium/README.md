@@ -644,7 +644,12 @@ The harness mesh's messages and presence, carried between machines:
   first; one made beside the book only where the record the
   node keeps of it says this node made it, as for a stop. One
   that reads stopped and runs still, its link at rest or
-  holding the node off, is none to start. A start is one of its
+  holding the node off, is none to start. Nor is one, whoever
+  stopped it, whose last record refuses work outright, by a
+  taint of its own that says `never`: a hand that sets a
+  machine aside and stops it leaves that on it, it would come
+  up taking none, and it is started again once the taint is
+  lifted. A start is one of its
   askings: one at a time, and none of a machine inside twenty
   minutes of its last, so a machine just stopped isn't started
   nor one just started stopped; and after a start that ended

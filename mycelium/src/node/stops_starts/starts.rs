@@ -7,7 +7,10 @@
 //! now; then what another stopped ([`to_start`]), a machine whose
 //! record reads stopped on its provider's word for twenty minutes
 //! or more, so a node that stopped nothing, or that forgot what it
-//! stopped, starts a machine too.
+//! stopped, starts a machine too. Neither is started where the
+//! last record it said refuses work outright ([`refuses`]): a hand
+//! that sets a machine aside and stops it leaves that mark on it,
+//! and it would come up taking none.
 //!
 //! A start a look begins is one of the node's askings ([`Acting`]):
 //! one at a time with those to stop, and none of a machine inside
@@ -38,6 +41,7 @@ use super::needs::{Asks, Need};
 use super::timed::{self, Timed};
 use super::{Line, keep_as};
 use crate::balance::Act;
+use crate::declared::Effect;
 use crate::facts::{self, Readiness};
 use crate::made::{self, Made};
 use crate::store::Store;
@@ -192,7 +196,8 @@ pub(super) enum By {
 /// stopped itself, `kept`, as its file holds them. So no machine is
 /// started inside twenty minutes of its stop, whoever stopped it.
 /// One that reads stopped and runs still, its link at rest or
-/// holding the node off, is none to start.
+/// holding the node off, is none to start, nor is one of either
+/// kind that last said it refuses work ([`refuses`]).
 pub(super) fn to_start(
     may: &May,
     others: &[facts::Machine],
@@ -200,18 +205,33 @@ pub(super) fn to_start(
     now: Timestamp,
 ) -> Vec<String> {
     let long = i64::try_from(ASKED_AGAIN_AFTER.as_secs()).unwrap_or(i64::MAX);
+    let aside: Vec<&str> = (others.iter().filter(|one| refuses(one)))
+        .map(|one| one.name.as_str())
+        .collect();
     let mut elsewhere: Vec<(i64, &str)> = (others.iter())
         .filter(|one| one.state == Readiness::Stopped && may.contains_key(&one.name))
-        .filter(|one| !kept.contains(&one.name))
+        .filter(|one| !kept.contains(&one.name) && !aside.contains(&one.name.as_str()))
         .filter_map(|one| Some((one.stopped.as_ref()?, one.name.as_str())))
         .filter(|(said, _)| !said.runs_still())
         .filter(|(said, _)| now.as_second().saturating_sub(said.since) >= long)
         .map(|(said, name)| (said.since, name))
         .collect();
     elsewhere.sort_unstable();
+    let own = kept.iter().filter(|one| !aside.contains(&one.as_str()));
     (elsewhere.into_iter().map(|(_, name)| name.to_owned()))
-        .chain(kept.iter().cloned())
+        .chain(own.cloned())
         .collect()
+}
+
+/// Whether `machine`, as it last said itself, refuses work outright:
+/// a mark of its own on it says never ([`Effect::Never`]), as the
+/// one a hand lays to set it aside does. Started, it would take no
+/// work, so it is none to start until the mark is lifted.
+fn refuses(machine: &facts::Machine) -> bool {
+    let never = |its: &crate::declared::Declared| {
+        (its.taints.iter()).any(|one| one.effect == Effect::Never)
+    };
+    machine.declared.as_ref().is_some_and(never)
 }
 
 /// When an armed node's last start ended well, in memory alone.
