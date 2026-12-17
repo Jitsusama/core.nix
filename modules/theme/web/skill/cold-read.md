@@ -146,6 +146,84 @@ message and its own record, the home first.
   at all, started together once the readers have ended and given the
   same words. None sees another's marks.
 
+## The Message Against Its Source
+
+No reader and no judge sees the work behind the page, so a message
+that says what the work doesn't is handed back whole and passes. One
+page offered "the order of seven repairs" and passed on its tenth run,
+where its source gave nearly all of them as rules already in force.
+So before any reader is started, the message is held to what it was
+written from.
+
+- **A folder** made by `mktemp -d` in the work's scratch, holding
+  three things and nothing else: `message.txt`, the three lines;
+  `asked.txt`, what was asked for, in the asker's own words; and
+  `source/`, a copy of every file the page's facts come from.
+- **One fresh checker**, a subagent with no context, no skills and
+  only `read` and `ls`, started in that folder and given these words,
+  unchanged:
+
+```text
+You check three lines against the material they were written from. Do
+only what is asked here.
+
+In this folder:
+- message.txt holds three lines, Says, Matters and Asks, that the
+  builder of a web page wrote as what the page must tell its reader.
+- asked.txt holds what the builder was asked for.
+- source/ holds everything the builder had to write from. Read every
+  file in it whole.
+
+You know nothing else about any of this and may assume nothing.
+
+Take each of the three lines apart into its claims: each thing it
+states as so, each figure, each thing it says or implies is still to
+do or is already done, each thing it says the reader should do or
+decide. For each claim, write:
+
+CLAIM: the line it is from, and the claim in your own words.
+STANDS: one word first and no other: held, absent or against. held:
+the source says it, or it is what was asked for. absent: the source
+neither says it nor says otherwise. against: the source says
+otherwise.
+WHERE: for held or against, the file and the source's own words,
+quoted, that show it. For absent, what you looked for.
+
+Three rules. The source outranks what was asked: a claim the source
+says otherwise about is against, even where asked.txt seems to expect
+it. A thing the line gives as still to do, to fix or to start is
+against where the source says it is already done or in force, and a
+thing given as done is against where the source says it is still to
+do. A choice, a ranking or a recommendation the source leaves open is
+absent.
+
+End with one line: VERDICT: HOLDS, where no claim is against; or
+VERDICT: NOT, followed by each claim that is against. Under it, name
+each claim that is absent.
+```
+
+- **An against is read by the builder** against the words the checker
+  quotes, which is why it quotes them. Where they show the line wrong,
+  the message is mended, and whatever of the page says the same, before
+  any reader is started. Where the checker misread them, the line
+  stands and the record gives the words that show it right.
+- **An absent fails nothing.** It marks what the builder brought: an
+  order the source doesn't rank, an ask the asker left open. A figure
+  or a name among them is looked up before the line stands.
+- **A message changed for it** is checked again, by a new checker in a
+  new folder, and the record keeps every answer.
+- **Where the page's facts come from no file**, the record says so and
+  the message stands on its builder's word.
+
+Tried once, on 28 messages that models had written from three sources
+of 19 to 137 KB, it drew an against on 13, each shown in the source's
+own words. A message that plainly gave finished work as still to do
+was caught by three checkers of three; one that only implied it, by
+one or two, so a checker's silence proves little. And it reads the
+message, never the page: a true message over a page that misleads
+passes it, and still shows later as a fail that is the message's own
+or the page's (After a Fail). That is one trial, and no calibration.
+
 ## The Reader's Line
 
 Each reader is told who they are in one or two sentences, from the first
@@ -485,6 +563,8 @@ page, the newest first and the fails with the passes: its date, the
 stamp `cold.js` answered at the desk's window, the message and the
 reader's line as they stood, each reader's answer and each judge's as
 they wrote them, the count of their marks, and each list's answers.
+With each message it keeps the checker's answer on it (The Message
+Against Its Source) and what was done about each against.
 A page is shown only while
 `cold.js` run on it answers a stamp at which the record says the pass
 is kept (What Passes): after the passing run's lists were answered,
