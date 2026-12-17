@@ -1,8 +1,9 @@
 //! How an armed node starts a machine its watch would start, in
 //! cases: which machines it keeps as stopped and where, which of
 //! them a look has it start, how seldom, which machine another
-//! stopped it may start too, and that an asking starts a machine at
-//! its place for whom it was made and keeps how it ended.
+//! stopped it may start too, that it starts none that last said it
+//! refuses work, and that an asking starts a machine at its place
+//! for whom it was made and keeps how it ended.
 
 use std::fs;
 use std::time::Duration;
@@ -14,6 +15,7 @@ use tokio::time::Instant;
 use super::acts::{asked, line, may, osprey, outside, skiff_beside_osprey, skiff_that_made_osprey};
 use super::empties::{looks, only_kept_line};
 use crate::balance::Act;
+use crate::declared::{Effect, Taint};
 use crate::facts::{self, Readiness};
 use crate::node::stops_starts::acts::{ASKED_AGAIN_AFTER, Acting};
 use crate::node::stops_starts::starts::{
@@ -272,6 +274,49 @@ fn a_look_may_start_a_machine_another_stopped_twenty_minutes_ago_or_more() {
             "{what} is none to start"
         );
     }
+}
+
+/// `machine` as it last said itself with a mark of its own on it,
+/// refusing work as hard as `effect` says.
+fn marked(mut machine: facts::Machine, effect: Effect) -> facts::Machine {
+    machine.declared.get_or_insert_with(Default::default).taints = vec![Taint {
+        key: "cordoned".to_owned(),
+        effect,
+        why: "set aside for a gather".to_owned(),
+    }];
+    machine
+}
+
+// A machine that last said it refuses work outright, as one a hand
+// set aside and then stopped does, is none to start, whoever
+// stopped it: it would come up taking none. One that would only
+// rather not take work is started as any is.
+#[test]
+fn a_look_starts_no_machine_that_last_said_it_refuses_work() {
+    let now = Timestamp::now();
+    let armed = may(&["osprey", "kestrel", "tern"]);
+    let aside = |name: &str, effect| marked(stopped_since(name, (now, 3_000), TERMINATED), effect);
+    let others = [
+        aside("kestrel", Effect::PreferNot),
+        aside("osprey", Effect::Never),
+        aside("tern", Effect::Never),
+    ];
+    assert_eq!(
+        to_start(&armed, &others, &[], now),
+        names(&["kestrel"]),
+        "one another stopped that refuses work is none to start"
+    );
+    let kept = names(&["tern"]);
+    assert_eq!(
+        to_start(&armed, &others, &kept, now),
+        names(&["kestrel"]),
+        "nor is one the node stopped itself"
+    );
+    assert_eq!(
+        to_start(&armed, &others[..1], &kept, now),
+        names(&["kestrel", "tern"]),
+        "one it stopped whose record says no such thing is"
+    );
 }
 
 // After a start that ended well none begins for ten minutes, so the
