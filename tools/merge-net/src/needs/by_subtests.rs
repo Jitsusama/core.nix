@@ -165,13 +165,7 @@ mod tests {
 
     #[test]
     fn tests_not_known_to_have_moved_are_not_said_to_have() {
-        let files = words("rows/src/place.rs");
-        let named = [ByArea {
-            area: "rows",
-            files: &files,
-            tests: vec!["vm-rows"],
-        }];
-        let said = by_area(&named, None, &Value::Null);
+        let said = told("rows/src/place.rs", "", false);
         assert!(
             said.starts_with(
                 "An area of must-run.txt names these VM tests, by their subtests, for files \
@@ -182,8 +176,8 @@ mod tests {
     }
 
     /// What `said` makes of a change to `files`, of which `owners` own
-    /// one, where every test named moved from main.
-    fn told(files: &str, owners: &str) -> String {
+    /// one, where what `moved` from main was read or wasn't.
+    fn told(files: &str, owners: &str, moved: bool) -> String {
         let areas = rules::parse(
             "rows: rows/src/* => vm-rows vm-looks subtests\n\
              looks: looks/* => vm-looks\n",
@@ -191,15 +185,15 @@ mod tests {
         .expect("the areas read");
         let known = words("vm-looks vm-owner vm-rows");
         let found = rules::needs(&areas, &words(files), Some(&known));
-        let from = ("origin/main", true);
-        said(&words(owners), (&found, &areas), from, &Value::Null)
+        let (touched, from) = ((&found, areas.as_slice()), ("origin/main", moved));
+        said(&words(owners), touched, from, &Value::Null)
     }
 
     #[test]
     fn each_test_owed_by_its_subtests_is_said_once_as_the_most_that_is_known_of_it() {
         // The round on #13843: with the tests said another way left
         // uncounted, every case still passed, and a test was told twice.
-        let said = told("rows/src/place.rs", "vm-looks vm-owner");
+        let said = told("rows/src/place.rs", "vm-looks vm-owner", true);
         let (owned, named) = said
             .split_once("An area of must-run.txt names")
             .expect("the tests an area names are said after those that own a file");
@@ -212,7 +206,7 @@ mod tests {
             "a test that owns a file of the change is said under the area as well: {said}"
         );
         // One another area runs whole is left to where the whole are said.
-        let said = told("looks/a rows/src/place.rs", "");
+        let said = told("looks/a rows/src/place.rs", "", true);
         assert!(
             said.contains("    vm-rows\n") && !said.contains("vm-looks"),
             "a test told to run whole is told by its subtests as well: {said}"
@@ -222,7 +216,7 @@ mod tests {
             "a change no test owns a file of is told of owners: {said}"
         );
         assert_eq!(
-            told("looks/a", ""),
+            told("looks/a", "", true),
             "",
             "a change owing nothing by subtests was told of some"
         );
