@@ -5,6 +5,8 @@ What `../through.rs` keeps apart from itself for its length:
 - `bulk_asked.rs`: the two asks these hands put to their machine's
   node for a session's scratch parts, the send and how each fares,
   and what they make of its answer.
+- `filed_under.rs`: which machine's name these hands read their
+  sessions' handover under: the one its node goes by in the realm.
 - `looks.rs`: how long the hands sleep between two looks at what a
   wait is for: little before a wait's first look and twice as long
   before each after it, up to the steady pace.
