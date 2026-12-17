@@ -335,3 +335,91 @@ fn a_record_crossing_on_a_machines_own_word_crosses_on_as_the_maker_gives_the_qu
         "and what crossed before stands"
     );
 }
+
+// Only the machine a session came from on its own word is taken
+// from: another worker that holds a copy of the quest and gives it
+// as a carry would brings none of its own, and no mark of its word
+// is made for a quest some of which is held.
+#[test]
+fn a_third_workers_say_of_a_quest_held_on_a_machines_own_word_is_taken_by_nobody() {
+    let (osprey, skiff, tern) = carried();
+    talk_twice(&mut beside(&skiff, &tern));
+    let wren = Machine::new("wren");
+    hears_its_maker(&osprey, &wren);
+    shared(&wren, QUEST, "# Carried, as wren says it\n");
+    wren.write(NOTES, "written on wren\n");
+    wren.write("attachments/wrens.md", "only on wren\n");
+    for to in [&tern, &skiff] {
+        shares_for_a_carry(&wren, to);
+        talk_twice(&mut beside(&wren, to));
+    }
+    let on_wrens = tern.places.takes_on_its_word("wren", QUEST);
+    assert!(
+        matches!(on_wrens, Err(OnNoWord::Held(_))),
+        "tern holds some of the quest, so it goes on no second machine's own word: {on_wrens:?}"
+    );
+    for machine in [&tern, &skiff] {
+        let name = machine.name;
+        assert_ne!(
+            machine.read(NOTES).as_deref(),
+            Some("written on wren\n"),
+            "{name} takes no file of wren's over what it holds or lacks"
+        );
+        assert_eq!(
+            machine.read("attachments/wrens.md"),
+            None,
+            "{name} takes no file only wren holds"
+        );
+        assert_ne!(
+            machine.read("README.md").as_deref(),
+            Some("# Carried, as wren says it\n"),
+            "{name} takes no README of wren's"
+        );
+        assert_eq!(
+            in_scratch(machine, QUEST, "handover/wren/session.jsonl"),
+            None,
+            "{name} takes none of wren's handover"
+        );
+    }
+    assert_eq!(
+        skiff.read(NOTES).as_deref(),
+        Some("written on skiff\n"),
+        "and skiff's own text stands"
+    );
+}
+
+// The gift a carry's share step makes is one to write. A quest
+// given only to read goes by no machine's own word.
+#[test]
+fn a_quest_given_only_to_read_brings_none_of_its_record_on_a_machines_own_word() {
+    let (_osprey, skiff, tern) = two_workers();
+    skiff.places.give("tern", QUEST).expect("given to read");
+    lets_on_its_word(&tern, &skiff).expect("tern holds nothing of it");
+    talk_twice(&mut beside(&skiff, &tern));
+    assert_eq!(
+        (tern.read(NOTES), tern.read("README.md")),
+        (None, None),
+        "skiff says none of the record of a quest it gave tern only to read"
+    );
+}
+
+// A told carry's mark is made on the maker's word, which says who
+// writes a quest itself, so it brings the handover and no record.
+#[test]
+fn a_told_carrys_mark_alone_brings_the_handover_and_none_of_the_record() {
+    let (_osprey, skiff, tern) = two_workers();
+    shares_for_a_carry(&skiff, &tern);
+    let marked = tern.places.take_for_a_carry("skiff", QUEST);
+    marked.expect("marked as a told carry is");
+    talk_twice(&mut beside(&skiff, &tern));
+    assert_eq!(
+        in_scratch(&tern, QUEST, HANDED).as_deref(),
+        Some(&b"its talk\n"[..]),
+        "the control: the handover crossed on the carry's mark"
+    );
+    assert_eq!(
+        (tern.read(NOTES), tern.read("README.md")),
+        (None, None),
+        "tern, which holds the quest on no word of skiff's own, takes none of its record"
+    );
+}
