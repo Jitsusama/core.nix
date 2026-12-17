@@ -5,11 +5,13 @@
 # the record doesn't name, a keeper's build making one of those, leaving
 # out a download and, counted, one past its largest size and one whose
 # closure holds such a one, and all of them where the store can't say
-# what their closures hold; passes over a part its push
-# fails and stops at its bound, ending 0 and handing the rest on at the
-# next run; builds first, for a keeper, what the store lacks, and hands
-# on what a failed build did build; and ends 0 with one line where no
-# record is kept or the store can't be asked.
+# what their closures hold; keeps, at every run, all that lies beneath
+# its main and every output of that, each once and none of over a day
+# ago, which a run that bounds a folder then leaves there; passes over a
+# part its push fails and stops at its bound, ending 0 and handing the
+# rest on at the next run; builds first, for a keeper, what the store
+# lacks, and hands on what a failed build did build; and ends 0 with one
+# line where no record is kept or the store can't be asked.
 #
 #   bash share-built-test.sh SHARE-BUILT
 set -euo pipefail
@@ -125,7 +127,7 @@ store=$PWD/store
 # the record doesn't name that builds on a fourth, built here; nothing
 # builds on the check. The record names a sixth whose file is gone.
 lay() {
-  rm -rf at state cache store
+  rm -rf at state cache store folder
   mkdir -p at/references at/valid at/built-here "cache/changed-checks" store
   touch store/a-package.drv store/b-fetched.drv store/c-lacking.drv store/d-uses.drv \
     store/g-deep.drv store/h-between.drv
@@ -175,8 +177,9 @@ dragging() {
   printf '%s\n' "$store/p-points-out" "$store/g-deep-out" > at/refers/q-through-out
 }
 
-# Runs share-built with the words given, keeping what it said, its exit
-# and what the stand-ins were handed.
+# Runs share-built with the words given, keeping what it said, its exit,
+# what the stand-ins were handed and what the runs so far kept as named
+# by a main: what each path's name opens with, as it stands in the file.
 run() {
   status=0
   SHARE_BUILT_TEST=$PWD/at XDG_CACHE_HOME=$PWD/cache XDG_STATE_HOME=$PWD/state \
@@ -185,25 +188,53 @@ run() {
   if [ -e at/pushed ]; then pushed=$(tr '\n' ' ' < at/pushed); fi
   asked=''
   if [ -e at/asked-built ]; then asked=$(sort at/asked-built | tr '\n' ' '); fi
+  names=''
+  kept=state/share-built/named
+  if [ -e "$kept" ]; then names=$(cut -d ' ' -f 2 "$kept" | tr '\n' ' '); fi
 }
 
 # What ends each line of a run that asked the store what the closures of
 # the outputs it would hand on hold: the seconds both asks took.
 tail='; closures asked in [0-9]* s'
 
+# The run finds kept a name of long ago, as one a main last named more
+# than a day before is.
 lay
+mkdir -p state/share-built
+printf '1 z\n' > state/share-built/named
 run "$main" -- push carried
 says 0 "handed on 2 of $short's outputs this store built$tail$" \
   "share-built didn't say the two outputs it handed on"
 [ "$pushed" = "carried $store/a-package-out $store/g-deep-out " ] ||
   fail "the push wasn't given its own words, then the two packages built here: $pushed"
 [ -z "$asked" ] || fail "share-built built something where --build wasn't asked: $asked"
+[ "$names" = 'a b c g h ' ] ||
+  fail "the run didn't keep the five derivations beneath its main and their outputs: $names"
+now=$(date +%s)
+stale=$(awk -v now="$now" '$1 > now || $1 < now - 60' "$kept")
+[ -z "$stale" ] || fail "what the run's main names wasn't kept as named now: $stale"
+ran_for=$(cut -d ' ' -f 2 "$kept-for")
+[ "$ran_for" = "$main" ] || fail "the run didn't keep which main it ran for: $ran_for"
 
+rm "$kept"
 run "$main" -- push carried
 says 0 "handed on nothing: this store built nothing of $short's that it hasn't handed on$" \
   "share-built didn't say it had nothing new"
 [ "$pushed" = "carried $store/a-package-out $store/g-deep-out " ] ||
   fail "an output handed on before was handed on again: $pushed"
+[ "$names" = 'a b c g h ' ] ||
+  fail "a run with nothing new to hand on didn't keep what its main names: $names"
+
+# The folder a push filled holds the package handed on and one no main
+# names, and a run that bounds it reads what those two runs kept.
+mkdir -p folder/nar
+printf 'StorePath: %s\nURL: nar/a1.nar.xz\n' "$store/a-package-out" > folder/a.narinfo
+printf 'StorePath: %s\nURL: nar/x1.nar.xz\n' "$store/x-old-out" > folder/x.narinfo
+truncate -s 1M folder/nar/a1.nar.xz folder/nar/x1.nar.xz
+run --bound "$PWD/folder"
+says 0 "would take 1 narinfos and 1 nars of $PWD/folder, 1 MiB, written .*; 1 narinfos and \
+1 MiB would stay, named within 12 h by a main of the 1 this handed on for$" \
+  "a run that bounds didn't leave what a run that handed on had just named, and that alone"
 
 lay
 deeper
@@ -219,6 +250,8 @@ leaving out 1 past 256 MiB$" \
 SHARE_BUILT_LARGEST=257 run "$main" -- push
 says 0 "handed on 1 of $short's outputs this store built$tail$" \
   "an output no larger than the size a caller set wasn't handed on"
+[ "$names" = 'a b c g h i j k m n o ' ] ||
+  fail "three runs didn't keep, each once, a download, a source and one left out: $names"
 
 lay
 deeper
