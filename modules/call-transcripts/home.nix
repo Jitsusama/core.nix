@@ -107,6 +107,9 @@ let
   # machine names (nixos.nix) and holds root's makings to as well; an
   # account on no such machine is told none, and holds none back.
   leastFree = osConfig.jitsusama.call-transcripts.summarizerLeastFree or null;
+  # The share of the idle cache a making is counted on to free, the
+  # machine's too; told none, the summarizer counts on all of it.
+  idleCounted = osConfig.jitsusama.call-transcripts.summarizerIdleCounted or null;
   # The program the daemon asks a summary's questions of, which runs in
   # a group of its own held to a soft bar (barred.nix says why).
   summarizer =
@@ -216,6 +219,7 @@ in
         "SUMMARIZER_ROOM=/run/summarizer-room.sock"
       ]
       ++ lib.optional (leastFree != null) "SUMMARIZER_LEAST_FREE=${toString leastFree}"
+      ++ lib.optional (idleCounted != null) "SUMMARIZER_IDLE_COUNTED=${toString idleCounted}"
       ++ [
         "LD_LIBRARY_PATH=${lib.makeLibraryPath [ pkgs.level-zero ]}"
         "OPENVINO_TOKENIZERS_PATH_GENAI=${dictation.openvino-tokenizers}/lib/libopenvino_tokenizers.so"
