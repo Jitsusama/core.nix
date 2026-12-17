@@ -465,6 +465,46 @@
     ];
   };
 
+  # SCRATCH, never merged: niri's own screenshots of the puppy on a screen
+  # of the laptop's size at its scale, kept as the check's result
+  # (modules/quickshell/tests/puppy-pictured-on-niri-test.py), once at the
+  # theme's pace and once four times slower, so a move is caught mid-way.
+  the-puppy-pictured-on-niri = launcherOnNiri {
+    name = "the-puppy-pictured-on-niri";
+    tests = ../tests/puppy-pictured-on-niri-test.py;
+    size = "2880x1800";
+    inputs = [ pkgs.imagemagick ];
+    shell.cat = {
+      dozes = 3600;
+      pace = 1.0e-2;
+    };
+    shell.notices.reach = "count";
+    given = [
+      "QT_QUICK_BACKEND=rhi"
+      "QSG_RHI_BACKEND=opengl"
+      "WLRCTL=${lib.getExe pkgs.wlrctl}"
+      "PICTURED_SLOWDOWN=1"
+    ];
+  };
+  the-puppy-pictured-slowly-on-niri = launcherOnNiri {
+    name = "the-puppy-pictured-slowly-on-niri";
+    tests = ../tests/puppy-pictured-on-niri-test.py;
+    size = "2880x1800";
+    slowdown = "4";
+    inputs = [ pkgs.imagemagick ];
+    shell.cat = {
+      dozes = 3600;
+      pace = 1.0e-2;
+    };
+    shell.notices.reach = "count";
+    given = [
+      "QT_QUICK_BACKEND=rhi"
+      "QSG_RHI_BACKEND=opengl"
+      "WLRCTL=${lib.getExe pkgs.wlrctl}"
+      "PICTURED_SLOWDOWN=4"
+    ];
+  };
+
   # The cat's scale on a real niri
   # (modules/quickshell/tests/margin-cat-plays-on-niri-test.py): niri's idle
   # timers and columns reaching its scenes, which Qt's engine holds beside its

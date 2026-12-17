@@ -52,6 +52,7 @@
 // corner stays while it's open.
 pragma ComponentBehavior: Bound
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
 import "Marks.js" as Marks
@@ -123,6 +124,17 @@ Scope {
     property var stood: []
     property int letters: 0
     property bool waited: false
+    // SCRATCH, never merged: a run that pictures the puppy says somebody
+    // waits on the letters, which only a session's ask says otherwise.
+    property bool pictured: false
+    IpcHandler {
+        target: "pictured"
+
+        function waits(on: string): void {
+            root.pictured = on === "yes";
+            root.settled();
+        }
+    }
     // Whether letters are laid on this machine and can lie nowhere now:
     // the cat is drawn on no screen, as over a fullscreen window, in the
     // overview or while the screen is shared (MarginSays.laid). Said only
@@ -185,7 +197,7 @@ Scope {
             root.things = next.things;
         }
         root.letters = next.letters;
-        root.waited = next.waited;
+        root.waited = next.waited || (root.pictured && next.letters > 0);
         root.settledOf = root.held;
     }
     // What was held as it last settled, for what must know the things

@@ -361,10 +361,16 @@ let
       beside ? { },
       # The screen's size, as 2880x1800, or null for nested-niri.sh's own.
       size ? null,
+      # How many times slower every animation plays, for a run pictured
+      # mid-move, or null for the theme's own pace.
+      slowdown ? null,
     }:
     let
       home = account (bareNixos [
         self.nixosModules.graphical
+        (lib.optionalAttrs (slowdown != null) {
+          home-manager.users.someone.jitsusama.theme.motion.slowdown = slowdown;
+        })
         {
           home-manager.users.someone.jitsusama.quickshell = lib.mkMerge [
             {
@@ -564,6 +570,8 @@ let
       beside ? { },
       parts ? [ ],
       every ? [ ],
+      size ? null,
+      slowdown ? null,
     }:
     let
       python = pkgs.python3.withPackages (python: [ python.pytest ]);
@@ -591,6 +599,8 @@ let
           checked
           python
           every
+          size
+          slowdown
           ;
       };
       part = number: bound: run "${name}-part-${toString number}" bound;
@@ -620,12 +630,19 @@ let
       checked,
       python,
       every,
+      size,
+      slowdown,
     }:
     runName:
     { from, until }:
     shellOnNiri {
       name = runName;
-      inherit shell beside;
+      inherit
+        shell
+        beside
+        size
+        slowdown
+        ;
       # Away only after an hour, since nobody types here but the check.
       away = 3600;
       # foot gives the launcher windows to find, drawn without a GPU,
