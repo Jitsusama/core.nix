@@ -2976,7 +2976,11 @@ name.
   write from then: the step holds the status through its own
   write of it and may take it again first, and found the
   thread listed still, it warned of a write that had
-  returned. The step is looked for once, as the keepers
+  returned. Its measure of a disk says itself answered the
+  same way, before the thread waits for the status to take
+  the answer in: found out until then, a disk that had
+  answered was warned of as silent and left unmeasured by a
+  pacer's beat. The step is looked for once, as the keepers
   begin: one that goes out as they keep finds them writing
   still. What a pass at rest syncs there, and the opening of
   that probe, is the step's own asking, held as out as its
