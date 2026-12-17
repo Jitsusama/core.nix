@@ -11,7 +11,7 @@ use super::*;
 
 /// What a search that blames `commit`, the merge of pull `pr`, for
 /// the check's failure found.
-fn search_found(commit: &str, pr: u64) -> Bad {
+pub(super) fn search_found(commit: &str, pr: u64) -> Bad {
     Bad {
         commit: commit.into(),
         pr: Some(pr),

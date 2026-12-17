@@ -4,6 +4,7 @@
 
 use super::later::passed_at_ccc;
 use super::onward::{counts_told, green_at};
+use super::reads::search_found;
 use super::*;
 
 /// A round at `head`, the last of `merges`, on a main that fails the
@@ -172,6 +173,31 @@ fn lines_after_a_fold(first: &str, past: &str) -> [String; 4] {
     ]
 }
 
+/// A state whose main counts over in both counts at `bb`, its
+/// repeated lines `at_bb` there, 38423 at `ccc`, under their figure
+/// at `dddd` and 38431 at `eeeee`, and as each of `past` says.
+fn folded_at_dddd(name: &str, at_bb: u64, past: &[(&str, u64)]) -> Scratch {
+    let state = state(name);
+    let first = [
+        ("bb", at_bb),
+        ("ccc", 38423),
+        ("dddd", 38411),
+        ("eeeee", 38431),
+    ];
+    for (commit, repeated) in first.iter().chain(past) {
+        failed_saying(&state, commit, &run_counting(*repeated, 51420, 77));
+    }
+    state
+}
+
+/// Tell `eeeee`, as the merge a search from `base` blames for the
+/// check failing there, on a main whose merges git gives: `dddd`,
+/// the merge before it, is where what main stood at is read.
+fn tell_eeeee(state: &State, base: &str) -> Result<bool, String> {
+    let world = broken_after_the_first("eeeee", "a bb ccc dddd eeeee", CHECK);
+    over::told(&world, state, &search_found("eeeee", 5), (base, "eeeee"))
+}
+
 /// Which of the rounds from `eeeee` on and the search that tells it
 /// ends first in a replay of [`crossed_again`].
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -194,23 +220,8 @@ enum Ends {
 /// step went as it must, what each of [`AFTER_A_FOLD`] then says,
 /// and what once `bb` is told last.
 fn crossed_again(name: &str, bb_told: bool, ends: Ends) -> (bool, [[String; 4]; 2]) {
-    let state = state(name);
-    let counted = [
-        ("bb", 38421),
-        ("ccc", 38423),
-        ("dddd", 38411),
-        ("eeeee", 38431),
-        ("ffffff", 38431),
-        ("ggggggg", 38435),
-    ];
-    for (commit, repeated) in counted {
-        failed_saying(&state, commit, &run_counting(repeated, 51420, 77));
-    }
-    let found = |commit: &str, pr: u64| Bad {
-        commit: commit.into(),
-        pr: Some(pr),
-        ..search_found_bb()
-    };
+    let state = folded_at_dddd(name, 38421, &[("ffffff", 38431), ("ggggggg", 38435)]);
+    let found = search_found;
     let tell = |found: &Bad, round: (&str, &str)| {
         over::told_by(&state, found, round, (&|| false, &Vec::new)) == Ok(true)
     };
@@ -222,8 +233,7 @@ fn crossed_again(name: &str, bb_told: bool, ends: Ends) -> (bool, [[String; 4]; 
     }
     // `ccc` raised the count before the fold, which is told.
     went.extend([stood(("bb", "ccc")), tell(&found("ccc", 3), ("bb", "ccc"))]);
-    let world = broken_after_the_first("eeeee", "a bb ccc dddd eeeee", CHECK);
-    let again = || over::told(&world, &state, &found("eeeee", 5), ("ccc", "eeeee")) == Ok(true);
+    let again = || tell_eeeee(&state, "ccc") == Ok(true);
     // `ffffff` counts as `eeeee` does: blamed, it has no count of its own.
     let blamed = || tell(&found("ffffff", 6), ("eeeee", "ffffff"));
     // The round at `eeeee`, and those after it, carry what `ccc`
@@ -312,36 +322,17 @@ fn a_rise_told_for_a_head_past_a_fold_is_no_raiser_of_the_merge_that_crossed_sin
     // folded it under, and `eeeee`, which took it over again: its
     // search tells `ccc` for the round's head and goes on to `eeeee`.
     let replayed = |name: &str, round_first: bool| {
-        let state = state(name);
-        let counted = [
-            ("bb", 38421),
-            ("ccc", 38423),
-            ("dddd", 38411),
-            ("eeeee", 38431),
-        ];
-        for (commit, repeated) in counted {
-            failed_saying(&state, commit, &run_counting(repeated, 51420, 77));
-        }
-        let found = |commit: &str, pr: u64| Bad {
-            commit: commit.into(),
-            pr: Some(pr),
-            ..search_found_bb()
-        };
+        let state = folded_at_dddd(name, 38421, &[]);
         let since = || names("dddd eeeee");
         let rose = || {
             let round = ("bb", "eeeee");
-            over::told_by(&state, &found("ccc", 3), round, (&|| false, &since))
+            over::told_by(&state, &search_found("ccc", 3), round, (&|| false, &since))
         };
-        let world = broken_after_the_first("eeeee", "a bb ccc dddd eeeee", CHECK);
-        let again = || over::told(&world, &state, &found("eeeee", 5), ("ccc", "eeeee"));
+        let again = || tell_eeeee(&state, "ccc");
         let round = || -> Result<bool, String> { Ok(over::stood(&state, ("bb", "eeeee"), CHECK)) };
         let begun = over::stood(&state, ("s", "bb"), CHECK);
-        let first = over::told_by(
-            &state,
-            &search_found_bb(),
-            ("s", "bb"),
-            (&|| false, &Vec::new),
-        );
+        let crossed = search_found_bb();
+        let first = over::told_by(&state, &crossed, ("s", "bb"), (&|| false, &Vec::new));
         let mut went = vec![Ok(begun), first];
         if round_first {
             went.extend([round(), rose(), again()]);
@@ -371,16 +362,7 @@ fn a_rise_told_for_a_head_past_a_fold_is_no_raiser_of_the_merge_that_crossed_sin
 
 #[test]
 fn a_head_before_a_second_crosser_names_the_first_though_the_second_was_told_since() {
-    let state = state("over-first-of-two");
-    let counted = [
-        ("bb", 38423),
-        ("ccc", 38423),
-        ("dddd", 38411),
-        ("eeeee", 38431),
-    ];
-    for (commit, repeated) in counted {
-        failed_saying(&state, commit, &run_counting(repeated, 51420, 77));
-    }
+    let state = folded_at_dddd("over-first-of-two", 38423, &[]);
     // A look's search at `eeeee` told `bb` and went on to tell
     // `eeeee`, which took the count over again behind the fold at
     // `dddd`; the rounds at `ccc` and at `eeeee` ended after both.
@@ -391,13 +373,7 @@ fn a_head_before_a_second_crosser_names_the_first_though_the_second_was_told_sin
         ("s", "eeeee"),
         (&|| false, &since),
     );
-    let world = broken_after_the_first("eeeee", "a bb ccc dddd eeeee", CHECK);
-    let found = Bad {
-        commit: "eeeee".into(),
-        pr: Some(5),
-        ..search_found_bb()
-    };
-    let second = over::told(&world, &state, &found, ("bb", "eeeee"));
+    let second = tell_eeeee(&state, "bb");
     let stood = [("s", "ccc"), ("ccc", "eeeee")].map(|round| over::stood(&state, round, CHECK));
     let told = "each figure's keeper is told and nothing is held";
     let ccc = format!(

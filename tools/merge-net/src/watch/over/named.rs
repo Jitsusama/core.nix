@@ -40,7 +40,7 @@ pub(super) fn tellings(slot: &Value) -> Vec<&Value> {
 /// Whether the merge `told` is named for `head`: a search names its
 /// merge for each of main's merges from that one to its own head,
 /// whichever ended first.
-pub(super) fn names(told: &Value, head: &str) -> bool {
+pub(super) fn named_at(told: &Value, head: &str) -> bool {
     told["at"] == head || lists(&told["heads"], head)
 }
 
@@ -58,7 +58,7 @@ pub(super) fn precedes(told: &Value, merge: &Value) -> bool {
 pub(super) fn naming<'a>(slot: &'a Value, head: &str, owned: bool) -> Option<&'a Value> {
     let told = tellings(slot).into_iter();
     let told: Vec<&Value> = told
-        .filter(|one| names(one, head) && (one["unowned"] == true) != owned)
+        .filter(|one| named_at(one, head) && (one["unowned"] == true) != owned)
         .collect();
     let last = |one: &&&Value| !told.iter().any(|other| precedes(one, &other["merge"]));
     told.iter().find(last).or(told.first()).copied()

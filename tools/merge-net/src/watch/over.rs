@@ -56,7 +56,7 @@ mod named;
 pub(super) mod onward;
 
 pub use lines::{beside, in_status};
-use named::{merge_of, name_in, names, naming, precedes, raise, tellings, which};
+use named::{merge_of, name_in, named_at, naming, precedes, raise, tellings, which};
 
 /// The kind of the finding that tells of a merge that crossed a figure.
 const KIND: &str = "held-count-over";
@@ -431,7 +431,7 @@ pub(super) fn stood(state: &State, (base, head): (&str, &str), test: &str) -> bo
             let mut raised = lasting.map_or(Value::Null, |carried| carried["raised"].clone());
             // A merge that raised it before the merge it is from
             // raised what the fold took under.
-            if names(rose, head) && !precedes(rose, &from["merge"]) {
+            if named_at(rose, head) && !precedes(rose, &from["merge"]) {
                 raise(&mut raised, &merge_of(rose));
             }
             json!({
