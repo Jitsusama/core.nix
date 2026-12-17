@@ -16,6 +16,7 @@ mod acts;
 mod answering;
 mod asked;
 mod marked;
+mod node_lays;
 mod waking;
 
 use std::fs::{self, OpenOptions};
@@ -34,6 +35,7 @@ pub use acts::acts;
 use acts::{ACTS, AGAIN, MACHINE, MOVES, PARK, WAKE};
 pub use asked::{Crossed, claims_the_person};
 pub use marked::{Named, Written, sum};
+pub use node_lays::{TAKES, TAKES_UNSAID};
 pub use waking::wake;
 
 /// The fields of a steer the harness reads, which are all that is written:
@@ -49,15 +51,6 @@ const FIELDS: [&str; 14] = [
     "text", "act", "to", "at", "from", "id", "want", "look", "value", "other", "now", "by", "why",
     TAKES,
 ];
-
-/// The field of an ordered carry saying what the machine it goes to
-/// takes: the line that machine declares
-/// ([`crate::declared::Declared::carry_takes`]), or [`TAKES_UNSAID`].
-pub const TAKES: &str = "takes";
-
-/// What an ordered carry's [`TAKES`] says where the machine it goes to
-/// declares no such line, or isn't known.
-pub const TAKES_UNSAID: &str = "unsaid";
 
 /// The stages that end a talk; after one, nothing more is followed.
 const ENDED: [&str; 2] = ["replied", "failed"];
@@ -108,13 +101,9 @@ impl Steer {
             .filter_map(|field| Some(((*field).to_owned(), said.get(*field)?.clone())))
             .collect();
         answering::keep_showing(said, &mut body);
-        // The node lays it on an ordered carry over whatever its asker
-        // said, so there a word of another shape is passed over, as one
-        // of no field is, and refuses nothing.
+        // What only its node lays, an asker's word of it passed over.
         let an_order = body.get("act").and_then(Value::as_str) == Some(ordered::ACT);
-        if an_order && body.get(TAKES).is_some_and(|takes| !takes.is_string()) {
-            body.remove(TAKES);
-        }
+        node_lays::passed_over(&mut body, an_order);
         let text = body.get("text").and_then(Value::as_str).unwrap_or("");
         let act = body.get("act").and_then(Value::as_str);
         if act.is_some_and(|act| act != WAKE && !ACTS.contains(&act)) {
