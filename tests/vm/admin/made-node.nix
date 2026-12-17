@@ -2,9 +2,10 @@
 # boots to a running node: root keeps the keys and the node's words of
 # the VM's metadata, the mycelium account's manager starts the node on
 # them in the realm the metadata names, lend serve starts beside it, the
-# program the link's key runs stands on the system's path, and the
-# machine says its host key and that its node is up by its guest
-# attributes. The machine is core's gcp-node and what
+# program the link's key runs stands on the system's path and follows
+# the node's take, the node's health line is kept where any account
+# reads it, nothing the machine starts fails, and the machine says its
+# host key and that its node is up by its guest attributes. The machine is core's gcp-node and what
 # examples/cloud-node.nix says of its node, so nothing of a machine
 # repository's own is there to hold any of it up: until this test no
 # check booted such a machine, and a made machine was first seen to

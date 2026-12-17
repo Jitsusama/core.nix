@@ -9,51 +9,20 @@
   ...
 }:
 let
-  # The module beside nixpkgs' own Compute Engine image, which a made
-  # machine is built as and which turns on what the module turns off:
-  # alone, a machine has no OS Login or guest agent for it to force off.
-  node = bareNixos [
-    self.nixosModules.gcp-node
-    ../gcp-image/as-compute-image.nix
-    {
-      jitsusama.gcp-node = {
-        inherit declared mycelium;
-        kit = "/etc/mycelium/kits/made";
-        senses = ./checks.nix;
-        guards = "made-up-network";
-        feeds = [ "first=/run/first-feed" ];
-        takeKey = "made-up-key";
-        taints = "/var/lib/mycelium-taints/vias-taints";
-        lend.budget = "made";
-      };
-    }
-  ];
-  # The same machine naming nothing it may leave unnamed.
-  least = bareNixos [
-    self.nixosModules.gcp-node
-    {
-      jitsusama.gcp-node = {
-        inherit declared mycelium;
-        kit = "/etc/mycelium/kits/made";
-        senses = ./checks.nix;
-        lend.budget = "made";
-      };
-    }
-  ];
+  # The machines these checks and the folders' beside them read
+  # (checks-machines.nix).
+  inherit
+    (import ./checks-machines.nix {
+      inherit bareNixos self;
+    })
+    node
+    least
+    declared
+    ;
   inherit (node) config pkgs;
   started = config.systemd.user.services.mycelium-node;
   lent = config.systemd.user.services.mycelium-lend;
   unit = config.systemd.services.node-keys;
-  # What the checks' machine declares: no agents, and the three fences
-  # a made machine declares, so a word node-said wrote under one shows.
-  declared = {
-    agents = [ ];
-    fence = {
-      strict = { };
-      fence = { };
-      none = { };
-    };
-  };
   # node-said as the machine builds it, which its unit must run.
   nodeSaid = import ./node-said.nix { inherit pkgs; };
   # The same program over a stand-in metadata server, a stand-in for
@@ -397,7 +366,7 @@ onLinux {
         && unit.unitConfig.ConditionUser == "mycelium"
         && !unit.restartIfChanged
         &&
-          unit.serviceConfig == {
+          removeAttrs unit.serviceConfig [ "ExecStopPost" ] == {
             ExecStart = lib.getExe program;
             Restart = "always";
             RestartSec = 5;
@@ -413,6 +382,8 @@ onLinux {
             feeds = [ "first=/run/first-feed" ];
           }
         )
+        &&
+          (started.serviceConfig.ExecStopPost or null) == import ./runs/end-run-scopes.nix { inherit pkgs; }
         && started.unitConfig.StartLimitIntervalSec == 0
         &&
           lib.take 2 started.path == [
@@ -423,7 +394,7 @@ onLinux {
           told started == {
             said = "/var/lib/mycelium-said";
             kit = "/etc/mycelium/kits/made";
-            senses = "${./checks.nix}";
+            senses = "${./checks-machines.nix}";
             workerUid = "1001";
             taints = "/var/lib/mycelium-taints/vias-taints";
             MYCELIUM_TAKE_KEY = "made-up-key";
@@ -730,4 +701,5 @@ onLinux {
             StandardError = "journal+console";
           }
       );
+
 }

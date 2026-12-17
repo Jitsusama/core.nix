@@ -25,6 +25,8 @@ LEND = "systemctl --user --machine=mycelium@ is-active mycelium-lend.service"
 # A machine with two units of root's to run and one account's node to start has started
 # them well inside this, on a host busy with other tests.
 STARTING = dt.timedelta(minutes=4)
+# The worker account's runtime folder, the second account's.
+WORKER = "/run/user/1001"
 # What follows the node running comes within seconds of it: its answer, the lend's socket.
 FOLLOWING = dt.timedelta(minutes=1)
 
@@ -78,6 +80,37 @@ def test_the_links_key_runs_a_mycelium_the_machine_holds(made: BaseMachine) -> N
     # The steers' folder the same line names, the group's to write and nobody else's.
     owned = made.succeed(f"stat -c '%U %G %a' {ran.group(2)}").strip()
     assert owned == "root mesh 2770", f"the steers' folder is {owned}"
+
+
+def test_the_nodes_health_is_kept_where_any_account_reads_it(
+    made: BaseMachine, values: dict[str, Any]
+) -> None:
+    """The node's account of its realm reaches the file the worker account reads."""
+    made.wait_until_succeeds("test -s /run/room-bar/health.json", timeout=STARTING)
+    said = as_account(made, "cat /run/room-bar/health.json", account="worker", runtime=WORKER)
+    health = json.loads(said)
+    assert health.get("realm") == values["realm"], f"the kept line is another realm's: {said}"
+
+
+def test_every_account_runs_the_mycelium_that_follows_the_nodes_take(made: BaseMachine) -> None:
+    """The mycelium first on the system's path is the one that follows the node's take."""
+    first = made.succeed("readlink -f /run/current-system/sw/bin/mycelium")
+    assert "MYCELIUM_AS_TAKEN_FOLLOWED" in made.succeed(f"cat {first}"), (
+        f"the system's mycelium, {first.strip()}, follows no take"
+    )
+    # No take is committed, so each account is answered by the image's own.
+    as_account(made, "mycelium --version", account="worker", runtime=WORKER)
+
+
+def test_nothing_the_machine_starts_has_failed(made: BaseMachine) -> None:
+    """No unit of root's or of the node's account's has failed once the node runs."""
+    failed = made.succeed("systemctl --failed --no-legend --plain")
+    assert not failed.strip(), f"units of root's failed: {failed}"
+    own = made.succeed("systemctl --user --machine=mycelium@ --failed --no-legend --plain")
+    assert not own.strip(), f"units of the node's account's failed: {own}"
+    # Before the room bar lays its key the machine says no way, and ends well.
+    made.succeed("systemctl start mycelium-way.service")
+    made.fail("test -e /run/mycelium-way/way")
 
 
 def test_the_machine_says_its_key_and_its_node_to_its_maker(

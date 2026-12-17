@@ -51,6 +51,13 @@
 # runs. The folders that start names are laid here, each to whom it
 # says, and the mycelium the link's key runs is on the system's path.
 #
+# The node's own programs run beside it, each from its folder here:
+# the system's mycelium is the build the node's take led to, which
+# root publishes for the other accounts (taken); root says the
+# machine's way and reads the ways the node holds (ways); mycelium's
+# manager keeps the node's health line (health); and the node's stop
+# ends what its runs left (runs).
+#
 # A repository that makes machines imports this into the machine its
 # image is built from, and says the rest of that machine itself: what
 # it declares, the mycelium its node is, the kit and the senses it
@@ -86,6 +93,12 @@ let
   runtime = "/run/user/${toString cfg.myceliumUid}";
 in
 {
+  imports = [
+    ./health/nixos.nix
+    ./taken/nixos.nix
+    ./ways/nixos.nix
+  ];
+
   options.jitsusama.gcp-node = {
     keptKeys = lib.mkOption {
       type = lib.types.str;
@@ -348,6 +361,7 @@ in
 
     # The mycelium the link's key runs, by the system's path (node-keys
     # below), and the one a login as either account finds.
+    # The build its take led to goes ahead of it (taken/nixos.nix).
     environment.systemPackages = [ cfg.mycelium ];
 
     systemd.tmpfiles.rules = [
@@ -577,6 +591,11 @@ in
         ExecStart = lib.getExe node;
         Restart = "always";
         RestartSec = 5;
+        # What a run that ended by itself left in its own scope, ended
+        # once the node's processes are gone, since the manager's stop
+        # of the scope signals as mycelium, which worker's processes
+        # refuse (runs/end-run-scopes.sh).
+        ExecStopPost = import ./runs/end-run-scopes.nix { inherit pkgs; };
       };
     };
 
