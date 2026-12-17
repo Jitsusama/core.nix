@@ -58,7 +58,8 @@ case "$1" in
       exit 0
     fi
     if [ -e "$there/stands.refuses" ]; then
-      echo "mycelium: $(cat "$there/stands.refuses")" >&2
+      why=$(cat "$there/stands.refuses")
+      echo "mycelium: $why" >&2
     else
       dials="is reached by no link here now, and this ask dials none"
       echo "mycelium: $3 $dials; ask again once \`mycelium machines\` says a link reaches it" >&2
