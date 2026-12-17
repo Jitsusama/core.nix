@@ -464,7 +464,7 @@ fn a_last_line_cut_short_is_passed_over_and_the_next_keep_writes_the_whole() {
 }
 
 #[test]
-fn lines_past_half_the_whole_are_written_into_it() {
+fn lines_past_the_wholes_own_size_are_written_into_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let ledgers = Ledgers::in_state(dir.path());
     kept_notes(&ledgers, "one");
@@ -478,7 +478,7 @@ fn lines_past_half_the_whole_are_written_into_it() {
     let whole = fs::read_to_string(whole_at(dir.path())).expect("the whole read");
     assert!(
         whole.contains("record/attachments/1999.md"),
-        "a change larger than half the whole, and than 64 KiB, is kept as no line"
+        "a change larger than the whole, and than 64 KiB, is kept as no line"
     );
     let anew = on_disk(dir.path(), QUEST);
     assert_eq!(
