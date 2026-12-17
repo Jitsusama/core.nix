@@ -160,35 +160,8 @@ async fn what_a_session_writes_where_a_sworn_carry_landed_comes_home() {
     const PLANNED: &str = "plans/PLAN-20261203-WRITES.md";
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, _store, shares) = skiff_whose_tern_is_gone(dir.path());
-    let ospreys = shares_in(&dir.path().join("ospreys"));
-    shares_a_quest(&ospreys, QUEST);
-    let plan = ospreys.record(QUEST).join(PLANNED);
-    fs::create_dir_all(plan.parent().expect("a file has a folder")).expect("its folder");
-    fs::write(plan, "# A plan begun on osprey\n").expect("the session writes");
-    // Skiff's end of its link with osprey and osprey's, each looking
-    // and hearing the other until neither has more to say.
-    let talk = || {
-        let near = Exchange::new(shares.clone(), "skiff".to_owned(), "osprey".to_owned());
-        let far = Exchange::new(ospreys.clone(), "osprey".to_owned(), "skiff".to_owned());
-        let (mut near, mut far) = (near.for_worker(), far);
-        let mut to_far = near.look().expect("skiff looks");
-        let mut to_near = far.look().expect("osprey looks");
-        for _ in 0..20 {
-            let mut next_far = Vec::new();
-            for say in to_near.drain(..) {
-                next_far.extend(near.hear(say).expect("skiff hears"));
-            }
-            let mut next_near = Vec::new();
-            for say in to_far.drain(..) {
-                next_near.extend(far.hear(say).expect("osprey hears"));
-            }
-            (to_far, to_near) = (next_far, next_near);
-            if to_far.is_empty() && to_near.is_empty() {
-                break;
-            }
-        }
-        fs::read_to_string(shares.record(QUEST).join(PLANNED)).ok()
-    };
+    let ospreys = ospreys_with_a_plan(dir.path(), PLANNED);
+    let talk = || comes_home(&shares, &ospreys, PLANNED);
     assert_eq!(
         talk(),
         None,
