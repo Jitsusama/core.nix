@@ -18,6 +18,7 @@ use crate::hold::Held;
 use crate::store::Store;
 
 mod arriving;
+pub(super) mod marks;
 mod started;
 mod steers;
 pub(super) use started::{Started, started, tell_started};
@@ -401,7 +402,9 @@ fn take_back(held: &Path, id: &str) -> std::io::Result<Vec<&'static str>> {
 /// ([`reads::nodes_word`]); asked `UnnameOwn`, that naming was taken
 /// back ([`unnamed`]); asked `ParkOwn`, that hold marked parked
 /// ([`park`]); asked `StoodOwn`, that hold marked as begun with no
-/// tree ([`stood`]); asked `HeldOwn`, that hold's record ([`held`]). It
+/// tree ([`stood`]); asked `HeldOwn`, that hold's record ([`held`]);
+/// asked of a mark, what a connection that holds no presence is
+/// answered of one ([`marks::alone`]). It
 /// takes the ask whole, since the connection's one reader has no line
 /// to spare for an arm each.
 pub(super) fn named<S: Store>(
@@ -432,6 +435,7 @@ pub(super) fn named<S: Store>(
         Asked::ParkOwn {} => park(shared, client),
         Asked::StoodOwn {} => stood(shared, client),
         Asked::HeldOwn {} => held(shared, client),
+        Asked::Typed(_) | Asked::WasTyped(_) | Asked::WasSteered(_) => marks::alone(shared, asked),
         _ => Err("a hold's next program is named or taken back, and nothing else".to_owned()),
     }
 }
@@ -631,6 +635,18 @@ pub(super) fn held<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> 
     let own = kept.into_iter().find(|one| one.id == id);
     own.map(Said::HeldOwn)
         .ok_or_else(|| format!("{id} is held here no longer"))
+}
+
+/// Answers `writing`, a connection whose first and only ask is one
+/// [`named`] answers, what it says of `client`.
+pub(super) async fn tell_named<S: Store>(
+    shared: &Shared<S>,
+    client: (i32, Option<u64>),
+    asked: &Asked,
+    mut writing: OwnedWriteHalf,
+) {
+    // A client that hung up already hears nothing either way.
+    let _ = write(&mut writing, &named(shared, client, asked)).await;
 }
 
 /// Answers `writing`, a connection whose first and only ask is an

@@ -4,9 +4,9 @@
  * their arrangement with its author (lib/mesh/biddings.ts), and
  * whether a line they typed since speaks past a hold
  * (lib/core/review/posting/bidden.ts says what each means). The
- * posting rule asks it before the list (posting.ts); it lies here so
- * that file holds the rule's order and this one the reading of their
- * say.
+ * posting rule asks it before the list (../posting.ts); it lies here
+ * so that file holds the rule's order and this one the reading of
+ * their say.
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -14,29 +14,32 @@ import type {
 	BoundTarget,
 	Change,
 	ChangeRef,
-} from "../../lib/core/review/index.ts";
-import type { Marked } from "../../lib/core/review/posting/as-shown.ts";
-import { postAskedFor } from "../../lib/core/review/posting/asked-acts.ts";
+} from "../../../lib/core/review/index.ts";
+import type { Marked } from "../../../lib/core/review/posting/as-shown.ts";
+import { postAskedFor } from "../../../lib/core/review/posting/asked-acts.ts";
 import {
 	arrangedBy,
 	type Bidden,
 	biddenBy,
 	type Held,
-} from "../../lib/core/review/posting/bidden.ts";
-import { pressPostedBy } from "../../lib/core/review/posting/posted.ts";
-import { pressLetsGo, shownIn } from "../../lib/core/review/posting/shown.ts";
-import { STRICT, sandboxName } from "../../lib/internal/sandbox/sandbox.ts";
+} from "../../../lib/core/review/posting/bidden.ts";
+import { pressPostedBy } from "../../../lib/core/review/posting/posted.ts";
+import {
+	pressLetsGo,
+	shownIn,
+} from "../../../lib/core/review/posting/shown.ts";
+import { STRICT, sandboxName } from "../../../lib/internal/sandbox/sandbox.ts";
 import {
 	type BehindReads,
 	personSaidSince,
 	writtenAt,
-} from "../../lib/internal/session/person-behind.ts";
+} from "../../../lib/internal/session/person-behind.ts";
 import {
 	arrangementAt,
 	biddingAt,
 	biddingSockets,
-} from "../../lib/mesh/biddings.ts";
-import { everyTouchedPath } from "./changed-paths.ts";
+} from "../../../lib/mesh/biddings.ts";
+import { everyTouchedPath } from "../changed-paths.ts";
 
 /**
  * Whether the person spoke past `held`, a hold on the change spelled

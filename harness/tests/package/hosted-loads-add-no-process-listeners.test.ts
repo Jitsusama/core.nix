@@ -13,6 +13,12 @@
  * under a host, starts each, and reports the listeners the process
  * gained. The same child run on plain pi must gain one, or the count
  * could pass by seeing nothing.
+ *
+ * That plain load is also the one place the package's tools are read
+ * as registered rather than searched for in the source, so the rule
+ * that a tool declared as a session starts says why is held here
+ * (tools/declared-up-front.ts), on the load already made: a load of
+ * its own would add half a minute to every merge gate.
  */
 
 import { execFileSync } from "node:child_process";
@@ -21,6 +27,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import type { Loaded } from "../support/every-extension.ts";
+import { unexplained } from "./tools/declared-up-front.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const SUPPORT = join(ROOT, "tests", "support", "every-extension.ts");
@@ -97,6 +104,13 @@ function loadInAChild(hosted: boolean): Loaded {
 	return JSON.parse(line.slice(MARK.length));
 }
 
+/** The load on plain pi, made once for the cases that read it. */
+let plain: Loaded | undefined;
+function loadedPlain(): Loaded {
+	plain ??= loadInAChild(false);
+	return plain;
+}
+
 describe("process listeners", () => {
 	it("are added by no extension's load or start in a host", LOADS, () => {
 		const loaded = loadInAChild(true);
@@ -111,12 +125,26 @@ describe("process listeners", () => {
 	});
 
 	it("are seen when plain pi's load adds one", LOADS, () => {
-		const loaded = loadInAChild(false);
+		const loaded = loadedPlain();
 
 		expect(loaded.failed, "every extension loads and starts").toEqual([]);
 		expect(
 			loaded.added.unhandledRejection,
 			"plain pi's reload-workflow adds the stale-rejection net",
 		).toBeGreaterThan(0);
+	});
+});
+
+describe("a tool declared as a session starts", () => {
+	it("says why it is read on every turn", LOADS, () => {
+		const loaded = loadedPlain();
+
+		expect(loaded.failed, "every extension loads and starts").toEqual([]);
+		// A load that registered nothing would leave nothing to explain.
+		expect(loaded.declared, "the load saw the tools").toContain("bash");
+		expect(
+			unexplained(loaded.declared),
+			'give a tool `exposure: "deferred"`, or its line in tools/declared-up-front.ts; take out a line whose tool is declared no more',
+		).toEqual({ unsaid: [], gone: [] });
 	});
 });

@@ -15,6 +15,10 @@ of the acts `typed.ts` beside it hears a typed line for.
 - `shows-a-held-review.test.ts`: a review held for want of their
   say, shown to them on a row, and let go by their press to post
   the draft they were shown.
+- `asks-its-node-once.test.ts`: one decision asks the session's
+  node once, a post not let go says whether its node said nobody
+  asked, was not asked or has not said, and a start still going is
+  called again rather than refused.
 - `posts-across-a-stack.test.ts`: a review of a stack, change by
   change.
 - `says-each-post.test.ts`: every post said as a landing, one a

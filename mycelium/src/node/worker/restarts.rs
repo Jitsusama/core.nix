@@ -58,9 +58,31 @@
 //! end held. The looks are the ones the node
 //! already makes ([`Holdings::let_go_ended`]): as what is held here
 //! changes, which a holder's start of its program does, and each
-//! minute. No clock is added.
+//! minute. No clock is added to hold an end.
+//!
+//! An end written reaches the machines this one links only as a
+//! link reads it, and a link reads the store by its beat and tells
+//! an ended session's last body from what the store still holds. A
+//! presence taken away in the call that writes its end, or the
+//! moment after, is read by no link: each machine hears that the
+//! session ended and none what it last said, so the machine that
+//! made this one lists the session asking the person what its last
+//! word took back, until it lists it no more.
+//! So a presence that says its session ended stands
+//! [`LAST_WORD_STANDS`] past the node's hold of that session, for
+//! its last word ([`Present::lets_presence_go`]), and goes at the
+//! node's look after ([`Holdings::let_go_last_words`]): the one
+//! time counted here, by the node's own clock. It holds no name
+//! against a worker meanwhile ([`Holdings::is_a_last_word`]), and
+//! the session that presents again takes it over. One that says no
+//! end goes as before, as does the end of a session that left for
+//! a carry or that this node's carries say was carried from here:
+//! the machine it went to speaks for it. A node that ends inside
+//! the minute takes its presences with it, as it always did.
 
+use std::collections::BTreeMap;
 use std::path::Path;
+use std::time::Duration;
 
 use serde_json::Value;
 use tokio::time::Instant;
@@ -79,7 +101,18 @@ use crate::store::Store;
 /// is of a carry that gave the session up or brought it back
 /// since, or of one whose close came later than any carry waits,
 /// and vouches for no end it says now.
-const LEFT_WITHIN: std::time::Duration = through::PATIENCE;
+const LEFT_WITHIN: Duration = through::PATIENCE;
+
+/// How long a presence that says its session ended stands once the
+/// node holds that session no more, so this machine's links tell
+/// it: a minute, by which each link standing has read the store
+/// many times over, its beat being half a second.
+pub(super) const LAST_WORD_STANDS: Duration = Duration::from_secs(60);
+
+/// The sessions the node holds no more whose presence stands for
+/// its last word, by when the node let each go.
+#[derive(Default)]
+pub(super) struct LastWords(BTreeMap<String, Instant>);
 
 /// The end a connection's session said, held and not written.
 pub(super) struct Ended {
@@ -142,10 +175,85 @@ fn left_for_a_carry<S: Store>(shared: &Shared<S>, session: &str, body: &Value) -
 }
 
 impl Holdings {
+    /// Whether the presence of `session`, which the node holds no
+    /// more from now, stands on for its last word: the store keeps
+    /// it as this machine's own and saying its session ended, and
+    /// that end is no carry's, by the session's done file
+    /// ([`left_for_a_carry`]) or by this node's carries
+    /// ([`Shared::carried_past_close`]). It stands from now, and is
+    /// let go at a look ([`Self::let_go_last_words`]).
+    fn keeps_last_word<S: Store>(&self, shared: &Shared<S>, session: &str) -> bool {
+        let kept = shared.store.presences();
+        let own = (kept.iter()).find(|one| one.elsewhere.is_none() && one.session == session);
+        let stands = own.is_some_and(|own| {
+            own.body.get("ended").is_some_and(|ended| !ended.is_null())
+                && !left_for_a_carry(shared, session, &own.body)
+                && !shared.carried_past_close().contains(session)
+        });
+        if stands {
+            let now = Instant::now();
+            self.lock().last_words.0.insert(session.to_owned(), now);
+        }
+        stands
+    }
+
+    /// Whether `other` is a presence that stands for its session's
+    /// last word alone ([`Self::keeps_last_word`]), so holds no
+    /// name against a worker that presents: the session a quest
+    /// starts next answers to the address the last one listed.
+    pub(super) fn is_a_last_word(&self, other: &crate::store::Presence) -> bool {
+        other.elsewhere.is_none() && self.lock().last_words.0.contains_key(&other.session)
+    }
+
+    /// Has the presence of `session` stand for no last word, as a
+    /// presence the session says is kept in its place.
+    pub(super) fn says_more(&self, session: &str) {
+        self.lock().last_words.0.remove(session);
+    }
+
+    /// Lets go each presence that has stood [`LAST_WORD_STANDS`]
+    /// for its last word, as a look is made. One whose session a
+    /// connection holds is left: a session presenting again is held
+    /// before its presence is kept, and a look may fall between.
+    fn let_go_last_words<S: Store>(&self, shared: &Shared<S>) {
+        let over: Vec<String> = {
+            let mut held = self.lock();
+            let super::Held {
+                connections,
+                last_words,
+                ..
+            } = &mut *held;
+            let mut over = Vec::new();
+            last_words.0.retain(|session, since| {
+                let stood = since.elapsed() >= LAST_WORD_STANDS;
+                if stood {
+                    over.push(session.clone());
+                }
+                !stood
+            });
+            let held: Vec<&str> = (connections.values())
+                .filter_map(|one| Some(one.holding.as_ref()?.session.as_str()))
+                .collect();
+            over.retain(|session| !held.contains(&session.as_str()));
+            over
+        };
+        for session in over {
+            if let Err(error) = shared.store.remove_own_presence(&session) {
+                said!(
+                    "a worker's presence of {session}, which stood for its last word, \
+                     couldn't be let go: {error}"
+                );
+            }
+        }
+    }
+
     /// Settles each end held here ([`Present::settles_end`]), as a
     /// look is made. A held folder that can't be read settles none,
-    /// since every hold would read as gone.
+    /// since every hold would read as gone. Each presence that has
+    /// stood its time for a last word goes first
+    /// ([`Self::let_go_last_words`]), whatever can be read.
     pub(super) fn settle_ends<S: Store>(&self, shared: &Shared<S>) {
+        self.let_go_last_words(shared);
         let held: Vec<(u64, i32)> = (self.lock().connections.iter())
             .filter(|(_, connection)| connection.ended.is_some())
             .map(|(id, connection)| (*id, connection.pid))
@@ -226,8 +334,18 @@ impl<S: Store> Present<'_, S> {
             connection.ended = None;
         }
         self.unlease(was);
-        if let Err(error) = self.shared.store.remove_own_presence(was) {
-            said!("a worker's presence of {was} couldn't be let go: {error}");
+        self.lets_presence_go(was);
+    }
+
+    /// Takes away the presence of `session`, which the node holds
+    /// no more, unless it stands on for its session's last word
+    /// ([`Holdings::keeps_last_word`]).
+    pub(super) fn lets_presence_go(&self, session: &str) {
+        if self.holdings.keeps_last_word(self.shared, session) {
+            return;
+        }
+        if let Err(error) = self.shared.store.remove_own_presence(session) {
+            said!("a worker's presence of {session} couldn't be let go: {error}");
         }
     }
 

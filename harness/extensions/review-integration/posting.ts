@@ -37,7 +37,7 @@
  * says post lets it go, whoever is behind the session; a bidding
  * that says show or decline, or an arrangement that says show, holds
  * it, until a line they type to the session after it asks for the
- * post (`spokePast`, bidden-for.ts), which is their newer say. A bidding that
+ * post (`spokePast`, bidden/bidden-for.ts), which is their newer say. A bidding that
  * says post lets go the draft they were shown before they bid, once
  * (lib/core/review/posting/shown.ts), and nothing else
  * (lib/core/review/posting/bidden.ts). A
@@ -83,38 +83,17 @@ import { takenBackOf } from "../../lib/internal/session/approvals.ts";
 import { noPersonHere } from "../../lib/internal/session/no-person.ts";
 import {
 	type Behind,
+	type NoneBehind,
+	noneBehindSaid,
 	personBehind,
 } from "../../lib/internal/session/person-behind.ts";
 import { wantsShown } from "../../lib/internal/session/wants.ts";
-import { choiceBidFrom } from "../../lib/mesh/biddings.ts";
-import { biddenFor, spelled } from "./bidden-for.ts";
+import { biddenFor, spelled } from "./bidden/bidden-for.ts";
+import { type HeldRow, NOBODY_BID, rowFor } from "./bidden/held-row.ts";
 import { touchedPaths } from "./changed-paths.ts";
 import { loadReviewConfig } from "./config.ts";
 import { type Answer, messageOf, refuse } from "./tools/shared.ts";
 import { hasPersonsWindow, typedAsk } from "./typed.ts";
-
-/**
- * The row a review held for the person's say may be shown to them
- * on, where a refusal names one.
- */
-export interface HeldRow {
-	/** Why it is held: they asked to see it first, or asked for none. */
-	readonly held: "asked" | "unexpected";
-	/** The change, spelled as a bidding on it is: its page, else its label. */
-	readonly change: string;
-	/** Who wrote the change, as its host names them. */
-	readonly author: string;
-	/** What the refusal says once the review is shown on the row. */
-	readonly why: string;
-	/** What a first read of the change says: that a publish shows it. */
-	readonly read: string;
-	/**
-	 * When they pressed to post, where what would be posted is not what
-	 * they were shown before it: the row is said again, once for that
-	 * press, though it stands.
-	 */
-	readonly pressed?: number;
-}
 
 /** Whether a session may post on a change here, and what let it. */
 export type PostingHere =
@@ -138,6 +117,12 @@ export type PostingHere =
 			readonly why: string;
 			/** The row a publish may show the review on, where it waits on their say. */
 			readonly row?: HeldRow;
+			/**
+			 * Nothing was judged: the session's node has not yet said who
+			 * asked its start, so the same call is made again. It is no
+			 * refusal of a post and is counted as none.
+			 */
+			readonly again?: true;
 	  };
 
 /** What {@link postingFor} let a post go on, as its record keeps it. */
@@ -175,6 +160,22 @@ export function postRefused(guard: string, label: string, why: string): Answer {
 	return refuse(why);
 }
 
+/**
+ * Answer a post {@link postingFor} did not let go, in the words `why`:
+ * refused and counted under `guard` as {@link postRefused} counts
+ * one, but where the call is only to be made again, said and counted
+ * as nothing. A post the person asked for is not dropped on a node
+ * that has yet to answer.
+ */
+export function notPosted(
+	guard: string,
+	label: string,
+	posting: PostingHere & { may: false },
+	why: string = posting.why,
+): Answer {
+	return posting.again ? refuse(why) : postRefused(guard, label, why);
+}
+
 /** What a call asks {@link postingFor} for. */
 export interface Asking {
 	/** The change as the caller already read it, which saves asking again. */
@@ -184,20 +185,44 @@ export interface Asking {
 }
 
 /**
- * What a refusal ends with in a session nobody is behind: what holds
- * it, and who to tell. Never that the person type something: a word
+ * What a refusal says to do in a session nothing says a person is
+ * behind: who to tell. Never that the person type something: a word
  * asked of them in a window they don't read is a review that waits
  * for good.
  */
-const NOBODY_BEHIND =
-	"Nobody is behind this session, by what its log holds and what its node says of its start, so it posts only where the list allows. Ask the person for no word: tell your orchestrator, or the session that started this one, what you would post and where, so a session they are behind posts it, and carry on with what doesn't wait on it. Where the person reads this session themselves, say it in your reply: it posts once they have said anything here.";
+const TELL_ABOVE =
+	"So it posts only where the list allows. Ask the person for no word: tell your orchestrator, or the session that started this one, what you would post and where, so a session they are behind posts it, and carry on with what doesn't wait on it.";
+
+/** What it adds where a line of the person's would let the post go. */
+const ONCE_THEY_SPEAK =
+	" Where the person reads this session themselves, say it in your reply: it posts once they have said anything here.";
 
 /**
- * What a refusal says, in the place of {@link NOBODY_BEHIND}, once
- * the review is shown to the person on a row.
+ * What a post is answered with where the session's node says its
+ * start is still going, `read` saying so: nothing is refused, so
+ * nothing is held, told above or put aside on it, and the same call
+ * is made again. It opens on that and not on what the list said,
+ * which reads as a refusal to write for the person alone.
  */
-const NOBODY_BID =
-	"Nobody is behind this session, by what its log holds and what its node says of its start, and nothing the person bid or arranged lets this post go, so nothing is posted here yet.";
+const callAgain = (read: string): string =>
+	`Not posted yet, and nothing is refused. The list doesn't let this session post on this change, so it is posted on only where a person is behind the session. ${read} Make the same call again now, and neither hold this post, put it aside nor tell anybody of it on this answer. Ask the person for no word.`;
+
+/**
+ * What a post not let go ends with, by why nobody is read as behind
+ * the session: which of the three it is ({@link noneBehindSaid}), and
+ * what to do. A session that runs for another, or whose start has no
+ * person, posts by the list whatever is said in it, so it is told of
+ * no line that would let it.
+ */
+function nobodyBehind(none: NoneBehind): string {
+	const read = noneBehindSaid(none);
+	if (none.node === "no-answer") {
+		return `${read} The same call made later may read otherwise. ${TELL_ABOVE}${ONCE_THEY_SPEAK}`;
+	}
+	const speaks =
+		none.node === "said-none" ? !none.unattended : none.why !== "another's";
+	return `${read} ${TELL_ABOVE}${speaks ? ONCE_THEY_SPEAK : ""}`;
+}
 
 /** How each act is said to the person where it waits on their word. */
 const HELD: Record<Act, string> = {
@@ -435,14 +460,19 @@ export async function postingFor(
 	const listed = said;
 	// Past the list, the one question: whether the person is behind
 	// this session, by its whole log and its node's word of its start.
-	const behind = await personBehind(session, reads);
+	const read = await personBehind(session, reads);
+	const { behind } = read;
 	if (behind !== undefined) {
 		if (back !== undefined) return takenBack(back);
 		return { may: true, behind, author, ...page, ...untold };
 	}
+	const { none } = read;
+	if (none.node === "no-answer" && none.going) {
+		return { may: false, why: callAgain(noneBehindSaid(none)), again: true };
+	}
 	return {
 		may: false,
-		why: `${listed.why} ${NOBODY_BEHIND}`,
+		why: `${listed.why} ${nobodyBehind(none)}`,
 		...(node === undefined
 			? {}
 			: rowFor({
@@ -454,16 +484,6 @@ export async function postingFor(
 					...pressed,
 				})),
 	};
-}
-
-/**
- * `row` as a refusal names it, or nothing where a press on it could
- * bid nothing: a change spelled past what a bidding holds.
- */
-function rowFor(row: HeldRow): { row?: HeldRow } {
-	return choiceBidFrom({ change: row.change, mode: "post" }) === undefined
-		? {}
-		: { row };
 }
 
 /** {@link postingFor}'s answer by whose change it is and the list alone. */
@@ -741,7 +761,11 @@ export async function saidOnRead(
 	if (!bound) return undefined;
 	try {
 		const posting = await postingFor(bound, session, read ? { read } : {});
-		return posting.may ? undefined : (posting.row?.read ?? posting.why);
+		// A node yet to answer has judged nothing, so a read says nothing
+		// of it: the tools that post ask again.
+		return posting.may || posting.again
+			? undefined
+			: (posting.row?.read ?? posting.why);
 	} catch {
 		// Unjudged, the read says what it always said.
 		return undefined;

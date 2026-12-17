@@ -195,7 +195,8 @@ The lines are:
    no more (`Away`, frame 34) and that it answers again (`Back`,
    frame 35); an end older than it skips both, as frames it can't
    read, so neither is sent to an end that doesn't say it. Each
-   end says `"away": true`, and no end sends either yet.
+   end says `"away": true`, and an end that runs apart from its
+   node sends both.
    `glimpses` says it hands its node an ask to read what a daemon on
    its machine serves (`Glimpse`, frame 36), or refuses it saying
    why; an end older than it would skip the frame, and its asker
@@ -3764,7 +3765,26 @@ The lines are:
     `sessions` the ids of those whose presence that node's own
     process kept, which the end can say neither living nor ended
     until its node answers. It is sent only to an end whose hello
-    says `away`; each end's does, and no end sends it yet. The end
+    says `away`, and only by an end that runs apart from its node
+    and asks it, as the end of a link another machine dialled does:
+    an end its node keeps in its own process goes with its node and
+    says nothing of its going. Such an end says no `Ended` at once
+    of a session whose presence said `byNode`, as one its node's
+    own process keeps does, once it lives no more. It waits 5
+    seconds for its asking of the node to find the node gone. Where
+    the node is gone, or has answered anew since the session was
+    read so, the session is named in an `Away`; where the node
+    stood all the while the session ended by itself, and its
+    `Ended` is said then, that much late. The end lets go of all it
+    sent of a session as it names it, so one that says its presence
+    to the node that came back is sent whole, as a session new to
+    the link is. An `Away` that names none is said where the node
+    is found gone and none was said since it last answered, and
+    ahead of the end's `Have` where the node is gone as the link
+    opens: an end begun so knows none of its node's sessions. Where
+    the node refused the end's asking, the end asks again only each
+    1 to 30 seconds and may learn of a going past the 5: those ends
+    are said. The end
     that hears one marks each session named that its link keeps as
     out of reach since `since`, read no later than its own clock
     says as the word comes and no earlier than the epoch, and
@@ -3780,11 +3800,20 @@ The lines are:
     of them living or ended; one it names living all the same is
     held for the node's going no more, that being the other end's
     word of it since, though it stays marked out of reach until its
-    presence comes, which alone clears the mark. An `Away` heard
-    ahead of its link's `Have` names nothing, as the link keeps
-    nothing yet, and that `Have` settles each session it leaves
-    unnamed as any does: its end held 60 seconds at a home node, let
-    go at once at any other end. A session so marked that says its
+    presence comes, which alone clears the mark. Nor does such a
+    `Have` end any other session: each one the hearing end keeps
+    through that machine that it leaves out, and whose end the
+    other end has not said, is held from then as one the `Away`
+    named is, marked out of reach since the going, said in the log
+    once a minute at the most as `OTHER's Have came while its node
+    answers it nothing`, with how many. So an `Away` heard ahead of
+    its link's `Have`, which marks nothing, as the link keeps
+    nothing yet, has that `Have` end nothing a link before left;
+    hello, `Away`, `Have` is the order an end begun with its node
+    gone says them in. A `Have` heard ahead of the `Away` settles
+    each session it leaves unnamed as any does: its end held 60
+    seconds at a home node, which the `Away` takes back, and let go
+    at once at any other end. A session so marked that says its
     presence is carried again, which clears the mark, and one whose
     end the other end says is ended by that word, as any is. While
     the node answers nothing and the link stands, nothing more comes
