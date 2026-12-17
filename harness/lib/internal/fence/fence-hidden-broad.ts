@@ -94,7 +94,7 @@ export function fencesOwn(home: string): readonly OwnPlace[] {
 			? [
 					{
 						at: temps,
-						what: "where the quests' temporary folders lie",
+						what: "where the hyphae's temporary folders lie",
 						set: "XDG_CACHE_HOME",
 					},
 				]

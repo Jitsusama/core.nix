@@ -378,7 +378,7 @@ function sayApart(questId: string, tmp: string, passedOver?: string): void {
 	if (said.has(questId)) return;
 	said.add(questId);
 	process.stderr.write(
-		`[quest-workflow] TMPDIR leads to ${tmp}, in the quest's scratch, since its folder apart couldn't be had: ${passedOver}\n`,
+		`[hypha] TMPDIR leads to ${tmp}, in the hypha's scratch, since its folder apart couldn't be had: ${passedOver}\n`,
 	);
 }
 
