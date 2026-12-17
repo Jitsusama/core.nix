@@ -218,6 +218,19 @@ async fn a_model_made_for_one_sessions_word_writes_the_networks_it_is_in() {
     );
 }
 
+// A network says when the latest of its cells was heard, to the
+// millisecond, and a session's title changes nothing else of one.
+// So two words heard at one time leave every network the very
+// record kept, the ones that session is in too.
+#[tokio::test]
+async fn a_word_no_network_reads_heard_when_the_last_was_writes_no_network() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let first = jiff::Timestamp::now();
+    let [written, its] = written_for_two_words(dir.path(), [first, first]);
+    assert!(!its.is_empty(), "some network holds KELP01");
+    assert!(written.is_empty(), "no network is written: {written:?}");
+}
+
 /// HARBOR's quest and QUAY01's, the second titled `title`.
 fn quests_titled(title: &str) -> Value {
     json!({"quests": [{"id": "QEST-20261115-HARBOR", "address": "HARBOR",
