@@ -17,7 +17,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { controlRequest } from "../../../host/service/client.ts";
+import {
+	controlRequest,
+	nothingListens,
+} from "../../../host/service/client.ts";
 import type { ControlBackend } from "../../../host/service/dispatch.ts";
 import type { ControlRequest } from "../../../host/service/protocol.ts";
 import { listenControl } from "../../../host/service/server.ts";
@@ -113,11 +116,11 @@ describe("a connection made while a host binds its socket", () => {
 		letGo();
 		await expect(listening).rejects.toThrow("can't be made private");
 		expect(await asking).toMatch(/^ended with /);
-		// Refused at the socket, or the socket gone: a listener left open
-		// that only answered nothing would end a request some other way.
+		// Nothing listens, as the client itself reads a failure: a listener
+		// left open that only answered nothing would end a request otherwise.
 		await expect(
 			controlRequest(path, list),
 			"a request made after it gave up",
-		).rejects.toThrow(/ECONNREFUSED|ENOENT/);
+		).rejects.toSatisfy(nothingListens);
 	});
 });
