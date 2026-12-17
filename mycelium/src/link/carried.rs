@@ -163,7 +163,7 @@ enum Carried {
         tree: Option<String>,
     },
     Stops(crate::stop_kept::Act),
-    StartsOf(crate::wire::StartsAct),
+    StartsOf(crate::starts_of::Of),
     Carry {
         quest: String,
         to: String,

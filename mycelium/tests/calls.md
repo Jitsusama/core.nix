@@ -22,7 +22,7 @@ row of a call no source names, a case no test declares, and a count of
 | `--realm _ stays _` | `stays_asks_this_machines_node_to_lay_a_worker_machines_mark_and_lift_lifts_it` | Said by a worker machine's mark, and by that machine to an asker at its own socket, for the machine that made it. |
 | `--realm _ stays _ --lift` | `stays_asks_this_machines_node_to_lay_a_worker_machines_mark_and_lift_lifts_it` | As the row above. |
 | `--realm _ swarm resume _` | `a_pause_of_a_session_paused_already_names_the_call_that_resumes_it_and_it_does` | Said to whoever pauses a session paused already, with `--socket` and the socket after the realm where its asker named one other than the realm's own, and run so too. |
-| `_` | `an_act_a_node_alone_does_is_refused_saying_whose_the_node_is` | The command a session typed, said back by its own words where its node is another account's and refuses it; the case runs `starts` and `forge push` so refused. |
+| `_` | `an_act_a_node_alone_does_is_refused_saying_whose_the_node_is` | The command a session typed, said back by its own words where its node is another account's and refuses it; the case runs `business` and `forge push` so refused. |
 | `act _ --on _` | `an_act_is_asked_by_name_of_the_node_and_ends_as_it_ended` | |
 | `attach _` | `a_join_of_a_hold_that_counts_nothing_is_counted_until_it_is_killed` | |
 | `attach _ --on _` | `a_join_tells_the_node_here_its_window_for_as_long_as_it_joins` | |
@@ -61,6 +61,7 @@ row of a call no source names, a case no test declares, and a count of
 | `ssh --from` | unrun 20JEF4 | No case runs it and reads it answered. |
 | `stands _` | `a_worker_machines_session_asks_the_worker_socket_it_was_told_by_the_same_line` | |
 | `start --folder _ -- _` | `a_start_refused_at_home_says_the_call_that_names_a_folder_and_it_starts` | Said by the machine that would begin it, in its own words; the case runs it at the realm's own socket, which a stand-in answers. |
+| `starts _ _` | `a_machines_starts_by_name_are_asked_of_the_worker_socket_it_was_told` | Said by the command to a session that asked of starts naming no machine, where its node is another account's; the case runs it with `stop` and a machine's name at a worker socket a stand-in answers. |
 | `starts resume` | unrun EBA482F1 | Its one case names a worker machine; said, it names none. |
 | `stood _` | `stood_prints_what_a_machine_says_of_its_take_alone_and_fails_where_none_is_said` | Said by a node at its own socket to whoever asks how sessions stand on a machine from before that ask; the case runs it at a node's socket, which a stand-in answers. |
 | `unshare _ --from _` | `an_unshare_takes_a_quest_back_from_one_machine_or_stops_its_share` | |

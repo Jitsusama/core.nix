@@ -79,6 +79,8 @@ pub use maker::Maker;
 pub mod marked;
 mod model;
 pub use model::Model;
+mod no_such_ask;
+pub use no_such_ask::NO_SUCH_ASK;
 mod none_joined;
 pub use none_joined::NoneJoined;
 mod offers;
@@ -845,6 +847,10 @@ pub enum Request {
         /// read; a link that doesn't say is handed none.
         #[serde(default)]
         starts_of: bool,
+        /// Whether the link reads such an ask that names the machine
+        /// whose starts they are; one that doesn't say is handed none.
+        #[serde(default)]
+        starts_named: bool,
         /// Whether the link carries a node's ask for a session's
         /// entries ([`Request::Entries`]), which one older than that
         /// can't read; a link that doesn't say is handed none.
@@ -1153,13 +1159,6 @@ impl Secret {
 
 /// The node's answer to one request.
 pub type Reply = Result<Response, String>;
-
-/// What a worker socket's refusal opens with where its node doesn't
-/// take the ask: one it can't read as any it knows, as a node started
-/// before an ask was added reads it. What the node made of the line
-/// follows, after `: `. An asker of a later build knows an older node
-/// by these words, so they stay as they are.
-pub const NO_SUCH_ASK: &str = "not an ask of the worker socket";
 
 /// The node's answer to a request that may be refused by a flow: a
 /// [`Reply`]'s `Ok` or `Err`, or `Refused`, with a code a sender tells

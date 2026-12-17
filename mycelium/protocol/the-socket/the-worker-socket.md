@@ -3155,6 +3155,31 @@ judges again whether it lends this worker a builder for that quest.
 The node's log says who asked, in which hold, for which quest and
 lend. A lend on a connection holding a presence is refused.
 
+A connection may open with `{"StartsOf": {"machine", "act"}}`, the
+starts agents ask of `machine`'s node stopped, `act` `"stop"`, let
+again, `"resume"`, or only said, `"list"`, in the ask the node's own
+socket takes ([The Socket](../the-socket.md#the-socket)). `mycelium
+starts ACT MACHINE` asks it where no socket is named with
+`--socket`, the node's own isn't there and `MYCELIUM_WORKER_SOCKET`
+is told for the realm asked; with no machine named it asks the
+node's own socket as ever. It is answered one line, `{"Ok":
+{"StartsOf": {"machine", "ended"}}}`, as that socket answers it.
+It is ended `unasked`, with no machine asked, where it says a
+`from`, which only a link's end says; where the process runs in no
+hold here or in more than one or can't be told from one that took
+its number; where the hold is none this node itself says it started
+looser than strict, as a run beside is judged; or where this node
+reads no machine as the one that made it. Otherwise the node asks
+the machine that made this one, over the link that reaches it now,
+naming `machine`, and answers how it ended there. That machine takes
+the ask as an agent's, so it lifts no stop the person laid. With no
+link to it now the ask ends `unreached`; where the link here never
+said `starts_named` it is handed nothing and the ask ends `too-old`;
+and a machine from before the ask named a machine answers
+`not-its-maker`. The node's log says which hold asked which act of
+which machine, and how it ended. On a connection holding a presence
+it is refused.
+
 A connection may open with `{"Run": {"on", "command"}}`, a command run
 on a worker machine beside this one, on the machine that made this
 one, or through that machine on another it reaches; or with an act

@@ -143,7 +143,7 @@ keyed, and costs its ask that word alone.
 | `{"WasSteered": {"address", "name", "sha"}}` | `{"WasSteered": {"surface", "at", "typed"}}` once, to the pi that goes by `address`, then `{"WasSteered": null}` (The Person's Marks) |
 | `{"WasStarted": {"session", "sha"}}` | `{"WasStarted": {"surface", "at", "typed"}}` once, to the pi that owns `session`, of the first words its start handed it, then `{"WasStarted": null}` (The Person's Marks) |
 | `{"SteerCrossed": {"from", "address", "name", "sha", "typed"}}` | `"SteerCrossed"`, from the end of the node's link with the machine that made it (The Person's Marks) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions", "settles"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "starts_named", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions", "settles"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -595,7 +595,8 @@ for an arrival that machine is asked whether it would let,
 `{"Stands": {"sessions"}}` for sessions that machine is asked how
 they stand there, `"Sessions"` for that machine's own sessions as
 its node says them, `{"StartsOf": act}` for the starts agents ask of
-that machine, to stop, resume or list,
+that machine, to stop, resume or list, or `{"StartsOf": {"machine",
+"act"}}` for those of a machine it names,
 `{"Entries": {"session", "after"?, "follow"?, "last"?, "before"?,
 "lean"?, "asker"?}}` for a session's
 entries that machine is asked to say, `asker` the id of the session
@@ -785,6 +786,12 @@ A link says `starts_of` as it connects too, since one older can't
 read a `StartsOf`, and to one that doesn't the node answers that ask
 itself, `too-old` with `<machine>'s link here is too old to carry an
 ask of a room's starts`.
+A link says `starts_named` as it connects where it reads a
+`StartsOf` that names the machine whose starts they are. To one that
+doesn't, which reads that line as none or as an ask of its own
+machine's starts, the node hands only the ask that names none, and
+answers one that names a machine itself, `too-old` with `<machine>'s
+link here is too old to carry an ask of a room's starts`.
 A link says `entries` as it connects too, since one older can't
 read an `Entries`, and to one that doesn't the node answers that ask
 itself as `<machine>'s link here is too old to carry a session's
@@ -10207,6 +10214,25 @@ agents' starts, which the person said, stands and reaches MACHINE,
 and an agent lifts no stop the person laid; ask again once it is
 resumed`. Nothing resumes a machine's starts but the word of whoever
 asks it.
+
+A session on a worker machine has no node's socket of its own
+account, and that machine's node starts every session in a fence, so
+none there is shown unfenced. It asks at its node's worker socket ([The Worker
+Socket](the-socket/the-worker-socket.md#the-worker-socket)), and
+that node asks the machine that made it, for a hold it says it
+started looser than strict. That machine's end of the link hands the
+ask to its node with the worker's name as `from`, for a worker it
+dialled and for no other end ([A Link](a-link.md#a-link)). A node
+handed an ask that names another machine than its own and says a
+`from` takes it as an agent's, held to all above that an agent's ask
+is, only where its asker is proved the end of a link, as the asker
+of a session's entries for another machine is. Any other is ended
+`refused`, `HERE takes a worker machine's ask of another machine's
+starts only from the end of its link with that worker, and this
+asker isn't proved that end; ask from a session on the worker
+machine`. Where `from` is the machine that made this one, the ask is
+ended `refused` too: `a link's end asks of its own machine's starts
+alone, and this names another than HERE`.
 
 It dials nothing and is asked once: it goes to the link that is up
 as it is asked, or ends `unreached`, `no link reaches MACHINE now`.
