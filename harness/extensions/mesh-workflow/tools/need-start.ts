@@ -243,7 +243,7 @@ async function asksTheNode(
 	const { env } = how;
 	const words = needSeed(asked);
 	// Only where the seed reaches its session: the id goes with it.
-	const madeAs = seedReaches(words)
+	const madeAs = seedReaches(words, "worker")
 		? (how.mints ?? (() => mintedAt(Date.now())))()
 		: undefined;
 	const sprouting: Sprouting = startsAtAWorkersDoor(env ?? process.env)
