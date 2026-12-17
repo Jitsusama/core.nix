@@ -23,6 +23,16 @@
 //   2026-12-17: "his word is recorded at his side and nothing puts the
 //   row back"). The daemon keeps his word in memory alone, so it is asked
 //   again for each word its record doesn't say (`owed`).
+// - The daemon is told each one For You draws, once a saying (`shown`):
+//   it tells that session its to-do is laid at his side only on this
+//   word, never for having served it (0AC8C136 and DM2UB0, 2026-12-17).
+// - A session that ends with its work unfinished raises a to-do for it,
+//   and where his machine wasn't heard in time asks him itself as well.
+//   That is one hold, so while the agents daemon serves a want of that
+//   session the to-do is held back, neither drawn, counted nor said as
+//   drawn, and stands as any other once no want of it is served (VRRDKC,
+//   2026-12-17: "a hold asked while his laptop slept shows once, as the
+//   ask, and never twice").
 //
 // What an act's ask carries as `said` is sent back as given and never
 // read here (modules/to-do's README): a saying is told by the item's own
@@ -43,6 +53,15 @@ const KEPT_FOR = 7 * 24 * 3600 * 1000;
 // never said to the journal.
 const ADDRESS_MOST = 12;
 const ADDRESS = /^[A-Za-z0-9]+$/;
+
+// The front of the id of the to-do a session raises as it ends with its
+// work unfinished, as the harness names it.
+const END_HOLD = "ends-unfinished-";
+
+// A key the journal may be told: a quest's id and an item's, of letters,
+// digits and the marks an id is made with. Any other is its session's
+// own words.
+const PLAIN_KEY = /^[A-Za-z0-9._:-]{1,120}$/;
 
 // The ask of one of a record's acts, as the daemon laid it, or null
 // where the record bears no such act: one served without the launcher's
@@ -155,6 +174,47 @@ function weighed(home, asked, afar, words) {
     return { now: now.sort(Waiting.before), later: later.sort(Waiting.before) };
 }
 
+// Those said on other machines parted: the ones that `stand` to be
+// weighed, and the end holds `held` back, each one its session asks him
+// itself (`askedItself`) that the daemon doesn't tell as done. `wanted`
+// is the addresses of the sessions the agents daemon serves a want of,
+// in capitals, null until it has answered.
+function parted(afar, wanted) {
+    const held = afar.filter(one => !one.far.done && askedItself(one, wanted));
+    return { stand: afar.filter(one => !held.includes(one)), held };
+}
+
+// Whether a far to-do is an end hold its session puts to him itself: its
+// id is an end hold's, its session gives an address, and the agents
+// daemon serves a want of that address (`wanted`, in capitals), rung or
+// put off, or hasn't said its wants yet (null). One whose session gives
+// no address can be matched to no want, and stands as any other.
+function askedItself(item, wanted) {
+    if (typeof item.id !== "string" || !item.id.startsWith(END_HOLD)) {
+        return false;
+    }
+    const address = typeof item.owner?.address === "string" ? item.owner.address : "";
+    return address !== "" && (wanted === null || wanted.includes(address.toUpperCase()));
+}
+
+// The asks that tell the daemon which far to-dos For You draws (`lists`),
+// now or later, each once a saying: `told` is the `said` last sent of
+// each key. An ask is the record's own act's, its item, who says it and
+// what it says as given, under the name `drawn`; one whose record bears
+// no act has nothing to be told by.
+function shown(lists, told) {
+    const asks = [];
+    for (const item of lists.now.concat(lists.later)) {
+        const given = item.far === undefined ? null : item.far.asks.done ?? item.far.asks.notNow;
+        if (given === null || given === undefined || told[item.far.key] === given.said) {
+            continue;
+        }
+        asks.push({ key: item.far.key,
+            ask: { ask: "drawn", item: given.item, of: given.of, said: given.said } });
+    }
+    return asks;
+}
+
 // Each word of his the daemon's record doesn't say yet, to ask it for:
 // the record's own ask for that act, with `of` and `said` as it gave
 // them. None for a record that is another saying, that bears no such
@@ -252,6 +312,40 @@ function gone(drawn, afar, words) {
         .map(key => drawn[key]);
 }
 
+// What the journal is told of the end holds held back (`held`): each as
+// it is first held back, and each held before (`before`, by key, as it
+// was named) that is now drawn (`lists`), or that the daemon tells no
+// longer (`afar`), so every such hold can be counted as shown once. One
+// is named by its key where that is a plain one, and by its session's
+// address.
+function heldTold(before, held, lists, afar) {
+    const named = item => `a to-do ${PLAIN_KEY.test(item.far.key) ? item.far.key
+        : "whose key is no plain name"} of ${sayer(item)}`;
+    const now = {};
+    const lines = [];
+    for (const item of held) {
+        now[item.far.key] = before[item.far.key] ?? named(item);
+        if (before[item.far.key] === undefined) {
+            lines.push(`${now[item.far.key]}, an end left unfinished, is held back from For`
+                + " You while that session's ask stands there");
+        }
+    }
+    const drawn = drawnBy(lists);
+    const told = {};
+    for (const item of afar) {
+        told[item.far.key] = true;
+    }
+    for (const key of Object.keys(before).filter(one => now[one] === undefined)) {
+        const was = `${before[key]}, held back while that session's ask stood,`;
+        if (drawn[key] !== undefined) {
+            lines.push(`${was} is drawn in For You now`);
+        } else if (told[key] !== true) {
+            lines.push(`${was} left the to-do daemon's list undrawn`);
+        }
+    }
+    return { held: now, lines };
+}
+
 // Who says each of those drawn (`lists`), by key, as the journal names
 // them (`sayer`).
 function drawnBy(lists) {
@@ -273,23 +367,4 @@ function sayer(item) {
     const shaped = address.length > 0 && address.length <= ADDRESS_MOST
         && ADDRESS.test(address);
     return shaped ? `the session ${address}` : "a session";
-}
-
-// Those said on other machines parted into the ones that stand and the
-// end holds held back. Named here for the cases that hold it to that;
-// it holds none back yet.
-function parted(afar, wanted) {
-    return { stand: afar, held: wanted === undefined ? afar : [] };
-}
-
-// The asks that tell the daemon which far to-dos For You draws. Named
-// here for the cases; it asks nothing yet.
-function shown(lists, told) {
-    return lists === told ? [lists] : [];
-}
-
-// What the journal is told of the end holds held back. Named here for
-// the cases; it tells nothing yet.
-function heldTold(before, held, lists, afar) {
-    return { held: before, lines: [held, lists, afar].filter(one => one === before) };
 }

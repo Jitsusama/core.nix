@@ -38,7 +38,10 @@ pragma ComponentBehavior: Bound
 // in memory alone, is asked again for it whenever it tells that to-do as
 // waiting still. None is said as a notice of those that stood the first
 // time the daemon's were ever heard here: they had waited unseen, some
-// for days, and would all have rung at once.
+// for days, and would all have rung at once. The daemon is told each one
+// drawn, since it tells that session its to-do is laid here only on that
+// word; and the to-do a session raised as it ended unfinished is held
+// back while that session asks him itself, so one hold shows once.
 import qs
 import Quickshell
 import Quickshell.Io
@@ -168,7 +171,16 @@ Singleton {
     // (weighedHome), and those said on other machines stand among them
     // as the daemon and his word say each (WaitingAfar.js).
     readonly property var weighedHome: Waiting.sorted(asked, owners, settled, verdicts)
-    readonly property var weighed: Afar.weighed(weighedHome, asked, afar, afarWords)
+    readonly property var weighed: Afar.weighed(weighedHome, asked, afarParted.stand, afarWords)
+    readonly property var afarParted: Afar.parted(afar, wantsHeard ? wantedBy.split(" ") : null)
+    // The addresses of the sessions the agents daemon serves a want of, in
+    // capitals, as one string, so the wants said again for the same
+    // sessions weigh nothing anew; and whether it has said its wants at
+    // all. A session that ended unfinished and asks him itself has its
+    // to-do for that held back while its want is served, and none of
+    // those is weighed until the wants are heard (WaitingAfar.js).
+    readonly property string wantedBy: Object.keys(Sessions.wants ?? {}).sort().join(" ")
+    readonly property bool wantsHeard: Sessions.wantsKind?.answered === true
     readonly property var now: weighed.now
     readonly property var later: weighed.later
     readonly property var items: now.concat(later)
@@ -242,6 +254,8 @@ Singleton {
                 return;
             for (const key of Object.keys(root.afarRefused))
                 delete root.afarRefused[key];
+            for (const key of Object.keys(root.afarShown))
+                delete root.afarShown[key];
             Qt.callLater(root.afarTend);
         }
     }
@@ -258,9 +272,14 @@ Singleton {
     // changing them notifies nothing.
     readonly property var afarAsking: ({})
     readonly property var afarRefused: ({})
+    // The saying of each one the daemon was told is drawn, by key, since
+    // its watch last answered whole: a daemon heard again may have
+    // started again, and is told anew of each that stands.
+    readonly property var afarShown: ({})
     // What the journal was last told of how many are served and drawn,
-    // and who said each of those drawn then, by key.
-    readonly property var afarTold: ({ counted: "", drawn: {} })
+    // who said each of those drawn then, by key, and each end hold held
+    // back for its session's own ask, as it was named.
+    readonly property var afarTold: ({ counted: "", drawn: {}, held: {} })
 
     // Said when the daemon refuses his word on one as no press mends:
     // its row stands again, and Now says so.
@@ -296,6 +315,23 @@ Singleton {
                 continue;
             afarAsking[one.key] = true;
             toDo.ask(one.ask, said => root.afarAnswered(one, said));
+        }
+    }
+
+    // Tells the daemon each one For You draws, once a saying, so it can
+    // tell that session its to-do is laid at his side: it says so only
+    // on this word. A daemon not there to ask is told once it is heard.
+    // One that refuses, as a daemon from before it took the word does,
+    // is left be: nothing here hangs on its answer.
+    function afarShows() {
+        if (!afarNow)
+            return;
+        for (const one of Afar.shown(weighed, afarShown)) {
+            afarShown[one.key] = one.ask.said;
+            toDo.ask(one.ask, said => {
+                if (said === null && root.afarShown[one.key] === one.ask.said)
+                    delete root.afarShown[one.key];
+            });
         }
     }
 
@@ -346,9 +382,12 @@ Singleton {
         if (tended.words !== afarWords)
             afarKeep(tended.words);
         afarAsks();
+        afarShows();
         afarCount();
     }
     onAfarChanged: Qt.callLater(afarTend)
+    onWantedByChanged: Qt.callLater(afarTend)
+    onWantsHeardChanged: Qt.callLater(afarTend)
     onAfarRememberedChanged: {
         Qt.callLater(afarTend);
         Qt.callLater(notice);
@@ -359,7 +398,9 @@ Singleton {
     // word of his: taken back by its session, or gone with its session's
     // presence, which the daemon's list can't tell apart (DM2UB0,
     // 2026-12-17: "absence alone never ends an ask"; counted until the
-    // daemon keeps one through it).
+    // daemon keeps one through it). And each end hold held back for its
+    // session's own ask, as it is held back and as it is drawn after or
+    // goes undrawn, so each can be counted as one hold shown once.
     function afarCount() {
         if (!afarNow)
             return;
@@ -374,6 +415,12 @@ Singleton {
             console.info(`waiting: a to-do ${who} said on another machine left For You with`
                 + " no word of the person's on it");
         afarTold.drawn = Afar.drawnBy(lists);
+        if (!wantsHeard)
+            return;
+        const held = Afar.heldTold(afarTold.held, afarParted.held, lists, afar);
+        for (const line of held.lines)
+            console.info(`waiting: ${line}`);
+        afarTold.held = held.held;
     }
 
     FileView {
