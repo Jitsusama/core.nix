@@ -85,6 +85,7 @@ import { standsAs } from "../../carry/stands-as.ts";
 import { removeTreeOff } from "../../files/remove-tree.ts";
 import { sandboxFor } from "../../sandbox/sandbox.ts";
 import { quoted } from "../../sandbox/sandbox-shell.ts";
+import { shellHere } from "../../shell/shell-here.ts";
 import { CARRIED, treeRecordDir } from "../../work-records.ts";
 
 /** How long one git call may take as a carried tree is judged or removed. */
@@ -130,7 +131,9 @@ export async function gitToGiveBack(
 	}
 	let runs: Awaited<ReturnType<FenceOf>>;
 	try {
-		runs = await (fence ?? ((at) => fencedFor(at, sandboxFor())))(place);
+		runs = await (fence ?? ((at) => fencedFor(at, sandboxFor(), shellHere)))(
+			place,
+		);
 	} catch (error) {
 		return `its git is run inside this session's fence, which couldn't be started: ${oneLine(messageOf(error))}`;
 	}
