@@ -46,7 +46,7 @@ The lines are:
    "brakes", "homes", "lists", "unbegun", "regrows", "secrets", "stops",
    "weighs", "stands", "starts_of", "entries", "unattended",
    "watched", "entries_as", "away", "chemosense",
-   "steers_surface", "ended_here"}}`,
+   "steers_surface", "ended_here", "got"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -233,6 +233,11 @@ The lines are:
    frame 41) for its own node; an end older than it skips the
    frame, as one it can't read, so none is sent to an end that
    doesn't say it. Each end says `"ended_here": true`.
+   `got` says it takes a worker's word of the lines it got by other
+   links (`Got`, frame 42) and holds its own copy of one a worker
+   sends on itself for that word; an end older than it skips the
+   frame, as one it can't read, so none is sent to an end that
+   doesn't say it. Each end says `"got": true`.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -407,8 +412,9 @@ The lines are:
    and only of a word of its own machine's session that it sends an
    end that is no worker to it, whole or judged: the machines it links
    itself, sixteen at most, that a session answering an address the
-   word is sent to lives on, as its store knows then, the far end's
-   own aside. It names none for a word sent to more than sixteen, and
+   word is sent to, or listing a group it is sent to, lives on, as
+   its store knows then, the far end's own aside. It names none for
+   a word sent to more than sixteen, and
    writes no `path` where it names none. An end that hears a worker
    notes each machine named as a far end the line was sent to, which
    its node reads (below), and only for a line that frame is the first
@@ -422,7 +428,16 @@ The lines are:
    many it passed a `path` over.
    The word is of where the worker sends the line, never that it was
    read there, and a worker that names a path falsely costs its own
-   sender the telling and nobody else. A line that waited for its
+   sender the telling and nobody else. The hearing machine's own
+   link to a machine so named, a worker it reached whose hello says
+   `got`, holds its copy of the line back once its first catch-up
+   is over: it sends none where that machine says it got the line
+   (`Got`, frame 42) or names it in a `Have`, and sends it at the
+   first minute's catch-up 60 seconds or more on where it says
+   neither, so the copy is late and never lost. It holds 4,096 so
+   at the most and sends one more at once. An end whose hello
+   says no `got` is sent each copy at once, and keeps a line it
+   holds already no second time. A line that waited for its
    sender's presence, or that this machine held already when the
    worker said it, is kept without its `path`. An older end writes
    none and passes one over. A machine that declares itself a worker,
@@ -4405,6 +4420,22 @@ The lines are:
     copies, and a body that can't be read is let go as an `Away`'s
     is.
 
+42. `{"Got": {"ids"}}`: the ids of lines the sending end's machine,
+    a worker, kept that it heard over another link, as a worker
+    beside it sends it a line by their own link. It is a worker's
+    word of what it holds and proves nothing of what a line says. A
+    worker says it to an end that is no worker to it, of each such line
+    once as its link passes the line over, 512 ids a frame at the
+    most and never none, past its first catch-up, since its `Have`
+    named what it held before; and only to an end whose hello says
+    `got`. The end that hears it, where it reached the sender as a
+    worker, notes each id as a line that machine holds: it sends no
+    copy of it and holds none back for it (frame 3). An id longer
+    than 255 bytes is passed over, and a frame of more than 512 is
+    dropped whole, which its log says once a link. From any other
+    end the frame is let go. A worker that names a line it lacks
+    keeps that line from itself and from nobody else.
+
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
 an end older than it reads the frame without it, and an end newer
@@ -6213,9 +6244,12 @@ Three seams shape a link:
   While the file stands this machine takes the quest's record from
   that machine too, its README as a first copy, and from no other
   (A Shared Quest).
-  KNOWN WRONG: what that session writes of the quest here reaches
-  the machine that made this one by no road, which takes nothing
-  of a quest it never gave this machine.
+  What that session writes of the quest here is taken by the
+  machine that made this one once it gives this machine the quest,
+  as it does on hearing of the carry from the machine the session
+  left (Carrying a Quest), and not before: it takes nothing of a
+  quest it never gave this machine. KNOWN WRONG: where it never
+  hears of the carry, what was written stays here.
   An arrival that names who ordered it or its reason wrongly is
   refused saying how, since those are its asker's words. One refused by
   what this machine keeps, its maker's word, its own share of

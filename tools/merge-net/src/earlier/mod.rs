@@ -23,6 +23,7 @@ use std::path::Path;
 use crate_reach::Crates;
 
 use crate::gits::{patch_id, same_tree};
+use crate::state::short;
 use crate::{git_at, ready, stands, touched_in};
 
 /// The record of the run that passed at an earlier commit of `commit`'s
@@ -39,27 +40,60 @@ pub fn pass(commit: &str, main: &str) -> Option<(String, Option<String>)> {
             .is_ok_and(|status| status.success())
     };
     let before = judged(commit, main, &on_main).ok()?.before;
-    let (checked, lent) = names_what_moved(&before)?;
-    Some((ready::record(checked), lent.then(|| checked.to_owned())))
+    if let Some(said) = unlent(commit, &before) {
+        eprintln!("{said}");
+    }
+    let (checked, lender) = names_what_moved(&before)?;
+    Some((ready::record(checked), lender.map(str::to_owned)))
 }
 
 /// The commit whose passed run names what moved for a head judged
-/// `before`, as `needs` reads it, and whether the head is lent that
-/// run rather than carried it. It is the one that lets the head merge
+/// `before`, as `needs` reads it, and that commit again as the lender
+/// where the head is lent that run rather than carried it, which is
+/// what `needs` says. It is the one that lets the head merge
 /// as it stands; or, where main has since moved files of the change,
 /// the one whose second step `ready` lends the head across each of
 /// them (`ready/writers/lent.rs`): the head's change holds no file
 /// that one's doesn't, and what main moved of it is pages and notes
 /// the lend already answers for. Main moving any other file of the
-/// change leaves `needs` to be asked of the head, as it was.
-pub(crate) fn names_what_moved(before: &ready::Before) -> Option<(&str, bool)> {
+/// change, or code of a crate it has a file in, leaves `needs` to
+/// be asked of the head, which [`unlent`] says.
+pub(crate) fn names_what_moved(before: &ready::Before) -> Option<(&str, Option<&str>)> {
     if let Some(checked) = before.speaker() {
-        return Some((checked, false));
+        return Some((checked, None));
     }
     let ready::Before::Shares(checked, shared) = before else {
         return None;
     };
-    ready::writers::lent::across(checked, shared).then_some((checked.as_str(), true))
+    let beyond = ready::writers::lent::beyond(checked, shared)?;
+    let checked = checked.as_str();
+    beyond.is_empty().then_some((checked, Some(checked)))
+}
+
+/// What `needs` at `commit`, judged `before`, says where a head lends
+/// it its second step and not its `needs`: which file main moved that
+/// the step isn't lent across, the first of them and how many more,
+/// so whoever reads a `needs` that evaluates at a head lent a step
+/// knows which file sent it there.
+pub(crate) fn unlent(commit: &str, before: &ready::Before) -> Option<String> {
+    let ready::Before::Shares(lender, shared) = before else {
+        return None;
+    };
+    let beyond = ready::writers::lent::beyond(lender, shared)?;
+    let (first, rest) = beyond.split_first()?;
+    let more = match rest.len() {
+        0 => String::new(),
+        count => format!(" and {count} more"),
+    };
+    Some(format!(
+        "merge-net: {head} is lent {lender}'s second step and not its `needs`: since that \
+         head's base origin's main has moved {first}{more}, which the step isn't lent \
+         across, so what moved is evaluated at {head}, which `ready` never starts: ask \
+         `merge-net needs` at the head, then `ready` again",
+        head = short(commit),
+        lender = short(lender),
+        first = ready::plainly(first)
+    ))
 }
 
 /// What `ready` knows of a head's change from its earlier commits: where

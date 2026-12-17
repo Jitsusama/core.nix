@@ -107,10 +107,13 @@ make a tree, so their sum is bounded,
 `scratch-late.ts` for the archive that lands after its arrival came
 on, laid by `pi-carry lays`, which the session's pi asks as a run of
 it begins,
+`scratch-late-parts.ts` for a scratch's parts that land after its
+arrival came on, which says they follow and reads none until every
+one has landed,
 `scratch-taken.ts` for the archive taken away once each file it holds
 stands in the scratch, its record written first,
 `scratch-parts-laid.ts` for its parts laid from where the node
-brought them, each counted against its done file's sum before any
+brings them, each counted against its done file's sum before any
 is laid and taken away once it is,
 `scratch-parts-record.ts` for what this machine writes down of
 that laying before a part goes, so an arrival asked again takes it

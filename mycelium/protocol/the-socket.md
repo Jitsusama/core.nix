@@ -2423,7 +2423,9 @@ the person is given, counted as each was refused: `day`, the UTC day counted, as
 of a day with none; `bar`, how many of one kind in a day is a strain,
 3; `kinds`, each kind refused that day under its name, absent where
 none was; and `before`, the `day` and `kinds` of the day before,
-absent where no count was kept then. A kind's name says where it is
+absent where no count was kept then. It counts too each take of a
+harness or of pi that the machine's own unit refused its node, as
+`take:harness` and `take:pi`. A kind's name says where it is
 refused and what, as `link:start`, `lend:model` or
 `socket:say-to-machine`: lower-case letters, digits and `:._-`, 64
 bytes at the most, and the list of them is the build's own
@@ -2437,9 +2439,20 @@ machine for itself reads the count then from the realm's file in
 mycelium's own state folder, `work.unlike.json` for the realm `work`:
 the nodes of a machine's realms share that folder and each keeps its
 own count. The node's worker socket, its lend and the end of a link
-that hears a worker add to the file as they refuse, so no clock keeps
+that hears a worker add to the file as they refuse, and the node as
+its machine's unit refuses it a take, so no clock keeps
 it. A machine that counts and refused nothing says `day` and `bar`
-alone. A refusal whose count can't be written within 20 tries of the
+alone. As a node answers what the realm's machines are, its own
+machine's `unlike` says too, under `left`, what each machine that has
+left last counted, by that machine's name: `at`, the second it left
+or, where its record says no leaving, the second it was last
+measured; and its `day`, `kinds` and `before` as they read on the day
+of the answer, each of the last two absent where empty. A machine is
+said there while it counted anything that day or the day before, 64
+machines at the most, those that left last. It is read as the node
+answers from the records it keeps, so it is what each machine's link
+last carried, and no link carries it onward. A refusal whose count
+can't be written within 20 tries of the
 file's lock, a millisecond apart, is refused all the same and left
 out, so the count is a floor. The refusal that makes a kind's count of
 the day 3 is said in the log, once that day: `mycelium: NAME was
@@ -8014,9 +8027,15 @@ quest can make one under it first, which the session then takes up.
 `from` is the asker's word, tied as said with no model in between: the
 same trust the first words give it, naming a cell the asker could name there.
 The seed, its id with it, is left out where the link or words run
-past 4000 UTF-16 units, the most a session reads, and the first words
+past 16384 UTF-16 units, the most a session reads, and the first words
 alone stand, so a session of it started again can't tell it made its
-quest. The quest a sprout names is never a key more in `v` 1: a
+quest. That most is twice the bytes a worker socket takes of a
+sprout's words, so no seed goes for words said there. A harness from
+before it reads 4000 and drops a seed whose words or `told` run
+longer whole, as it drops a shape it doesn't know: there the first
+words alone stand, an id the sprout named went with the seed, and no
+node's log says so, since the node sent it. The quest a sprout names
+is never a key more in `v` 1: a
 harness from before the second shape makes a quest from any seed of
 the first, whatever more it says, and drops a seed whose `v` it
 doesn't know whole, so of a `v` 2 seed its first words alone stand
@@ -8029,7 +8048,7 @@ before `told` leaves them out, as it leaves any key it doesn't know.
 They are the node's note of where it begins, a rule's own words and
 the places named, so they are a seed as the rest is, never a
 command, and a `told` the node didn't add reads no differently, since
-any agent can start pi with one. Where `told` would run past 4000
+any agent can start pi with one. Where `told` would run past 16384
 UTF-16 units, the seed is left out, as it is for words that long, and
 the first words, told it, stand.
 Where a seed is sent, a `from` that isn't an address is left
@@ -10229,10 +10248,18 @@ first it takes that says one, never one that doesn't. A machine with
 no such profile never took a harness, so its first is held to its
 clock alone; one whose profile names a harness that can't be found
 takes none, since nothing says what a take would go back from, until
-the profile is mended by hand. The node reads a harness's revision
+the profile is mended by hand, but for one whose links end at a build
+the store holds no more, as one swept after its unit took it: that
+machine's next harness is held to its clock alone, and the node's log
+says what the profile named. The node reads a harness's revision
 only once nix has fetched the path and found it signed, the store
 holding it already or not, since until then the file is anyone's: the
-refusal comes after that and before the unit is asked. The node's
+refusal comes after that and before the unit is asked. Nix holds the
+fetched path against its collection by a root of the node's own,
+`node-harness.fetched` or `node-pi.fetched` beside the node's link,
+from the fetch until the node has read the unit's word of it. A build
+the unit says the store lacks is fetched and asked of the unit once
+more, and then refused as the unit said. The node's
 takes of a harness come one at a time, each waiting on its unit, so
 none moves the profile under another's floor. The unit itself holds
 no floor: it starts whatever the profile names, and a hand that moves

@@ -315,6 +315,74 @@ fn an_act_taken_in_one_shape_alone_is_refused_naming_the_call_that_works() {
     }
 }
 
+// A line said under a session's name is asked of the worker socket,
+// whose node says it as the session of the hold the asker runs in:
+// where nothing answers there it fails on that socket, named by its
+// path, and is refused nothing.
+#[test]
+fn a_sessions_line_is_asked_of_the_worker_socket_and_refused_nothing() {
+    let home = home();
+    let worker = anothers(home.path());
+    let line = ["send", "--from", "HARBOR", "--text", "merged"];
+    let ran = asked(
+        home.path(),
+        &worker,
+        &[&line[..], &["peer.kelp01"]].concat(),
+    );
+    let stderr = said(&ran);
+    assert!(
+        stderr.starts_with(&format!(
+            "mycelium: no node answers at {}: ",
+            worker.display()
+        )),
+        "a session's line is asked of the worker socket it was told: {stderr}"
+    );
+    assert_ne!(
+        ran.status.code(),
+        Some(REFUSED),
+        "it ends as a run that failed, not as one refused: {stderr}"
+    );
+}
+
+// A worker socket's node says a line only as the session of the
+// asker's hold, in this realm, and keeps no proposal as one. A line
+// for a program, for another realm or that only proposes is refused
+// naming the one send that socket takes, and never sent to a node's
+// socket that isn't there.
+#[test]
+fn a_send_no_worker_socket_takes_is_refused_naming_the_one_it_takes() {
+    let home = home();
+    let worker = anothers(home.path());
+    let answered = "1795000000000-KELP01-7-0c0ffee0";
+    for words in [
+        &["--program", "nightly-backup"][..],
+        &["--from", "HARBOR", "--to-realm", "home"][..],
+        &["--from", "HARBOR", "--re", answered, "--proposes"][..],
+    ] {
+        let line = [&["send", "--text", "merged"][..], words, &["peer.kelp01"]].concat();
+        let ran = asked(home.path(), &worker, &line);
+        assert_eq!(
+            said(&ran),
+            format!(
+                "{} Of this the worker socket takes only: `mycelium send --from NAME --text \
+                 TEXT GROUPS`.\n",
+                whose("send", &worker)
+            ),
+            "{words:?} is refused in these words whole"
+        );
+        assert_eq!(
+            ran.status.code(),
+            Some(REFUSED),
+            "{words:?} ends as refused"
+        );
+        assert!(
+            ran.stdout.is_empty(),
+            "{words:?} prints nothing: {:?}",
+            String::from_utf8_lossy(&ran.stdout)
+        );
+    }
+}
+
 // The person's words are kept by the node they spoke through, and no
 // worker socket answers a read of them: a session that asks for them
 // is told where they are read, and never that no node answers.

@@ -5,10 +5,11 @@
 //! refusal that goes takes its line out with it, so the list is
 //! whole: whoever reads it can say which differences he keeps.
 //!
-//! Most are refused by this crate and counted as they are. The last
-//! few are refused by a session's own harness, where no node stands,
-//! so the harness says each to its node by name ([`Kind::said`]) and
-//! the node counts it as any other.
+//! Most are refused by this crate and counted as they are. Two are
+//! refused the node itself, by its machine's own unit, and counted as
+//! the node hears them. The last few are refused by a session's own
+//! harness, where no node stands, so the harness says each to its
+//! node by name ([`Kind::said`]) and the node counts it as any other.
 
 /// A thing a session on a worker machine is refused that a session on
 /// a machine made for the person is given. Each says what is refused,
@@ -168,6 +169,18 @@ pub enum Kind {
     /// call, or that the machine has nothing handed it to lend. A
     /// machine made for the person is beside nothing.
     LendBeside,
+    /// A harness the node asked its machine's own unit to take, which
+    /// the unit refused: the machine's sessions go on starting under
+    /// the harness it had, whatever was merged since. A machine made
+    /// for the person has no such unit, and its harness is laid by
+    /// its own update. The unit is root's and takes only a build it
+    /// finds to be the one that was signed, so a session's account
+    /// moves no profile of root's.
+    TakeHarness,
+    /// A pi the node asked the same unit to take, which the unit
+    /// refused: the machine's sessions go on starting the pi it had.
+    /// It guards the same as [`Self::TakeHarness`].
+    TakePi,
     /// A session its harness would start on a cloud machine at the
     /// strict fence, or with any command but pi named bare with plain
     /// words: nothing is started. A session on a machine made for the
@@ -197,7 +210,7 @@ pub enum Kind {
 
 impl Kind {
     /// Every kind, in the order the list above gives them.
-    pub const ALL: [Self; 38] = [
+    pub const ALL: [Self; 40] = [
         Self::SayIntent,
         Self::EndHold,
         Self::SayToMachine,
@@ -232,6 +245,8 @@ impl Kind {
         Self::LendDay,
         Self::LendSpendWatch,
         Self::LendBeside,
+        Self::TakeHarness,
+        Self::TakePi,
         Self::HarnessSpawn,
         Self::HarnessGit,
         Self::HarnessCarryGit,
@@ -248,8 +263,8 @@ impl Kind {
     }
 
     /// The name the kind is counted by: where it is refused, the
-    /// worker socket, a link's end, the lend or a session's harness,
-    /// then what, in lower case letters, digits and `:._-` alone and
+    /// worker socket, a link's end, the lend, a take or a session's
+    /// harness, then what, in lower case letters, digits and `:._-` alone and
     /// 64 bytes at the most, since a need is keyed by it.
     pub const fn name(self) -> &'static str {
         match self {
@@ -287,6 +302,8 @@ impl Kind {
             Self::LendDay => "lend:day",
             Self::LendSpendWatch => "lend:spend-watch",
             Self::LendBeside => "lend:beside",
+            Self::TakeHarness => "take:harness",
+            Self::TakePi => "take:pi",
             Self::HarnessSpawn => "harness:spawn",
             Self::HarnessGit => "harness:git",
             Self::HarnessCarryGit => "harness:carry-git",
@@ -332,6 +349,8 @@ impl Kind {
             Self::LendDay => &["lend", "day", "cap", "spend"],
             Self::LendSpendWatch => &["lend", "spend", "watch", "budget"],
             Self::LendBeside => &["lend", "worker", "beside", "handed"],
+            Self::TakeHarness => &["take", "harness", "unit", "profile", "build"],
+            Self::TakePi => &["take", "pi", "unit", "profile", "build"],
             Self::HarnessSpawn => &["harness", "spawn", "session", "fence"],
             Self::HarnessGit => &["harness", "git", "sandbox", "settings"],
             Self::HarnessCarryGit => &["harness", "carry", "git", "tree"],

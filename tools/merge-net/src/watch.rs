@@ -637,6 +637,7 @@ fn run_once(
         }
         world.wait(120);
     };
+    over::began(state, commit, (check, run), wrote_from);
     let ran = match code {
         Some(0) => Ran::Passed,
         Some(_) if excused(world, state, commit, check, &log) => Ran::Passed,
@@ -2865,9 +2866,7 @@ fn settle(
         return Ok(());
     }
     if fixed_forward(world, state, head, test, Some(commit))?
-        || over::told(state, &found, (base, head), &|| {
-            same_drv(world, commit, head, test)
-        })?
+        || over::told(world, state, &found, (base, head))?
     {
         return Ok(());
     }
