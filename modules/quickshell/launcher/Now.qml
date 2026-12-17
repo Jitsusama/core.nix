@@ -4448,7 +4448,8 @@ Provider {
     function ungivenDrawer(one) {
         const facts = AnswersUngiven.factsOf(one, ungivenSaid, forYouSaid(Date.now()).clock);
         return {
-            eyebrow: waitingSaid("from", { from: one.name, kind: ungivenSaid.kind ?? "" }),
+            eyebrow: waitingSaid("from", { from: one.name,
+                kind: AnswersUngiven.kindOf(one, ungivenSaid) }),
             eyebrowNames: true,
             title: one.asked || one.name,
             facts: facts.map(each => fact(each.id, each.value)),

@@ -63,12 +63,26 @@ function cut(words) {
     return `${all.slice(0, ends > 0 ? ends : OWN_SAID)}\u2026`;
 }
 
+// The words the daemon's mark of a record, `answerRefusedBy`, says of an answer that
+// surely reached nobody (the agents daemon's five, 2026-12-17).
+const REACHED_NOBODY = ["reworded", "aged", "raised", "ended", "node"];
+
+// Whether a record's answer may have gone, by its mark and never by its why's
+// sentence: a record bearing none reached nobody, as each did before the mark; one
+// whose mark says any word but those five, the daemon's `sent` or one this
+// shell doesn't know, may have arrived, since saying so is true of both and saying it
+// reached nobody is not.
+function mayHaveGone(record) {
+    const by = record?.answerRefusedBy;
+    return by !== undefined && by !== null && REACHED_NOBODY.indexOf(by) < 0;
+}
+
 // What a record tells, read once: its `key`; the session's `address`, in
 // capitals; `name`, its ask's title, else the address; what was `asked` on
 // one line, "" where that is only its title; the ask `whole`; his answer
 // as its `label` or his own `words`, each "" where the daemon holds it no
-// more; when he `answered` and when it was `letGo`; and `why` it reached
-// nobody, the daemon's line.
+// more; when he `answered` and when it was `letGo`; `why` it reached
+// nobody, the daemon's line; and whether it `mayHaveGone`.
 function told(record) {
     const ask = record?.ask ?? {};
     const address = String(record?.address ?? ask.address ?? "").toUpperCase();
@@ -85,17 +99,28 @@ function told(record) {
         words: text(record?.answerWords),
         answered: Number.isFinite(record?.answeredAt) ? record.answeredAt : null,
         letGo: Number.isFinite(record?.letGoAt) ? record.letGoAt : null,
-        why: oneLine(record?.answerRefused)
+        why: oneLine(record?.answerRefused),
+        mayHaveGone: mayHaveGone(record)
     };
 }
 
+// What a record is called in its drawer's eyebrow: an answer that reached
+// nobody, or one that may not have arrived.
+function kindOf(one, said) {
+    return String((one.mayHaveGone ? said.kindMay : said.kind) ?? "");
+}
+
 // A row's side: what he answered, the choice by its label or his own words
-// cut short, and that it reached nobody; where the daemon holds neither,
-// when he answered. `clock` says a time as For You says one.
+// cut short, and that it reached nobody, or may not have arrived; where the
+// daemon holds neither, when he answered. `clock` says a time as For You
+// says one.
 function sideOf(one, said, clock) {
     const answer = one.label || cut(one.words);
-    return answer === "" ? filled(said.sideWhen, { clock: clock(one.answered) })
-        : filled(said.side, { answer });
+    if (answer === "") {
+        return filled(one.mayHaveGone ? said.sideWhenMay : said.sideWhen,
+            { clock: clock(one.answered) });
+    }
+    return filled(one.mayHaveGone ? said.sideMay : said.side, { answer });
 }
 
 // What a row's drawer says of his answer: its label, or his words whole,
@@ -106,14 +131,15 @@ function answerOf(one, said, clock) {
 }
 
 // The facts of a row's drawer, each `{ id, value }` by the name For You's
-// vocabulary gives it: his answer, when he answered, why it reached nobody
-// and when it was let go; one saying nothing is left out.
+// vocabulary gives it: his answer, when he answered, why it reached nobody,
+// under the heading of one that may not have arrived where it may not, and
+// when it was let go; one saying nothing is left out.
 function factsOf(one, said, clock) {
     const at = when => (when === null ? "" : clock(when));
     return [
         { id: "answeredBefore", value: answerOf(one, said, clock) },
         { id: "ungiven:answered", value: at(one.answered) },
-        { id: "ungiven:why", value: one.why },
+        { id: one.mayHaveGone ? "ungiven:whyMay" : "ungiven:why", value: one.why },
         { id: "ungiven:letGo", value: at(one.letGo) }
     ].filter(fact => fact.value !== "");
 }

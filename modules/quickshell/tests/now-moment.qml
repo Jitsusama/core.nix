@@ -9262,7 +9262,9 @@ ShellRoot {
     // row stays and the foot says so, and a walk from outside is refused in
     // words. Go To is offered only while its session still has a window or is
     // parked. The shell counts each it showed and each he cleared, and none of
-    // what it says outside the row and its drawer holds a word of his answer.
+    // what it says outside the row and its drawer holds a word of his answer. One
+    // the daemon marks as sent may have arrived: its row, its drawer's eyebrow and
+    // the heading over its why say that, and nowhere that it reached nobody.
     function answerThatReachedNobodyIsRead(toDo) {
         // A moment of another year, which reads the same whenever this runs.
         const at = Date.parse("2025-11-13T19:12:00.000Z");
@@ -9442,6 +9444,21 @@ ShellRoot {
         agents.answersUngiven = [];
         expect("served no more, they are listed no more", toRead().length === 0,
             JSON.stringify(toRead().map(one => one.key)));
+        // The daemon's mark, never its why's sentence, says one may have gone: this
+        // one's why is the other records' own.
+        const sent = record("GONEE", "Session Sent", { answerLabel: "North",
+            answerRefusedBy: "sent" });
+        agents.answersUngiven = [sent];
+        const sentSays = [rowOf(sent)?.side, rowOf(sent)?.drawer().eyebrow, facts(sent)[2]];
+        expect("one marked as sent says it may not have arrived, on its row and in its drawer,"
+            + " and nowhere that it reached nobody",
+            JSON.stringify(sentSays) === JSON.stringify([
+                "you answered North \u00b7 it may not have arrived",
+                "from Session Sent \u00b7 an answer that may not have arrived",
+                ["Why It May Not Have Arrived", "its session ended before it asked again"]])
+                && JSON.stringify(stands()) === JSON.stringify(before),
+            JSON.stringify(sentSays));
+        agents.answersUngiven = [];
         theLauncher.said = foot[0];
         theLauncher.saidLoose = foot[1];
         agents.ungivenReply = { read: 1 };

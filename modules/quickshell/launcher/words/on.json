@@ -689,8 +689,11 @@
       "glyph": "look",
       "said": {
         "kind": "an answer that reached nobody",
+        "kindMay": "an answer that may not have arrived",
         "side": "you answered {answer} \u00b7 it reached nobody",
+        "sideMay": "you answered {answer} \u00b7 it may not have arrived",
         "sideWhen": "you answered {clock} \u00b7 it reached nobody",
+        "sideWhenMay": "you answered {clock} \u00b7 it may not have arrived",
         "wordsGone": "given {clock} \u00b7 its words are held no more",
         "notCleared": "the agents daemon didn't clear it, so its row stays \u00b7 press Return to try again",
         "refused": "the agents daemon refused to clear it: {why} \u00b7 its row stays",
@@ -707,6 +710,11 @@
       "id": "on:waiting:ungiven:why",
       "in": "on:waiting",
       "name": "Why It Reached Nobody"
+    },
+    {
+      "id": "on:waiting:ungiven:whyMay",
+      "in": "on:waiting",
+      "name": "Why It May Not Have Arrived"
     },
     {
       "id": "on:waiting:ungiven:letGo",

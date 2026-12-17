@@ -6,7 +6,11 @@
   or his own words, when and why; its row's side says what he answered, his own words cut
   at a whole word inside sixty letters on an ellipsis, or when where the daemon holds his
   answer no more; its drawer says his answer whole, when, why and when it was let go, a
-  fact the record doesn't say left out; a clear the daemon read every key of says nothing
+  fact the record doesn't say left out; one whose mark from the daemon says it was sent,
+  or a word this shell doesn't know, is said as one that may not have arrived, on its
+  side, its drawer's eyebrow and the heading over its why, by that mark and never by the
+  why's sentence, and one with no mark or one of the daemon's five words for an answer
+  let go as one that reached nobody; a clear the daemon read every key of says nothing
   on the foot, one it read fewer of, refused with its why, or wasn't there for leaves the
   row and says which, never reading more than were sent; and the shell counts each key it
   showed as a row once and each the daemon read cleared; and Agents' view, by its source,

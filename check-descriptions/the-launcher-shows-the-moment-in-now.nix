@@ -222,5 +222,7 @@
   than sent, refused or wasn't there the row stays and the foot says so, a walk from
   outside told why and asking nothing; Go To stands beside Clear It only while its session
   has a window or is parked; and the journal says how many were shown as a row and how
-  many he cleared, no line of the shell's holding a word of what he answered
+  many he cleared, no line of the shell's holding a word of what he answered; and one the
+  daemon marks as sent says it may not have arrived, on its row and in its drawer, and
+  nowhere that it reached nobody
 ''

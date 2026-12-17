@@ -16,8 +16,12 @@ import "Expect.js" as Expect
 QtObject {
     // The words as launcher/words/on.json's on:waiting:ungiven says them.
     readonly property var said: ({
+            kind: "an answer that reached nobody",
+            kindMay: "an answer that may not have arrived",
             side: "you answered {answer} \u00b7 it reached nobody",
+            sideMay: "you answered {answer} \u00b7 it may not have arrived",
             sideWhen: "you answered {clock} \u00b7 it reached nobody",
+            sideWhenMay: "you answered {clock} \u00b7 it may not have arrived",
             wordsGone: "given {clock} \u00b7 its words are held no more",
             notCleared: "the agents daemon didn't clear it, so its row stays \u00b7 press Return"
                 + " to try again",
@@ -73,7 +77,8 @@ QtObject {
             one, { key: "answer-ungiven:agents:WANTA:question@1:100", address: "WANTA",
                 name: "Sign the Commits", asked: "Which way?",
                 whole: "Which way?\n\nNorth is shorter.", label: "North", words: "",
-                answered: 100, letGo: 200, why: "its session ended before it asked again" });
+                answered: 100, letGo: 200, why: "its session ended before it asked again",
+                mayHaveGone: false });
         const bare = Ungiven.told(record({ ask: { address: "wanta", asked: "Sign the\nCommits" },
             answerWords: " go west\nthen north " }));
         Expect.same("an ask with no title is named by the address, and its words stand whole",
@@ -121,6 +126,39 @@ QtObject {
                 clock), [
                 { id: "answeredBefore", value: "given t100 \u00b7 its words are held no more" },
                 { id: "ungiven:answered", value: "t100" }]);
+    }
+
+    // A record's mark, `answerRefusedBy`, says whether its answer may have gone
+    // (ruled 2026-12-17): the row and its drawer read that word, never the why's
+    // sentence, which here says the same of every one.
+    function marked() {
+        const why = "it was on its way, and nothing says it arrived";
+        const shown = fields => {
+            const one = Ungiven.told(record(Object.assign({ answerLabel: "North",
+                answerRefused: why }, fields)));
+            return [Ungiven.sideOf(one, said, clock), Ungiven.kindOf(one, said),
+                Ungiven.factsOf(one, said, clock)[2]];
+        };
+        const reached = ["you answered North \u00b7 it reached nobody",
+            "an answer that reached nobody", { id: "ungiven:why", value: why }];
+        const may = ["you answered North \u00b7 it may not have arrived",
+            "an answer that may not have arrived", { id: "ungiven:whyMay", value: why }];
+        Expect.same("a record bearing no mark reached nobody, whatever its why says",
+            shown({}), reached);
+        Expect.same("one marked as sent may not have arrived: its side, its drawer's eyebrow"
+            + " and the heading over its why say so, and none says it reached nobody",
+            shown({ answerRefusedBy: "sent" }), may);
+        Expect.same("one whose mark says a word this shell doesn't know, or nothing, is said"
+            + " the softer way too",
+            ["unsettled", "", 7].map(by => shown({ answerRefusedBy: by })), [may, may, may]);
+        Expect.same("each of the daemon's five words for an answer let go reached nobody",
+            ["reworded", "aged", "raised", "ended", "node"]
+                .map(by => shown({ answerRefusedBy: by })),
+            [reached, reached, reached, reached, reached]);
+        Expect.same("where his answer is held no more, the side says when, and that it may not"
+            + " have arrived",
+            Ungiven.sideOf(Ungiven.told(record({ answerRefusedBy: "sent" })), said, clock),
+            "you answered t100 \u00b7 it may not have arrived");
     }
 
     function clearing() {
@@ -172,6 +210,7 @@ QtObject {
         telling();
         rows();
         clearing();
+        marked();
         counts();
         refusals();
         watched();
