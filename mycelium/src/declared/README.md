@@ -40,6 +40,9 @@ What `../declared.rs` keeps apart from itself for its length:
   whole. Where the program is a link, its word is that program's
   only while the system alone may write the link, which nothing
   here checks.
+- `takes_bulk.rs`: whether a machine's node takes a bulk stream,
+  read by itself as said only by `true`, and the one question a node
+  asks of the machine it would carry a session to.
 - `trees.rs`: how a machine's starts cut trees of their own, the
   programs it names for that, each read by itself beside the cut.
 - `tests/`: cases of its own, each in a file of its own.

@@ -52,6 +52,7 @@ pub use lends::Lends;
 pub(crate) use seal::{sealed, trusted};
 pub use surfaces::ProvesSurfaces;
 use surfaces::proves_or_none;
+use takes_bulk::said_true;
 pub use takes_bulk::takes_bulk;
 pub use trees::Trees;
 use trees::trees_or_none;
@@ -362,6 +363,18 @@ pub struct Declared {
         deserialize_with = "carry_takes_or_none"
     )]
     pub carry_takes: Option<String>,
+    /// Whether its node takes a bulk stream ([`crate::bulk`]): the
+    /// build its link keys run lands the parts of a carried session's
+    /// scratch, so a session carried there may pack its scratch in
+    /// parts. Said as `true`, by its built configuration alone; one
+    /// saying nothing, as one built before the word, or saying it in
+    /// any other shape takes none ([`takes_bulk()`]).
+    #[serde(
+        default,
+        skip_serializing_if = "std::ops::Not::not",
+        deserialize_with = "said_true"
+    )]
+    pub takes_bulk: bool,
     /// What a node here proves a surface by, as a sprout says which
     /// of the person's surfaces asks it ([`ProvesSurfaces`]); none
     /// where it declares none, and where it says so in a shape this
