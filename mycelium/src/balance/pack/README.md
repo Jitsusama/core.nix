@@ -9,6 +9,9 @@ What `../pack.rs` keeps in files of their own:
   itself, the heavy runs it has in hand among it.
 - `held.rs`: what a watch holds of the verdict, as every line a
   follower keeps says it.
+- `laden.rs`: which machines are named as refusing, and which of
+  them hold a run in hand or a session still, so are laden; that
+  one fewer isn't said while any is.
 - `reached.rs`: which machines a reading counts: those ready, and
   one out of reach for a look, by the last it said.
 - `unplaced.rs`: the runs machines say they hold for placing on
