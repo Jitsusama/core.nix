@@ -13,13 +13,26 @@
  * only as a commit. Named after whichever branch sat on that commit, a
  * replay onto origin/main was once reported as onto a merged branch left
  * there, and the agent stopped to work out which base was real.
+ *
+ * Settling a clash often takes an edit to a file that never clashed, as a
+ * name the base replaced. Git won't continue past one left unstaged, and
+ * says why on stdout alone, so a resume that staged the clashed file only
+ * answered "git rebase --continue exited 1": five times in four sessions
+ * in a day. So resume stages every tracked file changed meanwhile and
+ * names it, and a refusal of git's carries git's words from both streams.
  */
 
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { spawnExec } from "../../../lib/core/exec/index.ts";
+import { type Exec, spawnExec } from "../../../lib/core/exec/index.ts";
 import { createGitRebaser } from "../../../lib/core/work/rebase.ts";
 import {
 	disposeRepo,
@@ -199,6 +212,145 @@ describe("leaving unsettled what is not plainly settled", {
 		const outcome = await rebaser().resume(repo);
 
 		expect(outcome).toMatchObject({ kind: "halted", conflicted: ["notes.md"] });
+	});
+});
+
+describe("taking in what else was edited to settle a halt", {
+	timeout: REAL_GIT_MS,
+}, () => {
+	/** A halt on notes.md, beside two tracked files that didn't clash. */
+	const clashed = (onTopic: Record<string, string>[] = []) =>
+		halted(
+			{ "notes.md": "a\n", "src/uses.md": "old name\n", "gone.md": "x\n" },
+			{ "notes.md": "main\n" },
+			[{ "notes.md": "topic\n" }, ...onTopic],
+		);
+
+	it("stages a tracked file edited meanwhile, and names it", async () => {
+		await clashed();
+		writeFileSync(join(repo, "notes.md"), "main, topic\n");
+		writeFileSync(join(repo, "src/uses.md"), "new name\n");
+
+		const outcome = await rebaser().resume(join(repo, "src"));
+
+		expect(outcome).toEqual({
+			kind: "replayed",
+			branch: "topic",
+			taken: ["src/uses.md"],
+		});
+		expect(await git(repo, "show", "HEAD:src/uses.md")).toBe("new name");
+		expect(await git(repo, "status", "--porcelain")).toBe("");
+	});
+
+	it("stages a tracked file removed meanwhile, as removed", async () => {
+		await clashed();
+		writeFileSync(join(repo, "notes.md"), "main, topic\n");
+		rmSync(join(repo, "gone.md"));
+
+		const outcome = await rebaser().resume(repo);
+
+		expect(outcome).toMatchObject({ kind: "replayed", taken: ["gone.md"] });
+		expect(await git(repo, "ls-files", "gone.md")).toBe("");
+	});
+
+	it("names what it took in when a later commit halts", async () => {
+		await clashed([{ "notes.md": "topic 2\n" }]);
+		writeFileSync(join(repo, "notes.md"), "main, topic\n");
+		writeFileSync(join(repo, "src/uses.md"), "new name\n");
+
+		const outcome = await rebaser().resume(repo);
+
+		expect(outcome).toMatchObject({
+			kind: "halted",
+			conflicted: ["notes.md"],
+			taken: ["src/uses.md"],
+		});
+	});
+
+	it("stages nothing while a clash is still to settle", async () => {
+		await clashed();
+		writeFileSync(join(repo, "src/uses.md"), "new name\n");
+
+		const outcome = await rebaser().resume(repo);
+
+		expect(outcome).toMatchObject({ kind: "halted", conflicted: ["notes.md"] });
+		expect(outcome).not.toHaveProperty("taken");
+		expect(await git(repo, "status", "--porcelain")).toContain(
+			" M src/uses.md",
+		);
+	});
+
+	it("leaves an untracked file out, unstaged and unnamed", async () => {
+		await clashed();
+		writeFileSync(join(repo, "notes.md"), "main, topic\n");
+		writeFileSync(join(repo, "new.md"), "made meanwhile\n");
+
+		const outcome = await rebaser().resume(repo);
+
+		expect(outcome).toEqual({ kind: "replayed", branch: "topic" });
+		expect(await git(repo, "status", "--porcelain")).toBe("?? new.md");
+	});
+});
+
+describe("a resume git refuses to continue", { timeout: REAL_GIT_MS }, () => {
+	it("names an untracked file in a later commit's way, and what to do", async () => {
+		await halted({ "notes.md": "a\n" }, { "notes.md": "main\n" }, [
+			{ "notes.md": "topic\n" },
+			{ "docs/new.md": "the branch's\n" },
+		]);
+		writeFileSync(join(repo, "notes.md"), "main, topic\n");
+		mkdirSync(join(repo, "docs"));
+		writeFileSync(join(repo, "docs/new.md"), "made meanwhile\n");
+
+		const outcome = await rebaser().resume(repo);
+
+		expect(outcome.kind).toBe("refused");
+		const reason = outcome.kind === "refused" ? outcome.reason : "";
+		expect(reason).not.toMatch(/exited \d/);
+		// Git's own words, which name the file on a line of its own.
+		expect(reason).toMatch(/^\tdocs\/new\.md$/m);
+		expect(reason).toContain(
+			"Untracked and in the way of a commit still to replay: docs/new.md. Move it aside, then resume.",
+		);
+		expect(readFileSync(join(repo, "docs/new.md"), "utf8")).toBe(
+			"made meanwhile\n",
+		);
+
+		renameSync(join(repo, "docs/new.md"), join(repo, "aside.md"));
+		expect(await rebaser().resume(repo)).toEqual({
+			kind: "replayed",
+			branch: "topic",
+		});
+	});
+
+	it("passes on what git said on stdout, with what it had staged", async () => {
+		await halted(
+			{ "notes.md": "a\n", "uses.md": "old name\n" },
+			{ "notes.md": "main\n" },
+			[{ "notes.md": "topic\n" }],
+		);
+		writeFileSync(join(repo, "notes.md"), "main, topic\n");
+		writeFileSync(join(repo, "uses.md"), "new name\n");
+		// Real git but for the continue, answered as git answered on the
+		// worker: on stdout alone, with nothing left unmerged.
+		const real = spawnExec();
+		const exec: Exec = (command, args) =>
+			args.includes("--continue")
+				? Promise.resolve({
+						code: 1,
+						stdout:
+							"You must edit all merge conflicts and then\nmark them as resolved using git add\n",
+						stderr: "",
+					})
+				: real(command, args);
+
+		const outcome = await createGitRebaser({ exec }).resume(repo);
+
+		expect(outcome).toEqual({
+			kind: "refused",
+			reason:
+				"You must edit all merge conflicts and then\nmark them as resolved using git add\nStaged beside the settled files, as changed while the replay stood halted: uses.md.",
+		});
 	});
 });
 
