@@ -13,6 +13,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { cellBegun, heldOf } from "../../../lib/internal/pain/met.ts";
 import { JOURNEY_POINTER } from "../../../lib/internal/quest/documents/journey.ts";
 import { needPutOmni } from "../../../lib/mesh/need-onward.ts";
 import { createPresences } from "../../../lib/mesh/presence.ts";
@@ -82,6 +83,15 @@ async function puttingThePain(text = `A pain this machine counted (${KEY}).`) {
 	return { said, started: existsSync(standIn.asked) };
 }
 
+/** The mesh's answer `said`, as a machine's count of its pains is given it. */
+const answered = (said: string) => ({
+	tool: "mesh_send",
+	isError: true,
+	ran: true,
+	stopped: false,
+	text: said,
+});
+
 describe("a need carrying a pain's key", () => {
 	it("starts no cell where a hypha's summary says the key, and names the hypha and the cell on it", async () => {
 		hypha(GATE, `A need started this session. Its words: a pain (${KEY}).`);
@@ -94,6 +104,13 @@ describe("a need carrying a pain's key", () => {
 		);
 		expect(started, "a cell was asked of the node").toBe(false);
 		expectSentToNobody();
+		// A machine's count keeps the pain as held by this answer, so the
+		// two are held to each other here: reword one, and this fails.
+		expect(heldOf(answered(said)), "what the count reads of it").toEqual({
+			sign: KEY,
+			hypha: "KESTRL",
+			cell: "5HJZ8Z",
+		});
 	});
 
 	it("says how to read the hypha where no cell is on it", async () => {
@@ -105,6 +122,10 @@ describe("a need carrying a pain's key", () => {
 			`holds ${KEY} already, and no live cell is on it. hypha show with ${GATE} reads how it stands.`,
 		);
 		expect(started, "a cell was asked of the node").toBe(false);
+		expect(heldOf(answered(said)), "what the count reads of it").toEqual({
+			sign: KEY,
+			hypha: "KESTRL",
+		});
 	});
 
 	it("starts a cell where only a journey says the key, as a count's own does", async () => {
@@ -114,6 +135,11 @@ describe("a need carrying a pain's key", () => {
 
 		expect(said).toContain("So a cell was started for it");
 		expect(started, "no cell was asked of the node").toBe(true);
+		expect(cellBegun(answered(said)), "the count reads it as put").toBe(true);
+		expect(
+			heldOf(answered(said)),
+			"the count reads it as held",
+		).toBeUndefined();
 	});
 
 	it("starts a cell where no record says the key", async () => {

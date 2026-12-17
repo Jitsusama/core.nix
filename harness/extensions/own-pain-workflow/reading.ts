@@ -54,6 +54,7 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { type Pain, painsFolder } from "../../lib/internal/pain/kept.ts";
 import {
+	cellBegun,
 	haltOf,
 	heldOf,
 	painOf,
@@ -186,7 +187,7 @@ function canPut(pi: ExtensionAPI): boolean {
 /** The words a put's call sent, by the fields either tool sends them in. */
 function sentWords(input: unknown): string {
 	if (!isRecord(input)) return "";
-	return [input.text, input.words]
+	return [input.text, input.about, input.words]
 		.filter((one): one is string => typeof one === "string")
 		.join("\n");
 }
@@ -271,7 +272,13 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 	 */
 	const putKept = async (
 		sign: string,
-		put: { at: string; session: string; to: string[]; held?: string },
+		put: {
+			at: string;
+			session: string;
+			to: string[];
+			held?: string;
+			cell?: string;
+		},
 	) => {
 		const before = await markKept(painsFolder(), sign);
 		if (!(await painPut(painsFolder(), sign, put))) return;
@@ -281,6 +288,7 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 		if (put.held !== undefined) {
 			await keepPainMove(before, {
 				moved: "unneeded",
+				held: true,
 				why: `hypha ${put.held} holds it already`,
 			});
 			return;
@@ -389,13 +397,17 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 		const at = new Date().toISOString();
 		if (held !== undefined) {
 			if (!signs.includes(held.sign)) return undefined;
-			const put = { at, session, to: [], held: held.hypha };
+			const { hypha, cell } = held;
+			const put = { at, session, to: [], held: hypha, ...(cell && { cell }) };
 			then(() => putKept(held.sign, put));
 			return undefined;
 		}
-		// A send that was refused put nothing; its end is read as a pain.
-		if (event.isError || painOf(sent)) return undefined;
-		const put = { at, session, to: reachedBy(event.details) };
+		// A need the mesh began a cell for was put, to that cell, though the
+		// mesh gives its answer as an error since no live cell was sent it.
+		// Any other send that was refused put nothing, and is read as a pain.
+		const begun = cellBegun(sent);
+		if (!begun && (event.isError || painOf(sent))) return undefined;
+		const put = { at, session, to: begun ? [] : reachedBy(event.details) };
 		for (const sign of new Set(signs)) then(() => putKept(sign, put));
 		return undefined;
 	});

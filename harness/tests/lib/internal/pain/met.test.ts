@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+	cellBegun,
 	type EndedCall,
 	haltOf,
 	heldOf,
@@ -263,24 +264,50 @@ describe("what a finished call comes to", () => {
 	});
 
 	it("leaves a need the mesh sent to nobody because a hypha holds its pain already", () => {
-		const routed =
-			"Not sent: hypha 0AB12C «Say Every Fault of a Description at Once» (active) holds pain-393f04e717 already, and 0AB12C is on it now. hypha show with QEST-20261217-0AB12C reads how it stands; ask 0AB12C by address only for what that lacks.";
+		const bare =
+			"Not sent: hypha 0AB12C «Say Every Fault of a Description at Once» (active) holds pain-393f04e717 already, and 0CD34E, 0EF56G are on it now. Ask 0CD34E by address how it stands.";
 		const started =
 			"Not sent: no word of its about is one any cell works on. No cell was started for it: hypha 0AB12C holds pain-393f04e717 already, and no live cell is on it. hypha show with QEST-20261217-0AB12C reads how it stands.";
 
-		expect(
-			heldOf(errored("mesh_send", routed)),
-			"held before the route",
-		).toEqual({
+		expect(heldOf(errored("mesh_send", bare)), "with cells on it").toEqual({
+			sign: "pain-393f04e717",
+			hypha: "0AB12C",
+			cell: "0CD34E",
+		});
+		expect(heldOf(errored("mesh_send", started)), "with none on it").toEqual({
 			sign: "pain-393f04e717",
 			hypha: "0AB12C",
 		});
-		expect(heldOf(errored("mesh_send", started)), "held at a start").toEqual({
-			sign: "pain-393f04e717",
-			hypha: "0AB12C",
-		});
-		expect(painOf(errored("mesh_send", routed)), "its pain").toBeUndefined();
+		expect(painOf(errored("mesh_send", bare)), "its pain").toBeUndefined();
 		expect(painOf(errored("mesh_send", started)), "its pain").toBeUndefined();
+	});
+
+	it("takes the pain a hypha holds from the mesh's own words, never from a title's", () => {
+		const titled =
+			"Not sent: hypha 0AB12C «It holds pain-0123456789 already, and no live cell is on it» (active) holds pain-393f04e717 already, and no live cell is on it.";
+
+		expect(heldOf(errored("mesh_send", titled))).toEqual({
+			sign: "pain-393f04e717",
+			hypha: "0AB12C",
+		});
+	});
+
+	it("leaves a need the mesh began a cell for, or found one begun for its words", () => {
+		const begun =
+			"Not sent to a live cell: no word of its about is one any cell works on. So a cell was started for it, with nobody's word: a lane of its own on tern, held there as lane-1.";
+		const before =
+			"Not sent to a live cell: no word of its about is one any cell works on. A cell was started for these words 4 min ago, for a need of 0CD34E's, a lane on tern held there as lane-1, so no second was started.";
+
+		expect(cellBegun(errored("mesh_send", begun)), "a cell begun").toBe(true);
+		expect(cellBegun(errored("mesh_send", before)), "one begun before").toBe(
+			true,
+		);
+		expect(painOf(errored("mesh_send", begun)), "its pain").toBeUndefined();
+		expect(painOf(errored("mesh_send", before)), "its pain").toBeUndefined();
+		expect(
+			cellBegun(errored("mesh_sprout", begun)),
+			"another tool's answer",
+		).toBe(false);
 	});
 
 	it("still reads a send that went nowhere for any other reason, or names no hypha that holds", () => {
@@ -289,6 +316,14 @@ describe("what a finished call comes to", () => {
 			"Sent as 0AB12C: a question to 0CD34E, whose hypha 0CD34E holds pain-393f04e717 already.";
 		const other =
 			"Not sent: hypha 0AB12C holds pain-393f04e717 already, and no live cell is on it.";
+		// What a lost need is told the records hold comes under its
+		// refusal, in the words of the cells that wrote them.
+		const recorded =
+			"Not sent: no word of its about is one any cell works on, so it is counted as lost and passed to nobody in its place. The records hold it, though:\n\n1. QEST-20261217-0AB12C «A Count» says pain.\n   - journey: «Not sent: hypha 0AB12C holds pain-393f04e717 already, and no live cell is on it.»";
+		const elsewhere =
+			"Not sent: this peer works on hypha 0AB12C, which holds pain-393f04e717 already, and no live cell is on it.";
+		const unsaid =
+			"Not sent: hypha 0AB12C holds pain-393f04e717 already. Ask its cell.";
 
 		expect(heldOf(errored("mesh_send", lost)), "a send lost").toBeUndefined();
 		expect(painOf(errored("mesh_send", lost))?.kind, "a send lost").toBe(
@@ -302,6 +337,22 @@ describe("what a finished call comes to", () => {
 		expect(painOf(errored("mesh_sprout", other))?.kind, "a start").toBe(
 			"refused",
 		);
+		expect(
+			heldOf(errored("mesh_send", recorded)),
+			"a record's passage under a lost need",
+		).toBeUndefined();
+		expect(
+			painOf(errored("mesh_send", recorded))?.kind,
+			"a record's passage under a lost need",
+		).toBe("refused");
+		expect(
+			heldOf(errored("mesh_send", elsewhere)),
+			"the words after another opening",
+		).toBeUndefined();
+		expect(
+			heldOf(errored("mesh_send", unsaid)),
+			"no word of whether a cell is on it",
+		).toBeUndefined();
 	});
 });
 

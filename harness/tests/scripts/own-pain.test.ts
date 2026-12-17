@@ -121,17 +121,44 @@ describe("own-pain", () => {
 			session: "session-a",
 			to: [],
 			held: "0AB12C",
+			cell: "0CD34E",
 		});
 
 		expect((await said()).lines.slice(1, 3)).toEqual([
 			"1 went sore; 0 put to the network by a session; 1 held by a hypha already; 0 not put.",
-			`  sore 12:00Z  review_offer  «⊘ This pull request body is»  held already by hypha 0AB12C, as the mesh answered 12:02Z, and sent to nobody  ${BODY_SIGN}`,
+			`  sore 12:00Z  review_offer  «⊘ This pull request body is»  held already by hypha 0AB12C, which 0CD34E was on, as the mesh answered 12:02Z, and sent to nobody  ${BODY_SIGN}`,
+		]);
+		const section = await painsSection(Date.parse("2026-12-17T10:40:00Z"), 1);
+		expect(section, "the measure's sum").toContain(
+			"Of 1 pain that went sore, 0 were put to the network by a session, with nobody watching, 1 a hypha held already, so its need went to nobody; the aim is each of them, in minutes.",
+		);
+		expect(
+			section,
+			"the measure's row: none put, none left, one held",
+		).toContain("| 2026-12-16 | 5 | 1 | 0 | 1 | 1 | 0 | 0 | none | 0 | 1 |");
+	});
+
+	it("says apart a pain held by a hypha no live cell was on", async () => {
+		for (const hoursAgo of [4, 3, 2, 1]) {
+			await keepPain(painsFolder(), pain(hoursAgo));
+		}
+		await countPain(painsFolder(), pain(0), true);
+		await painPut(painsFolder(), BODY_SIGN, {
+			at: "2026-12-16T12:02:00.000Z",
+			session: "session-a",
+			to: [],
+			held: "0AB12C",
+		});
+
+		expect((await said()).lines.slice(1, 3)).toEqual([
+			"1 went sore; 0 put to the network by a session; 1 held by a hypha already, 1 with no live cell on it; 0 not put.",
+			`  sore 12:00Z  review_offer  «⊘ This pull request body is»  held already by hypha 0AB12C, which no live cell was on, as the mesh answered 12:02Z, and sent to nobody  ${BODY_SIGN}`,
 		]);
 		expect(
 			await painsSection(Date.parse("2026-12-17T10:40:00Z"), 1),
-			"the measure's section",
+			"the measure's sum",
 		).toContain(
-			"Of 1 pain that went sore, 0 were put to the network by a session, with nobody watching, 1 a hypha held already, so its need went to nobody; the aim is each of them, in minutes.",
+			"1 a hypha held already, so its need went to nobody (1 of them by a hypha no live cell was on); the aim",
 		);
 	});
 
@@ -271,6 +298,7 @@ describe("own-pain", () => {
 			],
 			put: 1,
 			held: 0,
+			heldAlone: 0,
 			own: 0,
 			medianMinutes: 63,
 		};

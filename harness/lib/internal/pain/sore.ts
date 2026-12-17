@@ -160,6 +160,8 @@ export interface Mark {
 		 * the send by naming it and sent it to nobody.
 		 */
 		readonly held?: string;
+		/** The cell on that hypha then; none where no live cell was. */
+		readonly cell?: string;
 	};
 	/** The told session's word that it was its own doing, and why. */
 	readonly own?: {
@@ -233,10 +235,15 @@ function tellingOf(value: unknown): Telling | undefined {
 	return { at, session, ...(back === true && { back }) };
 }
 
+/** Whether `value` reads as a hypha's tag or a cell's address. */
+function tagged(value: unknown): value is string {
+	return typeof value === "string" && /^[A-Z0-9]{6}$/u.test(value);
+}
+
 /** The send a mark says put its pain, or nothing where it says none. */
 function putOf(value: unknown): Mark["put"] {
 	if (!isRecord(value)) return undefined;
-	const { at, session, to, held } = value;
+	const { at, session, to, held, cell } = value;
 	if (typeof at !== "string" || typeof session !== "string") return undefined;
 	const reached = Array.isArray(to)
 		? to.filter((one): one is string => typeof one === "string")
@@ -245,7 +252,7 @@ function putOf(value: unknown): Mark["put"] {
 		at,
 		session,
 		to: reached,
-		...(typeof held === "string" && { held }),
+		...(tagged(held) && { held, ...(tagged(cell) && { cell }) }),
 	};
 }
 

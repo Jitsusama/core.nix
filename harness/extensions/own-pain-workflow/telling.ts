@@ -49,6 +49,8 @@
  * answers such a need by naming the hypha and sends it to nobody, so
  * the words say that this is the pain's answer ({@link IF_NOT_SENT}):
  * a session told to say it again in other words would only ask again.
+ * They say the same of a need the mesh began a cell for, whose answer
+ * also opens by saying that nothing was sent.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -61,10 +63,11 @@ export const SORE_MESSAGE = "own-pain-sore";
 
 /**
  * What a told session does with each way its need can come back
- * unsent: one held already is answered, and any other is said again.
+ * unsent: one a cell was begun for, or a hypha holds already, is
+ * answered, and any other is said again.
  */
 const IF_NOT_SENT =
-	"If it comes back that a hypha holds this pain already, that is its answer and this count keeps it: send nothing more of it. If it comes back «Not sent» for any other reason, say it once more with other words in `about`.";
+	"If it comes back «Not sent to a live cell», a cell was begun for it; if it comes back that a hypha holds this pain already, that hypha has it. Either is its answer, which this count keeps: put it to the network no more. If it comes back «Not sent:» for any other reason, say it once more with other words in `about`.";
 
 /** How much of a session's id a line shows. */
 const SESSION_SHOWN = 8;
