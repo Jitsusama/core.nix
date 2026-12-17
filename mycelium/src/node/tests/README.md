@@ -660,6 +660,10 @@ areas sharing one would hide one from a reader:
   record kept of one it carried on, holds the machine the carry
   named alone: of two rooms with room, the look carries to the
   other, whichever was named.
+- `turns_short.rs`: the turns a node gives its resumed sessions, by
+  what its look to ease its machine last read of its memory. A look
+  that reads memory to spare, its processor over or not, and a node
+  whose kernel says nothing of its memory leave four turns at once.
 - `worker_machine_given.rs`: a worker machine's own carry held to what
   its own disk says the machine beside would refuse the session's
   start for. Its carry refuses, and its look passes over every

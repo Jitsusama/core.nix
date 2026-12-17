@@ -26086,6 +26086,7 @@ mod tests {
     mod worker_machine_given;
     // Where a look to ease its machine may carry, as its node hands it.
     mod eased_where;
+    mod turns_short;
     // A program here asks a room it made to carry its seat beside.
     mod asks_carry;
     // And what a node does of a carry it carried on that failed.
