@@ -26354,6 +26354,8 @@ mod tests {
     // And a folder a boot took, made again for its session.
     mod made_again;
     mod made_said;
+    // And the machines read once for the kinds built at one moment.
+    mod machines_read;
     // And a session that ran in a cut tree, begun again in it.
     mod tree_again;
     // And what a session's row says of its return.
