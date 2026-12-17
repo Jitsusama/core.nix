@@ -14116,6 +14116,41 @@ onLinux {
         # lays is its group's to read. Read at mycelium/src/bulk, where it
         # came in; mycelium/protocol/the-bulk-road.md says the whole.
         "ask bulk"
+        # The lines a pinned key may say on the stream its `bulk` ask
+        # opened, each one line of JSON under 1024 bytes, read by the
+        # process sshd started for it and never by its node. A `part`
+        # and a `chunk` are a sender's, and reach what `ask bulk` above
+        # says and no more. A `fetch` is a stream's first line and no
+        # line after it: it names a hypha and a session, never a path
+        # or a machine, and has this machine send the key's machine that
+        # session's parts in place of landing any. It is sent only the
+        # parts a done file in this machine's own handover of that hypha
+        # names, the session's own, each a plain file of one name read
+        # through no link from the folder this machine keeps its own
+        # parts in; and only where the carry that wrote that done file
+        # is marked beside it as going to the machine the key's line
+        # names with --from, by a mark no older than the done file and
+        # naming its hash, which a node lays once its judge of what
+        # leaves a machine let the carry be made. Whatever is unlike is
+        # refused in one sentence, which says nothing of what is held.
+        # Once a fetch is served the key's lines are a landing end's
+        # answers, which move only where in those parts the sending goes
+        # on from. A stream that fetches is counted among those this machine
+        # lands: two at once, one a machine. So by a `fetch` a key reads
+        # from here what a send of that carry would have sent its
+        # machine, and no other file. The mark and the done file lie in
+        # folders the hypha's sessions write, so a session that writes
+        # both has parts it laid itself read by the machine it marked,
+        # unjudged: it waits on a record of its carries that the node
+        # alone writes. Read: `Sent` and `Fetch` of
+        # mycelium/src/bulk/lines.rs, `land` of
+        # mycelium/src/bulk/landing.rs, mycelium/src/bulk/serving.rs,
+        # `goes_to` of mycelium/src/bulk/going.rs and `opened` of
+        # mycelium/src/bulk/sending.rs; mycelium/protocol/the-bulk-road.md
+        # says the whole. Not read: the tests.
+        "bulk part"
+        "bulk chunk"
+        "bulk fetch"
         "frame Hello"
         "frame Have"
         # Another machine saying a message. What this machine's

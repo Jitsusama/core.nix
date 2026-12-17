@@ -53,17 +53,18 @@ pub(super) type Bulk = Box<dyn Fn(&str) -> Result<Asked, Unborne> + Send + Sync>
 impl Line {
     /// The way in `dial`, named by a file where `by_file`: asked for
     /// a bulk stream as the way it is where it is one of the kinds a
-    /// node dials ([`Self::of_way`]), and as a provider's program,
-    /// which carries none, where it is that alone.
+    /// node dials ([`Self::of_way`]), and as a provider's program
+    /// where it is that alone ([`dial::Program::bulk`]).
     pub(super) fn of<D: Dial>(dial: &Arc<D>, by_file: bool) -> Self {
         let any: Arc<dyn Any + Send + Sync> = Arc::clone(dial) as _;
         let any = match any.downcast::<dial::Way>() {
             Ok(way) => return Self::of_way(&way, by_file),
             Err(any) => any,
         };
-        let by_program = || -> Bulk { Box::new(|_| Err(Unborne::ByProgram)) };
+        let by_program =
+            |program: Arc<dial::Program>| -> Bulk { Box::new(move |realm| program.bulk(realm)) };
         Self {
-            bulk: any.is::<dial::Program>().then(by_program),
+            bulk: any.downcast::<dial::Program>().ok().map(by_program),
             ..Self::plain(dial, by_file)
         }
     }

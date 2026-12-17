@@ -11,17 +11,26 @@
 //! whole from the disk before it moves it in. Whatever ends the
 //! stream, what is staged stays, and the next stream goes on from
 //! there.
+//!
+//! The same landing is the dialling end's where it fetched
+//! ([`super::fetching`]): the end it reached says the sender's lines
+//! and this one answers them ([`landed`]). And a pinned key's stream
+//! that opens by asking a fetch is handed to the end that serves
+//! one ([`super::serving`]), which sends and lands nothing.
 
 use std::fs;
 use std::io::{self, Read as _, Write as _};
 use std::time::SystemTime;
 
+use serde::de::DeserializeOwned;
 use sha2::Digest as _;
-use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, BufReader};
+use tokio::io::{AsyncBufRead, AsyncRead, AsyncReadExt as _, AsyncWrite, BufReader};
 
 use super::done::parts_said;
 use super::ground::{Folder, Ground, Lock, Unopened, locked};
-use super::lines::{self, Answered, Chunk, Landed, Part, Sent, hex, is_name, names_a_part, sum_of};
+use super::lines::{
+    self, Answered, Chunk, Landed, Part, Said, Sent, hex, is_name, names_a_part, sum_of,
+};
 use super::refusals::{self, hundredths};
 use super::{CHUNK, LEFT_FOR, PART_PAST, SERVED_MOST, WHOLE_PAST};
 use crate::carry::through::short_host;
@@ -68,28 +77,91 @@ pub async fn land(
         Err(why) => return lines::write(&mut writing, &Answered::Refused(why)).await,
     };
     left_taken_away(ground, from);
+    // A stream's first line says which end sends.
+    let first = match lines::read::<Sent>(&mut reading).await {
+        Ok(Some(Sent::Fetch(fetch))) => {
+            return super::serving::serve(ground, from, &fetch, reading, writing).await;
+        }
+        first => first.map(|said| said.map(Said::from)),
+    };
+    landed::<Sent>(
+        ground,
+        from,
+        Some(first),
+        &mut reading,
+        &mut writing,
+        |_, _| {},
+    )
+    .await
+    .map(|_| ())
+}
+
+/// How a stream this end landed came to its end.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Closed {
+    /// The end that sent said no more.
+    Ended,
+    /// This end refused a line, in these words, which it answered.
+    Refused(String),
+    /// The end that sent, one a fetch reached, gave up in these
+    /// words.
+    GivenUp(String),
+}
+
+/// Lands the lines `from` sends on `reading`, each a `Line`, with
+/// `first` where the stream's first line was read already, and
+/// answers each on `writing`, until the stream ends or a line is
+/// refused. `told` is told of each answer, with the file of the part
+/// it is of where it is of one.
+///
+/// # Errors
+///
+/// When the stream itself can't be read or written.
+pub(super) async fn landed<Line: DeserializeOwned + Into<Said>>(
+    ground: &impl Ground,
+    from: &str,
+    mut first: Option<io::Result<Option<Said>>>,
+    reading: &mut (impl AsyncBufRead + Unpin),
+    writing: &mut (impl AsyncWrite + Unpin),
+    mut told: impl FnMut(Option<&str>, &Answered),
+) -> io::Result<Closed> {
     let mut laying: Option<Laying> = None;
     let mut chunk = Vec::new();
+    let no_line = || Answered::Refused(refusals::no_line(ground.here()));
     loop {
-        let said = match lines::read::<Sent>(&mut reading).await {
+        let read = match first.take() {
+            Some(first) => first,
+            None => lines::read::<Line>(reading)
+                .await
+                .map(|said| said.map(Into::into)),
+        };
+        let said = match read {
             Ok(Some(said)) => said,
-            Ok(None) => return Ok(()),
+            Ok(None) => return Ok(Closed::Ended),
             Err(error) if error.kind() == io::ErrorKind::InvalidData => {
                 let why = refusals::no_line(ground.here());
-                return lines::write(&mut writing, &Answered::Refused(why)).await;
+                lines::write(writing, &Answered::Refused(why.clone())).await?;
+                return Ok(Closed::Refused(why));
             }
             Err(error) => return Err(error),
         };
-        let answer = match (said, laying.take()) {
-            (Sent::Part(part), _) => match Laying::of(ground, from, part) {
-                Ok(Begun::Laid(landed)) => Answered::Landed(landed),
-                Ok(Begun::Staged(begun)) => begun.answered(ground, from, &mut laying),
-                Err(why) => Answered::Refused(why),
-            },
-            (Sent::Fetch(_), _) => todo!("a fetch is served, where it is a stream's first line"),
-            (Sent::Chunk(_), None) => Answered::Refused(refusals::no_line(ground.here())),
-            (Sent::Chunk(said), Some(mut begun)) => {
-                if begun.follows(&said) {
+        let (file, answer) = match (said, laying.take()) {
+            (Said::Refused(why), _) => return Ok(Closed::GivenUp(why)),
+            (Said::Part(part), _) => {
+                let file = part.file.clone();
+                let answer = match Laying::of(ground, from, part) {
+                    Ok(Begun::Laid(landed)) => Answered::Landed(landed),
+                    Ok(Begun::Staged(begun)) => begun.answered(ground, from, &mut laying),
+                    Err(why) => Answered::Refused(why),
+                };
+                (Some(file), answer)
+            }
+            // A fetch is a stream's first line, and a chunk follows
+            // its part.
+            (Said::Fetch(_), _) | (Said::Chunk(_), None) => (None, no_line()),
+            (Said::Chunk(said), Some(mut begun)) => {
+                let file = begun.part.file.clone();
+                let answer = if begun.follows(&said) {
                     // One chunk is all of a part this end holds.
                     chunk.resize(usize::try_from(said.bytes).unwrap_or(0), 0);
                     if let Err(error) = reading.read_exact(&mut chunk).await {
@@ -106,23 +178,25 @@ pub async fn land(
                         )),
                     }
                 } else {
-                    let (file, staged) = (&begun.part.file, begun.staged);
-                    Answered::Refused(refusals::not_there(ground.here(), file, staged))
-                }
+                    let staged = begun.staged;
+                    Answered::Refused(refusals::not_there(ground.here(), &file, staged))
+                };
+                (Some(file), answer)
             }
         };
-        lines::write(&mut writing, &answer).await?;
-        if matches!(answer, Answered::Refused(_)) {
-            return Ok(());
+        told(file.as_deref(), &answer);
+        lines::write(writing, &answer).await?;
+        if let Answered::Refused(why) = answer {
+            return Ok(Closed::Refused(why));
         }
     }
 }
 
 /// A stream that ended within a chunk's bytes ended as one between
 /// two lines does; any other failure of its read is the stream's.
-fn ended_within(error: io::Error) -> io::Result<()> {
+fn ended_within(error: io::Error) -> io::Result<Closed> {
     if error.kind() == io::ErrorKind::UnexpectedEof {
-        Ok(())
+        Ok(Closed::Ended)
     } else {
         Err(error)
     }
@@ -131,8 +205,9 @@ fn ended_within(error: io::Error) -> io::Result<()> {
 /// This stream counted among those `ground`'s machine lands now, and
 /// as the one from `from`, until what is returned is dropped; or the
 /// words it is refused in, where as many land as may or one from
-/// `from` does.
-fn served(ground: &impl Ground, from: &str) -> Result<(Lock, Lock), String> {
+/// `from` does. A stream that serves a fetch is counted so too, as
+/// is one this machine dialled to fetch over.
+pub(super) fn served(ground: &impl Ground, from: &str) -> Result<(Lock, Lock), String> {
     let here = ground.here();
     // A name that is no machine's holds no lock's name and no folder's.
     if !is_name(from) {
@@ -159,7 +234,7 @@ fn served(ground: &impl Ground, from: &str) -> Result<(Lock, Lock), String> {
 /// ([`names_a_part`]) goes: a scratch is its sessions' to write, and
 /// whatever else one laid there is its own. A folder or a file that
 /// can't be read is left for the next stream.
-fn left_taken_away(ground: &impl Ground, from: &str) {
+pub(super) fn left_taken_away(ground: &impl Ground, from: &str) {
     let Ok(scratch) = Folder::at(ground.scratch()) else {
         return;
     };

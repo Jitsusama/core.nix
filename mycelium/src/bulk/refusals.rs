@@ -38,14 +38,26 @@ pub fn short(name: &str, most: usize) -> String {
     format!("{first}..{last}")
 }
 
+/// What the words a line that is no line of a stream is refused in
+/// hold ([`no_line`]), whatever machine says them: a node from before
+/// a fetch answers one so, which is how the end that asked it knows.
+pub const NO_SUCH_LINE: &str = "reads no line of a bulk stream in that";
+
+/// The most of a machine's name a sentence that says two machines
+/// twice beside a session's id says.
+const FOUR_NAMES: usize = 23;
+
+/// The most of a session's id a refusal says.
+pub(super) const SESSION: usize = 40;
+
 /// What the landing end `here` says of a line that is no line of a
 /// bulk stream, or none in its place.
 #[must_use]
 pub fn no_line(here: &str) -> String {
     let here = short(here, MACHINE);
     format!(
-        "{here} reads no line of a bulk stream in that: a part or a chunk, one line of JSON \
-         under 1024 bytes; send a part's line first"
+        "{here} {NO_SUCH_LINE}: a part or a chunk, one line of JSON under 1024 bytes; send a \
+         part's line first"
     )
 }
 
@@ -55,7 +67,15 @@ pub fn no_line(here: &str) -> String {
 /// held.
 #[must_use]
 pub fn no_carry_going(here: &str, from: &str, session: &str) -> String {
-    todo!("what {here} says of a fetch {from} asked of {session} that no carry is marked for")
+    let (here, from, session) = (
+        short(here, FOUR_NAMES),
+        short(from, FOUR_NAMES),
+        short(session, SESSION),
+    );
+    format!(
+        "{here} holds no done file of its own naming parts of {session} for a carry going to \
+         {from}; carry it to {from} from {here} and fetch again"
+    )
 }
 
 /// What `here` says of a part no done file it holds from `from`

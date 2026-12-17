@@ -1,18 +1,23 @@
-//! The bulk stream a way carries: which way carries one, and the
-//! words SSH is run with to ask its machine for it.
+//! The bulk stream a way carries: which way carries one, and what
+//! is run, with which words, to ask its machine for it.
 //!
 //! A bulk stream is no link. It is asked of the far machine's pinned
 //! key as a link is, by the very words a link is dialled with but
-//! for the one that names the ask (`mycelium bulk --realm REALM`),
-//! so whatever proves a link's far end proves a stream's, and a
-//! machine that takes the one way in takes the other. Only a line
-//! of a file of SSH links carries one: the node pins the name its
-//! machine first said over it, so a stream sent to a machine by name
-//! goes to the machine a key proved under that name. What dials it,
-//! reads it and ends it is the bulk road's own ([`crate::bulk`]).
+//! for the one that names the ask (`mycelium bulk --realm REALM`
+//! over SSH, `PROGRAM bulk --realm REALM PLACE` through a provider's
+//! program), so whatever lets a link's dial in lets a stream's in. A
+//! line of a file of SSH links carries one: the node pins the name
+//! its machine first said over it, so a stream sent to a machine by
+//! name goes to the machine a key proved under that name. A
+//! provider's program carries one once its way holds a name, the
+//! one its provider booked or its machine's first hello: a stream
+//! says no hello, so only that pin holds the place it reaches to a
+//! machine. What dials it, reads it and ends it is the bulk road's
+//! own ([`crate::bulk`]), as is what it makes of a program that has
+//! no such word.
 
 use super::Way;
-use crate::link::dial::Dial as _;
+use crate::link::dial::{Dial as _, Program};
 
 /// What is run to carry a bulk stream.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,8 +48,6 @@ pub enum Unborne {
     /// no key proves which machine a stream over it would reach by
     /// name.
     Unproved,
-    /// It is a provider's program, which has no word for one.
-    ByProgram,
     /// It is a provider's program whose way holds no name yet: its
     /// machine has said none over it and its provider booked none,
     /// so nothing holds the place it reaches to a machine.
@@ -61,12 +64,13 @@ impl Way {
     ///
     /// # Errors
     ///
-    /// When the way is no line of a file of SSH links whose machine
-    /// has said its name, or is the dial of the machine that keeps
-    /// copies ([`Unborne`]).
+    /// When the way pins no name, as the one a node's start names,
+    /// a line its machine has said none over and a provider's
+    /// program not yet heard over, or is the dial of the machine
+    /// that keeps copies ([`Unborne`]).
     pub fn bulk(&self, realm: &str) -> Result<Asked, Unborne> {
         let ssh = match self {
-            Self::Program(_) => return Err(Unborne::ByProgram),
+            Self::Program(program) => return program.bulk(realm),
             Self::Ssh(ssh) if ssh.held.is_some() => return Err(Unborne::KeepsCopies),
             Self::Ssh(ssh) if ssh.machine().is_none() => return Err(Unborne::Unproved),
             Self::Ssh(ssh) => ssh,
@@ -83,6 +87,28 @@ impl Way {
             through: Through::Ssh,
             words,
             destination: ssh.destination.clone(),
+        })
+    }
+}
+
+impl Program {
+    /// The bulk stream into `realm` to ask through this program, or
+    /// why its way carries none.
+    ///
+    /// # Errors
+    ///
+    /// When the way holds no name yet ([`Unborne::Unnamed`]).
+    pub fn bulk(&self, realm: &str) -> Result<Asked, Unborne> {
+        if self.named.get().is_none() {
+            return Err(Unborne::Unnamed);
+        }
+        // A link's own words but for the one that names the ask, as
+        // its dial says them.
+        let words = ["bulk", "--realm", realm, self.place.as_str()];
+        Ok(Asked {
+            through: Through::Program(self.program.now()),
+            words: words.map(str::to_owned).to_vec(),
+            destination: self.place.clone(),
         })
     }
 }

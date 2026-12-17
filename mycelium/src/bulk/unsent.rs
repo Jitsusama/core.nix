@@ -1,11 +1,11 @@
-//! The words the sending end of a bulk stream gives a part up in:
-//! what a carry reads as the part's refusal where it was the sender,
-//! and no word of the landing end, that ended it; and the words a
-//! node refuses a send, or an ask after one, in. Each ends on a way
-//! and stays under [`super::refusals::MOST`] characters whatever
-//! names fill it, as the landing end's own do.
+//! The words the end that dialled a bulk stream gives a part up in,
+//! sending or fetching: what a carry reads as the part's refusal
+//! where this end, and no word of the far one, ended it; and the
+//! words a node refuses a send, or an ask after one, in. Each ends
+//! on a way and stays under [`super::refusals::MOST`] characters
+//! whatever names fill it, as the landing end's own do.
 
-use super::refusals::{FILE, MACHINE, WHY, short};
+use super::refusals::{FILE, MACHINE, SESSION, WHY, short};
 use super::sends::IN_HAND_MOST;
 use super::{CHUNK_TRIES, ENDED_MOST};
 
@@ -13,8 +13,8 @@ use super::{CHUNK_TRIES, ENDED_MOST};
 /// a part's file says.
 const TWICE: usize = 28;
 
-/// The most of a session's id a sentence says.
-const SESSION: usize = 40;
+/// The most of a provider's program's file name a sentence says.
+const PROGRAM: usize = 14;
 
 /// The most of an error's own words a sentence that says its
 /// machine twice says: a system's longest plain refusal whole.
@@ -47,15 +47,17 @@ pub fn unproved(to: &str) -> String {
 }
 
 /// What is said where the way kept to `to` is the provider's program
-/// `program`, which ended with `code`.
+/// `program`, which ended with `code` and nothing of a stream said.
+/// It says what was seen, since a program with no word for a stream
+/// and a far node that can't land one end alike, and tells nobody to
+/// change a program that is its provider's.
 #[must_use]
 pub fn by_program(to: &str, program: &str, code: u8) -> String {
-    let _ = (program, code);
-    let to = short(to, MACHINE);
+    let (to, program) = (short(to, TWICE), short(program, PROGRAM));
     format!(
-        "{to} is reached by a provider's program, which carries no bulk stream yet; a scratch \
-         past one archive crosses only between machines linked over SSH, so carry to one of \
-         those"
+        "{to} is reached by {program}, which ended with code {code} before any of a bulk \
+         stream crossed, as a program with no word for one or a node down or older would; \
+         carry again, or to a machine linked over SSH"
     )
 }
 
@@ -64,21 +66,37 @@ pub fn by_program(to: &str, program: &str, code: u8) -> String {
 /// the place it reaches to a machine.
 #[must_use]
 pub fn unnamed(to: &str) -> String {
-    todo!("what is said of {to}, reached by a program no machine has said a name over")
+    let to = short(to, MACHINE);
+    format!(
+        "{to} is reached by a provider's program its machine has said no name over yet, so \
+         no bulk stream is dialled to it; carry again once {to}'s link stands"
+    )
 }
 
 /// What is said where `to`'s node refused a fetch as no line of a
 /// stream: it is from before a fetch.
 #[must_use]
 pub fn old_fetch_node(to: &str) -> String {
-    todo!("what is said of {to}, whose node is from before a fetch")
+    let to = short(to, MACHINE);
+    format!(
+        "{to}'s node is from before a bulk fetch, so no part is fetched from it; carry it by \
+         a machine both reach, or again once {to}'s node is updated"
+    )
 }
 
 /// What `here` says where it holds no done file from `to` that names
 /// the parts of `session`, so it knows of none to fetch.
 #[must_use]
 pub fn no_parts_held(here: &str, to: &str, session: &str) -> String {
-    todo!("what {here} says where it holds no done file from {to} naming parts of {session}")
+    let (here, to, session) = (
+        short(here, MACHINE),
+        short(to, MACHINE),
+        short(session, SESSION),
+    );
+    format!(
+        "{here} holds no done file from {to} naming parts of {session}; carry again once its \
+         handover has crossed"
+    )
 }
 
 /// What is said where the node keeps no way to `to` at all.

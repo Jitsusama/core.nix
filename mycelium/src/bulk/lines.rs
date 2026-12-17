@@ -1,7 +1,10 @@
 //! The lines of a bulk stream: each one line of JSON ended by a
 //! newline, [`LINE_MOST`] bytes at the most. The sender says a part
 //! and then its chunks, each chunk's bytes following its line raw;
-//! the landing end answers each.
+//! the landing end answers each. The end that dialled sends
+//! ([`Sent`]), unless its first line asks the end it reached to
+//! ([`Fetch`]): that end then says the sender's lines ([`Served`])
+//! and the end that dialled answers them.
 
 use std::fmt::Write as _;
 use std::io;
@@ -67,6 +70,15 @@ pub struct Fetch {
     pub session: String,
 }
 
+impl Fetch {
+    /// Whether each word of the fetch is a plain name no path can
+    /// be made of.
+    #[must_use]
+    pub fn shaped(&self) -> bool {
+        is_name(&self.quest) && is_name(&self.session)
+    }
+}
+
 /// A line the end that dialled a stream says: all a pinned key may
 /// say on one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -93,6 +105,40 @@ pub enum Served {
     /// Why it serves no fetch, or gave a part up, after which its
     /// stream ends.
     Refused(String),
+}
+
+/// A line of the end that sends, whichever end that is, as the end
+/// that lands reads it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Said {
+    /// A part begins, or goes on from what is staged of it.
+    Part(Part),
+    /// A chunk of the part in hand follows.
+    Chunk(Chunk),
+    /// A fetch is asked.
+    Fetch(Fetch),
+    /// The end a fetch reached sends no more, for these words.
+    Refused(String),
+}
+
+impl From<Sent> for Said {
+    fn from(sent: Sent) -> Self {
+        match sent {
+            Sent::Part(part) => Self::Part(part),
+            Sent::Chunk(chunk) => Self::Chunk(chunk),
+            Sent::Fetch(fetch) => Self::Fetch(fetch),
+        }
+    }
+}
+
+impl From<Served> for Said {
+    fn from(served: Served) -> Self {
+        match served {
+            Served::Part(part) => Self::Part(part),
+            Served::Chunk(chunk) => Self::Chunk(chunk),
+            Served::Refused(why) => Self::Refused(why),
+        }
+    }
 }
 
 /// A part that landed, as the landing end says it.
