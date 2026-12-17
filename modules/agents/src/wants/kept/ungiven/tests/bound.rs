@@ -96,8 +96,10 @@ fn where_every_record_bears_his_words_none_goes_and_the_hour_says_so() {
     for at in 0..=i64::try_from(STAND_AT_MOST).unwrap_or(0) {
         lines.extend(all.held().made(one(at * 10)));
     }
+    // Counted where they are held: reading them as records serves them.
+    let stand = all.held().all.len();
     assert_eq!(
-        (lines, all.records().len()),
+        (lines, stand),
         (Vec::<String>::new(), STAND_AT_MOST + 1),
         "a record bearing his words went for the count"
     );
@@ -169,13 +171,13 @@ fn a_file_that_cant_be_read_is_moved_aside_whole_and_said() {
         let (read, lines) = Ungiven::kept_at(&path);
         assert_eq!(read.records(), Vec::<Value>::new());
         let aside = asides(&path);
-        let lies = aside.first().map(|aside| aside.display().to_string());
+        let moved_to = aside.first().map(|aside| aside.display().to_string());
         let opens = format!(
             "agents: can't read the answers of the person's that reached nobody, {}, so none \
              stands: ",
             path.display()
         );
-        let ends = format!(": it lies unchanged at {}", lies.unwrap_or_default());
+        let ends = format!(": it lies unchanged at {}", moved_to.unwrap_or_default());
         assert!(
             aside.len() == 1
                 && !path.exists()

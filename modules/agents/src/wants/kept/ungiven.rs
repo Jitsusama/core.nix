@@ -96,6 +96,29 @@ const SAID_EVERY_MS: i64 = 3_600_000;
 /// sessions and machines, so they are without number.
 const WHYS_AT_MOST: usize = 8;
 
+/// Why a file of the records can't be read where it is whole and
+/// names no list of them.
+const NO_LIST: &str = "it names no list of answers";
+
+/// Why nothing is written to a file that couldn't be read and
+/// couldn't be moved aside: what became of answers of his is in it.
+const UNMOVED: &str = "it couldn't be read and couldn't be moved aside, so nothing is \
+     written over it";
+
+/// Moves the file at `path` aside, whole, under a name of its own
+/// beside it that no file has, and gives where it lies.
+fn aside(path: &Path) -> io::Result<PathBuf> {
+    let mut named = path.as_os_str().to_owned();
+    named.push(format!(".unread-{}", clock::now_ms()));
+    let aside = PathBuf::from(named);
+    if aside.exists() {
+        let held = format!("{} is there already", aside.display());
+        return Err(io::Error::other(held));
+    }
+    fs::rename(path, &aside)?;
+    Ok(aside)
+}
+
 /// The most of a record's key the journal's line of a clearing
 /// refused says, and the most of why its asker couldn't be told or
 /// its file not written: so no line grows with what was sent.
@@ -185,6 +208,12 @@ impl One {
             said: None,
             served: false,
         })
+    }
+
+    /// Whether it bears words he typed, which are let go for no
+    /// count: this record is the one place left that says them.
+    fn typed(&self) -> bool {
+        matches!(self.said, Some(Said::Words(_)))
     }
 
     /// The whole record served of it.
@@ -289,10 +318,20 @@ impl Hour {
         if by_why.is_empty() {
             by_why.push("none".to_owned());
         }
+        // More stand than the count holds to only where none is left
+        // that it may let go (`Records::bounded`).
+        let over = if stand > STAND_AT_MOST {
+            format!(
+                ", more than the {STAND_AT_MOST} held to, each bearing words the person \
+                 typed, which are let go for no count"
+            )
+        } else {
+            String::new()
+        };
         format!(
             "agents: answers of the person's that reached nobody, in {minutes} min: {all}, \
              by why: {}; served as a row: {}; cleared by the person: {}; standing unread: \
-             {stand}; let go unread for the count: {}",
+             {stand}{over}; let go unread for the count: {}",
             by_why.join(", "),
             self.served,
             self.cleared,
@@ -312,36 +351,52 @@ struct Records {
     path: Option<PathBuf>,
     /// Whether the file lacks what stands, a write having failed.
     unwritten: bool,
+    /// Why nothing is written to the file: it holds what couldn't be
+    /// read and couldn't be moved aside (`aside`).
+    unwritable: Option<String>,
 }
 
 impl Records {
     /// Keeps `made`, in place of one under its key, and gives the
-    /// journal's line where that is one past `STAND_AT_MOST`: the
-    /// oldest is then let go unread, which nothing else does, so the
-    /// line says whose it was, what it asked and why it had reached
-    /// nobody, for him to be told by hand (DM2UB0, 2026-12-17).
-    fn made(&mut self, made: One) -> Option<String> {
+    /// journal's lines of what that lets go for the count
+    /// (`bounded`).
+    fn made(&mut self, made: One) -> Vec<String> {
         self.hour.counted(&made.why);
         self.all.retain(|kept| kept.key() != made.key());
         self.all.push(made);
-        if self.all.len() <= STAND_AT_MOST {
-            return None;
+        self.bounded()
+    }
+
+    /// Lets go unread, the oldest first, what stands past
+    /// `STAND_AT_MOST`, which nothing else does, so each line says
+    /// whose it was, what it asked and why it had reached nobody,
+    /// for him to be told by hand. Never one that bears words he
+    /// typed, his own words being dropped for no count: where every
+    /// one bears them none goes, and the hour's line says more stand
+    /// than are held to (DM2UB0, 2026-12-17).
+    fn bounded(&mut self) -> Vec<String> {
+        let mut lines = Vec::new();
+        while self.all.len() > STAND_AT_MOST {
+            let Some(oldest) = self.all.iter().position(|one| !one.typed()) else {
+                break;
+            };
+            let gone = self.all.remove(oldest);
+            self.hour.dropped += 1;
+            let said = |field: &str| gone.ask[field].as_str().map_or("", str::trim);
+            let asked = Some(said("said")).filter(|said| !said.is_empty());
+            lines.push(format!(
+                "agents: an answer of the person's that reached nobody is let go unread, \
+                 the oldest of more than {STAND_AT_MOST} standing: what {} asked ({}) at {}: \
+                 \"{}\", answered at {}: \"{}\"",
+                gone.address,
+                said("wants"),
+                quoted(said("since")),
+                quoted(asked.unwrap_or_else(|| said("asked"))),
+                clock::text_of(gone.answered_at),
+                gone.why
+            ));
         }
-        let gone = self.all.remove(0);
-        self.hour.dropped += 1;
-        let said = |field: &str| gone.ask[field].as_str().map_or("", str::trim);
-        let asked = Some(said("said")).filter(|said| !said.is_empty());
-        Some(format!(
-            "agents: an answer of the person's that reached nobody is let go unread, the \
-             oldest of more than {STAND_AT_MOST} standing: what {} asked ({}) at {}: \"{}\", \
-             answered at {}: \"{}\"",
-            gone.address,
-            said("wants"),
-            quoted(said("since")),
-            quoted(asked.unwrap_or_else(|| said("asked"))),
-            clock::text_of(gone.answered_at),
-            gone.why
-        ))
+        lines
     }
 
     /// Writes the records to their file whole, renamed into place, so
@@ -351,6 +406,9 @@ impl Records {
         let Some(path) = &self.path else {
             return Ok(());
         };
+        if let Some(why) = &self.unwritable {
+            return Err(io::Error::other(why.clone()));
+        }
         if let Some(folder) = path.parent() {
             fs::create_dir_all(folder)?;
         }
@@ -427,11 +485,11 @@ impl Ungiven {
         });
     }
 
-    /// Keeps `made`, saying the journal's line of one let go unread
+    /// Keeps `made`, saying the journal's line of each let go unread
     /// for the count, and writes the records.
     fn laid(&self, made: One) {
         let mut records = self.held();
-        if let Some(line) = records.made(made) {
+        for line in records.made(made) {
             eprintln!("{line}");
         }
         records.keep();
@@ -452,7 +510,7 @@ impl Ungiven {
             (records.all, records.hour) = stood;
             return false;
         }
-        if let Some(line) = dropped {
+        for line in dropped {
             eprintln!("{line}");
         }
         true
@@ -461,29 +519,50 @@ impl Ungiven {
     /// The records `path` keeps, or none where it isn't there, with
     /// the journal's line where a file that is there can't be read,
     /// or holds entries that are no record as this daemon writes
-    /// one. Of more than `STAND_AT_MOST` the newest are read. None
-    /// says what he answered, whatever the file says: a program he
-    /// runs may write there, and the record would show it as his.
+    /// one. A file that can't be read is what became of answers of
+    /// his, so it is moved aside whole and its line ends on where it
+    /// lies (`aside`); one that can't be moved lies where it was,
+    /// and nothing is written over it. All of them are read, the
+    /// count being held to once it is known which bear his words
+    /// (`given_back`). None says what he answered, whatever the
+    /// file says: a program he runs may write there, and the record
+    /// would show it as his.
     #[must_use = "its lines are the journal's"]
     pub fn kept_at(path: &Path) -> (Self, Vec<String>) {
         let file = path.display();
-        let unread = |why: String| {
-            format!(
-                "agents: can't read the answers of the person's that reached nobody, {file}, \
-                 so none stands: {why}"
-            )
-        };
         let said = match fs::read(path) {
-            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|why| unread(why.to_string())),
-            Err(why) if why.kind() == io::ErrorKind::NotFound => Ok(Value::Null),
-            Err(why) => Err(unread(why.to_string())),
+            Ok(bytes) => serde_json::from_slice::<Value>(&bytes)
+                .map_err(|why| why.to_string())
+                .and_then(|said| {
+                    let listed = said["answers"].is_array();
+                    listed.then_some(said).ok_or(NO_LIST.to_owned())
+                }),
+            Err(why) if why.kind() == io::ErrorKind::NotFound => Ok(json!({"answers": []})),
+            Err(why) => Err(why.to_string()),
         };
+        let mut unwritable = None;
         let (said, mut lines) = match said {
             Ok(said) => (said, Vec::new()),
-            Err(line) => (Value::Null, vec![line]),
+            Err(why) => {
+                let lies = match aside(path) {
+                    Ok(aside) => format!("it lies unchanged at {}", aside.display()),
+                    Err(unmoved) => {
+                        unwritable = Some(UNMOVED.to_owned());
+                        format!(
+                            "it couldn't be moved aside ({unmoved}), so it lies where it was \
+                             and nothing is written over it"
+                        )
+                    }
+                };
+                let line = format!(
+                    "agents: can't read the answers of the person's that reached nobody, \
+                     {file}, so none stands: {why}: {lies}"
+                );
+                (Value::Null, vec![line])
+            }
         };
         let entries = said["answers"].as_array().map_or(&[][..], Vec::as_slice);
-        let mut all: Vec<One> = entries.iter().filter_map(One::of_entry).collect();
+        let all: Vec<One> = entries.iter().filter_map(One::of_entry).collect();
         let left = entries.len() - all.len();
         if left > 0 {
             lines.push(format!(
@@ -493,13 +572,12 @@ impl Ungiven {
                 entries.len()
             ));
         }
-        let over = all.len().saturating_sub(STAND_AT_MOST);
-        let _ = all.drain(..over);
         let records = Records {
             all,
             hour: Hour::default(),
             path: Some(path.to_owned()),
             unwritten: false,
+            unwritable,
         };
         let kept = Self {
             records: Arc::new(Mutex::new(records)),
@@ -577,8 +655,8 @@ impl Ungiven {
                 more => format!(" and {more} more"),
             };
             let line = format!(
-                "agents: a clearing of the person's refused, launcher not proved ({}): of the \
-                 answer that reached nobody {:?}{others}",
+                "agents: a clearing of an answer of the person's that reached nobody is \
+                 refused, its caller not proved the launcher ({}): {:?}{others}",
                 cut(&why, WHY_MOST),
                 cut(first, KEY_MOST)
             );
@@ -643,6 +721,15 @@ impl Ungiven {
             if let Some(one) = records.all.iter_mut().find(its) {
                 one.said = words.or(label);
             }
+        }
+        // Only now is it known which bear his words, so only now is
+        // what was read held to the count.
+        let gone = records.bounded();
+        for line in &gone {
+            eprintln!("{line}");
+        }
+        if !gone.is_empty() {
+            records.keep();
         }
     }
 
