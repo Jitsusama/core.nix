@@ -709,7 +709,8 @@ impl Stood {
     /// taken for that raising or lost with a daemon. Where the record
     /// says no such thing, it stands only while his answer is owed,
     /// marked beside (`set_beside`), for when its session says the
-    /// thing again or stands quiet without it (`Kept::heard`). A
+    /// thing again or stands quiet without it (`Kept::heard`), and
+    /// one that goes there says so (left.rs). A
     /// yes to a gate kept for reach is let go there, with its line:
     /// its session is heard and raises that gate no more.
     fn said_beside(
@@ -731,7 +732,8 @@ impl Stood {
                 return (false, Some(line));
             }
             set_beside(&mut self.record);
-            return (self.owed(), None);
+            let how = if self.taken { left::TAKEN } else { left::ELSE };
+            return (self.owed(), (!self.owed()).then(|| self.left(how)));
         };
         let line = self.said_again(&beside_of(record, thing), busy, now_ms);
         (self.answer.is_some() || self.lost_at.is_some(), line)
@@ -927,7 +929,8 @@ impl Kept {
 
     /// Takes what the sessions ask now, `made` (wants.rs's `records`),
     /// at `now_ms`, with how each address that asks nothing stands
-    /// (`heard`), and gives the journal's lines of what that ended.
+    /// (`heard`), and gives the journal's lines of what that ended,
+    /// one for each ask that leaves (left.rs).
     ///
     /// Each record made is kept, in place of the one kept of its ask.
     /// One kept that no record is made of stands on where its session
@@ -1009,7 +1012,7 @@ impl Kept {
                 one.taken = false;
             }
             match (one.unheard, one.answer.is_some()) {
-                (_, true) if one.taken => false,
+                (_, true) if one.taken => one.leaves(left::TAKEN, &mut lines),
                 (_, true) if one.yes_is_old(now_ms) => {
                     lines.push(format!(
                         "agents: his answer kept for {} is let go, never given: his yes to \
@@ -1033,10 +1036,10 @@ impl Kept {
                     }
                     true
                 }
-                (false, false) => false,
+                (false, false) => one.leaves(left::NO_MORE, &mut lines),
                 (true, false) => {
                     let back = *one.back_at.get_or_insert(now_ms);
-                    now_ms - back < BACK_FOR_MS
+                    now_ms - back < BACK_FOR_MS || one.leaves(left::BACK, &mut lines)
                 }
             }
         });

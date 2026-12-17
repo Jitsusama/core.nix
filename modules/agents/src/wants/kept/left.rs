@@ -10,6 +10,43 @@
 //! able to tell him from the journal which of the four it was
 //! (DM2UB0, 2026-12-17).
 
+use super::{Stood, quoted};
+
+/// How it left: the node took his answer and its session read it.
+pub(super) const TAKEN: &str = "answered by the person and taken";
+
+/// How it left: its session is heard and asks it no more.
+pub(super) const NO_MORE: &str = "its session asks it no more";
+
+/// How it left: its session was unheard, and is back without it.
+pub(super) const BACK: &str = "its session came back without it";
+
+/// How it left: its session asks something else in its place.
+pub(super) const ELSE: &str = "its session asks something else now";
+
+impl Stood {
+    /// The journal's line of it leaving for `how`: whose it was, its
+    /// kind and since when it was asked, each as its session says it
+    /// and on the one line (`quoted`). Nothing of what it asked or of
+    /// what he answered.
+    pub(super) fn left(&self, how: &str) -> String {
+        let said = |field: &str| quoted(self.record[field].as_str().unwrap_or(""));
+        format!(
+            "agents: {}'s {} at {} left: {how}",
+            self.address,
+            said("wants"),
+            said("since")
+        )
+    }
+
+    /// Says among `lines` that it left for `how` (`left`), and gives
+    /// that it stands no more.
+    pub(super) fn leaves(&self, how: &str, lines: &mut Vec<String>) -> bool {
+        lines.push(self.left(how));
+        false
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -93,6 +130,24 @@ mod tests {
         assert!(
             kept.heard(&next, |_| Heard::Without, NOON + 2).is_empty(),
             "the ask that stands in its place was said to have left"
+        );
+    }
+
+    /// One he answered, the node having taken it, left for that and
+    /// not for what its session asks in its place.
+    #[test]
+    fn an_answered_ask_its_session_puts_another_in_place_of_says_it_left_answered() {
+        let asked = [asks("SKIFF", AT, "aa")];
+        let mut kept = answered_unheard("aa");
+        let _ = served(&mut kept, &asked, Heard::Unheard, NOON + 3);
+        let _ = kept.given("SKIFF", &Gave::Took);
+        let next = [asks("SKIFF", "2026-12-15T12:05:00.000Z", "bb")];
+        assert_eq!(
+            kept.heard(&next, |_| Heard::Without, NOON + 4),
+            [format!(
+                "agents: SKIFF's question at {AT} left: answered by the person and taken"
+            )],
+            "an ask he answered, another asked in its place, left with another line, or none"
         );
     }
 
