@@ -149,7 +149,7 @@ const SPROUT_SAYS = {
 		folder: Type.Optional(
 			Type.String({
 				description:
-					"The folder it works in: a repository's, or one within it such as a zone's, which it starts in as named; left out, the link's repository under ~/src, else this session's folder when it is a repository. Never home. From a session on a cloud machine naming no machine, leave it out: the lane begins where that machine cuts its trees and its session cuts one of its own, so say the repository or zone in the words; a folder named is refused unless it lies within that place and the machine's node can read it, so a zone's path, the session's own tree and the machine's checkout are each refused. From one naming a cloud machine beside its own, the zone alone, as a path within that machine's checkout, never an absolute folder",
+					"The folder it works in: a repository's, or one within it such as a zone's, which it starts in as named; left out, the link's repository under ~/src, else this session's folder when it is a repository. Never home. From a session on a cloud machine naming no machine, leave it out: the lane begins where that machine cuts its trees and its session cuts one of its own, so say the repository or zone in the words; a folder named is refused unless it lies within that place and the machine's node can read it, so a zone's path, the session's own tree and the machine's checkout are each refused. From one naming a cloud machine beside its own, the zone alone, as a path within that machine's checkout, never an absolute folder. Or another repository by its host, as <host>:<owner>/<repo>, such as github:owner/repo, with a machine or none. From a session on a cloud machine the lane begins in a tree that machine cuts of its own checkout of the repository, and is refused where it cuts none or holds no checkout of it; from any other session it begins in the checkout here, or with no repository where none here is of it.",
 			}),
 		),
 		machine: Type.Optional(
@@ -416,9 +416,25 @@ const FOLDER_REFUSED = " a folder within its asker's tree";
  * checkout, which lies outside its hold's tree. Each refusal ended on
  * asking again with the same folder, and none said that the folder
  * left out begins the lane.
+ *
+ * A node of 17 December 2026 begins a lane in a tree its machine cuts
+ * of a repository named by its host, so that is said too, as
+ * `repository`: but not of a `folder` that itself spells one, which
+ * only a node from before that day refuses as a folder.
  */
-const LEAVE_FOLDER_OUT =
-	"Don't ask again with this folder. From a session on a cloud machine that names no machine, call mesh_sprout with folder left out: the lane begins where this machine cuts its trees, and its session cuts a tree of its own, so say the repository or zone in the words. This machine's node takes a folder only within that place and only one its own account can read, which a zone's path, a session's own tree and the machine's checkout are not. To have a tree cut for a zone before the lane starts, name a cloud machine beside this one in machine, with the zone as folder.";
+function leaveFolderOut(folder: string): string {
+	const repository = SPELLS_REPOSITORY.test(folder.trim())
+		? ""
+		: " To begin it in another repository, name that repository as folder by its host, such as github:owner/repo.";
+	return `Don't ask again with this folder. From a session on a cloud machine that names no machine, call mesh_sprout with folder left out: the lane begins where this machine cuts its trees, and its session cuts a tree of its own, so say the repository or zone in the words. This machine's node takes a folder only within that place and only one its own account can read, which a zone's path, a session's own tree and the machine's checkout are not.${repository} To have a tree cut for a zone before the lane starts, name a cloud machine beside this one in machine, with the zone as folder.`;
+}
+
+/**
+ * A folder that spells a repository by its host, `<host>:<owner>/<repo>`,
+ * as mycelium reads one (its sprout/spelled.rs): a word before a colon,
+ * then an owner and a name with one slash between.
+ */
+const SPELLS_REPOSITORY = /^[^:/\s]+:[^/\s]+\/[^/\s]+$/u;
 
 /**
  * What is said where the node of a worker's `seat` refused the folder
@@ -434,13 +450,14 @@ function folderRefused(
 	seat: Seat,
 ): string | undefined {
 	if (!seat.worker || answered.mayLand) return undefined;
-	if (!params.folder?.trim() || params.machine?.trim()) return undefined;
+	const folder = params.folder?.trim();
+	if (!folder || params.machine?.trim()) return undefined;
 	const named = answered.reason.indexOf(FOLDER_REFUSED);
 	if (named < 0) return undefined;
 	// The colon that opens the sentence those words stand in.
 	const ends = answered.reason.lastIndexOf(": ", named);
 	if (ends < 0) return undefined;
-	return `${answered.reason.slice(0, ends)}. ${LEAVE_FOLDER_OUT}`;
+	return `${answered.reason.slice(0, ends)}. ${leaveFolderOut(folder)}`;
 }
 
 /**
