@@ -7,6 +7,7 @@ use super::*;
 use crate::todo::{Knowing, Sandbox};
 
 mod edges;
+mod kept;
 
 /// A session on another machine whose presence says `items`.
 fn far(address: &str, items: &Value) -> Value {
@@ -756,7 +757,13 @@ fn a_session_said_again_wakes_no_judging_and_one_whose_to_do_moved_does() {
     );
     let gone = json!({"id": 2, "gone": [session["key"]]});
     assert!(said.heard(&gone), "and so is one whose session went");
-    assert_eq!(said.todos(), Vec::new(), "which takes its to-dos with it");
+    assert_eq!(
+        said.todos()
+            .first()
+            .map(|todo| &todo.item["owner"]["state"]),
+        Some(&json!("unheard")),
+        "whose to-do stays, its owner unheard"
+    );
 }
 
 #[test]

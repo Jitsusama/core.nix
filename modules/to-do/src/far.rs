@@ -57,6 +57,7 @@
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
 
 use daemon_serve::watch::Held;
 use serde_json::{Map, Value, json};
@@ -278,6 +279,26 @@ impl Said {
         let changed = todos != self.todos;
         self.todos = todos;
         changed
+    }
+
+    /// As none said yet, to keep in the file at `path` what sessions on
+    /// other machines say. Nothing is kept yet.
+    pub fn keeping(path: PathBuf) -> Self {
+        drop(path);
+        Self::default()
+    }
+
+    /// Lets go what is kept of a session that says it no longer, where
+    /// the folder says its key, as `home` holds it. Nothing is kept yet.
+    pub fn ceded(&mut self, home: &[ToDo]) {
+        let _ = (&self.todos, home);
+    }
+
+    /// What the journal hasn't yet been told of each that came, is kept
+    /// or went. Nothing is told yet.
+    pub fn news(&mut self) -> Vec<String> {
+        let _ = &self.todos;
+        Vec::new()
     }
 
     /// What there is to tell the journal since this was last asked: a

@@ -1,0 +1,463 @@
+//! What far.rs keeps of a to-do while its session isn't heard saying
+//! it: that it stays listed, who alone takes it back and how, what is
+//! read back as the daemon starts, what the folder's key and the bound
+//! let go, and what the journal is told of each.
+
+use std::os::unix::fs::PermissionsExt as _;
+
+use super::*;
+
+const KEY: &str = "QEST-1-REEF:sign-in";
+
+/// What a session's presence reads as it says `items`, or none.
+fn presence(address: &str, items: Option<&Value>) -> Value {
+    let mut presence = json!({"session": format!("s-{address}"), "quest": "QEST-1-REEF"});
+    if let Some(items) = items {
+        presence["toDos"] = items.clone();
+    }
+    json!({ "presence": presence })
+}
+
+/// The session SKIFF1 said to change, saying `items`, or none.
+fn says(items: Option<&Value>) -> Value {
+    change(&far("SKIFF1", &json!([])), &presence("SKIFF1", items))
+}
+
+/// Each to-do listed, by its key and its owner's state.
+fn states(said: &Said) -> Vec<(String, Value)> {
+    let listed = said.todos().iter();
+    listed
+        .map(|todo| (todo.key.clone(), todo.item["owner"]["state"].clone()))
+        .collect()
+}
+
+/// SKIFF1's sign-in alone, its owner in `state`.
+fn alone(state: Value) -> Vec<(String, Value)> {
+    vec![(KEY.to_owned(), state)]
+}
+
+/// What is said of SKIFF1's sign-in, after the to-do itself.
+const LISTED: &str =
+    "the to-do sign-in of QEST-1-REEF, said by the session SKIFF1 on another machine, is listed";
+const UNHEARD: &str = "the to-do sign-in of QEST-1-REEF is kept on the list: the session SKIFF1, \
+                       which said it, isn't heard, so nothing says whether it still waits";
+const ENDED: &str = "the to-do sign-in of QEST-1-REEF is kept on the list: the session SKIFF1, \
+                     which said it, has ended";
+const AGAIN: &str =
+    "the to-do sign-in of QEST-1-REEF is said again by the session SKIFF1 on another machine";
+const LEFT: &str = "the to-do sign-in of QEST-1-REEF left the list: the session SKIFF1, which \
+                    said it, runs with its hypha loaded and has twice said its to-dos without it";
+
+#[test]
+fn a_to_do_stays_listed_while_its_session_is_not_heard_saying_it() {
+    let session = far("SKIFF1", &json!([sign_in()]));
+    let mut said = Said::default();
+    let _ = said.heard(&whole(&session));
+    assert_eq!(said.news(), [LISTED], "the journal is told as it is listed");
+    let gone = json!({"id": 2, "gone": [session["key"]]});
+    assert!(said.heard(&gone), "a session gone is judged for");
+    assert_eq!(
+        (states(&said), said.news()),
+        (alone(json!("unheard")), vec![UNHEARD.to_owned()]),
+        "its to-do stays, its owner unheard, and the journal is told once"
+    );
+    let _ = said.heard(&whole(&session));
+    assert_eq!(
+        (states(&said), said.news()),
+        (alone(Value::Null), vec![AGAIN.to_owned()]),
+        "said again, it is as its session says it, and the journal is told"
+    );
+    let mut ended = far("SKIFF1", &json!([]));
+    ended["presence"]["ended"] = json!("2026-12-17T04:00:00Z");
+    let _ = said.heard(&whole(&ended));
+    assert_eq!(
+        (states(&said), said.news()),
+        (alone(json!("ended")), vec![ENDED.to_owned()]),
+        "a session that ended saying none leaves it, its owner ended"
+    );
+    let resting = |more: &Value| {
+        let mut said = Said::default();
+        let _ = said.heard(&whole(&session));
+        let _ = said.heard(&change(&session, more));
+        let _ = said.heard(&change(&session, more));
+        let states = states(&said).into_iter();
+        states.map(|(_, state)| state).collect::<Vec<_>>()
+    };
+    let mut elsewhere = presence("SKIFF1", None);
+    elsewhere["presence"]["quest"] = json!("QEST-2-WHARF");
+    let mut parked = presence("SKIFF1", None);
+    (parked["state"], parked["presence"]["state"]) = (json!("ended"), json!("parked"));
+    let mut far_off = presence("SKIFF1", None);
+    far_off["state"] = json!("unreachable");
+    let mut full = presence("SKIFF1", Some(&items(0..16)));
+    full["presence"]["toDos"][0]["title"] = json!("");
+    assert_eq!(
+        [&elsewhere, &parked, &far_off].map(resting),
+        [[json!("unheard")], [json!("unheard")], [json!("unheard")]],
+        "with another hypha loaded, parked or out of reach it says nothing of it, twice over"
+    );
+    assert_eq!(
+        resting(&full)
+            .iter()
+            .filter(|state| *state == "unheard")
+            .count(),
+        1,
+        "nor does one that says as many as a presence holds, which may hold more unsaid"
+    );
+}
+
+#[test]
+fn only_its_own_session_takes_one_back_by_saying_its_to_dos_without_it_twice() {
+    let session = far("SKIFF1", &json!([sign_in()]));
+    let mut said = Said::default();
+    let _ = said.heard(&whole(&session));
+    let _ = said.news();
+    assert!(
+        !said.heard(&says(None)),
+        "said without it once, nothing reads otherwise"
+    );
+    assert_eq!(
+        (states(&said), said.news()),
+        (alone(Value::Null), Vec::new()),
+        "a session says none in the moment it starts: it stays as it was said"
+    );
+    let empty = far("SKIFF1", &json!([]));
+    let _ = said.heard(&whole(&empty));
+    let _ = said.heard(&whole(&empty));
+    assert_eq!(
+        states(&said),
+        alone(Value::Null),
+        "the records said whole are what the node holds, and count for nothing"
+    );
+    let _ = said.heard(&says(Some(&json!([sign_in()]))));
+    let _ = said.heard(&says(None));
+    assert_eq!(
+        (states(&said), said.news()),
+        (alone(Value::Null), Vec::new()),
+        "said again between, the count begins anew"
+    );
+    assert!(
+        said.heard(&says(None)),
+        "a session said again as it was is weighed while one waits on it"
+    );
+    assert_eq!(
+        (states(&said), said.news()),
+        (Vec::new(), vec![LEFT.to_owned()]),
+        "said without it twice running, it is taken back, and the journal is told"
+    );
+
+    let mut said = Said::default();
+    let _ = said.heard(&whole(&session));
+    let other = far("YAWL02", &json!([]));
+    let _ = said.heard(&json!({"id": 2, "records": [other]}));
+    for _ in 0..3 {
+        let _ = said.heard(&change(&other, &presence("YAWL02", Some(&json!([])))));
+    }
+    assert_eq!(
+        states(&said),
+        alone(json!("unheard")),
+        "another session of its quest says only its own, and takes back nothing"
+    );
+}
+
+#[test]
+fn one_left_out_for_how_many_are_said_is_not_kept_in_its_place() {
+    let sessions = seventeen();
+    let mut said = Said::default();
+    let _ = said.heard(&json!({"id": 2, "records": sessions[1..]}));
+    let _ = said.heard(&json!({"id": 2, "records": sessions}));
+    assert_eq!(
+        (
+            said.todos().len(),
+            states(&said).iter().any(|(_, state)| !state.is_null())
+        ),
+        (MOST_IN_ALL, false),
+        "one a session still says, left out for the 256 listed, isn't listed as unheard"
+    );
+}
+
+/// The book's file in a folder of its own, kept while the case runs.
+fn book() -> (tempfile::TempDir, PathBuf) {
+    let folder = tempfile::tempdir().expect("a folder");
+    let path = folder.path().join("state/far.json");
+    (folder, path)
+}
+
+#[test]
+fn what_is_kept_is_read_back_as_the_daemon_starts() {
+    let (_folder, path) = book();
+    let mut check = sign_in();
+    (check["id"], check["done"]) = (json!("checked"), json!("check"));
+    let session = far("SKIFF1", &json!([sign_in(), check]));
+    let mut said = Said::keeping(path.clone());
+    let _ = said.heard(&json!({"id": 2, "records": [session, home()]}));
+    let _ = said.named(&json!({"id": 2, "records": [
+        {"key": "machine:laptop", "name": "laptop", "here": true}]}));
+    let before: Vec<ToDo> = said.todos().to_vec();
+    assert_eq!(
+        (before.len(), before[1].judged(), said.told()),
+        (2, true, Vec::new()),
+        "two are listed, the sign-in judged here, and nothing went wrong"
+    );
+    let mode = std::fs::metadata(&path).map(|file| file.permissions().mode() & 0o777);
+    assert_eq!(
+        mode.ok(),
+        Some(0o600),
+        "they are written in a file this account alone reads"
+    );
+    drop(said);
+
+    let mut again = Said::keeping(path.clone());
+    let unheard = |todo: &ToDo| {
+        let mut todo = todo.clone();
+        todo.item["owner"]["state"] = json!("unheard");
+        todo
+    };
+    assert_eq!(
+        again.todos(),
+        before.iter().map(unheard).collect::<Vec<_>>(),
+        "each stands from the start as it was laid, signals and all, its owner unheard"
+    );
+    assert_eq!(
+        (again.news(), again.told()),
+        (
+            vec![
+                "2 to-dos said on other machines are kept from before the to-do daemon started"
+                    .to_owned()
+            ],
+            Vec::new()
+        ),
+        "and the journal is told how many"
+    );
+    let _ = again.heard(&whole(&far("SKIFF1", &json!([sign_in()]))));
+    assert_eq!(
+        (states(&again), again.news()),
+        (
+            vec![
+                ("QEST-1-REEF:checked".to_owned(), Value::Null),
+                (KEY.to_owned(), Value::Null)
+            ],
+            Vec::new()
+        ),
+        "the node heard whole, one its session says is as said, and one it doesn't say \
+         waits for that session to say so twice, with nothing told of either"
+    );
+}
+
+#[test]
+fn nothing_read_back_is_more_than_a_session_could_have_said() {
+    let (_folder, path) = book();
+    let item = |id: &str, more: &Value| {
+        let mut item = json!({"v": 2, "id": id, "quest": "QEST-1-REEF", "title": "Forged",
+            "raisedAt": "2026-12-13T18:00:00Z",
+            "owner": {"session": "s-SKIFF1", "address": "SKIFF1", "sandbox": "none"}});
+        for (name, value) in more.as_object().expect("more fields") {
+            item[name] = value.clone();
+        }
+        json!({"item": item, "unsaid": 9})
+    };
+    let kept = json!({"v": 1, "turn": 2, "kept": {
+        "QEST-1-REEF:runs": item("runs", &json!({"doneWhen": {"check": "rm -rf ~"}})),
+        "QEST-1-REEF:reads": item("reads", &json!({"doneWhen": {"signal": "file:/etc/shadow"},
+            "where": {"machine": "laptop"}})),
+        "QEST-1-REEF:boots": item("boots", &json!({"doneWhen": {"signal": "boot"},
+            "where": {"machine": "laptop"}, "owner": {"session": "s", "address": "a b"}})),
+        "QEST-1-REEF:other": item("named-otherwise", &json!({})),
+        "QEST-1-REEF:untitled": item("untitled", &json!({"title": ""})),
+        "QEST-1-REEF:none": {"item": "no item"},
+    }});
+    std::fs::create_dir_all(path.parent().expect("its folder")).expect("its folder is made");
+    std::fs::write(&path, kept.to_string()).expect("the file is written");
+    let said = Said::keeping(path.clone());
+    let read: Vec<_> = (said.todos().iter())
+        .map(|todo| {
+            (
+                todo.key.as_str(),
+                &todo.done_when,
+                todo.sandbox,
+                todo.judged(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        read,
+        [
+            (
+                "QEST-1-REEF:boots",
+                &Some(Knowing::Signal(Signal::Boot)),
+                Sandbox::Unsaid,
+                true
+            ),
+            ("QEST-1-REEF:reads", &None, Sandbox::Unsaid, false),
+            ("QEST-1-REEF:runs", &None, Sandbox::Unsaid, false),
+        ],
+        "no check, no file to look for and no sandbox is read from the file; one under \
+         another key than its own, untitled or no item is left out"
+    );
+    assert_eq!(
+        said.todos().first().map(|todo| &todo.item["owner"]),
+        Some(&json!({"session": "s", "address": "", "state": "unheard"})),
+        "and an address that is none is laid as none"
+    );
+
+    std::fs::write(&path, "{\"v\": 1, \"turn\"").expect("the file is written");
+    let mut broken = Said::keeping(path.clone());
+    assert_eq!(
+        (broken.todos().len(), broken.told()),
+        (
+            0,
+            vec![format!(
+                "what was kept of the to-dos said on other machines isn't what the to-do daemon \
+                 writes, so none is kept from before: {}",
+                path.display()
+            )]
+        ),
+        "a file that is no book keeps nothing, and the journal is told"
+    );
+}
+
+#[test]
+fn one_kept_that_no_session_says_is_let_go_once_the_folder_says_its_key() {
+    let session = far("SKIFF1", &json!([sign_in()]));
+    let home =
+        todo::in_file(r#"{"quest": "QEST-1-REEF", "items": [{"id": "sign-in", "title": "Here"}]}"#);
+    let mut said = Said::default();
+    let _ = said.heard(&whole(&session));
+    said.ceded(&home);
+    assert_eq!(
+        states(&said),
+        alone(Value::Null),
+        "one its session says stays its session's to say, the folder's or not"
+    );
+    let gone = json!({"id": 2, "gone": [session["key"]]});
+    let _ = said.heard(&gone);
+    let _ = said.news();
+    said.ceded(&[]);
+    assert_eq!(
+        states(&said).len(),
+        1,
+        "kept while the folder doesn't say its key"
+    );
+    said.ceded(&home);
+    assert_eq!(
+        (states(&said), said.news()),
+        (
+            Vec::new(),
+            vec![
+                "the to-do sign-in of QEST-1-REEF left the list of those said on other \
+                 machines: its key is a to-do of this machine's folder now"
+                    .to_owned()
+            ]
+        ),
+        "the key is the folder's: it is let go, and the journal is told"
+    );
+    said.ceded(&[]);
+    assert_eq!(
+        states(&said),
+        Vec::new(),
+        "and it doesn't come back as the folder's settles"
+    );
+}
+
+#[test]
+fn no_more_than_256_are_kept_that_no_session_says() {
+    let mut said = Said::default();
+    for round in 0..18 {
+        let session = far(
+            &format!("SKIFF{round:02}"),
+            &items(round * 16..round * 16 + 16),
+        );
+        let _ = said.heard(&whole(&session));
+        let mut told = said.told();
+        told.retain(|line| line.contains("let go"));
+        if round < 17 {
+            assert_eq!(
+                told,
+                Vec::<String>::new(),
+                "nothing is let go at round {round}"
+            );
+            continue;
+        }
+        assert_eq!(
+            told,
+            [
+                "16 to-dos that no session on another machine says were let go, the longest \
+              unsaid first, since no more than 256 such are kept"
+            ],
+            "past 256 unsaid, the journal is told how many were let go"
+        );
+    }
+    let keys: Vec<&str> = said.todos().iter().map(|todo| todo.key.as_str()).collect();
+    let held = |id: usize| keys.contains(&format!("QEST-1-REEF:item-{id:02}").as_str());
+    assert_eq!(
+        (keys.len(), [0, 15, 16, 271, 272, 287].map(held)),
+        (272, [false, false, true, true, true, true]),
+        "those said now and the 256 last unsaid stand, the first session's let go"
+    );
+    // One session saying one, then another: the first's one goes unsaid
+    // as the 257th.
+    let mut lone = |address: &str, id: usize| {
+        let _ = said.heard(&whole(&far(address, &items(id..=id))));
+        let mut told = said.told();
+        told.retain(|line| line.contains("let go"));
+        told
+    };
+    let _ = lone("LONE01", 900);
+    assert_eq!(
+        lone("LONE02", 901),
+        [
+            "1 to-do that no session on another machine says was let go, the longest unsaid \
+          first, since no more than 256 such are kept"
+        ],
+        "and one let go is said as one"
+    );
+}
+
+#[test]
+fn the_journal_is_told_no_word_of_an_items_and_no_more_than_512_lines_a_run() {
+    let mut odd = sign_in();
+    odd["id"] = json!("see https://example.test/?token=abc");
+    let mut session = far("SKIFF1", &json!([odd]));
+    session["address"] = json!("X\n<2>forged");
+    let mut said = Said::default();
+    let _ = said.heard(&whole(&session));
+    assert_eq!(
+        said.news(),
+        [
+            "a to-do whose id is no plain name of QEST-1-REEF, said by a session that goes by no \
+          address on another machine, is listed"
+        ],
+        "an id that is words and an address that is none are never said"
+    );
+    let mut lines = 1;
+    for round in 0..40 {
+        let session = far(
+            &format!("YAWL{round:02}"),
+            &items(round * 16..round * 16 + 16),
+        );
+        let _ = said.heard(&whole(&session));
+        lines += said.news().len();
+    }
+    assert_eq!(
+        (
+            lines,
+            said.told()
+                .iter()
+                .filter(|line| line.contains("512 lines"))
+                .count()
+        ),
+        (512, 1),
+        "512 lines a run, and then one that says no more are told"
+    );
+}
+
+#[test]
+fn his_done_on_one_whose_session_is_unheard_rests_as_on_one_that_ended() {
+    let owner =
+        |state: &str| json!({"owner": {"address": "SKIFF1", "session": "s", "state": state}});
+    assert_eq!(
+        ["unheard", "ended", "running"].map(|state| crate::acts::sayer(&owner(state)).gone),
+        [true, true, false],
+        "nothing reaches a session that isn't heard saying it, so a done owed it rests"
+    );
+}
