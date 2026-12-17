@@ -37,6 +37,21 @@ else
 fi
 "#;
 
+/// What a run that only names says of the tree every case shares: each
+/// check as it moved, the listed `a` as changed.
+const MOVED: &str = "KIND     CHECK\nadded    new\nchanged  a\nchanged  vm-x\nremoved  gone\n";
+
+/// What a run in `stand_in` that only names says, which succeeds.
+fn named(stand_in: &StandIn) -> String {
+    let ran = stand_in.run(&["--system", "x86_64-linux", "--name-only"]);
+    assert!(
+        ran.status.success(),
+        "the run failed: {}",
+        text(&ran.stderr)
+    );
+    text(&ran.stdout)
+}
+
 /// The lines of a change to one file of the crate's that adds `line`.
 fn lines_adding(line: &str) -> String {
     format!(
@@ -154,7 +169,7 @@ fn a_change_that_moves_the_nets_list_has_the_listed_check_built() {
     );
     assert_eq!(
         text(&ran.stdout),
-        "KIND     CHECK\nadded    new\nchanged  a\nchanged  vm-x\nremoved  gone\n",
+        MOVED,
         "a check built is named as changed, and nothing is said left"
     );
 }
@@ -163,16 +178,10 @@ fn a_change_that_moves_the_nets_list_has_the_listed_check_built() {
 fn a_run_that_only_names_leaves_nothing_to_the_net_so_the_net_is_told_what_moved() {
     let stand_in = netting("nets-naming");
 
-    let ran = stand_in.run(&["--system", "x86_64-linux", "--name-only"]);
+    let said = named(&stand_in);
 
-    assert!(
-        ran.status.success(),
-        "the run failed: {}",
-        text(&ran.stderr)
-    );
     assert_eq!(
-        text(&ran.stdout),
-        "KIND     CHECK\nadded    new\nchanged  a\nchanged  vm-x\nremoved  gone\n",
+        said, MOVED,
         "the net builds what such a run names as changed, the listed check among it"
     );
     assert_eq!(
@@ -360,16 +369,10 @@ fn a_run_for_a_system_the_gate_builds_nothing_for_leaves_nothing() {
 fn a_run_that_only_names_leaves_nothing_and_names_the_listed_check_as_changed() {
     let stand_in = listing_a("leaves-naming", "mycelium/src/a.rs\n", "fn new() {}");
 
-    let ran = stand_in.run(&["--system", "x86_64-linux", "--name-only"]);
+    let said = named(&stand_in);
 
-    assert!(
-        ran.status.success(),
-        "the run failed: {}",
-        text(&ran.stderr)
-    );
     assert_eq!(
-        text(&ran.stdout),
-        "KIND     CHECK\nadded    new\nchanged  a\nchanged  vm-x\nremoved  gone\n",
+        said, MOVED,
         "a run that builds nothing leaves nothing, so what moved is named as it moved"
     );
     assert_eq!(
