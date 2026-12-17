@@ -80,11 +80,13 @@ use crate::address::capitals;
 use crate::by_page;
 use crate::clock;
 
+mod ended;
 mod let_go;
 mod owed;
 mod unborne;
 mod unreached;
 
+pub use ended::Listed;
 pub use let_go::listed_near;
 
 /// The file beside the daemon's others that keeps the asks, so a daemon
@@ -351,6 +353,8 @@ pub struct Kept {
     stored: owed::Store,
     /// The answers let go since the journal last counted them.
     gone: let_go::Gone,
+    /// Since when each address reads as ended (ended.rs).
+    ended: ended::Reading,
 }
 
 /// When what a record asks was first asked: where its session asks
@@ -847,6 +851,7 @@ impl Kept {
             asks: read.into_iter().map(|(one, _)| one).collect(),
             stored: owed::Store::holding(answers.filter(|_| unmatched.is_none())),
             gone: let_go::Gone::default(),
+            ended: ended::Reading::default(),
         };
         lines.extend(unmatched);
         (kept, lines)
