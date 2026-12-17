@@ -6,14 +6,14 @@ use super::later::passed_at_ccc;
 use super::*;
 
 /// The counts the finding that tells `commit` names, where one does.
-fn counts_told(state: &State, commit: &str) -> Option<Value> {
+pub(super) fn counts_told(state: &State, commit: &str) -> Option<Value> {
     let told = told(state, KIND);
     let of = told.iter().find(|finding| finding["commit"] == commit);
     of.map(|finding| finding["counts"].clone())
 }
 
 /// What a line that says `head` is green goes on to say.
-fn green_at(state: &State, head: &str) -> String {
+pub(super) fn green_at(state: &State, head: &str) -> String {
     over::beside(state, head, format!("{head} is green"))
 }
 
@@ -126,6 +126,32 @@ fn two_merges_under_one_look_that_each_raise_a_count_are_each_told_of_their_own_
          wasn't told, or was told of a rise from another count than main stood at \
          before it, or the look held: {}",
         said(&state)
+    );
+}
+
+#[test]
+fn a_merge_that_raises_a_count_behind_a_fold_is_told_its_rise_from_the_fold() {
+    // Main stood at 38423 at the round's base, a merge folded four
+    // of them and the next added eight.
+    let state = passed_at_ccc("over-raised-behind-a-fold", &run_said(38419, 77));
+    failed_saying(&state, "eeeee", &run_said(38427, 77));
+    let world = broken_after_the_first("eeeee", "a bb ccc dddd eeeee", CHECK);
+    let round = round(&world, &state, "s");
+    let log = said(&state);
+    let raised = json!([{
+        "name": "duplicated-lines", "count": 38427, "figure": FIGURE, "up_from": 38419,
+    }]);
+    let keeper = "duplicated-lines counts 38427, over its figure 38415 and up from 38419, \
+                  from eeeee (#5): the figure's keeper is told and nothing is held";
+    assert_eq!(
+        (
+            round,
+            counts_told(&state, "eeeee"),
+            log.matches(keeper).count()
+        ),
+        (Ok(Round::Passed("eeeee".into())), Some(raised), 1),
+        "a merge that raised a count behind one that folded it was told a rise from \
+         what its round's base counted, less than its own, or its round failed: {log}"
     );
 }
 

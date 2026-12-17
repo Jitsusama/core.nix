@@ -240,7 +240,7 @@ impl Known {
             Ok(false) => Some(Lacks {
                 told: format!(
                     "{says}, and what the machine that made this one said of those beside \
-                     it names it under no quest this machine is served or reaches, {unmade}"
+                     it names it under no hypha this machine is served or reaches, {unmade}"
                 ),
                 logged: unread.map(|why| self.unread_said(shared, record, &why)),
             }),

@@ -150,7 +150,9 @@ it the ask
 (`tools/merge-net/src/ready/handed.rs`): one crate, in seconds where the store
 holds it and minutes where it doesn't, stopped at fifteen, again where main moves
 merge-net under the ask, four times at the most, and only in a checkout
-whose origin is the repository merge-net watches. Where no `needs` line kept names what
+whose origin is the repository merge-net watches. One built before 7 December 2026 can't
+hand over: it refuses with the `nix build` to run (`docs/net.md`). Where no `needs` line
+kept names what
 a head runs, it asks `merge-net needs` of the head itself, stopped at a minute
 (`tools/merge-net/src/ready/own/asks.rs`). Asked of a head whose run of changed-checks
 it started itself, from the tree that run goes in, it builds nothing and waits for the

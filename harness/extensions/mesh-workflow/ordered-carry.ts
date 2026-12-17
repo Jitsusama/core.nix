@@ -137,7 +137,7 @@ export const REFUSE_WRITE_MS = 30_000;
  * order, or this machine's node's own choice or the session's asking,
  * marked so by its inbox or stamped `own`, neither said as an order.
  */
-function wordsOf(
+export function wordsOf(
 	ordered: OrderedCarry,
 	own: string | undefined,
 ): { readonly a: string; readonly as: string; readonly opens: string } {
@@ -182,7 +182,7 @@ function putEnd(ordered: OrderedCarry): Date | undefined {
 }
 
 /** `words` with its first letter in capitals, to open a line. */
-function opening(words: string): string {
+export function opening(words: string): string {
 	return words.charAt(0).toUpperCase() + words.slice(1);
 }
 

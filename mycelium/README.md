@@ -585,9 +585,25 @@ The harness mesh's messages and presence, carried between machines:
   `{"kept": [..]}` naming what keeps the machine up (`sessions`,
   `parked`, `unheard`, `holds`, `runs`, `untold`, `leaving`,
   `tells`, `starting`, `handed`, `carries`, `lasting` for a machine
-  that is no worker of the node's, and `old` for a record said too
-  long ago), or `{"not_ours": WHY}`, or `{"refused": WORDS}` with
-  its provider's words. Any doubt leaves the machine up.
+  that is no worker of the node's, `old` for a record said too
+  long ago, and `kept` for a machine kept by its own word), or
+  `{"not_ours": WHY}`, or `{"refused": WORDS}` with its
+  provider's words. Any doubt leaves the machine up.
+  An armed node reads the balance past each machine it may
+  never stop: its own and each the arming file doesn't name.
+  Each is weighed as any machine and is never the one to go,
+  so the verdict is of the first machine the node may stop,
+  and the look's line says which of them stood before the
+  machine its reading names, as `"passed": [{"machine":
+  "tern", "why": "unarmed"}]`, `why` being `own` or
+  `unarmed`, eight at the most and the rest counted as
+  `passed_more`. A look whose reading names no machine, or a
+  machine that none it read past stood before, says neither,
+  and a node that isn't armed reads past none. Where every machine that could go is one the node
+  reads past, its reading names none and says they stay as
+  they are, as where every one is kept. A machine the node
+  asked to stop, and whose stop was refused, is not read past:
+  while it is the emptiest it holds back those behind it.
   A machine its watch would empty is emptied where root says how,
   by a second file at `/etc/mycelium/empties`, held as the arming
   file is, that reads `empties` and then, on its second line, the
@@ -596,7 +612,8 @@ The harness mesh's messages and presence, carried between machines:
   shares no quests, each of which the log says once. A third
   file at `/etc/mycelium/fills`, held and read the same way,
   reads `fills` and then the whole path of the program that
-  fills a machine the node started; no file fills nothing. Where the node is the one to act
+  fills a machine the node started; no file fills nothing. Where
+  the node is the one to act
   and its watch would empty a machine the arming file names, which
   is its to stop, it cordons that machine and moves nothing yet:
   it gives it the mark `cordoned`, which only prefers not, so its
@@ -637,7 +654,9 @@ The harness mesh's messages and presence, carried between machines:
   machine takes work as any again, where the watch holds one more
   or holds that the machines stay as they are, where the arming
   file names the machine no more or the node is armed no more,
-  and once the machine is stopped; it stays while the watch holds
+  where the node's reading says the machine is kept, whichever
+  machine the watch names then, and once the machine is
+  stopped; it stays while the watch holds
   nothing, as one short of readings does, and while it holds one
   fewer of another machine. No machine is stopped,
   emptied or not, while the program's file of what stayed
@@ -1074,7 +1093,7 @@ The harness mesh's messages and presence, carried between machines:
   reports with its stage and how many steps are ticked. The cells
   that wait on the person come first, each purpose takes two lines at
   most, and closed documents are counted rather than listed. Named by
-  its address or its quest's id, it says one cell's, its purpose as
+  its address or its hypha's id, it says one cell's, its purpose as
   far as its node read it and every document listed, as it says every
   cell's into a pipe; `-o json` prints a JSON line each, whole.
   Each node serves its own cells' forages as the `forage` kind, read

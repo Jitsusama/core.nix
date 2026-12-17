@@ -1309,6 +1309,7 @@ the letters lie for among them (docs/design.md, The Next Letter).
 - Held by `margin-cat-on-niri-test.py`: "def test_the_puppy_keeps_beside_her_with_a_letter_lying"
 - Held by `margin-cat-ledge-view.qml`: "her seat unsaid for a moment: the pile and the puppy
   stay on the glass"
+- Held by `margin-cat-letters.qml`: "the row beside her: it goes with her whole"
 - Owed since 2026-12-14: on nested niri, the pile gone with her in fullscreen and the
   overview.
 - Owed since 2026-12-14: the ledge seen on his own screen at 1.5 and at 2. One letter has

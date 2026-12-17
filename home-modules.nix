@@ -170,6 +170,7 @@
   tree = ./modules/tree/home.nix;
   tree-sitter = ./modules/tree-sitter/home.nix;
   trial = ./modules/trial/home.nix;
+  try-lines = ./modules/try-lines/home.nix;
   tuple = moduleFrom ./modules/tuple/home.nix {
     inherit (self.homeModules) niri people quickshell;
   };

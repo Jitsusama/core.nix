@@ -486,13 +486,29 @@ name.
   marker named for it that names its quest, until a message or a key
   wakes it. On 10 December a guard took 2,511 entries a quest
   had left beside its `tmp/` while its session was parked and no roster
-  held it. A marker holds from the boot it was written in, as the
+  held it. A marker holds from the boot it was made in, as the
   harness reads one, since what would wake its session goes with the
-  machine, and for a week awake from its writing, so a session parked
-  and forgotten still ages out, and a machine asleep through the week
-  wakes with its sessions as parked as it left them; a Mac says of no
-  boot, to the guard as to the harness, so there the week alone ends
-  one. What a marker holds is its quest's scratch, the trees its quest
+  machine. One that names its boot, in `boot`, is this boot's where
+  the name is the kernel's token for this boot, whenever the clock
+  says the boot began; one that names none is this boot's where its file was written
+  since the boot began. The boot's time is the wall clock less the
+  time since boot, so a clock stepped forward by more than a park's
+  age dates the boot after the marker, and a guard that judged every
+  marker by its time then read as nobody's the quest of a session the
+  harness still held parked. While this boot's token can't be read, a
+  marker that names one holds, and is counted among those that told
+  less. One written since this boot that names another boot is let go
+  and counted with them, since the clock went back or the harness
+  reads another token than the guard. Either kind holds for a week
+  awake from its writing, so a session parked and forgotten still ages
+  out, and a machine asleep through the week wakes with its sessions
+  as parked as it left them; a Mac's guard asks for no token and its
+  boot is its clock's zero, so there the week alone ends one. Known
+  and left: the week is counted on the wall clock, so a clock stepped
+  forward by a week less a park's age still ends a park the harness
+  holds, and a marker that can't be opened is judged by its time. What
+  a marker holds
+  is its quest's scratch, the trees its quest
   lists and the trees cut for its session, and it stays held five
   minutes past the first reading that finds the marker gone or its
   week ended, however long after the last that held it, since a survey
@@ -2906,9 +2922,27 @@ name.
   plainly, with no answer after. Either is said of the first
   folder the step looks up and of the first disk it measures,
   and once more of each as it comes to the silent disk: its
-  measure, and the first folder the step looks up at or under
-  that disk's path, which is as likely on it and so the one the
-  step is held at. After either, none beside it is named of
+  measure, and the first folder the step looks up that it
+  last found on that disk, the one the step is held at. The
+  step notes at each watch which watched disk each folder lay
+  on, and a pass's probe which one the guard's state does, so
+  a folder is on the silent disk by where it was found and not
+  by its path: by the two paths, every folder was said on a
+  silent disk mounted at the root, and none that a link led
+  onto one was. Each watch notes its folders anew, so one it
+  found gone, or on another disk, is said on its old disk no
+  longer, and a probe that finds the state on a disk watched
+  nowhere notes it on none. A measure behind the heartbeat's
+  write into a state so found is said of the disk the state
+  lies on, and a folder looked up behind it as on the same
+  disk. What was found on no disk is said as beside the
+  silent disk, which holds whichever disk it lies on: every
+  folder at a guard's first watch, the state until a pass
+  first rests after the guard starts, the state on a Mac,
+  where no probe is made, and any path another program hands
+  the guard, which is noted nowhere so the notes stay as few
+  as the config's folders. After either, none beside it is
+  named of
   that kind: four lines at the most of each kind of asking
   behind one measure of the heartbeat's, and no plain line once
   any was a warning, since said of each thing asked a disk slow at
@@ -2941,8 +2975,8 @@ name.
   begin: one that goes out as they keep finds them writing
   still. What a pass at rest syncs there, and the opening of
   that probe, is the step's own asking, held as out as its
-  measures are, and said as under the silent disk where the
-  state lies under its path: the heartbeat's thread names a
+  measures are, and said as on the silent disk where a probe
+  found the state there: the heartbeat's thread names a
   state that takes no write at its second beat, and keeps
   nothing meanwhile, so on a disk whose syncs take seconds a
   pass at rest leaves most of that thread's beats keeping

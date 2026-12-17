@@ -27,8 +27,10 @@ onLinux {
   # reply; any other channel's that names no one is asked of too, where
   # it holds a word to tell it by, and a post there is to him. A
   # conversation's next notice stands for one for him it took the place
-  # of unread. The calendar's notice chimes as a meeting he's in with
-  # others starts, said anew or again in place.
+  # of unread. Who he is in a chat program is asked of its daemon, and
+  # what that last said is kept through a restart. The calendar's
+  # notice chimes as a meeting he's in with others starts, said anew or
+  # again in place.
   notices-holds-what-the-bus-says = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in the notices daemon, its tests included.
   notices-passes-clippy = passesClippy "notices-passes-clippy" (pkgs.callPackage ./package.nix { });
