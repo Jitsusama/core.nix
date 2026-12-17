@@ -46,6 +46,16 @@ to an area, each a module of `tests.rs` that shares its helpers:
   whose node said so, of a lane its asker named this machine for
   and of one begun for a cell's need, which names no machine and
   is placed here.
+- `begun_again.rs`: a lane's end asked by a cell its own node began
+  again. A cell the node regrew ends, from the hold the regrow
+  began, the lane it sprouted from the hold it stood in before. A
+  cell in a new hold ends its earlier lane, held beside, only where
+  its first hold lies no more, the node kept that hold as holding
+  its session, and the book keeps the hold it asks from as the
+  node's own return of that session, whether that session had a
+  starter or none; a hold that lacks any of those is refused as
+  every hold that is no start of the cell's is, and its machine is
+  asked nothing.
 - `beside.rs`: a lane sprouted on a room beside the asker's own. It
   is asked of that room through the link reaching it, to begin in a
   tree cut there for the zone named, booked here toward the asking

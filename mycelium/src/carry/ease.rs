@@ -1748,9 +1748,7 @@ fn why(here: &str, to: &Taker, reading: &Reading, history: &History) -> String {
         .find(|load| load.machine == here)
         .and_then(|load| load.load)
         .map_or_else(String::new, |load| format!(" at load {load:.2}"));
-    let since = history
-        .hot_since
-        .map_or_else(|| history.crowd.said(), |since| format!(" since {since}"));
+    let since = history.crowd.said(history.hot_since);
     let stands = to.standing.map_or_else(
         || "has room".to_owned(),
         |why| format!("takes it though it {why}"),

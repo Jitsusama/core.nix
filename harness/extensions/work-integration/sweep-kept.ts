@@ -4,8 +4,10 @@
  * file naming every one of them.
  */
 
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { HeldTree } from "../../lib/core/work/broker.ts";
+import type { SweepSaid } from "../../lib/core/work/folders-listed.ts";
 import { resolvedPath } from "../../lib/core/work/in-use.ts";
 import type { SweepOutcome } from "../../lib/core/work/sweep.ts";
 import {
@@ -123,6 +125,37 @@ export function writeKept(
 		// what was kept, and the last file stands under its own date.
 		const why = error instanceof Error ? error.message : String(error);
 		return `its file of the trees it kept was not written: ${why}`;
+	}
+}
+
+/**
+ * What the file {@link writeKept} left beside the sweep's log in `dir`
+ * says: when its run began, how it ended, and each tree it kept with
+ * why; or, in words, why none of that can be read.
+ */
+export function readKept(dir: string): SweepSaid | string {
+	try {
+		const read: unknown = JSON.parse(
+			readFileSync(join(dir, KEPT_FILE), "utf8"),
+		);
+		const { at, end, kept } = (read ?? {}) as Record<string, unknown>;
+		if (
+			typeof at !== "string" ||
+			typeof end !== "string" ||
+			!Array.isArray(kept)
+		) {
+			return "it isn't a sweep's file of the trees it kept";
+		}
+		const rows = kept.flatMap((row: unknown) => {
+			const { path, why } = (row ?? {}) as Record<string, unknown>;
+			return typeof path === "string" && typeof why === "string"
+				? [{ path, why }]
+				: [];
+		});
+		return { at, end, kept: rows };
+	} catch (error) {
+		// No sweep has run here yet, or its file is torn.
+		return error instanceof Error ? error.message : String(error);
 	}
 }
 

@@ -330,7 +330,7 @@ async fn an_end_held_by_its_reach_refuses_what_an_end_yet_to_say_its_machine_ask
     );
     assert_eq!(
         refused(3),
-        Some("skiff answers no quest for tern until it says what it declares"),
+        Some("skiff answers no hypha for tern until it says what it declares"),
         "the quest asked: {heard:?}"
     );
 }

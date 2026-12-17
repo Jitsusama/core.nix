@@ -205,6 +205,7 @@ fn a_look_of_a_quest_whose_ledger_cant_be_read_stands_and_names_it_as_one_above(
         given: BTreeMap::new(),
         reaches: BTreeMap::new(),
         known: BTreeSet::new(),
+        writes: BTreeMap::new(),
     };
     let said = std::slice::from_ref(&named);
     assert_eq!(says, said, "its id, as one above, and nothing else of it");

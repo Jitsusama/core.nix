@@ -61,7 +61,7 @@ async fn a_session_in_a_hold_reads_a_quests_open_view_and_who_works_on_it() {
     assert_eq!(
         open_items(&view),
         json!([{"line": 2, "heading": null, "text": "- [ ] hold", "cut": false}]),
-        "it reads what the quest leaves open: {view}"
+        "it reads what the hypha leaves open: {view}"
     );
     assert_eq!(view["Ok"]["Hypha"]["record"]["id"], json!(KESTRL));
     assert_eq!(
@@ -177,13 +177,13 @@ async fn a_view_is_taken_of_the_lender_alone_and_only_where_it_is_one() {
     machine.shares = Some(Arc::new(places));
     let mut osprey = dialled(&machine, &carry("osprey")).await;
     let mut tern = dialled(&machine, &carry("tern")).await;
-    let asked_of = "a quest's open view is asked of osprey, the machine this node hangs from, \
-                    which holds the quest whole and knows who works on it";
+    let asked_of = "a hypha's open view is asked of osprey, the machine this node hangs from, \
+                    which holds the hypha whole and knows who works on it";
 
     // Osprey can't answer now, and tern, beside it, is asked nothing.
     let mut read = asking(&machine, view_of(SKIFF));
     let asked = handed(&mut osprey.0, &mut read).await;
-    let cant = "osprey's node gave no answer for the quest; ask again";
+    let cant = "osprey's node gave no answer for the hypha; ask again";
     let reply = json!({"ask": asked["ask"], "reply": {"Err": cant}});
     said(&mut osprey.1, &reply).await;
     let refused = tokio::select! {
@@ -201,7 +201,7 @@ async fn a_view_is_taken_of_the_lender_alone_and_only_where_it_is_one() {
     said(&mut osprey.1, &json!({"ask": asked["ask"], "reply": wordy})).await;
     assert_eq!(
         read.await.expect("the reader's run"),
-        json!({"Err": format!("{asked_of}: osprey answered no view of the quest")}),
+        json!({"Err": format!("{asked_of}: osprey answered no view of the hypha")}),
         "a document's words are handed to nobody as a view"
     );
 
@@ -213,7 +213,7 @@ async fn a_view_is_taken_of_the_lender_alone_and_only_where_it_is_one() {
     said(&mut osprey.1, &json!({"ask": asked["ask"], "reply": long})).await;
     assert_eq!(
         read.await.expect("the reader's run"),
-        json!({"Err": format!("{asked_of}: osprey answered no view of the quest")}),
+        json!({"Err": format!("{asked_of}: osprey answered no view of the hypha")}),
         "nor is a record beside why a document is kept"
     );
 }
@@ -292,8 +292,8 @@ async fn a_worker_machine_that_hangs_from_a_machine_asks_it_for_a_view_of_a_ques
     .await;
     assert_eq!(
         read.await.expect("the reader's run"),
-        json!({"Err": "a quest's open view is asked of osprey, the machine this node hangs \
-                       from, which holds the quest whole and knows who works on it: osprey is \
+        json!({"Err": "a hypha's open view is asked of osprey, the machine this node hangs \
+                       from, which holds the hypha whole and knows who works on it: osprey is \
                        too old to answer a view"}),
     );
 
@@ -378,12 +378,12 @@ fn copy_read(keeper: &str, answer: &Value) -> Value {
 }
 
 /// What a view's refusal opens with on a room that hangs from osprey.
-const ASKED_OF_OSPREY: &str = "a quest's open view is asked of osprey, the machine this node \
-                               hangs from, which holds the quest whole and knows who works on it";
+const ASKED_OF_OSPREY: &str = "a hypha's open view is asked of osprey, the machine this node \
+                               hangs from, which holds the hypha whole and knows who works on it";
 
 /// What a view's refusal says ahead of the one machine that keeps
 /// copies and why it answered none.
-const NOR_COPY: &str = "; nor did the machine a line here says keeps copies of the quests \
+const NOR_COPY: &str = "; nor did the machine a line here says keeps copies of the hyphae \
                         shared with it answer one: ";
 
 // The person, 8 December 2026: "we should not be relying on my
@@ -444,7 +444,7 @@ async fn a_view_falls_to_the_machine_that_keeps_copies_where_the_lender_is_asked
         read.await.expect("the reader's run"),
         json!({"Err": format!(
             "{ASKED_OF_OSPREY}: no link reaches osprey now{NOR_COPY}tern (tern answered no \
-             view of the quest)"
+             view of the hypha)"
         )}),
         "a document's words are handed to nobody as a view"
     );
@@ -576,7 +576,7 @@ async fn two_machines_that_each_say_they_keep_copies_are_asked_no_view() {
         refused,
         json!({"Err": format!(
             "{ASKED_OF_OSPREY}: no link reaches osprey now; and more than one machine a link \
-             here reaches is said to keep copies of the quests shared with it, so none of \
+             here reaches is said to keep copies of the hyphae shared with it, so none of \
              them was asked"
         )}),
     );
@@ -642,7 +642,7 @@ async fn a_link_that_took_the_keepers_name_without_the_word_is_asked_no_view() {
         refused,
         json!({"Err": format!(
             "{ASKED_OF_OSPREY}: the link to osprey dropped before it answered{NOR_COPY}tern (no \
-             link that alone says its machine keeps copies of the quests shared with it \
+             link that alone says its machine keeps copies of the hyphae shared with it \
              reaches tern now)"
         )}),
     );
@@ -667,7 +667,7 @@ async fn a_keepers_word_that_a_quest_is_kept_home_is_no_copy_of_it() {
         read.await.expect("the reader's run"),
         json!({"Err": format!(
             "{ASKED_OF_OSPREY}: no link reaches osprey now{NOR_COPY}tern (tern says only \
-             that the quest keeps its documents home)"
+             that the hypha keeps its documents home)"
         )}),
     );
 }
@@ -685,11 +685,11 @@ async fn a_lenders_word_on_a_view_stands_though_a_machine_beside_says_it_keeps_c
         "machine": "tern", "reopens": true, "hyphae": true, "copies": true,
     }});
     let mut tern = dialled(&machine, &keeping).await;
-    let asked_of = "a quest's open view is asked of osprey, the machine this node hangs from, \
-                    which holds the quest whole and knows who works on it";
+    let asked_of = "a hypha's open view is asked of osprey, the machine this node hangs from, \
+                    which holds the hypha whole and knows who works on it";
 
     for cant in [
-        "osprey's node gave no answer for the quest; ask again",
+        "osprey's node gave no answer for the hypha; ask again",
         "osprey answers skiff for a quest it was given",
         "osprey's node answers no quest over this link",
     ] {

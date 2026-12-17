@@ -9,7 +9,9 @@ where there is space, what its line says short of the ten minutes,
 that a lone look reading fewer keeps them running and a second starts
 them again, that none goes to a machine without space, and that a
 machine whose pressure can't be felt eases itself by this no more
-than by pressure.
+than by pressure. `crowded/` holds its cases of a machine with more
+work than cores, which carries a session at its second such look on
+end.
 
 `empties.rs` holds what the look of a machine told to empty says of
 its sessions: where each would go or why it stays, that what marks a

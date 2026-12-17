@@ -218,7 +218,10 @@ whether a failure counts: `vitest.config.ts`,
 plugin both load. Each is held whole, by a digest of its text, since
 a line that matters can be undone from anywhere in its file. The
 rule also holds the package's name, each name in the process lane's
-list to a file of that path, and every whole-host suite to that list.
+list to a file of that path, and every whole-host suite to that list
+or to a name of its own, `*.process.test.ts`, where the config takes
+such a name into the lane; a test so named is a file, outside the
+browser lane's folder.
 So a head can name one more test at the end of the process lane's
 list, or one more file at the end of those whose change reruns every
 test, which change no digest. By a change to those scripts or those

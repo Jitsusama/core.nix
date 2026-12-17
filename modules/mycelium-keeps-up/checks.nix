@@ -225,11 +225,14 @@ in
   # a cargo, a held lock, a person's hold and someone at the keys are
   # each a wait kept once; what it can't read builds and asks
   # nothing, nor does a build or an ask whose words it can't keep,
-  # which the record holds once; an ask, a put-off, a failure or a
-  # giving up it can't keep is said and ends the look 69 once the
-  # node is read, the giving up told to nobody and the ask made
-  # again at each look; what only one look tells is told though the
-  # record or the log can't be written by then; and, over git itself, a green the remote's main doesn't
+  # which the record holds once; it builds nothing where it can't
+  # keep a pass or a red, and asks for nothing where it can't keep
+  # an ask or a failure, each a line of the record once; one of
+  # those, or a put-off, that can't be kept once the build or the
+  # ask has ended is said and ends the look 69 once the node is
+  # read, a giving up told to nobody; what only one look tells is
+  # told though the record or the log can't be written by then; and,
+  # over git itself, a green the remote's main doesn't
   # hold is neither built nor read, nor one behind what it asked for
   # built; and it says it asks before it does, and where a command
   # reads the node it is run once an ask went through, or one failed

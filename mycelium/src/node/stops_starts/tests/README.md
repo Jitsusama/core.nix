@@ -58,3 +58,22 @@ no work is kept ten minutes after it was ready and one never ready
 is kept failed twenty minutes after its asking, and that an asking
 to start or to stop keeps its line in the node's timings, failed at
 its provider where the provider refused.
+
+`fills.rs` holds the cases of how an armed node fills a machine it
+started: what root's third file must read to name its program, that
+a link counts as the machine's coming up only where it was let in
+since the start and held to its name, that the program is run with
+the machine's name alone and its end kept as a line, that one ending
+badly leaves the machine unfilled with its last words, that a
+machine never linked is left unfilled ten minutes on, and that no
+file, or one not taken, runs nothing.
+
+`needs.rs` holds the cases of how an armed node starts machines
+between its looks: that two readings together must say one more,
+that as many machines are asked as the reading is short, the last
+stopped first, that a start it asked counts against the next
+reading until its machine is weighed and lacks nothing or ten
+minutes pass, that a stop just ended holds back no start of its
+machine while one under way does, that a machine it stopped is
+started at the second such reading, and that a look's own start
+waits on those asked so.

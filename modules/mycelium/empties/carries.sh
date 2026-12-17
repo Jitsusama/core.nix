@@ -1,7 +1,8 @@
 # shellcheck shell=bash # a-machine.sh, which reads it, runs under bash.
 # The carries the program that empties a machine has out at once: how
-# each is looked at beside the others, and what comes of one once it
-# is read back, its session refused it or its bound ran out. A part
+# each is looked at beside the others, what comes of one once it
+# is read back, its session refused it or its bound ran out, and how
+# the landing machine stands for one more. A part
 # of a-machine.sh, which reads it from its own folder once it knows
 # what it was asked.
 
@@ -16,7 +17,7 @@ shopt -s inherit_errexit
 : "${within:?a-machine.sh reads this once it knows how long a carry may take}"
 : "${asks[0]:?a-machine.sh reads this once it knows whom it asks}"
 : "${at_once:?a-machine.sh reads this once it knows how many it asks at once}"
-: "${arrivals?}" "${tab?}" "${why?}"
+: "${arrivals?}" "${tab?}" "${why?}" "${nl?}" "${to_wants?}" "${stands?}"
 # What a run counts as it goes, which ends.sh sets before this is read.
 : "${needed?}" "${stopped?}" "${#asked_of[@]}"
 
@@ -102,6 +103,45 @@ waits_one() {
 	local had=${#out[@]}
 	while ((${#out[@]} >= had)); do
 		looks
+	done
+}
+
+# What the landing machine says now (judges.sh): why it takes no
+# arrival, or `unlisted` (`taken`); whether a carry onto it lays again
+# what a session has standing to the person (`to_wants`); and how busy
+# it is, where that bars a landing for now (`busy`).
+lands_now() {
+	local said
+	said=$(unfit)
+	taken=${said%%"$nl"*} to_wants=0 busy=""
+	if [[ "$said" == *"${nl}wants${nl}"* ]]; then
+		to_wants=1
+	fi
+	if [[ "$said" == *"$nl"* && "$said" != *"${nl}calm" ]]; then
+		busy=${said##*"$nl"}
+	fi
+}
+# How the landing machine stands for one more landing (`stands`):
+# `fit`, `unlisted`, `unfit` or `busy`. Busy while carries of this run
+# are out, their arrivals may be the work it is at: one is waited in,
+# said each time, and the machine read again.
+landing() {
+	while :; do
+		lands_now 2>/dev/null
+		if [[ "$taken" == unlisted ]]; then
+			stands=unlisted
+		elif [[ -n "$taken" ]]; then
+			stands=unfit
+		elif [[ -z "$busy" ]]; then
+			stands=fit
+		elif ((${#out[@]} == 0 || stopped == 1)); then
+			stands=busy
+		else
+			say "asks $1 once a carry of this run came in: $to is $busy"
+			waits_one
+			continue
+		fi
+		return
 	done
 }
 

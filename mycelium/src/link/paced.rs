@@ -47,6 +47,18 @@
 //! since one is counted as often as a step moves; what the load
 //! says it was handed is read, which a far sender weighs a line by.
 //!
+//! Where that end says which sessions its viewers show
+//! ([`Pacing::says_its_view`]), one it names is shown there and is
+//! read as a joined one is. One it leaves unnamed is shown nowhere,
+//! and what moved of it that nobody reads goes as to a worker, each
+//! ten minutes: the far machine pays for every file it is told, and
+//! a minute between spares it only about half. Its `at` lags there
+//! as at a worker, and that end's node reads it older by that. A
+//! session newly named goes as its own pace allows, so a view that
+//! opens onto many sends no burst. An end that never said its view
+//! keeps the minute, as does one whose last frame ran past the
+//! bound: that is dropped whole, so what it shows is not known.
+//!
 //! A presence is written each time anything in it moves, and most moves
 //! are of fields that tick as a session works. Each far reader of another
 //! machine's presences decided what is left out of the comparison:
@@ -471,8 +483,9 @@ pub enum Going {
     /// its node says it is stuck on.
     Paced,
     /// When a minute since it last went allows, or ten minutes to a
-    /// worker, since only what no far end reads moved, or what
-    /// nobody there is shown ([`ReadAs::Unjoined`]).
+    /// worker and of a session shown nowhere, since only what no far
+    /// end reads moved, or what nobody there is shown
+    /// ([`ReadAs::Unjoined`]).
     Refresh,
     /// Not at all, since nothing moved.
     Not,
@@ -576,6 +589,9 @@ pub struct Pacing {
     /// Each session a viewer on the far end's machine shows, as
     /// that end last named them.
     watched: BTreeSet<String>,
+    /// Whether what the far end's viewers show is known: it said
+    /// so, and its last frame of them was taken.
+    says_view: bool,
 }
 
 impl Pacing {
@@ -592,9 +608,12 @@ impl Pacing {
                 Arc::clone(read)
             }
             _ => {
-                let mut read = read(body, read_as);
+                // One the far end's viewers show is drawn there, whoever is joined here.
+                let named = self.watched.contains(session);
+                let shown = named && read_as == ReadAs::Unjoined;
+                let mut read = read(body, if shown { ReadAs::Whole } else { read_as });
                 if read_as == ReadAs::Worker
-                    && self.watched.contains(session)
+                    && named
                     && let (Some(footer), Some(fields)) = (body.get(FOOTER), read.as_object_mut())
                 {
                     fields.insert(FOOTER.to_owned(), footer.clone());
@@ -607,9 +626,13 @@ impl Pacing {
         }
     }
 
-    /// Whether `session`'s presence may go at `now`, `pace` after it last
-    /// went; when it may not, it is held back until it may.
-    pub fn allows(&mut self, session: &str, now: Instant, pace: Duration) -> bool {
+    /// Whether `session`'s presence may go at `now`, as long after
+    /// it last went as `going` asks of an end told `lightly` or
+    /// not, and as it asks of a worker where nobody is shown the
+    /// session ([`Self::unseen`]); when it may not, it is held back
+    /// until it may.
+    pub fn allows(&mut self, session: &str, now: Instant, going: &Going, lightly: bool) -> bool {
+        let pace = going.after(lightly || self.unseen(session));
         match self.sent.get(session) {
             Some(last) if now < *last + pace => {
                 self.held.insert(session.to_owned(), *last + pace);
@@ -654,6 +677,30 @@ impl Pacing {
             self.watched.remove(session);
         }
         self.reads.remove(session);
+    }
+
+    /// Holds whether what the far end's viewers show is `known`, as
+    /// each frame naming them is heard: known where the frame is
+    /// taken, and no more where it ran past the bound. Each session
+    /// held back then waits no longer than the minute, since one
+    /// held for ten may stand on a screen there.
+    pub fn says_its_view(&mut self, known: bool) {
+        if self.says_view && !known {
+            for (session, due) in &mut self.held {
+                let sent = self.sent.get(session).copied().unwrap_or(*due);
+                *due = (*due).min(sent + REFRESH);
+            }
+        }
+        self.says_view = known;
+    }
+
+    /// Whether nobody is shown `session`: no terminal is joined to
+    /// its hold, as it was last read, and the far end, which says
+    /// what its viewers show, names it not.
+    fn unseen(&self, session: &str) -> bool {
+        self.says_view
+            && !self.watched.contains(session)
+            && matches!(self.reads.get(session), Some((_, _, ReadAs::Unjoined)))
     }
 
     /// Each session held back whose time has come by `now`, to be

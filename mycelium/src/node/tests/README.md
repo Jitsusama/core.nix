@@ -1220,7 +1220,8 @@ areas sharing one would hide one from a reader:
   machine, the person's begun where he asked and said by its id
   as moved by no rule the machine declares, and neither said of
   one judged where that is known. What it says of the surface a
-  sprout says asks it is kept apart, in `sprout_said/`.
+  sprout says asks it, and of the fence one asks for, is kept apart,
+  in `sprout_said/`.
 - `steer_asked.rs`: what a steer bears of the surface that asks it.
   One that names none lays no word of who asked, is answered none
   and has the log say nothing of a surface; and who asked, handed
@@ -1237,6 +1238,12 @@ areas sharing one would hide one from a reader:
   said by an asker it didn't see so, of a steer that does an act or
   names another writer, or as anything but `true`, it is refused
   whole, in words that end on the way round, and nothing written.
+  `steer_asked/no_steer.rs` holds what a steer asked in the daemon
+  interface is answered where the node reads it as no steer at all:
+  `not-a-steer`, in the words that refuse it, of a session here, of
+  one a link reaches and of nobody, and before who asks is weighed.
+  One the node reads as a steer and can't hand over, or refuses its
+  asker, is `refused` as it was.
 - `arrange_asked.rs`: what a node keeps of an arrangement a surface
   asks at its socket. One asked at a surface the node proves is kept
   and answered as kept, the node writing who arranges and when, and
@@ -1724,11 +1731,14 @@ areas sharing one would hide one from a reader:
   home goes as it did. `weighed/named.rs` asks a node that answers
   as osprey for the six refusals that name the machine a session
   still runs on, so each is held to that node's own name.
+  `weighed/on_its_word.rs` holds a session's own carry to a worker
+  machine its maker gave nothing of its quest, made on its own
+  machine's word with that maker silent.
 - `given_unread.rs`: what a room's maker gave the room beside,
   unread. A seat's own carry and a program's are each refused at
   every ask, and the log says so once in a while for a seat,
-  however often either asks. A seat's carry to a room given nothing
-  says what it can ask and who to tell, its word said back with no
+  however often either asks. A session's carry to no worker machine
+  beside it ends on what it can ask, its word said back with no
   backtick.
 - `told_once.rs`: a seat told one carry at a time, whoever asked
   it. A seat's own asking is refused while a program's carry of it

@@ -702,4 +702,50 @@ onLinux {
           }
       );
 
+  # What dates a made machine's kit (kit-made.nix), evaluated as
+  # `core.lib.kitMade` gives it over stand-ins for a kit's sources:
+  # it says the newest whichever it is, a source with no date counting
+  # as older than any, and is refused where the newest is before 2020
+  # began or none says a date, so no evaluation lays a date nobody
+  # meant.
+  a-made-machines-kit-is-dated-by-its-newest-source =
+    let
+      dated = lastModified: { inherit lastModified; };
+      # What it says of the sources given: its count, or null where
+      # evaluating it throws.
+      says =
+        sources:
+        let
+          said = builtins.tryEval (self.lib.kitMade sources);
+        in
+        if said.success then said.value else null;
+      early = dated 1796774401;
+      late = dated 1796774403;
+    in
+    holds "a-made-machines-kit-is-dated-by-its-newest-source"
+      "What dates a made machine's kit no longer says the newest date among its sources, or takes a date from before 2020 began, so a kit would be ranked by a build's clock or by a date nobody meant."
+      (
+        says [
+          late
+          early
+        ] == 1796774403
+        &&
+          says [
+            early
+            { }
+            late
+          ] == 1796774403
+        &&
+          says [
+            (dated 1577836800)
+            (dated 1)
+          ] == 1577836800
+        &&
+          says [
+            (dated 1577836799)
+            (dated 315532800)
+          ] == null
+        && says [ { } ] == null
+        && says [ ] == null
+      );
 }
