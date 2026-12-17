@@ -11,8 +11,10 @@ use super::{Journal, Weight, kept};
 impl Journal {
     /// Says the node wasn't told he typed to the cell at `address`,
     /// and `why`.
-    pub fn untold(&self, _address: &str, _why: &str) {
-        let _ = (Weight::Odd, kept(""));
+    pub fn untold(&self, address: &str, why: &str) {
+        let (address, why) = (kept(address), kept(why));
+        let message = format!("the node wasn't told he typed to {address}: {why}");
+        self.send(Weight::Odd, &message, &[("PORTAL_CELL", address)]);
     }
 }
 

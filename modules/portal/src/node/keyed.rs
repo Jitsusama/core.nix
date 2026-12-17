@@ -21,14 +21,17 @@
 //! run for it.
 
 use std::collections::HashMap;
+use std::io::{self, BufReader, Write};
+use std::os::unix::net::UnixStream;
 use std::path::Path;
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
+use std::thread;
 use std::time::{Duration, Instant};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use super::Node;
+use super::{Node, waited};
 
 /// How many seconds a word is held for where no answer has said.
 const AGAIN: u64 = 5;
@@ -37,6 +40,16 @@ const AGAIN: u64 = 5;
 /// one that says longer is read as this, so no slip of a node's
 /// quiets a window for the rest of its day.
 const LONGEST: u64 = 3600;
+
+/// How long the node is given to answer a word.
+const WITHIN: Duration = Duration::from_secs(2);
+
+/// The most bytes of an answer read: the node's is one short line.
+const ANSWER: usize = 4096;
+
+/// What the journal is told where the thread that says each word
+/// has gone, and nothing says one.
+const GONE: &str = "the thread that tells the node has gone";
 
 /// A key of his that went to a cell: which cell, and the machine
 /// its session runs on.
@@ -47,8 +60,8 @@ pub struct Went {
 }
 
 /// The word that says `went` to the node, in its plain wire.
-fn word(_went: &Went) -> Value {
-    Value::Null
+fn word(went: &Went) -> Value {
+    json!({"Keyed": {"address": went.address, "machine": went.machine}})
 }
 
 /// How many seconds the node holds a word for, read from the line
@@ -58,8 +71,13 @@ fn word(_went: &Went) -> Value {
 ///
 /// The node's own words where it refused the word, or what its
 /// line was where that is neither.
-fn again(_line: &str) -> Result<u64, String> {
-    Err(String::new())
+fn again(line: &str) -> Result<u64, String> {
+    let said: Value = serde_json::from_str(line).unwrap_or_default();
+    if let Some(why) = said["Err"].as_str() {
+        return Err(why.to_owned());
+    }
+    let seconds = said["Ok"]["Keyed"]["again_s"].as_u64();
+    seconds.ok_or_else(|| format!("it answered no seconds to hold the word for: {line}"))
 }
 
 /// Says `went` to the node listening at `socket`, on a connection
@@ -69,8 +87,18 @@ fn again(_line: &str) -> Result<u64, String> {
 ///
 /// Why it took none: it couldn't be reached, hung up, gave no
 /// answer `within` that long, or refused the word in its own.
-fn ask(_socket: &Path, _went: &Went, _within: Duration) -> Result<u64, String> {
-    Err(String::new())
+fn ask(socket: &Path, went: &Went, within: Duration) -> Result<u64, String> {
+    let answered = || -> io::Result<Option<String>> {
+        let mut node = UnixStream::connect(socket)?;
+        node.set_write_timeout(Some(within))?;
+        writeln!(node, "{}", word(went))?;
+        waited::line(&mut BufReader::new(node), within, ANSWER)
+    };
+    match answered() {
+        Ok(Some(line)) => again(&line),
+        Ok(None) => Err("the node hung up".to_owned()),
+        Err(why) => Err(why.to_string()),
+    }
 }
 
 /// When a word is next said of each cell, and what the node last
@@ -104,8 +132,15 @@ impl Rate {
     /// is held for is up. One that is holds the cell from then for
     /// as long as the node last said, so the keys he presses while
     /// the node is being told say nothing more.
-    fn due(&mut self, _address: &str, _now: Instant) -> bool {
-        false
+    fn due(&mut self, address: &str, now: Instant) -> bool {
+        // A cell whose time is up is forgotten, so what is kept is
+        // no more than the cells he typed to in the last while.
+        self.held.retain(|_, until| *until > now);
+        if self.held.contains_key(address) {
+            return false;
+        }
+        self.held.insert(address.to_owned(), now + self.again);
+        true
     }
 
     /// Takes what the node `answered` a word of the cell at
@@ -113,12 +148,38 @@ impl Rate {
     /// as it said, or as it last said where it took none. Why it
     /// took none is kept for the journal only where the word before
     /// was taken, so a node that refuses every one is said once.
-    fn heard(&mut self, _address: &str, _answered: Result<u64, String>, _now: Instant) {}
+    fn heard(&mut self, address: &str, answered: Result<u64, String>, now: Instant) {
+        match answered {
+            Ok(seconds) => {
+                self.again = Duration::from_secs(seconds.clamp(1, LONGEST));
+                self.failing = false;
+            }
+            Err(why) => {
+                if !self.failing {
+                    self.unsaid = Some(why);
+                }
+                self.failing = true;
+            }
+        }
+        self.held.insert(address.to_owned(), now + self.again);
+    }
 
     /// Why the node took no word, where the journal hasn't been
     /// told since it last took one.
     fn unsaid(&mut self) -> Option<String> {
-        None
+        self.unsaid.take()
+    }
+}
+
+/// Says each word handed to `asked` to the node at `socket`, in
+/// turn, and has `rate` keep what the node answered each: until
+/// nothing is left that hands one on, as a window's end leaves it.
+fn tells(asked: &Receiver<Went>, rate: &Mutex<Rate>, socket: &Path) {
+    for went in asked {
+        let answered = ask(socket, &went, WITHIN);
+        // A thread that broke holding it keeps nothing more.
+        let Ok(mut rate) = rate.lock() else { return };
+        rate.heard(&went.address, answered, Instant::now());
     }
 }
 
@@ -135,9 +196,12 @@ impl Keyed {
     /// One that says each word to `node` on a thread of its own, so
     /// a node slow to answer holds no key back.
     #[must_use]
-    pub fn telling(_node: Node) -> Self {
-        let (asks, _) = std::sync::mpsc::channel();
-        Self::to(asks)
+    pub fn telling(node: Node) -> Self {
+        let (asks, asked) = mpsc::channel::<Went>();
+        let keyed = Self::to(asks);
+        let rate = Arc::clone(&keyed.rate);
+        thread::spawn(move || tells(&asked, &rate, &node.socket));
+        keyed
     }
 
     /// One that hands each word to `asks` and says none itself, as
@@ -152,8 +216,17 @@ impl Keyed {
     /// runs on `machine`, at `now`: the node is told where a word
     /// of that cell is due. It gives why the node took no word,
     /// once, for the journal.
-    pub fn went(&self, _address: &str, _machine: &str, _now: Instant) -> Option<String> {
-        None
+    pub fn went(&self, address: &str, machine: &str, now: Instant) -> Option<String> {
+        // A thread that broke holding it says nothing more.
+        let mut rate = self.rate.lock().ok()?;
+        if rate.due(address, now) {
+            let (address, machine) = (address.to_owned(), machine.to_owned());
+            let went = Went { address, machine };
+            if let Err(unsent) = self.asks.send(went) {
+                rate.heard(&unsent.0.address, Err(GONE.to_owned()), now);
+            }
+        }
+        rate.unsaid()
     }
 }
 
@@ -274,14 +347,14 @@ mod tests {
         let listener = UnixListener::bind(folder.0.join("node")).expect("a socket is bound");
         let (tell, asked) = mpsc::channel();
         thread::spawn(move || {
-            let (mut asker, _) = listener.accept().expect("it is asked");
-            let heard = asker.try_clone().expect("the connection, to read");
+            let (mut window, _) = listener.accept().expect("it is asked");
+            let heard = window.try_clone().expect("the connection, to read");
             let mut ask = String::new();
             let _ = BufReader::new(heard).read_line(&mut ask);
             // A test that has ended hears nothing more.
             let _ = tell.send(ask);
             if let Some(line) = line {
-                let _ = writeln!(asker, "{line}");
+                let _ = writeln!(window, "{line}");
             }
         });
         (folder, asked)
@@ -309,6 +382,31 @@ mod tests {
         let unheard = ask(&nowhere.0.join("node"), &gate, long);
         let why = unheard.expect_err("nothing listens there");
         assert!(!why.is_empty(), "a node out of reach says why");
+    }
+
+    #[test]
+    fn each_word_handed_on_is_said_in_turn_and_its_answer_kept_for_its_cell() {
+        let taken = r#"{"Ok":{"Keyed":{"again_s":9}}}"#;
+        let (folder, heard) = node("keyed-told", Some(taken));
+        let (tell, asked) = mpsc::channel();
+        let rate = Mutex::new(Rate::default());
+        let gate = went("GATE01", "kestrel");
+        tell.send(gate.clone()).expect("a word to say");
+        // Nothing more hands one on, as once a window has ended.
+        drop(tell);
+        let before = Instant::now();
+        tells(&asked, &rate, &folder.0.join("node"));
+        let after = Instant::now();
+        let line = heard.recv().expect("what the node was asked");
+        let said: Value = serde_json::from_str(&line).expect("one line of JSON");
+        assert_eq!(said, word(&gate), "the word it was said");
+        // The cell is held from the answer for the node's nine
+        // seconds, and not the five of a node that never answered.
+        let mut rate = rate.lock().expect("nothing broke holding it");
+        let inside = before + Duration::from_secs(8);
+        assert!(!rate.due("GATE01", inside), "inside the node's seconds");
+        let past = after + Duration::from_secs(9);
+        assert!(rate.due("GATE01", past), "the node's seconds up");
     }
 
     #[test]

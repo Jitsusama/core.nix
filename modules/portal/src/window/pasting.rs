@@ -201,7 +201,14 @@ impl<Out: Write> Window<Out> {
     /// and the node has said which that is. None where neither
     /// says.
     pub(super) fn runs_on(&self) -> Option<String> {
-        None
+        let machine = self.machine();
+        if !machine.is_empty() {
+            return Some(machine);
+        }
+        match self.clipboard.here.known() {
+            Known::Named(here) => Some(here.to_owned()),
+            Known::Unsaid | Known::Unlisted => None,
+        }
     }
 
     /// Takes Ctrl+V from a cell on another machine: pressed, it
