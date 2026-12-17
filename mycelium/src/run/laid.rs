@@ -546,7 +546,9 @@ pub struct Laying<'a> {
 /// name in `scope`: a user scope of its own in the slice the machine
 /// runs its agents in, named apart from a session's, or the program
 /// beside what starts it where nothing has a service manager.
-fn scoped(scope: Scope, program: &Path, letters: &str) -> Vec<String> {
+pub(crate) fn scoped(scope: Scope, program: &Path, letters: &str, by: By) -> Vec<String> {
+    // A stand-in: who asks names no scope yet.
+    let _ = by;
     let program = program.to_string_lossy().into_owned();
     if scope == Scope::None {
         return vec![program];
@@ -614,7 +616,7 @@ pub async fn lay(
     record.name = format!("{machine}:{letters}");
     keep(kept, &letters, &record).map_err(unkept)?;
     drop(one);
-    let mut holder = scoped(starter.scope, &starter.program, &letters);
+    let mut holder = scoped(starter.scope, &starter.program, &letters, by);
     holder.extend(["--realm", realm, "run-holder", "--record"].map(str::to_owned));
     holder.push(file(kept, &letters, "json").to_string_lossy().into_owned());
     holder.push("--".to_owned());
