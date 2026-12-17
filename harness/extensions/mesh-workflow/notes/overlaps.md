@@ -23,7 +23,9 @@ its quest (`lib/mesh/on-quest.ts`). A session counts only where
 the machine says it surely runs: not ended, not at rest, and with
 a process that answers. One that can't be told is left out, since
 a stale record named as a live peer teaches a reader to pass over
-the telling.
+the telling. On a worker no presence names a process a reader can
+judge, so there a session of the same machine counts where the
+node holds it busy or idle, and is left out where no node answers.
 
 While it has not said what it holds, the session is told who the
 others are, by address and machine, what stance each has taken,
