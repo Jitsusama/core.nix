@@ -334,7 +334,14 @@ Pieces, so a change to one piece touches that piece's note.
   lane that did begin is joined and none begun twice. A start
   below its own hold is answered before the lane's program
   stands, so it is said to be asked, not begun, and the node's
-  finding says if it ends at once. A call that
+  finding says if it ends at once. Such a start names no folder:
+  its node takes one only within the folder the asking hold began
+  in, where a room cuts its trees, and only one its own account
+  can read, so a zone's path, the session's own tree and the
+  room's checkout are each refused. The answer to that refusal
+  says the node's words of the folder and then what to ask, the
+  folder left out or a room beside named with the zone, in place
+  of mycelium's own command and of the same ask again. A call that
   brings a name where none is taken starts nothing, since
   mycelium would drop it without a word and the start would read
   as safe to ask again. A call may ask for the strict fence
