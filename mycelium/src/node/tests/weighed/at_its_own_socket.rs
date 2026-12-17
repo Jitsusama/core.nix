@@ -168,3 +168,85 @@ async fn its_own_socket_asks_the_machine_beside_first_and_tells_its_session_on_i
         "wanted its carry kept as the worker socket keeps one: {line}"
     );
 }
+
+/// A README that names another realm than the one skiff's node is of.
+const ANOTHERS: &str = "---\nrealm: personal\n---\n# Another realm's\n";
+
+/// Whether skiff told its session one carry to `to`, as its own,
+/// and kept that carry from skiff to `to` in [`QUEST`].
+fn told_and_kept(dir: &Path, to: &str) -> bool {
+    let says = |one: &Value, words: &Value| {
+        let mut words = words.as_object().into_iter().flatten();
+        words.all(|(word, said)| one[word] == *said)
+    };
+    let told = json!({"act": "ordered-carry", "to": to, "by": "7WRKR1"});
+    let kept = json!({"from": "skiff", "to": to, "quest": QUEST, "itself": true});
+    let steers = told_its_session(dir);
+    matches!(steers.as_slice(), [steer] if says(steer, &told)) && says(&kept_first(dir), &kept)
+}
+
+/// Whether skiff answered `told` that it made the carry and
+/// carries it on.
+fn carried_on(told: &Answer) -> bool {
+    let on = |made: &Response| matches!(made, Response::Steered { carries_on, .. } if *carries_on);
+    matches!(told, Answer::Ok(made) if on(made))
+}
+
+// The word of the machine that made skiff stands over the judge on
+// this socket as on the worker socket: kestrel said tern was given
+// the quest, so its session goes there on that word, whatever the
+// quest's README here says of its realm, with tern asked first as a
+// machine beside is.
+#[tokio::test]
+async fn its_own_socket_still_carries_to_a_machine_its_maker_gave_the_quest() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let asked = skiff_asked_by_its_session(dir.path(), &Memory::default());
+    quest_reads(dir.path(), ANOTHERS);
+    let mut asks = weighs_beside(&asked, "tern", Some(WEIGHED)).await;
+    let told = carries_itself_to(&asked, "tern").await;
+    stopped(&asked);
+    assert!(
+        carried_on(&told),
+        "wanted its carry to tern made on kestrel's word: {told:?}"
+    );
+    let weighed = handed(&mut asks).await;
+    assert!(weighed.is_some(), "wanted tern asked first, as before");
+    assert!(
+        told_and_kept(dir.path(), "tern"),
+        "wanted its session told once and its carry to tern kept"
+    );
+}
+
+// This socket carries a session to the machine that made its own
+// too, which is no machine beside it: that carry is held to no word
+// of kestrel's of the quest and to no judge of it, and no machine
+// is asked first. Kestrel declares the fences skiff does, the one
+// its session runs in among them, and is no worker by any link.
+#[tokio::test]
+async fn its_own_socket_still_carries_to_the_machine_that_made_its_own() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let asked = skiff_asked_by_its_session(dir.path(), &store);
+    quest_reads(dir.path(), ANOTHERS);
+    let kestrel = facts::Machine {
+        declared: crate::declared::read(&dir.path().join("declared.json")),
+        ..facts::measure("kestrel", &facts::Sources::nowhere())
+    };
+    store.put_machine(&kestrel).expect("what it said is kept");
+    let mut tern = weighs_beside(&asked, "tern", Some(WEIGHED)).await;
+    let mut heron = weighs_beside(&asked, "heron", Some(WEIGHED)).await;
+    let told = carries_itself_to(&asked, "kestrel").await;
+    stopped(&asked);
+    assert!(
+        carried_on(&told),
+        "wanted its carry to kestrel made: {told:?}"
+    );
+    assert!(
+        tern.try_recv().is_err() && heron.try_recv().is_err(),
+        "wanted no machine beside asked of a carry to kestrel"
+    );
+    assert!(
+        told_and_kept(dir.path(), "kestrel"),
+        "wanted its session told once and its carry to kestrel kept"
+    );
+}
