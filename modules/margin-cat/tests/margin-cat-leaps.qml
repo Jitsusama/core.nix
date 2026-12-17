@@ -209,13 +209,14 @@ QtObject {
                     .map(step => Math.round(step.ms / Trots.TICK)))], [true, true, 6]);
         const goes = frames(shown(from, "under", 240, { faces: -1 }, other.done));
         expect("as she's whole on her new top he wags once, is up and hops: beside her inside "
-            + "four seconds of her landing by either end, where it was six and a half",
+            + "four seconds of her landing by either end, where it was six and a half; sat at "
+            + "her end he's up, round and down into his squat with no stand between",
             [acts(goes).slice(0, 4), goes.filter(on => /Wag$/.test(on.pose)
                 && on.up === 434).length, goes.length,
                 acts(frames(shown(from, "under", 240, { faces: 1 }, ended.done))).slice(0, 6),
                 frames(shown(from, "under", 240, { faces: 1 }, ended.done)).length],
             [["SatWag", "SittingDown", "trots", "Squatting"], 6, 226,
-                ["SatWag", "SittingDown", "trots", "Veering", "About", "Veering"], 245]);
+                ["SatWag", "SittingDown", "Veering", "About", "Veering", "Squatting"], 233]);
         // His head goes after her as she rises over his top, and he blinks.
         const up = Waits.looks(other.done, 434 + 20, Ledge.pace);
         const level = Waits.looks(up.done, 434 + 7, Ledge.pace);
@@ -258,9 +259,10 @@ QtObject {
         const first = all.findIndex(on => on.up !== 434);
         const lands = all.findIndex(on => on.pose === "Landing");
         const air = all.slice(first, lands);
-        expect("to the end, turned to face the window, stood, squat, back off it and down",
+        expect("to the end, turned to face the window and straight down into his squat, back "
+            + "off it and down",
             [told(all.slice(0, lands + 12)).filter(pose => !/^[A-D](On)?$/.test(pose)),
-                all.slice(first - 12, first - 6).every(on => on.pose === "B"),
+                all.slice(first - 10, first - 6).every(on => on.pose === "Veering"),
                 all.slice(0, first).filter(on => on.pose === "Squatting").length],
             [["Veering", "About", "Veering", "Squatting", "DroppingA", "DroppingB", "Landing",
                 "Wag"], true, 6]);

@@ -169,11 +169,15 @@ away its body is none, one and two pixels on over the turn's three
 drawings and its trot is whole from the first stride; coming round it
 is one, two and two on, and down, where it used to pivot, creep, trot,
 creep and pivot. With a letter in its jaws it turns the same, and with
-its bag on as it turns from her to go (`Rounds.about`). It
+its bag on as it turns from her to go and as it turns to run after her
+or along its top, wherever it sets off at once (`Rounds.about`); with
+her to watch first it turns where it stands. It
 sits side on, turned to her and the pile, wags, and looks up at her.
-Known wrong: its other turns with the bag on, at an end it waits or
-hops by and to her after a way in, are on the spot yet, and its way
-out by the air after a turn sets off at a creep.
+Known wrong: its turn to her after a way in and its turn at the end of
+a trot to a column's end are on the spot yet; its way out by the air
+after a turn sets off at a creep; and with its bag on the turn's
+middle drawing is a small sat form, so it dips for five frames, until
+the cat's session has drawn it stood.
 
 Sat there it's alive and never busy (Joel, 2026-12-16: "he still needs
 a lot of refinement"; `MarginCatRests.js`). One thing each rest, the
@@ -333,7 +337,8 @@ ledge is drawn there and it runs to her along that top
 it sits; with no way it goes by the air (`Leaps.quits`).
 
 - Down or up its own column it goes to the column's end that's the
-  shorter way round, turns to face the window, stands, squats and hops
+  shorter way round, turns to face the window and squats with no stand
+  between, up from its sit there in 19 frames, and hops
   back off the end, five pixels up; falls or springs beside the
   window's side facing it, in the margin there; and comes in forward on
   the next top's end. It never moves backward but in that one hop. It

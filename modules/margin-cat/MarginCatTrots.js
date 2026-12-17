@@ -244,13 +244,15 @@ function shown(steps, last) {
 // them it trots through. Where it `hurries` after her it's told how far `out` from
 // the stand it sets off from it trots before its gallop, and how far `back` from its
 // stop it has come down to its trot, neither under HURRIES: the halves then meet
-// where the first is as fast as the second is yet.
+// where the first is as fast as the second is yet. `how` says its `glass` and whether it
+// has just `turned` into this way through a step (far()).
 const MEETS = 5;
-function between(from, to, hurries, glass) {
+function between(from, to, hurries, how) {
     const along = to > from ? 1 : -1;
     const span = Math.abs(to - from);
+    const { glass } = how;
     if (span <= 2 * NEAR) {
-        return near(from, to, { starts: true, stops: true, brisk: Boolean(hurries) });
+        return near(from, to, { starts: !how.turned, stops: true, brisk: Boolean(hurries) });
     }
     const eased = NEAR + EASE;
     const runs = { out: Math.max(HURRIES, hurries?.out ?? 0),
@@ -268,7 +270,7 @@ function between(from, to, hurries, glass) {
     const back = far(middle, to, { stops: true, over, glass,
         hurries: hurries ? { from: runs.back, most: band(meets, runs.out), pace: hurries.pace }
             : undefined });
-    const out = far(from, middle, { stops: false, over, glass,
+    const out = far(from, middle, { stops: false, over, glass, turned: how.turned,
         hurries: hurries ? { from: runs.out, most: band(span - meets, runs.back),
             pace: hurries.pace } : undefined });
     const one = shown(out, true) + shown(back, false) <= MEETS;
@@ -320,7 +322,7 @@ function between(from, to, hurries, glass) {
 // follows her route has only to give steps of this shape.
 function way(from, to, at) {
     const facing = to > from ? 1 : -1;
-    const steps = at.starts && at.stops ? between(from, to, at.hurries, at.glass)
+    const steps = at.starts && at.stops ? between(from, to, at.hurries, at)
         : far(from, to, { stops: at.stops, over: at.over, hurries: at.trails, glass: at.glass,
             turned: at.turned });
     return steps.map(step => ({
