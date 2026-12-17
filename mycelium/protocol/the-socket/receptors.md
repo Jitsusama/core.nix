@@ -612,7 +612,8 @@ parked or not.
 Where none such runs, one cell parked on this machine stands in for
 the desk: a session that ended with its presence saying `parked`, on
 the desk's quest and listed by its README as a running one is, whose
-park marker, this account's and written since the machine started,
+park marker, this account's and made this boot, by the boot it names
+or, naming none, by its file's time,
 names its session, answers to its address and names a wake file of
 one of two kinds, its folder this account's alone to write. A
 holder's, in a holders' folder beside the node's own, whose holder
@@ -848,11 +849,11 @@ approves nothing. Your desk was chosen by who a receptor said wrote
 this change, which proves nothing. Below the ground, these words open
 with that receptor's name, and name an author only as the person's
 table names it.`, then either
-`No answer is owed to the node: a quest claims it by name in its
+`No answer is owed to the node: a hypha claims it by name in its
 README, or your desk passes it on by address.` or,
 where the README of a running session's quest
 claims the change and no cell it lists is live here, as when its cell
-runs on another machine, `Quest ID claims it by its README, which
+runs on another machine, `Hypha ID claims it by its README, which
 proves nothing, and lists no live cell here. No answer is owed to the
 node: your desk passes it on by address.` The quest named is the one
 its session said and its README, read under that name, bore out, the
@@ -1439,8 +1440,11 @@ that holds one is held whole, in three ways:
   above it;
 - it is told only to a sense of that very unit: a sense of a unit
   above it is told what else it holds and nothing of the name, as
-  the unit moves and as the sense is newly taken, and a worker
-  machine's node holds what it is told of one the same way;
+  the unit moves and as the sense is newly taken; a worker machine
+  that asks of a unit above it is answered nothing of the name, and
+  its node holds what it is told of one the same way; and a named
+  unit's move is no move beneath a sense above it, so it takes no
+  such sense anew;
 - a sense of a unit above nothing but names could be told nothing,
   and is refused as its want is said: `<source> tells a named unit
   only to a sense of that very unit`.
@@ -1452,6 +1456,12 @@ every other kind, and no more. A reader is still handed each
 wanted unit, names among them, in the cover it asks for: those
 are cells' words, bounded as a unit is, and a reader runs them as
 no command.
+
+A known wrong: a reader may say a line of a named unit whatever
+stands behind the name, as the git reader says a branch its
+repository doesn't hold with a head of forty zeros, so a cell can
+keep a unit of each name it says, and askers together can fill the
+tray's 2,048 units with them.
 
 A source is named as a unit's source is and a field as a term's key
 is, `on` apart, which is a sense's own term. A word is 1 to 32
@@ -1613,10 +1623,12 @@ Such a sense is told how that change
 stands, the same way, once a receptor next says it, moved or not, by
 a saying that may wake its cell as a move does; a sense that stood
 before is told then only what moved, and nothing where nothing did.
-Every change that rested is such a one as a node starts. All of this
-holds while a receptor makes its rounds: of a change something senses
-whose receptor fails or isn't due, a sense newly taken is told at
-once what the last round read. A sense of one change is ended
+Every change that rested is such a one as a node starts. So is a
+change whose receptor has let twice the time pass that it took between
+its last two sayings of it, a minute at the least, as one that fails
+or is held back does. A change said once yet has no such time, and one
+that ended is said no more, so a sense newly taken is told at once
+what the last round read of either. A sense of one change is ended
 once that change is; a sense above it goes on. A sense its source can
 never answer is refused as it is gathered, saying why.
 

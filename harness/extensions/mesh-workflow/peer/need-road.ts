@@ -5,13 +5,18 @@
  *
  * It goes as a finding to the one live cell that works on what it is
  * about. A finding owes its sender no answer, which fits a line the
- * person typed: the session it was typed to waits on nothing. It
- * starts no turn in a cell at rest, which reads it with its next
- * turn; what must be done with it meanwhile is done from what the
- * mesh says it hands (lib/mesh/handed.ts). The message says it bears a typed line, so a node can
- * judge whether it may leave its machine. Whatever the send answers, sent or refused, is handed
- * back as it was said, so the asker can tell its session where the
- * need went or why it went nowhere.
+ * person typed: the session it was typed to waits on nothing, and the
+ * cell that takes it has to act. The message says it bears a typed
+ * line, so a node can judge whether it may leave its machine, and so
+ * the cell it is put to takes a turn for it once the mesh settles where
+ * it is idle, reads it before its next step mid-run and is woken for it
+ * where it parked (lib/mesh/attention.ts); any other finding waits for
+ * the turn something else starts. What must be done with the line
+ * whether or not a turn reads it, as its hypha keeping it whole, is
+ * done from what the mesh says it hands (lib/mesh/handed.ts).
+ * Whatever the send answers, sent or refused, is handed back as it
+ * was said, so the asker can tell its session where the need went or
+ * why it went nowhere.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";

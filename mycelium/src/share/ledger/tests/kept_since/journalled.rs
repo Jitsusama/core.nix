@@ -1,7 +1,7 @@
-//! A node's journal of what moved of its ledgers, as a build that
-//! writes none reads one: which of its lines a read lays, in which
-//! order, which it passes over, and what a keep makes of a ledger
-//! with a line there.
+//! A node's journal of what moved of its ledgers: which of its
+//! lines a read lays, in which order, which it passes over, what a
+//! keep adds to it, the link a ledger's first line lays, and the
+//! journal turned once it is past its bound.
 
 use super::*;
 
@@ -10,11 +10,6 @@ const OTHER: &str = "QEST-20261216-OTHER1";
 
 /// The quest's README, as a ledger names its files.
 const README: &str = "record/README.md";
-
-/// Where the node's journal stands under `dir`.
-fn journal_at(dir: &Path) -> PathBuf {
-    dir.join("shared").join("ledgers.since")
-}
 
 /// The number the quest's whole under `dir` names itself by.
 fn whole_named(dir: &Path) -> String {
@@ -78,8 +73,8 @@ fn said_passed(dir: &Path) -> String {
     format!(
         "{QUEST}: a line the node's journal keeps of this ledger's changes doesn't read, or \
          the line before it is missing, so it and each line after it are passed over; the \
-         ledger is written whole again, and they stand in {}",
-        journal_at(dir).display()
+         ledger is written whole again, and they are kept as {}",
+        aside_at(dir).display()
     )
 }
 
@@ -321,6 +316,13 @@ fn a_count_missing_passes_each_line_after_it_over_until_a_keep_writes_the_whole(
         [said_passed(dir.path())],
         "and tells the log once"
     );
+    let passed = [(3, "four"), (4, "five"), (2, "three")]
+        .map(|(count, text)| line_of(QUEST, &before, count, text).trim_start().to_owned());
+    assert_eq!(
+        fs::read_to_string(aside_at(dir.path())).ok(),
+        Some(passed.concat()),
+        "keeping them as they stood, under the quest's one name for lines passed over"
+    );
     let anew = on_disk(dir.path(), QUEST);
     assert_eq!(
         (anew.files.get(NOTES), anew.files.get(README)),
@@ -360,18 +362,20 @@ fn a_journals_line_whose_moved_doesnt_read_is_passed_over_with_each_after_it() {
 }
 
 #[test]
-fn a_keep_of_a_ledger_with_a_line_in_the_journal_writes_the_whole() {
+fn a_keep_of_a_ledger_with_a_line_in_the_journal_adds_the_next() {
     let (dir, ledgers) = kept_whole();
     let before = whole_named(dir.path());
     line_journalled(dir.path(), 1, "two");
-    let journal = fs::read_to_string(journal_at(dir.path())).ok();
     kept(&ledgers, |ledger| {
         ledger.files.insert(README.to_owned(), holding("late"));
     });
-    assert_ne!(
-        whole_named(dir.path()),
-        before,
-        "the keep writes the whole, which the journal's line follows no longer"
+    assert_eq!(whole_named(dir.path()), before, "the keep writes no whole");
+    let journal = fs::read_to_string(journal_at(dir.path())).unwrap_or_default();
+    let last = journal.lines().rfind(|line| !line.is_empty());
+    let last = last.unwrap_or_default();
+    assert!(
+        last.contains("\"line\":2,") && last.contains(README),
+        "and adds the second line to follow it, holding what it kept: {last}"
     );
     let anew = on_disk(dir.path(), QUEST);
     assert_eq!(
@@ -383,21 +387,6 @@ fn a_keep_of_a_ledger_with_a_line_in_the_journal_writes_the_whole() {
         crate::lines::said_holding(QUEST),
         Vec::<String>::new(),
         "nothing was passed over, so the log says nothing"
-    );
-    kept_notes(&ledgers, "three");
-    assert!(
-        lines_at(dir.path()).exists(),
-        "the keep after it adds a line beside the whole"
-    );
-    assert_eq!(
-        fs::read_to_string(journal_at(dir.path())).ok(),
-        journal,
-        "and neither keep adds to the journal"
-    );
-    assert_eq!(
-        on_disk(dir.path(), QUEST).files.get(NOTES),
-        Some(&holding("three")),
-        "the two holding what each keep left"
     );
 }
 
@@ -439,11 +428,16 @@ fn a_file_the_journal_says_is_held_no_longer_is_found_gone_by_no_scan() {
     );
 }
 
-/// Puts under the name of the quest's lines under `dir` a link no
-/// program can open, as a build that keeps a journal may.
+/// Where the link under the name of a ledger's file of lines
+/// points.
+fn nowhere() -> PathBuf {
+    Path::new("ledgers.since").join("lines-stand-here")
+}
+
+/// Puts under the name of the quest's lines under `dir` the link a
+/// ledger's first line lays there.
 fn link_laid(dir: &Path) {
-    let nowhere = Path::new("ledgers.since").join("lines-stand-here");
-    std::os::unix::fs::symlink(nowhere, lines_at(dir)).expect("a link laid");
+    std::os::unix::fs::symlink(nowhere(), lines_at(dir)).expect("a link laid");
 }
 
 #[test]
@@ -451,7 +445,7 @@ fn a_link_under_the_lines_name_is_no_lines() {
     let (dir, ledgers) = kept_whole();
     line_journalled(dir.path(), 1, "two");
     link_laid(dir.path());
-    let other = copied_with_link(dir.path());
+    let other = copied(dir.path());
     assert_eq!(
         notes_looked(&Ledgers::in_state(other.path())),
         Some(holding("two")),
@@ -464,59 +458,232 @@ fn a_link_under_the_lines_name_is_no_lines() {
     );
 }
 
-/// A folder of state holding a copy of each file the ledgers under
-/// `state` stand in, and a link under the name of the quest's lines
-/// where one stands there.
-fn copied_with_link(state: &Path) -> tempfile::TempDir {
-    let linked = fs::symlink_metadata(lines_at(state)).is_ok_and(|found| !found.is_file());
-    if linked {
-        fs::remove_file(lines_at(state)).expect("the link taken away");
-    }
-    let other = copied(state);
-    if linked {
-        link_laid(state);
-        link_laid(other.path());
-    }
-    other
-}
-
 #[test]
-fn a_keep_takes_away_a_link_under_the_lines_name() {
+fn a_link_stands_under_the_lines_name_from_a_ledgers_first_line_to_its_next_whole() {
     let (dir, ledgers) = kept_whole();
-    let before = whole_named(dir.path());
-    link_laid(dir.path());
+    kept_notes(&ledgers, "two");
     assert_eq!(
-        notes_looked(&ledgers),
-        Some(holding("one")),
-        "the ledger is read with a link under the name of its lines"
+        fs::read_link(lines_at(dir.path())).ok(),
+        Some(nowhere()),
+        "the keep that adds a ledger's first line lays the link"
     );
-    let kept = ledgers.hold(QUEST).map(|mut held| {
-        held.ledger.files.insert(NOTES.to_owned(), holding("two"));
-        held.keep().map_err(|error| error.to_string())
-    });
+    let opened = fs::read(lines_at(dir.path())).map_err(|error| error.kind());
     assert_eq!(
-        kept.map_err(|error| error.to_string()),
-        Ok(Ok(())),
-        "and kept"
-    );
-    assert_ne!(
-        whole_named(dir.path()),
-        before,
-        "the keep writes the whole, where it would begin lines under that name"
-    );
-    assert!(
-        fs::symlink_metadata(lines_at(dir.path())).is_err(),
-        "and takes the link away"
+        opened,
+        Err(io::ErrorKind::NotADirectory),
+        "which a build that reads no journal fails to open, and is not told nothing is there"
     );
     kept_notes(&ledgers, "three");
+    kept(&ledgers, |ledger| {
+        ledger.scratch.insert("handover".to_owned());
+    });
     assert!(
-        fs::symlink_metadata(lines_at(dir.path())).is_ok_and(|found| found.is_file()),
-        "the keep after it adds a line to a file beside the whole"
+        fs::symlink_metadata(lines_at(dir.path())).is_err(),
+        "the whole written next takes it away"
+    );
+    kept_notes(&ledgers, "four");
+    assert_eq!(
+        fs::read_link(lines_at(dir.path())).ok(),
+        Some(nowhere()),
+        "the first line to follow that whole lays it again"
     );
     assert_eq!(
         on_disk(dir.path(), QUEST).files.get(NOTES),
+        Some(&holding("four")),
+        "and the ledger reads as each keep left it"
+    );
+    ledgers.end(QUEST).expect("ended");
+    assert!(
+        fs::symlink_metadata(lines_at(dir.path())).is_err(),
+        "an end takes the link away with the ledger"
+    );
+}
+
+#[test]
+fn the_lines_of_two_quests_stand_in_the_one_journal() {
+    let (dir, ledgers) = kept_whole();
+    kept_notes(&ledgers, "two");
+    for text in ["theirs", "theirs again"] {
+        let mut held = ledgers.hold(OTHER).expect("held");
+        held.ledger.files.insert(NOTES.to_owned(), holding(text));
+        held.keep().expect("kept");
+    }
+    let journal = fs::read_to_string(journal_at(dir.path())).unwrap_or_default();
+    let named = |quest: &str| {
+        let lines = journal.lines().filter(|line| line.contains(quest));
+        lines.count()
+    };
+    assert_eq!(
+        (named(QUEST), named(OTHER)),
+        (1, 1),
+        "each quest's keep adds its line to the node's one journal: {journal}"
+    );
+    let read = |quest: &str| on_disk(dir.path(), quest).files.get(NOTES).cloned();
+    assert_eq!(
+        (read(QUEST), read(OTHER)),
+        (Some(holding("two")), Some(holding("theirs again"))),
+        "and a read of each lays its own"
+    );
+}
+
+#[test]
+fn a_keep_of_a_ledger_with_a_file_of_lines_beside_it_writes_the_whole() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ledgers = Ledgers::in_state(dir.path());
+    kept_with_a_line(&ledgers, dir.path());
+    let before = whole_named(dir.path());
+    kept(&ledgers, |ledger| {
+        ledger.files.insert(README.to_owned(), holding("late"));
+    });
+    assert_ne!(
+        whole_named(dir.path()),
+        before,
+        "a keep adds no line to a file a build from before the journal left"
+    );
+    assert!(
+        fs::symlink_metadata(lines_at(dir.path())).is_err(),
+        "and the whole it writes takes the file away"
+    );
+    let anew = on_disk(dir.path(), QUEST);
+    assert_eq!(
+        (anew.files.get(NOTES), anew.files.get(README)),
+        (Some(&holding("two")), Some(&holding("late"))),
+        "holding what the file's line held and what was kept"
+    );
+}
+
+#[test]
+fn a_keep_adds_its_line_whole_after_one_cut_short() {
+    let (dir, ledgers) = kept_whole();
+    let whole = line_of(OTHER, &whole_named(dir.path()), 1, "theirs");
+    // The machine stopped as another quest's line was written.
+    journalled(dir.path(), whole.get(..whole.len() - 9).unwrap_or_default());
+    kept_notes(&ledgers, "two");
+    let journal = fs::read_to_string(journal_at(dir.path())).unwrap_or_default();
+    let last = journal.lines().next_back().unwrap_or_default();
+    assert!(
+        last.starts_with(&format!("{{\"quest\":\"{QUEST}\"")),
+        "the line a keep adds opens a line of its own: {last}"
+    );
+    assert_eq!(
+        on_disk(dir.path(), QUEST).files.get(NOTES),
+        Some(&holding("two")),
+        "and is read"
+    );
+}
+
+/// The bytes the journal under `dir` holds.
+fn journal_len(dir: &Path) -> u64 {
+    fs::metadata(journal_at(dir)).map_or(0, |found| found.len())
+}
+
+#[test]
+fn lines_that_together_pass_the_bound_are_written_into_the_whole() {
+    let (dir, ledgers) = kept_whole();
+    let before = whole_named(dir.path());
+    // Each keep moves two hundred files, of a whole that holds one.
+    let many = |turn: u64| {
+        move |ledger: &mut Ledger| {
+            for n in 0..200 {
+                let key = format!("record/attachments/{turn}-{n}.md");
+                ledger.files.insert(key, holding("more"));
+            }
+        }
+    };
+    kept(&ledgers, many(0));
+    let line = journal_len(dir.path()).saturating_sub(2);
+    assert!(line > 0, "a keep adds its line to the journal");
+    let fit = 64 * 1024 / line;
+    for turn in 1..fit {
+        kept(&ledgers, many(turn));
+    }
+    let journal = fs::read_to_string(journal_at(dir.path())).unwrap_or_default();
+    let lines = journal.lines().filter(|line| !line.is_empty()).count();
+    assert_eq!(
+        (u64::try_from(lines).ok(), whole_named(dir.path())),
+        (Some(fit), before.clone()),
+        "lines that together stay under 64 KiB are added to the journal"
+    );
+    kept(&ledgers, many(fit));
+    assert_ne!(
+        whole_named(dir.path()),
+        before,
+        "the keep whose line would take them past it writes the whole"
+    );
+    assert_eq!(
+        u64::try_from(on_disk(dir.path(), QUEST).files.len()).ok(),
+        Some(1 + 200 * (fit + 1)),
+        "which holds what each keep left"
+    );
+}
+
+#[test]
+fn a_journal_past_its_bound_is_turned_to_the_lines_that_still_follow_a_whole() {
+    let (dir, ledgers) = kept_whole();
+    kept_notes(&ledgers, "two");
+    // Lines of a whole written again since, and of a quest whose
+    // ledger is gone, past a mebibyte of them.
+    let stale = [
+        line_of(QUEST, "7", 1, "stale"),
+        line_of(OTHER, &whole_named(dir.path()), 1, "gone"),
+    ]
+    .concat();
+    journalled(dir.path(), &stale.repeat(1024 * 1024 / stale.len() + 1));
+    kept_notes(&ledgers, "three");
+    let journal = fs::read_to_string(journal_at(dir.path())).unwrap_or_default();
+    let lines: Vec<&str> = journal.lines().filter(|line| !line.is_empty()).collect();
+    let first = lines.first().copied().unwrap_or_default();
+    let carried = number_in(first, "{\"carried\":").and_then(|carried| carried.parse().ok());
+    let after = lines.iter().skip(1);
+    let counts = after.clone().map(|line| {
+        let named = line.contains(QUEST) && line.contains(NOTES);
+        let (one, two) = ("\"line\":1,", "\"line\":2,");
+        (named, line.contains(one), line.contains(two))
+    });
+    assert_eq!(
+        (carried, counts.collect::<Vec<_>>()),
+        (
+            Some(after.map(|line| line.len() + 1).sum::<usize>()),
+            vec![(true, true, false), (true, false, true)]
+        ),
+        "the keep that takes it past its bound writes it anew: the bytes it carried over, and \
+         the two lines that follow the whole that stands"
+    );
+    let anew = on_disk(dir.path(), QUEST).files.get(NOTES).cloned();
+    assert_eq!(
+        (notes_looked(&ledgers), anew),
+        (Some(holding("three")), Some(holding("three"))),
+        "the ledger reads as it did, to the process that turned it and to one that never read it"
+    );
+    kept_notes(&ledgers, "four");
+    assert_eq!(
+        on_disk(dir.path(), QUEST).files.get(NOTES),
+        Some(&holding("four")),
+        "and the keep after adds its line to the journal turned"
+    );
+}
+
+#[test]
+fn a_turned_journal_is_turned_again_only_past_twice_what_it_carried() {
+    let (dir, ledgers) = kept_whole();
+    let stale = line_of(QUEST, "7", 1, "stale");
+    let filling = |bytes: usize| stale.repeat(bytes / stale.len() + 1);
+    journalled(dir.path(), "{\"carried\":900000}\n");
+    journalled(dir.path(), &filling(1_200_000));
+    kept_notes(&ledgers, "two");
+    let len = journal_len(dir.path());
+    assert!(
+        len > 1_200_000,
+        "a journal under twice what its last turn carried is left as it stands: {len}"
+    );
+    journalled(dir.path(), &filling(700_000));
+    kept_notes(&ledgers, "three");
+    let len = journal_len(dir.path());
+    assert!(len < 4096, "and past twice that it is turned: {len}");
+    assert_eq!(
+        on_disk(dir.path(), QUEST).files.get(NOTES),
         Some(&holding("three")),
-        "the two holding what each keep left"
+        "the ledger reading as each keep left it"
     );
 }
 

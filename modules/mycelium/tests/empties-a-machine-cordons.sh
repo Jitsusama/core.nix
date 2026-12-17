@@ -170,6 +170,39 @@ says "kestrel's own act cordon ran before that; --calls-off lifts it" "$case"
 asked_nothing "$case"
 holds "$case" "$others"
 
+# The file written beside is made new by mktemp, at a name nobody
+# could lay ahead of it as a link, and none is left once it is renamed.
+case="a file beside that is made new"
+fresh
+listing "$one"
+taints
+makes=$(command -v mktemp)
+printf '#!%s\nprintf "%%s\\n" "$*" >>"%s"\nexec "%s" "$@"\n' \
+	"$BASH" "$WORK/made-beside" "$makes" >"$WORK/bin/mktemp"
+chmod +x "$WORK/bin/mktemp"
+run --all --cordons "$file"
+rm "$WORK/bin/mktemp"
+ends 0 "$case"
+holds "$case" "$others" "$own"
+if ! grep -qxF "$file.XXXXXXXX" "$WORK/made-beside" 2>/dev/null; then
+	fail "$case: the file beside was not made new by mktemp"
+fi
+left=$(find "$WORK" -maxdepth 1 -name 'taints.*' ! -name taints.lock | wc -l)
+((left == 0)) || fail "$case: $left files were left beside the file of taints"
+
+# A lock laid as a link to another file is opened, never emptied.
+case="a lock that is a link"
+fresh
+listing "$one"
+taints
+echo kept >"$WORK/another"
+ln -s "$WORK/another" "$file.lock"
+run --all --cordons "$file"
+rm "$file.lock"
+ends 0 "$case"
+kept=$(cat "$WORK/another")
+[[ "$kept" == kept ]] || fail "$case: the file the lock pointed at holds «$kept»"
+
 # Called off, it asks the act that lifts and takes its own line away,
 # no other machine's and no other's of this machine, and asks nothing
 # else of the node.

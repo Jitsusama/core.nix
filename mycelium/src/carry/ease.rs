@@ -1281,11 +1281,11 @@ fn carried(
         match cell.alone {
             Some(true) => {}
             Some(false) => {
-                why_not.push(format!("{who}'s quest runs on other machines too"));
+                why_not.push(format!("{who}'s hypha runs on other machines too"));
                 continue;
             }
             None => {
-                why_not.push(format!("where else {who}'s quest runs can't be told"));
+                why_not.push(format!("where else {who}'s hypha runs can't be told"));
                 continue;
             }
         }
@@ -2998,11 +2998,11 @@ pub(super) mod tests {
         );
         assert_eq!(
             with(&|one| one.alone = Some(false)),
-            "S1's quest runs on other machines too"
+            "S1's hypha runs on other machines too"
         );
         assert_eq!(
             with(&|one| one.alone = None),
-            "where else S1's quest runs can't be told"
+            "where else S1's hypha runs can't be told"
         );
         assert_eq!(
             carries(&chose(&realm, &[with_turn(), cell("s2")], &history)),
@@ -3126,7 +3126,7 @@ pub(super) mod tests {
         elsewhere.alone = Some(false);
         assert_eq!(
             why_not(&chose(&realm, &[elsewhere], &history)),
-            "S1's quest runs on other machines too"
+            "S1's hypha runs on other machines too"
         );
         let mut ended = parked("s1");
         ended.asleep = false;
@@ -4415,7 +4415,7 @@ pub(super) mod tests {
         // Round 000084, F19: each step of placement's order past the
         // first, the room that goes first given the less room, so that
         // headroom never decides it.
-        let steps = [
+        let steps = vec![
             (
                 kept(busier()),
                 over(roomy()),

@@ -74,8 +74,8 @@
 # refused and how many were not asked.
 #
 # The run goes round its sessions again, a minute after it last began
-# to, while one is left that a minute may free: one in a turn, one
-# with a command out, one that refused its carry, and one whose
+# to, while one is left that a minute may free: one that refused its
+# carry, one a landing machine at work kept back, and one whose
 # carry the node refused for a turn it keeps or for a gift the
 # machine left hadn't heard of. Each time round it judges every
 # session from a list read then and asks those fit, so a session is
@@ -88,9 +88,8 @@
 # At its bound the run says what the session says of its carry.
 #
 # A session is passed over, with a line saying why, and never forced:
-# one in a turn, one that has a command out its harness doesn't say it
-# lays again where the session arrives (`laidAgain`), one a terminal is
-# joined to, one with a question, an approval or a block standing to
+# one a terminal is joined to, one with a question, an approval or a
+# block standing to
 # the person (`wanting`) where the landing machine doesn't say a
 # carry onto it lays that again (`wants`), which no word here asks
 # past, one whose presence the list doesn't hold, one with no quest,
@@ -106,14 +105,18 @@
 # that says no time, since that may be inside the day.
 # Each is judged so three times: from the list the run first reads,
 # from a list read just before its own asking, since a carry takes
-# minutes and a session may take up work, or the person sit down at
-# it, while the ones before it move, and from a list read once its
+# minutes and the person may sit down at a session
+# while the ones before it move, and from a list read once its
 # quest was given, which may take two minutes. Sessions the person
 # doesn't drive are asked first. A later run asks a session passed
 # over. The sessions of one quest on the machine go in one carry, as
 # the node carries them, so they are judged as one (a-quest.sh): all
-# wait where one isn't at rest, all are passed over where one is, and
+# are passed over where one is, and
 # none goes where one of them wasn't named.
+# One in a turn and one with a command out are asked as any other, at
+# once: a session's harness lets the turn it is on end before it
+# carries and refuses a carry that would lose a command of its own,
+# and one that refuses is asked again as the run next goes round.
 #
 # Named a file (`--typed-to`), it reads whom the person spoke to
 # inside the day from that alone: its first line the second it was
@@ -157,9 +160,10 @@ mycelium-empties-a-machine  move a machine's sessions away
 
   Moves the sessions on one machine made for agents onto
   another, four at a time at the most, by the node's own
-  carry. Each is read back on the landing machine, and a
-  session at work, or one the person is at, is passed
-  over with a line saying why. It stops no machine.
+  carry. Each is read back on the landing machine. One
+  at work is asked as any other, and one the person is
+  at is passed over with a line saying why. It stops no
+  machine.
 
 USAGE
   mycelium-empties-a-machine --from MACHINE --to MACHINE \
@@ -194,8 +198,8 @@ OPTIONS
                      kept here, whose arrival files say a
                      session came whole; with none, the
                      list of sessions alone is read
-  --with-waits       ask a session though a command it has
-                     out isn't laid again where it arrives
+  --with-waits       taken and changes nothing: a session
+                     is asked whatever command it has out
   --state FOLDER     where the sessions asked are kept,
                      and what stayed that may be needed
   --typed-to FILE    whom the person typed to in a day: the
@@ -236,7 +240,7 @@ EOF
 
 from="" to="" realm="" why="emptying a machine" within=600 again_for=1800 arrivals=""
 at_once=4
-dry=0 all=0 with_waits=0 typed_to="" cordons="" calls_off=0
+dry=0 all=0 typed_to="" cordons="" calls_off=0
 state="${XDG_STATE_HOME:-$HOME/.local/state}/mycelium-empties"
 only=()
 wrong() {
@@ -321,7 +325,6 @@ while (($# > 0)); do
 		shift
 		;;
 	--with-waits)
-		with_waits=1
 		shift
 		;;
 	-h | --help)
@@ -486,15 +489,6 @@ later() {
 	due=$((due + 1))
 	pass "$@"
 }
-# One passed over as its judging says (judges.sh): to be judged again
-# where that is `wait`, and for the whole run else.
-judged_out() {
-	if [[ "$3" == wait ]]; then
-		later "$1" "$2" "$4"
-	else
-		pass "$1" "$2" "$4"
-	fi
-}
 unread() {
 	say "stops asking: the node's list of $3 can't be read"
 	left+=("$1 ($2): not asked, the list of $3 wasn't read")
@@ -506,7 +500,7 @@ fit_no_more() {
 	if [[ "$3" == gone ]]; then
 		pass "$1" "$2" "it no longer stands on $from by the list"
 	else
-		judged_out "$1" "$2" "${3%%"$tab"*}" "${3#*"$tab"}, $4"
+		pass "$1" "$2" "${3#*"$tab"}, $4"
 	fi
 }
 # How many times it goes round at the most, a minute apart, and the
@@ -543,7 +537,7 @@ while :; do
 			continue
 		fi
 		if [[ "$verdict" != ask ]]; then
-			judged_out "$address" "$quest" "$verdict" "$reason"
+			pass "$address" "$quest" "$reason"
 			continue
 		fi
 		# The others of its quest on the machine go in its carry, so a
@@ -577,14 +571,11 @@ while :; do
 			say "asks $those $after: ${late_why[$late]}"
 			told_late[$address]=1
 		fi
-		# Those asked after the others are asked once no carry of the
-		# others is out, and no more sessions are out at once than may
-		# be: a quest of more than that goes with none other out.
-		counts_early
-		while ((stopped == 0 && ${#out[@]} > 0)) &&
-			((${#out[@]} + many > at_once || (late != 0 && early > 0))); do
+		# No more sessions are out at once than may be: a quest of more
+		# than that goes with none other out. Those asked after the
+		# others wait for no carry of the others to come in.
+		while ((stopped == 0 && ${#out[@]} > 0 && ${#out[@]} + many > at_once)); do
 			looks
-			counts_early
 		done
 		# The landing machine is read first, since that may wait for a
 		# carry of this run to come in.
@@ -701,7 +692,7 @@ while :; do
 			refused=$(refusal_of "$answer")
 			in_part "$refused"
 			if [[ -n "$went_on" ]]; then
-				go_out "$quest" "$began" "$late" "$went_on"
+				go_out "$quest" "$began" "$went_on"
 			elif [[ "$said" == *" holds the turn of "* ]]; then
 				each later "$quest" "its carry was refused, and nothing moved: $said"
 				short="a turn the node keeps: ask again once the node lets it go,"
@@ -722,7 +713,7 @@ while :; do
 		# The node says whom it carried: one this run asked no carry of
 		# is read back by nothing here, so the asking stops on it.
 		unasked=$(handed_beside "$answer")
-		go_out "$quest" "$began" "$late"
+		go_out "$quest" "$began"
 		if [[ -n "$unasked" ]]; then
 			say "STOPS: the node carried $unasked with $those, and this run asked" \
 				"no carry of that address, so it reads none of it back"
@@ -771,7 +762,7 @@ while :; do
 	list=$(judged <<<"$list")
 	if [[ -z "$list" ]]; then
 		say "no session stands on $from by the list"
-		passed=0 left=()
+		passed=0 left=() short=""
 		break
 	fi
 done

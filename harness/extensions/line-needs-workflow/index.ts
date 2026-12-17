@@ -250,7 +250,7 @@ export default function lineNeedsWorkflow(pi: ExtensionAPI): void {
 	};
 	pi.on("session_start", async (_event, ctx) => at(ctx));
 	// pi tells an extension of a message only where a run reads it, and
-	// a need most often reaches a cell at rest, where it starts no turn:
+	// a need may be put in with no turn, as where a pause holds it:
 	// what the mesh says it hands is read here, each message whole,
 	// though the model is shown one line of it.
 	onHanded(bus, (messages) => {

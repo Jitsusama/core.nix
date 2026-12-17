@@ -506,7 +506,7 @@ pub fn session_for_asked(
     if shares.given_a_session(to, quest) || shares.given_to_write(to, quest) {
         return Ok(false);
     }
-    let (read, whole) = (shares.given(to, quest), shares.given_attachments(to, quest));
+    let read = shares.given(to, quest);
     let begun = match shares.begun_read(quest) {
         Ok(false) => false,
         _ if read => false,
@@ -538,11 +538,6 @@ pub fn session_for_asked(
              carry again once it can be: {error}"
         )
     })?;
-    let less = if whole {
-        ", and is sent its attachments whole no more"
-    } else {
-        ""
-    };
     let ungated = if begun {
         ", as one that began it too, a worker having begun it, so no gate it asks of it \
          is answered"
@@ -551,7 +546,7 @@ pub fn session_for_asked(
     };
     said!(
         "mycelium: {to} is given a seat on {quest}{ungated}, for the carry there asked of \
-         {}{less}; it stays so{}, until the quest ends or \
+         {}; it stays so{}, until the hypha ends or \
          `mycelium unshare {quest} --from {to}`",
         crate::declared::controls_escaped(from),
         if read {
@@ -675,7 +670,7 @@ pub fn asked_as_stopped(shares: &Places) {
             said!(
                 "mycelium: {to} stays marked as one that began {quest} too, by a carry \
                  asked of {from} which this node has no answer to: no gate it asks of \
-                 the quest is answered, and taking its seat back by hand leaves that \
+                 the hypha is answered, and taking its seat back by hand leaves that \
                  mark"
             );
         }
@@ -737,8 +732,8 @@ pub fn takes_home(
             Ok(Some(secret)) => {
                 return Err(format!(
                     "{quest} isn't asked back from {asked}: {} names a secret, and taking \
-                     what {asked} hands over shares the quest's handover here, of which a \
-                     worker given the quest to write may then be sent any file. {runs_on}; \
+                     what {asked} hands over shares the hypha's handover here, of which a \
+                     worker given the hypha to write may then be sent any file. {runs_on}; \
                      take the secret out and ask again",
                     secret.display()
                 ));
@@ -773,7 +768,7 @@ pub fn takes_home(
     said!(
         "mycelium: {quest}'s handover isn't marked as taken from {from} for the carry back \
          asked of it: {error}; where {from} is served as no worker here, it crosses as the \
-         rest of the quest does"
+         rest of the hypha does"
     );
     Ok(())
 }
@@ -1225,7 +1220,7 @@ impl Hands for Through {
     }
 
     fn share(&mut self, quest: &str, to: &str) -> Result<(), String> {
-        debug_assert_eq!(quest, self.quest, "a carry shares its own quest");
+        debug_assert_eq!(quest, self.quest, "a carry shares its own hypha");
         self.gave = Gave::Nothing;
         self.looks.anew();
         let scratch = ["handover".to_owned()];
@@ -1314,14 +1309,14 @@ impl Hands for Through {
                 if given.is_ok() {
                     self.gave = if own { Gave::Own } else { Gave::Stood };
                     let unless = if own {
-                        "this carry takes it back if it can't share the quest there, and \
+                        "this carry takes it back if it can't share the hypha there, and \
                          otherwise it"
                     } else {
                         "it"
                     };
                     said!(
                         "mycelium: {quest} given to {to}, {what}, to write, for a carry; \
-                         {unless} stays so until the quest ends or `mycelium unshare {quest} \
+                         {unless} stays so until the hypha ends or `mycelium unshare {quest} \
                          --from {to}`"
                     );
                     // A person's word took it back and none gave it
@@ -1656,7 +1651,7 @@ fn asked_of_its_node(
 fn asked_and_lost(quest: &str, to: &str, how: &str) -> String {
     format!(
         "the node was asked to carry {quest} to {to}, and {how}; the carry may still be \
-         under way in the node: `mycelium sessions` says where the quest's sessions run"
+         under way in the node: `mycelium sessions` says where the hypha's sessions run"
     )
 }
 
@@ -6074,7 +6069,7 @@ mod tests {
         };
         assert!(
             says([anchor, "a person stopped sharing it here"])
-                && says([beacon, "only for the quests under it"])
+                && says([beacon, "only for the hyphae under it"])
                 && says([
                     harbour,
                     "id_ed25519 in its handover here names a secret, which a machine given a \
@@ -8147,7 +8142,7 @@ mod tests {
             Err(format!(
                 "the node was asked to carry {QUEST} to skiff, and hung up before it \
                  answered; the carry may still be under way in the node: `mycelium \
-                 sessions` says where the quest's sessions run"
+                 sessions` says where the hypha's sessions run"
             )),
             "and a node that hangs up is said to have, with the carry maybe still going"
         );
@@ -8766,8 +8761,8 @@ mod tests {
                 .cloned()
                 .collect()
         };
-        let takes = "this carry takes it back if it can't share the quest there, and otherwise \
-                     it stays so until the quest ends or";
+        let takes = "this carry takes it back if it can't share the hypha there, and otherwise \
+                     it stays so until the hypha ends or";
         let before = crate::lines::said().len();
         hands.share(quest, "tern").expect("given");
         let said = lines(before);
@@ -8782,7 +8777,7 @@ mod tests {
         assert!(
             said.len() == 1
                 && !said[0].contains("takes it back if")
-                && said[0].contains("; it stays so until the quest ends or"),
+                && said[0].contains("; it stays so until the hypha ends or"),
             "of one a person made, only that it stays: {said:?}"
         );
     }

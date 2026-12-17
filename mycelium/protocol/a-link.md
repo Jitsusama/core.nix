@@ -43,10 +43,10 @@ The lines are:
    "parks", "plain_runs", "feeds", "hands", "patches", "takes",
    "hyphae",
    "senses", "views", "ways", "many", "seats", "stood", "stays",
-   "brakes", "homes", "lists", "unbegun", "secrets", "stops",
+   "brakes", "homes", "lists", "unbegun", "regrows", "secrets", "stops",
    "weighs", "stands", "starts_of", "entries", "unattended",
    "watched", "entries_as", "away", "chemosense",
-   "steers_surface"}}`,
+   "steers_surface", "ended_here"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -151,7 +151,12 @@ The lines are:
    whether an arrival began no session there (`Unbegun`, below), or
    refuses it saying why; an end older than it would skip the frame,
    and its asker would wait on an answer that never comes, so it is
-   asked none. `secrets` says it hands its node a secret's value the
+   asked none.
+   `regrows` says it hands its node an ask to regrow a session of
+   its machine (`Regrow`, frame 40), or refuses it saying why; an
+   end older than it would skip the frame, and its asker would wait
+   on an answer that never comes, so it is asked none.
+   `secrets` says it hands its node a secret's value the
    other end's machine sends it (`Secret`, below), or refuses it
    saying why; an end older than it would skip the frame, so none is
    sent to it. `stops` says it hands its node an ask that a stop's
@@ -223,6 +228,11 @@ The lines are:
    end older than it drops the word unread and delivers the steer
    with no mark, which its session reads as the person's own line,
    so no steer a page asked is sent to an end that doesn't say it.
+   `ended_here` says it takes how the holds its machine's relayed
+   starts began on the other end's machine ended (`EndedHere`,
+   frame 41) for its own node; an end older than it skips the
+   frame, as one it can't read, so none is sent to an end that
+   doesn't say it. Each end says `"ended_here": true`.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -1564,8 +1574,11 @@ The lines are:
    `stuck` is what the sending end's node says the session is stuck
    on, whole as that node says it in the session's record (`why`,
    `since`, `by`, `of`; The Daemon Interface), and left out where
-   it says none. It is the node's word and never the session's, so
-   it goes beside the body and is no field of it. An end says it
+   it says none. It is a node's word, what that node found or what
+   it read its session saying of itself, with `by` saying which, so
+   it goes beside the body and is no field of it: a body's own
+   `stuck` is the session's key, carried as any field of the body
+   and read by no end. An end says it
    beside each presence of a session of its own machine, and beside
    the stub it tells of a session it relays, as the machine that
    runs that session said it. A word that comes, moves or is taken
@@ -1619,7 +1632,12 @@ The lines are:
    sharing.
 7. `{"Machine": machine}`: what the sending end's machine is, measured
    as it is sent, as a node answers `"Machine"`: after the Have, before
-   its sessions, and again each minute; an end that comes to a minute's
+   its sessions, and again each minute. The links a node keeps in its
+   own process share a measure for fifteen seconds
+   (`STANDS` in `src/link/asks/measured.rs`), so what one says each
+   minute, or as the node says a move, may be the measure another
+   took that lately; what a link opens with is measured as it is
+   sent. An end that comes to a minute's
    saying late says it once, and next a minute after it began that
    one, not once for each minute it missed, though held in an act of a
    share it still does. The other end keeps it only if
@@ -2721,7 +2739,7 @@ The lines are:
     is answered as a view as one never shared is, and a quest is
     kept from a view by keeping its documents home. An end asks a
     view only of one that said `views`, refusing the ask itself as
-    `<machine>'s mycelium is too old to answer a quest's view`, and
+    `<machine>'s mycelium is too old to answer a hypha's view`, and
     answers one only to an end that said `views`, refusing any other
     as `<machine>'s link is too old to read a hypha's view`.
     Where `document` is `cell` or `cells`, `quest` names no quest
@@ -2744,7 +2762,10 @@ The lines are:
     yet to say what its machine declares.
     Where both machines declare themselves workers and neither made
     the other, as two worker machines that link each other, the other
-    end answers this one as a machine beside it: only for a quest it
+    end answers this one as a machine beside it. An ask that names
+    a hold is read as a worker's is, by the answering machine's own
+    book of starts, as said below. First, and where the ask names
+    none, this end is answered for a quest the other end
     shares still in its own right which the machine that made it
     said this end was given, or reaches without being given it
     ([A Shared Quest](a-shared-quest.md#a-shared-quest), `given` and `reaches`), by
@@ -2769,7 +2790,8 @@ The lines are:
     line is held to after. So such a machine takes each machine its
     SSH file names at its own word for its name: a sibling that says
     another's name there is answered the quests their maker said
-    that other was given and this machine holds. A link neither
+    that other was given and this machine holds, and a hold it
+    names is weighed as that other's. A link neither
     proved is refused, and says so.
     The asking end holds itself to the same proof. Where its
     machine declares itself a worker, it sends this frame only over
@@ -2807,7 +2829,8 @@ The lines are:
     said sends as a lasting machine's until the next.
     Nothing under or above such a quest is reached through
     it, a record the answering machine can't look at, or last kept
-    with a fault, is no yes, and any other quest is refused in one
+    with a fault, is no yes, and any other quest asked with no hold
+    named is refused in one
     line, the same whether it is held there or not. Until the
     answering machine's own node has said what it declares, it
     refuses a machine beside it as one to `ask again`, as it does
@@ -2819,8 +2842,47 @@ The lines are:
     too. So a worker
     machine reads a quest it was given, and one under a quest it
     was given, from a sibling machine that holds it while the machine
-    that made them both can't be reached. Any other end is
-    refused.
+    that made them both can't be reached; and a session there whose
+    node says the hold it runs in reads any quest that sibling's
+    node holds that doesn't keep its documents home.
+    Any other end whose link the answering machine proves, by a key
+    pinned to that end's name or by its own dial of a line of its
+    SSH file, is answered too where its ask names a hold: the
+    machine that made the answering one, a lasting machine a worker
+    links, and any machine a lasting one links. Only machines of one
+    realm link, and the realm bounds a read. The answering machine
+    gave such an end nothing and keeps nobody's word of what it was
+    given, so it asks no mark: its own book of starts is asked of
+    the hold, as for a worker's session, and a hold that book
+    started strict and a quest that keeps its documents home are
+    refused in the words a worker's session is told. Nothing but
+    the quest's own README shows such an end that the quest is the
+    realm's, so one whose README names no realm, more than one, or
+    another than the answering machine records as its own is read
+    as keeping its documents home, and is refused in those words;
+    the log says which it may be. A machine that records no realm
+    reads no quest to such an end. No record is
+    read under the end's name, so nothing rests on the name it said
+    but what the log calls it: the answer goes back over the link
+    that asked, to the place the key or the line holds it to. That
+    the end made this machine is its own word, and is weighed for
+    nothing here. An id shaped as no quest's is refused `<here>
+    answers <machine> no hypha by an id shaped as none's. Ask by a
+    hypha's id`, and a hold the answering node gave no word of
+    `<here> answers <machine> a hypha by its own book of starts
+    alone, and its node gave no word of the hold the ask names`,
+    which ends on no way, there being none the asker can take. An
+    ask of such an end that names no hold is of no session, and
+    with any ask of an end nothing proved that is no worker machine
+    beside is refused `<here> answers <machine> a hypha only over a
+    link it proves, for a hold the ask names: ask from a session
+    its node holds`. Each is under 240 letters with the longest
+    names two machines bear. Known wrongs: the book says yes of a
+    hold it holds no start of, so a strict session is kept out by
+    its own node, which names no hold it holds strict, and by this
+    book only for a hold this machine began; and a quest whose
+    README was written before READMEs named a realm is read to no
+    such end until its README names one.
     A worker, or a machine made, is answered only for a quest it
     reaches by the answering
     machine's own marks, never by the id it asks with alone: a quest
@@ -2867,7 +2929,8 @@ The lines are:
     the mark has its quest answered. A mark the README here holds is
     one no worker's README takes off, though
     ([A Shared Quest](a-shared-quest.md#a-shared-quest)).
-    A worker, or a machine made, whose ask names a hold is answered
+    A worker, a machine made or a machine beside the answering one,
+    whose ask names a hold, is answered
     a quest its machine doesn't reach so, where the answering
     machine would read that quest to the same session at home: its
     own book of starts started the hold, or brought in or back the
@@ -2882,11 +2945,23 @@ The lines are:
     that is the name, or its way said the name before. Any other
     end's words of a hold are taken for nothing: it is answered by
     what its machine was given alone, and the log says why on the
-    line of each quest it is refused so. A yes is
+    line of each quest it is refused so. A machine beside the
+    answering one is answered nothing until a key or a line of the
+    SSH file proves its name, as above, so its word of a hold is
+    weighed over any link it is answered by. A yes is
     answered any quest that machine holds, as its node answers it,
-    but one that keeps its documents home, which stays a quest this
-    end doesn't reach, as above, and so does one that machine
-    doesn't hold. The log says which on that quest's line, and of
+    but one that keeps its documents home and one that machine
+    holds no README of that it can read. Each is refused in one
+    line, the same for both, which names no share since none would
+    mend it: ``<here>'s node answers <machine> no document of <id>:
+    it holds none of it, or the hypha keeps its documents home. Its
+    open view is answered to any cell: `mycelium hyphae show <id>
+    --open` ``. By its words from `it holds` to `home` a worker
+    machine's node knows the answering machine has none to give,
+    and asks the machines beside it
+    ([The Worker Socket](the-socket/the-worker-socket.md#the-worker-socket)),
+    so they aren't reworded without that end's read. The log says
+    which on that quest's line, and of
     an ask that names no hold that it named none. A no is refused
     in one line, the same whether
     that machine holds the quest or not: ``<here> reads a quest to
@@ -2912,17 +2987,20 @@ The lines are:
     node that gives no answer, as one that isn't there or hangs up,
     is said so as it is of the quest's own ask, `<here>'s node gave
     no answer for the quest; ask again`, and the log says which ask
-    it left. A machine beside the answering one is
-    never read a quest so, whatever hold it names: no book of that
-    machine's started a session there.
-    Any other quest, held there or not, is refused in one line that
+    it left. No book of the answering machine's started a session
+    on a machine beside it, so a hold there reads as here unless
+    the ask names a session a strict start of that book brought in
+    or back. The asking machine's own node keeps its strict holds:
+    it refuses a session in one before any machine is asked
+    ([The Worker Socket](the-socket/the-worker-socket.md#the-worker-socket)).
+    Any other quest, asked with no hold named or with one no word
+    stood for, is refused in one line that
     names no quest, the same for one held and one not, and says to
     ask for a share of it, and the answering machine's node never
-    hears of it. That bound on what a machine reaches is where the
-    rulings stand and not where the design
-    ends: any quest of the realm, read to a machine whatever session
-    asks there, is a wider reach, a rule to loosen by a ruling of
-    its own.
+    hears of it. Within one realm the bound on a read is the realm
+    and not what a machine was given, and an ask that names a hold
+    is read by it. One that names none proves no session, so it
+    stays bounded by what its machine was given.
     What its node refuses is answered in the node's words; a node
     that gives no answer, or none in time, is said so in words that
     tell nothing of where it is. The answering end's log says, of
@@ -3402,12 +3480,12 @@ The lines are:
     asks of but such a unit, which it is told once a receptor has
     read it for the ask. The five minutes pass as time awake does, so
     an end is to ask more often than that for what it asks of to go on
-    being held. Nothing of a worker machine rests. No
-    receptor is asked yet to read a unit only a worker machine senses;
-    and as yet the node answers at once, holding no ask, so an asking
-    end is to wait before it asks again; the five minutes run from
-    the ask's arrival, and a node that comes to hold an ask is to
-    run them from that ask's end. Nothing
+    being held. Nothing of a worker machine rests. A
+    receptor here is asked to read each unit a worker machine asks
+    of, as it is each a cell here senses; the five minutes run from
+    the ask's arrival, and the node asks an ask it holds again each
+    half of them, so what it waits on is read for as long as it is
+    held. Nothing
     of a source is sent a worker machine unasked, and nothing queues for
     one: while the machine that reads a source sleeps, or its link is
     down, a worker machine is told nothing of that source, and it is
@@ -3829,7 +3907,7 @@ The lines are:
     is too old to say a session's entries to the session that
     asks: no ask of a cell's lifts that, and that isn't the
     person's to do by hand: tell your orchestrator, as a finding,
-    naming OTHER; until then ask the quest of the session they are
+    naming OTHER; until then ask the hypha of the session they are
     of`. It
     hands its node each `Entered` as it comes, says `Taken` as it
     hands on each but the last, and says `Unentries` once its node
@@ -4196,6 +4274,118 @@ The lines are:
     once, and holds what comes back to an answer's bounds before a
     session reads any of it
     ([Chemosense](the-socket/chemosense.md#chemosense)).
+40. `{"Regrow": {"ask", "session", "by", "asker"?}}`: regrow
+    `session`, a session the other end's machine keeps the line of,
+    as that machine's node regrows one asked at its own socket
+    (`"Regrow"`, The Socket). `by` is who asked the asking end's
+    node, as that node judged them, `"Person"` or `{"Agent":
+    FENCE}`, and `asker` the address of the cell it proved asks,
+    left out where it proved none. It is answered once by
+    `Started`, with what the other end's node answered: `{"Ok":
+    {"Regrew": ...}}` once the session is present there, or an
+    error saying why none was regrown, in that node's words. It
+    goes over the link between the two machines and by no third:
+    the node it is handed to carries none on to another machine.
+
+    An end sends it only to one saying `regrows`; where the other
+    end didn't say it, the ask is answered at the asking end
+    `OTHER's node is from before a regrow could be asked of it over
+    a link, so it was asked nothing: ask it there`, and nothing
+    crosses. It is asked once and of no second link: an ask whose
+    link dropped before it answered may have ended a hold and begun
+    another, so its asker is told that it went and that no answer
+    came (The Socket), and nothing asks again by itself. The answer
+    is waited on 225 seconds, as long as the other machine's own
+    regrow may take and half a minute for the link.
+
+    The other end hands it to its own node's socket, as a
+    `"RegrowFor"` request naming the machine that asks as `from`,
+    only where something proved which machine asks, the key its
+    link came in by or its own node's dial of a line of its SSH
+    file; any other is refused in the answering end's own words,
+    `HERE regrows a session for another machine only over a link
+    something proved the other end of, which this one isn't`, with
+    its node asked nothing. Nor does it hand on one that names a
+    session past 128 bytes or an asker that is no address, 1 to 32
+    letters and digits: `HERE takes no regrow that names a session
+    past 128 bytes or an asker that is no address`. A worker of the
+    answering machine is refused `HERE regrows nothing for a worker
+    of its own: ask it there`, so a worker machine regrows no
+    session of the machine that made it; a worker machine beside
+    the answering one that something proved is handed on as any
+    proved end is. Its log says `OTHER asked a regrow of a session
+    here, refused: WHY` once a reason while the link stands, and
+    says so. The node judges for itself who hands it the ask, and
+    weighs it as a cell's whatever `by` says (The Socket).
+
+41. `{"EndedHere": {"ended": [{"held", "after_ms", "exit",
+    "signal"}]}}`: how holds ended on the sending end's machine,
+    those the other end's machine's relayed starts began there, told
+    so the other end's node, which counted the starts, says each
+    ended (`RelayedEnded` and `EndedFrom`, The Socket). Each of
+    `ended` is one hold as the sending machine's book of starts
+    says it: `held` its id on that machine, `after_ms` how long
+    after it was held it ended, and `exit` the code its program
+    left with or `signal` the signal that ended it, each left out
+    where none was read; 64 holds at the most. It is owed only an
+    end whose hello says `ended_here`; each end's does.
+
+    An end tells it, and takes it, only where the other end is
+    proved the machine it says or is its machine's worker, which a
+    start it relays is let in as whatever proved its link: how a
+    hold ended is said to the machine that relayed its start, and
+    is its machine's alone to say. So a start one worker relays to
+    a worker beside it is told back over their own link, through no
+    third machine.
+
+    The sending end asks its own node how the holds the other
+    machine relayed ended (`RelayedEnded`) as it says its presences
+    and at each keep, no oftener than each 45 seconds and one ask
+    at a time, so a link at rest asks once a minute. It sends the
+    answer's `ended` whole where that holds an end this link hasn't
+    sent, and once more at its next ask, since the node that counted
+    a start keeps an end only once the start has landed in its
+    book; then nothing until its node says another, so a link at
+    rest sends none. An answer says the holds of the 64 newest
+    starts at the most, so a hold that ends once 64 the same machine
+    relayed later have ended is sent to nobody, and the node that
+    counted its start says no end of it.
+
+    Where the other machine dialled the link, the end runs apart
+    from its node and asks at the node's socket, which answers only
+    an asker it proves the end of its link with that machine. On a
+    machine whose sessions run as the node's own account it proves
+    none, so such an end is refused. An end whose node can't read
+    the ask, or answers it with an error, asks no more while the
+    link stands; one whose node is away or slow asks again at the
+    pace. An end its node keeps in its own process reads the book
+    of starts its node handed its links, and asks nothing where it
+    handed none. Each way an ask found nothing is said once a link:
+    `HERE's node can't say how the holds OTHER relayed to it ended,
+    so OTHER is told none: WHY`, ending `; this link asks no more`
+    where it asks no more.
+
+    The end that hears one gives it to its own node: as `EndedFrom`
+    at the node's socket, saying the machine that told it as
+    `from`, where it runs apart from its node, and to the book its
+    node handed its links where the node keeps it. It gives the
+    last telling it took, one at a time: each is a whole answer, so
+    the last says all an earlier one did but those past its 64. One
+    from an end it wouldn't tell is dropped, `OTHER told how holds
+    ended on it over a link that neither proves its name nor reaches
+    a worker of this machine's, so they are dropped`; one past the
+    bounds a node holds a telling to is dropped whole, `OTHER told
+    how holds ended on it in a telling that is dropped whole: WHY`;
+    and so is one heard where the end reaches no node, `OTHER told
+    how holds ended on it, which this end has no node to give, so
+    they are dropped`; each said once a link. Where its node's book
+    keeps less than the whole of a telling, the log says `how holds
+    ended on OTHER, as it told, isn't kept whole by this machine's
+    book of starts: WHY`, once for each cause that differs from the
+    last said. Nobody waits on one: it is heard ahead of the shares
+    before it, it crosses no link with the machine that keeps
+    copies, and a body that can't be read is let go as an `Away`'s
+    is.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -4209,9 +4399,9 @@ A frame of a kind it knows whose body it can't read still ends the
 link, as a hello it can't read does, a line that isn't JSON or holds
 no frame's shape, and a frame naming its kind twice: such a frame may
 be the answer an ask waits on, which only the link's drop then
-answers. An `Away`, a `Back`, a `Bidding` and an `Arrangement` are
-the four known kinds let go so, each said once a link at the most,
-since no ask waits on any.
+answers. An `Away`, a `Back`, a `Bidding`, an `Arrangement` and an
+`EndedHere` are the five known kinds let go so, each said once a
+link at the most, since no ask waits on any.
 A link that skipped a share may have missed a file it names,
 so it never takes the other end's `HandedOver` as holding all it said.
 A change that can't keep
@@ -4598,9 +4788,9 @@ Three seams shape a link:
   alone. A quest is said anew as its README changes, so what stayed
   home for the README's word is said once it may be. The log says
   the first such file a link: `FILE of QUEST stays home from NAME,
-  the machine that keeps copies of the quests this machine shares,
+  the machine that keeps copies of the hyphae this machine shares,
   as an open view would keep it: for what it holds, its length
-  among that, or for its quest's README keeping its documents home;
+  among that, or for its hypha's README keeping its documents home;
   so its copy there lacks it or holds it as it last crossed, as
   with any other such file, of which no more is said on this
   link`. A look says a file by what the ledger holds of it, so
@@ -4895,6 +5085,9 @@ Three seams shape a link:
   a key pinned to this machine's name, as `ssh --from NAME` pins it,
   where that machine is to keep this one as the machine that made it
   ([A Shared Quest](a-shared-quest.md#a-shared-quest)), and run as
+  `PROGRAM bulk --realm REALM PLACE`, it carries a bulk stream the
+  same way to `mycelium bulk` there, let in by the same key
+  ([The Bulk Road](the-bulk-road.md#the-ask)), and run as
   `PROGRAM run PLACE -- WORDS` from a terminal, it runs `WORDS` there,
   and run as `PROGRAM release PLACE` once that machine has handed over,
   a word it says only to an end so let in,
@@ -5983,6 +6176,9 @@ Three seams shape a link:
   as an agent's, in this machine's agent fence or stricter and
   inside its counts of starts, with a handover of its choosing,
   for each quest id this machine holds nothing of, 32 at a time.
+  While the file stands this machine takes the quest's record from
+  that machine too, its README as a first copy, and from no other
+  (A Shared Quest).
   KNOWN WRONG: what that session writes of the quest here reaches
   the machine that made this one by no road, which takes nothing
   of a quest it never gave this machine.

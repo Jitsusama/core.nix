@@ -147,10 +147,11 @@ the person's words and the quest:
   when that cell is handed the need by the mesh or is started with
   it, read back from the need's own text with its sum checked. The
   mesh says on the session's bus what it hands
-  (`lib/mesh/handed.ts`), and the line is taken from that, since a
-  need most often reaches a cell at rest, where it starts no turn
-  and pi tells no extension of its message; where a run reads the
-  message as well, the line is taken once. A
+  (`lib/mesh/handed.ts`), and the line is taken from that, since pi
+  tells an extension of a message only where a run reads it: one put
+  in while the session rests with its turn held, as a pause holds
+  it, or shown as one line among others, is told to none. Where a
+  run reads the message as well, the line is taken once. A
   cell started for a need reads the line before it has a quest, so
   the line waits, eight at the most, until the session has one.
   Beside it goes the mesh's own word of who sent the message that
@@ -290,9 +291,10 @@ node, which is told nothing else of a line.
   judge's words, which are drawn from the line.
 - A carried line that reached a session that never came to have a
   quest is kept by none.
-- A need that reaches a cell at rest starts no turn there, as no
-  finding does: its quest keeps the line, and the cell reads it with
-  its next turn, whatever starts that.
+- A carried line is kept as the mesh hands the need over, not as it
+  arrives: a cell at rest is handed it with the turn it takes for
+  it once the mesh has settled (`lib/mesh/attention.ts`), and until
+  then its quest holds nothing of it.
 - A cell that passes a need on as not its own holds the line still,
   until it sets it dropped.
 - A secret is known by its shape or by being one the machine holds.

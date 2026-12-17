@@ -17,6 +17,11 @@ What `../run.rs` keeps apart from itself for its length:
   person's own: what refuses one on a machine that declares no
   words for it, one handed on to a machine that says none, and an
   act said to be one, and whether a command asks its node one.
+
+- `laid.rs`, `laid/`: a run that is laid, held on its machine as a
+  session is, so it outlives its asker and that machine's node:
+  its holder, what is kept of it and for how long, the name it is
+  asked of by, how it stands, what it said and its end.
 - `fed.rs`, `fed/`: a run's input, its asker's standard input
   carried to the command: the word its ask says, the pieces and
   their end, the count each step holds them to, the most a run is

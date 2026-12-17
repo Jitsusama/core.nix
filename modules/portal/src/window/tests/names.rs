@@ -557,9 +557,12 @@ fn a_line_he_ran_is_at_up_in_the_realm_s_next_window_and_its_file_failing_is_jou
         failed.contains("/portal/history/home wasn't written: "),
         "{failed:?} doesn't say what failed"
     );
+    let words = "Something the ostiole keeps couldn't be read or written";
+    let weighed = "\nPRIORITY=3\nSYSLOG_IDENTIFIER=portal\n";
+    let pain = format!("OWN_PAIN=failed\nOWN_PAIN_WORDS={words}\n");
     assert!(
-        failed.ends_with("\nPRIORITY=3\nSYSLOG_IDENTIFIER=portal\n"),
-        "{failed:?} isn't weighed as a failure"
+        failed.ends_with(&format!("{weighed}{pain}")),
+        "{failed:?} isn't weighed as a failure and said as a pain"
     );
     journal::tests::gone(&folder);
 }

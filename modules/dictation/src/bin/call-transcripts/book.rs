@@ -17,7 +17,7 @@
 //! starts, and only then: the shell never reads the folder. A folder
 //! from before keeps its summary in summary.md, beside its transcript.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
@@ -325,6 +325,11 @@ pub struct Book {
     /// here, never beside the call, since it's for naming its voices as
     /// it ends, and Meet says it again to a daemon restarted mid-call.
     present: HashMap<String, Attendance>,
+    /// The calls Joel stopped the transcribing of, by their keys. None
+    /// is transcribed again while this runs, and none keeps a voice
+    /// (kept/call.rs), since stopping is how he honours someone asking
+    /// not to be written down. Held only here, as `recording` is.
+    stopped: HashSet<String>,
 }
 
 /// Who was in a call's Meet as far as it was looked at: every time Meet
@@ -363,7 +368,18 @@ impl Book {
             unreadable,
             recording: None,
             present: HashMap::new(),
+            stopped: HashSet::new(),
         }
+    }
+
+    /// Says Joel stopped the transcribing of the call `key`.
+    pub fn stop(&mut self, key: &str) {
+        self.stopped.insert(key.to_owned());
+    }
+
+    /// Whether Joel stopped the transcribing of the call `key`.
+    pub fn stopped(&self, key: &str) -> bool {
+        self.stopped.contains(key)
     }
 
     /// Takes in what a look at the call `key`'s Tuple call or Meet `seen`

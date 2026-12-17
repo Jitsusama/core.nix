@@ -19,6 +19,9 @@ before a lay what it costs each running session's cache.
 - **`head-hidden.ts`**: the declarations a session's requests leave
   out, kept in its log as its head first left them out, so a restart
   onto code that hides other names moves no tool the provider cached.
+- **`kept-warm.ts`**: until when each session in this process keeps
+  its own entry warm, as its warming says, which the idle clock reads
+  so it ends no process whose cache nothing else would keep.
 - **`lay-cost.ts`**: what a restart cost a running session's cache,
   read from the last request it sent before and the first after: each
   reason the provider writes again, in the sentence a writer reads.

@@ -187,7 +187,7 @@ impl Handing {
     fn refuse_unmarked(&self, ask: u64, opens: &str, what: &str, error: &str) {
         let (here, machine) = &self.named;
         let why = format!(
-            "its quest's handover can't be marked here as taken from {machine} for {what}: \
+            "its hypha's handover can't be marked here as taken from {machine} for {what}: \
              {error}"
         );
         said!("carry: refused an arrival {machine}, a sibling room, asked: {why}");
@@ -564,7 +564,7 @@ impl<S: Store> End<S> {
                 // refused sooner costs no read of what was told.
                 let shares = self.exchange.as_ref().map(Exchange::places);
                 let places = shares.ok_or_else(|| {
-                    format!("this link shares no quests, so it reads no end as having made {here}")
+                    format!("this link shares no hyphae, so it reads no end as having made {here}")
                 })?;
                 let made = places
                     .maker()
@@ -690,13 +690,13 @@ impl<S: Store> End<S> {
         {
             return Err(NotItsOwn::Said(format!(
                 "{here} took {quest} back from {machine} at {at} (mycelium unshare --from), and \
-                 no person has given {machine} that quest on {here} since (mycelium share \
+                 no person has given {machine} that hypha on {here} since (mycelium share \
                  {quest} --to {machine})"
             )));
         }
         Ok(format!(
             "its seat's own, which it says {cell} ordered, on the word of the machine that \
-             made this one that {machine} was given that quest"
+             made this one that {machine} was given that hypha"
         ))
     }
 

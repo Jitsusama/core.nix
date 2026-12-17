@@ -4,8 +4,10 @@
 # here, at the path the machine named for it, is said with the commit
 # its main branch holds, a branch asked by its name with that branch's,
 # a ref kept beside the branches with its own, and a named branch the
-# repository doesn't hold with no commit. And it is told to read half a
-# round short of its minute.
+# repository doesn't hold with no commit. A unit above the ref the
+# machine names beside the branches, the word alone or its first part,
+# is said that ref, since the program is told it beside the path. And
+# it is told to read half a round short of its minute.
 #
 # Usage: tests/refs-reads-a-repository.sh EXECSTART
 #
@@ -66,3 +68,12 @@ want=$(jq -cn --arg branch "$branch" --arg none "$none" --arg head "$head" '
 	{unit: "refs/library/heads/someone", fields: {head: $none}},
 	{unit: "refs/library/judged/main", fields: {head: $head}}')
 [[ $said == "$want" ]] || fail "asked for a named branch, the word's program said: $said"
+
+# The word alone is above its main and the ref the machine names beside
+# the branches, and that ref's first part is above it alone.
+said=$(printf '{"unit":"refs/%s","fields":{}}\n' library library/judged |
+	STATE_DIRECTORY=$PWD/state "$program" read)
+want=$(jq -cn --arg head "$head" '
+	{unit: "refs/library/main", fields: {head: $head}},
+	{unit: "refs/library/judged/main", fields: {head: $head}}')
+[[ $said == "$want" ]] || fail "asked from above a ref, the word's program said: $said"

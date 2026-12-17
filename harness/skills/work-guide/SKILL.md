@@ -251,7 +251,9 @@ work abandon tree:…   # put the tree back where it started
 
 Resolving a text file is editing it until no conflict marker
 is left: `resume` stages each such file itself, so there is no
-`git add` to run. A binary file, or one deleted on one side,
+`git add` to run. It also stages each tracked file changed
+since the halt and names it; a new file the commit needs is
+yours to `git add` first. A binary file, or one deleted on one side,
 has no marker to read that from, so settle it with `git add`
 or `git rm`, in a call of its own before the resume. `resume`
 refuses while anything is still unmerged.

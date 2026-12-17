@@ -2,7 +2,9 @@
 //! the node and what the log says of one let go, the asking of the
 //! node for each with the count of those it keeps none of, and how a
 //! link is run whole. A link run whole that hears one is in
-//! `tests/heard.rs`, and what an end tells in `tests/told.rs`.
+//! `tests/heard.rs`, and what an end tells in `tests/told.rs`. How
+//! the holds of relayed starts ended over the same link is in
+//! `tests/ends.rs`.
 
 use super::*;
 use crate::facts;
@@ -25,6 +27,7 @@ use tokio::io::{WriteHalf, split};
 use tokio::net::UnixListener;
 
 mod arranged;
+mod ends;
 mod heard;
 mod told;
 
@@ -460,6 +463,9 @@ enum Tern {
     Unproved,
     /// A worker of skiff's.
     Worker,
+    /// A worker of skiff's that no key proved, as one a provider's
+    /// program reached for skiff is.
+    Reached,
     /// A machine skiff made: skiff's way in releases it.
     Made,
     /// The machine that made skiff, as skiff's record of it and
@@ -532,7 +538,7 @@ async fn skiff_linked(dir: &Path, linked: &Linked, hello: Hello, asks: starts::A
         keep: Box::new(()),
         said: None,
         releases: linked.tern == Tern::Made,
-        worker: linked.tern == Tern::Worker,
+        worker: matches!(linked.tern, Tern::Worker | Tern::Reached),
         keeps_copies: None,
         hello_within: Some(dial::HELLO_WITHIN),
         named: None,
@@ -545,7 +551,8 @@ async fn skiff_linked(dir: &Path, linked: &Linked, hello: Hello, asks: starts::A
         name: "work".to_owned(),
         machine: machine.to_owned(),
     };
-    let (skiff, proven) = (realm("skiff"), linked.tern != Tern::Unproved);
+    let proven = !matches!(linked.tern, Tern::Unproved | Tern::Reached);
+    let skiff = realm("skiff");
     let store = Memory::default();
     let shares = (linked.tern == Tern::Maker).then(|| {
         let state = dir.join("state");

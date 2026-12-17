@@ -17,6 +17,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::link::starts::Asked;
 
+/// What a machine says of a quest it answers no document of to a
+/// session its book reads as one here: the words by which the asking
+/// end's node knows that machine has none to give, and asks the
+/// machines beside it.
+pub const NONE_HELD: &str = "it holds none of it, or the hypha keeps its documents home";
+
 /// Where a session that asks for a quest runs on its machine.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Reader {
@@ -58,15 +64,6 @@ pub struct AskedFor<'asked> {
 impl<'asked> From<&'asked str> for AskedFor<'asked> {
     fn from(by: &'asked str) -> Self {
         Self { by, reader: None }
-    }
-}
-
-impl<'asked> AskedFor<'asked> {
-    /// It whole, for the machine that judges where its session runs,
-    /// and its asker alone, for every other machine asked.
-    #[must_use]
-    pub const fn apart(self) -> (Self, &'asked str) {
-        (self, self.by)
     }
 }
 

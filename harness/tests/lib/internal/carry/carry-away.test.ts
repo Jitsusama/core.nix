@@ -298,6 +298,12 @@ describe("carrying a session's work away", () => {
 				},
 			],
 			at: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/),
+			timed: {
+				handover: {
+					ms: expect.any(Number),
+					steps: [{ step: "tree", ms: expect.any(Number) }],
+				},
+			},
 		});
 	});
 

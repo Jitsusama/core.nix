@@ -118,14 +118,6 @@ pub(super) fn run(counted: Option<&Counted>, rest: &str) -> Option<String> {
     counted.map(|counted| format!(": {}{UNLESS}{rest}", counted.asked()))
 }
 
-/// The list's program before what the other files ask, where
-/// `counted` holds files.
-pub(super) fn first(counted: Option<&Counted>) -> String {
-    counted.map_or_else(String::new, |counted| {
-        format!("{}; and, by the others, ", counted.asked())
-    })
-}
-
 /// The files whose line of the list reads otherwise at `to` than at
 /// `from`, in the repository at `repo`: each path a line laid or
 /// taken out opens with, a line that opens `#` being the list's own
