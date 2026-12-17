@@ -2,10 +2,10 @@
 
 memory-tune.nix, beside this, runs this through pytest inside the driver (tests/lib/vm_pytest.py).
 An account in wheel sets the watermarks' spacing, transparent huge pages, the multi-gen LRU,
-swappiness, swap's read-ahead, proactive compaction, the free memory floor, defrag_mode and
-zswap's shrinker to a listed value, as an agent measuring them under load would, outside any
-session. An account outside wheel can't, and an administrator can't set a value the rules
-don't list.
+swappiness, swap's read-ahead, proactive compaction, the free memory floor, defrag_mode,
+zswap's shrinker and who makes a huge page's room to a listed value, as an agent measuring
+them under load would, outside any session. An account outside wheel can't, and an
+administrator can't set a value the rules don't list.
 An account holding two thousand pipes still gets a new one at its whole size, and may grow
 it, where the kernel's own limit would hand it a small one that can't grow.
 An administrator sets how often the root filesystem commits the same way, by a unit that
@@ -33,6 +33,7 @@ COMPACTION = "/proc/sys/vm/compaction_proactiveness"
 MIN_FREE = "/proc/sys/vm/min_free_kbytes"
 DEFRAG = "/proc/sys/vm/defrag_mode"
 ZSWAP_SHRINKER = "/sys/module/zswap/parameters/shrinker_enabled"
+HUGEPAGE_ROOM = "/sys/kernel/mm/transparent_hugepage/defrag"
 PIPE_ROOM = "/proc/sys/fs/pipe-user-pages-soft"
 
 # The stand-in that holds pipes open as the account running it, where memory-tune.nix puts it.
@@ -72,8 +73,10 @@ def reverted(machine: BaseMachine) -> Iterator[BaseMachine]:
     min_free = read(machine, MIN_FREE)
     defrag = read(machine, DEFRAG)
     zswap_shrinker = read(machine, ZSWAP_SHRINKER)
+    hugepage_room = chosen(read(machine, HUGEPAGE_ROOM))
     pipe_room = read(machine, PIPE_ROOM)
     yield machine
+    machine.succeed(f"echo {hugepage_room} > {HUGEPAGE_ROOM}")
     machine.succeed(f"sysctl -w fs.pipe-user-pages-soft={pipe_room}")
     machine.succeed(f"echo {zswap_shrinker} > {ZSWAP_SHRINKER}")
     machine.succeed(f"sysctl -w vm.defrag_mode={defrag}")
@@ -170,6 +173,23 @@ def test_an_administrator_turns_zswaps_shrinker_on_and_off_without_a_password(
         assert status == 0, said
         shrinker = read(reverted, ZSWAP_SHRINKER)
         assert shrinker == said_back, f"zswap's shrinker read {shrinker} after {given}"
+
+
+def test_an_administrator_defers_a_huge_pages_room_and_puts_it_back_without_a_password(
+    reverted: BaseMachine,
+) -> None:
+    for word in ("defer", "madvise"):
+        status, said = start(reverted, "someone", f"memory-thp-defrag@{word}")
+        assert status == 0, said
+        left = chosen(read(reverted, HUGEPAGE_ROOM))
+        assert left == word, f"who makes a huge page's room read {left} after {word}"
+
+
+def test_a_making_of_room_the_rules_dont_list_needs_a_password(reverted: BaseMachine) -> None:
+    before = read(reverted, HUGEPAGE_ROOM)
+    status, said = start(reverted, "someone", "memory-thp-defrag@always")
+    assert status != 0, said
+    assert read(reverted, HUGEPAGE_ROOM) == before, "an unlisted making of room was written"
 
 
 def test_the_machine_boots_with_room_for_65536_pipes(reverted: BaseMachine) -> None:

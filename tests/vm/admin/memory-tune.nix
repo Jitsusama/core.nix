@@ -1,4 +1,4 @@
-# The machine's administrators set nine of the kernel's memory settings to
+# The machine's administrators set ten of the kernel's memory settings to
 # listed values with no password, and nothing else (modules/memory), and
 # an account holding two thousand pipes gets a new one whole and may grow
 # it. They set how often the root filesystem commits the same way
