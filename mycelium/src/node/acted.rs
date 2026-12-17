@@ -32,10 +32,11 @@
 use tokio::sync::mpsc;
 
 use super::{Shared, refused};
+use crate::declared::Kind;
 use crate::placement::Need;
 use crate::record::Session;
 use crate::store::Store;
-use crate::wire::{Act, Acting, By, Ran, Request, Run};
+use crate::wire::{Act, By, Ran, Request, Run};
 use crate::{acts, run};
 
 /// What every node refuses a run that names no command with, before
@@ -144,9 +145,10 @@ impl<S: Store> Shared<S> {
         &self,
         mut asked: Run,
     ) -> Result<(String, mpsc::Receiver<Ran>), String> {
-        let Some(Acting { name, asker: cell }) = asked.act.as_deref().cloned() else {
+        let Some(act) = asked.act.as_deref().cloned() else {
             return Err("this run is no act: it says none".to_owned());
         };
+        let (name, cell, with) = (act.name, act.asker, act.with);
         // An act runs its machine's own words, so it is no stranger's
         // code: which was meant isn't this node's to choose.
         if asked.stranger.is_strangers() {
@@ -172,6 +174,7 @@ impl<S: Store> Shared<S> {
             refused(&why);
             return Err(why);
         }
+        self.keeps_its_word(&asked, judged, with.as_deref())?;
         // A worker's this node dialled is counted as its run is, and
         // a strictly fenced agent's whatever it said.
         let lent =
@@ -216,7 +219,13 @@ impl<S: Store> Shared<S> {
                 .inspect_err(|why| refused(why))?;
             (self.lets_its_hypha(&declared, &name, (cell.as_deref(), by), &started))
                 .inspect_err(|why| refused(why))?;
-            let (words, apart) = (declared.runs, declared.apart_s);
+            // Judged before anything runs, by the machine whose row
+            // names what its word may be, and handed on as the last.
+            let takes = declared.takes.as_ref();
+            (acts::takes::held(&self.machine, &name, takes, with.as_deref()))
+                .inspect_err(|why| refused(why))?;
+            let (mut words, apart) = (declared.runs, declared.apart_s);
+            words.extend(with);
             let held = (self.acts)
                 .begin(&name, &who(cell.as_deref(), by), &self.machine, apart)
                 .inspect_err(|why| refused(why))?;
@@ -228,21 +237,19 @@ impl<S: Store> Shared<S> {
             });
             said
         } else {
-            // What crosses the link is made of the name and the machine
-            // alone, so nothing a run said beside its act, as a quest,
-            // steers the link either, but for the worker it is handed
-            // on for, which this node says.
-            let mut sent = Act {
-                name: name.clone(),
-                on: on.clone(),
-            }
-            .run();
+            // What crosses the link is made of the name, its word and
+            // the machine alone, so nothing a run said beside its act,
+            // as a quest, steers the link either, but for the worker
+            // it is handed on for, which this node says.
+            let mut sent = {
+                let (name, on) = (name.clone(), on.clone());
+                Act { name, on, with }.run()
+            };
             sent.by = Some(by);
             sent.asked_on = asked.asked_on.take();
-            sent.act = Some(Box::new(Acting {
-                name: name.clone(),
-                asker: cell.clone(),
-            }));
+            if let Some(act) = sent.act.as_mut() {
+                act.asker.clone_from(&cell);
+            }
             // Counted as handed on before its machine answers, as a
             // run is, so a room it is on its way to isn't let go.
             let handed = (self.demand.running_on(&on), lent);
@@ -258,6 +265,28 @@ impl<S: Store> Shared<S> {
             on,
             run::journaled(self.runs.journal.clone(), (id, None), said),
         ))
+    }
+
+    /// Refuses the word an act is asked `with` where it goes no
+    /// further, here or over a link: it is in no shape a word has
+    /// ([`acts::takes::worded`]), or this node itself `judged` who
+    /// asks strictly fenced. Such an asker reads what is not the
+    /// person's, and an act that takes a word reads the person's own
+    /// for whoever asks, so the node that judges the asker holds the
+    /// two apart, where the harness alone did. An ask a link carried
+    /// here was judged where it was asked, and one the node asks
+    /// for a worker's session by its worker socket, which lets no
+    /// strictly fenced hold ask at all. What the word is held to
+    /// beyond that is its row's to say.
+    fn keeps_its_word(&self, asked: &Run, judged: By, with: Option<&str>) -> Result<(), String> {
+        let here = asked.from.is_none() && self.vouched.is_none();
+        let why = match with {
+            Some(word) if !acts::takes::worded(word) => acts::takes::SHAPELESS,
+            Some(_) if here && judged == By::Agent(Kind::Strict) => acts::takes::STRICT_HANDS_NONE,
+            _ => return Ok(()),
+        };
+        refused(why);
+        Err(why.to_owned())
     }
 
     /// The address of the session that asks an act asked here, as

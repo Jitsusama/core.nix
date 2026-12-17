@@ -10,7 +10,8 @@ command or one thing several share, and a file a part reads better
 than fewer, longer ones.
 
 - `acting.rs`: `mycelium act`, the act asked of this machine's node,
-  or of the worker socket by a session that has no node's socket.
+  or of the worker socket by a session that has no node's socket,
+  with the one word it takes where one is typed.
 - `agent_machines.rs`: what `mycelium rooms` is asked to do of the
   machines made for agents to share.
 - `asking.rs`: the flags that say what a machine must be for work
