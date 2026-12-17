@@ -34,11 +34,10 @@ use crate::wire::{Answer, Sprout};
 /// the cloud, as what it declares says by the node's own word, and
 /// nothing says where it may go: it names no machine and no need,
 /// and no rule the machine declares gave it one. Each of those is
-/// read from the needs its work was judged to have, where a machine
-/// or a need it names is laid. The need that keeps it on this
-/// machine for its folder's sake ([`Sprouted::kept_here`]) is no
-/// such word: nobody said it.
-/// Nothing where it stands as asked.
+/// read from the needs its work was judged to have, among which a
+/// machine or a need it names is laid. The need that keeps it on
+/// this machine for its folder's sake ([`Sprouted::kept_here`]) is
+/// no such word: nobody said it. Nothing where it stands as asked.
 pub(super) fn needing_the_cloud(
     asked: &Sprout,
     judged: &Sprouted,
