@@ -291,31 +291,22 @@ fn a_line_main_laid_beside_rusts_change_is_told_with_its_own_lines_id_the_same_b
     let repo = scratch("which-own");
     let file = "mycelium/src/lib.rs";
     let with = CODE.replace("mod a;\n", "mod a;\nmod b;\n");
-    let base = laid(&repo, &[(file, CODE), ("mycelium/nix/counts.sh", CODE)]);
-    let head = laid(&repo, &[(file, &with), ("mycelium/nix/counts.sh", &with)]);
+    let base = laid(&repo, &[(file, CODE)]);
+    let head = laid(&repo, &[(file, &with)]);
     git_in(&repo, &["checkout", "-q", &base]);
     // Two lines under the head's own: git merges the two with no
     // conflict, and the lines around the head's then hold main's.
     let under = CODE.replace("pub use a::A;", "pub use a::Z;\npub use a::A;");
     let beside = laid(&repo, &[(file, &under)]);
     git_in(&repo, &["checkout", "-q", &base]);
-    let script = laid(&repo, &[("mycelium/nix/counts.sh", &under)]);
-    git_in(&repo, &["checkout", "-q", &base]);
     // The head's own line, laid by main too, with another: over that
     // merge the head changes nothing.
     let same_line = laid(&repo, &[(file, &with.replace("fn two", "fn three"))]);
     let around = bound_id(&repo, &base, &head, file);
     let own = id_by(&repo, &["--unified=0"], &base, &head, file);
-    let scripts = id_by(
-        &repo,
-        &["--unified=0"],
-        &base,
-        &head,
-        "mycelium/nix/counts.sh",
-    );
-    let moves = change(&[file, "mycelium/nix/counts.sh"]);
-    let [beside, script, same_line] = [beside, script, same_line]
-        .map(|main| here(&repo, &head, &main, &moves).unwrap_or_default());
+    let moves = change(&[file]);
+    let [beside, same_line] =
+        [beside, same_line].map(|main| here(&repo, &head, &main, &moves).unwrap_or_default());
     fs::remove_dir_all(&repo).unwrap();
     assert_ne!(
         around, own,
@@ -330,13 +321,6 @@ fn a_line_main_laid_beside_rusts_change_is_told_with_its_own_lines_id_the_same_b
             && !beside.contains("so the head is remade"),
         "a head whose Rust main laid a line beside, two under its own, wasn't told its own \
          lines' id, {own}, the same both ways: {beside}"
-    );
-    assert!(
-        script.contains(&format!(
-            " over that merge, and {scripts} both ways by its own lines alone), {KEPT}"
-        )) && !script.contains("so the head is remade"),
-        "a script main laid a line beside, which is no Rust, wasn't read by its own lines \
-         as Rust is, their id, {scripts}, the same both ways: {script}"
     );
     assert!(
         same_line.ends_with(&format!(

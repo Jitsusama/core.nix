@@ -28,8 +28,9 @@
 //! and on 17 December two heads lost a whole gate, step two and
 //! ready each to such a line, main taking 22 merges in 20 minutes.
 //! So a file whose id moved is read again with no lines around its
-//! change (`--unified=0`), whatever the file is. The same both ways
-//! then, the head's own lines stand over the merge as at the head:
+//! change (`--unified=0`), where it is Rust, the old-words list or
+//! prose. The same both ways then, the head's own lines stand over
+//! the merge as at the head:
 //! it keeps its gate and its second step, no owner's read is asked,
 //! and it is told both ids both ways for its landing line. What main
 //! laid beside the change is judged by what is still to run on the
@@ -41,9 +42,16 @@
 //! folder's note main took no line out of and for the old-words
 //! list: a file of Rust left the head to each of its owners' read of
 //! the merge, and any other file remade it. Mycelium's lead ruled
-//! the one reading for every file that day: whether the head's own
-//! lines read a line beside them, or are read by it, is what the
-//! runs on the merge's tree are for, and no id's or owner's to say.
+//! the one reading that day, for Rust and for prose: whether the
+//! head's own lines read a line beside them, or are read by it, is
+//! what the runs on the merge's tree are for, and no id's or
+//! owner's to say. No run reads prose for its sense, a page, a
+//! folder's note, the folder's binding, so of prose the head is told
+//! that plainly, and its landing line names the file for the lead,
+//! who reads what main added to them. A file a build or a check runs
+//! and no run reads once the two are joined, a manifest, a script,
+//! the folder's Nix, is still remade by a moved id: two edits a
+//! line apart can break a build that nothing then runs.
 //!
 //! A folder's note, a `README.md` under the folder's `src` or
 //! `tests`, that no Rust under `mycelium/` takes in for the compiler
@@ -54,9 +62,9 @@
 //! two with them. Rust is read to take a note in where a file holds
 //! both an `include` macro and the name `README.md`: more files than
 //! take one in, and one that spells the name in parts, or reads a
-//! note as it runs, unseen. A note beside such Rust, or one the
-//! search couldn't be made for, is read as any other file is, and
-//! asks the library's tests. The head that lays the first such file
+//! note as it runs, unseen. A note beside such Rust asks the
+//! library's tests, as code does; where the search couldn't be
+//! made, the road isn't read. The head that lays the first such file
 //! is told so with its road, the day it asks, and not only a later
 //! head whose note asks more.
 //!
@@ -238,11 +246,94 @@ const REMADE: &str = "the head is remade on main and gated again";
 const SAME: &str = "so a gate and a second step that passed stand; still to run, on that \
      tree, on a machine lent for builds";
 
-/// What a head is told where only lines beside its own moved an id,
-/// before what is still to run.
+/// What a head is told of its gate where only lines beside its own
+/// moved an id.
 const BESIDE: &str = "so a gate and a second step that passed stand and no owner's read is \
-     asked, the landing line saying both ids both ways; what lies beside the change is \
-     judged by what is still to run, on that tree, on a machine lent for builds";
+     asked, the landing line saying both ids both ways";
+
+/// What such a head is told next where a run reads what main laid
+/// beside each change, before what is still to run.
+const BY_RUN: &str = "what lies beside the change is judged by what is still to run, on that \
+     tree, on a machine lent for builds";
+
+/// What it is told there where a run reads what main laid beside
+/// some of its changes, and none the sense of the rest.
+const BY_RUN_ELSE: &str = "what lies beside any other change is judged by what is still to \
+     run, on that tree, on a machine lent for builds";
+
+/// What it is told there where no run reads the sense of what main
+/// laid beside any of them.
+const STILL: &str = "still to run, on that tree, on a machine lent for builds";
+
+/// What a head is told where a file's id moved that is never read
+/// by its own lines.
+const ONLY: &str = ", and only Rust, a page, a folder's note, the old-words list and prose no \
+     program runs are read once more by their own lines alone";
+
+/// Whether `file` lies in a folder of the crate's whose every file a
+/// build or a check runs or is held to: its scripts and its Nix.
+fn run_by_a_check(file: &str) -> bool {
+    file.strip_prefix(JUDGED)
+        .is_some_and(|within| within.starts_with("scripts/") || within.starts_with("nix/"))
+}
+
+/// Whether `file` is prose of the folder's by its name: a page, a
+/// folder's note, or other Markdown that [`run_by_a_check`] is not
+/// so of.
+fn prose(file: &str) -> bool {
+    let markdown = Path::new(file).extension().is_some_and(|kind| kind == "md");
+    page(file) || note(file) || (markdown && file.starts_with(JUDGED) && !run_by_a_check(file))
+}
+
+/// Whether `file`, its id moved, is read once more by its own lines
+/// alone: the folder's Rust, the old-words list and its prose. Any
+/// other file is one a build or a check runs, a manifest, a script,
+/// the folder's Nix, and no run reads it once the two are joined:
+/// two edits a line apart can break a build that nothing then runs,
+/// so its moved id remakes the head, and so does that of a file of
+/// a kind none of these names.
+fn by_own_lines(file: &str) -> bool {
+    !run_by_a_check(file) && (rust(file) || list::is(file) || prose(file))
+}
+
+/// Whether `shared` is prose no program runs, so that no run reads
+/// the sense of what main laid beside a head's change in it. A
+/// folder's note Rust takes in is none: the compiler reads it, and
+/// the library's tests are asked for it as for code.
+fn unread(shared: &Shared) -> bool {
+    prose(&shared.file) && (shared.note || !note(&shared.file))
+}
+
+/// What a head is told, before what is still to run, where only
+/// lines beside its own moved an id of each of `shared` that moved:
+/// of prose among them, that no run reads the sense of what main
+/// laid there, since no run could, and that its landing line names
+/// the file for whoever reads main's prose.
+fn beside(shared: &[Shared]) -> String {
+    let moved = || shared.iter().filter(|shared| apart(shared));
+    let plain: Vec<String> = moved()
+        .filter(|shared| unread(shared))
+        .map(|shared| super::plainly(&shared.file))
+        .collect();
+    if plain.is_empty() {
+        return format!("{BESIDE}; {BY_RUN}");
+    }
+    let (is, named) = if plain.len() == 1 {
+        ("is", "it")
+    } else {
+        ("are", "each")
+    };
+    let rest = if plain.len() == moved().count() {
+        STILL
+    } else {
+        BY_RUN_ELSE
+    };
+    format!(
+        "{BESIDE}; no run reads the sense of what main laid beside the change in {}, which \
+         {is} prose no program runs, so the landing line names {named}; {rest}",
+        listed(plain.into_iter())
+    )
+}
 
 /// Whether `file` is one of the folder's pages, which the three test
 /// programs and the script [`PAGES_RUN`] names read, and rumdl, and
@@ -374,8 +465,9 @@ pub fn told(under: &Under) -> String {
         format!(
             "where a file's id moved and its id made with `--unified=0`, of its own lines \
              alone, is the same both ways, so main moved lines beside its change and none \
-             of its own ({}), {BESIDE}",
-            both_ways(shared)
+             of its own ({}), {}",
+            both_ways(shared),
+            beside(shared)
         )
     } else {
         let ids = listed(shared.iter().map(|shared| {
@@ -409,18 +501,21 @@ fn apart(shared: &Shared) -> bool {
 
 /// What a head is told, after `moved`, where a shared file's change
 /// doesn't stand over the merge git made as `tree`, with the ids of
-/// that file's own lines where they were read: nothing where each
-/// file's change stands.
+/// that file's own lines where they were read, and that it is no
+/// file read so where it is none: nothing where each file's change
+/// stands.
 fn remade(moved: &str, tree: &str, shared: &[Shared]) -> Option<String> {
     let held = shared.iter().find(|shared| !stands(shared))?;
-    let own = held.own.as_ref().map_or_else(String::new, |own| {
-        format!(
+    let own = match held.own.as_ref() {
+        Some(own) => format!(
             " (and its id made with `--unified=0` besides, of its own lines alone, reads {} \
              at the head and {} over that merge)",
             shown(own.at_head.as_deref()),
             shown(own.merged.as_deref())
-        )
-    });
+        ),
+        None if by_own_lines(&held.file) => String::new(),
+        None => ONLY.to_owned(),
+    };
     Some(format!(
         "{moved}; git merges the two as the tree {tree}, where {}'s change reads {} at the \
          head and {} over that merge: a file's id moved{own}, so {REMADE}",
@@ -510,17 +605,26 @@ pub(super) struct Meeting {
 
 /// Whether a shared file's change stands over the merge as at the
 /// head: by its id, or, where that moved, by the id of its own
-/// lines alone. An id git gave none of over the merge is no line
-/// moved beside the change, whatever the file's own lines read.
+/// lines alone. An id git gave none of, at the head or over the
+/// merge, is no line moved beside the change, whatever the file's
+/// own lines read.
 pub(super) fn stands(shared: &Shared) -> bool {
-    !apart(shared) || (shared.merged.is_some() && shared.own.as_ref().is_some_and(Own::same))
+    let both = shared.at_head.is_some() && shared.merged.is_some();
+    !apart(shared) || (both && shared.own.as_ref().is_some_and(Own::same))
 }
 
 /// Whether a folder's note is one no Rust takes in for the compiler,
-/// by what the search for such Rust `found`. A note the search
-/// couldn't be made for is read as one Rust takes in.
+/// by what the search for such Rust `found`: what it failed at,
+/// where it did. Read either way on a search never made, a note
+/// would be told runs it may not ask: a head of notes alone, read
+/// as taken in, is asked nothing.
 fn untaken(found: &Result<Option<String>, String>) -> Result<bool, String> {
-    Ok(matches!(found, Ok(None)))
+    match found {
+        Ok(taker) => Ok(taker.is_none()),
+        Err(why) => Err(format!(
+            "whether Rust takes a folder's note in wasn't read: {why}"
+        )),
+    }
 }
 
 /// Where `commit`, which moves `moves` under the folder, meets `main`
@@ -590,7 +694,7 @@ pub(super) fn meet(
                 read.note = untaken(found)?;
             }
             read.list = list::is(file);
-            if apart(&read) {
+            if apart(&read) && by_own_lines(file) {
                 read.own = Some(own_lines(repo, (&base, commit), (&main, tree), file));
             }
         }

@@ -531,11 +531,12 @@ fn a_note_beside_another_file_adds_rumdl_and_the_trees_rules_to_what_that_file_a
     let with = said(2, &[note_read(true), code.clone()], Some(TREE));
     let paged = said(2, &[note_read(false), page], Some(TREE));
     let without = said(2, &[code], Some(TREE));
+    let kept = kept_prose(LINKS);
     assert!(
         with.contains(&format!(
             "({LINKS} aaaaaaaaaaaa at the head and ffffffffffff over that merge, and \
              999999999999 both ways by its own lines alone; mycelium/src/a.rs dddddddddddd \
-             both ways), {KEPT}, unless it ran"
+             both ways), {kept}, unless it ran"
         )) && with.contains(
             "made since main last moved one of them: rumdl and `nix/tree.sh`, a folder's \
                  note being among them, whose name no Rust under mycelium/ holds beside an \
@@ -567,7 +568,7 @@ fn notes_alone_moved_leave_rumdl_and_the_trees_rules_and_no_test_to_run() {
     };
     let said = said(3, &[note_read(true), other], Some(TREE));
     assert!(
-        said.contains(KEPT)
+        said.contains(&kept_prose(LINKS))
             && said.contains(
                 "made since main last moved one of them: rumdl and `nix/tree.sh`, and nothing \
                  more, main having moved of the head's files folders' notes alone, and no \
@@ -649,6 +650,7 @@ fn a_row_main_laid_a_line_from_the_heads_own_leaves_the_note_its_id_and_the_head
     let own = id_by(&cut.repo, &["--unified=0"], &cut.base, &cut.head, LINKS);
     let told = road(&cut, &beside);
     let far = road(&cut, &far);
+    let kept = kept_prose(LINKS);
     fs::remove_dir_all(&cut.repo).unwrap();
     assert!(
         far.contains(&format!("({LINKS} {around})"))
@@ -667,7 +669,7 @@ fn a_row_main_laid_a_line_from_the_heads_own_leaves_the_note_its_id_and_the_head
             && told.contains("git merges the two with no conflict as the tree")
             && told.contains(&format!("({LINKS} {around} at the head and "))
             && told.contains(&format!(
-                " over that merge, and {own} both ways by its own lines alone), {KEPT}, \
+                " over that merge, and {own} both ways by its own lines alone), {kept}, \
                  unless it ran"
             ))
             && told.contains("rumdl and `nix/tree.sh`, and nothing more")
@@ -691,10 +693,11 @@ fn a_note_main_reworded_a_row_of_keeps_the_head_its_road_and_its_own_row_laid_to
     let own = id_by(&cut.repo, &["--unified=0"], &cut.base, &cut.head, LINKS);
     let [reworded, same_place, same_row] =
         [reworded, same_place, same_row].map(|main| road(&cut, &main));
+    let kept = kept_prose(LINKS);
     fs::remove_dir_all(&cut.repo).unwrap();
     assert!(
         reworded.contains(&format!(
-            " over that merge, and {own} both ways by its own lines alone), {KEPT}, unless \
+            " over that merge, and {own} both ways by its own lines alone), {kept}, unless \
              it ran"
         )) && reworded.contains("rumdl and `nix/tree.sh`, and nothing more")
             && !reworded.contains("remade"),
@@ -718,7 +721,7 @@ fn a_note_main_reworded_a_row_of_keeps_the_head_its_road_and_its_own_row_laid_to
 }
 
 #[test]
-fn a_note_rust_takes_in_and_a_readme_outside_src_and_tests_ask_the_librarys_tests() {
+fn a_note_rust_takes_in_asks_the_librarys_tests_and_the_scripts_readme_remakes_the_head() {
     let taken = noted(
         "which-note-rust",
         LINKS,
@@ -742,19 +745,21 @@ fn a_note_rust_takes_in_and_a_readme_outside_src_and_tests_ask_the_librarys_test
         far.contains("the library's tests whole") && !far.contains("nix/tree.sh"),
         "a note that Rust takes in, its id unmoved, asked for no test of the library: {far}"
     );
-    for (which, told) in [
-        ("a note that Rust takes in", taken),
-        ("the scripts'", outside),
-    ] {
-        assert!(
-            told.contains(KEPT)
-                && told.contains("the library's tests whole")
-                && !told.contains("nix/tree.sh")
-                && !told.contains("a folder's note")
-                && !told.contains("remade"),
-            "{which} README, main having laid a row beside the head's own, wasn't read by \
-             its own lines as any file is, or was left a note's two runs and not the \
-             library's tests: {told}"
-        );
-    }
+    assert!(
+        taken.contains(KEPT)
+            && taken.contains("the library's tests whole")
+            && !taken.contains("nix/tree.sh")
+            && !taken.contains("a folder's note")
+            && !taken.contains("remade"),
+        "a note that Rust takes in, main having laid a row beside the head's own, wasn't \
+         read by its own lines and left to the library's tests as code is, or was left a \
+         note's two runs: {taken}"
+    );
+    assert!(
+        outside.contains(": a file's id moved, and only Rust, a page, a folder's note, ")
+            && outside.ends_with("so the head is remade on main and gated again")
+            && !outside.contains("stand"),
+        "the scripts' README, which a check holds to the scripts, main having laid a row \
+         beside the head's own, was read by its own lines as prose is: {outside}"
+    );
 }

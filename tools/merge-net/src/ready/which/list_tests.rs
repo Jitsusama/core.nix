@@ -126,7 +126,7 @@ fn a_line_main_changed_beside_the_heads_own_leaves_the_list_its_id_and_the_head_
 }
 
 #[test]
-fn a_list_whose_own_lines_read_apart_remakes_the_head_and_a_file_that_is_no_list_asks_no_program() {
+fn a_list_whose_own_lines_read_apart_and_a_file_that_is_no_list_remake_the_head() {
     let cut = cut("which-list-apart", LIST);
     // The head's own line, lowered by main as the head lowers it, and
     // a line far below: git merges the two with no conflict, and
@@ -153,13 +153,16 @@ fn a_list_whose_own_lines_read_apart_remakes_the_head_and_a_file_that_is_no_list
          told the list's own lines read apart: {told}"
     );
     assert!(
-        other.contains("stand and no owner's read is asked")
-            && other.contains("where the head touches the crate's code, the library's tests")
-            && !other.contains("old-words list")
-            && !other.contains("--test sources"),
+        other.contains(&format!("where {KEPT}'s change reads "))
+            && other.ends_with(
+                ": a file's id moved, and only Rust, a page, a folder's note, the old-words \
+                 list and prose no program runs are read once more by their own lines \
+                 alone, so the head is remade on main and gated again"
+            )
+            && !other.contains("--test sources")
+            && !other.contains("stand"),
         "a file beside the list that is no list of counts, main having lowered a line \
-         beside the head's own, wasn't read by its own lines as any file is, or was asked \
-         the list's program: {other}"
+         beside the head's own, was read by its own lines, or its head not remade: {other}"
     );
 }
 
