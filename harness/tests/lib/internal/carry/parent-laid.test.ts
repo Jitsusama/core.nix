@@ -6,7 +6,6 @@
 
 import { createHash } from "node:crypto";
 import {
-	existsSync,
 	mkdirSync,
 	readdirSync,
 	readFileSync,
@@ -254,7 +253,7 @@ describe("the parent an arrival's done file names", () => {
 
 		expect(came).toEqual({ parent: { ...longer, place } });
 		expect(none).toBeUndefined();
-		expect(existsSync(place), "nothing is laid").toBe(false);
+		expect(beside(log), "nothing is laid").toEqual([NAME]);
 	});
 
 	it("is said as read and not laid where it landed and doesn't hold up", async () => {
