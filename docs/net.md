@@ -766,6 +766,16 @@ unknown, never as failing. What a build said is quoted with each control charact
 space, so an escape a check's log carries reaches no terminal as one;
 other marks, and lines that read as merge-net's own, pass as they are.
 
+A head refused for a held count is told its own rise and the room: how
+much higher the count is at the merge than at main, how far main's count
+stands under the figure, and how many lines the head folds to fit. Nix's
+words name the count at the merge and its figure alone, and on 16
+December a head that added 54 lines where main had room for three read
+only that the tree stood 51 over. Main's count is read from the log of
+main's own build of the check, which nix keeps or says again by building
+it once more, and where it says neither the refusal ends as it did
+(`tools/merge-net/src/ready/merged/held.rs`).
+
 Two heads asked of at the same main still pass each other, and the net after the
 merge is what sees those.
 
