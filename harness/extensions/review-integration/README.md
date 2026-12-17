@@ -474,7 +474,11 @@ their return and refused until then, a remark, a review and an act
 alike. Otherwise, where the session has no screen to ask on, as
 inside a subagent, a remark or a review is refused, never sent,
 since it goes out in the person's name (`confirmBatch`), and an act
-of `review_offer` goes ahead (`confirmWrite`).
+of `review_offer` goes ahead (`confirmWrite`). A session its host
+bound with no screen of pi's has a person, reading it from a window
+that is not pi's: there the refusal says the session could not ask
+and sends the agent to its own reply, and the act that goes ahead
+is reported to the transcript as its panel would have shown it.
 
 Each gate belongs to a guard: `review-offer` for proposing,
 editing and merging a change, `review-say` for replies, comments

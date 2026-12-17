@@ -58,11 +58,13 @@ fn a_rise_past_a_base_whose_log_is_gone_is_read_from_the_count_kept_of_it() {
     let raised = json!([{
         "name": "duplicated-lines", "count": 38431, "figure": FIGURE, "up_from": 38423,
     }]);
+    let gone = !state.log("ccc", CHECK, 2).exists();
     assert_eq!(
-        (round, state.hold(), counts_told(&state, "dddd")),
-        (Ok(Round::Passed("dddd".into())), None, Some(raised)),
+        (round, state.hold(), counts_told(&state, "dddd"), gone),
+        (Ok(Round::Passed("dddd".into())), None, Some(raised), true),
         "a merge that raised a count past a base whose log is gone wasn't told of its \
-         rise from the count kept of that base, or its round failed or held: {}",
+         rise from the count kept of that base, its round failed or held, or a run at \
+         the base wrote its log again: {}",
         said(&state)
     );
 }
@@ -98,12 +100,13 @@ fn a_merge_that_takes_one_count_over_and_raises_another_is_told_of_both() {
 #[test]
 fn an_over_json_of_an_older_make_is_read_and_written_on() {
     let state = state("over-older-make");
-    for (commit, counted) in [("ccc", 38423), ("dddd", 38423), ("eeeee", 38431)] {
+    for (commit, counted) in [("dddd", 38423), ("eeeee", 38431)] {
         failed_saying(&state, commit, &run_said(counted, 77));
     }
     // As the net wrote it before a rise was told: no merge that raised
     // a count, no count beside a name seen, no heads a merge is named
-    // for, no start of a run and no word of the line said once.
+    // for, no start of a run and no word of the line said once. The
+    // log of the commit seen is gone, so what is kept of it is read.
     let older = json!({
         "told": { "duplicated-lines": { "merge": "bb", "pr": 2, "at": "ccc", "said": true } },
         "heads": [{ "head": "ccc", "counts": [{
@@ -137,6 +140,19 @@ fn an_over_json_of_an_older_make_is_read_and_written_on() {
         "a head's line over a file of an older make doesn't name the merge kept there, \
          or the merge that raised the count since"
     );
+    let as_before = |aim: &str| {
+        let aimed = std::collections::BTreeSet::from([aim.to_owned()]);
+        over::as_before(&state, "ccc", CHECK, &aimed)
+    };
+    assert_eq!(
+        [
+            as_before("duplicated-lines above 38423"),
+            as_before("vm-test-lines")
+        ],
+        [false, true],
+        "a count kept with no number was read as standing no higher than a search aims \
+         past, or as a count main wasn't over there"
+    );
 }
 
 #[test]
@@ -158,11 +174,15 @@ fn an_over_json_whose_raisers_dont_read_is_written_on_all_the_same() {
     let raised = json!([{
         "name": "duplicated-lines", "count": 38431, "figure": FIGURE, "up_from": 38423,
     }]);
+    let log = said(&state);
+    let anew = "what over.json keeps under rose doesn't read as the merges told for each \
+                count, so it is written anew";
     assert_eq!(
-        (told, counts_told(&state, "dddd")),
-        (Ok(true), Some(raised)),
+        (told, counts_told(&state, "dddd"), log.matches(anew).count()),
+        (Ok(true), Some(raised), 1),
         "a merge that raised a count wasn't told over a file whose merges that raised \
-         one aren't kept as the net keeps them"
+         one aren't kept as the net keeps them, or that they are written anew wasn't \
+         said once: {log}"
     );
 }
 

@@ -1,0 +1,7 @@
+{
+	"name": "CLAIM_KEPT_MS",
+	"where": "extensions/compaction-workflow/warm-neighbours.ts",
+	"number": 2,
+	"unit": "h",
+	"why": "How long a claim on a parked carry's warm lies before it is swept. A claim names the carry's time, and a carry's next warm bears a later one, so past the hour the entry lives no carry answers to it; two hours leaves room for a clock set back."
+}

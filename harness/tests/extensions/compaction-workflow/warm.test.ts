@@ -718,11 +718,11 @@ describe("warming across a restart", () => {
 	it("writes what a restart keeps off the thread, and has it written once its shutdown ends", async () => {
 		const { fire, ctx } = await idleSession();
 
+		const saidItLooks = onDisk(state).length;
 		const shutdown = fire("session_shutdown", { reason: "quit" }, ctx);
 		for (let i = 0; i < 50; i++) await Promise.resolve();
-		const duringTheThreadsOwnWork = onDisk(state).length;
+		const duringTheThreadsOwnWork = onDisk(state).length - saidItLooks;
 		await shutdown;
-
 		// The warming carry and the kept request, each a file of its own.
 		expect([duringTheThreadsOwnWork, onDisk(state).length]).toEqual([0, 2]);
 	});

@@ -21,6 +21,7 @@ import {
 	ANSWER_NOT_TAKEN,
 	ANSWER_SHOWN_AGAIN,
 	ANSWER_TAKEN,
+	ANSWER_TAKES_CHOICES,
 	answerLookSteered,
 	answerSteered,
 	createSteering,
@@ -372,20 +373,22 @@ describe("a look answered from the launcher", () => {
 	it("says a look that takes only its choices still waits, when words come for it", () => {
 		const id = asking();
 		const said: string[] = [];
-		const told: string[] = [];
+		const told: (string | undefined)[] = [];
 
 		answerLookSteered(
 			{ ...answer(id, ""), given: { other: "Posted it this morning" } },
 			looks,
 			{ session: "s1" },
 			(text) => said.push(text),
-			(text) => told.push(text),
+			(text, onTheirList) => told.push(text, onTheirList),
 		);
 
 		expect(said, "nothing reached the agent").toEqual([]);
-		expect(told, "the window says it still waits").toEqual([
+		expect(told, "the window and their list say it still waits").toEqual([
 			LOOK_TAKES_CHOICES,
+			ANSWER_TAKES_CHOICES,
 		]);
+		expect(ANSWER_TAKES_CHOICES).toMatch(/choices, not words.*still waits/u);
 		expect(looksIn(looks)[0]?.state, "still his to pick").toBe("waiting");
 	});
 

@@ -47,6 +47,7 @@ let
       dataGib
       dataType
       roomBar
+      metadataFiles
       feeders
       sessionsAtMost
       offered
@@ -275,6 +276,19 @@ in
         passed at its make as Compute Engine's startup-script: a path,
         so the provider holds the file as it was when built, or a file's
         whole path as words.
+      '';
+    };
+    metadataFiles = mkOption {
+      type = types.attrsOf (types.either types.path types.str);
+      default = { };
+      example = lib.literalExpression "{ room-door = ./room-door.sh; }";
+      description = ''
+        Files every machine made here is given as keys of its metadata,
+        by the key each is given as, passed at its make beside the
+        startup script: for what its image reads at its first boot. Each
+        a path, or a file's whole path as words, with no comma, `=` or
+        space in it or its key; a key the provider writes itself, the
+        startup script's among them while `roomBar` is set, is refused.
       '';
     };
     feeders = mkOption {

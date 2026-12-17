@@ -65,6 +65,7 @@ import { isRecord } from "../internal/record.ts";
 import { scrubbedFiles } from "../internal/secrets/scrubbed-reread.ts";
 import { withSecretsListedOnce } from "../internal/secrets/secrets.ts";
 import { eventsFrom, type SessionEvent } from "../internal/session/events.ts";
+import { type HeldAsk, heldAsksFrom } from "../internal/session/held-asks.ts";
 import { isLanding, type Landing } from "../internal/session/landings.ts";
 import type { PersonWord } from "../internal/session/person-word.ts";
 import {
@@ -247,6 +248,22 @@ export interface Presence
 	 * want stands (see want.ts).
 	 */
 	readonly wants?: Want;
+	/**
+	 * The asks it holds for its person's word and says no more, each by
+	 * the id its want went by in `wanting` and the count of its raising
+	 * (internal/session/held-asks.ts): a row that holds an act is
+	 * lowered as its session parks, and a reader that keeps an ask only
+	 * while a presence says it would take that for the ask taken back.
+	 * Named first in a record that still says the ask, and on until the
+	 * record that says it again, so from a park's word to the wake
+	 * every record that lacks the ask names it (a restart in place
+	 * says no park and names none): a presence that names one keeps
+	 * its row on the person's list whatever its state, and their
+	 * answer wakes a parked session, which raises the row before it
+	 * takes the answer. Missing while it holds none, once it has
+	 * ended, and from a peer whose harness doesn't say.
+	 */
+	readonly heldAsks?: readonly HeldAsk[];
 	/**
 	 * What it landed within the day, newest first, at most five (see
 	 * internal/session/landings.ts): its status, kept where a peer
@@ -1297,6 +1314,9 @@ function presenceRead(value: unknown): Presence | undefined {
 		...changedOf(one.changed),
 		...(step !== undefined ? { step } : {}),
 		...(wantFrom(one.wants) ? { wants: wantFrom(one.wants) } : {}),
+		...(heldAsksFrom(one.heldAsks).length > 0
+			? { heldAsks: heldAsksFrom(one.heldAsks) }
+			: {}),
 		...(eventsFrom(one.events).length > 0
 			? { events: eventsFrom(one.events) }
 			: {}),
