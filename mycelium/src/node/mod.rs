@@ -43498,12 +43498,12 @@ esac
         );
         assert_eq!(
             asked("QEST-20261116-SKIFFS", "memory/chart.md").await,
-            Err("the quest's hypha names no such document".to_owned()),
+            Err("the hypha's record names no such document".to_owned()),
             "a file of its memory is never sent"
         );
         assert_eq!(
             asked("QEST-20261116-ABSENT", "README.md").await,
-            Err("this node holds no such quest".to_owned()),
+            Err("this node holds no such hypha".to_owned()),
         );
         let Ok(Response::Hypha(kept)) = asked("QEST-20261116-TERNS1", "README.md").await else {
             panic!("the node answers with the record alone");
@@ -43514,7 +43514,7 @@ esac
                 &json!("Fish"),
                 &Some(crate::wire::Document::Kept(crate::wire::Kept::Home))
             ),
-            "a quest that keeps its documents home is answered by its record"
+            "a hypha that keeps its documents home is answered by its record"
         );
     }
 

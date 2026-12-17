@@ -2723,7 +2723,7 @@ The lines are:
     view only of one that said `views`, refusing the ask itself as
     `<machine>'s mycelium is too old to answer a quest's view`, and
     answers one only to an end that said `views`, refusing any other
-    as `<machine>'s link is too old to read a quest's view`.
+    as `<machine>'s link is too old to read a hypha's view`.
     Where `document` is `cell` or `cells`, `quest` names no quest
     but a cell, by its id or an address, or a machine, and the
     answer is how those cells stand ([A Cell's Open
