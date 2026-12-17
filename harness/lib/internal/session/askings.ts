@@ -30,8 +30,12 @@
  * An ask said less than a minute before such words came can't be
  * shown read at all: a line that would answer the ask before it alike,
  * as a bare yes would, is then held to neither, once (VV0WMB, 17
- * December 2026). The memory keeps when each kind's ask was first
- * said and the line said before it, so the session can be told both.
+ * December 2026). The memory keeps, by a want's id, each ask it said
+ * with when it was first said and the line it then took the place of,
+ * so the session can be told both; an ask said again, in place or
+ * from beneath another, keeps its time. Like the lines above it is
+ * lost at a reload, and an ask heard first after one has no ask
+ * before it to be held against.
  */
 
 import { sameAsk } from "./same-ask.ts";
@@ -47,6 +51,9 @@ const MOST_ASKINGS = 32;
 
 /** How long after an ask is said nothing shows its person read it. */
 const UNREAD_MS = 60_000;
+
+/** How the log names words that named no asking and came within that time. */
+export const IN_THE_MINUTE = "unshown-in-the-minute";
 
 /** Whether `line` is all of what was asked: a want's line cut short ends on the cut's mark. */
 const whole = (line: string): boolean => !line.endsWith("\u2026");
@@ -77,27 +84,42 @@ export interface Askings {
 	 */
 	of(id: string, raised: number | undefined): Earlier | undefined;
 	/**
-	 * The line the want `id` said before the ask it says now, where
-	 * that ask was first said less than a minute before `at`, when
-	 * words naming no asking came for it: nothing shows they read it.
-	 * Answered once for an ask, and never for the ask said next after
-	 * one it was answered for, which is the session asking anew, so a
-	 * line is turned back once and not again.
+	 * The ask the want `id` said last before the one it says now, where
+	 * words naming no asking come for it now, `written` when their
+	 * steer says, and the ask it says was first said less than a
+	 * minute before the earlier of the two: nothing shows they read
+	 * it. Nothing for the words that come next after words handed on
+	 * so, which answer the session asking anew: a line is turned back
+	 * once and not again. A `page`'s words are told the same and
+	 * neither spend that once nor are spared by it, since nothing
+	 * proves whose hand they are.
 	 */
-	inTheMinute(id: string, at: number): string | undefined;
+	unread(id: string, written?: string, page?: boolean): Unread | undefined;
 }
 
-/** The ask a kind's want says now, when it was first said and what it said before. */
-interface Saying {
-	readonly id: string;
+/** An ask its person can't be shown to have read, for words that named none. */
+export interface Unread {
+	/** The line its want said before it. */
+	readonly before: string;
+	/** Say the words were handed on, held to neither ask; answers how the log names them. */
+	handedOn(): typeof IN_THE_MINUTE;
+}
+
+/** One ask a want said: its count, when it was first said, its newest line and the line it first took the place of. */
+interface Said {
 	readonly raised: number;
 	readonly since: number;
 	line: string;
 	readonly before?: string;
-	/** Whether words in its first minute are held to no ask: once at most. */
-	holds: boolean;
-	/** Whether it was answered for, so the ask said next is held to nothing. */
-	held: boolean;
+}
+
+/** What a want's id said, oldest first, the ask it said last and whether that stands. */
+interface Told {
+	readonly asks: Said[];
+	last?: Said;
+	asking: boolean;
+	/** Whether words were handed on held, so the next are held to nothing. */
+	turnedBack: boolean;
 }
 
 /** One asking: its want, its count and the line it asked on. */
@@ -153,43 +175,66 @@ export function createAskings(clock: () => number = Date.now): Askings {
 	/** What stands of each kind: its asking, or that it takes no words. */
 	const now = new Map<string, Asked | "no words">();
 	const was: Asked[] = [];
-	/** The ask each kind's want says, of any kind. */
-	const says = new Map<string, Saying>();
+	/** What each want's id said, of any kind, the id said newest last. */
+	const says = new Map<string, Told>();
+	/** The id of the want each kind says. */
+	const stands = new Map<string, string>();
 	const saying = (event: WantEvent) => {
 		if (event.said === null) {
-			says.delete(event.kind);
+			stands.delete(event.kind);
 			return;
 		}
-		const raised = "ask" in event ? event.ask?.raised : undefined;
-		if (raised === undefined) return;
 		const id = `${event.kind}@${event.since}`;
-		const last = says.get(event.kind);
-		const same = last?.id === id;
-		// Said again in place, an ask keeps its count and its time.
-		if (last !== undefined && same && last.raised === raised) {
-			last.line = event.said;
+		const told = says.get(id) ?? {
+			asks: [],
+			asking: false,
+			turnedBack: false,
+		};
+		says.delete(id);
+		says.set(id, told);
+		for (const old of says.keys()) {
+			if (says.size <= MOST_ASKINGS) break;
+			says.delete(old);
+		}
+		stands.set(event.kind, id);
+		const raised = "ask" in event ? event.ask?.raised : undefined;
+		// Said again, in place or from beneath another, an ask keeps
+		// its time and its place among what its want said.
+		const known = told.asks.find((ask) => ask.raised === raised);
+		told.asking = raised !== undefined;
+		if (known !== undefined) known.line = event.said;
+		if (known !== undefined || raised === undefined) {
+			told.last = known ?? told.last;
 			return;
 		}
-		says.set(event.kind, {
-			id,
-			raised,
-			since: clock(),
-			line: event.said,
-			...(last !== undefined && same ? { before: last.line } : {}),
-			holds: !(same && last?.held),
-			held: false,
-		});
+		const before = told.last?.line;
+		told.last = { raised, since: clock(), line: event.said, before };
+		told.asks.push(told.last);
+		if (told.asks.length > MOST_ASKINGS) told.asks.shift();
 	};
 	return {
-		inTheMinute(id, at) {
-			const ask = says.get(id.slice(0, Math.max(0, id.indexOf("@"))));
-			if (ask?.id !== id || !ask.holds || at - ask.since >= UNREAD_MS) {
+		unread(id, written, page = false) {
+			const kind = id.slice(0, Math.max(0, id.indexOf("@")));
+			const told = stands.get(kind) === id ? says.get(id) : undefined;
+			const ask = told?.asking ? told.last : undefined;
+			if (told === undefined || ask === undefined) return undefined;
+			if (told.turnedBack && !page) {
+				told.turnedBack = false;
 				return undefined;
 			}
-			if (ask.before === undefined) return undefined;
-			ask.held = true;
-			ask.holds = false;
-			return ask.before;
+			const came = Math.min(
+				clock(),
+				Date.parse(written ?? "") || Number.POSITIVE_INFINITY,
+			);
+			const { before } = ask;
+			if (came - ask.since >= UNREAD_MS || before === undefined) {
+				return undefined;
+			}
+			const handedOn = (): typeof IN_THE_MINUTE => {
+				if (!page) told.turnedBack = true;
+				return IN_THE_MINUTE;
+			};
+			return { before, handedOn };
 		},
 		heard(event) {
 			saying(event);

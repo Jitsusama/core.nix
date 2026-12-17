@@ -171,7 +171,11 @@ written to the session's log as a `mesh-answer-named-no-asking`
 entry with the want and whether it gave a `pick` or `words`. A
 pick for a want that says no ask now is told as one that came
 for a question no longer asked, and an answer a peer signed
-reaches no want, as before.
+reaches no want, as before. An answer the machine's daemon
+sends with the raising it knows standing, where its asker
+named none, names a raising here and is judged as one that
+does: this rule sees only what reaches the session naming
+none.
 
 The person's own words are handed on all the same, as
 `unshown`: the frame tells the session that the line names no
@@ -184,13 +188,27 @@ plainly answers whatever is asked now, so one written to an
 earlier ask can still be taken for it: the session's reading
 decides, where a count would have. The clock closes the case
 it can tell: where what the want says now was first said less
-than a minute before their line came, nothing shows they read
-it, so the frame quotes the ask before it too and has the
+than a minute before their line came, or before their steer
+says it was written, nothing shows they read it, so the frame
+quotes the ask the want said last before it too and has the
 session hold a line that would answer both alike to neither,
-tell them which two asks it could mean and ask anew, once. The
-ask made anew is held to that no more, so a bare yes is turned
-back once and not again, and such a line is counted with its
-`asking` as `unshown-in-the-minute`. They mark
+tell them which two asks it could mean and ask anew, once.
+The words that come next for that want are held to that no
+more, whether the session asked anew in place or under
+another count, so a bare yes is turned back once and not
+again; the words after those are held as the first were. Such
+a line is counted with its `asking` as
+`unshown-in-the-minute`, once it is handed on. An ask said
+again, in place or from beneath another, keeps the time it
+was first said. A page's words are told the same and neither
+spend that once nor are spared by it. What the minute rests
+on is kept with the askings above, so a reload loses it: an
+ask the peer first hears after one has no ask before it to be
+held against, and words in its minute go on unheld. The words
+that come next are spared whatever they answer and however
+much later they come, so where the session took the held line
+as an answer and asked something else, a bare yes within that
+ask's minute is not held. They mark
 and end no ask, lift no pause, end no absence and answer no
 held row, a look said beside them included; in the log they
 are a line the person said from the launcher, as a talk is.

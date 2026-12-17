@@ -38,6 +38,7 @@ import {
 	looksIn,
 	seeLook,
 } from "../../lib/mesh/looks/looks.ts";
+import { plainQuotes } from "../../lib/mesh/one-line.ts";
 import {
 	ANSWERED_A_LOOK,
 	ASKING_FROM_OUTSIDE,
@@ -269,9 +270,9 @@ export interface WroteEarlier {
 	readonly before?: string;
 }
 
-/** A session's own line as the frame quotes it: with no bracket to close the frame early, nor a mark to end the quotation. */
+/** A session's own line as the frame quotes it: with no bracket to close the frame early, nor a mark a reader may take to end the quotation. */
 const quoted = (line: string): string =>
-	`"${line.replaceAll("]", ")").replaceAll('"', "'")}"`;
+	`"${plainQuotes(line.replaceAll("]", ")"))}"`;
 
 /**
  * How the frame goes on over words written to an asking that gave way
@@ -338,15 +339,22 @@ const fromPage = (page: true | undefined): string =>
  * before it alike is held to neither, and asked about anew, once.
  */
 function unshownFrame(asks: string | undefined, before?: string): string {
-	const now =
-		asks === undefined
-			? "You ask them nothing that takes an answer now"
-			: `What you ask them now: ${quoted(asks)}`;
+	const open =
+		", in a line that names no ask of yours. You have asked them more than one thing under the question it came for, and nothing shows which of them they read.";
+	const earlier =
+		"act on them only where nothing you have learned since changes what it rested on.";
+	const unsure =
+		"Where you can't tell, act on nothing, say so and ask them anew.";
+	const tell =
+		"Tell them first, in one sentence, which ask you took their line for.";
+	if (asks === undefined) {
+		return `${open} You ask them nothing that takes an answer now. Judge by their words which earlier ask they answer, and ${earlier} ${unsure} Their line settles no ask by itself. ${tell}`;
+	}
 	const judge =
 		before === undefined
-			? "Judge by their words which ask they answer. Where they plainly answer what you ask now, take them as that answer. Where they answer an earlier ask, act on them only where nothing you have learned since changes what it rested on. Where you can't tell, act on nothing, say so and ask them anew."
-			: `You said it less than a minute before their line came, so nothing shows they read it, and the ask before it was: ${quoted(before)}. Judge by their words which of the two they answer. Where their words would answer both alike, as a bare yes would, you can't tell: act on nothing, tell them in one line which two asks they could mean and ask them anew, once. Where they plainly answer one and not the other, take them as that answer, the earlier ask's only where nothing you have learned since changes what it rested on.`;
-	return `, in a line that names no ask of yours. You have asked them more than one thing under the question it came for, and nothing shows which of them they read. ${now}. ${judge} Their line settles no ask by itself: what you ask now stands until your reply takes it back or asks it again. Tell them first, in one sentence, which ask you took their line for.`;
+			? `Judge by their words which ask they answer. Where they plainly answer what you ask now, take them as that answer. Where they answer an earlier ask, ${earlier} ${unsure}`
+			: `You said it less than a minute before their line came, so nothing shows they read it, and the ask before it was: ${quoted(before)}. Judge by their words which of the two they answer. Where their words would answer both alike, as a bare yes would, you can't tell: act on nothing, tell them in one line which two asks they could mean and ask them anew, once. Where they plainly answer one and not the other, take them as that answer, the earlier ask's only where nothing you have learned since changes what it rested on. Where they answer neither, act on nothing, say so and ask them anew.`;
+	return `${open} What you ask them now: ${quoted(asks)}. ${judge} Their line settles no ask by itself: what you ask now stands until your reply takes it back or asks it again. ${tell}`;
 }
 
 /**
@@ -429,9 +437,6 @@ export const ANSWER_UNNAMED_WHY =
 
 /** The log entry that says words of the person's came for an asking that gave way. */
 export const EARLIER_ENTRY = "mesh-words-to-earlier-asking";
-
-/** The asking that entry says where words naming none came within a minute of the ask that stands. */
-export const UNSHOWN_IN_THE_MINUTE = "unshown-in-the-minute";
 
 /** The log entry that says an answer naming no asking was taken by no ask. */
 export const UNNAMED_ENTRY = "mesh-answer-named-no-asking";
