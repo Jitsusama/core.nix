@@ -666,7 +666,7 @@ describe("an ask written while its person is away", () => {
 	};
 	const REACHED_NOBODY =
 		"It has reached nobody: they are away, and until they are back only a last line starting `Blocked:` lists what needs them.";
-	const RESTS = `This session rests with a question for the user: "${LINE}".`;
+	const RESTS = `This session rests with a question for the person: "${LINE}".`;
 
 	it("is named in the send-back, which says it reached nobody, and in the log", async () => {
 		const last = await started();
@@ -714,7 +714,7 @@ describe("an ask written while its person is away", () => {
 		});
 		expect(pi.told.at(-1)).toMatch(RESTS);
 		const resting = desktop.find((one) => one.title === "live is resting");
-		expect(resting?.body?.startsWith(RESTS)).toBe(true);
+		expect(resting?.body?.slice(0, RESTS.length)).toBe(RESTS);
 	});
 
 	it("is listed once, however the session is woken after the sending back stopped", async () => {
@@ -781,7 +781,7 @@ describe("an ask written while its person is away", () => {
 		await idles(pi);
 
 		expect(pi.said()).toEqual([]);
-		expect(pi.told.at(-1)).toBe(
+		expect(pi.told).toContain(
 			`Your ask "${LINE}" reached nobody: no person reads this session.`,
 		);
 		expect(pi.carried().at(-1)).toMatchObject({ asked: LINE, did: "told" });

@@ -28,6 +28,13 @@
  * resting run with nothing out is sent back once per line, naming the
  * ways to be woken; said again unchanged, the line rests, so a wait no
  * waker fits is not sent back every run.
+ *
+ * A reply that ends `Needs you:` is an unmarked ending here, and its
+ * ask reaches nobody. Until 17 December 2026 nothing said so: the
+ * send-back named no ask, and a session sent back no more rested on
+ * an ask no list held. So the ask is kept ({@link KeepGoingMemory})
+ * until a reply ends it, named in each send-back, and handed on in
+ * the verdict once the session rests on it, to be listed (here.ts).
  */
 
 import type { PlanProgress } from "../../lib/internal/away/state.ts";
@@ -37,6 +44,7 @@ import {
 	lastLineOf,
 } from "../../lib/internal/session/ending.ts";
 import { askIn, needsNothing } from "./asking.ts";
+import { absentAskText, restsAskingText } from "./settle-first.ts";
 
 /** Idle runs in a row before the nudging stops. */
 export const MAX_IDLE_RUNS = 3;
@@ -120,14 +128,33 @@ export interface KeepGoingMemory {
 	blockedChallenged?: string;
 	/** Set once the nudging has stopped for this absence. */
 	stopped: boolean;
+	/**
+	 * The ask a reply of this absence ended on, which an absence lists
+	 * nowhere: kept until a reply ends it, or the session rests on it
+	 * and it is handed on to be listed.
+	 */
+	ask?: EarlierAsk;
 }
 
-/** What to do at the end of a run. */
+/**
+ * What to do at the end of a run. Its `ask` is one a reply ended on
+ * that the absence lists nowhere: with a `nudge`, the ask this run
+ * made, which the text names; with a `stop` or `quiet`, the one the
+ * session now rests on, to be listed.
+ */
 export type Verdict =
-	| { readonly kind: "nudge"; readonly text: string }
+	| {
+			readonly kind: "nudge";
+			readonly text: string;
+			readonly ask?: EarlierAsk;
+	  }
 	| { readonly kind: "rest"; readonly why: Ending }
-	| { readonly kind: "stop"; readonly note: string }
-	| { readonly kind: "quiet" };
+	| {
+			readonly kind: "stop";
+			readonly note: string;
+			readonly ask?: EarlierAsk;
+	  }
+	| { readonly kind: "quiet"; readonly ask?: EarlierAsk };
 
 /** A nudger that has seen nothing yet. */
 export function freshMemory(): KeepGoingMemory {
@@ -180,6 +207,56 @@ function openingFor(
 	return "Your last reply did not end with a `Done:`, `Blocked:` or `Waiting:` line, so the run is not over. Carry on.";
 }
 
+/**
+ * Keep in `memory` the ask a reply of `run` ended on: its last
+ * reply's, else an earlier one's that is still to be judged. A run
+ * that ends `Done:`, `Waiting:`, `Blocked:` or `Needs you: nothing`,
+ * or that took the ask back on its way, ends what was kept, and any
+ * other run leaves it. Answers the ask this run made, where it did.
+ */
+function keepAsk(
+	run: RunSummary,
+	memory: KeepGoingMemory,
+): EarlierAsk | undefined {
+	const lastText = run.lastText;
+	const own =
+		askIn(lastText) === undefined
+			? undefined
+			: { lastText, endedAt: run.repliedAt ?? Date.now() };
+	const ask = own ?? earlierAskOf(run);
+	const over =
+		endingOf(lastText) !== undefined ||
+		needsNothing(lastText) ||
+		run.askCleared === true;
+	if (ask !== undefined) memory.ask = ask;
+	else if (over) memory.ask = undefined;
+	return ask;
+}
+
+/**
+ * The ask `memory` keeps, handed on to be listed as the session comes
+ * to rest on it: kept no longer.
+ */
+function askKept(memory: KeepGoingMemory): EarlierAsk | undefined {
+	const ask = memory.ask;
+	memory.ask = undefined;
+	return ask;
+}
+
+/** A verdict's `ask`, where there is one. */
+function asking(ask: EarlierAsk | undefined): { ask?: EarlierAsk } {
+	return ask === undefined ? {} : { ask };
+}
+
+/**
+ * The verdict on a session that is sent back no more, or whose
+ * absence ends with a send-back unsaid: it rests, and the ask
+ * `memory` keeps is handed on to be listed.
+ */
+export function restsQuiet(memory: KeepGoingMemory): Verdict {
+	return { kind: "quiet", ...asking(askKept(memory)) };
+}
+
 const RULE =
 	"If a choice is reversible, make it and say what you chose. End a run only with a last line starting `Done:` when the goal is met, `Blocked:` naming what needs the user, or `Waiting:` naming the peer, job, merge or machine everything left waits on when nothing needs the user (a time only as the bound of such a wait, or one the user passed in), once nothing within your reach is left.";
 
@@ -193,15 +270,20 @@ export function afterRun(
 	memory: KeepGoingMemory,
 ): Verdict {
 	if (memory.absence !== absence.since) {
-		Object.assign(memory, freshMemory(), { absence: absence.since });
+		Object.assign(memory, freshMemory(), {
+			absence: absence.since,
+			ask: undefined,
+		});
 	}
 	const ending = endingOf(run.lastText);
+	const asked = keepAsk(run, memory);
 	// Stopped sends nothing back, yet a Blocked: ask still rests as one,
-	// so it reaches the person however the absence went before it.
+	// so it reaches the person however the absence went before it. So
+	// does an ask the session rests on, which nothing will name to it.
 	if (memory.stopped)
 		return ending === "blocked"
 			? { kind: "rest", why: "blocked" }
-			: { kind: "quiet" };
+			: restsQuiet(memory);
 
 	memory.idleRuns = run.toolCalls === 0 ? memory.idleRuns + 1 : 0;
 	if (ending === "blocked" || ending === "waiting") {
@@ -227,18 +309,24 @@ export function afterRun(
 		memory.doneChallenged = progress.document;
 	}
 
+	// The session rests from here on: an ask it rests on opens the
+	// note, which their notice shows, and is handed on to be listed.
+	const line = memory.ask && askIn(memory.ask.lastText);
+	const rests = line === undefined ? "" : `${restsAskingText(line)} `;
 	if (memory.idleRuns >= MAX_IDLE_RUNS) {
 		memory.stopped = true;
 		return {
 			kind: "stop",
-			note: `Away mode stopped sending the run back to work: its last ${MAX_IDLE_RUNS} runs made no tool calls. Calls held so far stay held for the user.`,
+			...asking(askKept(memory)),
+			note: `${rests}Away mode stopped sending the run back to work: its last ${MAX_IDLE_RUNS} runs made no tool calls. Calls held so far stay held for the user.`,
 		};
 	}
 	if (memory.nudges >= MAX_NUDGES) {
 		memory.stopped = true;
 		return {
 			kind: "stop",
-			note: `Away mode stopped sending the run back to work after ${MAX_NUDGES} nudges in this absence. Calls held so far stay held for the user.`,
+			...asking(askKept(memory)),
+			note: `${rests}Away mode stopped sending the run back to work after ${MAX_NUDGES} nudges in this absence. Calls held so far stay held for the user.`,
 		};
 	}
 	memory.nudges += 1;
@@ -250,10 +338,15 @@ export function afterRun(
 			: "";
 	return {
 		kind: "nudge",
+		...asking(asked),
 		text: [
 			goalLine(absence),
 			progressLine(progress),
 			heldLine(absence.held),
+			// An ask no list holds is named, each time it is sent back.
+			line === undefined
+				? ""
+				: absentAskText(line, askIn(run.lastText) === undefined),
 			opening,
 			RULE,
 			lastChance,

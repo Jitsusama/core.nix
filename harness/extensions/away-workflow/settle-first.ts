@@ -44,6 +44,11 @@
  * sent back (job-wait.ts), whose answer is judged with it. A reply
  * that ended `Blocked:` so is said in the same entry and is never
  * sent back: it is no ask to weigh.
+ *
+ * An ask written while its person is away is not weighed here: the
+ * absence sends its run back (keep-going.ts) in words that name it,
+ * and it is listed once the session rests on it, or told to a
+ * session nobody reads. The same entry says each.
  */
 
 /** The log entry that says an ask was sent back before it reached its person. */
@@ -80,10 +85,12 @@ export interface CarriedAsk {
 	 * What was done with it: `raised` to its person, as of when its
 	 * reply ended, by itself or under a look of that reply's that
 	 * asks it; `stood` already on that line, so nothing was said
-	 * anew; `sent-back` to be weighed as a first ask is; or left to
-	 * the absence that judges a run while its person is `away`.
+	 * anew; `sent-back` to be weighed as a first ask is; named in the
+	 * send-back of the absence that judges a run while its person is
+	 * `away`, to be raised once the session rests on it; or `told` to
+	 * a session nobody reads, which can list nothing.
 	 */
-	readonly did: "raised" | "stood" | "sent-back" | "away";
+	readonly did: "raised" | "stood" | "sent-back" | "away" | "told";
 }
 
 /**
@@ -92,7 +99,7 @@ export interface CarriedAsk {
  */
 export function carriedAsk(
 	ask: { readonly asked: string; endedAt: number; stood: boolean },
-	fate: "judged" | "sent-back" | "away",
+	fate: "judged" | "sent-back" | "away" | "told",
 ): CarriedAsk {
 	const judged = ask.stood ? "stood" : "raised";
 	return {
@@ -110,13 +117,40 @@ export function replyThatAsked(earlier: boolean): string {
 	return earlier ? "An earlier reply of yours" : "Your last reply";
 }
 
+/** An ask's line, as much of it as is said back to its session. */
+function clipped(asked: string): string {
+	return asked.length > MAX_ASKED ? `${asked.slice(0, MAX_ASKED)}…` : asked;
+}
+
+/**
+ * What an absence's send-back says of the ask a reply ended on, which
+ * the absence lists nowhere (keep-going.ts); `earlier` where a reply
+ * before the last asked it.
+ */
+export function absentAskText(asked: string, earlier: boolean): string {
+	return `${replyThatAsked(earlier)} asks the person: "${clipped(asked)}". It has reached nobody: they are away, and until they are back only a last line starting \`Blocked:\` lists what needs them.`;
+}
+
+/**
+ * What opens the note of a session that is sent back no more and
+ * rests on the ask `asked`: its person reads it as the body of the
+ * notice that the session is resting.
+ */
+export function restsAskingText(asked: string): string {
+	return `This session rests with a question for the person: "${clipped(asked)}".`;
+}
+
+/** What a session nobody reads is told of an ask no list can hold. */
+export function unreadAskText(asked: string): string {
+	return `Your ask "${clipped(asked)}" reached nobody: no person reads this session.`;
+}
+
 /**
  * What a first ask is sent back with, `earlier` where a reply before
  * the last asked it.
  */
 export function settleFirstText(asked: string, earlier = false): string {
-	const line =
-		asked.length > MAX_ASKED ? `${asked.slice(0, MAX_ASKED)}…` : asked;
+	const line = clipped(asked);
 	return [
 		`${replyThatAsked(earlier)} asks the person: "${line}". It has not reached them yet. First settle what is yours to settle.`,
 		"Theirs alone are a release to production, spending, anything in their name, a step nothing undoes, and taste that no rule, skill or earlier word of theirs settles. Everything else is yours: look for the answer in your records, the skills and the repository's guide, put what you can't find to the network (mesh_send to need), then choose, act, and tell them after what you did and what undoes it.",

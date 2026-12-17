@@ -99,7 +99,10 @@
  * which a clock set back can mislead.
  */
 
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type {
+	ExtensionAPI,
+	ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
 import { hosted } from "../../lib/core/session/index.ts";
 import {
 	blockedLine,
@@ -135,10 +138,17 @@ import {
 	type EarlierAsk,
 	earlierAskOf,
 	earlierBlockedOf,
+	NOTHING_RUN,
 	type RunSummary,
+	type Verdict,
 } from "./keep-going.ts";
 import { type KeptWants, sweepKept } from "./kept-wants.ts";
-import { type CarriedAsk, carriedAsk } from "./settle-first.ts";
+import {
+	type CarriedAsk,
+	carriedAsk,
+	EARLIER_ASK_ENTRY,
+	unreadAskText,
+} from "./settle-first.ts";
 import type { OverCause } from "./written-to.ts";
 
 /** What a `Blocked:` line that names nothing is listed as. */
@@ -240,6 +250,76 @@ export interface EarlierJudge {
 	sendBack(ask: EarlierAsked): boolean;
 	/** Say in the session's log what became of one. */
 	log(entry: CarriedAsk): void;
+}
+
+/** What an ask written in an absence says of itself, beside the log. */
+export interface AbsentJudge extends Pick<EarlierJudge, "log"> {
+	/** Tell the session `text`, starting no run. */
+	tell(text: string): void;
+}
+
+/**
+ * What judging an ask says through `pi`: in the session's log, and to
+ * the session as a message named `note` that starts no run.
+ */
+export function askJudge(
+	pi: Pick<ExtensionAPI, "appendEntry" | "sendMessage">,
+	note: string,
+): AbsentJudge {
+	return {
+		log: (entry) => pi.appendEntry(EARLIER_ASK_ENTRY, entry),
+		tell: (content) =>
+			pi.sendMessage(
+				{ customType: note, content, display: true },
+				{ triggerTurn: false },
+			),
+	};
+}
+
+/**
+ * List the ask a reply ended on while its person was away, once the
+ * session rests on it: when it is sent back no more, or its absence
+ * ends with a send-back unsaid. As of when its reply ended and
+ * unweighed, since the send-backs before it said what is the
+ * session's to settle; not where a line of theirs came since, which
+ * the reply to it settles. A session nobody reads lists nothing, and
+ * is told so.
+ */
+function raiseAbsent(
+	here: Pick<HereWants, "earlier" | "earlierBlocked" | "settled">,
+	ctx: ExtensionContext,
+	ask: EarlierAsk | undefined,
+	by: AbsentJudge,
+): void {
+	if (ask === undefined) return;
+	if (ctx.hasUI || hosted()) {
+		const run = { ...NOTHING_RUN, earlierAsk: ask };
+		judgeEarlier(here, ctx, run, { sendBack: () => false, log: by.log });
+		return;
+	}
+	const asked = askIn(ask.lastText) ?? "";
+	by.log(carriedAsk({ ...ask, asked, stood: false }, "told"));
+	by.tell(unreadAskText(asked));
+}
+
+/**
+ * Do what an absence's `verdict` on a run says of an ask: one the
+ * send-back names is said in the log, and one the session now rests
+ * on is listed ({@link raiseAbsent}).
+ */
+export function judgeAbsent(
+	here: Pick<HereWants, "earlier" | "earlierBlocked" | "settled">,
+	ctx: ExtensionContext,
+	verdict: Verdict,
+	by: AbsentJudge,
+): void {
+	if (verdict.kind === "rest" || verdict.ask === undefined) return;
+	if (verdict.kind !== "nudge") {
+		raiseAbsent(here, ctx, verdict.ask, by);
+		return;
+	}
+	const asked = askIn(verdict.ask.lastText) ?? "";
+	by.log(carriedAsk({ ...verdict.ask, asked, stood: false }, "away"));
 }
 
 /**
