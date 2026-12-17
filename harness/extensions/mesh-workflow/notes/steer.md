@@ -224,6 +224,17 @@ start or after a drop, never said the ask, so the session says it
 once more a second later; a link that still holds none reads as no
 node answering.
 
+That holds only until the link's node has answered for one steer, with
+its vouch or with nothing. From then the node is known to hold the
+word, so its silence is no longer an older node's: a steer it doesn't
+answer for within a second is asked again, three times in all, and the
+first answer to any of those asks is the one read, since a node
+answers once for a steer and a late answer to the first ask holds its
+vouch. One still unanswered is not taken: its words go under the
+harness's header, which says the node didn't say, and the session is
+told which act lay there. It is asked again first because his own pick
+turned away on one slow answer is an answer of his not delivered.
+
 The mark a worker's node answers is laid by the end of its link with
 the machine that made the worker, for a steer that machine's node
 proved his, before that end writes the inbox. Known and kept: on a

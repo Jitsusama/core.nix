@@ -23,7 +23,10 @@
  * says nothing can't be told older from newer, and a node restarts at
  * each update, so reading silence as a no would turn his words away
  * on machines where no node holds the word yet. That ends with the
- * fall back, once every node of his holds it. A stop, a park, a pause, a bare resume, a fill
+ * fall back, once every node of his holds it. A worker's link is held
+ * closer: once a node that knows the word has answered on it, a steer
+ * it says nothing of is asked again, and one still unanswered is a no
+ * (extensions/mesh-workflow/peer/steer-vouched.ts). A stop, a park, a pause, a bare resume, a fill
  * and a move ask nothing: a stop and a park are undone by a line or a
  * window, a cell may hold and wake a session anyway, and nothing that
  * can't be undone rests on the other two.
@@ -74,13 +77,15 @@ export interface AskedOfNode {
 
 /**
  * What asking the node came to: its vouch; nothing, from a node that
- * knows the word and holds no mark; a node from before the word; or no
- * node answering. On the last two a steer is read by the name its
- * file claims.
+ * knows the word and holds no mark; unanswered, by a node that knew
+ * the word for an earlier steer and, asked again, said nothing of this
+ * one; a node from before the word; or no node answering. On the last
+ * two a steer is read by the name its file claims.
  */
 export type Vouching =
 	| { readonly kind: "vouched"; readonly vouch: SteerVouch }
 	| { readonly kind: "nothing" }
+	| { readonly kind: "unanswered" }
 	| { readonly kind: "older" }
 	| { readonly kind: "unreached" };
 
@@ -96,6 +101,10 @@ export type AsksOnLink = (asked: AskedOfNode) => Promise<Vouching | undefined>;
 
 /** Why a steer a node that knows the word said nothing of isn't the person's. */
 export const NOT_LAID = "this machine's node says it laid no such steer";
+
+/** Why one such a node left unanswered isn't, though it may be his. */
+export const NOT_ANSWERED =
+	"this machine's node, asked again, didn't say whether it laid such a steer";
 
 /** The sha256 of a steer file's bytes, in hex, as the node marks it. */
 export function steerSha(raw: string): string {
@@ -165,7 +174,8 @@ function saysPage(raw: string | undefined): boolean {
 /**
  * `steer`, one that asks the node's word, as the node's answer leaves
  * it: his, with what the node laid; a writer's no node vouched for,
- * where a node that knows the word says nothing; and read by its
+ * where a node that knows the word says nothing or leaves it
+ * unanswered; and read by its
  * name where the node is from before the word or none answered. It
  * is a page's where the node vouched that surface, or, read by its
  * name, where `raw`, its file's bytes, says so.
@@ -176,6 +186,7 @@ export function steerJudged(
 	raw?: string,
 ): Steer {
 	if (vouching.kind === "nothing") return unvouched(steer, NOT_LAID);
+	if (vouching.kind === "unanswered") return unvouched(steer, NOT_ANSWERED);
 	const page =
 		vouching.kind === "vouched"
 			? vouching.vouch.surface === PAGE
