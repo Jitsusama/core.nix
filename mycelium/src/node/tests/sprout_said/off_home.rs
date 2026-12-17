@@ -188,6 +188,15 @@ fn a_sprout_asked_of_the_cloud_says_so_in_the_log_once_it_has_started() {
 const WAY: &str = ". No machine was named for this work, which skiff, one of the person's own \
                    machines, asks of the cloud alone: name that machine to begin it there.";
 
+/// Wren as a record of it says: a cloud machine, which declares
+/// that it costs money, and one no link reaches now.
+fn wren_out_of_reach() -> facts::Machine {
+    let mut wren = placement::tests::machine("wren", "linux", 60, &[]);
+    wren.declared.as_mut().expect("declared").costs_money = true;
+    wren.state = Readiness::Unreachable;
+    wren
+}
+
 /// What skiff, asking `providers` for a machine and holding the
 /// record of each machine `beside` it, answers the person's sprout
 /// that names no machine and no need, as the socket writes it, and
@@ -246,10 +255,7 @@ async fn a_sprout_asked_of_the_cloud_that_none_takes_is_told_how_to_begin_it_the
 // same code and told the way, and nothing of it begins on skiff.
 #[tokio::test]
 async fn a_cloud_machine_on_record_is_in_reach_where_no_provider_is_asked() {
-    let mut wren = placement::tests::machine("wren", "linux", 60, &[]);
-    wren.declared.as_mut().expect("declared").costs_money = true;
-    wren.state = Readiness::Unreachable;
-    let (refused, said) = answered_unnamed(&[], &[wren]).await;
+    let (refused, said) = answered_unnamed(&[], &[wren_out_of_reach()]).await;
     let why = refused["Refused"]["why"].as_str().unwrap_or_default();
     assert!(
         refused["Refused"]["code"] == json!("no_machine") && why.ends_with(WAY),
@@ -282,5 +288,67 @@ async fn a_long_refusal_gives_way_to_the_way_for_its_asker_and_is_whole_in_the_l
     assert!(
         said.lines().count() == 1 && said.contains(&whole) && said.ends_with(&format!("{WAY}\n")),
         "the log's one line keeps the refusal's own words whole, then the way: {said}"
+    );
+}
+
+// A cell's sprout that no cloud machine takes keeps its refusal. An
+// agent asks skiff for HARBOR, naming no machine and no repository,
+// and skiff holds the record of wren alone: the sprout is refused in
+// words that end on the way, the log says it began nowhere, and
+// nothing of it is asked again.
+#[tokio::test]
+async fn a_cells_sprout_no_cloud_machine_takes_keeps_its_refusal_and_the_way() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = its_cell::agents_skiff(dir.path());
+    let logged = logged_by(&mut skiff);
+    let wren = wren_out_of_reach();
+    skiff.store.put_machine(&wren).expect("its record is kept");
+    let asked = Sprout {
+        on: None,
+        folder: Some(sprout::NONE.into()),
+        from: Some("HARBOR".to_owned()),
+        ..sprout_on_skiff(dir.path())
+    };
+    let refused = serde_json::to_value(answered(&skiff, asked).await).expect("its answer");
+    let why = refused["Refused"]["why"]
+        .as_str()
+        .or_else(|| refused["Err"].as_str())
+        .unwrap_or_default();
+    assert!(
+        why.ends_with(WAY),
+        "a cell's sprout is refused, in words that end on the way: {refused}"
+    );
+    let said = logged();
+    assert!(
+        said.contains(" began nowhere: ") && !said.contains("asked again"),
+        "the log says it began nowhere, and that nothing of it is asked again: {said}"
+    );
+}
+
+// Told its asker, a refusal that ends on the way runs to 240 letters
+// at most: its own words give way at the last of their clauses that
+// fits, and the way is whole. One that fits keeps every word of its
+// own but the stop it ended on.
+#[test]
+fn a_refusal_gives_way_to_the_way_at_the_last_of_its_clauses_that_fits() {
+    let fits = sprout::LeftOut::begun_where_named("nowhere: no link reaches tern.", "skiff");
+    assert_eq!(
+        fits,
+        format!("nowhere: no link reaches tern{WAY}"),
+        "a refusal that fits keeps its own words, then says the way"
+    );
+    let long = format!(
+        "nowhere: skiff hasn't said a cloud machine; {} couldn't say what it offers",
+        "a-provider".repeat(12)
+    );
+    let told = sprout::LeftOut::begun_where_named(&long, "skiff");
+    assert_eq!(
+        told,
+        format!("nowhere: skiff hasn't said a cloud machine{WAY}"),
+        "a long refusal keeps the clause that fits, then says the way whole"
+    );
+    assert!(
+        told.chars().count() <= 240,
+        "and runs to 240 letters at most: {told}"
     );
 }

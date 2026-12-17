@@ -22,7 +22,7 @@ const AGENT: By = By::Agent(Kind::Fence);
 /// Skiff asked by an agent, able to start that agent's session: an
 /// agent fence declared whose launcher runs a command, and its
 /// sessions' home a folder of the case's.
-fn agents_skiff(dir: &Path) -> Shared<Memory> {
+pub(super) fn agents_skiff(dir: &Path) -> Shared<Memory> {
     let mut skiff = forking_skiff(dir, &[], AGENT);
     runs_commands(&mut skiff, dir);
     declares_agent_fence(&skiff.declared, |_| {});
