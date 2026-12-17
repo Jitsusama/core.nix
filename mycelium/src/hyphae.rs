@@ -55,25 +55,24 @@ pub const KIND: &str = "hypha";
 /// runs, which no page bounds.
 pub const WITHIN: Duration = Duration::from_secs(30);
 
-/// How long a worker's node has to answer for one quest, or for a
-/// document of one. A quest its own index doesn't hold it asks of the
-/// machine it hangs from: past the five seconds it waits on a look at
-/// its store, the ten it waits for a turn to ask and the ninety it
-/// waits on that machine's answer, after which it says what came of
-/// asking, and five more for that to be written and read. A reader
-/// that gave up sooner would leave its node asking for nobody, and
-/// its turn taken until that ask ended.
+/// How long a node has to answer for one quest, or for a document
+/// of one. A quest its own index doesn't hold it may ask of another
+/// machine, the one it hangs from or those a link of its reaches,
+/// at a worker socket and at its own: past the five seconds it
+/// waits on a look at its store, the ten it waits for a turn to ask
+/// and the ninety it waits on their answer, after which it says
+/// what came of asking, and five more for that to be written and
+/// read. A reader that gave up sooner would leave its node asking
+/// for nobody, and its turn taken until that ask ended.
 pub const FAR_WITHIN: Duration = Duration::from_secs(110);
 
-/// How long the node asked `through` has to answer, for the index
-/// or, where `quest`, for one quest or a document of it: [`WITHIN`],
-/// and [`FAR_WITHIN`] where a worker's node may ask another machine,
-/// which no command can tell beforehand that it will.
-const fn waits(through: Through<'_>, quest: bool) -> Duration {
-    match through {
-        Through::Worker(_) if quest => FAR_WITHIN,
-        _ => WITHIN,
-    }
+/// How long a node has to answer, for the index or, where `quest`,
+/// for one quest or a document of it: [`WITHIN`], and [`FAR_WITHIN`]
+/// for one quest, since a node may ask another machine for it at
+/// either socket, which no command can tell beforehand that it
+/// will.
+const fn waits(quest: bool) -> Duration {
+    if quest { FAR_WITHIN } else { WITHIN }
 }
 
 /// The most bytes of one answer that are read: past a first page of
@@ -117,7 +116,7 @@ pub fn list(through: Through<'_>, after: Option<&str>) -> io::Result<Value> {
                 let no_id = "the index is listed from after a hypha's id";
                 return Err(io::Error::other(no_id));
             }
-            let within = waits(through, false);
+            let within = waits(false);
             let mut records = crate::swarm::records(socket, KIND, within)
                 .map_err(|error| unlisted(socket, error, within))?;
             records.retain(|record| {
@@ -128,18 +127,17 @@ pub fn list(through: Through<'_>, after: Option<&str>) -> io::Result<Value> {
             Ok(json!({"records": records, "more": 0}))
         }
         Through::Worker(socket) => {
-            let (ask, within) = page(socket, after);
+            let (ask, within) = page(after);
             answered(socket, &ask, "Hyphae", within).map_err(|error| older(through, error))
         }
     }
 }
 
-/// What the worker's node at `socket` is asked for a page of its
-/// index, from after `after`, and how long it has to answer.
-fn page(socket: &Path, after: Option<&str>) -> (Value, Duration) {
+/// What a worker's node is asked for a page of its index, from
+/// after `after`, and how long it has to answer.
+fn page(after: Option<&str>) -> (Value, Duration) {
     let named = after.map_or_else(|| json!({}), |after| json!({"after": after}));
-    let within = waits(Through::Worker(socket), false);
-    (json!({"Hyphae": named}), within)
+    (json!({"Hyphae": named}), waits(false))
 }
 
 /// The quest `quest` as its node answers for it: `{"record"}`, and
@@ -229,7 +227,7 @@ fn one<'a>(
             (socket, json!({"Hyphae": named}))
         }
     };
-    Ok((socket, ask, waits(through, true)))
+    Ok((socket, ask, waits(true)))
 }
 
 /// The refusal `error` of a node asked `through`, said as an older
@@ -629,11 +627,8 @@ mod tests {
         // what the step each is made in hands back, and for a
         // machine's list, which is made in none, what it asks.
         for (read, within) in [
-            (
-                "the wait for a machine's index",
-                waits(Through::Node(socket), false),
-            ),
-            ("a page of a room's index", page(socket, None).1),
+            ("the wait for a machine's index", waits(false)),
+            ("a page of a worker's index", page(None).1),
         ] {
             assert_eq!(within, WITHIN, "{read}");
         }
