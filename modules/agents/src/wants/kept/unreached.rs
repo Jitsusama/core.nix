@@ -29,7 +29,8 @@
 //! address, never which session read it: where it took one as
 //! another session began, the yes stands owed that session and,
 //! let go, is said as one that may have gone (`Stood::may_have_gone`;
-//! DM2UB0, 2026-12-17). So is one the node said nothing of. And a
+//! DM2UB0, 2026-12-17). So is one the node took before its session
+//! went unheard or ended, and one the node said nothing of. And a
 //! yes that is with the node is let go by nothing its session says
 //! until the node's word of it is heard (`Stood::with_the_node`).
 
@@ -66,8 +67,9 @@ pub(super) const TOOK_BEGUN_ELSE: &str =
     "the node took it as another session began under its address, which asks something else";
 
 /// Whether the node said it took his answer kept, which is owed
-/// again since: never, or as its yes waited on another session begun
-/// under its address (`Stood::took_as_begun`). Kept in memory alone,
+/// again since: never, before its session went unheard or ended
+/// (`Stood::owed_again`), or as its yes waited on another session
+/// begun under its address (`Stood::took_as_begun`). Kept in memory alone,
 /// as who asked is, and for the ask as it was last made (`said_by`):
 /// a gate said again at the raising his row showed was answered by
 /// nobody, a session that reads a yes raising it no more.
@@ -75,6 +77,7 @@ pub(super) const TOOK_BEGUN_ELSE: &str =
 pub(super) enum Went {
     #[default]
     Never,
+    Before,
     AsBegan,
 }
 
@@ -201,6 +204,16 @@ impl Stood {
         self.askers.1 = Some(now_ms);
         self.back_at = Some(now_ms);
         true
+    }
+
+    /// Puts his answer the node took back as owed: its session went
+    /// unheard, or ended and another began, before anything says it
+    /// read it. That the node took it is marked, so a yes kept for
+    /// reach let go later is never said never given.
+    pub(super) fn owed_again(&mut self) {
+        if std::mem::take(&mut self.taken) && self.askers.2 == Went::Never {
+            self.askers.2 = Went::Before;
+        }
     }
 
     /// Takes that the node took his answer handed it, and gives

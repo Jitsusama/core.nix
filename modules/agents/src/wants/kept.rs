@@ -1011,12 +1011,12 @@ impl Kept {
             ) {
                 one.unheard = true;
                 one.back_at = None;
-                one.taken = false;
+                one.owed_again();
                 return true;
             }
             if stands == Heard::Anew {
                 one.unheard = true;
-                one.taken = false;
+                one.owed_again();
             }
             match (one.unheard, one.answer.is_some()) {
                 (_, true) if one.taken => one.leaves(left::TAKEN, &mut lines),
