@@ -7,6 +7,7 @@
 
 import { hostname } from "node:os";
 import {
+	questWorkspace,
 	removeQuestWorkspace,
 	type WorkspaceUsers,
 } from "../../../lib/core/internal/quest/workspace.ts";
@@ -14,13 +15,17 @@ import {
 	duMeasure,
 	formatSize,
 	type Measure,
+	type Size,
 } from "../../../lib/internal/quest/workspace/footprint.ts";
 import {
 	machinesHoldingScratch,
 	scratchElsewhereSaid,
 	sharedScratchMachines,
 } from "../../../lib/internal/quest/workspace/scratch-elsewhere.ts";
-import { cacheWorkspacesRoot } from "../../../lib/internal/quest/workspace/workspace-root.ts";
+import {
+	cacheWorkspacesRoot,
+	questTempsRoot,
+} from "../../../lib/internal/quest/workspace/workspace-root.ts";
 import type { QuestSession } from "../../../lib/quest/index.ts";
 import { dropTempLink } from "../scratch.ts";
 import { defaultWorkspaceRoot, workspaceDirOf } from "../workspace.ts";
@@ -56,7 +61,9 @@ const CONCLUDE_MEASURE_MS = 5_000;
  * and say what that freed: a cache goes with its owner, not with its
  * age. One a process or hosted conversation still works in stays for
  * the disk guard. Nothing
- * when it has no scratch folder.
+ * when it has no scratch folder. Its temporary folder under `temps`,
+ * where those lie apart from the scratches, is counted and goes with
+ * it, and stays with it.
  */
 export async function scratchRemoved(
 	questId: string | null,
@@ -67,11 +74,16 @@ export async function scratchRemoved(
 	}),
 	root: string = defaultWorkspaceRoot(),
 	users?: WorkspaceUsers,
+	temps: string | undefined = questTempsRoot(),
 ): Promise<string | undefined> {
 	const dir = questId ? workspaceDirOf(root, questId) : undefined;
 	if (!questId || !dir) return undefined;
-	const size = await measure(dir);
-	const removal = await removeQuestWorkspace(root, questId, users);
+	const apart = temps ? questWorkspace(root, questId, temps).tmp : undefined;
+	const size = both(
+		await measure(dir),
+		apart ? await measure(apart) : undefined,
+	);
+	const removal = await removeQuestWorkspace(root, questId, users, temps);
 	const held = size ? `, which held ${formatSize(size)}` : "";
 	if (removal.removed) {
 		dropTempLink(questId, undefined, cacheWorkspacesRoot());
@@ -86,4 +98,16 @@ export async function scratchRemoved(
 		return `Could not remove all of its scratch folder${held}${why}; the disk guard takes what is left.`;
 	}
 	return undefined;
+}
+
+/** What two folders hold together, where either was measured. */
+function both(
+	one: Size | undefined,
+	other: Size | undefined,
+): Size | undefined {
+	if (!one || !other) return one ?? other;
+	return {
+		bytes: one.bytes + other.bytes,
+		complete: one.complete && other.complete,
+	};
 }

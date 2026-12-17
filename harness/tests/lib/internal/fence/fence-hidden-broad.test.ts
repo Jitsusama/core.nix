@@ -25,6 +25,7 @@ import {
 } from "../../../../lib/internal/fence/fence-read-only.ts";
 import {
 	questSharesRoot,
+	questTempsRoot,
 	questWorkspacesRoot,
 } from "../../../../lib/internal/quest/workspace/workspace-root.ts";
 import { cutTreeDir } from "../../../../lib/internal/work-records.ts";
@@ -279,6 +280,28 @@ describe("what the fence itself lays under a home", () => {
 			{ at: questSharesRoot(), ...SHARES },
 			{ at: cutTreeDir(), ...TREES },
 		]);
+	});
+
+	// A room names a store for its quests' scratches, so their temporary
+	// folders lie apart, under the cache: a row over that folder would
+	// empty every quest's TMPDIR, so it is held as the scratches' is.
+	it("holds the hyphae's temporary folders too, where a store is named for the scratches", () => {
+		underHome();
+		vi.stubEnv("PI_QUEST_WORKSPACES", "/store/quest-workspace");
+		const temps = questTempsRoot();
+
+		expect(temps?.startsWith(`${HOME}/.cache/`), temps).toBe(true);
+		expect(fencesOwn(HOME)).toContainEqual({
+			at: temps,
+			what: "where the hyphae's temporary folders lie",
+			set: "XDG_CACHE_HOME",
+		});
+		expect(machineHidden(HOME, naming([{ home: ".cache/pi/" }]))).toEqual({
+			refused: expect.stringContaining(
+				`lies above ${temps}, where the hyphae's temporary folders lie`,
+			),
+			read: [{ home: ".cache/pi/" }],
+		});
 	});
 
 	// Asked of the list as it is, with no laying handed: a machine's row

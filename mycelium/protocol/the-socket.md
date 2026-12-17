@@ -83,6 +83,8 @@ keyed, and costs its ask that word alone.
 | `{"GlimpseFor": {"from", "asker", "asked", "proven"}}` | `{"Glimpsed": {"lines", "ended"}}`, or an `Err`: what a daemon this node was given serves, read for five seconds, asked by this machine's end of a link for the session `asker` on the machine at its other end; answered only where `proven` says a key proved that machine, and no node answers it yet (Glimpses) |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Regrow": {"session"}}` | `{"Regrew": {"session", "address", "started", "ended"?, "took_ms"}}`, the same session under a new hold, once present: its start as `"Started"` says it, the hold ended for it where one was, and the milliseconds from the ask to its presence |
+| `{"BulkSend": {"quest", "session", "to"}}` | `{"BulkFared": {"parts": [{"file", "bytes", "sent", "landed"?, "refused"?}]}}`, a send taken: the parts of a carried session's scratch this node then sends the machine `to` by a stream of their own, each as its done file names it and `sent` 0, only where the carry is marked as going there ([A Send Asked of a Node](the-bulk-road.md#a-send-asked-of-a-node)) |
+| `{"BulkFared": {"quest", "session", "to"}}` | `{"BulkFared": {"parts"}}` as `BulkSend` answers it, each part as it fares now: the bytes the machine sent to holds of it, the sum it hashed once the part `landed`, or the words it was `refused` in; an `Err` where this run of the node took no such send |
 | `{"Steer": {"address", "steer", "proven", "surface"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with", "surface"}}`, where it was put, or judged where a wake or a park written nowhere leaves no line, who ordered a carry, whether the node carries it on, whether with those it named, and the surface the node laid on its line |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
 | `{"Free": {"quest"}}` | `"Orchestrated"`, freed, from the person's own login |
@@ -7673,15 +7675,22 @@ again. One word is proved by less: `"command"`, which means the
 typed or run by a unit of theirs. Whatever program of the person's
 says it at this socket is a command of theirs, so the node keeps it
 of any asker that is the person's by every mark it reads of who asks
-and is still the process that connected, in whatever unit and
-program it runs and whatever its machine declares, on a Mac as
-elsewhere; it reads no unit and no program for it. The log's line of
+and is still the process that connected, whatever program it runs
+and whatever its machine declares, on a Mac as elsewhere; it reads
+no program for it, and of its unit one thing. On Linux the word is
+dropped of a process in a service a command had the person's
+service manager start, told as the asker of a `"Steer"` that speaks
+as the person is (below): a session starts such a service for a run
+that must outlive it, so a session asks what runs there. The log's
+line of
 it is `a sprout is asked by the surface command: its asker is a
 process of the person's own, which is all the word says of it`, and
 a word dropped is said as any is, WHY then one of `its asker is an
 agent's process`, which a session that runs the command is,
-`nothing names the process that asks it` and `the process that asked
-can't be told from one that took its number since`. The word is so
+`nothing names the process that asks it`, `the process that asked
+can't be told from one that took its number since` and `its asker
+runs in UNIT, a unit a command started`, UNIT the service's name,
+its first forty letters. The word is so
 proved of a sprout alone: a steer, a bid or an arrangement that says
 it is proved as any surface's word. `mycelium sprout` says it where
 it asks this socket and says no cell asks (`asker`, above); a node
