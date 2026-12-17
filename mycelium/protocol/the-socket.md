@@ -8720,8 +8720,8 @@ practice.
 
 `"Steer"` puts `steer`, in the harness's own shape (`text`, an `act` of
 `pause`, `resume`, `fill`, `stop`, `close`, `carry`, `ordered-carry`,
-`move`, `answer`, `park` or `again`, a carry's `to`, the machine it
-goes to, with an
+`move`, `answer`, `park`, `again` or `laid`, a carry's `to`, the
+machine it goes to, with an
 ordered carry's `why` and `by` (as A Carry an Orchestrator Orders says),
 or a move's, `attended`,
 `background` or `pi`, an answer's `want` or `look`, the ask or the look
@@ -8755,6 +8755,16 @@ under a new hold, a session whose program no longer presents. Every
 node a steer passes judges its act, so an `again` reaches a session
 only where each node on its way knows the word; an older one refuses
 it as an act that is none.
+A `laid` tells a session that an ask it raised for the person lies at
+the person's side, said once by whatever lays it there. It names that
+ask as its `want` and which showing of it as `raised`; it answers
+nothing, so one naming no `want`, no `raised` that is a count, or a
+`look`, a `value` or `other`, is refused in words of its own. The node only
+delivers it. It asks nothing of its session, so a node wakes no
+parked session for one and counts it as no steer that waits; but it
+tells the session what it doesn't hold, so it is written to the inbox
+of a session that rests parked, which reads it as it next wakes. A
+node from before the act refuses it as an act that is none.
 A steer whose `from` is `machine`, in those letters, may say `by`,
 the program of the machine's that wrote it: a lower-case letter, then
 at most 39 lower-case letters, digits or dashes, as the harness keeps
