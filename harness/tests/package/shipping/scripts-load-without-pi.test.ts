@@ -63,6 +63,7 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/host-reach.ts": () => import("../../../scripts/host-reach.ts"),
 	"scripts/host-release.ts": () => import("../../../scripts/host-release.ts"),
 	"scripts/host-take-up.ts": () => import("../../../scripts/host-take-up.ts"),
+	"scripts/hypha-re-id.ts": () => import("../../../scripts/hypha-re-id.ts"),
 	"scripts/idle-cells.ts": () => import("../../../scripts/idle-cells.ts"),
 	"scripts/idle-cells-cache.ts": () =>
 		import("../../../scripts/idle-cells-cache.ts"),
