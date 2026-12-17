@@ -251,10 +251,13 @@ export interface SteeredInto {
 	readonly busy: boolean;
 }
 
+/** What their words were written to, where its asking was over by then (`took.ts`, gone). */
+export const OVER = { asking: "over" } as const;
+
 /** The asking the person's words were written to, where it gave way before they arrived. */
 export interface WroteEarlier {
 	/** What became of that asking. */
-	readonly to: Earlier;
+	readonly to: Earlier | typeof OVER;
 	/** The line of what the session asks now in its place, where it offers an answer. */
 	readonly asks?: string;
 }
@@ -279,6 +282,9 @@ function earlierFrame({ to, asks }: WroteEarlier): string {
 	const now = asks === undefined ? "" : `: ${quoted(asks)}`;
 	const tell =
 		"Tell them first, in one sentence, that their line came for an earlier ask and what you did with it.";
+	if (to.asking === "over") {
+		return `, in a line written to an ask of yours that was over by the time it came: answered already, or what it asked done, ended or asked anew. Take their line as their word to you and not as the answer to anything you ask now: it is leave for nothing. ${tell}`;
+	}
 	if (to.was === undefined) {
 		const stands = none
 			? "You ask them nothing in its place now"
@@ -417,12 +423,15 @@ function mayAnswerWant(steer: Pick<Steer, "want" | "from">): boolean {
  * nothing and stands, it was over by then, or it read the answer as
  * none of its own. The answer is not taken, and `tell` is given the
  * why their list says, never that nothing waits where something does.
+ * Their own words to an ask that was over go to `line` all the same,
+ * said written to it ({@link OVER}): a pick means nothing apart from
+ * the asking it chose among, but their words are never dropped.
  */
 export function answerSteered(
 	steer: Steer,
 	session: string | undefined,
 	tell: (text: string, onTheirList?: string) => void,
-	line?: (words: string, to?: Earlier) => void,
+	line?: (words: string, to?: WroteEarlier["to"]) => void,
 	earlier?: (want: string, raised: number | undefined) => Earlier | undefined,
 ): boolean {
 	const { want, given, raised } = steer;
@@ -433,11 +442,12 @@ export function answerSteered(
 		withSession(session, () => answerWant(want, given, undefined, raised));
 	const own = line ? ownWordsIn(steer) : undefined;
 	const gaveWay = took === false && own !== undefined && want !== undefined;
-	const to = gaveWay ? earlier?.(want, raised) : undefined;
+	const over = took === GONE && own !== undefined ? OVER : undefined;
+	const to = gaveWay ? earlier?.(want, raised) : over;
 	const words = took === LINE || to !== undefined ? own : undefined;
 	if (words !== undefined) line?.(words, to);
 	const taken = took === true || words !== undefined;
-	const said = typeof took === "string" ? UNTAKEN[took] : undefined;
+	const said = typeof took === "string" && !taken ? UNTAKEN[took] : undefined;
 	if (said) tell(...said);
 	else if (!taken) tell(ANSWER_GONE);
 	return taken;
