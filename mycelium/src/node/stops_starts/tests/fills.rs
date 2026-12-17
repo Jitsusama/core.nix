@@ -375,7 +375,10 @@ async fn a_machine_is_filled_again_no_sooner_than_two_minutes_after_its_last_fil
     let let_in = Timestamp::now().as_millisecond();
     (skiff.store.mark_admitted("osprey", let_in)).expect("a link let in");
     let with = || Filling::On(program(dir.path(), "exit 3"));
-    assert!(fills(&skiff, &hands, with(), (&folder, Instant::now())).await);
+    assert!(
+        fills(&skiff, &hands, with(), (&folder, Instant::now())).await,
+        "its first let-in is filled at once"
+    );
     let ended = Instant::now();
     (skiff.store.mark_admitted("osprey", let_in + 1)).expect("a link let in");
     let inside = ended + FILLED_AGAIN_AFTER - Duration::from_secs(1);
