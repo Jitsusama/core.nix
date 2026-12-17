@@ -550,6 +550,7 @@ impl Inputs {
             &unwindowed,
             at,
         );
+        let kept = kept.with_cells(&self.boot, sessions.iter().copied(), &self.quests);
         let portals = portals::placed(&desk, &portals::open(&self.portals_open, &self.processes));
         let kept = kept.with_portals(&self.arrangement, &self.boot, self.restoring(), portals, at);
         if kept != self.arrangement || self.unwritten.is_some() {
