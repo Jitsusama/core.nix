@@ -4213,9 +4213,10 @@ machine's `work_disk` is weighed as it says it: used is what isn't
 filesystem keeps for root counts as used and a disk a byte short of
 a line reads under it. A machine that says none is held by its
 `disk_band` alone, and one whose `disk_band` lays a key carries it
-once, its `why` the guard's. A work disk past its first line only
-ranks its machine after those under, since a keeper clears such a
-disk and a refusal there would have a machine made for want of it;
+once, its `why` the guard's. A work disk past its first line
+refuses nothing, since a keeper clears such a disk and a refusal
+there would have a machine made for want of it: it orders its
+machine after those under, as the tiers below say;
 at 70 hundredths it refuses, and where every machine does, work is
 `refused` at once and never `pending`, so a machine is made for it
 or its asker is told. A session that stood on a machine when a boot
@@ -4371,7 +4372,26 @@ The placement log's judgement of such a machine carries
 `"cordoned": true`, left out otherwise, and hindsight counts work kept
 from it for a machine that isn't cordoned as neither a herd nor a
 regret. A node older than the key only weighs it, so it orders only
-work placed by a node that reads it. Within a
+work placed by a node that reads it.
+Of the machines in the first tier, heard and neither over nor
+saturated, one whose `work_disk` is past its first line goes after
+every one whose isn't, for work that doesn't tolerate
+`disk-filling`: ahead of all that is weighed within a tier, so
+whatever preferences it meets, however new its kit and whatever its
+headroom. Where each machine of that tier is past the line, the one
+with the most bytes of its work disk `free` takes the work, the
+rest of the order telling apart two that say the same, and it is
+chosen by no draw, its `chance` one: a draw would send some of a
+burst to a fuller disk. Such a machine still goes before one kept
+lively, over, saturated or unheard, which can't take the work as
+well, and a machine that is one of those is ordered as any whatever
+its work disk reads, the key a weight of its headroom. The line is
+the work disk's alone: a home's disk its guard bands `filling` lays
+the same key and only weighs. The placement log's judgement of a
+machine ordered so carries `"work_disk_filling": true`, left out
+otherwise, and hindsight counts work kept from it as neither a herd
+nor a regret. A node older than this only weighs a work disk past
+its line. Within a
 tier, the most
 preferences met goes first; then, for work that weighs kits, the
 machine whose kit says it was made (`made`) latest, as the newest,
@@ -4500,7 +4520,7 @@ a weight, so a machine idle beside one busy may take work despite it;
 a disk `filling` costs a quarter of one `nearly-full` or
 `critically-full`, its guard clearing what has waited a while, and
 a `work_disk` past its first line costs as those do, whatever the
-band. The
+band, and orders its machine after besides, as above. The
 answer is `{"placed": {"machine", "passed"}}`, `{"pending": {"misses"}}`
 when only a machine out of reach would do and the work may wait, or
 `{"refused": {"misses"}}`; each miss names a `machine` and `because`:
