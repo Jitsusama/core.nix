@@ -51,7 +51,7 @@ that day, in the look he took for Code (the web-design skill's
 | `spots.ts`     | the spots a name is tried at, by its mark and off it        |
 | `hairs.ts`     | the hair to a name stood off its mark, and what it crosses  |
 | `lines.ts`     | a line knocked out round a name, and the lines as said      |
-| `lit.ts`       | the lines a cell lights, read alone, and the waits' rings   |
+| `lit.ts`       | the lines a cell lights, read alone, the rings and chevrons |
 | `paint.ts`     | the lines painted on the canvas                             |
 | `dots.ts`      | a mark painted on the canvas, as the sheet draws its element |
 | `layer.ts`     | one painting of the lines and one of the marks, in slices   |
@@ -302,7 +302,9 @@ sheet). The lines and the marks are each painted once into a layer
 changed: the web, its places, the window, the view, the cell open, what
 is found and the look. Where the keys are is none of those, so the keys
 walking the marks paint nothing again: the lines the keys' cell lights
-(`lit.ts`) are stroked over the layer's lines once for each cell. Two
+(`lit.ts`) are stroked over the layer's lines once for each cell, with
+the rings of the questions waiting and the chevrons into a cell
+overloaded. Two
 layers are kept, the view
 he has and the one before or the one a cell opens to.
 

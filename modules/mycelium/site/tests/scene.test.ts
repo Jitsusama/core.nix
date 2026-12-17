@@ -8,7 +8,7 @@ import { test as it } from "node:test";
 import { keepOf, laidOut } from "../layout.ts";
 import type { Frame } from "../layout.ts";
 import { unlitOf } from "../layer.ts";
-import { litOf, waitRings } from "../lit.ts";
+import { litOf, strainBarbs, waitRings } from "../lit.ts";
 import { askedOf, cursorAsked, linesOf, type Scene, saidOf, shownOf, walkedOf } from "../scene.ts";
 import { clearings, hangOf, roomOf, viewOf, WHOLE } from "../view.ts";
 import { bodiesOf, nearOf, radiusOf, springsOf, webOf, widthOf } from "../web.ts";
@@ -138,11 +138,20 @@ it("gives every line unlit the same wherever the keys are, so one painting serve
   }
 });
 
-it("rings what waits the same as the lines are drawn with", () => {
+it("rings what waits and chevrons what is overloaded the same as the lines are drawn with", () => {
   for (const each of [scene(), opened(), scene({ cursor: null })]) {
     const shown = shownOf(each);
     assert.deepEqual(waitRings(each, shown), linesOf(each, shown).rings);
+    assert.deepEqual(strainBarbs(each, shown), linesOf(each, shown).barbs);
   }
+  // A painted map lays the chevrons over a layer of no cell open, and steps them back once one is.
+  const barbs = strainBarbs(scene({ cursor: null }), shownOf(scene({ cursor: null })));
+  assert.ok(barbs.length > 0 && barbs.every((barb) => barb.alpha === 1));
+  const stepped = strainBarbs(opened(), shownOf(opened()));
+  assert.ok(
+    stepped.some((barb) => barb.alpha < 1),
+    "what isn't the opened cell's steps back",
+  );
 });
 
 it("paints talk as wide as its pair and as bright as it is fresh, the lightest first", () => {
