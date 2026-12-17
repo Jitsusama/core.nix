@@ -18557,6 +18557,45 @@ onLinux {
         # Read: src/link/frames/kinds.rs where it is laid out, and the
         # files named here. Not read: the tests.
         "frame Arrangement"
+        # A linked end telling how holds ended on its machine, those
+        # of the starts this machine relayed to it: each hold's id
+        # there, how many milliseconds it was held and the code or
+        # the signal it ended by, 64 holds a frame at the most, for
+        # this machine's node, whose book counted those starts. An
+        # end asks its own node of them as it says its presences and
+        # at each keep, no oftener than each 45 s and one ask at a
+        # time: at the node's socket where the other machine dialled
+        # the link, which the node answers only to an end it proves
+        # the end of that link, and by the book its node handed its
+        # links where the node keeps the end, asking nothing while
+        # none is handed (`ask_ended`, `Ends` and `ends_read_of` of
+        # src/link/asks/relayed_ends.rs, `ask_starters` of
+        # src/link/presence/told/started.rs). It tells an answer
+        # whole where it holds an end it hasn't told, and once more
+        # at its next ask, only to an end whose hello says
+        # `ended_here` that is proved the machine it says or is its
+        # machine's worker (`tells_ends` there). One that hears it
+        # takes it from the same ends alone, a worker's passed to
+        # that judgement (`refused_of_worker` of src/link/mod.rs),
+        # drops whole one past the wire's bounds (`amiss` of
+        # src/wire/relayed_ended.rs), says each cause it dropped one
+        # for once a link, and gives its node the last taken, the
+        # same two ways (`take_ended` and `giving` there). The node
+        # keeps an end only on the newest start its book holds of
+        # that hold on that machine, where that start keeps no
+        # session and says no end yet (`ended_from` of
+        # src/node/starts/lives/relayed.rs). So by this frame a
+        # machine proved the one it says, or a worker whatever proved
+        # its link, can have this machine's book say that a hold of a
+        # start relayed to it ended, how long after and how; it names
+        # no hold of another machine, and starts and ends nothing. It
+        # crosses no link with the machine that keeps copies
+        # (`crosses` of src/link/frames/copies.rs), and a body that
+        # can't be read is let go, said once a link (`LET_GO_UNREAD`
+        # of src/link/frames/unread.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests.
+        "frame EndedHere"
         # A linked end asking this machine's node which of its quests'
         # records say a need's words, twelve words at the most, for a
         # session of its own, and answered at most five rows: a

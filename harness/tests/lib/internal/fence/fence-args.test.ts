@@ -765,6 +765,9 @@ describe("the fence's arguments", () => {
 			// Above the Mac grants' hidden folder, still writable for
 			// nix-offload's own records.
 			"/home/someone/.local/state/nix-offload",
+			// Above the kept voices' hidden folder, still writable for the
+			// calls' daemon's own records.
+			"/home/someone/.local/state/call-transcripts",
 		]);
 	});
 

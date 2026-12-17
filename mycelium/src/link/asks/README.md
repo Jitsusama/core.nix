@@ -91,6 +91,12 @@ folder for each thing asked.
   takes one is told instead; and the handing of one to this
   machine's node, only for an end something proved and within its
   bounds, a worker of this machine refused.
+- `relayed_ends.rs`: how the holds a machine's relayed starts began
+  on another ended. When the end on the machine that began them asks
+  its node, at its socket or by the book the node handed its links,
+  which end it tells and what of an answer, and the giving of what
+  the other end tells to this machine's node, which counted the
+  starts. Its tests are in `biddings/tests/ends.rs`.
 - `roads.rs`: what works where an end refuses a worker's start or a
   run a room beside asked, and where the other end is too old for an
   ask. The words each such refusal ends by: what to ask in its

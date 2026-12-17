@@ -20,7 +20,7 @@ import {
 	exec,
 	folder,
 	STOPPED,
-	storeEndingAt,
+	storeNamingAs,
 	viewedBy,
 } from "./support/borrowed-tree.ts";
 
@@ -162,7 +162,7 @@ describe("bundling a tree that views no remote, at its ends", () => {
 		const into = folder("handover");
 
 		const outcome = await bundleTree(
-			storeEndingAt("--contains=", { code: 0, stdout: "", stderr: "" }),
+			storeNamingAs({ code: 0, stdout: "", stderr: "" }),
 			tree,
 			into,
 			"topic-tree",

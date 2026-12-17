@@ -235,7 +235,10 @@
     "launcher/NowDrawers.js"
     "launcher/Zones.js"
   ];
-  "launcher/Cloud.js" = [ "launcher/Sprouting.js" ];
+  "launcher/Cloud.js" = [
+    "launcher/Presented.js"
+    "launcher/Sprouting.js"
+  ];
   "launcher/Displays.qml" = [
     "Fuzzy.js"
     "Hearing.js"
@@ -413,6 +416,7 @@
     "launcher/KeysServed.js"
     "launcher/OnSelection.js"
   ];
+  "launcher/Openings.js" = [ "launcher/Presented.js" ];
   "launcher/Orchestrators.qml" = [
     "launcher/AnswerIds.js"
     "launcher/MeshAddress.js"
@@ -521,6 +525,7 @@
     "launcher/StartsLeft.js"
   ];
   "launcher/StartsStopped.js" = [ "launcher/Sprouting.js" ];
+  "launcher/Sprouting.js" = [ "launcher/Presented.js" ];
   "launcher/Stepped.js" = [ "launcher/Order.js" ];
   "launcher/Subnets.js" = [
     "launcher/Addresses.js"
@@ -560,7 +565,10 @@
     "launcher/NowDrawers.js"
     "launcher/Numbers.js"
   ];
-  "launcher/Wheres.js" = [ "launcher/Sprouting.js" ];
+  "launcher/Wheres.js" = [
+    "launcher/Presented.js"
+    "launcher/Sprouting.js"
+  ];
   "launcher/WindowTargets.qml" = [ "launcher/HeldWindows.js" ];
   "launcher/Windows.qml" = [
     "Fuzzy.js"

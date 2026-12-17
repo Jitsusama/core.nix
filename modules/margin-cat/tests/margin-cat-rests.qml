@@ -141,9 +141,9 @@ QtObject {
             [["puppyOfferingBreath"], [waiting.held.y - 1], [waiting.held.y], waiting]);
         const more = Posts.shows(inward.done, Ledge.want(4, true), Ledge.pace);
         expect("a letter come as he holds a breath: it's let out first, the letter back in his "
-            + "jaws' row",
+            + "jaws' row, and then he's up to fetch it",
             [poses(more).slice(0, 2), Ledge.drawn(more)[0].stands.held.y, waiting.held.y],
-            [["puppyOffering", "puppyOfferingWag"], -2, -2]);
+            [["puppyOffering", Mail.DRAWN.heaves], -2, -2]);
     }
 
     // A dog that lies down stays down: half a minute or so, and what

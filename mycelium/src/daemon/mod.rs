@@ -178,12 +178,15 @@ pub trait Steers: Send + Sync + 'static {
 
     /// Puts `said` into the inbox of the session going by `address`, on
     /// whichever machine runs it, answering which machine that is, or why
-    /// it can't be told.
+    /// it can't be told, as the refusal it is answered with:
+    /// [`Refusal::Unreached`] where it was handed nowhere because its
+    /// session's machine is out of reach, [`Refusal::Refused`] for
+    /// any other.
     fn steer(
         &self,
         address: &str,
         said: &Value,
-    ) -> impl Future<Output = Result<String, String>> + Send;
+    ) -> impl Future<Output = Result<String, Refusal>> + Send;
 
     /// Updates `machine` to its configuration's main, here or through the
     /// link reaching it, answering how its updater said it ended, or why
@@ -479,7 +482,7 @@ fn answer<H: Holds + Steers>(
                 // A session on another machine is told over the link, which
                 // may take a while, so the connection's other asks go on.
                 let told = steered(Arc::clone(holds), address, said);
-                later(answering, id, begun, told);
+                later_saying(answering, id, begun, told);
                 return None;
             }
         }
@@ -545,8 +548,9 @@ fn read_answer(holds: &impl Holds, id: &Value, what: What, begun: std::time::Ins
 }
 
 /// Answers `id` through `answering` once `answered` ends, under the field
-/// it names or as refused, so an ask that waits on another machine or a
-/// program holds up none of the connection's others.
+/// it names or as refused in the words it gives, so an ask that waits
+/// on another machine or a program holds up none of the connection's
+/// others.
 fn later(
     answering: &mpsc::Sender<String>,
     id: Value,
@@ -554,36 +558,38 @@ fn later(
     answered: impl Future<Output = Result<(&'static str, Value), String>> + Send + 'static,
 ) {
     later_saying(answering, id, begun, async move {
-        let (field, said) = answered.await?;
+        let (field, said) = answered.await.map_err(Refusal::Refused)?;
         Ok(Map::from_iter([(field.to_owned(), said)]))
     });
 }
 
 /// What `holds` answers a steer of `address` with `said`, once its
 /// session's machine has it: that machine, under the field that says
-/// so. It owns all three until it has.
+/// so, or the refusal it names. It owns all three until it has.
 async fn steered<H: Steers>(
     holds: Arc<H>,
     address: String,
     said: Value,
-) -> Result<(&'static str, Value), String> {
+) -> Result<Map<String, Value>, Refusal> {
     let machine = holds.steer(&address, &said).await?;
-    Ok(("steered", json!({"machine": machine})))
+    let steered = json!({"machine": machine});
+    Ok(Map::from_iter([("steered".to_owned(), steered)]))
 }
 
 /// What `holds` answers a recall of `asked`, owning both until it has.
-async fn recalled<H: Steers>(holds: Arc<H>, asked: Value) -> Result<Map<String, Value>, String> {
-    holds.recall(&asked).await
+async fn recalled<H: Steers>(holds: Arc<H>, asked: Value) -> Result<Map<String, Value>, Refusal> {
+    holds.recall(&asked).await.map_err(Refusal::Refused)
 }
 
 /// Answers `id` through `answering` once `answered` ends, with the
-/// fields it gives or as refused, as [`later`] does under one field.
-/// The answer's own `id` and `took` are laid over any field named so.
+/// fields it gives or as the refusal it names, as [`later`] does
+/// under one field. The answer's own `id` and `took` are laid over
+/// any field named so.
 fn later_saying(
     answering: &mpsc::Sender<String>,
     id: Value,
     begun: std::time::Instant,
-    answered: impl Future<Output = Result<Map<String, Value>, String>> + Send + 'static,
+    answered: impl Future<Output = Result<Map<String, Value>, Refusal>> + Send + 'static,
 ) {
     let answering = answering.clone();
     tokio::spawn(async move {
@@ -592,7 +598,7 @@ fn later_saying(
                 fields.insert("id".to_owned(), id);
                 Value::Object(fields)
             }
-            Err(why) => refused(&id, &Refusal::Refused(why)),
+            Err(refusal) => refused(&id, &refusal),
         };
         if let Some(fields) = answer.as_object_mut() {
             fields.insert("took".to_owned(), took(begun));

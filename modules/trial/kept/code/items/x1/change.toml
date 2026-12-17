@@ -1,0 +1,20 @@
+# What scripts/code_change.py reads of this change: where it starts and
+# ends, which of the merge's files are its tests, and how they are run.
+pr = 12114
+parent = "af54433d89d8b4bed1870015f99bdf73d1e35a2e"
+merge = "da1115a835ea594eb24af8b3c795442708abbf09"
+area = "harness"
+# Whether the merge's tests lie in the tree a session starts in, or are kept from it.
+tests_given = true
+hidden = ["harness/tests", ":(exclude)*.md"]
+
+[[scope]]
+kind = "vitest"
+cwd = "harness"
+paths = [
+  "tests/extensions/job-workflow",
+  "tests/extensions/mesh-workflow",
+  "tests/lib/jobs",
+  "tests/lib/mesh/presence",
+  "tests/package/code/domains-own-their-seams.test.ts",
+]
