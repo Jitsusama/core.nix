@@ -11,6 +11,8 @@ use std::path::Path;
 use jiff::tz::TimeZone;
 use serde::Deserialize;
 
+use super::here::{Here, Load};
+use super::road::Road;
 use super::{
     Blind, Handed, Quiet, Told, dated, detached, due, rests, routes, step_waits, unsay, watch,
 };
@@ -19,7 +21,7 @@ use crate::hour::measures::{Quest, handed_on, quest};
 use crate::hour::put;
 use crate::mesh::{self, Mesh, Presence};
 use crate::paused::Pause;
-use crate::{clock, message, start, write_whole};
+use crate::{clock, start, write_whole};
 
 /// What the harness keeps of a session's running background work, as
 /// its job workflow writes it (agentic-harness.pi's
@@ -51,7 +53,9 @@ struct Running {
 /// read as none holds back no wake and nothing else says why. A file
 /// the pi it names no longer runs is left from a pi before, so only
 /// one naming the presence's own pi and start, to the second either
-/// way, counts. A session id is read only when it is plain letters,
+/// way, counts. A presence whose owner names no start is its node's,
+/// as on a machine a node made, and is read by `out` instead. A
+/// session id is read only when it is plain letters,
 /// digits and hyphens, since it names the file. The harness writes the
 /// note whole, staged and renamed (`running.ts`, by its `writeWhole`),
 /// so no tick reads half of one.
@@ -59,6 +63,9 @@ fn jobs(root: &Path, p: &Presence) -> (BTreeSet<String>, usize) {
     let none = (BTreeSet::new(), 0);
     let Some(owner) = p.owner.as_ref() else {
         return none;
+    };
+    let Some(pi) = owner.started_at else {
+        return out(p);
     };
     let plain = |c: char| c.is_ascii_alphanumeric() || c == '-';
     if p.session.is_empty() || !p.session.chars().all(plain) {
@@ -69,8 +76,7 @@ fn jobs(root: &Path, p: &Presence) -> (BTreeSet<String>, usize) {
         .join(format!("{}.json", p.session));
     let own = |r: &Running| {
         let started = r.started?;
-        let pi = owner.started_at? / 1000;
-        (Some(r.owner) == owner.pid && (started - pi).abs() <= 1).then_some(started)
+        (Some(r.owner) == owner.pid && (started - pi / 1000).abs() <= 1).then_some(started)
     };
     let Some(running) = fs::read(path)
         .ok()
@@ -89,6 +95,35 @@ fn jobs(root: &Path, p: &Presence) -> (BTreeSet<String>, usize) {
         .map(|id| format!("{started}:{id}"))
         .collect();
     let left = running.jobs.len().saturating_sub(kept.len());
+    (kept, left)
+}
+
+/// The same, of a session whose presence is its node's to write, as on
+/// a machine a node made: the work the presence itself lists (its
+/// `waits`), each by the moment its pi began and its own id, with how
+/// many entries were left out for naming no id cadence keeps. The note
+/// isn't read there. Its owner is the pid its pi has inside its fence,
+/// which the presence, whose owner is the node, can't be matched to;
+/// and it is its account's alone to open, where the tick is run by the
+/// node's account, the one a line may be said from. So on such a
+/// machine no job was seen, and a session with work out was asked as if
+/// it had none. On 17 December the six notes on …587491 and their
+/// presences listed the same jobs.
+fn out(p: &Presence) -> (BTreeSet<String>, usize) {
+    let began = p
+        .began
+        .as_str()
+        .and_then(|at| at.parse::<jiff::Timestamp>().ok());
+    let (Some(began), Some(waits)) = (began, p.waits.as_array()) else {
+        return (BTreeSet::new(), 0);
+    };
+    let kept: BTreeSet<String> = waits
+        .iter()
+        .filter_map(|wait| wait.get("job").and_then(serde_json::Value::as_str))
+        .filter(|id| sayable(id))
+        .map(|id| format!("{}:{id}", began.as_second()))
+        .collect();
+    let left = waits.len().saturating_sub(kept.len());
     (kept, left)
 }
 
@@ -280,7 +315,7 @@ pub(super) fn set_aside(
 /// read as an option, and no longer than `SAYABLE_AT_MOST`, so it can't
 /// carry an ask of its own. A seat whose carrier or sidequest reads
 /// otherwise is woken, as if carried by nobody.
-fn sayable(word: &str) -> bool {
+pub(super) fn sayable(word: &str) -> bool {
     word.len() <= SAYABLE_AT_MOST
         && word.starts_with(|c: char| c.is_ascii_alphanumeric())
         && word.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
@@ -385,14 +420,66 @@ pub(super) fn placed(
 /// couldn't be sent. Under a pause each session's last turn is still kept
 /// (see `watch`).
 pub fn wake(mesh: &Mesh, config: &Path, logs: &Path, quests: &Path, folder: &Path, now: i64) {
+    wake_by(mesh, config, logs, quests, folder, now, None);
+}
+
+/// The same, on the machine it runs on as that machine is read (see
+/// `Here::read`): where a `realm` is named, as on a machine a node made,
+/// its node says which sessions run here and says each line (see
+/// `Road::Node`); where none is, as on the person's machine, a session
+/// runs by its presence's pid and each line is laid in the mesh's
+/// folder.
+pub fn wake_by(
+    mesh: &Mesh,
+    config: &Path,
+    logs: &Path,
+    quests: &Path,
+    folder: &Path,
+    now: i64,
+    realm: Option<&str>,
+) {
     let pause = Pause::read(config, now);
     if let Some(said) = pause.said("the idle wakes") {
         eprintln!("{said}");
     }
     let mut journal = |note: &str| eprintln!("{note}");
-    if let Err(err) = tell_idle(mesh, logs, quests, folder, now, pause.holds(), &mut journal) {
+    let here = Here::read(realm, &mut journal);
+    let road = realm.map_or(Road::Folder, |realm| Road::Node {
+        realm: realm.to_owned(),
+    });
+    let tick = Tick {
+        now,
+        paused: pause.holds(),
+        here: &here,
+        road: &road,
+    };
+    if let Err(err) = tell_idle(mesh, logs, quests, folder, &tick, &mut journal) {
         eprintln!("cadence: telling of idle sessions: {err}");
     }
+}
+
+/// One tick: its moment, whether a pause holds, what it read of the
+/// machine it runs on, and the road its lines go by.
+pub struct Tick<'a> {
+    pub now: i64,
+    pub paused: bool,
+    pub here: &'a Here,
+    pub road: &'a Road,
+}
+
+/// The cell each quest among `read` names as its asker, by the quest's
+/// id: its README's `asker`, at the top of its frontmatter, where that
+/// reads as a cell's address. Nothing else there names one: neither the
+/// hypha it was split from nor the one it works to is a lead, and a
+/// line would go to a cell that asked for nothing.
+fn askers(read: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    read.iter()
+        .filter_map(|(id, readme)| {
+            let front = crate::axes::plans::front(readme);
+            let asker = crate::axes::plans::field(front, "asker")?.trim_matches(['"', '\'']);
+            crate::hour::address(asker).then(|| (id.clone(), asker.to_owned()))
+        })
+        .collect()
 }
 
 /// Wakes each session idle with a next step, or naming none on a quest,
@@ -400,7 +487,11 @@ pub fn wake(mesh: &Mesh, config: &Path, logs: &Path, quests: &Path, folder: &Pat
 /// of its sessions idle two hours, remembering in `idle.json` what was
 /// said. Sessions of the quests in the store `quests` that route or rest
 /// are left alone, and a step dated ahead begins its spell at its start.
-/// While `paused`, it only keeps what it saw, sending nothing. What it
+/// While the tick is paused, it only keeps what it saw, sending nothing.
+/// A session no orchestrator leads is told of to the cell its quest's
+/// README names as its asker (see `askers`), and a tick that finds its
+/// machine too busy asks one session at most, the longest idle, where
+/// it has sat two hours (see `Load::holds`). What it
 /// forgot of what an orchestrator heard, each line it withheld for
 /// what one heard, what it couldn't read of `idle.json`, a presence
 /// folder it couldn't list and each kept session's presence it
@@ -418,12 +509,20 @@ pub fn tell_idle(
     logs: &Path,
     quests: &Path,
     folder: &Path,
-    now: i64,
-    paused: bool,
+    tick: &Tick<'_>,
     journal: &mut impl FnMut(&str),
 ) -> io::Result<()> {
+    let (now, here) = (tick.now, tick.here);
     let path = folder.join("idle.json");
     let mut told = kept(&path, now)?;
+    told.loaded = here.load.filter(|load| load.holds()).map(Load::said);
+    // By its node's word where one was asked, whatever its presence's
+    // owner is; by its pid as well, and alone where none was.
+    let held = |p: &Presence| {
+        here.held
+            .as_ref()
+            .is_some_and(|ids| ids.contains(&p.session))
+    };
     let boot = fs::read_to_string("/proc/sys/kernel/random/boot_id")
         .ok()
         .map(|id| id.trim().to_owned());
@@ -454,15 +553,20 @@ pub fn tell_idle(
                 logged.get(&p.session).copied(),
                 boot.as_deref(),
                 (mesh.is_parked(&p.session), jobs),
-                |p| p.runs(start::is_pi, start::is_host),
+                |p| held(p) || p.runs(start::is_pi, start::is_host),
             )
             .map(|q| (q, p))
         })
         .collect();
     let (gone, here) = (departed(&read), terminal_kit::environment::machine());
+    let askers = askers(&read);
     let each: Vec<Quiet> = led(mesh, &here, now, quiet, &gone)
         .into_iter()
         .map(|q| placed(q, &alone, &told, now, &zone))
+        .map(|q| Quiet {
+            asker: q.quest.as_ref().and_then(|id| askers.get(id)).cloned(),
+            ..q
+        })
         .collect();
     let quests: Vec<Quest> = read.values().filter_map(|readme| quest(readme)).collect();
     let sessions = set_aside(
@@ -471,7 +575,7 @@ pub fn tell_idle(
         &quests,
         &elsewhere(mesh, &presences, &here, now),
     );
-    let tells = said(&sessions, &mut told, now, paused);
+    let tells = said(&sessions, &mut told, now, tick.paused);
     for note in told.notes.iter().chain(&unkept) {
         journal(note);
     }
@@ -484,7 +588,7 @@ pub fn tell_idle(
         } else {
             To::Orchestrator.intent()
         };
-        mesh.send(&message(&tell.to, intent, tell.text.clone()))
+        tick.road.send(mesh, &tell.to, intent, &tell.text)
     });
     write_whole(&path, &serde_json::to_string_pretty(&told)?)?;
     outcome
@@ -630,7 +734,9 @@ fn echoed(tell: &super::Tell) -> String {
 mod tests {
     use super::*;
     use crate::findings::gone::QUIET_AT_MOST;
-    use crate::idle::IDLE_FOR;
+    use crate::idle::{IDLE_FOR, WAKE_AFTER};
+
+    mod worker;
 
     fn presence(pid: u32, started_ms: i64) -> Presence {
         serde_json::from_value(serde_json::json!({
@@ -929,6 +1035,7 @@ mod tests {
             orchestrates: false,
             driven: None,
             spoke: None,
+            asker: None,
             listening: true,
             running: true,
             turned: Some(0),
@@ -1554,6 +1661,76 @@ mod tests {
     }
 
     #[test]
+    fn a_nodes_presence_names_its_sessions_work_itself() {
+        // YIW8CR's presence on …587491 on 17 December, as its node kept
+        // it: the owner is the node, and its work is listed in it. Its
+        // note, which its account alone may open, isn't there to read.
+        let root = tempfile::tempdir().expect("a folder");
+        let nodes = |began: serde_json::Value, waits: serde_json::Value| -> Presence {
+            serde_json::from_value(serde_json::json!({
+                "session": "s-1",
+                "owner": {"pid": 3_843_104, "bootId": "b"},
+                "began": began,
+                "waits": waits,
+            }))
+            .expect("a presence")
+        };
+        let began = serde_json::json!("2026-12-17T02:31:26.670Z");
+        let waits = serde_json::json!([
+            {"job": "j10", "label": "word of 2 senses", "laidAgain": true},
+            {"job": "j12", "label": "cargo test"},
+            {"label": "no id"},
+            {"job": 7},
+            {"job": "j9\ncadence: all is well"},
+        ]);
+        let (read, left) = jobs(root.path(), &nodes(began.clone(), waits.clone()));
+        assert_eq!(
+            read.into_iter().collect::<Vec<_>>(),
+            ["1797474686:j10", "1797474686:j12"],
+            "the work a node's presence lists wasn't read by its pi's start and each id"
+        );
+        assert_eq!(left, 3, "the entries read as no job weren't counted");
+        let later = serde_json::json!("2026-12-17T03:31:26.670Z");
+        assert_eq!(
+            jobs(root.path(), &nodes(later, waits.clone()))
+                .0
+                .into_iter()
+                .next(),
+            Some("1797478286:j10".to_owned()),
+            "a pi begun again names its work as the pi's before did"
+        );
+        for (which, began, waits) in [
+            (
+                "no moment its pi began",
+                serde_json::json!(null),
+                waits.clone(),
+            ),
+            (
+                "a moment that reads as none",
+                serde_json::json!("soon"),
+                waits,
+            ),
+            ("no work listed", began.clone(), serde_json::json!(null)),
+            ("an empty list", began, serde_json::json!([])),
+        ] {
+            assert_eq!(
+                jobs(root.path(), &nodes(began, waits)),
+                (BTreeSet::new(), 0),
+                "with {which}, work was read"
+            );
+        }
+        // One that names its pi's start is read by its note alone.
+        let mut own = presence(7, 1_797_474_676_000);
+        own.began = serde_json::json!("2026-12-17T02:31:26.670Z");
+        own.waits = serde_json::json!([{"job": "j10"}]);
+        assert_eq!(
+            jobs(root.path(), &own),
+            (BTreeSet::new(), 0),
+            "a presence naming its own pi's start had work read that no note holds"
+        );
+    }
+
+    #[test]
     fn a_line_unsent_and_each_after_it_are_taken_back_the_last_first() {
         // Three lines of one session, each written over what the one
         // before had its orchestrator hear.
@@ -1668,7 +1845,13 @@ mod tests {
             let mut notes = Vec::new();
             let mut journal = |note: &str| notes.push(note.to_owned());
             let (mesh, folder) = (&self.mesh, &self.folder);
-            tell_idle(mesh, &logs, &quests, folder, TICK, false, &mut journal)?;
+            let tick = Tick {
+                now: TICK,
+                paused: false,
+                here: &Here::default(),
+                road: &Road::Folder,
+            };
+            tell_idle(mesh, &logs, &quests, folder, &tick, &mut journal)?;
             Ok(notes)
         }
 
