@@ -89,4 +89,17 @@ ordered "share Q-ONE carry Q-ONE" "$case"
 grep -qF "not read back on osprey" "$WORK/state/stayed-needed.tsv" ||
 	fail "$case: no row keeps its scratch on the machine left"
 
+# A giving refused for another cause is passed over as ever, though
+# its words speak of an end: the answer's own word is what is read.
+case="a quest a person stopped sharing, whose refusal speaks of an end"
+fresh
+listing "$one" "$other"
+touch "$WORK/share-stopped.Q-ONE"
+run --all
+ends 0 "$case"
+ordered "share Q-ONE share Q-TWO carry Q-TWO" "$case"
+says "passes over skiff: its quest wasn't given to osprey" "$case"
+never_says "its carry is asked with no gift" "$case"
+says "moved tern to osprey" "$case"
+
 echo "empties-a-machine-ended: every case held"
