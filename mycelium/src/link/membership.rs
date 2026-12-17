@@ -15,7 +15,6 @@
 //! `membership/tests.rs`.
 
 use std::sync::OnceLock;
-use std::time::Duration;
 
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -23,11 +22,13 @@ use serde::{Deserialize, Serialize};
 mod held_off;
 mod keeps_copies;
 mod passers;
+mod withdrawn;
 
 use held_off::{BY_A_WORD_ON, HELD_OFF_UNTIL};
 pub use held_off::{HELD_OFF_MOST, HOLD_OFF, HeldOff, held_off_until};
 pub use keeps_copies::{KeepsCopies, said_to_keep_copies};
 pub use passers::names_a_passer;
+pub(crate) use withdrawn::withdrawn;
 
 /// What this end of a link speaks; an end refuses one that speaks another.
 pub const VERSION: u32 = 1;
@@ -447,22 +448,6 @@ pub trait Membership: Send + Sync + 'static {
     /// turned away once admitted, unless the membership says so.
     fn withdrawn(&self) -> Option<String> {
         None
-    }
-}
-
-/// How often a link that stands looks whether its other end's machine
-/// is admitted no longer.
-const WITHDRAWN_LOOKED: Duration = Duration::from_secs(2);
-
-/// Why the end `membership` admitted is admitted no longer, once it
-/// isn't: looked at every [`WITHDRAWN_LOOKED`], by the link that
-/// stands, which then leaves as any link that ends does.
-pub(crate) async fn withdrawn(membership: &impl Membership) -> String {
-    loop {
-        tokio::time::sleep(WITHDRAWN_LOOKED).await;
-        if let Some(why) = membership.withdrawn() {
-            return why;
-        }
     }
 }
 
