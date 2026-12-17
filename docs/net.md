@@ -289,12 +289,23 @@ earlier head's, finds no second step
 (`tools/merge-net/src/ready/writers/lent.rs`).
 
 A head lent a second step takes the lender's `needs` with it: where main
-has moved, of the change's files since the lender's base, only pages and
-notes that step is lent across, `merge-net needs` at the head answers from
-what the lender's run named as moved, evaluates nothing, and says which head
-lent it. The head's change holds no file the lender's doesn't, so no VM test
-moves with it that didn't with the lender's. Where main moved any other file
-of the change, or only a gate was lent, `needs` is asked of the head itself.
+has moved, of the change's files since the lender's base, only files that
+step is lent across, `merge-net needs` at the head answers from what the
+lender's run named as moved, evaluates nothing, says which head lent it and
+keeps that head as `lender` in its line of `needs.jsonl`. The step is lent
+across each page of mycelium's, one the two heads are apart in and one git
+merged with no conflict alike, and across a note that is apart or left out;
+a file main and the change changed apart stands as two files would, as it
+does for the step. The head's change holds no file the lender's doesn't, so
+no VM test moves with it that didn't with the lender's, with one limit: a VM
+test main has added since the lender's base, or turned to read a file of the
+change, is named by no run of the lender's, as it is by no earlier commit's
+run for a head main moved nothing of. Where main moved any other file of the
+change, or code of a crate the change has a file in, `needs` says which file
+and is asked of the head itself, as it is where only a gate was lent. A head
+that keeps its own side of the notes is lent the step, and so the `needs`,
+only on its writer's word, asked through `ready` or not: with no
+`MERGE_NET_SOURCES` before `merge-net needs` at such a head, it evaluates.
 
 changed-checks leaves to that gate the checks
 `tools/merge-net/left-to-the-gate.txt` names at the head's merge base, which
