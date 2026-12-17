@@ -90,9 +90,6 @@ pub(in crate::node) fn bind(worker: &Worker) -> io::Result<Listening> {
         .and_then(|()| fs::hard_link(&staged, path).map_err(|error| in_use(error, path)));
     let _ = fs::remove_file(&staged);
     placed?;
-    // Sessions that run as another account than this node leave what
-    // it can't take away, so it asks that account of each ended quest.
-    crate::share::shed::asked_through(crate::carry::PI_CARRY);
     Ok(Listening {
         socket: Socket {
             listener,

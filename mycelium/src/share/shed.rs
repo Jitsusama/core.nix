@@ -11,19 +11,27 @@
 //! asks only of a quest it found ended at both ends of a link, and
 //! believes an answer only of its own scratch of that quest.
 //!
+//! Which machine that is, the process that sweeps judges for itself,
+//! by who keeps the machine's folder of scratches: a link another
+//! machine dials is a process of its own, started with nothing its
+//! node was told, and it sweeps as its node does. The program is
+//! `pi-carry`, by name, off that process's own PATH.
+//!
 //! Asks go one at a time, on a thread of their own, so no link waits
 //! on one and many quests ending together start one program at a
-//! time. An ask is kept in memory alone: a node that starts afresh
-//! asks of no quest it stopped sharing before.
+//! time. An ask is kept in memory alone, that of the process that
+//! swept: a node that starts afresh, or a link that ends, asks of
+//! no hypha it stopped sharing before.
 
 #[cfg(test)]
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::fs;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -41,59 +49,63 @@ pub const ASKED_AT_MOST: u32 = 5;
 /// How many characters of the reason the program gives the log says.
 const WHY_SAID: usize = 300;
 
-/// The asking this node does, where its machine's sessions run as
-/// another account: set once, as the node starts.
-static HERE: OnceLock<Arc<Sheds>> = OnceLock::new();
-
-/// Has this node ask `program`, the `pi-carry` that runs as the
-/// account its machine's sessions run as, to shed each ended quest.
-/// The first call stands.
-pub fn asked_through(program: impl Into<PathBuf>) {
-    let _ = HERE.set(Sheds::new(program));
-}
-
-/// The asking this node does, and none on a machine whose node and
-/// sessions are one account, where the node's own taking is all.
+/// The asking this process does, made at the first sweep that asks.
 #[cfg(not(test))]
-pub(crate) fn here() -> Option<Arc<Sheds>> {
-    HERE.get().cloned()
+static HERE: std::sync::OnceLock<Arc<Sheds>> = std::sync::OnceLock::new();
+
+/// The asking the process that sweeps `scratches`, its machine's
+/// folder of scratches, does: through `pi-carry`, where another
+/// account than its own keeps that folder, and none where its own
+/// does, since its own taking is then all. It is judged here, where
+/// the sweep runs, and not as a node starts, because the end of a
+/// link another machine dials sweeps in a process its node never
+/// spoke to.
+#[cfg(not(test))]
+pub(crate) fn here(scratches: &Path) -> Option<Arc<Sheds>> {
+    let me = rustix::process::geteuid().as_raw();
+    anothers(scratches, me)
+        .then(|| Arc::clone(HERE.get_or_init(|| Sheds::new(crate::carry::PI_CARRY))))
 }
 
 #[cfg(test)]
 thread_local! {
-    /// The asking a case gives the exchanges its own thread runs.
-    static IN_CASE: RefCell<Option<Arc<Sheds>>> = const { RefCell::new(None) };
+    /// The asking a case gives the exchanges its own thread runs, and
+    /// the account they run as.
+    static IN_CASE: RefCell<Option<(Arc<Sheds>, u32)>> = const { RefCell::new(None) };
 }
 
-/// The asking a case gave its own thread, and none otherwise: a
-/// case's node asks no program of the machine that runs it.
+/// The asking a case gave its own thread, judged as the account it
+/// named, and none otherwise: a case's exchange asks no program of
+/// the machine that runs it.
 #[cfg(test)]
-pub(crate) fn here() -> Option<Arc<Sheds>> {
-    IN_CASE.with(|given| given.borrow().clone())
+pub(crate) fn here(scratches: &Path) -> Option<Arc<Sheds>> {
+    let (sheds, me) = IN_CASE.with(|given| given.borrow().clone())?;
+    anothers(scratches, me).then_some(sheds)
 }
 
 /// Has the exchanges this case's thread runs ask through `sheds`,
-/// for as long as what it returns is held.
+/// as an account that keeps no folder, for as long as what it
+/// returns is held.
 #[cfg(test)]
 #[must_use]
 pub(crate) fn in_this_case(sheds: &Arc<Sheds>) -> InCase {
-    IN_CASE.with(|given| *given.borrow_mut() = Some(Arc::clone(sheds)));
-    InCase
+    in_this_case_as(sheds, u32::MAX)
 }
 
 /// Has the exchanges this case's thread runs ask through `sheds`,
 /// as the account `me`, for as long as what it returns is held.
 #[cfg(test)]
 #[must_use]
-pub(crate) fn in_this_case_as(sheds: &Arc<Sheds>, _me: u32) -> InCase {
-    in_this_case(sheds)
+pub(crate) fn in_this_case_as(sheds: &Arc<Sheds>, me: u32) -> InCase {
+    IN_CASE.with(|given| *given.borrow_mut() = Some((Arc::clone(sheds), me)));
+    InCase
 }
 
 /// Whether `scratches`, a machine's folder of scratches, is kept by
 /// another account than `me`.
-#[cfg(test)]
-fn anothers(_scratches: &Path, _me: u32) -> bool {
-    false
+fn anothers(scratches: &Path, me: u32) -> bool {
+    // A folder that can't be read holds no scratch to ask of.
+    fs::metadata(scratches).is_ok_and(|kept| kept.uid() != me)
 }
 
 /// A case's asking, which ends with it: a thread that runs a case
@@ -113,7 +125,8 @@ pub struct Sheds {
     program: PathBuf,
     waiting: Mutex<Waiting>,
     /// Whether the log said that the program didn't run, or can't
-    /// shed: said once, since every ask after would say the same.
+    /// shed: said once a process, a node's or a link's own, since
+    /// every ask after would say the same.
     unrun: AtomicBool,
 }
 
@@ -333,7 +346,7 @@ impl Sheds {
     /// Says `line` in the log, the first time alone.
     fn unrun_said(&self, line: &str) {
         if !self.unrun.swap(true, Ordering::Relaxed) {
-            said!("{line}; said once, until this node starts afresh");
+            said!("{line}; said once by each process that asks, until it starts afresh");
         }
     }
 
@@ -536,8 +549,6 @@ mod tests {
 
     #[test]
     fn scratches_another_account_keeps_are_asked_of_and_ones_own_are_not() {
-        use std::os::unix::fs::MetadataExt;
-
         let dir = tempfile::tempdir().expect("a folder");
         let keeper = fs::metadata(dir.path()).expect("the folder is read").uid();
         let gone = dir.path().join("no-such");

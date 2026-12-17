@@ -2095,14 +2095,21 @@ A change found while hearing the other end is said at the next look:
   can't see. So once its own taking of the scratch has ended,
   whatever came of it, the node asks that account to take what is
   left, with `pi-carry shed`, by the quest's id and never a path.
-  It asks of one quest at a time, and no link waits on the ask,
+  Whether its machine is such a one, the process that sweeps
+  judges for itself, by whether another account than its own
+  keeps the machine's folder of scratches: the end of a link
+  another machine dials is a process of its own, and asks as its
+  node's process does, each finding `pi-carry` by name on its own
+  PATH.
+  Each asks of one quest at a time, and no link waits on the ask,
   and believes an answer only of its own scratch of the quest. A
   scratch only
   listed is asked of again at once; one that stays, or whose
   removal is unfinished, a minute on; and after five asks the log
   says that it stays and why, and it is asked of no more. The asks
-  are kept in memory alone, so a node started afresh asks of no
-  quest it stopped sharing before.
+  are kept in memory alone, that of the process that swept, so a
+  node started afresh, or a link that ended, asks of no quest it
+  stopped sharing before.
   A session that rests on a machine as its quest ends there is
   still carried off it, to a worker beside it on that machine's own
   word (A Link), and writes its handover after the end. So an ended
