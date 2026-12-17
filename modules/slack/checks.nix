@@ -284,7 +284,8 @@ onLinux {
   # node of the mycelium locked here, started on it, with each line as
   # the reader hands one (a channel's newest, a thread's newest and
   # replies, what waits on the person alone and with its newest and
-  # where; src/sense/unit.rs and waits.rs) and a line of every shape
+  # where, a direct message's sort; src/sense/unit.rs, waits.rs and
+  # direct.rs) and a line of every shape
   # with every field senses.json says: plain, and at the longest id and
   # stamp and the largest count written here. The reader's own cases
   # hold it to senses.json and to those bounds (src/sense/unit/tests.rs
@@ -294,8 +295,8 @@ onLinux {
   # shape or a field it refuses, a line of some fields and not others
   # it won't take, or a longest it holds shorter fails here and not on
   # a machine, where a node refusing its table shuts every unit. Nothing
-  # but a stamp, a count or an id leaves for a cell by the node's own
-  # hand too: a line of a field the table doesn't
+  # but a stamp, a count, an id or a word of the table leaves for a cell
+  # by the node's own hand too: a line of a field the table doesn't
   # say, of words where a stamp belongs or of a shape of no unit must be
   # refused, and the node still take a sound line after. No cell wants
   # anything, so a line taken is passed over, which is all a reader's
@@ -349,7 +350,9 @@ onLinux {
             ]
             ++ map (level: if lib.isList level then lib.head level else of.${level}) shape
           );
-          fields = lib.mapAttrs (_: kind: of.${kind}) grammar.fields;
+          fields = lib.mapAttrs (
+            _: kind: if lib.isList kind then lib.head kind else of.${kind}
+          ) grammar.fields;
         };
       # A line of UNIT with FIELDS alone, as the reader hands one.
       said =
@@ -364,6 +367,7 @@ onLinux {
           latest = plain.stamp;
           replies = plain.count;
         })
+        (said "channels/D0123ABCE" { sort = "direct"; })
         (said "mentions/U0123ABCE" { waiting = 0; })
         (said "mentions/U0123ABCF" {
           waiting = plain.count;
