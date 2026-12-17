@@ -1364,7 +1364,8 @@ The lines are:
    only to an end whose hello says `watched` and `watched_most`; any
    other is sent none and tells as it did. A node no program said
    `shows` to sends none, and a link the other machine dialled names
-   none yet. While a session is so named, the end that tells it sends it with
+   none yet. While a session is so named,
+   the end that tells it sends it with
    its `footer` and reads its `footer` as an end told whole does, so a
    change of that alone goes no sooner than 10 seconds after the session
    last went. That holds only for a session that goes whole to that
