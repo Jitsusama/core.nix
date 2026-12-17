@@ -3031,7 +3031,12 @@ name.
   where no failure of it is open: a folder removed or moved to
   another disk takes its disk out of the watch as readily, and
   unsaid, the disk stopped being measured, forecast and cleared
-  with nothing to tell when (`watching::says`). A folder the last
+  with nothing to tell when (`watching::says`). Where another
+  disk answers at its place by then and is watched there, the
+  line says that in place of that no folder lies on it; and a
+  disk watched again at a place whose disk was said to go is
+  said to be, once, so the log never ends on a disk watched no
+  longer that the status shows. A folder the last
   watch found
   none at didn't go, and its look answers as any does. Held as
   out by nothing, the disk above such a folder

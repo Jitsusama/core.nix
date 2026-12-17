@@ -95,6 +95,34 @@ fn what_the_beats_missed_of_a_disk_watched_no_longer_is_said_as_it_goes() {
     );
 }
 
+// A disk another answers in the place of leaves the watch as one
+// whose folder went does, but its place is watched still, by the
+// other: said to hold no folder of the guard's, a place the status
+// goes on showing read as one left unguarded, and nothing said that
+// a disk is watched there.
+#[test]
+fn a_disk_another_answers_in_the_place_of_is_said_to_give_way_to_it() {
+    let name = "beats_told::a_disk_another_answers_in_the_place_of_is_said_to_give_way_to_it";
+    let does = [Steps(0.0, 10), Leaves, Steps(5.0, 10), Steps(10.0, 10)];
+    let Some(all) = all_said_through(name, &does) else {
+        return;
+    };
+    let told = |words: &str| all.lines().filter(|line| line.contains(words)).count();
+    let gave = " is watched no longer: another disk answers there now, and is watched in \
+                its place";
+    assert_eq!(
+        (
+            told(" watched no longer"),
+            told(gave),
+            told(" again: a folder")
+        ),
+        (1, 1, 0),
+        "a disk another took the place of, with nothing of it failing, wasn't said \
+         once to be watched no longer with another watched in its place, or its place \
+         was said to be watched again: {all}"
+    );
+}
+
 // A pass that runs for hours ends with the beats' word standing.
 // Dated by the steps alone, the outage is said to begin where the
 // next step's own measure fails: `disk-guard status` says the disk

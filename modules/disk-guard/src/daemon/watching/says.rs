@@ -6,6 +6,8 @@ use super::super::unmeasured::Missing;
 use super::super::{Moment, Watched};
 use crate::WARNING_LEVEL;
 use crate::clock::Tick;
+use std::collections::BTreeSet;
+use std::path::PathBuf;
 
 impl Watched {
     /// Says of the folders on it at `tick` that one can't be looked
@@ -47,15 +49,21 @@ impl Watched {
     /// that stays. With no failure open the line is plain: its last
     /// folder was removed or lies elsewhere now, and unsaid, the disk
     /// stopped being measured, forecast and cleared with nothing in
-    /// the log to tell when. It is named by where it was watched:
-    /// another disk may answer there, and be watched there, by now.
-    /// What failed is
-    /// said as still open, not as why it went: a folder removed takes
-    /// its disk as a device lost does. What its beats couldn't
-    /// measure since the last write, in `missing`, is counted in a
-    /// measure's outage still open, and said in a line of its own
-    /// where none is.
-    pub(super) fn goes(&mut self, missing: &mut Missing, word: (bool, Option<Moment>)) {
+    /// the log to tell when. It is named by where it was watched, so
+    /// where another disk answers there and is watched there by now
+    /// (`taken`), the plain line says that: said to hold no folder
+    /// of the guard's, a place the status goes on showing read as
+    /// one left unguarded. What failed is said as still open, not as
+    /// why it went: a folder removed takes its disk as a device lost
+    /// does. What its beats couldn't measure since the last write,
+    /// in `missing`, is counted in a measure's outage still open,
+    /// and said in a line of its own where none is.
+    pub(super) fn goes(
+        &mut self,
+        missing: &mut Missing,
+        word: (bool, Option<Moment>),
+        taken: bool,
+    ) {
         let unfound = self.lookups.ends();
         let unfound = unfound.map(|over| {
             let lasted = lasted(&over, "step");
@@ -71,13 +79,30 @@ impl Watched {
                 said.join("; ")
             );
         } else if missed.is_none() {
-            say!(
-                "disk-guard: the disk watched at {path} is watched no longer: none of the \
-                 guard's folders lies on it now"
-            );
+            let why = if taken {
+                "another disk answers there now, and is watched in its place"
+            } else {
+                "none of the guard's folders lies on it now"
+            };
+            say!("disk-guard: the disk watched at {path} is watched no longer: {why}");
         }
         if let Some(missed) = missed {
             say!("{WARNING_LEVEL}disk-guard: measuring {path}: {missed}");
+        }
+    }
+}
+
+/// Says of each disk watched at a place in `went`, where a disk was
+/// said to go with none watched in its place, that one is watched
+/// there again, and takes the place out: unsaid, a folder made again
+/// left the log's last word on its disk that it is watched no longer.
+pub(super) fn again<'a>(went: &mut BTreeSet<PathBuf>, seen: impl Iterator<Item = &'a Watched>) {
+    for watched in seen {
+        if went.remove(&watched.path) {
+            say!(
+                "disk-guard: a disk is watched at {} again: a folder of the guard's lies on it",
+                watched.path.display()
+            );
         }
     }
 }

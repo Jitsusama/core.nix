@@ -193,6 +193,7 @@ impl Guard {
         let found = |path: &Path| seen.values().any(|disk| disk.under.contains(path));
         unheld.retain(|path, why| why.is_none() || !found(path));
         let unwatched = self.unheld.looked_up(tick, &unheld);
+        says::again(&mut self.went, seen.values());
         // What is left went. The beats measure a disk by its place,
         // and one whose disk has left it is a folder of the disk
         // beneath, which a beat reads: so a read the beats' row or
@@ -212,13 +213,18 @@ impl Guard {
         let mut beaten = self.beaten.lock().unwrap_or_else(PoisonError::into_inner);
         for (device, watched) in &mut self.watched {
             let word = (here.contains(device), beaten.read_of(&watched.path));
-            watched.goes(&mut beaten.missed, word);
+            // Another disk watched at its place by now is what its
+            // going is said by: the place is watched still.
+            let taken = seen.values().any(|seen| seen.path == watched.path);
+            watched.goes(&mut beaten.missed, word, taken);
             // Its row goes with it, where no disk is watched there
             // now: left until the step's write, a beat before it, or
             // after one that failed, measured the place again and
-            // its failure was said as a second going.
-            if !seen.values().any(|seen| seen.path == watched.path) {
+            // its failure was said as a second going. The place is
+            // kept, for a disk watched there again to be said by.
+            if !taken {
                 beaten.forgets(&watched.path);
+                self.went.insert(watched.path.clone());
             }
         }
         // Where each folder lay at this watch is what a step

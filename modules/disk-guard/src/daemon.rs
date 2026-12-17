@@ -250,6 +250,11 @@ pub struct Guard {
     /// The folders whose lookup fails with no disk held for them,
     /// which no watched disk says.
     unheld: watching::Unheld,
+    /// Where a disk was watched as it was said to go with no other
+    /// watched in its place, so that one watched there again is said
+    /// to be: unsaid, the log's last word on a place the status
+    /// shows was that its disk is watched no longer.
+    went: BTreeSet<PathBuf>,
     /// What measures a filesystem's space, for every band the guard
     /// reads, each pass's own measure and what a pass asks of the
     /// other disks. A cargo source's budget reads the machine's own
