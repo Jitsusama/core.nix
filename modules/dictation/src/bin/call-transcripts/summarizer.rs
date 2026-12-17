@@ -420,6 +420,12 @@ fn turn(
 struct Waiting(Option<notices::Shown>);
 
 impl Waiting {
+    /// Whether a wait for memory seen at `now` is one to tell Joel of:
+    /// every one, as it stood before this was asked apart.
+    fn long(&mut self, _now: Instant) -> bool {
+        self.0.is_none()
+    }
+
     /// Says the wait, unless it's said already.
     fn say(&mut self, record: &Record) {
         if self.0.is_some() {
@@ -660,7 +666,10 @@ fn sum_up(
                         },
                         rest.after.said()
                     );
-                    if calls.rests.for_memory() && calls.owed.waits(call, now()) {
+                    if calls.rests.for_memory()
+                        && waiting.long(Instant::now())
+                        && calls.owed.waits(call, now())
+                    {
                         waiting.say(&record);
                     }
                     not_before = rest.until;
@@ -1624,6 +1633,28 @@ mod tests {
             ],
             [charger, None, call, None, None],
             "a wait is said at each look, or one that begins or changes isn't said"
+        );
+    }
+
+    #[test]
+    fn a_wait_for_memory_is_told_once_it_has_stood_half_an_hour_and_not_before() {
+        let began = Instant::now();
+        let mut waiting = Waiting::default();
+        let told = [0, 5, 25, 29, 30, 35]
+            .map(|minutes| waiting.long(began + Duration::from_mins(minutes)));
+        assert_eq!(
+            told,
+            [false, false, false, false, true, true],
+            "a wait for memory is told at its first look, which with a least memory free \
+             to begin with is about every other call's and over in minutes, or one that \
+             has stood half an hour isn't told"
+        );
+        let mut spent = Waiting::default();
+        let round = AFTER_ASKING + Duration::from_secs(40);
+        assert_eq!(
+            [spent.long(began), spent.long(began + round)],
+            [false, true],
+            "a call short after a round of asks and short again at the next isn't told"
         );
     }
 
