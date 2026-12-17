@@ -5,11 +5,14 @@ import {
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
+	realpathSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { withoutOurs } from "../../../../lib/internal/priority/push-hooks.mjs";
 import {
@@ -84,9 +87,16 @@ const commit = (path: string, text: string) => {
 	git("commit", "-q", "-m", path);
 };
 
-/** Runs `script` in a shell set up as a pushing walk's is. */
-const pushing = (script: string, env: Record<string, string> = {}) => {
-	const line = pushesLine(queue);
+/**
+ * Runs `script` in a shell set up as a pushing walk's is, its hooks
+ * those placed for `hooks`, or for this version's own script.
+ */
+const pushing = (
+	script: string,
+	env: Record<string, string> = {},
+	hooks?: string,
+) => {
+	const line = pushesLine(queue, hooks);
 	if (line === undefined) throw new Error("the queue's folder can't be quoted");
 	// No socket on stdin: bash given one sources the system's bashrc,
 	// which on NixOS sets PATH again.
@@ -460,6 +470,30 @@ describe("every other hook", () => {
 		expect(committing.status).toBe(0);
 		expect(ran()).toEqual(["post-commit"]);
 	});
+
+	it("runs the repository's own when the script is reached through a link", () => {
+		// As an install names its version in use. Started so the script
+		// once ran nothing and ended 0, the repository's hook passed over.
+		const current = join(root, "current");
+		symlinkSync(
+			fileURLToPath(new URL("../../../..", import.meta.url)),
+			current,
+		);
+		const linked = join(current, "lib/internal/priority/push-hooks.mjs");
+		expect(
+			placePushHooks(queue, linked),
+			"every push hook is placed to run the linked script",
+		).toBe(true);
+
+		const committing = pushing(
+			"echo x > a.txt && git add a.txt && git commit -q -m a",
+			{},
+			linked,
+		);
+
+		expect(committing.status, committing.stderr).toBe(0);
+		expect(ran(), committing.stderr).toEqual(["post-commit"]);
+	});
 });
 
 describe("withoutOurs", () => {
@@ -511,4 +545,104 @@ describe("a hook that only names git-lfs's pre-push", () => {
 		expect(push.status, push.stderr).toBe(0);
 		expect(ran()).toEqual(["gate", "other unset refs/heads/main"]);
 	});
+});
+
+// The hook runner asks `startedHere` whether node was started on it. Its
+// cases that need a real node lie here, with a file the process lane
+// already runs, beside the runner's own case through a link above.
+describe("a node started through the link to the version in use", () => {
+	/** How long a node started for a case may take, on a loaded machine. */
+	const A_NODE_MS = 30_000;
+	/** Where this package lies, which a case links to as an install does. */
+	const PACKAGE = fileURLToPath(new URL("../../../..", import.meta.url));
+
+	let home: string;
+
+	beforeEach(() => {
+		// Followed, since a Mac's temporary folder lies past a link itself.
+		home = realpathSync(mkdtempSync(join(tmpdir(), "started-here-")));
+	});
+	afterEach(() => {
+		rmSync(home, { recursive: true, force: true });
+	});
+
+	/** What a node started on `program`, a path under the link, did. */
+	function started(program: string, ...words: string[]) {
+		return spawnSync(
+			process.execPath,
+			[
+				"--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+				join(home, "current", program),
+				...words,
+			],
+			{
+				cwd: home,
+				encoding: "utf8",
+				timeout: A_NODE_MS,
+				env: {
+					PATH: process.env.PATH,
+					HOME: home,
+					GIT_CONFIG_NOSYSTEM: "1",
+					// No repository a temporary folder may lie in is found.
+					GIT_CEILING_DIRECTORIES: dirname(home),
+				},
+			},
+		);
+	}
+
+	it(
+		"is told so by the path alone, as a node with no word of its own is",
+		() => {
+			// The url here is node's own, not one a case wrote for it.
+			const asked = pathToFileURL(
+				join(PACKAGE, "lib/internal/started-here.mjs"),
+			).href;
+			writeFileSync(
+				join(home, "asks.mjs"),
+				`import { startedHere } from ${JSON.stringify(asked)};\n` +
+					"console.log(startedHere({ url: import.meta.url }, process.argv[1]));\n",
+			);
+			symlinkSync(home, join(home, "current"));
+
+			const node = started("asks.mjs");
+
+			expect(node.stdout, node.stderr).toBe("true\n");
+		},
+		A_NODE_MS,
+	);
+
+	it(
+		"runs the rewriting of import specifiers, which says what it rewrote",
+		() => {
+			symlinkSync(PACKAGE, join(home, "current"));
+
+			const node = started("scripts/ts-import-specifiers.ts");
+
+			expect(node.stdout, node.stderr).toBe(
+				"rewrote 0 specifiers in 0 files\n",
+			);
+		},
+		A_NODE_MS,
+	);
+
+	it(
+		"runs no hook for a program that only loads the hook runner",
+		() => {
+			const runner = pathToFileURL(
+				join(PACKAGE, "lib/internal/priority/push-hooks.mjs"),
+			).href;
+			writeFileSync(
+				join(home, "loads.mjs"),
+				`await import(${JSON.stringify(runner)});\nconsole.log("loaded");\n`,
+			);
+			symlinkSync(home, join(home, "current"));
+
+			// Run, the hook runner would end 1: the folder has no hooks.
+			const node = started("loads.mjs", "pre-commit");
+
+			expect(node.stdout, node.stderr).toBe("loaded\n");
+			expect(node.status, node.stderr).toBe(0);
+		},
+		A_NODE_MS,
+	);
 });

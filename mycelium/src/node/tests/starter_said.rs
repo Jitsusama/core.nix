@@ -52,18 +52,18 @@ pub(super) fn arriving(fenced: &Start, session: &str, from: &str, by: Option<&st
     }
 }
 
-/// Whether the newest line of the book of starts in `dir` is booked
+/// Whether the newest start in the book of starts in `dir` is booked
 /// as the person's, the machine it says relayed it, and the starter
 /// it says its session left with, null where it says none: of a book
-/// grown past `lines`, which is then set to how many it holds, so
-/// each start is read off a line of its own.
-fn left_last(dir: &Path, lines: &mut usize) -> (bool, Value, Value) {
+/// that says more starts than `starts`, which is then set to how many
+/// it says, so each start is read off a line of its own. A hold's end
+/// lands on a line too, before the read or after, and is no start's.
+fn left_last(dir: &Path, starts: &mut usize) -> (bool, Value, Value) {
     let book = fs::read_to_string(dir.join("starts.jsonl")).expect("a book");
-    let had = *lines;
-    *lines = book.lines().count();
-    assert!(*lines > had, "the start is booked on a line of its own");
-    let line: Value =
-        serde_json::from_str(book.lines().last().expect("a line")).expect("the book's line");
+    let had = *starts;
+    *starts = starts_said(&book).count();
+    assert!(*starts > had, "the start is booked on a line of its own");
+    let line = booked_last(dir);
     (
         line["by"] == json!("Person"),
         line["relayed_from"].clone(),

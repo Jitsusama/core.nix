@@ -33,6 +33,12 @@
 //! for in its own time is let go and said by the one watch its
 //! machine has ([`let_go_lapsed`]). It is kept in this
 //! node's memory alone, so a node that stops loses it, as before.
+//!
+//! One let go is told to whoever answers to the name it was signed
+//! with, as its time runs out, as the oldest goes for one more and
+//! as the watch lets it go ([`told`]): its sayer read it as sent.
+
+mod told;
 
 use std::collections::VecDeque;
 use std::time::Duration;
@@ -125,13 +131,13 @@ impl Waiting {
     /// it may wait: its body names it and is no larger than
     /// [`LARGEST`], which bounds the id with it. Neither is copied until
     /// both are known to fit. Where [`MOST`] wait, the oldest is let go
-    /// for it, and its id returned to be said.
+    /// for it, and returned to be said and told.
     pub(super) fn wait(
         &mut self,
         came: Instant,
         id: &str,
         body: &Value,
-    ) -> Result<Option<String>, Unfit> {
+    ) -> Result<Option<Waits>, Unfit> {
         if self.waits(id) {
             return Ok(None);
         }
@@ -147,14 +153,14 @@ impl Waiting {
     /// Holds the message `id`, which came at `came`, unless it waits
     /// already: one [`Self::let_go`] gave to be judged, held again as it
     /// was, so it is measured once, as it first waits ([`Self::wait`]).
-    /// Where [`MOST`] wait, the oldest is let go for it, and its id
-    /// returned to be said.
-    pub(super) fn hold(&mut self, came: Instant, id: String, body: Value) -> Option<String> {
+    /// Where [`MOST`] wait, the oldest is let go for it, and returned
+    /// to be said and told.
+    pub(super) fn hold(&mut self, came: Instant, id: String, body: Value) -> Option<Waits> {
         if self.waits(&id) {
             return None;
         }
         let let_go = if self.held.len() >= MOST {
-            self.held.pop_front().map(|(_, id, _)| id)
+            self.held.pop_front()
         } else {
             None
         };
@@ -191,14 +197,17 @@ impl Waiting {
 /// only what has waited its whole time by then goes, so one a later
 /// link left again is let go at the same time whichever look finds
 /// it; and what a standing link took up is none of this, since
-/// taking it left none kept.
+/// taking it left none kept. The sayer of each is told first, under
+/// the name of `here`'s node ([`told::tell_lapsed`]), and the log
+/// says of how many where any was.
 ///
 /// [`super::settle_left`]: crate::link::presence::heard::left::settle_left
-pub(super) fn let_go_lapsed(store: &impl Store, machine: &str) {
+pub(super) fn let_go_lapsed(store: &impl Store, here: &str, machine: &str) {
     let lapsed = store.take_waited(machine, Some(WAITS_FOR));
     if lapsed.is_empty() {
         return;
     }
+    let told = told::tell_lapsed(store, here, machine, &lapsed);
     let ids: Vec<String> = lapsed.iter().map(|(_, id, _)| super::id_said(id)).collect();
     said!(
         "{} of {machine}'s messages waited for a presence as its link ended, and no link \
@@ -208,6 +217,13 @@ pub(super) fn let_go_lapsed(store: &impl Store, machine: &str) {
         WAITS_FOR.as_secs(),
         ids.join(", ")
     );
+    if told > 0 {
+        said!(
+            "{here} wrote the sayers of {told} of them, each at the name its line was signed \
+             with, that it waited here and went no further, which crosses once a session of \
+             {machine}'s says that name"
+        );
+    }
 }
 
 /// Whether a message that came at `came` may wait on at `now`.
@@ -248,7 +264,7 @@ mod tests {
         assert!(matches!(large, Err(Unfit::TooLarge)), "one too large waits");
         let one_more = json!({"id": "one-more"});
         let let_go = wait(MOST, "one-more", &one_more);
-        let let_go = let_go.ok().flatten();
+        let let_go = let_go.ok().flatten().map(|(_, id, _)| id);
         assert_eq!(let_go.as_deref(), Some("m0"), "the oldest goes for it");
         let again = wait(MOST + 1, "one-more", &one_more);
         assert!(matches!(again, Ok(None)), "one said again let one go");
@@ -257,7 +273,7 @@ mod tests {
         let again = wait(MOST + 1, "one-more", &json!({"id": "another"}));
         assert!(matches!(again, Ok(None)), "one said again was judged anew");
         let largest = wait(MOST + 2, "large", &sized(0));
-        let let_go = largest.ok().flatten();
+        let let_go = largest.ok().flatten().map(|(_, id, _)| id);
         assert_eq!(let_go.as_deref(), Some("m1"), "the largest that may waits");
         let held = waiting.take();
         assert_eq!(held.len(), MOST);

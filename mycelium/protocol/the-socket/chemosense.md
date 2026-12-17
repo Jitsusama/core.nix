@@ -6,17 +6,22 @@ which of them say a need's words, and watches nothing: it is no sense
 of a source outside
 ([Receptors](receptors.md#receptors)).
 Each node answers of its own machine's records, and a worker
-machine's node asks the machine that made it besides, which passes
-the ask to no other. No document crosses a machine to be searched,
+machine's node asks the machine that made it besides, and the
+workers beside it where that machine says nothing; a machine asked
+passes the ask to no other. No document crosses a machine to be
+searched,
 since a store sent whole is more than a network carries: what is
 said is a few rows, each a quest, a document's name and a short
 passage.
 
-An ask reaches two machines at the most, of however many hold
-records: the asker's own, and the machine that made it where it is a
-worker. One asked on a person's own machine reaches that machine
-alone, so of a person's two machines and three workers an ask at a
-worker reads two of the five and an ask at home one.
+An ask reaches two machines while the machine that made a worker
+answers: the asker's own, and that machine, which holds what its
+workers keep. Where that machine says nothing the workers beside the
+asker are asked in its place. One asked on a person's own machine
+reaches that machine alone, so of a person's two machines and three
+workers an ask at a worker reads two of the five, or its own and the
+two workers beside it while their maker sleeps, and an ask at home
+one.
 
 On the node's own socket
 `{"Chemosense": {"words": ["night", "repack", "pr-42"], "most": 5}}`
@@ -148,12 +153,22 @@ second of `machines`. It tells it the hold the asking session
 runs in and the one session it lists there, by which that machine's
 own book of starts judges whether the session reads its quests; a
 session it started strict is answered none of them. The node waits
-45 seconds on it, once, and asks no other machine. Where that
-machine says nothing, `silent` says why in the asking node's words:
-its refusal, its first 200 letters on one line, that no link reaches
-it, that its link is from before the ask, or that it gave no answer
-in time. The node's own rows are said all the same, and its own
-refusal still refuses the whole.
+45 seconds on it, once, and while it answers asks no other machine.
+Where that machine says nothing, `silent` says why in the asking
+node's words: its refusal, its first 200 letters on one line, that no
+link reaches it, that its link is from before the ask, or that it
+gave no answer in time. The node's own rows are said all the same,
+and its own refusal still refuses the whole.
+
+A node whose maker said nothing then asks the workers beside it the
+same words, each machine a link of its own reaches, once, inside
+what is left of those 45 seconds: 32 at the most, the first by name,
+8 at a time. Each is told the hold and the session as the maker
+was, and answers by its own book of starts. They stand after the
+maker in `machines`, 6 at the most: those that named a quest first,
+then those that named none, then the silent with why, each in the
+order of their names. A maker that took the whole wait leaves none
+for them, and none is asked.
 
 What the other machine says is held to these bounds before a session
 reads any of it, and one answer past any of them is said as
@@ -171,10 +186,10 @@ answer called itself. An answer that is no chemosense's is said as
 
 A node asked on its own socket asks no other machine.
 
-Known wrong: only the machine that made a worker is asked. A machine
-answers no chemosense for the machine that made it, for a machine
-beside it, or for the person's other machines, so a person's two own
-machines don't answer each other, two workers tell each other
-nothing, and a session at home is told nothing of a record only a
-worker holds. A worker made by a worker asks its own maker and
-no further.
+Known wrong: a worker asks the workers beside it only where its
+maker says nothing, and names six of them at the most, so a record
+a seventh alone keeps goes unnamed. A machine answers no chemosense
+for the machine that made it or for the person's other machines, so
+a person's two own machines don't answer each other, and a session
+at home is told nothing of a record only a worker holds. A worker
+made by a worker asks its own maker and no further.

@@ -635,3 +635,47 @@ fn a_node_that_only_looks_stands_down_to_one_that_says_nothing_of_arming() {
         "wanted heron, which only looks, to stand down to wren, which may be armed"
     );
 }
+
+// A node's word of arming is read at each look, whether or not its
+// `looked` moved since the look before: a node disarmed between
+// two readings of one record is read past from that look on, while
+// it is heard still.
+#[test]
+fn a_word_of_arming_that_changes_while_looked_stands_is_read_at_that_look() {
+    let (mut looks, now) = looked_three_minutes(|minute| {
+        vec![
+            saying_armed("heron", minute, true),
+            saying_armed("skiff", minute, true),
+        ]
+    });
+    assert_eq!(
+        looks.judged("skiff", now).yields_to.as_deref(),
+        Some("heron"),
+        "the control: wanted skiff to stand down to heron, armed, heard and before it by name"
+    );
+
+    let next = now + Duration::from_secs(1);
+    looks.see(
+        &[
+            saying_armed("heron", 3, false),
+            saying_armed("skiff", 3, true),
+        ],
+        next,
+    );
+
+    assert_eq!(
+        looks.seen(next).first(),
+        Some(&("heron".to_owned(), Seen::Heard)),
+        "wanted heron heard still, its word of when it looked standing a second"
+    );
+    assert_eq!(
+        looks.judged("skiff", next),
+        Judged {
+            listens: false,
+            acts: true,
+            unknown: Vec::new(),
+            yields_to: None,
+        },
+        "wanted skiff, armed, to act at the look that read heron as only looking"
+    );
+}

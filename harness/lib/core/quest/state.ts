@@ -38,6 +38,32 @@ export interface StoodIn {
 	readonly live: boolean;
 }
 
+/** Where a session's commands start: its id and the folder it was started in. */
+export interface SessionPlace {
+	readonly session: string;
+	readonly cwd: string;
+}
+
+/** The runs a seal makes inside a session's fence. */
+export interface FenceRuns {
+	/**
+	 * Runs `command` there, taking no more of what it writes than
+	 * `size` bytes and stopping it at `clockMs` or as `ending` aborts;
+	 * answers how it ended and, only where it ended 0, what it wrote.
+	 */
+	readonly said: (
+		command: string,
+		limits: {
+			readonly size: number;
+			readonly clockMs: number;
+			readonly ending?: AbortSignal;
+		},
+	) => Promise<{ readonly code: number; readonly said: string }>;
+}
+
+/** The runs inside the fence of the session at `place`, or nothing where none is laid. */
+export type FenceOf = (place: SessionPlace) => Promise<FenceRuns | undefined>;
+
 /** Runtime state for the loaded quest and focused document. */
 export interface QuestState {
 	/**
@@ -90,6 +116,13 @@ export interface QuestState {
 		path: string,
 		own?: string,
 	) => Promise<StoodIn | undefined>;
+
+	/**
+	 * The runs inside the fence the commands of the session at `place`
+	 * run in, or nothing where they run as the person. Only a suite
+	 * sets this: unset, the session's own fence is asked.
+	 */
+	readonly fenceOf?: FenceOf;
 
 	/** Absolute path to the loaded quest's directory. */
 	questDir: string | null;
@@ -210,12 +243,14 @@ export function createQuestState(opts: {
 	inUse?: WorkspaceUsers;
 	sessionRuns?: (session: QuestSession) => string | undefined;
 	standsWithin?: (path: string, own?: string) => Promise<StoodIn | undefined>;
+	fenceOf?: FenceOf;
 }): QuestState {
 	return {
 		questsRoot: opts.questsRoot,
 		...(opts.inUse ? { inUse: opts.inUse } : {}),
 		...(opts.sessionRuns ? { sessionRuns: opts.sessionRuns } : {}),
 		...(opts.standsWithin ? { standsWithin: opts.standsWithin } : {}),
+		...(opts.fenceOf ? { fenceOf: opts.fenceOf } : {}),
 		autoloadFromCwd: opts.autoloadFromCwd ?? true,
 		sessionRetentionDays:
 			opts.sessionRetentionDays ?? DEFAULT_SESSION_RETENTION_DAYS,

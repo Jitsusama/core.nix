@@ -12,6 +12,8 @@
 
 use super::*;
 
+mod on_its_word;
+
 /// What stands between tern and skiff where tern weighs a seat's own
 /// arrival that skiff's maker gave it the quest of.
 const WEIGHED: SessionOwn<'static> = SessionOwn {

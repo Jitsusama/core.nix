@@ -44,7 +44,10 @@ left Landed naming the change before.
   window whose session is doing nothing. The changes the quest's
   sessions proposed on other machines are among them, where those
   machines wrote them beside the quest's record
-  (`lib/mesh/looks/changes-shared.ts`). A change closed unmerged is
+  (`lib/mesh/looks/changes-shared.ts`). A change a carry brought
+  with its session stands as those machines said until its host
+  answers here (`lib/mesh/looks/as-left.ts`), so a session arrives
+  to the count it left. A change closed unmerged is
   in neither figure, and one merged beneath another change counts
   as proposed until the change it went into, among the quest's own,
   reaches trunk. What the count doesn't know it says: "last seen
@@ -93,7 +96,9 @@ left Landed naming the change before.
     ledger, over pi's bus (`lib/internal/session/quest-spent.ts`),
     once a count has moved, and waited on for at most four tenths of
     those two seconds. It is the ledger as its last pass left it, so
-    it trails the newest turns. Where no ledger answers in time the
+    it trails the newest turns. Where no ledger answers in time, or
+    the ledger holds no turn of the quest here in those seven days,
+    as before the pass that reads the log a carry brought, the
     sentence is left out and the line keeps no amount: no spend is
     never said for spend not known. What was spent is no count the
     saying is compared by, since it moves with every turn.
@@ -241,8 +246,14 @@ left Landed naming the change before.
     before that. Each wake is a line (`kind: "wake"`, `why:
     "its-time"`). A session lets its will go as it starts, so it is
     woken once and never after something else woke it. A seat in a
-    room names no file to be woken by, so its will waits for its
-    node to read.
+    room names no file to be woken by, and only its node wakes it:
+    so its will is kept as it is asked whether it may park, before
+    its node is asked to mark the hold, and that ask names the time
+    (`wakes_at` of `ParkOwn`, `lib/mesh/own-hold.ts`). Its node
+    wakes it once at that time, under bounds of its own. The holder
+    says nothing of why it starts a program, so a start there at or
+    after the will's time is read as that wake; one something else
+    made by then reads so too, and what it brought is flow.
   - The stretch is a day, or the whole hours its quest's README
     states as `fallow-after` (1 to 720), and none for a mission that
     stands by design, for a quest that can't be read, or for a

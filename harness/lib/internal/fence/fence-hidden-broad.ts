@@ -34,6 +34,7 @@ import { join, sep } from "node:path";
 import { workDir } from "../paths.ts";
 import {
 	questSharesRoot,
+	questTempsRoot,
 	questWorkspacesRoot,
 } from "../quest/workspace/workspace-root.ts";
 import type { HiddenPlace } from "../workplace/hidden.ts";
@@ -72,6 +73,7 @@ export interface BroadRow {
  * one folder.
  */
 export function fencesOwn(home: string): readonly OwnPlace[] {
+	const temps = questTempsRoot();
 	return [
 		...READ_ONLY.map((entry) => ({
 			at: join(home, entry),
@@ -86,6 +88,17 @@ export function fencesOwn(home: string): readonly OwnPlace[] {
 			what: "where the hyphae's scratch folders lie",
 			set: "PI_QUEST_WORKSPACES or XDG_CACHE_HOME",
 		},
+		// Only where a store is named for the scratches, since elsewhere a
+		// quest's temporary folder is its scratch's own.
+		...(temps
+			? [
+					{
+						at: temps,
+						what: "where the hyphae's temporary folders lie",
+						set: "XDG_CACHE_HOME",
+					},
+				]
+			: []),
 		{
 			at: questSharesRoot(),
 			what: "where the hyphae's shared folders lie",

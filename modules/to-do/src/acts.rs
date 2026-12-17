@@ -31,6 +31,11 @@
 //! handed over a minute on is told as his word no longer: its to-do
 //! waits again, its record saying the done is `owed`, and a done there
 //! sends it anew.
+//!
+//! The launcher says here, too, each row of such a to-do it drew
+//! (`drawn`), by the same names its acts bear, and only on that word is
+//! the to-do's session told that it is laid at the person's side
+//! (laid.rs): never as the to-do is read or told, which draws nothing.
 
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
@@ -42,7 +47,8 @@ use daemon_serve::asks::error;
 use daemon_serve::serve::Own;
 use serde_json::{Value, json};
 
-use crate::interface::{Act, DOMAIN, LookSettled, act_of, look_settled_of};
+use crate::interface::{Act, DOMAIN, Drawn, LookSettled, act_of, drawn_of, look_settled_of};
+use crate::laid::Lays;
 use crate::looked::{iso, settle_look};
 use crate::owed::Done;
 use crate::sends::{self, Sends};
@@ -128,6 +134,9 @@ pub struct Acts {
     /// What hands his done on a far to-do to its session, where the
     /// daemon follows a node.
     sends: OnceLock<Arc<Sends>>,
+    /// What tells a far to-do's session that the launcher drew its
+    /// row, where the daemon follows a node.
+    lays: OnceLock<Arc<Lays>>,
     wake: Wake,
 }
 
@@ -239,8 +248,15 @@ impl Acts {
             far: Mutex::new(BTreeMap::new()),
             journal: Mutex::default(),
             sends: OnceLock::new(),
+            lays: OnceLock::new(),
             wake,
         })
+    }
+
+    /// Has the session of a far to-do whose row the launcher says it
+    /// drew told so by `lays` from now on; the first given stays.
+    pub fn laying(&self, lays: Arc<Lays>) {
+        let _ = self.lays.set(lays);
     }
 
     /// Has a done kept on a far to-do handed to its session by `sends`
@@ -250,10 +266,14 @@ impl Acts {
     }
 
     /// Takes that the node said the session going by `address` again,
-    /// so a done owed it is sent sooner.
+    /// so a done owed it is sent sooner, and a word that its to-do is
+    /// laid.
     pub fn reached(&self, address: &str) {
         if let Some(sends) = self.sends.get() {
             sends.reached(address);
+        }
+        if let Some(lays) = self.lays.get() {
+            lays.reached(address);
         }
     }
 
@@ -449,19 +469,77 @@ impl Acts {
             sends.rest(|done| says(done).is_some_and(|says| says.gone));
             drop(far);
         }
+        // A word that a to-do is laid is owed only while its session
+        // still says the saying the launcher drew, and rests while that
+        // session has ended.
+        if let Some(lays) = self.lays.get() {
+            let says = |laid: &Done| {
+                let says = afar.get(&laid.key);
+                says.filter(|says| says.of == laid.of && says.raised == laid.raised)
+            };
+            lays.keep(|laid| says(laid).is_some());
+            lays.rest(|laid| says(laid).is_some_and(|says| says.gone));
+        }
         let afar = afar.clone();
         *self.told.lock().unwrap_or_else(PoisonError::into_inner) = Told { to_dos, afar };
     }
 
     /// What answers the daemon's own asks for daemon-serve: an act on a
-    /// to-do or a look settled, and no other.
+    /// to-do, a look settled or a row drawn, and no other.
     pub fn own(self: &Arc<Self>) -> Own {
         let acts = Arc::clone(self);
         Box::new(move |said| {
             act_of(said)
                 .map(|act| acts.acted(&act))
                 .or_else(|| look_settled_of(said).map(|settled| acts.looked(&settled)))
+                .or_else(|| drawn_of(said).map(|drawn| acts.drawn(&drawn)))
         })
+    }
+
+    /// What the launcher's word that it drew a far to-do's row is
+    /// answered with: taken, where the to-do told under that key is
+    /// still the one named and still shows what the row did, or why
+    /// not. Its session is then owed the word that the to-do is laid
+    /// at the person's side (laid.rs), once for that saying, where it
+    /// gives an address and a name to be told by and a count of the
+    /// saying, which a harness takes no such word without.
+    fn drawn(&self, drawn: &Drawn) -> Value {
+        let item = &drawn.item;
+        let told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
+        if !told.to_dos.contains_key(&format!("to-do:{item}")) {
+            let gone = format!(
+                "no to-do {item} is told here now, so its session is told nothing: say its \
+                 row drawn again where it still stands once the list is read again"
+            );
+            return error(&Value::Null, "unknown-item", &gone);
+        }
+        if drawn.of.is_empty() || drawn.said.is_empty() {
+            let unread = format!(
+                "the word that {item} is drawn named who says the to-do, or what its row \
+                 shows, in no words, so its session is told nothing: send both as the \
+                 to-do's record gives them in its acts' asks"
+            );
+            return error(&Value::Null, "bad-ask", &unread);
+        }
+        let says = told.afar.get(item).filter(|says| says.of == drawn.of);
+        let Some(says) = says.filter(|says| says.shown() == drawn.said) else {
+            let changed = format!(
+                "{item} is no longer the to-do that was drawn, so its session is told \
+                 nothing: say its row drawn as it reads now"
+            );
+            return error(&Value::Null, "changed", &changed);
+        };
+        if let Some(lays) = self.lays.get().filter(|_| says.named && says.raised > 0) {
+            let laid = Done {
+                key: item.clone(),
+                of: says.of.clone(),
+                address: says.of.split('/').next().unwrap_or_default().to_owned(),
+                raised: says.raised,
+                at: 0,
+            };
+            lays.drawn(laid, says.gone);
+        }
+        json!({"drawn": true})
     }
 
     /// What a look settled is answered with, once its file is renamed into

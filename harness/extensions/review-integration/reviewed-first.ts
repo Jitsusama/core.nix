@@ -455,10 +455,11 @@ export function councilFirst(
  * in a day on one machine first heard of the wait as a refusal at
  * ready. It says when the council is needed, not to start one at once:
  * a draft cut again would pay for a round that read what no longer
- * stands.
+ * stands. Five more ran the draft's checks and asked ready only then,
+ * so it says the council runs beside the checks, not after them.
  */
 export function councilBeforeReady(base: string, head: string): string {
-	return `Marking it ready waits on a council of ours over ${base}..${head}: run review_ask start on it at its head before you mark it ready; it counts once started.`;
+	return `Marking it ready waits on a council of ours over ${base}..${head}: run review_ask start on it at its head before you mark it ready. It counts once started, so start it beside the head's checks rather than after them.`;
 }
 
 /** {@link councilFirst}'s judgement, untimed. */

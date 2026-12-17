@@ -1,9 +1,16 @@
 //! A unit that lay unsensed: one the tray holds though nothing here
-//! sensed it at some time since a receptor last said it.
+//! sensed it, as narrowly as what now comes to sense it does, at
+//! some time since a receptor last said it.
 //!
 //! A receptor reads what is sensed and no more, so what the tray
 //! holds of a unit nothing senses is as old as its last saying, and
-//! its source may have moved since with no reader to see it. The
+//! its source may have moved since with no reader to see it. A
+//! sense of a wider unit keeps it no fresher for one that comes to
+//! sense it more narrowly: what a wider unit's reading says is its
+//! reader's to choose ([`crate::sense::cover`]), as a repository's
+//! says the open changes it is shown and the ending only of one it
+//! had seen open, so a change read by its number before may end
+//! beneath a sense of its repository and be said no more. The
 //! tray keeps it all the same, a day past that saying, for the
 //! records that stand again by it ([`super::again`],
 //! [`super::aside`]). Told it as it stood, a worker machine's cell
@@ -12,31 +19,46 @@
 //! the branch had left forty minutes before: a cell acting on it
 //! would have judged a commit the branch held no longer.
 //!
-//! So a unit held is marked as something comes to sense it where
-//! nothing sensed it until then ([`lay`]): a sense that comes to
-//! stand, newly taken or taken up again, or a worker machine's ask
-//! ([`Held::lay_asked`]). Every unit that rested is so marked as a
-//! node starts ([`super::rest`]), since nothing read it while no
-//! node ran. While the mark stands, what the unit holds is told to
-//! no sense newly taken ([`Record::taken`]) and to no worker machine
-//! ([`Held::told_beneath`]); a record told of it before stands as it
-//! was told. The mark goes as a receptor next says the unit
-//! ([`said_anew`]): each sense that holds it and was told nothing of
-//! it is told then how it stands, with nothing marked as changed, as
-//! a sense newly taken of a unit something sensed is told at once;
-//! each told of it before is told what moved, where anything did;
-//! and a worker machine is told it from that count on, moved or not.
-//! That telling may wake a parked cell where the node's own word
-//! makes it, as a move does: its cell was told nothing to go by as
-//! it parked.
+//! So a unit held is marked as something comes to sense it, or one
+//! above it, where nothing sensed it so narrowly until then
+//! ([`lay`]): a sense that comes to stand, newly taken or taken up
+//! again, or a worker machine's ask ([`Held::lay_asked`]). Every unit that rested is so marked
+//! as a node starts ([`super::rest`]), since nothing read it while
+//! no node ran. While the mark stands, what the unit holds is told
+//! to no sense newly taken, which awaits it ([`Record::taken`]), and
+//! to no worker machine ([`Held::told_beneath`]); a record that
+//! stood before stands as it was told. The mark goes as a receptor
+//! next says the unit ([`said_anew`]): each sense that awaits it is
+//! told then how it stands, with nothing marked as changed, as a
+//! sense newly taken of a unit something sensed is told at once;
+//! each other is told what moved, where anything did, and nothing
+//! where nothing did, so a record taken up again after a start, a
+//! look or a roll is told nothing it wasn't told before; and a
+//! worker machine is told it from that count on, moved or not. That
+//! telling may wake a parked cell where the node's own word makes
+//! it, as a move does: its cell was told nothing to go by as it
+//! parked. Where a lane's word makes it, which wakes no cell, the
+//! unit is held as one a lane alone said, and the node's own word
+//! that next says the same wakes the cell.
 //!
-//! A unit something else senses as the new sense comes is not
-//! marked: its receptor reads it each round, so it is as that round
-//! read it, which is all any cell that senses it is told.
+//! A unit is not marked where some sense or ask is of it, or of one
+//! above it, that is no wider than the one that comes ([`read`]):
+//! its receptor reads it each round as it will for the new one, so
+//! it is as that round read it, which is all any cell that senses
+//! it so is told. A second sense of a repository is so told at once
+//! what the first was; a sense of one change beneath it, which is
+//! read by its number from then on, waits for that reading. That
+//! holds while a receptor makes its rounds: one that fails, or
+//! isn't due, leaves the tray as its last round read it, and the
+//! tray doesn't know one from the other. A unit that holds a name
+//! is read only for a sense or an ask of that very unit
+//! ([`wanted`]), so one a sense above it alone is of is marked, and
+//! what is told as its mark goes is told only to a sense of that
+//! very unit.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::found::sensed;
+use super::found::wanted;
 use super::machines::Machines;
 use super::record::Record;
 use super::{Held, Kept, asked::Asking};
@@ -54,20 +76,41 @@ impl Kept {
     }
 }
 
-/// Marks each of `units` at or beneath `above` that no sense of
-/// `records` and no ask of `others` is of as lying unsensed, as
-/// something comes to sense `above`: asked before that is held, so
-/// what is found sensing a unit is what kept it read until now.
+/// Whether `unit`, at or beneath `above`, is read as a sense of
+/// `above` has it read: some sense of `records`, or some ask of
+/// `others`, is of it or of one above it that is `above` or beneath
+/// that. One wider than `above` doesn't count, since what its
+/// reading says of `unit` is its reader's to choose.
+fn read(
+    records: &BTreeMap<(String, String), Record>,
+    (workers, asking): (&Machines, &Asking),
+    (above, unit): (&Unit, &Unit),
+) -> bool {
+    let within = |asked: &Unit| above.holds(asked) && asked.holds(unit);
+    records.values().any(|record| record.senses_by(&within))
+        || workers.units().any(within)
+        || asking.senses_by(&within)
+}
+
+/// Marks each of `units` at or beneath `above` as lying unsensed
+/// where nothing of `records` or of `others` has it read as a sense
+/// of `above` does ([`read`]), as something comes to sense `above`:
+/// asked before that is held, so what is found sensing a unit is
+/// what kept it read until now. One that holds a name, as `named`
+/// says, is read only for a sense or an ask of that very unit.
 pub(super) fn lay(
     units: &mut BTreeMap<Unit, Kept>,
     records: &BTreeMap<(String, String), Record>,
     others: (&Machines, &Asking),
     above: &Unit,
+    named: &dyn Fn(&Unit) -> bool,
 ) {
     let beneath = units.range_mut(above..);
     for (unit, kept) in beneath.take_while(|(unit, _)| above.holds(unit)) {
+        let very = || named(unit) && wanted(records, others, unit, true);
+        let sensed = || very() || (!named(unit) && read(records, others, (above, unit)));
         // One marked already stays so, and costs no look.
-        kept.unsensed = kept.unsensed || !sensed(records, others, unit);
+        kept.unsensed = kept.unsensed || !sensed();
     }
 }
 
@@ -79,18 +122,25 @@ pub(super) fn lay(
 /// saying that may wake its cell where it `rouses`. The unit is said
 /// anew at the count the last of them took, or the next where none
 /// did, so a worker machine that asks after an earlier one is told
-/// it. The address of each cell so told.
+/// it. Of a unit that holds a name, `whole`, only a record of that
+/// very unit is told. Where the saying wakes no cell, as a lane's
+/// doesn't, and told a record, the unit is held as one a lane alone
+/// said, for the node's own word to wake by. The address of each
+/// cell so told.
 pub(super) fn said_anew(
     records: &mut BTreeMap<(String, String), Record>,
     (unit, kept): (&Unit, &mut Kept),
     (at, seq): (&str, &mut u64),
-    rouses: bool,
+    (rouses, whole): (bool, bool),
 ) -> BTreeSet<String> {
     let (untold, mut fed) = (*seq, BTreeSet::new());
     if !kept.unsensed {
         return fed;
     }
     for record in records.values_mut() {
+        if whole && !record.names(unit) {
+            continue;
+        }
         if record.stood(unit, (&kept.fields, kept.ended), at, *seq + 1, rouses) {
             *seq += 1;
             fed.insert(record.cell.clone());
@@ -98,21 +148,24 @@ pub(super) fn said_anew(
     }
     *seq += u64::from(*seq == untold);
     (kept.unsensed, kept.said_anew) = (false, *seq);
+    kept.lanes_alone |= !rouses && !fed.is_empty();
     fed
 }
 
 impl Held {
     /// Marks each unit held at or beneath one of `units` that nothing
-    /// sensed until now ([`lay`]), as a worker machine comes to ask
-    /// of them and before its ask is kept, once what lapsed of the
-    /// worker machines' asks is let go: an ask that lapsed keeps
-    /// nothing read. The marks stand though the ask is then refused,
-    /// since each says what was so before it.
-    pub(super) fn lay_asked(&mut self, units: &[Unit]) {
+    /// sensed so narrowly until now ([`lay`]), as a worker machine
+    /// comes to ask of them and before its ask is kept, once what
+    /// lapsed of the worker machines' asks is let go: an ask that
+    /// lapsed keeps nothing read, while one that stands does, so a
+    /// worker that asks again of what it asks of marks nothing. The
+    /// marks stand though the ask is then refused, since each says
+    /// what was so before it. Which holds a name is as `named` says.
+    pub(super) fn lay_asked(&mut self, units: &[Unit], named: &dyn Fn(&Unit) -> bool) {
         self.machines.let_go();
         let others = (&self.machines, &self.asking);
         for above in units {
-            lay(&mut self.units, &self.records, others, above);
+            lay(&mut self.units, &self.records, others, above, named);
         }
     }
 

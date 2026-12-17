@@ -217,6 +217,52 @@ pub fn pool_held(held: &OwnedFd) -> io::Result<u64> {
     }
 }
 
+/// The folder or file `path` names, held without reading it and
+/// through no link anywhere along the path: none for a path that is a
+/// link or reached through one. Never waited on, where a pipe's open
+/// would wait for a writer.
+///
+/// # Errors
+///
+/// Where nothing is there, or it can't be opened.
+#[cfg(target_os = "macos")]
+pub fn held_unlinked(path: &Path) -> io::Result<Option<OwnedFd>> {
+    use rustix::fs::{Mode, OFlags};
+    let how = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC | OFlags::NOFOLLOW_ANY;
+    match rustix::fs::open(path, how, Mode::empty()) {
+        Ok(held) => Ok(Some(held)),
+        Err(rustix::io::Errno::LOOP) => Ok(None),
+        Err(error) => Err(error.into()),
+    }
+}
+
+/// The pool `path` is on where a count may go through it, read through
+/// one handle taken without following a link: none for a path that is
+/// a link or reached through one, as `crate::linux::placed` answers on
+/// Linux.
+///
+/// # Errors
+///
+/// Where nothing is there, or it won't say its filesystem.
+#[cfg(target_os = "macos")]
+pub fn placed(path: &Path) -> io::Result<Option<u64>> {
+    held_unlinked(path)?
+        .map(|held| pool_held(&held))
+        .transpose()
+}
+
+/// The pool `path` is on where a count may go through it, read through
+/// one handle taken without following a link: none for a path that is
+/// a link or reached through one.
+///
+/// # Errors
+///
+/// Where nothing is there, or it won't say its filesystem.
+#[cfg(target_os = "linux")]
+pub fn placed(path: &Path) -> io::Result<Option<u64>> {
+    crate::linux::placed(path)
+}
+
 /// Anywhere else, the device.
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
 pub fn pool(path: &Path) -> io::Result<u64> {

@@ -639,6 +639,33 @@ run has ended: a session whose quit then fails stays marked until its
 program next ends. `MYCELIUM_PARKED` is told as before, for a
 program that may write there. A node from before this answers it
 `{"Err": "not an ask of the worker socket: ..."}`.
+The ask may name `wakes_at`, an RFC 3339 time: when the session
+wants its parked hold woken where nothing woke it before, as a
+session names when its quiet will have run the stretch its mission
+sets. The node keeps it beside the hold as `<id>.wakes`, the time
+and then when the park was taken, a line each, written before the
+mark and taken away where the mark can't be written. Each `ParkOwn`
+writes it anew, and one that names none takes away what stood, so
+what is kept is of the hold's newest park. A word there that is no
+such time is passed over and said in the node's log, and the park
+goes on. The look that wakes a parked session for a line it is
+owed wakes for a time too: the one parked hold whose time came
+first, by that hold's own wake file, which says `its-time` where a
+line's id stands, for the session the node's own mark names. It
+wakes none sooner than an hour after its park, one in five minutes
+and 24 in a UTC day on a machine, and takes the time away as it
+wakes the hold, so a time wakes a hold once. A time that had come
+already when the park was taken wakes its hold at the first look
+after that hour. A hold that runs is woken by no time, and names
+one again as it next parks; the time of a hold that is gone is
+taken away. Nothing is said to the session and no line is sent.
+What the node woke and when is kept beside the holds as
+`its-time.woke`, so a node started again keeps the pace. A node
+from before this passes `wakes_at` over and wakes no hold by a
+time. On a machine whose sessions run as its node's own account the
+node keeps no time and wakes none by one: there a session's harness
+keeps the time among its own files, and the harness of a session
+awake on that machine writes the parked one's wake file.
 As it marks the hold the node writes that hold's `<id>.steers` too
 (see A Held Session), which the session can't write either, so its
 holder wakes it as a steer lands, one a link carried as one asked of
@@ -700,13 +727,30 @@ start by and too little to tell a session the person asked it, so
 `by` never says the person, and a reader takes anything it doesn't
 know there as it takes `"unknown"`. Where the book's line keeps who
 the node that relayed the start said asked it (a start's `asked`,
-told of its maker's relay alone), the answer says it too, as
+The Socket), the answer says it too. Of its maker's relay it says
 `"asked": {"by": "person" | {"cell": "<address>"}, "at":
 <milliseconds>, "words": "<hash>", "surface": "<word>", "from":
 "<machine>"}`: `by`, `at` and `words` as that node said them, `at`
 by its own clock, `surface` only where that node proved which of
 the person's surfaces asked (a start's `asked`, The Socket), and
-`from` the machine that said so, the one that made this one. It is
+`from` the machine that said so, the one that made this one. Of a
+relay it took as an agent's, as a worker beside this one relays a
+lane one of its sessions sprouts here or its node places here, it
+says `"asked": {"by": {"cell": "<address>"}, "at": <milliseconds>,
+"words": "<hash>", "from": "<machine>"}` and no other key: the
+cell whose session asked, on the word of that machine's node and
+never the person; `at` and `words` as this node read them as it
+counted the start; and `from` the machine that relayed it, the one
+`relayed_from` names. It says that only where the link's key
+proved the relay as its own end's and the line keeps which session
+asked, which a node keeps only of a session it listed on the
+relaying machine, answering to that cell, as it counted the start
+(a start's `asked`, The Socket). `by` beside it is this node's own
+count still, `"unknown"` where no session here claimed the start,
+and the answer says no `asked_of`, `typed` or `behind` of such a
+relay, since this node keeps nothing of how its asking hold stood.
+So a cell begun for another cell's sprout or need on a worker
+beside reads there which cell asked for it. `asked` is
 there to tell a seed by, so it is left out of a start whose line
 keeps no hash of one. Of the person's sprout this node counted
 itself and proved the surface of, the answer says `asked` too, with
@@ -1089,14 +1133,14 @@ view, and from which machine, never what it was asked of or what it
 held.
 
 A record the index doesn't hold is refused as
-`this node's index holds no such quest`, the index's word and not the
+`this node's index holds no such hypha`, the index's word and not the
 store's, which may hold one made since the last look or one the index
 never holds; the ask for a document of it says which. While no look
 at the store has ended, the index, a record and a document are
 refused as
-`this node hasn't read its quest store yet; ask again`, and where the
-last look couldn't read it, as
-`this node can't read its quest store now; ask again`, whatever an
+`this node hasn't read its store of hyphae yet; ask again`, and where
+the last look couldn't read it, as
+`this node can't read its store of hyphae now; ask again`, whatever an
 earlier look found: never answered as a store that holds none, nor
 with what it held before. Why it can't goes to the node's log alone.
 A quest whose folder the last look left out for a fault of the disk
@@ -1170,6 +1214,9 @@ node knows those two by the words their refusals end in,
 `is too old to answer a quest asked of it` and
 `answers no quest over this link`, the second written by the other
 machine's build, so neither is reworded without the other end's read.
+A node reads each, and the link's own refusal of an ask it is too old
+to carry, with `hypha` in the place of `quest` too, ahead of any end
+that writes it so.
 What that machine answers or refuses of the
 quest is taken where it comes before theirs, or by when theirs is
 looked at. Once they are asked, the first of them to answer the
@@ -1182,7 +1229,7 @@ One that refuses ends nothing, and none is waited on past the ninety
 seconds the ask began with. Where none answers, the refusal above
 ends
 `; and none of the machines beside it that its record says were given
-the quest too answered for it:` and their names, each with why it
+the hypha too answered for it:` and their names, each with why it
 answered nothing, two hundred letters of it at most: of a
 longer one its first two hundred, or, where it ends by saying
 to ask again, its first letters and then `...; ask again`, two
@@ -1220,7 +1267,7 @@ that says nothing holds it until the ninety seconds end. A worker
 machine that hangs from none whose record does name machines a link here
 reaches for the quest asks those and no other, and it asks for as many
 quests at once as any node asks, a read past them refused
-`this node is asking the machines beside it for as many quests as it
+`this node is asking the machines beside it for as many hyphae as it
 asks at once; ask again`. Each answers by its own record of what the
 machine that made it said this worker machine was given or reaches,
 as it answers any worker machine beside it, so a worker machine that
@@ -2149,12 +2196,8 @@ again with --fence strict or without the option`.
 A node from before the key refuses the ask that says it, as it does
 any key it doesn't know, and begins nothing, and the command asks
 nothing in its stead. `mycelium sprout --fence strict` says the key
-to this socket alone. A known wrong: the node's own socket takes no
-fence for a sprout, which is not built, so a session on a person's
-machine can't sprout a strict lane where a worker's can, and the
-command refuses the option there, `this build's node takes --fence
-only from a worker's session, so nothing was started: ask again
-without it, or from a worker's session`. It may say `typed`, what the
+to whichever socket it asks, and the node's own socket takes it on
+the terms said there (`"Sprout"`). It may say `typed`, what the
 person typed to its session that the lane comes of, as a start's
 `asked` carries it (`"Start"`): that
 session's word alone, which the node keeps beside its own reading of
@@ -2989,6 +3032,28 @@ it as a run's with `"commit": {"repository", "id"}`, its command
 the one beside the commit, and the log line says `ADDRESS in HOLD
 asks a run at a commit on MACHINE`, then as a run's.
 
+Beside its command the ask may say the code it runs is a
+stranger's, `{"Run": {"on", "command", "stranger": true}}`: the
+session's own mark that the code is not the person's own ([The
+Socket](../the-socket.md#the-socket), `--stranger`). `mycelium run
+--stranger` writes it where it would ask any run of this socket,
+above, and any other run writes no such key. A node from before the
+word refuses the whole ask as one it doesn't read, as it does a
+`"commit"`, and runs nothing. The mark goes beside a commit as it
+goes beside a command alone, and one beside an act is refused as
+``MACHINE takes no act as a stranger's run, since an act runs only
+words MACHINE declares: ask the act alone, as `mycelium act NAME
+--on MACHINE` ``, naming the machine `on`, with nothing asked of it.
+The node asks such a run only of a machine it keeps as saying
+`runs_stranger` of its strict fence: the machine `on` where a link
+here reaches it, or the machine that made this one where the run
+goes through it, whose own node then holds the machine `on` to the
+same. Any other is refused in the line the node's own socket
+refuses it by, with nothing asked. The record of runs keeps it with
+`"stranger": true`, and the log line of one that names no commit
+says `ADDRESS in HOLD asks a stranger's run on MACHINE`, then as a
+run's.
+
 A connection may open with `{"CarryOwn": {"quest", "to", "why"}}`, a
 carry a worker machine's session asks of itself ([A Session Carrying
 Itself](../carrying-a-quest.md#a-session-carrying-itself)), to a worker
@@ -3025,9 +3090,13 @@ the folder of holds is named in no UTF-8, so a hold's wake has no
 name to compare, which the refusal says; where
 `quest` isn't the quest the node holds that session in, which is only
 checked, never taken; where the machine that made this one didn't
-say `to` was given that quest, the word the worker machine asked starts
-the session by, so a carry that worker machine would refuse is refused
-before the session is told and ends; where the node still carries on a
+say `to` was given that quest and the carry goes on no word of this
+machine's own either, `to` being none this node hears as a worker
+machine beside it or the quest none shown to be its realm's ([A
+Session Carrying
+Itself](../carrying-a-quest.md#a-session-carrying-itself)), so a
+carry that goes on no word is refused before the session is told and
+ends; where the node still carries on a
 carry that hold's session asked before, or told that session to carry
 itself within the minute, so a hold has one such carry at a time and one
 told a minute; where its record of carries keeps any carry of that
@@ -3046,7 +3115,10 @@ carries it on, asking its start on that worker machine as an agent in
 the agent fence, counted toward that session. What binds is the worker
 machine asked: its link's end starts the session only where the machine
 that made that worker machine said the asking worker machine was given
-the quest and that worker machine shares the quest itself. It answers
+the quest and that worker machine shares the quest itself, or, where
+its maker said nothing of the two, where it holds nothing of the quest
+and takes it on the asking worker machine's own word (A Link). It
+answers
 `{"Ok": {"Carrying": {"quest", "to"}}}` once the session is told, or
 `{"Err": "why"}`, one line; a carry that fails after is told to the
 session's own address as a finding, as any carry the node carries on is.

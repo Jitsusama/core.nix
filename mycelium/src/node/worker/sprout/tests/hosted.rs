@@ -172,7 +172,8 @@ pub(super) async fn stand_in_place(
     on: &str,
     of: impl Fn(usize) -> String,
 ) -> Vec<UnixStream> {
-    crate::open_files::raise().expect("this process may open all the files it may have");
+    crate::open_files::raise_keeping_nothing()
+        .expect("this process may open all the files it may have");
     let mut standing = Vec::new();
     for nth in 0..crate::node::joins::MOST {
         standing.push(stands_once_room(dir, socket, on, &of(nth)).await);
@@ -502,7 +503,8 @@ async fn a_join_past_the_most_a_node_keeps_is_refused_in_words_until_one_leaves(
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
     let (stop, node) = at_its_own_socket(dir.path(), &socket, &store).await;
-    crate::open_files::raise().expect("this process may open all the files it may have");
+    crate::open_files::raise_keeping_nothing()
+        .expect("this process may open all the files it may have");
     let most = crate::node::joins::MOST;
 
     let mut standing = Vec::new();

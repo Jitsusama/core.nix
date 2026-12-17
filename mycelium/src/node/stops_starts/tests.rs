@@ -18,10 +18,16 @@ mod acts;
 mod armed;
 // And how it empties a machine before it stops it.
 mod empties;
+// And how it fills a machine it started.
+mod fills;
+// And how it starts one between its looks, the second need rises.
+mod needs;
 // And what its machine's record says of its arming.
 mod says_armed;
 // And how it starts a machine it stopped.
 mod starts;
+// And how long a start or a stop it asked took.
+mod timed;
 
 /// The time of a look made `minute` minutes after three.
 fn at(minute: u64) -> String {

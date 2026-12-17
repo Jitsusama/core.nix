@@ -15,10 +15,14 @@ const LIST: &str = "attachments";
 /// What the name of a file of that list opens with.
 const BELOW: &str = "attachments/";
 
-/// What a node that holds a quest says of a name that is no document
+/// What a node that holds a hypha says of a name that is no document
 /// of it, and what a worker machine's node says of one no record
-/// could hold, before it asks any machine.
-const UNNAMED: [&str; 2] = [
+/// could hold, before it asks any machine. Each is here twice: as a
+/// node says it, and as one said it while it called a hypha a quest,
+/// which is how the node from before that this reads for says it.
+const UNNAMED: [&str; 4] = [
+    "the hypha's record names no such document",
+    "no hypha's record names a document so",
     "the quest's hypha names no such document",
     "no quest's hypha names a document so",
 ];
@@ -34,9 +38,9 @@ pub(super) fn unnamed(quest: &str, name: Option<&str>, error: io::Error) -> io::
     match name {
         Some(LIST) => io::Error::other(format!(
             "{quest}'s attachments are not listed: a node asked for them answered that no \
-             hypha names such a document, as a node from before a quest's attachments were \
-             listed answers: `mycelium hyphae show {quest} --open` reads what the quest \
-             leaves open"
+             hypha's record names such a document, as a node from before a hypha's \
+             attachments were listed answers: `mycelium hyphae show {quest} --open` reads \
+             what the hypha leaves open"
         )),
         Some(file) if file.starts_with(BELOW) => io::Error::other(format!(
             "{file} of {quest} is not printed: either {quest} holds no attachment so named \

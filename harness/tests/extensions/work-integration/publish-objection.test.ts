@@ -50,7 +50,7 @@ describe("asking whether anybody objects", () => {
 		const { pi, listen } = bus();
 		listen(WORK_PUBLISH_CHECK, (raw) => {
 			(raw as { object: (one: unknown) => void }).object({
-				from: "meteorite",
+				from: "elsewhere",
 				reason: "queued to merge",
 			});
 		});
@@ -58,7 +58,7 @@ describe("asking whether anybody objects", () => {
 		// biome-ignore lint/suspicious/noExplicitAny: a stand-in for pi's bus
 		const found = await objectionsTo(pi as any, INTENT);
 
-		expect(found).toEqual([{ from: "meteorite", reason: "queued to merge" }]);
+		expect(found).toEqual([{ from: "elsewhere", reason: "queued to merge" }]);
 	});
 
 	it("waits for a listener that has to go and ask", async () => {
@@ -88,7 +88,7 @@ describe("asking whether anybody objects", () => {
 
 	it("keeps both when two listeners object", async () => {
 		const { pi, listen } = bus();
-		for (const who of ["meteorite", "github"]) {
+		for (const who of ["elsewhere", "github"]) {
 			listen(WORK_PUBLISH_CHECK, (raw) => {
 				(raw as { object: (one: unknown) => void }).object({
 					from: who,
@@ -100,7 +100,7 @@ describe("asking whether anybody objects", () => {
 		// biome-ignore lint/suspicious/noExplicitAny: a stand-in for pi's bus
 		const found = await objectionsTo(pi as any, INTENT);
 
-		expect(found.map((one) => one.from)).toEqual(["meteorite", "github"]);
+		expect(found.map((one) => one.from)).toEqual(["elsewhere", "github"]);
 	});
 
 	it("does not let a throwing listener decide whether the push happens", async () => {

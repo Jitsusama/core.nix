@@ -351,7 +351,17 @@ shipped and tested.
   a git tree the quest has no record of adopts it first, as
   `tree-adopt` would, refusing one another quest holds or a
   repository's main checkout, since adding a zone changes nothing
-  already checked out.
+  already checked out. Neither verb asks force for a main checkout
+  the session asked the work tool for, which is what that tool's
+  tree is wherever it is a clone of its own, as on a cloud machine:
+  nobody shares it, and the guard cost such sessions 5 refusals in
+  2 of them in a day, to 17 December. The working layer says whose
+  a tree is, over the bus (`own-tree.ts`), by the reading a
+  `work` call that names no tree chooses among; a snapshot, a
+  carried tree, another session's tree and any other main checkout
+  are refused unforced as before, and so is one another quest
+  holds. The write gate's own adoption does not ask, so a write
+  into such a tree the quest has not adopted goes ahead untracked.
 - **Terminal spawn**: `spawn`, `spawn-tab`, `spawn-pane`,
   `spawn-window`, and `reopen-sessions` with `force`. Each takes
   `terminal`, `layout` and `nesting` for the call and
@@ -859,7 +869,13 @@ while it waits its turn leaves without running.
   is the account's alone, and to `/tmp/pi-quest-<ID>` elsewhere: a
   link to the loaded quest's scratch folder's `tmp/`, out of a
   `/tmp` anything may empty, and laid alone in the fence's runtime
-  folder, so nothing fenced plants another. `GOCACHE` and
+  folder, so nothing fenced plants another. Where `PI_QUEST_WORKSPACES`
+  names another store for the scratches, as a cloud room does, that
+  store is its node's group's to write, so the link leads to
+  `quest-temp/<ID>/` in the cache folder instead: a folder of the
+  account's alone that no group can write, nor any folder above it,
+  which conclude and retire remove with the scratch and a carry
+  takes nothing of. `GOCACHE` and
   `GOMODCACHE` lie in the scratch folder's `cache/`. Conclude and retire remove the whole scratch
   folder, unless a process still works in it, which leaves it to the
   disk guard; a path named in system temp is refused with that remedy. Bash targets resolve as the shell
@@ -919,7 +935,15 @@ while it waits its turn leaves without running.
   in `query` that no item reads list the lines holding them
   instead (`a|b` for either), each with its section and its
   number in the file for a `read` with an offset; a bare
-  number is only ever an item. With
+  number is an item wherever the document has any, and words
+  to find in one with none. A README's search reads its
+  hypha's Journey too, file by file under
+  `attachments/journey/` and the two whole files from
+  before, since a README's Journey section only points
+  there: each line found is listed under its file with its
+  number there, its entry's stamp and the part of the entry
+  that holds the words. A search of a plan that finds no
+  line names the call that searches the Journey. With
   neither an id nor either of those, `show` projects the
   quest as before. Plans grow past 400 KB, mostly as notes
   under done items, and sessions hunted them with grep and
@@ -1090,9 +1114,24 @@ while it waits its turn leaves without running.
   row. With a
   `reason`, as a retire always has, the act is held on a row of
   the session's own, which says what is open and that reason,
-  a later reason in place of an earlier, answered
+  answered
   Autolyse It (or Regress It) or Keep It Open, and the session
-  is told the answer. The row is kept in a file of its session
+  is told the answer. It is one ask: a close tried again keeps
+  its row, its start and the reason first said, and is raised in
+  place only where what is open, or what a retire closes, has
+  changed, since on 17 December a retire raised three rows in
+  four minutes. A line they type that is no yes is kept as their
+  answer, as Keep It Open is, for half a day: the same call
+  raises no row and is told they wrote. Their word still reaches
+  it (`sessions/left-close.ts`): the first refusal has the
+  session tell them a yes as their next line closes it, and their
+  next line once that run has ended on a reply, where a yes,
+  takes it with no row (after a run stopped or failed no yes is
+  awaited); and a close tried
+  inside a run a line of theirs began puts the row that line
+  lowered back as it was, with no bell, for their press. Each
+  such line of theirs is written whole in the hypha's Journey.
+  The row is kept in a file of its session
   (`lib/guardian/kept-rows.ts`), so it stands through a start of
   that session, as when a new harness is laid on its machine:
   raised again dated and worded as it was, and answered once.

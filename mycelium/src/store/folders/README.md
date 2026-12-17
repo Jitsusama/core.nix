@@ -2,6 +2,11 @@
 
 What `../folders.rs` keeps apart from itself, each a module of it:
 
+- `cases.rs`: what the store asks of the crate's own cases on every
+  machine, where one machine's read alone would refuse them: a case
+  that asks for the store's changes runs in a runtime, which a Mac's
+  read needs and a Linux's, the gate's, would let by. In a node's
+  build it does nothing.
 - `gone.rs`: the sessions another machine ran whose presence was let
   go here, kept a week beside the claims, so one that ended there is
   still known by who ran it. They are kept between asks as the
@@ -55,7 +60,8 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   names at the stamp found by the next whole listing, is counted, and
   the log says the first, the tenth and each ten times as many. Looks
   beside each other are numbered, and the later look's word of a file
-  stands. Its cases are in `tests/moved.rs`.
+  stands; a look by name looks too at the files a look under way
+  beside it took. Its cases are in `tests/moved.rs`.
 - `plain.rs`: the plain files of a folder that are read by their
   path, and the names a folder holds: how a file is opened, and what
   each file and each folder last held, kept between asks by its

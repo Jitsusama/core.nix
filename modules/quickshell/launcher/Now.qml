@@ -1271,17 +1271,17 @@ Provider {
     // Each look's text, by its file's name, as the stream last told it,
     // with each Joel settled laid over it until the stream says so too.
     property var lookTexts: ({})
-    // Each look is kept by its text, in looksParsed.by, so only a look
-    // that changed is parsed again.
-    // Beside the folder's, the looks each session's presence says stand, a room's and a
-    // session's on any machine (LookStands.js), each read as a file's is and left out where
-    // the folder holds it. Said as one string, the same while no presence says its looks
-    // otherwise, so a session working makes no look anew.
+    // Each look is kept by its text, in looksParsed.by, so only a look that changed is
+    // parsed again. Beside the folder's, the looks each session's presence says stand, a
+    // room's and a session's on any machine (LookStands.js), each read as a file's is and
+    // left out where the folder holds it. Said as one string, the same while no presence
+    // says its looks otherwise, so a session working makes no look anew. One that asks
+    // nothing and would open only its session's window is on neither list (openable).
     readonly property string looksStoodSaid: LookStands.said(
         Sessions.running.concat(Sessions.parked))
-    readonly property var looksSplit: LookStands.once(Looks.looks(Object.keys(lookTexts)
-        .map(file => ({ file: file, text: lookTexts[file] })).concat(JSON.parse(looksStoodSaid)),
-        looksParsed, looksHour * 3600000))
+    readonly property var looksSplit: LookStands.openable(LookStands.once(Looks.looks(
+        Object.keys(lookTexts).map(file => ({ file: file, text: lookTexts[file] }))
+            .concat(JSON.parse(looksStoodSaid)), looksParsed, looksHour * 3600000)))
     // An answer kept for another showing of a file's look than the one it now names is let
     // go (LookWants.js's shownAgain), so the look shown again is his to read and answer:
     // kept, it stood in History as answered, though its session had refused the answer.

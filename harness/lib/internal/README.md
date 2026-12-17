@@ -156,7 +156,9 @@ no caller reads by.
   (`stays-running.ts`);
   and, for a park under niri, which of a parked pi's windows may
   close (`park-window.ts`) and the calls to niri, kitty and the
-  launcher that close them (`park-desktop.ts`); and an extension's
+  launcher that close them (`park-desktop.ts`), and a park's
+  marker, what it says and which boot it was made in, by the token
+  it names (`park-marker.ts`); and an extension's
   state, kept as entries in the session's log and restored from the
   last one (`state.ts`); and, for a window whose folder was removed
   and made again under it, the folder at its path for what comes
@@ -225,9 +227,9 @@ no caller reads by.
 - **`automated.ts`**: the turns the harness starts itself, through
   pi's prompt path.
 - **`boot-token.ts`**: the token a machine mints as it boots, which
-  quest liveness and the machine queue judge an earlier boot's
-  leftovers by, since a clock that steps moves a boot worked out
-  from uptime.
+  quest liveness, the machine queue and a park's marker judge an
+  earlier boot's leftovers by, since a clock that steps moves a boot
+  worked out from uptime.
 - **`gateway-key-variables.ts`**: the variables the model gateway's
   key goes under: the harness's own two, and the reading of those a
   machine's config tells of a launcher. Kept here, not in the host,
@@ -266,6 +268,10 @@ no caller reads by.
   back for node to refuse, and `noSocketName` says why. Every bind
   and connect to a path goes through it, as
   `tests/package/code/sockets-go-by-their-name.test.ts` holds.
+- **`started-here.mjs`**: whether node was started on a file or only
+  loaded it, asked by a file that is both a program and a module. It
+  holds through the link every program of this package is given its
+  path by, where comparing the path as given ran nothing and ended 0.
 - **`stripped-source.mjs`**, **`stripped-source-start.mjs`**,
   **`stripped-source-sweep.mjs`** and
   **`stripped-source-comments.mjs`**: what

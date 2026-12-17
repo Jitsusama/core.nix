@@ -46,7 +46,7 @@ use tokio::time::Instant;
 
 use super::super::{Shared, rests, still_asked};
 use super::armed::{ARMED, May, Outside};
-use super::{Line, keep_as, starts};
+use super::{Line, keep_as, starts, timed};
 use crate::balance::Act;
 use crate::facts::{self, Readiness};
 use crate::link;
@@ -101,6 +101,13 @@ impl Acting {
         }
         asked.asking = Some(machine.to_owned());
         true
+    }
+
+    /// Whether an asking of `machine` is under way, so a start at
+    /// need begins none beside it.
+    pub(super) fn asks(&self, machine: &str) -> bool {
+        let asked = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        asked.asking.as_deref() == Some(machine)
     }
 
     /// Ends the asking of `machine` at `now`.
@@ -298,7 +305,8 @@ impl<S: Store> Shared<S> {
     /// Asks `machine`'s provider to stop it where it is this node's
     /// to stop, `outside` being what the arming file says of one its
     /// book doesn't hold, and nothing is there, judged as the asking
-    /// is made.
+    /// is made. How long its provider's call took is a line of the
+    /// node's timings ([`timed::stopped`]).
     pub(super) async fn stop_held_nothing(
         &self,
         machine: &str,
@@ -312,10 +320,16 @@ impl<S: Store> Shared<S> {
         if !keeps.is_empty() {
             return Ended::Kept(keeps);
         }
-        match made::stop(&how.provider, &how.place, &how.asker).await {
+        let began = Instant::now();
+        let ended = match made::stop(&how.provider, &how.place, &how.asker).await {
             Ok(()) => Ended::Stopped,
             Err(refused) => Ended::Refused(refused),
+        };
+        let took = (began.elapsed(), Timestamp::now());
+        if let Some(line) = timed::stopped(&ended, (machine, &self.machine), took) {
+            self.keeps_timed(line).await;
         }
+        ended
     }
 
     /// One asking to stop `machine`, begun by a look: made, its end
