@@ -1513,12 +1513,14 @@ back on either worker (`mycelium unshare --from`) ends it there,
 and once the maker says the worker landed on was given the quest
 the worker left says the record by that word, as above. What the
 worker landed on writes of the quest reaches the machine that made
-the two once that machine hears of the carry and gives that worker
-the quest (Carrying a Quest). Known wrong: what either worker
-writes in the README after that first copy reaches the other by no
-road; what the worker landed on writes reaches the machine that
-made the two by none where that machine never hears of the carry;
-an attachment past a worker's sizes stays where it was written.
+the two once that machine hears of the carry, from the worker left
+or by the line it swore to the worker landed on, and gives that
+worker the quest (Carrying a Quest). Known wrong: what either
+worker writes in the README after that first copy reaches the other
+by no road; what the worker landed on writes reaches the machine
+that made the two by none where that machine hears of the carry
+neither way; an attachment past a worker's sizes stays where it was
+written.
 
 A lane a worker's session sprouts of its own quest on a worker
 beside it (The Worker Socket) is brought the record the same way

@@ -52,7 +52,7 @@ mod asked_given;
 mod begun_listed;
 mod beside_marks;
 mod beside_record;
-mod carried_beside;
+pub mod carried_beside;
 mod carry_named;
 mod emptied;
 mod ended_given;

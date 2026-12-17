@@ -382,6 +382,13 @@ pub struct Hello {
     /// frame, as one it can't read, so none is sent it.
     #[serde(default)]
     pub got: bool,
+    /// Whether it keeps the key the end that made its machine says
+    /// it swears its carries by
+    /// ([`Frame::SwearBy`](super::Frame::SwearBy)) and takes the
+    /// lines workers swore ([`Frame::Sworn`](super::Frame::Sworn)).
+    /// An end older than this skips both, so neither is sent it.
+    #[serde(default)]
+    pub swears: bool,
 }
 
 /// Which machines a node links with.
@@ -606,6 +613,7 @@ impl Membership for Realm {
             chemosense: true,
             steers_surface: true,
             got: true,
+            swears: true,
         }
     }
 
