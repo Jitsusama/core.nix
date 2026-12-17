@@ -89,6 +89,18 @@ mod tests {
         (said("answerWords"), said("answerRefused"))
     }
 
+    /// What the one ask served of `made` bears of his words: the
+    /// words, and what it says of their cut, each none where the
+    /// record has no such key.
+    fn borne(kept: &Kept, made: &[Value]) -> (Option<Value>, Option<Value>) {
+        let shown = kept.standing(made.to_vec());
+        let said = |field: &str| {
+            let row = shown.first().filter(|_| shown.len() == 1)?;
+            row.get(field).cloned()
+        };
+        (said("answerWords"), said("answerWordsCut"))
+    }
+
     /// An empty folder of the case `name`'s own.
     fn scratch(name: &str) -> PathBuf {
         let folder =
@@ -165,17 +177,60 @@ mod tests {
         );
     }
 
-    /// What is laid before him is bounded: words longer than six
-    /// hundred characters come back cut there, at a character's end.
+    /// His own words are never dropped for a count (VV0WMB,
+    /// 2026-12-17): however long, they come back whole, and the
+    /// record says so. It says it both ways, a key left out reading
+    /// on this wire as a daemon from before the key (KP0L6A): so an
+    /// answer by a choice, which bears no words, bears no word of
+    /// their cut either.
     #[test]
-    fn his_words_let_go_come_back_cut_at_six_hundred_characters() {
-        let (kept, other) = let_go_in(&"é".repeat(700));
-        let (words, _) = says(&kept, &other);
+    fn his_words_let_go_come_back_whole_and_the_record_says_so() {
+        let long = "é".repeat(5_000);
+        let (kept, other) = let_go_in(&long);
+        let mut chose = Kept::default();
+        let _ = served(&mut chose, &[asks("SKIFF", AT, "aa")], Heard::Unheard, NOON);
+        let _ = served(&mut chose, &[], Heard::Unheard, NOON + 1);
+        let yes = json!({"want": format!("question@{AT}"), "value": "yes"});
+        assert!(
+            chose.answered("SKIFF", &yes, NOON + 2),
+            "his choice wasn't kept"
+        );
+        let _ = chose.heard(&other, |_| Heard::Unheard, NOON + 3);
+        let (words, cut) = borne(&kept, &other);
         assert_eq!(
-            words.map(|words| (words.chars().count(), words.chars().all(|one| one == 'é'))),
-            Some((600, true)),
-            "seven hundred characters of his let go as (how many the ask standing again \
-             bears, whether each is one he typed)"
+            (words == Some(json!(long)), cut, borne(&chose, &other)),
+            (true, Some(json!(false)), (None, None)),
+            "five thousand characters of his let go as (whether the ask standing again \
+             bears them all, what it says of their cut), and a choice let go as (the \
+             words its ask bears, what it says of their cut)"
+        );
+    }
+
+    /// Past a start his words are whole where this daemon handed
+    /// them over, and the record says so. Words a daemon from before
+    /// this handed over, which cut them at six hundred characters
+    /// and said nothing of it, are laid back as not known to be
+    /// whole: the record bears them and no word of their cut, never
+    /// a «whole» nobody can stand behind.
+    #[test]
+    fn words_handed_over_say_they_are_whole_only_where_the_hand_over_did() {
+        let (mut kept, other) = let_go_in(WORDS);
+        let said = kept.answers_said();
+        let mut earlier = said.clone();
+        if let Some(one) = earlier["answers"].get_mut(0).and_then(Value::as_object_mut) {
+            one.remove("whole");
+        }
+        let path = scratch("whole").join(FILE);
+        kept.write(&path).expect("the asks written");
+        let after = |answers: &Value| borne(&Kept::read_with(&path, Some(answers)).0, &other);
+        assert_eq!(
+            (after(&said), after(&earlier)),
+            (
+                (Some(json!(WORDS)), Some(json!(false))),
+                (Some(json!(WORDS)), None)
+            ),
+            "his words past a start, handed over by this daemon and by one from before \
+             it, each as (the words the ask bears, what it says of their cut)"
         );
     }
 
