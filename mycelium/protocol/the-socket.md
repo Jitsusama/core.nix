@@ -38,7 +38,7 @@ always has: in `$XDG_RUNTIME_DIR`, or on macOS the temporary folder.
 It speaks as niri's does: a client writes one request as a JSON line and
 reads one reply, `{"Ok": ...}` or `{"Err": "why"}`. A word an ask or an
 answer keeps as it was said, as a steer, a line a receptor found and a
-quest's record are, makes it no ask or answer where the word is or holds
+hypha's record are, makes it no ask or answer where the word is or holds
 an object keyed by `$serde_json::private::RawValue`, the name one library
 keeps for a word's own text, or where its lists and objects lie more than
 64 deep one inside another: a record passes such a word on to no reader,
@@ -89,7 +89,8 @@ keyed, and costs its ask that word alone.
 | `{"Bid": {"change", "mode", "by", "surface", "showing"}}`, `showing` left out where the press names none | `{"Bidding": {"change", "person", "mode", "by", "surface", "at", "showing"}}`, what the person bids of a post in their name on `change`, as the node keeps it, asked by a surface it proves ([Biddings](the-socket/biddings.md#biddings)) |
 | `{"Bidden": {"from", "bidding"}}` | `{"Bidding": {"change", "person", "mode", "by", "surface", "at"}}`, the bidding the node then holds for that change and person, asked by a link's end in the node's own process of one the machine at its other end told it ([Biddings](the-socket/biddings.md#biddings)) |
 | `{"Arrange": {"host", "author", "repository", "paths", "mode", "state", "by", "surface"}}` | `{"Arrangement": {"person", "host", "author", "repository", "paths", "mode", "state", "by", "surface", "at"}}`, what the person arranges with `author` for `repository` on `host`, as the node keeps it, asked by a surface it proves ([Arrangements](the-socket/arrangements.md#arrangements)) |
-| `{"Arranged": {"from", "arrangement"}}` | `{"Arrangement": {"person", "host", "author", "repository", "paths", "mode", "state", "by", "surface", "at", "from"}}`, the arrangement the node then holds for that author and repository, `from` only on one a link brought, asked by a link's end in the node's own process of one the machine at its other end told it ([Arrangements](the-socket/arrangements.md#arrangements)) |
+| `{"Arranged": {"from", "arrangement"}}` | `{"Arrangement": {"person", "host", "author", "repository", "paths", "mode", "state", "by", "surface", "at", "from"}}`, the arrangement the node then holds for that author and repository, `from` only on one a link brought, asked by a link's end in the node's own process of one the machine at its other end told it ([Arrangements](the-socket/arrangements.md#arrangements)); where `arrangement` holds the one key `bearing` it is the realm's bearing, answered `{"Bearing": {"text", "sha256", "at", "from"}}`, the bearing the node then holds ([A Realm's Bearing](the-socket/a-realms-bearing.md#a-realms-bearing)) |
+| `{"LayBearing": {"text"}}` | `{"Bearing": {"text", "sha256", "at"}}`, the realm's bearing as the node keeps it, the person's standing words to every session of the realm, laid whole at a node no machine made by the person's own login or an agent shown unfenced ([A Realm's Bearing](the-socket/a-realms-bearing.md#a-realms-bearing)) |
 | `{"StartsOf": {"machine", "act", "from"?}}` | `{"StartsOf": {"machine", "ended"}}`, how stopping, resuming or listing the starts agents ask of `machine`'s node ended: `ended` is `{"stopped": {"newest"}}` or `{"allowed": {"newest"}}`, how they stand there after it, or one of `unreached`, `unknown`, `refused`, `unasked`, `not-its-maker` and `too-old` as `{WORD: {"why"}}` (below) |
 | `{"Rooms": {"act", "machine"}}` | `{"Rooms": {"rooms"}}`, after `add` or `remove` names `machine` a room or takes it out, or `list`, as the rooms below say |
 | `{"AgentMachines": {"act", "machine"}}` | `{"AgentMachines": {"machines"}}`, the request above by the word it is to have: judged the same, and answered in the word it was asked in, so a node takes both and a command says this one only once no node runs that knows `Rooms` alone |
@@ -108,7 +109,7 @@ keyed, and costs its ask that word alone.
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there, or the hold that start's session stands in since (A Held Session) |
 | `{"EndOrphan": {"held", "from", "orphaned"}}` | as `EndStart`, for the orchestrator `orphaned` names of a starter that has ended, barred by what this node sees of the hold (A Held Session) |
-| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made", "made_alike", "act"?, "fed"?, "asked_on"?}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
+| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made", "made_alike", "act"?, "fed"?, "asked_on"?, "commit"?}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
 | `{"Act": {"name", "on"}}` | as `Run`, `{"Running": {"machine"}}`, then a `Ran` a line: the act machine `on` declares by `name`, run there by the name alone; any other word is refused as no request |
 | `{"Lend": {"budget", "method", "path", "headers", "body"}}` | a `Lent` a line, no reply first (Borrowing a Lend) |
 | `{"LendBeside": {"from", "lend"}}` | a `Lent` a line, no reply first, lent of what this machine was handed to `from`, a worker machine beside it a link proved, asked by that link's end alone (A Worker Machine Lends One Beside It) |
@@ -3387,6 +3388,15 @@ a lent machine that doesn't say so is refused (Carrying a Quest); a
 build before the word reads none and says none, and one of the
 person's own machines needs none. Said in any shape but `true`, it
 is read as not said, with all else the machine declares.
+Where true, `takes_bulk` says the machine's node takes a bulk stream
+(The Bulk Road): the build its link keys run lands the parts of a
+carried session's scratch, so whoever sets what the machine declares
+says it only of such a build. A node reads it of the machine it would
+carry a session to, in that machine's own record, before a scratch
+is packed in parts for it; a machine that doesn't say so, and one
+nothing is known of, takes none. Said in any shape but `true`, it is
+read as not said, with all else the machine declares; a node from
+before this reads none and says none.
 Where given, `proves_surfaces` says what this machine's node proves
 a surface by (`"Sprout"`'s `surface`, below), as `{"unit":
 "background.slice/agents.service", "program":
@@ -5802,8 +5812,8 @@ JSON line, `{"at", "by", "started_by", "folder", "program",
 "relayed_from", "relay_proven", "arrival_kept", "failed", "refused",
 "title",
 "owner", "quest",
-"sprouted_from", "made_by", "asked", "unattended", "session",
-"ended"}`:
+"sprouted_from", "made_by", "asked", "unattended", "fed",
+"session", "ended"}`:
 `at` in milliseconds, `session` the ids of the sessions that named
 the hold it landed as, as the paragraph after this one says,
 `ended` how the hold it began ended where no session named it, as
@@ -5811,7 +5821,9 @@ the paragraph after that one says,
 `unattended` true where the start said nobody attends
 its session or this node said so of it itself (see `"Start"`), and
 left out of every other line, so one an older node wrote, or wrote
-again, says none, `asked` who
+again, says none, `fed` what this node was fed where it asked the
+start itself, a cell for a desk that had none (Receptors, Feeding),
+which no ask can say and a relayed line never keeps, `asked` who
 its maker's node said asked it, kept of that machine's relay, or what
 this node said asked a sprout it counted for a session of its own,
 with how the asking hold stood, or for the person by a surface it
@@ -11471,7 +11483,7 @@ kill signal if any of it still runs 10 seconds on. Each machine a run
 crosses keeps it in `runs.jsonl` in mycelium's folder, and logs each
 line: `{"run", "at", "by", "sessions", "from", "on", "folder",
 "command", "spared", "untold", "asked_by", "asked_on", "quest",
-"names", "temporary", "untemporary"}` as it starts, `"spared"`
+"names", "temporary", "untemporary", "commit"}` as it starts, `"spared"`
 only where the node spared it a shared quest's tree, `"untold"`, why,
 only where an agent's run asked here was proved no session,
 `"quest"` only where it runs for one, `"names"` the quest its asker
@@ -11489,6 +11501,7 @@ it took from a worker it dialled, naming that worker as its own link
 proved it, never what the worker said; it keeps none that a run asked
 at its socket says, and a node from before the word reads past it,
 so its record keeps `"from"` alone, as before,
+and `"commit"`, `{"repository", "id"}`, only of a run at a commit,
 then `{"run", "at", "ended"}`, the last `Ran`
 or `{"Stopped": why}` where its asker let go. A word of `"command"`
 past 512 bytes, such as a lent job's script, is kept as its first 512
@@ -11557,6 +11570,78 @@ here and the bytes handed to the link where it ran there, whose own
 record says what reached the command: never the bytes themselves.
 A fed run is asked once: its asker's input is read once, so one a
 machine turned away ends 75 and is asked of no other.
+
+`mycelium run --commit REPOSITORY@ID` runs the command at a commit:
+the one machine the run names lays commit `ID` of the repository it
+declares as `REPOSITORY` in a folder made for the run, and the
+command runs there. Its `Run` says `"commit": {"repository", "id",
+"command"}`, the command beside the commit, and a `"command"` that is
+empty, as a fed run's is: a node from before the word reads past it,
+is left a run that names no command and refuses it, `nothing to run:
+name a command`, before anything starts, where one that read the
+command would run it with no commit laid. `mycelium run`, and a node
+that handed the run on to such a node, each say that refusal as a
+node from before a run at a commit. A commit that says any other word
+is no request at all. The node refuses, with nothing laid, one that
+says a `"command"` of its own, a `"folder"`, an `"act"` or `"fed"`
+beside its commit, or no command inside it; one whose repository is
+no name of 1 to 64 letters, digits, dashes and underscores, or whose
+id is not 40 or 64 small hex digits, the commit's whole id; and one
+asked at its socket that names no machine or several, since it is
+never placed. Whoever asks, it is taken as a strictly fenced agent's,
+the person's own too: what a commit holds is whatever was pushed
+there. So it goes only to a machine whose strict fence runs a
+command, and a refusal for that fence says first that every run at a
+commit is taken so. Who asked it stays who the node judged: its
+command leaves a machine as any run's does, so the judge of what
+leaves one (above, the road `run`) is asked of a session's run at
+a commit and never of the person's own, which it would be were
+the person's read as the agent's it is fenced as. `mycelium run`
+refuses `--folder` and `--input`
+beside `--commit` as they are typed. A worker machine's session can't
+ask one yet: its worker socket takes no `"commit"`, and `mycelium
+run` says so with nothing asked. A node that places it on another
+machine asks it of the link that reaches it with the `"command"`
+empty again beside `"commit"` as it came.
+
+The machine that runs it reads its repositories from the declaration
+only root writes, as it reads its acts: `"repositories": {"<name>":
+{"lays": [words], "says": "a line"}}`, `says` left out where it says
+none. `lays` are the words that lay a commit, the first a program by
+its whole path. The node runs them exactly, as its own account,
+through no shell, in the root folder with an empty environment, the
+commit's id and then the folder to lay it in after them; that folder
+isn't there until they make it. A node runs no git of its own and
+reads nothing of what was laid: what is fetched, from where and by
+what is the machine's word, never the asker's, and the words are
+handed a new folder alone, so they touch no tree a session works in.
+A row in any other shape, or whose first word is no whole path, is
+refused as one the node doesn't read. A name the machine doesn't
+declare is refused naming those it does, as they sort, whole names to
+240 characters and then `, and N more`, ending on the ask that
+works; a machine that declares none says what would mend that and
+whose it is. The words have 300 seconds to end. Where they end with
+anything but 0, or are stopped then, or leave no folder, the run is
+refused with how they ended and the last line they wrote, to 240
+characters, and the scratch made for the run is removed.
+
+That scratch is `commit.<nanosecond>` in the quests' scratch, its
+`tmp` made as a quest's is, and the folder laid is
+`commit.<nanosecond>/tmp/<repository>`: the run begins in it, through
+the launcher the machine declares for its strict fence, and is told
+the `tmp` around it as its `TMPDIR`. Its record's first line says
+`"commit": {"repository", "id"}` on each machine it crosses, and on
+the machine that runs it `"folder"`, the folder laid. Before `Exited`
+or `Failed` the node writes one more `Err` line: `<machine> keeps
+what this run left at <folder>: it goes as the next run at a commit
+begins there after <time>, or sooner once 8 later ones are kept`.
+Nothing removes it by a clock. As a run at a commit begins on a
+machine, each scratch of one that ended more than 24 hours before is
+removed, and then the oldest until 7 are left; the scratch of a run
+still going is never counted or removed. When a run ended is read of
+its scratch's own time, set as it ends, and which runs go is kept in
+the node's memory alone: a node that starts again takes every such
+scratch for an ended run's.
 
 A run that exits with 75 (sysexits' `EX_TEMPFAIL`) is read by its
 asker as turned away by the machine it was sent to, as a machine's

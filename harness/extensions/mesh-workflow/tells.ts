@@ -52,7 +52,7 @@ export function tellOrchestrator(
 		transport,
 		everyone,
 		"fyi",
-		`${event.ids.join(", ") || "its quest"} ${event.how}. ${quoted(event.said)}`,
+		`${event.ids.join(", ") || "its hypha"} ${event.how}. ${quoted(event.said)}`,
 	);
 }
 

@@ -1,9 +1,10 @@
 // How the margin's puppy goes after her in sight where her way climbs
 // (Joel, 2026-12-16: "the puppy, when moving across windows, needs to
 // jump like the kitty instead of disappearing and reappearing"): packed,
-// it waits on its own top and watches her go, sat once the wait is long,
-// since a dog that waits sits; and once she's whole on her new top it
-// goes by the legs MarginCatHops.js found: a run along a top, a hop down
+// it goes to the end of its own top that its way leaves by and waits
+// there, sat where the wait is long, since a dog that waits sits, its
+// head going after her; and once she's whole on her new top it wags
+// once and goes by the legs MarginCatHops.js found: a run along a top, a hop down
 // or up beside a window's side, an arc to a window that floats, and the
 // run to the bag's place beside her. It can't climb as she does, and it
 // never leaves the screen to come back in. Imported as Leaps.
@@ -15,22 +16,8 @@
 .import "MarginCatRests.js" as Rests
 .import "MarginCatRounds.js" as Rounds
 .import "MarginCatTrots.js" as Trots
+.import "MarginCatWaits.js" as Waits
 
-// It sat with its bag on, or with a letter in its jaws too: sitting
-// down, sat, and sat with its tail wagged, its head and chest where
-// they were stood, so its place doesn't move as it sits.
-const SAT = {
-    bag: { downs: "puppyPostingSittingDown", sits: "puppyPostingSat",
-        wags: "puppyPostingSatWag" },
-    both: { downs: "puppyBearingSittingDown", sits: "puppyBearingSat",
-        wags: "puppyBearingSatWag" }
-};
-// Its wait, in frames: stood a second and a half before it sits, a wag
-// about every three seconds, which over a climb of ten seconds is a few
-// and never a blink in the corner of his eye; no longer than half a
-// minute planned, and in holds short enough that it's away within a
-// tenth of a second of her landing.
-const WAITS = { stands: 90, wags: 180, most: 1800, each: 6 };
 // How long a fall or a spring is, in ms, before it's drawn as its drop
 // from above is, its bag and tail trailing up, and gathered for longer;
 // the frames it takes to come in on a top's end at the foot of a fall
@@ -48,85 +35,6 @@ const SQUATS = { backs: 6, springs: 10 };
 // tests/margin-cat-leaps.qml reads off the drawings.
 const CLEAR = { gathers: 8, springs: 5, rises: Follows.LEAPS.clear,
     tucks: Follows.LEAPS.clear, reaches: Follows.LEAPS.clear, drops: 11, lands: 7 };
-
-// How the ledge `stands` with the puppy on a top `up` its pixels over
-// her ground: lifted that far, drawn past her top's end, the letter in
-// its jaws as far up with it.
-function raised(stands, up) {
-    stands.puppy.lifted = up;
-    stands.puppy.past = 1;
-    if (stands.held !== null) {
-        stands.held.y -= up;
-    }
-    return stands;
-}
-
-// A script's steps from `from` on as they stand on a top `up` over her
-// ground: each was planned as on hers, and is raised to it once.
-function lifts(to, from, up) {
-    for (const step of to.steps.slice(from)) {
-        raised(step.stands, up);
-    }
-}
-
-// How far over her ground the top it stands on is, and the script goes
-// on as if it stood on hers, so every gesture it has plays there.
-function levels(to) {
-    const up = to.now.puppy.lifted ?? 0;
-    to.now.puppy = Object.assign({}, to.now.puppy, { lifted: 0 });
-    if (to.now.held !== null) {
-        to.now.held.y += up;
-    }
-    return up;
-}
-
-// Whether it's sat with its bag on, or on its way down to that.
-function sat(puppy) {
-    return [SAT.bag, SAT.both].some(drawn => [drawn.downs, drawn.sits, drawn.wags]
-        .indexOf(puppy.pose) >= 0);
-}
-
-// It waits on its own top for her to be whole on hers, turned the way
-// it `faces` as she went: one wag as she sets off, stood a second and a
-// half, then sat, still but for a wag about every three seconds; and
-// every hold after its turn is one the script may stop at, so it's away
-// as she lands.
-function waits(to, faces) {
-    const up = levels(to);
-    const begun = to.steps.length;
-    if (!sat(to.now.puppy) && to.now.puppy.faces !== faces) {
-        Rounds.about(to);
-    }
-    const calm = to.steps.length;
-    const drawn = to.now.held === null ? SAT.bag : SAT.both;
-    const still = frames => {
-        for (let more = frames; more > 0; more -= WAITS.each) {
-            Mail.show(to, Math.min(more, WAITS.each), "follows", {});
-        }
-    };
-    const posed = pose => ({ puppy: Mail.posed(pose, to.now.puppy.x, "laden", faces) });
-    let left = WAITS.most;
-    if (!sat(to.now.puppy)) {
-        const stands = Rests.spread(to, WAITS.stands, 0);
-        Rests.halts(to, "follows", {});
-        still(stands - 2 * Mail.HELD.halts);
-        Mail.show(to, Mail.HELD.eases, "follows", posed(drawn.downs));
-        Mail.show(to, WAITS.each, "follows", posed(drawn.sits));
-        left -= stands + Mail.HELD.eases + WAITS.each;
-    }
-    for (let nth = 1; left > 0; nth += 1) {
-        const wags = Rests.spread(to, WAITS.wags, nth);
-        left -= wags + 2 * Mail.HELD.halts;
-        still(wags);
-        Mail.show(to, Mail.HELD.halts, "follows", posed(drawn.wags));
-        Mail.show(to, Mail.HELD.halts, "follows", posed(drawn.sits));
-    }
-    lifts(to, begun, up);
-    raised(to.now, up);
-    for (const step of to.steps.slice(calm)) {
-        step.rest = true;
-    }
-}
 
 // One hop's drawings, a frame each (Rounds.held), as `leg` says it
 // (Hops.heads): squat, then up to its top and down as a thing thrown
@@ -227,36 +135,23 @@ function lacks(to, from, her) {
     return Math.max(0, Math.ceil(her.sits + Follows.BEAT - frames));
 }
 
-// Sat with its bag on, it's up through the drawing it sat down by and
-// stood a moment.
-function rouses(to) {
-    if (!sat(to.now.puppy)) {
-        return;
-    }
-    const { x, faces } = to.now.puppy;
-    Mail.show(to, Mail.HELD.eases, "follows", { puppy: Mail.posed(
-        (to.now.held === null ? SAT.bag : SAT.both).downs, x, "laden", faces) });
-    Rounds.stood(to, x, faces);
-    Mail.show(to, Mail.HELD.stands, "follows", {});
-}
-
 // Stood or sat on another top than hers with no way to her from it, as
 // where her mind changed while it waited, it goes after her by the air
 // from where it stands: up from its seat, then its spring over the
 // screen's top (Rounds.springs), in sight until it's whole over it.
 function quits(to) {
-    const up = levels(to);
+    const up = Waits.levels(to);
     const begun = to.steps.length;
     const bears = to.now.held !== null;
-    rouses(to);
-    lifts(to, begun, up);
+    Waits.rouses(to);
+    Waits.lifts(to, begun, up);
     const { x, faces } = to.now.puppy;
     const shim = { slow: to.slow,
         screen: Object.assign({}, to.screen, { top: to.screen.top - up }) };
     const steps = Rounds.springs(shim, { x, facing: faces }, bears)
         .map(step => Object.assign({}, step, { y: step.y + up }));
     to.steps.push({ ms: Trots.lasts(steps), beat: "goes", way: steps, bears, past: 1,
-        stands: raised(Mail.copied(to.now), up), rest: false });
+        stands: Waits.raised(Mail.copied(to.now), up), rest: false });
     Object.assign(to.now, { puppy: null, held: null, seen: to.now.seen + (bears ? 1 : 0) });
 }
 
@@ -267,37 +162,25 @@ function quits(to) {
 // (hop()); and on her top its run after her to the bag's place as on
 // any top (Follows.runs), by where her plan has her as it lands.
 function plays(to, chase, wait) {
-    let up = levels(to);
+    let up = Waits.levels(to);
     let mark = to.steps.length;
     const begun = mark;
     const bears = to.now.held !== null;
-    const paced = Object.assign(Rounds.gaited(bears),
-        { starts: true, stops: true, slowdown: to.slow });
     const flush = () => {
-        lifts(to, mark, up);
+        Waits.lifts(to, mark, up);
         mark = to.steps.length;
     };
     const spent = () => to.steps.slice(begun).reduce((ms, step) => ms + step.ms, 0)
         / chase.tick;
-    const trots = (out, gaps, hurries) => {
-        const shim = { slow: to.slow, now: to.now,
-            screen: Object.assign({}, to.screen, { top: to.screen.top - up }) };
-        const steps = Follows.jumps(shim, Trots.way(to.now.puppy.x, out,
-            Object.assign({ hurries }, paced)), gaps, bears)
-            .map(step => Object.assign({}, step, { y: step.y + up }));
-        if (steps.length > 0) {
-            Rounds.stood(to, out, steps[0].facing);
-            to.steps.push({ ms: Trots.lasts(steps), beat: "follows", way: steps, bears, past: 1,
-                stands: Mail.copied(to.now), rest: false });
-        }
-    };
+    const trots = (out, gaps, hurries) => Waits.strides(to, up, out, { gaps, hurries });
     const faced = way => {
         if (to.now.puppy.faces !== way) {
             Rounds.about(to);
         }
     };
-    rouses(to);
-    Follows.watches(to, wait);
+    Waits.hails(to);
+    Waits.rouses(to);
+    Waits.still(to, wait);
     for (const leg of chase.legs) {
         if (leg.hops) {
             flush();
@@ -319,6 +202,7 @@ function plays(to, chase, wait) {
         }
         const hurries = { out: 0, back: 0, pace: chase.her.pace };
         if (leg.turns) {
+            const turned = to.steps.length;
             // Out to the end, less the turn's own step, and about there.
             if (from < leg.runs - Mail.TURNS) {
                 faced(1);
@@ -326,8 +210,11 @@ function plays(to, chase, wait) {
             }
             faced(-1);
             // Stood a moment facing the window, so its turn is over
-            // before it squats.
-            Mail.show(to, Mail.HELD.stands, "follows", {});
+            // before it squats; turned there already as it waited, it
+            // has stood its moment.
+            if (to.steps.length > turned) {
+                Mail.show(to, Mail.HELD.stands, "follows", {});
+            }
         } else if (leg.runs !== from) {
             faced(leg.runs > from ? 1 : -1);
         }

@@ -20,11 +20,11 @@
  * such a tree aside once its claim is spent (sweep.ts).
  */
 export const CLAIMED_UNHELD_COMMIT =
-	"its quest claims it, and no remote holds the commit it sits at";
+	"its hypha claims it, and no remote holds the commit it sits at";
 export const CLAIMED_UNHELD_HISTORY =
-	"its quest claims it, and its history holds a commit no remote holds";
+	"its hypha claims it, and its history holds a commit no remote holds";
 export const CLAIMED_UNHELD_BRANCH =
-	"its quest claims it, and no remote holds its branch";
+	"its hypha claims it, and no remote holds its branch";
 
 /**
  * Why a claimed tree a stash was made on is kept, whatever else it
@@ -32,7 +32,7 @@ export const CLAIMED_UNHELD_BRANCH =
  * and a sweep keeps such a tree though its claim is spent (sweep.ts).
  */
 export const CLAIMED_STASHED =
-	"its quest claims it and a stash was made on it, which exists nowhere else";
+	"its hypha claims it and a stash was made on it, which exists nowhere else";
 
 /**
  * Why a tree nobody asked is kept: nothing said it is clean. Its

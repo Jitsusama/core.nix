@@ -365,15 +365,15 @@ fn a_clean_tree_that_holds_its_bases_tree_has_its_base_first_and_evaluates_once(
 }
 
 // Each side took half the builder's cores and memory and then, as any
-// evaluation does, at least two chunks at once and at most a quarter of
+// evaluation did, at least two chunks at once and at most a quarter of
 // its cores: on 8 cores two sides took two each where one evaluation
-// takes two, and on 64 cores eight each where one took eight and takes
-// sixteen. The two share what one
+// took two, and on 64 cores eight each where one took eight and took
+// sixteen. One takes a chunk for each two cores now. The two share what one
 // evaluation takes, so a run holds no more with its base beside its tree
 // than it held with the base first.
 #[test]
 fn two_sides_evaluated_side_by_side_share_the_chunks_one_evaluation_takes() {
-    for (cores, available, one_takes) in [(8, 64, 2), (32, 192, 8), (64, 384, 16)] {
+    for (cores, available, one_takes) in [(4, 64, 2), (32, 192, 16), (64, 384, 24)] {
         let stand_in = StandIn::new(&format!("base-shares-{cores}"));
         // Eight hundred checks are twenty chunks a side, more than the
         // two may have under way between them.
@@ -452,12 +452,12 @@ fn a_run_told_its_load_takes_past_eight_only_for_its_idle_cores() {
 fn a_base_that_fails_beside_its_tree_is_said_at_once_and_stops_the_trees_evaluation() {
     let stand_in = StandIn::new("base-fails-beside");
     // A hundred and fifty checks are four chunks, of which a builder of
-    // 8 cores has two under way.
+    // 4 cores has two under way.
     stand_in.checks("working", &many(150, "-moved"));
     for file in ["clean", "base-fails"] {
         fs::write(stand_in.path(file), "").expect("written");
     }
-    let told = on_a_builder(&stand_in, 8, 64);
+    let told = on_a_builder(&stand_in, 4, 64);
 
     // As the gate before a merge asks.
     let asked = ["--build", "--no-vm", "--system", "x86_64-linux"];
@@ -596,12 +596,12 @@ fn chunks_begun(stand_in: &StandIn) -> Vec<String> {
 #[test]
 fn a_bases_chunks_have_first_call_on_the_places_its_tree_shares() {
     let stand_in = StandIn::new("base-first-call");
-    // Four hundred checks are ten chunks a side, of which a builder of 8
+    // Four hundred checks are ten chunks a side, of which a builder of 4
     // cores has two under way.
     stand_in.checks("base", &many(400, ""));
     stand_in.checks("working", &many(400, "-moved"));
     fs::write(stand_in.path("counted"), "").expect("written");
-    let told = on_a_builder(&stand_in, 8, 64);
+    let told = on_a_builder(&stand_in, 4, 64);
 
     let asked = ["--system", "x86_64-linux", "--name-only"];
     let ran = bounded(&stand_in, &asked, &as_told(&told));
@@ -652,7 +652,7 @@ fn a_bases_chunk_fails_beside_a_tree_that_waits(checks: usize) {
     for (file, holds) in [("base-chunk-fails", ""), ("pressure", stalls)] {
         fs::write(stand_in.path(file), holds).expect("written");
     }
-    let told = on_a_builder(&stand_in, 12, 64);
+    let told = on_a_builder(&stand_in, 6, 64);
     let lock = bases_lock(&stand_in);
 
     let started = stand_in.started(&["--system", "x86_64-linux"], &as_told(&told));
@@ -708,7 +708,7 @@ fn a_base_has_first_call_from_when_its_names_are_asked() {
     for file in ["base-names-first", "counted"] {
         fs::write(stand_in.path(file), "").expect("written");
     }
-    let told = on_a_builder(&stand_in, 8, 64);
+    let told = on_a_builder(&stand_in, 4, 64);
 
     let asked = ["--system", "x86_64-linux", "--name-only"];
     let ran = bounded(&stand_in, &asked, &as_told(&told));
@@ -774,7 +774,7 @@ fn a_side_with_few_chunks_leaves_the_other_more_than_half_the_places() {
     stand_in.checks("base", ONE_CHUNK[0]);
     stand_in.checks("working", &many(400, "-moved"));
     fs::write(stand_in.path("counted"), "").expect("written");
-    let told = on_a_builder(&stand_in, 32, 384);
+    let told = on_a_builder(&stand_in, 16, 384);
 
     let asked = ["--system", "x86_64-linux", "--name-only"];
     let ran = bounded(&stand_in, &asked, &as_told(&told));

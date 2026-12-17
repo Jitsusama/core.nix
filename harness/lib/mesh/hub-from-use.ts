@@ -109,14 +109,14 @@ export function hubFromUse(
 ): Above {
 	if (self.quest === undefined) {
 		return {
-			none: "this peer is on no quest, so no orchestrator or hub from use is above it",
+			none: "this peer is on no hypha, so no orchestrator or hub from use is above it",
 		};
 	}
-	const unmarked = `no orchestrator is above this peer's quest, ${self.quest},`;
+	const unmarked = `no orchestrator is above this peer's hypha, ${self.quest},`;
 	const above = new Set(questsAbove(self));
 	if (above.size === 0) {
 		return {
-			none: `${unmarked} and no quest is above it to find a hub from use in`,
+			none: `${unmarked} and no hypha is above it to find a hub from use in`,
 		};
 	}
 	if (ties === undefined) {
@@ -150,13 +150,13 @@ export function hubFromUse(
 	}
 	if (best === undefined && sums.size > 0) {
 		return {
-			none: `${unmarked} and the ties it talks on with the live cells on the quests above it are too faint to make a hub: they add up to less than one message six hours old`,
+			none: `${unmarked} and the ties it talks on with the live cells on the hyphae above it are too faint to make a hub: they add up to less than one message six hours old`,
 		};
 	}
 	const address = best?.hub.addresses.find(writable);
 	if (address !== undefined) return { address, by: "use" };
 	return {
-		none: `${unmarked} and no live cell on a quest above it has a tie to this peer yet`,
+		none: `${unmarked} and no live cell on a hypha above it has a tie to this peer yet`,
 	};
 }
 

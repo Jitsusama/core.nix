@@ -70,6 +70,7 @@ import { strictHomeReads, strictRules } from "../sandbox/strict-rules.ts";
 import { real, worktreeRepository } from "../sandbox/tree-git.ts";
 import { onDisk, unfencedFolder } from "../sandbox/unfenced-folder.ts";
 import { cutTreeDir, treeRecordDir } from "../work-records.ts";
+import type { NestProgram } from "../workplace/nest-programs.ts";
 import { type FencePlace, fenceArgs, fenceRefusesWrite } from "./fence.ts";
 import { BWRAP_MOST_ARGS, bwrapArgsFile } from "./fence-args-file.ts";
 import {
@@ -189,8 +190,8 @@ It exits with the command's status, 126 when it refuses
 to run, saying why, and 2 when asked wrongly.
 
 Inside a strict fence on a machine whose grants file
-says "nest": true, nest runs tec, or a test partition's
-bin/run, as Nix built them, outside the fence's
+says "nest": true, nest runs a program the machine's
+config names, as Nix built it, outside the fence's
 Landlock, so it can lay a sandbox of its own. It
 refuses, with 126, any other program, and anywhere
 the fence lays no nest.
@@ -363,12 +364,13 @@ export interface FenceRunPlace {
 	 */
 	readonly nodeFolders?: () => NodeFolders;
 	/**
-	 * Where the nest journals its runs, where its programs must lie and
-	 * what it hides, its own unless given (`fence-nest.ts`).
+	 * Where the nest journals its runs, where its programs must lie, which
+	 * it runs and what it hides, its own unless given (`fence-nest.ts`).
 	 */
 	readonly nest?: {
 		readonly journal?: string;
 		readonly store?: string;
+		readonly programs?: readonly NestProgram[];
 		readonly hide?: readonly string[];
 		readonly standing?: (path: string) => "folder" | "other" | undefined;
 	};
@@ -490,6 +492,7 @@ export function fenceRunText(
 	const worker = workerSocket ? { workerSocket } : {};
 	// A run that took a door to Nix shows its nested programs that door.
 	const nest = layNest(grants, runtimeDir, {
+		home,
 		...place.nest,
 		...(nixAgents ? { nixDoor: nixAgents } : {}),
 	});

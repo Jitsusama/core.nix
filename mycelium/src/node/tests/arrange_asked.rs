@@ -4,7 +4,10 @@
 //! refused saying why. The kernel's folder of processes, the program
 //! and what the machine declares are the stand-ins a sprout's surface
 //! is proved against (`sprout_said::surface`). What it keeps of an
-//! arrangement a link's end hands it is in `arrange_asked/heard.rs`.
+//! arrangement a link's end hands it is in `arrange_asked/heard.rs`,
+//! and what it keeps of the realm's bearing, which is kept beside its
+//! arrangements and told over the same links, in
+//! `arrange_asked/bearing.rs`.
 
 use super::sprout_said::surface::{UNIT, grouped, skiff_proving};
 use super::*;
@@ -12,6 +15,7 @@ use crate::node::arrangements::Arrangements;
 use crate::record::arrangement::{Arrangement, Mode, State};
 use crate::wire::{Arrange, Reply};
 
+mod bearing;
 mod heard;
 
 /// What the person arranges with wren for `harbour/tide`, in `state`,

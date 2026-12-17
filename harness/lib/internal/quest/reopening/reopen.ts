@@ -38,13 +38,13 @@ export type CwdSource =
 
 const SOURCE_WORDS: Record<CwdSource, string> = {
 	reopened: "the folder the reopened session ran in",
-	tree: "the quest's newest tree",
+	tree: "the hypha's newest tree",
 	session: "its latest session's folder",
 	repoRoot: "a tree's repo",
-	ancestorRepoRoot: "a parent quest's repo",
+	ancestorRepoRoot: "a leading hypha's repo",
 	spawner: "the spawning session's repo",
 	home: "home, as nothing better was known",
-	strict: "its quest's workspace, where strict reads and runs",
+	strict: "its hypha's workspace, where strict reads and runs",
 };
 
 /** What chose the folder, as a person reads it in what spawn answers. */

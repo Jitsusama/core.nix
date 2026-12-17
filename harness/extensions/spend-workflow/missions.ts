@@ -402,7 +402,7 @@ export function formatMissions(input: MissionsInput, limit: number): string {
 		...heldSaid(input),
 		`  ${count.missions} missions spent ${money(count.here + count.said)}: ${money(count.here)} in this machine's logs, ${money(count.said)} as sessions on other machines said it`,
 		`  nothing live: ${count.nothingLive.missions} missions, ${money(count.nothingLive.spent)}`,
-		`  rows this machine's record is the whole of: ${count.whole} of ${count.missions}, with what each quest's other machines wrote beside it; a row «in part» says why, as sessions on a machine that is gone, and may have landed more than it says`,
+		`  rows this machine's record is the whole of: ${count.whole} of ${count.missions}, with what each hypha's other machines wrote beside it; a row «in part» says why, as sessions on a machine that is gone, and may have landed more than it says`,
 		...(input.unnamed > 0
 			? [`  spend whose session named no mission: ${money(input.unnamed)}`]
 			: []),

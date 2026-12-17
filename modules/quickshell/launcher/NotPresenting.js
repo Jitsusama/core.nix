@@ -45,7 +45,8 @@ function counted(value) {
 // What hangs on a session as its record's `stuck` says it, or null where
 // that isn't the node's word that it stands not presenting, says no
 // moment it began, or weighs nothing: `since`, in milliseconds; `blocks`,
-// how many living sessions it started or orchestrates, which wait on it;
+// how many sessions it started or orchestrates wait on it, the living
+// and the parked whose hypha stands open, as its node counts both;
 // `driving`, whether its quest is the one being driven; `first`, the
 // addresses of the first of those waiting, as the node names them; and
 // `of`, the node's own line of what it stands on, "" where it says none.

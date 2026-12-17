@@ -127,11 +127,19 @@ macro_rules! tell {
 // Declared below the macro it says its lines with.
 #[path = "main/acting.rs"]
 mod acting;
+#[path = "main/running.rs"]
+mod running;
+use running::Running;
 #[path = "main/hyphae_asked.rs"]
 mod hyphae_asked;
 use hyphae_asked::{HyphaeAsked, hyphae};
+#[path = "main/bearing.rs"]
+mod bearing;
 #[path = "main/made_said.rs"]
 mod made_said;
+#[path = "main/worker_reads.rs"]
+mod worker_reads;
+use worker_reads::worker_socket_for_reads;
 #[path = "main/starts_asked.rs"]
 mod starts_asked;
 use starts_asked::starts_of;
@@ -974,6 +982,11 @@ enum Action {
     /// For a provider's program, once after each stop, start or release.
     #[command(override_usage = made_said::USAGE, after_help = made_said::EXAMPLE)]
     Made(made_said::MadeAsked),
+    /// Lays or prints the realm's bearing.
+    ///
+    /// The person's standing words to every session of the realm.
+    #[command(after_help = "Example:\n  mycelium bearing show")]
+    Bearing(bearing::BearingAsked),
     /// Prints the latest messages on the mesh.
     ///
     /// Each is a JSON line, the newest last.
@@ -2663,32 +2676,6 @@ struct Shared<'a> {
 }
 
 #[derive(clap::Args)]
-struct Running {
-    /// What the machine must be, as for `place`.
-    #[command(flatten)]
-    work: Asked,
-    /// The folder it runs in, found as for `start`. An agent's run a
-    /// launcher there runs as another account is refused one that
-    /// machine hasn't.
-    #[arg(long)]
-    folder: Option<PathBuf>,
-    /// Feeds the command this command's own standard input, read
-    /// whole before anything is asked: 16777216 bytes at most, and a
-    /// longer one is refused with nothing asked. The command reads
-    /// its end once every byte came; a run sent fewer than its ask
-    /// said is stopped and says so, never left to read an early end.
-    /// It is asked once, and of no other machine after one turned it
-    /// away. A node from before the option starts nothing, and this
-    /// command says so. Nothing else of the run changes: its folder
-    /// is found as without it. Without it, a run reads nothing.
-    #[arg(long)]
-    input: bool,
-    /// The command and its arguments, after `--`.
-    #[arg(last = true, required = true)]
-    command: Vec<String>,
-}
-
-#[derive(clap::Args)]
 struct Acted {
     /// The act's name, as its machine declares it: small letters,
     /// digits and dashes.
@@ -4048,6 +4035,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             print_reply(&socket, &Request::Rooms { act, machine })
         }
         Action::Made(asked) => return made_said::say(&socket, asked),
+        Action::Bearing(asked) => return bearing::asked(&socket, worker.as_deref(), &realm, asked),
         Action::Start(asked) => start(&socket, asked),
         Action::Sprout(asked) => sprout(
             &socket,
@@ -6977,22 +6965,6 @@ fn drawn_networks(
     networks::network(&mycelium, &name, &look, asked.all).map_err(not_found)
 }
 
-/// The worker socket a read of the realm goes through in place of the
-/// node's socket `node`: the one the node named to this process, as it
-/// names it to a session it holds on a worker machine, where that session runs as
-/// an account of its own with no node socket, and only where none is
-/// `named` and no node's socket is there.
-fn worker_socket_for_reads(
-    named: bool,
-    node: &Path,
-    worker: Option<std::ffi::OsString>,
-) -> Option<PathBuf> {
-    if named || node.exists() {
-        return None;
-    }
-    worker.map(PathBuf::from)
-}
-
 /// The `worker` socket told, where it is asked past what stands at
 /// `node` and is no node's ([`own_socket_passed_over`]); asked of a
 /// realm the process is held in, with no socket named.
@@ -8692,6 +8664,9 @@ fn run_where_taken(
 /// for the realm it is held in, `below` ([`run_below`]); any other asks
 /// `socket`, a refusal there said as [`taken::run_refused`] reads it.
 fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<ExitCode> {
+    if let Some(at) = asked.commit.clone() {
+        return running::run_at_commit(socket, below.is_some(), asked, &at);
+    }
     if let Some(worker) = below
         && let Some(machine) = sessions_machine(&asked)
     {

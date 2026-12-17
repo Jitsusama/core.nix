@@ -32,6 +32,9 @@ import {
 	startSession,
 } from "./support/mesh.ts";
 
+/** What a cell's sprout hands a session as its first words. */
+const SPROUTED = "The cell VTE40Q sprouted this session from its words";
+
 describe("groups", () => {
 	it("says in presence what this session waits on, from the bus, held until it starts", async () => {
 		const kept = () =>
@@ -419,6 +422,52 @@ describe("presence", () => {
 		await reload();
 		expect(presences.of(session)?.spoken_at, "left by a reload").toBe(
 			wrote.timestamp,
+		);
+	});
+
+	// P2VUG0, 15 December: a cell's sprout handed a plain pi its first
+	// words on the command line, which pi reads as it reads a typed line,
+	// and its presence said the person spoke at that second.
+	it("says nobody drives it for words pi's command line handed it, until a person types", async () => {
+		const presences = createPresences(join(fixture.paths.mesh, "presence"));
+		const argv = process.argv;
+		process.argv = [...argv.slice(0, 2), SPROUTED];
+		try {
+			const { fire } = await startSession();
+
+			await fire("input", { source: "interactive", text: SPROUTED });
+			expect(presences.of(session)?.driven, "a start's words").toBe(false);
+			expect(presences.of(session)?.spoken_at, "nor a time").toBeUndefined();
+
+			await fire("input", { source: "interactive", text: "go on" });
+			expect(presences.of(session)?.driven, "a line typed after").toBe(true);
+		} finally {
+			process.argv = argv;
+		}
+	});
+
+	it("leaves the words a start handed it out of what its log says the person wrote", async () => {
+		const presences = createPresences(join(fixture.paths.mesh, "presence"));
+		const line = (text: string, timestamp: string) => ({
+			type: "message",
+			timestamp,
+			message: { role: "user", content: [{ type: "text", text }] },
+		});
+		const handed = {
+			type: "custom",
+			customType: "session-start-handed",
+			data: { first: SPROUTED, files: false, later: [] },
+		};
+		const log: unknown[] = [handed, line(SPROUTED, "2020-05-01T09:30:00.000Z")];
+		const { reload } = await startSession({}, {}, log);
+		expect(presences.of(session)?.driven, "a start's words alone").toBe(false);
+		expect(presences.of(session)?.spoken_at, "nor a time").toBeUndefined();
+
+		const typed = line("go on", "2020-05-01T09:40:00.000Z");
+		log.push(typed);
+		await reload();
+		expect(presences.of(session)?.spoken_at, "the line typed after").toBe(
+			typed.timestamp,
 		);
 	});
 

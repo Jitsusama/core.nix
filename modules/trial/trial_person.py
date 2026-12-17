@@ -140,8 +140,14 @@ def draw(trial: Trial, measure: Measure, count: int) -> dict[str, object]:
     if kept is not None:
         if any(_texts(trial, pair) for pair in _pairs(kept)):
             return kept
-        # No pair of it stands any more: it is kept under its time, and another is drawn.
-        path.rename(path.with_name(f"set.{records.stamp()}.json"))
+        # No pair of it stands any more: it is kept under its time with the picks made from
+        # it, which the next pick would write over, and another is drawn.
+        # The picks go first: stopped between the two, the set is still theirs.
+        stamp = records.stamp()
+        picks = path.with_name("picks.json")
+        if picks.is_file():
+            picks.rename(path.with_name(f"picks.{stamp}.json"))
+        path.rename(path.with_name(f"set.{stamp}.json"))
     every = _candidates(trial)
     if not every:
         says.fail(
@@ -247,22 +253,19 @@ def export(trial: Trial, measure: Measure, into: Path, count: int) -> list[str]:
             continue
         shown.append({"number": pair.number, "ask": trial.items[pair.item].ask, **texts})
         picks[str(pair.number)] = ""
-    into.mkdir(parents=True)
     # What is laid is the pieces' own text, as private as the records: kept out of git.
-    (into / ".gitignore").write_text("*\n")
-    laid = []
+    files = {".gitignore": "*\n"}
     for one in shown:
-        page = into / f"{one['number']:02d}.md"
-        page.write_text(
+        files[f"{one['number']:02d}.md"] = (
             f"# Pair {one['number']}\n\n## The Person Wrote\n\n{one['ask']}\n\n"
             + "".join(f"## {side}\n\n{one[side]}\n\n" for side in SIDES)
         )
-        laid.append(page.name)
     of = {"measure": measure.name, "set": held["drawn_at"]}
     whole = {"schema": "trial.blind-set/1", "trial": trial.name, **of, "pairs": shown}
-    (into / "set.json").write_text(json.dumps(whole, indent=1, ensure_ascii=False) + "\n")
-    (into / "picks.json").write_text(json.dumps({**of, "picks": picks}, indent=1) + "\n")
-    return [*laid, "set.json", "picks.json"]
+    files["set.json"] = json.dumps(whole, indent=1, ensure_ascii=False) + "\n"
+    files["picks.json"] = json.dumps({**of, "picks": picks}, indent=1) + "\n"
+    records.lay(into, {name: text.encode() for name, text in files.items()})
+    return list(files)[1:]
 
 
 def _given(source: Path, pairs: list[Pair], of: tuple[str, str]) -> dict[int, str]:

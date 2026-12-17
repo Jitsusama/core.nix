@@ -193,12 +193,12 @@ export function laidSaid(laid: ScratchLaid, from: string): string | undefined {
 	const more = laid.more === undefined ? "" : `, and ${laid.more} more`;
 	const stayed = `${named.join("; ")}${more}`;
 	if (laid.laid) {
-		return `its quest's scratch was laid but for these, which stay as they stand here: ${stayed}`;
+		return `its hypha's scratch was laid but for these, which stay as they stand here: ${stayed}`;
 	}
 	const rest = laid.partsHere
 		? "is in the parts that stay here, and an arrival of it asked again lays on from them"
 		: `is on ${from} while that machine stands`;
-	return `its quest's scratch wasn't laid whole: ${stayed}; what wasn't laid ${rest}`;
+	return `its hypha's scratch wasn't laid whole: ${stayed}; what wasn't laid ${rest}`;
 }
 
 /** How the archive is opened: no link followed, no pipe waited on. */

@@ -13,7 +13,7 @@ material long enough to be somebody's own is looked for in it, a file named unde
 as much as any other, and one found stops the whole publishing with nothing laid. A run is
 found wherever it stands, in the middle of a paragraph or across a line's end, and in a
 string as its file writes it or as it reads. That is a check and no proof: a sentence
-reworded passes it, and so does one shorter than a run.
+reworded passes it, and so does one shorter than a run, or a short address or key.
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING
 
 import trial_records as records
 import trial_says as says
+import trial_work as work
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -32,21 +33,44 @@ if TYPE_CHECKING:
 
     from trial_folder import Trial
 
-# A run of this many letters, opening a word and holding this many words, is somebody's own
-# and no rule or heading, and is looked for in what is published.
+# A run opens a word and reaches this many letters on, or to where the last of this many
+# words opens where that is further: so much is somebody's own and no rule or heading, and
+# is looked for in what is published. How its last word ends is no part of it, so a copy
+# that ends in another mark is still found.
 SENTENCE = 40
 WORDS = 5
+# An address or a key is a run by itself: as many letters with no gap, and of enough kinds
+# that no rule of a table is one. It is looked for whole, and again in its parts between the
+# marks such a thing is written against, so `KEY=...` is found where only the key was copied.
+ALONE = (
+    re.compile(rf"\S{{{SENTENCE},}}"),
+    re.compile(rf"""[^\s"'`()\[\]{{}}<>=,;|]{{{SENTENCE},}}"""),
+)
+KINDS = 10
 # How a file that may not be text is read and laid again byte for byte.
 BYTES = "surrogateescape"
 
 
 def _runs(text: str) -> Iterator[str]:
-    """Give each run of a text that opens a word, however its lines were broken."""
+    """Give each run of a text, however its lines were broken."""
     flat = " ".join(text.split())
-    for word in re.finditer(r"\S+", flat):
-        run = flat[word.start() : word.start() + SENTENCE]
-        if len(run) == SENTENCE and len(run.split()) >= WORDS:
-            yield run
+    opens = [word.start() for word in re.finditer(r"\S+", flat)]
+    # A text of fewer words than a run has none: counted from nought, never from its end.
+    for place, start in enumerate(opens[: max(0, len(opens) - WORDS + 1)]):
+        last = max(start + SENTENCE, opens[place + WORDS - 1] + 1)
+        if last <= len(flat):
+            yield flat[start:last]
+    for alone in ALONE:
+        for word in alone.finditer(flat):
+            run = word.group()[:SENTENCE]
+            if len(set(run)) >= KINDS:
+                yield run
+
+
+def _changed(patch: str) -> str:
+    """Give a session's change without the mark that opens each of its lines."""
+    lines = patch.split("\n")
+    return "\n".join(line[1:] for line in lines if line.startswith(("+", "-", " ")))
 
 
 def _private(trial: Trial) -> Iterator[tuple[str, str]]:
@@ -55,10 +79,11 @@ def _private(trial: Trial) -> Iterator[tuple[str, str]]:
     They are given one at a time and never held together: the contexts of a trial of whole
     sessions run to more than is worth keeping, and what is published is small.
     """
-    public = {trial.folder / said for said in trial.public}
+    public = {(trial.folder / said).resolve() for said in trial.public}
     for path in trial.named_files():
-        if path not in public:
-            yield str(path.relative_to(trial.folder)), path.read_text(errors="replace")
+        if path.resolve() not in public:
+            text = _read(path.read_text(errors="replace"), path.name)
+            yield str(path.relative_to(trial.folder)), text
     for item in trial.items.values():
         # What a private item asks is the person's own line, and where it came from is theirs:
         # what its file says, and not the comments every item copied from another shares.
@@ -70,7 +95,11 @@ def _private(trial: Trial) -> Iterator[tuple[str, str]]:
     pieces = trial.records / "pieces"
     for path in sorted(pieces.rglob("*.json")) if pieces.is_dir() else []:
         held = records.read(path) or {}
-        yield str(path.relative_to(trial.folder)), records.text_in(held, "text")
+        # What a call said, and what a session said last and changed.
+        # A change is searched as git wrote it, and again as the lines it added and took read.
+        patch = records.text_in(held, "patch")
+        for text in (records.text_in(held, "text"), patch, _changed(patch)):
+            yield str(path.relative_to(trial.folder)), text
 
 
 def _strings(held: object) -> Iterator[str]:
@@ -121,7 +150,8 @@ def gathered(trial: Trial, reports: dict[str, str]) -> dict[str, str]:
             name = f"items/{item.name}/item.toml"
             files[name] = (trial.folder / name).read_text()
     for said in trial.public:
-        files[said] = (trial.folder / said).read_text(errors=BYTES)
+        held = (trial.folder / said).read_bytes()
+        files[work.public_name(said)] = held.decode(errors=BYTES)
     name, where = _leak(trial, files)
     if where:
         says.fail(
@@ -141,8 +171,6 @@ def publish(trial: Trial, reports: dict[str, str], into: Path, *, dry_run: bool)
             says.FAILED, f"{into} is already there", "a trial is published to a folder of its own"
         )
     files = gathered(trial, reports)
-    for name, text in files.items() if not dry_run else ():
-        path = into / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, errors=BYTES)
+    if not dry_run:
+        records.lay(into, {name: text.encode(errors=BYTES) for name, text in files.items()})
     return sorted(files)
