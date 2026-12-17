@@ -137,6 +137,109 @@ fn a_run_at_a_commit_saying_a_word_no_commit_holds_is_no_run() {
     );
 }
 
+#[test]
+fn a_run_saying_its_quest_reads_and_writes_as_said_and_one_naming_none_says_nothing() {
+    let said =
+        r#"{"Run":{"work":{},"command":["true"],"from":"tern","quest":"QEST-20261201-HARBOR"}}"#;
+    let request = serde_json::from_str::<Request>(said).expect("a run reads");
+    let Request::Run(run) = &request else {
+        panic!("a run: {request:?}");
+    };
+    assert_eq!(run.quest.as_deref(), Some("QEST-20261201-HARBOR"));
+    let written = serde_json::to_string(&request).expect("a run writes");
+    assert!(
+        written.contains(r#""quest":"QEST-20261201-HARBOR""#),
+        "{written}"
+    );
+    let none = Run {
+        quest: None,
+        ..run.clone()
+    };
+    assert!(
+        !serde_json::to_string(&none)
+            .expect("a run writes")
+            .contains("quest"),
+        "a run of no quest says nothing of one, as nodes before it wrote runs"
+    );
+}
+
+// KP0L6A's 93b90d67, 6 December 2026: a room's node started where
+// no person works can't tell what the machine that made it relays
+// from a room beside it's, so it takes each as an agent's or not at
+// all. Its link's end says which its maker asked, in a word an
+// older node passes over.
+#[test]
+fn a_relay_and_a_run_say_their_maker_asked_only_where_it_did_so_an_older_node_reads_them() {
+    fn relay(made: bool) -> Request {
+        Request::Relayed {
+            from: "kestrel".to_owned(),
+            start: serde_json::from_str(r#"{"work":{},"command":["pi"]}"#).expect("a start"),
+            proven: true,
+            made,
+        }
+    }
+    fn run(made: bool) -> Request {
+        let run: Run = serde_json::from_str(r#"{"work":{},"command":["true"]}"#).expect("a run");
+        Request::Run(Run { made, ..run })
+    }
+    let holds = |kind: &str, said: fn(bool) -> Request| {
+        let unmade = serde_json::to_value(said(false)).expect("it writes");
+        assert_eq!(
+            unmade[kind].get("made"),
+            None,
+            "{kind}: one its maker didn't ask leaves the word out: {unmade}"
+        );
+        assert_eq!(
+            serde_json::from_value::<Request>(unmade).expect("it reads back"),
+            said(false),
+            "{kind}: and one that leaves it out reads as not its maker's"
+        );
+        let made = serde_json::to_value(said(true)).expect("it writes");
+        assert_eq!(
+            made[kind]["made"],
+            serde_json::Value::Bool(true),
+            "{kind}: one its maker asked says so: {made}"
+        );
+        assert_eq!(
+            serde_json::from_value::<Request>(made).expect("it reads back"),
+            said(true),
+            "{kind}: and reads back as said"
+        );
+    };
+    holds("Relayed", relay);
+    holds("Run", run);
+}
+
+// The person, 11 December 2026: "we need to support running
+// commands across machines connected to the mycelium", having just
+// run one by hand as root on a machine of his to let a cell use it.
+// A named act is asked of a node by its name and its machine and
+// by nothing else, so no word of an asker's is there to reach what
+// runs: an ask saying more, or less, is no request at all.
+#[test]
+fn an_act_is_asked_by_its_name_and_its_machine_and_by_no_other_word() {
+    let said = r#"{"Act":{"name":"wake-watcher","on":"tern"}}"#;
+    let request = serde_json::from_str::<Request>(said).expect("an act reads");
+    assert_eq!(
+        serde_json::to_string(&request).expect("an act writes"),
+        said,
+        "an act writes as it was said"
+    );
+    for other in [
+        r#"{"Act":{"name":"wake-watcher","on":"tern","command":["true"]}}"#,
+        r#"{"Act":{"name":"wake-watcher","on":"tern","folder":"/"}}"#,
+        r#"{"Act":{"name":"wake-watcher","on":"tern","asker":"K3STR1"}}"#,
+        r#"{"Act":{"name":"wake-watcher"}}"#,
+        r#"{"Act":{"on":"tern"}}"#,
+    ] {
+        assert!(
+            serde_json::from_str::<Request>(other).is_err(),
+            "an act saying more than its name and its machine, or less, is no request: \
+             {other}"
+        );
+    }
+}
+
 // Between nodes an act is a run that names no command and says
 // its act, with who asked it where a node proved a session asks.
 // A run that is none writes no such key, so a node from before the
