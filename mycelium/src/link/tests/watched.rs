@@ -497,65 +497,70 @@ async fn a_session_named_no_more_goes_once_without_its_footer() {
     );
 }
 
-// The bound is the most a frame names: one of eight is taken whole.
+// The bound is the most a frame names, which an end's hello says:
+// one of sixty-four is taken whole.
 #[tokio::test(start_paused = true)]
-async fn a_frame_naming_eight_is_taken() {
+async fn a_frame_naming_as_many_as_an_end_takes_is_taken() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let skiff = Memory::default();
     let (_end, mut lines, mut writing) = skiff_telling_gull(&skiff, dir.path()).await;
-    let eight = ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "tide01"];
-    shows(&skiff, &mut writing, &eight, "lane-3").await;
+    let more = unheld(1, 63);
+    let mut most = names(&[], &more);
+    most.push("tide01");
+    shows(&skiff, &mut writing, &most, "lane-3").await;
     let named = told_by(&skiff, &mut lines, "zulu-1").await;
     assert_eq!(
         footers(&named, "tide01").last(),
         Some(&Some(footer("first"))),
-        "what skiff last told gull of tide01, the eighth name of a frame of eight"
+        "what skiff last told gull of tide01, the last name of a frame of sixty-four"
     );
 }
 
-// A worker says what it likes, so a frame is bounded: one naming
-// more than eight is dropped whole, what stood before it stands,
-// and the log of the end that dropped it says so once.
+// An end says what it likes, so a frame is bounded: one naming
+// more than sixty-four is dropped whole, what stood before it
+// stands, and the log of the end that dropped it says so once.
 #[tokio::test(start_paused = true)]
-async fn a_frame_naming_more_than_eight_is_dropped_whole() {
+async fn a_frame_naming_more_than_an_end_takes_is_dropped_whole() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let skiff = Memory::default();
     let (_end, mut lines, mut writing) = skiff_telling_gull(&skiff, dir.path()).await;
     shows(&skiff, &mut writing, &["tide01"], "lane-3").await;
     told_by(&skiff, &mut lines, "zulu-1").await;
 
-    let nine = ["tide02", "reef01", "s3", "s4", "s5", "s6", "s7", "s8", "s9"];
+    let more = unheld(3, 63);
+    let past = names(&["tide02", "reef01"], &more);
     let before = crate::lines::said().len();
-    shows(&skiff, &mut writing, &nine, "lane-4").await;
-    shows(&skiff, &mut writing, &nine, "lane-5").await;
+    shows(&skiff, &mut writing, &past, "lane-4").await;
+    shows(&skiff, &mut writing, &past, "lane-5").await;
     stands(&skiff, "tide01", KEPT_OPEN, "second");
     stands(&skiff, "tide02", KEPT_OPEN, "second");
     let after = told_by(&skiff, &mut lines, "zulu-2").await;
     assert_eq!(
         footers(&after, "tide01"),
         [Some(footer("second"))],
-        "what skiff told gull of tide01, named in the frame before the one of nine"
+        "what skiff told gull of tide01, named in the frame before the one of sixty-five"
     );
     assert_eq!(
         footers(&after, "tide02"),
         [],
-        "what skiff told gull of tide02, named only in a frame of nine"
+        "what skiff told gull of tide02, named only in a frame of sixty-five"
     );
-    let said = said_past(before, "gull said it shows 9 of skiff's sessions");
+    let said = said_past(before, "gull said it shows 65 of skiff's sessions");
     assert_eq!(
         said.len(),
         1,
-        "how often skiff's log says it dropped a frame of nine, two having come: {said:?}"
+        "how often skiff's log says it dropped a frame of sixty-five, two having come: \
+         {said:?}"
     );
     assert!(
-        said[0].contains("a worker says 8 at most")
-            && said[0].contains("what gull said before stands")
-            && said[0].ends_with("which is for whoever keeps gull to bring about."),
-        "skiff's line of the frame it dropped says the bound, what stands and who mends \
+        said[0].contains("this end takes 64 at most, as its hello says")
+            && said[0].contains("what gull named before stands")
+            && said[0].ends_with("once gull's viewers show 64 of skiff's sessions or fewer."),
+        "skiff's line of the frame it dropped says the bound, what stands and what mends \
          it: {said:?}"
     );
     assert!(
-        nine.iter().all(|name| !said[0].contains(name)),
+        past.iter().all(|name| !said[0].contains(name)),
         "skiff's line of the frame it dropped says none of the names it said: {said:?}"
     );
 }
@@ -577,5 +582,10 @@ async fn an_end_says_in_its_hello_that_it_takes_the_sessions_shown() {
         hello.pointer("/Hello/watched"),
         Some(&json!(true)),
         "skiff's hello says it takes the sessions a worker's viewers show: {hello}"
+    );
+    assert_eq!(
+        hello.pointer("/Hello/watched_most"),
+        Some(&json!(64)),
+        "and how many names of them it takes in one frame: {hello}"
     );
 }
