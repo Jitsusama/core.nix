@@ -54,12 +54,15 @@ mod carry_named;
 mod emptied;
 mod ended_here;
 mod ended_owed;
+mod failed_named;
 mod gifts_moved;
 mod given_kept;
 mod kept_word;
+mod known_there;
 mod made_here;
 mod passed_by;
 mod quest_looked;
+mod removed;
 mod rests;
 mod session_shared;
 mod spent;
@@ -1155,16 +1158,16 @@ impl Places {
     /// Gives quest `id` to worker `worker` to write as well as read, as
     /// [`Self::give`] gives it to read: what the worker writes of the
     /// quest's record comes home, each file only where built on this
-    /// machine's copy and otherwise put beside it, never its harness log
-    /// and never a deletion. It is given whole: the worker is sent the
-    /// quest's scratch and each attachment as well, which a carry's
-    /// session starts from, and a worker given a session
-    /// ([`Self::give_a_session`]) is given the rest so, which the log
-    /// says. Giving it again with
-    /// [`Self::give`] takes the writing back; sharing it again with
-    /// [`Self::offer_to`] doesn't. One a carry made and has yet to
-    /// say stands ([`Self::give_to_write_for_a_carry`]) stands from
-    /// this, whatever comes of that carry.
+    /// machine's copy and otherwise put beside it, never its harness
+    /// log, and a deletion only as [`Exchange::removed_by_worker`] says.
+    /// It is given whole: the worker is sent the quest's scratch and
+    /// each attachment as well, which a carry's session starts from, and
+    /// a worker given a session ([`Self::give_a_session`]) is given the
+    /// rest so, which the log says. Giving it again with [`Self::give`]
+    /// takes the writing back; sharing it again with [`Self::offer_to`]
+    /// doesn't. One a carry made and has yet to say stands
+    /// ([`Self::give_to_write_for_a_carry`]) stands from this, whatever
+    /// comes of that carry.
     ///
     /// # Errors
     ///
@@ -3384,6 +3387,12 @@ pub enum Say {
         /// names none.
         #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
         reaches: BTreeMap<String, BTreeSet<String>>,
+        /// The quests the other end, a worker this end made, named
+        /// as shared that this end knows and never gave it, which
+        /// that worker then shares from there no longer
+        /// ([`known_there`]); an end older than this names none.
+        #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+        known: BTreeSet<String>,
     },
     /// What this end holds of some of a quest's files.
     Holds {
@@ -3998,10 +4007,10 @@ pub struct Exchange {
     /// only for those under them are spent, so an idle look reads no
     /// README.
     above_again: bool,
-    /// The quests the other end, a worker, named as shared on this link
-    /// ([`Self::begin_theirs`]), so one it names for the first time,
-    /// which it says whole, is told from one it named before.
-    named: BTreeSet<String>,
+    /// The quests the other end, a worker, named as shared on this
+    /// link, and those of them one end knows and never gave the other
+    /// ([`known_there`]).
+    known: known_there::Known,
     /// The quests the other end, a worker, spoke of on this link that
     /// aren't taken from it, each with how it spoke of it and why it
     /// isn't taken, which the log said ([`Self::takes`]): those this
@@ -4912,7 +4921,7 @@ impl Exchange {
             refused_holds: BTreeMap::new(),
             living_there: BTreeSet::new(),
             above_again: true,
-            named: BTreeSet::new(),
+            known: known_there::Known::default(),
             untaken: Untaken::default(),
             worker: false,
             undeclared: false,
@@ -6317,64 +6326,6 @@ impl Exchange {
         }
     }
 
-    /// Takes up each quest the other end, a worker, names in `say` as
-    /// shared that it began: one shaped as a quest's id that this
-    /// machine doesn't know ([`Places::begin_for`]), saying once which
-    /// worker began which. A lane on a worker makes quests, and one refused
-    /// here was a quest no other machine could see. Only one named for
-    /// the first time on this link is begun, and only as it is named
-    /// shared: a worker says a quest whole only then, so one taken up
-    /// later on the link, as its places free or this machine's record
-    /// of it goes, would come in part. It is judged again at the next
-    /// link.
-    fn begin_theirs(&mut self, say: &Say) {
-        let Say::Shares { quests, .. } = say else {
-            return;
-        };
-        for id in quests {
-            if !is_quest(id) || self.named.contains(id) {
-                continue;
-            }
-            if self.named.len() >= MOST_NAMED {
-                said!(
-                    "{}, a worker, named more than {MOST_NAMED} quests on this link, so \
-                     none it began is taken up before the next",
-                    self.other
-                );
-                return;
-            }
-            self.named.insert(id.clone());
-            if !self.began_there(id) {
-                continue;
-            }
-            match self.places.begin_for(&self.other, id) {
-                Ok(Begun::Taken) => said!(
-                    "{}, a worker, began {id}, so it is taken up here as a quest given to it \
-                     to write, and shared",
-                    self.other
-                ),
-                Ok(Begun::Known) => {}
-                Ok(Begun::Full) => said!(
-                    "{}, a worker, began {id} past the {MOST_BEGUN} of its own that stand \
-                     here at once, so it waits for the next link",
-                    self.other
-                ),
-                Err(error) => said!(
-                    "{}, a worker, began {id}, which couldn't be taken up here, so it waits \
-                     for the next link: {error}",
-                    self.other
-                ),
-            }
-        }
-    }
-
-    /// Whether quest `id`, which the other end, a worker, speaks of, is
-    /// one it began: an id shaped as a quest's that this machine doesn't
-    /// know ([`Places::knows`]).
-    fn began_there(&self, id: &str) -> bool {
-        is_quest(id) && !self.places.knows(&self.other, id)
-    }
-
     /// Whether what the other end says of quest `id` is taken: anything
     /// from a machine that isn't a worker, and from a worker only of a
     /// quest given to it to write, as one it began is once taken up
@@ -7637,17 +7588,8 @@ impl Exchange {
         self.look_failed = looked.as_ref().err().map(ToString::to_string);
         turns.extend(self.ask_in_turn());
         turns.extend(self.outbox_again());
-        match looked {
-            Ok(mut says) => {
-                says.extend(turns);
-                Ok(self.outbound(says))
-            }
-            Err(error) if turns.is_empty() => Err(error),
-            Err(error) => {
-                said!("sharing quests with {}: {error}", self.other);
-                Ok(self.outbound(turns))
-            }
-        }
+        let says = self.with_more(looked, turns)?;
+        Ok(self.outbound(says))
     }
 
     /// Tells the log of each quest whose worker, the other end, is let
@@ -8525,8 +8467,8 @@ impl Exchange {
         let mut says = Vec::new();
         let named_alone = std::mem::take(&mut self.named_alone);
         let unnamed = named_alone.iter().any(|id| !shares.contains_key(id));
-        if unnamed || shares != self.told || reached != self.reached {
-            says.push(shares_said(&shares, &reached));
+        if unnamed || shares != self.told || reached != self.reached || self.known.owed() {
+            says.push(shares_said(&shares, &reached, self.known.says()));
         }
         self.reached = reached;
         says.extend(holds);
@@ -9858,8 +9800,8 @@ impl Exchange {
             said!(
                 "{file} of {of} is a scratch file of over {past} bytes that no done file \
                  beside it of a carry going to {other} or started on it names as its \
-                 session's file or a tree's bundle or patch, so {other}, a worker, isn't \
-                 sent it (withheld){}",
+                 session's file, its scratch's archive or a tree's bundle or patch, so \
+                 {other}, a worker, isn't sent it (withheld){}",
                 now.unread,
                 other = self.other,
             );
@@ -9950,9 +9892,7 @@ impl Exchange {
                 self.held_alike(quest, files);
                 let mut wants = self.gates_wanted(quest, files);
                 if self.writes(quest) {
-                    // Its writing taken back again, it is told of anew.
-                    self.told_anew(quest);
-                    wants.extend(self.written_by_worker(quest, files));
+                    wants.extend(self.heard_of_writer(quest, files));
                 } else if !self.undeclared {
                     wants.extend(self.asks_own(quest, files));
                     let wrote = self.keeps_changed(quest, files);
@@ -10285,6 +10225,7 @@ impl Exchange {
             above: BTreeSet::new(),
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
+            known: BTreeSet::new(),
         }
     }
 
@@ -10634,6 +10575,7 @@ impl Exchange {
                     above: BTreeSet::new(),
                     given: BTreeMap::new(),
                     reaches: BTreeMap::new(),
+                    known: BTreeSet::new(),
                 })
             }
             Say::Holds { quest, files } => {
@@ -10692,6 +10634,7 @@ impl Exchange {
                 above,
                 given,
                 reaches,
+                known,
             } => {
                 self.keep_given(&quests, given, reaches);
                 let theirs = self.taken_of(quests, scratch, clones, ended, above);
@@ -10699,6 +10642,7 @@ impl Exchange {
                 self.theirs = Some(theirs);
                 self.drop_unnamed();
                 self.take_up_theirs();
+                self.hears_known(known);
                 Ok(std::mem::take(&mut self.owed))
             }
             Say::Holds { quest, files } if self.keeps_ungiven(&quest) => {
@@ -12652,6 +12596,7 @@ impl Exchange {
             self.readme_ended.remove(id);
         }
         let taken = self.take_whole(id, key, theirs, body, mode);
+        let taken = taken.map_err(|error| failed_named::taking(id, key, error));
         if taken.is_ok() {
             self.readme_taken(id, key);
         }
@@ -12674,17 +12619,7 @@ impl Exchange {
         }
         let mut next = self.ask_more(id);
         next.extend(again);
-        match taken {
-            Ok(mut says) => {
-                says.extend(next);
-                Ok(says)
-            }
-            Err(error) if next.is_empty() => Err(error),
-            Err(error) => {
-                said!("sharing quests with {}: {error}", self.other);
-                Ok(next)
-            }
-        }
+        self.with_more(taken, next)
     }
 
     /// Takes the other end's answer that it has no body of file `key`
@@ -13254,7 +13189,7 @@ impl Exchange {
             Whole::As(Settled::Merge(_) | Settled::Beside) if self.yields(&held, key) => None,
             Whole::As(Settled::Take) => {
                 self.ends_by_worker((id, key), &mut held, body)?;
-                let written = self.take_over((id, key), (&quest, &shared), &held, (body, mode))?;
+                let wrote = self.take_over((id, key), (&quest, &shared), &mut held, body, mode)?;
                 self.lands((id, key), (&quest, &shared), &mut held, body);
                 if is_journey(&shared) {
                     let text = body.map(|body| String::from_utf8_lossy(body).into_owned());
@@ -13265,7 +13200,7 @@ impl Exchange {
                     version: joined,
                     // Kept only once it can be trusted, so a change made
                     // here just after is seen.
-                    seen: written.and_then(|written| lasting(written, clock())),
+                    seen: wrote.and_then(|written| lasting(written, clock())),
                 })
             }
             Whole::Merged(merge, merged) => {
@@ -15826,8 +15761,10 @@ mod tests {
     mod emptied_then_written;
     mod ended_owed;
     mod ended_unread;
+    mod failed_named;
     mod gift_named_next;
     mod given_read_once;
+    mod known_there;
     mod laid_before;
     mod made_here;
     mod made_here_aside;
@@ -15835,6 +15772,7 @@ mod tests {
     mod passed_by_no_longer;
     mod readme_refused;
     mod refused_once;
+    mod removed_there;
     mod reopened_files;
     mod reopened_here;
     mod rests;
@@ -18315,6 +18253,7 @@ mod tests {
             above: above.iter().map(|id| (*id).to_owned()).collect(),
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
+            known: BTreeSet::new(),
         };
         // Skiff shares the parent only for those under it, or on its own
         // while withheld: neither moves kestrel's scratch or starts a clone.
@@ -18384,16 +18323,8 @@ mod tests {
         let said = far.look().expect("skiff looks");
         carry(said, &mut far, &mut near);
         // Skiff stops naming the parent before the hold lifts.
-        near.hear(Say::Shares {
-            quests: vec![child.to_owned()],
-            scratch: BTreeMap::new(),
-            clones: BTreeMap::new(),
-            ended: BTreeSet::new(),
-            above: BTreeSet::new(),
-            given: BTreeMap::new(),
-            reaches: BTreeMap::new(),
-        })
-        .expect("kestrel hears");
+        near.hear(shares_naming(&[child], &[]))
+            .expect("kestrel hears");
 
         near.withhold_above(false);
         near.look().expect("kestrel looks");
@@ -18415,16 +18346,8 @@ mod tests {
         let top = "QEST-20261007-WCJQSG";
         let mut near = kestrel.exchange(&skiff);
         near.withhold_above(true);
-        near.hear(Say::Shares {
-            quests: vec![top.to_owned()],
-            scratch: BTreeMap::new(),
-            clones: BTreeMap::new(),
-            ended: BTreeSet::new(),
-            above: BTreeSet::from([top.to_owned()]),
-            given: BTreeMap::new(),
-            reaches: BTreeMap::new(),
-        })
-        .expect("kestrel hears");
+        near.hear(shares_naming(&[top], &[top]))
+            .expect("kestrel hears");
         // A Holds after the first says only what changed.
         for key in ["record/README.md", "record/JOURNEY.md"] {
             near.hear(Say::Holds {
@@ -18462,16 +18385,8 @@ mod tests {
             ledger().above,
             "kestrel shares the parent only for its child"
         );
-        near.hear(Say::Shares {
-            quests: vec![top.to_owned()],
-            scratch: BTreeMap::new(),
-            clones: BTreeMap::new(),
-            ended: BTreeSet::new(),
-            above: BTreeSet::from([top.to_owned()]),
-            given: BTreeMap::new(),
-            reaches: BTreeMap::new(),
-        })
-        .expect("kestrel hears");
+        near.hear(shares_naming(&[top], &[top]))
+            .expect("kestrel hears");
         let holds = |hash: &str| Say::Holds {
             quest: top.to_owned(),
             files: BTreeMap::from([(
@@ -18516,16 +18431,8 @@ mod tests {
             .get(readme)
             .map(Entry::state)
             .expect("kestrel holds the parent's README");
-        near.hear(Say::Shares {
-            quests: vec![top.to_owned()],
-            scratch: BTreeMap::new(),
-            clones: BTreeMap::new(),
-            ended: BTreeSet::new(),
-            above: BTreeSet::from([top.to_owned()]),
-            given: BTreeMap::new(),
-            reaches: BTreeMap::new(),
-        })
-        .expect("kestrel hears");
+        near.hear(shares_naming(&[top], &[top]))
+            .expect("kestrel hears");
         let changed = State {
             hash: Some(content(body).hash),
             version: ours.version.changed_on("skiff"),
@@ -18704,15 +18611,7 @@ mod tests {
             held.keep().expect("shared");
         }
         kestrel.places.give("skiff", top).expect("given");
-        let shares = || Say::Shares {
-            quests: vec![top.to_owned()],
-            scratch: BTreeMap::new(),
-            clones: BTreeMap::new(),
-            ended: BTreeSet::new(),
-            above: BTreeSet::from([top.to_owned()]),
-            given: BTreeMap::new(),
-            reaches: BTreeMap::new(),
-        };
+        let shares = || shares_naming(&[top], &[top]);
         let holds = || Say::Holds {
             quest: top.to_owned(),
             files: BTreeMap::from([("record/README.md".to_owned(), State::default())]),
@@ -18765,16 +18664,8 @@ mod tests {
         put(quests, &format!("{top}/plan.md"), "the plan\n");
         let mut near = kestrel.exchange(&skiff);
         near.withhold_above(true);
-        near.hear(Say::Shares {
-            quests: vec![top.to_owned(), child.to_owned()],
-            scratch: BTreeMap::new(),
-            clones: BTreeMap::new(),
-            ended: BTreeSet::new(),
-            above: BTreeSet::from([top.to_owned()]),
-            given: BTreeMap::new(),
-            reaches: BTreeMap::new(),
-        })
-        .expect("kestrel hears");
+        near.hear(shares_naming(&[top, child], &[top]))
+            .expect("kestrel hears");
         assert_eq!(
             fs::read_to_string(kestrel.places.record(top).join("plan.md"))
                 .ok()
@@ -19650,16 +19541,8 @@ mod tests {
         }
         assert_eq!(far.waiting(), 21, "every file is waited on, asked or not");
 
-        far.hear(Say::Shares {
-            quests: Vec::new(),
-            scratch: BTreeMap::new(),
-            clones: BTreeMap::new(),
-            ended: BTreeSet::new(),
-            above: BTreeSet::new(),
-            given: BTreeMap::new(),
-            reaches: BTreeMap::new(),
-        })
-        .expect("kestrel hears skiff share nothing");
+        far.hear(shares_naming(&[], &[]))
+            .expect("kestrel hears skiff share nothing");
         assert_eq!(far.waiting(), 0, "nothing of it is waited on");
         let later = far.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
         assert!(asked(&later).is_empty(), "nor asked: {later:?}");
@@ -20087,6 +19970,7 @@ mod tests {
             above: BTreeSet::new(),
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
+            known: BTreeSet::new(),
         };
         let holds = |quest: String| Say::Holds {
             quest,
@@ -24187,16 +24071,7 @@ mod tests {
     fn ended_hears_live(kestrel: &Machine, skiff: &Machine) -> Exchange {
         kestrel.write("README.md", &concluded());
         let mut far = kestrel.exchange(skiff);
-        far.hear(Say::Shares {
-            quests: vec![QUEST.to_owned()],
-            scratch: BTreeMap::new(),
-            clones: BTreeMap::new(),
-            ended: BTreeSet::new(),
-            above: BTreeSet::new(),
-            given: BTreeMap::new(),
-            reaches: BTreeMap::new(),
-        })
-        .expect("heard");
+        far.hear(shares_naming(&[QUEST], &[])).expect("heard");
         far
     }
 
@@ -24703,6 +24578,7 @@ mod tests {
             above: BTreeSet::new(),
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
+            known: BTreeSet::new(),
         };
         let looks = |near: &mut Exchange| {
             near.hear(shares()).expect("heard");
@@ -25803,15 +25679,7 @@ mod tests {
             let said = crate::lines::said();
             said[before..].iter().filter(read).cloned().collect()
         };
-        let shares = || Say::Shares {
-            quests: vec![QUEST.to_owned()],
-            scratch: BTreeMap::new(),
-            clones: BTreeMap::new(),
-            ended: BTreeSet::new(),
-            above: BTreeSet::new(),
-            given: BTreeMap::new(),
-            reaches: BTreeMap::new(),
-        };
+        let shares = || shares_naming(&[QUEST], &[]);
         near.hear(shares()).expect("it hears the quest named");
         let said = untaken();
         assert_eq!(said.len(), 1, "named first, it is said untaken: {said:?}");
@@ -27437,18 +27305,25 @@ mod tests {
         );
     }
 
-    /// Has `near` hear the other end name `quests` as those it shares.
-    fn named_shared(near: &mut Exchange, quests: &[&str]) {
-        near.hear(Say::Shares {
+    /// What an end says it shares where it names `quests`, those of
+    /// `above` only for a quest under each, and nothing else.
+    fn shares_naming(quests: &[&str], above: &[&str]) -> Say {
+        Say::Shares {
             quests: quests.iter().map(|id| (*id).to_owned()).collect(),
             scratch: BTreeMap::new(),
             clones: BTreeMap::new(),
             ended: BTreeSet::new(),
-            above: BTreeSet::new(),
+            above: above.iter().map(|id| (*id).to_owned()).collect(),
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
-        })
-        .expect("it hears the quests named");
+            known: BTreeSet::new(),
+        }
+    }
+
+    /// Has `near` hear the other end name `quests` as those it shares.
+    fn named_shared(near: &mut Exchange, quests: &[&str]) {
+        near.hear(shares_naming(quests, &[]))
+            .expect("it hears the quests named");
     }
 
     /// Has `near` hear the other end send the README of `quest`'s
@@ -30205,6 +30080,7 @@ mod tests {
             above: BTreeSet::new(),
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
+            known: BTreeSet::new(),
         };
         let holds = |hash: Option<&str>| Say::Holds {
             quest: QUEST.to_owned(),
@@ -30521,16 +30397,7 @@ mod tests {
         kestrel.write("README.md", &format!("---\nid: {QUEST}\n---\n# Shared\n"));
         share(&kestrel, QUEST);
         let mut far = kestrel.exchange(&skiff);
-        far.hear(Say::Shares {
-            quests: vec![QUEST.to_owned()],
-            scratch: BTreeMap::new(),
-            clones: BTreeMap::new(),
-            ended: BTreeSet::new(),
-            above: BTreeSet::new(),
-            given: BTreeMap::new(),
-            reaches: BTreeMap::new(),
-        })
-        .expect("heard");
+        far.hear(shares_naming(&[QUEST], &[])).expect("heard");
         let files: BTreeMap<String, State> = (0..20)
             .map(|n| {
                 let path = format!("attachments/note-{n}.md");
@@ -30591,6 +30458,7 @@ mod tests {
             above: BTreeSet::new(),
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
+            known: BTreeSet::new(),
         })
         .expect("heard");
         far.hear(Say::Holds {
@@ -30629,15 +30497,7 @@ mod tests {
         let ended = format!("---\nid: {QUEST}\nstatus: concluded\n---\n# Shared\n");
         kestrel.write("README.md", &ended);
         let mut far = kestrel.exchange(&skiff);
-        let live = || Say::Shares {
-            quests: vec![QUEST.to_owned()],
-            scratch: BTreeMap::new(),
-            clones: BTreeMap::new(),
-            ended: BTreeSet::new(),
-            above: BTreeSet::new(),
-            given: BTreeMap::new(),
-            reaches: BTreeMap::new(),
-        };
+        let live = || shares_naming(&[QUEST], &[]);
         let holds = |version: Version| Say::Holds {
             quest: QUEST.to_owned(),
             files: BTreeMap::from([(
@@ -42515,10 +42375,9 @@ mod tests {
     // 10 December 2026: a worker held files of a quest at no bytes,
     // cut to nothing there after it had said it held home's copies of
     // them. Given the quest to write, so that what it said it changed
-    // would come home, 58 of its empties were taken over home's own,
-    // and each machine sharing the quest cut
-    // its own at home's word. A worker's deletion is never taken, and
-    // a file cut to nothing loses what a deleted one does.
+    // would come home, 58 of its empties were taken over home's own, and
+    // each machine sharing the quest cut its own at home's word. A file
+    // cut to nothing loses what a deleted one does.
     #[test]
     fn a_workers_copy_cut_to_nothing_is_never_taken_over_one_that_holds_something() {
         const NOTES: &str = "attachments/notes.md";
@@ -44842,6 +44701,7 @@ mod tests {
             above: BTreeSet::new(),
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
+            known: BTreeSet::new(),
         }
     }
 
@@ -46517,6 +46377,7 @@ mod tests {
             above: both.iter().cloned().collect(),
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
+            known: BTreeSet::new(),
         };
         let keys = [
             README,

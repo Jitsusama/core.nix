@@ -101,7 +101,10 @@ machine.
   opens no panel. The agent is told it is held as `#N`, to carry on
   with other work, and not to look for a way round the gate. A call
   it no longer wants it takes back by that number (`away` with
-  `withdraw`), which takes it off what waits on you.
+  `withdraw`), which takes it off what waits on you. The same
+  door takes back an act held for your word on a row, away or
+  not, by the name its refusal quoted (`take-back.ts`): the row
+  leaves your list and the act stays undone and unasked.
   Approvals that redirect (commits, PRs, the review tools by
   default) go ahead as they always do.
 - **Sign-ins are held too.** If Slack or Google needs signing in,
@@ -686,6 +689,16 @@ its line, when its reply ended and what was done with it: `raised`,
 None is left in a session nobody is at, for a run stopped while you
 are away, or while a run that only named a job is sent back, whose
 answer is judged with it.
+
+A reply that ended `Blocked:` while you are not away, with another
+reply after it before the session settled, is listed the same way,
+from when its reply ended and never sent back. A later reply of the
+settling that ends `Done:` or `Waiting:` ends it, one that ends
+`Blocked:` stands in its place, and a line you wrote after it ends
+it as it ends any; an ask or `Needs you: nothing` after it leaves it
+listed. Its `away-ask-carried` entry holds the whole line with its
+`Blocked:` mark, and says `raised` or `stood`. While you are away
+the run is sent back for not ending on a line, as before.
 
 A session its node says was started with no person has nobody for a
 `Needs you:` line to reach, and what it wants is said to no one. Its

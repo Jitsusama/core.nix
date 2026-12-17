@@ -135,9 +135,11 @@ import { choiceOnlyInQuestion } from "./folded.ts";
 import {
 	type EarlierAsk,
 	earlierAskOf,
+	earlierBlockedOf,
 	type RunSummary,
 } from "./keep-going.ts";
 import { type KeptWants, sweepKept } from "./kept-wants.ts";
+import { type CarriedAsk, carriedAsk } from "./settle-first.ts";
 import type { OverCause } from "./written-to.ts";
 
 /** What a `Blocked:` line that names nothing is listed as. */
@@ -208,6 +210,13 @@ export interface HereWants {
 	 */
 	earlier(ran: RunSummary): EarlierAsked | undefined;
 	/**
+	 * As {@link HereWants.earlier}, of the `Blocked:` an earlier reply
+	 * of the settling `ran` ended on: its whole line, mark and all, and
+	 * whether that line stood already. A line of theirs written since
+	 * ended it, as it ends any.
+	 */
+	earlierBlocked(ran: RunSummary): EarlierAsked | undefined;
+	/**
 	 * A run their absence judges rests blocked, on `text`: what it is
 	 * blocked on is said for them, once while that line stands, as with
 	 * them here. `answers` is whether it answers a line of theirs, as
@@ -245,11 +254,14 @@ export interface HereWants {
 	restore(): void;
 }
 
-/** An earlier reply's ask, as it is judged when its session settles. */
+/**
+ * An earlier reply's ask, or its `Blocked:`, as it is judged when its
+ * session settles.
+ */
 export interface EarlierAsked extends EarlierAsk {
-	/** The line it asks on. */
+	/** The line it asks on, or its `Blocked:` line with the mark. */
 	readonly asked: string;
-	/** Whether a question stood on that line before it was judged. */
+	/** Whether that line stood already before it was judged. */
 	readonly stood: boolean;
 	/**
 	 * What the settling it is judged in may have changed, as its run
@@ -257,6 +269,43 @@ export interface EarlierAsked extends EarlierAsk {
 	 * which errs toward a new ask.
 	 */
 	readonly changes?: number;
+}
+
+/** What judging an earlier reply takes of the session it is judged in. */
+export interface EarlierJudge {
+	/** Send an ask back to be weighed first, answering whether it went. */
+	sendBack(ask: EarlierAsked): boolean;
+	/** Say in the session's log what became of one. */
+	log(entry: CarriedAsk): void;
+}
+
+/**
+ * Judge what earlier replies of the settling `ran` ended on, before
+ * its last reply is, in the order they ended: a `Blocked:` is said,
+ * and an ask is sent back to be weighed as a first ask is, where
+ * `by` takes it, and else said, each as of when its own reply ended
+ * and each told to the log. Answers whether an ask was sent back, for
+ * which the last reply waits.
+ */
+export function judgeEarlier(
+	here: Pick<HereWants, "earlier" | "earlierBlocked" | "settled">,
+	ctx: ExtensionContext,
+	ran: RunSummary,
+	by: EarlierJudge,
+): boolean {
+	const block = here.earlierBlocked(ran);
+	const ask = here.earlier(ran);
+	const says = (one: EarlierAsked) => {
+		by.log(carriedAsk(one, "judged"));
+		here.settled(ctx, one, one.endedAt);
+	};
+	const first = ask === undefined || (block?.endedAt ?? 0) <= ask.endedAt;
+	if (block !== undefined && first) says(block);
+	const back = ask !== undefined && by.sendBack(ask);
+	if (ask !== undefined && back) by.log(carriedAsk(ask, "sent-back"));
+	else if (ask !== undefined) says(ask);
+	if (block !== undefined && !first) says(block);
+	return back;
 }
 
 /** How a run ended, as far as settling a line of theirs asks. */
@@ -275,6 +324,10 @@ export interface Ran {
 
 /** A run's last words, with what it may have changed where counted. */
 type Weighed = Pick<Ran, "lastText" | "changes">;
+
+/** What `ran` may have changed, where counted, for what is judged in it. */
+const changedIn = (ran: Pick<Ran, "changes">): Pick<Ran, "changes"> =>
+	ran.changes === undefined ? {} : { changes: ran.changes };
 
 /** The words a run settled on. */
 const wordsOf = (ran: Weighed | string): string =>
@@ -505,7 +558,8 @@ export function hereWants(
 			over("blocked", now);
 			const line = blockedLine(text) || BLOCKED_UNSAID;
 			if (saidAlready("blocked", line, answers)) return;
-			wanting.say("blocked", line, undefined, text);
+			// From when its reply ended, as an ask is.
+			wanting.say("blocked", line, at, text);
 			return;
 		}
 		const asked = askIn(text);
@@ -642,8 +696,17 @@ export function hereWants(
 			// Their line after it may answer it, and the reply to that
 			// line is the one that says whether it does.
 			if (wroteAt !== undefined && wroteAt >= ask.endedAt) return undefined;
-			const changes = ran.changes === undefined ? {} : { changes: ran.changes };
-			return { ...ask, asked, stood: wanting.asksOn(asked), ...changes };
+			const stood = wanting.asksOn(asked);
+			return { ...ask, asked, stood, ...changedIn(ran) };
+		},
+		earlierBlocked(ran) {
+			const block = earlierBlockedOf(ran);
+			if (block === undefined) return undefined;
+			if (wroteAt !== undefined && wroteAt >= block.endedAt) return undefined;
+			const line = blockedLine(block.lastText) || BLOCKED_UNSAID;
+			const stood = saidAlready("blocked", line, false);
+			const asked = lastLineOf(block.lastText);
+			return { ...block, asked, stood, ...changedIn(ran) };
 		},
 		restedBlocked(text, answers) {
 			const line = blockedLine(text) || BLOCKED_UNSAID;

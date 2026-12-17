@@ -1,4 +1,4 @@
-//! Counting the machine's Btrfs disks for their account: the machine's
+//! Counting the machine's disks for their account: the machine's
 //! guard, by night, on a thread of its own, and standing down as a
 //! writers' hold begins, the night's hours end, the charger goes, power
 //! comes to be saved or a disk comes to be nearly full.
@@ -18,7 +18,7 @@ impl Guard {
     /// spare it, or the three days' bound of `moment` lets it go.
     pub(super) fn read_disks(&mut self, now: f64, senses: &Senses, moment: Moment) {
         self.measure_holders(now);
-        // Anywhere but Linux no disk keeps trees a count could read.
+        // Only a Linux machine's guard counts by night.
         #[cfg(target_os = "linux")]
         self.count_disks(now, self.count_powered(senses, moment, now));
         #[cfg(not(target_os = "linux"))]
@@ -31,6 +31,8 @@ mod lock;
 #[cfg(target_os = "linux")]
 mod night;
 #[cfg(target_os = "linux")]
+mod one;
+#[cfg(target_os = "linux")]
 mod roots;
 #[cfg(target_os = "linux")]
 mod says;
@@ -42,7 +44,8 @@ mod by_night {
     use super::Guard;
     use super::lock::{self, Under};
     use super::night::{Ended, Night};
-    use super::roots::{roots, untried};
+    use super::one::{One, count_one};
+    use super::roots::{reads_there, roots, untried};
     use super::says;
     use crate::accounting::Counted;
     use crate::band::Band;
@@ -57,9 +60,9 @@ mod by_night {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::thread::JoinHandle;
 
-    /// What counts one disk, as `crate::counting::disk` does: asked of a
-    /// path on it, the classes declared, the swap files the kernel
-    /// lists, the state folder and whether to stop.
+    /// What counts one disk, as `crate::counting::of_any_kind` does:
+    /// asked of a path on it, the classes declared, the swap files the
+    /// kernel lists, the state folder and whether to stop.
     pub type Counter = Arc<
         dyn Fn(
                 &Path,
@@ -72,6 +75,18 @@ mod by_night {
             + Sync,
     >;
 
+    /// The guard's own count of one disk: of either kind where the
+    /// night `walks`, and of a Btrfs disk's trees alone where it
+    /// doesn't, a disk of another kind then answered as one no count
+    /// reads and passed by.
+    fn own(walks: bool) -> Counter {
+        if walks {
+            Arc::new(crate::counting::of_any_kind)
+        } else {
+            Arc::new(crate::counting::disk)
+        }
+    }
+
     /// What names the operation moving the disk a path is on, where one
     /// is, as `crate::moving::moving` does.
     pub type Moving = Arc<dyn Fn(&Path) -> Option<String> + Send + Sync>;
@@ -81,7 +96,7 @@ mod by_night {
     pub type Hears = Arc<dyn Fn(&str) + Send + Sync>;
 
     /// What says whether a root lies where a count reads, as
-    /// `crate::linux::lies_on_btrfs` has it: asked of a root on no
+    /// `crate::linux::lies_where_counted` has it: asked of a root on no
     /// disk, or a link in a root's place, to learn whether it is lost
     /// to a count, and of a root a pass comes to, to learn whether the
     /// pass reads there and so says that it begins.
@@ -161,116 +176,20 @@ mod by_night {
         placing: Option<Placing>,
     }
 
-    /// How the count of one disk ended.
-    enum One {
-        /// Counted and kept: the disk it counted, and how many
-        /// subvolumes it spared a read.
-        Kept { disk: u64, spared: usize },
-        /// Of another kind than a count reads.
-        Other,
-        /// Moved by an operation as it was read.
-        Moved,
-        /// Held by another count of it: left for the night's next
-        /// pass, with nothing read.
-        Held,
-        /// Not counted through this root, which is none to count a
-        /// disk through: its disk is left to the next root on it.
-        Unrooted,
-        /// Failed, told to stop, or counted and not kept.
-        Unkept,
-    }
-
     /// What a night's count is made with: what counts a disk, what says
     /// whether a root lies where a count reads, what says which disk a
     /// root is on, whether to stop, what hears each line said, the lock it
-    /// reads under where its machine names one, and whether it has
-    /// said that it began.
-    struct With<'a> {
-        by: &'a Counter,
-        lost: &'a Lost,
-        placing: &'a Placing,
-        stop: &'a dyn Fn() -> bool,
-        hears: Option<&'a Hears>,
-        under: Option<(&'a Path, &'a Under)>,
-        began: &'a std::cell::Cell<bool>,
-    }
-
-    /// Says what a count through `root` failed with, and gives how it
-    /// ended for the night.
-    fn failed(root: &Path, error: &io::Error, hears: Option<&Hears>) -> One {
-        use crate::counting::said::Answer;
-        let on = root.display();
-        let (line, one) = match crate::counting::said::answer(error) {
-            // A disk of another kind is none a count reads: by what
-            // the count says of it, not by the kind of error, which a
-            // call the kernel doesn't offer gives too.
-            Some(Answer::AnotherKind) => return One::Other,
-            Some(Answer::NoRoot) => (
-                format!(
-                    "disk-guard: the disk that {on} was found on is left to another root \
-                     on it by night: {error}"
-                ),
-                One::Unrooted,
-            ),
-            // Said by the night, once.
-            Some(Answer::UnderWay) => return One::Held,
-            None if error.kind() == io::ErrorKind::ResourceBusy => (
-                format!(
-                    "disk-guard: the count of the disk that {on} is on stands down, to \
-                     begin again once the disk is still: {error}"
-                ),
-                One::Moved,
-            ),
-            None => {
-                // The path as a shell reads it back, since the line
-                // names a command to run as root.
-                let typed = crate::cli::shell_path(root);
-                let failed = format!(
-                    "disk-guard: counting the disk that {on} is on, which is tried \
-                     again tomorrow, or now by `sudo disk-guard account --count {typed}`: \
-                     {error}"
-                );
-                (failed, One::Unkept)
-            }
-        };
-        said(hears, &line);
-        one
-    }
-
-    /// Counts the disk `root` is on, keeps the count, and says what
-    /// went wrong where something did.
-    fn count_one(
-        root: &Path,
-        classes: &BTreeMap<String, Class>,
-        swaps: &[PathBuf],
-        state: &Path,
-        with: &With,
-    ) -> One {
-        let on = root.display();
-        let hears = with.hears;
-        match (with.by)(root, classes, swaps, state, with.stop) {
-            Ok(Some(counted)) => {
-                let spared = counted.subvolumes.saturating_sub(counted.read);
-                let disk = counted.disk;
-                // Only a count kept is one made: one that never
-                // reached the account is journalled as cut short and
-                // leaves the night to a guard started after, as a
-                // count that failed does.
-                match crate::accounting::keep(state, counted) {
-                    Ok(()) => One::Kept { disk, spared },
-                    Err(error) => {
-                        let unkept = format!(
-                            "disk-guard: keeping the disks' account, so this count of \
-                             the disk that {on} is on is as none made: {error}"
-                        );
-                        said(hears, &unkept);
-                        One::Unkept
-                    }
-                }
-            }
-            Ok(None) => One::Unkept,
-            Err(error) => failed(root, &error, hears),
-        }
+    /// reads under where its machine names one, whether it has said
+    /// that it began, and whether it walks a disk of another kind.
+    pub(super) struct With<'a> {
+        pub(super) by: &'a Counter,
+        pub(super) lost: &'a Lost,
+        pub(super) placing: &'a Placing,
+        pub(super) stop: &'a dyn Fn() -> bool,
+        pub(super) hears: Option<&'a Hears>,
+        pub(super) under: Option<(&'a Path, &'a Under)>,
+        pub(super) began: &'a std::cell::Cell<bool>,
+        pub(super) walks: bool,
     }
 
     /// Counts the disk each of the `classes`' roots is on, once each,
@@ -337,7 +256,8 @@ mod by_night {
             // reads nothing, and says nothing night after night.
             if !with.began.get() && (with.lost)(root) {
                 with.began.set(true);
-                said(with.hears, &says::begins(now, night.began, with.under));
+                let begins = says::begins(now, night.began, with.under, with.walks);
+                said(with.hears, &begins);
             }
             let walk = Walk::start();
             let one = count_one(root, classes, &swaps, state, with);
@@ -407,7 +327,7 @@ mod by_night {
             (swaps, state): (PathBuf, PathBuf),
             now: f64,
             night: Night,
-            under: Option<(PathBuf, Under)>,
+            (under, walks): (Option<(PathBuf, Under)>, bool),
         ) -> io::Result<JoinHandle<Pass>> {
             let stop = Arc::new(AtomicBool::new(false));
             self.stop = Arc::clone(&stop);
@@ -420,8 +340,9 @@ mod by_night {
                 .spawn(move || {
                     // At idle priority, as the measure of the holders is.
                     crate::commands::idle();
-                    let counter = counter.unwrap_or_else(|| Arc::new(crate::counting::disk));
-                    let lost = lost.unwrap_or_else(|| Arc::new(crate::linux::lies_on_btrfs));
+                    let counter = counter.unwrap_or_else(|| own(walks));
+                    let lost =
+                        lost.unwrap_or_else(|| Arc::new(move |root| reads_there(root, walks)));
                     let placing = placing.unwrap_or_else(|| Arc::new(crate::linux::placed));
                     let began = std::cell::Cell::new(false);
                     let with = With {
@@ -431,13 +352,17 @@ mod by_night {
                         stop: &|| stop.load(Ordering::Relaxed),
                         hears: hears.as_ref(),
                         under: under.as_ref().map(|(path, under)| (path.as_path(), under)),
+                        walks,
                         began: &began,
                     };
                     let (lines, ended, night) =
                         count_each(&classes, &swaps, &state, &with, now, night);
                     if began.get() {
                         let over = ended.over(&night);
-                        said(with.hears, &says::ended(now, &lines, ended, over));
+                        said(
+                            with.hears,
+                            &says::ended(now, &lines, ended, over, with.walks),
+                        );
                     }
                     (lines, ended, night)
                 })
@@ -445,9 +370,9 @@ mod by_night {
     }
 
     impl Guard {
-        /// Has `counter` count each disk in place of the search of its
-        /// trees, which only root on Btrfs can make: what a case hands a
-        /// guard to prove when it counts.
+        /// Has `counter` count each disk in place of the guard's own
+        /// count, which only root can make of a Btrfs disk's trees:
+        /// what a case hands a guard to prove when it counts.
         pub fn count_with(&mut self, counter: Counter) {
             self.counts.counter = Some(counter);
         }
@@ -604,9 +529,10 @@ mod by_night {
                 let goes_on = may && count && roomy;
                 if !goes_on && !self.counts.stop.load(Ordering::Relaxed) {
                     let why = crate::counting::said::stands_down_for(self.writers_held, may, count);
+                    let keeps = says::keeps(self.config.account.walks);
                     let stands_down = format!(
                         "disk-guard: the count of the disks for their account stands down \
-                         for {why}, keeping what it read"
+                         for {why}, {keeps}"
                     );
                     said(self.counts.hears.as_ref(), &stands_down);
                     // Told to stop only once that is said: the count's
@@ -659,7 +585,8 @@ mod by_night {
             let night = left.unwrap_or_else(|| Night::beginning(now));
             self.counts.began = night.began;
             let unstarted = night.clone();
-            match self.counts.starts(classes, places, now, night, under) {
+            let asked = (under, self.config.account.walks);
+            match self.counts.starts(classes, places, now, night, asked) {
                 Ok(thread) => self.counts.thread = Some(thread),
                 Err(error) => {
                     self.counts.night = Some(unstarted);

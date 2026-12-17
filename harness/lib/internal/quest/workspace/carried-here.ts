@@ -31,6 +31,17 @@
  *   a worktree's branch and stash stay in the checkout it was cut
  *   from.
  *
+ * Git runs what a tree's settings name: a filter, as it compares a
+ * file. Where the commands of the session that ends the hypha run
+ * inside a fence, that session can write a clone's settings, so its
+ * git is run there too, inside that fence, as an arrival's is
+ * (../../carry/fenced-run.ts): what the settings name then has what
+ * the session's commands had, and no more. What such a run says is a
+ * stranger's words, compared and counted and never passed on. A tree
+ * whose git the fence won't run, or whose fence can't be started,
+ * stands. Where no fence is laid the session wrote its trees by its
+ * own hand, and git runs as the person.
+ *
  * It goes as what it is: a worktree by `git worktree remove` in its
  * checkout, unforced, and a repository of its own removed whole. Its
  * record is forgotten once its folder is gone. Anything short of that
@@ -47,18 +58,83 @@
 
 import { lstatSync, realpathSync } from "node:fs";
 import { join } from "node:path";
-import type { Exec } from "../../../core/exec/index.ts";
+import { type Exec, spawnExec } from "../../../core/exec/index.ts";
+import type { FenceOf, SessionPlace } from "../../../core/quest/state.ts";
 import type { HeldTree } from "../../../core/work/broker.ts";
 import { createTreeMemory } from "../../../core/work/memory.ts";
 import { oneLine } from "../../../mesh/one-line.ts";
 import { count, verb } from "../../../ui/count.ts";
 import { arrivedOf } from "../../carry/arrival-holds.ts";
+import { fencedFor, fenceLaid } from "../../carry/fenced-run.ts";
+import { messageOf } from "../../carry/message.ts";
 import { standsAs } from "../../carry/stands-as.ts";
 import { removeTreeOff } from "../../files/remove-tree.ts";
+import { sandboxFor } from "../../sandbox/sandbox.ts";
+import { quoted } from "../../sandbox/sandbox-shell.ts";
 import { CARRIED, treeRecordDir } from "../../work-records.ts";
 
 /** How long one git call may take as a carried tree is judged or removed. */
 export const GIVE_BACK_GIT_MS = 60_000;
+
+/**
+ * The most that is taken of what one git run inside a fence writes:
+ * a tree that goes has a status that says nothing, and the rest say
+ * a line or a few.
+ */
+const GIVE_BACK_SAID_BYTES = 1_048_576;
+
+/** The git a hypha's end runs in a carried tree. */
+export interface GiveBackGit {
+	readonly exec: Exec;
+	/** Whether it runs inside the fence of the session that ends the hypha. */
+	readonly fenced: boolean;
+}
+
+/**
+ * The git the session at `place` runs in a carried tree as it ends
+ * its hypha: inside the fence `fence` lays for its commands, or as
+ * the person where none is laid. Answers why no git can be run where
+ * a fence is laid and can't be started, or where no session is known
+ * to ask one for. Stopped as `ending` aborts.
+ */
+export async function gitToGiveBack(
+	place: SessionPlace | undefined,
+	ending?: AbortSignal,
+	fence?: FenceOf,
+): Promise<GiveBackGit | string> {
+	const plain = (): GiveBackGit => ({
+		exec: spawnExec({
+			timeoutMs: GIVE_BACK_GIT_MS,
+			...(ending ? { signal: ending } : {}),
+		}),
+		fenced: false,
+	});
+	if (!place) {
+		return fence === undefined && !fenceLaid(sandboxFor())
+			? plain()
+			: "its git is run inside a session's fence, and the seal couldn't say which session ends the hypha";
+	}
+	let runs: Awaited<ReturnType<FenceOf>>;
+	try {
+		runs = await (fence ?? ((at) => fencedFor(at, sandboxFor())))(place);
+	} catch (error) {
+		return `its git is run inside this session's fence, which couldn't be started: ${oneLine(messageOf(error))}`;
+	}
+	if (!runs) return plain();
+	const { said } = runs;
+	return {
+		fenced: true,
+		exec: async (command, args) => {
+			const ran = await said([command, ...args].map(quoted).join(" "), {
+				size: GIVE_BACK_SAID_BYTES,
+				clockMs: GIVE_BACK_GIT_MS,
+				...(ending ? { ending } : {}),
+			});
+			// Its standard error is read by nobody (fenced-run.ts).
+			return { code: ran.code, stdout: ran.said, stderr: "" };
+		},
+	};
+}
 
 /** A tree a carry brought that names a session of the hypha's. */
 export interface CarriedHere {
@@ -128,15 +204,17 @@ function ownsItsGit(path: string): boolean {
 
 /**
  * Gives the carried tree at `path` back, where the header's every
- * check holds: answers nothing once its folder is gone and its record
- * forgotten, and otherwise why it stands, changing nothing but where
- * the removal itself failed part way.
+ * check holds, by the git `ran` runs: answers nothing once its folder
+ * is gone and its record forgotten, and otherwise why it stands,
+ * changing nothing but where the removal itself failed part way.
  */
 export async function givenBack(
 	path: string,
-	exec: Exec,
+	ran: GiveBackGit,
 	dir: string = treeRecordDir(),
 ): Promise<string | undefined> {
+	const { exec, fenced } = ran;
+	const by = fenced ? "git, run inside this session's fence," : "git";
 	const records = carried(dir).filter((tree) => tree.path === path);
 	const stands = standsAs(path);
 	const made = records.some((tree) => {
@@ -146,8 +224,8 @@ export async function givenBack(
 	if (!made) {
 		return "its record doesn't say an arrival made the folder that stands there";
 	}
-	// A fenced command may have written the tree's settings, so nothing
-	// they name is run.
+	// A fenced command may have written the tree's settings: the monitor
+	// they name is never run, and the rest only inside that fence.
 	const git = (...args: string[]) =>
 		exec("git", ["-C", path, "-c", "core.fsmonitor=false", ...args]);
 	const said = async (...args: string[]) => {
@@ -156,10 +234,12 @@ export async function givenBack(
 	};
 	const top = await said("rev-parse", "--show-toplevel");
 	if (top === undefined || real(top) !== real(path)) {
-		return "git reads no tree of its own there";
+		return fenced
+			? "this session's fence wouldn't run git in it, or git read no tree of its own there"
+			: "git reads no tree of its own there";
 	}
 	const changed = await said("status", "--porcelain");
-	if (changed === undefined) return "git couldn't say what it holds";
+	if (changed === undefined) return `${by} couldn't say what it holds`;
 	if (changed !== "") return "it holds uncommitted work";
 	const own = ownsItsGit(path);
 	const ahead = await said(
@@ -173,12 +253,14 @@ export async function givenBack(
 	const unpushed =
 		ahead === undefined ? Number.NaN : Number.parseInt(ahead, 10);
 	if (Number.isNaN(unpushed)) {
-		return "git couldn't say whether its commits are on a remote";
+		return `${by} couldn't say whether its commits are on a remote`;
 	}
 	if (unpushed > 0) {
 		return `${count(unpushed, "commit")} on it ${verb(unpushed, "is", "are")} on no remote`;
 	}
-	const why = await (own ? removedWhole(path, said) : uncut(path, said, git));
+	const why = await (own
+		? removedWhole(path, said, by)
+		: uncut(path, said, git, by));
 	if (why !== undefined) return why;
 	createTreeMemory(dir).forget(path);
 	return undefined;
@@ -189,18 +271,19 @@ type Said = (...args: string[]) => Promise<string | undefined>;
 /**
  * Removes the repository at `path` whole, where it holds no stash and
  * no worktree is cut from it; answers why it stands, or nothing once
- * it is gone.
+ * it is gone. `by` names the git that was asked.
  */
 async function removedWhole(
 	path: string,
 	said: Said,
+	by: string,
 ): Promise<string | undefined> {
 	const stash = await said("stash", "list");
-	if (stash === undefined) return "git couldn't say whether it holds a stash";
+	if (stash === undefined) return `${by} couldn't say whether it holds a stash`;
 	if (stash !== "") return "it holds a stash";
 	const trees = await said("worktree", "list", "--porcelain");
 	if (trees === undefined) {
-		return "git couldn't say which worktrees are cut from it";
+		return `${by} couldn't say which worktrees are cut from it`;
 	}
 	if (trees.split("\n").filter((l) => l.startsWith("worktree ")).length > 1) {
 		return "another worktree is cut from it";
@@ -217,21 +300,23 @@ async function removedWhole(
 /**
  * Removes the worktree at `path` from the checkout it was cut from,
  * unforced, leaving its branch there; answers why it stands, or
- * nothing once it is gone.
+ * nothing once it is gone. `by` names the git that was asked.
  */
 async function uncut(
 	path: string,
 	said: Said,
 	git: (...args: string[]) => ReturnType<Exec>,
+	by: string,
 ): Promise<string | undefined> {
 	const common = await said(
 		"rev-parse",
 		"--path-format=absolute",
 		"--git-common-dir",
 	);
-	if (common === undefined) return "git couldn't say which checkout cut it";
+	if (common === undefined) return `${by} couldn't say which checkout cut it`;
 	const gone = await git("--git-dir", common, "worktree", "remove", path);
-	return gone.code === 0
-		? undefined
-		: `git wouldn't remove the worktree: ${oneLine(gone.stderr || gone.stdout)}`;
+	if (gone.code === 0) return undefined;
+	// A run inside a fence says nothing of why it failed.
+	const words = oneLine(gone.stderr || gone.stdout);
+	return `${by} wouldn't remove the worktree${words ? `: ${words}` : ""}`;
 }

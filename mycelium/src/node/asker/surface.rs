@@ -14,7 +14,9 @@
 //! node's own socket is a command of theirs, so the node keeps it of
 //! any asker that is the person's by every mark and is still the
 //! process that connected, on every machine alike
-//! ([`of_a_sprout`]).
+//! ([`of_a_sprout`]). One such asker is a session's all the same, a
+//! process in a service a command started
+//! ([`persons::commanded`]), and the word is dropped of it.
 //!
 //! As the rest of who asks, this is a fence against habit and
 //! mistakes, not a boundary: a process of the account that no fence
@@ -23,7 +25,7 @@
 use std::fs;
 use std::path::Path;
 
-use super::{Processes, unit};
+use super::{Processes, persons, unit};
 use crate::declared::{Declared, NotKnown, ProvesSurfaces};
 use crate::wire::{By, Sprout};
 
@@ -141,9 +143,9 @@ impl OfASprout {
 /// What the node reads of the surface a sprout `said` asks it, none
 /// where it said none. The command's own word is proved of an asker
 /// judged the person's `by` every mark that is still the process
-/// `client` at its connection, whatever unit and program it runs in
-/// and whatever this machine declares; any other word is read as
-/// [`read`] reads it.
+/// `client` at its connection, whatever program it runs, whatever
+/// this machine declares and whatever unit it runs in but a service
+/// a command started; any other word is read as [`read`] reads it.
 pub(in crate::node) fn of_a_sprout(
     said: Option<String>,
     by: By,
@@ -174,7 +176,14 @@ fn commanded(
         return Err(AN_AGENTS.to_owned());
     }
     let pid = client.ok_or(UNNAMED)?;
-    crate::node::worker::still_the_asker((pid, started), processes)
+    crate::node::worker::still_the_asker((pid, started), processes)?;
+    // A session starts such a service for a run that must outlive
+    // it, and the person's manager starts it, so no mark of a
+    // session is left on what runs there.
+    match persons::commanded(pid, processes) {
+        Some(unit) => Err(format!("its asker runs in {}", persons::told(&unit))),
+        None => Ok(()),
+    }
 }
 
 /// Why a word is dropped of an asker that isn't the person's.

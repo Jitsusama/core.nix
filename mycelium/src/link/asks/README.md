@@ -123,8 +123,9 @@ folder for each thing asked.
   a worker's, counted on this machine as refusals a machine made for
   the person wouldn't meet. Which ask is which kind, and the counting
   of one as it is refused, a start refused where gates are answered
-  by why it was, and a run refused a worker this machine dialled;
-  the count itself is the crate's `unlike.rs`.
+  by why it was, and a run refused a worker this machine dialled or
+  a worker machine beside; the count itself is the crate's
+  `unlike.rs`.
 - `unproved.rs`: the words an end nothing proved is told of the
   proof it wants: those of what would prove one a ways-written
   line's place alone reached, where there are any, which each

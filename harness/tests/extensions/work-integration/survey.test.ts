@@ -368,7 +368,7 @@ describe("reclaim", () => {
 	);
 
 	it("keeps the checkout inside a folder a quest claims, saying something holds it", async () => {
-		// A World tree is a folder holding its checkout in `src/`: a quest
+		// A Wharf tree is a folder holding its checkout in `src/`: a quest
 		// lists the folder, and git lists the checkout. On 4 December a
 		// reclaim took three live quests' trees so, clean and pushed, and
 		// left their sessions standing in empty folders.

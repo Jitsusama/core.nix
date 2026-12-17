@@ -1,10 +1,12 @@
 //! The words the sending end of a bulk stream gives a part up in:
 //! what a carry reads as the part's refusal where it was the sender,
-//! and no word of the landing end, that ended it. Each ends on a way
+//! and no word of the landing end, that ended it; and the words a
+//! node refuses a send, or an ask after one, in. Each ends on a way
 //! and stays under [`super::refusals::MOST`] characters whatever
 //! names fill it, as the landing end's own do.
 
 use super::refusals::{FILE, MACHINE, WHY, short};
+use super::sends::IN_HAND_MOST;
 use super::{CHUNK_TRIES, ENDED_MOST};
 
 /// The most of a machine's name a sentence that says it twice beside
@@ -13,6 +15,13 @@ const TWICE: usize = 28;
 
 /// The most of a session's id a sentence says.
 const SESSION: usize = 40;
+
+/// The most of an error's own words a sentence that says its
+/// machine twice says: a system's longest plain refusal whole.
+const WHY_BESIDE: usize = 34;
+
+/// The most of a machine's name such a sentence says.
+const TWICE_BESIDE: usize = 26;
 
 /// What is said where `to`'s node refused the ask as words no key
 /// may say: it is from before the bulk ask.
@@ -63,6 +72,81 @@ pub fn no_parts_said(here: &str, session: &str) -> String {
     format!(
         "{here} holds no done file of its own that names parts of {session}; carry again, so \
          its session writes one"
+    )
+}
+
+/// What `here`'s node says of an ask that names no quest, session and
+/// machine as a bulk stream's line names them.
+#[must_use]
+pub fn no_send_said(here: &str) -> String {
+    let here = short(here, MACHINE);
+    format!(
+        "{here}'s node reads no send in that: `quest`, `session` and `to` are each a plain \
+         name of 64 bytes at most; ask again with the three as the carry names them"
+    )
+}
+
+/// What `here` says where no carry of `session` is marked as going
+/// to `to` for its done file as it stands.
+#[must_use]
+pub fn not_going(here: &str, session: &str, to: &str) -> String {
+    let (here, session, to) = (
+        short(here, TWICE),
+        short(session, SESSION),
+        short(to, TWICE),
+    );
+    format!(
+        "{here} sends no part of {session} to {to}: no carry of it here is marked as going \
+         there; carry it there, which marks it, and ask again"
+    )
+}
+
+/// What `here`'s node says where it has as many sends in hand as it
+/// takes.
+#[must_use]
+pub fn in_hand_most(here: &str) -> String {
+    let here = short(here, MACHINE);
+    format!(
+        "{here}'s node has {IN_HAND_MOST} sends in hand, the most it takes at once; ask again \
+         once one of them is over"
+    )
+}
+
+/// What `here` says where it couldn't count a send among what it
+/// holds, with `why` as its system says it.
+#[must_use]
+pub fn uncounted(here: &str, why: &str) -> String {
+    let (here, why) = (short(here, TWICE_BESIDE), short(why, WHY_BESIDE));
+    format!(
+        "{here} couldn't count a send among what it holds ({why}), so it sends nothing that \
+         could be stopped under; see that folder's owner, group and mode on {here} and ask \
+         again"
+    )
+}
+
+/// What `here`'s node says of an ask after a send of `session` to
+/// `to` that it holds none of.
+#[must_use]
+pub fn none_asked(here: &str, session: &str, to: &str) -> String {
+    let (here, session, to) = (
+        short(here, TWICE),
+        short(session, SESSION),
+        short(to, TWICE),
+    );
+    format!(
+        "{here}'s node holds no send of {session} to {to}: none was asked since it started; \
+         ask the send again, which goes on from what is staged"
+    )
+}
+
+/// What `here`'s node says where it shares no quests, and so keeps no
+/// scratch a part could lie in.
+#[must_use]
+pub fn shares_none(here: &str) -> String {
+    let here = short(here, MACHINE);
+    format!(
+        "{here}'s node shares no hyphae, so it keeps no scratch to send parts of; carry from \
+         a machine whose node shares them"
     )
 }
 

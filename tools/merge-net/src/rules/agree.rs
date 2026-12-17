@@ -23,7 +23,8 @@ use super::{Area, CHECK, LOCK_OF, matches, parse};
 /// Whether main's list, `mains`, names for a change touching `files`
 /// nothing that `heards`, the list a `needs` answered from, doesn't: each
 /// area main's list has a file touch is one the other has that same file
-/// touch, running the same tests. It is asked file by file, since `needs`
+/// touch, running the same tests the same way, whole or by the subtests
+/// that reach the change. It is asked file by file, since `needs`
 /// sets some files aside, a source file changed only in its comments
 /// among them, so one file in an area says nothing of whether the answer
 /// saw the area touched by another. A list that doesn't read agrees with
@@ -53,7 +54,8 @@ pub fn names_no_more(mains: &str, heards: &str, files: &[String]) -> bool {
         let heard = touched(&heards, file);
         touched(&mains, file).iter().all(|area| {
             heard.iter().any(|known| {
-                known.name == area.name && known.tests == area.tests && known.there == area.there
+                let same = (known.there, known.subtests) == (area.there, area.subtests);
+                known.name == area.name && known.tests == area.tests && same
             })
         })
     })
@@ -138,6 +140,34 @@ mod tests {
         assert!(
             !names_no_more(&wider, HEARD, &both),
             "a file in the area's old paths vouched for one the area was widened onto"
+        );
+    }
+
+    #[test]
+    fn a_modules_source_named_anew_or_owed_another_way_is_asked_again() {
+        // #13451 moved the agents daemon's source on an answer that named
+        // no VM test. An answer from a list without its line can't have
+        // named the two, and one that owed them by their subtests
+        // doesn't speak for a list that runs them whole.
+        let line = "agents' rows: modules/agents/src/* => vm-finds-sessions vm-looks";
+        let by_subtests = format!("{HEARD}{line} subtests\n");
+        let whole = format!("{HEARD}{line}\n");
+        let source = files(&["modules/agents/src/networks_place.rs"]);
+        assert!(
+            !names_no_more(&by_subtests, HEARD, &source),
+            "an answer from before the source's line spoke for a change moving it"
+        );
+        assert!(
+            !names_no_more(&whole, &by_subtests, &source),
+            "an answer that owed the tests by their subtests spoke for a list running them whole"
+        );
+        assert!(
+            names_no_more(
+                &by_subtests,
+                HEARD,
+                &files(&["modules/agents/contract/README.md"])
+            ),
+            "a change leaving the source was held to its line"
         );
     }
 

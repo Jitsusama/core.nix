@@ -468,6 +468,10 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
             { };
         mycelium-way = script "mycelium-way" ../../modules/gcp-node/ways/node-way.sh { };
         mycelium-ways-read = script "mycelium-ways-read" ../../modules/gcp-node/ways/node-ways-read.sh { };
+        room-nix-free = script "room-nix-free" ../../modules/gcp-node/store/room-nix-free.sh { };
+        room-store-collects =
+          script "room-store-collects" ../../modules/gcp-node/store/room-store-collects.sh
+            { };
         mycelium-refs-git = script "mycelium-refs-git" ../../modules/mycelium/readers/refs-git.sh { };
         mycelium-system-since =
           script "mycelium-system-since" ../../modules/mycelium-built-from/since.sh
@@ -507,6 +511,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         pi-claude = script "pi-claude" ../../modules/pi/claude/claude.sh { };
         pi-compress-logs = script "pi-compress-logs" ../../modules/pi/timers/compress-logs.sh { };
         pi-host-down = script "pi-host-down" ../../modules/pi/host-down.sh { };
+        pi-journal-pain = script "pi-journal-pain" ../../modules/pi/journal-pain/heard.sh { };
         pi-sweep-room = script "pi-sweep-room" ../../modules/pi/timers/sweep-room.sh { };
         pi-settings = script "pi-settings" ../../modules/pi/settings.sh { };
         pi-unit-pain = script "pi-unit-pain" ../../modules/pi/unit-pain/said.sh { };

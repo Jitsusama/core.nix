@@ -4,6 +4,7 @@ import {
 	afterRun,
 	combine,
 	earlierAskOf,
+	earlierBlockedOf,
 	freshMemory,
 	MAX_IDLE_RUNS,
 	MAX_NUDGES,
@@ -426,5 +427,48 @@ describe("an ask a reply ended on, with a reply after it in the same settling", 
 		expect(cut("toolUse").earlierAsk).toBeUndefined();
 		expect(cut("error").earlierAsk).toBeUndefined();
 		expect(cut("aborted").earlierAsk).toBeUndefined();
+	});
+
+	const BLOCKED = "Blocked: the deploy key to turn.";
+
+	it("has a `Blocked:` beside it, kept until a reply ends Done:, Waiting: or on another", () => {
+		const kept = (...after: string[]) =>
+			earlierBlockedOf(
+				summarize(
+					[
+						said(BLOCKED, { timestamp: 1_000, durationMs: 500 }),
+						...after.map((one) => said(one)),
+					],
+					9_000,
+				),
+			);
+		const block = { lastText: BLOCKED, endedAt: 1_500 };
+
+		expect(kept("Told the peer.")).toEqual(block);
+		expect(kept(ASK)).toEqual(block);
+		expect(kept(ASK, "Told the peer.")).toEqual(block);
+		expect(kept("Needs you: nothing")).toEqual(block);
+		expect(kept("Done: a peer turned it.")).toBeUndefined();
+		expect(kept("Done: a peer turned it.", "Told.")).toBeUndefined();
+		expect(kept("Waiting: the merge.", "Told.")).toBeUndefined();
+		expect(kept("Blocked: their word.")).toBeUndefined();
+		expect(kept("Blocked: their word.", "Told.")).toEqual({
+			lastText: "Blocked: their word.",
+			endedAt: 9_000,
+		});
+	});
+
+	it("brings no `Blocked:` back in runs added up after a reply ended it", () => {
+		const blocked = summarize([said(BLOCKED), said("Waiting on j27.")], 1_000);
+		const answer = summarize(
+			[said("Done: j27 turned it."), said("Told.")],
+			2_000,
+		);
+
+		expect(blocked.earlierBlocked).toBeDefined();
+		expect(combine(blocked, answer).earlierBlocked).toBeUndefined();
+		expect(
+			combine(blocked, summarize([said("Told.")], 2_000)).earlierBlocked,
+		).toEqual({ lastText: BLOCKED, endedAt: 1_000 });
 	});
 });

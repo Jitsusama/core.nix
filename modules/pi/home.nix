@@ -18,7 +18,8 @@
 # (timers/), and its closed session logs are rewritten compressed each
 # night (timers/compressed-logs.nix), and a service of the account's that
 # fails says so into the harness's count of the machine's own pains
-# (unit-pain/). A realm a machine names in
+# (unit-pain/), as does a program that writes its pain to the journal
+# (journal-pain/). A realm a machine names in
 # jitsusama.pi.hosts runs its conversations in shared pi hosts, started
 # with the session (host.nix).
 {
@@ -188,6 +189,7 @@ in
     ./state-subvolumes/home.nix
     ./timers
     ./timers/compressed-logs.nix
+    ./journal-pain
     ./unit-pain
     ../theme/home.nix
     ../keys/home.nix

@@ -1,7 +1,8 @@
 /**
  * The folders a session's quest keeps on this machine, as the sandbox
- * binds them: its scratch, beside it its shared folder, and the folders
- * a fenced command's direnv trusts an `.envrc` in.
+ * binds them: its scratch, beside it its shared folder, its temporary
+ * folder where those lie apart from the scratches, and the folders a
+ * fenced command's direnv trusts an `.envrc` in.
  */
 
 import { lstatSync, mkdirSync } from "node:fs";
@@ -18,6 +19,7 @@ import { TEMP_LINK_PREFIX } from "../fence/fence-quest-temp.ts";
 import { ABOVE } from "../quest/workspace/above.ts";
 import {
 	questSharesRoot,
+	questTempsRoot,
 	questWorkspacesRoot,
 } from "../quest/workspace/workspace-root.ts";
 import { cutTreeDir } from "../work-records.ts";
@@ -34,8 +36,15 @@ export const CARRY_STAGING = ".carrying";
  * the root, or either folder in it as a link, before a carry did. A root
  * the person made a link to elsewhere stays one. Answers nothing, and
  * one that can't be made is left for the fence and the carry to refuse.
+ * The root temporary folders lie apart in, `temps`, is made with them
+ * where the machine has one, its owner's alone, for the same reason: a
+ * command that made it a link would have every quest's temporary files
+ * written where it led.
  */
-export function makeScratches(root: string = questWorkspacesRoot()): void {
+export function makeScratches(
+	root: string = questWorkspacesRoot(),
+	temps: string | undefined = questTempsRoot(),
+): void {
 	try {
 		mkdirSync(root, { recursive: true });
 		for (const beside of [CARRY_STAGING, ABOVE]) {
@@ -45,6 +54,12 @@ export function makeScratches(root: string = questWorkspacesRoot()): void {
 		}
 	} catch {
 		// One made meanwhile, or that can't be, is read as it stands.
+	}
+	if (!temps) return;
+	try {
+		mkdirSync(temps, { recursive: true, mode: 0o700 });
+	} catch {
+		// One that can't be made is passed over as each quest's is made.
 	}
 }
 
@@ -58,26 +73,34 @@ export function makeScratches(root: string = questWorkspacesRoot()): void {
  * November). An own folder that is a link, or isn't there, is none,
  * as is one whose name starts with a dot: no quest's id does, and the
  * staging carries keep beside the scratches is one (stage.ts), which a
- * `TMPDIR` naming it would otherwise have bound writable.
+ * `TMPDIR` naming it would otherwise have bound writable. Where
+ * temporary folders lie apart, under `temps`, a `TMPDIR` written as a
+ * place in one names its quest too.
  */
 export function questScratch(
 	temporary: string | undefined,
 	root: string = questWorkspacesRoot(),
+	temps: string | undefined = questTempsRoot(),
 ): { root: string; own?: string } {
 	const top = real(root);
-	const quest = temporary ? questNamed(resolve(temporary), top, root) : "";
+	const roots = [top, resolve(root), ...(temps ? [resolve(temps)] : [])];
+	const quest = temporary ? questNamed(resolve(temporary), roots) : "";
 	if (quest === "" || quest.startsWith(".")) return { root: top };
 	const own = join(top, quest);
 	return isFolderItself(own) ? { root: top, own } : { root: top };
 }
 
-/** The quest `written` names, as its link or a place in the scratches, or nothing. */
-function questNamed(written: string, top: string, root: string): string {
+/**
+ * The quest `written` names, as its link or a place under one of
+ * `roots`, the scratches' and the temporary folders' where those lie
+ * apart, or nothing.
+ */
+function questNamed(written: string, roots: readonly string[]): string {
 	const name = basename(written);
 	if (name.startsWith(TEMP_LINK_PREFIX)) {
 		return name.slice(TEMP_LINK_PREFIX.length);
 	}
-	for (const scratches of new Set([top, resolve(root)])) {
+	for (const scratches of new Set(roots)) {
 		const at = relative(scratches, written);
 		const first = at.split(sep)[0] ?? "";
 		if (first !== ".." && !isAbsolute(at)) return first;
@@ -99,6 +122,26 @@ export function questShare(
 	const top = join(real(dirname(root)), basename(root));
 	return scratch.own && isFolderItself(top)
 		? { root: top, own: join(top, basename(scratch.own)) }
+		: { root: top };
+}
+
+/**
+ * Where quests' temporary folders lie apart from their scratches, and
+ * the one of the quest whose scratch is `scratch`'s own, where a folder
+ * itself stands there; nothing on a machine where each is its scratch's
+ * own `tmp/` (`questTempsRoot`). The root is never followed, as the
+ * shares' isn't, and neither is the quest's own: a link at either
+ * leads wherever a command pointed it, so it is no quest's to write.
+ */
+export function questTemp(
+	scratch: { own?: string },
+	root: string | undefined = questTempsRoot(),
+): { root: string; own?: string } | undefined {
+	if (!root) return undefined;
+	const top = join(real(dirname(root)), basename(root));
+	const own = scratch.own ? join(top, basename(scratch.own)) : undefined;
+	return own && isFolderItself(top) && isFolderItself(own)
+		? { root: top, own }
 		: { root: top };
 }
 

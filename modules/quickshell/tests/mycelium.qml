@@ -300,6 +300,17 @@ QtObject {
                 Mycelium.passedBy("machines", "", heldNow, true),
                 Mycelium.passedBy("", "machines", heldNow, false)],
             [true, true, false, false, false, false]);
+        // What the launcher shows, as the daemon is told it (the seam's `shown`).
+        const out = "drawer:cell:TIDE01";
+        Expect.same("what is shown is said whole: the place the last step holds, Agents' top"
+            + " where a step holds Agents and names none, no place where none does, and the"
+            + " drawer out only where one is",
+            [Mycelium.shownOf(true, ["cells", "cell/TIDE01"], ""),
+                Mycelium.shownOf(true, ["cells"], out), Mycelium.shownOf(true, [], ""),
+                Mycelium.shownOf(false, [], out), Mycelium.shownOf(false, [], "")],
+            [{ ask: "shown", place: "cell/TIDE01" }, { ask: "shown", place: "cells", drawer: out },
+                { ask: "shown", place: "mycelium" }, { ask: "shown", drawer: out },
+                { ask: "shown" }]);
 
         Expect.same("a bare link is the top", Mycelium.linked(""), { place: "mycelium" });
         Expect.same("Health by its name", Mycelium.linked("health"), { place: "health" });

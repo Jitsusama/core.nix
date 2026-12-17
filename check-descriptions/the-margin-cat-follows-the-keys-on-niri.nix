@@ -10,5 +10,7 @@
   file that found it empty, and is drawn in whole screen
   pixels of its hue at scales 1.5 and 2, each screen kept as its result; a pointer moved onto
   it leans it toward the pointer's side until it goes, a pointer it walks back under leaves it
-  sitting, and a click beside it reaches the window there
+  sitting, and a click beside it reaches the window there; and with a letter lying, the puppy
+  lays it beside her again after its first coming, her walk to another window, her climb up a
+  stack and down it and a move between workspaces, the shell logging no error of theirs
 ''

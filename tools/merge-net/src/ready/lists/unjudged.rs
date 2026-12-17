@@ -73,7 +73,7 @@ fn counts_that_went_unjudged_lean_whether_main_moved_or_stood() {
     let yes = Said::Yes(KEEPS.to_owned());
     let lost = Said::Nothing("it ended 4".to_owned());
     let leans = |of_head: &Said, of_main: &Said, moved: bool| {
-        begun();
+        begun(false);
         let _ = told_over(of_head, of_main, moved);
         leaning()
     };

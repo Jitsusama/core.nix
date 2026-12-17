@@ -475,6 +475,33 @@ carries, and no other checkout's push hears of it. A sentence
 belongs to the entry it was written in, so a folder spelled twice
 says only what the entry that is its road holds.
 
+## A Call That Names No Tree
+
+Every action past `tree`, `snapshot`, `trees`, `tidy` and `reclaim`
+acts on one held tree, and a call may leave `tree` out where this
+session asked for exactly one worktree with `work tree`: that one is
+used. The broker lists every tree the machine's records hold, since
+a tree outlives the session that cut it, and the choice was once
+made over all of them, so on a machine many sessions share no call
+held exactly one. In the day to 17 December five sessions there
+were refused so, one with 99 trees named for a session that had cut
+one.
+
+A session's own are the worktrees it cut or took up by asking, and
+those whose records name it, as a session a pi host resumed after a
+restart holds its own. A plain pi's record names its process, so one
+resumed in a new process names its tree, as a listing marks it an
+earlier session's, and a tree the process ran for an earlier
+conversation is that one's until this one asks for it or lists it.
+Several are still a question, naming only those, and none is said
+with how a tree is named. A snapshot, a tree a carry
+made, another session's tree and a hypha's tree are acted on only by
+name: a hypha lists every tree it ever cut and several sessions
+extend one at once, so extending it says nothing of which tree a
+session works in. A tree that is named is found among all that are
+held, as before. `tidy` and `reclaim` choose their checkout by their
+own rule, which this leaves alone.
+
 ## Trees It Did Not Cut
 
 A quest cuts its own trees and records them in its own front

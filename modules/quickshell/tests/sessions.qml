@@ -3099,14 +3099,18 @@ ShellRoot {
         // of Joel's 7 openings on 2026-12-08, 14 to 65 ms, and named
         // neither which of the shell's connections to the node heard it
         // nor any part of what it ran. Several lines are heard while
-        // this listens, so each name is counted once.
+        // this listens, so each name is counted once. Two readers of the
+        // session list say their own part by name, so a stall says which
+        // of them held it where "sessions' telling" said them together:
+        // 45 ms of one turn in his opening of 18:13:12, 16 Dec 2026.
         const by = " a line from mycelium/harbour for sessions";
         const noted = Hearing.listen(false).map(span => span.name)
             .filter(name => name.endsWith(by)).map(name => name.slice(0, -by.length));
         expect("a session's line heard as an opening listens says whose it was, its sorting,"
-            + " and what Sessions did with it in two parts",
+            + " and what Sessions did with it in two parts, its rows and those wanting named",
             noted.filter((name, at) => noted.indexOf(name) === at).join(", ")
                 === "parsing, comparing, sorting, sessions' reliving after,"
+                    + " sessions' rows after, sessions' wanting after,"
                     + " sessions' telling after, hearing", JSON.stringify(noted));
         expect("a change saying only what differs keeps the rest", unseen.here
             && JSON.stringify(unseen.kitty) === '{"socket":"unix:@kitty-600","window":1}',

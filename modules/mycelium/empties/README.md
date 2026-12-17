@@ -64,7 +64,10 @@ and the session stands there only once its arrival ended. So a session
 whose file says it is under way is waited for an hour from its asking where
 `--within` is shorter, said once; one whose file then says it didn't come
 whole is waited for no longer; and one still under way at the hour stops
-the run at 1, said as still arriving and not as a carry that failed. What
+the run at 1, said as still arriving and not as a carry that failed. When
+the file says the arrival ended (`at`) is said under the move, by the
+landing machine's clock, beside the move's own line, which this machine's
+clock stamps as the list has the session there alone. What
 the file says of the quest's scratch (`scratch`) is said under the move:
 the files and bytes that came, and each path that stayed on the machine
 left with its why, as one that may be needed or one that stays by design,

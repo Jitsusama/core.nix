@@ -52,9 +52,11 @@ fn entry(name: &OsStr, said: rustix::io::Result<rustix::fs::Stat>, device: u64) 
         }
     };
     entry.kind = match FileType::from_raw_mode(said.st_mode) {
-        FileType::Directory => Kind::Folder,
-        // A file mounted here from another filesystem holds none of
-        // this one's bytes.
+        // What is mounted here from another filesystem holds none of
+        // this one's bytes, and a folder so mounted is never opened:
+        // an open would mount what waits to be, and would wait on a
+        // mount whose server is gone as long as the mount does.
+        FileType::Directory if said.st_dev == device => Kind::Folder,
         FileType::RegularFile if said.st_dev == device => Kind::File,
         _ => Kind::Other,
     };
@@ -102,6 +104,17 @@ mod tests {
             (kind(Errno::NOENT), kind(Errno::ACCESS)),
             (None, Some(Kind::Unread(libc::EACCES))),
             "a name gone since is nothing, and one that can't be asked of is unread"
+        );
+    }
+
+    #[test]
+    fn a_folder_another_filesystem_is_mounted_on_is_none_to_open() {
+        let said = rustix::fs::stat("/proc").unwrap();
+        let kind = |device| entry(OsStr::new("proc"), Ok(said), device).map(|entry| entry.kind);
+        assert_eq!(
+            (kind(said.st_dev), kind(said.st_dev + 1)),
+            (Some(Kind::Folder), Some(Kind::Other)),
+            "a folder on the filesystem walked is one to walk, and one on another is passed by"
         );
     }
 }
