@@ -41,6 +41,7 @@ import {
 import { sayConcluded } from "../../lib/internal/quest/fields/concluded.ts";
 import { setJournalSession } from "../../lib/internal/quest/fields/structural-journal.ts";
 import { saySessionQuest } from "../../lib/internal/quest/sessions/session-quest.ts";
+import { withAddedHeld } from "../../lib/internal/quest/workspace/added-tree.ts";
 import { sayLanded, sayUnlanded } from "../../lib/internal/session/landings.ts";
 import { askSigning } from "../../lib/internal/session/signing.ts";
 import {
@@ -56,7 +57,9 @@ import { refuseIgnoredDryRun, refuseUndoElsewhere } from "./dry-run.ts";
 import { logOf } from "./lifecycle.ts";
 import { ownTreeOf } from "./own-tree.ts";
 import { sealedNow, withFarParksAsked } from "./sessions/far-parks-asked.ts";
+import { heldAtSweep } from "./sessions/held-by-id.ts";
 import { lookAtHyphaState } from "./sessions/hypha-state.ts";
+import { lettingGo } from "./sessions/put-down.ts";
 import type { QuestState } from "./state.ts";
 import { tie, untie } from "./ties/tie.ts";
 import { addressOf } from "./verbs/address.ts";
@@ -546,9 +549,9 @@ async function dispatch(
 		case "create":
 			return create(state, pi, ctx, params, signal);
 		case "load":
-			return load(state, pi, ctx, params);
+			return lettingGo(state, ctx, () => load(state, pi, ctx, params));
 		case "unload":
-			return unload(state);
+			return lettingGo(state, ctx, () => unload(state));
 		case "show":
 		case "status":
 			// A document, a section or an item is read; a quest is projected.
@@ -610,6 +613,7 @@ async function dispatch(
 			return stageTransition(state, params.action, params);
 		case "conclude":
 		case "retire": {
+			const { action } = params;
 			// Asked before anything is counted, and first, since a change its
 			// host says has merged is then held against their machines: only
 			// a change read open now, or one whose host won't say, is open.
@@ -664,6 +668,9 @@ async function dispatch(
 				// Where this session's commands start, so a carried tree's git
 				// runs where they do.
 				session ? { session, cwd: ctx.cwd } : undefined,
+				// Read only where the call comes to a sweep, of each quest it
+				// names that this session doesn't have loaded.
+				() => heldAtSweep(state, pi, ctx, action, params, signal),
 			);
 			// Sealed by its session: what they were asked before holds nothing after.
 			forgetLeftAtSeal(state, sealed.ok && params.dryRun !== true);
@@ -701,11 +708,14 @@ async function dispatch(
 			return reclassify(state, params);
 		case "tree":
 			return tree(state, params);
-		case "tree-add":
-			return withRepoRules(
-				await treeAdd(state, { ...params, cwd: params.cwd ?? ctx.cwd }, signal),
-				ctx,
-			);
+		case "tree-add": {
+			const cwd = params.cwd ?? ctx.cwd;
+			const added = await treeAdd(state, { ...params, cwd }, signal);
+			// Written down as this session's adding, so the hypha's last
+			// session to leave this machine takes the tree.
+			const session = currentSessionId(ctx, undefined);
+			return withRepoRules(withAddedHeld(added, session), ctx);
+		}
 		case "tree-adopt": {
 			const cwd = params.cwd ?? ctx.cwd;
 			const asks = state.questDir !== undefined && params.force !== true;
@@ -723,7 +733,7 @@ async function dispatch(
 		case "session-attach":
 			return sessionAttach(state, ctx, params);
 		case "session-detach":
-			return sessionDetach(state, ctx, params);
+			return lettingGo(state, ctx, () => sessionDetach(state, ctx, params));
 		case "session-rename":
 			return sessionRename(state, ctx, params);
 		case "session-audit":

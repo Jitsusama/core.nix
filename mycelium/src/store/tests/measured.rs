@@ -6,7 +6,8 @@
 //! moved that hadn't when it was last written whole, and what moved
 //! then is said alone, since that whole, and written out with what
 //! else moved. A reader lays that over the record it follows and
-//! over no other.
+//! over no other. A key that moved once and has rested since is said
+//! no more once the file of what moved is past its bound.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -15,6 +16,7 @@ use super::PATIENCE;
 use super::together::{apart, linked, moved, together};
 use crate::facts::Machine;
 use crate::store::folders::Folders;
+use crate::store::folders::together::holds_here;
 use crate::store::{Change, Changes, Store};
 
 /// Where `tern`'s record lies in `claims`.
@@ -181,6 +183,61 @@ fn a_key_that_moved_before_costs_no_whole_when_it_moves_again() {
         "the link moved before, so its going leaves the record as it lies"
     );
     assert_eq!(read(&store), said(&seventh), "and reads as last said");
+}
+
+/// `tern` as measured at `minute`, linked by two hundred machines:
+/// some three thousand bytes of its record.
+fn much_linked(minute: u64) -> Machine {
+    let mut tern = measured(minute);
+    tern.links = (0..200).map(|nth| format!("kestrel-{nth:04}")).collect();
+    tern
+}
+
+// The links come at the fourth minute and stand from there, so each
+// minute after says them again with what was measured. Six minutes
+// on the file is held to a thousand bytes, which they alone pass.
+#[test]
+fn a_key_that_moved_once_is_said_no_more_once_the_file_is_past_its_bound() {
+    let (dir, store, claims) = together();
+    let _link = linked(&store, "tern");
+    settled(&store, &claims);
+    for minute in 4..=10 {
+        store.put_machine(&much_linked(minute)).expect("kept");
+    }
+    assert_eq!(
+        alone(&record(&claims)),
+        said(&much_linked(4)),
+        "the record lies as the minute the links came wrote it"
+    );
+    holds_here(1_000);
+    store.write_together().expect("written out");
+    assert_eq!(
+        alone(&record(&claims)),
+        said(&much_linked(10)),
+        "past its bound the record is written whole as last measured"
+    );
+    assert!(
+        !moved(&claims).exists(),
+        "and nothing is said of it since, so the file is gone"
+    );
+    let whole = fs::read(record(&claims)).expect("the record is read");
+    store.put_machine(&much_linked(11)).expect("kept again");
+    store.write_together().expect("written out again");
+    let written = fs::read_to_string(moved(&claims)).expect("what moved is written out");
+    assert!(
+        written.contains("\"tern.machine\"") && !written.contains("kestrel-0199"),
+        "the next measuring says what was measured and no link: {written}"
+    );
+    assert_eq!(
+        fs::read(record(&claims)).expect("the record is read again"),
+        whole,
+        "and leaves the record as it lies"
+    );
+    assert_eq!(
+        read(&apart(&dir)),
+        said(&much_linked(11)),
+        "and a store apart reads the machine as last measured, links and all"
+    );
 }
 
 #[test]

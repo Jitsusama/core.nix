@@ -19,7 +19,13 @@
  *   share brings and any session of the quest writes, so by its word
  *   alone no folder leaves; and a record that names no session, as
  *   one from before sessions were named or a pi that knew none
- *   writes, says a tree is held and not by whom.
+ *   writes, says a tree is held and not by whom. A tree its hypha
+ *   added is named by a record of its own, written as it was added
+ *   (harness/lib/internal/quest/workspace/added-tree.ts), and one
+ *   only such a record names goes only from where an arrival puts a
+ *   tree by its name: `tree-add` cuts some inside a checkout's
+ *   hidden folder, which no machine takes, and one named there
+ *   would be refused after its session had ended here.
  * - No other done file in the quest's handover here names it: that
  *   one went with its own session, or with the quest's rest, and a
  *   second copy would meet the first where it arrives. While one of
@@ -77,11 +83,13 @@ import {
 	parseSessionRecord,
 	type SessionRecord,
 } from "../quest/sessions/session-registry.ts";
+import { addedTreeDir, addedTreesRead } from "../quest/workspace/added-tree.ts";
 import { rostersRead, unreadRostersSaid } from "../session/host-holds.ts";
 import { treeRecordDir, treesHeldByNow } from "../work-records.ts";
+import { ROOM_TREES_LINK, roomSharesPlace } from "./arrival-place.ts";
 import { type ReadsCredentials, readsHere } from "./credential-files.ts";
-import { doneFileOf, doneNames, readHandover } from "./handover.ts";
-import { folderNamed } from "./held-once.ts";
+import { doneFileOf, doneNames, readHandover, withinHome } from "./handover.ts";
+import { folderNamed, heldOnce } from "./held-once.ts";
 import { messageOf } from "./message.ts";
 import { sessionBegan } from "./older-files.ts";
 import { treesListedHere } from "./quest-here.ts";
@@ -142,6 +150,8 @@ export interface AlongPlaces {
 	readonly registry: string;
 	/** The work broker's records (work-records.ts). */
 	readonly records: string;
+	/** The records of the trees hyphae added here; none are read where unsaid. */
+	readonly added?: string;
 	readonly home: string;
 	/** The quest's handover folder here, whose done files name what went. */
 	readonly handover?: string;
@@ -186,6 +196,7 @@ export async function treesTakenBy(
 					quests: questsDir(),
 					registry: sessionRegistryDir(),
 					records: treeRecordDir(),
+					added: addedTreeDir(),
 					home,
 					...(handover === undefined ? {} : { handover }),
 				});
@@ -325,24 +336,33 @@ export async function questTreesAlong(
 	if (typeof held === "string") return leftAll(kept.doubt ?? held);
 	// Only a record whose last name is a listed folder's is followed to
 	// its folder: a machine keeps thousands, and each look walks the disk.
-	const names = new Set([...listed.keys()].map((folder) => basename(folder)));
+	const lastNames = new Set(
+		[...listed.keys()].map((folder) => basename(folder)),
+	);
 	const holders = new Map<string, Holders>();
-	for (const record of held) {
-		if (!names.has(basename(record.path))) continue;
+	const names = (record: Named, added: boolean) => {
+		if (!lastNames.has(basename(record.path))) return;
 		const folder = at(record.path);
-		if (!listed.has(folder)) continue;
+		if (!listed.has(folder)) return;
 		const named = namedBy(record.sessions);
 		const before = holders.get(folder);
 		holders.set(folder, {
 			sessions: [...(before?.sessions ?? []), ...(named ?? [])],
 			unnamed: before?.unnamed === true || named === undefined,
+			added: (before?.added ?? true) && added,
 		});
-	}
+	};
+	for (const record of held) names(record, false);
+	for (const record of addedHere(places)) names(record, true);
 	const go: string[] = [];
 	const left: TreeLeft[] = [];
 	for (const [folder, path] of listed) {
 		const asked = { session, quest, sessions, gone };
-		const why = whyStays(holders.get(folder), asked) ?? kept.doubt;
+		const by = holders.get(folder);
+		const why =
+			whyStays(by, asked) ??
+			(by?.added === true ? whyNowhere(folder, places.home) : undefined) ??
+			kept.doubt;
 		if (why === undefined) go.push(path);
 		else left.push({ path, why });
 	}
@@ -355,6 +375,44 @@ interface Holders {
 	readonly sessions: readonly string[];
 	/** Whether a record of it names no session it can be told by. */
 	readonly unnamed: boolean;
+	/** Whether only its hypha's own record of adding it names it. */
+	readonly added: boolean;
+}
+
+/** A tree as a record names it, and the sessions it says hold it. */
+interface Named {
+	readonly path: string;
+	readonly sessions?: unknown;
+}
+
+/**
+ * The trees hyphae added on this machine, by their own records; none
+ * where `places` names no folder of them or it can't be read, which
+ * leaves each such tree as one no record names.
+ */
+function addedHere(places: AlongPlaces): readonly Named[] {
+	if (places.added === undefined) return [];
+	try {
+		return addedTreesRead(places.added);
+	} catch {
+		return [];
+	}
+}
+
+/**
+ * Why the tree at `folder`, which only its hypha's record of adding
+ * it names, stays for where it lies; nothing where an arrival takes a
+ * tree at its name. The work tool and an arrival put the trees their
+ * records name where every machine takes one; `tree-add` cuts where
+ * its provider does, and only one in the trees a room's sessions
+ * share, as home reaches them, is taken by its name.
+ */
+function whyNowhere(folder: string, home: string): string | undefined {
+	const [spelled = folder] = heldOnce([folder], home);
+	const named = withinHome(spelled, home);
+	return roomSharesPlace(named)
+		? undefined
+		: `it lies at ${named}, where no machine puts a tree that arrives: one is taken by its name only at ~/${ROOM_TREES_LINK.join("/")}, as a tree there or its src`;
 }
 
 /**

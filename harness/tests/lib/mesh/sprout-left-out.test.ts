@@ -181,19 +181,20 @@ describe("the id a sprout names for its session's hypha", () => {
 
 	// A start names no id for words whose seed never reaches its
 	// session: a node leaves out the seed of words past the most it
-	// hands on, which a session's reader would take, and the reader
-	// drops a link past the longest it reads. Each row says whether
-	// the start names an id, then whether the reader keeps one, and
-	// no row names one the reader drops.
+	// hands on, which is the most a session's reader takes, and the
+	// reader drops a link past the longest it reads. Each row says
+	// whether the start names an id, then whether the reader keeps
+	// one, and no row names one the reader drops.
 	it.each([
-		["words to the most a node hands on", "w".repeat(4000), true, true],
 		[
-			"words past it, which its reader would take",
+			"a cell's brief, past what a node once handed on",
 			"w".repeat(4001),
-			false,
+			true,
 			true,
 		],
-		["words to the most once trimmed", ` ${"w".repeat(4000)} `, true, true],
+		["words to the most a node hands on", "w".repeat(16_384), true, true],
+		["words past it, which its reader drops", "w".repeat(16_385), false, false],
+		["words to the most once trimmed", ` ${"w".repeat(16_384)} `, true, true],
 		[
 			"a link to the longest read",
 			`https://tern.example/${"a".repeat(1979)}`,

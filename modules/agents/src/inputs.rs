@@ -10,7 +10,7 @@
 //! Long because its cases are near half of it: each feeds several sources
 //! at once to show how they meet in one record, which only this file can.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -38,7 +38,7 @@ use crate::recent;
 use crate::reopen::{self, Kept};
 use crate::row::{self, Known, Laying, Row, Shown, Words};
 use crate::seen::Seen;
-use crate::served::{self, Served, Tier};
+use crate::served::{self, Drawn, Served, Tier};
 use crate::session::{self, Lives, Session};
 use crate::shape;
 use crate::shut;
@@ -1030,20 +1030,27 @@ impl Inputs {
         self.made_as(clock::now_ms())
     }
 
-    /// The same, judged at `now_ms`, which the cases pass in.
+    /// The same, judged at `now_ms`, which the cases pass in, with
+    /// every session's drawer drawn.
     pub fn made_as(&self, now_ms: u128) -> served::Made {
-        self.knowing(now_ms, |known| self.made_knowing(known, now_ms))
+        self.made_drawing(now_ms, &Drawn::All)
+    }
+
+    /// The same, drawing only the drawers `drawn` says.
+    fn made_drawing(&self, now_ms: u128, drawn: &Drawn) -> served::Made {
+        self.knowing(now_ms, |known| self.made_knowing(known, now_ms, drawn))
     }
 
     /// The making the floor last let run (floor.rs): every record where
-    /// it's a whole one, the rows with what is told at once where it's
+    /// it's a whole one, with the drawers `served` says a watch names
+    /// (`served_drawn.rs`), the rows with what is told at once where it's
     /// of the rows, and else only what is told at once. A light one
     /// that finds a row to come, which `served` lacks, gives way to one
     /// of the rows, and the floor is told so.
     pub fn made_by(&self, floor: &mut Floor, served: &Served) -> served::Made {
         let now_ms = clock::now_ms();
         match floor.tier() {
-            Tier::Whole => self.made_as(now_ms),
+            Tier::Whole => self.made_drawing(now_ms, served.drawn()),
             Tier::Rows => self.made_rows(now_ms),
             Tier::Light => self.made_light(now_ms, served).unwrap_or_else(|| {
                 floor.made_rows();
@@ -1119,24 +1126,50 @@ impl Inputs {
     /// fold is a row to come.
     pub fn made_light(&self, now_ms: u128, served: &Served) -> Option<served::Made> {
         let sessions = self.in_order();
+        self.laying(now_ms, |by| {
+            let (rows, orchestrating) = row::laid(&sessions, by);
+            if served.lacks(&rows) {
+                return None;
+            }
+            let mut reopens = self.reopens();
+            reopens.extend(self.placed());
+            let made = served::light().with_reopens(reopens);
+            let at = (by.joel_can, now_ms);
+            Some(self.told_at_once(made, &sessions, &orchestrating, at))
+        })
+    }
+
+    /// Hands `read` what the tree is laid by at `now_ms` (row.rs's
+    /// `laid`), with no row made.
+    fn laying<R>(&self, now_ms: u128, read: impl FnOnce(&Laying) -> R) -> R {
         let joel_can = self.joel_can(now_ms);
         let jobs: Vec<Value> = self.jobs.records().map(|(_, job)| job.clone()).collect();
         let put_off = |one: Session| self.put_off.holds_for(one, now_ms);
         let listed = |address: &str| self.listed(address).is_some();
-        let by = Laying {
+        read(&Laying {
             joel_can: &joel_can,
             jobs: &jobs,
             put_off: &put_off,
             listed: &listed,
-        };
-        let (rows, orchestrating) = row::laid(&sessions, &by);
-        if served.lacks(&rows) {
-            return None;
+        })
+    }
+
+    /// The drawers `keys` name, each as a whole making at `now_ms`
+    /// would draw it, for a watch that first names them between two
+    /// (`served_drawn.rs`): none for a key no session running or parked
+    /// has. Who orchestrates is read from the tree as laid, which no
+    /// row is made for, as a light making reads it.
+    pub fn drawers_of(&self, keys: &BTreeSet<String>, now_ms: u128) -> Vec<Value> {
+        let sessions = self.in_order();
+        let named = Drawn::Named(keys.clone());
+        if !sessions.iter().any(|one| named.draws(one.address())) {
+            return Vec::new();
         }
-        let mut reopens = self.reopens();
-        reopens.extend(self.placed());
-        let made = served::light().with_reopens(reopens);
-        Some(self.told_at_once(made, &sessions, &orchestrating, (&joel_can, now_ms)))
+        let (answers, waiting) = (self.answers(), self.waiting());
+        self.laying(now_ms, |by| {
+            let (_, orchestrating) = row::laid(&sessions, by);
+            self.drawers(&sessions, &orchestrating, (&answers, &waiting), &named)
+        })
     }
 
     /// The sessions running or parked, in the order the rows list them.
@@ -1225,8 +1258,9 @@ impl Inputs {
         read(&known)
     }
 
-    /// Every record served, made knowing `known` at `now_ms`.
-    fn made_knowing(&self, known: &Known, now_ms: u128) -> served::Made {
+    /// Every record served, made knowing `known` at `now_ms`, with the
+    /// drawers `drawn` says.
+    fn made_knowing(&self, known: &Known, now_ms: u128, drawn: &Drawn) -> served::Made {
         let joel_can = known.joel_can;
         let mut reopens = self.reopens();
         let recent = self.recent(&reopens);
@@ -1237,7 +1271,7 @@ impl Inputs {
         let rows = self.rows(&sessions, known, (&answers, &waiting));
         let mut orchestrating = HashSet::new();
         orchestrators(&rows, &mut orchestrating);
-        let drawers = self.drawers(&sessions, &orchestrating, (&answers, &waiting));
+        let drawers = self.drawers(&sessions, &orchestrating, (&answers, &waiting), drawn);
         let made = served::made(&rows)
             .with_drawers(drawers)
             .with_recent(recent)
@@ -1260,14 +1294,15 @@ impl Inputs {
         )
     }
 
-    /// Each session's drawer, the facts of a talk it answered, or of one
-    /// on its way, first in its glance, or in its fold where it asks
-    /// him at length (`drawer::talked`).
+    /// The drawer of each session `named` says is drawn, the facts of a
+    /// talk it answered, or of one on its way, first in its glance, or
+    /// in its fold where it asks him at length (`drawer::talked`).
     fn drawers(
         &self,
         sessions: &[Session],
         orchestrating: &HashSet<&str>,
         (answers, waiting): (&[Answer], &[Waiting]),
+        named: &Drawn,
     ) -> Vec<Value> {
         let needs = |quest: &str| self.needs(quest);
         let today = clock::today();
@@ -1281,6 +1316,7 @@ impl Inputs {
         let called = |name: &str| session::called(sessions, name);
         sessions
             .iter()
+            .filter(|one| named.draws(one.address()))
             .map(|one| {
                 let orchestrates = orchestrating.contains(one.address());
                 let mut drawn = drawer::drawer(*one, orchestrates, &self.words, &drawn);
@@ -2731,6 +2767,83 @@ mod tests {
         assert!(
             served.get("drawer:agents:X").is_none(),
             "one closed is listed nowhere, so has no drawer"
+        );
+    }
+
+    /// O, who orchestrates P, with a talk of Joel's on its way, and P
+    /// with one answered: a drawer of each sort a making draws.
+    fn talked_to() -> Inputs {
+        let mut inputs = inputs();
+        inputs.talks.took(&json!({"records": [
+            {"key": "talk:P/talk-1", "address": "P", "id": "talk-1", "lines": [
+                {"stage": "delivered", "from": "joel", "text": "still lit?"},
+                {"stage": "replied", "at": "2026-11-11T21:01:00Z", "text": "Yes."}]},
+            {"key": "talk:O/talk-2", "address": "O", "id": "talk-2", "lines": [
+                {"stage": "delivered", "from": "joel", "at": "2026-11-11T21:00:00Z",
+                    "text": "and yours?"},
+                {"stage": "replying", "text": "Ye"}]}
+        ]}));
+        inputs
+    }
+
+    fn drawer_keys(addresses: &[&str]) -> BTreeSet<String> {
+        addresses.iter().map(|one| drawer::key(one)).collect()
+    }
+
+    // A drawer is made only while a watch names it (served_drawn.rs),
+    // so one first named between two makings is drawn on its own, and
+    // must read as the making would have drawn it.
+    #[test]
+    fn a_drawer_drawn_as_a_watch_first_names_it_reads_as_a_whole_making_draws_it() {
+        let inputs = talked_to();
+        let now = clock::now_ms();
+        let mut whole = served::Served::default();
+        whole.take(inputs.made_as(now));
+        let of = |address: &str| whole.get(&drawer::key(address)).cloned();
+        let all = inputs.drawers_of(&drawer_keys(&["O", "P", "X", "NOBODY"]), now);
+        let one = inputs.drawers_of(&drawer_keys(&["P"]), now);
+        let none = inputs.drawers_of(&drawer_keys(&["X", "NOBODY"]), now);
+        let says = |address: &str| {
+            let facts = of(address).map(|one| one["drawer"]["facts"].clone());
+            facts.map(|facts| (facts[0]["value"].clone(), facts[2]["value"].clone()))
+        };
+        assert_eq!(
+            (all, one, none, says("O"), says("P")),
+            (
+                [of("O"), of("P")].into_iter().flatten().collect(),
+                of("P").into_iter().collect(),
+                Vec::new(),
+                Some((json!("and yours?"), json!("$9 in all"))),
+                Some((json!("still lit?"), json!("$4"))),
+            ),
+            "O's, an orchestrator's with a talk on its way, and P's, with one answered, \
+             each as the whole making drew it, P's the same asked for alone; and none \
+             for one closed or for a key no session has"
+        );
+    }
+
+    #[test]
+    fn a_whole_making_draws_only_the_drawers_a_watch_names_and_lets_the_rest_go() {
+        let inputs = talked_to();
+        let now = clock::now_ms();
+        let (mut whole, mut named) = (served::Served::default(), served::Served::default());
+        whole.take(inputs.made_as(now));
+        named.take(inputs.made_as(now));
+        let moved = named.take(inputs.made_drawing(now, &Drawn::Named(drawer_keys(&["P"]))));
+        let same = |key: &str| {
+            named
+                .get(key)
+                .is_some_and(|one| Some(one) == whole.get(key))
+        };
+        assert_eq!(
+            (
+                moved.changed,
+                moved.gone,
+                ["drawer:agents:P", "row:agents:O", "row:agents:P"].map(same),
+            ),
+            (Vec::new(), vec![drawer::key("O")], [true, true, true]),
+            "P's drawer, which a watch names, is drawn as before and so is every row; \
+             O's, which none names, goes with the making, and nothing else moves"
         );
     }
 

@@ -14,10 +14,8 @@ import { afterEach, expect, vi } from "vitest";
 import { heardWant } from "../../../../extensions/mesh-workflow/peer/bus.ts";
 import type { MeshState } from "../../../../extensions/mesh-workflow/peer/mesh.ts";
 import { createSteerer } from "../../../../extensions/mesh-workflow/peer/steerer.ts";
-import {
-	ANSWER_GONE,
-	ANSWER_NOT_TAKEN,
-} from "../../../../extensions/mesh-workflow/steer.ts";
+import { ANSWER_GONE } from "../../../../extensions/mesh-workflow/steer.ts";
+import { ANSWER_NOT_TAKEN } from "../../../../extensions/mesh-workflow/talks.ts";
 import { withSession } from "../../../../lib/core/session/index.ts";
 import { PERSON_TALKED } from "../../../../lib/internal/priority/typed.ts";
 import { LINE_ASK } from "../../../../lib/internal/session/line-ask.ts";

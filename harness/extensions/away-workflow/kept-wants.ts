@@ -227,6 +227,8 @@ export interface KeptWants extends OwnWants {
 	 * session's, `others` of another session of its hypha.
 	 */
 	unfolded(said: string, own: number, others: number): void;
+	/** Say in the log that `said` was left to the go asked since `go`. */
+	leftToGo(said: string, go: Date): void;
 	/** What stands of this kind, as far as its file and this copy know. */
 	standing(kind: KeptKind): KeptWant | undefined;
 	/**
@@ -640,6 +642,9 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			if (own + others === 0 || pair === beside) return;
 			beside = pair;
 			logFold({ asked, beside: { own, others } });
+		},
+		leftToGo(said, go) {
+			logFold({ asked: keptLine(said), go: go.toISOString() });
 		},
 		sayByLook(said, asked, look, now = new Date(), only = false) {
 			session();

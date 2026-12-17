@@ -1,10 +1,10 @@
-//! An agent's order, and a maker's program's ask, of a session that
-//! ran here again after its most failed carries this hour.
+//! A maker's program's ask of a session that ran here again after
+//! its most failed carries this hour.
 //!
 //! The count a session's own carry is held by, in the file above,
-//! holds the two other roads an agent moves a session by: an
-//! orchestrator's order of it, and the carry a program on a room's
-//! maker asks of its seat. Each is refused in words of its own,
+//! holds the other road an agent moves a session by: the carry a
+//! program on a worker machine's maker asks of its session. It is
+//! refused in words of its own,
 //! before the session is told and with nothing kept. The count is
 //! laid here as the node keeps it, a session's carries noted with
 //! none made: the roads that note one are the cases of the file
@@ -105,14 +105,6 @@ pub(super) async fn skiff_orchestrated(dir: &Path) -> (Shared<Memory>, PathBuf) 
     (skiff, socket)
 }
 
-/// What skiff's node answers OSPREY's order of the carry to `to` of
-/// the session going by `address`.
-pub(super) async fn orders(skiff: &Shared<Memory>, address: &str, to: &str) -> Answer {
-    let steer = json!({"act": ordered::ACT, "to": to, "why": "skiff is short of memory"});
-    let order = Request::Steer(Tell::to(address.to_owned(), steer));
-    answered(skiff, Ok(order)).await
-}
-
 /// When `minutes` before `now` was.
 pub(super) fn ago(now: jiff::Timestamp, minutes: i64) -> jiff::Timestamp {
     now - jiff::SignedDuration::from_mins(minutes)
@@ -140,59 +132,9 @@ pub(super) fn lifts(began: jiff::Timestamp) -> String {
     lifts.strftime("%H:%MZ").to_string()
 }
 
-/// How many steers the session going by `address` was handed.
-fn told(socket: &Path, address: &str) -> usize {
-    fs::read_dir(inboxes(socket).join(address)).map_or(0, Iterator::count)
-}
-
-// The order of 12 December 2026 for the second road: an agent that
-// orchestrates a session's quest could order its carry however often
-// that session's failed carries had closed it and run it again here,
-// since only the session's own carry asked the count. Each order is
-// asked of the one session it names, so two sessions of one quest at
-// their count are each refused by their own name and minute, told
-// nothing and kept in no carry, and a third below its count is let
-// past it: ordered to a machine skiff knows nothing of, so what it
-// is refused by is asked after the count and nothing is carried.
-#[tokio::test]
-async fn an_agents_order_of_a_session_at_its_count_waits_by_its_own_name_and_minute() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let (skiff, socket) = skiff_orchestrated(dir.path()).await;
-    let now = jiff::Timestamp::now();
-    let (harbours, jettys) = (ago(now, 50), ago(now, 45));
-    came_back_from(&skiff, "s-harbour", &[harbours, ago(now, 40), ago(now, 30)]);
-    came_back_from(&skiff, "s-jetty", &[jettys, ago(now, 35), ago(now, 25)]);
-    came_back_from(&skiff, "s-wren", &[ago(now, 20), ago(now, 10)]);
-    for (address, began) in [("HARBOR", harbours), ("JETTYS", jettys)] {
-        let said = orders(&skiff, address, "tern").await;
-        assert_eq!(
-            refused(&said),
-            format!(
-                "{address} was closed and run again on skiff by 3 failed carries begun within the \
-                 hour, so an agent's order to carry it waits until {}: order it again then. \
-                 Nothing an agent asks lifts that wait: where it must move sooner, a session \
-                 that meets this tells its orchestrator, as a finding",
-                lifts(began)
-            ),
-            "its order waits out the hour its own first carry began: {said:?}"
-        );
-        assert_eq!(told(&socket, address), 0, "{address} is told nothing");
-    }
-    assert!(
-        !socket.with_file_name("carries.jsonl").exists(),
-        "and neither is kept in a carry"
-    );
-    let let_past = orders(&skiff, "WRENNS", "heron").await;
-    assert_eq!(
-        refused(&let_past),
-        "heron isn't one of this realm's machines, so nothing is carried there",
-        "one below its count is let past it, to what its carry asks next: {let_past:?}"
-    );
-}
-
-// The same order's third road: the carry a program on a room's maker
-// asks of the room's seat is this node's as an agent, and closed the
-// seat however often such carries had failed. It is refused in a
+// The carry a program on a worker machine's maker asks of that
+// machine's session is this node's as an agent, and closed the
+// session however often such carries had failed. It is refused in a
 // program's words, since no session reads them where they are said,
 // before the seat is told and with no carry kept.
 #[tokio::test]

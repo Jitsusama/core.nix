@@ -659,17 +659,19 @@ while :; do
 			2>"$beside" </dev/null) || gave=$?
 		noted=$(<"$beside")
 		rm -f "$beside"
-		if ((gave != 0)); then
+		said=$(ungiven_for "$given")
+		if ((gave != 0)) && [[ "$said" == ended ]]; then
+			gives_none "$quest"
+		elif ((gave != 0)); then
 			said=$(last_of "${noted:-$given}")
 			each pass "$quest" "its quest wasn't given to $to: $said"
 			continue
-		fi
-		if [[ -n "$noted" ]]; then
+		elif [[ -n "$noted" ]]; then
 			jq -Rr 'gsub("\\p{Cc}"; " ")' <<<"$noted" >&2
 		fi
 		said=$(last_of "$given")
 		held=$(jq -r '.held // false' 2>/dev/null <<<"$said") || held=false
-		if [[ "$held" != true ]]; then
+		if [[ "$held" != true && -z "${ungiven[$quest]-}" ]]; then
 			each pass "$quest" "$to doesn't say it holds its quest: $said"
 			continue
 		fi

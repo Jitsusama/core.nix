@@ -9,7 +9,9 @@ import { automatedText } from "../../../../lib/internal/automated.ts";
 import {
 	NEAREST_NOTE,
 	saidBehind,
+	sendsBehind,
 } from "../../../../lib/internal/session/said-behind.ts";
+import { extensionRunner } from "../../../support/extension-runner.ts";
 
 const AT = Date.UTC(2026, 11, 4, 19, 30);
 const user = (content: string, timestamp = AT) =>
@@ -165,5 +167,50 @@ describe("words placed behind a line", () => {
 			line,
 			note("a-note", "answer it first"),
 		]);
+	});
+});
+
+describe("a request that holds a note, as pi itself sends it", () => {
+	const system = (content: string, tool: string, timestamp: number) => ({
+		role: "system",
+		content,
+		toolsAdded: [{ name: tool, description: tool, parameters: {} }],
+		timestamp,
+	});
+	const head = system("You are pi.", "read", AT - 1);
+	const line = user("where are we at?");
+	/** A tool loaded after the line, said where the conversation stood. */
+	const loaded = system("", "search", AT + 2);
+	const later = user("and now?", AT + 3);
+
+	/** What pi's own dispatcher sends of `messages` with the keeper heard. */
+	const sent = (messages: readonly unknown[]) => {
+		const behind = saidBehind("a-note");
+		behind.read({ at: AT, says: "answer it first" });
+		const { runner } = extensionRunner((pi) => {
+			sendsBehind(pi, behind);
+		}, process.cwd());
+		return runner.emitContext(messages as never);
+	};
+
+	it("keeps each tool change where it was said, so what was sent before it is sent again as it was", async () => {
+		const before = await sent([head, line, answer]);
+		const after = await sent([head, line, answer, loaded, later]);
+
+		expect(after).toEqual([
+			head,
+			line,
+			note("a-note", "answer it first"),
+			answer,
+			loaded,
+			later,
+		]);
+		expect(after.slice(0, before.length)).toEqual(before);
+	});
+
+	it("is sent as it is where it holds no recorded line", async () => {
+		const messages = [head, user("another", AT + 5), loaded, later];
+
+		expect(await sent(messages)).toEqual(messages);
 	});
 });

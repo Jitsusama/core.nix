@@ -144,7 +144,7 @@ function standingOf(
 	if (isRecord(said.failed)) {
 		// A session that took the word ended its turn on it unanswered;
 		// one never taken is an answer of his that nothing waited for any
-		// more (steer.ts `markAnswer`).
+		// more (talks.ts `markAnswer`).
 		return typeof said.taken_up === "string"
 			? "ended with no answer"
 			: "nothing took it";

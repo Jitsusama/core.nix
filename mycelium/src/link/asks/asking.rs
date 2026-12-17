@@ -11,6 +11,7 @@ use crate::link::asks::regrows;
 use crate::link::asks::running::knows_no_run;
 use crate::link::asks::senses::Senses;
 use crate::link::runs::RunSaid;
+use crate::link::stands::sessions_here;
 use crate::link::starts::{Ask, Asked, Asking, Starting};
 use crate::link::tally::Counted;
 use crate::link::{
@@ -252,6 +253,19 @@ impl<S: Store> End<S> {
         }
     }
 
+    /// The frame that asks the other machine, as ask `id`, to hand
+    /// `steer` on, saying as its surface the word that named where
+    /// the node checked it.
+    fn asks_steer(id: u64, mut steer: crate::steer::Steer) -> Frame {
+        Frame::Steer {
+            ask: id,
+            surface: steer.asked_afar(),
+            address: steer.address,
+            steer: Value::Object(steer.body),
+            checked: steer.checked,
+        }
+    }
+
     /// Asks the other machine to start what this machine's node placed
     /// there, or answers why it can't be asked ([`cannot_carry`]).
     pub(in crate::link) async fn ask(
@@ -310,13 +324,7 @@ impl<S: Store> End<S> {
         self.asks.insert(id, ask.answer);
         let frame = match ask.asked {
             Asked::Start(start) | Asked::Reopen(start) => Self::asks_start(id, start, ask.until),
-            Asked::Steer(mut steer) => Frame::Steer {
-                ask: id,
-                surface: steer.asked_afar(),
-                address: steer.address,
-                steer: Value::Object(steer.body),
-                checked: steer.checked,
-            },
+            Asked::Steer(steer) => Self::asks_steer(id, steer),
             Asked::Update => Frame::Update { ask: id },
             Asked::Stood => Frame::Stood { ask: id },
             Asked::Stays { lift } => Frame::Stays { ask: id, lift },
@@ -327,6 +335,7 @@ impl<S: Store> End<S> {
             Asked::Weigh { start } => Frame::Weigh { ask: id, start },
             Asked::Stands { sessions } => stands::asks(id, sessions),
             Asked::Uses { sessions } => crate::link::asks::uses::asks(id, sessions),
+            Asked::Sessions => sessions_here::asks(id),
             Asked::Take(take) => self.take_of(id, take, false),
             Asked::Passed(take) => self.take_of(id, take, true),
             Asked::Carry {
