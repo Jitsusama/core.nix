@@ -1,9 +1,10 @@
 // What is told and rung as a to-do Joel answered waits again, run in Qt's
 // own JavaScript engine, the one the shell runs it in. The
 // `needs-you-is-true` check copies WaitingWord.js beside this file with
-// the Waiting.js and WaitingAfar.js that weigh by it and
-// launcher/NeedsYou.js, whose note says why a row is back, and runs `qml
-// -platform offscreen waiting-word.qml`. Each to-do is as mesh_wait
+// the Waiting.js and WaitingAfar.js that weigh by it,
+// launcher/NeedsYou.js, whose note says why a row is back, and
+// tests/lib/Expect.js, and runs `qml -platform offscreen
+// waiting-word.qml`. Each to-do is as mesh_wait
 // writes one, or as far-record.js beside this file gives one a session
 // on another machine says.
 import QtQuick
@@ -12,27 +13,11 @@ import "WaitingAfar.js" as Afar
 import "WaitingWord.js" as Word
 import "NeedsYou.js" as NeedsYou
 import "far-record.js" as FarRecord
+import "Expect.js" as Expect
 
 QtObject {
-    // A test that throws ends as a failure, rather than leaving qml
-    // running, and says first each case that had failed by then.
-    Component.onCompleted: {
-        try {
-            run();
-        } catch (error) {
-            said();
-            console.warn(`the test threw: ${error}`);
-            Qt.exit(1);
-        }
-    }
-
-    // Each case that failed, as it is found. Plain, so adding one
-    // notifies nothing.
-    readonly property var failures: []
-    function said() {
-        for (const failure of failures)
-            console.warn(`FAIL ${failure}`);
-    }
+    // Each case holds, or the first that doesn't fails the test.
+    Component.onCompleted: Expect.run(run)
 
     // When Joel gave his word, and when each thing after it is read.
     readonly property real at: Date.parse("2026-12-17T04:00:00Z")
@@ -67,10 +52,7 @@ QtObject {
     }
 
     function run() {
-        const expect = (name, got, want) => {
-            if (JSON.stringify(got) !== JSON.stringify(want))
-                failures.push(`${name}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
-        };
+        const expect = Expect.same;
         const whole = { home: true, afar: true };
         const cable = "a to-do QEST-20261101-AAAAAA:cable of this machine's folder";
 
@@ -316,8 +298,5 @@ QtObject {
         expect("one that isn't back says nothing of it",
             [NeedsYou.note(folder({}), phrases, told), NeedsYou.backWhy(null, phrases),
                 NeedsYou.backWhy(undefined, phrases)], ["waiting 15 h", "", ""]);
-
-        said();
-        Qt.exit(failures.length === 0 ? 0 : 1);
     }
 }
