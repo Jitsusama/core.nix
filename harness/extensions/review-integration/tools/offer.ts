@@ -69,7 +69,7 @@ import {
 	withCheckoutEnds,
 } from "./offer-checkout.ts";
 import { endClosedBranchOf, restoreBranchOf } from "./offer-close.ts";
-import { edit } from "./offer-edit.ts";
+import { edit, judgedRevision } from "./offer-edit.ts";
 import {
 	cautioned,
 	closePanel,
@@ -458,8 +458,7 @@ async function offered(
 				}
 				const next = revised(current.body, revising);
 				if ("refusal" in next) return refuse(next.refusal);
-				const complaint = proposalComplaint(
-					undefined,
+				const judged = judgedRevision(
 					next.body,
 					usesDepth(next.body, PR_SHAPE)
 						? await hostedSize(
@@ -469,16 +468,18 @@ async function offered(
 							)
 						: undefined,
 				);
-				if (complaint) {
+				if ("complaint" in judged) {
+					const { complaint } = judged;
 					return refuse(
 						sayRefusal(sessionKeyOf(ctx), complaint, undefined, next.body),
 					);
 				}
+				if (judged.said !== undefined) mended.said = judged.said;
 				return edit(
 					ctx,
 					change,
 					authoring,
-					{ ...params, body: next.body },
+					{ ...params, body: judged.body },
 					caution,
 				);
 			}
