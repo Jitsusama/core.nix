@@ -227,6 +227,9 @@ const ORDERED = {
 	from: ADDRESS,
 };
 
+/** The carry a session asked of itself that never left, as its first order. */
+const FIRST = { to: "skiff", why: "x", by: "A1B2C3", itself: true } as const;
+
 /** An ordered carry whose close fails, leaving the session open, and what it did. */
 function orderedHere() {
 	const did: string[] = [];
@@ -301,12 +304,7 @@ describe("a carry steered in to a session whose last carry never left", () => {
 			},
 			carry: () => undefined,
 		});
-		await first.ordering.order({
-			to: "skiff",
-			why: "x",
-			by: "A1B2C3",
-			itself: true,
-		});
+		await first.ordering.order(FIRST);
 		let looks = 0;
 		turnAway(SESSION, LINE, {
 			until: () => {
@@ -337,12 +335,7 @@ describe("a carry steered in to a session whose last carry never left", () => {
 			},
 			carry: () => undefined,
 		});
-		await first.ordering.order({
-			to: "skiff",
-			why: "x",
-			by: "A1B2C3",
-			itself: true,
-		});
+		await first.ordering.order(FIRST);
 		turnAway(SESSION, LINE, { until: () => false });
 
 		await steeredWith(one, ORDERED);
