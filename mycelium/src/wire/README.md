@@ -47,6 +47,9 @@ What `../wire.rs` keeps apart from itself for its length:
   for them: each with the worker that began it, when it was taken
   up, when its ledger last moved and the sessions that name it.
 - `joined.rs`: what a join says of itself to its machine's node.
+- `kept_hold.rs`: a session a node keeps a line of, so that it comes
+  back after a boot, and how it stands now, with the words it
+  stands in.
 - `laid.rs`: a run that is laid, as it crosses the wire: the word
   that lays one, the word that asks of one laid before, and the one
   line each is answered.
@@ -62,6 +65,13 @@ What `../wire.rs` keeps apart from itself for its length:
   told it.
 - `none_joined.rs`: what a start says of the terminals that ever
   joined the session it brings in, and how that word is read.
+- `offers.rs`: what a node's providers' programs offer, and why any
+  couldn't say.
+- `open.rs`: what a quest leaves open and how cells stand, as a
+  node answers an ask for either view, with the words of the
+  wire's own such an ask names its view by.
+- `or_none.rs`: how a word said key by key is read where any other
+  shape reads as none, which the words of who asked a start share.
 - `ran.rs`: what a run says as it goes.
 - `reads_as.rs`: whether a session on another machine reads a quest
   here as it would here, as an end of a link asks its own node and
@@ -81,15 +91,21 @@ What `../wire.rs` keeps apart from itself for its length:
   return after a boot and of the holds it stood in before, read so
   that a word this build can't read costs that word alone and is
   noted by its key.
+- `run.rs`: a command to run on a machine and where, as a node is
+  asked it, with every word a node or a link's end says of it.
 - `saying.rs`: what a client asks its node to send, a session's
   line or one a program that is no session has its node say, with
   what a program's label may be.
+- `secret.rs`: a secret's value on its way to the one command the
+  person released it to, its bounds, and what is amiss with one.
 - `sprout.rs`: new work to start a session on, as a socket is asked
   for it, and what it says of the screen its session has.
 - `stands.rs`: how a session stands on the machine asked, as its
   node says it of an id, the bounds of an ask for it, how it is
   said in a terminal, and the ask a node takes to ask it of another
   machine.
+- `start.rs`: a program to start held, and where, as a client or a
+  node asks it of a node.
 - `started.rs`: a program started held, as a node answers the start
   that began it, and the words a link's end opens with where a
   carried session's arrival started nothing.
