@@ -116,6 +116,8 @@ RUNNER
 # stands on this machine, where no setpriv was found, where a
 # program ran unbarred, or where fewer ran so than said a result:
 # a cargo that took its runner by another name ran them as they were.
+# A result said after `running 0 tests` is counted as no program's:
+# rustdoc says one where the doc tests hold no test, and runs none.
 tests() {
   local name=$1 target=$2 code=0 began=${SECONDS} ended run eye slow led tmp=${TMPDIR:-/tmp}
   local home=/homeless-shelter by=${out}/${name}.by stood=${out}/${name}.stood runs ran said
@@ -172,7 +174,9 @@ tests() {
     kill -- "-${eye}" 2> /dev/null
     wait "${eye}" 2> /dev/null
     ran=$(grep -c '^ran ' "${stood}" 2> /dev/null) || ran=${ran:-0}
-    said=$(grep -c '^test result:' "${out}/${name}.out") || said=${said:-0}
+    said=$(awk '/^running / { none = ($2 == 0) }
+      /^test result:/ { if (!none) n++; none = 0 }
+      END { print n + 0 }' "${out}/${name}.out") || said=0
     if grep -q '^lacks setpriv$' "${stood}" 2> /dev/null; then
       echo "BUILT IS RED: the step ${name} found no setpriv on the path its test programs are" \
         "run with, so none could be barred from gaining privileges, as a build of the tests" \

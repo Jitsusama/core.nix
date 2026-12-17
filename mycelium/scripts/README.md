@@ -587,7 +587,8 @@ Programs run beside the repository rather than built into the command:
   unbarred, and where fewer ran so than said a result. Known wrong:
   red-first's own runs of a case keep the machine's home, and a
   test program that says no line `test result:` is counted by
-  nothing.
+  nothing, nor is one that says it ran no test, as rustdoc says
+  of doc tests that hold none and runs no program.
   A half whose build ended well and said no line of the crate
   compiled built nothing of this tree, so its tests are an earlier
   build's, of this tree or of another that built in the same target
