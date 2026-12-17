@@ -2347,7 +2347,7 @@ def scrolled_with_her_sat_on_it(shell: Shell, hers: Json, other: Json, since: in
     A change of window that scrolls the strip, as most are on a screen two columns wide with
     a third open: her column is made too wide for the other to show beside it, the keys go to
     that one, and niri scrolls her window along under her. The pile and the puppy ride it
-    with her, a piece with her window (Joel, 2026-12-16 06:17Z: "staying fixed on the window
+    with her, a piece with her window (Joel, 2026-12-16 06:19Z: "staying fixed on the window
     it is perched on, same with the dog & mail &etc"), and are laid beside her again once she
     has walked over.
     """

@@ -2274,7 +2274,7 @@ PanelWindow {
         // window's view, and rides her window with her as niri scrolls it,
         // her lag short of where it's laid and rounded as she's drawn, so
         // it's a piece with her to the pixel (Letters.reads; Joel,
-        // 2026-12-16 06:17Z: "same with the dog & mail &etc").
+        // 2026-12-16 06:19Z: "same with the dog & mail &etc").
         transform: Translate {
             x: window.snapped(window.aside) + (window.place
                 ? window.snapped(window.place.x + window.lag.x) - window.snapped(window.place.x)

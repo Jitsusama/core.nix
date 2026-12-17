@@ -663,7 +663,7 @@ QtObject {
             [[0, 0, 1, 1, -1], { x: 388, way: 0 }, { x: null, way: 0 }, { x: 392, way: 0 }]);
         // niri scrolls the strip 233 with her sat on her window: her seat's
         // tile is said moved, and a report later her ride, her place set
-        // to her seat at once (Joel, 2026-12-16 06:17Z: "staying fixed on
+        // to her seat at once (Joel, 2026-12-16 06:19Z: "staying fixed on
         // the window it is perched on, same with the dog & mail &etc").
         const along = { x: 621, y: 0 };
         const aboard = doing({ home: along, place: along, riding: true });
@@ -673,9 +673,17 @@ QtObject {
             [carried.riding, relaid, Letters.grounded(carried),
                 Letters.trails({ x: 388, way: -1 }, carried)],
             [false, { laid: along, drawn: along, here: true }, true, { x: 621, way: -1 }]);
-        expect("a ride that finds the row elsewhere, or her off her seat, is the ground gone",
+        // Her window part off the glass by then, her seat on it is the
+        // middle of what's seen and not where she rode to (a real niri,
+        // 2026-12-17: the row went bare for it): the row goes where she does.
+        const cut = Letters.reads(doing({ home: { x: 500, y: 0 }, place: along, riding: true }),
+            home, home);
+        expect("riding to where her seat on a window cut by the glass isn't: the row goes with her",
+            [cut.riding, cut.home, Letters.lays({ laid: home, drawn: home, up: true }, cut)],
+            [false, along, { laid: along, drawn: along, here: true }]);
+        expect("a ride that finds the row elsewhere, or her off the row's line, is the ground gone",
             [Letters.reads(aboard, null, home).riding, Letters.reads(aboard, home, along).riding,
-                Letters.reads(doing({ home: along, riding: true }), home, home).riding],
+                Letters.reads(doing({ place: { x: 621, y: 9 }, riding: true }), home, home).riding],
             [true, true, true]);
         expect("her seat unsaid, or moved under her and her ride not yet said, is unsettled",
             [Letters.unsettled(null, doing()), Letters.unsettled(along, doing()),

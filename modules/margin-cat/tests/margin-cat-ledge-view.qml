@@ -236,7 +236,7 @@ ShellRoot {
     // report later, her place set to her seat at once (her screen's
     // rideTo). The row goes with her whole, laid at her new seat in that
     // turn, nothing packed and nothing brought anew (Joel, 2026-12-16
-    // 06:17Z: "staying fixed on the window it is perched on, same with
+    // 06:19Z: "staying fixed on the window it is perched on, same with
     // the dog & mail &etc"); her screen draws it her lag short of there.
     function rides(by: int, then: var): void {
         const [was, drew] = [shown(), seen.length];
@@ -264,7 +264,35 @@ ShellRoot {
 
     // And back, so the cases after find her where they left her.
     function ridesBack(): void {
-        rides(-40, leaves);
+        rides(-40, ridesOff);
+    }
+
+    // Her window rides part off the glass with her sat on it: her seat on
+    // it is the middle of what's seen by then, 12 over and not the 100
+    // she rode (a real niri, 2026-12-17: the row went bare for it). The
+    // row goes where she does, and back with her as the strip scrolls back
+    // before that ride is done.
+    function ridesOff(): void {
+        const [was, drew, sat, under] = [shown(), seen.length, home, column];
+        const anew = () => seen.slice(drew).some(on =>
+            ["comes", "packs", "loads", "unloads", "goes", "follows"].includes(on.beat));
+        column = { left: under.left - 100, top: under.top, width: under.width };
+        home = { x: sat.x - 12, y: sat.y };
+        doing = does({ riding: true, place: { x: sat.x - 100, y: sat.y } });
+        after(60, () => {
+            expect("her window rides part off the glass: the row goes where she rides to",
+                [shown(), ledge.drawnAt?.x, ledge.lies?.middle, anew()],
+                [was, sat.x - 100, sat.x - 68, false]);
+            column = under;
+            home = sat;
+            doing = does({ riding: true });
+            after(60, () => {
+                expect("and back before that ride is done: the row is beside her seat again",
+                    [shown(), ledge.drawnAt?.x, anew()], [was, sat.x, false]);
+                doing = does({});
+                until("at rest after her ride off the glass", () => rests(2), leaves);
+            });
+        });
     }
 
     function leaves(): void {
