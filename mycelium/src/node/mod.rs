@@ -109,6 +109,7 @@ mod returning;
 mod tree_again;
 mod unsteered;
 use unsteered::{Unsteered, steered_to};
+mod updates;
 #[cfg(target_os = "linux")]
 mod viewed;
 pub use cell::{KIND as CELL_KIND, records as cell_records};
@@ -6894,6 +6895,8 @@ struct Shared<S> {
     /// the worker's, so none of them reaches its own socket, which only
     /// its own account opens ([`Worker::keeps_starts_apart`]).
     starts_apart: bool,
+    /// Where its machine's follower is asked, beside its worker socket.
+    follower: Option<Arc<crate::follow::asked::Follower>>,
     /// The presences held through its worker socket, by connection,
     /// which tell the hold a session's presence was taken in
     /// ([`Self::sessions_fenced`]).
@@ -9881,6 +9884,7 @@ impl<S: Store> Shared<S> {
             glimpses,
         } = given;
         let starts_apart = worker.as_ref().is_some_and(Worker::keeps_starts_apart);
+        let follower = worker.as_ref().and_then(Worker::follower);
         let relays = if worker.is_none() {
             Relays::Stubs
         } else {
@@ -10050,6 +10054,7 @@ impl<S: Store> Shared<S> {
                 said: Mutex::default(),
             }),
             starts_apart,
+            follower,
             lanes: worker::Holdings::default(),
             rousing: Arc::default(),
             asks,
@@ -14629,21 +14634,6 @@ impl<S: Store> Shared<S> {
         tokio::task::spawn_blocking(move || worker::still_the_asker((pid, began), &processes))
             .await
             .map_err(|error| format!("who asks couldn't be told: {error}"))?
-    }
-
-    /// Updates `machine` to its configuration's main: this one through its
-    /// updater, saying each step in the node's log, and another through
-    /// the link reaching it. Answers how the update ended.
-    async fn update(&self, machine: &str) -> Reply {
-        if machine != self.machine {
-            return self.asks.update(machine).await;
-        }
-        let ending = crate::update::ask(&self.updater, |step| {
-            said!("updating {machine}: {step}");
-        })
-        .await?;
-        said!("updated {machine}: {ending}");
-        Ok(Response::Updated(ending))
     }
 
     /// [`Self::take_build`] as `asked`, a take, asks it at this node's

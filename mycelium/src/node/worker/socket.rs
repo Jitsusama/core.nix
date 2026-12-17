@@ -6,10 +6,12 @@ use std::fs;
 use std::io;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use tokio::net::{UnixListener, UnixStream};
 
 use super::super::{Socket, in_use, no_socket, staged, sweep_staged, take_over};
+use crate::follow::asked::Follower;
 
 /// Where a node takes its worker machine's sessions, and whose.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,6 +49,15 @@ impl Worker {
     #[must_use]
     pub fn keeps_starts_apart(&self) -> bool {
         self.uid != rustix::process::geteuid().as_raw()
+    }
+
+    /// Where this machine's follower is asked for the sessions this
+    /// socket answers, and where it lays its records: beside the
+    /// socket, whose folder is the node's account's own
+    /// ([`crate::follow::asked`]). Whether one follows there is read
+    /// as it is asked.
+    pub(in crate::node) fn follower(&self) -> Option<Arc<Follower>> {
+        Follower::beside(&self.socket).map(Arc::new)
     }
 }
 
