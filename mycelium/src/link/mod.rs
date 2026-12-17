@@ -7938,6 +7938,7 @@ mod tests {
     mod successor;
     mod successor_stands;
     mod taken_over;
+    mod unsaid_back;
     mod wants_over;
     mod watched;
     mod ways_counted;
@@ -36599,25 +36600,18 @@ mod tests {
         );
     }
 
-    // The machine that made a room says back which of the machines the
-    // room links its own links reach too. Of those it hears each
-    // session from the session's own machine, so the room tells it
-    // none, ends what it told, and tells again once that machine says
-    // it reaches the room beside no longer.
+    // The machine that made a worker says back which of the machines
+    // the worker links its own links reach too. Of those it hears each
+    // session from the session's own machine, so the worker tells it
+    // none, ends what it told, and tells again once that machine has
+    // said for as long as a stub stands that it reaches one no longer.
     #[tokio::test(start_paused = true)]
     async fn a_machine_tells_its_maker_of_no_machine_the_makers_own_links_reach() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = skiff_beside_wren(&["wren01"]);
         let machine = dir.path().join("worker");
-        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
-        heard_until(&mut lines, |frame| presence_of(frame, "wren01")).await;
-
-        says(&mut writing, &[tern_linking(&["wren"])]).await;
-        let ended =
-            |frame: &Frame| matches!(frame, Frame::Ended { session } if session == "wren01");
-        heard_until(&mut lines, ended).await;
-
-        says(&mut writing, &[tern_linking(&[])]).await;
+        let (_end, mut lines, _writing) = unsaid_back::stopped_saying(&skiff, &machine).await;
+        time_passes(stubs::STANDS).await;
         let again = heard_until(&mut lines, |frame| presence_of(frame, "wren01")).await;
         assert_eq!(
             again.last().and_then(said_to_live_on),
