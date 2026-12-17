@@ -202,6 +202,12 @@ pub struct Inputs {
     /// as a watch not yet heard: this tells the two apart, for a name
     /// asked of them (named.rs).
     pub networks_read: bool,
+    /// How many of that watch's answers moved a network. Only the
+    /// places read the networks (realm.rs), so one moving calls for no
+    /// making of the rows: the places keep the count they were last
+    /// made at and are made where it reads otherwise (watching.rs's
+    /// `serve_moved`).
+    pub networks_moved: u64,
     /// The node's `carry` records, each carry an orchestrator ordered
     /// over the last day, as it stands.
     pub carries: Held,

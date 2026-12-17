@@ -48,6 +48,7 @@ pub(super) fn places_of(
         typed: Typed::beside(Path::new("")),
         measures: Paced::default(),
         rested: Rested::default(),
+        networks: 0,
         told: Arc::downgrade(shared),
     }
 }

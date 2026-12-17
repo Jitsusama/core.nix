@@ -428,6 +428,7 @@ impl Inputs {
         let mut moved = false;
         let mut lift = Lift::None;
         let mut found = Weighing::default();
+        let networks = self.networks_moved;
         for one in said {
             let (places, whose, name) = (one.moves_places(), one.whose(), one.name());
             match &one {
@@ -473,7 +474,8 @@ impl Inputs {
         moved |= came("spend-watch", self.spend_watch.show(&mut self.spend, now));
         // Only what was heard changes what a place is made from: windows
         // gone still and a time come due, weighed below, change none of it.
-        if moved {
+        // A network that moved changes it and moves no row.
+        if moved || self.networks_moved != networks {
             self.stamp(ms);
         }
         moved |= came("still", self.keep_when_still(still, paths, now));
@@ -753,7 +755,14 @@ impl Inputs {
                 if let Some(read) = reads("networks", &answer) {
                     self.networks_read = read;
                 }
-                return watched(&mut self.networks, &answer);
+                // No row reads a network, only the places (realm.rs),
+                // and when each was last heard moves at most answers:
+                // said to move the rows, it had every record made
+                // again as often as the sessions did, none reading
+                // otherwise. So one that moved is counted for the
+                // places, which are made for it (watching.rs).
+                self.networks_moved += u64::from(watched(&mut self.networks, &answer));
+                return false;
             }
             Heard::Carries(answer) => return self.hear_carries(&answer),
             Heard::CarriesStand(stood) => return self.carries_stand(&stood),
@@ -2005,6 +2014,55 @@ pub(crate) mod tests {
         assert!(
             !inputs.networks_read,
             "until records that say no key empty the list: that is no reading of it"
+        );
+    }
+
+    // Only the places read a network (realm.rs). On the laptop at rest
+    // 46 answers a minute moved one, most by when it was last heard
+    // alone, and each had every record made again, as many makings as
+    // the sessions called for.
+    #[test]
+    fn a_network_that_moved_is_counted_for_the_places_and_makes_no_rows() {
+        let paths = paths_in(&std::env::temp_dir().join("agents-networks-moved"));
+        let mut inputs = Inputs::default();
+        let (mut still, mut floor) = (Still::default(), Floor::default());
+        let start = Instant::now();
+        let ms = 1_794_312_000_000;
+        // Made a moment ago, so no time comes due.
+        (inputs.made_on, inputs.made_at) = (clock::date_of(ms), ms);
+        let step = Heard::Sessions(json!({"changed": [{"key": "session:a", "standing": "x"}]}));
+        let network = |heard: u64| {
+            Heard::Networks(json!({"changed": [{"key": "network:a", "heard": heard}]}))
+        };
+        let mut weigh = |said: Heard, after: u64| {
+            let at = (start + Duration::from_millis(after), ms);
+            let made = inputs.weighed(vec![said], (&mut still, &mut floor), &paths, at);
+            let moved = inputs.weighing.heard.iter().any(|(_, moved)| *moved);
+            (made, moved, inputs.networks_moved, inputs.heard_at)
+        };
+        let first = weigh(step, 0);
+        let heard = weigh(network(1), 5_000);
+        let again = weigh(network(1), 10_000);
+        let later = weigh(network(2), 15_000);
+        assert_eq!(
+            (first.0, first.2),
+            (Some(false), 0),
+            "a session's step makes the rows"
+        );
+        assert_eq!(
+            ((heard.0, heard.1, heard.2), (later.0, later.1, later.2)),
+            ((None, false, 1), (None, false, 2)),
+            "a network that moved makes none, the floor long up, and is counted for the places"
+        );
+        assert_eq!(
+            (again.0, again.2, again.3 == heard.3),
+            (None, 1, true),
+            "one said again as it is held counts nothing"
+        );
+        assert!(
+            first.3 < heard.3 && again.3 < later.3,
+            "and each that moved says what a place is made from changed, as the shell's \
+             standing search waits to hear (cells_place.rs)"
         );
     }
 

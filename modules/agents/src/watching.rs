@@ -292,6 +292,9 @@ pub struct Places {
     measures: Paced,
     /// When what is watched while the launcher is shut was last made.
     rested: Rested,
+    /// How many of the node's answers had moved a network (inputs.rs's
+    /// `networks_moved`) as the places were last made or left to rest.
+    networks: u64,
     /// The watches, for a watch's thread to tell: held weakly, since
     /// they hold what hears a watch begin, which holds this.
     told: Weak<Shared>,
@@ -541,6 +544,9 @@ impl Places {
             let paced = shared.told_every(kind, place);
             paced.filter(|_| !keys.contains(key))
         };
+        // Made here or owed at the rest's end, each network that moved
+        // by now is answered.
+        self.networks = inputs.networks_moved;
         if !owed && self.rested.rests(&watched, pace, at) {
             return false;
         }
@@ -580,7 +586,9 @@ impl Places {
     /// keeping moved, or the machines' measures owe a making
     /// (measured.rs), or a making that rested is due (rested.rs): the
     /// loop's where nothing the rows read did, since a place's rows are
-    /// owed, or let go, all the same. Answers whether it served.
+    /// owed, or let go, all the same. A network that moved is made for
+    /// here too, since no row reads one (sources.rs), and rests as a
+    /// making after the rows does. Answers whether it served.
     pub fn serve_moved(&mut self, shared: &Shared, inputs: &Inputs) -> bool {
         self.serve_moved_at(shared, inputs, Instant::now())
     }
@@ -592,10 +600,12 @@ impl Places {
         let rested = self.rested.due(at) == Some(Duration::ZERO);
         // Each asked, so none is left saying it moved.
         let moved = self.watching.moved() | self.asks.moved() | measured | rested;
-        if moved {
-            self.made_at(shared, inputs, true, at);
+        let networks = inputs.networks_moved != self.networks;
+        if moved || networks {
+            self.made_at(shared, inputs, moved, at);
         }
-        moved
+        // A making that rested is owed, and has served nothing yet.
+        moved || (networks && self.rested.due(at).is_none())
     }
 
     /// How long from `now` until machines' measures the places were
@@ -638,6 +648,7 @@ pub fn follow(shared: &Arc<Shared>, to: Sender<Heard>, asks: Arc<Asks>, steer: &
         typed: Typed::beside(steer),
         measures: Paced::default(),
         rested: Rested::default(),
+        networks: 0,
         told: Arc::downgrade(shared),
     }
 }
