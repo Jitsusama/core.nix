@@ -1474,6 +1474,21 @@ that `ready` never weighed could raise a count under the name of the
 merge that crossed, and a break of the check at a main over a figure
 was listed as one no merge made.
 
+A search names one merge, and a round or a look may hold more than
+one to tell: a merge that took a count over its figure and a later
+one that raised it, two that each took a count over, or two that
+each raised one. So once a merge is told, the head is read against
+that merge: where the head counts over a figure the merge isn't over,
+or higher in one it is, the search is made again from that merge to
+the same head, and the merge it finds is told as any is, of what it
+added alone, until the head counts as the last merge told does. Each
+merge is settled as it is found, and a search made again that can't
+tell which merge it was holds as any that can't. Without that, the
+head was the next round's base and failed there as its own head did,
+so the later merge's count read as what main stood at before every
+merge since: that merge was told to nobody, and a head's line said
+its count was from the merge before it.
+
 Which counts main was over at a head, and how high, is read from the
 check's log there, which the net removes within three days, so they
 are kept in `over.json` too, for the newest thirty-two heads read so:
@@ -1538,6 +1553,9 @@ told, not held. A log read with no start kept for its run, as one
 written before this was kept, and one whose run wrote nothing, is
 still read from its last line that says nix builds the check. Nothing
 says that a count's name was why a log read as failing another way.
+Where two merges under one search's head each raised the same count,
+a head whose round ended after both were told names only the later
+as having raised it; each has its finding and its keeper's line.
 
 ## Flaky Tests and Quarantine
 
