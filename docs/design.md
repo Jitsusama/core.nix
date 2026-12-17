@@ -3971,6 +3971,33 @@ as an exception with the reason.
 
 What each studio round settled, newest first, with the reason.
 
+- **A notice that says the machine is about to stop knocks**
+  (2026-12-17). Joel was told another program sounds only when the
+  machine is about to stop, its battery running out or its disk
+  full. As built such a notice was his kind needs and lay as a
+  letter with no sound, so a battery ran out in silence. A critical
+  notice from a sender the machine lists as saying so (`stopping`
+  in senders.json) now chimes where its card would show, and the
+  shell makes its soft knock for it as for a message to him: no new
+  sound and no new word. The battery says it's low and then, in
+  place, that it's critical, and the disk guard says its one notice
+  again in place too, so one that turns critical in place is judged
+  to chime as well, and the daemon raises it at that turn, since
+  the shell knocks for one said in place only as it's raised and
+  the disk guard raises nothing. Said again while it stays critical
+  it isn't raised, so it knocks once a turn; eased and critical
+  again is a turn anew. It stands outside a conversation's one
+  knock, as every critical one does. It is held as a message is, at
+  his word ("under any of those we should be silent", 2026-12-11):
+  under Do Not Disturb, his away mark, his locked screen or an hour
+  of still keys it makes no sound then or after, its card standing
+  and the journal saying the knock was held and why, and in a call
+  it knocks once as the call ends. Known wrong: the battery's turn
+  is raised by the daemon and then by the shell a moment later,
+  which only the shell's two seconds between knocks make one
+  sound; a machine about to stop while he's away from it tells him
+  nothing he can hear; and no battery ran down nor disk filled on a
+  machine to show it.
 - **A notices history set aside gives none of its ids again**
   (2026-12-17). A history that doesn't read is set aside and the
   daemon starts with none, and it began its ids at one again. The
