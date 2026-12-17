@@ -20,6 +20,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use serde_json::{Value, json};
 
 use super::{AT_MOST, Kept, Stood, WORDS_AT_MOST, capitals, id, let_go, quoted, unwritten};
+use crate::asker;
 use crate::clock;
 use crate::served::PLACE;
 
@@ -72,6 +73,12 @@ const SAID_EVERY_MS: i64 = 3_600_000;
 /// How many whys are counted apart in that time: the node's own name
 /// sessions and machines, so they are without number.
 const WHYS_AT_MOST: usize = 8;
+
+/// The most of a record's key the journal's line of a clearing
+/// refused says, and the most of why its asker couldn't be told or
+/// its file not written: so no line grows with what was sent.
+const KEY_MOST: usize = 120;
+const WHY_MOST: usize = 70;
 
 /// The most characters of what he typed that a record says.
 const TYPED_AT_MOST: usize = 600;
@@ -335,12 +342,12 @@ impl Records {
     fn keep(&mut self) {
         if let Err(why) = self.write() {
             self.unwritten = true;
-            eprintln!("{}", self.unkept(&why));
+            eprintln!("{}", self.unkept(&why.to_string()));
         }
     }
 
     /// The journal's line where they can't be written, for `why`.
-    fn unkept(&self, why: &io::Error) -> String {
+    fn unkept(&self, why: &str) -> String {
         let file = self.path.as_deref().unwrap_or(Path::new(FILE)).display();
         format!("agents: can't keep {file}: {why}")
     }
@@ -415,7 +422,7 @@ impl Ungiven {
         let stood = (records.all.clone(), records.hour.clone());
         let dropped = records.made(made);
         if let Err(why) = records.write() {
-            eprintln!("{}", records.unkept(&why));
+            eprintln!("{}", records.unkept(&why.to_string()));
             (records.all, records.hour) = stood;
             return false;
         }
@@ -499,15 +506,85 @@ impl Ungiven {
         Ok(cleared)
     }
 
-    /// What a clearing is answered.
+    /// What a clearing `said` is answered, by the connection it came
+    /// on: how many of its `keys` it took away (`cleared`), as
+    /// `{"read": N}`, the loop `told` where it took any, so the
+    /// records are made again without them. Only he clears a record,
+    /// so `shell` says whether the launcher asked, as asker.rs proves
+    /// it and a read of a landing is held to (read.rs; DM2UB0,
+    /// 2026-12-17). Refused, with nothing cleared and nothing told:
+    /// an ask naming no key, as `not-an-ask`; one from any other
+    /// program, as `refused`; one whose asker couldn't be told, as
+    /// `unproved`, which may be his own and so is handed to `journal`
+    /// with why, to say in one line; and one whose file can't be
+    /// written, as `unkept`, said the same way, since a record
+    /// cleared in memory alone would be served again by the next
+    /// start of the daemon.
     pub fn answer(
         &self,
-        _said: &Value,
-        _shell: impl FnOnce() -> Result<(), String>,
-        _told: impl FnOnce(),
-        _journal: impl FnOnce(String, &str),
+        said: &Value,
+        shell: impl FnOnce() -> Result<(), String>,
+        told: impl FnOnce(),
+        journal: impl FnOnce(String, &str),
     ) -> Value {
-        Value::Null
+        let refused =
+            |code: &str, message: &str| json!({"error": {"code": code, "message": message}});
+        let keys = said["keys"].as_array().map_or(&[][..], Vec::as_slice);
+        let keys: Vec<String> = keys
+            .iter()
+            .filter_map(|key| key.as_str().map(str::to_owned))
+            .collect();
+        let Some(first) = keys.first() else {
+            return refused("not-an-ask", "a clearing names no `keys`");
+        };
+        let cut = |said: &str, most: usize| said.chars().take(most).collect::<String>();
+        if let Err(why) = shell() {
+            if why == asker::REFUSED {
+                return refused(
+                    "refused",
+                    "only the launcher says what the person read, and what asked isn't it, \
+                     so nothing was cleared",
+                );
+            }
+            let others = match keys.len() - 1 {
+                0 => String::new(),
+                more => format!(" and {more} more"),
+            };
+            let line = format!(
+                "agents: a clearing of the person's refused, launcher not proved ({}): of the \
+                 answer that reached nobody {:?}{others}",
+                cut(&why, WHY_MOST),
+                cut(first, KEY_MOST)
+            );
+            journal(line, &why);
+            return refused(
+                "unproved",
+                &format!(
+                    "{}, so nothing was cleared: clearing it again asks anew",
+                    cut(&why, WHY_MOST)
+                ),
+            );
+        }
+        match self.cleared(&keys) {
+            Ok(cleared) => {
+                if cleared > 0 {
+                    told();
+                }
+                json!({"read": cleared})
+            }
+            Err(why) => {
+                let why = why.to_string();
+                journal(self.held().unkept(&why), &why);
+                refused(
+                    "unkept",
+                    &format!(
+                        "the answers that reached nobody can't be written ({}), so nothing \
+                         was cleared: clearing it again asks anew",
+                        cut(&why, WHY_MOST)
+                    ),
+                )
+            }
+        }
     }
 
     /// What he answered of each record that says it, by its key, for
@@ -600,6 +677,13 @@ impl Kept {
     #[must_use]
     pub fn ungiven(&self) -> Ungiven {
         self.ungiven.clone()
+    }
+
+    /// Takes that he cleared answers that reached nobody: what he
+    /// answered of them goes with them, so the service manager is
+    /// handed his answers anew at the next write (`Kept::write`).
+    pub fn ungiven_cleared(&mut self) {
+        self.unwritten = true;
     }
 
     /// What is served of what the sessions ask: the want records

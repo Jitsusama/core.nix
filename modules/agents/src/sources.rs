@@ -961,9 +961,11 @@ impl Inputs {
             }
             Heard::KeptAnswer(..) | Heard::WantGiven(..) => self.kept_want_heard(&heard, paths),
             Heard::StartsMoved => {}
-            Heard::UngivenRead | Heard::Asked | Heard::Stepped(_) | Heard::Unpaced => {
-                return false;
+            Heard::UngivenRead => {
+                self.kept_wants.ungiven_cleared();
+                self.write_kept_wants(paths);
             }
+            Heard::Asked | Heard::Stepped(_) | Heard::Unpaced => return false,
         }
         true
     }

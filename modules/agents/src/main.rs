@@ -111,6 +111,7 @@ const DOMAIN: Domain = Domain {
         "arrangement",
         "kept-places",
         "want",
+        wants::kept::ungiven::KIND,
         "talks",
         cells::KIND,
         starts::KIND,
@@ -524,18 +525,16 @@ fn hear(
 
 /// The inputs as the daemon starts: what it keeps read from its own
 /// files, or from the shell's where it has kept none yet.
-fn started(words: Words, paths: &Paths, starts: Keeping) -> Inputs {
+fn started(
+    words: Words,
+    paths: &Paths,
+    (starts, kept_wants): (Keeping, wants::kept::Kept),
+) -> Inputs {
     // What the reading of the wants put off left out is said here, the
     // once it is read: nothing else tells why one he put off rang again.
     let put_off = paths.kept.with_file_name(wants::PUT_OFF_FILE);
     let (put_off, left_out) = PutOff::read_noting(&put_off, clock::now_ms());
     for line in left_out {
-        eprintln!("{line}");
-    }
-    // As is what the reading of the asks kept left out, or why none is.
-    let kept_wants = paths.kept.with_file_name(wants::kept::FILE);
-    let (kept_wants, unread) = wants::kept::Kept::read(&kept_wants);
-    for line in unread {
         eprintln!("{line}");
     }
     Inputs {
@@ -664,11 +663,21 @@ fn serve(args: Args) -> Result<(), Failure> {
     // Read before the socket listens, so a shell's first ask of which are
     // kept is answered from them, though no record is served yet.
     let keeping = Keeping::read(&args.kept.with_file_name(starts::FILE), clock::now_ms());
+    // As are the asks kept, for the answers that reached nobody, which
+    // the shell clears on this socket; what their reading left out, or
+    // why none is, is said here, the once they are read.
+    let kept_wants = args.kept.with_file_name(wants::kept::FILE);
+    let (kept_wants, unread) = wants::kept::Kept::read(&kept_wants);
+    unread.iter().for_each(|line| eprintln!("{line}"));
+    let reads = Reads {
+        ungiven: kept_wants.ungiven(),
+        ..Reads::of(landings.clone(), args.reads_from_any)
+    };
     sprouts_for_the_shell(
         &shared,
         args.node.clone(),
         keeping.clone(),
-        (to.clone(), Reads::of(landings.clone(), args.reads_from_any)),
+        (to.clone(), reads),
         (Arc::clone(&starts_told), words.starts.clone()),
         Presses::by_the_shell(pressed),
         args.void.clone(),
@@ -703,7 +712,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         shells: args.shells,
     };
     follow_files(&paths, to.clone())?;
-    let mut inputs = started(words, &paths, keeping);
+    let mut inputs = started(words, &paths, (keeping, kept_wants));
     // Told of no map, or of an empty one, it offers none to open.
     inputs.map = args.map.filter(|map| !map.is_empty());
     // Shared for reading, so a search is answered beside the loop as it
