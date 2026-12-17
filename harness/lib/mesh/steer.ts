@@ -93,6 +93,7 @@ import {
 	type OrderedCarry,
 	type OrderedSteer,
 	orderedFrom,
+	programNamed,
 } from "./steer-who.ts";
 import { isTalkId } from "./talk.ts";
 
@@ -147,9 +148,6 @@ function cellMay(act: SteerAct, from: string | undefined): boolean {
 		isAddress(from)
 	);
 }
-
-/** A program's name as a machine steer's `by` may give it. */
-const PROGRAM_NAME = /^[a-z][a-z0-9-]{0,39}$/;
 
 /** How the words a session is given for the machine's own steer open. */
 export const MACHINE_SAYS = "[Said by this machine's ";
@@ -362,12 +360,7 @@ export function steerFrom(
 	if (typeof parsed !== "object" || parsed === null) return undefined;
 	const claimed =
 		"from" in parsed && typeof parsed.from === "string" ? parsed.from : "";
-	const program =
-		"by" in parsed &&
-		typeof parsed.by === "string" &&
-		PROGRAM_NAME.test(parsed.by)
-			? parsed.by
-			: undefined;
+	const program = programNamed(parsed);
 	// A steer that names the program that wrote it is the machine's,
 	// though it claims the person or nobody: a file says whom it claims,
 	// never who wrote it, and this one says a program did. Its words go
