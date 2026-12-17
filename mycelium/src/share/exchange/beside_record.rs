@@ -22,8 +22,8 @@
 
 use std::collections::BTreeMap;
 
-use super::{Beside, Exchange, Ledger, Made, README, Say, Shared, State, Stray, WORKER_LARGEST};
-use super::{shared_of, too_long, worker_writes};
+use super::{Beside, Column, Exchange, Ledger, Made, README, Say, Shared, State, Stray};
+use super::{WORKER_LARGEST, shared_of, too_long, worker_writes};
 
 /// Whether `key` names a file of a quest's record that crosses
 /// between two workers: one a worker given the quest to write may
@@ -227,7 +227,7 @@ impl Exchange {
         let said = ledger.theirs.get(&self.other);
         let maker = said.and_then(|said| said.get(key));
         let own = |state: &State| state.version.count_of(&self.machine);
-        let beside = |read: &BTreeMap<String, State>| read.get(key) == Some(&ours);
+        let beside = |read: &Column<State>| read.get(key) == Some(&ours);
         ours.hash.is_some()
             && maker.is_none_or(|maker| maker.hash != ours.hash)
             && own(&ours) <= maker.map_or(0, own)
