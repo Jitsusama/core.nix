@@ -1850,7 +1850,7 @@ fn judge_offer(work: &Work, offer: &Offer) -> Judged {
         unheard: false,
         saturated: false,
         kept: Kept::Not,
-        scarcest: 0.0,
+        spare: (0.0, 0.0),
         unshown: 0,
     }
 }
@@ -2058,9 +2058,9 @@ struct Judged {
     saturated: bool,
     /// Whether it is kept lively, so ranked after machines that aren't.
     kept: Kept,
-    /// The lesser of the share of its processors idle and of its memory
-    /// available, as its room said lately; none unheard.
-    scarcest: f64,
+    /// The share of its processors idle and of its memory available,
+    /// as last heard of it; none of either unheard.
+    spare: (f64, f64),
     /// The starts placed on it that its room doesn't yet show.
     unshown: u32,
 }
@@ -2071,16 +2071,21 @@ impl Judged {
     /// processors free, and fewer than [`PACKS_AT_ONCE`] starts its
     /// record doesn't yet show.
     fn has_space(&self) -> bool {
-        tier(self) == 0 && self.scarcest >= KEEPS_PART && self.unshown < PACKS_AT_ONCE
+        let (processors, memory) = self.spare;
+        tier(self) == 0 && processors.min(memory) >= KEEPS_PART && self.unshown < PACKS_AT_ONCE
     }
 
     /// Whether it may be the tightest machine taken: with space of
-    /// every kind and minding nothing. Its headroom is one sum, which
-    /// idle processors alone lift past what a machine is to keep, and
-    /// which each taint lowers as work would, so neither may make a
-    /// machine the one to fill.
+    /// every kind, minding nothing, and spending less of its
+    /// processors than the share from which the balance says a
+    /// machine takes no more, so the fill and the balance go by one
+    /// share. Its headroom is one sum, which idle processors alone
+    /// lift past what a machine is to keep, and which each taint
+    /// lowers as work would, so neither may make a machine the one
+    /// to fill.
     fn packs(&self) -> bool {
-        self.has_space() && self.rather_not.is_empty()
+        let spent = 1.0 - self.spare.0;
+        self.has_space() && spent < crate::balance::ROOM_PROCESSOR && self.rather_not.is_empty()
     }
 }
 
@@ -2317,10 +2322,7 @@ fn judge(
         unheard: !lately,
         saturated,
         kept,
-        scarcest: {
-            let (cpu, memory) = spare(machine, lately);
-            cpu.min(memory)
-        },
+        spare: spare(machine, lately),
         unshown: load.placed,
     }
 }
