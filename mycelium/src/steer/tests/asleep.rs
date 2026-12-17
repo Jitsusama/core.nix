@@ -31,11 +31,12 @@ const PAST: &str = "2020-01-01T00:00:00Z";
 
 #[test]
 fn of_the_acts_a_node_delivers_only_a_park_dated_no_later_than_now_goes_uncounted() {
-    // An again goes uncounted whenever it is dated (again.rs).
+    // An again goes uncounted whenever it is dated (again.rs), and
+    // so does a laid (laid.rs).
     for act in ACTS {
         assert_eq!(
             counted(&json!({"act": act, "at": PAST}).to_string()),
-            usize::from(act != PARK && act != AGAIN),
+            usize::from(act != PARK && act != AGAIN && act != "laid"),
             "whether a {act} dated before now, waiting unread, counts"
         );
     }

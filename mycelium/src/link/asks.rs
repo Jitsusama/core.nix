@@ -12,6 +12,7 @@ mod ends;
 pub(super) mod feeding;
 pub(super) mod lends;
 pub(super) mod older;
+mod own_word;
 pub(super) mod quests;
 mod roads;
 pub(super) mod running;

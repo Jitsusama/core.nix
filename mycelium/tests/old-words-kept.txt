@@ -39,11 +39,14 @@ src/carry/ease.rs headroom how far a machine is from full, which placement ranks
 src/carry/ease.rs room how much more a machine can take
 src/carry/ease.rs roomier of a machine: with more space for more work
 src/carry/ease.rs roomy of a machine: with space for more work
+src/carry/ease/crowded.rs ROOM how much more a machine can take
+src/carry/ease/crowded.rs room how much more a machine can take
 src/carry/ease/empties.rs room how much more a machine can take
 src/carry/easing.rs Room how much more a machine can take
 src/carry/easing.rs refusesRooms a key a harness says, read while any says it
 src/carry/easing.rs room how much more a machine or a day's lines can take
 src/carry/easing/refused.rs refusesRooms a key a harness says, read while any says it
+src/carry/easing/tests/crowded.rs room how much more a machine can take
 src/carry/easing/tests/refused.rs refusesRooms a key a harness says, read while any says it
 src/carry/kept.rs room when there is space for a carry's start
 src/carry/kept/untold.rs room when there is space for a carry's start
@@ -127,6 +130,8 @@ src/node/sensing/tests/waited.rs room how many more a line of sensing can take
 src/node/starts.rs room when there is space for a start
 src/node/stops.rs ROOM how much more a list can take
 src/node/stops.rs room how much more a list can take
+src/node/stops_starts/tests/timed.rs room how much more a machine can take
+src/node/stops_starts/timed.rs room how much more a machine can take
 src/node/tests/agent_machines.rs Rooms the request's earlier word, still answered
 src/node/tests/agent_machines.rs rooms an answer's earlier key and a file's earlier name
 src/node/tests/begun_later.rs room how much more a machine can take

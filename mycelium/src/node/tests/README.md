@@ -1724,11 +1724,14 @@ areas sharing one would hide one from a reader:
   home goes as it did. `weighed/named.rs` asks a node that answers
   as osprey for the six refusals that name the machine a session
   still runs on, so each is held to that node's own name.
+  `weighed/on_its_word.rs` holds a session's own carry to a worker
+  machine its maker gave nothing of its quest, made on its own
+  machine's word with that maker silent.
 - `given_unread.rs`: what a room's maker gave the room beside,
   unread. A seat's own carry and a program's are each refused at
   every ask, and the log says so once in a while for a seat,
-  however often either asks. A seat's carry to a room given nothing
-  says what it can ask and who to tell, its word said back with no
+  however often either asks. A session's carry to no worker machine
+  beside it ends on what it can ask, its word said back with no
   backtick.
 - `told_once.rs`: a seat told one carry at a time, whoever asked
   it. A seat's own asking is refused while a program's carry of it
@@ -1827,6 +1830,17 @@ areas sharing one would hide one from a reader:
   look, and regrown by when asked within the day; one laid aside is
   believed only as the node's own, and goes after a day, as a line
   names its session again, where it doesn't read and past 256.
+- `bulk_sent.rs`: a session's scratch parts sent as a node is asked
+  at its socket. A send whose carry is marked as going to the
+  machine is answered with its parts, nothing of them sent, and how
+  they fared is said after: given up in the sender's words where no
+  way reaches the machine. A send is refused in words where it
+  names what is no plain name, no mark names the machine, or the
+  node shares no hyphae, and how one fared where none was asked. A
+  stream's dial waits its turn among the node's dials, holds a place
+  among those in flight until its landing end answers or it ends,
+  and takes no turn where no way carries it. A send in hand is one
+  of the holds the node's record says.
 - `begun_died.rs`: a session begun again whose hold ended before it
   said it was here. One whose hold kept a failing end is marked as
   waiting at the next look, with the hold, the program it was begun

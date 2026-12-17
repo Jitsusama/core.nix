@@ -241,6 +241,34 @@ impl<S: Store> Shared<S> {
         Err(self.not_carried(address, &format!("start a new session {there} instead")))
     }
 
+    /// Whether the session `address` names, `held` by its id and the
+    /// quest it is carried in, may be carried to `to`, a worker
+    /// machine beside this one, on this machine's own word, and the
+    /// carry's refusal where not, as [`Self::session_may_be_carried`]
+    /// words it. The judge is asked on a machine made to work too,
+    /// and of the quest the carry is made in: the machine that made
+    /// both said nothing of `to` and that quest, so nothing else
+    /// holds what goes to this node's realm, and a quest that names
+    /// another, or keeps its documents home, stays.
+    ///
+    /// # Errors
+    ///
+    /// What the carry is refused with.
+    pub(in crate::node) fn carried_on_its_word(
+        &self,
+        address: &str,
+        (session, quest): (&str, &str),
+        to: &str,
+    ) -> Result<(), String> {
+        let answered = self.quest_shown(quest, false);
+        self.judged_once(Road::Carry, session, answered);
+        if answered.is_ok() {
+            return Ok(());
+        }
+        let there = to.escape_debug();
+        Err(self.not_carried(address, &format!("start a new session on {there} instead")))
+    }
+
     /// Whether a carry of `session` to `to` takes off a person's
     /// own machines nothing that isn't shown to be the realm's
     /// work, as [`Self::session_may_be_carried`] says it: the judge
@@ -582,8 +610,16 @@ impl<S: Store> Shared<S> {
                 Err(Stays::NoQuest)
             };
         };
+        self.quest_shown(&quest, chosen)
+    }
+
+    /// Whether `quest` is shown to be this node's realm's work whose
+    /// documents it sends, as [`Self::shown_to_leave`] asks of the
+    /// quest a session is on, `chosen` where the session's presence
+    /// says the person chose its realm.
+    fn quest_shown(&self, quest: &str, chosen: bool) -> Result<Shown, Stays> {
         let places = self.shares.as_deref().ok_or(Stays::NoStore)?;
-        let shown = opened(&places.quests, &quest).ok().and_then(|(_, readme)| {
+        let shown = opened(&places.quests, quest).ok().and_then(|(_, readme)| {
             if chosen {
                 (!names_another(readme, &self.realm)).then_some(Shown::Chosen)
             } else {
@@ -592,7 +628,7 @@ impl<S: Store> Shared<S> {
             }
         });
         let shown = shown.ok_or(Stays::NotShown)?;
-        if super::kept_home(&places.quests, &quest) {
+        if super::kept_home(&places.quests, quest) {
             return Err(Stays::KeptHome);
         }
         Ok(shown)

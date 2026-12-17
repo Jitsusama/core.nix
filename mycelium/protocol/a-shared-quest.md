@@ -1094,8 +1094,11 @@ files there to the carry going to the other end or having started
 on it, as a worker's are. The other end
 takes that only of a quest marked as taken from this end for a carry:
 an empty file `siblings/<machine>/<quest>/carry` in the shares'
-state, made on the word of the end that made the taking machine and
-never on the sending end's, which stands until the quest is taken
+state, made on the word of the end that made the taking machine, or,
+of a quest the taking machine holds nothing of, on the sending
+machine's own word for a session it carries there, kept as
+`siblings/<machine>/<quest>/on-its-word` beside it (A Link). It
+stands until the quest is taken
 back from that machine (`mycelium unshare --from`). Of a marked quest
 it takes the files under the sending end's folder of the handover and
 nothing else, whatever that end says: no file of the record, no other
@@ -1306,6 +1309,14 @@ a machine's mesh name, never the hearer's own nor its maker's, a
 quest's id, 32 machines a quest, in a record last kept with no fault.
 The maker's next `Shares` is kept whole over it, so a machine it
 leaves out then is taken out.
+
+A mark that is no word of the maker's stands in the same folder:
+`siblings/<machine>/<quest>/on-its-word`, this machine's own record
+that it took the quest's handover on that machine's word, its maker
+having said nothing of the two (A Link). No `Shares` writes it or
+takes it out, and nothing reads it as `given`: a machine beside is
+answered of no quest by it and no run is let by it. It goes as a
+person takes the quest back from that machine here.
 
 That end also says what a worker can't judge while its maker is away:
 which machines reach a quest. It judges as it answers a quest asked

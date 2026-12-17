@@ -10,16 +10,66 @@
  * One a wake gave up is still watched by the sleeper that woke it, which
  * keeps its refused wake and the calls its park carried: only its
  * marker, which its pi's start may have cleared, is written back.
+ *
+ * A marker this writes names the boot it is written in, as a park's
+ * does (park-marker.ts). A rest writes nothing to a marker known to be
+ * this boot's: it watches the wake the marker names, and the marker
+ * goes on saying the boot it was made in. So a host rests only on a
+ * marker known to be this boot's ({@link restsOn}), and a given-up
+ * conversation whose marker's boot is untold has it written again,
+ * naming the boot it is rested in: one rested on and then read as
+ * another boot's would be a conversation watched by its host and woken
+ * by no sender.
  */
 import type { RosterEntry } from "../../lib/core/session/roster.ts";
-import type { Booted } from "../../lib/internal/machine/booted.ts";
 import {
 	clearParked,
 	clearParkedNaming,
-	parkFolder,
-	readParked,
-	writeParked,
 } from "../../lib/internal/session/park.ts";
+import {
+	type JudgedBy,
+	markerRead,
+	markParked,
+	parkedPath,
+	parkFolder,
+} from "../../lib/internal/session/park-marker.ts";
+
+/** Says a line in the host's log, the first time only. */
+const saidOnce = (() => {
+	let said = false;
+	return (line: string): void => {
+		if (said) return;
+		said = true;
+		process.stderr.write(`${line}\n`);
+	};
+})();
+
+/**
+ * Whether a host that starts may rest `sessionId` on its marker in
+ * place of resuming it: the marker names `wake`, this host's file for
+ * it, and is known to be this boot's, by the boot's token where it
+ * names one and by its file's time where it names none. A marker whose
+ * boot can't be judged now, as while a Mac's `sysctl` gives no answer,
+ * rests nothing: read a moment later as an earlier boot's, it would
+ * leave its conversation resting where no sender wakes it, so that
+ * start resumes it, as it does every conversation after a boot, and
+ * `say` is told why, the host's log once a process unless given.
+ */
+export function restsOn(
+	sessionId: string,
+	wake: string,
+	folder: string = parkFolder(),
+	by?: JudgedBy,
+	say: (line: string) => void = saidOnce,
+): boolean {
+	const read = markerRead(parkedPath(sessionId, folder), by);
+	if (read?.marker.wake !== wake) return false;
+	if (read.made === "untold")
+		say(
+			`host: the boot of ${sessionId}'s park marker can't be judged now, as while this boot's token won't read, so it is resumed rather than rested. Said once, though others may follow.`,
+		);
+	return read.made === "this";
+}
 
 /** Where a given-up conversation is rested, as the engine keeps it. */
 export interface GivenUpPlace {
@@ -33,8 +83,8 @@ export interface GivenUpPlace {
 	takeOn(entry: RosterEntry): void;
 	/** Where park markers are kept; park-workflow's by default. */
 	folder?: string;
-	/** When the machine booted, which tells a marker of an earlier boot; the kernel's by default. */
-	booted?: Booted;
+	/** What tells a marker of an earlier boot: this boot's token and time; the machine's by default. */
+	booted?: JudgedBy;
 	/** The host process that rests it, named as the parker. */
 	readonly pid: number;
 }
@@ -43,11 +93,15 @@ export interface GivenUpPlace {
  * Rest `entry` as parked, answering nothing once it rests: refused,
  * answering why, while this host runs it or a marker from this boot
  * names another holder's wake. Else its marker is written naming this
- * host's wake file, unless it names that already (a marker from an
- * earlier boot is overwritten, as no holder of that boot still runs),
- * and it is taken on, unless its wake is watched already, as a woken
- * one's is, which keeps that watch. A take-on that throws removes the marker it
- * wrote, so no sender is sent to a wake nothing watches.
+ * host's wake file and this boot, unless one known to be this boot's
+ * names that wake already. A marker from an earlier boot is
+ * overwritten, as no holder of that boot still runs. One naming that
+ * wake whose boot is untold is written again as it stands, but for
+ * its boot: it keeps the addresses its pi said, and names the boot it
+ * is rested in, so it can't read later as an earlier boot's. Then it
+ * is taken on, unless its wake is watched already, as a woken one's
+ * is, which keeps that watch. A take-on that throws removes the marker
+ * it wrote, so no sender is sent to a wake nothing watches.
  */
 export function restGivenUp(
 	entry: RosterEntry,
@@ -57,31 +111,32 @@ export function restGivenUp(
 	if (place.runs(sessionId)) return "this host runs it now";
 	const folder = place.folder ?? parkFolder();
 	const wake = place.wakeFile(sessionId);
-	const marker = place.booted
-		? readParked(sessionId, folder, place.booted)
-		: readParked(sessionId, folder);
-	if (marker !== undefined && marker.wake !== wake)
-		return `its marker names another holder's wake, ${marker.wake}`;
-	if (marker === undefined)
-		writeParked(
-			{
-				session: sessionId,
-				sessionFile: entry.file,
-				cwd: entry.cwd,
-				// Its addresses are its own pi's to say, which never ran here.
-				addresses: [],
-				...(entry.quest ? { quest: entry.quest } : {}),
-				parkedAt: new Date().toISOString(),
-				pid: place.pid,
-				wake,
-			},
-			folder,
-		);
+	const read = markerRead(parkedPath(sessionId, folder), place.booted);
+	const stands = read?.made === "another" ? undefined : read;
+	if (stands !== undefined && stands.marker.wake !== wake)
+		return `its marker names another holder's wake, ${stands.marker.wake}`;
+	const kept = stands?.made === "this";
+	if (!kept) {
+		const { boot: _untold, ...said } = stands?.marker ?? {
+			session: sessionId,
+			sessionFile: entry.file,
+			cwd: entry.cwd,
+			// Its addresses are its own pi's to say, which never ran here.
+			addresses: [],
+			...(entry.quest ? { quest: entry.quest } : {}),
+			parkedAt: new Date().toISOString(),
+			pid: place.pid,
+			wake,
+		};
+		const token =
+			typeof place.booted === "object" ? place.booted.token : undefined;
+		markParked(said, folder, token);
+	}
 	if (place.watches(sessionId)) return undefined;
 	try {
 		place.takeOn(entry);
 	} catch (error) {
-		if (marker === undefined) clearParked(sessionId, folder);
+		if (!kept) clearParked(sessionId, folder);
 		throw error;
 	}
 	return undefined;

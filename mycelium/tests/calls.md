@@ -47,6 +47,7 @@ row of a call no source names, a case no test declares, and a count of
 | `run --need machine=MACHINE --commit _ -- _` | `a_run_naming_no_commit_says_the_call_that_names_one_and_it_is_asked` | Said by the command and by the node that would lay the commit, to a run at a commit that says more or less than one does; the case runs it at the realm's own socket, which a stand-in answers. |
 | `run --need machine={machine} --commit _ -- _` | `a_run_at_a_commit_of_no_repository_declared_says_the_call_that_names_one_and_it_runs` | Said by the machine that would lay the commit, naming itself, of a repository it doesn't declare; the case runs it at the realm's own socket, which a stand-in answers. |
 | `said` | `the_persons_words_are_refused_saying_where_they_are_read` | The command refused, said back; no call that reads them is named, since none does there. |
+| `send --program _` | `a_programs_send_asks_its_node_to_say_it_naming_no_sender` | Said by the end of a link to whoever a line it let go was signed as, for a program that is no session; the case runs it with its words and a peer's own group after, as its own process, and reads what it asks its node, which a stand-in refuses. |
 | `sessions` | `a_session_with_no_node_socket_reads_the_realm_through_its_worker_socket` | |
 | `share _` | unrun G2E0EI | No case runs a plain share that lifts a person's stop. |
 | `share _ --to _ --wait` | `a_share_takes_the_writing_back_only_when_asked_by_name` | |

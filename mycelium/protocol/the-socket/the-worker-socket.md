@@ -3064,9 +3064,13 @@ the folder of holds is named in no UTF-8, so a hold's wake has no
 name to compare, which the refusal says; where
 `quest` isn't the quest the node holds that session in, which is only
 checked, never taken; where the machine that made this one didn't
-say `to` was given that quest, the word the worker machine asked starts
-the session by, so a carry that worker machine would refuse is refused
-before the session is told and ends; where the node still carries on a
+say `to` was given that quest and the carry goes on no word of this
+machine's own either, `to` being none this node hears as a worker
+machine beside it or the quest none shown to be its realm's ([A
+Session Carrying
+Itself](../carrying-a-quest.md#a-session-carrying-itself)), so a
+carry that goes on no word is refused before the session is told and
+ends; where the node still carries on a
 carry that hold's session asked before, or told that session to carry
 itself within the minute, so a hold has one such carry at a time and one
 told a minute; where its record of carries keeps any carry of that
@@ -3085,7 +3089,10 @@ carries it on, asking its start on that worker machine as an agent in
 the agent fence, counted toward that session. What binds is the worker
 machine asked: its link's end starts the session only where the machine
 that made that worker machine said the asking worker machine was given
-the quest and that worker machine shares the quest itself. It answers
+the quest and that worker machine shares the quest itself, or, where
+its maker said nothing of the two, where it holds nothing of the quest
+and takes it on the asking worker machine's own word (A Link). It
+answers
 `{"Ok": {"Carrying": {"quest", "to"}}}` once the session is told, or
 `{"Err": "why"}`, one line; a carry that fails after is told to the
 session's own address as a finding, as any carry the node carries on is.

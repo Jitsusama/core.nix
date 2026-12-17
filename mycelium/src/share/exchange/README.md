@@ -54,6 +54,14 @@ in its own `tests`, under `tests/`, and:
 - `made_here.rs`: the quests a worker machine keeps that nothing
   ever shared, which its node shares itself as its link to the
   machine that made it looks.
+- `marking.rs`: the mark an arrival judged let is made on, kept to
+  be made away from where it was judged, and what it keeps first
+  for one let on the asking machine's own word.
+- `on_its_word.rs`: a quest this machine holds on the word of a
+  worker machine beside it, the machine that made both having said
+  nothing of it: the mark that says so, read as that maker's word by
+  nothing; what holds a quest to that word (nothing of it held here
+  before); and how many are held on one machine's word and on all.
 - `passed_by.rs`: a quest whose ledger is there and can't be read,
   passed by at each look of a link and said as the last look that
   stood said it, or by its id alone as a quest above others, until

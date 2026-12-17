@@ -44,6 +44,11 @@
  * own objects, with nothing fetched: a checkout that lacks a commit
  * has the gate run instead.
  *
+ * A base that moves while the gate itself reads the head is weighed
+ * the same way (`movedUnder`, asked by offer-merge.ts): core's main
+ * took a merge every minute that day and refused a head three times
+ * in nine minutes that no landing had touched.
+ *
  * Whoever holds the host's token can write the status by hand, as
  * they could merge by hand: the host holds the gate, and this spares
  * a second run of it, no more.
@@ -103,6 +108,15 @@ export interface YesAsked {
 	readonly run: RunGate;
 	/** This machine's clock, in milliseconds. */
 	readonly now?: () => number;
+}
+
+/** A change and its base as it stands on origin now, for `movedUnder`. */
+export interface BaseMoved {
+	/** The checkout whose objects are asked. */
+	readonly cwd: string;
+	readonly head: string;
+	readonly base: { readonly name: string; readonly at: string };
+	readonly run: RunGate;
 }
 
 /** Whether the gate's yes stands on the head at its host. */
@@ -240,7 +254,7 @@ export async function standingYes(asked: YesAsked): Promise<Standing> {
 		};
 	}
 
-	const moved = await movedUnder(asked, saidWith);
+	const moved = await movedUnder({ cwd: own.cwd, head, base, run }, saidWith);
 	if (moved !== undefined) return not(moved);
 	return {
 		kind: "stands",
@@ -254,21 +268,22 @@ export async function standingYes(asked: YesAsked): Promise<Standing> {
  * an ancestor of where the base stands now, and the base has moved no
  * path since that the change moves. Asked of the checkout's own
  * objects, and a checkout that lacks one of the three commits can't
- * say.
+ * say. A gate that read the head while the base moved from `saidWith`
+ * asks the same, and refuses in its own words where this says why.
  */
-async function movedUnder(
-	asked: YesAsked,
+export async function movedUnder(
+	moved: BaseMoved,
 	saidWith: string,
 ): Promise<string | undefined> {
-	const { own, head, base, run } = asked;
+	const { cwd, head, base, run } = moved;
 	// Told to fetch nothing: a clone that keeps only part of its
 	// history would otherwise pull what it lacks over the machine's line.
 	const git = (args: string) =>
-		run(`git --no-lazy-fetch ${args}`, own.cwd, READ_MS);
+		run(`git --no-lazy-fetch ${args}`, cwd, READ_MS);
 	const failed = (what: string, ran: GateRun) =>
-		`reading ${what} in ${own.cwd} ${ended(ran)}`;
+		`reading ${what} in ${cwd} ${ended(ran)}`;
 	const lacks = (what: string) =>
-		`the checkout at ${own.cwd} doesn't hold ${what}, so the yes can't be weighed against ${base.name} as it stands on origin now`;
+		`the checkout at ${cwd} doesn't hold ${what}, so the yes can't be weighed against ${base.name} as it stands on origin now`;
 
 	const resolved = await git(
 		`rev-parse --verify --quiet ${quoted(`${saidWith}^{commit}`)}`,

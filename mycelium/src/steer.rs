@@ -31,7 +31,7 @@ use crate::hold;
 use crate::record::{Session, State};
 
 pub use acts::acts;
-use acts::{ACTS, AGAIN, ANSWERING, MACHINE, MOVES, PARK, WAKE};
+use acts::{ACTS, AGAIN, MACHINE, MOVES, PARK, WAKE};
 pub use asked::{Crossed, claims_the_person};
 pub use marked::{Named, Written, sum};
 pub use waking::wake;
@@ -137,11 +137,7 @@ impl Steer {
         {
             return Err("only words are said now, as `\"now\": true`".to_owned());
         }
-        if act == Some("answer") {
-            answering::answers(&body)?;
-        } else if ANSWERING.iter().any(|field| body.contains_key(*field)) {
-            return Err("only an answer names an ask, a look or a choice".to_owned());
-        }
+        answering::held_to(&body, act)?;
         names_its_writer(&body, act)?;
         if body.contains_key(TAKES) && act != Some(ordered::ACT) {
             return Err(
@@ -785,6 +781,7 @@ pub fn open_talks(inboxes: &Path) -> Vec<Talk> {
 mod tests {
     mod again;
     mod asleep;
+    mod laid;
     mod unread;
     use super::*;
     use serde_json::json;

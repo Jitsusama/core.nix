@@ -41,7 +41,9 @@
  * until 17 December 2026 nothing read one and no list showed the
  * loss. None is said in a session nobody reads, for a run stopped
  * while its person is away, or while a run that only named a job is
- * sent back (job-wait.ts), whose answer is judged with it.
+ * sent back (job-wait.ts), whose answer is judged with it. A reply
+ * that ended `Blocked:` so is said in the same entry and is never
+ * sent back: it is no ask to weigh.
  */
 
 /** The log entry that says an ask was sent back before it reached its person. */
@@ -70,7 +72,7 @@ export const EARLIER_ASK_ENTRY = "away-ask-carried";
 
 /** An earlier reply's ask, and what became of it as its session settled. */
 export interface CarriedAsk {
-	/** The ask's line. */
+	/** The ask's line, or a `Blocked:` line whole, with its mark. */
 	readonly asked: string;
 	/** When the reply that asked ended, as an ISO time. */
 	readonly endedAt: string;

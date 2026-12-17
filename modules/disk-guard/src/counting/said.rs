@@ -44,7 +44,10 @@ pub const NOTHING_COUNTED: &str = "disk-guard: no disk was counted for the accou
 /// unimplemented, and such a failure is a count that failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Answer {
-    /// The path is on a disk of another kind than a count reads.
+    /// The path is on a disk the count asked reads nothing of: to a
+    /// count of a disk's trees any kind but Btrfs, and to the count of
+    /// either kind (`super::of_any_kind`) a Btrfs disk whose trees are
+    /// out of reach.
     AnotherKind,
     /// The path is none to count a disk through, whatever its disk is:
     /// a link or reached through one, in a folder on another disk,
@@ -89,6 +92,21 @@ pub fn another_kind(path: &std::path::Path) -> std::io::Error {
         path.display()
     );
     answered(Answer::AnotherKind, std::io::ErrorKind::Unsupported, said)
+}
+
+/// The error a count of either kind ends with for a Btrfs disk whose
+/// trees can't be reached, as with no sysfs to read: one it reads
+/// nothing of, since a walk in the trees' place would count what its
+/// subvolumes share once in each class.
+#[must_use]
+pub fn unreached() -> std::io::Error {
+    let said = "its Btrfs trees can't be reached from here, and a walk in their place would \
+                count what its subvolumes share in each class";
+    answered(
+        Answer::AnotherKind,
+        std::io::ErrorKind::Unsupported,
+        said.to_owned(),
+    )
 }
 
 /// Whether `error` is a count's answer of a disk of another kind.

@@ -2192,7 +2192,7 @@ function resolvedFrom(specifier: string, parentURL: string | undefined) {
 }
 
 it("resolves this package, named from outside its install, as the install, keeping the rest of the context", () => {
-	const module = "file:///packages/world/sweep-providers.ts";
+	const module = "file:///packages/wharf/sweep-providers.ts";
 	for (const specifier of [
 		"agentic-harness.pi",
 		"agentic-harness.pi/core/exec",
@@ -2225,7 +2225,7 @@ it("leaves the install's own imports, and every other package, to node", () => {
 		)?.context.parentURL,
 		"a module in a folder beside the install",
 	).toBe("file:///harness/package.json");
-	const module = "file:///packages/world/sweep-providers.ts";
+	const module = "file:///packages/wharf/sweep-providers.ts";
 	for (const specifier of [
 		"agentic-harness.pi-more",
 		"@scope/agentic-harness.pi",

@@ -1244,7 +1244,7 @@ describe("trees another provider cut", () => {
 
 	it("keeps a spent one whose HEAD moved within the day, unasked", async () => {
 		const { elsewhereCheckout, sweepWith } = await setUp();
-		const tree = await elsewhereCheckout("world-tree");
+		const tree = await elsewhereCheckout("wharf-tree");
 		let asked = false;
 		const provider: TreeProvider = {
 			...elsewhere(undefined),
@@ -1270,7 +1270,7 @@ describe("trees another provider cut", () => {
 
 	it("takes a spent one once its HEAD sat a day", async () => {
 		const { elsewhereCheckout, sweepWith } = await setUp();
-		const tree = await elsewhereCheckout("world-tree");
+		const tree = await elsewhereCheckout("wharf-tree");
 		await settle(join(tree, "src"));
 
 		const outcome = await sweepWith(elsewhere(undefined));
