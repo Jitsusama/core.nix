@@ -101,7 +101,7 @@ describe("the night's shedding", () => {
 			throw new Error(`The night's run did not shed: ${settled.kind}.`);
 		}
 		const { record } = settled.settled;
-		expect(record.whole).toBe(true);
+		expect(record).toMatchObject({ whole: true });
 		// Five and a half times what it would keep, and 6 GB beside.
 		expect(settled.capBytes).toBe(
 			Math.ceil(5.5 * (record.kept[0] - ROWS_GIVE)) + 6_000_000_000,
