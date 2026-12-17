@@ -1151,7 +1151,9 @@ of a quest the taking machine holds nothing of, on the sending
 machine's own word for a session it carries there, kept as
 `siblings/<machine>/<quest>/on-its-word` beside it (A Link). It
 stands until the quest is taken
-back from that machine (`mycelium unshare --from`). Of a marked quest
+back from that machine (`mycelium unshare --from`), or, made on that
+machine's own word, until that word is left behind (A Link). Of a
+marked quest
 it takes the files under the sending end's folder of the handover and
 nothing else, whatever that end says: no file of the record but of a
 quest it holds on that end's own word (below), no other scratch, no
@@ -1366,10 +1368,11 @@ leaves out then is taken out.
 A mark that is no word of the maker's stands in the same folder:
 `siblings/<machine>/<quest>/on-its-word`, this machine's own record
 that it took the quest's handover on that machine's word, its maker
-having said nothing of the two (A Link). No `Shares` writes it or
-takes it out, and nothing reads it as `given`: a machine beside is
-answered of no quest by it and no run is let by it. It goes as a
-person takes the quest back from that machine here.
+having said nothing of the two (A Link). No `Shares` writes it, and
+nothing reads it as `given`: a machine beside is answered of no quest
+by it and no run is let by it. It goes as a person takes the quest
+back from that machine here, as the maker's `Shares` names that
+machine as given the quest, and as a word left behind (A Link).
 
 That end also says what a worker can't judge while its maker is away:
 which machines reach a quest. It judges as it answers a quest asked
