@@ -11,6 +11,7 @@
 //! The node's holder is a stand-in that says what it was given, and
 //! the hold and the session of each start are the case's own.
 
+use super::words::held_beside;
 use super::*;
 
 /// A table saying GitHub and naming the desk for `by`'s changes, the
@@ -22,6 +23,10 @@ fn starting_desk(by: &str, more: &str) -> String {
             "by": ["{by}"]{more}}}]}}"#
     )
 }
+
+/// What the table says of a desk that starts its cells, naming no
+/// machine.
+const STARTS: &str = r#", "starts": true"#;
 
 /// What the table says of a desk that starts its cells on skiff.
 const STARTS_HERE: &str = r#", "starts": true, "on": "skiff""#;
@@ -86,6 +91,156 @@ impl Machine {
             .unwrap_or_else(|_| panic!("a pass that starts nothing waits on nothing: {why}"));
         assert!(!self.given().exists(), "{why}");
     }
+
+    /// One pass at `now` that starts a session for the desk: what the
+    /// holder was given, whole, the hold it started as and what lets
+    /// that hold go, the pass having ended once a session of the
+    /// start was present as the cell `DESK02` on the desk's quest.
+    async fn feeds_starting(&self, table: &Table, now: jiff::Timestamp) -> (String, String, LetGo) {
+        let dir = self.dir.path();
+        let feeding = self.feeds(table, now);
+        tokio::pin!(feeding);
+        let given = holder_given(dir, &mut feeding).await;
+        let held = given_after(&given, "--id").to_owned();
+        let mut let_go = LetGo::default();
+        let (holder, program) = holds_for_real(&dir.join("held"), &held);
+        let_go.0.extend([holder, program]);
+        let presence = json!({"session": "s-fledged", "addresses": ["DESK02"], "groups": [],
+                              "busy": false, "state": "listening", "quest": DESK,
+                              "owner": {"pid": program},
+                              "at": jiff::Timestamp::now().to_string()});
+        self.shared.store.start_here("s-fledged", presence, true);
+        self.shared.read_sessions();
+        tokio::time::timeout(PATIENCE, feeding)
+            .await
+            .expect("the pass ends once a session of its start is present");
+        let said = fs::read_to_string(self.given()).expect("what the holder was given");
+        fs::remove_file(self.given()).expect("what it was given is let go");
+        (said, held, let_go)
+    }
+
+    /// The newest line the node's book of starts keeps of the hold
+    /// `held`.
+    fn booked(&self, held: &str) -> Value {
+        let book = fs::read_to_string(self.dir.path().join("starts.jsonl")).expect("a book");
+        let lines = book.lines().map(serde_json::from_str::<Value>);
+        let newest = lines
+            .filter_map(Result::ok)
+            .rfind(|line| line["held"] == json!(held));
+        newest.unwrap_or_else(|| panic!("the book keeps a start held as {held}: {book}"))
+    }
+}
+
+// The lead's ruling on a desk start: the node asks itself a sprout
+// as an agent in the agent fence, charged to no cell;
+// every change the desk holds is named in its first words; its book
+// keeps what it was fed; and all of it counts as fed once a session
+// of the start is present. Until this a desk with no cell held what
+// it was fed for as long as nobody started one by hand.
+#[tokio::test]
+async fn a_desk_that_starts_its_cells_and_has_none_is_started_one_told_all_it_holds() {
+    let stood = starting();
+    let table = stood.table(&starting_desk("osprey-dev", STARTS));
+    let now = jiff::Timestamp::now();
+    let asked = [
+        ("jsama/tern", 12, Some("osprey-dev")),
+        ("jsama/tern", 13, Some("osprey-dev")),
+    ];
+    stood.asked(&asked, now);
+
+    let (given, held, _let_go) = stood.feeds_starting(&table, now).await;
+
+    let feeding = held_beside(&unclaimed("jsama/tern#12"), &["jsama/tern#13"]);
+    let told = format!(
+        "QUEST_WORKFLOW_FIRST_TEXT={feeding} {}",
+        sprout::works_in("this feeding", DESK, None)
+    );
+    assert!(
+        given.contains(&told),
+        "its session is told the feeding first, naming each change held, then to work it in \
+         the desk's quest: {given}"
+    );
+    assert!(
+        !given.contains("The person sprouted"),
+        "it is told that the person sprouted it, who asked nothing: {given}"
+    );
+    assert!(
+        given.contains("FENCED=fence"),
+        "it isn't begun in the agent fence's launcher: {given}"
+    );
+    let booked = stood.booked(&held);
+    assert_eq!(
+        booked["fed"],
+        json!({"source": "github", "change": "jsama/tern#12", "reason": "review-asked",
+               "since": now.to_string(), "ground": arranged_at(DESK)}),
+        "the book keeps what the node was fed that it asked the start for: {booked}"
+    );
+    assert_eq!(
+        (&booked["by"], &booked["unattended"], &booked["started_by"]),
+        (&json!({"Agent": "fence"}), &json!(true), &Value::Null),
+        "it is booked as an agent's in the agent fence that nobody attends, counted toward \
+         no cell: {booked}"
+    );
+    assert_eq!(
+        stood.lines(),
+        SILENT,
+        "a line was said to a cell beside the start, whose first words say it all"
+    );
+
+    // Ten minutes on, with the cell it started running at the desk and
+    // both changes standing, the cell is said neither again.
+    let later = now + jiff::SignedDuration::from_secs(crate::stimuli::QUIET_FOR + 1);
+    stood
+        .feeds_starting_none(
+            &table,
+            later,
+            "a second cell was started for what the first was told",
+        )
+        .await;
+    assert_eq!(
+        stood.lines(),
+        SILENT,
+        "the cell the node started was said again what its first words told it"
+    );
+}
+
+// The same ruling: the desk's start is an agent's, so what stops an
+// agent's start stops it. One asked while the person's stop of agents'
+// starts stands is refused, and the desk is asked for again only once
+// its ten minutes are over, by the same pacing that holds a running
+// cell's turns.
+#[tokio::test]
+async fn a_desk_whose_start_was_refused_is_asked_for_again_once_ten_minutes_are_over() {
+    let stood = starting();
+    let starts = &stood.shared.starts;
+    starts.stop().expect("the person stops agents' starts");
+    let table = stood.table(&starting_desk("osprey-dev", STARTS_HERE));
+    let now = jiff::Timestamp::now();
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+    stood
+        .feeds_starting_none(&table, now, "a start the person's stop holds was begun")
+        .await;
+    starts.resume().expect("the person lets agents start again");
+    let early = now + jiff::SignedDuration::from_secs(crate::stimuli::QUIET_FOR - 1);
+    stood
+        .feeds_starting_none(
+            &table,
+            early,
+            "the desk was asked for twice within ten minutes",
+        )
+        .await;
+
+    let due = now + jiff::SignedDuration::from_secs(crate::stimuli::QUIET_FOR);
+    let (given, ..) = stood.feeds_starting(&table, due).await;
+
+    assert!(
+        given.contains(&format!(
+            "QUEST_WORKFLOW_FIRST_TEXT={}",
+            unclaimed("jsama/tern#12")
+        )),
+        "once its ten minutes are over the desk is started a cell told what it still \
+         holds: {given}"
+    );
 }
 
 #[tokio::test]

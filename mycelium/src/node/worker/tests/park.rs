@@ -6,6 +6,7 @@
 //! holder keeps of that hold, read by that session and no other's.
 
 mod asking;
+mod fed;
 mod its_own;
 mod names_nothing;
 mod steers;
