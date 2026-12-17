@@ -77,9 +77,6 @@ const GATES: [&str; 7] = [
 /// crate is made of, where `files`, a head's change, moves a path
 /// under the crate's folders: nothing for any other head.
 fn gate<'a>(since: &'a [String], files: &[String]) -> Option<&'a String> {
-    if !since.is_empty() {
-        return None;
-    }
     let judged = |file: &String| CRATE.iter().any(|folder| file.starts_with(*folder));
     let asked = files.iter().any(judged);
     since
