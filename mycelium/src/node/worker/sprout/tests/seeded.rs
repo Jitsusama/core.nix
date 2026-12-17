@@ -65,6 +65,47 @@ async fn a_lane_beside_that_names_no_id_is_handed_a_seed_naming_the_cell_it_came
     assert!(!given.exists(), "nothing was started on skiff");
 }
 
+// A seed names the cell its work comes from only where that is an
+// address. Of a lane naming no id whose sprout names another thing
+// there, the seed leaves it out and the node's log says so once, by
+// who asked, as it does of a lane naming the id.
+#[tokio::test]
+async fn a_lane_that_names_no_id_has_the_log_say_what_its_seed_left_out() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, given, _book) = skiff_beside_machines(dir.path());
+    let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
+    let before = crate::lines::said().len();
+    sprouts(
+        &skiff,
+        on_tern(&WORDS, &json!({"from": "QEST-20261116-42P0R4"})),
+    )
+    .await
+    .expect("it sprouts on tern");
+    let logged = crate::lines::said().split_off(before);
+    let starts = tern.lock().expect("what tern was asked").clone();
+    let start = starts.first().expect("tern is asked a start");
+
+    let seed = seed_of(&start.command).expect("a lane naming no id is handed a seed");
+    assert_eq!(
+        seed.get("from"),
+        None,
+        "a quest's id named so is no address, so its seed names no cell: {seed}"
+    );
+    let said: Vec<&str> = (logged.iter())
+        .filter(|line| line.contains("sprouts a lane handed a seed"))
+        .map(String::as_str)
+        .collect();
+    let wanted = "4UHC5Q in 5e551011 sprouts a lane handed a seed: its seed leaves out the cell \
+                  it came from: \"QEST-20261116-42P0R4\" isn't an address, so only its first \
+                  words name that cell";
+    assert_eq!(
+        said,
+        [wanted],
+        "the log says once what that seed left out, by who asked: {logged:?}"
+    );
+    assert!(!given.exists(), "nothing was started on skiff");
+}
+
 // Below its asker's hold a lane that names no id runs a sprout's own
 // command, the seed in it, within the launcher of the fence its hold
 // sprouts in; one asked for with no repository is told so in its
