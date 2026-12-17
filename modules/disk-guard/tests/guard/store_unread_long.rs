@@ -40,7 +40,7 @@ fn ago(hours: i64) -> (i64, String) {
 /// The failure of a quest unread `since` then, for `why`.
 fn failure(since: &str, why: &str) -> String {
     format!(
-        "A quest has been unread since {since}, and until it reads no tree's builds are \
+        "A hypha has been unread since {since}, and until it reads no tree's builds are \
          cleared as nobody's or as idle: {why}."
     )
 }
@@ -72,7 +72,7 @@ fn a_quest_unread_for_more_than_a_day_is_said_as_a_failure_above_the_owners() {
     let (ended, said, _) = machine.ended_at([false, true, false], words, Room::Cells(60));
     assert!(ended.is_ok(), "the account failed");
     let opens = format!(
-        "\u{1b}[31m\u{2715}\u{1b}[0m A quest has been unread since {since}, and\n  until it \
+        "\u{1b}[31m\u{2715}\u{1b}[0m A hypha has been unread since {since}, and\n  until it \
          reads"
     );
     let (line, owners) = (said.find(&opens), said.find("OWNER OF OTHER ROOTS"));
@@ -150,7 +150,7 @@ fn a_folder_that_wont_list_and_a_quest_linked_to_nothing_are_failures_a_day_on()
     let (over, since) = ago(25);
     touch(&quests, over);
     let unlisted = format!(
-        "A folder of quests hasn't listed since {since}, and until it lists no tree's builds \
+        "A folder of hyphae hasn't listed since {since}, and until it lists no tree's builds \
          are cleared as nobody's or as idle: {}: {NOT_THERE}.",
         quoted(&machine, "quests")
     );

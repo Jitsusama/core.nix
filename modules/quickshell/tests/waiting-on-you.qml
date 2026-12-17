@@ -304,7 +304,9 @@ QtObject {
         // A quest's id, long or minted bare from 9 Dec 2026 (85PKB2), and
         // the quest a session has loaded, never one it only owns.
         expect("ids shaped as a quest's",
-            ["QEST-20261023-Y2YBTS", "F0BKO3", "123456"].map(QuestId.shaped), [true, true, true]);
+            ["QEST-20261023-Y2YBTS", "HYPH-20261023-Y2YBTS", "F0BKO3", "123456"]
+                .map(QuestId.shaped),
+            [true, true, true, true]);
         expect("ids that aren't",
             ["QEST-1", "f0bko3", "F0BKO", "F0BKO34", "PLAN-20261201-AAAAAA", "QEST-1 --all",
                 "QEST-20261023-Y2YBTS\n", "", null, 7].map(QuestId.shaped),

@@ -385,6 +385,7 @@ let
   );
   tellingStart = toString telling.systemd.user.services.tells-paid-machines.Service.ExecStart;
   tellingUnneeded = toString telling.systemd.user.services.tells-unneeded-machines.Service.ExecStart;
+  tellingMoved = toString telling.systemd.user.services.tells-moved-sessions.Service.ExecStart;
   # The same machine asking two providers, whose programs its unit asks
   # each hour which machines they rent, and the words that unit starts
   # with.
@@ -1072,6 +1073,17 @@ onLinux {
       { nativeBuildInputs = [ pkgs.jq ]; }
       ''
         bash ${./tests/tells-unneeded.sh} ${lib.head (lib.splitString " " tellingUnneeded)}
+        touch "$out"
+      '';
+
+  # The hour's moves are read whole and their first line alone is sent,
+  # on standard input, to each group; an hour with no move sends nothing
+  # and fails nothing (tells/moved.sh). The script the unit runs is held
+  # to each case in tests/tells-moved.sh, with a stand-in mycelium.
+  mycelium-tells-moved-reads-then-sends =
+    pkgs.runCommandLocal "mycelium-tells-moved-reads-then-sends" { nativeBuildInputs = [ pkgs.jq ]; }
+      ''
+        bash ${./tests/tells-moved.sh} ${lib.head (lib.splitString " " tellingMoved)}
         touch "$out"
       '';
 
@@ -1880,6 +1892,31 @@ onLinux {
         && !((linux named).systemd.user.services ? tells-paid-machines)
         && refused (linux named)
         && refused (mac (both // named))
+      );
+
+  # The same machine tells the same groups each hour's moves, by a unit
+  # of its own beside the first, given the same words; one naming no
+  # group, or in no realm, has no such unit or timer.
+  mycelium-tells-the-hours-moves =
+    holds "mycelium-tells-the-hours-moves"
+      "A machine naming groups to tell doesn't tell them each hour's moves by a unit of its own given the words its first is, tells them outside the agents' slice, or one naming none or in no realm has a unit or a timer that tells."
+      (
+        let
+          service = telling.systemd.user.services.tells-moved-sessions.Service;
+          timer = telling.systemd.user.timers.tells-moved-sessions;
+          words = lib.splitString " " tellingMoved;
+        in
+        lib.hasSuffix "/bin/mycelium-tells-moved" (lib.head words)
+        && lib.tail words == lib.tail (lib.splitString " " tellingStart)
+        && service.Type == "oneshot"
+        && service.Slice == "agents.slice"
+        && service.TimeoutStartSec == "1min"
+        && timer.Timer.OnCalendar == "hourly"
+        && !(timer.Timer ? Persistent)
+        && timer.Install.WantedBy == [ "timers.target" ]
+        && !(bothLinux ? tells-moved-sessions)
+        && !(bothOn.systemd.user.timers ? tells-moved-sessions)
+        && !((linux { tellsPaid = [ "peer.kelp01" ]; }).systemd.user.services ? tells-moved-sessions)
       );
 
   # A machine that asks providers asks each, five minutes before each

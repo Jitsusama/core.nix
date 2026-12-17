@@ -95,7 +95,7 @@ fn asked(arguments: &[String]) -> Result<Asked, String> {
         }
     }
     Ok(Asked {
-        quest: quest.ok_or("it needs --quest and a quest's id")?,
+        quest: quest.ok_or("it needs --quest and a hypha's id")?,
         size,
         hours,
         session,
@@ -344,12 +344,12 @@ fn shared(road: &Road, quest: &str) -> Result<(), Failure> {
     if matches!(road, Road::Worker { .. }) && !scratch.is_dir() {
         return Err(failed(
             Exit::Config,
-            "borrow has no shared scratch for its quest",
+            "borrow has no shared scratch for its hypha",
             &format!(
                 "{} isn't there, so its node shares no scratch of {quest} there",
                 scratch.display()
             ),
-            "Check PI_QUEST_WORKSPACES names the folder the node keeps its quests' scratch in.",
+            "Check PI_QUEST_WORKSPACES names the folder the node keeps its hyphae's scratch in.",
         ));
     }
     Ok(())
@@ -375,7 +375,7 @@ fn borrowed(asked: &Asked, road: &Road, id: &str, key: String) -> Result<Lent, F
                 Exit::Bug,
                 "borrow couldn't leave its request",
                 &why,
-                "Check the quest's scratch folder.",
+                "Check the hypha's scratch folder.",
             )
         })?;
     let what = "borrow couldn't ask for a builder";

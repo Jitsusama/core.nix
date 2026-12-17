@@ -1430,7 +1430,7 @@ def test_a_safe_word_stop_resumes_only_on_a_second_return(desktop: Desktop) -> N
     significant consequence").
     """
     stop = f"{SAFE_WORD}/stops/vm-safe-word.json"
-    title = "Someone stopped your agents on quest SAFEQA"
+    title = "Someone stopped your agents on hypha SAFEQA"
     kept(
         desktop,
         stop,
@@ -1479,7 +1479,7 @@ def test_a_safe_word_stop_said_nowhere_to_open_names_no_open(desktop: Desktop) -
     is still inside it.
     """
     stop = f"{SAFE_WORD}/stops/vm-safe-word-here.json"
-    title = "Someone stopped your agents on quest SAFEQB"
+    title = "Someone stopped your agents on hypha SAFEQB"
     kept(
         desktop,
         stop,

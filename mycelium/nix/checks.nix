@@ -356,6 +356,7 @@ let
       assert builtins.pathExists "${tested.src}/tests";
       assert !builtins.pathExists "${tested.src}/PROTOCOL.md";
       assert !builtins.pathExists "${tested.src}/protocol";
+      assert !builtins.pathExists "${tested.src}/tests/frames_written";
       assert !builtins.pathExists "${tested.src}/tests/written.rs";
       assert !builtins.pathExists "${tested.src}/tests/mission_written.rs";
       assert !builtins.pathExists "${tested.src}/tests/idle_written.rs";
@@ -513,6 +514,7 @@ let
       # Its source holds the pages, the three that read them and no other program under tests/.
       assert builtins.pathExists "${paged.src}/PROTOCOL.md";
       assert builtins.pathExists "${paged.src}/protocol";
+      assert builtins.pathExists "${paged.src}/tests/frames_written/mod.rs";
       assert builtins.pathExists "${paged.src}/tests/written.rs";
       assert builtins.pathExists "${paged.src}/tests/mission_written.rs";
       assert builtins.pathExists "${paged.src}/tests/idle_written.rs";

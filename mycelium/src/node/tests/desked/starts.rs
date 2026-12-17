@@ -14,6 +14,8 @@
 use super::words::held_beside;
 use super::*;
 
+mod strangers;
+
 /// A table saying GitHub and naming the desk for `by`'s changes, the
 /// desk saying `more` of the cells it starts, as the table writes it
 /// after a comma.

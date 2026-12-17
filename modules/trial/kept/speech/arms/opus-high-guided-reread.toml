@@ -1,0 +1,8 @@
+# opus-high-guided asked once more, as the next turn of the same session, to reread its
+# draft as the person will and mend it.
+model = "opus"
+effort = "high"
+from = "opus-high-guided"
+instruction = "texts/reread.txt"
+next_turn = true
+rungs = ["status", "explain", "first"]

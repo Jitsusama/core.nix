@@ -657,10 +657,10 @@ The lay that brings this to a pi reloads it in place, since the code
 before hands that one on. Not a hosted conversation, which its host
 reloads in the host's own process and nothing starts again alone; and
 a room's seat is started again by its node at every lay already.
-Known wrong: the bound comes from that one read and was never run on
-a pi that old; a pi whose person is at its window within ten minutes
-of every lay, or whose desktop can't say which window is focused,
-reloads in place each time and keeps what it holds.
+Known wrong: the bound comes from that one read; a pi whose person
+is at its window within ten minutes of every lay, or whose desktop
+can't say which window is focused, reloads in place each time and
+keeps what it holds.
 
 Each process holds the pi install it started on from a switch's
 collection (`lib/internal/install/held.ts`), so its subagents and

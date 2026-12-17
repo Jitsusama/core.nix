@@ -37,7 +37,6 @@ import { budgetEntryView, keepQuestBudget } from "./budget.ts";
 import { answerTreeClaims, forgetSweptTrees } from "./claims.ts";
 import { budgetWhenCappedSetting, questWorkflowNow } from "./config.ts";
 import { QUEST_CONTEXT, renderQuestContext } from "./context.ts";
-import { keepOrchestrationClaimed } from "./orchestration/claim.ts";
 import {
 	STANDING_RULES,
 	standingRules,
@@ -131,10 +130,6 @@ export default async function questWorkflow(pi: ExtensionAPI) {
 	keepTurnsCurrent(pi, state, budgets);
 	followSessionLife(pi, state, budgets, stayedBecause);
 
-	// The node routes to an orchestrator by the quests its session claims,
-	// so a session heading one tells it what it orchestrates.
-	keepOrchestrationClaimed(pi, state);
-
 	// Tell the model which quest the conversation is on, which document
 	// is focused and at what stage, without re-deriving it from disk on
 	// every step. A standing context: frozen into the system prompt, with
@@ -142,10 +137,9 @@ export default async function questWorkflow(pi: ExtensionAPI) {
 	// the cached conversation.
 	registerStandingContext(pi, QUEST_CONTEXT, () => renderQuestContext(state));
 
-	// The Context of the quest this one names as the one it works to,
-	// or of an orchestrator above it while that road stands, so a
-	// session starts with it rather than reading that quest's whole
-	// README.
+	// The Context of the hypha this one names as the one it works to,
+	// so a session starts with it rather than reading that hypha's
+	// whole README.
 	const rulesFor = standingRules(() => state.questsRoot, defaultWorkspaceRoot);
 	registerStandingContext(pi, STANDING_RULES, () => rulesFor(state.questId));
 

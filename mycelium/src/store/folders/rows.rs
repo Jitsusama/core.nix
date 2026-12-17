@@ -40,10 +40,16 @@
 //!
 //! The files of another ending are kept the same way, by a keeping
 //! of their own: the sessions gone are kept so ([`super::gone`]).
+//!
+//! A keeping may read each row with something laid over it that no
+//! file of its own holds, as what a machine's record says since it
+//! was written whole is ([`super::together`]). Its asker gives each
+//! row's a number that moves where what is laid does, and such a row
+//! is read again where that number moved as where its stamp did.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::Read as _;
+use std::io::{self, Read as _};
 use std::path::Path;
 #[cfg(test)]
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -125,6 +131,18 @@ pub(super) struct Stamp {
     changed: i128,
 }
 
+/// What a stamp says of a file's writing, which a rename leaves as
+/// it was: its device, inode, length and when its bytes last
+/// changed. A file renamed over another, or written in place, says
+/// otherwise than the one it took the place of.
+pub(super) type Written = (i128, u64, i64, i128);
+
+/// What the file at `path` says of its writing.
+pub(super) fn written_at(path: &Path) -> io::Result<Written> {
+    let stamp = Stamp::of(&rustix::fs::stat(path)?);
+    Ok((stamp.device, stamp.inode, stamp.len, stamp.modified))
+}
+
 impl Stamp {
     /// The stamp a stat says.
     pub(super) fn of(stat: &Stat) -> Self {
@@ -157,6 +175,9 @@ impl Stamp {
 struct Row<T> {
     /// The file's stamp as it was opened.
     stamp: Stamp,
+    /// The number of what was laid over it as it was read, where its
+    /// asker said one.
+    laid: Option<u64>,
     /// Whether it was read while fresh, so it is read again.
     fresh: bool,
     /// What its bytes said, a machine in a row; none where they
@@ -220,8 +241,21 @@ impl<T> Rows<T> {
     /// listed.
     pub(super) fn each(
         &self,
-        (claims, ending): (&Path, &str),
+        at: (&Path, &str),
         parse: impl Fn(&[u8]) -> Option<T>,
+        each: impl FnMut(&str, &T),
+    ) {
+        self.each_laid(at, |_| None, |_, bytes| parse(bytes), each);
+    }
+
+    /// Hands `each` those files as [`Self::each`] does, each read as
+    /// `parse` reads its bytes under its name, and read again where
+    /// the number `over` gives its name moved since it was kept.
+    pub(super) fn each_laid(
+        &self,
+        (claims, ending): (&Path, &str),
+        over: impl Fn(&str) -> Option<u64>,
+        parse: impl Fn(&str, &[u8]) -> Option<T>,
         mut each: impl FnMut(&str, &T),
     ) {
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
@@ -247,14 +281,17 @@ impl<T> Rows<T> {
         for name in &listed.names {
             let path = claims.join(name);
             // Read where its file's stamp moved since it was kept, or
-            // where it was read while fresh. One gone is kept no more.
+            // what is laid over it did, or where it was read while
+            // fresh. One gone is kept no more.
             let stamp = stamp_at(&path);
-            let anew = |row: &Row<T>| row.fresh || Some(row.stamp) != stamp;
+            let laid = over(name);
+            let anew = |row: &Row<T>| row.fresh || Some(row.stamp) != stamp || row.laid != laid;
             if rows.get(name).is_none_or(anew) {
                 let read = stamp.and_then(|_| {
                     #[cfg(test)]
                     self.opened.fetch_add(1, Ordering::Relaxed);
-                    open(&path, now, &parse)
+                    let row = open(&path, now, |bytes| parse(name, bytes))?;
+                    Some(Row { laid, ..row })
                 });
                 match read {
                     Some(row) => rows.insert(name.clone(), row),
@@ -316,6 +353,7 @@ fn open<T>(path: &Path, now: i128, parse: impl Fn(&[u8]) -> Option<T>) -> Option
     file.read_to_end(&mut bytes).ok()?;
     Some(Row {
         stamp,
+        laid: None,
         fresh: stamp.fresh(now),
         said: parse(&bytes),
     })
@@ -337,448 +375,4 @@ impl super::Folders {
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
-    use std::fs;
-    use std::os::unix::fs::{MetadataExt, PermissionsExt};
-    use std::path::{Path, PathBuf};
-    use std::time::{Duration, SystemTime, UNIX_EPOCH};
-
-    use super::super::{Folders, SAID};
-    use super::{ASKED, LATER};
-    use crate::facts::Machine;
-    use crate::store::Store;
-
-    /// A store over folders of its own, and its claims folder.
-    pub(crate) fn store() -> (tempfile::TempDir, Folders, PathBuf) {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (mesh, claims) = (dir.path().join("mesh"), dir.path().join("claims"));
-        let presence = mesh.join("presence");
-        fs::create_dir_all(&presence).expect("the presence folder");
-        fs::create_dir_all(&claims).expect("the claims");
-        // This account's alone to write in, whatever this run's mask.
-        for own in [&presence, &mesh, &claims] {
-            fs::set_permissions(own, fs::Permissions::from_mode(0o755)).expect("its own");
-        }
-        let folders = Folders::open(&mesh, &claims).expect("the folders open");
-        (dir, folders, claims)
-    }
-
-    /// A machine named `name` that says `memory` gibibytes.
-    fn machine(name: &str, memory: u64) -> Machine {
-        let mut machine = crate::placement::tests::machine(name, "linux", 32, &[]);
-        machine.memory = Some(memory << 30);
-        machine
-    }
-
-    /// Where the row of `name` lies in `claims`.
-    fn row(claims: &Path, name: &str) -> PathBuf {
-        claims.join(format!("{name}{SAID}"))
-    }
-
-    /// Writes `machine` at `path` in place, as a session's hand may:
-    /// whatever file stands there stays the file it was.
-    fn write_in_place(path: &Path, machine: &Machine) {
-        fs::write(path, serde_json::to_vec(machine).expect("JSON")).expect("written in place");
-    }
-
-    /// Has the file or folder at `path` say it was last written an hour
-    /// ago, so the next write there moves its times whatever tick of the
-    /// clock it lands in.
-    pub(crate) fn aged(path: &Path) {
-        fs::File::open(path)
-            .and_then(|file| file.set_modified(SystemTime::now() - Duration::from_secs(3600)))
-            .expect("its time set back");
-    }
-
-    /// Has this thread's asks come ten seconds later than the clock
-    /// says, so nothing written before now reads as just written.
-    pub(crate) fn settled() {
-        LATER.set(Duration::from_secs(10));
-    }
-
-    /// When the file or folder at `path` last changed in any way, as
-    /// its stamp says: in nanoseconds since the epoch.
-    fn changed(path: &Path) -> i128 {
-        let said = fs::metadata(path).expect("its stat");
-        let modified = i128::from(said.mtime()) * 1_000_000_000 + i128::from(said.mtime_nsec());
-        let touched = i128::from(said.ctime()) * 1_000_000_000 + i128::from(said.ctime_nsec());
-        modified.max(touched)
-    }
-
-    /// Has this thread's asks come `millis` after the last change of
-    /// any of `paths`, or that long before it where it is below zero:
-    /// whatever the clock says, and however long the test is held.
-    pub(crate) fn asked(paths: &[&Path], millis: i64) {
-        let last = paths.iter().map(|path| changed(path)).max();
-        let last = last.expect("a path to ask after");
-        ASKED.set(Some(last + i128::from(millis) * 1_000_000));
-    }
-
-    /// The names of the machines `store` says, in its order.
-    fn names(store: &Folders) -> Vec<String> {
-        let machines = store.machines();
-        machines.into_iter().map(|machine| machine.name).collect()
-    }
-
-    /// The gibibytes `store` says the machine `name` has, if it says one.
-    fn memory(store: &Folders, name: &str) -> Option<u64> {
-        let machines = store.machines();
-        let one = machines.into_iter().find(|machine| machine.name == name)?;
-        one.memory.map(|bytes| bytes >> 30)
-    }
-
-    #[test]
-    fn rows_read_in_the_order_of_their_machines_names() {
-        let (_dir, store, claims) = store();
-        // A session may write a row under any name.
-        write_in_place(&row(&claims, "a"), &machine("wren", 64));
-        write_in_place(&row(&claims, "z"), &machine("kestrel", 64));
-        store.put_machine(&machine("osprey", 64)).expect("kept");
-        settled();
-        for _ in 0..3 {
-            assert_eq!(names(&store), ["kestrel", "osprey", "wren"]);
-        }
-    }
-
-    #[test]
-    fn a_row_made_or_taken_away_is_read_so_at_the_next_ask() {
-        let (_dir, store, claims) = store();
-        write_in_place(&row(&claims, "tern"), &machine("tern", 64));
-        aged(&claims);
-        settled();
-        assert_eq!(names(&store), ["tern"]);
-        write_in_place(&row(&claims, "wren"), &machine("wren", 64));
-        assert_eq!(names(&store), ["tern", "wren"], "one made since");
-        aged(&claims);
-        assert_eq!(names(&store), ["tern", "wren"]);
-        fs::remove_file(row(&claims, "tern")).expect("taken away");
-        assert_eq!(names(&store), ["wren"], "one taken away since");
-        fs::remove_file(row(&claims, "wren")).expect("taken away");
-        assert_eq!(names(&store), [""; 0], "and the last");
-    }
-
-    #[test]
-    fn a_row_written_in_place_reads_as_it_now_says() {
-        let (_dir, store, claims) = store();
-        let tern = row(&claims, "tern");
-        write_in_place(&tern, &machine("tern", 64));
-        aged(&tern);
-        settled();
-        assert_eq!(memory(&store, "tern"), Some(64));
-        // As long as what it was, and the same file under the same name.
-        write_in_place(&tern, &machine("tern", 32));
-        assert_eq!(memory(&store, "tern"), Some(32), "what it says now");
-        assert_eq!(memory(&store, "tern"), Some(32), "and at the ask after");
-    }
-
-    #[test]
-    fn a_row_put_reads_as_it_was_put() {
-        let (_dir, store, _claims) = store();
-        store.put_machine(&machine("tern", 64)).expect("kept");
-        settled();
-        assert_eq!(memory(&store, "tern"), Some(64));
-        store.put_machine(&machine("tern", 32)).expect("kept");
-        assert_eq!(memory(&store, "tern"), Some(32), "what its link put since");
-    }
-
-    // A row's name may be a link, which a read follows, so it reads as
-    // the file it reaches says, whatever is said of the link itself.
-    #[test]
-    fn a_row_that_is_a_link_reads_as_the_file_it_reaches_now_says() {
-        let (dir, store, claims) = store();
-        let (reached, other) = (dir.path().join("reached"), dir.path().join("other"));
-        write_in_place(&reached, &machine("tern", 64));
-        write_in_place(&other, &machine("osprey", 64));
-        std::os::unix::fs::symlink(&reached, row(&claims, "tern")).expect("a link");
-        aged(&reached);
-        settled();
-        assert_eq!(memory(&store, "tern"), Some(64), "through the link");
-        write_in_place(&reached, &machine("tern", 32));
-        assert_eq!(memory(&store, "tern"), Some(32), "the link as it was");
-        fs::remove_file(row(&claims, "tern")).expect("the link taken away");
-        std::os::unix::fs::symlink(&other, row(&claims, "tern")).expect("a link");
-        assert_eq!(names(&store), ["osprey"], "and where it now leads");
-    }
-
-    #[test]
-    fn a_row_that_does_not_parse_is_no_machine_until_it_does() {
-        let (_dir, store, claims) = store();
-        let tern = row(&claims, "tern");
-        fs::write(&tern, "{\"name\": \"tern\"").expect("half a row");
-        aged(&tern);
-        settled();
-        assert_eq!(names(&store), [""; 0]);
-        assert_eq!(names(&store), [""; 0], "nor at the ask after");
-        write_in_place(&tern, &machine("tern", 64));
-        assert_eq!(names(&store), ["tern"], "written whole since");
-    }
-
-    #[test]
-    fn a_row_that_is_no_plain_file_is_no_machine_until_it_is_one() {
-        let (_dir, store, claims) = store();
-        fs::create_dir(row(&claims, "tern")).expect("a folder");
-        write_in_place(&row(&claims, "wren"), &machine("wren", 64));
-        settled();
-        assert_eq!(names(&store), ["wren"]);
-        assert_eq!(names(&store), ["wren"], "nor at the ask after");
-        fs::remove_dir(row(&claims, "tern")).expect("taken away");
-        write_in_place(&row(&claims, "tern"), &machine("tern", 64));
-        assert_eq!(names(&store), ["tern", "wren"], "a plain file since");
-    }
-
-    #[test]
-    fn only_a_name_that_ends_as_a_row_does_is_read_as_one() {
-        let (_dir, store, claims) = store();
-        write_in_place(&row(&claims, "tern"), &machine("tern", 64));
-        write_in_place(&claims.join("wren.lock"), &machine("wren", 64));
-        write_in_place(
-            &claims.join(format!("osprey{SAID}.tmp")),
-            &machine("osprey", 64),
-        );
-        settled();
-        assert_eq!(names(&store), ["tern"]);
-    }
-
-    #[test]
-    fn a_claims_folder_out_of_reach_says_no_machine_and_back_says_its_rows() {
-        let (dir, store, claims) = store();
-        write_in_place(&row(&claims, "tern"), &machine("tern", 64));
-        settled();
-        assert_eq!(names(&store), ["tern"]);
-        let aside = dir.path().join("aside");
-        fs::rename(&claims, &aside).expect("moved aside");
-        assert_eq!(names(&store), [""; 0], "none while it is away");
-        fs::rename(&aside, &claims).expect("moved back");
-        assert_eq!(names(&store), ["tern"], "and its rows once back");
-    }
-
-    // The node's word that a machine left is laid on what an ask
-    // answers, never on what is held of its row.
-    #[test]
-    fn a_mark_let_go_is_gone_from_a_row_nothing_wrote_since() {
-        let (_dir, store, claims) = store();
-        let tern = machine("tern", 64);
-        write_in_place(&row(&claims, "tern"), &tern);
-        aged(&row(&claims, "tern"));
-        settled();
-        assert_eq!(store.machines(), std::slice::from_ref(&tern));
-        let at: jiff::Timestamp = "2026-10-29T06:00:00Z".parse().expect("a time");
-        store.mark_left("tern", at);
-        let left = store.machines();
-        let leaves = |machine: &Machine| machine.declared.as_ref()?.leaves_at;
-        assert_eq!(left.first().and_then(leaves), Some(at), "marked as left");
-        store.forget_left("tern");
-        assert_eq!(store.machines(), [tern], "as its row says once let go");
-    }
-
-    // What was read of a row stands for nothing once its file says
-    // otherwise: half a row, or no plain file, under the same name.
-    #[test]
-    fn a_row_read_whole_that_no_longer_is_one_is_no_machine() {
-        let (_dir, store, claims) = store();
-        for name in ["tern", "wren"] {
-            write_in_place(&row(&claims, name), &machine(name, 64));
-            aged(&row(&claims, name));
-        }
-        aged(&claims);
-        settled();
-        assert_eq!(names(&store), ["tern", "wren"]);
-        fs::write(row(&claims, "tern"), "{\"name\": \"tern\"").expect("half a row");
-        assert_eq!(names(&store), ["wren"], "half a row since");
-        fs::remove_file(row(&claims, "wren")).expect("taken away");
-        fs::create_dir(row(&claims, "wren")).expect("a folder in its place");
-        assert_eq!(names(&store), [""; 0], "and a folder since");
-        assert_eq!(names(&store), [""; 0], "nor at the ask after");
-    }
-
-    /// How often `store` and its clones listed the claims folder and
-    /// opened a row there.
-    fn cost(store: &Folders) -> (u64, u64) {
-        (store.rows_listed(), store.rows_opened())
-    }
-
-    #[test]
-    fn a_hundred_asks_list_the_folder_once_and_open_each_row_once() {
-        let (_dir, store, claims) = store();
-        for name in ["kestrel", "osprey", "tern"] {
-            store.put_machine(&machine(name, 64)).expect("kept");
-        }
-        // What isn't a row is never opened.
-        write_in_place(&claims.join("wren.lock"), &machine("wren", 64));
-        settled();
-        for _ in 0..100 {
-            assert_eq!(names(&store), ["kestrel", "osprey", "tern"]);
-        }
-        assert_eq!(cost(&store), (1, 3));
-    }
-
-    #[test]
-    fn a_row_put_is_opened_once_more_and_no_other_row_is() {
-        let (_dir, store, claims) = store();
-        for name in ["kestrel", "osprey", "tern"] {
-            store.put_machine(&machine(name, 64)).expect("kept");
-        }
-        aged(&claims);
-        settled();
-        assert_eq!(memory(&store, "tern"), Some(64));
-        store.put_machine(&machine("tern", 32)).expect("kept");
-        for _ in 0..100 {
-            assert_eq!(memory(&store, "tern"), Some(32));
-        }
-        assert_eq!(
-            cost(&store),
-            (2, 4),
-            "the folder listed anew, one row opened"
-        );
-    }
-
-    #[test]
-    fn a_row_written_in_place_is_opened_once_more_and_no_other_row_is() {
-        let (_dir, store, claims) = store();
-        for name in ["kestrel", "osprey", "tern"] {
-            write_in_place(&row(&claims, name), &machine(name, 64));
-            aged(&row(&claims, name));
-        }
-        settled();
-        assert_eq!(memory(&store, "tern"), Some(64));
-        write_in_place(&row(&claims, "tern"), &machine("tern", 32));
-        for _ in 0..100 {
-            assert_eq!(memory(&store, "tern"), Some(32));
-        }
-        assert_eq!(cost(&store), (1, 4), "no name moved, one row opened");
-    }
-
-    // Two writes in one tick of the clock leave a file one stamp, so
-    // what was read just after a write may not be what it holds.
-    #[test]
-    fn a_row_just_written_is_opened_at_each_ask_until_it_has_settled() {
-        let (_dir, store, claims) = store();
-        store.put_machine(&machine("tern", 64)).expect("kept");
-        let tern = row(&claims, "tern");
-        asked(&[&tern, &claims], 50);
-        for _ in 0..3 {
-            assert_eq!(names(&store), ["tern"]);
-        }
-        assert_eq!(store.rows_opened(), 3, "at each ask while just written");
-        asked(&[&tern, &claims], 10_000);
-        for _ in 0..3 {
-            assert_eq!(names(&store), ["tern"]);
-        }
-        assert_eq!(store.rows_opened(), 4, "and once when it no longer is");
-    }
-
-    // A name made in the tick the folder was listed in leaves its stamp
-    // as it was, so a folder listed while just changed is listed at
-    // each ask until it no longer is, as a row is read.
-    #[test]
-    fn a_folder_just_changed_is_listed_at_each_ask_until_it_has_settled() {
-        let (_dir, store, claims) = store();
-        store.put_machine(&machine("tern", 64)).expect("kept");
-        let tern = row(&claims, "tern");
-        asked(&[&tern, &claims], 50);
-        for _ in 0..3 {
-            assert_eq!(names(&store), ["tern"]);
-        }
-        assert_eq!(store.rows_listed(), 3, "at each ask while just changed");
-        asked(&[&tern, &claims], 10_000);
-        for _ in 0..3 {
-            assert_eq!(names(&store), ["tern"]);
-        }
-        assert_eq!(store.rows_listed(), 4, "and once when it no longer is");
-    }
-
-    // A time ahead of the clock, as after the clock is set back, is
-    // of a change made just now for all anyone can say, never long ago.
-    #[test]
-    fn what_changed_ahead_of_the_clock_is_read_at_each_ask() {
-        let (_dir, store, claims) = store();
-        store.put_machine(&machine("tern", 64)).expect("kept");
-        let tern = row(&claims, "tern");
-        asked(&[&tern, &claims], -50);
-        for _ in 0..3 {
-            assert_eq!(names(&store), ["tern"]);
-        }
-        assert_eq!(cost(&store), (3, 3), "a twentieth of a second ahead");
-        asked(&[&tern, &claims], -3_600_000);
-        for _ in 0..3 {
-            assert_eq!(names(&store), ["tern"]);
-        }
-        assert_eq!(cost(&store), (6, 6), "and an hour ahead");
-    }
-
-    // A time that shows a part of a second is of a file system that
-    // ticks at a jiffy or finer, far inside a tenth of a second.
-    #[test]
-    fn what_changed_at_a_part_of_a_second_is_read_once_a_tenth_of_one_on() {
-        let (_dir, store, claims) = store();
-        store.put_machine(&machine("tern", 64)).expect("kept");
-        let tern = row(&claims, "tern");
-        asked(&[&tern, &claims], 150);
-        for _ in 0..3 {
-            assert_eq!(names(&store), ["tern"]);
-        }
-        assert_eq!(cost(&store), (1, 1));
-    }
-
-    // A time with no part of a second may be all its file system
-    // keeps, and such a one ticks once a second or two.
-    #[test]
-    fn what_changed_at_a_whole_second_is_read_at_each_ask_for_two_seconds() {
-        let (_dir, store, claims) = store();
-        let tern = row(&claims, "tern");
-        write_in_place(&tern, &machine("tern", 64));
-        let whole = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
-        for path in [&tern, &claims] {
-            fs::File::open(path)
-                .and_then(|file| file.set_modified(whole))
-                .expect("its time set to a whole second");
-        }
-        asked(&[&tern, &claims], 1_500);
-        for _ in 0..3 {
-            assert_eq!(names(&store), ["tern"]);
-        }
-        assert_eq!(cost(&store), (3, 3), "a second and a half on");
-        asked(&[&tern, &claims], 2_500);
-        for _ in 0..3 {
-            assert_eq!(names(&store), ["tern"]);
-        }
-        assert_eq!(cost(&store), (4, 4), "and once, two and a half on");
-    }
-
-    #[test]
-    fn what_does_not_parse_is_kept_so_and_what_cannot_be_read_is_asked_again() {
-        let (_dir, store, claims) = store();
-        fs::write(row(&claims, "tern"), "{\"name\": \"tern\"").expect("half a row");
-        aged(&claims);
-        settled();
-        for _ in 0..3 {
-            assert_eq!(names(&store), [""; 0]);
-        }
-        assert_eq!(store.rows_opened(), 1, "half a row is read once");
-        fs::create_dir(row(&claims, "wren")).expect("a folder");
-        let before = store.rows_opened();
-        for _ in 0..3 {
-            assert_eq!(names(&store), [""; 0]);
-        }
-        assert_eq!(
-            store.rows_opened() - before,
-            3,
-            "no plain file is tried each time"
-        );
-    }
-
-    #[test]
-    fn a_clone_of_the_store_reads_what_the_store_kept() {
-        let (_dir, store, claims) = store();
-        write_in_place(&row(&claims, "tern"), &machine("tern", 64));
-        aged(&claims);
-        settled();
-        assert_eq!(names(&store), ["tern"]);
-        write_in_place(&row(&claims, "wren"), &machine("wren", 64));
-        let clone = store.clone();
-        assert_eq!(names(&clone), ["tern", "wren"]);
-        assert_eq!(cost(&store), (2, 2), "the clone opened the new row alone");
-        assert_eq!(names(&store), ["tern", "wren"]);
-        assert_eq!(cost(&store), (2, 2), "and the store none after it");
-    }
-}
+pub(crate) mod tests;

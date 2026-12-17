@@ -607,7 +607,10 @@ pub(in crate::node::worker) async fn ended<S: Store>(
 /// and the hold is the kernel's word, so the address alone, said
 /// from another hold, ends nothing: a cell in a new hold ends its
 /// earlier lanes only where the node's own book and what it kept of
-/// the old hold say its session came back. A lane held here ends as
+/// the old hold say its session came back, and a lane this node
+/// began again here as it did the cell is held to the hold the cell
+/// sprouted the same way ([`Shared::sprouted_whence`]). A lane held
+/// here ends as
 /// the node's own socket ends one for its starter, that lane and none
 /// with it ([`super::ends_with::for_its_starter`]): until 11 December
 /// 2026 it was refused, and ended only once its asker's hold had
@@ -649,7 +652,7 @@ async fn end_started<S: Store>(
     // below, are of one reading of the book.
     let booked = shared.starts.starters();
     let its = |on: &String| {
-        let whence = || shared.starts.sprouted(on).remove(held);
+        let whence = || shared.sprouted_whence(&booked, on, held, &address);
         (booked.of(on, held)).is_some_and(|one| one.eq_ignore_ascii_case(&address))
             && whence().is_some_and(|from| from == below || shared.came_back_from(&from, &below))
     };

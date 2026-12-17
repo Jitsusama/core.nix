@@ -92,23 +92,16 @@ shipped and tested.
   the sweep previews. The list of actions that preview is
   in `dry-run.ts`.
 - **Aliases**: `alias-add`, `alias-remove`.
-- **Orchestration**: nothing writes the `orchestrator` mark:
-  `orchestrate` refuses and names `works-to` (Works to, below),
-  and `unorchestrate` clears a mark the quest `id` names, else
-  the loaded one, still carries from before 16 December. While
-  one carries it, the session with that quest loaded
-  orchestrates every quest below it, up to the next marked one;
-  those sessions name it in presence as `orchestratedBy`, with
-  nothing else wired. Each
-  of those sessions starts with the marked quest's Context
-  section in its prompt, as its standing rules, and is told
-  once when that section changes, unless its own quest names
-  a Context to work to (Works to, below), which it reads in
-  their place. One that names none is told, after the rules,
-  that they are there by the mark, a road being taken out,
-  and how to keep them by naming that quest itself. A quest
-  whose README says `context-stands: true` adds its own
-  Context after them. No
+- **Orchestration**: nothing writes the `orchestrator` mark and
+  no session answers to one: `orchestrate` refuses and names `works-to`
+  (Works to, below), and `unorchestrate` clears a mark the
+  quest `id` names, else the loaded one, still carries from
+  before 16 December. A marked quest's session leads nobody:
+  presence names no session above another, and a session
+  reads a Context as its standing rules only from the quest
+  its own README names (Works to, below), with its own after
+  it where its README says `context-stands: true`. A mark
+  hands none down. No
   marked quest is listed for the desktop: an
   `orchestrators.json` an earlier install left in
   quest-workflow's state folder is emptied at the next quest
@@ -199,37 +192,10 @@ shipped and tested.
   machine holds no README of is refused, and a carry takes
   that README with the quest's own.
 
-- **The node's record of an orchestration**: a session with an
-  open marked quest loaded tells the mycelium node it heads that
-  quest and orchestrates each open quest it is nearest above
-  (`mycelium orchestrates`, `orchestration/claim.ts`), at session
-  start, after each quest action, and at a turn's start once the
-  quest changed, or five minutes after it last sent a claim or a forget, by
-  a turn or a timer that looks each minute, when it says the claim
-  again in case the node let it lapse. Between those, a claim the node last recorded for
-  this session is not asked again, and one it refused or never
-  answered waits five minutes, each ask on its own wait. Loading a
-  quest that orchestrates nothing forgets the claim, so does a
-  conversation ending by a quit or a swap (not a reload or a park),
-  whose end sends that forget at once, beside any ask still in
-  flight, and waits up to 1.5 s for its answer, and a session that
-  starts with nothing to claim forgets once, for a claim made before
-  a reload. A refusal leaves the node holding what it held, so a
-  quest headed before, or one an earlier session claimed, is then
-  forgotten, and the claim asked again once an earlier session's is.
-  A keeper's first claim, refused, forgets what it held before and
-  is asked once more at the first turn or tick from half a minute
-  on, so within about a minute and a half, since a swap's successor
-  can reach the node ahead of its predecessor's forget. The node
-  refuses a quest another session heads or lists, and each refusal
-  is logged once, on one line, as a warning in the system journal,
-  tagged `pi`. The node takes the session from the asking process's
-  `PI_SESSION_ID`, so any process of the account, an agent's shell
-  among them, could claim or forget for another session: the claim
-  routes messages, and is no lock. Asks run one at a time with the
-  session's own environment, from `/` rather than the session's
-  folder, at most one waiting, and none after the session shuts
-  down. Without a node socket nothing is asked.
+- **The node is told of no orchestration**: until 16 December a
+  session with a marked hypha loaded told the mycelium node which
+  hyphae it headed (`mycelium orchestrates`), every five minutes.
+  Nothing asks it now, and a claim a node still holds lapses there.
 - **What a session is doing**: after each quest action, each
   write to the focused plan and each start, it says (through
   `lib/internal/quest/sessions/doing.ts`)

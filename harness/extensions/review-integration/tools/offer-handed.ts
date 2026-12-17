@@ -49,6 +49,35 @@ function withoutHandedBlock(body: string): string[] {
 }
 
 /**
+ * A description as its writer's words alone, each line of a landing's
+ * line emptied, and `whole`, which puts those lines back into a text
+ * of as many lines. The block is this tool's writing and whoever
+ * merges the change copies it letter for letter, so no judge of a
+ * description's prose reads it and no mend of one rewrites it.
+ */
+export function handedApart(body: string): {
+	own: string;
+	whole: (own: string) => string;
+} {
+	const lines = body.split("\n");
+	const left = new Map<number, string>();
+	let within = false;
+	for (const [at, line] of lines.entries()) {
+		if (isHandedBlock(line)) within = true;
+		else if (within && !line.startsWith(">")) within = false;
+		if (within) left.set(at, line);
+	}
+	return {
+		own: lines.map((line, at) => (left.has(at) ? "" : line)).join("\n"),
+		whole: (own) =>
+			own
+				.split("\n")
+				.map((line, at) => left.get(at) ?? line)
+				.join("\n"),
+	};
+}
+
+/**
  * A description with `block` as its landing's line, in place of any it
  * carried. One that is the four sections and nothing else, as this
  * tool writes every description, takes it under its TL;DR, where a

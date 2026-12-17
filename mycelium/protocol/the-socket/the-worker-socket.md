@@ -2211,14 +2211,15 @@ naming no id. Named beside `quest`, or written otherwise, it is
 refused before its asker's hold is read, in the two lines the
 node's own socket says, `MACHINE` this node's own, and the node's
 log says `a sprout is refused at a worker socket: the id it names
-for its quest to be made under isn't one it may name`. Where the
-seed is left out, for words past the 4000 UTF-16 units one holds or
-for what the lane was told after, the id goes with it: the lane is
-the lane naming no id, its session makes its quest under an id of
-its own, and the node's log says `ADDRESS in HOLD sprouts a lane
-naming an id for its quest:` and why, a line for each thing the
-seed left out, as it does where the seed leaves out a cell that is
-no address. A known wrong: on a machine whose pi lays its own
+for its quest to be made under isn't one it may name`. A seed
+holds 16384 UTF-16 units of words and this socket takes 8 KiB of
+them, so no lane's seed is left out for its words, and what this
+node tells a lane after them, that it has no repository, is one
+sentence: so at this socket no id is lost with a seed left out for
+its words. Where the seed leaves out a cell that is no address,
+the node's log says `ADDRESS in HOLD sprouts a lane naming an id
+for its quest:` and why. A known wrong: on a machine whose pi lays
+its own
 fence, a bare `pi` begins told that fence and a sprout's own
 command begins within the launcher the machine declares for it, so
 there a lane that names the id runs within the strict fence's
@@ -2754,8 +2755,14 @@ keeps the asking hold as this node's own return of that very
 session, which no asker's words make of a start. A hold that a
 hand, a carry's arrival or a cell's start began on that session is
 no such return and is refused as any other hold is, and only the
-node's log says which of the three it lacked. A lane the book says
-landed on this machine the
+node's log says which of the three it lacked. A node that starts
+again begins a lane's session again as it does its cell's, in a
+hold the book keeps as sprouted from none. Such a lane, held here,
+is held to the hold the asker sprouted by the same three: nothing
+lies here as that hold, the node kept it as holding the lane's
+session last, and the book keeps the hold asked as this node's own
+return of that session, the asker its starter still. A lane the
+book says landed on this machine the
 node ends itself, as its own socket ends a hold for its starter:
 that lane alone, and what it sprouted lives (below). For a lane that
 landed on another machine it asks
@@ -2834,8 +2841,9 @@ one it was sprouted from, with the machine the book says it landed
 on, this one or a machine beside it. Those are lanes an
 `EndStarted` of that asker would end or ask ended, in the order of
 their machines and then of their holds, and not every one: a lane
-the cell sprouted from a hold its session stood in before, which
-`EndStarted` ends for it too, is not told here. `address` is
+the cell sprouted from a hold its session stood in before, and one
+the node began again since, which `EndStarted` ends for it too,
+are not told here. `address` is
 that of the one session this node lists in the lane's hold on the
 lane's machine, not ended and bearing an address, read as the
 asker's own is; it is left out where none is listed so or more than

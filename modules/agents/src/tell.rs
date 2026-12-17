@@ -259,7 +259,7 @@ pub fn answer(said: &Value, routes: &Routes, node: Option<&Path>, now_ms: u128) 
     let quest = said["quest"].as_str().unwrap_or("");
     let Some(heard) = routes.heard(quest) else {
         return json!({"error": {"code": "unheard",
-            "message": "no session is on that quest, nor at Agents' top"}});
+            "message": "no session is on that hypha, nor at Agents' top"}});
     };
     let mut answer = json!({"to": heard.to, "name": heard.name, "why": heard.why});
     if let Some(within) = routes.in_window(&said["window"]) {
@@ -515,7 +515,7 @@ mod tests {
             to(&[lister, owner]),
             (Some("REEF".to_owned()), Some("REEF".to_owned())),
             "and its owner once held, though the lister came first and the node lists no \
-             quest by the name"
+             hypha by the name"
         );
     }
 
