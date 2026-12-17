@@ -38,10 +38,12 @@ use crate::wire::{HyphaPiece, NO_SUCH_ASK, Request};
 
 mod attached;
 mod drawn;
+mod id;
 mod said;
 mod whole;
 
 pub use drawn::{READ_ELSEWHERE, for_a_terminal, listed, more, read_from, rows, shown};
+pub use id::begins_id;
 pub use said::said;
 
 /// The kind of a quest's record in the daemon interface.

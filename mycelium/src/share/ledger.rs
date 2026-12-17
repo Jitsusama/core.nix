@@ -1811,10 +1811,7 @@ fn marked(mark: &Path) -> bool {
     !matches!(mark.try_exists(), Ok(false))
 }
 
-/// Whether `id` is a quest's: `QEST-`, or `HYPH-` as a hypha's id is
-/// minted, then a date and six letters or digits. A node says
-/// `takes_hyph` of its machine by asking this of a `HYPH-` id
-/// ([`crate::facts::TakesHyph`]), so the word turns on with this reader.
+/// Whether `id` is a quest's: `QEST-` or `HYPH-`, a date and six letters or digits.
 #[must_use]
 pub fn is_quest(id: &str) -> bool {
     let parts: Vec<&str> = id.split('-').collect();

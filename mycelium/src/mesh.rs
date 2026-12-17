@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 
 use crate::group::Group;
 use crate::hold::Held;
+use crate::hyphae::begins_id;
 use crate::record::{
     Doing, Event, Intent, Landing, Message, Returning, Session, State, Want, Window,
 };
@@ -454,11 +455,9 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         step: said.step,
         since: said.since,
         orchestrated_by: said.orchestrated_by,
-        quest: said.quest.or_else(|| {
-            said.owns
-                .into_iter()
-                .find(|owned| QUEST.iter().any(|begins| owned.starts_with(*begins)))
-        }),
+        quest: said
+            .quest
+            .or_else(|| said.owns.into_iter().find(|owned| begins_id(owned))),
         wants: said.wants,
         landings: landings(&said.landings),
         doing: doing(&said.doing),
@@ -692,11 +691,6 @@ pub fn viewed_by(presence: &Value) -> Option<Vec<String>> {
         .collect();
     view.filter(|view| !view.is_empty())
 }
-
-/// How a quest's id begins, under the prefix it was minted with or a
-/// hypha's own, which an older presence names among what it owns, before
-/// presences said their quest.
-const QUEST: [&str; 2] = ["QEST-", "HYPH-"];
 
 #[derive(Deserialize)]
 struct Sent {
