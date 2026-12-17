@@ -53,6 +53,9 @@ describe("formatManifest", () => {
 		expect(out).toContain(
 			"Read on the person's own machine, with the person's sign-in there, since this machine holds no browser profile of the person's.",
 		);
+		expect(out).toContain(
+			"Its DOM comes without the page's scripts, which that machine leaves out.",
+		);
 		expect(formatManifest(base)).not.toContain("own machine");
 	});
 

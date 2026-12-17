@@ -257,6 +257,33 @@ describe("what the person's own machine writes back", () => {
 		expect(back?.title).toBe("A page");
 	});
 
+	it("leaves the page's scripts out of the DOM it sends, since a page writes its tokens there", () => {
+		const scripted = {
+			...PAGE,
+			html: [
+				"<html><head>",
+				'<script>window.boot = { token: "t0ken" };</script>',
+				'<SCRIPT type="application/json" data-a="1 > 0">{"key":"s3cret"}</SCRIPT >',
+				"</head><body><p>Kept</p>",
+				'<script src="/a.js"></script>',
+				"<p>Kept too</p></body></html>",
+			].join(""),
+		};
+
+		const back = answerFrom(fitted(scripted, 1 << 20));
+
+		expect(back?.html).toBe(
+			"<html><head></head><body><p>Kept</p><p>Kept too</p></body></html>",
+		);
+		expect(back?.home?.cut).toEqual([]);
+	});
+
+	it("leaves out a script that never closes, to the end of the DOM", () => {
+		const open = { ...PAGE, html: '<p>Kept</p><script>var t = "t0ken";' };
+
+		expect(answerFrom(fitted(open, 1 << 20))?.html).toBe("<p>Kept</p>");
+	});
+
 	it("reads nothing from what is no page", () => {
 		for (const said of ["", "not json", "[]", '{"url":"https://a"}']) {
 			expect(answerFrom(said)).toBeUndefined();
