@@ -101,7 +101,7 @@ async fn a_refused_words_id_no_mesh_writes_is_said_cut() {
     };
     let refused = [
         word(&long("a"), &json!({})),
-        word(&long("b"), &json!({"from": "lane01", "to": ["#quest"]})),
+        word(&long("b"), &json!({"from": "lane01", "to": ["#outside"]})),
         word(
             &long("c"),
             &json!({"from": long("N"), "supersedes": "1-tide01-1-1"}),
@@ -109,7 +109,7 @@ async fn a_refused_words_id_no_mesh_writes_is_said_cut() {
         word(&long("d"), &json!({"from": "lane01", "omni": 4})),
         word(spaced, &json!({"from": "lane01", "omni": 4})),
         word(&long("e"), &json!({"from": taken})),
-        word(&long("f"), &json!({"from": "lane01", "intent": "hold"})),
+        word(&long("f"), &json!({"from": "lane01", "intent": "pivot"})),
         said_back,
         word(&other_words, &json!({"from": "HBZALA", "text": "go"})),
         word(&own, &json!({"from": "lane01", "text": "go"})),
@@ -123,8 +123,8 @@ async fn a_refused_words_id_no_mesh_writes_is_said_cut() {
         ("a", " from no session, which a worker can't".to_owned()),
         (
             "b",
-            " to #quest, every group of its kind at once, which a worker can't say to: name \
-             one of them"
+            " to #outside, the receptors' network, where only a receptor of the machine \
+             speaks"
                 .to_owned(),
         ),
         (
@@ -142,7 +142,7 @@ async fn a_refused_words_id_no_mesh_writes_is_said_cut() {
                  name, since it was sent before this link opened"
             ),
         ),
-        ("f", ", a hold, which a worker can't say here".to_owned()),
+        ("f", ", a pivot, which a worker can't say here".to_owned()),
         (
             "g",
             " back as it was told it, kept here as said on osprey, which a worker can't write \

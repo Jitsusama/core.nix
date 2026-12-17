@@ -23866,7 +23866,7 @@ mod tests {
                     path: Vec::new(),
                 },
                 message(&held, "SAK9FZ", "theirs"),
-                steering(&holding, json!({"intent": "hold"})),
+                steering(&holding, json!({"intent": "hold", "to": ["#quest"]})),
                 steering(&pivoting, json!({"intent": "pivot"})),
                 steering(
                     &ending,
@@ -23891,16 +23891,16 @@ mod tests {
             skiff.message(&between).is_none() && skiff.message(&nobodys).is_none(),
             "nor one from a session it holds no presence for, nor one from no session"
         );
-        for (id, what) in [
-            (&holding, "a hold"),
-            (&pivoting, "a pivot"),
-            (&ending, "the end of a hold"),
-            (&to_all, "anything to the whole machine"),
-            (&answering, "nor an answer to what was"),
+        for (id, kept, what) in [
+            (&holding, true, "a hold, to every quest at once"),
+            (&pivoting, false, "a pivot"),
+            (&ending, true, "the end of a hold"),
+            (&to_all, false, "anything to the whole machine"),
+            (&answering, false, "nor an answer to what was"),
         ] {
             assert!(
-                skiff.message(id).is_none(),
-                "its own session can't steer skiff's: {what}"
+                skiff.message(id).is_some() == kept,
+                "its own session says a hold and its end, and can't steer skiff's: {what}"
             );
         }
         let kept = skiff.message(&own).expect("its own session's message kept");
