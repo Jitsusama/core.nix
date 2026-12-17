@@ -26,6 +26,11 @@
  * session on the machine to end a call is told to put the pain to the
  * network, since a program can put nothing.
  *
+ * A program that says a pain only once it has counted it to a bar of
+ * its own says `counted` in place of `met`, and its one line is sore:
+ *
+ *   node scripts/own-pain.ts counted refused NAME WORDS…
+ *
  * It keeps the line where the account and realm it runs as keep
  * theirs, so it runs as the account whose sessions are to be told and
  * with their realm in its environment: as root, or where the folder
@@ -197,6 +202,7 @@ async function said(
 	say: (line: string) => void,
 	now: Date,
 	uid: number | undefined,
+	counted: boolean,
 ): Promise<number> {
 	const [kind, name, ...rest] = argv;
 	const words = plainWords(rest.join(" "));
@@ -207,7 +213,7 @@ async function said(
 		words === ""
 	) {
 		console.error(
-			"own-pain: say a program's pain as `met refused|failed NAME WORDS…`, NAME of letters, digits and . _ - alone.",
+			"own-pain: say a program's pain as `met refused|failed NAME WORDS…`, or `counted` for `met` where the program counted it to its own bar, NAME of letters, digits and . _ - alone.",
 		);
 		return 2;
 	}
@@ -224,14 +230,11 @@ async function said(
 			`${barred}; run it as the account whose sessions are to be told`,
 		);
 	}
-	const became = await countProgramPain(folder, {
-		kind,
-		tool,
-		words,
-		sign,
-		at: now.toISOString(),
-		session: PROGRAM,
-	});
+	const became = await countProgramPain(
+		folder,
+		{ kind, tool, words, sign, at: now.toISOString(), session: PROGRAM },
+		counted,
+	);
 	if (became.paced) {
 		return lost(
 			`the programs here said ${PROGRAM_LINES_AN_HOUR} pains in the hour, the most the count takes`,
@@ -251,8 +254,11 @@ async function said(
 			{ moved: "stands", why: soreWhy(became.sore) },
 			now.getTime(),
 		);
+		const sore = counted
+			? "sore as its program counted it"
+			: `sore at ${became.sore.met} in a day`;
 		say(
-			`${kept}, and sore at ${became.sore.met} in a day: the next session here to end a call is told to put it to the network.`,
+			`${kept}, and ${sore}: the next session here to end a call is told to put it to the network.`,
 		);
 	}
 	return 0;
@@ -260,7 +266,7 @@ async function said(
 
 /**
  * Read the day `argv` names, print it, and answer the exit code; or,
- * after `met`, keep the pain a program says of itself.
+ * after `met` or `counted`, keep the pain a program says of itself.
  */
 export async function main(
 	argv: readonly string[],
@@ -268,7 +274,9 @@ export async function main(
 	now: Date = new Date(),
 	uid: number | undefined = process.getuid?.(),
 ): Promise<number> {
-	if (argv[0] === "met") return said(argv.slice(1), say, now, uid);
+	if (argv[0] === "met" || argv[0] === "counted") {
+		return said(argv.slice(1), say, now, uid, argv[0] === "counted");
+	}
 	const json = argv.includes("--json");
 	const named = argv.find((arg) => !arg.startsWith("--"));
 	const day = await painDay(

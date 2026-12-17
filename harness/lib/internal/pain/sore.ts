@@ -117,6 +117,8 @@ export interface Sore {
 	readonly lines: readonly Pain[];
 	/** A program said it, and no session met it. */
 	readonly program?: true;
+	/** Its program counted it to a bar of its own, so one line is sore. */
+	readonly counted?: true;
 	/** It was found sore just now, with no mark of it living. */
 	readonly fresh?: true;
 }
@@ -144,6 +146,8 @@ export interface Mark {
 	readonly told: readonly Telling[];
 	/** A program said it, so a session that never met it is told. */
 	readonly program?: true;
+	/** Its program counted it to a bar of its own before saying it. */
+	readonly counted?: true;
 	/** When a program last said it and it was sore still. */
 	readonly stillAt?: string;
 	/** The send that put it to the network. */
@@ -186,12 +190,13 @@ export function soreMark(folder: string, sign: string): string {
 
 /**
  * The soreness of `sign` among `rows` at `now`, or nothing where it
- * was met too seldom in the window to say.
+ * was met fewer than `after` times in the window.
  */
 export function sorenessOf(
 	rows: readonly Pain[],
 	sign: string,
 	now: number,
+	after: number = SORE_AFTER,
 ): Sore | undefined {
 	const since = now - SORE_WINDOW_MS;
 	const met = rows.filter(
@@ -200,7 +205,7 @@ export function sorenessOf(
 	const first = met[0];
 	const last = met.at(-1);
 	if (first === undefined || last === undefined) return undefined;
-	if (met.length < SORE_AFTER) return undefined;
+	if (met.length < after) return undefined;
 	return {
 		sign,
 		kind: last.kind,
@@ -262,6 +267,7 @@ export function markOf(text: string): Mark | undefined {
 	const put = putOf(read.put);
 	const own = ownOf(read.own);
 	const program = read.program === true;
+	const counted = read.counted === true;
 	const stillAt = typeof read.stillAt === "string" ? read.stillAt : undefined;
 	return {
 		sign,
@@ -276,6 +282,7 @@ export function markOf(text: string): Mark | undefined {
 			? told.flatMap((one) => tellingOf(one) ?? [])
 			: [],
 		...(program && { program }),
+		...(counted && { counted }),
 		...(stillAt !== undefined && { stillAt }),
 		...(put !== undefined && { put }),
 		...(own !== undefined && { own }),
@@ -438,10 +445,16 @@ async function programsSoreToday(folder: string, now: number): Promise<number> {
  * has put it, the mark is told the pain is sore still. A line past
  * the programs' hour is not kept, and a pain past their day is not
  * marked. A row that is not a program's is not kept. Never throws.
+ *
+ * A program that says its line only once it has counted the pain to
+ * a bar of its own, as the node does a kind of refusal, passes
+ * `counted`: its one line is sore, since five such lines would be
+ * five days of it. The hour and the day bind it as they do the rest.
  */
 export async function countProgramPain(
 	folder: string,
 	row: Pain,
+	counted = false,
 ): Promise<ProgramSaid> {
 	let kept = false;
 	try {
@@ -455,8 +468,14 @@ export async function countProgramPain(
 		if (inHour.length >= PROGRAM_LINES_AN_HOUR) return { kept, paced: true };
 		kept = await keepPain(folder, row);
 		if (!kept) return { kept };
-		const sore = sorenessOf([...rows, row], row.sign, now);
-		if (sore === undefined) return { kept };
+		const found = sorenessOf(
+			[...rows, row],
+			row.sign,
+			now,
+			counted ? 1 : SORE_AFTER,
+		);
+		if (found === undefined) return { kept };
+		const sore = { ...found, ...(counted && { counted: true as const }) };
 		return await alone(folder, row.sign, async () => {
 			// Read alone: the program may be saying it twice at once.
 			const mark = await markKept(folder, row.sign);
@@ -469,7 +488,11 @@ export async function countProgramPain(
 			if ((await programsSoreToday(folder, now)) >= PROGRAM_SORE_A_DAY) {
 				return { kept, unmarked: true as const };
 			}
-			await keepMark(folder, { ...foundAfresh(sore, row.at), program: true });
+			await keepMark(folder, {
+				...foundAfresh(sore, row.at),
+				program: true,
+				...(counted && { counted: true as const }),
+			});
 			return {
 				kept,
 				sore: { ...sore, program: true as const, fresh: true as const },
@@ -556,6 +579,7 @@ export async function programPainFor(
 				since: told.since,
 				lines: rows.filter((row) => row.sign === told.sign).slice(-LINES_SHOWN),
 				program: true,
+				...(told.counted === true && { counted: true as const }),
 			};
 		}
 		return undefined;
@@ -570,7 +594,10 @@ export async function programPainFor(
  * Keep that `session` put the pain `sign` to the network at `at`, to
  * the peers `to`. Answers whether a mark now says so; a pain with no
  * mark was never found sore, so nothing is kept of a send that names
- * it. Never throws.
+ * it. Nor is a send of a session the mark never told: cells name a
+ * pain to each other in talk of it, and the first pain to go sore on
+ * a machine read as put for that, when the session told had rightly
+ * put nothing. Never throws.
  */
 export async function painPut(
 	folder: string,
@@ -582,6 +609,7 @@ export async function painPut(
 		return await alone(folder, sign, async () => {
 			const mark = await markKept(folder, sign);
 			if (mark === undefined) return false;
+			if (!mark.told.some((one) => one.session === put.session)) return false;
 			// The first send stands: a second says nothing new of when it went.
 			if (mark.put === undefined) await keepMark(folder, { ...mark, put });
 			return true;

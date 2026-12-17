@@ -331,6 +331,17 @@ describe("a pain a program said of itself", () => {
 		]);
 	});
 
+	it("is told at its one line where its program counted it to its own bar", async () => {
+		await countProgramPain(painsFolder(), copyFailed(0), true);
+		const next = session("b");
+
+		await asAsked(next);
+
+		expect(next.told()[0]?.split(". Those are")[0]).toBe(
+			"Found by this machine's own count, with nobody watching: the program `machine-update` says a pain of its own that it counted to its own bar before saying it here, opening «The first copy failed: a path»",
+		);
+	});
+
 	it("is put by the told session's send that names it", async () => {
 		await updateSore();
 		const next = session("b");
@@ -447,15 +458,19 @@ describe("what the record of strains keeps of a sore pain", () => {
 		]);
 	});
 
-	it("nothing of a told session's end once another session put the pain", async () => {
+	it("no put of a session never told that names the pain in its talk", async () => {
 		const told = await eTold();
-		await session("f").sends(`Another session's need. ${BODY_SIGN}`);
+		await session("f").sends(`Talk of another session's pain. ${BODY_SIGN}`);
 
 		await told.says("agent_end", { type: "agent_end" });
 
 		expect(await moves()).toEqual([
 			stands,
-			{ strain, moved: "needed", took: "PPXNM0" },
+			{
+				strain,
+				moved: "unneeded",
+				why: "the session told of it ended its run with nothing put",
+			},
 		]);
 	});
 

@@ -94,12 +94,12 @@ describe("a told session's word that a pain was its own doing", () => {
 		});
 	});
 
-	it("leaves a put that lands after it to be kept beside it", async () => {
+	it("leaves a put of the same session after it to be kept beside it", async () => {
 		await soreAlone();
 		await painOwn(folder(), BODY_SIGN, OWN);
 		const put = {
 			at: "2026-12-16T12:10:00.000Z",
-			session: "session-d",
+			session: OWN.session,
 			to: ["PPXNM0"],
 		};
 

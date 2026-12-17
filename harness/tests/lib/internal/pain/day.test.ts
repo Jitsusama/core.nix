@@ -171,10 +171,10 @@ describe("a day of a machine's pains", () => {
 			own: 1,
 		});
 
-		// Another session went on to put it: a put outranks the word.
+		// The session went on to put it after all: a put outranks the word.
 		await painPut(folder(), BODY_SIGN, {
 			at: "2026-12-16T12:10:00.000Z",
-			session: "session-d",
+			session: "session-a",
 			to: ["PPXNM0"],
 		});
 

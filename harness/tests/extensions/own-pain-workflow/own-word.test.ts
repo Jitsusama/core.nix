@@ -64,7 +64,7 @@ describe("a session's word that a pain was its own doing", () => {
 
 		expect(alone.told()[0]?.split("\n").slice(-2)).toEqual([
 			"",
-			`Where it was your own doing and no cell's to mend, as a clock of your own that cut the calls short or a slip you have since put right, say that in place of a need, with one bash call that does nothing else: \`echo "${BODY_SIGN} mine: WHY"\`, WHY being why in a few words. This count reads the call, and says under its answer whether your word was kept; once it is, no more is said of this pain here while its mark lasts.`,
+			`Where it was your own doing and no cell's to mend, as a clock of your own that cut the calls short or a slip you have since put right, say that in place of a need, with one bash call that does nothing else: \`echo "${BODY_SIGN} mine: WHY"\`, WHY being why in a few words. This machine's count reads that call, and says under its answer whether your word was kept; once it is, no more is said of this pain here while its mark lasts.`,
 		]);
 	});
 

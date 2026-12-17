@@ -277,7 +277,11 @@ describe("what a told session does with it", () => {
 	it("keeps the first send where the pain is put twice", async () => {
 		await nearlySore();
 		await countPain(folder(), pain(0), true);
-		const first = { at: "2026-12-16T12:02:00.000Z", session: "a", to: [] };
+		const first = {
+			at: "2026-12-16T12:02:00.000Z",
+			session: "session-a",
+			to: [],
+		};
 		await painPut(folder(), BODY_SIGN, first);
 
 		await painPut(folder(), BODY_SIGN, {
@@ -286,6 +290,25 @@ describe("what a told session does with it", () => {
 		});
 
 		expect((await markKept(folder(), BODY_SIGN))?.put).toEqual(first);
+	});
+
+	it("keeps nothing of a send by a session the pain was never told to", async () => {
+		await nearlySore();
+		await countPain(folder(), pain(0), true);
+
+		expect(
+			await painPut(folder(), BODY_SIGN, {
+				at: "2026-12-16T12:02:00.000Z",
+				session: "session-z",
+				to: ["PPXNM0"],
+			}),
+			"whether a mark says a session talking of the pain put it",
+		).toBe(false);
+
+		expect(
+			(await markKept(folder(), BODY_SIGN))?.put,
+			"the put the mark keeps",
+		).toBeUndefined();
 	});
 
 	it("keeps nothing of a send that names a pain never found sore", async () => {
@@ -441,6 +464,27 @@ describe("a pain a program says of itself", () => {
 			told: [],
 			program: true,
 		});
+	});
+
+	it("is sore at its one line where its program counted it to its own bar", async () => {
+		expect(
+			await countProgramPain(folder(), copyFailed(0), true),
+			"what became of the one line",
+		).toMatchObject({
+			kept: true,
+			sore: { sign: COPY_SIGN, met: 1, program: true, counted: true },
+		});
+
+		expect(await markKept(folder(), COPY_SIGN)).toMatchObject({
+			met: 1,
+			told: [],
+			program: true,
+			counted: true,
+		});
+		expect(
+			await programPainFor(folder(), "session-a", NOON),
+			"what the next session to look is told of",
+		).toMatchObject({ sign: COPY_SIGN, met: 1, counted: true });
 	});
 
 	it("is found sore once while its mark lasts, and the mark told it is sore still", async () => {

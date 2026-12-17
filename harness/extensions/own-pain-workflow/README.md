@@ -109,10 +109,18 @@ together, and three of their pains a day are marked sore. A week of
 thirty an hour is under the file's bound, so no program turns the
 sessions' own lines out of it; past either, the command says so.
 
-Known wrong: nothing has a program say its pain until its owner adds
-the line to it, so each such kind still has to be moved by the cell
-that holds the program, which also has to find node and the script
-from its unit. Six words are all a need's taker gets of what the
+A program that says a pain only once it has counted it to a bar of
+its own, as the mesh's node does a kind of refusal a machine made
+three times in a day, says `counted` where the line above says `met`.
+Its one line is sore: five would be five days of it. The hour and
+the day bind it as they do the rest, and the session told reads that
+the program counted it, in place of how often it was said.
+
+Known wrong: a program says its pain only where its owner added the
+line to it, so each such kind is moved by the cell that holds the
+program. One with no node and no path to the script says it another
+way that core lays beside the harness: a line in the journal, or
+the one command the whole harness carries. Six words are all a need's taker gets of what the
 program said; the rest is in the program's own record on the machine
 the need names. Whoever can run the command as the account chooses
 six words a session is told; the telling says they are the program's
@@ -152,9 +160,11 @@ The pain's mark, `own-pain/<signature>.sore`, read and written by one
 session at a time, is what has one session of many told. It keeps
 what became of the finding:
 
-- **put**: a session sent a message, or started a cell, whose words
-  hold the signature: the told session, or any other. Nothing more is
-  said of the pain for a week.
+- **put**: a session the pain was told to sent a message, or started
+  a cell, whose words hold the signature. Nothing more is said of the
+  pain for a week. A send of a session never told is no put: cells
+  name a pain to each other in talk of it, and the first pain to go
+  sore on a machine read as put for that.
 - **its own**: the told session said the pain was its own doing and
   no cell's to mend, by one bash call that only echoes the pain's
   signature, `mine:` and why in a few words, as its telling says.
@@ -187,8 +197,8 @@ why, made alike as a pain's own are, and says under the echo's own
 answer whether the word was kept or why not. The word is kept only
 from the session last told, only where every line of the pain in the
 day is that session's, and never of a program's pain: one session
-can speak for no other's calls. A put outranks it: a pain some
-session goes on to put is counted as put.
+can speak for no other's calls. A put outranks it: a pain its
+session goes on to put after all is counted as put.
 
 A session is told of a pain once while its mark lasts. One whose run
 had ended by the time its call was counted is not told: the telling

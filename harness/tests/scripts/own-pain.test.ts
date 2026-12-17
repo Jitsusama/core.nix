@@ -364,6 +364,25 @@ describe("own-pain met", () => {
 		]);
 	});
 
+	it("says one line sore where the program counted it to its own bar", async () => {
+		const once = await said(
+			"counted",
+			"refused",
+			"mycelium",
+			"socket:sprout-there was refused past the bar",
+		);
+
+		expect(once.lines[0]).toContain(
+			", and sore as its program counted it: the next session here to end a call is told to put it to the network.",
+		);
+		expect(await strainsKept(stateDir("mesh-workflow"), NOON)).toMatchObject([
+			{
+				moved: "stands",
+				why: "the program mycelium counted one pain of its own to its own bar",
+			},
+		]);
+	});
+
 	it("says a program's lines apart in the day's count", async () => {
 		for (let time = 0; time < 5; time++) await copyFailed();
 
@@ -454,7 +473,7 @@ describe("own-pain met", () => {
 			});
 		}
 		expect(error).toHaveBeenCalledWith(
-			"own-pain: say a program's pain as `met refused|failed NAME WORDS…`, NAME of letters, digits and . _ - alone.",
+			"own-pain: say a program's pain as `met refused|failed NAME WORDS…`, or `counted` for `met` where the program counted it to its own bar, NAME of letters, digits and . _ - alone.",
 		);
 		expect(painsIn(painsFolder())).toEqual([]);
 	});

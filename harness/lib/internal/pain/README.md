@@ -21,6 +21,7 @@ file's format.
   own doing, giving it back or running out of time. A program's pain gone sore is a mark with
   nobody told, which the next session to look is told of; what the
   programs say is paced by the hour and their sore pains by the day.
+  One its program counted to a bar of its own is sore at one line.
 - **`strained.ts`**: a sore pain's moves as lines of the mesh's
   record of strains, so one count of a day reads both.
 - **`day.ts`**: one UTC day counted from the file and the marks: what
