@@ -1,6 +1,11 @@
 //! What the wait under a catch-up's cases refuses, a line a
 //! catch-up leaves where two sessions answer to one address, and
 //! the record a link leaves that ends before a catch-up of its own.
+//! And where a keep asks its store of the folders whole, its
+//! catch-up's listing of the messages held and its keeping of what
+//! it holds back: away from the thread its link shares with every
+//! other link and its node's loop, and what a keep does where the
+//! task that asks is lost.
 //!
 //! Our council on the cases of what a catch-up leaves (000020, 11
 //! December 2026) found that no case held either refusal of the
@@ -12,6 +17,144 @@
 //! that file may not grow.
 
 use super::*;
+
+/// The threads `told` has named so far, each once for each time it
+/// was told.
+fn told_so_far(
+    told: &mut mpsc::UnboundedReceiver<std::thread::ThreadId>,
+) -> Vec<std::thread::ThreadId> {
+    std::iter::from_fn(|| told.try_recv().ok()).collect()
+}
+
+// A node's links and its loop share one thread, and a store's
+// listing of the messages held reads folders of tens of thousands
+// of names from the disk and sorts them: made on that thread, each
+// link's keep holds every line that crosses the node until its
+// listing ends. A line no watch told of crosses only at a keep, so
+// the listings told once it has crossed are a keep's, and this
+// case's thread is its link's: none is made on it.
+#[tokio::test(start_paused = true)]
+async fn a_keeps_catch_up_lists_the_messages_held_away_from_its_links_thread() {
+    let skiff = Memory::default();
+    let kestrel = Memory::default();
+    apart_since(&skiff, &kestrel, 60_000);
+    let _link = linked(&skiff, &kestrel, 1 << 16);
+    let first = recent(0, "WCJQSG", 0);
+    said(&skiff, &first, "@20KSI7");
+    until(&kestrel, |store| store.message(&first).is_some()).await;
+    let (tell, mut told) = mpsc::unbounded_channel();
+    skiff.tell_listings(tell);
+
+    let missed = recent(0, "E1EV6B", 0);
+    skiff.miss(
+        &missed,
+        json!({"id": missed, "to": ["@CIJMZQ"], "text": "missed"}),
+    );
+    let mut changes = kestrel.changes().expect("a memory store tells its changes");
+    let waited = tokio::time::timeout(2 * KEEP_EVERY, async {
+        while kestrel.message(&missed).is_none() {
+            changes.changes.recv().await;
+        }
+    })
+    .await;
+    assert!(
+        waited.is_ok(),
+        "the line no watch told of crossed at no keep of two"
+    );
+
+    let listed = told_so_far(&mut told);
+    let here = std::thread::current().id();
+    let on_it = listed.iter().filter(|thread| **thread == here).count();
+    assert!(
+        !listed.is_empty(),
+        "the keep that sent the line no watch told of listed the messages held"
+    );
+    assert_eq!(
+        on_it,
+        0,
+        "of the {} listings a keep made of the messages held, {on_it} were made on the \
+         thread its link shares with every other link of its node",
+        listed.len()
+    );
+}
+
+// And a keep writes the record of what it holds back, which lists
+// the same folders to say what is still held, away from that
+// thread too. A line for a peer that lives on a third machine is
+// held back, so the keep after it writes the record.
+#[tokio::test(start_paused = true)]
+async fn a_keep_writes_what_it_holds_back_away_from_its_links_thread() {
+    let (skiff, _skiff_end, _far_writing, _lines) = skiff_knowing_osprey().await;
+    let (tell, mut told) = mpsc::unbounded_channel();
+    skiff.tell_keeps_back(tell);
+    said(&skiff, &recent(0, "16V6F4", 0), "@20KSI7");
+
+    let on = tokio::time::timeout(2 * KEEP_EVERY, told.recv()).await;
+    let on = on.expect("a keep of two writes what was held back since the last");
+    assert_ne!(
+        on.expect("the store tells while it stands"),
+        std::thread::current().id(),
+        "a keep wrote what it holds back on the thread its link shares with every other \
+         link of its node"
+    );
+}
+
+// A listing whose task is lost is no empty list: the keep it was
+// for has read nothing, so it sends no catch-up and counts none as
+// read. Its link ends on the error, which says what was lost, and
+// the link after reads anew. The link's own task ends in order: it
+// is the listing's that was lost.
+#[tokio::test(start_paused = true)]
+async fn a_keep_whose_listing_of_the_messages_held_is_lost_ends_its_link_on_an_error() {
+    let skiff = Memory::default();
+    let kestrel = Memory::default();
+    apart_since(&skiff, &kestrel, 60_000);
+    let (skiff_end, _kestrel_end) = linked(&skiff, &kestrel, 1 << 16);
+    let first = recent(0, "WCJQSG", 0);
+    said(&skiff, &first, "@20KSI7");
+    until(&kestrel, |store| store.message(&first).is_some()).await;
+
+    skiff.lose_listings(true);
+    let ended = tokio::time::timeout(2 * KEEP_EVERY, skiff_end).await;
+    skiff.lose_listings(false);
+    let ended = ended.expect("the link ends at the keep whose listing was lost");
+    assert!(
+        matches!(ended, Ok(Err(_))),
+        "the link ends in order, on an error that says its listing was lost: {ended:?}"
+    );
+}
+
+// A record whose task is lost isn't written, so what is held back
+// still counts as moved: the keep says it couldn't keep it and the
+// keep after writes it, where one whose record was written writes
+// none until what is held moves again.
+#[tokio::test(start_paused = true)]
+async fn a_keep_whose_record_of_what_is_held_back_is_lost_writes_it_at_the_next() {
+    let (skiff, _skiff_end, _far_writing, _lines) = skiff_knowing_osprey().await;
+    let (tell, mut told) = mpsc::unbounded_channel();
+    skiff.tell_keeps_back(tell);
+    skiff.lose_keeps_back(true);
+    said(&skiff, &recent(0, "16V6F4", 0), "@20KSI7");
+
+    let lost = tokio::time::timeout(2 * KEEP_EVERY, told.recv()).await;
+    assert!(
+        matches!(lost, Ok(Some(_))),
+        "a keep of two writes what was held back since the last: {lost:?}"
+    );
+    skiff.lose_keeps_back(false);
+    let again = tokio::time::timeout(2 * KEEP_EVERY, told.recv()).await;
+    assert!(
+        matches!(again, Ok(Some(_))),
+        "the keep after one whose record was lost writes it, nothing held having moved \
+         since: {again:?}"
+    );
+    let said = said_of("couldn't keep what was held back from kestrel");
+    assert_eq!(
+        said.len(),
+        1,
+        "one line says the record that was lost wasn't kept: {said:?}"
+    );
+}
 
 // Our council 000020 (F6), 11 December 2026: no case held what
 // the wait under these cases refuses, so with its count's
