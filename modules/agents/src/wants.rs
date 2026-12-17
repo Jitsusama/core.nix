@@ -39,6 +39,7 @@ use crate::receipts;
 use crate::session::{Lives, Session};
 
 mod bid;
+mod gave_way;
 pub mod kept;
 mod own_words;
 pub(crate) mod parts;
@@ -105,6 +106,9 @@ impl Wants {
     ) -> Option<Value> {
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let steer = answer_of(said, &held.records, now_ms)?;
+        if let Some(line) = gave_way::line(said, &held.records, &steer) {
+            eprintln!("{line}");
+        }
         let bid = steer.as_ref().ok().and_then(|steer| {
             let address = steer["address"].as_str().unwrap_or("");
             bid_of(&held.records, address, said, &steer["steer"]["value"])
@@ -182,6 +186,12 @@ impl Wants {
                     .is_some_and(|own| capitals(own) == address)
         })?;
         let steer = answer_of(said, std::slice::from_ref(record), now_ms)?;
+        // Only one refused: his words naming an earlier raising are kept
+        // here, sent nowhere yet, and say how they went as they are handed.
+        let told = gave_way::line(said, std::slice::from_ref(record), &steer);
+        if let Some(line) = told.filter(|_| steer.is_err()) {
+            eprintln!("{line}");
+        }
         // What the thing it names offers, the first or one beside it.
         let chose = |ask: &Value| {
             let choices = &offered(record, &ask["steer"]["want"])["choices"];
