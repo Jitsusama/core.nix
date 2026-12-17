@@ -129,7 +129,7 @@ const MODULE_LISTS: [&str; 3] = [
 
 /// The file flake.nix reads its `lib` outputs from, beside it: what a
 /// repository built on core calls, a few lines an output. They were
-/// lines of flake.nix until 17 December too, and 7 of the 14 merges
+/// lines of flake.nix until 17 December too, and 8 of the 15 merges
 /// that moved flake.nix in the day before added one.
 pub(crate) const LIB_OUTPUTS: &str = "lib-outputs.nix";
 

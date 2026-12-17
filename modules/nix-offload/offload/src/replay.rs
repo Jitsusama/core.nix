@@ -59,7 +59,10 @@ const LOOKS_BACK: &str = "300";
 /// not (`names_a_listing`). The `lib` outputs, lines of flake.nix until
 /// that day too, are read from a file beside it as the lists are, and
 /// held as they are: an output is its name and what it gives, as a
-/// module's line is.
+/// module's line is. Every check reads that file, the checks' names
+/// being read through `self.lib`, and it is still none of these: an
+/// output main gave changes nothing that a change which doesn't name
+/// it builds.
 const EVERYWHERE: [&str; 3] = ["flake.nix", "flake.lock", "checks.nix"];
 
 /// Files `merge-net ready` reads line by line, besides each folder's
