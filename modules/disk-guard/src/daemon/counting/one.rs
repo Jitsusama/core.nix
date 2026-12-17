@@ -13,7 +13,7 @@ pub(super) enum One {
     /// subvolumes it spared a read.
     Kept { disk: u64, spared: usize },
     /// One the count reads nothing of: a Btrfs disk whose trees
-    /// are out of reach.
+    /// are out of reach, or one of another kind no walk is asked of.
     Other,
     /// Moved by an operation as it was read.
     Moved,

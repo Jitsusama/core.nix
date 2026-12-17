@@ -197,7 +197,7 @@ pub(super) fn count(env: &Env, path: &Path) -> Result<(), Failure> {
 
 /// A Btrfs disk counted by its trees, and a disk of another kind, which
 /// keeps none a count could read, by a walk of each class's roots: as
-/// the machine's guard counts either by night.
+/// the guard of a machine that asks for a walk counts either by night.
 #[cfg(target_os = "linux")]
 fn counted(
     env: &Env,

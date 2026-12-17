@@ -24,8 +24,8 @@ pub(super) enum Ended {
     /// again is how a mended cause is counted.
     Nothing,
     /// Roots are declared, every disk one is on is one a count
-    /// reads nothing of, as a Btrfs disk whose trees are out of
-    /// reach is, and none that isn't lies where one reads, so
+    /// reads nothing of, as one of another kind is where no walk
+    /// is asked for, and none that isn't lies where one reads, so
     /// there is none to count and nothing to mend: left until
     /// tomorrow without a word, night after night.
     OtherKinds,

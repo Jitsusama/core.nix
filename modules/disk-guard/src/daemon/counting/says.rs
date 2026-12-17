@@ -11,10 +11,11 @@ use std::path::Path;
 
 /// As a pass begins at `at`, in wall seconds, of the night's count
 /// `begun` at its own first: what it reads, and the lock it reads
-/// `under` where its machine names one, by the file's path. It carries
-/// its time, as its end does, so the two are told as one pass's in a
-/// log others write between them.
-pub(super) fn begins(at: f64, begun: f64, under: Option<(&Path, &Under)>) -> String {
+/// `under` where its machine names one, by the file's path, and that
+/// it walks a disk of another kind where its machine asks it to. It
+/// carries its time, as its end does, so the two are told as one
+/// pass's in a log others write between them.
+pub(super) fn begins(at: f64, begun: f64, under: Option<(&Path, &Under)>, walks: bool) -> String {
     let now = crate::clock::stamp(at);
     let begins = if begun < at {
         format!("begun at {}, goes on at {now}", crate::clock::stamp(begun))
@@ -33,10 +34,15 @@ pub(super) fn begins(at: f64, begun: f64, under: Option<(&Path, &Under)>) -> Str
             format!(", holding no lock on {}: {why}", path.display())
         }
     };
+    let reads = if walks {
+        "each Btrfs subvolume changed since its last, walks each class's roots on a disk \
+         that keeps no trees"
+    } else {
+        "each subvolume changed since its last"
+    };
     format!(
         "disk-guard: the count of the disks for their account {begins}: it reads the tree \
-         of each Btrfs subvolume changed since its last, walks each class's roots on a disk \
-         that keeps no trees, and takes nothing{under}"
+         of {reads}, and takes nothing{under}"
     )
 }
 
@@ -125,19 +131,27 @@ mod tests {
     #[test]
     fn a_pass_says_when_it_begins_or_goes_on_and_what_it_reads_under() {
         let at = crate::clock::stamp(AT);
-        let reads = "it reads the tree of each Btrfs subvolume changed since its last, walks each \
-                     class's roots on a disk that keeps no trees, and takes nothing";
+        let reads = "it reads the tree of each subvolume changed since its last, and takes nothing";
         let count = "disk-guard: the count of the disks for their account";
         assert_eq!(
-            begins(AT, AT, None),
+            begins(AT, AT, None, false),
             format!("{count} begins at {at}: {reads}"),
             "a night's first pass, on a machine that names no lock"
+        );
+        assert_eq!(
+            begins(AT, AT, None, true),
+            format!(
+                "{count} begins at {at}: it reads the tree of each Btrfs subvolume changed \
+                 since its last, walks each class's roots on a disk that keeps no trees, and \
+                 takes nothing"
+            ),
+            "on a machine that has a disk of another kind walked"
         );
         let begun = crate::clock::stamp(AT - 600.0);
         let lock = Path::new("/run/walk.lock");
         let file = tempfile::tempfile().unwrap();
         assert_eq!(
-            begins(AT, AT - 600.0, Some((lock, &Under::Held(file)))),
+            begins(AT, AT - 600.0, Some((lock, &Under::Held(file))), false),
             format!(
                 "{count} begun at {begun}, goes on at {at}: {reads}, holding a lock on \
                  /run/walk.lock while it reads"
@@ -147,12 +161,12 @@ mod tests {
         let first = format!("{count} begins at {at}: {reads}, holding no lock");
         let no_file = std::io::Error::other("it is no file");
         assert_eq!(
-            begins(AT, AT, Some((lock, &Under::Absent))),
+            begins(AT, AT, Some((lock, &Under::Absent)), false),
             format!("{first}: /run/walk.lock isn't there"),
             "with no file to hold"
         );
         assert_eq!(
-            begins(AT, AT, Some((lock, &Under::Refused(no_file)))),
+            begins(AT, AT, Some((lock, &Under::Refused(no_file))), false),
             format!("{first} on /run/walk.lock: it is no file"),
             "with what can't be held"
         );

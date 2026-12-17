@@ -333,26 +333,41 @@ fn a_root_that_isnt_there_lies_where_the_nearest_folder_above_it_does_and_no_lin
     // has none, a root is taken as lost and not as lying elsewhere.
     let unplaced = Path::new("never made by any case/below");
     assert_eq!(nearest(unplaced), None, "none answers");
-    // The one disk no count reads is a Btrfs one whose trees are out
-    // of reach, as where no sysfs is there: so with none.
+    // Where a night walks, the one disk no count reads is a Btrfs
+    // one whose trees are out of reach, as where no sysfs is there:
+    // so with none.
     let none = at.join("no sysfs");
-    let lies = |root: &Path| lies_where_counted(root, &none);
+    let lies = |root: &Path| lies_where_counted(root, &none, true);
     assert!(lies(unplaced), "so the night isn't a silent one");
     // Whatever disk the case runs on: only a VM's is sure to be Btrfs.
-    let read = !on_btrfs(&at);
+    let walked = !on_btrfs(&at);
     let never = at.join("real/never/made");
-    assert_eq!(lies(&never), read, "by the folder above it");
+    assert_eq!(lies(&never), walked, "by the folder above it");
     // A link above it aimed at a disk a count walks isn't followed:
     // the root lies where the link does.
     std::os::unix::fs::symlink("/proc", at.join("aimed")).unwrap();
     let aimed = at.join("aimed/never/made");
-    assert_eq!(lies(&aimed), read, "not where a link leads");
-    assert_eq!(lies(&at.join("aimed")), read, "nor a link itself");
+    assert_eq!(lies(&aimed), walked, "not where a link leads");
+    assert_eq!(lies(&at.join("aimed")), walked, "nor a link itself");
     let nowhere = Path::new("/proc/never/made");
     assert!(lies(nowhere), "/proc is no Btrfs disk, and is walked");
+    // Where no night walks, no disk of another kind is one a count
+    // reads, and a Btrfs disk is by its trees being in reach.
+    assert!(
+        !lies_where_counted(nowhere, &at, false),
+        "/proc where the machine asks for no walk"
+    );
+    assert_eq!(
+        (
+            lies_where_counted(&never, &at, false),
+            lies_where_counted(&never, &none, false),
+        ),
+        (on_btrfs(&at), false),
+        "by its kind and its trees, whatever disk the case runs on"
+    );
     // With its trees in reach, a Btrfs disk is read as any other is.
     assert!(
-        lies_where_counted(&never, &at),
+        lies_where_counted(&never, &at, true),
         "a disk whose sysfs is there"
     );
 }

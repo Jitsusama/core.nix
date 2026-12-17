@@ -75,6 +75,18 @@ mod by_night {
             + Sync,
     >;
 
+    /// The guard's own count of one disk: of either kind where the
+    /// night `walks`, and of a Btrfs disk's trees alone where it
+    /// doesn't, a disk of another kind then answered as one no count
+    /// reads and passed by.
+    fn own(walks: bool) -> Counter {
+        if walks {
+            Arc::new(crate::counting::of_any_kind)
+        } else {
+            Arc::new(crate::counting::disk)
+        }
+    }
+
     /// What names the operation moving the disk a path is on, where one
     /// is, as `crate::moving::moving` does.
     pub type Moving = Arc<dyn Fn(&Path) -> Option<String> + Send + Sync>;
@@ -167,8 +179,8 @@ mod by_night {
     /// What a night's count is made with: what counts a disk, what says
     /// whether a root lies where a count reads, what says which disk a
     /// root is on, whether to stop, what hears each line said, the lock it
-    /// reads under where its machine names one, and whether it has
-    /// said that it began.
+    /// reads under where its machine names one, whether it has said
+    /// that it began, and whether it walks a disk of another kind.
     pub(super) struct With<'a> {
         pub(super) by: &'a Counter,
         pub(super) lost: &'a Lost,
@@ -177,6 +189,7 @@ mod by_night {
         pub(super) hears: Option<&'a Hears>,
         pub(super) under: Option<(&'a Path, &'a Under)>,
         pub(super) began: &'a std::cell::Cell<bool>,
+        pub(super) walks: bool,
     }
 
     /// Counts the disk each of the `classes`' roots is on, once each,
@@ -243,7 +256,8 @@ mod by_night {
             // reads nothing, and says nothing night after night.
             if !with.began.get() && (with.lost)(root) {
                 with.began.set(true);
-                said(with.hears, &says::begins(now, night.began, with.under));
+                let begins = says::begins(now, night.began, with.under, with.walks);
+                said(with.hears, &begins);
             }
             let walk = Walk::start();
             let one = count_one(root, classes, &swaps, state, with);
@@ -313,7 +327,7 @@ mod by_night {
             (swaps, state): (PathBuf, PathBuf),
             now: f64,
             night: Night,
-            under: Option<(PathBuf, Under)>,
+            (under, walks): (Option<(PathBuf, Under)>, bool),
         ) -> io::Result<JoinHandle<Pass>> {
             let stop = Arc::new(AtomicBool::new(false));
             self.stop = Arc::clone(&stop);
@@ -326,8 +340,9 @@ mod by_night {
                 .spawn(move || {
                     // At idle priority, as the measure of the holders is.
                     crate::commands::idle();
-                    let counter = counter.unwrap_or_else(|| Arc::new(crate::counting::of_any_kind));
-                    let lost = lost.unwrap_or_else(|| Arc::new(reads_there));
+                    let counter = counter.unwrap_or_else(|| own(walks));
+                    let lost =
+                        lost.unwrap_or_else(|| Arc::new(move |root| reads_there(root, walks)));
                     let placing = placing.unwrap_or_else(|| Arc::new(crate::linux::placed));
                     let began = std::cell::Cell::new(false);
                     let with = With {
@@ -337,6 +352,7 @@ mod by_night {
                         stop: &|| stop.load(Ordering::Relaxed),
                         hears: hears.as_ref(),
                         under: under.as_ref().map(|(path, under)| (path.as_path(), under)),
+                        walks,
                         began: &began,
                     };
                     let (lines, ended, night) =
@@ -565,7 +581,8 @@ mod by_night {
             let night = left.unwrap_or_else(|| Night::beginning(now));
             self.counts.began = night.began;
             let unstarted = night.clone();
-            match self.counts.starts(classes, places, now, night, under) {
+            let asked = (under, self.config.account.walks);
+            match self.counts.starts(classes, places, now, night, asked) {
                 Ok(thread) => self.counts.thread = Some(thread),
                 Err(error) => {
                     self.counts.night = Some(unstarted);

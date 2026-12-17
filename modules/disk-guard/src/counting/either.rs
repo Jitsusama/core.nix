@@ -1,9 +1,9 @@
-//! One count for whoever asks. The command by hand and the machine's
-//! guard by night count a disk the same way: by its trees where it is
-//! Btrfs, and by a walk of each class's roots where it is of another
-//! kind, which keeps no trees a count could read. Counted by hand
-//! alone, a walked disk's count was let go thirty days on beside every
-//! night's count of a Btrfs one.
+//! One count for whoever asks. The command by hand, and by night the
+//! guard of a machine that asks for a walk, count a disk the same way:
+//! by its trees where it is Btrfs, and by a walk of each class's roots
+//! where it is of another kind, which keeps no trees a count could
+//! read. Counted by hand alone, a walked disk's count is let go thirty
+//! days on beside every night's count of a Btrfs one.
 
 use super::said;
 use crate::accounting::Counted;

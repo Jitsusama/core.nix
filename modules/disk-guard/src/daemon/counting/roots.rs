@@ -66,9 +66,10 @@ pub(super) fn roots<'a>(classes: &'a BTreeMap<String, Class>, placing: &Placing)
     found
 }
 
-/// Whether `root` lies where this machine's count reads.
-pub(super) fn reads_there(root: &Path) -> bool {
-    crate::linux::lies_where_counted(root, Path::new(crate::linux::BTRFS_SYSFS))
+/// Whether `root` lies where this machine's count reads, a night
+/// that `walks` reading a disk of another kind too.
+pub(super) fn reads_there(root: &Path, walks: bool) -> bool {
+    crate::linux::lies_where_counted(root, Path::new(crate::linux::BTRFS_SYSFS), walks)
 }
 
 /// The first of the roots `placed` to count a disk through next:

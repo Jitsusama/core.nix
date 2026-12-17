@@ -431,6 +431,25 @@ fn a_root_that_isnt_there_on_a_disk_of_another_kind_is_asked_of_the_folder_above
     heard_only(&heard, &[]);
 }
 
+// Where the night walks, /proc is a disk a count reads, so the same
+// root never made may be all there is of one to count.
+#[test]
+fn a_root_that_isnt_there_on_a_disk_the_night_walks_keeps_no_night_silent() {
+    let home = Home::new();
+    let mut config = elsewhere(&home);
+    config.account.walks = true;
+    also(
+        &mut config,
+        "never made",
+        std::path::Path::new("/proc/never/made"),
+    );
+    let mut guard = home.guard(config);
+    let (heard, asked) = refusing(&mut guard);
+    until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
+    taken_up(&mut guard);
+    heard_only(&heard, &[NOTHING_COUNTED]);
+}
+
 /// A machine's config whose one class is rooted on a disk of another
 /// kind, counted at any hour.
 fn elsewhere(home: &Home) -> Config {
@@ -561,19 +580,26 @@ fn a_real_count_of_a_disk_of_another_kind_says_so_by_its_own_word() {
     assert_eq!(uncounted(&leased, proc).exit, Exit::Failed, "{leased}");
 }
 
-// /proc is no Btrfs disk on any machine, and its folders are any
-// account's to list: so the guard's own count, handed no other, shows
-// what a night makes of a disk that keeps no trees.
-#[test]
-fn a_disk_of_another_kind_is_walked_by_night_and_its_count_kept() {
-    let home = Home::new();
-    let mut config = declaring(&home);
+/// A config whose one class has its one root in /proc, which is no
+/// Btrfs disk on any machine and whose folders are any account's to
+/// list: so the guard's own count, handed no other, shows what a night
+/// makes of a disk that keeps no trees.
+fn declaring_the_kernel_s(home: &Home) -> (Config, &'static std::path::Path) {
+    let mut config = declaring(home);
     let root = std::path::Path::new("/proc/sys/vm");
     let class = Class {
         roots: vec![root.to_owned()],
         ..Class::default()
     };
     config.account.classes = [("the kernel's".to_owned(), class)].into();
+    (config, root)
+}
+
+#[test]
+fn a_disk_of_another_kind_is_walked_by_night_where_its_machine_asks_and_its_count_kept() {
+    let home = Home::new();
+    let (mut config, root) = declaring_the_kernel_s(&home);
+    config.account.walks = true;
     let mut guard = home.guard(config);
     still(&mut guard);
     let heard = hearing_all(&mut guard);
@@ -599,6 +625,51 @@ fn a_disk_of_another_kind_is_walked_by_night_and_its_count_kept() {
         "one line, of a count that ran through and spared no read: {walks:?}"
     );
     heard_only(&heard, &[" begins at ", "every disk was tried"]);
+    let begins = heard.lock().unwrap()[0].clone();
+    assert!(
+        begins.contains("walks each class's roots on a disk that keeps no trees"),
+        "what the pass said it reads: {begins}"
+    );
+}
+
+// The walk is its machine's to ask for by one word, and off without it.
+#[test]
+fn a_machine_asks_for_the_night_s_walk_by_one_word_and_has_none_unasked() {
+    let asks = |account: &str| {
+        let config = Config::parse(&crate::config::with_account(account));
+        config.unwrap().account.walks
+    };
+    assert_eq!(
+        (asks(r#"{"walks": true}"#), asks("{}")),
+        (true, false),
+        "asked for, and not"
+    );
+}
+
+// A walk lists every folder beneath its roots, a root disk's store
+// among them, so a machine that hasn't asked for one has none: its
+// disk of another kind is passed by without a word, as it was before
+// a night could walk.
+#[test]
+fn a_disk_of_another_kind_is_left_unwalked_by_a_night_its_machine_asked_no_walk_of() {
+    let home = Home::new();
+    let (config, _) = declaring_the_kernel_s(&home);
+    let mut guard = home.guard(config);
+    still(&mut guard);
+    let heard = hearing_all(&mut guard);
+    // The night's pass begins all the same, and asks the disk's count.
+    let mut waited = crate::waiting::Waited::begun();
+    while !begins(&mut guard, NIGHT) {
+        waited.pauses(|| "the night's pass to have begun".to_owned());
+    }
+    taken_up(&mut guard);
+    let made = (
+        kept(&home.root.join("state")).len(),
+        walks(&home, "account").len(),
+        heard.lock().unwrap().clone(),
+    );
+    assert_eq!(made, (0, 0, Vec::new()), "a count kept, a line or a word");
+    assert!(begins(&mut guard, NIGHT + 20.0 * 3600.0), "but tomorrow");
 }
 
 // A walk reads every root it can, and says how many it was handed and

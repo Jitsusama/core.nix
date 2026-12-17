@@ -83,6 +83,9 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
     # count shows as the machine starts.
     jitsusama.disk-guard.settings.account = {
       hours = null;
+      # The night walks a disk of another kind only where its machine
+      # asks: here, so the test sees /run counted by the guard itself.
+      walks = true;
       # More than the work trees hold between them, and less than the
       # largest of them holds alone.
       budgets = {

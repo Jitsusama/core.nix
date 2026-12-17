@@ -247,20 +247,22 @@ pub fn placed(path: &Path) -> io::Result<Option<u64>> {
 }
 
 /// Whether `root`, a path on no disk or a link, lies where a count
-/// reads: on any disk but a Btrfs one whose trees are out of reach,
-/// which is `sysfs` not being there, by the nearest folder above it
-/// that is there and reached through no link. Where a link leads is
-/// its owner's to say, as where a folder above a root is aimed is, and
-/// a count follows neither, so a root lies where the machine declared
-/// it and not where either leads. True where no folder above answers,
-/// or the one that does won't say its kind: a guard that can look at
-/// nothing takes each root as lost, so its night isn't a silent one.
+/// reads: on a Btrfs disk whose trees are in reach, which is `sysfs`
+/// being there, and on a disk of another kind where the night `walks`
+/// one, by the nearest folder above it that is there and reached
+/// through no link. Where a link leads is its owner's to say, as where
+/// a folder above a root is aimed is, and a count follows neither, so
+/// a root lies where the machine declared it and not where either
+/// leads. True where no folder above answers, or the one that does
+/// won't say its kind: a guard that can look at nothing takes each
+/// root as lost, so its night isn't a silent one.
 #[must_use]
-pub fn lies_where_counted(root: &Path, sysfs: &Path) -> bool {
+pub fn lies_where_counted(root: &Path, sysfs: &Path, walks: bool) -> bool {
     let Some(held) = nearest_unlinked(root) else {
         return true;
     };
-    rustix::fs::fstatfs(&held).map_or(true, |stats| !is_btrfs(&stats) || sysfs.exists())
+    let reads = |btrfs| if btrfs { sysfs.exists() } else { walks };
+    rustix::fs::fstatfs(&held).map_or(true, |stats| reads(is_btrfs(&stats)))
 }
 
 /// The nearest folder above `root`, or `root` itself, that is there
