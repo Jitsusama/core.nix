@@ -131,8 +131,7 @@ pub struct Sends {
 /// reads none as its first.
 pub fn steer_of(done: &Done, id: &str) -> Value {
     let mut answer = json!({"act": "answer", "want": format!("to-do:{}", done.key),
-        "from": "joel", "value": "done"});
-    let _ = id;
+        "from": "joel", "value": "done", "id": id});
     let at = iso(i64::try_from(done.at).unwrap_or(i64::MAX));
     if !at.is_empty() {
         answer["at"] = json!(at);

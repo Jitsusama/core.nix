@@ -187,7 +187,12 @@ impl Book {
     /// awaited is let go unsaid, as one handed over was before any was
     /// awaited.
     pub fn awaits(&mut self, done: Done, id: String) {
-        let _ = (done, id);
+        let another = |one: &Awaited| (&one.done.key, &one.done.of) != (&done.key, &done.of);
+        self.awaited.retain(another);
+        self.awaited.push(Awaited { done, id });
+        if self.awaited.len() > MOST {
+            self.awaited.remove(0);
+        }
     }
 
     /// Awaits no word under `id`, as where its send wasn't handed over.

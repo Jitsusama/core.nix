@@ -56,9 +56,15 @@ it: parked, with another hypha loaded, or saying sixteen others.
 His done on a to-do a session elsewhere said is kept beside it in that
 file, as `done`: `of`, who said the to-do; `raised` and `said`, the
 saying he answered; `at`, when he gave it, in milliseconds; `owed`,
-whether it is still to be handed to its session; and `rests`, whether
-it waits for a session that has ended. It is his word again as the
-daemon starts, so a row he answered stays answered through every start.
+whether it is still to be handed to its session; `rests`, whether
+it waits for a session that has ended; and `id`, the name its send
+bore, while it is handed over and its session has said nothing of it
+([Taken or Turned Back](#taken-or-turned-back)). It is his word again
+as the daemon starts, so a row he answered stays answered through every
+start. That a session turned his done back is kept beside the to-do
+too, as `turned`: `of`; `raised`, when its session raised it; `asked`,
+what it asked of him then; `at` and `last`, when it was first and last
+turned back, in milliseconds; `why`, the session's own; and `times`.
 Those answered and still owed are one line to read:
 
 ```sh
@@ -135,6 +141,14 @@ reached the session that says it for a minute ([Retries](#retries)):
 `since`, when he gave it, and `machine`, where that session runs, left
 out where the node names none. The to-do waits on him again meanwhile,
 and its `done` act sends the done anew.
+
+`turnedBack` is on the record of such a to-do once its session turned
+a done of his back, for as long as the to-do is raised as it was then
+and asks the same of him ([Taken or Turned Back](#taken-or-turned-back)):
+`at`, when it was first turned back, which never moves; `last`, when it
+last was; `times`, how often; and `why`, that session's own words for
+the last, 200 characters at the most and empty where it gave none. The
+to-do waits on him again, and its `done` act sends a done anew.
 
 ## Acts
 
@@ -279,7 +293,9 @@ the daemon sends again by itself:
 - At most 64 wait to be handed over. One more lets go the one given
   longest ago: his done on it is forgotten and its to-do waits again.
 
-It ends once handed over, once he puts the to-do off, once that session
+The sending ends once it is handed over, from when its session's word
+on it is awaited ([Taken or Turned Back](#taken-or-turned-back)), once
+he puts the to-do off, once that session
 says that saying of the to-do no longer or words it otherwise, or, where
 no file is given to keep it in (`--far`), as the daemon starts again.
 One that ends by what its
@@ -305,8 +321,6 @@ keep to the 64.
 
 What it does not do:
 
-- A done handed over is sent no more. A session that loses it goes on
-  saying its to-do, which stays done here.
 - A send the node never answered may have been put, and is sent again:
   the node may first wait on a rested link, past the 35 s it is given.
 - A done let go while its send is under way may still reach its
@@ -333,7 +347,59 @@ What it does not do:
   in that other's inbox, where it changes nothing unless that other owns
   a to-do of the key at that count.
 
+## Taken or Turned Back
+
+The node says a done was put the moment its steer is written, before
+its session reads it, so a done handed over is not yet taken (DM2UB0,
+2026-12-17). Each send names a talk by an id of its own,
+`answer-<ms>-<n>` with `n` counted from a million, the shape the
+launcher mints for an answer to an ask, and the session's harness
+writes how it went as lines of that talk's record, which the node
+carries home and the daemon follows ([`src/acts/turned.rs`][turned]):
+
+- Taken, where a line says `delivered` or `replied`: the journal is
+  told, and the done stays his word.
+- Turned back, where a line says `failed`, with that session's `why`:
+  while the to-do is still the one he answered, his done is his word no
+  longer, the to-do waits on him again, and its record says so
+  (`turnedBack`). A done there is sent anew under a new id. The journal
+  is told that it was turned back, how often, and how long the why is,
+  never the why's letters.
+- Neither yet: the done awaits, with no clock. A session heard and
+  silent is never read as a no.
+
+The mark leaves with the to-do, once its session raises it anew, or
+once it asks something else of him (its title, steps, time or deadline,
+or how it is known done); a why reworded keeps it. Once an hour, and as
+the daemon starts, the journal is told how many dones are handed to a
+session that has said nothing of them, each by its to-do's key, the
+session and how long ago he gave it, a warning where it is not 0, and
+how many to-dos stand turned back, each with how often.
+
+Nothing here rings: the record's `turnedBack.at`, newly there, is the
+one thing a bell would read.
+
+What it does not do:
+
+- A done sent before the daemon kept ids bears none, and stands as it
+  did: handed over, it is taken as reached.
+- A session's word is read only while the node holds its talk, a day
+  after the last line written there. One said after is never heard, and
+  its done awaits on.
+- A node that lays no mark of the person on the steer has the session
+  turn the done back as one it can't tell is his: where the link to
+  that machine is unproven, where the far node gives no answer in 2 s,
+  or where it restarted before the session asked it.
+- A done turned back for a to-do its session says no longer, or says
+  in other words by then, brings nothing back: the journal alone is
+  told.
+- His done's record is one of the three newest answers the agents
+  daemon serves of that session, so three dones sent to one session
+  put an older answer to an ask of its out of the launcher's sight.
+- Nothing tells him of a done that awaits but the hourly count.
+
 [daemons]: ../../docs/daemons.md
+[turned]: src/acts/turned.rs
 [main]: src/main.rs
 [stream]: src/stream.rs
 [interface]: src/interface.rs

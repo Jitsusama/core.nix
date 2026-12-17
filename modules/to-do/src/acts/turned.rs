@@ -109,8 +109,9 @@ fn receipt_of(record: &Value) -> Option<(String, String, Receipt)> {
 /// talks, holds: of the records it says whole, and of those it says
 /// changed.
 pub fn receipts(answer: &Value) -> Vec<(String, String, Receipt)> {
-    let _ = (answer, receipt_of);
-    Vec::new()
+    let lists = ["records", "changed"].map(|name| answer[name].as_array());
+    let records = lists.into_iter().flatten().flatten();
+    records.filter_map(receipt_of).collect()
 }
 
 /// How long `why` is, as the journal is told it, which is told none of
@@ -131,7 +132,7 @@ fn turned_back(done: &Done, times: u32, why: &str) -> String {
         times => format!(" again, {times} times"),
     };
     format!(
-        "<4>the person's done on {:?} for the session {} was turned back{again}: {}",
+        "<4>the done given on {:?} for the session {} was turned back{again}: {}",
         done.key,
         done.address,
         why_told(why)
@@ -141,7 +142,7 @@ fn turned_back(done: &Done, times: u32, why: &str) -> String {
 /// What the journal is told of `done` taken by its session.
 fn taken(done: &Done) -> String {
     format!(
-        "<6>the person's done on {:?} was taken by the session {}",
+        "<6>the done given on {:?} was taken by the session {}",
         done.key, done.address
     )
 }

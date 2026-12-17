@@ -520,6 +520,9 @@ impl Book {
                     one["done"] = json!({"of": done.of, "raised": done.raised,
                         "said": done.said, "at": done.at, "owed": done.owed,
                         "rests": done.rests});
+                    if let Some(id) = &done.id {
+                        one["done"]["id"] = json!(id);
+                    }
                 }
                 if let Some(mark) = &kept.turned {
                     one["turned"] = turned::written(mark);

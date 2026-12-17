@@ -12,7 +12,17 @@ impl Book {
     /// to-do it is of: the one under its key that its session said. One
     /// kept before that stands so no more is kept no longer.
     pub fn turned(&mut self, marks: &[Turned]) {
-        let _ = marks;
+        let mut moved = false;
+        for (key, kept) in &mut self.kept {
+            let of = sayer(&kept.item).of;
+            let its = |mark: &&Turned| &mark.key == key && mark.of == of;
+            let mark = marks.iter().find(its).cloned();
+            moved |= mark != kept.turned;
+            kept.turned = mark;
+        }
+        if moved {
+            self.write();
+        }
     }
 
     /// Each mark kept beside a to-do, to stand again as the daemon
