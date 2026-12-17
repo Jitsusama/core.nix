@@ -78,10 +78,19 @@ fn a_to_do_stays_listed_while_its_session_is_not_heard_saying_it() {
     let resting = |more: &Value| {
         let mut said = Said::default();
         let _ = said.heard(&whole(&session));
+        let _ = said.news();
         let _ = said.heard(&change(&session, more));
         let _ = said.heard(&change(&session, more));
         let states = states(&said).into_iter();
-        states.map(|(_, state)| state).collect::<Vec<_>>()
+        let mut news = said.news();
+        news.retain(|line| line.contains("kept on the list"));
+        (states.map(|(_, state)| state).collect::<Vec<_>>(), news)
+    };
+    let kept = |why: &str| {
+        vec![format!(
+            "the to-do sign-in of QEST-1-REEF is kept on the list: the session SKIFF1, which \
+             said it, {why}, so nothing says whether it still waits"
+        )]
     };
     let mut elsewhere = presence("SKIFF1", None);
     elsewhere["presence"]["quest"] = json!("QEST-2-WHARF");
@@ -92,17 +101,127 @@ fn a_to_do_stays_listed_while_its_session_is_not_heard_saying_it() {
     let mut full = presence("SKIFF1", Some(&items(0..16)));
     full["presence"]["toDos"][0]["title"] = json!("");
     assert_eq!(
-        [&elsewhere, &parked, &far_off].map(resting),
-        [[json!("unheard")], [json!("unheard")], [json!("unheard")]],
-        "with another hypha loaded, parked or out of reach it says nothing of it, twice over"
+        [&elsewhere, &parked].map(resting),
+        [
+            (vec![Value::Null], kept("extends another hypha now")),
+            (vec![Value::Null], kept("is parked"))
+        ],
+        "with another hypha loaded or parked it says nothing of it, twice over, and is \
+         heard: it stays, its owner as it was, and the journal is told which, once"
     );
     assert_eq!(
-        resting(&full)
-            .iter()
-            .filter(|state| *state == "unheard")
-            .count(),
-        1,
+        resting(&far_off),
+        (vec![json!("unheard")], vec![UNHEARD.to_owned()]),
+        "out of reach it stays, its owner unheard"
+    );
+    assert_eq!(
+        resting(&full),
+        (
+            vec![Value::Null; 16],
+            kept("says as many to-dos as one saying holds, 16")
+        ),
         "nor does one that says as many as a presence holds, which may hold more unsaid"
+    );
+}
+
+const THEN_ENDED: &str = "the to-do sign-in of QEST-1-REEF left the list: the session SKIFF1, \
+                          which said it, said its to-dos without it and has ended since";
+const THEN_QUIET: &str = "the to-do sign-in of QEST-1-REEF left the list: the session SKIFF1, \
+                          which said it, said its to-dos without it and isn't heard saying \
+                          them since";
+
+// A session that settles its to-do and then closes says its to-dos
+// without it once and never again: every session that passes its end
+// hold does. That one saying is its taking back.
+#[test]
+fn one_saying_without_it_and_then_no_more_of_its_session_is_its_taking_back() {
+    let session = far("SKIFF1", &json!([sign_in()]));
+    let after = |then: &Value| {
+        let mut said = Said::default();
+        let _ = said.heard(&whole(&session));
+        let _ = said.news();
+        let _ = said.heard(&says(Some(&json!([]))));
+        let _ = said.heard(then);
+        (states(&said), said.news())
+    };
+    let mut ended = presence("SKIFF1", None);
+    ended["presence"]["ended"] = json!("2026-12-17T04:00:00Z");
+    let mut parked = presence("SKIFF1", None);
+    (parked["state"], parked["presence"]["state"]) = (json!("ended"), json!("parked"));
+    let gone = json!({"id": 2, "gone": [session["key"]]});
+    assert_eq!(
+        after(&change(&session, &ended)),
+        (Vec::new(), vec![THEN_ENDED.to_owned()]),
+        "said without it once, then its record reads ended: it leaves"
+    );
+    assert_eq!(
+        [after(&change(&session, &parked)), after(&gone)],
+        [
+            (Vec::new(), vec![THEN_QUIET.to_owned()]),
+            (Vec::new(), vec![THEN_QUIET.to_owned()])
+        ],
+        "as it does where its session then parks, or is heard no more"
+    );
+    assert_eq!(
+        after(&says(Some(&json!([sign_in()])))),
+        (alone(Value::Null), Vec::new()),
+        "and said again after, it stays"
+    );
+}
+
+// His done on one is kept beside it, so a row he answered stays
+// answered when the daemon starts again, whether its session is heard
+// again or not.
+#[test]
+fn his_done_on_one_is_kept_beside_it_and_read_back_as_the_daemon_starts() {
+    let (_folder, path) = book();
+    let session = far("SKIFF1", &json!([sign_in()]));
+    let mut said = Said::keeping(path.clone());
+    let _ = said.heard(&whole(&session));
+    let done = Answered {
+        key: KEY.to_owned(),
+        of: "SKIFF1/s-SKIFF1".to_owned(),
+        raised: 3,
+        said: "the words he answered".to_owned(),
+        at: 1_797_000_000_000,
+        owed: true,
+        rests: false,
+    };
+    let anothers = Answered {
+        of: "YAWL02/s-YAWL02".to_owned(),
+        ..done.clone()
+    };
+    said.answered(&[anothers, done.clone()]);
+    drop(said);
+    let written = |path: &PathBuf| {
+        let text = std::fs::read_to_string(path).unwrap_or_default();
+        serde_json::from_str::<Value>(&text).unwrap_or_default()
+    };
+    assert_eq!(
+        written(&path)["kept"][KEY]["done"],
+        json!({"of": "SKIFF1/s-SKIFF1", "raised": 3, "said": "the words he answered",
+            "at": 1_797_000_000_000_u64, "owed": true, "rests": false}),
+        "written beside its to-do, the one given on what its own session said"
+    );
+    let mut again = Said::keeping(path.clone());
+    assert_eq!(
+        again.dones().as_slice(),
+        std::slice::from_ref(&done),
+        "and his word again as the daemon starts"
+    );
+    let mut forged = written(&path);
+    forged["kept"][KEY]["done"]["of"] = json!("YAWL02/s-YAWL02");
+    again.answered(&[]);
+    assert_eq!(
+        Said::keeping(path.clone()).dones(),
+        Vec::new(),
+        "kept no longer once it is his word no more"
+    );
+    std::fs::write(&path, forged.to_string()).unwrap_or_default();
+    assert_eq!(
+        Said::keeping(path).dones(),
+        Vec::new(),
+        "and one written there for another session than said the to-do is read as none"
     );
 }
 
@@ -452,12 +571,12 @@ fn the_journal_is_told_no_word_of_an_items_and_no_more_than_512_lines_a_run() {
 }
 
 #[test]
-fn his_done_on_one_whose_session_is_unheard_rests_as_on_one_that_ended() {
+fn his_done_rests_only_for_one_whose_session_has_ended() {
     let owner =
         |state: &str| json!({"owner": {"address": "SKIFF1", "session": "s", "state": state}});
     assert_eq!(
         ["unheard", "ended", "running"].map(|state| crate::acts::sayer(&owner(state)).gone),
-        [true, true, false],
-        "nothing reaches a session that isn't heard saying it, so a done owed it rests"
+        [false, true, false],
+        "one not heard may still be reached, so a done owed it is sent as to any"
     );
 }

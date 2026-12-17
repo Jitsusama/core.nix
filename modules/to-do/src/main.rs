@@ -849,6 +849,11 @@ impl Daemon {
             .filter(|todo| self.afar.contains(&todo.key));
         let afar = afar.map(|todo| (todo.key.clone(), acts::sayer(&todo.item)));
         let afar: acts::Afar = afar.collect();
+        // A done resting for a session that has ended goes to the one
+        // that says that saying as its own, before his word is read;
+        // and each done that stands is kept beside its to-do.
+        acts.inherit(&afar);
+        self.far.answered(&acts.answered());
         let settled = acts.word(&self.beside.settled, &afar);
         let mut records = stream::records(
             &self.todos,
@@ -1164,6 +1169,11 @@ fn run(
     // Those kept of sessions on other machines stand from the start,
     // before the node is heard (far/kept.rs).
     let far = (paths.far.clone()).map_or_else(far::Said::default, far::Said::keeping);
+    // His done on one of them is his word again before the first is
+    // told, so a row he answered never comes back with a start.
+    if let Some((_, acts)) = &shared {
+        acts.restore(&far.dones());
+    }
     let mut daemon = Daemon {
         paths,
         core: sources::Core {

@@ -68,6 +68,7 @@ use daemon_serve::watch::Held;
 use serde_json::{Map, Value, json};
 use terminal_kit::layout::{blanked, spaced};
 
+use crate::acts::Answered;
 use crate::todo::{self, Signal, ToDo, signal_of};
 
 mod kept;
@@ -327,6 +328,19 @@ impl Said {
     pub fn ceded(&mut self, home: &[ToDo]) {
         let gone = self.kept.ceded(home);
         self.todos.retain(|todo| !gone.contains(&todo.key));
+    }
+
+    /// Keeps `dones`, each done of his that stands on one of these
+    /// to-dos, beside its to-do. None is kept yet.
+    pub fn answered(&mut self, dones: &[Answered]) {
+        let _ = (&self.kept.news, dones);
+    }
+
+    /// Each done of his kept from before the daemon started. None is
+    /// kept yet.
+    pub fn dones(&self) -> Vec<Answered> {
+        let _ = &self.kept.news;
+        Vec::new()
     }
 
     /// What there is to tell the journal since this was last asked: a

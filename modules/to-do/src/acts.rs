@@ -75,6 +75,19 @@ impl Far {
     }
 }
 
+/// His done on a to-do a session on another machine said, as it is to
+/// be kept beside that to-do on this machine's disk (far/kept.rs).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Answered {
+    pub key: String,
+    pub of: String,
+    pub raised: u64,
+    pub said: String,
+    pub at: u64,
+    pub owed: bool,
+    pub rests: bool,
+}
+
 /// Owes `done` its session through `sends`, resting where that session
 /// has `ended`; where that lets one go to keep to the most, the journal
 /// is told and his word on it forgotten.
@@ -240,6 +253,26 @@ impl Acts {
         if let Some(sends) = self.sends.get() {
             sends.reached(address);
         }
+    }
+
+    /// Each done of his on a to-do a session elsewhere said. None is
+    /// said yet.
+    pub fn answered(&self) -> Vec<Answered> {
+        let _ = &self.far;
+        Vec::new()
+    }
+
+    /// Takes his dones kept from before the daemon started. None is
+    /// taken yet.
+    pub fn restore(&self, answered: &[Answered]) {
+        let _ = (&self.far, answered);
+    }
+
+    /// Hands a done resting for a session that has ended to the one
+    /// that says that saying as its own in `afar`. None changes hands
+    /// yet.
+    pub fn inherit(&self, afar: &Afar) {
+        let _ = (&self.far, afar);
     }
 
     /// Which dones are owed their sessions for so long that their rows
