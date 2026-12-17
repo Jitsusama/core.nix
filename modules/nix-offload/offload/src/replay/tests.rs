@@ -480,21 +480,29 @@ fn a_change_isnt_replayed_back_over_a_crate_its_crate_reads() {
     }
 }
 
-#[test]
-fn a_change_isnt_replayed_back_before_a_module_it_names_was_listed() {
-    // 17 December: a list of modules left flake.nix for a file of its
-    // own, so main listing a module no longer sends each change to its
-    // own base; one that names the module would fail on a main from
-    // before it was listed, for that alone.
+/// A case of main moving a list of modules under a change: the list,
+/// as it is before the move and after, the line the change adds,
+/// whether the kept main is the one before the move (a replay back) or
+/// the one after it, and whether the replay is refused.
+type Listing = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    bool,
+    bool,
+);
+
+/// The cases the guard on a listing is held to.
+fn listings() -> [Listing; 9] {
     let short = "{\n  one = ./modules/one/home.nix;\n}\n";
     let long = "{\n  one = ./modules/one/home.nix;\n  two = ./modules/two/home.nix;\n}\n";
     let dotted = "imports = [ self.homeModules.two ];\n";
-    // Each row: main's list before its move and after, the line the
-    // change adds, whether the kept main is the one before the move (a
-    // replay back) or the one after it, and whether it's refused.
-    for (first, then, line, back, named) in [
-        (short, long, dotted, true, true),
+    let home = "home-modules.nix";
+    [
+        (home, short, long, dotted, true, true),
         (
+            home,
             short,
             long,
             "imports = [ self.homeModules.two-fold self.nixosModules.two ];\n",
@@ -503,6 +511,7 @@ fn a_change_isnt_replayed_back_before_a_module_it_names_was_listed() {
         ),
         // The spelling the lists hand one module to another by.
         (
+            home,
             short,
             long,
             "three = moduleFrom ./three.nix { inherit (self.homeModules) one two; };\n",
@@ -510,6 +519,7 @@ fn a_change_isnt_replayed_back_before_a_module_it_names_was_listed() {
             true,
         ),
         (
+            home,
             short,
             long,
             "three = moduleFrom ./three.nix { inherit (self.nixosModules) two; };\n",
@@ -518,22 +528,68 @@ fn a_change_isnt_replayed_back_before_a_module_it_names_was_listed() {
         ),
         // Main took the module off: back where it's still listed, the
         // change would pass as it can't on its own base.
-        (long, short, dotted, true, true),
+        (home, long, short, dotted, true, true),
         // Forward, the change meets the listing its merge would.
-        (short, long, dotted, false, false),
-    ] {
+        (home, short, long, dotted, false, false),
+        // Each list gives its own output.
+        (
+            "nixos-modules.nix",
+            short,
+            long,
+            "imports = [ self.nixosModules.two ];\n",
+            true,
+            true,
+        ),
+        (
+            "darwin-modules.nix",
+            short,
+            long,
+            "imports = [ self.darwinModules.two ];\n",
+            true,
+            true,
+        ),
+        // A joined list at the margin, as nixfmt writes one: added, its
+        // line begins as a patch's header does.
+        (
+            home,
+            short,
+            long,
+            "++ [ self.homeModules.two ]\n",
+            true,
+            true,
+        ),
+    ]
+}
+
+#[test]
+fn a_change_isnt_replayed_back_before_a_module_it_names_was_listed() {
+    // 17 December: a list of modules left flake.nix for a file of its
+    // own, so main listing a module no longer sends each change to its
+    // own base; one that names the module would fail on a main from
+    // before it was listed, for that alone.
+    for (row, (list, first, then, line, back, named)) in listings().into_iter().enumerate() {
         let tree = Tree::new();
         let scratch = tempfile::tempdir().expect("no scratch");
         // The lines are read from a patch, which git would hand to a
-        // program the tree's config names unless told not to.
+        // program the tree's config names, colour, or leave out for an
+        // attribute that tells a list as binary, unless told not to.
         let ran = scratch.path().join("ran");
         let planted = format!("touch {}; cat", ran.display());
         tree.said(&["config", "diff.external", &planted]);
+        tree.said(&["config", "diff.planted.textconv", &planted]);
         tree.said(&["config", "color.ui", "always"]);
-        tree.wrote("home-modules.nix", first, "start");
+        let attribute = if row % 2 == 0 {
+            "* diff=planted\n"
+        } else {
+            "* -diff\n"
+        };
+        let info = tree.top().join(".git/info");
+        std::fs::create_dir_all(&info).expect("no folder for the attributes");
+        std::fs::write(info.join("attributes"), attribute).expect("no attributes");
+        tree.wrote(list, first, "start");
         let older = tree.wrote("modules/two/home.nix", "{ }\n", "kept");
         let (kept_head, base, head) = if back {
-            let base = tree.wrote("home-modules.nix", then, "main moves its list");
+            let base = tree.wrote(list, then, "main moves its list");
             tree.said(&["checkout", "-q", "-b", "change"]);
             let head = tree.wrote("roles/base/home.nix", line, "bring a module");
             tree.said(&["checkout", "-q", "main"]);
@@ -542,7 +598,7 @@ fn a_change_isnt_replayed_back_before_a_module_it_names_was_listed() {
             tree.said(&["checkout", "-q", "-b", "change"]);
             let head = tree.wrote("roles/base/home.nix", line, "bring a module");
             tree.said(&["checkout", "-q", "main"]);
-            let newer = tree.wrote("home-modules.nix", then, "main moves its list");
+            let newer = tree.wrote(list, then, "main moves its list");
             (newer, older, head)
         };
         let replay = replayed(
@@ -554,20 +610,23 @@ fn a_change_isnt_replayed_back_before_a_module_it_names_was_listed() {
             scratch.path(),
         );
         if named {
+            let module = format!("{}.two,", list.replace("-modules.nix", "Modules"));
             assert!(
-                replay
-                    .as_ref()
-                    .is_err_and(|why| why.contains("homeModules.two,")),
-                "replayed back before the module it names was listed: {replay:?}"
+                replay.as_ref().is_err_and(|why| why.contains(&module)),
+                "replayed back before the module it names was listed in {list}, row \
+                 {row}: {replay:?}"
             );
         } else {
             assert!(
                 replay.as_ref().is_ok_and(Option::is_some),
                 "not replayed over a listing of a module it doesn't name, or forward \
-                 (back: {back}): {replay:?}"
+                 (row {row}, back: {back}): {replay:?}"
             );
         }
-        assert!(!ran.exists(), "a program the tree's config names ran");
+        assert!(
+            !ran.exists(),
+            "a program the tree's config names for a diff ran"
+        );
     }
 }
 

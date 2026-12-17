@@ -94,9 +94,10 @@ fn names_a_listing(
     let is_name = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
     let lines = |from: &str, to: &str, file: Option<&str>| {
         // The patch is read as text, so no program or colour the tree's
-        // config names may make it: a fenced session can write that config.
+        // config names may make it, and no attribute may have a list
+        // told as binary, with no lines: a fenced session can write both.
         let mut asked = vec!["diff", "--no-ext-diff", "--no-textconv", "--no-color"];
-        asked.extend(["--no-renames", "--unified=0", from, to]);
+        asked.extend(["--text", "--no-renames", "--unified=0", from, to]);
         asked.extend(file.into_iter().flat_map(|file| ["--", file]));
         git(&asked).ok_or("git couldn't read the lines that moved")
     };
@@ -107,8 +108,8 @@ fn names_a_listing(
         }
         let list = lines(onto, base, Some(file))?;
         listed.extend(
-            list.lines()
-                .filter(|line| !line.starts_with("+++") && !line.starts_with("---"))
+            moved_lines(&list)
+                .into_iter()
                 .filter_map(|line| line.strip_prefix(['+', '-']))
                 .filter_map(|line| line.trim().split_once(" = "))
                 .filter(|(name, _)| !name.is_empty() && name.chars().all(is_name))
@@ -119,9 +120,9 @@ fn names_a_listing(
         return Ok(None);
     }
     let change = lines(base, commit, None)?;
-    let added: Vec<&str> = change
-        .lines()
-        .filter(|line| line.starts_with('+') && !line.starts_with("+++"))
+    let added: Vec<&str> = moved_lines(&change)
+        .into_iter()
+        .filter(|line| line.starts_with('+'))
         .collect();
     // A name ends where a character a name can't hold follows, so
     // `homeModules.guide` isn't named where only `guide-stick` is.
@@ -147,6 +148,25 @@ fn names_a_listing(
             .any(|line| names(line, &dotted) || inherits(line, output, &name))
             .then_some(dotted)
     }))
+}
+
+/// The lines `patch` adds or takes away, each with its sign. A file's
+/// two header lines are told by where they sit, before its first `@@`,
+/// and not by how they begin: a line of Nix that opens `++` at the
+/// margin, as nixfmt writes a joined list, is added as `+++ …`.
+fn moved_lines(patch: &str) -> Vec<&str> {
+    let mut within = false;
+    patch
+        .lines()
+        .filter(|line| {
+            if line.starts_with("diff --git ") {
+                within = false;
+            } else if line.starts_with("@@") {
+                within = true;
+            }
+            within && line.starts_with(['+', '-'])
+        })
+        .collect()
 }
 
 /// Whether a move of `file` on main reaches no check of a change that
