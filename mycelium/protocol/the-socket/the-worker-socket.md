@@ -3423,6 +3423,27 @@ and for which quest. A carry on a connection holding a presence is
 refused. Of a node from before it took one, the command says who to
 tell.
 
+A connection may open with `{"Settle": {"machine", "tree"?}}`, a
+settling a worker machine's session asks of the machine it was
+carried from ([A Session Asks the Machine It Left to
+Settle](../carrying-a-quest.md#a-session-asks-the-machine-it-left-to-settle)),
+answered as the node's own socket answers it. It names no session,
+and one it names is passed over: the node asks for the one session
+it lists in the hold the asking process runs in, as the kernel
+names that process, and only where it took that session's presence
+through this socket from a process in that same hold, as a carry
+of itself is proved. It is refused, in one line, with no machine
+asked, where the process runs in no hold here or can't be told
+from one that took its number; where the node lists no session in
+that hold or more than one, `HERE lists no session in HOLD, so it
+can't tell whose trees are asked let go and asks no machine; ask
+from the session's own hold`, or `more than one session`; and
+where it took that session's presence through no connection of
+that hold's, `HERE can't prove the session listed in HOLD is that
+hold's own, so it asks no machine to let its trees go; ask from
+the session's own hold`. One on a connection holding a presence is
+refused, `an ask to settle a carry opens a connection of its own`.
+
 A connection may open with `{"ShareOwn": {"quest"}}`, the share of a
 quest made on a worker machine that a session there asks of its own
 node. A quest a session makes on a worker machine is a folder nobody
