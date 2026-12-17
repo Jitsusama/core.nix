@@ -25,6 +25,11 @@ const GOOGLE: &str = "daemons/google.sock";
 /// and can't list.
 const UNNAMED: &str = "someone Meet hasn't named";
 
+/// The most unnamed people a Meet is taken to hold, however many the
+/// google daemon counts: more than a Meet lets in is a count gone wrong,
+/// and each is a line of the call's record.
+const MOST_UNNAMED: u64 = 1000;
+
 /// Which followed call is the one Joel is on.
 #[derive(Debug, PartialEq, Eq)]
 enum Which {
@@ -142,9 +147,13 @@ fn code(link: &str) -> Option<String> {
 /// Joel is still in, so a Meet he's left isn't the call he's on. Two
 /// people of his name, or none, leave it untold, since then a voice of
 /// his could be counted as theirs, or theirs as his; and so does nobody
-/// else in it yet, which would say less than the invitation. Beside them,
-/// when each of them first joined and last left, leaving out one Meet
-/// gives no time for.
+/// else in it yet, which would say less than the invitation. Someone in
+/// it with no name a transcript can write, or whom the google daemon
+/// counts as `unnamed`, is someone all the same and is listed as
+/// `UNNAMED`, so a Meet of three is never taken for a call of two, whose
+/// far side is written under the one name. Beside them, when each of
+/// them first joined and last left, leaving out one Meet gives no time
+/// for and those unnamed, who then count as in throughout (hear.rs).
 fn in_meet(said: &Value, which: &Which, me: &str) -> Option<(Vec<String>, Vec<Present>)> {
     let calls: Vec<&Value> = said["records"]
         .as_array()?
@@ -161,11 +170,13 @@ fn in_meet(said: &Value, which: &Which, me: &str) -> Option<(Vec<String>, Vec<Pr
         },
     };
     let (mut joels, mut still_in, mut others, mut present) = (0, false, Vec::new(), Vec::new());
+    let mut unnamed = call["unnamed"].as_u64().unwrap_or(0);
     for person in call["people"].as_array()? {
         let Some((said, name)) = person["name"]
             .as_str()
             .and_then(|said| Some((said, speaker(said)?)))
         else {
+            unnamed += 1;
             continue;
         };
         if is_named(said, me) {
@@ -180,6 +191,7 @@ fn in_meet(said: &Value, which: &Which, me: &str) -> Option<(Vec<String>, Vec<Pr
             others.push(name);
         }
     }
+    others.extend((0..unnamed.min(MOST_UNNAMED)).map(|_| UNNAMED.to_owned()));
     (joels == 1 && still_in && !others.is_empty()).then_some((others, present))
 }
 

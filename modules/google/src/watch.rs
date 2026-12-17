@@ -691,7 +691,9 @@ fn in_call(google: &Google, token: &str, code: &str) -> Result<Call, Refused> {
     if let Some((record, started)) = meet::under_way(&google.conferences(token, code)?) {
         call.known = true;
         call.started = started;
-        call.people = meet::people(&google.participants(token, &record)?);
+        let said = google.participants(token, &record)?;
+        call.people = meet::people(&said);
+        call.unnamed = meet::unnamed(&said);
     }
     Ok(call)
 }

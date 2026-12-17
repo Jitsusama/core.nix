@@ -98,10 +98,14 @@ pub fn people(said: &Value) -> Vec<Person> {
     people
 }
 
-/// How many of a list of participants `people` leaves out: none, as it
-/// stood before they were counted.
-pub fn unnamed(_said: &Value) -> usize {
-    0
+/// How many of a list of participants `people` leaves out, for want of
+/// a name or of when they joined.
+pub fn unnamed(said: &Value) -> usize {
+    let listed = said
+        .get("participants")
+        .and_then(Value::as_array)
+        .map_or(0, Vec::len);
+    listed.saturating_sub(people(said).len())
 }
 
 #[cfg(test)]
