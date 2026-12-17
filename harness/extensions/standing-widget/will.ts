@@ -163,11 +163,15 @@ export function willWatch(
 		clearInterval(timer);
 		timer = undefined;
 	};
+	// Pi hands each event a context made afresh, so what is watched is
+	// known by the start that began the watch, never by the context: a
+	// hypha taken up after the start is learnt at the run's end.
 	const learn = async (ctx: ExtensionContext) => {
-		if (on?.ctx !== ctx) return;
+		const watched = on;
+		if (watched === undefined) return;
 		const quest = await reading.questOf(ctx.sessionManager.getSessionId());
 		const quests = quest === undefined ? "" : await reading.questsOf(quest);
-		if (on?.ctx === ctx) on.mission = { quest, quests };
+		if (on === watched) watched.mission = { quest, quests };
 	};
 	const learnt = (ctx: ExtensionContext) => {
 		learn(ctx).catch(() => {
