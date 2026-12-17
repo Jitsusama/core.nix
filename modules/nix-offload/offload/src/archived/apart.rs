@@ -29,13 +29,11 @@ impl Apart {
     /// or why not.
     pub fn new(top: &Path, scratch: &Path) -> Result<Self, String> {
         let run = Run::new(scratch)?;
-        match Borrowed::new(top, &run) {
-            Some(borrowed) => Ok(Self { borrowed, run }),
-            None => {
-                run.gone();
-                Err("couldn't lend its objects to a merge".to_owned())
-            }
-        }
+        let Some(borrowed) = Borrowed::new(top, &run) else {
+            run.gone();
+            return Err("couldn't lend its objects to a merge".to_owned());
+        };
+        Ok(Self { borrowed, run })
     }
 
     /// git's answer to `arguments` here, trimmed, with `vars` set as
