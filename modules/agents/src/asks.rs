@@ -31,6 +31,7 @@ use serde_json::{Value, json};
 
 use crate::address;
 use crate::desk::{self, Desk};
+use crate::in_view::InView;
 use crate::named;
 use crate::peered::Answers;
 use crate::sources::Heard;
@@ -70,16 +71,20 @@ pub struct Asks {
     wake: Box<dyn Fn() + Send + Sync>,
     /// The realm's name, which nothing but its node's socket says here.
     realm: String,
+    /// What the launcher shows, as the shell says it, said on to the
+    /// node. No kin of `shown`, the cells the portals show.
+    in_view: InView,
 }
 
 impl Asks {
     /// The asks of the realm `realm`, with the desk as `path` keeps it,
     /// `wake` waking the loop to make what an ask moved, which is his
-    /// doing.
+    /// doing, and what the launcher shows kept and said on by `in_view`.
     pub fn kept(
         path: PathBuf,
         realm: String,
         wake: impl Fn() + Send + Sync + 'static,
+        in_view: InView,
     ) -> Arc<Self> {
         Arc::new(Self {
             desk: Mutex::new(Desk::read(&path)),
@@ -91,7 +96,14 @@ impl Asks {
             starred: AtomicBool::new(false),
             wake: Box::new(wake),
             realm,
+            in_view,
         })
+    }
+
+    /// What the launcher shows, for the loop to say what it reads the
+    /// sessions shown from and when a making told a watch something.
+    pub fn in_view(&self) -> &InView {
+        &self.in_view
     }
 
     /// The realm's name, "" on a machine that runs no node.
@@ -352,9 +364,11 @@ pub fn shared(
         .and_then(Path::file_stem)
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let asks = Asks::kept(kept.with_file_name(desk::FILE), realm, move || {
+    let in_view = node.map_or_else(InView::untold, |node| InView::told(node.to_owned()));
+    let wake = move || {
         let _ = to.send(Heard::Asked);
-    });
+    };
+    let asks = Asks::kept(kept.with_file_name(desk::FILE), realm, wake, in_view);
     (Shared::new(domain, asks.answering(own)), asks)
 }
 
@@ -373,9 +387,10 @@ pub(crate) mod tests {
         let path = folder.join(desk::FILE);
         let woken = Arc::new(AtomicUsize::new(0));
         let count = Arc::clone(&woken);
-        let asks = Asks::kept(path.clone(), "tide".to_owned(), move || {
+        let wake = move || {
             count.fetch_add(1, Ordering::SeqCst);
-        });
+        };
+        let asks = Asks::kept(path.clone(), "tide".to_owned(), wake, InView::untold());
         (asks, path, woken)
     }
 
@@ -404,6 +419,31 @@ pub(crate) mod tests {
         );
         std::fs::remove_dir_all(path.parent().expect("the file has a folder"))
             .expect("the folder goes");
+    }
+
+    #[test]
+    fn what_the_shell_says_the_launcher_shows_is_taken_and_wakes_no_loop() {
+        let (asks, path, woken) = asks("shown");
+        let taken = asks.answer(
+            &json!({"ask": "shown", "place": "cells", "drawer": "drawer:cell:TIDE01"}),
+            0,
+        );
+        assert_eq!(
+            taken,
+            Some(json!({"shown": {"place": "cells", "drawer": "drawer:cell:TIDE01"}})),
+            "the line is one of the places' own asks, answered as it was taken"
+        );
+        assert!(
+            !asks.moved() && !asks.starred(),
+            "it moves nothing the places are made from"
+        );
+        assert_eq!(
+            woken.load(Ordering::SeqCst),
+            0,
+            "and wakes no loop: an opening's line makes no row and lifts no floor"
+        );
+        std::fs::remove_dir_all(path.parent().expect("the file has a folder"))
+            .expect_err("it keeps nothing in the desk's folder, which was never made");
     }
 
     #[test]

@@ -268,6 +268,15 @@ impl Ready {
         moved
     }
 
+    /// The session each cell's row of the place `name` names, as it was
+    /// last told, by pi's id for it, beside that row's order; none of a
+    /// place not held.
+    pub fn sessions(&self, name: &str) -> Vec<(i64, String)> {
+        // Not built yet: none is named.
+        let _ = name;
+        Vec::new()
+    }
+
     /// Claims the place `name` for a watch beginning on it, so the one
     /// taking after keeps it whatever the loop knew then of what is
     /// watched, and answers whether it is held already, with nothing

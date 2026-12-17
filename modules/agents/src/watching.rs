@@ -57,7 +57,7 @@ const ARRIVES_WITHIN: Duration = Duration::from_secs(5);
 
 /// The kinds a place's rows and headline are served as, which a watch
 /// names with the place.
-const OF_A_PLACE: [&str; 2] = ["row", "head"];
+pub(crate) const OF_A_PLACE: [&str; 2] = ["row", "head"];
 
 #[derive(Default)]
 struct Held {
@@ -698,3 +698,7 @@ mod first_tests;
 #[cfg(test)]
 #[path = "watching_rest_tests.rs"]
 mod rest_tests;
+
+#[cfg(test)]
+#[path = "watching_view_tests.rs"]
+mod view_tests;
