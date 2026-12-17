@@ -111,7 +111,10 @@ describe("a line of theirs to a session that rests blocked", () => {
 
 		writes();
 
-		expect(ended("blocked") || ended("question")).toBe(false);
+		expect(
+			ended("blocked") || ended("question"),
+			"their line closes neither",
+		).toBe(false);
 		expect(block()).toHaveProperty("writtenTo");
 		expect(question()).toHaveProperty("writtenTo");
 	});
@@ -144,7 +147,7 @@ describe("a line written to a block whose run takes nothing of it", () => {
 
 		ends("");
 
-		expect(ended("blocked")).toBe(false);
+		expect(ended("blocked"), "a run with no words ends no block").toBe(false);
 		expect(block()).toEqual(before);
 	});
 
@@ -173,7 +176,10 @@ describe("a line written to a block whose run takes nothing of it", () => {
 
 		stops();
 
-		expect(ended("blocked") || ended("question")).toBe(false);
+		expect(
+			ended("blocked") || ended("question"),
+			"a stopped run ends neither",
+		).toBe(false);
 		expect({ block: block(), question: question() }).toEqual(before);
 	});
 });
@@ -290,7 +296,7 @@ describe("the reply to a line written to a block, in a run their absence judges"
 		const answers = awayEnds(reply);
 		here.restedBlocked(reply, answers);
 
-		expect(ended("blocked")).toBe(false);
+		expect(ended("blocked"), "the same line keeps its row").toBe(false);
 		expect(block()).toEqual(before);
 		expect(blocks()).toBe(3);
 	});
@@ -305,7 +311,7 @@ describe("the reply to a line written to a block, in a run their absence judges"
 		const answers = awayEnds(reply);
 		here.restedBlocked(reply, answers);
 
-		expect(ended("blocked")).toBe(true);
+		expect(ended("blocked"), "another line ends the kept row").toBe(true);
 		expect(block()?.said).toBe("on the second key.");
 	});
 
