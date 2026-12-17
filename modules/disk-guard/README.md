@@ -4072,30 +4072,38 @@ place of a fuller one made by hand. And a walk holds a folder open for each leve
 in, up to 128, which by night are the guard's own, of the 256 a Mac starts it with.
 
 - **What a file takes.** One call to macOS answers for many entries of a folder: what each file
-  takes of the disk, what of that it holds alone, and which clone it is a copy of, which no stat
-  says. No file is opened or read, and no folder is opened through a link. The same answer
+  takes of the disk, what of that it holds alone, and which clone it is a copy of, which no
+  stat says. No file is opened or read, and no folder is opened through a link. The same answer
   says of a folder whether it is kept elsewhere, as a cloud's folder not yet brought down is,
-  and whether a filesystem is mounted on it or would be at its first opening. A walk opens
-  none of these that it meets beneath a root: listing the first would fetch it, and opening a
-  mount whose server is gone waits as long as the mount does. A folder kept elsewhere holds
-  nothing of this disk and is passed by unsaid. What is mounted is asked after in the mounts
-  the kernel lists, by the folder's path as the kernel spells it, which asks nothing of the
-  mount. A root is opened by its name, a folder at a time from the top, since nothing lists
-  it first, so three things stand before that open. The kernel's mounts are read, and a root
-  on or under one served from elsewhere, as a network's share or a folder mounted when first
-  opened is, is said and never opened (`pool::served`). The walk's thread asks the kernel to
-  fetch nothing for it (`src/macos/fetching.rs`, by a call the guard declares itself), so a
-  root kept elsewhere, or under a folder that is, is refused by the kernel and said as kept
-  elsewhere. And a folder just opened is looked at before it is listed, so one sent away
-  since its listing was read is said too. The one look that places a root for a night, or
-  takes the path a count was asked of, goes by the same two: no mount served from elsewhere
-  is opened, and nothing is fetched by the open, after which its thread is left as it was.
-  Two things are still opened by name: a mount made after the mounts were read, and one the
-  kernel calls the machine's own though what it reads from isn't, as a disk image kept on a
-  share. A mount is matched by the root's path whatever the case of its letters, and no
-  further: a root declared in other letters than the kernel's spelling of its mount, as an
-  accent composed another way, is opened. None of this has met a cloud's folder or a mount
-  whose server is gone: the kernel's answers are held by cases, and what it does then isn't.
+  and whether a filesystem is mounted on it or would be at its first opening. A walk opens none
+  of these that it meets beneath a root: listing the first would fetch it, and opening a mount
+  whose server is gone waits as long as the mount does. A folder kept elsewhere holds nothing
+  of this disk and is passed by unsaid. What is mounted is asked after in the mounts the kernel
+  lists, by the folder's path as the kernel spells it, which asks nothing of the mount. A root
+  is opened by its name, a folder at a time from the top, since nothing lists it first, so
+  three things stand before that open. The kernel's mounts are read, and a root on or under one
+  served from elsewhere, as a network's share or a folder mounted when first opened is, is
+  never opened (`pool::served`): a walk leaves it out without a word, as it leaves any other
+  disk's root, and a count asked by hand of a path there is refused and says why. The walk's
+  thread asks the kernel to fetch nothing for it (`src/macos/fetching.rs`, by a call the guard
+  declares itself), so a root kept elsewhere, or under a folder that is, is refused by the
+  kernel and said as kept elsewhere. And a folder just opened is looked at before it is listed,
+  so one sent away since its listing was read is said too. The one look that places a root for
+  a night, or takes the path a count was asked of, goes by the same two: no mount served from
+  elsewhere is opened, and nothing is fetched by the open, after which its thread is left as it
+  was. A path typed for a count by hand is resolved first, which asks after each folder on the
+  way by name: the path as typed is held to the mounts before that, and nothing is fetched for
+  the command from there on. Four things are still asked by name: a mount made after the mounts
+  were read; one the kernel calls the machine's own though what it reads from isn't, as a disk
+  image kept on a share; a path typed through a link that leads onto a share, which resolving
+  it follows; and the path a walk's count was made of, which a Mac's account asks its disk of
+  each time it is read. A mount is matched by the root's path under either name of a folder on
+  the data volume, which a Mac reaches from its root too, and whatever the case of its letters
+  from A to Z, and no further: a root declared in other letters than the kernel's spelling of
+  its mount, as an accented letter in another case or composed another way, is opened, and on a
+  disk that tells case apart a folder named as a share's mount in another case is left out with
+  it. None of this has met a cloud's folder or a mount whose server is gone: the kernel's
+  answers are held by cases, and what it does then isn't.
 - **On Linux.** A folder's names are listed and each asked of by name through the folder held
   open, never past a link: a file takes the blocks the kernel says it holds. No stat says which
   files share bytes, so a file of several names is counted once and nothing else is: where the
