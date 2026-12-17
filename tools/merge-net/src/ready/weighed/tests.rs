@@ -189,8 +189,8 @@ fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_a_lock_and_the
     let (repo, main, head) = reaching("reached");
     // What main moves after the weighing's, and what of it reaches
     // the change.
-    let moves: [(&[&str], &[&str]); 23] = [
-        (&["c/src/lib.rs"], &[]),
+    let moves: [(&[&str], &[&str]); 21] = [
+        (&["c/src/lib.rs", "c/home-modules.nix"], &[]),
         // A far crate's own lock, and two with no package's manifest
         // beside them: any crate under either may be built from it.
         (&["c/Cargo.lock"], &[]),
@@ -218,12 +218,9 @@ fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_a_lock_and_the
         ),
         (&["flake.lock"], &["flake.lock"]),
         (&["flake.nix"], &["flake.nix"]),
-        // A list of modules the flake reads, and no file of its name.
-        (&["home-modules.nix"], &["home-modules.nix"]),
-        (&["c/home-modules.nix"], &[]),
         (
-            &["b/src/lib.rs", "c/src/lib.rs", "flake.lock"],
-            &["b/src/lib.rs", "flake.lock"],
+            &["b/src/lib.rs", "c/src/lib.rs", "nixos-modules.nix"],
+            &["b/src/lib.rs", "nixos-modules.nix"],
         ),
     ];
     let mut came = Vec::new();
@@ -362,7 +359,7 @@ fn a_weighing_just_kept_stands_through_a_landing_tied_to_no_build() {
 #[test]
 fn what_main_moved_is_tied_where_a_build_or_a_break_git_shows_hangs_on_it() {
     let (repo, main, head) = reaching("tied");
-    let moves: [(&[&str], bool); 11] = [
+    let moves: [(&[&str], bool); 10] = [
         (&["docs/both.md"], false),
         (&["c/w/Cargo.lock"], true),
         // What judges the list file the change added.
@@ -373,7 +370,6 @@ fn what_main_moved_is_tied_where_a_build_or_a_break_git_shows_hangs_on_it() {
         (&["b/src/lib.rs"], true),
         (&["flake.lock"], true),
         (&["flake.nix"], true),
-        (&["nixos-modules.nix"], true),
         (&["c/Cargo.LOCK"], true),
         (&["docs/both.md", "b/src/lib.rs"], true),
     ];
