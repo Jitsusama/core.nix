@@ -359,6 +359,20 @@ their own line that says not to is held for no yes. Nothing is
 held in a session with no window: no yes can be typed there, so
 none is promised.
 
+A session that no longer wants an act it holds takes it back
+itself. On 16 December six sessions held rows asking for a yes
+to acts they no longer wanted, one an edit since done by
+another road, and none had a call that lowered its row. So
+each refusal that holds an act quotes the name it is held
+under, and the away tool's `withdraw` given that name takes it
+back (`takeBackWanted` in `lib/guardian/wanted.ts`): the row
+leaves their list and the session's file, so no start raises
+it again, and nothing else happens. The act is not done,
+nothing is closed, no yes of theirs is given or undone, an act
+they left on its row stays left, and only the calling
+session's own acts are in reach. Tried again, the act is held
+and asked anew.
+
 The words of a start the person asked, where the session's node
 says so, are read as a line typed in its window is, dated when
 they asked, for an act that lands and posts nothing. A merge and

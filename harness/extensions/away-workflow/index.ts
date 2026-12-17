@@ -970,7 +970,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 				content: [{ type: "text" as const, text }],
 				details: { started },
 			});
-			const tookBack = takeBackAsked(params);
+			const tookBack = takeBackAsked(params, ctx);
 			if (tookBack !== undefined) return said(tookBack);
 			if (params.back === true) return said(await sayBack(ctx));
 			if (isTheVoid(ctx.cwd)) {
