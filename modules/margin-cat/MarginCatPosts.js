@@ -141,7 +141,8 @@ function closes(to) {
 // has it doing from step `from` on, or a wag where it sits still (Joel,
 // 2026-12-16: "the puppy needs more attention on the quality of its
 // animations and natural flow of what it does"). The pile may not have
-// closed up yet (clears()), so they go under it where it lies. Stood at
+// closed up yet (clears()), and closes up with them, sliding as they
+// do, so they lie where the pile's next letters do. Stood at
 // the bag (`from` null) it flicks them out with a forepaw
 // (Follows.sweeps), and they slide on as it goes to sit.
 function slips(to, more, from) {
@@ -149,8 +150,15 @@ function slips(to, more, from) {
         return;
     }
     const lain = to.now.lie;
-    const first = lain.length > 0 ? lain[lain.length - 1] + Letters.FAN : Letters.FIRST;
+    // The pile closes up as they come, where what he dealt with went
+    // from its top with a letter in the puppy's jaws: laid under it
+    // where it lay, each coming was a letter's sliver further out,
+    // under the bag by the third and no place at all by the fifth,
+    // which threw (his laptop's journal, 2026-12-16 23:52Z).
+    const gap = lain.length > 0 ? lain[0] - Letters.FIRST : 0;
+    const first = lain.length > 0 ? lain[lain.length - 1] - gap + Letters.FAN : Letters.FIRST;
     const places = Array.from({ length: more }, (_, under) => first + under * Letters.FAN);
+    const closed = at => lain.map(place => Math.max(place - gap, place - Mail.PUSH * (at + 1)));
     const swept = to.steps.length + 1;
     if (from === null) {
         Follows.sweeps(to, null);
@@ -158,7 +166,8 @@ function slips(to, more, from) {
     } else if (to.steps.length === from) {
         Rests.wags(to, 2);
     }
-    Follows.amid(to, from ?? swept, Follows.spills(places).map(lie => lain.concat(lie)));
+    Follows.amid(to, from ?? swept,
+        Follows.spills(places, gap).map((lie, at) => closed(at).concat(lie)));
     to.steps[to.steps.length - 1].rest = true;
 }
 

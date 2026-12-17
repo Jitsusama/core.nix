@@ -206,9 +206,12 @@ getting there; a forepaw flicks the others out of the bag, drawn back
 and then reached, and they slide out all together inside a third of a
 second as it goes to sit (`MarginCatFollows.js`'s `sweeps`). Those that
 come later, as it sits holding one out, still slide out by themselves
-as it wags. Come by her other side, it turns to her where the
-bag goes with both, the letter laid over it for the one drawing square
-on. Where it has no way in, her top ending short of the bag's place, or
+as it wags, and a pile that waited to close up, its top letters dealt
+with while its jaws were full, closes up as they come, two pixels a
+frame with them, so they lie where the pile's next letters do however
+often letters go and come. Come by her other side, it turns to her
+where the bag goes with both, the letter laid over it for the one
+drawing square on. Where it has no way in, her top ending short of the bag's place, or
 its bag is on beside her with no letter held, that letter is the first
 thing out of the bag. It backs no more than eight pixels: for a longer
 way it turns about and trots forwards. A letter he reads or answers is
