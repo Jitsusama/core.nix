@@ -317,6 +317,13 @@ function tended(memory, heard, now) {
     return { memory: same ? memory : next, lines };
 }
 
+// What the journal is told as the bell owed a return raised anew is let
+// go: its session's own ask to him was the one notice of that raising.
+function unrungLine(name) {
+    return `${name}, back (a), rings nothing after all: that session's ask, which the`
+        + " person has had, was that raising's one notice";
+}
+
 // Whether a bell is owed the to-do `id` for the return `item` is.
 function owes(memory, id, item) {
     const kept = memory?.back?.[id];

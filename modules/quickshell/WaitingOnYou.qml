@@ -671,6 +671,7 @@ Singleton {
         if (!remembered || !heardAll)
             return;
         hush();
+        spend();
         const first = afarRemembered && afarNow && afarHeard === null;
         const fresh = now.filter(item => unsaid(item)
             && (item.far === undefined || afarRemembered));
@@ -736,8 +737,10 @@ Singleton {
         const had = wantsNoticed.split(" ");
         const quiet = afarParted.held
             .filter(item => had.includes(String(item.owner.address).toUpperCase()));
-        for (const item of quiet)
+        for (const item of quiet) {
             afarTold.hushed[item.far.key] = true;
+            hushedRaised[identity(item)] = item.raisedAt;
+        }
         const fresh = quiet.filter(item => unsaid(item));
         if (fresh.length === 0)
             return;
@@ -746,6 +749,28 @@ Singleton {
             next[identity(item)] = saidAt(item);
         noticed = next;
         memory.setText(JSON.stringify(noticed));
+    }
+    // The raising each end hold was remembered as said for while it was
+    // held back (hush), by its identity.
+    readonly property var hushedRaised: ({})
+    // Lets go the bell owed a to-do back under his word as raised anew,
+    // where that very raising was remembered as said while it was held
+    // back: its session's ask, which he has had, was its one notice, and
+    // the return's own bell would be a second for one hold (MJ1XJC,
+    // 2026-12-17). Nothing kept says so across a start of the shell,
+    // where it rings: unsure, it rings.
+    function spend() {
+        let kept = backKept;
+        for (const item of now) {
+            const id = identity(item);
+            if (!Word.owes(kept, id, item) || item.back.anew !== true
+                || typeof item.raisedAt !== "string" || hushedRaised[id] !== item.raisedAt)
+                continue;
+            kept = Word.rung(kept, id);
+            console.info(`waiting: ${Word.unrungLine(Word.named(id, Afar.sayer(item)))}`);
+        }
+        if (kept !== backKept)
+            backKeep(kept);
     }
     onNowChanged: {
         Qt.callLater(notice);
