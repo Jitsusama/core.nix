@@ -616,11 +616,13 @@ pub enum Frame {
     },
     /// The sessions of the other end's machine that a viewer on this
     /// end's machine shows now, by their ids: whole each time, in
-    /// place of all this end said before, [`WATCHED_MOST`] at most.
-    /// Said by a worker's end alone, to its home and to a machine
-    /// beside it that it links alike, as its link comes up where
-    /// any is shown and as the set moves, and only to an end that
-    /// said it `watched`.
+    /// place of all this end said before. Said by an end whose node
+    /// a viewer's program told what it shows (`shows`), to each
+    /// machine a session shown runs on: as its link comes up, an
+    /// empty set too, and as the set moves; only to an end whose
+    /// hello says `watched_most`. An end takes as many names as its
+    /// hello says ([`WATCHED_MOST`]) and drops a longer frame whole,
+    /// which is how it is told that more are shown than it takes.
     ///
     /// [`WATCHED_MOST`]: crate::link::presence::told::watched::WATCHED_MOST
     Watched {
