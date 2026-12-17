@@ -4,10 +4,11 @@
  * model's call between.
  *
  * It goes as a finding to the one live cell that works on what it is
- * about. A finding starts that cell's turn once the mesh settles and
- * owes its sender no answer, which fits a line the person typed: the
- * session it was typed to waits on nothing, and the cell that takes it
- * has to act. The message says it bears a typed line, so a node can
+ * about. A finding owes its sender no answer, which fits a line the
+ * person typed: the session it was typed to waits on nothing. It
+ * starts no turn in a cell at rest, which reads it with its next
+ * turn; what must be done with it meanwhile is done from what the
+ * mesh says it hands (lib/mesh/handed.ts). The message says it bears a typed line, so a node can
  * judge whether it may leave its machine. Whatever the send answers, sent or refused, is handed
  * back as it was said, so the asker can tell its session where the
  * need went or why it went nowhere.

@@ -145,7 +145,12 @@ the person's words and the quest:
   and one that asked beyond and went nowhere.
 - **A line that went** is kept by the quest whose cell it reaches,
   when that cell is handed the need by the mesh or is started with
-  it, read back from the need's own text with its sum checked. A
+  it, read back from the need's own text with its sum checked. The
+  mesh says on the session's bus what it hands
+  (`lib/mesh/handed.ts`), and the line is taken from that, since a
+  need most often reaches a cell at rest, where it starts no turn
+  and pi tells no extension of its message; where a run reads the
+  message as well, the line is taken once. A
   cell started for a need reads the line before it has a quest, so
   the line waits, eight at the most, until the session has one.
   Beside it goes the mesh's own word of who sent the message that
@@ -183,7 +188,8 @@ never by its plain sha256:
 - **`line-need`**: held at every line judged to ask beyond; fired
   where the mesh took the need. A line that went nowhere keeps the
   mesh's reason, without the words of what the need was about, which
-  are drawn from the person's line. A line held back because its
+  are drawn from the person's line: the phrase and each word of it,
+  wherever the reason says one. A line held back because its
   words went already leaves no row: its need has gone.
 - **`line-mark`**: held at every line the machine's node was asked
   of, before its judge is; fired where the node holds the line's own
@@ -282,10 +288,11 @@ node, which is told nothing else of a line.
   count and no note, and stays with its session as every line did.
 - What the need is about is said to the session in its note, in the
   judge's words, which are drawn from the line.
-- A quest holds a carried line only where its cell was handed the
-  need whole. One the mesh showed it as a glance, cut short, is not
-  kept, and neither is one that reached a session that never came to
-  have a quest.
+- A carried line that reached a session that never came to have a
+  quest is kept by none.
+- A need that reaches a cell at rest starts no turn there, as no
+  finding does: its quest keeps the line, and the cell reads it with
+  its next turn, whatever starts that.
 - A cell that passes a need on as not its own holds the line still,
   until it sets it dropped.
 - A secret is known by its shape or by being one the machine holds.

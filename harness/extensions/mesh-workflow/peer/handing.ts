@@ -7,6 +7,7 @@ import type { ConcludedEvent } from "../../../lib/internal/quest/fields/conclude
 import { createPutOff } from "../../../lib/internal/reload/hold.ts";
 import { firstPromptPending } from "../../../lib/internal/session/first-prompt.ts";
 import type { NoModelEvent } from "../../../lib/internal/session/no-model.ts";
+import { sayHanded } from "../../../lib/mesh/handed.ts";
 import { asksEach, type Message } from "../../../lib/mesh/message.ts";
 import { owesAnswer } from "../../../lib/mesh/owed.ts";
 import { turnsOwnWindow } from "../../../lib/mesh/own-window.ts";
@@ -186,6 +187,14 @@ export function createHanding(m: MeshState) {
 		if (to !== undefined && m.peer) m.transport.markRead(m.peer.signature, to);
 	};
 
+	/**
+	 * Say on the session's bus that these reach it now, whole: pi tells
+	 * an extension of no note put in at rest (lib/mesh/handed.ts).
+	 */
+	const said = (messages: readonly Message[]) => {
+		if (m.pi.events) sayHanded(m.pi.events, messages);
+	};
+
 	/** Damping said on screen, where the person sees it and the model not. */
 	const say = (damped: readonly string[]) => {
 		if (damped.length === 0 || !m.ctx?.hasUI) return;
@@ -199,6 +208,7 @@ export function createHanding(m: MeshState) {
 	const glance = (message: Message, why: string) => {
 		m.pi.appendEntry(GLANCE, { message, why });
 		m.glances.add(message);
+		said([message]);
 		// Recorded in the session, so a reload finds it waiting still.
 		handedOver([message]);
 	};
@@ -289,6 +299,7 @@ export function createHanding(m: MeshState) {
 		// the pause turns out to hold nothing (readWhatWasHeld).
 		// Never for his own window, which keeps it until he reads it.
 		if (asked && !turn && !kept) m.turnHeld = true;
+		said(messages);
 		m.pi.sendMessage(
 			{
 				customType: NOTED,

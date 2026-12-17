@@ -21,6 +21,7 @@ import {
 import { isSaidLine } from "../../../lib/internal/session/said-line.ts";
 import { onTurnEnd } from "../../../lib/internal/session/turn-end.ts";
 import { turnedAway } from "../../../lib/internal/session/turned-away.ts";
+import { sayHanded } from "../../../lib/mesh/handed.ts";
 import { keepHolding } from "../../../lib/mesh/kept-holding.ts";
 import { RUN_KINDS } from "../../../lib/mesh/lease.ts";
 import { opensWithStartWords } from "../../../lib/mesh/own-window.ts";
@@ -110,6 +111,8 @@ export function onRuns(
 		const messages = waiting.map(({ message }) => message);
 		m.leasing.answering(messages);
 		const carried = m.glances.take();
+		// Said for whatever acts on a message with no model's turn.
+		if (m.pi.events) sayHanded(m.pi.events, messages);
 		f.handedOver(messages);
 		m.damper.handed(messages);
 		countLoad(
