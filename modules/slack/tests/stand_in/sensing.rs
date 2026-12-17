@@ -2,7 +2,8 @@
 //! node's cells want is asked of a stand-in mycelium, read from the
 //! stand-in Slack and handed back as stamps, counts and ids; a direct
 //! message, one person's or a group's and however its id is lettered,
-//! and what waits on somebody else are read for nobody; a sign-in of
+//! and what waits on somebody else are read for nobody, and a cell
+//! sensing a direct message is told only that it is one; a sign-in of
 //! another workspace than the machine names reads nothing; Slack is
 //! asked of six units a round at most and of none once it stops a
 //! round, while no cell wants anything or while it refuses the sign-in;
@@ -73,7 +74,8 @@ const BEFORE: &str = "1796497200.000300";
 /// replies, whose history Slack fails to give; a channel, `C4`, with
 /// one message unread that mentions the person signed in, said
 /// `mention_at`; a group's direct message it lists, `G1`, and one it
-/// doesn't, `C7`, lettered as a channel is; two channels it lists
+/// doesn't, `C7`, lettered as a channel is, with a thread of two
+/// replies; two channels it lists
 /// nowhere, `C3`, whose newest message says the same words, and `C9`,
 /// whose history it refuses; a conversation it lists nowhere and says
 /// the sort of nowhere, `C6`; and one it can't find, `C8`. Every
@@ -147,6 +149,13 @@ fn plant(line: &str, mention_at: &str) -> String {
             r#"{"ok": true, "messages": [{"ts": "1796490000.000100", "user": "U7","#,
             r#""text": "wombat lantern", "reply_count": 4,"#,
             r#""latest_reply": "1796497900.000700", "reply_users": ["U7"]}]}"#
+        )
+        .into()
+    } else if line.contains("conversations.replies?channel=C7") {
+        concat!(
+            r#"{"ok": true, "messages": [{"ts": "1796497200.000200", "user": "U7","#,
+            r#""text": "quokka zeppelin", "reply_count": 2,"#,
+            r#""latest_reply": "1796497800.000500", "reply_users": ["U7"]}]}"#
         )
         .into()
     } else if line.contains("conversations.history?channel=C9") {
@@ -543,9 +552,10 @@ fn two_wait() -> String {
 }
 
 /// What cells are handed of the planted Slack over `WANTS`: a
-/// channel's newest stamp, a thread's with its replies, and what
-/// waits.
+/// channel's newest stamp, a thread's with its replies, what waits,
+/// and of each unit of a direct message only that it is one.
 fn handed() -> BTreeSet<String> {
+    let direct = |unit: &str| line(unit, serde_json::json!({"sort": "direct"}));
     BTreeSet::from([
         line(
             "slack/harbour/channels/C3",
@@ -556,6 +566,10 @@ fn handed() -> BTreeSet<String> {
             serde_json::json!({"latest": "1796497900.000700", "replies": 4}),
         ),
         two_wait(),
+        direct("slack/harbour/channels/D1"),
+        direct("slack/harbour/channels/G1"),
+        direct("slack/harbour/channels/C7/1796497200.000200"),
+        direct("slack/harbour/channels/C7"),
     ])
 }
 
@@ -580,7 +594,7 @@ fn what_cells_sense_of_slack_is_read_and_handed_on_as_stamps_counts_and_ids() {
     // A channel Slack won't read with the sign-in is asked of it; a
     // direct message and a unit of another workspace are asked of
     // nobody, though Slack would answer for either.
-    let heard = read_as_slack_says(&sensing, &stand_in, &handed, ROUND);
+    let heard = read_as_slack_says(&sensing, &stand_in, &handed, ROUND, false);
     assert!(
         times(&heard, "conversations.history?channel=C9&limit=1 ") > 0,
         "a channel of this workspace is asked of Slack, which refuses it: {heard:?}"
@@ -597,7 +611,7 @@ fn what_cells_sense_of_slack_is_read_and_handed_on_as_stamps_counts_and_ids() {
     assert_eq!(
         sensing.found(),
         handed,
-        "and nothing more was ever handed on, of a direct message least of all"
+        "and nothing more was ever handed on, of a direct message only that it is one"
     );
     assert_eq!(
         times(&heard, "channel=C2&limit=1 "),
@@ -725,7 +739,7 @@ fn a_daemon_that_only_senses_still_says_slacks_receptor_naming_no_change() {
     let sensing = Sensing::odd("only", &stand_in, WANTS, odd);
     until("the receptor was never said", || sensing.asked("say") >= 3);
     until("what was read was never handed to the node", || {
-        sensing.found().len() == 3
+        sensing.found() == handed()
     });
     let asked = sensing.kept("asked");
     assert!(

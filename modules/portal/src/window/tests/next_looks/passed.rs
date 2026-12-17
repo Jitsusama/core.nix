@@ -8,11 +8,11 @@
 use super::*;
 
 /// The key that goes to the next cell that needs him.
-const NEXT: (KeyCode, KeyModifiers) = (KeyCode::Char('n'), KeyModifiers::ALT);
+pub(super) const NEXT: (KeyCode, KeyModifiers) = (KeyCode::Char('n'), KeyModifiers::ALT);
 
 /// A session as the node lists one that wants him for a look of
 /// `kind` at `target`, which offers him `choices`.
-fn points_at(id: &str, kind: &str, target: &str, choices: &Value) -> Value {
+pub(super) fn points_at(id: &str, kind: &str, target: &str, choices: &Value) -> Value {
     let look = json!({"title": "What changed", "kind": kind, "target": target});
     json!({"key": format!("session:{id}"), "wants": {"kind": "look",
         "since": "2026-12-08T11:00:00Z", "said": "Look: What changed",
@@ -21,14 +21,14 @@ fn points_at(id: &str, kind: &str, target: &str, choices: &Value) -> Value {
 
 /// The node's answer to the waits last asked for, its sessions
 /// listed as `sessions`, read as the thread that asks reads it.
-fn waited(opened: &mut Opened, sessions: &[Value]) {
+pub(super) fn waited(opened: &mut Opened, sessions: &[Value]) {
     let asked = cells::wants(&opened.window.held);
     let answered = reach::waited(asked, Some(sessions));
     opened.window.hear(Told::Reach(answered)).expect("it hears");
 }
 
 /// What the line says at its right, the keys the window's.
-fn counted(opened: &Opened) -> String {
+pub(super) fn counted(opened: &Opened) -> String {
     at_right(&opened.rows()[13]).to_owned()
 }
 

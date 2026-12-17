@@ -72,6 +72,17 @@ export const SHARED_CHANGES_ATTACHMENT =
 	/^attachments\/changes-from-[A-Za-z0-9.][A-Za-z0-9.-]*\.json$/;
 
 /**
+ * A machine's lines of a quest's overlaps, by its quest-relative path
+ * (`lib/mesh/overlap.ts`): which of its sessions were told of another
+ * cell on the same work, and what each said it holds of it. The
+ * harness writes one for each machine a session of the quest says so
+ * on, and no document need cite it: it is the quest's own account of
+ * who holds what.
+ */
+export const OVERLAPS_ATTACHMENT =
+	/^attachments\/overlaps-from-[A-Za-z0-9.][A-Za-z0-9.-]*\.jsonl$/;
+
+/**
  * The whole file of a look, by its quest-relative path
  * (`extensions/mesh-workflow/look-copy.ts`): twelve of its hash, then
  * one plain name. Pi writes one itself so that the person's machine

@@ -1194,7 +1194,7 @@ in
     { inherit (guards) assertions warnings; }
     { inherit (senses) assertions; }
     { inherit (readers) assertions warnings; }
-    { inherit (refs) assertions; }
+    { inherit (refs) assertions warnings; }
     { jitsusama.mycelium.senses.sources = refs.source; }
     { inherit (typed) warnings; }
     { jitsusama.mycelium.senses.sources = typed.source; }
@@ -1525,6 +1525,25 @@ in
       };
       systemd.user.timers.${tells.unneeded.unit} = {
         Unit.Description = "Tells when the ${cfg.realm} realm's paid machines outnumber its work, each hour";
+        Timer.OnCalendar = "hourly";
+        Install.WantedBy = [ "timers.target" ];
+      };
+      # Each hour too, its moves, each a session carried from one machine
+      # to another, told to the same groups in a line of their own and
+      # nothing where there were none (tells/moved.sh). It reads this
+      # machine's folders and sends a line, so it is stopped at a minute
+      # as the first is.
+      systemd.user.services.${tells.moved.unit} = {
+        Unit.Description = "Tells the ${cfg.realm} realm's moves over the hour";
+        Service = {
+          Type = "oneshot";
+          ExecStart = lib.escapeShellArgs tells.moved.start;
+          TimeoutStartSec = "1min";
+          Slice = "agents.slice";
+        };
+      };
+      systemd.user.timers.${tells.moved.unit} = {
+        Unit.Description = "Tells the ${cfg.realm} realm's moves, each hour";
         Timer.OnCalendar = "hourly";
         Install.WantedBy = [ "timers.target" ];
       };

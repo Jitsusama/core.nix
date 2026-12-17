@@ -52,7 +52,7 @@ What must not be out:
   or waiting rather than parked or paused), since their findings and
   landings are its to pass on;
 - it must not be the session standing at the launcher's top
-  (its quest's `stands-at-top`), which takes the person's lines and
+  (its hypha's `stands-at-top`), which takes the person's lines and
   would make each wait for a wake;
 - and under niri, its window must be neither focused nor on a
   workspace in sight (`its window is focused`, `its window is on a
@@ -142,10 +142,13 @@ It is off until one of these turns it on:
 - **A cache it keeps warm itself** holds a plain pi from the clock,
   since its warming ends with its process and no host warms its
   carry on: it parks once its warms are done and the entry has
-  lapsed, about four and a half hours idle, and its awake note says
+  lapsed, about twelve hours idle, and its awake note says
   `it keeps its prompt cache warm`. A session the switch names parks
   at its two minutes all the same, one its node asked to ease parks
-  at the usual wait, and a host's conversation is not held.
+  at the usual wait, and a host's conversation is not held. Nor is
+  one held while another live session on its budget warms its parked
+  neighbours, which sends its warms once it is parked
+  ([`neighbours.ts`](../../lib/internal/cache/neighbours.ts)).
 - **An ask to ease,** `ease/<session>` beside the switch, which the
   node writes for an idle session of its machine while the machine
   reads over, and takes back once it reads calm. An ask written in
@@ -213,13 +216,27 @@ asks for by hand. A rollover asks the same start again, so it too now
 ends the process where parking is off, rather than switching logs
 within it.
 
-A start again on the log the session runs on, as moved links ask
-or its person asks by hand, takes its bash calls with it: one out
-within its watch holds it no longer, and job-workflow lets the calls
-go at the quit and takes them up as the log is opened again
-(`lib/internal/session/restart-carries.ts`). On 9 December three
-sessions ran code ten to seventeen hours old, each refused a start
-every ten minutes for a command it laid again as the last ended. A
+A start again on the log the session runs on, as moved links or a
+grown process ask or its person asks by hand, takes its bash calls
+with it: one out within its watch holds it no longer, and
+job-workflow lets the calls go at the quit and takes them up as the
+log is opened again (`lib/internal/session/restart-carries.ts`). On
+9 December three sessions ran code ten to seventeen hours old, each
+refused a start every ten minutes for a command it laid again as the
+last ended. A wait for word (`mesh_sense`) goes with it the same
+way: it keeps nothing running, the quit writes it in the log, and
+the pi opened on the log waits on under the job's id. On 17 December
+a session that always held one, grown past 1,300 MB, was refused its
+start for that wait and kept what it held. The quit ends the pi's
+presence, so its node lets go of what it kept of the session's senses
+and takes each anew as the pi that starts says it, told how it stands
+with nothing marked as changed. So the wait is written without its
+marks of the node's records and with what each unit held as it last
+read it, and the pi that starts is told how a sense stands only
+where a unit holds something else: no turn for a start, and no
+change made between the quit and the start is missed. A room's seat
+writes what each unit held the same way. A park that keeps bash
+calls in a host takes no wait with it. A
 fleet, a review round, a heavy run, a call a day old or past its
 time limit, and an end not yet said hold it as before, and so does
 every job where the start is on another log, as a rollover's is,
@@ -323,7 +340,7 @@ put back to a build from before the wake leaves what is parked
 unwoken by any message, and a launcher put back to one that begins a
 wake elsewhere wakes it at pi's question: whoever puts either back
 wakes the parked sessions first, by the markers in the park folder.
-Nor is a session parked there woken to end when its quest is
+Nor is a session parked there woken to end when its hypha is
 concluded, as one at home is: its marker names no wake file, so its
 hold stays parked until a message wakes it or it is ended by hand.
 
@@ -445,11 +462,11 @@ leave it out.
    (`host/engine/park-presence.ts`), so a crash park wakes on a
    question as an idle park does. While its host runs, a reader of
    its hold (`hostHold`) says it is parked and names its wake file,
-   and a quest spawn or reopen of it writes that file, waking it
+   and a hypha spawn or reopen of it writes that file, waking it
    rather than refusing it.
 2. It writes its marker,
    `park-workflow/parked/<session-id>.json`, naming its log, its
-   folder, its addresses, its quest, when it parked, the idle limit
+   folder, its addresses, its hypha, when it parked, the idle limit
    it parked under (`afterMs`, 0 in a host's drain) and, as `wake`,
    the file its holder wakes it on.
 3. When its holder names a file for steers (`MYCELIUM_STEERS`), it

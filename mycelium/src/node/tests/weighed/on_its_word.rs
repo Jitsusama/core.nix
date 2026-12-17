@@ -18,11 +18,11 @@
 use super::*;
 
 /// A README that names the realm skiff's node is of.
-const OF_THE_REALM: &str = "---\nrealm: work\n---\n# Carried\n";
+pub(super) const OF_THE_REALM: &str = "---\nrealm: work\n---\n# Carried\n";
 
 /// Lays `readme` as the README of the quest skiff's session is held
 /// in, in the store of quests skiff keeps in `dir`.
-fn quest_reads(dir: &Path, readme: &str) {
+pub(super) fn quest_reads(dir: &Path, readme: &str) {
     let quest = dir.join("places").join("quests").join(QUEST);
     fs::create_dir_all(&quest).expect("the quest's folder");
     fs::write(quest.join("README.md"), readme).expect("its README");

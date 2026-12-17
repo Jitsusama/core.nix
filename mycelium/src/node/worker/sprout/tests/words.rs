@@ -356,10 +356,10 @@ async fn a_lane_naming_no_quest_is_told_word_for_word_to_make_one() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (machine, _given, _book) = skiff_beside_machines(dir.path());
     let tern = machine.asks.starting_as("tern", "7e7e7e7e");
-    let makes = "Make them a quest of its own now: call quest create with kind quest, priority \
-                 driving, a title of your own drawn from them, and note set to their words as \
-                 they said them. No quest is loaded here, so it is made at the top of the tree \
-                 and loaded.";
+    let makes = "Make them a hypha of its own now: call hypha germinate with kind hypha, \
+                 priority apical, a title of your own drawn from them, and note set to their words \
+                 as they said them. This session extends no hypha, so it is made at the top of the \
+                 tree and extended.";
     let plain = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows"});
     sprouts(&machine, plain).await.expect("it sprouts on tern");
     let from = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "from": "OTHER1"});
@@ -489,7 +489,7 @@ async fn a_sprout_naming_a_quest_has_its_lane_load_that_quest_and_make_none() {
     sprouts(&machine, below).await.expect("it sprouts here");
     let told = fs::read_to_string(&given).expect("what its holder was given");
     assert!(
-        told.contains(&loads(quest)) && !told.contains("quest create"),
+        told.contains(&loads(quest)) && !told.contains("hypha germinate"),
         "below its hold, its holder is given the quest to load and none to make: {told}"
     );
 }
@@ -511,8 +511,8 @@ async fn a_quest_that_is_no_id_is_refused_naming_its_key_and_the_shape_that_work
         assert_eq!(
             refused,
             format!(
-                "{quest:?} isn't a quest's id, so nothing was started: the key quest takes \
-                 one to 40 letters, digits and dashes with no dash first, as a quest's id \
+                "{quest:?} isn't a hypha's id, so nothing was started: the key quest takes \
+                 one to 40 letters, digits and dashes with no dash first, as a hypha's id \
                  is written: `mycelium --realm work hyphae list` lists them"
             ),
             "{quest:?} is refused in one line, naming the key, the shape that works and \

@@ -259,21 +259,13 @@ enum Unlanded {
 /// can't change unread.
 ///
 /// The merge is the plain one GitHub makes, whatever the tree or its
-/// asker says of how a file merges: git reads its attributes from a
-/// tree with no file in it, and the asker's own default and own list
-/// of them aren't heeded. A lock's file marked to keep "ours" by the
-/// head's own `.gitattributes`, on a machine whose config names such
-/// a driver, merged here as main's, and the pin the head lands read
-/// as none. What a repository's own `info/attributes` says is still
-/// heeded, which no head can write.
+/// asker says of how a file merges (`gits::plain`). A lock's file
+/// marked to keep "ours" by the head's own `.gitattributes`, on a
+/// machine whose config names such a driver, merged here as main's,
+/// and the pin the head lands read as none.
 fn lands(repo: &Path, main: &str, commit: &str) -> Result<String, Unlanded> {
     let unsaid = |why: String| Unlanded::Unsaid(why);
-    let empty = git_at(repo, &["hash-object", "-t", "tree", "/dev/null"]).map_err(unsaid)?;
-    let merged = crate::gits::git()
-        .args(["-c", "merge.default=text", "-c", "core.attributesFile="])
-        .arg("-C")
-        .arg(repo)
-        .arg(format!("--attr-source={empty}"))
+    let merged = crate::gits::plain(repo)
         .args(["merge-tree", "--write-tree", main, commit])
         .output()
         .map_err(|error| unsaid(format!("git didn't run: {error}")))?;

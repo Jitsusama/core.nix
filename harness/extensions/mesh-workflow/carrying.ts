@@ -105,9 +105,11 @@ import {
 import { roomLeftFor } from "../../lib/internal/carry/room-git.ts";
 import {
 	type Going,
+	goingTo,
 	type LeavingFrom,
 	roomRefusesOrdered,
 } from "../../lib/internal/carry/room-takes.ts";
+import { partsFor } from "../../lib/internal/carry/scratch-parts-packed.ts";
 import {
 	byHand,
 	leftUnsaid,
@@ -118,6 +120,7 @@ import { goesWith, tellOfStart } from "../../lib/internal/carry/start-taken.ts";
 import {
 	saidOnScreen,
 	saidUnseen,
+	stayedOf,
 } from "../../lib/internal/carry/stayed-said.ts";
 import { scratchHere } from "../../lib/internal/carry/stays-scratch.ts";
 import { tellOfUnnamedBy } from "../../lib/internal/carry/stays-unnamed.ts";
@@ -137,10 +140,9 @@ import {
 	holdForCarry,
 } from "../../lib/internal/carry/under-way.ts";
 import {
-	checksStaying,
 	type StandsFrom,
 	standsAlong,
-	waitingAlong,
+	waitingStays,
 } from "../../lib/internal/carry/waiting-along.ts";
 import { neverLeft } from "../../lib/internal/carry/went.ts";
 import { woundDown } from "../../lib/internal/carry/wind-down.ts";
@@ -217,10 +219,6 @@ export interface CarryingPlaces extends StandsFrom {
 	/** The time each look at its carries reads; this machine's clock by default. */
 	readonly now?: () => number;
 }
-
-/** `going` as a machine and its word, where only its name was given. */
-const goingTo = (going: string | Going): Going =>
-	typeof going === "string" ? { to: going } : going;
 
 /**
  * What the session `id` holds that the machine `going` names wouldn't
@@ -620,7 +618,7 @@ async function carriedOut(
 		},
 		places.note,
 		async (didntGo) => ({
-			file: await carriedOnceTold(ctx, to, places, gathered, handover),
+			file: await carriedOnceTold(ctx, going, places, gathered, handover),
 			didntGo,
 		}),
 		await tellOfStart(gathered.start, leavingFrom(places).home, places.note),
@@ -634,14 +632,15 @@ async function carriedOut(
  */
 async function carriedOnceTold(
 	ctx: CarriedContext,
-	to: string,
+	going: Going,
 	places: CarryingPlaces,
 	gathered: Gathered,
 	handover: Act,
 ): Promise<string> {
+	const { to } = going;
 	const { id, quest } = gathered;
 	await tellOfLeft(gathered.left, places.note);
-	const staying = checksStaying(waitingAlong(id, quest, places.waitingFrom));
+	const staying = waitingStays(id, quest, places.waitingFrom);
 	if (staying !== undefined) await places.note?.(staying);
 	await tellAboveLeft(gathered.aboveLeft, to, places.note);
 	// The repositories under its folders that none of the above names.
@@ -659,17 +658,13 @@ async function carriedOnceTold(
 	const carried = await timedAct(
 		Date,
 		(timed) => keepTiming(WHO, handover, timed),
-		(watch) => carryWatched(ctx, gathered, places, watch, to, harness),
+		(watch) => carryWatched(ctx, gathered, places, watch, going, harness),
 	);
 	// What stays now: its quest's trees left here, one of those refused
 	// as it was carried, and a skipped tree: on no branch, gone from
-	// here, or a snapshot whose checkout is gone.
-	const stayed = [
-		...gathered.left,
-		...carried.trees.flatMap((one) =>
-			one.kind === "carried" ? [] : [{ path: one.path, why: one.why }],
-		),
-	];
+	// here, or a snapshot whose checkout is gone; and of one that went,
+	// its other local branches that didn't.
+	const stayed = [...gathered.left, ...stayedOf(carried.trees)];
 	if (stayed.length > 0) {
 		const seen = saidOnScreen(ctx, to, stayed);
 		// A host's screen may have nobody at it, and it goes with the
@@ -759,7 +754,7 @@ async function carryWatched(
 	{ id, quest, trees, along, notes, above, start }: Gathered,
 	places: CarryingPlaces,
 	watch: Stopwatch,
-	to: string,
+	going: Going,
 	harness: RanBehind | undefined,
 ) {
 	const sessions = ctx.sessionManager;
@@ -782,7 +777,8 @@ async function carryWatched(
 		optional: along,
 		// On a room a fenced command writes a tree's own settings, which
 		// this git, run outside every fence, puts aside.
-		room: roomLeftFor(to, roomShared()),
+		room: roomLeftFor(going.to, roomShared()),
+		...partsFor(going, thisMachine()),
 		// A snapshot git reads no tree in stays here and keeps nothing back.
 		pinned: keptSnapshots(),
 		fence: fenceKindOf(places.env ?? process.env),

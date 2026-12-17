@@ -76,6 +76,9 @@
 //! - [`kept`]: what a follower keeps of each reading it takes
 //! - [`timings`]: how long each carry, resume and fork took, and each
 //!   start and stop of a machine a node asked, step by step
+//! - [`moves`]: the moves of the last hours, each session carried
+//!   from one machine to another, as the machine that made the others
+//!   reads them
 //! - [`place`]: where a node keeps things on its machine
 //! - [`places`]: where work can begin, each by the name it is said by
 //! - [`awake`]: keeping its machine awake while it holds sessions
@@ -144,6 +147,7 @@ pub mod listed;
 pub mod machines;
 pub mod made;
 pub mod mesh;
+pub mod moves;
 pub mod murmur;
 pub mod networks;
 pub mod node;

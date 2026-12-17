@@ -515,6 +515,18 @@ fn the_machines_made_for_agents_are_asked_of_by_either_word() {
     );
 }
 
+/// A collection is asked of by its singular too, shown in no help, and
+/// these two were refused: each draws the help its plural does, which
+/// says what a terminal is drawn where it said JSON alone.
+#[test]
+fn sessions_and_messages_are_asked_of_by_the_singular_too() {
+    for (singular, plural) in [("session", "sessions"), ("message", "messages")] {
+        let help = help_of(&[plural, "--help"]);
+        assert!(help.contains("At a terminal"), "{plural}: {help}");
+        assert_eq!(help_of(&[singular, "--help"]), help, "{singular}");
+    }
+}
+
 #[test]
 fn bare_prints_its_help_and_ends_done() {
     for realm in REALMS {

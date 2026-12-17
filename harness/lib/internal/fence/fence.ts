@@ -110,7 +110,7 @@ import {
 	readOnlyPaths,
 	repositoryHomes,
 } from "./fence-home.ts";
-import { CLONE_HOMES, homeClones } from "./fence-home-clones.ts";
+import { CLONE_PLACES, homeClones } from "./fence-home-clones.ts";
 import { COVERED_AFTER_GRANTS, LET_THROUGH } from "./fence-let-through.ts";
 import { NPMRC } from "./fence-npmrc.ts";
 import { inOthersFolder, type OwnFolders, ownArgs } from "./fence-own.ts";
@@ -1246,8 +1246,8 @@ function keptBeneath(place: FencePlace, disk: Disk): string[] {
 
 /**
  * What makes git run code (`GIT_CODE`) in each clone a program keeps
- * in the home folder's state or data (`homeClones`), which the fence
- * keeps read-only: a unit of the person's runs git there later, outside
+ * in the home folder's state or data, or by name (`homeClones`), which
+ * the fence keeps read-only: a unit of the person's runs git there later, outside
  * every fence. Not one in the session's own quest folders, left as
  * writable as they are.
  */
@@ -1270,7 +1270,7 @@ function homeCloneCode(place: FencePlace, disk: Disk): string[] {
  * one of `GIT_CODE`, so a write elsewhere walks nothing.
  */
 function inHomeCloneCode(path: string, place: FencePlace, disk: Disk): boolean {
-	const under = CLONE_HOMES.some((top) =>
+	const under = CLONE_PLACES.some((top) =>
 		path.startsWith(`${join(place.home, top)}/`),
 	);
 	const names: readonly string[] = GIT_CODE;

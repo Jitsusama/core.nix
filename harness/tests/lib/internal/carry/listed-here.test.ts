@@ -223,7 +223,12 @@ describe("the quest's record of a tree an arrival brought here", () => {
 			},
 		]);
 
-		listArrived(dir, [came(app), came(other), came(within)], home);
+		// Only the last is read by the made-up home. A case's folders lie
+		// within this machine's own home where the temp folder does, as on
+		// a room, and a repository standing there would be looked for
+		// within the made-up one, where it isn't.
+		listArrived(dir, [came(app), came(other)]);
+		listArrived(dir, [came(within)], home);
 
 		const [here, elsewhere, inHome] = listed(dir).slice(3);
 		expect(here?.repoRoot).toBe(repoRoot);

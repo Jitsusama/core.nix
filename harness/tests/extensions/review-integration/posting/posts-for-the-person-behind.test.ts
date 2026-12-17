@@ -225,7 +225,7 @@ describe("a session a node started with its prose and no seed", () => {
 });
 
 describe("a session nobody is behind", () => {
-	it("is held to the list, and told to tell its orchestrator and to ask nobody to type", async () => {
+	it("is held to the list, and told to tell the cell that asked and to ask nobody to type", async () => {
 		const { reviews, says, posts } = over(3121, windowHolding());
 
 		const review = await reviews();
@@ -233,7 +233,10 @@ describe("a session nobody is behind", () => {
 
 		for (const refused of [review, remark]) {
 			expect(refused).toMatch(REFUSED);
-			expect(refused).toContain("orchestrator");
+			expect(refused).toContain(
+				"tell the cell that asked for this work, or the session that started this one,",
+			);
+			expect(refused).not.toContain("orchestrator");
 			expect(refused).toContain("once they have said anything here");
 			expect(refused).not.toMatch(/\btyp(e|es|ed|ing)\b/);
 		}

@@ -201,23 +201,36 @@ export function journeyLinesHolding(
 			// No such file: most quests have neither whole file from before.
 			return [];
 		}
-		const file = relative(questDir, path);
-		const found: FoundJourneyLine[] = [];
-		let stamp: string | undefined;
-		text.split("\n").forEach((line, index) => {
-			const entry = ENTRY.exec(line);
-			if (entry) stamp = entry.slice(1, 4).filter(Boolean).join(" ");
-			const title = index === 0 && line.startsWith("# ");
-			if (title || isJourneyPointer(line) || !holds(line)) return;
-			found.push({
-				file,
-				line: index + 1,
-				...(stamp ? { stamp } : {}),
-				text: entry ? (entry[4] ?? "") : line.trim(),
-			});
-		});
-		return found;
+		return journeyLinesIn(text, relative(questDir, path), holds);
 	});
+}
+
+/**
+ * The lines of one Journey file's `text` that `holds` says yes to, as
+ * {@link journeyLinesHolding} finds them, each said to be in `file`.
+ * The text is given rather than read, so a file another machine keeps,
+ * answered by a node, is searched as one here is.
+ */
+export function journeyLinesIn(
+	text: string,
+	file: string,
+	holds: (line: string) => boolean,
+): FoundJourneyLine[] {
+	const found: FoundJourneyLine[] = [];
+	let stamp: string | undefined;
+	text.split("\n").forEach((line, index) => {
+		const entry = ENTRY.exec(line);
+		if (entry) stamp = entry.slice(1, 4).filter(Boolean).join(" ");
+		const title = index === 0 && line.startsWith("# ");
+		if (title || isJourneyPointer(line) || !holds(line)) return;
+		found.push({
+			file,
+			line: index + 1,
+			...(stamp ? { stamp } : {}),
+			text: entry ? (entry[4] ?? "") : line.trim(),
+		});
+	});
+	return found;
 }
 
 /**

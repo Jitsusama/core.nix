@@ -7,7 +7,7 @@ use super::*;
 /// A state whose main crossed the figure at `bb` and whose round at
 /// `ccc` passed but for it, with the logs of the check's two failed
 /// runs at `dddd`, the next head, each holding `at_dddd`.
-fn passed_at_ccc(name: &str, at_dddd: &str) -> Scratch {
+pub(super) fn passed_at_ccc(name: &str, at_dddd: &str) -> Scratch {
     let (state, world) = crossed_at_bb(name);
     round(&world, &state, "s").unwrap();
     failed_saying(&state, "dddd", at_dddd);
@@ -23,7 +23,7 @@ fn listed(world: &Stand, state: &State) -> (usize, usize) {
 
 #[test]
 fn a_second_figure_crossed_while_the_first_stays_over_is_told_of_its_own_merge() {
-    let state = passed_at_ccc("over-second", &run_counting(38425, 51420, 77));
+    let state = passed_at_ccc("over-second", &run_counting(38423, 51420, 77));
     let world = on_to_dddd();
     searched(&world, &state, "ccc", "dddd");
     let round = round(&world, &state, "s");
@@ -53,7 +53,7 @@ fn a_second_figure_crossed_while_the_first_stays_over_is_told_of_its_own_merge()
     );
     let green = format!(
         "dddd is green: its round passed, and nothing ran behind it; duplicated-lines is \
-         over its figure {FIGURE} by 10, from bb (#2), and vm-test-lines is over its \
+         over its figure {FIGURE} by 8, from bb (#2), and vm-test-lines is over its \
          figure {VM_FIGURE} by 6, from dddd (#4): each figure's keeper is told and nothing \
          is held"
     );
@@ -94,7 +94,7 @@ fn a_check_that_breaks_another_way_at_a_main_already_over_holds_its_merge() {
 
 #[test]
 fn a_main_still_over_whose_bases_log_is_gone_is_read_by_what_was_kept_of_it() {
-    let state = passed_at_ccc("over-aged", &run_said(38425, 77));
+    let state = passed_at_ccc("over-aged", &run_said(38423, 77));
     let gone = |commit: &str| {
         for run in 1..=2 {
             fs::remove_file(state.log(commit, CHECK, run)).unwrap();
@@ -106,6 +106,10 @@ fn a_main_still_over_whose_bases_log_is_gone_is_read_by_what_was_kept_of_it() {
         round(&world, &state, "s"),
         state.hold(),
         listed(&world, &state),
+    );
+    assert!(
+        !state.log("ccc", CHECK, 2).exists(),
+        "a run at the base wrote its log again, so the base was read by its log"
     );
     // And with nothing kept of the base either, which is said.
     gone("dddd");
@@ -163,7 +167,7 @@ fn a_keepers_line_cut_off_after_its_finding_is_said_when_the_search_settles_agai
     // A net stopped with the finding written and the line unsaid.
     let finding = json!({ "kind": KIND, "test": CHECK, "commit": "bb", "owner_pr": 2 });
     state.find(&finding).unwrap();
-    let told = [(); 2].map(|()| over::told(&state, &search_found_bb(), ("s", "ccc"), &|| false));
+    let told = [(); 2].map(|()| tell_bb(&state, false));
     let line = "duplicated-lines counts 38421, over its figure 38415, from bb (#2): the \
                 figure's keeper is told and nothing is held";
     let log = said(&state);
@@ -197,7 +201,7 @@ fn a_merge_whose_crossing_cant_be_kept_is_held_as_any_that_broke_a_check() {
     failed_saying(&state, "ccc", &run_said(38423, 77));
     fs::create_dir_all(state.root.join("over.json")).unwrap();
     let stood = over::stood(&state, ("s", "ccc"), CHECK);
-    let told = over::told(&state, &search_found_bb(), ("s", "ccc"), &|| false);
+    let told = tell_bb(&state, false);
     let log = said(&state);
     let why = "since that it crossed a figure couldn't be kept";
     assert_eq!(
@@ -234,7 +238,7 @@ fn a_file_that_doesnt_read_is_said_as_it_is_written_anew() {
 fn a_quick_look_tells_the_merge_that_crossed_a_figure_and_holds_nothing() {
     let state = state("over-quick");
     state.set_heads("s", "s").unwrap();
-    failed_saying(&state, "bb", &run_said(38421, 77));
+    failed_saying(&state, "bb", &run_said(38423, 77));
     failed_saying(&state, "ccc", &run_said(38423, 77));
     let world = broken_after_the_first("ccc", "a bb ccc", CHECK);
     let looked = quick(&world, &state);

@@ -225,7 +225,7 @@ impl<S: Store> Shared<S> {
         };
         Err(format!(
             "session {asker} reads none of session {session}'s entries: {here}'s {why}; ask \
-             its quest for them"
+             its hypha for them"
         ))
     }
 

@@ -153,9 +153,19 @@ export async function roomRefusesCarry(
 
 /**
  * The machine a carry goes to, with the room's word on what its
- * pi-carry takes where the order that asked the carry held one.
+ * pi-carry takes where the order that asked the carry held one, and
+ * its node's word, where the order held that, that its road for
+ * large files reaches the machine (scratch-parts-packed.ts).
  */
-export type Going = { readonly to: string; readonly takes?: string };
+export type Going = {
+	readonly to: string;
+	readonly takes?: string;
+	readonly bulk?: true;
+};
+
+/** `going` as a machine and its word, where only its name was given. */
+export const goingTo = (going: string | Going): Going =>
+	typeof going === "string" ? { to: going } : going;
 
 /**
  * As {@link roomRefusesCarry}, for a carry whose order may hold the

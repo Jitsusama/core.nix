@@ -33,6 +33,7 @@ import { SESSION_PROPOSED_CHANGES } from "../../../../lib/internal/session/landi
 import { signedInAs, stubProvider } from "../../../support/stub-provider.ts";
 import {
 	activate,
+	type ExecAnswers,
 	HEADLESS,
 	toolNamed,
 } from "../../support/review-extension.ts";
@@ -459,6 +460,76 @@ describe("proposing through the tool", () => {
 		expect(asked[0]?.base).toBe("main");
 	});
 
+	/** A propose naming its checkout and neither end, with git answering `answers`. */
+	async function proposeFromCheckout(answers: ExecAnswers) {
+		const { provider, asked } = recordingProvider();
+		registerReviewProvider(provider);
+		const { base: _base, head: _head, ...unnamed } = proposal;
+		const answer = await toolNamed(activate(answers), "review_offer").execute(
+			"1",
+			{ ...unnamed, repo: "/src/app" },
+			undefined,
+			undefined,
+			HEADLESS,
+		);
+		return { asked, said: JSON.stringify(answer) };
+	}
+
+	// A tree fetched by name and never cloned keeps no HEAD of origin's,
+	// and its remote may not be named origin at all. Such a propose was
+	// refused with a review's words five times in five sessions in a day.
+	it("takes the base from a remote's main where no HEAD of origin's names a trunk", async () => {
+		const { asked, said } = await proposeFromCheckout({
+			"rev-parse --abbrev-ref HEAD": { stdout: "topic\n" },
+			"refs/remotes/*/main": {
+				stdout: "refs/remotes/upstream/main\nrefs/remotes/upstream/master\n",
+			},
+		});
+
+		expect(said).not.toContain("Name a change");
+		expect(asked.map(({ head, base }) => ({ head, base }))).toEqual([
+			{ head: "topic", base: "main" },
+		]);
+	});
+
+	it("takes master where no remote has a main, and no branch that only ends in one", async () => {
+		const { asked } = await proposeFromCheckout({
+			"rev-parse --abbrev-ref HEAD": { stdout: "topic\n" },
+			"refs/remotes/*/main": {
+				stdout: "refs/remotes/origin/theirs/main\nrefs/remotes/origin/master\n",
+			},
+		});
+
+		expect(asked.map(({ base }) => base)).toEqual(["master"]);
+	});
+
+	it("is refused as a propose, naming head and base, where the checkout gives no base", async () => {
+		const { asked, said } = await proposeFromCheckout({
+			"rev-parse --abbrev-ref HEAD": { stdout: "topic\n" },
+		});
+
+		expect(asked).toHaveLength(0);
+		expect(said).not.toContain("Name a change");
+		expect(said).toContain(
+			"Nothing was proposed: no remote of the checkout at /src/app names a trunk or has a main or master, so it gives no base. Name `head`, the branch holding the work, and `base`, the branch it merges into.",
+		);
+	});
+
+	it("is refused as a propose where no branch is checked out", async () => {
+		const { asked, said } = await proposeFromCheckout({
+			"rev-parse --abbrev-ref HEAD": { stdout: "HEAD\n" },
+			"symbolic-ref --short refs/remotes/origin/HEAD": {
+				stdout: "origin/main\n",
+			},
+		});
+
+		expect(asked).toHaveLength(0);
+		expect(said).not.toContain("Name a change");
+		expect(said).toContain(
+			"Nothing was proposed: /src/app is no checkout with a branch checked out, so it gives no head. Name `head`, the branch holding the work, and `base`, the branch it merges into.",
+		);
+	});
+
 	it("survives a refusal in between, which is when a retry happens", async () => {
 		// Nobody proposes the same change twice for fun. The retry that
 		// exposed this followed a convention gate refusing the title, so the
@@ -477,6 +548,50 @@ describe("proposing through the tool", () => {
 
 		expect(asked).toHaveLength(1);
 		expect(asked[0]?.repo.key).toBe(world.key);
+	});
+});
+
+describe("a description whose only fault is a character with one plain spelling", () => {
+	/** The standing body with `problem` in place of its own. */
+	const bodyWith = (problem: string) =>
+		composePrBody({
+			tldr: "A bound target now keeps everything it was bound to.",
+			problem,
+			solution: "It remembers the whole resolution now, so a retry finds it.",
+			validation: "This test.",
+		});
+
+	// One Unicode ellipsis in a quoted line refused a whole description,
+	// which passed once reworded, at the cost of a second call.
+	it("goes up mended, and the answer says what was changed", async () => {
+		const { provider, asked } = recordingProvider();
+		registerReviewProvider(provider);
+
+		const answer = await offer({
+			...proposal,
+			body: bodyWith("The binding remembered too little\u2026"),
+		});
+
+		expect(asked.map((request) => request.body)).toEqual([
+			bodyWith("The binding remembered too little..."),
+		]);
+		expect(JSON.stringify(answer)).toContain(
+			"Mended in its description as sent: 1 Unicode ellipsis character to three periods.",
+		);
+	});
+
+	it("is refused whole, and mended nowhere, beside a fault its writer must judge", async () => {
+		const { provider, asked } = recordingProvider();
+		registerReviewProvider(provider);
+
+		const answer = await offer({
+			...proposal,
+			body: bodyWith("The binding \u2014 remembered too little\u2026"),
+		});
+
+		expect(asked).toHaveLength(0);
+		expect(JSON.stringify(answer)).toContain("1 Unicode ellipsis character");
+		expect(JSON.stringify(answer)).not.toContain("Mended in its description");
 	});
 });
 

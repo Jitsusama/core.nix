@@ -229,7 +229,8 @@ impl Held {
 /// said to empty whatever it has in hand: nothing is moved off it
 /// on that word until it says no run, and its cores taken hold its
 /// sessions' own work, which moves with them.
-fn at_work(named: &Emptiest) -> bool {
+#[must_use]
+pub fn at_work(named: &Emptiest) -> bool {
     let runs = named.in_hand.is_some_and(|runs| runs > 0);
     named.sessions == 0 && (runs || named.cores_taken >= IN_HAND)
 }
@@ -246,6 +247,20 @@ fn with(pack: Option<&Pack>, machine: Option<&String>) -> Vec<String> {
         .filter(others)
         .cloned()
         .collect()
+}
+
+impl super::Watch {
+    /// The machine this watch counts one fewer of, unbroken, as of
+    /// the last line it held, and for how many seconds it has: none
+    /// where it counts none, as before it holds one fewer and after
+    /// a line that began the count again.
+    #[must_use]
+    pub fn fewer(&self) -> Option<(&str, i64)> {
+        let held = self.packs.unbroken.held.as_ref()?;
+        let fewer = held.verdict == Verdict::OneFewer;
+        let machine = held.machine.as_deref().filter(|_| fewer)?;
+        Some((machine, held.last.duration_since(held.began).as_secs()))
+    }
 }
 
 impl Unbroken {

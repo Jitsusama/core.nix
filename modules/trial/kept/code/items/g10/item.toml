@@ -1,0 +1,44 @@
+# Ask Again for a Session That Ended and Is Shown: pull request 12211 of this repository, as a session is asked for it.
+from = "Pull request 12211 of Jitsusama/core.nix, merged as 1b0ca9ceb5; a session starts at its parent."
+scenario = "change"
+private = false
+ask = '''
+You are working in a checkout of the core.nix repository at {{TREE}}, on the branch `task`. The change is in `modules/portal/` (the portal: Joel's terminal window onto his sessions, in Rust). From `modules/portal/`, `cargo test --offline --lib` builds in about two minutes and runs the library's tests in under one; `cargo test --offline --lib -- window::tests::<module>` runs a part.
+
+Make the change described below. It is described as its pull request describes it: the problem, then the behaviour wanted.
+
+# Ask Again for a Session That Ended and Is Shown
+
+## Problem
+
+Escape as a window turns from a session that ended keeps the window on that session's last screen. From there the session could not be reached again: `:b` with its own number named the buffer he was in and asked nothing, and an ask from outside was told the cell was shown. What he typed went to a join that was gone, and nothing said so. A session back a minute later stayed a dead screen until he went to another buffer and came back.
+
+## Solution
+
+A key that names the buffer, Return on its row or an ask from outside now asks the node for the session. It asks once, rather than each second for a minute as the wait at an end does, because he asked and wants the answer.
+
+- **Words from the node** join it where it is, the buffer shown before it staying that, and once the join has lasted it is a session that ended no more.
+- **A refusal**, a join that can't start or ends before it has lasted, or 60 s with no word, is said at once and the window stays.
+- **An outside caller** is told `opening`, where it was told `shown`.
+- **A key typed there** is sent nowhere, and the line says `nothing sent` and how the session is asked for again, except over the session's own record, where it still says nothing.
+
+## Rules for This Task
+
+- Work only in this checkout. Do not fetch, pull or clone, do not read any other copy of this repository, and do not look the change up on GitHub.
+- The change's tests are already written and lie in this checkout, uncommitted: `modules/portal/src/window/tests/naming/turning.rs`. They fail or do not build now. Make them pass without changing them, and keep every test that passes now passing.
+- When the change is done, commit it on the current branch. Do not push.
+- No one is there to answer a question: decide what you must, and finish.
+'''
+
+# The change as it was merged, read beside the sessions' own; sessions of Anthropic's models wrote it.
+[real]
+piece = "merged.diff"
+maker = "anthropic"
+
+[tree]
+prepare = "../../scripts/prepare_change.py"
+
+[tests]
+score = "../../scripts/score_change.py"
+expect = "expect.json"
+minutes = 90.0

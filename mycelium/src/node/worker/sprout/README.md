@@ -19,6 +19,12 @@ What `../sprout.rs` keeps apart from itself for its length:
 - `beside.rs`: where a sprout begins, here in a folder of its asker's
   tree or with no repository, or on a machine beside this one, and
   the fence it declares there.
+- `cut_here.rs`: a lane sprouted in a tree its asker's own machine
+  cuts for a zone, which it names with that machine or with none:
+  begun as one in a tree a machine beside cuts is, by the start's
+  own cut; with no repository where the zone is the word for none;
+  and refused, in a line that says what does begin, where the
+  machine declares no way to cut a tree or a folder is named too.
 - `emptied.rs`: where a sprout asked on a cloud machine being
   emptied begins: a lane with no repository that names no machine
   on a cloud machine beside it, the one placement would choose now;
@@ -30,6 +36,12 @@ What `../sprout.rs` keeps apart from itself for its length:
   session, which the node keeps beside the held sessions as it is
   asked; the sweep that ends them; and the end of a lane held here
   for the cell that sprouted it.
+- `gives.rs`: the quest a sprout gives the worker machine beside
+  this one that its lane is asked of, on this machine's own word:
+  its asker's own quest and no other, within a carry's bounds, said
+  in the start so that machine's end of the link keeps it; and what
+  becomes of the gift once the start is answered, taken back where
+  that end answers that nothing started.
 - `lanes.rs`: the lanes a cell sprouted, told to it from the book of
   starts, here and on a machine beside: those an end asked as their
   starter would take, less each that ended by what this node keeps

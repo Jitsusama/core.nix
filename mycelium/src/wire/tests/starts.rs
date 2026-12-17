@@ -1,10 +1,16 @@
 //! What a start says beside its work: its title, who asked for
 //! its cell, its zone and whether it is strict, each left out
 //! where none so an older end reads it, and what a title may be.
+//! And the fence a start's answer says its hold began in: each word
+//! handed on as it was said, the key left out where none is said, and
+//! a word this build doesn't know read as not said, the rest of the
+//! answer whole.
 
 use std::path::PathBuf;
 
-use crate::wire::{Start, TITLE_LONGEST, title_refused};
+use serde_json::{Value, json};
+
+use crate::wire::{Start, Started, TITLE_LONGEST, title_refused};
 
 #[test]
 fn a_start_with_no_title_says_nothing_of_it_so_an_older_end_reads_it() {
@@ -174,4 +180,76 @@ fn a_start_not_strict_says_nothing_of_it_so_an_older_node_reads_it() {
         serde_json::from_str::<Start>(later).is_ok(),
         "a start saying more than this end knows still reads"
     );
+}
+
+/// A start's answer saying its machine, its hold, its folder and the
+/// words that join it, and its `fence` as `said` where one is given.
+fn answer_fenced(said: Option<Value>) -> Value {
+    let mut answer = json!({
+        "machine": "tern",
+        "held": "5e55aa01",
+        "folder": "/work",
+        "attach": ["mycelium", "attach", "5e55aa01"],
+    });
+    if let Some(said) = said {
+        answer["fence"] = said;
+    }
+    answer
+}
+
+/// `said` read as a start's answer and written again, as a node that
+/// hands another's answer on writes it.
+fn handed_on(said: &Value) -> Value {
+    let read: Started = serde_json::from_str(&said.to_string()).expect("a start's answer reads");
+    serde_json::to_value(&read).expect("it writes")
+}
+
+// A node from before the word says no fence of the hold it began, and
+// so does an answer that came through one. The key left out is that
+// and nothing more, so it is never written where none was read: an
+// answer handed on says no fence its first node didn't say.
+#[test]
+fn a_starts_answer_that_says_no_fence_is_handed_on_saying_none() {
+    let before = answer_fenced(None);
+    assert_eq!(
+        handed_on(&before),
+        before,
+        "wanted an answer that says no fence handed on as it came, the key left out"
+    );
+}
+
+// A later node may say a fence this build has no word for. It costs
+// a reader that word and not the answer: the start began, and what
+// reads its answer still learns where and as which hold.
+#[test]
+fn a_starts_answer_whose_fence_this_build_doesnt_know_reads_whole_without_it() {
+    for unknown in [
+        json!("moat"),
+        json!(7),
+        json!(null),
+        json!({"kind": "strict"}),
+    ] {
+        let said = answer_fenced(Some(unknown.clone()));
+        assert_eq!(
+            handed_on(&said),
+            answer_fenced(None),
+            "wanted the answer read whole and its fence {unknown} read as not said"
+        );
+    }
+}
+
+// The node that begins a hold says the fence it began it in, and a
+// node that hands its answer on says the same word: what asked the
+// start reads which fence its hold began in, wherever that was, and
+// takes none on trust from what the start declared.
+#[test]
+fn a_starts_answer_says_each_fence_on_as_it_read_it() {
+    for word in ["none", "fence", "strict"] {
+        let said = answer_fenced(Some(json!(word)));
+        assert_eq!(
+            handed_on(&said),
+            said,
+            "wanted the fence `{word}` handed on as it was said"
+        );
+    }
 }

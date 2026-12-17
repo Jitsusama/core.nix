@@ -39,7 +39,9 @@
 //!   that the node before this one left it and its session may
 //!   still be on its way here;
 //! - it was regrown [`AN_HOUR_MOST`] times within the hour, so
-//!   asks in a loop thrash nothing.
+//!   asks in a loop thrash nothing. One that ended no hold and
+//!   began none thrashed nothing and is none of them, so a start
+//!   refused the same way each time spends no later ask.
 //!
 //! Where the judge says a hold of it has run a program that was not
 //! presenting for the bound, the regrow ends that hold, its program
@@ -301,7 +303,7 @@ impl<S: Store> Shared<S> {
         let ends = self.to_end(&line, held)?;
         self.still_wanted(&line, &ends)?;
         self.begins_within(&kept, &line, &by)?;
-        self.regrows_counted(&line.session)?;
+        self.regrows_counted(&line.session, asked)?;
         let own = kept.own(&line.id);
         let ended = self.ended_for(&session, ends).await?;
         // The look the node makes as what is held changes, made now:
@@ -326,6 +328,9 @@ impl<S: Store> Shared<S> {
         let began = match Box::pin(self.begin(&kept, &line, &here)).await {
             Came::Began(began) => began,
             Came::Waits(why) | Came::Ended(why) => {
+                if ended.is_none() {
+                    self.uncounted(&line.session, asked);
+                }
                 let ended = ended.map_or_else(String::new, |ended| {
                     format!(", though its hold {ended} was ended for it")
                 });
@@ -612,7 +617,7 @@ impl<S: Store> Shared<S> {
                  and another account than this node's could have written it"
             ));
         }
-        tree_again::place(kept, line)
+        tree_again::place(kept, line, self.starts_apart)
             .map(drop)
             .map_err(|why| format!("{session} isn't regrown: {why}"))
     }
@@ -642,17 +647,18 @@ impl<S: Store> Shared<S> {
         self.unwatch(watching);
     }
 
-    /// Counts a regrow of `session` set out on now, where fewer
+    /// Counts a regrow of `session` set out on at `now`, where fewer
     /// than [`AN_HOUR_MOST`] were counted of it within the hour:
     /// each that came as far as ending a hold or asking a start,
-    /// whatever came of that, since each may have ended a hold.
+    /// since each may have ended a hold, but for one that ended
+    /// none and began none ([`Self::uncounted`]), which is taken
+    /// out by the same instant.
     ///
     /// # Errors
     ///
     /// Where that many were, saying when the next may be asked.
-    fn regrows_counted(&self, session: &str) -> Result<(), String> {
+    fn regrows_counted(&self, session: &str, now: Instant) -> Result<(), String> {
         let key = (self.held.clone(), session.to_owned());
-        let now = Instant::now();
         let oldest = book(|book| {
             let within = book.regrown.entry(key).or_default();
             within.retain(|at| now.duration_since(*at) < HOUR);
@@ -677,6 +683,21 @@ impl<S: Store> Shared<S> {
             session.escape_debug(),
             after.strftime("%H:%M:%SZ")
         ))
+    }
+
+    /// Takes the regrow of `session` counted at `at` out of the
+    /// hour's count ([`Self::regrows_counted`]): it ended no hold
+    /// and its start began none, so it thrashed nothing, and a
+    /// regrow refused so each time it is asked, as one whose folder
+    /// is closed to this node, is still asked once that is mended.
+    fn uncounted(&self, session: &str, at: Instant) {
+        let key = (self.held.clone(), session.to_owned());
+        book(|book| {
+            let within = book.regrown.entry(key).or_default();
+            if let Some(counted) = within.iter().position(|one| *one == at) {
+                within.remove(counted);
+            }
+        });
     }
 
     /// Ends each of the holds `ends` for the regrow of `session`, as

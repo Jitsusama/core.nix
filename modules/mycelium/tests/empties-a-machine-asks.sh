@@ -4,10 +4,12 @@
 # never asked, one in a turn or with a command out is asked as any
 # other, one the person spoke to is asked after the others, one with
 # something standing to them is asked only onto a machine that says it
-# lays that again, a machine that isn't fit is refused at 77 before
-# anything is asked, and a landing machine at work on over half its
-# cores is landed on no more for now. How a session asked is moved is
-# held in empties-a-machine.sh.
+# lays that again, one that holds a to-do only they can say is done
+# is asked onto none, a machine that isn't fit is refused at 77 before
+# anything is asked, a node whose own machine another made is asked
+# its machines and no more, the run ending 78, and a landing machine
+# at work on over half its cores is landed on no more for now. How a
+# session asked is moved is held in empties-a-machine.sh.
 #
 # Usage: tests/empties-a-machine-asks.sh EMPTIES [NODE [KIT]]
 #
@@ -87,6 +89,43 @@ passed_over "what stands that is no list" \
 	'{"presence":{"wanting":{"kind":"question","forPerson":true}}}'
 passed_over "what stands that holds no object" \
 	"what it has standing to the person can't be read" '{"presence":{"wanting":["question"]}}'
+# A session may say what it asks the person as the one thing it wants
+# (`wants`), in its presence or in its record, and list nothing under
+# `wanting`, or only what is the person's to answer no way: it is
+# kept all the same, by its kind, as something where the kind is
+# another, and as unread where it is no object.
+sensed='"wanting":[{"kind":"sense","forPerson":null}]'
+passed_over "an approval said as the one it wants" \
+	"it has an approval standing to the person, $lays_not" \
+	'{"presence":{"wants":{"kind":"approval","id":"approval@2026-01-02T03:04:05.000Z"}}}'
+passed_over "a question it wants, beside what it senses" \
+	"it has a question standing to the person, $lays_not" \
+	"{\"presence\":{$sensed,\"wants\":{\"kind\":\"question\"}}}"
+passed_over "a block its record says it wants" \
+	"it has a block standing to the person, $lays_not" '{"wants":{"kind":"blocked"}}'
+passed_over "one it wants of another kind" \
+	"it has something standing to the person, $lays_not" '{"presence":{"wants":{"kind":"look"}}}'
+passed_over "one it wants that is no object" \
+	"what it has standing to the person can't be read" '{"presence":{"wants":"approval"}}'
+# One that holds a to-do only the person can say is done (an entry of its
+# presence's `toDos` known done by them) is passed over, named or
+# not, and so is one whose list is no list or holds what is no
+# object, since one of those may be theirs to say.
+to_say='{"quest":"Q-ONE","id":"b","done":"person"}'
+by_check='{"quest":"Q-ONE","id":"a","done":"check"}'
+holds="it holds a to-do only the person can say is done"
+passed_over "a to-do only the person can say is done" "$holds" \
+	"{\"presence\":{\"toDos\":[$by_check,$to_say]}}"
+passed_over "to-dos that are no list" \
+	"the to-dos it holds for the person can't be read" "{\"presence\":{\"toDos\":$to_say}}"
+passed_over "to-dos that hold no object" \
+	"the to-dos it holds for the person can't be read" '{"presence":{"toDos":["person"]}}'
+# One whose to-dos are all known done by a check or a signal, or that
+# lists none, holds nothing for the person to say and is asked.
+by_signal='{"quest":"Q-ONE","id":"c","done":"signal:boot"}'
+asked_as_any "to-dos known done by a check or a signal" \
+	"{\"presence\":{\"toDos\":[$by_check,$by_signal]}}"
+asked_as_any "an empty list of to-dos" '{"presence":{"toDos":[]}}'
 fresh
 asking=$(session skiff kestrel Q-ONE \
 	'{"presence":{"wanting":[{"kind":"question","forPerson":true}]}}')
@@ -148,6 +187,22 @@ ordered "share Q-TWO carry Q-TWO" "a machine that says so no more"
 no_more="passes over skiff: it has a block standing to the person, $lays_not"
 closes "$no_more, read again before its asking" \
 	"a machine that says so no more"
+# One that holds a to-do only the person can say is done stays where the
+# to-do was raised whatever the landing machine says it lays again,
+# and keeps the others of its quest with it.
+fresh
+line=$(keeps true)
+landing=$(machine osprey "$line")
+made "$kestrel" "$landing"
+holding=$(session skiff kestrel Q-ONE "{\"presence\":{\"toDos\":[$to_say]}}")
+mate=$(session wren kestrel Q-ONE)
+listing "$holding" "$mate" "$other"
+run --all
+ends 0 "a to-do, onto a machine that lays again what stands"
+ordered "share Q-TWO carry Q-TWO" "a to-do, onto a machine that lays again what stands"
+closes "passes over skiff: $holds" "a to-do, onto a machine that lays again what stands"
+closes "passes over wren: its quest goes whole, and skiff of it is passed over: $holds" \
+	"a to-do, onto a machine that lays again what stands"
 
 # One the person spoke to is passed over for that never: it is asked
 # after the others, said with why, as one they spoke to inside a day
@@ -396,6 +451,84 @@ unfit "the landing machine over" \
 unfit "the landing machine saturated" \
 	"$takes_none it is over or saturated; name another, or ask again once it isn't" \
 	osprey '{"room":{"saturated":true}}'
+
+# A worker's node is told some sessions of other machines without
+# what they hold for the person, so a run that asks one judges
+# nothing: it reads the list of machines, whose first is the node's
+# own, says which machine made that one and where to run, and ends
+# 78 with no list of sessions read, nothing given, carried or
+# cordoned. The machines named are read for none of it: the node's
+# own may be the machine left, and at the node of the machine that
+# made both the run goes as it did.
+by_harrier='{"made_by":"harrier"}'
+made_kestrel=$(machine kestrel "$by_harrier")
+made_osprey=$(machine osprey "$by_harrier")
+not_here="so nothing is judged here: a worker is told some sessions without what they hold"
+not_here+=" for the person; run this on"
+# The node was asked for its list of machines once, and nothing else.
+asked_machines_alone() {
+	local got
+	got=$(tr '\n' '|' <"$WORK/calls")
+	[[ "$got" == "machines -o json|" ]] || fail "$1: it asked the node «$got»"
+}
+# CASE and what its last line says, then the list of machines, the
+# node's own first. The run is asked with the words `with` holds, and
+# a file of taints stands for it to name, which is left as it was.
+with=(--all)
+not_judged() {
+	local of=$1 line=$2 taints
+	shift 2
+	fresh
+	made "$@"
+	listing "$one"
+	echo "osprey passed-over work disk at 63% or over" >"$WORK/taints"
+	run "${with[@]}"
+	ends 78 "$of"
+	closes "$line" "$of"
+	asked_machines_alone "$of"
+	never_says "skiff" "$of"
+	taints=$(tr '\n' '|' <"$WORK/taints")
+	[[ "$taints" == "osprey passed-over work disk at 63% or over|" ]] ||
+		fail "$of: the file of taints holds «$taints»"
+}
+merlin=$(machine merlin "$by_harrier")
+by_merlin="merlin was made by harrier, $not_here harrier"
+not_judged "a worker's node asked" "$by_merlin" "$merlin" "$made_kestrel" "$made_osprey"
+not_judged "a worker's node asked of its own machine" \
+	"kestrel was made by harrier, $not_here harrier" "$made_kestrel" "$made_osprey"
+not_judged "a worker's node asked of machines that name no maker" \
+	"$by_merlin" "$merlin" "$kestrel" "$osprey"
+# A maker said in a word that is no machine's name is a maker all the
+# same, and the word is not said on.
+for maker in 7 '""' false '{"name":"harrier"}' '"harrier, or so"'; do
+	unnamed=$(machine merlin "{\"made_by\":$maker}")
+	not_judged "a worker's node whose maker is said as $maker" \
+		"merlin was made by another machine, $not_here the machine that made it" \
+		"$unnamed" "$made_kestrel" "$made_osprey"
+done
+with=(--only skiff)
+not_judged "a worker's node asked for one session" \
+	"$by_merlin" "$merlin" "$made_kestrel" "$made_osprey"
+with=(--all --dry)
+not_judged "a worker's node asked dry" "$by_merlin" "$merlin" "$made_kestrel" "$made_osprey"
+never_says "would" "a worker's node asked dry"
+# It cordons nothing: no act is asked, and no line is laid.
+with=(--all --cordons "$WORK/taints")
+not_judged "a worker's node asked to cordon" \
+	"$by_merlin" "$merlin" "$made_kestrel" "$made_osprey"
+# The node of the machine that made both says no maker of its own, in
+# no word or as none, and empties one of them onto the other.
+for own in '{}' '{"made_by":null}'; do
+	fresh
+	harrier=$(machine harrier "$own")
+	made "$harrier" "$made_kestrel" "$made_osprey"
+	listing "$one"
+	run --all
+	ends 0 "the node of the machine that made both, its maker said as $own"
+	says "moved skiff to osprey" "the node of the machine that made both, its maker said as $own"
+	never_says "nothing is judged here" \
+		"the node of the machine that made both, its maker said as $own"
+done
 
 # A taint of any other effect on the landing machine refuses nothing.
 fresh

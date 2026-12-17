@@ -1,6 +1,6 @@
 # `mesh_wait`
 
-`mesh_wait`: say that this session's quest has something
+`mesh_wait`: say that this session's hypha has something
 waiting on the person that only they can do, or with `done`
 that it no longer waits. Its words say a message saved
 as a draft for them to send, in Slack, mail or any other tool, is
@@ -14,7 +14,7 @@ It is kept in
 file the launcher's Needs You reads, so it outlives the session.
 On a worker machine no launcher reads that file, so an item reaches
 the person only by the line its session sends the steward above its
-quest. Its answer there says which: that the steward was told, or,
+hypha. Its answer there says which: that the steward was told, or,
 where none was told of the item as it stands (no steward, one that
 stopped the session, words changed since), that it reached nobody,
 naming `show_person` with its choices in one look (13 December: two
@@ -50,7 +50,7 @@ read-only. A session reads the folder's file alone, and never the
 file beside it, since a fenced command can write that one; under a
 daemon that keeps no such folder no signal clears an item. It
 applies what it read as it starts and as each run ends, so an item
-clears itself. Sealing a quest removes its file. An item
+clears itself. Sealing a hypha removes its file. An item
 needs its why and its steps, since it opens in a drawer of its
 own rather than in the session (Joel, 8 November: "I have no
 clue what to act on or even how"). It carries `said`, the
@@ -62,7 +62,7 @@ its saying) settles it on `done` or marks it ready on `ready`:
 the person's, from a launcher there, or that machine's own
 finding, said by its `to-do` program. It goes to the inbox of
 the address of the session that raised the item, not its
-quest's. One that names an earlier saying, another quest or
+hypha's. One that names an earlier saying, another hypha or
 another session's item changes nothing: its window says so,
 the person's list is told the answer was lost, and what waits
 is said again as it now reads. One that can't be written down
@@ -80,7 +80,43 @@ worker machine itself, is kept and never judged. It carries
 it was last found still true (said again, or found ready by the
 daemon), and its `owner.state` is `ended` once the session that
 raised it ends for good, not parks, until that session starts
-again. A session running on the quest takes up what an ended
+again. A session running on the hypha takes up what an ended
 session left, and what names no owner, as it starts and every
 minute after, so Needs You sends the person to one that runs;
 an item another running session raised stays that session's.
+
+An item waits since `raisedAt`, and said again under its own name
+it keeps that. One that says again an ask another session raised,
+under a name of its own, names that item with `saysAgain` (its id,
+or its hypha's id, a colon and its id) and waits since that one was
+first raised
+(`harness/extensions/mesh-workflow/tools/wait-first-raised.ts`):
+the named item's own time where it waits on a file of this
+machine, where a `firstRaisedAt` earlier than it is refused, and otherwise the time
+`firstRaisedAt` says, which is the session's word, held only to
+being a time that has come, and said back as that. Only a new item
+takes it: one that stands already keeps the time it bore, since the
+person's word on it at their side holds only while that time does,
+and keeps `saysAgain` beside it, and its session is told so. Known
+wrongs: such an item's age reads later than its ask's first raising
+until it is settled and raised anew; nothing checks that the two
+are one ask.
+
+An item whose session was carried to another machine is taken off
+this machine's file once the carry's done file names it at its
+saying or a later one and a presence of that session written since
+the carry is heard from another machine
+(`harness/extensions/mesh-workflow/peer/waits-swept.ts`).
+Only an item of the hypha the carry was for goes so, among the
+sixteen a presence says: any other is said by no presence where it
+lands, so its copy stays here. It is moved, never deleted: each item
+is written first, exactly as it stood, to a file under
+`waiting-set-aside` in the harness's own state
+(`mesh-workflow/waiting-set-aside`, which a fence keeps read-only),
+with why it went, and where that can't be written the item stays and
+the sweep's mark says why. Nothing puts a set-aside file back by
+itself; its items are put back by adding them to the hypha's file,
+not by copying the file over it, which would drop what was raised
+since. Known wrong: an arrival that kept nothing of an item, as an
+older harness's does, leaves it on no list once its copy is set
+aside, until its session says it again.

@@ -279,6 +279,29 @@ describe("a line that could not be judged", () => {
 });
 
 describe("a line that asks beyond and goes nowhere", () => {
+	// On 17 December a rig's count kept «No cell works on december»: the
+	// mesh says the words of what a need is about apart, not as one phrase.
+	it("leaves no word of what it is about in the count, though the mesh says those words apart", async () => {
+		const { counted, told, read } = world({
+			went: {
+				sent: false,
+				reached: [],
+				said: "Not sent: no live cell within three ties works on unmet needs. No cell works on Cells.",
+			},
+		});
+
+		await read();
+
+		expect(counted.at(-1)).toMatchObject({
+			mechanism: "line-need",
+			fired: 0,
+			why: "Not sent: no live cell within three ties works on (a word of it) (a word of it). No cell works on (a word of it).",
+		});
+		expect(told[0]?.words, "the session is told as the mesh said it").toContain(
+			"works on unmet needs",
+		);
+	});
+
 	it("stays with its session, which is told why and to pass it on", async () => {
 		const { told, kept, counted, read } = world({
 			went: {

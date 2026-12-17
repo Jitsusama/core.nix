@@ -32,7 +32,6 @@ import {
 	unanswered,
 	WRITTEN_WITHIN_MS,
 	waitsInSilence,
-	withinOrchestration,
 } from "../../../lib/mesh/unanswered.ts";
 import { count } from "../../../lib/ui/count.ts";
 import { refusedMark } from "../refusals.ts";
@@ -215,7 +214,7 @@ async function openText(at: Local, now = Date.now()): Promise<string> {
 			.filter((one) => at.presences.refusal(one) !== undefined)
 			.flatMap((one) => one.addresses),
 	);
-	const all = unanswered(messages, aliases, now, "named").map((one) => {
+	const open = unanswered(messages, aliases, now, "named").map((one) => {
 		const written = one.written?.filter((address) => !refused.has(address));
 		return written?.length === one.written?.length
 			? one
@@ -225,25 +224,9 @@ async function openText(at: Local, now = Date.now()): Promise<string> {
 					...(written?.length ? { written } : {}),
 				};
 	});
-	// An orchestrator sees its own orchestration's: the rest of the mesh
-	// is not its to unstick. Any other session sees the whole mesh.
-	const heads = at.peer.orchestrates;
-	const members = heads
-		? new Set([
-				...at.peer.addresses,
-				...everyone
-					.filter((one) => one.orchestratedBy === heads)
-					.flatMap((one) => one.addresses),
-			])
-		: undefined;
-	const open = members ? withinOrchestration(all, members) : all;
-	const where = members ? " in this orchestration" : "";
-	const elsewhere =
-		all.length > open.length
-			? ` ${all.length - open.length} more elsewhere on the mesh are left out.`
-			: "";
+	// Every session sees the whole mesh's.
 	if (open.length === 0) {
-		return `No question ${members ? "in this orchestration" : "on the mesh"} is waiting on an answer.${elsewhere}`;
+		return "No question on the mesh is waiting on an answer.";
 	}
 	// What waits only on peers gone from the mesh is counted, not listed:
 	// after a night of moves it filled the list and pushed out the oldest
@@ -261,7 +244,7 @@ async function openText(at: Local, now = Date.now()): Promise<string> {
 		now,
 	)}${goneSaid(goneOnly, now)}`;
 	if (live.length === 0) {
-		return `No question ${members ? "in this orchestration" : "on the mesh"} is waiting on a peer still on the mesh${reached.length > 0 ? " that has written its asker nothing since" : ""}.${gone}${elsewhere}`;
+		return `No question on the mesh is waiting on a peer still on the mesh${reached.length > 0 ? " that has written its asker nothing since" : ""}.${gone}`;
 	}
 	const lines = live.slice(0, MOST_READ).map((waits) => {
 		const { message, waitingOn } = waits;
@@ -285,7 +268,7 @@ async function openText(at: Local, now = Date.now()): Promise<string> {
 		live.length > MOST_READ
 			? ` (the oldest ${MOST_READ} of ${live.length} shown)`
 			: "";
-	return `${live.length} ${live.length === 1 ? "question is" : "questions are"}${where} waiting on an answer from a peer on the mesh, oldest first${more}:${gone}${elsewhere}\n${lines.join("\n")}`;
+	return `${live.length} ${live.length === 1 ? "question is" : "questions are"} waiting on an answer from a peer on the mesh, oldest first${more}:${gone}\n${lines.join("\n")}`;
 }
 
 /**

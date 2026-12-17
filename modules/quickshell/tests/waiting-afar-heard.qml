@@ -1,0 +1,443 @@
+pragma ComponentBehavior: Bound
+
+// A to-do a session on another machine says waits on Joel as one of this
+// machine's does, through Quickshell itself, with WaitingOnYou.qml as the
+// shell has it, and the node, the to-do daemon and notify-send stood in:
+// it is one of what he can do now, it is said once as a notice, and his
+// word on it is written at his side before its row goes and asked of the
+// to-do daemon with the record's own ask, again whenever the daemon tells
+// it as waiting still. The `for-you-holds-to-dos-said-on-other-machines`
+// check runs it twice over one state folder, `RUN` saying which: first,
+// where the daemon's to-dos are heard for the first time ever, and again,
+// as a shell and a daemon started again find what the first left.
+import qs
+import Quickshell
+import Quickshell.Io
+import QtQuick
+import "Expect.js" as Expect
+import "far-record.js" as FarRecord
+
+ShellRoot {
+    id: root
+
+    readonly property bool again: Quickshell.env("RUN") === "again"
+    // What it waits on now, and whether it's judging it, so a change made
+    // while judging isn't judged inside itself.
+    property string waiting: "the node and the daemon to be heard"
+    property bool judging: false
+
+    // The titles notify-send was run with, in the order it wrote them.
+    property var notices: []
+    // Each act the daemon was asked, as asked, without its id.
+    property var acts: []
+    // Each to-do the daemon was told is drawn, as told, without its id.
+    property var drawn: []
+    // What the daemon answers the acts to come, the first first; one it
+    // has no answer for is kept, as the real one keeps it.
+    property var answers: []
+    // Each word of his the shell said it couldn't keep.
+    property var unkept: []
+    // What his word's file held as its row went, read in that very change.
+    property string written: ""
+    property string probing: ""
+
+    readonly property string quest: "QEST-20261215-KTT752"
+    readonly property string listed: "QEST-20261216-ZE2DMZ"
+
+    // One to-do of a session on a cloud machine, as the to-do daemon's
+    // record says it (modules/to-do), as far-record.js beside this file
+    // gives it: `item` laid over what it says, `more` over its record.
+    function far(id, item, more) {
+        return FarRecord.record(root.quest, id, item, more);
+    }
+    function askOf(record, act) {
+        return record.acts.find(one => one.ask.act === act).ask;
+    }
+    // What the daemon is told as one is drawn: its record's own ask, its
+    // item, who says it and what it says as given, under the name drawn.
+    function drawnOf(record) {
+        const given = askOf(record, "done");
+        return { ask: "drawn", item: given.item, of: given.of, said: given.said };
+    }
+    function told(record, state, word) {
+        return Object.assign({}, record, { state: state, ready: state !== "done" },
+            word ? { joel: word } : {});
+    }
+
+    readonly property var sign: far("sign", {})
+    readonly property var review: far("review", { minutes: 2 })
+    readonly property var wait: far("wait", { ready: false }, { state: "later", ready: false })
+    readonly property var third: far("third", { quest: listed, ready: false,
+        owner: { session: "s-ze2", address: "ZE2DMZ" } }, { state: "later", ready: false })
+    readonly property var fresh: far("fresh", { minutes: 3 })
+    // The to-do its session raised as it ended with its work unfinished,
+    // which that session asks him itself too while its want is served.
+    readonly property var ends: far("ends-unfinished-KTT752", { minutes: 4 })
+
+    // What the node serves: one to-do of the folder's own, of no quest,
+    // and the one quest of the two its index holds.
+    property var waitingRecords: [{ key: "waiting:slack:home", kind: "waiting", heard: 1,
+        id: "home", title: "Home", ready: true, minutes: 1 }]
+    readonly property var questRecords: [{ key: `quest:${listed}`, kind: "quest", heard: 1,
+        id: listed, title: "Agents Place", status: "active" }]
+    // What the to-do daemon serves as each run begins: the folder's own
+    // record among them, which For You never reads from it.
+    readonly property var toDoRecords: [{ key: "to-do:slack:home", kind: "to-do", state: "now",
+        order: 0, ready: true, item: { id: "home", quest: "slack", title: "Home" } }]
+        .concat(again ? [sign, review, fresh] : [sign, wait, third, ends])
+
+    property var nodeWatches: ({})
+    property var toDoWatch: null
+
+    function tell(watch, changed, gone) {
+        watch.socket.write(`${JSON.stringify({ id: watch.id, changed: changed,
+            gone: gone ?? [] })}\n`);
+        watch.socket.flush();
+    }
+
+    function ids(list) {
+        return list.map(one => one.id);
+    }
+    function item(id) {
+        return WaitingOnYou.items.concat(WaitingOnYou.afar).find(one => one.id === id);
+    }
+    function served(id) {
+        return WaitingOnYou.afar.find(one => one.id === id);
+    }
+    // What the file of his words holds now, read from the disk by a
+    // reader made for the asking: one kept and read again gives what it
+    // read the time before.
+    function onDisk() {
+        const reader = probe.createObject(root);
+        const text = reader.text();
+        reader.destroy();
+        try {
+            return JSON.parse(text);
+        } catch (error) {
+            return {};
+        }
+    }
+
+    // Judged at each change of what the cases read, each stage by what
+    // it waits for, so nothing here is timed.
+    function judge() {
+        if (judging)
+            return;
+        judging = true;
+        try {
+            let stage = stages[waiting];
+            while (stage !== undefined && stage())
+                stage = stages[waiting];
+        } catch (error) {
+            Expect.fail(`${waiting}: ${error.message}`);
+        }
+        judging = false;
+    }
+    function heard() {
+        Qt.callLater(root.judge);
+    }
+    onNoticesChanged: heard()
+    onActsChanged: heard()
+    onDrawnChanged: heard()
+    onUnkeptChanged: heard()
+
+    Connections {
+        target: WaitingOnYou
+        function onNowChanged() {
+            // As its row goes, in that very change, his word is on disk.
+            if (root.probing !== "" && !root.ids(WaitingOnYou.now).includes(root.probing)) {
+                root.written = JSON.stringify(
+                    root.onDisk().words?.[`${root.quest}:${root.probing}`]?.how ?? null);
+                root.probing = "";
+            }
+            root.heard();
+        }
+        function onLaterChanged() {
+            root.heard();
+        }
+        function onAfarChanged() {
+            root.heard();
+        }
+        function onAfarHeardChanged() {
+            root.heard();
+        }
+        function onAfarWordsChanged() {
+            root.heard();
+        }
+        function onUnkept(each, how) {
+            root.unkept = root.unkept.concat([[each.id, how]]);
+        }
+    }
+
+    // Each stage gives whether it was met, moving `waiting` on when it was.
+    readonly property var stages: again ? againStages : firstStages
+
+    readonly property var firstStages: ({
+        "the node and the daemon to be heard": () => {
+            if (WaitingOnYou.afarHeard === null || notices.length < 1)
+                return false;
+            Expect.same("what he can do now holds the folder's own and the far one, quickest first,"
+                + " and not the end hold its session asks him itself",
+                ids(WaitingOnYou.now), ["home", "sign"]);
+
+            Expect.same("those not ready wait under Later, though the index holds no such quest",
+                ids(WaitingOnYou.later), ["wait", "third"]);
+            Expect.same("only the folder's own rang: those standing as the daemon's were first"
+                + " heard are remembered as said", [notices, Object.keys(WaitingOnYou.noticed).sort()],
+                [["Home"], [`${quest}:sign`, "slack:home"]]);
+            Expect.same("and that first hearing is written down", typeof onDisk().heard, "number");
+            Expect.same("one is from its quest by the index's title, else its session's",
+                [WaitingOnYou.questOf(item("third")), WaitingOnYou.questOf(item("sign")),
+                    WaitingOnYou.questOf(item("wait"))],
+                ["Agents Place", "Skiff Ready", "Skiff Ready"]);
+            Expect.same("a far one's quest makes no session stand as wanting him",
+                Object.keys(WaitingOnYou.standing).sort(), ["SLACK", "slack"]);
+            root.waiting = "the daemon to be told each one drawn";
+            return true;
+        },
+        "the daemon to be told each one drawn": () => {
+            if (drawn.length < 3)
+                return false;
+            Expect.same("the daemon is told each one drawn, those standing at the first hearing"
+                + " too, by its record's own ask, and never the one held back",
+                drawn, [drawnOf(sign), drawnOf(wait), drawnOf(third)]);
+            root.waiting = "one raised after to ring";
+            tell(toDoWatch, [review]);
+            return true;
+        },
+        "one raised after to ring": () => {
+            if (notices.length < 2 || drawn.length < 4)
+                return false;
+            Expect.same("one raised after the first hearing is said as a notice, once",
+                [notices, ids(WaitingOnYou.now)], [["Home", "Do review"], ["home", "review", "sign"]]);
+            Expect.same("and said as drawn as its row joins", drawn[3], drawnOf(review));
+            root.waiting = "his done to be asked of the daemon";
+            root.probing = "sign";
+            root.answers = [{ done: true, tells: [told(sign, "done")] }];
+            WaitingOnYou.settle(item("sign"), "done");
+            Expect.same("its row goes at once", ids(WaitingOnYou.now), ["home", "review"]);
+            return true;
+        },
+        "his done to be asked of the daemon": () => {
+            if (acts.length < 1 || served("sign")?.far.done !== true)
+                return false;
+            Expect.same("his word was on disk as its row went", written, "\"done\"");
+            Expect.same("the daemon is asked by the record's own ask, its of and said as given",
+                acts, [askOf(sign, "done")]);
+            root.waiting = "a daemon that forgot to be asked again";
+            root.answers = [{ done: true, tells: [told(sign, "done")] }];
+            tell(toDoWatch, [told(sign, "now")]);
+            return true;
+        },
+        "a daemon that forgot to be asked again": () => {
+            if (acts.length < 2 || served("sign")?.far.done !== true)
+                return false;
+            Expect.same("told as waiting again, his done is asked again, by itself",
+                acts[1], askOf(sign, "done"));
+            Expect.same("and its row never came back, nor rang",
+                [ids(WaitingOnYou.now), notices.length], [["home", "review"], 2]);
+            root.waiting = "a refusal no press mends to be said";
+            root.answers = [{ error: { code: "bad-act", message: "no such act" } }];
+            WaitingOnYou.settle(item("review"), "notNow");
+            Expect.same("a put-off row leaves for Later at once",
+                [ids(WaitingOnYou.now), ids(WaitingOnYou.later)], [["home"], ["review", "wait", "third"]]);
+            return true;
+        },
+        "a refusal no press mends to be said": () => {
+            if (unkept.length < 1)
+                return false;
+            Expect.same("a word the daemon can't keep is said as unkept, its row standing again",
+                [unkept, ids(WaitingOnYou.now), Object.keys(WaitingOnYou.afarWords)],
+                [[["review", "notNow"]], ["home", "review"], [`${quest}:sign`]]);
+            Expect.same("and is on disk no longer", Object.keys(onDisk().words), [`${quest}:sign`]);
+            root.waiting = "a record changed under the ask to be asked as it reads";
+            const said = far("review", { minutes: 2, said: 4 });
+            root.answers = [{ error: { code: "changed", message: "another saying" }, tells: [said] },
+                { done: true, tells: [told(said, "later", { said: "not now", at: 1,
+                    current: true })] }];
+            WaitingOnYou.settle(item("review"), "notNow");
+            return true;
+        },
+        "a record changed under the ask to be asked as it reads": () => {
+            if (acts.length < 5 || served("review")?.far.putOff !== true)
+                return false;
+            Expect.same("refused as changed, it is asked again by the record as it then reads",
+                [acts[3].said === askOf(review, "notNow").said, acts[4].said.startsWith("4 "),
+                    acts[4].act], [true, true, "notNow"]);
+            Expect.same("and stayed put off throughout, nothing said as unkept",
+                [ids(WaitingOnYou.later), unkept.length], [["review", "wait", "third"], 1]);
+            root.waiting = "a key the folder holds to be the folder's";
+            root.waitingRecords = waitingRecords.concat([{ key: `waiting:${listed}:third`,
+                kind: "waiting", heard: 2, id: "third", title: "The Folder's", ready: false }]);
+            tell(nodeWatches.waiting, waitingRecords);
+            return true;
+        },
+        "a key the folder holds to be the folder's": () => {
+            if (WaitingOnYou.asked.length < 2)
+                return false;
+            Expect.same("one key is one row, the folder's",
+                WaitingOnYou.later.filter(one => one.id === "third").map(one => one.title),
+                ["The Folder's"]);
+            root.waiting = "one told no longer to go";
+            tell(toDoWatch, [], [wait.key]);
+            return true;
+        },
+        "one told no longer to go": () => {
+            if (served("wait") !== undefined)
+                return false;
+            Expect.same("one the daemon tells no longer leaves", ids(WaitingOnYou.later),
+                ["review", "third"]);
+            Expect.same("each was said as drawn once a saying, one said anew again, and neither the"
+                + " one his done hid, told as waiting again, nor the one the daemon refused",
+                drawn.map(one => [one.item.split(":")[1], one.said.split(" ")[0]]),
+                [["sign", "3"], ["wait", "3"], ["third", "3"], ["review", "3"], ["review", "4"]]);
+            root.waiting = "an end hold to stand once its session asks him no more";
+            Sessions.wants = {};
+            return true;
+        },
+        "an end hold to stand once its session asks him no more": () => {
+            if (notices.length < 3 || drawn.length < 6)
+                return false;
+            Expect.same("with no want of its session served, it stands as any other: drawn,"
+                + " counted, rung once and said as drawn",
+                [ids(WaitingOnYou.now), notices[2], drawn[5]],
+                [["home", ends.item.id], "Do ends-unfinished-KTT752", drawnOf(ends)]);
+            root.waiting = "";
+            console.info("every case holds");
+            Qt.callLater(() => Qt.exit(0));
+            return false;
+        }
+    })
+
+    // A shell and a daemon started again: the daemon has forgotten his
+    // words and tells both to-dos as waiting, beside one new.
+    readonly property var againStages: ({
+        "the node and the daemon to be heard": () => {
+            if (acts.length < 2 || notices.length < 1 || drawn.length < 2)
+                return false;
+            Expect.same("a daemon heard anew is told each one that stands drawn, and not the one"
+                + " his done hides", drawn, [drawnOf(fresh), drawnOf(review)]);
+            Expect.same("each word of his is asked of the daemon again, by the record's own ask",
+                acts, [askOf(review, "notNow"), askOf(sign, "done")]);
+            Expect.same("neither row came back", [ids(WaitingOnYou.now), ids(WaitingOnYou.later)],
+                [["home", "fresh"], ["review"]]);
+            Expect.same("and only the new one rang: one bell a key, across a restart",
+                notices, ["Do fresh"]);
+            root.waiting = "";
+            console.info("every case holds");
+            Qt.callLater(() => Qt.exit(0));
+            return false;
+        }
+    })
+
+    // The agents daemon serves a want of the session whose end hold the
+    // first run holds back.
+    Component.onCompleted: {
+        Sessions.wants = again ? {} : { KTT752: { kind: "want", address: "KTT752" } };
+        Sessions.running = [{ address: "KTT752", title: "Skiff Ready",
+            presence: { session: "s-ktt", addresses: ["KTT752"] } }];
+    }
+
+    // What notify-send was run with, a title a line, heard as it's written.
+    FileView {
+        path: Quickshell.env("NOTICED")
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: root.notices = text().split("\n").filter(line => line !== "")
+    }
+
+    // The file his words are kept in, read whole as a case asks.
+    Component {
+        id: probe
+
+        FileView {
+            path: Quickshell.statePath("waiting-afar.json")
+            blockLoading: true
+            printErrors: false
+        }
+    }
+
+    // A stand-in for the machine's node, speaking the daemon interface:
+    // hello, and a watch of each kind For You reads, answered whole.
+    SocketServer {
+        active: true
+        path: Sessions.nodePath
+        handler: Socket {
+            id: node
+            parser: SplitParser {
+                onRead: line => {
+                    const ask = JSON.parse(line);
+                    const records = { waiting: root.waitingRecords, verdict: [],
+                        quest: root.questRecords };
+                    let answer;
+                    if (ask.ask === "hello") {
+                        answer = { id: ask.id, version: 1, domain: "node", state: "running" };
+                    } else if (ask.ask === "watch" && ask.kind in records) {
+                        root.nodeWatches[ask.kind] = { socket: node, id: ask.id };
+                        answer = { id: ask.id, records: records[ask.kind] };
+                    } else {
+                        Expect.fail(`an ask For You has no need of the node for: ${line}`);
+                        answer = { id: ask.id, error: { code: "unknown-ask", message: line } };
+                    }
+                    node.write(`${JSON.stringify(answer)}\n`);
+                    node.flush();
+                }
+            }
+        }
+    }
+
+    // A stand-in for the to-do daemon: hello, the watch of its to-dos
+    // answered whole, and each act answered as the case says, with what
+    // the daemon then tells of its records after the answer.
+    SocketServer {
+        active: true
+        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/to-do.sock`
+        handler: Socket {
+            id: toDo
+            parser: SplitParser {
+                onRead: line => {
+                    const ask = JSON.parse(line);
+                    let answer;
+                    let tells = [];
+                    if (ask.ask === "hello") {
+                        answer = { id: ask.id, version: 1, domain: "to-do", state: "running" };
+                    } else if (ask.ask === "watch" && ask.kind === "to-do") {
+                        root.toDoWatch = { socket: toDo, id: ask.id };
+                        answer = { id: ask.id, records: root.toDoRecords };
+                    } else if (ask.ask === "act") {
+                        const said = root.answers[0] ?? { done: true };
+                        root.answers = root.answers.slice(1);
+                        tells = said.tells ?? [];
+                        answer = Object.assign({ id: ask.id }, said.error
+                            ? { error: said.error } : { done: true });
+                        const asked = Object.assign({}, ask);
+                        delete asked.id;
+                        root.acts = root.acts.concat([asked]);
+                    } else if (ask.ask === "drawn") {
+                        // One it refuses, as a daemon from before it took
+                        // the word refuses every one.
+                        answer = Object.assign({ id: ask.id }, ask.item.endsWith(":third")
+                            ? { error: { code: "unknown-ask", message: line } } : { drawn: true });
+                        const told = Object.assign({}, ask);
+                        delete told.id;
+                        root.drawn = root.drawn.concat([told]);
+                    } else {
+                        Expect.fail(`an ask For You has no need of the to-do daemon for: ${line}`);
+                        answer = { id: ask.id, error: { code: "unknown-ask", message: line } };
+                    }
+                    toDo.write(`${JSON.stringify(answer)}\n`);
+                    toDo.flush();
+                    if (tells.length > 0)
+                        root.tell(root.toDoWatch, tells);
+                }
+            }
+        }
+    }
+
+    // Nothing here waits forever: a case that never comes fails, by name.
+    Timer {
+        running: true
+        interval: 30000
+        onTriggered: Expect.fail(`never came: ${root.waiting}`)
+    }
+}

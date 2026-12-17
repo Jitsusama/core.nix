@@ -380,6 +380,116 @@ async fn a_word_let_go_is_said_again_of_a_session_that_ended_since() {
     );
 }
 
+// A machine's link tells at its opening of every session on the
+// machines it links, before this node has linked them itself, and a
+// node that starts beside the store it kept holds most of them: 557
+// such lines in one node's first ten minutes, each said once a
+// session of its link. The first four a link says in ten minutes
+// are whole and the rest are counted, with the first and the last
+// of them, as other tellings of a link are.
+#[tokio::test]
+async fn words_let_go_as_of_sessions_held_here_are_said_whole_for_a_few_and_counted_past_them() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    holds_its_own(&store);
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut machines[0];
+    tern.opens(&["wren"]).await;
+    let before = crate::lines::said().len();
+
+    // Nine sessions, each going by the address this node's own does.
+    let named = |n: usize| format!("s-else-{n}");
+    let mut said: Vec<link::Frame> = (0..9).map(|n| tells(&named(n), "OWNADR", "wren")).collect();
+    said.push(tells("s-mark", "MARKAA", "wren"));
+    tern.says(&said).await;
+
+    skiff.lists_one("s-mark").await;
+    let whole: Vec<usize> = (0..9).map(|n| said_of(before, &named(n)).len()).collect();
+    assert_eq!(
+        whole,
+        [1, 1, 1, 1, 0, 0, 0, 0, 0],
+        "the first four are said whole, once each, and no other: {:?}",
+        crate::lines::said()
+    );
+
+    tern.stops().await;
+    let counted = "tern's link ended with 5 more sessions it told of as living on machines it \
+                   links that this node holds or held itself, by id or by an address; none \
+                   was taken; from s-else-4 to s-else-8, kept from the log past 4 such lines \
+                   in 10 minutes";
+    let ended = tokio::time::timeout(PATIENCE, async {
+        while !(crate::lines::said().iter()).any(|line| line.ends_with(counted)) {
+            // No event tells a test when a line is said, so it reads
+            // the log again.
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    });
+    assert!(
+        ended.await.is_ok(),
+        "the five past them are counted as the link ends: {:?}",
+        crate::lines::said()
+    );
+}
+
+// A machine's link tells of every session on the machines it links,
+// and a node runs a link for every machine it reaches, so where each
+// link says its first such lines whole a node says a few for every
+// link at once. The links of one node say the kind together: one
+// link's lines are said, another's inside ten minutes of them are
+// counted, and the next line said ends by counting those.
+#[tokio::test]
+async fn words_let_go_as_of_sessions_held_here_are_said_by_one_link_of_a_node_in_a_while() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    holds_its_own(&store);
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern", "gull"], &["wren"]);
+    let [tern, gull] = &mut machines[..] else {
+        panic!("two machines are played");
+    };
+    tern.opens(&["wren"]).await;
+    gull.opens(&["wren"]).await;
+    let before = crate::lines::said().len();
+
+    // Each tells of a session going by the address this node's own
+    // does, and then of one that is listed, by when the first is
+    // judged.
+    let terns = [
+        tells("s-else-0", "OWNADR", "wren"),
+        tells("s-mark-0", "MARKAA", "wren"),
+    ];
+    tern.says(&terns).await;
+    skiff.lists_one("s-mark-0").await;
+    let gulls = [
+        tells("s-else-1", "OWNADR", "wren"),
+        tells("s-mark-1", "MARKBB", "wren"),
+    ];
+    gull.says(&gulls).await;
+    skiff.lists_one("s-mark-1").await;
+    let said = said_of(before, "s-else-0");
+    assert_eq!(said.len(), 1, "the first link's is said whole: {said:?}");
+    let unsaid: Vec<String> = (crate::lines::said().into_iter().skip(before))
+        .filter(|line| line.contains("gull told of s-else-1 "))
+        .collect();
+    assert!(
+        unsaid.is_empty(),
+        "the other link's, inside ten minutes of it, is counted and not said: {unsaid:?}"
+    );
+
+    let terns = [
+        tells("s-else-2", "OWNADR", "wren"),
+        tells("s-mark-2", "MARKCC", "wren"),
+    ];
+    tern.says(&terns).await;
+    skiff.lists_one("s-mark-2").await;
+    let said = said_of(before, "s-else-2");
+    let counted = "kept from the log since a line of this kind was last said: 1 more by this \
+                   node's links, counting 1 in all, the first gull's";
+    assert!(
+        said.len() == 1 && said[0].ends_with(counted),
+        "the next line said counts the one kept from the log: {said:?}"
+    );
+}
+
 /// A room's word of `lane`, a session on wren, as a room says it
 /// that tells every address its session is judged by: the one it
 /// signs with, `own`, and `older` more, the oldest first.

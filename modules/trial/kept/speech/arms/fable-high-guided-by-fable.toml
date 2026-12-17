@@ -1,0 +1,6 @@
+# Claude Fable 5.2 rewrites fable-high-guided's piece, holding that draft and the person's line alone.
+model = "fable"
+effort = "high"
+from = "fable-high-guided"
+instruction = "texts/rewrite.txt"
+rungs = ["status", "explain", "first"]

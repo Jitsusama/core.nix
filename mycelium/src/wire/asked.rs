@@ -27,7 +27,10 @@ use super::{Keys, Maker, OrNone, Typed, once, text};
 /// that asked it and that node proved the word, it says
 /// `"surface": WORD` ([`super::Sprout::surface`]). Where a cell's
 /// session asked it and that node proved which session that is, it
-/// says `"asker": ID`, that session's id.
+/// says `"asker": ID`, that session's id. Where that node is a worker
+/// machine's, the start is a lane it sprouts on a worker machine
+/// beside it and it gave that machine the quest the lane works on its
+/// own word, it says `"gives": QUEST`, that quest's id.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Asked {
     /// Who asked, as the counting node read the asking process.
@@ -46,6 +49,13 @@ pub struct Asked {
     /// proved it, where it proved one: on the wire, `asker`.
     #[serde(rename = "asker", skip_serializing_if = "Option::is_none")]
     pub asking_session: Option<String>,
+    /// The quest the node that counted the start gave, on its own
+    /// word, to the worker machine beside it that it relays the start
+    /// to, where it gave one: the quest the lane works. That node's
+    /// word and never its asker's, read by the end of a link that
+    /// hears a worker machine beside it and by nothing else.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gives: Option<String>,
     /// How the asking session's hold stood as that node counted it,
     /// written among the words above, where that node read it.
     #[serde(flatten, skip_serializing_if = "Option::is_none")]
@@ -120,7 +130,9 @@ impl Asked {
     /// a word one is named by ([`super::Sprout::is_a_surface`]),
     /// which costs it that word alone; so does an asking session,
     /// kept only of a cell's ask and as an id one is said by
-    /// ([`Self::is_a_session`]).
+    /// ([`Self::is_a_session`]), and a quest given, kept only of a
+    /// cell's ask and as a quest's id
+    /// ([`crate::share::ledger::is_quest`]).
     #[must_use]
     pub fn fit(self) -> Option<Self> {
         let Self {
@@ -129,6 +141,7 @@ impl Asked {
             words,
             surface,
             asking_session,
+            gives,
             asker,
         } = self;
         let by = by.fit()?;
@@ -139,6 +152,7 @@ impl Asked {
         let persons = matches!(by, Maker::Person);
         let surface = surface.filter(|word| persons && super::Sprout::is_a_surface(word));
         let asking_session = asking_session.filter(|id| !persons && Self::is_a_session(id));
+        let gives = gives.filter(|id| !persons && crate::share::ledger::is_quest(id));
         let hashed = match &words {
             Some(words) => is_a_hash(words),
             None => asker.as_ref().is_some_and(|asker| asker.behind),
@@ -149,6 +163,7 @@ impl Asked {
             words,
             surface,
             asking_session,
+            gives,
             asker,
         })
     }
@@ -198,8 +213,9 @@ impl<'de> Deserialize<'de> for SaidBy {
 /// `by` and `at` are each said once, as who asks and a whole number,
 /// and `words` once, as text, or not at all; with them which
 /// surface asked where `surface` is said once, as text; which session
-/// asked where `asker` is said once, as text; and how the asker's hold
-/// stood where `joined` is said once, as a count.
+/// asked where `asker` is said once, as text; which quest its node
+/// gives where `gives` is said once, as text; and how the asker's
+/// hold stood where `joined` is said once, as a count.
 #[derive(Default)]
 struct AskedSaid {
     by: Vec<Option<Maker>>,
@@ -207,6 +223,7 @@ struct AskedSaid {
     words: Vec<Option<String>>,
     surface: Vec<Option<String>>,
     asking_session: Vec<Option<String>>,
+    gives: Vec<Option<String>>,
     joined: Vec<Option<u32>>,
     unjoined_since: Vec<Option<String>>,
     typed: Vec<Option<Typed>>,
@@ -229,6 +246,7 @@ impl Keys for AskedSaid {
             "words" => self.words.push(text(value(said)?)),
             "surface" => self.surface.push(text(value(said)?)),
             "asker" => self.asking_session.push(text(value(said)?)),
+            "gives" => self.gives.push(text(value(said)?)),
             "joined" => {
                 let count = value(said)?.as_u64();
                 self.joined
@@ -274,6 +292,7 @@ impl Keys for AskedSaid {
             // Either said twice or as no text is none and the rest stands.
             surface: once(self.surface),
             asking_session: once(self.asking_session),
+            gives: once(self.gives),
             asker: asker(),
         })
     }

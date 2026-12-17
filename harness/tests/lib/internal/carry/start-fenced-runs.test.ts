@@ -28,6 +28,7 @@ import {
 	type Sandbox,
 	sandboxFor,
 } from "../../../../lib/internal/sandbox/sandbox.ts";
+import { shellHere } from "../../../../lib/internal/shell/shell-here.ts";
 import { SSH_GUARD_OFF } from "../../../../lib/internal/shell/ssh-guard.ts";
 import { git } from "../../../support/git-fixture.ts";
 import {
@@ -76,6 +77,7 @@ async function started(drawn: Sandbox = INSIDE) {
 	const runs = await fencedFor(
 		{ session: "s-fenced", cwd: tree },
 		drawn,
+		shellHere,
 		async () => SSH_GUARD_OFF,
 	);
 	if (!runs) throw new Error("no fence was laid for it");

@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use super::feeding::DeskStart;
 use super::proved::Unproved;
-use super::{Processes, SPROUT_PRESENT_WITHIN, Shared, asking_hold, cut, sprouted};
+use super::{Processes, SPROUT_PRESENT_WITHIN, Shared, asking_hold, cut, document, sprouted};
 use crate::declared::{Declared, NotKnown, controls_escaped};
 use crate::flow;
 use crate::guarded::Guarded;
@@ -329,24 +329,24 @@ impl<S: Store> Shared<S> {
             let known = crate::declared::known(&declared_at);
             let peer = (client, started);
             let surface = super::asker::surface::of_a_sprout(surface, by, peer, &processes, &known);
+            let login = super::marks::started::Login::of(&asked, by, client, &processes);
             let connected = client.zip(started);
             let known = (&known, &guarded);
             let judged = sprouted_known(&asked, by, connected, &processes, &home, &here, known);
+            let judged = judged.and_then(|judged| login.refused().map_or(Ok(judged), Err));
             let asking = client.map(|client| (client, started));
             let stood = asking_hold::of_client(&held, asking, (&processes, &among), says);
-            (surface, (judged, stood))
+            ((surface, login), (judged, stood))
         })
         .await
-        .map(|(surface, judged)| {
+        .map(|((surface, login), judged)| {
             // Said whether the sprout starts or not: what is proved
             // is its asker, and a word dropped is dropped either way.
             if let Some(surface) = &surface {
                 said!("{}", surface.line());
             }
-            (
-                surface.and_then(super::asker::surface::OfASprout::proved),
-                judged,
-            )
+            let surface = surface.and_then(super::asker::surface::OfASprout::proved);
+            ((surface, login), judged)
         });
         let (
             (
@@ -358,7 +358,7 @@ impl<S: Store> Shared<S> {
                 moved,
             ),
             (stood, dropped),
-            surface,
+            (surface, login),
         ) = match judged {
             Ok((surface, (Ok(sprouted), stood))) => (sprouted, stood, surface),
             Ok((_, (Err(refused), _))) => return self.refused_said(refused),
@@ -370,6 +370,9 @@ impl<S: Store> Shared<S> {
         if let Some(why) = DeskStart::untold(fed.as_ref(), &mut start.command, &self.machine) {
             return self.refused_said(Answer::Err(why));
         }
+        // Its start's mark is laid before the start is asked, of the
+        // first words as its command now hands them.
+        let laid = (self.marks).start_laid(&login, surface.clone(), &start.command);
         // Said once the sprout is judged one that starts, so a sprout
         // refused says nothing of what it would have kept.
         if let Some(dropped) = dropped {
@@ -405,6 +408,7 @@ impl<S: Store> Shared<S> {
         let start = Start { once, ..start };
         let start = fenced_as_asked(strictly, fenced_for_the_cloud(by, start));
         let reply = asking.start(start).await;
+        self.marks.start_asked(laid, &reply, &self.machine);
         self.logs(|log| left_out.tell_began(&reply, log));
         match reply {
             Ok(Response::Started(started)) => {
@@ -435,7 +439,8 @@ impl<S: Store> Shared<S> {
         }
         // Held to what a sprout may name before who asks is read, so
         // one that names too much costs no reading and logs no key.
-        let why = sprout::keys_refused(&asked.tolerates, &self.realm)?;
+        let typed = || super::marks::started::of_a_link(asked).map(str::to_owned);
+        let why = sprout::keys_refused(&asked.tolerates, &self.realm).or_else(typed)?;
         self.logs(|log| here.tell(&why, log));
         Some(Answer::Err(why))
     }
@@ -467,6 +472,28 @@ impl<S: Store> Shared<S> {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let _ = write(&mut *log);
+    }
+
+    /// `command` as this node's own starter is told it. Where a
+    /// session this node proved asks it as a sprout at its own
+    /// socket ([`asking_hold::Asking`]) says in its presence here
+    /// that a starter chose its realm
+    /// ([`document::chosen::by_a_starter`]), the sprout's own command
+    /// says a sprout chose its session's ([`sprout::says_chosen`]):
+    /// the sprout begins in its asker's realm, and its session says
+    /// so. Any other command is as it was: a start relayed here has
+    /// no asker this node proved, and what an asker's presence says
+    /// is its own machine's to read.
+    pub(super) fn tells_its_realm(&self, mut command: Vec<String>) -> Vec<String> {
+        let asker = (self.sprout_asking.as_deref()).and_then(|read| read.session.as_ref());
+        // A presence the reading left out says nothing chosen.
+        let chosen = asker.is_some_and(|(session, _)| {
+            document::chosen::by_a_starter(&self.store.reading(), session)
+        });
+        if chosen {
+            sprout::says_chosen(&mut command);
+        }
+        command
     }
 
     /// The fence a start `from` relayed here, taken as the person's as
