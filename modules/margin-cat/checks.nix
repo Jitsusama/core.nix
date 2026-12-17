@@ -156,6 +156,7 @@ onLinux {
       ledge = lib.filterAttrs (
         name: _:
         name == "quickshell/surfaces/MarginCatLedge.qml"
+        || name == "quickshell/surfaces/MarginCatRow.qml"
         || lib.hasPrefix "quickshell/surfaces/MarginCat" name && lib.hasSuffix ".js" name
       ) shell;
       laid = lib.concatStrings (

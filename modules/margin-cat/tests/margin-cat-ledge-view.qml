@@ -34,11 +34,16 @@ ShellRoot {
     readonly property var west: ({ left: 20, top: 400, width: 344 })
     readonly property var east: ({ left: 396, top: 400, width: 344 })
     property var column: wide
+    // The tile of the window her seat is counted from, as niri's layout
+    // says it, once a case scrolls the strip (scrolls()).
+    property var tile: null
     property var home: ({ x: 300, y: 336 })
     property var doing: does({})
     // Where the puppy was drawn, each time it changed, and what failed.
     property var seen: []
     property int blank: 0
+    // How many runs after her were planned, since last set to none.
+    property int runs: 0
     property var failures: []
     // What's waited for next, and what's done once it's so.
     property var waits: null
@@ -112,6 +117,7 @@ ShellRoot {
             across: root.across
             home: root.home
             column: root.column
+            sat: root.tile
             doing: root.doing
             carded: false
             visited: false
@@ -127,7 +133,11 @@ ShellRoot {
                     root.blank += 1;
                 root.checks();
             }
-            onShowingChanged: root.checks()
+            onShowingChanged: {
+                if ((ledge.showing?.steps ?? []).some(step => step.beat === "follows" && step.way))
+                    root.runs += 1;
+                root.checks();
+            }
         }
     }
 
@@ -421,7 +431,42 @@ ShellRoot {
                 [beats(ledge.showing), ledge.showing.done.puppy?.set ?? null, ledge.drawnAt],
                 ["packs sweeps loads", "laden", { x: 474, y: 336 }]);
             until("his run planned", () => (ledge.showing?.steps ?? [])
-                .some(step => step.beat === "follows" && step.way), chases);
+                .some(step => step.beat === "follows" && step.way),
+                () => scrolls(-30, () => scrolls(30, chases)));
+        });
+    }
+
+    // niri scrolls the strip `by` as he runs after her, the keys gone on
+    // to a column off the glass (Joel, 2026-12-16 19:24Z: "he jumps up and
+    // down from the top"): the window she sat on last is said that far
+    // across, and her way anew a report later. All the ledge keeps goes
+    // over with the tops in that turn, drawn a lag short of there, and his
+    // run stands as planned: not cut, nothing packed and nothing brought
+    // anew. And back before that scroll is done, the two adding up. It
+    // scrolls from her first, she standing where she stood: the other way
+    // he'd be let nearer her meanwhile, rightly, and the cases after count
+    // on where he's held.
+    function scrolls(by: int, then: var): void {
+        const [run, drew, at] = [ledge.showing, seen.length, ledge.drawnAt.x];
+        const over = one => Object.assign({}, one, { left: one.left + by });
+        const anew = () => seen.slice(drew).some(on =>
+            ["comes", "packs", "loads", "unloads", "goes", "hails"].includes(on.beat));
+        const way = Object.assign({}, doing.bound, { x: doing.bound.x + by,
+            column: over(doing.bound.column), tops: doing.bound.tops.map(over) });
+        tile = tile ?? { id: 2, column: 2, row: 1, left: 396, top: 400, width: 344, height: 200 };
+        tile = over(tile);
+        after(20, () => {
+            expect(`the strip scrolls ${by} under his run, her way not yet said anew: it stands`,
+                [ledge.showing === run, ledge.drawnAt.x, ledge.aside * by < 0,
+                    Math.abs(ledge.aside) <= Math.abs(by) + 30],
+                [true, at + by, true, true]);
+            doing = Object.assign({}, doing, { bound: way });
+            after(60, () => {
+                expect(`her way said anew ${by} across: his run stands as planned, nothing anew`,
+                    [ledge.showing === run, ledge.drawnAt.x, ledge.beat, anew()],
+                    [true, at + by, "follows", false]);
+                then();
+            });
         });
     }
 
@@ -442,19 +487,57 @@ ShellRoot {
                 [true, true, "follows"]);
             column = west;
             home = { x: 98, y: 336 };
+            tile = { id: 1, column: 1, row: 1, left: 20, top: 400, width: 344, height: 200 };
             doing = does({});
-            until("laid out beside her", () => rests(2) && ledge.within.to === 364, () => {
-                const air = seen.filter(on => on.up > 0);
-                expect("she sits, he comes on: in the air only over the gap, in sight all the way",
-                    [air.length > 0, air.every(on => on.x > 117 - 32 - 4 && on.x < 133), blank,
-                        seen.every(on => on.past === 1 ? on.to === 760
-                            : on.from === 20 && on.to === 364)],
-                    [true, true, 0, true]);
-                expect("the pile lies beside her on the window she went to",
-                    [ledge.within, ledge.side, ledge.lie.length, ledge.stands.seen],
-                    [{ from: 20, to: 364 }, 1, 2, 0]);
-                strays();
+            until("in the air over the gap", () => ledge.lifted > 0, () => leaps(40, lands));
+        });
+    }
+
+    // The strip scrolls `by` as he's in the air over the gap, she sat on
+    // her new top and riding with it: both tops go over by the one vector
+    // and his arc stands, counted from the ledge, so he lands where he
+    // would have, on her top.
+    function leaps(by: int, then: var): void {
+        const [run, drew] = [ledge.showing, seen.length];
+        const anew = () => seen.slice(drew).some(on =>
+            ["comes", "packs", "loads", "goes", "hails"].includes(on.beat));
+        runs = 0;
+        tile = Object.assign({}, tile, { left: tile.left + by });
+        column = { left: west.left + by, top: west.top, width: west.width };
+        home = { x: home.x + by, y: home.y };
+        after(20, () => {
+            doing = does({ riding: true });
+            after(60, () => {
+                expect(`the strip scrolls ${by} as he's in the air over the gap: his arc stands`,
+                    [ledge.showing === run, ledge.drawnAt.x, ledge.heard.bound?.x ?? null,
+                        ledge.drawnOn?.left ?? null, anew()],
+                    [true, 98 + by, 98 + by, 20 + by, false]);
+                doing = does({});
+                until("laid out beside her, scrolled",
+                    () => rests(2) && ledge.within.to === 364 + by, () => then(by));
             });
+        });
+    }
+
+    // He lands on her top where he would have; and the strip scrolls back
+    // with the row laid, she carrying it, for the cases after.
+    function lands(by: int): void {
+        const air = seen.filter(on => on.up > 0);
+        expect("she sits, he comes on: in the air only over the gap, in sight all the way",
+            [air.length > 0, air.every(on => on.x > 117 - 32 - 4 && on.x < 133), blank,
+                seen.every(on => on.past === 1 ? on.to === 760 : on.to - on.from === 344
+                    && (on.from === 20 || on.from === 20 + by))],
+            [true, true, 0, true]);
+        expect("the pile lies beside her on the window she went to, no run planned anew",
+            [ledge.within, ledge.side, ledge.lie.length, ledge.stands.seen, runs],
+            [{ from: 20 + by, to: 364 + by }, 1, 2, 0, 0]);
+        tile = Object.assign({}, tile, { left: 20 });
+        column = west;
+        home = { x: 98, y: 336 };
+        doing = does({ riding: true });
+        after(60, () => {
+            doing = does({});
+            until("laid out beside her", () => rests(2) && ledge.within.to === 364, strays);
         });
     }
 
@@ -631,6 +714,36 @@ ShellRoot {
                     ["follows", 1, true]);
                 until("laid out beside her by the tops", () => rests(2), () => {
                     expect("he came along the tops, never from over the screen's",
+                        [seen[0].x > 300, seen.every(on => on.up < 50)], [true, true]);
+                    ridesOut();
+                });
+            });
+        });
+    }
+
+    // Her window rides wholly off the glass with her sat on it, two steps
+    // of the keys at a tap: the row rides off with her, nothing gone from
+    // the glass that the window didn't take, and as she sits again he's
+    // in along the tops as a first time, by no drop from above.
+    function ridesOut(): void {
+        const sat = home;
+        column = { left: west.left - 760, top: west.top, width: west.width };
+        home = null;
+        doing = does({ riding: true, place: { x: sat.x - 760, y: sat.y }, tiles: [east] });
+        after(60, () => {
+            expect("her window rides wholly off the glass with her sat on it: the row rides "
+                + "with it", [ledge.drawnAt?.x ?? null, ledge.lie.length, ledge.about],
+                [sat.x - 760, 2, true]);
+            doing = does({ place: { x: sat.x - 760, y: sat.y }, tiles: [east] });
+            after(400, () => {
+                expect("off the glass and her ride done, the row is gone unseen, to come as a "
+                    + "first time", [ledge.about, ledge.slidOff], [false, true]);
+                seen = [];
+                column = west;
+                home = sat;
+                doing = does({ tiles: [west, east] });
+                until("laid out beside her by the tops again", () => rests(2), () => {
+                    expect("he came along the tops again, never from over the screen's",
                         [seen[0].x > 300, seen.every(on => on.up < 50)], [true, true]);
                     fetches();
                 });
