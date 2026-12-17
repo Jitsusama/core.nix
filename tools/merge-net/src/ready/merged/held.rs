@@ -117,6 +117,18 @@ fn count(line: &str) -> Option<(&str, (u64, u64))> {
     Some((name, (count.parse().ok()?, figure.parse().ok()?)))
 }
 
+/// Each count over its figure in `said`, what nix said of a build of
+/// the check, where a builder ended in it as code-health does for a
+/// count over its figure: its name, with the count and the figure.
+/// None where the check failed any other way. The net reads main's
+/// own failure by this (`watch/over.rs`), so it and `ready` call the
+/// same failure a count over.
+pub(crate) fn over_alone(said: &str) -> Option<BTreeMap<&str, (u64, u64)>> {
+    let named = said.lines().filter(|line| line.contains(OVER));
+    let over: BTreeMap<_, _> = named.filter_map(count).collect();
+    (fits::ended_over(said) && !over.is_empty()).then_some(over)
+}
+
 /// What `refused`, a refusal that quotes what nix said at the merge,
 /// goes on to say of each count over its figure there that this head
 /// raises: its own rise, from main's count as the check's log `mains`
