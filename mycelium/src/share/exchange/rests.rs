@@ -24,6 +24,26 @@
 //! back, the log says so once a link, since it names a thing that
 //! moves and tells nobody.
 //!
+//! A link looks each second, and at that pace alone a gift waits
+//! up to a second to be said, and what its worker then says it
+//! holds as long again to be written. So the share wakes its link
+//! for a look ahead of that pace ([`Exchange::woken`]) as the table
+//! tells of a gift to the link's other end, and as a ledger that a
+//! word the link heard left held back unwritten comes due. A
+//! ledger told, any other mark, and a ledger another link's word
+//! or a look left held back wake no link and are found at each
+//! link's next look at its pace: many links mind one, and woken
+//! for it they would all look in the one moment. A folder of
+//! ledgers or of marks made wakes one link alone, whose look has
+//! the watch asked again. A
+//! link between two workers beside each other is woken for
+//! nothing: a look at once comes before the other worker marked
+//! a carry's arrival, and what is said of the hypha's record so
+//! soon crosses only by what that worker keeps of it until the
+//! mark, in memory alone.
+//! Looks so woken come no closer than [`WOKEN_EVERY`], and are
+//! counted among none of those that read who was given what.
+//!
 //! [`Watch::stirred`]: super::super::watch::Watch::stirred
 
 use std::collections::BTreeSet;
@@ -61,6 +81,85 @@ struct Stirred {
     owed: bool,
 }
 
+/// What a link keeps of the looks its share wakes it for.
+#[derive(Default)]
+struct Wake {
+    /// Where the table stood as what moved was last weighed for a
+    /// look: none until the link first looks or waits.
+    weighed: Option<u64>,
+    /// The ledger held back that this link next looks for.
+    held: Option<HeldBack>,
+    /// When the last ledger held back after that one is due, for a
+    /// look of its own once that one's is called for.
+    later: Option<Instant>,
+    /// Whether a look is wanted that none was called for yet, kept
+    /// so a wait given up for other work loses nothing.
+    wanted: bool,
+    /// When a look was last called for, by the link's clock.
+    last: Option<tokio::time::Instant>,
+    /// Whether the look now made is one called for here.
+    woke: bool,
+}
+
+/// A ledger that a word this link heard left held back unwritten.
+struct HeldBack {
+    /// When it is due to be written.
+    due: Instant,
+    /// When that is by the link's clock, once the link waits for it.
+    until: Option<tokio::time::Instant>,
+}
+
+impl HeldBack {
+    /// One due at `due`, which the link has yet to wait for.
+    const fn due_at(due: Instant) -> Self {
+        Self { due, until: None }
+    }
+}
+
+impl Wake {
+    /// Keeps where the table `stood` as a look began, where the
+    /// link neither looked nor waited yet: what moves from its
+    /// first look on is weighed as it first waits, or a gift that
+    /// moved while that look ran woke it for none.
+    fn looks_from(&mut self, stood: u64) {
+        self.weighed = self.weighed.or(Some(stood));
+    }
+
+    /// Keeps that a ledger a word this link heard first held back
+    /// is due at `due`, where one is. One waited for already stands,
+    /// and the last held back after it is looked for in its turn.
+    fn holds_back(&mut self, due: Option<Instant>) {
+        let Some(due) = due else {
+            return;
+        };
+        match &self.held {
+            Some(held) if due > held.due => self.later = self.later.max(Some(due)),
+            Some(_) => {}
+            None => self.held = Some(HeldBack::due_at(due)),
+        }
+    }
+
+    /// When the link's wait for the ledger held back ends, by its
+    /// own clock: none where none is held back. Reckoned once, as
+    /// the link first waits for it, so a wait given up and begun
+    /// again ends when it would have.
+    fn held_until(&mut self) -> Option<tokio::time::Instant> {
+        let held = self.held.as_mut()?;
+        let left = held.due.saturating_duration_since(Instant::now());
+        let until = (held.until).get_or_insert_with(|| tokio::time::Instant::now() + left);
+        Some(*until)
+    }
+
+    /// Keeps that the wait for the ledger held back has ended, so a
+    /// look is wanted for it, and no second one: a look that leaves
+    /// it unwritten, as where another holds it, is followed by none.
+    /// The last held back after it is waited for next.
+    fn held_is_due(&mut self) {
+        self.wanted |= self.held.is_some();
+        self.held = self.later.take().map(HeldBack::due_at);
+    }
+}
+
 /// What a link keeps of its looks' rest.
 pub(super) struct Rest {
     /// What moved under this machine's state.
@@ -90,6 +189,9 @@ pub(super) struct Rest {
     /// which a look says once a line is due
     /// ([`Exchange::says_took`]).
     pub(super) took: TookSaid,
+    /// What this end keeps of the looks it is woken for
+    /// ([`Exchange::woken`]).
+    wake: Wake,
 }
 
 impl Rest {
@@ -105,6 +207,7 @@ impl Rest {
             missed_said: false,
             looks: Looks::default(),
             took: TookSaid::default(),
+            wake: Wake::default(),
         }
     }
 }
@@ -186,11 +289,17 @@ impl Exchange {
     pub fn look(&mut self) -> io::Result<Vec<Say>> {
         let at = now();
         self.says_took(at);
+        self.rest.wake.looks_from(self.rest.moved.count());
+        let woken = std::mem::take(&mut self.rest.wake.woke);
         let due = (self.rest.whole_at).is_none_or(|whole| at.duration_since(whole) >= WHOLE_EVERY);
         let stirred = self.stirred_at(at);
         let rests = (stirred.as_ref()).is_some_and(|stirred| stirred.hyphae.is_empty());
         if let Some(stirred) = stirred.filter(|_| !due) {
-            self.rest.looks.rested();
+            // One woken ahead of the link's pace is none of the
+            // looks its pace counts, or the marks were read oftener.
+            if !woken {
+                self.rest.looks.rested();
+            }
             if rests && !stirred.owed {
                 return Ok(Vec::new());
             }
@@ -202,7 +311,9 @@ impl Exchange {
         self.rest.heard.clear();
         #[cfg(test)]
         WHOLE.with(|whole| whole.set(whole.get() + 1));
+        self.rest.looks.woken(woken);
         let looked = self.look_whole();
+        self.rest.looks.woken(false);
         self.rest.whole_at = Some(now());
         self.rest.stood = looked.is_ok().then_some(stood);
         if rests && let Ok(says) = &looked {
@@ -296,16 +407,82 @@ impl Exchange {
             }
             _ => self.rest.stirred = true,
         }
-        let says = self.heard(say)?;
-        Ok(self.outbound(says))
+        let began = Instant::now();
+        let heard = self.heard(say);
+        let due = self.places.ledgers().due_since(began);
+        self.rest.wake.holds_back(due);
+        Ok(self.outbound(heard?))
     }
 
     /// Waits until the share of `exchange` wants a look ahead of
-    /// its link's pace. Nothing wakes a link yet, so it waits for
-    /// ever: the cases of a link woken stand on this name.
+    /// its link's pace, and for ever where the end shares nothing
+    /// or its other end is a worker beside this one, which takes a
+    /// hypha's record only once it marked the arrival: until the
+    /// table tells of something moved that wakes this
+    /// link ([`Self::wakes_for`]), or a ledger that a word it
+    /// heard left held back unwritten is due, and then until
+    /// [`WOKEN_EVERY`] has passed since the last look so called
+    /// for. The look made next is then counted as none of its
+    /// pace's. A wait given up for other work loses nothing: what
+    /// it found wanted is kept, and what moved meanwhile is weighed
+    /// as it is begun again.
     pub async fn woken(exchange: &mut Option<Self>) {
-        let _ = exchange;
-        std::future::pending().await
+        let Some(exchange) = exchange.as_mut().filter(|end| !end.sibling()) else {
+            return std::future::pending().await;
+        };
+        let mut told = exchange.rest.moved.tells();
+        while !exchange.wakes() {
+            let heard = match exchange.rest.wake.held_until() {
+                Some(until) => tokio::time::timeout_at(until, told.changed()).await,
+                None => Ok(told.changed().await),
+            };
+            match heard {
+                Ok(Ok(())) => {}
+                Err(_) => exchange.rest.wake.held_is_due(),
+                // The table is kept by this end, so it tells for as
+                // long as this waits; were it gone, nothing would.
+                Ok(Err(_)) => return std::future::pending().await,
+            }
+        }
+        let wake = &mut exchange.rest.wake;
+        if let Some(last) = wake.last {
+            tokio::time::sleep_until(last + WOKEN_EVERY).await;
+        }
+        wake.last = Some(tokio::time::Instant::now());
+        wake.wanted = false;
+        wake.woke = true;
+    }
+
+    /// Whether a look is wanted ahead of the link's pace: one found
+    /// wanted before and not called for yet, or something the table
+    /// tells moved since it was last weighed that wakes this link.
+    /// What moved before the link first looked or waited is its
+    /// first look's to find, which comes as it opens.
+    fn wakes(&mut self) -> bool {
+        if self.rest.wake.wanted {
+            return true;
+        }
+        let (wakes, now) = match self.rest.wake.weighed {
+            Some(weighed) => {
+                let wakes = |what: &What| self.wakes_for(what);
+                self.rest.moved.wakes_since(weighed, wakes)
+            }
+            None => (false, self.rest.moved.count()),
+        };
+        self.rest.wake.weighed = Some(now);
+        self.rest.wake.wanted = wakes;
+        wakes
+    }
+
+    /// Whether `what` moved calls for a look ahead of the link's
+    /// pace: a gift to the other end's machine alone. A ledger,
+    /// which many links may mind, and any other mark, which every
+    /// link minds, wait for each link's next look at its pace.
+    fn wakes_for(&self, what: &What) -> bool {
+        match what {
+            What::Gift(worker) => *worker == self.other,
+            What::Ledger(_) | What::Anything => false,
+        }
     }
 
     /// What stirs this link at a look made at the time `at`, where
@@ -342,7 +519,7 @@ impl Exchange {
             match what {
                 What::Ledger(id) if minded => stirred.hyphae.insert(id),
                 What::Ledger(_) => false,
-                What::Anything => return None,
+                What::Gift(_) | What::Anything => return None,
             };
         }
         if !stirred.hyphae.iter().all(|id| self.says_still(id)) {

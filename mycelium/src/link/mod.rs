@@ -1628,6 +1628,7 @@ async fn run_paced<S: Store>(
                     Ok(())
                 }
                 () = looking.tick() => end.look(&mut writing).await,
+                () = Exchange::woken(&mut end.exchange) => end.look_at_share(&mut writing).await,
                 () = paced::until(end.pacing.due()) => end.send_presence(&mut writing).await,
                 () = own_health::moved(&mut end.health.told) => {
                     end.send_machine(&mut writing).await
@@ -1759,18 +1760,16 @@ fn paces() -> (tokio::time::Interval, Looking) {
 }
 
 /// When a link next looks at what it carries: at once as it opens, and
-/// then [`LOOK_EVERY`] after each look ended.
+/// then [`LOOK_EVERY`] after each look ended; its share alone looks
+/// sooner, as that wakes the link ([`Exchange::woken`]).
 ///
-/// Until 7 December 2026 this was an interval that delayed a missed
-/// look, and such a one counts from when a look began: a look that ran
-/// past [`LOOK_EVERY`] had the next due as it ended. The link's loop
-/// takes one of what is ready, by chance, so with a look always ready
-/// it heard about one frame a look and sent about one, however many
-/// waited. Counted from a look's end, every look leaves the rest of
-/// the loop a whole [`LOOK_EVERY`] to itself, whatever the look cost.
-/// That is time and no measure of work: one frame whose hearing takes
-/// as long, as a share's act on a slow disk may, spends it, and the
-/// look is ready beside whatever waits next.
+/// The link's loop takes one of what is ready, by chance. Counted from
+/// a look's start, the look after one that ran past [`LOOK_EVERY`] is
+/// ready as that one ends, and the loop hears about one frame a look
+/// and sends about one, however many wait. Counted from its end, every
+/// look leaves the rest of the loop a whole [`LOOK_EVERY`] to itself,
+/// whatever it cost: time and no measure of work, which one frame as
+/// slow to hear, as a share's act on a slow disk may be, spends whole.
 struct Looking {
     /// When the next look is due: none from the moment one is due
     /// until the loop first comes back for the next, which is when the
