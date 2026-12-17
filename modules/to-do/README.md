@@ -36,9 +36,10 @@ so no other session's silence takes one back.
 
 A session carried to another machine keeps its name and address, but
 brings only the to-dos of the hypha it has loaded. So once its record
-sits on another machine than a to-do was last said from, nothing it
-names or says takes that to-do back, there or back on the first machine,
-until it says the to-do or names it as held where it runs
+sits on another machine than a to-do was last said from, or a second
+record of its name and address runs on one, nothing it names or says
+takes that to-do back, there or back on the first machine, until it
+says the to-do or names it as held where it runs
 ([`src/far/kept/stands.rs`][stands]). The file keeps that it was
 carried, as `carried`.
 

@@ -12,7 +12,13 @@
 //! says there, and nothing it does takes the to-do back, there or back
 //! on the first machine, until it says the to-do or names it as held
 //! (DM2UB0 5debcf15). Where two records bear the name and address, the
-//! one on the to-do's own machine is its session's.
+//! one on the to-do's own machine is its session's; but one of them
+//! that runs on another machine says the session was carried there as
+//! surely as one record whose machine changed does, and the to-do is
+//! then read by the record that runs, so his done goes to a session
+//! that is live. A record there that has ended or is parked says no
+//! such thing: it is what a carry leaves behind, and it stands on long
+//! after the to-do is said where the session arrived.
 
 use serde_json::Value;
 
@@ -94,6 +100,17 @@ fn records<'a>(item: &Value, sessions: &[(&'a str, &'a Value)]) -> Vec<(&'a str,
     records
 }
 
+/// Whether `session` is parked: its process ended with the session
+/// kept, or it says so itself.
+fn parked(session: &Value) -> bool {
+    text_at(session, "/state") == "ended" || text_at(session, "/presence/state") == "parked"
+}
+
+/// Whether `session` runs: it has neither ended nor parked.
+fn runs(session: &Value) -> bool {
+    !ended(session) && !parked(session)
+}
+
 /// The record of the session that said the to-do `item`, by its key.
 pub(super) fn own<'a>(
     item: &Value,
@@ -140,12 +157,16 @@ pub(super) fn read<'a>(item: &Value, carried: bool, sessions: &[(&'a str, &'a Va
         uncounted,
         carried,
     };
-    let Some((key, session)) = own(item, sessions) else {
+    let records = records(item, sessions);
+    let Some(&(key, session)) = records.first() else {
         return read(Stands::Unheard, false, carried);
     };
     let at = item["owner"]["machine"].as_str().unwrap_or_default();
-    let unheard = text_at(session, "/state") == "unreachable";
-    if carried || machine(session) != at {
+    let away = |(_, session): &(&str, &Value)| machine(session) != at && runs(session);
+    if carried || machine(session) != at || records.iter().any(away) {
+        let live = records.iter().find(|(_, session)| runs(session));
+        let session = live.map_or(session, |(_, session)| *session);
+        let unheard = text_at(session, "/state") == "unreachable";
         let stands = match (ended(session), unheard) {
             (true, _) => Stands::Ended,
             (false, true) => Stands::Unheard,
@@ -153,6 +174,7 @@ pub(super) fn read<'a>(item: &Value, carried: bool, sessions: &[(&'a str, &'a Va
         };
         return read(stands, true, true);
     }
+    let unheard = text_at(session, "/state") == "unreachable";
     let holds = holds(session, item);
     let named = holds == Some(true);
     if holds == Some(false) {
@@ -164,7 +186,7 @@ pub(super) fn read<'a>(item: &Value, carried: bool, sessions: &[(&'a str, &'a Va
     if unheard {
         return read(Stands::Unheard, named, false);
     }
-    if text_at(session, "/state") == "ended" || text_at(session, "/presence/state") == "parked" {
+    if parked(session) {
         return read(Stands::Silent(Quiet::Parked), named, false);
     }
     if Some(loaded(session)) != item["quest"].as_str() {
