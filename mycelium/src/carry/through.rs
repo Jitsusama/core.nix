@@ -1506,6 +1506,10 @@ impl Hands for Through {
         crate::share::crossing::done_looked(&self.shares, quest, here, &read).unwrap_or(false)
     }
 
+    fn parts_named(&mut self, session: &str) -> usize {
+        self.parts_in_done(session)
+    }
+
     fn bulk_send(&mut self, quest: &str, session: &str, to: &str) -> Result<usize, String> {
         (self.bulk_asked(Request::BulkSend, quest, session, to)).map(|parts| parts.len())
     }

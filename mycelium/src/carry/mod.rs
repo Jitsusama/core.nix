@@ -614,6 +614,10 @@ pub trait Hands {
     /// ([`Self::done_owed`]) lacks that machine's word alone. Not
     /// so where that can't be told.
     fn done_stands(&mut self, quest: &str, done: &[Done]) -> bool;
+    /// How many scratch parts the done file of `session` here names,
+    /// which only the bulk road carries ([`Self::bulk_send`]): none
+    /// where it names none, or can't be read.
+    fn parts_named(&mut self, session: &str) -> usize;
     /// Asks this machine's node to send `to` the scratch parts of
     /// `session` by the bulk road, and says how many parts the node
     /// read of the session's done file, each of which it then sends.
@@ -2863,6 +2867,7 @@ mod tests {
     mod handed;
     mod held_elsewhere;
     mod node_stopped;
+    mod parts_sent;
     mod refused_later;
     mod steps_said;
     mod told;
@@ -2954,6 +2959,8 @@ mod tests {
         done_owed: Vec<Vec<String>>,
         /// What the carry said as a log line too.
         noted: Vec<String>,
+        /// Its sessions' scratch parts, and each send asked of them.
+        parts: parts_sent::Parts,
         /// Why what the machine it goes to holds can't be told, where
         /// it can't: as a ledger that can't be read.
         done_untold: Option<String>,
@@ -3639,11 +3646,15 @@ mod tests {
         fn done_stands(&mut self, _quest: &str, _done: &[Done]) -> bool {
             true
         }
-        fn bulk_send(&mut self, _: &str, _: &str, _: &str) -> Result<usize, String> {
-            Ok(0)
+        fn parts_named(&mut self, session: &str) -> usize {
+            self.parts.named(session)
         }
-        fn bulk_fared(&mut self, _: &str, _: &str, _: &str) -> Result<Vec<BulkPart>, String> {
-            Ok(Vec::new())
+        fn bulk_send(&mut self, _: &str, session: &str, _: &str) -> Result<usize, String> {
+            let held = self.done_owed.first().is_none_or(Vec::is_empty);
+            self.parts.send(session, held)
+        }
+        fn bulk_fared(&mut self, _: &str, of: &str, _: &str) -> Result<Vec<BulkPart>, String> {
+            self.parts.fared(of)
         }
         fn note(&mut self, line: &str) {
             self.noted.push(line.to_owned());

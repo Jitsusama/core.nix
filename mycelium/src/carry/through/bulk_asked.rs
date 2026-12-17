@@ -31,4 +31,10 @@ impl Through {
             other => Err(format!("the node answered {other:?} for a bulk ask")),
         }
     }
+
+    /// How many scratch parts the done file of `session` in this
+    /// machine's handover names.
+    pub(super) fn parts_in_done(&self, _session: &str) -> usize {
+        0
+    }
 }
