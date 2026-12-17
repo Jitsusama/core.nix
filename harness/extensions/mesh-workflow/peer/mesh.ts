@@ -40,7 +40,7 @@ import type { Message } from "../../../lib/mesh/message.ts";
 import type { Unread } from "../../../lib/mesh/message-file.ts";
 import type { createAwaiting, createOwing } from "../../../lib/mesh/owed.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
-import type { createPresences, Presence } from "../../../lib/mesh/presence.ts";
+import type { createPresences } from "../../../lib/mesh/presence.ts";
 import type { createReadFront } from "../../../lib/mesh/reading.ts";
 import type { sweeper } from "../../../lib/mesh/retention.ts";
 import type { Transport } from "../../../lib/mesh/transport.ts";
@@ -74,17 +74,6 @@ export const MESH_CLASSIFIER_ENV = PROSE_CLASSIFIER_ENV;
  * start a turn on that plan's allowance.
  */
 export const MESH_ENV = "PI_MESH";
-
-/** Whether `sender` is a session `addresses` orchestrate, as its presence says. */
-export function ledBy(
-	sender: Pick<Presence, "orchestratedBy"> | undefined,
-	addresses: readonly string[],
-): boolean {
-	return (
-		sender?.orchestratedBy !== undefined &&
-		addresses.includes(sender.orchestratedBy)
-	);
-}
 
 /**
  * How often a peer waiting on another's hold asks whether its holder is

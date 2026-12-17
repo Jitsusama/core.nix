@@ -3,7 +3,68 @@
 
 use super::walked::{ERROR, Made, WHO, classes, held, record, row};
 use disk_guard::walked::records;
-use disk_guard::walked::{Kind, count};
+use disk_guard::walked::{Entry, Folders, Kind, count};
+use std::ffi::OsStr;
+use std::io;
+use std::path::{Path, PathBuf};
+
+/// Folders made up on a machine that lists a mount served from
+/// elsewhere at the place named: no root on or under it opens.
+struct Sharing(Made, &'static str);
+
+impl Folders for Sharing {
+    type Folder = PathBuf;
+
+    fn root(&self, path: &Path) -> io::Result<PathBuf> {
+        if path.starts_with(self.1) {
+            return Err(disk_guard::pool::away(Path::new(self.1)));
+        }
+        self.0.root(path)
+    }
+
+    fn open(&self, parent: &PathBuf, name: &OsStr) -> io::Result<PathBuf> {
+        self.0.open(parent, name)
+    }
+
+    fn device(&self, folder: &PathBuf) -> u64 {
+        self.0.device(folder)
+    }
+
+    fn id(&self, folder: &PathBuf) -> u64 {
+        self.0.id(folder)
+    }
+
+    fn disk(&self, folder: &PathBuf) -> io::Result<u64> {
+        self.0.disk(folder)
+    }
+
+    fn list(&self, folder: &PathBuf, room: usize) -> io::Result<Vec<Entry>> {
+        self.0.list(folder, room)
+    }
+}
+
+// A share's root that opened was found on another disk and left out
+// without a word. One never opened lies where it was declared, which
+// is the disk of the folder its share is mounted in: so it is known
+// by its refusal for another disk's, and not said each night as bytes
+// of this one that no class counted.
+#[test]
+fn a_root_on_a_mount_served_from_elsewhere_is_another_disk_s_and_left_out_unsaid() {
+    let mut made = Made::default();
+    made.folder("/w", 1).file("/w/x", 3);
+    let sharing = Sharing(made, "/w/share");
+    let declared = classes(&[
+        ("share", &["/w/share", "/w/share/media"], false),
+        ("w", &["/w"], false),
+    ]);
+    let walked = count(&sharing, &declared, &[], 1, WHO, &|| false).unwrap();
+    assert_eq!(
+        (held(&walked), walked.roots, walked.read),
+        ((vec![row("w", 3, &[])], vec![]), 1, 1),
+        "a root on or under a mount served from elsewhere was counted among this \
+         disk's roots, or its class said as left out"
+    );
+}
 
 #[test]
 fn a_walk_asks_after_what_is_mounted_on_a_folder_and_never_opens_it() {

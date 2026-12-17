@@ -198,6 +198,9 @@ ShellRoot {
         property bool puts: true
         // Whether an answer not put went unheard: sent, with nothing said of it.
         property bool unheard: false
+        // Whether the daemon kept an answer, the node refusing to hand it its session just
+        // then, which Agents' answerKept tells as held: neither put nor refused.
+        property bool keeps: false
         // What it gives For You, as a source's `forYou` (ForYou.js's given).
         property var forYou: []
 
@@ -253,6 +256,10 @@ ShellRoot {
             chose.answers.says === undefined ? {} : { says: chose.answers.says },
             chose.beside === undefined ? {} : { beside: chose.beside })]);
             answeredHis = answeredHis.concat([his === true]);
+            if (keeps) {
+                then(false, "", false, false, true);
+                return;
+            }
             if (!puts && unheard)
                 unheardAt = Object.assign({}, unheardAt, { [address]: Date.now() });
             if (untakes !== "") {
@@ -7633,6 +7640,18 @@ ShellRoot {
                     "Session E may not have your answer: nothing said whether it arrived", ""]]),
             JSON.stringify([agents.answered, theLauncher.said, theLauncher.saidLoose]));
         agents.unheard = false;
+        theLauncher.said = [];
+        // One the daemon kept, the node refusing to hand it on while its machine was out of
+        // reach, says kept on the foot: not answered, which its session hasn't heard, and
+        // not refused, which sent him to answer again a row that had left his list.
+        agents.keeps = true;
+        inside[0].run();
+        expect("an answer the daemon kept for a session the node couldn't tell says kept",
+            agents.answered.length === 3 && !theLauncher.saidLoose
+                && JSON.stringify(theLauncher.said) === JSON.stringify([[
+                    "Yes, push it kept \u00b7 it's given once its session is heard again", ""]]),
+            JSON.stringify([agents.answered, theLauncher.said, theLauncher.saidLoose]));
+        agents.keeps = false;
         agents.answered = agents.answered.slice(0, 1);
         theLauncher.said = [];
         // Refused by answerKept, a second to an ask he answered, it says why on the foot.

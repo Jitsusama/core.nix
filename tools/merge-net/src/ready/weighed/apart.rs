@@ -27,9 +27,10 @@
 //!
 //! Seven moves have the head weighed again whatever paths they are:
 //!
-//! - Of `flake.nix` or `flake.lock` at the top, under any head: each
-//!   check's derivation is read from them, so one can change every
-//!   build.
+//! - Of `flake.nix` or `flake.lock` at the top, or a list of modules
+//!   the flake reads from beside it, under any head: each check's
+//!   derivation is read from the first two, so one can change every
+//!   build, and a list was lines of `flake.nix` until 17 December.
 //! - Of a `Cargo.toml` or `Cargo.lock` in a folder above a file the
 //!   head moves: that file's crate is built from it. And of a file
 //!   under the folder of one the head moves, which would land built
@@ -147,18 +148,22 @@ fn leant_line(of: &str, (at, is): (&str, &str), last: bool) -> String {
 /// that it is to be asked again. It promises nothing of what that
 /// weighing asks: one made past a main that moved the harness's
 /// folder refuses the gate's pass, and the writer gates again.
+/// Where no weighing asks anything of the head, it is told what
+/// cures the meeting instead.
 fn met_line(how: &harness::met::Met, (at, is): (&str, &str), last: bool) -> String {
-    let then = if last {
+    let again = if last {
         String::new()
     } else {
-        format!(
-            "; so the head is weighed again at {}, and that weighing says what is asked of you",
-            short(is)
-        )
+        format!("; so the head is weighed again at {}", short(is))
+    };
+    let asked = match how.cure() {
+        Some(cure) => format!(". {cure}"),
+        None if last => String::new(),
+        None => ", and that weighing says what is asked of you".to_owned(),
     };
     format!(
         "origin's main moved from {} to {} while this was weighed and met the harness's \
-         gate: {}{then}",
+         gate: {}{again}{asked}",
         short(at),
         short(is),
         how.said()
@@ -212,27 +217,32 @@ fn left_alone(
     let Some(joined) = crate::earlier::merged_tree(repo, is, commit) else {
         return Ok(Left::Reached);
     };
-    // Read after the names that cost nothing: it reads the files
-    // each side moved, and only where the other took a path away;
-    // then the tree the two make, and only where a page is shared.
-    let (sides, pages) = ((&head[..], &main[..]), pages_of_both(&head, &main));
-    let gone = names_a_path_gone(repo, (base.as_str(), commit), (at, is), sides)?
-        || in_a_crate(repo, &joined, &pages)?;
-    // Asked last, and only of a head of the harness's: it reads
-    // main's list of judges, and a join's file where one is named.
+    // Asked of a head of the harness's alone, and ahead of what is
+    // read below: it reads main's list of judges, and a join's file
+    // where one is named, and a file git can't show below mustn't
+    // keep a head from hearing what met its gate.
     let met = if gated {
         harness::met::by_main(repo, commit, (at, is), &main, gate)?
     } else {
         None
     };
-    Ok(match met {
-        Some(how) => Left::Met(how, named(&main)),
-        None if stopped || gone => stop(),
-        None => {
-            let kinds = [under(&head, CRATE), gated, builder(&head)];
-            Left::Alone(((head.len(), kinds, pages), named(&main)))
-        }
-    })
+    if let Some(how) = met {
+        return Ok(Left::Met(how, named(&main)));
+    }
+    if stopped {
+        return Ok(stop());
+    }
+    // Read last, and only for a head nothing has stopped: the files
+    // each side moved, where the other took a path away, and then
+    // the tree the two make, where a page is shared.
+    let (sides, pages) = ((&head[..], &main[..]), pages_of_both(&head, &main));
+    let gone = names_a_path_gone(repo, (base.as_str(), commit), (at, is), sides)?
+        || in_a_crate(repo, &joined, &pages)?;
+    if gone {
+        return Ok(stop());
+    }
+    let kinds = [under(&head, CRATE), gated, builder(&head)];
+    Ok(Left::Alone(((head.len(), kinds, pages), named(&main))))
 }
 
 /// The move of main that one ask's yes, of the head at `commit` in
@@ -299,9 +309,14 @@ impl<'a> Past<'a> {
             }
             Ok(Left::Reached) => None,
             Err(why) => {
+                let again = if LAST.get() {
+                    ""
+                } else {
+                    ", so the head is weighed again"
+                };
                 tell(&format!(
-                    "whether main's move from {} to {} left the head alone couldn't be read, \
-                     so the head is weighed again: {}",
+                    "whether main's move from {} to {} left the head alone couldn't be \
+                     read{again}: {}",
                     short(at),
                     short(is),
                     plainly(&why)
@@ -403,6 +418,7 @@ mod tests {
         let said = format!(
             "origin's main moved from AT to IS while this was weighed, and moved none of \
              these: {own}, a Cargo.toml or Cargo.lock in a folder above {them}, flake.nix, \
+             a list of modules it reads, \
              flake.lock, a file of merge-net's own{more}. No file either moved names a \
              path the other took away, and git merges the two with no conflict, so the \
              yes stands, said for AT, the main that was weighed; what the two make \
@@ -515,6 +531,12 @@ mod tests {
                 &["flake.lock"][..],
                 &["docs/b.md"][..],
                 "the flake's lock",
+            ),
+            (
+                "apart-list",
+                &["home-modules.nix"][..],
+                &["docs/b.md"][..],
+                "a list of modules the flake reads",
             ),
             // F4, F8, F16 and F23: the ask goes to main's program.
             (

@@ -59,7 +59,8 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
         println!("no: nothing here needs its VM tests before merging; the net runs them after");
         let none = the_heads(&git, clean, base, gated::Named::default());
         say_unkept(none.is_some(), base);
-        gated::keep(&head, began, gated::Asked::Nothing, none.as_ref(), &[]);
+        let asked = (gated::Asked::Nothing, None);
+        gated::keep(&head, began, asked, none.as_ref(), &[]);
         return Ok(ExitCode::SUCCESS);
     }
     // Only a test whose derivation moved from main can give a result main
@@ -74,7 +75,9 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
         }
     }
     let (said, asked) = gated::moved(kept, gated::asked_by_ready(), || moved_from(base))?;
-    if let Some(said) = asked_said(asked, &head, lender.as_deref()) {
+    // A lender whose run wasn't the one read lent this answer nothing.
+    let lent_by = lender.as_deref().filter(|_| asked == gated::Asked::Earlier);
+    if let Some(said) = asked_said(asked, &head, lent_by) {
         println!("{said}");
     }
     if said.is_none() {
@@ -92,7 +95,7 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
     let owed = found.by_subtests(&owners);
     let named = the_heads(&git, clean, base, named_to_run(&found.tests, &owed));
     say_unkept(named.is_some(), base);
-    gated::keep(&head, began, asked, named.as_ref(), &found.there);
+    gated::keep(&head, began, (asked, lent_by), named.as_ref(), &found.there);
     // The list is read from the base, main, so a branch can't quarantine
     // its own failure.
     let list = crate::quarantine::at(&git, base).unwrap_or_else(|why| {
@@ -122,21 +125,36 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
              subtests with run-subtests --there, with the change's own {area} first on PATH"
         );
     }
-    if found.tests.is_empty() {
-        println!("no VM test it runs moved from {base}, so none runs whole first");
-        return Ok(ExitCode::SUCCESS);
-    }
-    println!("run these VM tests whole before merging, since they moved from {base}:");
+    println!("{}", whole_said(&found, base));
     for test in &found.tests {
         println!("{}", rules::named(test, &list));
     }
     if let Some(said) = listed_by_subtests(&found.tests, &list) {
         println!("{said}");
     }
-    if known.is_none() {
+    if known.is_none() && !found.tests.is_empty() {
         println!("(the names are patterns: no list of the checks was found to match them against)");
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// The line that opens the VM tests `found` names to run whole before
+/// the merge, or says that none does. They are said to have moved from
+/// `base` only where `found` says that was read.
+fn whole_said(found: &rules::Needs, base: &str) -> String {
+    match (found.tests.is_empty(), found.moved) {
+        (true, true) => format!("no VM test it runs moved from {base}, so none runs whole first"),
+        (true, false) => {
+            "no area it touches names a VM test to run whole, so none runs whole first".to_owned()
+        }
+        (false, true) => {
+            format!("run these VM tests whole before merging, since they moved from {base}:")
+        }
+        (false, false) => format!(
+            "run these VM tests whole before merging; which of them moved from {base} wasn't \
+             read, so each one an area names runs:"
+        ),
+    }
 }
 
 /// What a run that passed already named as moved from `merge_base` for
@@ -177,8 +195,8 @@ fn asked_said(asked: gated::Asked, head: &str, lent_by: Option<&str>) -> Option<
         (gated::Asked::Earlier, Some(lender)) => Some(format!(
             "(a run that passed at {}, an earlier head of this change that lends it its \
              second step, named what moved; of the change's files origin's main has since \
-             moved only pages and notes that step is lent across, so nothing was \
-             evaluated)",
+             moved only mycelium's pages, notes that step is lent across and files main and \
+             the change changed apart, so nothing was evaluated)",
             short(lender)
         )),
         (gated::Asked::Earlier, None) => Some(
@@ -290,7 +308,10 @@ fn nothing_asked(
 /// which the reading couldn't find, each named for any change.
 fn owning(root: &str, files: &[String]) -> Vec<String> {
     let Some(owning) = owners::in_tree(Path::new(root), files) else {
-        println!("(checks.nix or flake.nix didn't read, so no VM test is named for its files)");
+        println!(
+            "({} couldn't be read, so no VM test is named for the change's files)",
+            owners::unread(Path::new(root)).join(" ")
+        );
         return Vec::new();
     };
     if !owning.unread.is_empty() {
@@ -299,7 +320,34 @@ fn owning(root: &str, files: &[String]) -> Vec<String> {
             owning.unread.join(" ")
         );
     }
+    if let Some(line) = unplaced(&owning.unplaced, &owners::unread(Path::new(root))) {
+        println!("{line}");
+    }
     owning.tests
+}
+
+/// Why a VM test is named for any change: the modules it names that no
+/// list of modules gave a folder, `unplaced`, the first few of them, and
+/// the files that went `unread`, where a list was one. Without it a
+/// list that stopped being read names nearly every VM test for a page
+/// of prose, hours on shared builders, with no word of why.
+fn unplaced(unplaced: &[String], unread: &[String]) -> Option<String> {
+    let (first, rest) = unplaced.split_at(unplaced.len().min(3));
+    let more = match rest.len() {
+        0 => String::new(),
+        more => format!(" and {more} more"),
+    };
+    let lacked = match unread {
+        [] => String::new(),
+        unread => format!("; {} couldn't be read", unread.join(" ")),
+    };
+    (!first.is_empty()).then(|| {
+        format!(
+            "(no list of modules read from flake.nix places {}{more}{lacked}, so each VM \
+             test naming one is named for any change)",
+            first.join(" ")
+        )
+    })
 }
 
 /// What the changed-checks it was built with (the profile has none) says
@@ -336,6 +384,32 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_module_no_list_places_is_said_with_the_list_that_went_unread() {
+        let words =
+            |words: &str| -> Vec<String> { words.split_whitespace().map(str::to_owned).collect() };
+        assert_eq!(unplaced(&[], &words("nixos-modules.nix")), None);
+        assert_eq!(
+            unplaced(&words("homeModules.a"), &[]).as_deref(),
+            Some(
+                "(no list of modules read from flake.nix places homeModules.a, so each VM \
+                 test naming one is named for any change)"
+            )
+        );
+        assert_eq!(
+            unplaced(
+                &words("homeModules.a homeModules.b homeModules.c homeModules.d homeModules.e"),
+                &words("home-modules.nix")
+            )
+            .as_deref(),
+            Some(
+                "(no list of modules read from flake.nix places homeModules.a homeModules.b \
+                 homeModules.c and 2 more; home-modules.nix couldn't be read, so each VM \
+                 test naming one is named for any change)"
+            )
+        );
+    }
+
+    #[test]
     fn a_test_listed_by_subtests_is_named_with_how_its_pass_is_kept() {
         let list = serde_json::json!([
             { "test": "vm-a", "reason": "r1", "owner_pr": 7, "subtests": ["test_p"] },
@@ -370,24 +444,58 @@ mod tests {
                 said(gated::Asked::Earlier, Some(lender)).as_deref(),
                 said(gated::Asked::Earlier, None).as_deref(),
                 said(gated::Asked::Gate, None).as_deref(),
+                said(gated::Asked::Gate, Some(lender)).as_deref(),
                 said(gated::Asked::Changed, None).as_deref(),
+                said(gated::Asked::Changed, Some(lender)).as_deref(),
+                said(gated::Asked::Nothing, Some(lender)).as_deref(),
             ],
             [
                 Some(
                     "(a run that passed at 0123456789ab, an earlier head of this change \
                      that lends it its second step, named what moved; of the change's \
-                     files origin's main has since moved only pages and notes that step \
-                     is lent across, so nothing was evaluated)"
+                     files origin's main has since moved only mycelium's pages, notes \
+                     that step is lent across and files main and the change changed \
+                     apart, so nothing was evaluated)"
                 ),
                 Some(
                     "(a run that passed at an earlier commit of the same change, whose files \
                      main hasn't moved since, named what moved, so none was evaluated)"
                 ),
                 Some("(a run that passed at fedcba987654 named what moved, so none was evaluated)"),
+                Some("(a run that passed at fedcba987654 named what moved, so none was evaluated)"),
+                None,
+                None,
                 None,
             ],
             "a needs read from a lent step didn't name the head that lent it, or one read \
              another way said it was lent"
+        );
+    }
+
+    #[test]
+    fn the_tests_to_run_whole_are_said_to_have_moved_only_where_that_was_read() {
+        let found = |tests: &[&str], moved: bool| rules::Needs {
+            tests: tests.iter().map(|&test| test.to_owned()).collect(),
+            moved,
+            ..rules::Needs::default()
+        };
+        let said = |tests: &[&str], moved: bool| whole_said(&found(tests, moved), "origin/main");
+        assert_eq!(
+            [
+                said(&["vm-a"], true),
+                said(&["vm-a"], false),
+                said(&[], true),
+                said(&[], false),
+            ],
+            [
+                "run these VM tests whole before merging, since they moved from origin/main:",
+                "run these VM tests whole before merging; which of them moved from \
+                 origin/main wasn't read, so each one an area names runs:",
+                "no VM test it runs moved from origin/main, so none runs whole first",
+                "no area it touches names a VM test to run whole, so none runs whole first",
+            ],
+            "the tests to run whole were said to have moved from main where that wasn't \
+             read, or weren't where it was"
         );
     }
 

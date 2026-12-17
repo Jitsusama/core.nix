@@ -2279,17 +2279,23 @@ parts live; it does not name every file.
   count is renewed each night and not let go for its age beside a
   Btrfs disk's. It is off unless asked: a walk lists every folder
   beneath the roots, a root disk's store among them, and no night
-  has been measured at that. Four things of such a night are known
-  and unmended. A walk told to stand down keeps nothing and starts
-  again at the next pass, and the guard's line says so: one that
-  takes longer than the night leaves it between stand-downs never
-  ends, and the disks after it wait behind it. Its memory is held
-  in the guard's own unit, under the bound that unit was given for
-  a guard that holds far less. A mount beneath a root whose server
-  is gone is never opened, but each name is asked of, and the
-  kernel may hold that question as long as the mount. And the count
-  is kept under the root the night came to first, so an account
-  that can't reach that root is told the count is set aside. So
+  has been measured at that. Two things of such a night are known and
+  unmended. A walk told to stand down keeps nothing and starts again,
+  and the guard's line says so: one that takes longer than the night
+  leaves it between stand-downs never ends. And its memory is held in
+  the guard's own unit, under the bound that unit was given for a guard
+  that holds far less. The disks after a walk that never ends don't wait
+  behind it: a disk whose count a stop cut short is asked through after
+  every other, that night and those after, until a count of it is kept,
+  and of several cut short the one cut longest ago comes first
+  (`src/daemon/counting/roots.rs`). Which were cut short is held in the
+  guard's memory alone: one started again, as each switch starts one,
+  begins its first night in the classes' order. A root on a mount served
+  from elsewhere is on no disk of the machine's and is looked at no
+  further, said once with its mount, and a mount beneath a root is asked
+  nothing its server would have to answer («A Disk Counted by Walking»).
+  And the count is kept under the topmost folder above its root that is
+  on the same disk, which any account reaches. So
   the disks a count reads nothing of
   are a Btrfs one whose trees are out of reach, as where no sysfs is
   mounted, and one of another kind where no walk is asked for. Where
@@ -4133,27 +4139,73 @@ place of a fuller one made by hand. And a walk holds a folder open for each leve
 in, up to 128, which by night are the guard's own, of the 256 a Mac starts it with.
 
 - **What a file takes.** One call to macOS answers for many entries of a folder: what each file
-  takes of the disk, what of that it holds alone, and which clone it is a copy of, which no stat
-  says. No file is opened or read, and no folder is opened through a link. The same answer
+  takes of the disk, what of that it holds alone, and which clone it is a copy of, which no
+  stat says. No file is opened or read, and no folder is opened through a link. The same answer
   says of a folder whether it is kept elsewhere, as a cloud's folder not yet brought down is,
-  and whether a filesystem is mounted on it or would be at its first opening. A walk opens
-  none of these that it meets beneath a root: listing the first would fetch it, and opening a
-  mount whose server is gone waits as long as the mount does. A folder kept elsewhere holds
-  nothing of this disk and is passed by unsaid. What is mounted is asked after in the mounts
-  the kernel lists, by the folder's path as the kernel spells it, which asks nothing of the
-  mount. Three things are still opened by name: a class's root and each folder on the way to
-  it, whatever they are, since nothing lists a root before it is opened; a folder mounted on
-  or sent away after its listing was read; and a folder whose listing says neither.
+  and whether a filesystem is mounted on it or would be at its first opening. A walk opens none
+  of these that it meets beneath a root: listing the first would fetch it, and opening a mount
+  whose server is gone waits as long as the mount does. A folder kept elsewhere holds nothing
+  of this disk and is passed by unsaid. What is mounted is asked after in the mounts the kernel
+  lists, by the folder's path as the kernel spells it, which asks nothing of the mount. A root
+  is opened by its name, a folder at a time from the top, since nothing lists it first, so
+  three things stand before that open. The kernel's mounts are read, and a root on or under one
+  served from elsewhere, as a network's share or a folder mounted when first opened is, is
+  never opened (`pool::served`): a walk leaves it out without a word, as it leaves any other
+  disk's root, and a count asked by hand of a path there is refused and says why. The walk's
+  thread asks the kernel to fetch nothing for it (`src/macos/fetching.rs`, by a call the guard
+  declares itself), so a root kept elsewhere, or under a folder that is, is refused by the
+  kernel and said as kept elsewhere. And a folder just opened is looked at before it is listed,
+  so one sent away since its listing was read is said too. The one look that places a root for
+  a night, or takes the path a count was asked of, goes by the same two: no mount served from
+  elsewhere is opened, and nothing is fetched by the open, after which its thread is left as it
+  was. A path typed for a count by hand is resolved first, which asks after each folder on the
+  way by name: the path as typed is held to the mounts before that, and nothing is fetched for
+  the command from there on. Four things are still asked by name: a mount made after the mounts
+  were read; one the kernel calls the machine's own though what it reads from isn't, as a disk
+  image kept on a share; a path typed through a link that leads onto a share, which resolving
+  it follows; and the path a walk's count was made of, which a Mac's account asks its disk of
+  each time it is read. A mount is matched by the root's path under either name of a folder on
+  the data volume, which a Mac reaches from its root too, and whatever the case of its letters
+  from A to Z, and no further: a root declared in other letters than the kernel's spelling of
+  its mount, as an accented letter in another case or composed another way, is opened, and on a
+  disk that tells case apart a folder named as a share's mount in another case is left out with
+  it. None of this has met a cloud's folder or a mount whose server is gone: the kernel's
+  answers are held by cases, and what it does then isn't.
 - **On Linux.** A folder's names are listed and each asked of by name through the folder held
   open, never past a link: a file takes the blocks the kernel says it holds. No stat says which
   files share bytes, so a file of several names is counted once and nothing else is: where the
   filesystem lets two files share bytes, as ext4 doesn't, they are counted in each, and the
   count's first note says so. A name gone since its folder listed it holds nothing and isn't
-  said. A folder another filesystem is mounted on holds none of this disk's bytes and is
-  passed by unopened, as a Mac's walk passes one: an open would mount what waits to be, and
-  would wait on a mount whose server is gone as long as the mount does. A Btrfs disk whose
-  trees can't be reached, as where `/sys/fs/btrfs` isn't mounted, is refused and never walked
-  in their place. What follows of clones is a Mac's alone.
+  said. A folder another filesystem is mounted on holds none of this disk's bytes and is passed
+  by unopened, as a Mac's walk passes one: an open would mount what waits to be, and would wait
+  on a mount whose server is gone as long as the mount does. Each name is asked of without
+  mounting what waits there to be mounted (`AT_NO_AUTOMOUNT`), which `statx` does unless told
+  not to, and of what the kernel has in hand (`AT_STATX_DONT_SYNC`), so the name a share is
+  mounted on, or would be at its first opening, is answered without its server; a disk of the
+  machine's own answers the same either way. A machine's test holds the first, a folder that
+  mounts when first opened lying beneath a walked root and left unmounted by the walk; no case
+  can hold the second against a server that is gone. A root is opened by its name, so the
+  kernel's mounts are read first, as on a Mac (`pool::mounts_of`, from `/proc/self/mountinfo`):
+  a root on or under one served from elsewhere is left out as another disk's and never opened,
+  and a count asked by hand of a path there is refused and says why. Served from elsewhere are a
+  network's filesystems, a folder mounted when first opened until what it waited for is mounted
+  over it, and every mount a program serves through FUSE, whatever that program reads from,
+  since nothing says what it waits on; a disk read through FUSE as a block device, an overlay
+  and a virtual machine's own disk are the machine's. A mount is matched by the root's path as
+  spelled, a `..` in it taking back the name before it, and the look that follows stops at a
+  link anywhere on the way (`RESOLVE_NO_SYMLINKS`), so nothing beyond a link is asked after:
+  such a root is passed over as reached through a link. A count asked by hand resolves the path
+  typed once it is refused as spelled, so one typed through a link that leads into a share is
+  followed there and waits with it, as a command at a terminal may. The list is read as bytes, a
+  mount's place being any name. A kind of filesystem not named here is taken for the machine's
+  own and opened, the kernel marking no mount as served, and a mount is taken as covered by a
+  later line at its place, which a mount moved beneath another would belie. The night's one look
+  that places a root goes by the same list, and says once of each root it leaves out so that it
+  isn't counted by night, with its mount: a program's mount is refused as a share is, and a root
+  a walk counted until then would else hold nothing with no word. The account's own look at a
+  kept count's path doesn't go by the list. A Btrfs disk whose trees can't be reached, as where
+  `/sys/fs/btrfs` isn't mounted, is refused and never walked in their place. What follows of
+  clones is a Mac's alone.
 - **A folder once.** A folder is known by its filesystem and its number there, never by its
   name. One filesystem mounted at two places, as a home folder a machine also keeps beneath its
   data disk, gives every folder in it two names: the walk goes into each once, where it first
@@ -4202,16 +4254,21 @@ in, up to 128, which by night are the guard's own, of the 256 a Mac starts it wi
   open the path it was asked of, asks of that handle whether the disk is Btrfs, and walks
   the handle's disk: asked by name twice, a name aimed at a Btrfs disk between the two would
   have that disk walked and its trees' count replaced.
-- **Whose count.** A disk that isn't Btrfs is known by its device's number, which a restart
-  may give another disk. So a walked count keeps the path it was asked of, and the account says
-  the count only while that path is found on the disk asked about. After a restart that moved
-  the numbers it says in one sentence that a count kept under this disk's number is set aside,
-  where it would have said another disk's classes as this one's at that count's hour, until
-  root counts the disk again. A count whose path is gone since, or closed to whoever asks,
-  reads the same way; one kept before counts kept their path is said as it was. On Linux the
-  path is asked through no link, as the walk that made the count went through none: asked by
-  name, whoever owns a folder on the way to it would say which disk's count this is. A Mac
-  asks it by name, through any link on the way.
+- **Whose count.** A disk that isn't Btrfs is known by its device's number, which a restart may give
+  another disk. So a walked count keeps a path of its disk, and the account says the count only
+  while that path is found on the disk asked about. The path kept is the topmost folder above the
+  one the count was asked of that is on the same disk with every folder between them: an account
+  read as anyone finds the disk again only through a path it can reach, and a root may lie in a
+  folder only its owner opens. That folder is where the disk is mounted, which is there on the disk
+  beneath when its own isn't: where a restart hands a disk's number to the disk its mount point
+  stands on, the one that was mounted there being gone, its count is said of that disk until a count
+  of it is made. After a restart that moved the numbers it says in one sentence that a count kept
+  under this disk's number is set aside, where it would have said another disk's classes as this
+  one's at that count's hour, until root counts the disk again. A count whose path is gone since, or
+  closed to whoever asks, reads the same way; one kept before counts kept their path is said as it
+  was. On Linux the path is asked through no link, as the walk that made the count went through
+  none: asked by name, whoever owns a folder on the way to it would say which disk's count this is.
+  A Mac asks it by name, through any link on the way.
 - **Where it stops.** At another class's root, which is walked for its own class; at another
   disk, whose bytes are that disk's; at another volume of this disk, which is said as unread
   with the word to declare it as a root; and 128 folders down, each folder on the way being

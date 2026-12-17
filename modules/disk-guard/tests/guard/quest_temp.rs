@@ -6,6 +6,7 @@ use crate::parked::left_lately;
 use crate::quest_live::{live_quest, session, surveyed_at};
 use crate::survey::{DAY, config, find, now, offers, offers_sized, real, surveyed, written_ago};
 use disk_guard::activity::Process;
+use disk_guard::config::Config;
 use disk_guard::plan::Class;
 use disk_guard::replaced::Uses;
 use disk_guard::scratch::{LIVE_BUDGET, Live, dated_whole, live_reading};
@@ -18,6 +19,56 @@ use std::path::{Path, PathBuf};
 
 const HOUR: f64 = 3_600.0;
 
+/// A home whose one quest, `QEST-20200101-ABCDEF`, is at work, with the
+/// workspaces folder beside its quests: what keeps the home on disk, the
+/// home, the quests and the workspaces.
+fn a_quest_at_work() -> (tempfile::TempDir, PathBuf, PathBuf, PathBuf) {
+    let kept = tempfile::tempdir().unwrap();
+    let home = real(kept.path());
+    let quests = dir(&home.join("quests"));
+    file(
+        &quests.join("QEST-20200101-ABCDEF/README.md"),
+        "---\nid: QEST-20200101-ABCDEF\nstatus: active\nupdated: 2020-01-01\n---\n# At work\n",
+    );
+    let workspaces = dir(&home.join("workspaces"));
+    (kept, home, quests, workspaces)
+}
+
+/// A config that reads those workspaces and their quests.
+fn reading(workspaces: &Path, quests: &Path) -> Config {
+    config(&format!(
+        r#""workspaces": {{ "kind": "workspaces", "path": "{}", "quests": "{}" }}"#,
+        workspaces.display(),
+        quests.display()
+    ))
+}
+
+/// A process of this account's that works in `folder`.
+fn working_in(folder: &Path) -> Process {
+    Process {
+        pid: 1,
+        uid: unsafe { libc::geteuid() },
+        cwd: Some(folder.to_owned()),
+        readable: true,
+        ..Process::default()
+    }
+}
+
+/// Five hundred processes of this account's, each holding a thousand
+/// files open under `home`'s `elsewhere`.
+fn busy_elsewhere(home: &Path) -> Vec<Process> {
+    let elsewhere = home.join("elsewhere");
+    (0..500)
+        .map(|pid| Process {
+            pid: pid + 10,
+            uid: unsafe { libc::geteuid() },
+            files: (0..1_000).map(|n| elsewhere.join(format!("{n}"))).collect(),
+            readable: true,
+            ..Process::default()
+        })
+        .collect()
+}
+
 // A quest at work can leave its tmp/ for weeks: on one laptop 124 GiB of
 // quest scratch lay in tmp/ folders, a quarter of it written to over a
 // week before. What nothing has written to for six hours is offered, dated
@@ -25,14 +76,7 @@ const HOUR: f64 = 3_600.0;
 // go in any band, and what a process works in stays whatever its age.
 #[test]
 fn what_a_quest_at_work_left_in_its_tmp_is_offered_by_its_last_write() {
-    let home = tempfile::tempdir().unwrap();
-    let home = real(home.path());
-    let quests = dir(&home.join("quests"));
-    file(
-        &quests.join("QEST-20200101-ABCDEF/README.md"),
-        "---\nid: QEST-20200101-ABCDEF\nstatus: active\nupdated: 2020-01-01\n---\n# At work\n",
-    );
-    let workspaces = dir(&home.join("workspaces"));
+    let (_kept, _, quests, workspaces) = a_quest_at_work();
     let tmp = dir(&workspaces.join("QEST-20200101-ABCDEF/tmp"));
     let aged = |name: &str, seconds: f64| {
         let lab = dir(&tmp.join(name));
@@ -44,19 +88,8 @@ fn what_a_quest_at_work_left_in_its_tmp_is_offered_by_its_last_write() {
     let left = aged("left-lab", 8.0 * DAY);
     let held = aged("held-lab", 8.0 * DAY);
     aged("young-lab", 3_600.0);
-    let config = config(&format!(
-        r#""workspaces": {{ "kind": "workspaces", "path": "{}", "quests": "{}" }}"#,
-        workspaces.display(),
-        quests.display()
-    ));
-    let working = Process {
-        pid: 1,
-        uid: unsafe { libc::geteuid() },
-        cwd: Some(held.clone()),
-        readable: true,
-        ..Process::default()
-    };
-    let found = offers(&config, &[working], &|_| false);
+    let config = reading(&workspaces, &quests);
+    let found = offers(&config, &[working_in(&held)], &|_| false);
     assert_eq!(
         found.len(),
         1,
@@ -81,14 +114,7 @@ fn what_a_quest_at_work_left_in_its_tmp_is_offered_by_its_last_write() {
 // windows; a link anywhere else stays an ordinary entry.
 #[test]
 fn a_link_into_the_store_in_a_quests_tmp_is_offered_as_a_root() {
-    let home = tempfile::tempdir().unwrap();
-    let home = real(home.path());
-    let quests = dir(&home.join("quests"));
-    file(
-        &quests.join("QEST-20200101-ABCDEF/README.md"),
-        "---\nid: QEST-20200101-ABCDEF\nstatus: active\nupdated: 2020-01-01\n---\n# At work\n",
-    );
-    let workspaces = dir(&home.join("workspaces"));
+    let (_kept, _, quests, workspaces) = a_quest_at_work();
     let tmp = dir(&workspaces.join("QEST-20200101-ABCDEF/tmp"));
     let linked = |name: &str, to: &str| {
         let link = tmp.join(name);
@@ -98,11 +124,7 @@ fn a_link_into_the_store_in_a_quests_tmp_is_offered_as_a_root() {
     };
     let root = linked("result", "/nix/store/abc-app");
     let other = linked("notes", "/home/u/notes");
-    let config = config(&format!(
-        r#""workspaces": {{ "kind": "workspaces", "path": "{}", "quests": "{}" }}"#,
-        workspaces.display(),
-        quests.display()
-    ));
+    let config = reading(&workspaces, &quests);
     let found = offers(&config, &[], &|_| false);
     assert_eq!(
         find(&found, &root).candidate.class,
@@ -123,14 +145,7 @@ fn a_link_into_the_store_in_a_quests_tmp_is_offered_as_a_root() {
 // or a folder of GC roots, whose links keep what running programs read.
 #[test]
 fn what_a_quest_at_work_left_beside_its_tmp_is_offered_but_what_it_keeps() {
-    let home = tempfile::tempdir().unwrap();
-    let home = real(home.path());
-    let quests = dir(&home.join("quests"));
-    file(
-        &quests.join("QEST-20200101-ABCDEF/README.md"),
-        "---\nid: QEST-20200101-ABCDEF\nstatus: active\nupdated: 2020-01-01\n---\n# At work\n",
-    );
-    let workspaces = dir(&home.join("workspaces"));
+    let (_kept, _, quests, workspaces) = a_quest_at_work();
     let workspace = dir(&workspaces.join("QEST-20200101-ABCDEF"));
     let aged = |name: &str, seconds: f64| {
         let folder = dir(&workspace.join(name));
@@ -145,19 +160,8 @@ fn what_a_quest_at_work_left_beside_its_tmp_is_offered_but_what_it_keeps() {
     aged("tmp", 8.0 * DAY);
     aged("handover", 8.0 * DAY);
     aged("gcroots-pi", 8.0 * DAY);
-    let config = config(&format!(
-        r#""workspaces": {{ "kind": "workspaces", "path": "{}", "quests": "{}" }}"#,
-        workspaces.display(),
-        quests.display()
-    ));
-    let working = Process {
-        pid: 1,
-        uid: unsafe { libc::geteuid() },
-        cwd: Some(held.clone()),
-        readable: true,
-        ..Process::default()
-    };
-    let found = offers(&config, &[working], &|_| false);
+    let config = reading(&workspaces, &quests);
+    let found = offers(&config, &[working_in(&held)], &|_| false);
     let paths: Vec<_> = found
         .iter()
         .filter(|offer| !matches!(offer.candidate.class, Class::QuestTemp { .. }))
@@ -191,35 +195,15 @@ fn what_a_quest_at_work_left_beside_its_tmp_is_offered_but_what_it_keeps() {
 // time; the other way round it's billions of comparisons.
 #[test]
 fn young_quest_scratch_is_never_judged_against_the_processes() {
-    let home = tempfile::tempdir().unwrap();
-    let home = real(home.path());
-    let quests = dir(&home.join("quests"));
-    file(
-        &quests.join("QEST-20200101-ABCDEF/README.md"),
-        "---\nid: QEST-20200101-ABCDEF\nstatus: active\nupdated: 2020-01-01\n---\n# At work\n",
-    );
-    let workspaces = dir(&home.join("workspaces"));
+    let (_kept, home, quests, workspaces) = a_quest_at_work();
     let workspace = dir(&workspaces.join("QEST-20200101-ABCDEF"));
     let tmp = dir(&workspace.join("tmp"));
     for n in 0..2_000 {
         file(&tmp.join(format!("run-{n}")), "x");
         file(&workspace.join(format!("lab-{n}")), "x");
     }
-    let config = config(&format!(
-        r#""workspaces": {{ "kind": "workspaces", "path": "{}", "quests": "{}" }}"#,
-        workspaces.display(),
-        quests.display()
-    ));
-    let elsewhere = home.join("elsewhere");
-    let busy: Vec<_> = (0..500)
-        .map(|pid| Process {
-            pid: pid + 10,
-            uid: unsafe { libc::geteuid() },
-            files: (0..1_000).map(|n| elsewhere.join(format!("{n}"))).collect(),
-            readable: true,
-            ..Process::default()
-        })
-        .collect();
+    let config = reading(&workspaces, &quests);
+    let busy = busy_elsewhere(&home);
     let started = std::time::Instant::now();
     let found = offers(&config, &busy, &|_| false);
     let took = started.elapsed();
@@ -236,14 +220,7 @@ fn young_quest_scratch_is_never_judged_against_the_processes() {
 // processes work answers thousands of old entries at a lookup each.
 #[test]
 fn old_quest_scratch_is_judged_against_the_processes_once() {
-    let home = tempfile::tempdir().unwrap();
-    let home = real(home.path());
-    let quests = dir(&home.join("quests"));
-    file(
-        &quests.join("QEST-20200101-ABCDEF/README.md"),
-        "---\nid: QEST-20200101-ABCDEF\nstatus: active\nupdated: 2020-01-01\n---\n# At work\n",
-    );
-    let workspaces = dir(&home.join("workspaces"));
+    let (_kept, home, quests, workspaces) = a_quest_at_work();
     let workspace = dir(&workspaces.join("QEST-20200101-ABCDEF"));
     let tmp = dir(&workspace.join("tmp"));
     for n in 0..2_000 {
@@ -255,21 +232,8 @@ fn old_quest_scratch_is_judged_against_the_processes_once() {
             written_ago(&entry, 8.0 * DAY);
         }
     }
-    let config = config(&format!(
-        r#""workspaces": {{ "kind": "workspaces", "path": "{}", "quests": "{}" }}"#,
-        workspaces.display(),
-        quests.display()
-    ));
-    let elsewhere = home.join("elsewhere");
-    let busy: Vec<_> = (0..500)
-        .map(|pid| Process {
-            pid: pid + 10,
-            uid: unsafe { libc::geteuid() },
-            files: (0..1_000).map(|n| elsewhere.join(format!("{n}"))).collect(),
-            readable: true,
-            ..Process::default()
-        })
-        .collect();
+    let config = reading(&workspaces, &quests);
+    let busy = busy_elsewhere(&home);
     let started = std::time::Instant::now();
     let found = offers(&config, &busy, &|_| false);
     let took = started.elapsed();
@@ -285,24 +249,13 @@ fn old_quest_scratch_is_judged_against_the_processes_once() {
 // unwritten since an earlier survey keeps the size it found.
 #[test]
 fn old_scratch_is_sized_again_only_once_written_again() {
-    let home = tempfile::tempdir().unwrap();
-    let home = real(home.path());
-    let quests = dir(&home.join("quests"));
-    file(
-        &quests.join("QEST-20200101-ABCDEF/README.md"),
-        "---\nid: QEST-20200101-ABCDEF\nstatus: active\nupdated: 2020-01-01\n---\n# At work\n",
-    );
-    let workspaces = dir(&home.join("workspaces"));
+    let (_kept, _, quests, workspaces) = a_quest_at_work();
     let tmp = dir(&workspaces.join("QEST-20200101-ABCDEF/tmp"));
     let run = dir(&tmp.join("run"));
     file(&run.join("log"), &"x".repeat(20_000));
     written_ago(&run.join("log"), 8.0 * HOUR);
     written_ago(&run, 8.0 * HOUR);
-    let config = config(&format!(
-        r#""workspaces": {{ "kind": "workspaces", "path": "{}", "quests": "{}" }}"#,
-        workspaces.display(),
-        quests.display()
-    ));
+    let config = reading(&workspaces, &quests);
     let (found, sizes) = offers_sized(&config, now(), Sizes::default());
     let first = find(&found, &run).candidate.size;
     assert!(first > 0, "the run's log wasn't counted: {found:?}");
@@ -331,14 +284,7 @@ fn old_scratch_is_sized_again_only_once_written_again() {
 // then: here its times are set back by hand, which only a reading shows.
 #[test]
 fn quest_scratch_found_young_is_dated_again_only_once_it_could_be_old_enough() {
-    let home = tempfile::tempdir().unwrap();
-    let home = real(home.path());
-    let quests = dir(&home.join("quests"));
-    file(
-        &quests.join("QEST-20200101-ABCDEF/README.md"),
-        "---\nid: QEST-20200101-ABCDEF\nstatus: active\nupdated: 2020-01-01\n---\n# At work\n",
-    );
-    let workspaces = dir(&home.join("workspaces"));
+    let (_kept, _, quests, workspaces) = a_quest_at_work();
     let workspace = dir(&workspaces.join("QEST-20200101-ABCDEF"));
     let aged = |folder: PathBuf, seconds: f64| {
         file(&dir(&folder).join("run.log"), "x");
@@ -348,11 +294,7 @@ fn quest_scratch_found_young_is_dated_again_only_once_it_could_be_old_enough() {
     };
     let lab = aged(workspace.join("tmp/lab"), HOUR);
     let clone = aged(workspace.join("clone"), HOUR);
-    let config = config(&format!(
-        r#""workspaces": {{ "kind": "workspaces", "path": "{}", "quests": "{}" }}"#,
-        workspaces.display(),
-        quests.display()
-    ));
+    let config = reading(&workspaces, &quests);
     let began = now();
     let (found, sizes) = offers_sized(&config, began, Sizes::default());
     assert_eq!(found, [], "scratch written an hour ago was offered");

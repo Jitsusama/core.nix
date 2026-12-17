@@ -80,6 +80,7 @@ use crate::by_page;
 use crate::clock;
 
 mod owed;
+mod unreached;
 
 /// The file beside the daemon's others that keeps the asks, so a daemon
 /// started again still holds each one standing.

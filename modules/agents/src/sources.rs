@@ -110,8 +110,10 @@ pub enum Heard {
     /// so (its `sum`), at this moment in milliseconds, for an hour.
     PutOffWant(String, String, u128),
     /// Joel answered what the session at this address asks while it is
-    /// unheard, with this answer, at this moment in milliseconds: kept
-    /// until that session says the ask again (wants/kept.rs).
+    /// unheard, or while the node wouldn't hand its session the answer
+    /// (unreached.rs), with this answer, at this moment in
+    /// milliseconds: kept until that session says the ask again
+    /// (wants/kept.rs).
     KeptAnswer(String, Value, i64),
     /// How handing the node an answer kept for the session at this
     /// address went (wants/kept.rs's `Gave`).
@@ -683,9 +685,11 @@ impl Inputs {
     fn kept_want_heard(&mut self, heard: &Heard, paths: &Paths) {
         match heard {
             Heard::KeptAnswer(address, answer, now) => {
-                if self.kept_wants.answered(address, answer, *now)
-                    && let Some(line) = self.kept_wants.beside_stands(address)
-                {
+                let (kept, line) = self.kept_wants.laid(address, answer, *now);
+                if let Some(line) = line {
+                    eprintln!("{line}");
+                }
+                if kept && let Some(line) = self.kept_wants.beside_stands(address) {
                     eprintln!("{line}");
                 }
             }
@@ -3937,6 +3941,80 @@ pub(crate) mod tests {
             panic!("the files first");
         };
         assert_eq!(first, paths.all());
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    /// His answer to a session that reads heard, which the node
+    /// refused to hand on (unreached.rs), is kept as one to a session
+    /// nothing hears is: its ask is shown no more, and the answer is
+    /// handed the node as the rows are made of it, which is at once,
+    /// stays owed where the node still can't hand it on, and is handed
+    /// again once `GIVEN_AGAIN_MS` have passed, until the node takes
+    /// it. Refused him, it was kept nowhere and the ask stood on, to
+    /// be answered again.
+    #[test]
+    fn an_answer_the_node_refused_to_hand_on_is_owed_until_the_node_takes_it() {
+        let folder =
+            std::env::temp_dir().join(format!("agents-kept-unreached-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let heard = |inputs: &mut Inputs, said: Heard, ms: i64| heard_at(inputs, &paths, said, ms);
+        let mut inputs = Inputs::default();
+        // Its session is listed with its ask the whole way: out of
+        // reach, the node keeps its record and its presence.
+        let asking = |changed: i64| {
+            let mut record = skiff_asking();
+            record["changed"] = json!(changed);
+            Heard::Sessions(json!({"records": [record]}))
+        };
+        let _ = heard(&mut inputs, asking(1), NOON);
+        assert!(
+            skiff_want(&inputs, NOON).is_some(),
+            "a session heard that asks had no want served"
+        );
+        let why = "skiff is out of reach, so SKIFF can't be told now";
+        let answer = json!({"want": "question@2026-12-15T12:00:00.000Z", "value": "ebb",
+            "unreached": why});
+        let kept = Heard::KeptAnswer("SKIFF".to_owned(), answer, NOON + 1_000);
+        let _ = heard(&mut inputs, kept, NOON + 1_000);
+        assert_eq!(
+            skiff_want(&inputs, NOON + 1_000),
+            None,
+            "an ask he answered stood on though the node refused only to hand it on"
+        );
+        let mut at = NOON + 1_000;
+        for (gave, stood) in [
+            (
+                wants::kept::Gave::Missed(why.to_owned()),
+                "still out of reach",
+            ),
+            (wants::kept::Gave::Took, "in reach again"),
+        ] {
+            let give = inputs.kept_wants.to_give(at);
+            assert_eq!(
+                give.iter().map(|one| &one.ask).collect::<Vec<_>>(),
+                vec![&json!({"ask": "answer", "address": "SKIFF", "value": "ebb",
+                    "want": "question@2026-12-15T12:00:00.000Z"})],
+                "{stood}: his answer wasn't handed the node, once, as he gave it"
+            );
+            let _ = heard(
+                &mut inputs,
+                Heard::WantGiven("SKIFF".to_owned(), gave),
+                at + 100,
+            );
+            assert_eq!(
+                skiff_want(&inputs, at + 100),
+                None,
+                "{stood}: the ask he answered was shown again"
+            );
+            at += wants::kept::GIVEN_AGAIN_MS;
+            let _ = heard(&mut inputs, asking(at), at);
+        }
+        assert_eq!(
+            inputs.kept_wants.to_give(at),
+            Vec::new(),
+            "an answer the node took was handed it again"
+        );
         let _ = fs::remove_dir_all(&folder);
     }
 }

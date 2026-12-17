@@ -119,7 +119,7 @@ pub struct Weave {
     /// still serves the readers who waited on it.
     until: i64,
     /// The names each cell went by when it was woven.
-    who: Who,
+    who: Arc<Who>,
     /// The networks of ties, the largest first.
     pub networks: Vec<Woven>,
     /// When each cell's latest tie was heard, by the cell.
@@ -140,26 +140,26 @@ impl Weaving {
     /// the very names it did and the time is within it; a clock stepped
     /// back weaves anew at the time it says. Two asking at once take
     /// turns, so the second takes the first's.
-    pub fn woven(
+    pub fn woven<W: Into<Arc<Who>>>(
         &self,
         clock: impl Fn() -> i64,
-        who: impl FnOnce() -> Who,
+        who: impl FnOnce() -> W,
         ties: impl FnOnce(&Who, i64) -> BTreeMap<String, daemon::Record>,
     ) -> Arc<Weave> {
         let mut last = self.turn.lock().unwrap_or_else(PoisonError::into_inner);
         let now = clock();
-        let who = who();
+        let who: Arc<Who> = who().into();
         if let Some(weave) = last
             .as_ref()
             .filter(|weave| weave.who == who && (weave.at..weave.until).contains(&now))
         {
             return weave.clone();
         }
+        // Each record read once, for its weight and for when it was
+        // heard: a record is its bytes, and reading it parses them.
         let ties = ties(&who, now);
-        let weighed: Vec<Tie> = ties
-            .values()
-            .filter_map(|record| weighed(&record.value(), now))
-            .collect();
+        let ties: Vec<Value> = ties.values().map(daemon::Record::value).collect();
+        let weighed: Vec<Tie> = ties.iter().filter_map(|tie| weighed(tie, now)).collect();
         let networks = woven::weave(&weighed);
         let heard = heard(&ties);
         // Read last, once all that takes a while is done.
@@ -340,14 +340,14 @@ pub fn titles<'a>(
         .collect()
 }
 
-/// When each cell's latest tie in `ties` was heard, by the cell. A tie
-/// with an end that is no cell's ([`woven::fed_by`]) is passed over, as
-/// the weaving passes over it: a network was heard when its cells last
-/// talked with a cell, never when one of them was fed.
-fn heard(ties: &BTreeMap<String, daemon::Record>) -> HashMap<String, i64> {
+/// When each cell's latest tie in `ties`, the tie records as read,
+/// was heard, by the cell. A tie with an end that is no cell's
+/// ([`woven::fed_by`]) is passed over, as the weaving passes over it:
+/// a network was heard when its cells last talked with a cell, never
+/// when one of them was fed.
+fn heard(ties: &[Value]) -> HashMap<String, i64> {
     let mut heard: HashMap<String, i64> = HashMap::new();
-    for record in ties.values() {
-        let record = record.value();
+    for record in ties {
         let Some((one, other)) = record["key"]
             .as_str()
             .and_then(|key| key.strip_prefix(TIE))

@@ -48,7 +48,7 @@ impl Exchange {
             }
         }
         if decide && self.spent_here(ledgers, &id)? {
-            let why = "was shared for the quests under it, and none is shared now";
+            let why = "was shared for the hyphae under it, and none is shared now";
             self.stop(ledgers, &id, why)?;
             return Ok(());
         }

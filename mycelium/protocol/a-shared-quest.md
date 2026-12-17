@@ -113,8 +113,8 @@ Two changes are written later than they are made, which come once
 a file
 for each worker a quest is given to: which copy a worker was sent,
 and what a worker says it holds. Those the node keeps in its own
-memory, reads from there, and writes once two seconds have passed,
-at the next look of any of its links, which each look a second
+memory, reads from there, and writes once a quarter of a second has
+passed, at the next look of any of its links, which each look a second
 after their last look ended; sooner with any other change, as a
 link ends, and as it
 stops. A look waits for no ledger another holds, and leaves that
@@ -2844,7 +2844,8 @@ where the machine's mark says then that it writes the quest whole,
 whether this share gave it so, one before it did, a carry did, or
 another gave it again while this one waited; `seat` where the mark
 says then that it is given a seat, by this share's `--seat`, one
-before it, or a carry asked of another machine; and `taken-back`
+before it, a carry asked of another machine, or one a machine this
+node made told it of (Carrying a Quest); and `taken-back`
 where this
 share's `--read` took its writing back and the mark says no writing
 since. Both are said of a share refused or held up as of any other.

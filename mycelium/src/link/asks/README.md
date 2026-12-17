@@ -143,6 +143,11 @@ folder for each thing asked.
   and the look that carries replies back. The rules of a steer and of
   a talk followed are in
   `steers.rs` in the folder above until it moves in.
+- `told_home.rs`: what a machine tells the machine that made it of
+  the carries that left it, and what that machine's end keeps of
+  them: only over a link whose far name a make of its own node
+  booked, and only lines that name that machine as where their
+  session left. Which worker's telling is dropped is here too.
 - `unlike.rs`: the asks an end answers no because the other end is
   a worker's, counted on this machine as refusals a machine made for
   the person wouldn't meet, and the answer each such refusal is:

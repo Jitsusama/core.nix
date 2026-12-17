@@ -3,6 +3,7 @@
 //! those the other end can use now, and the keeping of the rest for
 //! the next link.
 
+use crate::link::messages::sent::got::Awaited;
 use crate::link::messages::sent::have::REACH;
 use crate::link::said_together::Kind;
 use crate::link::tally::Counted;
@@ -107,6 +108,11 @@ pub(in crate::link) struct HeldBack {
     /// where that is further back than the link reaches
     /// ([`Self::kept_for`]), until that catch-up takes it.
     first_from: Option<i64>,
+    /// The copies held back for the other end's word that it got
+    /// each ([`got`]), of which no record is kept.
+    ///
+    /// [`got`]: crate::link::messages::sent::got
+    pub(super) awaited: Awaited,
 }
 
 /// The most words a link reads again each minute while they wait on
@@ -381,6 +387,7 @@ impl HeldBack {
 
     /// Holds the message `id` back no more, as the other end holds it.
     pub(super) fn let_go(&mut self, id: &str) {
+        self.awaited.let_go(id);
         self.changed |= self.dropped(id).is_some();
     }
 

@@ -6,6 +6,5 @@
   sentence says bare is listed in launcher-sentences-said-bare.txt with its kind and how many
   times its file says it, so a new sentence saying a listed name fails until it is counted; read
   as text, so it takes the list at its word for a part's kind, and doesn't see a sentence built
-  over more than one statement, what a listed function's own making quotes, or the six that
-  still cut their quotes off, listed as owed
+  over more than one statement or what a listed function's own making quotes
 ''
