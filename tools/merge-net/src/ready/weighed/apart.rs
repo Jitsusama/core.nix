@@ -25,9 +25,10 @@
 //!
 //! Six moves have the head weighed again whatever paths they are:
 //!
-//! - Of `flake.nix` or `flake.lock` at the top, under any head: each
-//!   check's derivation is read from them, so one can change every
-//!   build.
+//! - Of `flake.nix` or `flake.lock` at the top, or a list of modules
+//!   the flake reads from beside it, under any head: each check's
+//!   derivation is read from the first two, so one can change every
+//!   build, and a list was lines of `flake.nix` until 17 December.
 //! - Of a `Cargo.lock` at the top or under `mycelium/`, under a head
 //!   that moves a file of `mycelium/`: the crate is built from it.
 //! - Of what the harness's gate reads from main for every head, or
@@ -86,9 +87,13 @@ const CRATE: &str = "mycelium/";
 /// The crate's own `Cargo.toml`.
 const MANIFEST: &str = "mycelium/Cargo.toml";
 
-/// The files at the top that each check's derivation is read from:
-/// any head is weighed again where main moved one.
-const FLAKE: [&str; 2] = ["flake.nix", "flake.lock"];
+/// The files at the top that each check's derivation is read from,
+/// and the lists of modules the flake reads, held as they were when
+/// they were its lines: any head is weighed again where main moved one.
+const FLAKE: [&str; 5] = {
+    let [darwin, home, nixos] = crate::apart::MODULE_LISTS;
+    ["flake.nix", "flake.lock", darwin, home, nixos]
+};
 
 thread_local! {
     /// The gate of the weighing in hand on this thread that judged
@@ -234,7 +239,8 @@ fn line((files, of_crate, gated): Moves, at: &str, is: &str) -> String {
     let on = short(at);
     format!(
         "origin's main moved from {on} to {} while this was weighed, and moved none of \
-         these: {own}, flake.nix, flake.lock{lock}{read}. Git merges the two with no \
+         these: {own}, flake.nix, a list of modules it reads, flake.lock{lock}{read}. \
+         Git merges the two with no \
          conflict, so the yes stands, said for {on}, the main that was weighed; what the \
          two make together is the net's to judge after the merge",
         short(is),
@@ -471,7 +477,8 @@ mod tests {
     fn stands(own: &str, more: &str) -> (Option<String>, Vec<String>) {
         let said = format!(
             "origin's main moved from AT to IS while this was weighed, and moved none of \
-             these: {own}, flake.nix, flake.lock{more}. Git merges the two with no \
+             these: {own}, flake.nix, a list of modules it reads, flake.lock{more}. \
+             Git merges the two with no \
              conflict, so the yes stands, said for AT, the main that was weighed; what the \
              two make together is the net's to judge after the merge"
         );
@@ -571,6 +578,12 @@ mod tests {
                 &["flake.lock"][..],
                 &["docs/b.md"][..],
                 "the flake's lock",
+            ),
+            (
+                "apart-list",
+                &["home-modules.nix"][..],
+                &["docs/b.md"][..],
+                "a list of modules the flake reads",
             ),
             // F4, F8, F16 and F23: the ask goes to main's program.
             (

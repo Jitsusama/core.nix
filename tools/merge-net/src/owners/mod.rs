@@ -24,24 +24,27 @@ mod listed;
 use given::{called, given_by, importing};
 use listed::folders;
 
-/// What owns a change's files: the VM tests that do, and those of them
-/// the reading couldn't find in the tree, named for any change.
+/// What owns a change's files: the VM tests that do, those of them
+/// the reading couldn't find in the tree, named for any change, and
+/// the modules one of them names that no list read gave a folder, for
+/// which it is named for any change too.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Owning {
     pub tests: Vec<String>,
     pub unread: Vec<String>,
+    pub unplaced: Vec<String>,
 }
 
 /// The VM tests that own one of `files`, read from the checkout at `root`,
-/// or nothing when its `checks.nix`, its `flake.nix` or a list of modules
-/// that reads from beside it can't be read. A test
+/// or nothing when its `checks.nix` or its `flake.nix` can't be read. A test
 /// bound to an import in a `checks.nix` that the reading didn't find owns
 /// every file, so a shape it can't read runs a test too often rather than
 /// never.
 pub fn in_tree(root: &Path, files: &[String]) -> Option<Owning> {
     let checks = fs::read_to_string(root.join("checks.nix")).ok()?;
     let read = |file: &str| fs::read_to_string(root.join(file)).ok();
-    let folders = folders(&read("flake.nix")?, read)?;
+    let folders = folders(&read("flake.nix")?, read);
+    let mut unplaced: Vec<(String, String)> = Vec::new();
     let sources: Vec<(String, String)> = gathered(&checks)
         .into_iter()
         .filter_map(|file| Some((read(&file)?, file)))
@@ -69,6 +72,10 @@ pub fn in_tree(root: &Path, files: &[String]) -> Option<Owning> {
             // A file it can't read still owns itself.
             let text = fs::read_to_string(root.join(&test.file)).unwrap_or_default();
             let mut paths = owned(&test.file, &text, &test.given, &folders, read);
+            let lacking = names(&text)
+                .into_iter()
+                .filter(|name| !folders.contains_key(name));
+            unplaced.extend(lacking.map(|name| (test.name.clone(), name)));
             if let Some(caller) = called_from(&test.name) {
                 named(&caller, &test.call, &BTreeMap::new(), &read, &mut paths);
                 paths.push(caller);
@@ -93,7 +100,18 @@ pub fn in_tree(root: &Path, files: &[String]) -> Option<Owning> {
         .into_iter()
         .filter(|name| tests.contains(name))
         .collect();
-    Some(Owning { tests, unread })
+    let mut unplaced: Vec<String> = unplaced
+        .into_iter()
+        .filter(|(test, _)| tests.contains(test))
+        .map(|(_, name)| name)
+        .collect();
+    unplaced.sort();
+    unplaced.dedup();
+    Some(Owning {
+        tests,
+        unread,
+        unplaced,
+    })
 }
 
 /// Which of the files `in_tree` needs can't be read from the checkout at
@@ -651,7 +669,7 @@ mod tests {
 
     /// The folders the stand-in flake lists, which reads no file.
     fn folders(flake: &str) -> BTreeMap<String, String> {
-        super::folders(flake, |_| None).expect("a flake that reads no file went unread")
+        super::folders(flake, |_| None)
     }
 
     /// The files the stand-in tests name, by their paths from the root.

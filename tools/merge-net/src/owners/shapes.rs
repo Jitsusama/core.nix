@@ -526,6 +526,7 @@ fn a_vm_test_the_reading_cant_find_is_named_for_any_change() {
         Some(Owning {
             tests: words("vm-far vm-odd"),
             unread: words("vm-far vm-odd"),
+            unplaced: Vec::new(),
         }),
         "a test the reading drops would go unnamed and fail on main only"
     );
@@ -534,6 +535,7 @@ fn a_vm_test_the_reading_cant_find_is_named_for_any_change() {
         Some(Owning {
             tests: Vec::new(),
             unread: Vec::new(),
+            unplaced: Vec::new(),
         }),
         "a change touching nothing names nothing"
     );
@@ -613,19 +615,35 @@ fn a_module_listed_in_a_file_beside_the_flake_names_the_test_that_imports_it() {
         "{ imports = [ self.nixosModules.slices ]; }",
     );
     let changed = words("modules/slices/targets.sh");
+    let prose = words("docs/net.md");
+    let for_any = Some(Owning {
+        tests: words("vm-apps-come-first"),
+        unread: Vec::new(),
+        unplaced: words("nixosModules.slices"),
+    });
     assert_eq!(
-        in_tree(&tree.0, &changed),
-        None,
-        "a list the flake reads that isn't there was read as listing nothing"
+        in_tree(&tree.0, &prose),
+        for_any,
+        "a list the flake reads that isn't there didn't name the test importing a \
+         module of it for any change, with the module it couldn't place"
     );
     tree.file(
         "nixos-modules.nix",
         "{ self, moduleFrom }:\n{\n  slices = moduleFrom ./modules/slices/nixos.nix { };\n}\n",
     );
     assert_eq!(
-        in_tree(&tree.0, &changed).map(|owning| owning.tests),
-        Some(words("vm-apps-come-first")),
+        in_tree(&tree.0, &changed),
+        Some(Owning {
+            tests: words("vm-apps-come-first"),
+            unread: Vec::new(),
+            unplaced: Vec::new(),
+        }),
         "a module listed beside the flake named no test for its folder"
+    );
+    assert_eq!(
+        in_tree(&tree.0, &prose).map(|owning| owning.tests),
+        Some(Vec::new()),
+        "a list that was read still named its test for a file outside its folders"
     );
     // A list spelled as the reading reads none, taken as listing nothing.
     tree.file(
@@ -634,8 +652,8 @@ fn a_module_listed_in_a_file_beside_the_flake_names_the_test_that_imports_it() {
          checks = import ./checks.nix;",
     );
     assert_eq!(
-        in_tree(&tree.0, &words("docs/net.md")).map(|owning| owning.tests),
-        Some(words("vm-apps-come-first")),
+        in_tree(&tree.0, &prose),
+        for_any,
         "a test importing a module no list gave a folder wasn't named for any change"
     );
 }

@@ -19,8 +19,8 @@
   linux-builder = ./modules/linux-builder/darwin.nix;
   local-name = ./modules/local-name/darwin.nix;
   mycelium = moduleFrom ./modules/mycelium/system.nix { inherit mycelium; };
-  # Handed the commit this core is, as the NixOS module of its
-  # name is below, for a Mac that imports it to say the same.
+  # Handed the commit this core is, as the NixOS module of its name
+  # is in nixos-modules.nix, for a Mac that imports it to say the same.
   mycelium-built-from = moduleFrom ./modules/mycelium-built-from/darwin.nix {
     commit = self.rev or null;
     floor = self.lastModified or 0;

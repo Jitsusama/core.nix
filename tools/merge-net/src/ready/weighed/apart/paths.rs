@@ -52,12 +52,14 @@ fn a_head_may_stand_by_its_names_where_main_moved_none_of_them_nor_what_it_is_bu
             stands(&["mycelium/b"], &["Cargo.lock"]),
             stands(&["a"], &["flake.nix"]),
             stands(&["a"], &["c", "flake.lock"]),
+            stands(&["a"], &["c", "nixos-modules.nix"]),
             stands(&["a"], &["c", "tools/merge-net/src/main.rs"]),
             stands(&[], &["b"]),
         ],
-        [false; 8],
+        [false; 9],
         "a head main moved a path of, a crate's head main moved a lock of its crate \
-         under, a head under a main that moved the flake's file, its lock or this \
+         under, a head under a main that moved the flake's file, its lock, a list of \
+         modules it reads or this \
          program, or a head of no file, is read as one that may stand by its names"
     );
 }

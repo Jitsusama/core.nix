@@ -71,7 +71,8 @@ and the shells.
   line so two changes each adding a module merge apart
   (`tools/merge-net/src/apart.rs`). A test that imports a module no list
   gave a folder is named for any change, so a list spelled as that reading
-  reads none runs its tests too often rather than never.
+  reads none, or one it can't read, runs its tests too often rather than
+  never, and `needs` says which modules no list placed.
 - A `merge-net` built before this record reads the lists as holding no
   module, so its `needs` names no VM test for a module's folder until the
   machine runs one built past it; `nix run .#merge-net -- needs` asks the
@@ -80,11 +81,18 @@ and the shells.
   way main moved a list. Going back, the change is checked on a main from
   before the module was listed, as a change cut from that main is, and no
   longer on its own base because of the listing; only a change one of
-  whose added lines names that module still runs on its own base
+  whose added lines names that module, as `homeModules.zsh` or in an
+  `inherit (self.homeModules)` on one line, still runs on its own base
   (`modules/nix-offload/offload/src/replay.rs`).
+- A `nix-offload` installed before this record has no such guard, and no
+  longer goes to the change's own base over a listing, since the listing
+  moves no `flake.nix`. Until the machine switches, a change that names a
+  module listed minutes before can fail on a replayed base for a missing
+  module: run it again once a newer main is kept, or after switching.
 - The gate still weighs a list as carefully as it weighed `flake.nix` where
   it has no record of what read it: a pass isn't left standing over a list
-  main moved, and a Mac's checks are taken to read each list.
+  main moved, a yes is weighed again where main moved one under the
+  weighing, and a Mac's checks are taken to read each list.
 
 [1]: 0001-plain-flake.md
 [2]: ../testing.md

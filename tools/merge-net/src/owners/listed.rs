@@ -12,18 +12,17 @@ use std::path::Path;
 /// The folder each module, role or hardware lives in, by its module
 /// system and name, as `flake`, the text of `flake.nix`, lists them:
 /// in a file it reads from beside it, which `read` gives by its path
-/// from the root, or in its own lines. Nothing where it reads a list
-/// from a file `read` doesn't give, so a list that went unread names
-/// no test's folders as though it were empty.
-pub fn folders(
-    flake: &str,
-    read: impl Fn(&str) -> Option<String>,
-) -> Option<BTreeMap<String, String>> {
+/// from the root, or in its own lines. A list in a file `read` doesn't
+/// give places none of its modules, so each test naming one is named
+/// for any change (`owned`), too often rather than never: a line of
+/// the flake Nix never evaluates, as one after a `#` further along it,
+/// can ask for a file that isn't there.
+pub fn folders(flake: &str, read: impl Fn(&str) -> Option<String>) -> BTreeMap<String, String> {
     let mut system = None;
     let mut found = BTreeMap::new();
     for line in flake.lines().map(str::trim) {
         if let Some((name, file)) = beside(line) {
-            let list = read(file)?;
+            let list = read(file).unwrap_or_default();
             found.extend(list.lines().filter_map(|line| listed(name, line.trim())));
             // What the flake hands the file is no line of the list.
             system = None;
@@ -35,7 +34,7 @@ pub fn folders(
             found.extend(listed(system, line));
         }
     }
-    Some(found)
+    found
 }
 
 /// Which of the files the owners are read from `read` doesn't give,
@@ -102,8 +101,12 @@ mod tests {
       checks = import ./checks.nix;
     ";
 
-    /// The same lists, each read from a file beside the flake.
+    /// The same lists, each read from a file beside the flake, after one
+    /// still in the flake's own lines.
     const BESIDE: &str = "
+      darwinModules = {
+        fonts = ./modules/fonts/system.nix;
+      };
       homeModules = import ./home-modules.nix {
         inherit
           self
@@ -150,7 +153,7 @@ mod tests {
 
     #[test]
     fn the_flake_names_each_folder_by_its_module_system() {
-        let folders = folders(WITHIN, |_| None).expect("a flake that reads no file went unread");
+        let folders = folders(WITHIN, |_| None);
         assert_eq!(folders["darwinModules.zsh"], "modules/zsh");
         assert_eq!(folders["homeModules.zsh"], "modules/zsh");
         assert_eq!(folders["darwinModules.fonts"], "modules/fonts");
@@ -161,7 +164,7 @@ mod tests {
 
     #[test]
     fn a_list_the_flake_reads_from_beside_it_names_its_folders() {
-        let folders = folders(BESIDE, lists).expect("the lists were given and went unread");
+        let folders = folders(BESIDE, lists);
         let named: Vec<(&str, &str)> = folders
             .iter()
             .map(|(name, folder)| (name.as_str(), folder.as_str()))
@@ -169,6 +172,7 @@ mod tests {
         assert_eq!(
             named,
             [
+                ("darwinModules.fonts", "modules/fonts"),
                 ("homeModules.base", "roles/base"),
                 ("homeModules.slices", "modules/slices"),
                 (
@@ -190,12 +194,14 @@ mod tests {
     }
 
     #[test]
-    fn a_list_that_cant_be_read_leaves_the_folders_unsaid() {
+    fn a_list_that_cant_be_read_places_none_of_its_modules() {
         let only_home = |file: &str| lists(file).filter(|_| file == "home-modules.nix");
-        assert_eq!(
-            folders(BESIDE, only_home),
-            None,
-            "a list that went unread was taken as listing nothing"
+        let folders = folders(BESIDE, only_home);
+        assert!(
+            folders.contains_key("homeModules.slices")
+                && !folders.keys().any(|name| name.starts_with("nixosModules.")),
+            "a list that went unread placed a module, or kept the one read from \
+             being placed: {folders:?}"
         );
         let with_flake = |file: &str| match file {
             "flake.nix" => Some(BESIDE.to_owned()),

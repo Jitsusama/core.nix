@@ -110,7 +110,8 @@ hour, a weighing took minutes, and #13662 was weighed whole and green seven
 times in seventy minutes with no yes.
 
 Some moves have the head weighed again whatever paths they are. A main that
-moved `flake.nix` or `flake.lock`, which every check is built from, or
+moved `flake.nix` or `flake.lock`, which every check is built from, a list
+of modules the flake reads, held as when it was the flake's lines, or
 merge-net's own files, and a main that doesn't come after the one weighed,
 are never read as leaving a head alone. Nor is a move under a weighing one
 of whose gates judged nothing of the head, which the head is told. A head
