@@ -108,7 +108,7 @@ describe("the list of paths the tests speak for where both moved one", () => {
 		["**/*.ts", "doesn't open with tests/"],
 		["tests*/**/*.ts", "doesn't open with tests/"],
 		["tests-beside/a.ts", "doesn't open with tests/"],
-		["scripts/hgate-run.sh", "doesn't open with tests/"],
+		["scripts/host-reach.ts", "doesn't open with tests/"],
 		["tests/package/code/a.test.ts", "names a rule under tests/package"],
 		["tests/package/**/*.ts", "names a rule under tests/package"],
 		["tests/package", "names a rule under tests/package"],

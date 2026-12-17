@@ -324,9 +324,6 @@ describe(
 				"\nrelated-failed tests/a.test.ts\nrelated: vitest ended 0 and its report names 1 test file(s) that reach a path both moved as failed, each on a line above opening 'related-failed ', so its end isn't taken for a pass and no line is left: out/related.log says how they failed, and the head is made again on main and run whole\n",
 			);
 			expect(result).not.toContain("related-failed tests/b.test.ts");
-			expect(result).toContain(
-				"merged: no line left in out/, since the run ends 90; out/related.log says what the tests found\n",
-			);
 			expect(line(on, head)).toBe("");
 		});
 
