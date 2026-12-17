@@ -249,11 +249,12 @@ say() {
 # inode, and a shell a unit started carries it on to a terminal, so it
 # counts only where this output is that stream. The output is asked
 # about by a second number for it, since the first is the asking's own
-# inside it, and by /dev/fd, which a Mac has as Linux does.
+# inside it, and as stat's input, since by its name under /dev/fd a
+# Mac answers with another disk's number.
 warns=
 if [[ -n ${JOURNAL_STREAM:-} ]]; then
 	exec {out_fd}>&1
-	out=$(stat -L -c '%d:%i' "/dev/fd/${out_fd}" 2>/dev/null) || out=
+	out=$(stat -c '%d:%i' - <&"${out_fd}" 2>/dev/null) || out=
 	exec {out_fd}>&-
 	[[ ${out} != "${JOURNAL_STREAM}" ]] || warns='<4>'
 fi
