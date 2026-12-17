@@ -10248,10 +10248,18 @@ first it takes that says one, never one that doesn't. A machine with
 no such profile never took a harness, so its first is held to its
 clock alone; one whose profile names a harness that can't be found
 takes none, since nothing says what a take would go back from, until
-the profile is mended by hand. The node reads a harness's revision
+the profile is mended by hand, but for one whose links end at a build
+the store holds no more, as one swept after its unit took it: that
+machine's next harness is held to its clock alone, and the node's log
+says what the profile named. The node reads a harness's revision
 only once nix has fetched the path and found it signed, the store
 holding it already or not, since until then the file is anyone's: the
-refusal comes after that and before the unit is asked. The node's
+refusal comes after that and before the unit is asked. Nix holds the
+fetched path against its collection by a root of the node's own,
+`node-harness.fetched` or `node-pi.fetched` beside the node's link,
+from the fetch until the node has read the unit's word of it. A build
+the unit says the store lacks is fetched and asked of the unit once
+more, and then refused as the unit said. The node's
 takes of a harness come one at a time, each waiting on its unit, so
 none moves the profile under another's floor. The unit itself holds
 no floor: it starts whatever the profile names, and a hand that moves
