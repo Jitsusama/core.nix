@@ -40,8 +40,10 @@
  * says which raising it is (`raised`), and an answer naming one is taken
  * only while the want says that raising: an ask raised over the one the
  * person read, offering the same value, took his answer as its own. An
- * answer naming none goes to whichever ask the want says, as a launcher
- * from before the name sends it. The count begins at the moment its
+ * answer naming none is taken as now only by a want that has said one
+ * ask under its id: where it has said more, nothing shows which the
+ * person read, so none takes it (`unnamed`), and whoever gave it says
+ * so, or hands on their own words. The count begins at the moment its
  * wants were made, since a want kept through a park or a host's restart
  * is said again under its old id by wants made anew: begun at one each
  * time, their raisings would repeat those an answer was written for.
@@ -77,10 +79,11 @@ import { outsideTargetRefusal } from "../../mesh/looks/target.ts";
 import { headOfText, readsAsLookText } from "../../mesh/looks/text.ts";
 import { oneLine as folded } from "../../mesh/one-line.ts";
 import { scrubSecrets } from "../secrets/secrets.ts";
+import { firstSinceOf } from "./first-since.ts";
 import { noPersonHere } from "./no-person.ts";
 import { isSaidNoticeKind, type SaidNoticeKind } from "./notice-kind.ts";
 import { panelSaid, type SaidPanel } from "./said-panel.ts";
-import { type Took, tookAs } from "./took.ts";
+import { type Took, tookAs, UNNAMED } from "./took.ts";
 import { choiceFrom, choiceSaid, type WantChoice } from "./want-choice.ts";
 import { partsOf, sameParts, type WantParts } from "./want-parts.ts";
 
@@ -173,23 +176,6 @@ export interface WantName {
 	readonly since: string;
 	/** Which raising it is. */
 	readonly raised: number;
-}
-
-/**
- * When an ask first stood, as a want says it: `first` as an ISO time
- * where it reads as a time earlier than `since`, and nothing where it
- * doesn't, so a reader never takes a later or unreadable one for an
- * age.
- */
-export function firstSinceOf(
-	first: unknown,
-	since: string,
-): string | undefined {
-	if (typeof first !== "string") return undefined;
-	const at = Date.parse(first);
-	return Number.isFinite(at) && at < Date.parse(since)
-		? new Date(at).toISOString()
-		: undefined;
 }
 
 /**
@@ -657,7 +643,8 @@ export interface Wants {
 	 * say what became of it. Nothing takes one for a want that has ended,
 	 * that is no ask, or whose ask offers no such answer, nor one naming
 	 * a raising the want doesn't say now, nor one naming none where the
-	 * ask says its panel. A copy from before raisings read none named.
+	 * ask says its panel. One naming none for a want that has said more
+	 * than one ask is `unnamed`. A copy from before raisings read none named.
 	 */
 	answer?(id: string, given: GivenAnswer, raised?: number): Took;
 	/** Say the wants on this bus from now on, and say those standing on it. */
@@ -719,6 +706,8 @@ interface Standing {
 	/** When its ask first stood, where that was before this want began. */
 	readonly first?: string;
 	readonly raisings: Raising[];
+	/** The asks it has said under its present id, each by its raising. */
+	readonly asked: Set<number>;
 }
 
 /** When `want` began, as it is said: anew, where an ask stands over answers. */
@@ -840,6 +829,7 @@ export function createWants(from = Date.now()): Wants {
 	const sayStanding = (kind: WantKind, want: Standing) => {
 		const now = saidBy(want);
 		if (now === undefined) return;
+		if (now.ask) want.asked.add(now.raised);
 		say({
 			kind,
 			since: beganOf(want),
@@ -909,6 +899,7 @@ export function createWants(from = Date.now()): Wants {
 			since,
 			...(first === undefined ? {} : { first }),
 			raisings: [],
+			asked: new Set(),
 		};
 		const before = saidBy(want);
 		// The topmost ask is the one an answer from away goes to.
@@ -928,6 +919,8 @@ export function createWants(from = Date.now()): Wants {
 		// over an approval somebody can answer now it would make the whole
 		// want read as held (its council, three reviewers).
 		const unread = want.raisings.length > 0 && want.raisings.every(isAnswer);
+		// Begun anew, it has another id, which has said no ask yet.
+		if (unread && !answer) want.asked.clear();
 		if (unread && !answer) want.anew = now.toISOString();
 		const beneathIt = want.raisings.filter((one) => one.shows).length;
 		if (beneath || raising.shows || held) {
@@ -1029,6 +1022,9 @@ export function createWants(from = Date.now()): Wants {
 				// One naming a raising answers the ask its writer read, so
 				// no ask raised since, or said again from beneath, takes it.
 				if (raised !== undefined && said?.raised !== raised) return false;
+				// One naming none could answer any ask said under the id: where
+				// that is more than one, nothing shows which its writer read.
+				if (raised === undefined && want.asked.size > 1) return UNNAMED;
 				const ask = said?.ask;
 				// An ask that says its panel has no screen: the want is all
 				// its person was shown, so an answer naming no raising could

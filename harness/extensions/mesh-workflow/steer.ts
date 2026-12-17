@@ -16,9 +16,14 @@ import { type FSWatcher, watch } from "node:fs";
 import { withSession } from "../../lib/core/session/index.ts";
 import { automatedHeader } from "../../lib/internal/automated.ts";
 import { coalescing } from "../../lib/internal/process/single-flight.ts";
-import type { Earlier } from "../../lib/internal/session/askings.ts";
+import { type Earlier, unshown } from "../../lib/internal/session/askings.ts";
 import { LINE } from "../../lib/internal/session/line-ask.ts";
-import { GONE, UNREAD, UNTOLD } from "../../lib/internal/session/took.ts";
+import {
+	GONE,
+	UNNAMED,
+	UNREAD,
+	UNTOLD,
+} from "../../lib/internal/session/took.ts";
 import {
 	answerWant,
 	HOME_ASK_WANT,
@@ -316,6 +321,21 @@ const fromPage = (page: true | undefined): string =>
 	page ? `${FROM_A_PAGE}${PAGE_GRANTS_NOTHING}` : "";
 
 /**
+ * How the frame goes on over words that named no asking, written to a
+ * want that has said more than one ask. Nothing shows which of them
+ * the person read, so the session judges by the words themselves and
+ * acts on nothing where it can't tell: a yes to one question is no
+ * yes to the next, and their words are never kept from the session.
+ */
+function unshownFrame(asks: string | undefined): string {
+	const now =
+		asks === undefined
+			? "You ask them nothing that takes an answer now"
+			: `What you ask them now: ${quoted(asks)}`;
+	return `, in a line that names no ask of yours. You have asked them more than one thing under the question it came for, and nothing shows which of them they read. ${now}. Judge by their words which ask they answer. Where they plainly answer what you ask now, take them as that answer. Where they answer an earlier ask, act on them only where nothing you have learned since changes what it rested on. Where you can't tell, act on nothing, say so and ask them anew. Their line settles no ask by itself: what you ask now stands until your reply takes it back or asks it again. Tell them first, in one sentence, which ask you took their line for.`;
+}
+
+/**
  * What the session reads: the person asking, to be answered first and
  * briefly, or anyone else's words (the machine's, or a peer that names
  * itself), under the harness's own header so that whatever reads who
@@ -330,7 +350,8 @@ const fromPage = (page: true | undefined): string =>
  * Their words written to an asking that gave way (`wrote`) say so
  * under the same frame: to the same ask said again, as one more
  * sentence; to another ask or to none, in place of what the frame
- * asks of a line written to the session as it stands.
+ * asks of a line written to the session as it stands. Words that
+ * named no asking of a want that has said several say that instead.
  *
  * Words a page said are the person's too, and their frame says a
  * page said them and what that is worth.
@@ -364,7 +385,11 @@ export function steerText(
 		: `${answer}.`;
 	const who = `${asker(steer.from)}${ASKING_FROM_OUTSIDE}${fromPage(steer.page)}${into.busy ? " while this session works" : ""}`;
 	if (wrote !== undefined && wrote.to.asking !== "again") {
-		return `[${who}${earlierFrame(wrote)}]\n\n${steer.text}`;
+		const frame =
+			wrote.to.asking === "unshown"
+				? unshownFrame(wrote.asks)
+				: earlierFrame(wrote);
+		return `[${who}${frame}]\n\n${steer.text}`;
 	}
 	const again =
 		wrote === undefined
@@ -377,8 +402,22 @@ export function steerText(
 export const ANSWER_GONE =
 	"An answer from outside this window came for a question it no longer asks, so nothing was answered.";
 
+/**
+ * What the window says of an answer that named no asking, where the
+ * want it came for has said more than one ask: none of them took it.
+ */
+export const ANSWER_UNNAMED =
+	"An answer from outside this window named none of the asks this session has made under one question, so nothing took it and the question still waits.";
+
+/** Why such an answer's talk says it failed, in words its giver can show. */
+export const ANSWER_UNNAMED_WHY =
+	"it named none of the asks its session has made under that question, so nothing took the answer: it still waits, as it now reads";
+
 /** The log entry that says words of the person's came for an asking that gave way. */
 export const EARLIER_ENTRY = "mesh-words-to-earlier-asking";
+
+/** The log entry that says an answer naming no asking was taken by no ask. */
+export const UNNAMED_ENTRY = "mesh-answer-named-no-asking";
 
 /** How the id of a want that is a secret ask sent home opens. */
 const HOME_ASK = wantId(HOME_ASK_WANT, "");
@@ -426,6 +465,11 @@ function mayAnswerWant(steer: Pick<Steer, "want" | "from">): boolean {
  * Their own words to an ask that was over go to `line` all the same,
  * said written to it ({@link OVER}): a pick means nothing apart from
  * the asking it chose among, but their words are never dropped.
+ *
+ * An answer that names no asking, for a want that has said more than
+ * one ask, is taken by none of them (wants.ts): their own words are
+ * handed to `line` as naming none, and a pick, or anyone else's
+ * words, are told as taken by nothing, with why for their giver.
  */
 export function answerSteered(
 	steer: Steer,
@@ -443,12 +487,14 @@ export function answerSteered(
 	const own = line ? ownWordsIn(steer) : undefined;
 	const gaveWay = took === false && own !== undefined && want !== undefined;
 	const over = took === GONE && own !== undefined ? OVER : undefined;
-	const to = gaveWay ? earlier?.(want, raised) : over;
+	const named = gaveWay ? earlier?.(want, raised) : over;
+	const to = took === UNNAMED && want !== undefined ? unshown(want) : named;
 	const words = took === LINE || to !== undefined ? own : undefined;
 	if (words !== undefined) line?.(words, to);
 	const taken = took === true || words !== undefined;
 	const said = typeof took === "string" && !taken ? UNTAKEN[took] : undefined;
 	if (said) tell(...said);
+	else if (took === UNNAMED && !taken) tell(ANSWER_UNNAMED, ANSWER_UNNAMED_WHY);
 	else if (!taken) tell(ANSWER_GONE);
 	return taken;
 }

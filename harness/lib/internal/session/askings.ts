@@ -20,6 +20,12 @@
  * nothing the same. It lives no longer than the extension that keeps
  * it is loaded: after a reload or a start the askings from before it
  * are unnamed, and read as another.
+ *
+ * Words can also name no asking at all, as a launcher sends them for
+ * an ask of no choices. A want that has said one ask takes them as
+ * written to it. One that has said more can't show which they read
+ * (wants.ts), so they are handed on as `unshown`: the session is told
+ * so and judges by the words, and nothing is marked or ended by them.
  */
 
 import { sameAsk } from "./same-ask.ts";
@@ -41,11 +47,12 @@ export interface Earlier {
 	/**
 	 * `again`: the same ask stands, said again under another count.
 	 * `other`: its kind stands and asks something else, or can't be
-	 * shown the same. `none`: nothing of its kind stands.
+	 * shown the same. `none`: nothing of its kind stands. `unshown`:
+	 * they named no asking, and the want has said more than one ask.
 	 */
-	readonly asking: "again" | "other" | "none";
-	/** The kind of want they wrote to. */
-	readonly kind: LineKind;
+	readonly asking: "again" | "other" | "none" | "unshown";
+	/** The kind of want they wrote to: any kind, where they named no asking. */
+	readonly kind: WantKind;
 	/** The line they were shown, where it is remembered and gave way. */
 	readonly was?: string;
 }
@@ -90,6 +97,24 @@ function askedBy(
 	if (!words || ask.look !== undefined) return undefined;
 	const id = `${event.kind}@${event.since}`;
 	return { id, raised: ask.raised, said: event.said };
+}
+
+/** Every kind a want is of, to read one from its id. */
+const KINDS: readonly WantKind[] = [
+	"question",
+	"blocked",
+	"approval",
+	"secret-ask",
+];
+
+/**
+ * What is said of words that named no asking of the want `id`, which
+ * has said more than one ask: its kind, a question's where the id
+ * names none, since such words are never dropped for their id.
+ */
+export function unshown(id: string): Earlier {
+	const kind = KINDS.find((one) => id.startsWith(`${one}@`)) ?? "question";
+	return { asking: "unshown", kind };
 }
 
 /** A memory of a session's askings, holding none. */
@@ -169,14 +194,20 @@ export function earlierIn(said: unknown): Earlier | undefined {
 	const { earlier } = said;
 	if (typeof earlier !== "object" || earlier === null) return unread;
 	const { asking, kind, was } = earlier as Record<string, unknown>;
-	const known = asking === "again" || asking === "other" || asking === "none";
-	if (!known || typeof kind !== "string" || !LINE_KINDS.includes(kind)) {
+	const known =
+		asking === "again" ||
+		asking === "other" ||
+		asking === "none" ||
+		asking === "unshown";
+	// Words that named no asking may come for a want of any kind.
+	const kinds: readonly string[] = asking === "unshown" ? KINDS : LINE_KINDS;
+	if (!known || typeof kind !== "string" || !kinds.includes(kind)) {
 		return unread;
 	}
 	const line = typeof was === "string" ? was.slice(0, SAID_CHARS) : undefined;
 	return {
 		asking,
-		kind: kind as LineKind,
+		kind: kind as WantKind,
 		...(line === undefined ? {} : { was: line }),
 	};
 }

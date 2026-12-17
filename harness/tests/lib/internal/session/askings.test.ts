@@ -189,7 +189,7 @@ describe("what is said of words that named no asking", () => {
 	});
 
 	it.each(["blocked", "approval"] as const)(
-		"is read from a talk as it was said, of a %s",
+		"is read from a talk as it was said, of the kind %s",
 		(kind) => {
 			const earlier = unshown(wantId(kind, SINCE));
 

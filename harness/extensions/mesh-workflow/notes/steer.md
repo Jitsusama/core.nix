@@ -156,6 +156,34 @@ raising named, so the three can be counted; a log that can't be
 written costs the count and never the words. The talk is said
 taken in all three.
 
+An answer that names no raising, for a want that has said one
+ask, is taken as an answer to that ask. For a want that has
+said more than one under its id, nothing shows which of them
+the person read, so none takes it
+([`lib/internal/session/wants.ts`](../../../lib/internal/session/wants.ts)).
+A pick, blank words and anyone else's words are then given to
+nothing: the want stands as it was, nothing rings, the window
+says the answer named none of the asks, and its talk is said
+failed with why, that it named none of them and the question
+still waits as it now reads, so whoever gave it can show that
+and offer the ask again. The person's own words are handed on all
+the same, as `unshown`: the frame tells the session that the
+line names no ask of its own, quotes what it asks now, and has
+it judge by the words which ask they answer, act on an earlier
+ask's answer only where nothing it has learned since changes
+what that ask rested on, act on nothing where it can't tell,
+and tell them first which ask it took the line for. They mark
+and end no ask, lift no pause, end no absence and answer no
+held row; in the log they are a line the person said from the
+launcher, as a talk is. They are counted with the three
+above. The asks counted are those a want has said on the bus
+under its present id, the same ask said again in place
+counting once, and the count is kept in memory: a want begun
+anew, and a session that starts, count from none. Each answer
+so refused or handed on is written to the session's log as a
+`mesh-answer-named-no-asking` entry with the want and whether
+it gave a `pick` or `words`.
+
 A steer may instead carry an act ([A Steer's Acts](steer-acts.md)),
 and one act comes from elsewhere ([An Ordered Carry](ordered-carry.md)).
 

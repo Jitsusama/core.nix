@@ -61,6 +61,7 @@ import { sayEndedLooks, stands } from "../looks-clock.ts";
 import { leavesPaused } from "../pausing.ts";
 import {
 	ANSWER_CARRIED,
+	ANSWER_UNNAMED_WHY,
 	answerLookSteered,
 	answerSteered,
 	createSteering,
@@ -70,6 +71,7 @@ import {
 	steerDelivery,
 	steerText,
 	takenAtNextLook,
+	UNNAMED_ENTRY,
 	type WroteEarlier,
 } from "../steer.ts";
 import {
@@ -261,6 +263,18 @@ export function createSteerer(m: MeshState) {
 	};
 
 	/**
+	 * Write a `type` entry to the session's log, to be counted. A log
+	 * that can't be written to costs a count, and nothing it counts.
+	 */
+	const counts = (type: string, data: Record<string, unknown>) => {
+		try {
+			m.pi.appendEntry(type, data);
+		} catch {
+			// The words or the refusal it counts went their way already.
+		}
+	};
+
+	/**
 	 * Hand the session the `words` its person answered an ask of no
 	 * choices with, as their talk from the launcher is handed over: said
 	 * on the bus as their talk, with when they answered, so what the
@@ -276,16 +290,11 @@ export function createSteerer(m: MeshState) {
 	) => {
 		const talk = { text: words, from: one.from, now: one.now };
 		const framed = { ...one, ...talk, act: undefined };
-		// Counted: which of the four it was, and for which asking. Their
-		// words are handed on whether or not the count can be written.
+		// Counted: which asking it was, and for which want. Their words
+		// are handed on whether or not the count can be written.
 		const counted = () => {
-			if (to === undefined) return;
 			const { want, raised } = one;
-			try {
-				m.pi.appendEntry(EARLIER_ENTRY, { ...to, want, raised });
-			} catch {
-				// A log that can't be written to costs a count, never the words.
-			}
+			if (to !== undefined) counts(EARLIER_ENTRY, { ...to, want, raised });
 		};
 		// Words to an asking that gave way to another, or to none, answer
 		// nothing the session asks now: they lift no pause of the
@@ -342,6 +351,15 @@ export function createSteerer(m: MeshState) {
 		const taken = answerTaken(one, (onHisList) => {
 			why = onHisList;
 		});
+		// Counted where it named no asking and no ask took it: a pick of
+		// theirs that is not taken leaves them a row that looks unanswered.
+		if (why === ANSWER_UNNAMED_WHY) {
+			const picked = one.given !== undefined && "value" in one.given;
+			counts(UNNAMED_ENTRY, {
+				want: one.want,
+				gave: picked ? "pick" : "words",
+			});
+		}
 		// Under its talk, when the node gave it one, so the person's list
 		// tells an answer taken from one lost (WCJQSG's b49dc87a).
 		if (one.id) {
