@@ -99,7 +99,58 @@ function retold(
 const heldAside = (path: string) =>
 	git(path, "for-each-ref", "--format=%(refname)", "refs/carry/branches");
 
-/** git in the tree at `path`, each thing it is asked kept in `asks`. */
+/**
+ * Writes over the carried bundle in `from` one of `side` alone whose
+ * pack leaves out the file its commit put in place; answers the tree,
+ * where the bundle lies and the name of what was left out.
+ */
+async function sideShort(origin: string, from: string, tips: Tips) {
+	const tree = treeIn(from);
+	const bundle = tree.others?.bundle ?? "-";
+	// Somewhere that holds what the bundle brought, to pack it short from.
+	const desk = await cloneAt(origin, join(folder(made, "desk"), "app"));
+	await git(desk, "fetch", "-q", join(from, bundle), "side:side");
+	const out = await leftOut(
+		{ leaving: desk, from },
+		{
+			...tree,
+			bundle,
+			branch: "side",
+			head: tips.side,
+			needs: [{ commit: tips.main, on: "origin/main" }],
+		},
+		"side.txt",
+	);
+	return { tree, bundle: join(from, bundle), out };
+}
+
+/** Rewrites which branches the bundle at `file` lists as `changed` makes them, its pack as it was. */
+function relisted(file: string, changed: (lists: string[]) => string[]): void {
+	const all = readFileSync(file);
+	const ends = all.indexOf("\n\n");
+	const lines = all.subarray(0, ends).toString().split("\n");
+	const lists = (line: string) => /^[0-9a-f]/.test(line);
+	const said = [
+		...lines.filter((line) => !lists(line)),
+		...changed(lines.filter(lists)),
+	];
+	writeFileSync(
+		file,
+		Buffer.concat([
+			Buffer.from(`${said.join("\n")}\n\n`),
+			all.subarray(ends + 2),
+		]),
+	);
+}
+
+/** What a line says where not all the commits of a tree's other branches name is here. */
+const notAll = (out: string) =>
+	`Not all its other branches' commits name is here, so a commit of theirs is counted as not here unless what the tree holds whole reaches it: "Its bundle didn't bring ${out}, which its commits name.".`;
+
+/**
+ * git in the tree at `path`, each thing it is asked through `run`,
+ * `fed` or a call within a time kept in `asks`.
+ */
 function heardOf(path: string, asks: string[][]): ReturnType<typeof viewOf> {
 	const view = viewOf(path);
 	const heard = (git: Pick<typeof view, "run" | "fed">) => ({
@@ -396,24 +447,9 @@ describe("the other local branches of a tree that arrives", () => {
 		},
 	);
 
-	it("makes no branch of a commit only their bundle brought where that bundle leaves out a file its commits name, and says which", async () => {
+	it("makes no branch of a commit only their bundle brought where that bundle leaves out a file its commits name, says which, and makes none as the tree arrives once more", async () => {
 		const { origin, from, tips } = await carriedWithBranches();
-		const tree = treeIn(from);
-		const bundle = tree.others?.bundle ?? "-";
-		// Somewhere that holds what the bundle brought, to pack it short from.
-		const desk = await cloneAt(origin, join(folder(made, "desk"), "app"));
-		await git(desk, "fetch", "-q", join(from, bundle), "side:side");
-		const out = await leftOut(
-			{ leaving: desk, from },
-			{
-				...tree,
-				bundle,
-				branch: "side",
-				head: tips.side,
-				needs: [{ commit: tips.main, on: "origin/main" }],
-			},
-			"side.txt",
-		);
+		const { tree, out } = await sideShort(origin, from, tips);
 		const here = await cloneAt(origin, join(folder(made, "here"), "app"));
 
 		const came = await branchesArrive(viewOf(here), tree, from);
@@ -425,18 +461,96 @@ describe("the other local branches of a tree that arrives", () => {
 		expect(came.branches).toBe(
 			"Its other local branches: 2 made here, 1 here already, 2 not made.",
 		);
-		expect(came.branchesLeft).toContain(
-			`The bundle of its other branches, kept at "${join(from, bundle)}", wasn't taken whole, so a commit only it brought is counted as not here: "Its bundle didn't bring ${out}, which its commits name.".`,
-		);
+		expect(came.branchesLeft).toContain(notAll(out));
 		expect(await heldAside(here), "and nothing of it is named aside").toBe("");
+
+		// The first left the commit in the tree: being here is not being whole.
+		const again = await branchesArrive(viewOf(here), tree, from);
+
+		expect(
+			await git(here, "for-each-ref", "refs/heads/side"),
+			"nor on one an earlier arrival left there",
+		).toBe("");
+		expect(again.branches).toBe(
+			"Its other local branches: 3 here already, 2 not made.",
+		);
+		expect(again.branchesLeft).toContain(notAll(out));
 	});
 
-	it("unpacks their bundle and walks none of what the tree held before it", async () => {
-		const { origin, from } = await carriedWithBranches();
+	it("looks through the commits its done file names, whatever their bundle lists: one the pack brought short under no name is no branch", async () => {
+		const { origin, from, tips } = await carriedWithBranches();
+		const { tree, bundle, out } = await sideShort(origin, from, tips);
+		// It lists one branch, whole here, and still brings the short commit.
+		relisted(bundle, () => [`${tips.pushed} refs/heads/pushed`]);
+		const here = await cloneAt(origin, join(folder(made, "here"), "app"));
+
+		const came = await branchesArrive(viewOf(here), tree, from);
+
+		expect(
+			await git(here, "cat-file", "-t", tips.side),
+			"the commit came, under no name the bundle lists",
+		).toBe("commit");
+		expect(
+			await git(here, "for-each-ref", "refs/heads/side"),
+			"no branch stands on a commit that lacks a file",
+		).toBe("");
+		expect(came.branchesLeft).toContain(notAll(out));
+	});
+
+	it("names nothing their bundle lists, so a name there that git refuses unmakes no branch", async () => {
+		const { origin, from, tips } = await carriedWithBranches();
+		const tree = treeIn(from);
+		relisted(join(from, tree.others?.bundle ?? "-"), (lists) => [
+			...lists,
+			`${tips.side} refs/heads/two..dots`,
+		]);
+		const here = await cloneAt(origin, join(folder(made, "here"), "app"));
+
+		const came = await branchesArrive(viewOf(here), tree, from);
+
+		expect(came).toEqual({
+			branches: "Its other local branches: 4 made here, 1 here already.",
+		});
+		expect(await git(here, "rev-parse", "refs/heads/stacked")).toBe(
+			tips.stacked,
+		);
+		expect(await heldAside(here), "and no name is left aside").toBe("");
+	});
+
+	it("makes no branch in a room's shared trees of a commit their bundle brought short", async () => {
+		const origin = await bareOrigin(made);
+		const room = await roomOf(made, origin);
+		let tips: Tips | undefined;
+		const { from } = await carriedFrom(made, origin, PLACE, async (tree) => {
+			tips = await branched(tree);
+		});
+		if (tips === undefined) throw new Error("the tree was never shaped");
+		const { out } = await sideShort(origin, from, tips);
+
+		const { whole, tree: line } = await arriveOn(made, room, from);
+
+		expect(whole, "the arrival is whole: its tree stands either way").toBe(
+			true,
+		);
+		expect(
+			await git(
+				join(room.trees, "app", "src"),
+				"for-each-ref",
+				"refs/heads/side",
+			),
+			"no name the room's trees trust stands on a commit that lacks a file",
+		).toBe("");
+		expect(line?.branchesLeft).toContain(notAll(out));
+	});
+
+	it("unpacks their bundle and looks through only what the tree doesn't hold whole, walking no file of the rest", async () => {
+		const { origin, from, tips } = await carriedWithBranches();
 		const here = await cloneAt(origin, join(folder(made, "here"), "app"));
 		const asks: string[][] = [];
 
-		const came = await branchesArrive(heardOf(here, asks), treeIn(from), from);
+		const came = await branchesArrive(heardOf(here, asks), treeIn(from), from, [
+			tips.main,
+		]);
 
 		expect(came.branches).toBe(
 			"Its other local branches: 4 made here, 1 here already.",
@@ -450,6 +564,19 @@ describe("the other local branches of a tree that arrives", () => {
 			"unbundle",
 			join(from, treeIn(from).others?.bundle ?? "-"),
 		]);
+		const walks = asks.filter(
+			([verb, ...rest]) => verb === "rev-list" && !rest.includes("--no-walk"),
+		);
+		expect(walks.length, "it looked through what came").toBeGreaterThan(0);
+		for (const walk of walks) {
+			expect(walk.slice(-2), "each walk stops at what is held whole").toEqual([
+				"--not",
+				tips.main,
+			]);
+			expect(walk, "and reads commits, never every file").not.toContain(
+				"--objects",
+			);
+		}
 		expect(await heldAside(here), "and no name is left aside").toBe("");
 	});
 
