@@ -107,6 +107,8 @@ make a tree, so their sum is bounded,
 `scratch-late.ts` for the archive that lands after its arrival came
 on, laid by `pi-carry lays`, which the session's pi asks as a run of
 it begins,
+`scratch-taken.ts` for the archive taken away once each file it holds
+stands in the scratch, its record written first,
 `scratch-parts-laid.ts` for its parts laid from where the node
 brought them, each counted against its done file's sum before any
 is laid and taken away once it is,

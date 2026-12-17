@@ -36,6 +36,19 @@ import type { TreesLeft } from "./trees-left.ts";
 /** The folder of a quest's scratch the arrival records go in. */
 export const ARRIVALS = "arrivals";
 
+/** An archive of a scratch, by its name beside the done file, bytes and sum. */
+interface ArchiveNamed {
+	readonly file: string;
+	readonly bytes: number;
+	readonly sha256: string;
+}
+
+/** One held against its scratch, when, and the files that stood newer there. */
+interface ArchiveHeld extends ArchiveNamed {
+	readonly at: string;
+	readonly newer: readonly string[];
+}
+
 /** One arrival, as its record keeps it. */
 export interface ArrivalRecord {
 	readonly at: string;
@@ -73,6 +86,14 @@ export interface ArrivalRecord {
 	readonly scratchTried?: string;
 	/** That a late reading's word is still to be said home, on a room. */
 	readonly scratchOwed?: true;
+	/**
+	 * The archive its scratch came in, once each file it holds was
+	 * found standing in the scratch (scratch-taken.ts), and that it was
+	 * then taken away, written before it was; or why it stays.
+	 */
+	readonly scratchArchive?: ArchiveHeld;
+	readonly scratchTaken?: ArchiveNamed & { readonly at: string };
+	readonly scratchKept?: { readonly at: string; readonly why: string };
 	/**
 	 * The trees its done file says its carry left where they stood, on
 	 * the machine it came from (trees-left.ts); absent where it named
@@ -424,7 +445,8 @@ export function leaveArrival(
  *
  * A record whose lines would take it past {@link RECORD_LIMIT} is
  * written without the first of them, saying how many, so that what it
- * carries on is still read by the next arrival.
+ * carries on is still read by the next arrival. A `durable` one is
+ * flushed to the disk before it takes its name.
  *
  * What it doesn't do: keep a record from being written where such a
  * link led, where the folder was swapped for one between the first
@@ -435,6 +457,7 @@ export function recordArrival(
 	scratch: string,
 	session: string,
 	record: ArrivalRecord,
+	durable = false,
 ): void {
 	const folder = join(scratch, ARRIVALS);
 	mkdirSync(scratch, { recursive: true });
@@ -445,7 +468,7 @@ export function recordArrival(
 		if (errnoOf(error) !== "EEXIST") throw error;
 	}
 	folderStill(folder, "so this arrival isn't recorded through it");
-	writeWhole(arrivalRecordOf(scratch, session), fitting(record));
+	writeWhole(arrivalRecordOf(scratch, session), fitting(record), { durable });
 	folderStill(
 		folder,
 		"by the time this arrival's record was written, so where that record lies isn't known",

@@ -52,6 +52,7 @@ describe("pi-carry lays", () => {
 
 		const before = await one.lays();
 		one.lands();
+		const bytes = statSync(one.archive).size;
 		const laid = await one.lays();
 		const again = await one.lays();
 
@@ -63,6 +64,7 @@ describe("pi-carry lays", () => {
 		expect(laid.code, laid.stderr).toBe(0);
 		expect(linesOf(laid.stdout)).toEqual([
 			{ kind: "scratch", session: SESSION, laid: true, files: 1, bytes: 4 },
+			{ kind: "archive", session: SESSION, taken: true, bytes },
 		]);
 		expect(readFileSync(join(one.scratch, "labs/out.txt"), "utf8")).toBe(
 			"ran\n",
@@ -112,8 +114,10 @@ describe("pi-carry lays", () => {
 		const home = arrivalHomeOf(one.scratch, SESSION);
 		symlinkSync(folder(made, "elsewhere"), dirname(home));
 		one.lands();
+		const bytes = statSync(one.archive).size;
 
 		const laid = await one.lays(true);
+		const owed = existsSync(one.archive);
 		rmSync(dirname(home));
 		const said = await one.lays(true);
 
@@ -125,8 +129,10 @@ describe("pi-carry lays", () => {
 			/^pi-carry: .*The machine it left hasn't been told the archive was read/,
 		);
 		expect(said.code, said.stderr).toBe(0);
+		expect(owed, "the archive, while the word home is owed").toBe(true);
 		expect(linesOf(said.stdout)).toEqual([
 			{ kind: "said-home", session: SESSION },
+			{ kind: "archive", session: SESSION, taken: true, bytes },
 		]);
 		expect(JSON.parse(readFileSync(home, "utf8"))).toMatchObject({
 			session: SESSION,

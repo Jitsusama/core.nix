@@ -167,7 +167,10 @@ describe("a session that came on without its scratch's archive", () => {
 			told,
 			"a session whose log holds it is told no more",
 		).toBeUndefined();
-		expect(asked, "nothing is asked for an archive laid already").toEqual([]);
+		expect(
+			asked,
+			"each pi asks once for the archive laid already, which stands to be taken away",
+		).toEqual([SESSION, SESSION]);
 	});
 
 	it("asks nothing in a pi that turned the session away, whose copy runs elsewhere", async () => {

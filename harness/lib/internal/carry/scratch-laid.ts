@@ -209,7 +209,7 @@ export function laidSaid(laid: ScratchLaid, from: string): string | undefined {
 }
 
 /** How the archive is opened: no link followed, no pipe waited on. */
-const READ_AS_FILE =
+export const READ_AS_FILE =
 	constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
 
 /** How a file is laid: made new, through no link. */
@@ -236,7 +236,7 @@ const NOT_LOOKED_AT = "its folder here is not the one the laying looked at";
 const PATH_SAID = 120;
 
 /** How many bytes of a file are read from the archive at once. */
-const READ_AT_ONCE = 1024 * 1024;
+export const READ_AT_ONCE = 1024 * 1024;
 
 /** An archive held open, and the bytes it holds. */
 interface Opened {

@@ -110,6 +110,7 @@ import {
 	withPacked,
 } from "./scratch-laid.ts";
 import { scratchArchiveOf } from "./scratch-packed.ts";
+import { keptSaid, standsLaid, takesLaid } from "./scratch-taken.ts";
 import { scratchLacks, scratchLacksSaid } from "./scratch-told.ts";
 
 /** What a note of a scratch's archive read late is typed as in a session's log. */
@@ -393,6 +394,8 @@ const SESSION_ID = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
  * or said one home, and with none where there was nothing to do; 1
  * where the record or the word home couldn't be written, each said
  * on stderr; and what an asking that is wrong gets, with its line.
+ * An archive the scratch was laid whole from is then taken away, or
+ * kept, with a line of its own (scratch-taken.ts).
  */
 export function laysAsked(
 	positionals: readonly string[],
@@ -411,19 +414,34 @@ export function laysAsked(
 		process.exit(ASKED_WRONGLY);
 	}
 	const did = laysLate({ ...at, session, now: Date.now() });
-	if (did === undefined) process.exit(0);
-	const unsaid = did.did === "home" ? did.unsaid : did.late.unsaid;
-	const line =
-		did.did === "home"
-			? { kind: "said-home", session }
-			: {
-					kind: "scratch",
-					session,
-					laid: did.late.laid.laid,
-					files: did.late.laid.files,
-					bytes: did.late.laid.bytes,
-				};
-	process.stdout.write(`${JSON.stringify(line)}\n`);
+	const took = takesLaid({ ...at, session, now: Date.now() });
+	const lines = [
+		did === undefined
+			? undefined
+			: did.did === "home"
+				? { kind: "said-home", session }
+				: {
+						kind: "scratch",
+						session,
+						laid: did.late.laid.laid,
+						files: did.late.laid.files,
+						bytes: did.late.laid.bytes,
+					},
+		took === undefined
+			? undefined
+			: took.taken
+				? { kind: "archive", session, taken: true, bytes: took.archive.bytes }
+				: { kind: "archive", session, taken: false, why: took.why },
+	].filter((line) => line !== undefined);
+	const unsaid = [
+		...(did === undefined
+			? []
+			: did.did === "home"
+				? did.unsaid
+				: did.late.unsaid),
+		...(took?.unsaid ?? []),
+	];
+	for (const line of lines) process.stdout.write(`${JSON.stringify(line)}\n`);
 	for (const why of unsaid) process.stderr.write(`pi-carry: ${why}\n`);
 	process.exit(unsaid.length > 0 ? 1 : 0);
 }
@@ -543,6 +561,8 @@ interface Watched {
 	awaited: Awaited | undefined;
 	/** Whether a word home is owed, until it was asked for. */
 	owed: boolean;
+	/** Whether a laid archive stands to be taken away, until it was asked for. */
+	stands: boolean;
 	/** The asking under way. */
 	laying: Promise<void> | undefined;
 	/** Whether the record may name a late reading not yet looked at. */
@@ -562,12 +582,14 @@ function watchedOf(
 		from: newest.from,
 		awaited: awaitedBy(newest, workspaces, session, false),
 		owed: newest.record.scratchOwed === true,
+		stands: standsLaid(newest, workspaces, session, false) !== undefined,
 		laying: undefined,
-		fresh: lateOf(newest.record) !== undefined,
+		fresh:
+			lateOf(newest.record) !== undefined ||
+			keptSaid(session, newest.record) !== undefined,
 	};
-	return watched.awaited !== undefined || watched.owed || watched.fresh
-		? watched
-		: undefined;
+	const { awaited, owed, stands, fresh } = watched;
+	return awaited !== undefined || owed || stands || fresh ? watched : undefined;
 }
 
 /** `asked`, waited on for `forMs` at the most. */
@@ -591,7 +613,10 @@ async function within(asked: Promise<void>, forMs: number): Promise<void> {
  * at each run until it is asked for, which is once; and the run is
  * held {@link HELD_FOR_MS} at the most, `heldMs` where said, for an
  * asking under way. `told` says whether the session's log already
- * holds the telling of a time. Nothing here fails a run.
+ * holds the telling of a time. An archive the scratch was laid
+ * whole from is asked for the same way, to be taken away, and one
+ * the record says was kept is told as a late reading is, a run
+ * each (scratch-taken.ts). Nothing here fails a run.
  */
 export function lateArchives(at: {
 	readonly workspaces: () => string;
@@ -615,9 +640,10 @@ export function lateArchives(at: {
 			const watch = watched;
 			if (watch === undefined) return undefined;
 			const lands = watch.awaited !== undefined && landed(watch.awaited);
-			if (watch.laying === undefined && (watch.owed || lands)) {
+			if (watch.laying === undefined && (watch.owed || lands || watch.stands)) {
 				watch.awaited = undefined;
 				watch.owed = false;
+				watch.stands = false;
 				const ended = () => {
 					watch.laying = undefined;
 					watch.fresh = true;
@@ -630,12 +656,17 @@ export function lateArchives(at: {
 			if (watch.laying !== undefined) return undefined;
 			if (watch.awaited === undefined) watched = undefined;
 			if (!watch.fresh) return undefined;
-			watch.fresh = false;
 			const record = recordRead(watch.scratch, session);
-			const said = isRecord(record)
-				? laidLateSaid(session, watch.from, watch.scratch, record)
-				: undefined;
-			return said === undefined || told(said.at) ? undefined : said;
+			const untold = isRecord(record)
+				? [
+						laidLateSaid(session, watch.from, watch.scratch, record),
+						keptSaid(session, record),
+					].filter((said) => said !== undefined && !told(said.at))
+				: [];
+			// One is told a run, so a second keeps this pi looking for the next.
+			watch.fresh = untold.length > 1;
+			if (watch.fresh) watched = watch;
+			return untold[0];
 		} catch {
 			// A scratch that can't be looked for is no reason to fail a run:
 			// the record says what it said, and this pi looks no more.
