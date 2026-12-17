@@ -296,14 +296,16 @@ pub(in crate::daemon) fn held_as_out<T>(
 }
 
 /// `held_as_out`, of a watch's look for the disk the folder at
-/// `path` lies on: one that finds no folder there is said so as
-/// it answers, where it was said out (`Out::looked`).
+/// `path` lies on: one that finds no folder where the last watch
+/// found one (`was`) is said so as it answers, where it was said
+/// out (`Out::looked`).
 pub(in crate::daemon) fn looked_as_out(
     beaten: &Mutex<Beaten>,
-    path: &Path,
+    (path, was): (&Path, bool),
     look: impl FnOnce() -> io::Result<Option<u64>>,
 ) -> io::Result<Option<u64>> {
-    held_saying(beaten, (path, Asking::Place), look, Out::looked)
+    let says = |out: Out, now, found: &io::Result<Option<u64>>| out.looked(now, found, was);
+    held_saying(beaten, (path, Asking::Place), look, says)
 }
 
 /// `held_as_out`, with what is said of the asking as it returns,

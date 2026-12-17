@@ -2979,9 +2979,13 @@ name.
   lookup of the folder: one that won't be looked up holds the
   step there, the status goes unstamped, and the folder is
   named. One that was said out and then finds no folder
-  there is warned of as that, and not said to have answered:
-  its disk is watched no longer from that step, with no line
-  of its own. Held as out by nothing, the disk above such a folder
+  where the last watch found one is warned of as a folder no
+  longer, and not said to have answered: where no other
+  folder of the guard's lies on its disk, that disk is watched
+  no longer from that step, and with no failure of it open it
+  goes with no line of its own. A folder the last watch found
+  none at didn't go, and its look answers as any does. Held as
+  out by nothing, the disk above such a folder
   answered the heartbeat's thread, and the status was stamped
   all the while. Each asking is out by itself, so the
   heartbeat's beats that find the step out, the step's thread
