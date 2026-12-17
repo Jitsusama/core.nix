@@ -233,7 +233,9 @@ asked "${many[@]}"
 [ "$calls" -eq 1 ] || fail "three hundred named branches asked git $calls times"
 [ "$ran" -le 4 ] ||
 	fail "three hundred named branches ran jq and awk $ran times, not four at most"
-[ "$(grep -c . <<<"$said")" -eq 300 ] || fail "three hundred named branches weren't each said"
+lines=$(grep -c . <<<"$said") || true
+[ "$lines" -eq 300 ] || fail "three hundred named branches weren't each said"
 says refs/library/heads/someone/b-7 "$two"
 grep -qF "$want" <<<"$said" || fail "the one that stands among them wasn't said with its head"
-[ "$(grep -c "$none" <<<"$said")" -eq 299 ] || fail "the rest weren't each said gone"
+lines=$(grep -c "$none" <<<"$said") || true
+[ "$lines" -eq 299 ] || fail "the rest weren't each said gone"
