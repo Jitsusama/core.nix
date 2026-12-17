@@ -284,10 +284,11 @@ impl Kept {
     /// turned back marks its ask, or counts once more on its mark,
     /// and is held to be said (`turned_said`); the ask is no longer
     /// one he answered and the node took (`Steered`), so it leaves
-    /// as one its session asks no more. Where the answer was kept
-    /// and the node took it, the keep ends and the ask stands again
+    /// as one its session asks no more. Where the answer was kept,
+    /// the keep ends and the ask stands again
     /// (`Stood::let_go_turned`); one whose next handing is with the
-    /// node is left to how that goes. One taken ends the mark.
+    /// node ends as that handing does (`again.rs`). One taken ends
+    /// the mark.
     ///
     /// Read before the asks are heard at a making (`heard`), so a
     /// leaving said there is said knowing it. A receipt that comes
@@ -320,8 +321,7 @@ impl Kept {
                 String::new()
             };
             let said = letters(&why);
-            let kept = one.answer.is_some() && one.taken;
-            let let_go = kept.then(|| one.let_go_turned(now_ms));
+            let let_go = one.turned_ends(now_ms).then(|| one.let_go_turned(now_ms));
             self.unsaid.0.push(Turn {
                 address: one.address.clone(),
                 want: id(&one.record),

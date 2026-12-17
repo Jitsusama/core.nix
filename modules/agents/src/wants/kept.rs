@@ -1622,7 +1622,9 @@ impl Kept {
     /// does, so a line whose words the node took is shown no more
     /// while its session says that raising, whatever the harness then
     /// makes of them. Handed as words (`settled`), it ends as
-    /// `worded_to` says.
+    /// `worded_to` says. One its session turned back, a later handing
+    /// of it not taken, is let go as turned back whatever the node
+    /// said (`turned/again.rs`).
     #[must_use = "its line is the journal's"]
     pub fn given(&mut self, address: &str, gave: &Gave) -> Option<String> {
         let address = capitals(address);
@@ -1635,6 +1637,12 @@ impl Kept {
         }
         let one = &mut self.asks[at];
         let tried = one.tried_at.unwrap_or(0);
+        if *gave != Gave::Took && one.turned_once() {
+            // Its session turned an earlier handing back, read while
+            // this one was with the node: it is handed no further time.
+            self.unwritten = true;
+            return Some(one.let_go_turned(tried));
+        }
         let (ends, why) = match gave {
             Gave::Took => {
                 one.tied(out, tried);

@@ -530,14 +530,18 @@ impl Inputs {
     /// session took his answers read first from the node's talks,
     /// whole (wants/kept/turned.rs): an answer turned back marks its
     /// ask before any ask is said to leave, and is said once those
-    /// that left have, so one to an ask lowered is said as that.
+    /// that left have, so one to an ask lowered is said as that. An
+    /// answer once turned back that the asks heard leave owed again
+    /// is let go before it is handed (wants/kept/turned/again.rs).
     fn keep_wants_read(&mut self, ms: i64, paths: &Paths) {
         let talks = self.talks.records().map(|(_, one)| one);
         self.kept_wants.turned_back(talks, ms);
         self.keep_wants(ms, paths);
-        for line in self.kept_wants.turned_said() {
+        let said = self.kept_wants.turned_said();
+        for line in said.into_iter().chain(self.kept_wants.turned_kept(ms)) {
             eprintln!("{line}");
         }
+        self.write_kept_wants(paths);
     }
 
     /// Keeps what the sessions ask Joel as they stand at `ms`, the
