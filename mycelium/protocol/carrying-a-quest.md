@@ -2386,15 +2386,17 @@ with NAME from a machine that keeps it, then ask again`, and one
 whose record of it waits for another machine's copy, as `ADDRESS
 isn't carried to MACHINE: ` and then the words a share of it from
 there is refused in (A Shared Quest). The share step refuses both,
-and by then the session was told, carried into the handover and
-ended, so each is refused as the carry is judged, after every
-refusal of the machine it goes to and before the judge of what may
-leave (above), with nothing kept and nobody told. Every carry a node
-makes is judged so, on its own socket and its worker socket alike:
-an orchestrator's order, a program's ask of a made machine's
-session and the node's own look to ease its machine with a
-session's own. A node that shares no quests reads no folder, and
-leaves an order to the command that carries the rest.
+and by then the session was told, carried its work into the handover
+and ended, so each is refused as the carry is judged, after every
+refusal of the machine it goes to and before the last thing a carry
+is judged by, whether its session is shown to be the realm's work
+(above), with nothing kept and nobody told. A node that shares no
+quests reads no folder and refuses no carry by this: the command
+that carries the rest shares from places of its own. Every carry a
+node makes is judged so, on its own socket and its worker socket
+alike: an orchestrator's order, a program's ask of a made machine's
+session and the node's own look to ease its machine, as well as a
+session's own.
 So does a node whose person stopped agents' starts, of a session
 that asks as an agent, a made machine's session among them, while that
 stop stands or whether it stands can't be told: the stop would refuse
