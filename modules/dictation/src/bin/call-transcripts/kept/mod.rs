@@ -52,11 +52,16 @@
 //! are kept the fewer voices are named; the series keep nine, and how
 //! naming thins past that is unmeasured.
 //!
-//! This is the rule alone. How well it names is kept/measured.rs.
+//! This is the rule alone. Where the voices are kept on a machine is
+//! kept/store.rs, what a call does with them kept/call.rs, and how well
+//! the rule names kept/measured.rs.
 
 use dictation::voices::{self, Heard, LEAST_SHARE};
+use serde::{Deserialize, Serialize};
 
+pub mod call;
 pub mod measured;
+pub mod store;
 
 /// How far apart, in cosine distance, a voice and a person's kept voice
 /// may be and still be one person's.
@@ -69,7 +74,7 @@ pub const CLEAR: f32 = 0.2;
 pub const LEAST_PIECES: usize = 10;
 
 /// How a voice sounds over the pieces heard of it.
-#[derive(Clone, Default, PartialEq)]
+#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Sound {
     sum: Vec<f32>,
     pieces: usize,
@@ -207,6 +212,17 @@ fn people(kept: &[Kept]) -> Vec<(&str, Sound)> {
         }
     }
     people
+}
+
+/// How far `voice` is from each person `kept`, nearest first: what `who`
+/// weighs, for saying why a voice took a name or kept its number.
+pub fn nearest(voice: &Sound, kept: &[Kept]) -> Vec<f32> {
+    let mut near: Vec<f32> = people(kept)
+        .iter()
+        .filter_map(|(_, sound)| voice.apart(sound))
+        .collect();
+    near.sort_by(f32::total_cmp);
+    near
 }
 
 /// How each voice of a call sounds, by its number: the sound of the
