@@ -84,6 +84,7 @@ mod armed;
 mod cordons;
 mod empties;
 mod fills;
+mod left;
 mod needs;
 mod passes;
 mod starts;
@@ -671,6 +672,7 @@ impl<S: Store> Shared<S> {
                 asking = stops_itself::Asking::default();
                 acting = None;
                 self.acts_no_more(&hands);
+                hands.starting.leaving.none();
                 self.fills_named(None, &hands, &folder).await;
                 continue;
             };
@@ -701,6 +703,8 @@ impl<S: Store> Shared<S> {
             if let Some(may) = may {
                 line.word = armed::ARMED;
                 machines = looking.whys(&line, &may, &weighing);
+                let leaving = &mut hands.starting.leaving;
+                self.keeps_left(&may, leaving, &folder).await;
                 self.unstarted(&line, &may, &held, &folder, &mut machines)
                     .await;
                 self.acts_by(&line, &may, &lands, &mut hands, &folder).await;
@@ -710,6 +714,7 @@ impl<S: Store> Shared<S> {
             } else {
                 acting = None;
                 self.acts_no_more(&hands);
+                hands.starting.leaving.none();
             }
             self.fills_named(acting.as_ref(), &hands, &folder).await;
             self.stops_itself_by(&line, went, &mut asking, &folder)

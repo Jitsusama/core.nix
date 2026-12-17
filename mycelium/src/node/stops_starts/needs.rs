@@ -7,10 +7,10 @@
 //! asks stopped machines started at once, as many as the reading
 //! says the realm is short ([`Need`]).
 //!
-//! The machines are those a look would start ([`to_start`]), the
-//! last the node stopped first, so a machine stopped a minute ago
-//! is the first back and a wrong stop costs a start, not a new
-//! machine. Starts so asked are several at a time and apart from
+//! The machines are those a look would start ([`to_start`],
+//! [`left::before`]), the last the node stopped first, so a
+//! machine stopped a minute ago is the first back and a wrong stop
+//! costs a start, not a new machine. Starts so asked are several at a time and apart from
 //! the askings to stop ([`Asks`]): a stop that ended holds back no
 //! start of its machine, and only one still under way does. Each
 //! is out, counted against what the next reading wants, until its
@@ -33,6 +33,7 @@ use tokio::time::Instant;
 use super::super::{Shared, rests};
 use super::acts::{ASKED_AGAIN_AFTER, Acting};
 use super::armed::May;
+use super::left;
 use super::starts::{By, SETTLES_WITHIN, Starting, to_start};
 use crate::balance::{self, Pack, Reading, Verdict};
 use crate::facts;
@@ -246,14 +247,13 @@ impl<S: Store> Shared<S> {
             return;
         };
         let all = to_start(may, &others, &names, said_at);
+        let tainted = self.demand.tainted();
+        let gone = starting.leaving.due(now);
+        let all = left::before(gone, (&others, &tainted), all);
         let asks = starting.asks.clone();
         let begins = |one: &str| !stopping.asks(one) && asks.begin(one, now);
         for machine in due_at_need(&self.machine, may, &all, &up, wanted, begins) {
-            let by = if names.contains(&machine) {
-                By::Look
-            } else {
-                By::Provider
-            };
+            let by = By::of(&machine, &names, &others);
             said!(
                 "asks to start {machine} at need: {NEED_SAID} readings together said one \
                  more machine is needed, it is stopped and root armed the node for it"
