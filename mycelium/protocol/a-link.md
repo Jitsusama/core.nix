@@ -5397,7 +5397,12 @@ Three seams shape a link:
   place of `it stood before`. Those seconds are counted only while
   another link this node dialled stands: a dial that fails with
   none standing starts the count again and says nothing of it, so a
-  machine with no network says the line of no way. One a
+  machine with no network says the line of no way. Nor are they
+  counted while a way is left undialled, where it stands aside for
+  another way that carries its machine, rests on a link that
+  machine dialled, or waits on what its way in said. The count
+  starts again at its next dial, and the time it stays down from
+  there is said once, as a stretch of its own. One a
   `--vias-file` line names, said gone, waits to be named afresh; one
   that turned this machine away waits for that to be withdrawn, or
   to lapse where the node was given `--refused-again-after`; and one
