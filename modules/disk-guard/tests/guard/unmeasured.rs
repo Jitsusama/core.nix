@@ -231,8 +231,7 @@ fn a_full_disks_notice_stands_while_no_step_can_measure_it() {
     let (mut guard, free) = watching(&home);
     free.store(3, Ordering::Relaxed);
     guard.step(&after(start, 0.0), &CALM).unwrap();
-    // A step measures it after its pass: the pass's own measure is
-    // the newer no longer.
+    // A step after its pass measures it: the pass's measure is the newer no longer.
     guard.step(&after(start, 5.0), &CALM).unwrap();
     let told = home.status()["notice"].clone();
     assert!(
@@ -256,13 +255,14 @@ fn a_full_disks_notice_stands_while_no_step_can_measure_it() {
 
 /// What a guard of one disk does in a case that says its lines: a
 /// step at the seconds it comes at, one that writes no status
-/// besides, or a beat, each with the MiB its measure finds free, or
-/// the going of the folder its disk is watched for.
+/// besides, or a beat, each with the MiB its measure finds free, the
+/// going of its folder, or its disk's leaving the place it is at.
 pub(crate) enum Does {
     Steps(f64, u64),
     Unwritten(f64, u64),
     Beats(u64),
     Goes,
+    Leaves,
 }
 
 /// What a guard's process says on its standard error of its
@@ -341,6 +341,7 @@ pub(crate) fn all_said_through(named: &str, does: &[Does]) -> Option<String> {
                     beat();
                 }
                 Does::Goes => fs::remove_dir_all(home.root.join("scratch")).unwrap(),
+                Does::Leaves => guard.lookup_with(crate::beats_told::elsewhere()),
             }
         }
         return None;
