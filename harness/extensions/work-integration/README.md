@@ -2177,6 +2177,35 @@ nothing. So a read that makes those files, as a read-only open of
 a store with neither does, still reads as a write: read such a
 store immutable. The count below reads it the same way.
 
+At the same moments, and under a look for a call of its own, made
+as it comes to take, it passes
+over the strict sandbox's folders (`sweep-sandbox.ts`,
+`lib/internal/sandbox/folders-pass.ts`): each strict session's
+temporary folder and its folder of gcloud's settings, under
+`~/.cache/pi-sandbox`, and the temporary folder of a process with
+no session. One goes once nothing in it changed for seven days, no
+roster holds its session, no session of its name is on the mesh
+and no process stands in it; what that costs is the temporary
+files of a session resumed after a week it changed none of them
+in. The pass removes through the folder held open, since fenced
+commands may write `~/.cache` and could turn a removal by path. A
+machine takes none until a pass of it has counted a folder that
+may go: that pass says how many and the bytes they hold, and the
+pass a day on takes them, two gibibytes or two hundred thousand
+files at most and for five minutes at most, the longest unchanged
+first; one that stopped there is taken up an hour on. A pass that
+can't stamp its start only counts, since nothing would hold the
+next one off. A session's folder stays where the mesh can't be
+read whole, which is where a realm may be left out, a folder of
+presences can't be listed, or its own presence stands and can't be
+read as one; on a machine no host ever kept a roster on, no roster
+holds it. Its line says what it took and counts what stayed, each
+under why: `sandbox folders: took 3, holding 1048576 bytes; left:
+held by a roster or on the mesh 4;` and so on, naming the first
+folder that wouldn't go, or `sandbox folders: none taken this
+run:` with the reason, as where what the pass asked the machine
+failed.
+
 Then it says two things and removes nothing by them. One is what
 the host engine's folders hold, counted. The other is what each
 bounded pass last took, read from its stamp: the engine's folders
