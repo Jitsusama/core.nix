@@ -189,6 +189,40 @@ async fn a_word_is_refused_an_act_that_takes_none_and_an_act_that_takes_one_runs
     assert_eq!(kept_runs(&socket), 0, "neither ran");
 }
 
+// A refusal names the hosts a word may be on, so its asker picks
+// one, and a long declaration fills no refusal: the first eight are
+// said, and how many more there are.
+#[tokio::test]
+async fn a_refused_word_is_told_the_first_eight_hosts_its_row_names_and_how_many_more() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let hosts: Vec<String> = (1..=10).map(|one| format!("p{one}.example")).collect();
+    declares_acts(
+        &socket,
+        &json!({ACT: {"runs": [stored("printf"), "%s"], "takes": {"https": hosts}}}),
+    );
+    let (_stop, _node) = alone(&Memory::default(), "skiff", &socket);
+    asks_as_person(&socket);
+    assert_eq!(
+        (page_asked(&socket, "https://pages.example/").await).map(|came| came.ended),
+        Err(
+            "skiff's act reads-a-page takes one https address whose host is one of: \
+             p1.example, p2.example, p3.example, p4.example, p5.example, p6.example, \
+             p7.example, p8.example and 2 more. This ask's word is no such address, so \
+             nothing is run: ask it as `mycelium act reads-a-page --on skiff -- \
+             https://HOST/PAGE`"
+                .to_owned()
+        ),
+        "ten hosts are said as the first eight and two more"
+    );
+    let came = page_asked(&socket, "https://p10.example/").await;
+    assert_eq!(
+        came.map(|came| came.ended),
+        Ok(Some(Ran::Exited(0))),
+        "and a host past the eighth is one its word may be on all the same"
+    );
+}
+
 // A worker's session asks through the machine that made it, and a
 // link's end asks for the machine it reaches: the word crosses with
 // the act's name, and nothing else the run said does.
