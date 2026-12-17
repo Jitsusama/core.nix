@@ -1,15 +1,15 @@
 //! A quest that ended on a machine, which stopped sharing it, and is
-//! live there again while another machine still names it live with a
-//! README that holds no change the ended one lacks. Taken up from that
-//! machine it waits for no copy: it is shared again from what its
-//! README stood at as its sharing stopped, and so is one found
-//! waiting, each said once. What was kept of the README outlasts a
-//! stop or an end of a ledger that names none. Any other record set
-//! to wait is said once, and a share of one that waits is refused
-//! with the finding to tell. A record found waiting whose README says
-//! the quest ended waits still; one shared for the quests under it
-//! starts its README alone; and the link that lifts a wait says the
-//! quest anew and whole.
+//! live there again before another machine, which still names it live
+//! with a README that holds no change the ended one lacks, has taken
+//! its end. Taken up from that machine it waits for no copy: it is
+//! shared again from what its README stood at as its sharing stopped,
+//! and so is one found waiting, each said once. What was kept of the
+//! README outlasts a stop or an end of a ledger that names none. Any
+//! other record set to wait is said once, and a share of one that
+//! waits is refused with the finding to tell. A record found waiting
+//! whose README says the quest ended waits still; one shared for the
+//! quests under it starts its README alone; and the link that lifts a
+//! wait says the quest anew and whole.
 
 use super::*;
 
@@ -32,16 +32,20 @@ pub(super) fn readme(status: &str, lines: &str) -> String {
     format!("{}{lines}", shared_readme(status))
 }
 
-/// Skiff and kestrel linked again, the quest ended at skiff alone:
-/// kestrel changed its README, then skiff concluded it and stopped
-/// sharing it while kestrel was away, so kestrel names it live with a
-/// README that holds no change skiff's lacks.
+/// Skiff and kestrel, the quest ended at skiff alone, with links made
+/// anew over which neither has said anything yet: kestrel changed its
+/// README, then skiff concluded it and stopped sharing it while
+/// kestrel was away, so kestrel names it live with a README that
+/// holds no change skiff's lacks, and has yet to be sent its end.
 fn ended_at_skiff_alone() -> (Machine, Machine, Exchange, Exchange) {
     ended_at_skiff_after(|_, _, _, _| {})
 }
 
 /// Skiff and kestrel as [`ended_at_skiff_alone`] leaves them, the
 /// two having done `before`, linked, while both shared the quest.
+/// Over the links answered nothing is said yet: once the two talk,
+/// the end skiff holds is kestrel's to take, where skiff's README
+/// still says the quest ended.
 pub(super) fn ended_at_skiff_after(
     before: impl Fn(&Machine, &Machine, &mut Exchange, &mut Exchange),
 ) -> (Machine, Machine, Exchange, Exchange) {
@@ -64,10 +68,7 @@ pub(super) fn ended_at_skiff_after(
     }
     let ended = skiff.places.ledgers().end(QUEST);
     ended.expect("skiff stops sharing it");
-    let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
-    for _ in 0..3 {
-        talk(&mut near, &mut far);
-    }
+    let (near, far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
     (skiff, kestrel, near, far)
 }
 

@@ -110,8 +110,9 @@ onLinux {
   # hold it to, and a reader makes rounds each minute for that realm
   # alone, with calls-senses its one program. The reader says nothing of
   # itself as the calls' receptor, which is the daemon's to say with its
-  # counts: it isn't told how often its rounds come and has no unit to
-  # say it off. A machine that opens no unit has the source and no
+  # counts: it is told how far apart its rounds come by the word that
+  # makes it say nothing, so the daemon starting fails no round, and has
+  # no unit to say it off. A machine that opens no unit has the source and no
   # reader; one without the word or a realm has neither; and the machine
   # is warned while it says the word and opens no unit of it, opens a
   # unit of the calls nothing here reads, or says the word with no realm.
@@ -190,6 +191,8 @@ onLinux {
           && lib.elem "harbour" started;
         "its reader is told how often its rounds come, so it would say itself the receptor" =
           !(lib.elem "--every" started);
+        "its reader isn't told how far apart its rounds come, so a daemon starting would fail a round" =
+          lib.hasInfix " --apart 60" (toString round.Service.ExecStart);
         "its reader has a unit to say it off, or its rounds are part of one" =
           !(services sensing ? sense-reader-calls-stands) && !(round.Unit ? PartOf) && !(timer.Unit ? PartOf);
         "its reader is told something of the account, or runs outside the daemons' slice" =
