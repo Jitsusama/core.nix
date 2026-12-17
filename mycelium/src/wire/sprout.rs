@@ -135,6 +135,19 @@ pub struct Sprout {
     /// naming the field, so its asker asks again without it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surface: Option<String>,
+    /// Whether its asker says the person typed its words where it
+    /// was asked, as a surface that takes their words says: the
+    /// start's mark then says `typed`
+    /// ([`super::marked::WasStarted`]), and nothing else comes of
+    /// it. The person's sprout of words alone says it: one that
+    /// names its `asker`, one of a link alone and one whose asker
+    /// the node can't see as the person's own login are each
+    /// refused with it. On the wire `true`, and left out where it
+    /// says nothing. A node from before it refuses a sprout that
+    /// says it, as any field it doesn't know, naming the field, so
+    /// its asker asks again without it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub typed_here: bool,
     /// The screen its session has ([`Screen`]): on the wire `"none"`
     /// where pi is to draw nothing of it, since what asks draws it
     /// itself, and left out where pi draws it as it draws any. Its
