@@ -7404,9 +7404,9 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
         }
     }
 
-    // A page reads the latest murmurs first, and most read only those.
+    // A page reads the latest murmurs and landings first, most only those.
     fn newest_first(&self, kind: &str) -> bool {
-        kind == murmur::KIND
+        kind == murmur::KIND || kind == "landing"
     }
 
     // A network's, a cell's and a network of ties' records are made of

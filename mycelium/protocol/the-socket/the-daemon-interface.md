@@ -12,7 +12,7 @@ in milliseconds.
 | `hello` | `version`, `domain` (`node`), `state` and `kinds`, each with its `live` fields, and those it offers `deep` |
 | `get` with `keys` | `records`, those held, in the order asked |
 | `list` with `kind`, and `limit` and `fields` | `records`, every one of the kind |
-| `watch` with `kind`, and `keys`, `when` and `deep` | `records` whole, then `changed` and `gone` |
+| `watch` with `kind`, and `keys`, `when`, `deep`, `limit` and `fields` | `records` whole, then `changed` and `gone` |
 | `unwatch` | nothing; the watch with that `id` ends |
 | `shows` with `keys` | `shows`, how many sessions it took of them |
 | `health` | `state`, and each linked machine and served file, and the lend, as a source; a machine's state is `answering`, `refused` with `why`, or `stopped` with `why`, its provider's words, for one stopped on purpose, which is never read as broken |
@@ -1585,8 +1585,19 @@ rather than sent as null, and so is an object left empty. A reader of
 thousands of sessions needs a few dozen of each one's hundreds of
 fields: `mycelium networks` reads 41, about a quarter of a session's
 bytes. Paths may not index lists, and more than 64 of them, or a path
-that isn't one, is `not-an-ask`. A watch sends records whole, as
-before.
+that isn't one, is `not-an-ask`.
+
+A watch naming `fields` reads them as a list does: its first answer
+holds only those fields of each record, with its `key` and `kind`, and
+each change after it only those of them that moved, a path the record
+no longer has as null. A change that moves none of them is not sent.
+What `when` holds back and what `deep` says are judged of the records
+whole, so a field held back still comes once it is let through. A
+watch naming a `limit` holds what a list of that limit would answer
+now: its first answer is the first so many records in the order its
+kind is listed, a record that comes among them is sent whole, one
+pushed out of them is `gone`, and a change to a record outside them is
+not sent.
 
 A watch sends what
 changed by key, with only the fields that differ, a dropped one as null; nothing
@@ -2552,15 +2563,18 @@ program appending what happens keeps one: its record holds `lines`,
 each whole line in the order written, as a talk's does. Each record's
 fields pass as they are, beside the interface's
 own, `heard` being when its file was last written, and none is marked
-live. The node reads a source whole whenever a change reaches its
-folder, as its program writes each file whole and renames it into
-place; a file it removes takes its records with it, sent as `gone`. A
-file or folder not there, not written yet or removed, holds nothing,
-which is no trouble, and a folder not there is looked for again each
-minute. A source it can't read, or one of a folder's files, is a source
-`refused` in `health`, with why, while the records it could read are
-still served. A kind the node holds itself, `session`, `machine`,
-`message`, `team`, `network`, `formed`, `bidding`,
+live. A served `landing` is listed, and a watch's first answer sent,
+newest first by the time its own `at` says, since every record of a
+file is heard as it is written; one whose `at` says no time is listed
+by when it was heard. The node reads a source whole whenever a change
+reaches its folder, as its program writes each file whole and renames
+it into place; a file it removes takes its records with it, sent as
+`gone`. A file or folder not there, not written yet or removed, holds
+nothing, which is no trouble, and a folder not there is looked for
+again each minute. A source it can't read, or one of a folder's files,
+is a source `refused` in `health`, with why, while the records it could
+read are still served. A kind the node holds itself, `session`,
+`machine`, `message`, `team`, `network`, `formed`, `bidding`,
 `arrangement`, `cell`,
 `unanswered`, `said`,
 `event`, `receptor`, `builder`, `carry`, `forage`, `murmur`, `woven`,

@@ -19,7 +19,7 @@ const CELL: &str = "cell";
 /// among its watches as a node's own socket does. Each record is heard
 /// when it was laid, its first time.
 struct Laid {
-    laid: Mutex<BTreeMap<(String, String), (i64, Value)>>,
+    records: Mutex<BTreeMap<(String, String), (i64, Value)>>,
     told: watch::Sender<u64>,
     built: Built,
 }
@@ -27,7 +27,7 @@ struct Laid {
 impl Laid {
     fn new() -> Arc<Self> {
         Arc::new(Self {
-            laid: Mutex::default(),
+            records: Mutex::default(),
             told: watch::Sender::new(0),
             built: Built::default(),
         })
@@ -36,7 +36,7 @@ impl Laid {
     /// Has the record `id` of `kind` say `fields` from now, or go where
     /// they are null, and counts the change.
     fn lays(&self, kind: &str, id: &str, fields: Value) {
-        let mut laid = self.laid.lock().expect("its records");
+        let mut laid = self.records.lock().expect("its records");
         let at = (kind.to_owned(), id.to_owned());
         if fields.is_null() {
             laid.remove(&at);
@@ -63,7 +63,7 @@ impl Holds for Laid {
         if ![LANDING, CELL].contains(&kind) {
             return None;
         }
-        let laid = self.laid.lock().expect("its records");
+        let laid = self.records.lock().expect("its records");
         let of_kind = laid.iter().filter(|((of, _), _)| of == kind);
         let made = of_kind.map(|((_, id), (heard, fields))| {
             let made = record(kind, id, *heard, fields.clone());
@@ -230,9 +230,7 @@ async fn a_landing_is_listed_newest_first_by_when_it_landed_not_when_it_was_hear
 async fn a_watch_asked_fields_is_sent_them_alone_and_no_change_that_moves_none() {
     let holds = Laid::new();
     let at = |at: u32, repo: &str| json!({"at": at, "repo": repo});
-    let cell = |title: &str, step: &str, presence: Value| {
-        json!({"title": title, "step": step, "presence": presence})
-    };
+    let cell = |title: &str, step: &str, presence: Value| json!({"title": title, "step": step, "presence": presence});
     holds.lays(CELL, "skiff", cell("one", "read", at(1, "reef")));
     let asked = json!({"id": 1, "ask": "watch", "kind": CELL,
                        "fields": ["title", "presence.repo"], "deep": ["presence"]});
