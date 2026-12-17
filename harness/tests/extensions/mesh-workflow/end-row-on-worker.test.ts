@@ -117,8 +117,12 @@ describe("a session on a worker machine ending itself on the person's ask", () =
 		expect(said, "it would reach them by no road").not.toContain(
 			"ask them nothing more",
 		);
-		// What it does: its own road to them, then rest.
+		// What it does: its own road to them, then rest. The ask offers
+		// only what their answer to it can do today, which is no end.
 		expect(said).toContain("end this reply on a `Needs you:` line");
+		expect(said).toContain(
+			"offering that this session carry on or stay resting, and saying plainly that it cannot end on a word typed there: an end waits until the row can be answered at their side.",
+		);
 		expect(said).toContain("Then end the turn and rest");
 		expect(said).toContain("carryOn: true");
 		expect(rowNow()?.why).toBe(UNDELIVERED);
@@ -181,7 +185,16 @@ describe("a session on a worker machine ending itself on the person's ask", () =
 			/^Nothing ended: the row written for the person's say is still unanswered\. /u,
 		);
 		expect(again).toContain(UNCONFIRMED);
-		expect(again).toContain("end this reply on a `Needs you:` line");
+		// One notice for one hold: the ask it wrote stands, said no second time.
+		expect(again).toContain(
+			"The ask this session already wrote for it stands: end this reply on that `Needs you:` line word for word, never in other words.",
+		);
+		expect(again, "it is told to write none anew").not.toContain(
+			"end this reply on a `Needs you:` line",
+		);
+		expect(again).toContain(
+			"an end waits until the row can be answered at their side",
+		);
 		expect(again).not.toMatch(/\bkept\b|\blaid\b|holds this session/iu);
 		expect(rowNow(), "one row for one hold").toBeDefined();
 		await fire("agent_end");

@@ -325,9 +325,25 @@ function rowNotTheirs(own: OwnEnding, laid: string, stands: boolean): Said {
  * held on nobody and given the road that is its own: an ask in its
  * reply. Nothing ends: an end would take its presence and the row with
  * it, and close what the person asked for with no say of theirs.
+ *
+ * The ask offers only what an answer to it can do today. Their say is
+ * kept from their own answer to the row alone (wait.ts), so a word to
+ * end typed to the session would be met by a second «Nothing ended»:
+ * the ask offers to carry on or to rest, and says an end waits until
+ * they can answer the row itself.
  */
 const UNCONFIRMED =
-	"Nothing confirms it is at the person's side, so this session is not held on it as if they were reading it; nothing ends either, since nothing of theirs is closed without their say. Put it to them by this session's own road: end this reply on a `Needs you:` line (`Blocked:` while they are away) saying what is undelivered and what ending now leaves undone. Then end the turn and rest: call mesh_end again only once this session is told the row was answered or taken back, or with carryOn: true if it carries on, which takes its own row back.";
+	"Nothing confirms it is at the person's side, so this session is not held on it as if they were reading it; nothing ends either, since nothing of theirs is closed without their say, and their say is taken only from their own answer to the row.";
+
+/** What a session does about such a row as it is first written. */
+const UNCONFIRMED_ASK = `${UNCONFIRMED} Put it to them by this session's own road: end this reply on a \`Needs you:\` line (\`Blocked:\` while they are away) saying what is undelivered and what ending now would leave undone, offering that this session carry on or stay resting, and saying plainly that it cannot end on a word typed there: an end waits until the row can be answered at their side. Then end the turn and rest: call mesh_end again only once this session is told the row was answered or taken back, or with carryOn: true if they say to carry on, which takes its own row back.`;
+
+/**
+ * What a session does about such a row at a later call. The ask it
+ * wrote stands: said anew, in other words, it would be a second ask
+ * and a second notice for one hold.
+ */
+const UNCONFIRMED_STANDS = `${UNCONFIRMED} The ask this session already wrote for it stands: end this reply on that \`Needs you:\` line word for word, never in other words. Only a session that never wrote one writes it, once: what is undelivered, what ending now would leave undone, the offer to carry on or stay resting, and that it cannot end on a word typed there. If they say to carry on, call mesh_end with carryOn: true, which takes its own row back; an end waits until the row can be answered at their side. Rest, and call mesh_end again only once this session is told the row was answered or taken back.`;
 
 /**
  * Whether the person had their say, or what the call answers while it
@@ -367,7 +383,7 @@ async function hisSay(own: OwnEnding, params: OwnEndParams): Promise<Said> {
 					: ` Its record names a cell as who asked for its work, but ${theirs}, so the work may be theirs and the row stays theirs to settle.`;
 			if (!own.row.confirmed) {
 				return {
-					waits: `Nothing ended: the row written for the person's say is still unanswered.${held} ${UNCONFIRMED}`,
+					waits: `Nothing ended: the row written for the person's say is still unanswered.${held} ${UNCONFIRMED_STANDS}`,
 				};
 			}
 			return {
@@ -394,7 +410,7 @@ async function hisSay(own: OwnEnding, params: OwnEndParams): Promise<Said> {
 	}
 	if (!own.row.confirmed) {
 		return {
-			waits: `Nothing ended: the person has their say first. ${row.said} ${UNCONFIRMED}`,
+			waits: `Nothing ended: the person has their say first. ${row.said} ${UNCONFIRMED_ASK}`,
 		};
 	}
 	return {
