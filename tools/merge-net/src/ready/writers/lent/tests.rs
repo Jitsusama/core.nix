@@ -332,7 +332,7 @@ fn a_head_that_has_a_note_as_main_does_is_lent_the_step_of_the_change_that_held_
         "a head with the note as main has it wasn't read as the change that held a row in \
          it, or one that adds a line to the note or holds other Rust was"
     );
-    let notes = (vec![note.to_owned()], false);
+    let notes = (vec![note.to_owned()], None);
     assert_eq!(
         step(&repo, (&main, &earlier, &again), notes, true),
         Some(base),
@@ -401,8 +401,15 @@ fn a_notes_head_made_again_with_its_own_side_kept_is_lent_its_step_and_says_each
         Some(vec![(note.to_owned(), "b: two".to_owned())]),
         "the row main added to the note since, which the head's own side drops, wasn't named"
     );
+    let said = "test result: ok. 41 passed; 0 failed; 0 ignored";
+    let word = worded(said);
     assert_eq!(
-        step(&repo, (&main, &earlier, &again), (notes, true), true),
+        [word.as_deref(), worded("0 passed; 0 failed").as_deref()],
+        [Some("41 passed; 0 failed"), None],
+        "a writer's word of the source's tests wasn't read, or a run of none was a pass"
+    );
+    assert_eq!(
+        step(&repo, (&main, &earlier, &again), (notes, word), true),
         Some(base),
         "a notes head made again with its own side kept wasn't lent its second step"
     );
@@ -429,11 +436,13 @@ fn a_notes_head_made_again_with_its_own_side_kept_is_lent_its_step_and_says_each
              own side kept in each, which drops 1 row origin's main added to them since, \
              said above; the two are apart only in src/README.md; the \
              tests that read mycelium's source, its notes among it, were not run on the \
-             tree this head lands as: they run in the run its writer lays on main once \
-             it lands; it merges as it stands, and made again with any other file apart \
-             it lays its gate and its second step again"
+             tree this head lands as: by its writer's word they passed at this head (41 \
+             passed; 0 failed), and they run in the run its writer lays on main once it \
+             lands; it merges as it stands, and made again with any other file apart it \
+             lays its gate and its second step again"
         ),
-        "the yes didn't say whose side of the note was kept and that a row was dropped"
+        "the yes didn't say whose side of the note was kept, that a row was dropped and \
+         on whose word the source's tests passed"
     );
     let _ = fs::remove_dir_all(&repo);
 }

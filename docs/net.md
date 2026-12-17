@@ -189,7 +189,12 @@ kept: each note its change holds is the earlier head's, byte for byte, it
 holds no other, and the two trees are apart in notes alone. `ready` then
 says each row main added to such a note since that the head drops, a line a
 row, for whoever lands it to tell the row's writer, and builds
-`mycelium-counts-only-fall` as well. A head
+`mycelium-counts-only-fall` as well. No check runs the tests that read the
+source alone, so such a head is lent its step only on its writer's word of
+them: the writer runs `cargo test --test sources` at the head and asks as
+`MERGE_NET_SOURCES='N passed; 0 failed' merge-net ready COMMIT`, and the
+yes says the count as that writer's word, which `ready` checks no further.
+A head
 that adds a line to a note, or whose own lines in a page differ from the
 earlier head's, finds no second step
 (`tools/merge-net/src/ready/writers/lent.rs`).
