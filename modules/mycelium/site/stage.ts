@@ -197,10 +197,11 @@ class Stage {
     );
     const inks: Inks = inksOf(this.#parts.inks);
     if (lines !== undefined) {
-      const { strokes, rings } = lines;
-      this.#painting = { strokes, rings, plates, clearings: cleared, inks };
+      const { strokes, rings, barbs } = lines;
+      this.#painting = { strokes, rings, barbs, plates, clearings: cleared, inks };
       this.#parts.canvas.dataset["strokes"] = String(strokes.length);
       this.#parts.canvas.dataset["rings"] = String(rings.length);
+      this.#parts.canvas.dataset["barbs"] = String(barbs.length);
     }
     const began = performance.now();
     let whole = true;

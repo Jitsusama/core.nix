@@ -24,6 +24,7 @@ that day, in the look he took for Code (the web-design skill's
 | `waits.ts`     | each question waiting between two cells, and its ring       |
 | `landed.ts`    | the work each cell landed today, and the cap it wears       |
 | `buds.ts`      | which cells were just made, and the bud each one grows      |
+| `strains.ts`   | which cells are overloaded, and the chevrons on their ties  |
 | `names.ts`     | what each cell is called, and its repository and tree       |
 | `web.ts`       | the web of a reading: marks, pairs, makings, receptors      |
 | `layout.ts`    | the web laid out whole once, by pushes and pulls            |
@@ -189,6 +190,17 @@ thing that has stopped.
   curl and its round end, and the page draws again as the first falls.
   To a screen reader a cell says "just made"; opened, where no line
   names its maker and when, its facts say how long ago it was made.
+- Two small ember chevrons on each tie into a living cell overloaded
+  (`strains.ts`), pointing at it, from each cell that sent it something
+  this hour, as the ties' `hour` counts tell it: sixty or more from five
+  cells or more, no sender counted past twelve, and four times the
+  median other living cell, harness/lib/mesh/strain.ts's bar. They are
+  painted on the canvas over the lines, 16 and 20 px past the cell's
+  edge, clear of a question's ring; none where the two marks crowd. They
+  step back with their line while another cell is open. A husk has
+  none. To a screen reader, and opened, a cell says "overloaded by 75
+  messages from 5 cells this hour". The canvas says how many chevrons
+  it drew (`data-barbs`).
 - Names only beside the cell the keys or the pointer are on, each cell
   that needs him or is stuck, and the eight busiest others; a phone names
   two and the one he is on. Marks

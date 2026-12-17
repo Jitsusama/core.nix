@@ -423,17 +423,16 @@ it("says how a cell stands under the keys' own name in the page's words whole, a
 });
 
 it("says each mark to a screen reader: its name, how it stands, how many it talks with", () => {
-  const said = (id: string) =>
-    described(web.marks.get(id) ?? { id, drawn: "husk", degree: 0, cell: null });
-  assert.equal(said(drawn.cursor), "Mend The Sails, needs you, talks with 46 cells");
+  const said = (id: string) => described(web.marks.get(id) ?? { degree: 0, cell: null });
+  assert.equal(
+    said(drawn.cursor),
+    "Mend The Sails, needs you, talks with 46 cells, overloaded by 135 messages from 14 cells this hour",
+    "the lead of a busy work is put more than one cell can take",
+  );
   assert.equal(said("ENDED0"), "A cell that has ended");
   assert.equal(said("calls@kestrel"), "calls, a receptor, talks with 3 cells");
   const silent = [...web.marks.values()].find((mark) => mark.drawn === "silent");
-  assert.ok(
-    described(silent ?? { id: "", drawn: "husk", degree: 0, cell: null }).endsWith(
-      ", talks with no one",
-    ),
-  );
+  assert.ok(described(silent ?? { degree: 0, cell: null }).endsWith(", talks with no one"));
 });
 
 it("walks every mark at rest, each one in sight", () => {

@@ -1,6 +1,7 @@
 // The lines a cell lights, read alone: the ties of the opened cell, else of
 // the cell the keys are on, in the page's tint, and what made it or it made
-// in gold; with the rings of the questions waiting. A map that keeps its
+// in gold; with the rings of the questions waiting and the chevrons on the
+// ties into a cell overloaded (strains.ts). A map that keeps its
 // other lines painted (painted.ts) asks only for these as the keys walk,
 // where weighing every line of ten thousand cells again took each key
 // fifteen milliseconds. What a lit line and a making are drawn as is said
@@ -10,6 +11,7 @@
 import { bowed, type Line, type Point, straight } from "./lines.ts";
 import type { Stroke } from "./paint.ts";
 import type { Scene, Shown } from "./scene.ts";
+import { type Barb, barbsOf } from "./strains.ts";
 import { type Ring, ringsOf } from "./waits.ts";
 import { widthOf } from "./web.ts";
 
@@ -83,6 +85,22 @@ function waitRings(scene: Scene, shown: ReadonlyMap<string, Shown>): Ring[] {
 }
 
 /**
+ * The chevrons on the ties into an overloaded cell in `scene`, pointing at
+ * it, stepping back with the line each stands on as a ring does.
+ */
+function strainBarbs(scene: Scene, shown: ReadonlyMap<string, Shown>): Barb[] {
+  const { web } = scene;
+  const lit = scene.open ?? scene.cursor;
+  const back = backOf(scene, shown);
+  const strained = (id: string): boolean => web.marks.get(id)?.strained !== undefined;
+  const ties = web.pairs.map((pair) => pair.tie);
+  return barbsOf(ties, strained, shown, {
+    phone: scene.frame.phone,
+    recedes: (a, b) => back(a, b) && a !== lit && b !== lit,
+  });
+}
+
+/**
  * The lit lines of `scene` alone, as scene.ts's `linesOf` gives them last:
  * the ties and makings of the opened cell, else of the cell the keys are
  * on. Read without weighing the rest.
@@ -112,4 +130,4 @@ function litOf(scene: Scene, shown: ReadonlyMap<string, Shown>): Stroke[] {
   return over;
 }
 
-export { backOf, endsOf, litOf, litPair, MAKING, makingLine, makingWidth, waitRings };
+export { backOf, endsOf, litOf, litPair, MAKING, makingLine, makingWidth, strainBarbs, waitRings };
