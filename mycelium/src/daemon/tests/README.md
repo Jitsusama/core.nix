@@ -9,4 +9,5 @@ a module of it that shares its imports:
   watch is sent its kind's last change within twice that time.
   Kinds whose words fall apart are built at one moment, and a
   watch woken while another kind's waits is sent its change at
-  that one's moment, not a wait of its own later.
+  that one's moment, not a wait of its own later. Each kind built
+  at such a moment is asked of its daemon as of it.
