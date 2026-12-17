@@ -50,6 +50,8 @@ async function started(largest?: number) {
  * a file made in the same few milliseconds could fall on either side.
  */
 async function moment(): Promise<number> {
+	// A real pause is the point: the kernel stamps a file's times from
+	// its own clock, which no timer a test drives moves.
 	const tick = () => new Promise((done) => setTimeout(done, 25));
 	await tick();
 	const now = Date.now();
