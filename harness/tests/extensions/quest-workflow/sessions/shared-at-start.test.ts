@@ -526,7 +526,7 @@ describe("a quest a session starts on, on a cloud room", () => {
 		expect(stderrSaid()).toContain(
 			'asked for it to be shared from this room: Not shared from this room; `mycelium share QEST-20260103-CCCCCC` asks again. What came back: "no such program"',
 		);
-		expect(id).toMatch(/^QEST-/u);
+		expect(id).toMatch(/^HYPH-/u);
 	});
 });
 

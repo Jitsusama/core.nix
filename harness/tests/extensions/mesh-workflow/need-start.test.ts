@@ -162,7 +162,7 @@ describe("starting a cell for a need", () => {
 		});
 
 		expect(node.asked[0]?.args[3]).toMatch(
-			/^--quest-as=QEST-\d{8}-[A-Z0-9]{6}$/,
+			/^--quest-as=HYPH-\d{8}-[A-Z0-9]{6}$/,
 		);
 	});
 
