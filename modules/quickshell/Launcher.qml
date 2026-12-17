@@ -10628,13 +10628,17 @@ Scope {
         // Said as the foot's other words are, beside the key they follow.
         if (verbOf(choice) === "copy")
             leaveSaying("copied");
+        // What its row showed after its name, read while the row is still
+        // drawn and handed to its run, now or once the launcher is gone.
+        const press = OnceGone.press(choice, matches[current] ?? null,
+            list.itemAtIndex(current)?.drawnRow ?? null);
         open = false;
         if (below && choice.below)
             choice.below();
         else if (choice.later)
-            runOnceGone(choice, true);
+            runOnceGone(choice, true, null, press);
         else
-            choice.run();
+            choice.run(press);
     }
 
     // A row that acted at once learned, said and closed for, once the frame
@@ -10679,9 +10683,11 @@ Scope {
     // nothing, so it waits that moment alone, and a frame that never comes
     // is waited for a second at most. Every row waiting runs together, so
     // one asked with it shut joins a frame or a moment waited for already
-    // and begins neither again (launcher/OnceGone.js).
-    function runOnceGone(choice, shown, walkedAs) {
-        pending = pending.concat([{ choice, walkedAs: walkedAs ?? null }]);
+    // and begins neither again (launcher/OnceGone.js). One his Return took
+    // from its row is handed `press`, what that row showed (OnceGone.press),
+    // as it runs; one asked any other way is handed none.
+    function runOnceGone(choice, shown, walkedAs, press) {
+        pending = pending.concat([{ choice, walkedAs: walkedAs ?? null, press: press ?? null }]);
         const waits = OnceGone.waitsOn(shown, undrawn.running, later.running);
         // Held rows whose moment ended are due no longer: this row begins
         // a wait, which is theirs too, and left due, a let-go ran a row
@@ -10754,7 +10760,7 @@ Scope {
         goneDue = false;
         Thrown.runEach(waited.map(one => () => {
             if (one.walkedAs === null)
-                one.choice.run();
+                one.choice.run(one.press);
             else
                 ranWalkedLater(one.choice, one.walkedAs);
         }), said => console.warn(`launcher: a row run once it was gone threw: ${said}`));

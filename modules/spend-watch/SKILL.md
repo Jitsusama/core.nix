@@ -5,7 +5,7 @@ description: >
   gives one, pi's logs at list prices where not. Use when asked what
   something cost, where the money went, how spend compares with usual,
   how close a cap is, how each budget stands against its allowances, what's
-  coming this week, which sessions, quests, models, agents or budgets cost
+  coming this week, which sessions, hyphae, models, agents or budgets cost
   most, or how much went on rebuilding context.
 ---
 
@@ -33,13 +33,13 @@ an exit that says why, which `spend-watch --help` lists.
 ```bash
 spend-watch                                # the week at a glance
 spend-watch report                         # the same
-spend-watch report last week by quest      # a period, cut one way
+spend-watch report last week by hypha      # a period, cut one way
 spend-watch report today by session
 spend-watch report this month by model
 spend-watch report 30 days by agent
 spend-watch report waste                   # context rebuilt, by cause
 spend-watch report caps                    # caps and their changes
-spend-watch report quests                  # spend beside status and PRs
+spend-watch report hyphae                  # spend beside status and PRs
 spend-watch report outliers                # sessions costly per turn
 spend-watch report forecast                # the week ahead, with ranges
 spend-watch report this month by budget    # each budget's spend

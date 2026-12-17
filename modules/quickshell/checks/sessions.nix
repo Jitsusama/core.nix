@@ -310,6 +310,7 @@ in
         "SessionLines.js"
         "SessionReturns.js"
         "SessionStarts.js"
+        "StartRealm.js"
         "Viewers.js"
         "WantMoves.js"
         "WantRaisings.js"

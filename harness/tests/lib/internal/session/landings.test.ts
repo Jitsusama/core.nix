@@ -400,7 +400,7 @@ describe("a session's posts on a change said as a landing", () => {
 		).toBe(true);
 	});
 
-	it.each(["own", "line", "start", "list"])(
+	it.each(["own", "line", "start", "list", "bidding", "arrangement"])(
 		"is a landing where a remark went on %s",
 		(on) => {
 			const { verdict: _verdict, ...remark } = posted;

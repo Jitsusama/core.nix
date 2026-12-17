@@ -112,6 +112,10 @@ pub struct Parks {
     /// holding nothing: one written since this boot that names
     /// another. A survey's line counts them all and names the first.
     pub untold: Vec<PathBuf>,
+    /// Whether the folder's listing failed, or stopped part way: the
+    /// markers it didn't reach say nothing, so what a reading before
+    /// held is missed by none such (`Lingering::hold`).
+    pub short: bool,
 }
 
 /// What the markers in `parked` say is parked now, each a JSON file
@@ -144,23 +148,23 @@ pub fn read(
     awake: &Awake,
 ) -> Parks {
     let mut found = Parks::default();
-    let entries = match fs::read_dir(parked) {
+    let listed: Result<Vec<_>, Error> = fs::read_dir(parked).and_then(Iterator::collect);
+    let entries = match listed {
         Ok(entries) => entries,
         // No folder holds no marker, as on a machine whose sessions never
-        // park.
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return found,
+        // park. A link to a folder that is gone is there, and won't list.
+        Err(error) if error.kind() == ErrorKind::NotFound && !linked(parked) => return found,
+        // A listing that fails, at its start or part way, told of fewer
+        // markers than there are, which the folder is counted for. It
+        // is short whichever, and reads no marker: one way for both,
+        // as no folder stops part way on demand to show the other.
         Err(_) => {
             found.untold.push(parked.to_path_buf());
+            found.short = true;
             return found;
         }
     };
     for entry in entries {
-        // A listing that fails part way told of fewer markers than there
-        // are, which the folder is counted for.
-        let Ok(entry) = entry else {
-            found.untold.push(parked.to_path_buf());
-            break;
-        };
         let path = entry.path();
         if path.extension().is_none_or(|extension| extension != "json") {
             continue;
@@ -267,13 +271,19 @@ fn says(path: &Path) -> Result<Option<serde_json::Value>, Unopened> {
     }
 }
 
+/// Whether something is at `path` itself, a link to nowhere among
+/// what may be.
+fn linked(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok()
+}
+
 /// Whether a failure is a fault of the moment, which says nothing of
 /// the file it met: one of the six the harness's reading of a marker's
 /// boot takes so (`isPassingFault`, in
 /// `harness/lib/internal/files/errno.ts`), so the two judge one
 /// marker's boot alike. One more, as a marker gone since it was listed,
 /// held a session that had woken.
-fn passing(error: &Error) -> bool {
+pub(crate) fn passing(error: &Error) -> bool {
     const PASSING: [i32; 6] = [
         libc::EMFILE,
         libc::ENFILE,
@@ -353,8 +363,14 @@ impl Lingering {
     /// could miss a session woken under it. One at an earlier second
     /// than that first holds too, since a clock set back says nothing of
     /// five minutes gone. A marker whose week ended lingers as one gone
-    /// does. Kept in memory alone: a guard that starts reads what the
-    /// markers say then.
+    /// does. A reading whose listing failed or stopped part way missed
+    /// nothing: the fault of the moment that keeps a marker from being
+    /// opened fails the listing as readily, which then read no marker
+    /// at all, and five minutes on every parked session was let go. So
+    /// what the readings before held stays held while a source's
+    /// listing is short, and the five minutes count from the first
+    /// whole reading that finds a marker gone. Kept in memory alone: a
+    /// guard that starts reads what the markers say then.
     pub fn hold(&mut self, read: &mut BTreeMap<String, Parks>, now: f64) {
         for (source, parks) in read.iter() {
             for session in &parks.sessions {
@@ -367,13 +383,14 @@ impl Lingering {
             }
         }
         let read_now = |source: &str| read.get(source);
+        let short = |source: &str| read_now(source).is_some_and(|parks| parks.short);
         self.sessions.retain(|(source, session), missed| {
             let held = read_now(source).is_some_and(|parks| parks.sessions.contains(session));
-            held || now - *missed.get_or_insert(now) <= LINGERS
+            held || short(source) || now - *missed.get_or_insert(now) <= LINGERS
         });
         self.quests.retain(|(source, quest), missed| {
             let held = read_now(source).is_some_and(|parks| parks.quests.contains(quest));
-            held || now - *missed.get_or_insert(now) <= LINGERS
+            held || short(source) || now - *missed.get_or_insert(now) <= LINGERS
         });
         for (source, session) in self.sessions.keys() {
             if let Some(parks) = read.get_mut(source) {

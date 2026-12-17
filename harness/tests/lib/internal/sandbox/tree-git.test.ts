@@ -40,6 +40,7 @@ import {
 	lateWriter,
 	timed,
 } from "../../../support/late-writer.ts";
+import { roomAt } from "../../../support/room-disk.ts";
 
 let home: string;
 let trees: string;
@@ -214,7 +215,7 @@ const rules = (over: Partial<GitRules> = {}): GitRules => ({
 	home,
 	fenced: false,
 	trees,
-	room: join(home, "no-room"),
+	room: roomAt(join(home, "no-room")),
 	...over,
 });
 
@@ -445,14 +446,14 @@ describe("git that pi runs outside the sandbox", () => {
 		const laneTree = repository("room/trees/lane-a/src");
 		const cut = await tree(checkout, "c");
 		const beside = repository("room/runs/other");
-		const fenced = rules({ fenced: true, room });
+		const fenced = rules({ fenced: true, room: roomAt(room) });
 
 		expect(
 			gitRun(checkout, ["status"], fenced),
-			"not a room until World's store stands",
+			"not a room until its bare repository stands",
 		).toMatchObject({ refused: expect.stringContaining("doesn't keep") });
 
-		mkdirSync(join(room, "world.git", "objects"), { recursive: true });
+		mkdirSync(join(room, "reef.git", "objects"), { recursive: true });
 		for (const [path, what] of [
 			[checkout, "a room's checkout"],
 			[laneTree, "a Wharf tree in the room's trees"],
@@ -466,7 +467,7 @@ describe("git that pi runs outside the sandbox", () => {
 			"a tree cut from a room's checkout",
 		).toEqual(asOnARoom(`--work-tree=${cut}`, "status"));
 		// Today's room lanes run no sandbox, and push with the work tool.
-		const unsandboxed = rules({ room });
+		const unsandboxed = rules({ room: roomAt(room) });
 		for (const command of ["status", "push"]) {
 			expect(
 				gitRun(cut, [command], unsandboxed),
@@ -485,17 +486,17 @@ describe("git that pi runs outside the sandbox", () => {
 		).toMatchObject({ refused: expect.stringContaining("doesn't keep") });
 	});
 
-	// WCJQSG, 2 December: a room lane's review round refused World's tree
-	// at /world/home/world/trees, where World's own layout keeps them.
-	it("accepts World's own layout on a room, its repository and trees", async () => {
+	// A room lane's review round was refused a large repository's tree
+	// in that repository's own layout on the room, which a layout tells.
+	it("accepts the further folders a room's layout tells, a repository and its trees", async () => {
 		const room = join(home, "room");
-		mkdirSync(join(room, "world.git", "objects"), { recursive: true });
-		const world = repository("room/home/world/git");
-		const lane = join(room, "home", "world", "trees", "round", "src");
+		mkdirSync(join(room, "reef.git", "objects"), { recursive: true });
+		const world = repository("room/home/basin/git");
+		const lane = join(room, "home", "basin", "trees", "round", "src");
 		mkdirSync(dirname(lane), { recursive: true });
 		await git(world, "worktree", "add", "-q", "--detach", lane);
-		const fenced = rules({ fenced: true, room });
-		expect(gitRun(world, ["status"], fenced), "World's repository").toEqual(
+		const fenced = rules({ fenced: true, room: roomAt(room) });
+		expect(gitRun(world, ["status"], fenced), "the told repository").toEqual(
 			asOnARoom(...STATUS),
 		);
 		expect(gitRun(lane, ["status"], fenced), "a tree of it").toEqual(
@@ -507,7 +508,7 @@ describe("git that pi runs outside the sandbox", () => {
 		);
 		for (const [where, what] of [
 			["room/home/other", "another folder of the room's home"],
-			["room/home/world/scratch", "another folder of World's own"],
+			["room/home/basin/scratch", "another folder beside the told ones"],
 		] as const) {
 			expect(gitRun(repository(where), ["status"], fenced), what).toMatchObject(
 				{ refused: expect.stringContaining("doesn't keep") },
@@ -516,16 +517,16 @@ describe("git that pi runs outside the sandbox", () => {
 	});
 
 	// 1OGSE7's round 000012 on #2658: a sandboxed command that can write
-	// the room's home could point World's folder at any repository.
-	it("refuses World's layout on a room where a folder of it is a link", () => {
+	// the room's home could point a told folder at any repository.
+	it("refuses a told folder on a room where a folder on the way to it is a link", () => {
 		const room = join(home, "linked-room");
-		mkdirSync(join(room, "world.git", "objects"), { recursive: true });
-		const elsewhere = repository("elsewhere/world/git");
+		mkdirSync(join(room, "reef.git", "objects"), { recursive: true });
+		const elsewhere = repository("elsewhere/basin/git");
 		mkdirSync(join(room, "home"), { recursive: true });
-		symlinkSync(dirname(elsewhere), join(room, "home", "world"));
-		const fenced = rules({ fenced: true, room });
+		symlinkSync(dirname(elsewhere), join(room, "home", "basin"));
+		const fenced = rules({ fenced: true, room: roomAt(room) });
 		expect(
-			gitRun(join(room, "home", "world", "git"), ["status"], fenced),
+			gitRun(join(room, "home", "basin", "git"), ["status"], fenced),
 			"reached through the link",
 		).toMatchObject({ refused: expect.stringContaining("doesn't keep") });
 		expect(

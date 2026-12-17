@@ -14,8 +14,8 @@
 //! changes are `records`, a record's fields are told apart in its bytes
 //! in `split`, each kind's records built once for its watches is
 //! `built`, what that building takes is counted in `building`, a
-//! record kept until what it was made of moves is `made`, and a
-//! running watch is `watching`.
+//! record kept until what it was made of moves is `made`, a running
+//! watch is `watching`, and what one has sent and holds back is `sent`.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -31,6 +31,7 @@ mod built;
 pub mod fields;
 mod made;
 mod records;
+mod sent;
 mod shows;
 mod split;
 #[cfg(test)]
@@ -41,6 +42,7 @@ pub use ask::{Ask, CarryAsk, Refusal, What, read, refused};
 pub use built::{Built, Given};
 pub use made::Made;
 pub use records::{Build, Record, changes, key, record};
+pub use sent::held_back_said;
 pub use shows::{SHOWS_MOST, Shown, Shows};
 use watching::{Watching, keep_watching};
 

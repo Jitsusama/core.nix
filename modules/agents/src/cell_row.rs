@@ -113,6 +113,37 @@ pub fn since(cell: &Cell, realm: &Realm) -> Option<i64> {
     at.map(|at| at.min(realm.now_ms))
 }
 
+/// Whether `cell`'s record holds something where `since` reads when it
+/// came to stand as it does: where `since` then finds no time, one is
+/// written that can't be read, which its page says as unread and not
+/// as a time its record never said.
+pub fn says_since(cell: &Cell, realm: &Realm) -> bool {
+    let session = cell.session;
+    let held = |value: Option<&Value>| value.is_some_and(|value| !value.is_null());
+    let said = |path: &str| {
+        held(
+            session
+                .presence()
+                .and_then(|presence| presence.pointer(path)),
+        )
+    };
+    match cell.stands {
+        Standing::Needs => cell_ask::says_since(session),
+        Standing::Stuck => match realm.stuck(cell) {
+            Some(Stuck::Said(stuck)) => held(stuck.get("since")),
+            Some(Stuck::Carry(carry)) => held(carry.get("at")),
+            Some(Stuck::Late(..)) => true,
+            None => false,
+        },
+        Standing::Moving => said("/since") || said("/changed"),
+        Standing::Unreachable => {
+            held(session.0.get("unreachable_since")) || said("/unreachableSince")
+        }
+        Standing::Ended => held(session.0.get("at")) || said("/changed"),
+        Standing::Paused | Standing::Quiet | Standing::Dormant => said("/changed"),
+    }
+}
+
 /// What a cell goes by on its row: the short name its session is
 /// listed under, else `title`, the name today's row of it has.
 fn name_of(realm: &Realm, address: &str, title: &str) -> String {
@@ -158,45 +189,83 @@ const WHYS: [(&str, &str); 9] = [
     ("step-silent", "stuckStepSilent"),
 ];
 
+/// The words Cells keeps under `key` for why a cell is stuck.
+fn stuck_word(spoken: &Spoken, key: &str) -> String {
+    spoken.word(&format!("agents:cells/{key}"))
+}
+
 /// Why `stuck`, a node's or a session's word that a cell is, holds it:
 /// its `why` in the place's words, then the one line it says of what it
 /// is stuck on (`of`) where it says one. A reason not read here is said
 /// so in plain words and its key never drawn, since the set grows with
-/// the nodes and harnesses that say it. None where it says no reason.
-fn why_said(spoken: &Spoken, stuck: &Value) -> Option<String> {
-    let why = stuck.get("why")?.as_str().filter(|why| !why.is_empty())?;
-    let key = WHYS.iter().find(|(said, _)| *said == why);
-    let key = key.map_or("stuckUnread", |(_, key)| key);
-    let words = spoken.word(&format!("agents:cells/{key}"));
+/// the nodes and harnesses that say it; one that says no reason is said
+/// to say none, since a cell said stuck with nothing beside it reads as
+/// a row that lost its words (B3QV1X, 2026-12-17).
+fn why_said(spoken: &Spoken, stuck: &Value) -> String {
+    let why = stuck.get("why").and_then(Value::as_str).unwrap_or_default();
+    let key = match WHYS.iter().find(|(said, _)| *said == why) {
+        Some((_, key)) => *key,
+        None if why.is_empty() => "stuckUnsaid",
+        None => "stuckUnread",
+    };
     let of = stuck.get("of").and_then(Value::as_str);
     let of = of.map(drawer::one_line).unwrap_or_default();
-    Some(Spoken::dotted(&[words, of]))
+    Spoken::dotted(&[stuck_word(spoken, key), of])
 }
 
 /// What holds a stuck cell, in words alone, as its page and its drawer
 /// say what it waits on: the node's or its session's reason in the
 /// place's words (`why_said`), the job that is past its time by the
-/// label its session gave it, or what its carry's own row notes. None
-/// where `cell` isn't stuck or what holds it says nothing.
+/// label its session gave it, or what its carry's own row notes. Where
+/// the job has no label or the carry no note, the words Cells keeps for
+/// that rule, so a cell said stuck always says what holds it. None
+/// only where `cell` isn't stuck.
 pub fn held_on(realm: &Realm, cell: &Cell) -> Option<String> {
-    let said = match realm
-        .stuck(cell)
-        .filter(|_| cell.stands == Standing::Stuck)?
-    {
-        Stuck::Said(stuck) => why_said(&realm.inputs.words.places, stuck)?,
-        Stuck::Late(wait, _) => drawer::one_line(wait.get("label")?.as_str()?),
-        Stuck::Carry(carry) => carried(realm, carry),
+    let places = &realm.inputs.words.places;
+    let or_word = |said: String, key: &str| {
+        if said.is_empty() {
+            stuck_word(places, key)
+        } else {
+            said
+        }
     };
-    (!said.is_empty()).then_some(said)
+    Some(
+        match realm
+            .stuck(cell)
+            .filter(|_| cell.stands == Standing::Stuck)?
+        {
+            Stuck::Said(stuck) => why_said(places, stuck),
+            Stuck::Late(wait, _) => {
+                let label = wait.get("label").and_then(Value::as_str);
+                or_word(
+                    label.map(drawer::one_line).unwrap_or_default(),
+                    "stuckJobLate",
+                )
+            }
+            Stuck::Carry(carry) => or_word(carried(realm, carry), "stuckCarry"),
+        },
+    )
+}
+
+/// What a stuck cell waits on, as its page's Waiting On and its drawer
+/// say it: what holds it first (`held_on`), the sentence its row notes,
+/// then after a dot the line its own strip says it waits on, where
+/// that says something else. One that isn't stuck says its strip's
+/// line alone, and none where it says none.
+pub fn waits_on(realm: &Realm, cell: &Cell) -> Option<String> {
+    let strip = drawer::line(cell.session.presence(), "waitingOn").map(|(said, _)| said);
+    match (held_on(realm, cell), strip) {
+        (Some(held), Some(strip)) if held != strip => Some(Spoken::dotted(&[held, strip])),
+        (held, strip) => held.or(strip),
+    }
 }
 
 /// What a stuck cell's row notes: why it's stuck. The node's reason, or
-/// its session's, in the place's words; for a job past its time that it is, in Asked For's own
-/// words for it, and since when, an instant the shell words (its
-/// label is the drawer's); for a carry what Carried's own row notes,
-/// so the fact reads the same in both places. None where `cell` isn't
-/// stuck or what holds it says nothing, and its row notes what it
-/// would at rest.
+/// its session's, in the place's words; for a job past its time that it
+/// is, in Asked For's own words for it, and since when, an instant the
+/// shell words (its label is the drawer's); for a carry what Carried's
+/// own row notes, so the fact reads the same in both places. None only
+/// where `cell` isn't stuck.
 fn held_by(realm: &Realm, cell: &Cell) -> Option<Vec<Value>> {
     match realm
         .stuck(cell)

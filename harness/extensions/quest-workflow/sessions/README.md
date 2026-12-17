@@ -61,7 +61,8 @@ of every session is here.
 - `left-close.ts`: what a close the person left is told, and the
   two roads their word in the session still has to it: a yes as
   their next line, and a press of the row put back for a call
-  inside a run a line of theirs began.
+  inside a run a line of theirs began; and that a yes closes only
+  what they were shown or told.
 - `far-parks-asked.ts`: what a call that seals a hypha says to the
   sessions parked on it that no wake file here reaches, and which
   hyphae a call sealed.

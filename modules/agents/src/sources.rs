@@ -438,7 +438,11 @@ impl Inputs {
         at: (Instant, i64),
     ) -> Option<bool> {
         let (moved, lift) = self.heard_all(said, still, paths, at);
-        floor.makes(Moved::of(&self.weighing, moved), lift, at.0)
+        let found = Moved::of(&self.weighing, moved);
+        let made = floor.makes(found, lift, at.0);
+        // Said for the loop, which makes the places for it all the same.
+        self.weighing.left = found == Moved::Paced && made.is_none();
+        made
     }
 
     /// Takes everything said at `at` (now, and the wall's milliseconds)
@@ -562,7 +566,10 @@ impl Inputs {
     /// only seconds on. That is said of the address once (`Heard::Anew`),
     /// so its ask stands on his list, said unheard, for as long as one
     /// whose session came back without it, and an answer the node took
-    /// for the session that ended is owed again.
+    /// for the session that ended is owed again. The keep is told who
+    /// says a presence under each address too (`begun`), since a yes
+    /// kept for reach waits on such a session whenever it begins, the
+    /// address having asked at the making before or not.
     fn keep_wants(&mut self, ms: i64, paths: &Paths) {
         let (live, beyond) = self.asking_in_reach(ms);
         let now = u128::try_from(ms).unwrap_or(0);
@@ -602,14 +609,7 @@ impl Inputs {
             .collect();
         let whole = self.answered.sessions;
         let unlisted = |address: &str| whole && !named.iter().any(|one| one == address);
-        let mut saying: HashMap<String, Vec<String>> = HashMap::new();
-        for (key, one) in self.sessions.records() {
-            let one = Session(one);
-            if one.presence().is_some() {
-                let said = saying.entry(capitals(one.address())).or_default();
-                said.push(key.to_owned());
-            }
-        }
+        let mut saying = listed_saying(&self.sessions);
         let asking: Vec<String> = made
             .iter()
             .filter_map(|record| record["address"].as_str())
@@ -658,6 +658,7 @@ impl Inputs {
             })
         };
         self.kept_wants.near(&near_listed(&self.sessions));
+        self.kept_wants.begun(&saying, ms);
         for line in self.kept_wants.heard(&made, stands, ms) {
             eprintln!("{line}");
         }
@@ -774,7 +775,7 @@ impl Inputs {
     /// reading of now, which Health's Cells waits for (health.rs).
     /// With it, whether one may have moved by more than the sessions'
     /// fields: a landing seen, a shut session placed or the list read,
-    /// which the floor makes every record for (floor.rs's `Moved`).
+    /// which the floor makes every record for (weighed.rs's `Moved`).
     fn hear_sessions(&mut self, answer: &Value, paths: &Paths, ms: i64) -> (bool, bool) {
         let read = reads("sessions", answer);
         // A verdict of now ends the word kept as the watch last went:
@@ -1283,6 +1284,25 @@ fn near_listed(sessions: &Held) -> Vec<String> {
     let all = sessions.records().map(|(_, one)| Session(one));
     let live: Vec<Session<'_>> = all.filter(|one| ended_at(*one).is_none()).collect();
     wants::kept::listed_near(&live)
+}
+
+/// The sessions the node's listing has saying a presence under each
+/// address, each by its key in the listing, one that ended and is
+/// listed with its presence still among them: who asked what an
+/// address asks now (the keep's `said_by`), and whether another
+/// session than those is under it (its `begun`). Read apart from
+/// `keep_wants`, which stands at the length clippy lets a function
+/// run to.
+fn listed_saying(sessions: &Held) -> HashMap<String, Vec<String>> {
+    let mut saying: HashMap<String, Vec<String>> = HashMap::new();
+    for (key, one) in sessions.records() {
+        let one = Session(one);
+        if one.presence().is_some() {
+            let said = saying.entry(capitals(one.address())).or_default();
+            said.push(key.to_owned());
+        }
+    }
+    saying
 }
 
 /// Whether the session of a record says its end was chosen
@@ -2115,9 +2135,13 @@ pub(crate) mod tests {
     // The loop's weighing and its making, run as it runs them. A
     // record new to a watch is told at once whatever its pace
     // (daemon-serve's change.rs), so only how sessions held do is made
-    // light, and not where that brings a row.
+    // light, and where that brings a row the rows are made with it;
+    // the rest waits for the whole making owed, ahead of the telling,
+    // and what no record told at once reads is left to that alone.
     #[test]
     fn how_sessions_do_is_made_light_until_it_brings_a_row() {
+        use crate::served::Tier;
+
         let paths = paths_in(&std::env::temp_dir().join("agents-made-light"));
         let mut inputs = Inputs::default();
         let (mut still, mut floor) = (Still::default(), Floor::default());
@@ -2130,19 +2154,23 @@ pub(crate) mod tests {
             json!({"key": format!("session:{address}"), "standing": "running",
                 "here": true, "presence": presence})
         };
-        // Whether the making a batch calls for is whole, and the rows
-        // it moved.
-        let mut turn = |sessions: Vec<Value>, after: u64| {
+        // How much the making a batch calls for makes, a watch next
+        // told so long on, and the rows and drawers it moved; and
+        // whether each batch was left to the watch's pace.
+        let mut left = Vec::new();
+        let mut turn = |sessions: Vec<Value>, (after, told_in): (u64, u64)| {
             let at = (start + Duration::from_millis(after), ms);
             let said = vec![Heard::Sessions(json!({"changed": sessions}))];
-            floor.paced(Some(Duration::from_secs(10)));
-            inputs.weighed(said, (&mut still, &mut floor), &paths, at)?;
+            floor.paced(Some(Duration::from_millis(told_in)));
+            let made = inputs.weighed(said, (&mut still, &mut floor), &paths, at);
+            left.push(inputs.weighing.left);
+            made?;
             let moved = served.take(inputs.made_by(&mut floor, &served));
             let keys = moved.changed.iter().filter_map(|one| one["key"].as_str());
             let rows = keys
-                .filter(|key| key.starts_with("row:"))
+                .filter(|key| key.starts_with("row:") || key.starts_with("drawer:"))
                 .map(str::to_owned);
-            Some((floor.whole(), rows.collect::<Vec<_>>()))
+            Some((floor.tier(), rows.collect::<Vec<_>>()))
         };
         let works = |step: &str| json!({"orchestratedBy": "O", "busy": true, "step": step});
         let listens = |step: &str| json!({"orchestratedBy": "O", "step": step});
@@ -2152,25 +2180,31 @@ pub(crate) mod tests {
                 session("P", works("reading")),
                 session("R", works("reading")),
             ],
-            0,
+            (0, 10_000),
         );
-        let stepped = turn(vec![session("P", works("writing"))], 2000);
+        let stepped = turn(vec![session("P", works("writing"))], (2000, 8000));
         let folded = turn(
             vec![
                 session("P", listens("writing")),
                 session("R", listens("reading")),
             ],
-            4000,
+            (4000, 6000),
         );
-        let begun = turn(vec![session("Q", json!({"busy": true}))], 6000);
-        let after = turn(vec![session("P", listens("waiting"))], 8000);
+        let begun = turn(vec![session("Q", json!({"busy": true}))], (6000, 4000));
+        let after = turn(vec![session("O", json!({}))], (8000, 2000));
         // Its machine lost, which says which sessions are offered again.
-        let mut lost = session("P", listens("waiting"));
+        let mut lost = session("P", listens("writing"));
         lost["state"] = json!("unreachable");
-        let away = turn(vec![lost], 10_000);
-        let moved = |made: &Option<(bool, Vec<String>)>, row: &str| {
-            let (whole, rows) = made.clone().unwrap_or_default();
-            (whole, rows.iter().any(|one| one == row))
+        let away = turn(vec![lost], (9300, 700));
+        // The watch's telling half a second off, with nothing heard.
+        let owed = turn(Vec::new(), (9500, 500));
+        let moved = |made: &Option<(Tier, Vec<String>)>, row: &str| {
+            let (tier, rows) = made.clone().unwrap_or_default();
+            (tier, rows.iter().any(|one| one == row))
+        };
+        let drawn = |made: &Option<(Tier, Vec<String>)>| {
+            let (_, rows) = made.clone().unwrap_or_default();
+            rows.iter().any(|one| one.starts_with("drawer:"))
         };
         assert_eq!(
             (
@@ -2179,20 +2213,34 @@ pub(crate) mod tests {
                 moved(&folded, "row:agents:fold:O"),
                 moved(&begun, "row:agents:Q"),
                 after,
-                moved(&away, "row:agents:P")
+                moved(&away, "row:agents:P"),
+                moved(&owed, "drawer:agents:Q")
             ),
             (
-                (true, true),
-                Some((false, Vec::new())),
-                (true, true),
-                (true, true),
-                Some((false, Vec::new())),
-                (true, true)
+                (Tier::Whole, true),
+                None,
+                (Tier::Rows, true),
+                (Tier::Rows, true),
+                Some((Tier::Light, Vec::new())),
+                (Tier::Rows, true),
+                (Tier::Whole, true)
             ),
-            "the first making whole; a step made light, no row moved; two that stop \
-             working fold, a row to come, so every record is made; a session begun is \
-             made whole with its row; a step after is light again; and one out of \
-             reach is made whole"
+            "the first making whole; a step makes nothing; two that stop working \
+             fold, a row to come, so the rows are made; a session begun is made \
+             with the rows; one that stops working and folds nothing is made \
+             light, no row moved; one out of reach is made with the rows; and the \
+             whole making owed is made ahead of the telling, the begun session's \
+             drawer with it"
+        );
+        assert_eq!(
+            left,
+            [false, true, false, false, false, false, false],
+            "and only the step is said left to the watch's pace"
+        );
+        assert_eq!(
+            [&folded, &begun, &away].map(drawn),
+            [false; 3],
+            "a making of the rows draws no drawer"
         );
     }
 
@@ -2829,6 +2877,49 @@ pub(crate) mod tests {
             Some(json!(true)),
             "an ask whose machine is out of reach was let go, or not said unheard, for another \
              session heard under its address"
+        );
+    }
+
+    /// His yes kept for a gate asked from a machine that went out of
+    /// reach stands while a session begun anew under its address has
+    /// yet to say what it asks, and goes to the gate that session
+    /// raises again as it was: the keep is told at each making who
+    /// says a presence under each address (`begun`). The loop's own
+    /// word of a session begun anew is said only of an address that
+    /// asked at the making before, which one out of reach past a
+    /// redial did not, so the yes was let go the moment the new
+    /// session was heard.
+    #[test]
+    fn a_yes_kept_for_reach_waits_on_a_session_begun_anew_to_raise_its_gate() {
+        let folder = std::env::temp_dir().join(format!("agents-kept-begun-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let gated = |mut session: Value, key: &str| {
+            session["key"] = json!(key);
+            session["presence"]["wants"]["kind"] = json!("approval");
+            session
+        };
+        let listed = |records: Value| Heard::Sessions(json!({"records": [records]}));
+        let mut inputs = Inputs::default();
+        let asking = listed(gated(skiff_asking(), "session:a"));
+        let _ = heard_at(&mut inputs, &paths, asking, NOON);
+        let yes = json!({"want": "approval@2026-12-15T12:00:00.000Z", "value": "ebb",
+            "unreached": "skiff is out of reach, so SKIFF can't be told now"});
+        let kept = Heard::KeptAnswer("SKIFF".to_owned(), yes, NOON + 1_000);
+        let _ = heard_at(&mut inputs, &paths, kept, NOON + 1_000);
+        let past = NOON + 1_000 + crate::ride::REDIAL_MS;
+        let lost = listed(gated(skiff_out_of_reach(NOON + 1_000), "session:a"));
+        let _ = heard_at(&mut inputs, &paths, lost, past);
+        let begun = json!({"records": [skiff_anew()], "gone": ["session:a"]});
+        let _ = heard_at(&mut inputs, &paths, Heard::Sessions(begun), past + 1_000);
+        let again = listed(gated(skiff_asking(), "session:b"));
+        let _ = heard_at(&mut inputs, &paths, again, past + 5_000);
+        let give = inputs.kept_wants.to_give(past + 5_000).len();
+        let _ = fs::remove_dir_all(&folder);
+        assert_eq!(
+            give, 1,
+            "his yes kept for reach wasn't handed the gate a session begun anew under its \
+             address raised again, under the id and raising it had"
         );
     }
 

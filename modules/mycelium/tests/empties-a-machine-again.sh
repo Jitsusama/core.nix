@@ -20,22 +20,6 @@ set -euo pipefail
 . "${3:-$(dirname "$0")/empties-a-machine-kit.sh}" "$1" \
 	"${2:-$(dirname "$0")/a-node-an-emptying-asks.sh}"
 
-# A clock a case may put ahead: asked the second, it answers that of
-# the true clock and as many more as `ahead` holds; asked anything
-# else it is the true clock.
-clock=$(command -v date)
-printf '#!%s\n' "$BASH" >"$WORK/bin/date"
-cat >>"$WORK/bin/date" <<EOF
-if [[ "\$*" == "-u +%s" && -s "\$WORK/ahead" ]]; then
-	now=\$("$clock" -u +%s)
-	ahead=\$(cat "\$WORK/ahead")
-	echo \$((now + ahead))
-else
-	exec "$clock" "\$@"
-fi
-EOF
-chmod +x "$WORK/bin/date"
-
 none="0 refused it themselves, the node refused it of 0"
 again="goes round again a minute after it last began to"
 in_turn='{"state": "busy", "presence": {"busy": true}}'

@@ -284,7 +284,7 @@ struct Record {
 }
 
 /// The tree `real`, a resolved folder, stands in among those the broker
-/// cut outside its root, as a World tree is: the deepest whose path holds
+/// cut outside its root, as a heavy tree is: the deepest whose path holds
 /// it.
 fn recorded_under(real: &Path, records: &[Record]) -> Option<PathBuf> {
     records

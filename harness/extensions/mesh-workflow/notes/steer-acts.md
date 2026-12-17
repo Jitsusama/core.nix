@@ -153,7 +153,8 @@ In place of words ([Steer](steer.md)), a steer may carry an
   while the want still says that raising, so an ask raised
   since, offering the same value, never takes it as its own. An
   answer naming none, the key left out or null, goes to
-  whichever ask the want says. One whose `raised` is anything
+  the ask the want says where it has said one ask, and to none
+  where it has said more ([Steer](steer.md)). One whose `raised` is anything
   else answers nothing, as an answer for a want that has ended,
   and its words are dropped. The count begins at the moment a
   session's wants are made, so wants made anew after a park or
@@ -187,12 +188,23 @@ In place of words ([Steer](steer.md)), a steer may carry an
   an act held for the person's word, read where no load is
   there to tell its session, fails its talk the same way
   (`ANSWER_UNTOLD`): it was once said taken, over a row that
-  stood and an act never done.
+  stood and an act never done. So does one whose ask was over
+  by the time it came (`ANSWER_OVER`: answered already, or its
+  act done, ended or asked anew) and one its ask read as none
+  of its own (`ANSWER_UNREAD`): an ask's take names what became
+  of the answer (`lib/internal/session/took.ts`), and only one
+  it took is said taken. Their own words to an ask that was
+  over are not lost with it: they go to the session as their
+  line, under a frame that says they were written to an ask
+  over by then and answer nothing it asks now, and are counted
+  with the words to an earlier asking (`asking: "over"`). A
+  pick to such an ask stays failed.
   The second is said of nothing else (`ANSWER_CARRIED`), so the
   talks under an inbox's `replies/` whose `failed` line holds it
   are the person's answers turned back at a carry, to be
   counted. An answer naming none is taken by whichever
-  showing stands. A look kept before looks counted says none, as
+  showing stands: what a want holds such an answer to
+  ([Steer](steer.md)) is not held on this road. A look kept before looks counted says none, as
   does one whose file names anything but a whole number from
   one, so an answer naming one is not taken by it and the next
   pointing starts it at one. A look whose file was removed and

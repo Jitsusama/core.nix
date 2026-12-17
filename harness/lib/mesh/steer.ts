@@ -92,10 +92,11 @@ import {
 } from "./steer-laid.ts";
 import {
 	type AsksSteered,
+	askedOf,
 	asksVouch,
+	namesNoTalk,
 	type SteerVouch,
 	steerJudged,
-	steerSha,
 	type Vouching,
 } from "./steer-vouch.ts";
 import {
@@ -336,6 +337,12 @@ export interface Steer {
 	 * vouched for it. Its `from` is then `FROM_UNVOUCHED`.
 	 */
 	readonly unvouched?: string;
+	/**
+	 * The talk of an answer turned back where a node that knows the
+	 * word didn't vouch for it, and why his list says so: it may be
+	 * his, and what it answers still waits.
+	 */
+	readonly turnedBack?: { readonly talk: string; readonly why: string };
 	/**
 	 * Whether a page said it: its node vouched that surface, or, read
 	 * by its name, its own file says so (steer-vouch.ts). Its words
@@ -662,8 +669,8 @@ export async function takenSteers(
 		return { ...taken, steers: inWrittenOrder(taken.steers) };
 	const address = basename(inbox);
 	const judged = await Promise.all(
-		held.map(({ name, raw }) =>
-			vouches({ address, name, sha: steerSha(raw) }).catch(
+		held.map(({ name, raw, steer }) =>
+			vouches(askedOf(address, name, raw), namesNoTalk(steer)).catch(
 				(): Vouching => ({ kind: "unreached" }),
 			),
 		),

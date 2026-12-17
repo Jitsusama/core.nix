@@ -10,7 +10,8 @@ use tokio::time::Instant;
 
 use super::building::Building;
 use super::built::Given;
-use super::records::{Build, Change, Record, Shared, shared};
+use super::records::{Build, Change, Record, shared};
+use super::sent::Sent;
 use super::{BETWEEN_SENDS, Holds};
 
 /// A watch a client asked for, running, with what it watches, so asking
@@ -33,8 +34,8 @@ pub(super) struct Watching {
 /// after the last, and nothing while nothing changes. While `when` names
 /// fields, a record's change moving none of them is held back, and sent
 /// with that record's next that does, or at once when `when` is changed
-/// to let it through. A field `deep` names says only what moved inside it
-/// since it was last sent, held back or not.
+/// to let it through ([`Sent`]). A field `deep` names says only what
+/// moved inside it since it was last sent, held back or not.
 ///
 /// Records built for another watch within [`BETWEEN_SENDS`] are shared
 /// though `told` has counted past them, so a stream of changes builds a
@@ -73,15 +74,13 @@ pub(super) async fn keep_watching<H: Holds>(
         return;
     };
     let behind = first.behind;
-    let mut sent: Shared = first
-        .build
-        .records()
-        .iter()
-        .filter(|(key, _)| keys.as_ref().is_none_or(|keys| keys.contains(*key)))
-        .map(|(key, record)| (key.clone(), Arc::clone(record)))
-        .collect();
+    let watched = first.build.records().iter();
+    let watched = watched.filter(|(key, _)| keys.as_ref().is_none_or(|keys| keys.contains(*key)));
+    let watched = watched.map(|(key, record)| (key.clone(), Arc::clone(record)));
+    let mut sent = Sent::of(watched.collect());
     drop(first);
-    let in_order = super::in_order(holds.as_ref(), &kind, sent.values().map(AsRef::as_ref));
+    let whole_sent = sent.records().values().map(AsRef::as_ref);
+    let in_order = super::in_order(holds.as_ref(), &kind, whole_sent);
     let Some(first) = whole(&id, in_order) else {
         return;
     };
@@ -121,10 +120,9 @@ pub(super) async fn keep_watching<H: Holds>(
         };
         let asked = moment.unwrap_or_else(Instant::now);
         again = asks_again(holds.as_ref(), now.behind, asked);
-        let Some((changed, gone)) = answer(
+        let Some((changed, gone)) = sent.answer(
             (when.borrow().as_deref(), keys.as_deref()),
             &deep,
-            &mut sent,
             &now.build,
         ) else {
             continue;
@@ -243,50 +241,6 @@ fn whole<'a>(id: &'a Value, records: Vec<&'a Record>) -> Option<String> {
     serde_json::to_string(&Whole { id, records }).ok()
 }
 
-/// What a watch that has sent `sent` answers now that the records stand
-/// as `now` built them, asked `when` of those `keys` names or all: the
-/// records changed it sends and the keys gone, with `sent` moved to
-/// match. Nothing, when there is nothing to send.
-fn answer(
-    (when, keys): (Option<&[String]>, Option<&[String]>),
-    deep: &[String],
-    sent: &mut Shared,
-    now: &Build,
-) -> Option<(Vec<Arc<Change>>, Vec<String>)> {
-    let (changed, gone) = now.changes(sent, keys, deep);
-    let changed = sends(when, sent, changed);
-    let now = now.records();
-    if changed.is_empty() && gone.is_empty() {
-        return None;
-    }
-    for change in &changed {
-        if let Some((key, record)) = now.get_key_value(change.key()) {
-            sent.insert(key.clone(), Arc::clone(record));
-        }
-    }
-    for key in &gone {
-        sent.remove(key);
-    }
-    Some((changed, gone))
-}
-
-/// Of a change's records, those a watch sends: every one while `when`
-/// names nothing; else each record come, and each moving a field `when`
-/// names, such as a session's `told`, which moves only with what a shut
-/// launcher reads. The rest are held back, so one session's `told`
-/// moving sends that session alone, not every other's step beside it.
-fn sends(when: Option<&[String]>, sent: &Shared, changed: Vec<Arc<Change>>) -> Vec<Arc<Change>> {
-    let Some(when) = when else {
-        return changed;
-    };
-    changed
-        .into_iter()
-        .filter(|change| {
-            !sent.contains_key(change.key()) || when.iter().any(|field| change.carries(field))
-        })
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
@@ -296,6 +250,8 @@ mod tests {
     use serde_json::{Map, json};
 
     use super::super::building::Building;
+    use super::super::records::Shared;
+    use super::super::sent::parted;
     use super::super::{Built, record};
     use super::*;
 
@@ -360,11 +316,11 @@ mod tests {
     /// client reads, its first answer whole and then each change.
     fn heard(when: Option<&[String]>, builds: &[Build]) -> Vec<String> {
         let (first, rest) = builds.split_first().expect("a first build");
-        let mut sent = first.records().clone();
-        let records = sent.values().map(AsRef::as_ref).collect();
+        let mut sent = Sent::of(first.records().clone());
+        let records = sent.records().values().map(AsRef::as_ref).collect();
         let mut answers = vec![whole(&json!(1), records).expect("records serialize")];
         for now in rest {
-            if let Some((changed, gone)) = answer((when, None), &[], &mut sent, now) {
+            if let Some((changed, gone)) = sent.answer((when, None), &[], now) {
                 let changed = Since {
                     id: &json!(1),
                     changed: &changed,
@@ -446,26 +402,16 @@ mod tests {
         let deep = ["presence".to_owned()];
         let first = Arc::new(at(1, "read"));
         let second = Arc::new(at(2, "edit"));
-        let mut sent = Shared::clone(&first);
+        let mut sent = Sent::of(Shared::clone(&first));
+        let held = Build::after(Shared::clone(&second), Some(first));
         assert_eq!(
-            answer(
-                (Some(&told), None),
-                &deep,
-                &mut sent,
-                &Build::after(Shared::clone(&second), Some(first))
-            )
-            .map(read),
+            sent.answer((Some(&told), None), &deep, &held).map(read),
             None,
             "shut, a tick and a step are held back"
         );
+        let through = Build::after(at(3, "edit"), Some(second));
         assert_eq!(
-            answer(
-                (None, None),
-                &deep,
-                &mut sent,
-                &Build::after(at(3, "edit"), Some(second))
-            )
-            .map(read),
+            sent.answer((None, None), &deep, &through).map(read),
             Some((
                 vec![json!({
                     "key": "session:skiff", "step": "edit",
@@ -493,7 +439,7 @@ mod tests {
         let told = ["told".to_owned()];
         let stepped = || vec![json!({"key": "session:a", "step": "y"})];
         let said = |when: Option<&[String]>, changed: Vec<Value>| {
-            read((sends(when, &sent, changes(changed)), Vec::new())).0
+            read((parted(when, &sent, changes(changed)).0, Vec::new())).0
         };
         assert_eq!(
             said(None, stepped()),

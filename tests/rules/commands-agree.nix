@@ -159,7 +159,7 @@ runCommandLocal name { } (
     ''
   else
     ''
-      ${lib.getExe python3} ${./commands-agree.py} ${src} \
+      ${lib.getExe python3} ${./commands-agree.py} ${import ./as-stored.nix src} \
         ${writeText "runs.json" (builtins.toJSON runs)} \
         ${writeText "waiting.json" (builtins.toJSON waiting)} \
         ${writeText "views.json" (builtins.toJSON views)} \

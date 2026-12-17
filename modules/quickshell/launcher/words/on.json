@@ -485,6 +485,8 @@
         "ownWordsKept": "your answer \u00b7 kept until its session is heard again",
         "answerLost": "answered {clock} \u00b7 lost before its session got it \u00b7 answer again",
         "answerLostWhole": "given {clock} \u00b7 lost when the agents daemon stopped, before its session got it \u00b7 answer again",
+        "answerRefused": "your answer could not be given: {why}",
+        "answerRefusedWhole": "given {clock} \u00b7 could not be given: {why}",
         "followsUnsaid": "it doesn't say what follows",
         "heldBack": "{count} worded as the launcher's own acts, so not offered",
         "heldUnvouched": "{count} with a character the launcher can't vouch for, so not offered",
@@ -968,17 +970,6 @@
       "name": "Open",
       "verb": "open",
       "glyph": "link"
-    },
-    {
-      "id": "verb:on:look:read",
-      "act": "do",
-      "in": "on",
-      "name": "Read It",
-      "verb": "read",
-      "glyph": "done",
-      "said": {
-        "outside": "a look is read only by Return on it in the launcher \u00b7 nothing asked from outside reads one"
-      }
     },
     {
       "id": "verb:on:look:pick",

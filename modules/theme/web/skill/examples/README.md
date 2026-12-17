@@ -24,3 +24,10 @@ that is how those sites stood, and he has since turned staggered widths
 down. A site modelled on one sets its words, its tables, its drawings and
 its rows on one column, the kit's measure; a head's centred lines are
 composed on its axis and stay.
+
+Read each example's smallest sizes through the floors too. The studies
+give sizes as their sites stood, as fractions of each site's own root:
+the Ledger's mono labels from 0.66rem are 11.2 px on a phone, where its
+root is 17 px. No text goes under 12 px now (`../floor.js`), and no
+prose of a page to read under 15 (`../gate.js`). A site modelled on one
+takes the kit's steps (`../craft.md`, Type Steps).

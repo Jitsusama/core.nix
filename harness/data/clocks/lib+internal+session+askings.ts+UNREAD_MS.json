@@ -1,0 +1,7 @@
+{
+	"name": "UNREAD_MS",
+	"where": "lib/internal/session/askings.ts",
+	"number": 60,
+	"unit": "s",
+	"why": "How long after a session says an ask nothing shows its person read it, for words of theirs that name no ask and came for a question that has asked more than one thing. Within it a line that would answer the ask before it alike, as a bare yes would, is held to neither and asked about anew, once; past it the session judges by the words alone. A minute, by VV0WMB's ruling of 17 December 2026: long enough for a row drawn under the earlier ask to be answered before the new one reaches a screen and is read, and short enough that a yes typed to the ask that stands is not turned back. Shorter lets a yes to the earlier ask through as one to the next; longer costs the person one more line for an answer they did give."
+}

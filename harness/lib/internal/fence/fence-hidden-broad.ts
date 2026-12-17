@@ -31,12 +31,12 @@
  */
 
 import { join, sep } from "node:path";
-import { workDir } from "../paths.ts";
 import {
 	questSharesRoot,
 	questTempsRoot,
 	questWorkspacesRoot,
 } from "../quest/workspace/workspace-root.ts";
+import { workDir } from "../room/place.ts";
 import type { HiddenPlace } from "../workplace/hidden.ts";
 import { FENCE_FOLDER, READ_ONLY } from "./fence-read-only.ts";
 

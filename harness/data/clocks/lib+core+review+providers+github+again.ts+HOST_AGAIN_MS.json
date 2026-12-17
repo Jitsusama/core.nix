@@ -1,0 +1,7 @@
+{
+	"name": "HOST_AGAIN_MS",
+	"where": "lib/core/review/providers/github/again.ts",
+	"number": 10,
+	"unit": "s",
+	"why": "How long a create of a pull request, or its move between draft and ready, waits before it is asked of GitHub again once the host failed on it (a status of its own breaking, an answer with no body, a query that died inside it) rather than answered. It is asked three times in all, so a session waits 20 s at most before it is refused, and the refusal then says to leave five minutes. Long enough for a host that dropped one call to take the next; a host still failing after it has gone on for minutes."
+}

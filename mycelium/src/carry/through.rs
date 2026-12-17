@@ -1068,8 +1068,8 @@ impl Hands for Through {
     fn refused(&mut self) -> Result<Vec<Refused>, String> {
         let (refused, unread) = looked(&self.handover, self.began)?;
         self.refusals_unread = unread;
-        let since = (self.handover.as_path(), self.began);
-        Ok(stands::waited_out(self.standing.as_deref(), refused, since))
+        let standing = self.standing.clone();
+        stands::waited_out(standing.as_deref(), refused, self)
     }
 
     fn refusals_unread(&mut self) -> Vec<(String, String)> {

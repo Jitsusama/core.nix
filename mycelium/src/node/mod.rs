@@ -184,6 +184,7 @@ mod network_made;
 mod no_repository;
 mod nowhere;
 mod once;
+mod others;
 mod recall;
 /// A recall's bounds, as PROTOCOL.md says them in numbers laid by
 /// hand, for a test outside the crate to hold the document to.
@@ -254,12 +255,14 @@ mod unbegun;
 mod uncounted;
 mod unfenced_asking;
 mod waiting_here;
+mod watched;
 mod watches;
 mod weighed;
 use weighed::{Ask, Owing};
 mod worker;
 pub use worker::Worker;
 pub(crate) use worker::{end_asked, end_with_its_sprouts};
+mod written;
 
 /// The most of its newest starts a node lists when asked.
 const STARTS_LISTED: usize = 100;
@@ -3554,15 +3557,15 @@ async fn keep_up(
 /// would take the other's over as a newer link from the machine, and
 /// the other's, dialled again, would take it back, for as long as both
 /// were named. A hold it has already, `held`, is kept as it is.
+/// Answers the hold, and whether the way gave way for it.
 async fn carrying_alone(
     dial: &impl Dial,
     carried: &refused::Carried,
     held: Option<refused::Carrying>,
-) -> Option<refused::Carrying> {
-    if held.is_some() {
-        return held;
-    }
-    let machine = dial.machine()?;
+) -> (Option<refused::Carrying>, bool) {
+    let Some(machine) = dial.machine().filter(|_| held.is_none()) else {
+        return (held, false);
+    };
     let mut gave_way = false;
     loop {
         let other = match carried.take(&machine, &dial.describe()) {
@@ -3573,7 +3576,7 @@ async fn carrying_alone(
                         dial.describe()
                     );
                 }
-                return Some(carrying);
+                return (Some(carrying), gave_way);
             }
             Err(other) => other,
         };
@@ -3740,10 +3743,11 @@ async fn linking(
         // the same machine is dialled meanwhile, and through the next
         // dial by a way whose link came up, so the way that carries a
         // machine goes on carrying it across a drop.
-        carrying = carrying_alone(&*dial, &refusals.carried, carrying).await;
+        let gave_way;
+        (carrying, gave_way) = carrying_alone(&*dial, &refusals.carried, carrying).await;
         let beside = |name: &str| beside(name, &store, shares.as_ref(), &starting, whose);
         let name = dial.machine().or_else(|| taken_over_by.take());
-        resting_on_its_dial(&*dial, &store, (&here, name), beside).await;
+        down.dialled(gave_way | resting_on_its_dial(&*dial, &store, (&here, name), beside).await);
         let turn = taking_a_turn(&dial, &store, &refusals.bringing).await;
         let started = tokio::time::Instant::now();
         // What names the machine as it is dialled, so one named afresh
@@ -4270,6 +4274,7 @@ async fn rested(
 /// past a minute. Of such a pair the name that sorts first dials, a
 /// rule both hold, and the other rests on that link, looking each
 /// [`REDIAL_LOOKED_EVERY`] and dialling once the claim here is free.
+/// Answers whether it rested so.
 ///
 /// This node's other ways that keep the machine's name gave way
 /// before ([`carrying_alone`]), and a link of this way's that ended
@@ -4313,13 +4318,10 @@ async fn resting_on_its_dial(
     store: &impl Store,
     (here, name): (&str, Option<String>),
     beside: impl Fn(&str) -> bool,
-) {
-    let Some(name) = name.filter(|name| here > name.as_str()) else {
-        return;
+) -> bool {
+    let Some(name) = name.filter(|name| here > name.as_str() && beside(name)) else {
+        return false;
     };
-    if !beside(&name) {
-        return;
-    }
     let mut resting = false;
     let unread = loop {
         match store.claim(&name) {
@@ -4348,6 +4350,7 @@ async fn resting_on_its_dial(
             dial.describe()
         ),
     }
+    resting
 }
 
 /// Whether `name` is a room beside this machine, as far as this node
@@ -7742,18 +7745,6 @@ impl Telling {
 #[derive(Default)]
 struct Tellings(Mutex<Option<Arc<Telling>>>);
 
-impl MadeOf {
-    /// Whether all `other` is made of but its sessions and teams is
-    /// what this is: the weaving, the networks formed and the
-    /// machines', the receptors' and the builders' records.
-    fn but_from(&self, other: &Self) -> bool {
-        // The very weaving is the same networks, with none of them read.
-        let woven =
-            Arc::ptr_eq(&self.weave, &other.weave) || self.weave.networks == other.weave.networks;
-        woven && self.formed == other.formed && self.records == other.records
-    }
-}
-
 /// Whether the records `one` and `other` say the same but for when
 /// each was heard.
 fn same_but_heard(
@@ -7788,6 +7779,8 @@ struct MadeOnce {
     /// The names each network is heard by, by its record's key, where
     /// the networks' records were made.
     heard_by: Vec<(String, Vec<String>)>,
+    /// The cells and the networks its records were written of.
+    written: made_once::Kept,
 }
 
 /// The last making of the networks and the cells, kept while all it
@@ -9792,17 +9785,6 @@ impl Inner {
     }
 }
 
-/// The file that says whether the person is at this machine, where
-/// the node is told one, watched from here on so that a change of it
-/// has each link the node keeps say this machine anew at once
-/// ([`link::here_watch`]) rather than at its next keep.
-fn watched_here(file: Option<PathBuf>, asks: &Asks) -> Option<PathBuf> {
-    if let Some(file) = &file {
-        tokio::spawn(link::here_watch::keep(file.clone(), asks.clone()));
-    }
-    file
-}
-
 /// This machine's own health, kept as its health daemon at `socket`, if
 /// it has one, says it.
 fn keep_own_health(socket: Option<PathBuf>) -> own_health::Slot {
@@ -10154,11 +10136,11 @@ impl<S: Store> Shared<S> {
             realm: hello.realm.clone(),
             starter: starter.map(Arc::new),
             fences_held,
-            here_mark: watched_here(here_mark, &asks),
+            here_mark: watched::here(here_mark, &asks),
             holds_kept,
             after_boot,
             counts_busy,
-            queue_record: queue_record.map(|file| {
+            queue_record: watched::lacks(queue_record, &asks).map(|file| {
                 Arc::new(ToldQueue {
                     file,
                     fault: Mutex::default(),
@@ -11481,8 +11463,10 @@ impl<S: Store> Shared<S> {
         let has_sessions = living.is_some();
         let waits: Vec<String> = (self.lock().turns.waiting().map(str::to_owned)).collect();
         stand.extend((waits.into_iter()).filter(|one| self.comes_back(one, has_sessions, now)));
+        let began = self.holds_began(&over);
         let seen = |one: &every::Gone, refused: Option<jiff::Timestamp>| {
-            self.left_for((one, refused), &carries, sessions, &stands)
+            let since = self.kept_since(&began, &one.session);
+            self.left_for((one, refused), since, (&carries, sessions), &stands)
         };
         if has_sessions {
             let standing = here().filter(|one| matches!(stands(one), Some("running" | "parked")));
@@ -11510,6 +11494,7 @@ impl<S: Store> Shared<S> {
             stand.extend(coming.into_iter().map(|one| one.session));
             gone = ended;
         }
+        self.stand_again(&stand, now);
         self.takes_leavings(&gone, &|one| seen(one, None), now);
         let rules: &[&str] = if has_sessions {
             &every::SEATED
@@ -11542,12 +11527,13 @@ impl<S: Store> Shared<S> {
     /// once; the mark there that the machine
     /// it went to started it, which alone names that machine; and
     /// another machine's own word of it standing there, as `stands`
-    /// says.
+    /// says. The first three count only where written no earlier
+    /// than `since`, what the session is held to ([`ended::signs`]).
     fn left_for(
         &self,
         (one, kept_refused): (&ended::every::Gone, Option<jiff::Timestamp>),
-        carries: &[kept::Kept],
-        sessions: &[Session],
+        since: ended::signs::Since,
+        (carries, sessions): (&[kept::Kept], &[Session]),
         stands: &dyn Fn(&Session) -> Option<&'static str>,
     ) -> ended::every::Leaving {
         use ended::every::{CARRIED_WITHIN, LEFT_WITHIN, Leaving, Left, by};
@@ -11579,10 +11565,7 @@ impl<S: Store> Shared<S> {
             if kept_refused == Some(carry.at) || self.handed(carry).refused.is_some() {
                 refused = Some(carry.at);
             } else {
-                ordered = Some(Left {
-                    until: by(carry.at, CARRIED_WITHIN),
-                    to: None,
-                });
+                ordered = since.sign(carry.at, CARRIED_WITHIN, None);
             }
         }
         let here = sessions
@@ -11606,18 +11589,12 @@ impl<S: Store> Shared<S> {
             };
             let handover = through::handover(scratch, quest, &self.hostname);
             if let Some(at) = through::left_at(&handover, session) {
-                said.push(Left {
-                    until: by(at, LEFT_WITHIN),
-                    to: None,
-                });
+                said.extend(since.sign(at, LEFT_WITHIN, None));
             } else {
                 unread |= ended::unread_at(&handover, session, through::DONE);
             }
             if let Some((to, at)) = through::started_on(&handover, session) {
-                said.push(Left {
-                    until: by(at, LEFT_WITHIN),
-                    to,
-                });
+                said.extend(since.sign(at, LEFT_WITHIN, to));
             } else {
                 unread |= ended::unread_at(&handover, session, through::STARTED);
             }
@@ -12199,7 +12176,9 @@ impl<S: Store> Shared<S> {
     /// has carried it for a day, under that machine's claim, so never
     /// while a link holds it: the claim is what keeps each put of what
     /// a machine told apart from the next ([`link::run`] takes it
-    /// before it keeps anything a machine told).
+    /// before it keeps anything a machine told). What it owes the
+    /// machine that made it past a carry's day it lays apart, for the
+    /// end that tells that machine alone ([`Self::own_carries_told`]).
     ///
     /// It reads each carry's handover files every time, which is cheap at
     /// the carries of one day and a minute between, but not at a second
@@ -12207,12 +12186,7 @@ impl<S: Store> Shared<S> {
     /// changes instead.
     fn tell_carries(&self) {
         let since = shown_since();
-        let here = self.carries_here(since);
-        let here = here.iter().map(|carry| {
-            let seen = self.handed(carry);
-            let told = kept::told(carry, seen.refused.as_deref(), seen.left);
-            (carry.at, told)
-        });
+        let here = self.own_carries_told(since).into_iter();
         let asked = self.asked_carries_read(since);
         let asked = asked
             .iter()
@@ -12841,23 +12815,11 @@ impl<S: Store> Shared<S> {
         #[cfg(test)]
         MODELS_MADE.set(MODELS_MADE.get() + 1);
         let read = (self.leans).of(&of.from.sessions, &of.from.standing, &self.machine);
-        let mut made = network::made_of(&holding, read.into_iter().map(Arc::unwrap_or_clone));
-        // The cells first, each let go as its record is made, so none
-        // is held beside the networks' records.
+        let made = network::made_of(&holding, read.into_iter().map(Arc::unwrap_or_clone));
         let asked =
             |kind: &std::sync::atomic::AtomicBool| kind.load(std::sync::atomic::Ordering::Relaxed);
-        let networks = asked(&kept.networks);
-        let made = MadeOnce {
-            cells: asked(&kept.cells).then(|| cell::records_of(&mut made)),
-            heard_by: if networks {
-                network::heard_by(&made)
-            } else {
-                Vec::new()
-            },
-            networks: networks.then(|| network::records_of(&mut made)),
-            holding: made.holding,
-            of,
-        };
+        let asked = [asked(&kept.cells), asked(&kept.networks)];
+        let made = MadeOnce::of(made, of, asked, last.as_ref());
         let records = records(&made).unwrap_or_default();
         *last = Some(made);
         records
@@ -13579,52 +13541,6 @@ impl<S: Store> Shared<S> {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(here.clone());
         self.said.machines_moved();
         here.power
-    }
-
-    /// Each other machine of the realm that hasn't left, as its links last
-    /// carried it, held for agents where this node names it a room
-    /// ([`made::Book::agent_machines`]), reaching and refusing as its maker
-    /// marked it ([`demand::Demand::mark`]), and tainted as its taints
-    /// file and the cordons it hears say (`demand/heard.rs`). One stopped
-    /// reads so only where [`Shared::stop_stands`], else out of reach, so
-    /// placement and a start waiting for a redial judge a stop as health
-    /// does. One no way in names any more ([`given::Unnamed`]) is left
-    /// out, so it reads out of reach on no run after its way went,
-    /// unless the book holds a make of it, may have lost one, or names
-    /// it a room.
-    fn others(&self) -> Vec<facts::Machine> {
-        let now = jiff::Timestamp::now();
-        let shared = self.book.agent_machines();
-        let made::Ends { until, doubt } = self.book.ends();
-        let booked =
-            |name: &String| shared.contains(name) || until.contains_key(name) || doubt.of(name);
-        let mut unnamed = self.run.unnamed(&self.store);
-        // Its own and those that left are the store's to leave out,
-        // which copies no row it doesn't answer.
-        let (staying, tainted) = self.tainted(self.store.machines_staying(&self.machine, now));
-        (staying.into_iter())
-            .filter(|one| booked(&one.name) || !unnamed.leaves_out(&one.name))
-            .map(|mut one| {
-                // Held as the node names it, set both ways, so a carry
-                // takes a room as placement does and nothing a machine
-                // says of itself counts.
-                one.held_for = if shared.contains(&one.name) {
-                    facts::HeldFor::Agents
-                } else {
-                    facts::HeldFor::AsBooked
-                };
-                // How much its cells talked orders this node's hubs
-                // ([`Self::talk_said`]) and is served to nobody.
-                one.talked = None;
-                self.unless_stop_stands(&mut one);
-                self.demand.mark(&mut one, &doubt);
-                // After its marks, so a `world` taint the file gives never
-                // joins those the marks keep till the machine is let go:
-                // the file's taints last only while it names them.
-                demand::taint(&mut one, &tainted);
-                one
-            })
-            .collect()
     }
 
     /// What health says of `machine`, another machine of the realm, as a
@@ -51729,7 +51645,7 @@ esac
             json!(""),
             json!(7),
             json!("~/../other/.ssh"),
-            json!("~//home/other/.ssh"),
+            json!("~//var/other/.ssh"),
             json!("/w/project/../../etc"),
         ] {
             assert_eq!(ran(none.clone()), None, "{none}");
@@ -58341,7 +58257,7 @@ exec sleep 30 >/dev/null 2>&1
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = made_for(dir.path(), &[("wren", made::PERSON)]);
         let mut wren = saying_two_of_eight("wren");
-        wren.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+        wren.room.as_mut().expect("a room").lacks = Some(vec!["atoll".to_owned()]);
         shared.store.put_machine(&wren).expect("kept");
         let person = Admits::Asker(made::PERSON.to_owned());
         let two = Need::Cores(std::num::NonZeroU32::new(2).expect("more than none"));
@@ -58380,7 +58296,7 @@ exec sleep 30 >/dev/null 2>&1
         );
         assert_eq!(
             weighed(Counts::Always),
-            (false, (0, 0), Some(vec!["delta".to_owned()])),
+            (false, (0, 0), Some(vec!["atoll".to_owned()])),
             "a start is refused there, and kept with what its room said"
         );
     }
@@ -68096,7 +68012,7 @@ esac
         wren.room.as_mut().expect("a room").memory_available = 4 << 30;
         if cuts {
             wren.declared.as_mut().expect("declared").trees = Some(crate::declared::Trees::cut_by(
-                "/nix/store/cut/bin/worker-world-tree",
+                "/nix/store/cut/bin/worker-heavy-tree",
             ));
         }
         wren
@@ -68401,7 +68317,7 @@ esac
     fn this_nodes_own_hold_keeps_a_start_unbegun_after_its_wait_beside() {
         let after = |refused: &str, waited: &str| format!("{refused}; it waited beside {waited}");
         let ran_out = "the start osprey linked for, and osprey was given 600s to be handed \
-                       delta and wasn't seen to be";
+                       atoll and wasn't seen to be";
         let cases = [
             (
                 after("s-1 is being reopened on skiff already", ran_out),
@@ -68458,7 +68374,7 @@ esac
                 after(
                     "s-1 is being reopened on skiff already",
                     "the start osprey linked for, and osprey was given 600s to be handed \
-                     delta and wasn't seen to be, and it failed",
+                     atoll and wasn't seen to be, and it failed",
                 ),
                 false,
                 "a wait's words with more after them",
@@ -70882,12 +70798,12 @@ esac
         .expect("nothing is kept of a machine past its hour");
     }
 
-    /// A start of osprey that needs none of Delta's token, so of a
+    /// A start of osprey that needs none of Atoll's token, so of a
     /// machine that lacks that and GitHub's sign-in it minds the second
     /// alone.
-    fn start_minding_no_delta() -> Start {
+    fn start_minding_no_atoll() -> Start {
         let mut start = start_of_osprey(true);
-        start.work.tolerates.push("lacks-delta".to_owned());
+        start.work.tolerates.push("lacks-atoll".to_owned());
         start
     }
 
@@ -70983,7 +70899,7 @@ esac
             (skiff.lock().starting_again.get("osprey"))
                 .is_some_and(|stands| stands.same_channel(&going))
         };
-        osprey_links_lacking(&skiff, &["delta"]);
+        osprey_links_lacking(&skiff, &["atoll"]);
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none(),
@@ -71013,10 +70929,10 @@ esac
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         skiff.lock().fed_within = Some(Duration::from_secs(1));
-        left_unfed(&skiff, &mut dials, &["delta", "github"]).await;
+        left_unfed(&skiff, &mut dials, &["atoll", "github"]).await;
         osprey_is_stopped_again(&skiff);
-        let both = ["delta", "github"];
-        let start = start_minding_no_delta();
+        let both = ["atoll", "github"];
+        let start = start_minding_no_atoll();
         let (refused, waits) = start_woken_lacking(&skiff, &mut dials, &both, start).await;
         assert!(
             !waits
@@ -71052,7 +70968,7 @@ esac
             skiff_with_osprey_stopped(dir.path(), "exit 0")
         };
         skiff.lock().fed_within = Some(Duration::from_secs(1));
-        node.block_on(left_unfed(&skiff, &mut dials, &["delta"]));
+        node.block_on(left_unfed(&skiff, &mut dials, &["atoll"]));
         // Osprey as it reads once handed everything, read before the
         // reads are held and kept after.
         let mut osprey = (skiff.store.machines().into_iter())
@@ -71080,13 +70996,13 @@ esac
         // Kept anew meanwhile, as a second start's time running out
         // keeps it, with a name more.
         let anew = Unfed {
-            lacks: vec!["delta".to_owned(), "github".to_owned()],
+            lacks: vec!["atoll".to_owned(), "github".to_owned()],
             given: Duration::from_secs(1),
             at: tokio::time::Instant::now(),
         };
         let first = skiff.lock().unfed.insert("osprey".to_owned(), anew);
         assert!(
-            first.is_some_and(|first| first.lacks == ["delta"]),
+            first.is_some_and(|first| first.lacks == ["atoll"]),
             "the first mark stands as what watches it reads the machines"
         );
         drop(held);
@@ -71101,7 +71017,7 @@ esac
             said.iter().any(|line| line.contains(&words))
         };
         assert!(
-            taken("delta and github") && !taken("delta"),
+            taken("atoll and github") && !taken("atoll"),
             "the mark kept anew is judged by its own names, and the one it replaced by \
              none: {said:?}"
         );
@@ -71125,7 +71041,7 @@ esac
         // The machine's second runs on a clock that stands until this
         // test waits, so no stall ends the wait before it is looked at.
         tokio::time::pause();
-        osprey_links_lacking(&skiff, &["delta"]);
+        osprey_links_lacking(&skiff, &["atoll"]);
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none(),
@@ -71188,7 +71104,7 @@ esac
             std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
         until_dialled(&mut placed, &mut dials).await;
         tokio::time::pause();
-        osprey_links_lacking(&skiff, &["delta"]);
+        osprey_links_lacking(&skiff, &["atoll"]);
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none(),
@@ -71213,7 +71129,7 @@ esac
             "the refusal says it left, and nothing of a record nor of a time"
         );
         assert!(
-            told("osprey left the realm 1s into the wait for it to be handed delta")
+            told("osprey left the realm 1s into the wait for it to be handed atoll")
                 && told("where no feed reaches it, so the start it linked for waits no longer")
                 && !told("record couldn't be read")
                 && skiff.lock().unfed.is_empty(),
@@ -71269,7 +71185,7 @@ esac
             std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
         until_dialled(&mut placed, &mut dials).await;
         tokio::time::pause();
-        osprey_links_lacking(&skiff, &["delta"]);
+        osprey_links_lacking(&skiff, &["atoll"]);
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none(),
@@ -71287,7 +71203,7 @@ esac
             "the refusal says it was stopped, and nothing of a time"
         );
         assert!(
-            told("osprey was stopped 1s into the wait for it to be handed delta")
+            told("osprey was stopped 1s into the wait for it to be handed atoll")
                 && !told("out of reach")
                 && skiff.lock().unfed.is_empty(),
             "and so does the log, with nothing kept of the machine: {:?}",
@@ -71578,7 +71494,7 @@ esac
             std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
         until_dialled(&mut placed, &mut dials).await;
         tokio::time::pause();
-        osprey_links_lacking(&skiff, &["delta"]);
+        osprey_links_lacking(&skiff, &["atoll"]);
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none(),
@@ -71593,7 +71509,7 @@ esac
         let said = asked.expect_err("no link reaches osprey in this test");
         assert!(said.contains(ASKED_OF_OSPREY), "it was asked there: {said}");
         assert!(
-            told("osprey's own record no longer says a session there would lack delta, 1s on")
+            told("osprey's own record no longer says a session there would lack atoll, 1s on")
                 && !told("out of reach")
                 && skiff.lock().unfed.is_empty(),
             "the log says what the machine no longer says, and nothing is kept of it: {:?}",
@@ -71617,7 +71533,7 @@ esac
         let mut placed =
             std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
         until_dialled(&mut placed, &mut dials).await;
-        osprey_links_lacking(&skiff, &["delta"]);
+        osprey_links_lacking(&skiff, &["atoll"]);
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none(),
@@ -71658,7 +71574,7 @@ esac
             std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
         until_dialled(&mut placed, &mut dials).await;
         osprey_reads(&skiff, |osprey| {
-            links_lacking(osprey, &["delta"]);
+            links_lacking(osprey, &["atoll"]);
             osprey.declared.as_mut().expect("declared").sessions_at_most = Some(0);
         });
         let refused = tokio::time::timeout(PATIENCE, &mut placed)
@@ -71666,7 +71582,7 @@ esac
             .expect("no feed makes room in a full machine, so it is refused with no wait")
             .expect_err("a full machine takes no start");
         assert!(
-            refused.contains("would lack delta") && !refused.contains("was given"),
+            refused.contains("would lack atoll") && !refused.contains("was given"),
             "the refusal says nothing of a time it was never given: {refused}"
         );
         assert!(
@@ -73217,7 +73133,7 @@ esac
         let mut declared = json!({"reach": reach, "outlives": [], "costs_money": false,
                                   "taints": [], "fence": shut_fences()});
         if cuts {
-            declared["trees"] = json!({"cut": "/nix/store/cut/bin/worker-world-tree"});
+            declared["trees"] = json!({"cut": "/nix/store/cut/bin/worker-heavy-tree"});
         }
         json!({"shape": shape, "costs": {"hourly": hourly, "currency": currency},
                "lasts": 600, "facts": {"declared": declared}})

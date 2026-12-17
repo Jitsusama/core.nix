@@ -154,8 +154,10 @@ describe("a look said as a want", () => {
 		expect(heard.at(-1)).toMatchObject({
 			ask: { choices: [{ value: SEEN }] },
 		});
+		const shown = heard.at(-1);
+		const raised = shown && "since" in shown ? shown.ask?.raised : undefined;
 		expect(
-			wants.answer?.(standingId(heard), { value: SEEN }),
+			wants.answer?.(standingId(heard), { value: SEEN }, raised),
 			"the look, once the gate is lowered",
 		).toBe(true);
 		expect(told).toHaveLength(1);

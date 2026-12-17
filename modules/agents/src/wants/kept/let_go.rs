@@ -48,6 +48,11 @@ pub(super) const RAISED_ANEW: &str = "it was raised again after your yes, so it 
 /// and is served apart (`turnedBack`, `turned.rs`).
 pub(super) const TURNED: &str = "its session turned the answer back";
 
+/// Why an answer the node wouldn't hand on is kept nowhere where its
+/// session raised the ask again between his press and the keeping
+/// (`Kept::laid`): his answer was to the raising his row showed him.
+pub(super) const ASKED_AGAIN: &str = "its session asked this again before your answer reached it";
+
 /// What stands for a why the node left empty, so his row is never
 /// blank where it says why (VV0WMB, 2026-12-17).
 pub(super) const NO_REASON: &str = "no reason was given";

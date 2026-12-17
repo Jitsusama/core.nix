@@ -160,12 +160,13 @@ import {
 	rolledFrom,
 } from "../../lib/internal/session/rollover.ts";
 import { onTurnEnd } from "../../lib/internal/session/turn-end.ts";
+import { registerAsItGoes } from "./as-it-goes.ts";
 import { ceilingTokens } from "./context-ceiling.ts";
 import { conversationProvider } from "./conversation.ts";
 import { registerFirstHead } from "./head.ts";
 import { registerCompactionHost } from "./host.ts";
 import { idleTimer } from "./idle.ts";
-import { lastEndOfKept, registerLastEnd } from "./last-end.ts";
+import { lastEndOfKept } from "./last-end.ts";
 import {
 	compactionFailureNotice,
 	compactionNotice,
@@ -174,7 +175,6 @@ import {
 import { piSummaryProvider } from "./pi-summary.ts";
 import { registerCompactionStatus } from "./status.ts";
 import { registerStillMoments } from "./still.ts";
-import { registerThinkingTrim } from "./trim.ts";
 import { registerWarming } from "./warming.ts";
 
 /** Modes whose runs continue after a compaction and can be resumed. */
@@ -487,8 +487,7 @@ export default function compactionWorkflow(pi: ExtensionAPI) {
 
 	// First of all, so the summary written from the cached conversation
 	// and a warm both send the request as it went.
-	registerThinkingTrim(pi);
-	registerLastEnd(pi);
+	registerAsItGoes(pi);
 	const conversation = conversationProvider(pi, { taken: lastEndOfKept });
 	const host = registerCompactionHost(pi, {
 		providers: [conversation, piSummaryProvider(pi)],
