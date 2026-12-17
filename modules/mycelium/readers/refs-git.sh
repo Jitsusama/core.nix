@@ -92,7 +92,7 @@ USAGE
 
 EXAMPLES
   mycelium-refs-git read https://git.example/a/b.git
-  mycelium-refs-git read https://git.example/a/b.git judged/main
+  mycelium-refs-git read https://git.example/a/b judged/main
 
 EXIT
   0     every ref was read
