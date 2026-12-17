@@ -41,6 +41,11 @@ says what crosses between machines and how clients speak to a node.
   says, and refuses a file past its line and a sum that rises. A word
   that stays is a line of `tests/old-words-kept.txt`, a file, the
   word and why. Prose is each file's owner's to mend.
+- A sentence a person or a session reads says hypha, never quest; a
+  key, a flag, a field and a subject named quest stay.
+  `tests/sources/quest_said.rs` counts the sentences that still say
+  quest by file against `tests/quest-said.txt`, which only falls: a
+  line is raised or added only with the lead's yes.
 - The mesh's own folders are read and written as the mesh writes them,
   so pi sessions never notice the node.
 - A lint is silenced only with `#[expect]` and its reason.
