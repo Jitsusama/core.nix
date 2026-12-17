@@ -26,7 +26,10 @@ export interface NamedModel {
 }
 
 /** How long to wait before each further try at settings pi couldn't read. */
-const READ_PAUSES_MS = [50, 100, 200] as const;
+const READ_PAUSE_MS = 100;
+
+/** How many times settings pi couldn't read are tried. */
+const READ_TRIES = 4;
 
 /** Waits `ms` without yielding, since the settings are read synchronously. */
 function pause(ms: number): void {
@@ -42,11 +45,11 @@ export function machineDefault(
 	cwd: string,
 	trusted: boolean,
 	agentDir: string = getAgentDir(),
-	pauses: readonly number[] = READ_PAUSES_MS,
+	pauseMs: number = READ_PAUSE_MS,
 ): NamedModel | undefined {
 	let failure = "";
-	for (const wait of [0, ...pauses]) {
-		if (wait > 0) pause(wait);
+	for (let tried = 0; tried < READ_TRIES; tried++) {
+		if (tried > 0) pause(pauseMs);
 		const settings = SettingsManager.create(cwd, agentDir, {
 			projectTrusted: trusted,
 		});

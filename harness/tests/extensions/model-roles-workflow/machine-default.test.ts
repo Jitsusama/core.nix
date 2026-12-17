@@ -64,7 +64,7 @@ describe("the model a machine starts a session on", () => {
 
 	it("throws where the account's settings can't be read, rather than naming none", () => {
 		writeFileSync(join(agentDir, "settings.json"), "{ not json");
-		expect(() => machineDefault(cwd, true, agentDir, [1])).toThrow(
+		expect(() => machineDefault(cwd, true, agentDir, 1)).toThrow(
 			"pi's settings couldn't be read: ",
 		);
 	});
