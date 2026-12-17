@@ -1,5 +1,7 @@
 /**
- * What mesh_sprout says of the address of the session it starts.
+ * What mesh_sprout says of the address of the session it starts,
+ * where no id minted for that session's hypha went with the ask;
+ * where one did, sprout-address-said.test.ts.
  *
  * The person, 9 December 2026: "please give me the cell id of the
  * cell created so i can follow along". The node answers a start
@@ -128,14 +130,14 @@ describe("what mesh_sprout says of the address of the session it starts", () => 
 		expect(said(answer)).not.toMatch(/address/u);
 	});
 
-	it("says in the tool's own words that the address follows and is passed on", async () => {
+	it("says in the tool's own words that the address is said or follows, and is passed on", async () => {
 		const started = await startSession();
 		const tool = started.tools.get("mesh_sprout") as unknown as {
 			description?: string;
 		};
 
 		expect(tool.description).toMatch(
-			/The new session's address is not in the answer: where the node sends it, it follows in a finding once that session stands, and a start the person asked for is told to them with its address in the reply that reads it\.$/u,
+			/The answer says the address the new session will stand as, or that none is known yet\. Where the node sends it, a finding follows once that session stands, opening with the address it stands as\. A start the person asked for is told to them with its address in the first reply that reads one\.$/u,
 		);
 	});
 });
