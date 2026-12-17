@@ -29,7 +29,7 @@
 # first, as after the graphics driver changes, takes minutes and was
 # never measured under a bar, so the model's process, told here the bar
 # is its own, lifts it once a load has run half a minute and says so in
-# the journal (modules/dictation/src/bin/call-transcripts/bar.rs).
+# the journal (modules/dictation/src/bin/call-transcripts/load/bar.rs).
 #
 # The daemon's stops are the group's too, which a group of its own
 # otherwise outlasts: stopped or started again through systemd, as a

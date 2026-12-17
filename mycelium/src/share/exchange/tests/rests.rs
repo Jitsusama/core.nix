@@ -277,6 +277,29 @@ fn a_look_that_rests_is_counted_among_those_that_read_who_was_given_what() {
     );
 }
 
+// A machine given many hyphae has more to judge of who reaches
+// what than one look judges, for as long as its link stands, and
+// what is left over is judged by the next look that reads who was
+// given what. Were it to end the rest of every look between, each
+// look of the busiest links would be whole.
+#[test]
+fn judgings_left_over_wait_for_the_look_that_reads_who_was_given_what() {
+    let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+    let given = skiff.places.give_to_write("tern", QUEST);
+    given.expect("tern is given the one quest");
+    let mut near = linked_to(&skiff, &tern).for_worker();
+    near.made = Made::ByThisEnd;
+    assert!(rested(&mut near), "a look rests once nothing moves");
+    assert!(!near.rest.looks.reads_next(), "it read them lately");
+    near.judged_to = Some(("heron".to_owned(), QUEST.to_owned()));
+    let between = whole_of(&mut near, 1);
+    assert_eq!(between, 0, "a look that reads no mark rests");
+    let whole: usize = (0..GIVEN_LOOKED_EVERY)
+        .map(|_| whole_of(&mut near, 1))
+        .sum();
+    assert_eq!(whole, 1, "the one that reads them is whole, and judges");
+}
+
 #[test]
 fn a_minute_after_its_last_whole_look_a_link_looks_whole_once() {
     let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));

@@ -10,7 +10,6 @@
 // at it again only once it has moved onto another. A touch has no hover:
 // its tap is a press.
 
-import { markAt } from "./page.ts";
 import { restOf, type Web } from "./web.ts";
 
 /** What the foot says as the keys let go, which a screen reader hears. */
@@ -33,18 +32,23 @@ class Pointer {
   /** The cell the keys held as the map was last drawn, by which they are seen to take another. */
   #held: string | null = null;
 
-  /** Hears the pointer on `map`, and tells `moved` as it comes to point at a mark or at none. */
-  constructor(map: HTMLElement, moved: () => void) {
+  /**
+   * Hears the pointer on `map`, and tells `moved` as it comes to point at a mark or at
+   * none: `markAt` says which mark an event of it is on. The map says while it is on one,
+   * since a mark that is painted has no element to say it can be pressed.
+   */
+  constructor(map: HTMLElement, moved: () => void, markAt: (event: Event) => string | undefined) {
     const to = (id: string | null): void => {
       const [was, same] = [this.#on, id === this.#over];
       [this.#over, this.#on] = [id, same ? was : id];
+      map.toggleAttribute("data-pointed", id !== null);
       if (this.#on !== was) {
         moved();
       }
     };
     map.addEventListener("pointermove", (event) => {
       if (event.pointerType !== "touch") {
-        to(markAt(event.target) ?? null);
+        to(markAt(event) ?? null);
       }
     });
     map.addEventListener("pointerleave", () => to(null));

@@ -793,6 +793,7 @@ gather {
     ./modules/sccache/checks.nix
     ./modules/screen-text/checks.nix
     ./modules/sd-switch/checks.nix
+    ./modules/second-copy/checks.nix
     ./modules/secret-asks/checks.nix
     ./modules/session-backup/checks.nix
     ./modules/sessions-come-back/checks.nix

@@ -1063,11 +1063,20 @@ who names a command the merge runs, so it is read narrowly
   runs outside it, and a fenced command can write the refs and
   objects the file is read from; a reload onto a tree is refused
   there for the same reason. Such a merge says why no gate ran.
-- As the checkout last fetched that branch: the branch is not
-  fetched, only the file itself where a clone keeps no file it
-  hasn't checked out. Each sentence that says what was read names
-  the commit, so a checkout behind the commit that names the gate
-  shows as one.
+- Believed only as origin has it now. A fenced command, one of
+  another session that shares the clone too, can write the clone's
+  refs and objects: a commit that holds the file, and the clone's
+  copy of origin's branch at it. So that copy says only whether a
+  file is there to ask about. Where it shows one, origin is asked
+  which branch is its own and where it stands, and the file is read
+  at that commit, the branch fetched first where the clone lacks
+  it; where origin's branch holds none there, none is run, and the
+  merge says so. Where origin can't be asked or fetched, nothing
+  merges: a gate skipped whenever it can't be read guards nothing.
+- With nothing asked of origin where the clone's copy shows no
+  file: the branch is not fetched, and the sentence that says none
+  ran names the commit last fetched, so a checkout behind the
+  commit that names the gate shows as one.
 
 A file there that names no gate that can be read refuses the merge,
 naming the file, the commit and the branch to mend it on. It came of
@@ -1081,8 +1090,9 @@ the commit it merged at or the word that a queue took it: "No merge
 gate is named for `github:Jitsusama/core.nix` in this machine's
 config, and none was read from the repository (...), so none ran.",
 the brackets holding why: the branch as last fetched holds no such
-file, the folder is another repo's checkout or none, or the session
-is fenced. Its details carry `mergeGate: "none"`. Where the host
+file, origin's branch holds none though the clone's copy shows one,
+the folder is another repo's checkout or none, or the session is
+fenced. Its details carry `mergeGate: "none"`. Where the host
 then refuses the merge for a status it wants on the head (GitHub's
 "Required status check ... is expected"), the refusal says which
 status, on which head, and why no gate ran that might have earned

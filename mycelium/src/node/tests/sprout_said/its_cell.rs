@@ -56,11 +56,17 @@ async fn first_told(skiff: &Shared<Memory>, dir: &Path, more: &Value) -> (String
 }
 
 /// The first words skiff, asked by `by` with no session proved to
-/// ask, hands the session of the sprout that says `more`.
-async fn told_asked_by(by: By, more: Value) -> String {
+/// ask, hands the session of the sprout that says `more`. The
+/// person's begins in a folder of the case's: with no repository it
+/// would begin under the home of whoever runs the case, and a build
+/// may run it with none.
+async fn told_asked_by(by: By, mut more: Value) -> String {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let skiff = match by {
-        By::Person => forking_skiff(dir.path(), &[], by),
+        By::Person => {
+            more["folder"] = json!(sprout_on_skiff(dir.path()).folder);
+            forking_skiff(dir.path(), &[], by)
+        }
         By::Agent(_) => agents_skiff(dir.path()),
     };
     let (first, _held) = first_told(&skiff, dir.path(), &more).await;
