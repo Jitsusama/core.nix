@@ -6794,7 +6794,7 @@ impl<S: Store> End<S> {
         if !self.tells_maker() {
             return HashSet::new();
         }
-        let (stubs, left) = stubs::beside(&reading.presences, &self.other, &self.linked.there);
+        let (stubs, left) = stubs::beside(reading, &self.other, &self.linked.there);
         if left != std::mem::replace(&mut self.beside_left, left) && left > 0 {
             said!(
                 "{} is told of {} sessions living on machines {} links itself, and of \

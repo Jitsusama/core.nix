@@ -13,3 +13,7 @@ that the link is told either way what a choosing anew tells it.
 which names more than one session goes by: of a reading that differs
 in one presence, that presence alone, whether a session said
 something new, went, or came to go by a name a lane held alone.
+
+`of_presences.rs` holds what the cases that hold no reading make
+their stubs by: the making and a maker's telling, each of what is
+known of the presences a case made by hand.
