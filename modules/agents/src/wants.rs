@@ -175,6 +175,13 @@ impl Wants {
     /// where it hands one on (`handed_of`). The keep takes it a turn
     /// of the loop later, and holds it for that raising alone
     /// (kept/unreached.rs).
+    ///
+    /// His own words bear none where their ask says no `raised`: a
+    /// line that lists no choice says its count for his words alone
+    /// (`ownRaised`, `own_words::offered`), which the keep holds no
+    /// ask by. Bearing the count they named, they read there as
+    /// pressed on another raising than their ask stands at and were
+    /// let go, his words turned back for a count.
     #[must_use]
     pub fn answer_told(&self, said: &Value, now_ms: u128) -> Option<(String, Value)> {
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
@@ -196,8 +203,13 @@ impl Wants {
                 answer[field] = ask["steer"][field].clone();
             }
         }
-        if let (None, Some(stood)) = (answer.get("raised"), stood) {
-            answer["raised"] = json!(stood);
+        let words = answer.get("value").is_none();
+        match (answer.get("raised"), stood) {
+            (None, Some(stood)) => answer["raised"] = json!(stood),
+            (Some(_), None) if words => {
+                answer.as_object_mut()?.remove("raised");
+            }
+            _ => {}
         }
         Some((address, answer))
     }
