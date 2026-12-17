@@ -510,7 +510,9 @@ function addressSaid(stands: string | undefined): string {
  */
 function mintedFor(params: SproutParams, seat: Seat): string | undefined {
 	if (params.name?.trim()) return undefined;
-	if (!seedReaches(params.words)) return undefined;
+	if (!seedReaches(params.words, seat.worker ? "worker" : "own")) {
+		return undefined;
+	}
 	return seat.mints?.();
 }
 

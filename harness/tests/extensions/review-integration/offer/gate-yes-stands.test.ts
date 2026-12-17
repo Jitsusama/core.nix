@@ -19,6 +19,12 @@
  * goes on to the merge, and under any other the gate reads the head
  * again, three reads at most, with no word of a rebase.
  *
+ * And the same day a host refused a merge whose every read here had
+ * passed, because main took another merge between the last of them
+ * and the host's own; the same merge asked again seconds later went
+ * through. Such a merge now holds the head to its gate again, as the
+ * base then stands, and asks the host again, three times at most.
+ *
  * Long because every case stands on the one origin, checkout, gate
  * script and host built here; split, each part would carry its own
  * copy of those fixtures.
@@ -40,6 +46,7 @@ import { packageConfigPath } from "../../../../lib/internal/paths.ts";
 // For the time it gives a case that drives real git on a busy machine.
 import "../../../support/git-fixture.ts";
 import {
+	type MergeEndings,
 	mergeAsked,
 	mergingBackend,
 	panelChange,
@@ -214,16 +221,16 @@ function yesSaid(
  * A host of quay/wharf whose change 438 stands at the topic, and that
  * holds `held` as the topic's statuses, newest first, and none on any
  * other commit; `asked` keeps each commit its statuses were asked for.
- * `held` left out, it is a host that reads no commit's statuses.
+ * `held` left out, it is a host that reads no commit's statuses. Its
+ * merges end as `endings` says, and `change` is the change it reads,
+ * for a case to move.
  */
-function host(
-	held?: CommitStatus[] | Error,
-	ending: "merged" | { refused: string } = "merged",
-) {
+function host(held?: CommitStatus[] | Error, endings: MergeEndings = "merged") {
 	const asked: string[] = [];
+	const change = { ...panelChange(at("topic")), base: "main" };
 	const { provider, merges } = mergingBackend(
-		{ ...panelChange(at("topic")), base: "main" },
-		ending,
+		change,
+		endings,
 		held === undefined
 			? undefined
 			: async (commit) => {
@@ -233,11 +240,24 @@ function host(
 				},
 	);
 	registerReviewProvider(provider);
-	return { merges, asked };
+	return { merges, asked, change };
 }
 
 /** Merge 438 from the checkout: what was said, and the details beside it. */
 const merged = () => mergeAsked(checkout);
+
+/** What a gate runs as it reads: each of `steps` at its own read, in order, and nothing after. */
+function inTurn(...steps: string[]): string {
+	const ran = JSON.stringify(join(root, "ran"));
+	return [
+		`case $(wc -l < ${ran} | tr -d ' ') in`,
+		...steps.map((step, read) => `${read + 1}) ${step} ;;`),
+		"esac",
+	].join("\n");
+}
+
+/** The first twelve characters of where `name` is on origin. */
+const short = (name: string) => at(name).slice(0, 12);
 
 /** That the gate ran with the topic and the merge went on its pass, as before. */
 function ranAsBefore(merges: unknown[], text: string): void {
@@ -631,19 +651,6 @@ describe("a merge whose base moved on origin while its gate read the head", () =
 		return { merges, text, details, moved };
 	}
 
-	/** What a gate runs as it reads: each of `steps` at its own read, in order, and nothing after. */
-	function inTurn(...steps: string[]): string {
-		const ran = JSON.stringify(join(root, "ran"));
-		return [
-			`case $(wc -l < ${ran} | tr -d ' ') in`,
-			...steps.map((step, read) => `${read + 1}) ${step} ;;`),
-			"esac",
-		].join("\n");
-	}
-
-	/** The first twelve characters of where `name` is on origin. */
-	const short = (name: string) => at(name).slice(0, 12);
-
 	/**
 	 * What the merge said, the gate running `during` at its reads, on a
 	 * host holding what `held` gives once the repository stands; `first`
@@ -801,6 +808,169 @@ describe("a merge whose base moved on origin while its gate read the head", () =
 			expect(merges, "nothing merged").toEqual([]);
 		},
 	);
+});
+
+describe("a merge its host refuses because the base moved as it merged", () => {
+	/** What GitHub says of a merge whose base took another merge as it merged. */
+	const BASE_MOVED =
+		"merging pull request 438 failed: gh: Base branch was modified. Review and try the merge again. (HTTP 405)";
+
+	/**
+	 * Merges that the host refuses so `times` and then takes, doing
+	 * `meanwhile` as it refuses each; `asked` counts the merges asked.
+	 */
+	function refusedFirst(times: number, meanwhile = () => {}) {
+		const told = { asked: 0 };
+		const endings: MergeEndings = (asked) => {
+			told.asked = asked;
+			if (asked > times) return "merged";
+			meanwhile();
+			return { refused: BASE_MOVED };
+		};
+		return { told, endings };
+	}
+
+	it("holds the head to its gate again and asks the merge again, saying so", async () => {
+		repository({ yes: null });
+		const { told, endings } = refusedFirst(1);
+		const { merges } = host(undefined, endings);
+
+		const { text, details } = await merged();
+
+		expect(told.asked, "the merge was asked twice").toBe(2);
+		expect(gateRan(), "the gate read the head before each").toEqual([
+			at("topic"),
+			at("topic"),
+		]);
+		expect(merges, text).toEqual([{ expectedHead: at("topic") }]);
+		expect(text).toContain(
+			"✔ quay/world#438 merged at deadbeefcafe. Its host refused the merge once because main moved as it merged, so the head was held to its merge gate again and the merge asked again.",
+		);
+		expect(details).toMatchObject({ merged: true, askedAgain: 1 });
+	});
+
+	it("goes on the gate's yes where it still stands on the head, the gate not run", async () => {
+		repository();
+		const { told, endings } = refusedFirst(2);
+		const { merges } = host([yesSaid()], endings);
+
+		const { text, details } = await merged();
+
+		expect(told.asked, "the merge was asked three times").toBe(3);
+		expect(gateRan(), "the gate was not run").toEqual([]);
+		expect(merges, text).toEqual([{ expectedHead: at("topic") }]);
+		expect(text).toContain(
+			`merged at deadbeefcafe. Its host refused the merge twice because main moved as it merged, so the head was held to its merge gate again and the merge asked again. Its merge gate \`sh ${join(root, "gate.sh")}\` was not run again here:`,
+		);
+		expect(details).toMatchObject({
+			merged: true,
+			mergeGate: "standing",
+			askedAgain: 2,
+		});
+	});
+
+	it("runs the gate where the yes it went on no longer stands for main as it moved", async () => {
+		repository();
+		const { told, endings } = refusedFirst(1, () => mainMovesTo("clash"));
+		const { merges } = host([yesSaid()], endings);
+
+		const { text, details } = await merged();
+
+		expect(told.asked, "the merge was asked twice").toBe(2);
+		expect(gateRan(), "the gate read the head once main had moved").toEqual([
+			at("topic"),
+		]);
+		expect(merges, text).toEqual([{ expectedHead: at("topic") }]);
+		expect(text, "the yes is not said to have stood").not.toContain(
+			"was not run again here",
+		);
+		expect(details, "the gate ran").not.toHaveProperty("mergeGate");
+	});
+
+	it("gives the gate's own refusal where it refuses the head then, and asks the merge no more", async () => {
+		repository({
+			yes: null,
+			during: inTurn("true", 'echo "rebase onto main" >&2; exit 1'),
+		});
+		const { told, endings } = refusedFirst(1);
+		const { merges } = host(undefined, endings);
+
+		const { text } = await merged();
+
+		expect(told.asked, "the merge was asked once").toBe(1);
+		expect(merges, "nothing merged").toEqual([]);
+		expect(text).toBe(
+			[
+				"⊘ The host of quay/world#438 refused the merge because main moved as it merged, and the merge was not asked again:",
+				`The merge gate \`sh ${join(root, "gate.sh")}\` refused ${short("topic")} (exit 1), so it was not merged.`,
+				"rebase onto main",
+			].join("\n"),
+		);
+	});
+
+	it("is not asked again of a head that moved since, which is held to the one it merged", async () => {
+		repository({ yes: null });
+		const pushed = at("quiet");
+		const push = { now: () => {} };
+		const { told, endings } = refusedFirst(1, () => push.now());
+		const { merges, change } = host(undefined, endings);
+		push.now = () => {
+			change.headCommit = pushed;
+		};
+		const head = short("topic");
+
+		const { text } = await merged();
+
+		expect(told.asked, "the merge was asked once").toBe(1);
+		expect(merges, "nothing merged").toEqual([]);
+		expect(gateRan(), "the gate read no other head").toEqual([at("topic")]);
+		expect(text).toContain(
+			`⊘ The host of quay/world#438 refused the merge because main moved as it merged, and the merge was not asked again:\nquay/world#438 moved to ${pushed.slice(0, 12)} before its merge gate ran, not ${head}. Not merged;`,
+		);
+	});
+
+	it("stops at three askings where the host says so each time, and says to merge again as it stands", async () => {
+		repository({ yes: null });
+		const { told, endings } = refusedFirst(3);
+		const { merges } = host(undefined, endings);
+
+		const { text } = await merged();
+
+		expect(told.asked, "the merge was asked three times").toBe(3);
+		expect(gateRan(), "the gate read the head before each").toHaveLength(3);
+		expect(merges, "nothing merged").toEqual([]);
+		expect(text).toBe(
+			`${BASE_MOVED}\nThe host said so each of the 3 times the merge was asked here, the head held to its merge gate before each. Not merged; merge again as it stands.`,
+		);
+		expect(text, "a rebase would cost the head its gate").not.toContain(
+			"rebase",
+		);
+	});
+
+	it.each([
+		[
+			"for a head that moved",
+			"merging pull request 438 failed: gh: Head branch was modified. Review and try the merge again. (HTTP 409)",
+		],
+		[
+			"as not mergeable",
+			"merging pull request 438 failed: gh: Pull Request is not mergeable (HTTP 405)",
+		],
+	])("asks once a merge its host refuses %s", async (_why, refused) => {
+		repository({ yes: null });
+		const told = { asked: 0 };
+		const { merges } = host(undefined, (asked) => {
+			told.asked = asked;
+			return { refused };
+		});
+
+		const { text } = await merged();
+
+		expect(told.asked, "the merge was asked once").toBe(1);
+		expect(gateRan(), "the gate read the head once").toHaveLength(1);
+		expect(merges, "nothing merged").toEqual([]);
+		expect(text).toBe(refused);
+	});
 });
 
 describe("a merge in a session whose commands run in a sandbox", () => {

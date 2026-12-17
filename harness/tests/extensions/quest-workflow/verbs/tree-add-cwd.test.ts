@@ -1,4 +1,5 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -8,6 +9,8 @@ import {
 	clearTreeProviders,
 	registerBuiltinTreeProviders,
 } from "../../../../lib/core/tree/index.ts";
+import { addedTreesRead } from "../../../../lib/internal/quest/workspace/added-tree.ts";
+import { treesHeldByNow } from "../../../../lib/internal/work-records.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 import { freshRepo, git } from "../../../support/git-fixture.ts";
 import { createEnvGuard } from "../_helpers.ts";
@@ -56,6 +59,41 @@ describe("tree-add from a repo subdirectory", () => {
 			cwd: subdir,
 		});
 		expect(result).toMatchObject({ ok: true });
+	});
+});
+
+// A hypha's last session to leave takes a tree its README lists only
+// where a record of this machine's names who holds it: so a tree is
+// written down for the session that added it, as it is added, apart
+// from the trees the work tool's records say that session holds.
+describe("tree-add writes the tree down", () => {
+	it("names the session that added it in a record of its own, and in none of the work tool's", async () => {
+		const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
+		const created = await handle(state, fakePi(), fakeCtx(tmpRoot), {
+			action: "create",
+			title: "Carried Along",
+		});
+		if (!created.ok) throw new Error(created.guidance);
+		const id = `adds-${process.pid}-${Date.now()}`;
+		const session = {
+			cwd: tmpRoot,
+			sessionManager: { getSessionId: () => id },
+		} as unknown as Parameters<typeof handle>[2];
+
+		const added = await handle(state, fakePi(), session, {
+			action: "tree-add",
+			name: "goes-along",
+			cwd: repoRoot,
+		});
+		if (!added.ok) throw new Error(added.guidance);
+		const tree = added.details?.tree as { path: string } | undefined;
+
+		expect(tree?.path, "the tree it answered").toBeTypeOf("string");
+		expect(addedTreesRead()).toContainEqual({
+			path: await realpath(tree?.path ?? ""),
+			sessions: [id],
+		});
+		expect(await treesHeldByNow(id)).toEqual([]);
 	});
 });
 

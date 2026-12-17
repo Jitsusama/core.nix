@@ -24,14 +24,15 @@
 # as they do. Its result names each such path on a line opening
 # `by-tests `. It leaves no line where a test failed, and none where
 # the tests judged less than they were given: where they found no
-# test, where one they found ran no case (a host's, which such a run
-# has no runtime for), where such a path is itself a test they
-# didn't find (one of the browser's lane), and where both took every
-# such path away. That head is gated again at a join. The line it
-# does leave counts the test files that passed (`tests N rc=0`), and
-# its reader asks that count wherever a path both moved is named
-# here, so this list on a main whose run runs no test lets nothing
-# by.
+# test, where they ended 0 and named one that failed, where one they
+# found ran no case (a host's, which such a run has no runtime for),
+# where such a path is itself a test they didn't find (one of the
+# browser's lane, or one named `.test.` under an ending neither lane
+# takes), and where both took every such path away. That head is
+# gated again at a join. The line it does leave counts the test
+# files that passed (`tests N rc=0`), and its reader asks that count
+# wherever a path both moved is named here, so this list on a main
+# whose run runs no test lets nothing by.
 #
 # Two kinds of path stay as they were, whatever is named here. A path
 # both-moved-by-rules.txt names is the rules'. And tests/package is
@@ -47,7 +48,12 @@
 # reads by its path alone does not: a page, a recording, a list. Nor
 # does a file of the source, which the hosts' tests and the browser's
 # reach too, and a merged run runs neither: two changes to one stay a
-# head gated again at a join.
+# head gated again at a join. A rule of the package holds each line
+# to that by its shape
+# (tests/package/code/the-tests-list-names-tests-alone.test.ts): it
+# opens with `tests/`, names nothing under `tests/package`, and ends
+# `.ts`, `.mts` or `.mjs`. Whether a test imports the file it names
+# is its writer's to show.
 
 # The tests, and the helpers and stand-ins they import.
 tests/**/*.ts

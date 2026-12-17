@@ -51,6 +51,8 @@ mod entries;
 pub use entries::{Entered, Entries, EntriesAs, EntriesFor, RecallFor};
 mod event;
 pub use event::Event;
+mod fared;
+pub use fared::{Fare, Fared};
 mod fork;
 pub use fork::{Fork, Forked};
 mod hypha;
@@ -92,6 +94,8 @@ mod run;
 pub use run::Run;
 mod saying;
 pub use saying::Saying;
+pub mod sessions_on;
+pub use sessions_on::{OwnSessions, SessionOn, SessionsOn};
 mod sprout;
 pub use sprout::{PersonsModel, Screen, Sprout};
 mod stands;
@@ -182,6 +186,11 @@ pub enum Request {
     /// What each session named uses on the machine named, asked of
     /// it as [`Request::StandsOn`] is, at a node's own socket alone.
     UsesOn(UsesOn),
+    /// The sessions of the machine named, as its own node says them
+    /// to another machine's, asked of it by this node over the link
+    /// that reaches it now, once ([`SessionsOn`]). A node takes it
+    /// at its own socket alone.
+    SessionsOn(SessionsOn),
     /// How each line the end of a link judged fared there, said by an
     /// end that runs apart from this node, as one another machine
     /// dialled does, whose notes of its far end the node can't read.
@@ -855,6 +864,12 @@ pub enum Request {
         /// a link that doesn't say is written none.
         #[serde(default)]
         machine_moved: bool,
+        /// Whether the link carries a node's ask of the own sessions
+        /// of the machine it reaches ([`SessionsOn`]), which one
+        /// older than that can't read; a link that doesn't say is
+        /// handed none.
+        #[serde(default)]
+        sessions: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
@@ -1278,40 +1293,6 @@ pub struct Keeps {
     pub copies_in: Option<String>,
 }
 
-/// How lines fared on a link with `machine`, as its end on this
-/// machine says to its node ([`Request::Fared`]). An end with nothing
-/// to say of any line still says so, naming none, so its node knows
-/// the link stands.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Fared {
-    /// The link's far end.
-    pub machine: String,
-    /// Each line's id, and how it fared.
-    pub lines: Vec<(String, Fare)>,
-    /// When the end made this word, by the wall clock in
-    /// milliseconds, which it writes its mark that it stands apart
-    /// by too: a word that a line was held back counts as said
-    /// then, so one made before a mark and taken after it counts
-    /// as from before. An end from before this says none, and its
-    /// word counts from when its node takes it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub made: Option<i64>,
-}
-
-/// How a line fared on a link, as that link's end judged it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Fare {
-    /// The end sent it to its far end.
-    Sent,
-    /// Its far end holds it already, as one that came from there
-    /// does, or one that is its by another way.
-    There,
-    /// The end held it back, as one its far end can't use: it is not
-    /// delivered there, and is judged by what else the node knows.
-    Held,
-}
-
 /// The node's answer to one request.
 pub type Reply = Result<Response, String>;
 
@@ -1383,6 +1364,9 @@ pub enum Response {
     /// What each session asked of uses, by its id; one its machine
     /// says none of is left out ([`Request::UsesOn`]).
     Uses(BTreeMap<String, crate::hold::uses::Uses>),
+    /// A machine's own sessions, as its node says them to another
+    /// machine's ([`Request::SessionsOn`]).
+    SessionsOn(OwnSessions),
     /// What the node's providers offer.
     Offers(Offers),
     /// The places work can begin in ([`crate::places::on`]).
@@ -1431,21 +1415,21 @@ pub enum Response {
     Steered {
         /// The machine the session runs on.
         machine: String,
-        /// Who the node proved ordered it, for an `ordered-carry`: the
-        /// orchestrator's address, which the carried session arrives as
-        /// carried by.
+        /// Who the node proved asked it, for a session's carry of
+        /// itself: its own address, which the carried session arrives
+        /// as carried by.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         by: Option<String>,
-        /// Whether the node carries the rest of this `ordered-carry` on
-        /// itself, once the session has carried and ended, so the command
+        /// Whether the node carries the rest of this carry on itself,
+        /// once the session has carried and ended, so the command
         /// that asked may end without leaving it half done. A node too
         /// old to say leaves the rest to the command, as before.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         carries_on: bool,
         /// Whether it carries on, with this one, every session the steer
-        /// named `with`, told the same carry before it, so the command
-        /// that told them all has none left to carry. A node too old to
-        /// say carries on this one alone, as `carries_on` says.
+        /// named `with`, told the same carry before it. Only a node
+        /// that takes one session's order of another's carry says it;
+        /// this one refuses such an order, so it says it of none.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         carries_with: bool,
         /// The surface the node proved asks it, where it laid one on its

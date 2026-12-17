@@ -429,6 +429,14 @@ pub enum Frame {
         /// The sessions asked of, each by its id.
         sessions: Vec<String>,
     },
+    /// Ask the other end of its machine's own sessions, as its node
+    /// says them ([`crate::wire::SessionOn`]). Sent only to an end
+    /// that said it `sessions`, and answered by [`Frame::Started`]
+    /// with [`crate::wire::Response::SessionsOn`].
+    Sessions {
+        /// Which ask, so its answer finds it.
+        ask: u64,
+    },
     /// Hand the other end's node a secret's value the person
     /// released at this end's machine, with the one command he
     /// approved for it ([`crate::wire::Secret`]), answered by

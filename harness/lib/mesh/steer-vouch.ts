@@ -33,6 +33,11 @@
  * window, a cell may hold and wake a session anyway, and nothing that
  * can't be undone rests on the other two.
  *
+ * One move does ask: a move to plain pi of a session with no screen of
+ * pi's. The window that shows such a session is not pi's, and the move
+ * takes the session out of it and onto pi's screen in its hold, so it
+ * is its person's alone, steered through the node as a typed steer is.
+ *
  * A page is the one surface that proves no key of the person's, only
  * the program that takes a page's words. A steer it said is still
  * his words to the session, marked `page` so that nothing is done in
@@ -145,12 +150,15 @@ export const namesNoTalk = (steer: Steer): boolean =>
 
 /**
  * Whether `steer` is one the node is asked about: it claims the person
- * and is a talk, a resume with words, an answer, a close or a carry.
+ * and is a talk, a resume with words, an answer, a close or a carry,
+ * or, of a session with no screen of pi's (`noScreen`), a move to
+ * plain pi.
  */
-export function asksVouch(steer: Steer): boolean {
+export function asksVouch(steer: Steer, noScreen = false): boolean {
 	if (steer.ordered !== undefined || !isFromPerson(steer.from)) return false;
 	if (steer.act === "answer" || steer.act === "close" || steer.act === "carry")
 		return true;
+	if (steer.act === "move") return noScreen && steer.to === "pi";
 	return (
 		(steer.act === undefined || steer.act === "resume") && steer.text !== ""
 	);

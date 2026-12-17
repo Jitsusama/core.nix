@@ -55,6 +55,7 @@ mod beside_record;
 pub mod carried_beside;
 mod carry_named;
 mod emptied;
+mod ended_carried;
 mod ended_given;
 mod ended_here;
 mod ended_owed;
@@ -4880,17 +4881,6 @@ impl Exchange {
     /// of it ([`Self::whole`]).
     fn quest(&self, id: &str, ledger: &Ledger) -> Quest {
         self.quest_as(id, ledger, self.places.ended(id))
-    }
-
-    /// Where this machine keeps quest `id` ([`Self::quest`]), for a
-    /// look that has asked already whether it has `ended` here.
-    fn quest_as(&self, id: &str, ledger: &Ledger, ended: bool) -> Quest {
-        let quest = self.places.quest_as(id, ledger, ended);
-        if self.whole(id, ledger) {
-            quest
-        } else {
-            quest.readme_alone()
-        }
     }
 
     /// Whether quest `id` has ended here ([`Places::ended`]), for the
@@ -15381,6 +15371,7 @@ mod tests {
     mod above_named;
     mod beside_record;
     mod emptied_then_written;
+    mod ended_carried;
     mod ended_given;
     mod ended_owed;
     mod ended_unread;

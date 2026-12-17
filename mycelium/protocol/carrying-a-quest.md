@@ -72,8 +72,8 @@ in order and says each step:
    neither, as one too old to say and one just back in reach that
    hasn't said its machine again, so such an arrival may still be
    refused once there. An
-   ordered carry's ask, and a session's of itself, are left to the
-   look the node makes as it is told each, which raises such a one
+   session's ask of itself is left to the
+   look the node makes as it is told, which raises such a one
    to the agent fence. Where an agent
    not shown unfenced asks, it is judged in the stricter of that
    fence and the agent's own besides. The arrival of a session still
@@ -837,25 +837,18 @@ and its backslashes doubled, cut from the middle to 1000 characters.
 One that went through is told only where the orderer was not among the
 sessions carried, which know they arrived. A finding starts no turn.
 Where it failed and a session it carried doesn't run here again, the
-node tells the cell that orchestrates the carry's quest too, once,
-where that cell is neither who ordered the carry nor one of its
-sessions: the one whose session claimed the quest in this node's
-record of orchestrations, as it was last kept, and never the one the
-carried session's presence names, so no session chooses whom the node
-speaks to. So a session that asked its own carry, told at an address
-it reads no more once closed, and one its node carried to ease the
-machine, ordered by no address, each has who answers for it hear why
-it rests. A node keeps only what an orchestrator's session told it
-over its own connection, and no link carries that record: where the
-quest's orchestrator runs on another machine, as where the person
-alone heads the quest, this node's record names none, nobody more is
-told, and its log says so. The cell that started such a session
-hears too, once, wherever it runs, where the carry's line names one
-(`starter`) that is none of those: the finding says it is told as the
-cell that started the session, since who started a session need not
-orchestrate its quest, and the node knows no more of a cell elsewhere
-than that. A session the person started has none, and nobody more is
-told of it. It is said as the carry fails; a node
+node tells the cell that started that session too, once, wherever it
+runs, where the carry's line names one (`starter`) that is neither
+who ordered the carry nor one of its sessions. The starter is this
+node's reading of its book of starts as the carry was kept, never a
+cell the carried session's presence names, so no session chooses
+whom the node speaks to. So a session that asked its own carry, told
+at an address it reads no more once closed, and one its node carried
+to ease the machine, ordered by no address, each has the cell that
+started it hear why it rests. The finding says it is told as the
+cell that started the session, and the node knows no more of a cell
+elsewhere than that. A session the person started has none, and
+nobody more is told of it. It is said as the carry fails; a node
 stopped between keeping the failure and telling of it tells once it
 is started again, as below.
 
@@ -906,8 +899,8 @@ agent and its fence, the session its starts count toward and the
 sessions that showed it unfenced, each with its quest; the last two
 only where there is one. No carry shown to a client holds it.
 
-Once it has told whoever ordered the carry and whoever orchestrates
-its quest, or found nobody to tell, it keeps a second line of its
+Once it has told whoever ordered the carry and whoever started its
+session, or found nobody to tell, it keeps a second line of its
 own, `{"told": "<session>:<at>", "said"}`. A node tells in the one
 task that carried the carry on, which a stop of the node ends, so one
 stopped between the two lines told nobody. At each look at its
@@ -916,7 +909,7 @@ the week or owed a start here whenever it was ordered (`held`,
 `paced`, below), whose `failed` line holds `why` and has no `told` line,
 unless this run of the node kept that `failed` line itself: whoever
 ordered it, where that is a cell other than the session carried,
-the quest's orchestrator by its own record and the cell its line
+and the cell its line
 names as the session's starter, each once, as a finding
 that opens by saying the node was stopped before it told and tells
 now that it runs again. Then it keeps the `told` line.
@@ -956,7 +949,7 @@ by which a start may have been asked where the carry went, nor
 where the line names no quest or no session by a name of one. The
 finding ends as one told when a carry fails does, with what the node
 did here, or, where that is nothing, by saying that the session may
-rest closed here. The starter and the orchestrator hear nothing of a
+rest closed here. The starter hears nothing of a
 session that runs here again. A `failed` line with no `why`, as a
 node from before this kept, is told of by none. At most 16 are
 told of at a look.
@@ -1172,8 +1165,8 @@ forgotten as it closes. It keeps of them only the steps it writes
 such a word at, each once, and nothing where the presence says no
 list, so a session puts nothing else in the node's record by it.
 Where it doesn't, the word stays for a harness that knows it,
-nothing is started, and whoever ordered the carry, the quest's
-orchestrator and the session's starter are told that nothing
+nothing is started, and whoever ordered the carry and the
+session's starter are told that nothing
 started where it went, that it doesn't run again here, and why.
 
 A carry that fails at its `answer` step had its session's start
@@ -1406,12 +1399,18 @@ step that didn't happen is left out.
 
 ### A Carry an Orchestrator Orders
 
-An orchestrator carries a session of a quest it orchestrates with a steer
-`{"act": "ordered-carry", "to": <machine>, "why": <reason>}`, an act of
-its own, so nothing trusting the person's `carry` trusts it. The node
-takes it only when it proves, from its own record, that the session
-asking orchestrates that session's quest, never from what either
-session says of itself:
+No session orders another's carry. A steer `{"act": "ordered-carry",
+"to": <machine>, "why": <reason>}` is the line a node writes into a
+session's inbox itself: of a session's carry of itself, of one a
+program asks by its machine's unit, and of one the node makes to ease
+its machine. Said at a node's socket, or to it across a link, it is
+read as the act it is and refused, whoever says it and whatever any
+record says of who orchestrates what: `a session carries only itself,
+so ADDRESS is carried at no other session's order: tell it to carry
+itself`. Nothing is written: no line in the inbox of the session it
+names or of one it names `with`, and no carry kept. For each ask
+that reads them, who asks, and who orchestrates what, is proved from
+the node's own record, never from what a session says of itself:
 
 - Who asks is the client's process, as the kernel names it: its line of
   parents is walked to the pi owning a session running here. A session
@@ -1614,8 +1613,7 @@ session says of itself:
   session is kept from writing it only by its fence. The
   session's quest is the one whose `sessions` holds its id in the
   quests' record the node serves as `quest`, and the asker must hold
-  that quest, or the quest the one holding it heads, and so on up. A
-  quest no orchestrator told the node of is the person's alone to carry.
+  that quest, or the quest the one holding it heads, and so on up.
   A presence's `quest`, `orchestratedBy` and a pi's `PI_QUEST` are
   claims and count for nothing.
 - The chain is believed only where the quests' record gives the same
@@ -1637,7 +1635,7 @@ session says of itself:
   doors that are wider and the machine that judged, as `tern's
   strictly fenced session opens builders cloud, which skiff's
   doesn't`. The start that brings it back there is an agent's, the
-  orchestrator's or the node's own, so
+  session's or the node's own, so
   each of `to`'s `fence` and `strict` fences it declares must declare
   its `runs` too, or the carry is refused before any session is told
   to carry and ends (The Socket). It is refused so too where `to`
@@ -1648,7 +1646,7 @@ session says of itself:
   too, which a machine whose sessions run as an account of their own
   raises it to. It is judged so in the session's fence, and besides
   in the stricter of that and the fence of the agent whose command
-  asks the carry, an orchestrator's or the session's own, for the
+  asks the carry, the session's own, for the
   ground it lands on too, since that agent asks the start that brings
   it back, which starts no looser than its asker runs; an agent shown
   unfenced, whose start is let through in no fence of its own, adds
@@ -1707,7 +1705,7 @@ session says of itself:
   gives it, as from its maker's marks or the taints file, as this
   node holds that machine's facts when the carry is asked. Asked once
   the session had ended here, that start would begin nowhere. So a
-  carry this node tells, an orchestrator's, a session's of itself, one
+  carry this node tells, a session's of itself, one
   a made machine's session asks of itself or one this node makes to ease
   its machine, is refused before the session is told, as `HARBOR isn't
   carried to tern, as the start that brings it back there would be
@@ -1814,26 +1812,19 @@ session says of itself:
   way: a Mac's reads more of the home folder than Linux's, so carried
   across it would land looser though both say strict. A machine that
   names no system is taken as another's. This holds for every carry a
-  node makes, eased, ordered or a session's of itself; only the person,
+  node makes, eased, a program's or a session's of itself; only the
+  person,
   whose carry no node makes, takes a strict session across.
 
-A refusal says why and who could order it, as `OSPHT4 doesn't
-orchestrate QEST-... by this node's record, so it can't order its
-carry: only WCJQSG's session could`. Taken, the steer names the
-orchestrator's address as `by` and `from`, whatever the client gave, so
-it never reads as the person's, and before it reaches the inbox it is
-kept as a JSON line in `carries.jsonl` in mycelium's folder: `at`, `by`,
-the `asker`'s session, the carried `session`, its `address` and
-`quest`, the machine it goes `from` and `to`, `why`, and the `chain` it
-was taken on, each quest with its `orchestrator`, nearest first, with
-the `source` that chain came from, so
-a forged one is traced. It is proved
-only where both sessions run: one on another machine is refused, and a
-node never takes one a link carries. As the person's own steers, this
-keeps an agent from ordering a carry by habit or mistake, not one set
-on it: every record here is a file the person's account writes, so it
-holds against a fenced session only where the fence keeps it
-read-only. Beside the words above, the line keeps
+A carry a node takes is told with `by` and `from` as the node proved
+them, whatever the client gave, so none reads as the person's.
+Before it reaches the inbox it is kept as a JSON line in
+`carries.jsonl` in mycelium's folder: `at`, `by`, the `asker`'s
+session, the carried `session`, its `address` and `quest`, the
+machine it goes `from` and `to`, and `why`. Every record here is a
+file the person's account writes, so it holds against a fenced
+session only where the fence keeps it read-only. Beside the words
+above, the line keeps
 `carryFailedSteps`, which its session's presence said and the node
 cut to the steps it knows, and what the node itself judged, each
 said where it is read: `fence`, `ran` and `folder`, and `held` and
@@ -1910,55 +1901,19 @@ person's carry, the reason unsaid; from an agent's, anywhere but between
 two machines made for agents, it is refused as an agent's carry,
 but for the one unit a machine declares its sessions leave by
 (below).
-Anywhere else, run from the
-orchestrator's own session, it takes the steps above with the steer
-`ordered-carry` in place of `carry`. The node answers each such steer
-`{"Steered": {"machine", "by"}}`, `by` the orchestrator it proved, and
-the carry is refused if `by` is missing, since a session it started
-couldn't arrive as anyone's, or if it differs between sessions, rather
-than stamping the last. Where the session told is its quest's only one
-standing here, the node answers `"carries_on": true` as well and
-carries the rest on itself once the session has carried and ended,
-waiting up to an hour for it: the command then ends at step `handed`,
-so its own lifetime can't leave the quest half carried. A node too old
-to say leaves the rest to the command. Where several of the quest's
-sessions stand here, the command tells them in order, and its steer
-to the last names those told before it, `"with": [<address>, ...]`.
-The node carries them on together, the quest's own trees with them,
-and answers `"carries_with": true` beside `"carries_on"`, only where
-it told each named one this carry, of the same quest, ordered by the
-same orchestrator and going to the same machine, within the last ten
-minutes, and has carried none of them on already; otherwise it carries
-on none of them, and the command carries the rest. A node too old to
-answer `carries_with` means by `carries_on` the last session alone. A
-carry naming itself `with` is refused. `with` never reaches the
-session's inbox. A blank reason is refused, by
+Anywhere else, run from
+one session to carry another, it takes the steps above with the
+steer `ordered-carry` in place of `carry`. The node refuses that
+steer (above), so the carry fails at the first session it tells:
+`ADDRESS wasn't told: WHY`. Known wrong: the command refuses only
+once the node has, where it could refuse before it asks. A blank
+reason is refused, by
 the command and by the node. A parked session
 its quest's record doesn't hold alone,
 as one no record holds, two hold, or another quest's does, is passed
 over, never told, since the node would refuse its steer and so stop the
 carry over a session asleep: it stays here, and `find` and the last
-line name it. One running is told, and its refusal stops the carry.
-Where the node refuses to tell one, as it does an agent's order
-under the person's stop of agents' starts, no session after it is
-told and the carry fails, `ADDRESS wasn't told: WHY`. Those told
-before it leave and end whatever follows. Those this machine's node
-carries on go on by it, asked of nothing more, and the last line
-names them as its node's to carry on. For those the command carries
-on, what refused the one may refuse their starts too, so this
-machine's node is asked again whether they would start on `to`
-before any of their work is moved: where they wouldn't, or the node
-can't say, nothing of theirs is shared or started, and the last line
-says they end with their work in the handover, started nowhere.
-Otherwise the command carries them on to `to` without the one,
-their own work alone, and its last line names them as gone on. It
-fails at its `answer` step where any of them may run on `to`, and
-at its `push` step only where none may, since a failure at `push`
-is read as nothing started there. Where a step of theirs fails,
-that step's line is the last, and a line before their push said
-which wasn't told; but where the node carries others on and theirs
-failed before any start, the last line is at `answer` and says they
-weren't carried on.
+line name it.
 
 Typed with `--stands SECONDS` beside `--why`, from 1 to 3600, the
 carry is always its node's to ask, whoever runs the command, and
@@ -2469,7 +2424,7 @@ is kept before the steer is delivered: one delivered with no line
 would leave its trees to nobody. A steer that then fails leaves its
 line, which stands `ordered` while its session runs here, so isn't
 settled. A kept one is served, told to linked machines and settled as
-one an orchestrator asked is. A one-act carry
+any carry a node keeps is. A one-act carry
 asked of a node its quest doesn't run on is kept where it runs: that
 node takes the asker as the person's on the word of the node that
 asked it over the link, as it takes any steer a link carries, then
@@ -2485,7 +2440,7 @@ a session presents to its machine's first realm unless it is told
 another, so a person's own, on no quest or on one of another realm,
 stand in the same node's list as the realm's work does, and that a
 node lists a session says nothing of whose it is. So each carry a
-node keeps and tells there, one an orchestrator orders, one a session
+node keeps and tells there, one a session
 asks of itself, one the node makes to ease itself and one a program
 asks by the unit its machine declares, and the person's own typed
 carry, which the node only tells, is put to the one judge that
@@ -2578,12 +2533,12 @@ judged.
 
 A session carries itself with a steer `{"act": "self-carry", "to":
 <machine>, "why": <reason>}` to its own address. The node proves who
-asks as it does for a carry an orchestrator orders, by the client's
+asks as A Carry an Orchestrator Orders says, by the client's
 process, never by what the session says, and takes it only where the
 session asking is the session carried; any other is refused, naming
 who asked. It needs no orchestrator and no quest's record to prove it,
-and never speaks as the person. Its ground is judged as an ordered
-carry's, never looser than it stands on, and it is told to the session
+and never speaks as the person. Its ground is judged as said
+there, never looser than it stands on, and it is told to the session
 as `ordered-carry` with `by` and `from` its own address, so it arrives
 carried by itself for its reason, answered `Steered` with that `by`.
 It is kept in `carries.jsonl` with `by` its address, `asker` its
@@ -2618,7 +2573,7 @@ is judged by, whether its session is shown to be the realm's work
 quests reads no folder and refuses no carry by this: the command
 that carries the rest shares from places of its own. Every carry a
 node makes is judged so, on its own socket and its worker socket
-alike: an orchestrator's order, a program's ask of a made machine's
+alike: a program's ask of a made machine's
 session and the node's own look to ease its machine, as well as a
 session's own. A carry the person types is none the node makes:
 the command's own steps make it, and the node only tells its
@@ -2633,17 +2588,13 @@ stop stands or whether it stands can't be told: the stop would refuse
 the start that carries it on, so the session is told nothing and runs on
 where it is. The stop is read each time the carry is judged, so one
 made while a made machine beside is asked is seen before the session is
-told. An orchestrator's order is refused the same way, in the same
-words, whether this node would carry it on itself or leave the rest to
-the command that ordered it: the start is an agent's either way, and the
-first of several a command orders may be carried on by this node
-with the last.
+told.
 A node refuses an agent's carry of a session that ran on it again
 after three failed carries of an agent's that began within the hour,
-on each of three roads: the session's own carry, where it asks as an
-agent; an orchestrator's order of it; and the carry a program on a
-made machine's maker asks of its session. So inside that hour none of
-the three moves such a session, on a node that has run since those
+on each of two roads: the session's own carry, where it asks as an
+agent; and the carry a program on a
+made machine's maker asks of its session. So inside that hour neither
+moves such a session, on a node that has run since those
 carries began; the node's own look is held by a count of its own, below.
 Each is refused before the session is told and with no carry kept,
 in words of its own, where `NAME` is the machine the session was
@@ -2658,54 +2609,36 @@ session's own carry: `ADDRESS was closed and run again on NAME by 3
 failed carries begun within the hour, so an agent's carry of it
 waits until HH:MMZ: ask it again then. Nothing you ask lifts that
 wait: where it must move sooner, tell your orchestrator, as a
-finding`. An order: `ADDRESS was closed and run again on NAME by 3
-failed carries begun within the hour, so an agent's order to carry
-it waits until HH:MMZ: order it again then. Nothing an agent asks
-lifts that wait: where it must move sooner, a session that meets
-this tells its orchestrator, as a finding`. A program's: `ADDRESS
+finding`. A program's: `ADDRESS
 was closed and run again on NAME by 3 failed carries begun within the
 hour, so a program's carry of its seat waits until HH:MMZ: ask it
 again then. Nothing a program asks lifts that wait: where the seat
 must move sooner, a session that meets this tells its orchestrator,
-as a finding`. An order is asked this of the one session it names:
-those it names `with` were each asked it as they were ordered. The
+as a finding`. The
 look a command asks before it tells any session (`"Takes"`) is asked
 it too, where an agent asks it of a carry said `ordered`: of every
-session whose arrival it names. It is refused in an order's words,
-for the session whose wait ends last, so a command that orders again
-at the minute it is told is let for every one; or in the words of a
+session whose arrival it names. It is refused, for the session whose
+wait ends last, as `ADDRESS was closed and run again on NAME by 3
+failed carries begun within the hour, so an agent's order to carry
+it waits until HH:MMZ: order it again then. Nothing an agent asks
+lifts that wait: where it must move sooner, a session that meets
+this tells its orchestrator, as a finding`; or in the words of a
 session's own carry, where the asker's start counts toward that
 session. The command says it as any refused look, `QUEST isn't
 carried to tern now: ADDRESS was closed and run again on NAME by 3
 failed carries begun within the hour, ...`. So the command that
-carries a quest, which asks the look before it orders, tells none of
-the quest's sessions where one of them is at its count. The node
-holds nothing between the look and the orders, and each order is
-still asked as it is made. Where the return of a third failed carry
-is noted between the two, or the machine's clock is set back across
-the minute a wait ends, an order is refused that the look let by:
-those
-ordered before it are told and carried without it, and the command
-fails as one told in part does. It then asks the look again, of
-those it told that the node doesn't carry on, and says that look
-`told`: each of those was let as it was ordered, an agent's past the
-count, so the node asks that look no count, and a return noted since
-those orders refuses it for none of them. The node checks that word
-against nothing: a look starts, counts and books nothing, so an asker
-that says `told` of sessions it never told is asked no count by that
-look and is held by each order it then makes. A node built before
+carries a quest, which asks the look before it tells any session,
+tells none of
+the quest's sessions where one of them is at its count. A look said
+`told` is asked no count. The node checks that word
+against nothing: a look starts, counts and books nothing. A node
+built before
 the word passes over it, and asks an agent's look again the count as
-it asks the first. A client that orders
-with no look, or
-asks one not said `ordered`, is held by each order alone. The look
+it asks the first. The look
 proves no orchestration: any agent that
 asks one said `ordered` is told, of a session it names that is at
-its count, the address it goes by here and the minute its wait ends,
-where an order says them only once the node proved its asker
-orchestrates that session's quest. Between an order being asked it
-and the look
-being asked it too, one session at its count left a quest's others
-carried without it whenever it was ordered after them. A carry that
+its count, the address it goes by here and the minute its wait ends.
+A carry that
 fails with nothing started closes
 its session, and the session comes back by a start no limit on new
 work counts or by its own holder, so until this was asked nothing
@@ -2856,6 +2789,22 @@ machine it left, which holds the quest, nor on to a third before the
 quest's README has crossed to the machine it landed on, at the two
 machines' next look of their link; and a session of a quest the
 machine beside holds any of waits on its maker's word as before.
+
+A session whose quest ended on the made machine it rests on is
+carried off it the same way, on that machine's own word, since
+the machine that made it gives a quest that ended to no machine.
+Its own asking goes so, and so does that of a program on the
+machine that made it, whose asking keeps no word of a gift for
+such a quest (The Socket, `"CarryAsked"`). The handover the
+session writes after the end crosses with it, the one folder of
+an ended quest's scratch that does, and for six hours from the
+carry's marks neither of the two machines stops its share of the
+quest or takes that scratch away (A Shared Quest). KNOWN WRONG:
+a machine beside it that holds any of the quest, as one given it
+before it ended, takes it on no machine's own word, so such a
+session is carried only to a machine that holds none of it; and
+its handover crosses only to a made machine beside it, and by no
+road to the machine that made them.
 
 Before a made machine's node keeps or tells a carry of a session to a
 made machine beside it (the session's own, one a program on its maker
@@ -3188,9 +3137,9 @@ session it would have put to sleep counts as asleep, and one it would
 have carried as gone. Nothing reaches the record of carries.
 
 Run with `--eases-carry` too, the node makes each carry it chooses,
-as it would an orchestrator's ordered carry and onto ground as firm,
-but by `node@<machine>`, its own name, never the person's or an
-orchestrator's. The session is found as an order finds it: the one
+onto ground as firm as any carry it tells,
+by `node@<machine>`, its own name, never the person's.
+The session is found by its address: the one
 session here by its address, in capitals, and not in a turn. Its
 quest is the one open quest the quests' record holds it in, never
 what its presence claims; where the record is unread, holds it in
@@ -3345,7 +3294,7 @@ a carry a person runs starts it. How the carry ended
 is told to no session, since none ordered it: the log says it, and a
 failure is kept beside its line as any carried-on carry's is, and
 one that leaves its session closed is told, as any carried-on
-carry's is, to the cell that orchestrates its quest and the cell
+carry's is, to the cell
 that started its session, where there is one. A
 session whose carry failed before any start was asked is brought back
 here by the same node and asked to go on, where any carried-on

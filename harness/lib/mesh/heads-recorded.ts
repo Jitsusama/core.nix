@@ -102,19 +102,14 @@ export function recordedBranches(
 }
 
 /**
- * The branches other hyphae's open changes in `repo` are on, beside
- * the session's `own`, each with the sessions on that hypha by the
- * address each signs with. Only a hypha a session that hasn't ended is
- * on is read, the session's own left out, `MOST_HYPHAE_READ` at most.
+ * The sessions on each other hypha than the session's own, by the
+ * address each signs with: those that haven't ended, the session
+ * itself left out.
  */
-export function recordedHeads(
+export function cellsByHypha(
 	self: { readonly session: string; readonly hypha?: string },
-	hyphae: string,
-	repo: string,
-	own: ReadonlySet<string>,
 	everyone: readonly Presence[],
-	now: number,
-): OtherHead[] {
+): Map<string, HeadCell[]> {
 	const cells = new Map<string, HeadCell[]>();
 	for (const one of everyone) {
 		const hypha = one.quest;
@@ -132,7 +127,24 @@ export function recordedHeads(
 			},
 		]);
 	}
-	return [...cells]
+	return cells;
+}
+
+/**
+ * The branches other hyphae's open changes in `repo` are on, beside
+ * the session's `own`, each with the sessions on that hypha by the
+ * address each signs with. Only a hypha a session that hasn't ended is
+ * on is read, the session's own left out, `MOST_HYPHAE_READ` at most.
+ */
+export function recordedHeads(
+	self: { readonly session: string; readonly hypha?: string },
+	hyphae: string,
+	repo: string,
+	own: ReadonlySet<string>,
+	everyone: readonly Presence[],
+	now: number,
+): OtherHead[] {
+	return [...cellsByHypha(self, everyone)]
 		.sort(([one], [other]) => one.localeCompare(other))
 		.slice(0, MOST_HYPHAE_READ)
 		.flatMap(([hypha, on]) =>

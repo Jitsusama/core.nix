@@ -26,6 +26,13 @@ const KEY = "delta:quay/wharf";
 /** How a stubbed merge ends: merged, taken by a queue, or refused in the host's words. */
 export type MergeEnding = "merged" | "enqueued" | { readonly refused: string };
 
+/**
+ * How each merge a backend is asked for ends: the one way for all of
+ * them, or what says how the first, the second and so on end, by
+ * their number from 1.
+ */
+export type MergeEndings = MergeEnding | ((asked: number) => MergeEnding);
+
 /** quay/wharf#438, open and ready, standing at `headCommit` and bound for main. */
 export function panelChange(headCommit: string, body = ""): Change {
 	return {
@@ -49,7 +56,7 @@ export function panelChange(headCommit: string, body = ""): Change {
 
 /**
  * A backend of quay/wharf whose every change reads as `change` and
- * whose merge ends as `ending` says. `merges` keeps what each merge
+ * whose merges end as `endings` says. `merges` keeps what each merge
  * that went through was asked with, its trailer left out, and `edits`
  * what each edit of the change was asked with. Given `statuses`, it
  * answers for a commit's statuses as that says; given none, it is a
@@ -57,11 +64,12 @@ export function panelChange(headCommit: string, body = ""): Change {
  */
 export function mergingBackend(
 	change: Change,
-	ending: MergeEnding,
+	endings: MergeEndings,
 	statuses?: (commit: string) => Promise<CommitStatus[]>,
 ): { provider: ReviewProvider; merges: unknown[]; edits: unknown[] } {
 	const merges: unknown[] = [];
 	const edits: unknown[] = [];
+	let asked = 0;
 	const provider = stubProvider({
 		id: "delta",
 		priority: 50,
@@ -95,6 +103,9 @@ export function mergingBackend(
 					_change: unknown,
 					{ trailer: _trailer, ...request }: { trailer?: string },
 				) => {
+					asked++;
+					const ending =
+						typeof endings === "function" ? endings(asked) : endings;
 					if (typeof ending === "object") throw new Error(ending.refused);
 					merges.push(request);
 					return ending === "merged"
