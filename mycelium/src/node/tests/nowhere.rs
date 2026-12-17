@@ -12,7 +12,7 @@ use super::*;
 const A_WHILE: Duration = Duration::from_secs(150);
 
 /// A presence of `session`, answering to `address`.
-fn answers_to(session: &str, address: &str) -> Value {
+pub(super) fn answers_to(session: &str, address: &str) -> Value {
     let at = jiff::Timestamp::now().to_string();
     json!({"session": session, "addresses": [address], "groups": [],
            "busy": true, "state": "working", "at": at})
@@ -20,7 +20,7 @@ fn answers_to(session: &str, address: &str) -> Value {
 
 /// Sends a line from `from` to each of `to` on `store`'s machine,
 /// answering with its id.
-fn says(store: &Memory, from: &str, to: &[&str]) -> String {
+pub(super) fn says(store: &Memory, from: &str, to: &[&str]) -> String {
     says_stamped(store, from, to, 0)
 }
 
@@ -1279,7 +1279,7 @@ async fn a_line_held_for_its_senders_minute_is_judged_again_as_it_is_told() {
 /// holds it while it runs: the claim's file open and locked whole,
 /// by a process sshd started that nothing marks a session's.
 /// Answers with what says it is open there, for a test to take away.
-fn holds_claim(socket: &Path, machine: &str) -> PathBuf {
+pub(super) fn holds_claim(socket: &Path, machine: &str) -> PathBuf {
     let claims = socket.with_file_name("state").join("claims");
     fs::create_dir_all(&claims).expect("the claims' folder is made");
     let claim = claims.join(format!("{machine}.lock"));
@@ -1325,7 +1325,7 @@ async fn held_as_of(socket: &Path, machine: &str, id: &str, made: i64) -> Value 
 }
 
 /// What the node at `socket` answers `ask`, as it wrote it.
-async fn asked(socket: &Path, ask: Value) -> Value {
+pub(super) async fn asked(socket: &Path, ask: Value) -> Value {
     let socket = socket.to_owned();
     let asked = tokio::task::spawn_blocking(move || {
         use std::io::{BufRead, Write};
@@ -1347,7 +1347,7 @@ async fn asked(socket: &Path, ask: Value) -> Value {
 /// A node of skiff on `store`, alone, with a session of its own that
 /// says lines and one of tern's, in reach by a link the node doesn't
 /// run, as the end of one tern dialled writes it; the node's socket.
-async fn skiff_beside_tern(
+pub(super) async fn skiff_beside_tern(
     dir: &Path,
     store: &Memory,
 ) -> (

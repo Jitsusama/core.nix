@@ -78,6 +78,7 @@ nixpkgs.lib.nixosSystem {
           core.homeModules.pineapple
           core.homeModules.quest-backup
           core.homeModules.rtk
+          core.homeModules.second-copy
           core.homeModules.secret-asks
           core.homeModules.session-backup
           core.homeModules.slack
