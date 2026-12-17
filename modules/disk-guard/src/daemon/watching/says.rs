@@ -6,7 +6,6 @@ use super::super::unmeasured::Missing;
 use super::super::{Moment, Watched};
 use crate::WARNING_LEVEL;
 use crate::clock::Tick;
-use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 impl Watched {
@@ -92,17 +91,15 @@ impl Watched {
     }
 }
 
-/// Says of each disk watched at a place in `went`, where a disk was
-/// said to go with none watched in its place, that one is watched
-/// there again, and takes the place out: unsaid, a folder made again
-/// left the log's last word on its disk that it is watched no longer.
-pub(super) fn again<'a>(went: &mut BTreeSet<PathBuf>, seen: impl Iterator<Item = &'a Watched>) {
-    for watched in seen {
-        if went.remove(&watched.path) {
-            say!(
-                "disk-guard: a disk is watched at {} again: a folder of the guard's lies on it",
-                watched.path.display()
-            );
-        }
+/// Says of each place in `back`, where a disk was said to go with
+/// none watched in its place, that a disk is watched there again:
+/// unsaid, a folder made again left the log's last word on its disk
+/// that it is watched no longer.
+pub(super) fn again(back: &[PathBuf]) {
+    for at in back {
+        say!(
+            "disk-guard: a disk is watched at {} again: a folder of the guard's lies on it",
+            at.display()
+        );
     }
 }

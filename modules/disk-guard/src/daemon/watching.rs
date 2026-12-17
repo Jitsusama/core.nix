@@ -193,7 +193,6 @@ impl Guard {
         let found = |path: &Path| seen.values().any(|disk| disk.under.contains(path));
         unheld.retain(|path, why| why.is_none() || !found(path));
         let unwatched = self.unheld.looked_up(tick, &unheld);
-        says::again(&mut self.went, seen.values());
         // What is left went. The beats measure a disk by its place,
         // and one whose disk has left it is a folder of the disk
         // beneath, which a beat reads: so a read the beats' row or
@@ -220,18 +219,17 @@ impl Guard {
             // Its row goes with it, where no disk is watched there
             // now: left until the step's write, a beat before it, or
             // after one that failed, measured the place again and
-            // its failure was said as a second going. The place is
-            // kept, for a disk watched there again to be said by.
+            // its failure was said as a second going.
             if !taken {
                 beaten.forgets(&watched.path);
-                self.went.insert(watched.path.clone());
             }
         }
         // Where each folder lay at this watch is what a step
         // that goes out behind the heartbeat's thread says a
-        // folder's disk by.
+        // folder's disk by, and what knows a place a disk left
+        // from one a disk is watched at again.
         let lay = seen.values().map(|seen| (seen.path.as_path(), &seen.under));
-        beaten.lay.watched(lay);
+        says::again(&beaten.lay.watched(lay));
         drop(beaten);
         // A guard started with spent builds unjudged knows only that some
         // disk holds them, so every disk it watches judges its own again;
