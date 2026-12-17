@@ -17,6 +17,7 @@ import { type Exec, spawnExec } from "../../../lib/core/exec/index.ts";
 import { serializeQuestFrontMatter } from "../../../lib/internal/quest/documents/frontmatter.ts";
 import {
 	type HeadCell,
+	MOST_HEADS,
 	type OtherHead,
 	UNNAMED_CELL,
 } from "../../../lib/mesh/heads.ts";
@@ -220,6 +221,21 @@ describe("a session's reading of where its head stands", () => {
 
 		expect(one.said()).toContain("ABC123, on same-line: shared.txt.");
 		expect(holdersAsked).toEqual([]);
+	});
+
+	it("weighs a host's branch before the branches of trees that were never pushed", async () => {
+		everyone.length = 0;
+		for (let tree = 0; tree < MOST_HEADS; tree += 1) {
+			everyone.push(cell(`TREE${tree}`, `a-tree-never-pushed-${tree}`));
+		}
+		proposed = [{ branch: "same-line", cells: [], change: 7 }];
+		const one = heads();
+
+		await looked(one);
+
+		expect(one.said()).toContain(
+			"the cell that proposed #7, on same-line: shared.txt.",
+		);
 	});
 
 	it("asks the host nothing while its head holds nothing unmerged", async () => {

@@ -344,8 +344,9 @@ export function createHeads(m: HeadsOf, asked: HeadsAsked = {}): Heads {
 						...recordedBranches(hyphae, peer.quest, repo, now()),
 					]);
 		// Other cells' branches in a repository as this machine hears of
-		// them, and as its host lists them, each read once an asking.
-		const heard = new Map<string, OtherHead[]>();
+		// them, by its records and by its presences, and as its host lists
+		// them, each read once an asking.
+		const heard = new Map<string, [OtherHead[], OtherHead[]]>();
 		const listed = new Map<string, Promise<readonly OtherHead[]>>();
 		const othersIn = async (
 			git: Exec,
@@ -353,25 +354,27 @@ export function createHeads(m: HeadsOf, asked: HeadsAsked = {}): Heads {
 		) => {
 			const { repo } = tree;
 			const mine = mineIn(repo);
-			// A branch a change was proposed from is pushed, where one a
-			// tree is on may never have been: the records' go first.
-			const here =
-				heard.get(repo) ??
-				joinedHeads(
-					hyphae === undefined
-						? []
-						: recordedHeads(self, hyphae, repo, mine, everyone, now()),
-					otherHeads(self, repo, mine, everyone),
-				);
-			heard.set(repo, here);
-			if (!(await unmerged(git, tree.path))) return here;
+			const [recorded, present] = heard.get(repo) ?? [
+				hyphae === undefined
+					? []
+					: recordedHeads(self, hyphae, repo, mine, everyone, now()),
+				otherHeads(self, repo, mine, everyone),
+			];
+			heard.set(repo, [recorded, present]);
+			if (!(await unmerged(git, tree.path))) {
+				return joinedHeads(recorded, present);
+			}
 			const host =
 				listed.get(repo) ??
 				// A host that can't be asked names no branch: what this
 				// machine hears of is still weighed.
 				proposed(git, repo, mine).catch(() => []);
 			listed.set(repo, host);
-			return joinedHeads(here, await host);
+			// A branch a change was proposed from is pushed, where one a
+			// tree is on may never have been, and an asking weighs a bound
+			// of branches: the records' and the host's go before the trees'.
+			// On one machine the trees named 100 branches, 22 of them pushed.
+			return joinedHeads(recorded, await host, present);
 		};
 		// A clash its host alone named, with the cells a record names for
 		// its change; as it was where none does, no node answers or this

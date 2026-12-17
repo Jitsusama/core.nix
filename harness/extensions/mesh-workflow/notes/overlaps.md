@@ -95,9 +95,12 @@ a node finds a hypha by its branch only where its journey says
 the name. A head whose cell isn't found is told by its change's
 number, with how its cell is found from it. A node is asked of
 two changes an asking and of each once, since a machine's link
-takes thirty such asks a minute for all its sessions. A branch
-nobody proposed a change from is still unseen, and only GitHub
-is asked.
+takes thirty such asks a minute for all its sessions. An asking
+weighs a bound of branches, the records' and the host's before
+those of presences' trees, since a tree's branch may never have
+been pushed: on one machine the trees named 100 branches and 22
+of them were. A pushed branch nobody proposed a change from is
+seen only where a presence names it, and only GitHub is asked.
 
 The remote holds each pushed branch's head. So a session with
 unmerged commits asks the remote for the heads of those branches,
