@@ -22,7 +22,11 @@
  *
  * Where the machine gives a way to, its hypha's temporary folder is
  * shed once the trees are settled, or said to stay with a tree that
- * was kept (settle-temp.ts).
+ * was kept (settle-temp.ts). The folder the session began in is then
+ * asked after, where the machine gives a way to: one a spawn made for
+ * the session on a cloud room goes once what is only in it is
+ * captured (`../room/lane-goes.ts`), and what comes of it fails no
+ * settle.
  */
 
 import {
@@ -74,8 +78,25 @@ export type SettleLine =
 			readonly why?: string;
 	  }
 	| TempLine
+	| {
+			readonly kind: "lane";
+			/** The folder the session began in. */
+			readonly path: string;
+			readonly did: "let go" | "stays";
+			readonly why?: string;
+			/** Where what was only in it is kept, once it is let go. */
+			readonly capture?: string;
+	  }
 	| { readonly kind: "settled"; readonly session: string; readonly let: number }
 	| { readonly kind: "failed"; readonly why: string };
+
+/** The folder a carried session began in, as a settle asks after it. */
+export interface LaneLeft {
+	readonly folder: string;
+	readonly session: string;
+	/** The hypha it was carried for. */
+	readonly quest: string;
+}
 
 /** What settling needs. */
 export interface Settling {
@@ -112,6 +133,16 @@ export interface Settling {
 	 * down, stays.
 	 */
 	readonly temp?: TempShed | undefined;
+	/**
+	 * Takes the folder the session began in, where a spawn made it for
+	 * that session on a cloud room, and answers the line to say of it
+	 * (quest-workflow's sessions/lane-ends.ts); left out, or answering
+	 * nothing, it is not looked at. Asked only once every tree is
+	 * settled, since a tree kept may lie in it.
+	 */
+	readonly lane?:
+		| ((left: LaneLeft) => Promise<SettleLine | undefined>)
+		| undefined;
 }
 
 /** What may stand in a tree on this machine, for {@link holderIn}. */
@@ -237,6 +268,12 @@ export async function settle(settling: Settling): Promise<boolean> {
 		});
 		return false;
 	}
+	const lane = await settling.lane?.({
+		folder: underHome(done.cwd, settling.home),
+		session,
+		quest: done.quest,
+	});
+	if (lane !== undefined) say(lane);
 	say({ kind: "settled", session, let: let_ });
 	return true;
 }

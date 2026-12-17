@@ -109,6 +109,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { laneAtSettle } from "../extensions/quest-workflow/sessions/lane-ends.ts";
 import { type Exec, spawnExec } from "../lib/core/exec/index.ts";
 import { stoppedBySignals } from "../lib/core/exec/stopped-by-signals.ts";
 import { createTreeMemory } from "../lib/core/work/memory.ts";
@@ -352,6 +353,7 @@ if (settling) {
 		say,
 		room: roomShared(),
 		...shedsHere(workspaces),
+		lane: laneAtSettle(),
 	});
 	process.exit(settled ? 0 : 1);
 }

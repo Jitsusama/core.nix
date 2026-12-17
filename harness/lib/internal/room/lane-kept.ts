@@ -1,0 +1,193 @@
+/**
+ * A lane's capture as a hypha's record keeps it.
+ *
+ * A capture (`lane-capture.ts`) is files as they lay, patches and
+ * git's bundles: binary, of any name and any size. A hypha's record
+ * keeps under its attachments only text of at most a mebibyte a file
+ * (`../../core/internal/quest/record.ts`): what breaks that is told
+ * to every session as out of shape, refuses the hypha's seal and is
+ * held back by the backup, so it would travel nowhere. So each file
+ * of a capture is kept as base64 text in parts within that limit,
+ * under names that say nothing of what they hold, beside the one note
+ * that names each file, its size, its sha256 and its parts in order.
+ * A part is cut where three bytes end, so a file's parts joined
+ * decode as one: `cat 0001-*.b64 | base64 -d`. A link is kept as
+ * where it led.
+ *
+ * What is kept is read back before it counts: each file's parts,
+ * joined and decoded, hash as the file did. A record is no store, so
+ * a capture past what one keeps of a folder is not kept at all, and
+ * the folder stays for the machine's sweep.
+ */
+
+import { createHash } from "node:crypto";
+import {
+	lstatSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	readlinkSync,
+	writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import { ATTACHMENT_LIMITS } from "../../core/internal/quest/record.ts";
+import { oneLine } from "../../mesh/one-line.ts";
+import { messageOf } from "../carry/message.ts";
+import { tidyTree } from "../files/remove-tree.ts";
+import { CAPTURE_NOTE, type LaneCapture } from "./lane-capture.ts";
+
+/** The bytes of a file one part holds: whole threes, a mebibyte of text at most. */
+const PART_BYTES = 720 * 1024;
+
+/** A file of a capture, as the record keeps it. */
+export interface KeptFile {
+	/** Its path within the capture: under `files/`, or a repository's patch or bundle. */
+	readonly file: string;
+	readonly bytes: number;
+	readonly sha256: string;
+	/** Its parts beside the note, in order. */
+	readonly parts: readonly string[];
+}
+
+/** A link of a capture, kept as where it led. */
+export interface KeptLink {
+	readonly file: string;
+	readonly to: string;
+}
+
+/** The note a kept capture lies beside. */
+export interface KeptNote extends LaneCapture {
+	readonly kept: readonly KeptFile[];
+	readonly links: readonly KeptLink[];
+}
+
+/** Whether a capture is kept, or why nothing of it is. */
+export type Kept =
+	| { readonly ok: true }
+	| { readonly ok: false; readonly why: string };
+
+/** How a kept file comes back, the first step its note says. */
+const UNPACK =
+	"Each file of kept is base64 text in parts: join its parts in order and decode them, as `cat 0001-*.b64 | base64 -d > clone-1.bundle`, into a folder at its path; sha256 says what it hashes to. Make each of links a link to where it led. The steps after this are of that folder.";
+
+/** The files and links under `raw`, by their paths within it, in order. */
+function filesOf(raw: string, below = ""): string[] {
+	const found: string[] = [];
+	for (const entry of readdirSync(join(raw, below), { withFileTypes: true })) {
+		const rel = below === "" ? entry.name : `${below}/${entry.name}`;
+		if (entry.isDirectory()) found.push(...filesOf(raw, rel));
+		else if (rel !== CAPTURE_NOTE) found.push(rel);
+	}
+	return found.sort();
+}
+
+const hashOf = (data: Buffer): string =>
+	createHash("sha256").update(data).digest("hex");
+
+/** Writes the capture at `raw` into `into`; answers why it isn't whole, or nothing. */
+function written(
+	capture: LaneCapture,
+	raw: string,
+	into: string,
+	most: number,
+): string | undefined {
+	const kept: KeptFile[] = [];
+	const links: KeptLink[] = [];
+	let bytes = 0;
+	for (const file of filesOf(raw)) {
+		const from = join(raw, file);
+		const at = lstatSync(from);
+		if (at.isSymbolicLink()) {
+			links.push({ file, to: readlinkSync(from) });
+			continue;
+		}
+		bytes += at.size;
+		if (bytes > most) {
+			return `what is only in it comes to more than ${most} bytes, which is as much as a hypha's record keeps of one folder`;
+		}
+		const data = readFileSync(from);
+		const parts: string[] = [];
+		const number = String(kept.length + 1).padStart(4, "0");
+		for (let start = 0; start < data.length || start === 0; ) {
+			const part = `${number}-${String(parts.length + 1).padStart(3, "0")}.b64`;
+			const end = start + PART_BYTES;
+			writeFileSync(
+				join(into, part),
+				data.subarray(start, end).toString("base64"),
+			);
+			parts.push(part);
+			start = end;
+		}
+		kept.push({ file, bytes: data.length, sha256: hashOf(data), parts });
+	}
+	const note: KeptNote = {
+		...capture,
+		kept,
+		links,
+		back: [UNPACK, ...capture.back],
+	};
+	const text = `${JSON.stringify(note, null, 2)}\n`;
+	if (Buffer.byteLength(text) > ATTACHMENT_LIMITS.textBytes) {
+		return "the note of what it holds is longer than a hypha's record keeps a file";
+	}
+	writeFileSync(join(into, CAPTURE_NOTE), text);
+	if (readFileSync(join(into, CAPTURE_NOTE), "utf8") !== text) {
+		return "what was kept didn't read back: its note is not what was written";
+	}
+	for (const { file, sha256, parts } of kept) {
+		const joined = parts
+			.map((part) => readFileSync(join(into, part), "utf8"))
+			.join("");
+		if (hashOf(Buffer.from(joined, "base64")) !== sha256) {
+			return `what was kept didn't read back: ${file} decodes to something else`;
+		}
+	}
+	return undefined;
+}
+
+/** Whether anything lies at `path`, one that can't be looked at counting as there. */
+function liesAt(path: string): boolean {
+	try {
+		lstatSync(path);
+		return true;
+	} catch (error) {
+		return !(
+			error instanceof Error &&
+			"code" in error &&
+			error.code === "ENOENT"
+		);
+	}
+}
+
+/**
+ * Keeps the capture written at `raw`, whose note is `capture`, in the
+ * folder `into` of a hypha's attachments, read back before it
+ * answers; at most `most` bytes of it. Where it can't be kept whole
+ * it leaves nothing there and says why.
+ */
+export function keepInRecord(
+	capture: LaneCapture,
+	raw: string,
+	into: string,
+	most: number,
+): Kept {
+	if (liesAt(into)) {
+		return { ok: false, why: `something lies already at ${into}` };
+	}
+	let why: string | undefined;
+	try {
+		mkdirSync(into, { recursive: true });
+		why = written(capture, raw, into, most);
+	} catch (error) {
+		why = `it couldn't be kept in the record (${oneLine(messageOf(error))})`;
+	}
+	if (why === undefined) return { ok: true };
+	const left = tidyTree(into);
+	return {
+		ok: false,
+		why:
+			left === undefined
+				? why
+				: `${why}; and what was written of it at ${into} couldn't be removed (${oneLine(left)})`,
+	};
+}
