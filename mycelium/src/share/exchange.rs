@@ -68,6 +68,7 @@ mod passed_by;
 mod quest_looked;
 mod removed;
 mod rests;
+mod session_sent;
 mod session_shared;
 mod spent;
 mod taken_up;
@@ -1392,8 +1393,8 @@ impl Places {
     /// quest's record comes home as from one given it to write
     /// ([`Self::give_to_write`]), and it is sent what a worker given the
     /// quest only to read is, so nothing of its scratch unasked, its
-    /// handover among it, and no attachment past [`READER_LARGEST`]
-    /// ([`home_from_a_reader`]). A session that works a quest on a
+    /// handover among it ([`home_from_a_reader`]), with its attachments
+    /// whole ([`Self::sent_attachments`]). A session that works a quest on a
     /// worker writes its record and needs no carry's handover, which
     /// held 133 MB on 5 December. One given the quest to write whole
     /// stays given so, since a session is less: only [`Self::give`]
@@ -5616,7 +5617,7 @@ impl Exchange {
     /// ([`Places::give_to_write`]), so nothing of it stays home from
     /// that worker as from one given it only to read
     /// ([`Self::stays_home`]): a worker given a session on it
-    /// ([`Places::give_a_session`]) writes it and is sent what a reader is.
+    /// ([`Places::give_a_session`]) writes it, its scratch staying home.
     fn sent_whole(&self, id: &str) -> bool {
         self.lent() && self.places.given_to_write(&self.other, id)
     }
@@ -8639,9 +8640,8 @@ impl Exchange {
         // attachments once it is given those whole.
         // They are let go only once the look that says them stands
         // ([`Self::look_quests`]), so a look that fails says them again.
-        // A worker given a session is left what a reader is.
         let reads = self.worker && !self.sent_whole(id);
-        let attached = reads && self.lent() && self.places.given_attachments(&self.other, id);
+        let attached = reads && self.lent() && self.places.sent_attachments(&self.other, id);
         let given = self.home.get_mut(id).map(|home| {
             if reads {
                 let owed = |key: &&String| attached && is_attachment(key);
@@ -8774,15 +8774,15 @@ impl Exchange {
     /// worker given the quest only to read, as one such a worker has no
     /// use for ([`home_from_a_reader`]): anything of the quest's
     /// scratch, and an attachment past [`READER_LARGEST`] unless it
-    /// was given the quest's attachments whole
-    /// ([`Places::give_attachments`]). Three are
+    /// is sent the quest's attachments whole
+    /// ([`Places::sent_attachments`]). Three are
     /// sent it all the same: a gate's or a lend's result, since its ask
     /// waits on it; one it asked for by name ([`Self::hear_name`]); and
     /// one it said it holds as this end does, as it does the request
     /// and the bundle of a gate it asked, which it is told is held here
     /// as any other.
     fn stays_home(&self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) -> bool {
-        let attached = is_attachment(key) && self.places.given_attachments(&self.other, id);
+        let attached = is_attachment(key) && self.places.sent_attachments(&self.other, id);
         self.stays_home_from(id, quest, ledger, key, attached)
     }
 
@@ -15547,6 +15547,7 @@ mod tests {
     mod reopened_here;
     mod rests;
     mod scratch_named;
+    mod session_sent;
     mod took_said;
     mod watcher_asked;
     mod watcher_failed;
@@ -25238,14 +25239,12 @@ mod tests {
     // record came home; the one gift that takes a worker's writing home was
     // the carry's, which sent the handover whole with it then, 133
     // MB of one that day up the home line. A session's gift takes home what
-    // the worker writes of the record and sends it what a reader is sent:
-    // neither the handover nor an attachment past 256 KiB. A share that
-    // says nothing of writing leaves it, and given the quest to write
+    // the worker writes of the record and sends it no handover. A share
+    // that says nothing of writing leaves it, and given the quest to write
     // whole, the worker is sent the rest.
     #[test]
     fn a_share_that_gives_a_session_gives_writing_and_sends_no_handover() {
         let (skiff, _) = read_by_tern(&[("note.md", 6)]);
-        let large = gallery(&skiff, 1, false);
         let mark = skiff.places.given_to("tern").join(QUEST);
         fs::write(&mark, "seat\n").expect("marked");
         let tern = Machine::new("tern");
@@ -25257,15 +25256,10 @@ mod tests {
         talk(&mut near, &mut far);
         assert_eq!(readme(&tern, QUEST).as_deref(), Some("# Given\n"));
         let handover = tern.places.scratch.join(QUEST).join(HANDOVER);
-        assert!(
-            !handover.join("skiff/note.md").exists()
-                && !tern.places.record(QUEST).join("attachments").exists(),
-            "a seat is sent neither the handover nor a large attachment"
-        );
-        assert!(
-            sent(&mut near, &large).is_empty() && sent(&mut near, &note).is_empty(),
-            "nor is either sent when asked"
-        );
+        let handed = handover.join("skiff/note.md").exists();
+        assert!(!handed, "a seat is sent no handover");
+        let asked = sent(&mut near, &note);
+        assert!(asked.is_empty(), "nor is it sent when asked: {asked:?}");
         let told = stay_home_said(before);
         assert!(
             matches!(told.as_slice(), [line] if line.contains("a worker given a seat on it")),
@@ -25301,7 +25295,7 @@ mod tests {
         );
         let said = holds_said(&mut near);
         assert!(
-            said.contains(&large) && said.contains(&note),
+            said.contains(&note),
             "and is said what stayed home: {said:?}"
         );
     }
