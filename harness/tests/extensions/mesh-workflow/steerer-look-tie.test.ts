@@ -352,13 +352,14 @@ describe("an answer from away that names the want a session's bus last said", ()
 		from = "joel",
 	): void {
 		const standing = [...heard].reverse().find((want) => "since" in want);
-		const since = standing && "since" in standing ? standing.since : "";
+		const shown = standing && "since" in standing ? standing : undefined;
 		createSteerer(one.m).answerFromAway(
 			{
 				text: "",
 				act: "answer",
 				from,
-				want: wantId("approval", since),
+				want: wantId("approval", shown?.since ?? ""),
+				raised: shown?.ask?.raised,
 				given,
 				at: "2026-12-14T16:01:47.000Z",
 				file: "f",

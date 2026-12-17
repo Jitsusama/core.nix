@@ -21,8 +21,11 @@ import {
 	ANSWER_GONE,
 	ANSWER_NOT_TAKEN,
 	ANSWER_TAKEN,
+	ANSWER_UNNAMED,
+	ANSWER_UNNAMED_WHY,
 	EARLIER_ENTRY,
 	OVER,
+	UNNAMED_ENTRY,
 } from "../../../extensions/mesh-workflow/steer.ts";
 import { withSession } from "../../../lib/core/session/index.ts";
 import {
@@ -523,6 +526,139 @@ describe("the person's own words, written to an asking that has given way", () =
 		answered(one, want, { other: WORDS }, { raised: count() });
 
 		expect(said(one, PERSON_TALKED)[0]).not.toHaveProperty("earlier");
+		expect(one.logged).toEqual([]);
+	});
+});
+
+// An answer that names no asking went to whichever ask its want said
+// as it arrived: their words to one question marked and ended the
+// next, and a pick was taken by a gate they had not read.
+describe("an answer naming no asking, to a want that has said more than one ask", () => {
+	const OTHER = "Needs you: which region should the new store open in first?";
+	const GATE = wantId("approval", SINCE.toISOString());
+
+	/** Two gates, the second raised over the first, and what each took. */
+	function gates(allowOther = false): GivenAnswer[] {
+		const took: GivenAnswer[] = [];
+		for (const said of ["Push to main?", "Delete the branch?"]) {
+			withSession(SESSION, () =>
+				sessionWants().raise("approval", said, SINCE, {
+					choices: [{ value: "yes", label: "Yes" }],
+					allowOther,
+					take: (given) => {
+						took.push(given);
+					},
+				}),
+			);
+		}
+		return took;
+	}
+
+	it("hands their words on as their line, marked as answering no asking they can be shown to have read", () => {
+		const one = session();
+		remembering(one);
+		const want = closingAsk();
+		closingAsk("question", OTHER);
+
+		const receipt = answered(one, want, { other: WORDS });
+
+		expect(one.sent, "handed over once").toHaveLength(1);
+		const text = one.sent[0]?.text ?? "";
+		expect(text.endsWith(`\n\n${WORDS}`), "as typed").toBe(true);
+		expect(isOthersSteerText(text), "read as the person's own").toBe(false);
+		const frame = text.slice(0, text.length - WORDS.length);
+		expect(frame).toContain("in a line that names no ask of yours");
+		expect(frame).toContain("nothing shows which of them they read");
+		expect(frame).toContain(`What you ask them now: "${OTHER}"`);
+		expect(frame).toContain(
+			"Where you can't tell, act on nothing, say so and ask them anew.",
+		);
+		expect(frame).toContain("Tell them first, in one sentence");
+		expect(frame, "asks no answer to what stands").not.toContain(
+			"then do what is asked",
+		);
+		const to = { asking: "unshown", kind: "question" };
+		expect(said(one, PERSON_TALKED)).toMatchObject([{ earlier: to }]);
+		expect(one.talked, "a line that lifts no pause").toEqual([]);
+		expect(one.logged).toEqual([[EARLIER_ENTRY, { ...to, want }]]);
+		expect(one.told, "nothing said lost").toEqual([]);
+		expect(receipt.map((line) => line.stage)).toEqual(["delivered", "replied"]);
+	});
+
+	it("hands their words to a session they hold paused with no turn", () => {
+		const one = session(true, true);
+		remembering(one);
+		const want = closingAsk();
+		closingAsk("question", OTHER);
+
+		answered(one, want, { other: WORDS });
+
+		expect(one.sent, "no turn started").toEqual([]);
+		expect(one.held).toMatchObject([
+			{ said: { customType: HELD_TALK }, how: { triggerTurn: false } },
+		]);
+		expect(one.talked, "the pause stands").toEqual([]);
+	});
+
+	it("gives a pick to no ask, says why on its talk and leaves the want as it was", () => {
+		const took = gates();
+		const heard = hearing();
+		const stood = heard.length;
+		const one = session();
+
+		const receipt = answered(one, GATE, { value: "yes" });
+
+		expect(took, "neither gate took it").toEqual([]);
+		expect(one.sent, "nothing handed over").toEqual([]);
+		expect(one.told).toEqual([ANSWER_UNNAMED]);
+		expect(receipt).toMatchObject([
+			{ stage: "failed", why: ANSWER_UNNAMED_WHY },
+		]);
+		expect(ANSWER_UNNAMED_WHY, "why, in words its giver can show").toMatch(
+			/^it named none of the asks .*: it still waits, as it now reads$/,
+		);
+		expect(one.logged).toEqual([[UNNAMED_ENTRY, { want: GATE, gave: "pick" }]]);
+		expect(heard.length, "nothing said anew, so nothing rings").toBe(stood);
+	});
+
+	it("hands their words on from a gate that takes words too, and gives the gate none of them", () => {
+		const took = gates(true);
+		const one = session();
+		remembering(one);
+
+		answered(one, GATE, { other: WORDS });
+
+		expect(took, "neither gate took them").toEqual([]);
+		expect(one.sent, "handed over once").toHaveLength(1);
+		expect(said(one, PERSON_TALKED)).toMatchObject([
+			{ earlier: { asking: "unshown", kind: "approval" } },
+		]);
+	});
+
+	it("gives blank words to nothing, as a pick", () => {
+		const took = gates(true);
+		const one = session();
+
+		const receipt = answered(one, GATE, { other: "  " });
+
+		expect(took).toEqual([]);
+		expect(one.sent).toEqual([]);
+		expect(one.told).toEqual([ANSWER_UNNAMED]);
+		expect(receipt).toMatchObject([{ stage: "failed" }]);
+		expect(one.logged).toEqual([
+			[UNNAMED_ENTRY, { want: GATE, gave: "words" }],
+		]);
+	});
+
+	it("takes a pick that names the asking the want says, as before", () => {
+		const took = gates();
+		const one = session();
+		const count = remembering(one);
+
+		const receipt = answered(one, GATE, { value: "yes" }, { raised: count() });
+
+		expect(took).toEqual([{ value: "yes" }]);
+		expect(receipt.map((line) => line.stage)).toEqual(["delivered", "replied"]);
 		expect(one.logged).toEqual([]);
 	});
 });

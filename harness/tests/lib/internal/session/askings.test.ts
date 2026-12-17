@@ -11,6 +11,7 @@ import {
 	askingsOf,
 	createAskings,
 	earlierIn,
+	unshown,
 } from "../../../../lib/internal/session/askings.ts";
 import { LINE_ASK } from "../../../../lib/internal/session/line-ask.ts";
 import {
@@ -173,6 +174,28 @@ describe("the asking an answer was written to, once it gave way", () => {
 			kind: "question",
 		});
 	});
+});
+
+// Words that name no asking, to a want that has said more than one
+// ask: nothing shows which they read, whatever kind the want is of.
+describe("what is said of words that named no asking", () => {
+	it.each([
+		["question", wantId("question", SINCE)],
+		["blocked", wantId("blocked", SINCE)],
+		["approval", wantId("approval", SINCE)],
+		["question", "no-kind-at-all"],
+	] as const)("is unshown, of the kind %s, for the want %s", (kind, id) => {
+		expect(unshown(id)).toEqual({ asking: "unshown", kind });
+	});
+
+	it.each(["blocked", "approval"] as const)(
+		"is read from a talk as it was said, of a %s",
+		(kind) => {
+			const earlier = unshown(wantId(kind, SINCE));
+
+			expect(earlierIn({ at: SINCE, earlier })).toEqual(earlier);
+		},
+	);
 });
 
 describe("what a talk says of the asking its words were written to", () => {

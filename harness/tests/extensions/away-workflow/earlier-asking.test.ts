@@ -173,6 +173,28 @@ describe("words written to an asking that gave way to another ask", () => {
 	});
 });
 
+// A want that has said more than one ask can't show which of them
+// words naming none were written to: marked as the answer to what
+// stands, a yes to the first question ended the second.
+describe("words that named no asking, to a want that has said more than one ask", () => {
+	it("mark and end nothing the session waits on", () => {
+		const { wants, here, told, ended, marked } = asking();
+		wants.say("question", NOW, ASKED);
+		wants.say("blocked", BLOCK, ASKED);
+		const to: Earlier = { asking: "unshown", kind: "question" };
+
+		const answered = here.wrote(ASKED.getTime() + 1_000, true, false, to);
+
+		expect(answered, "nothing was answered").toEqual([]);
+		expect(marked(), "the question is not written to").toBe(false);
+		expect([ended("question"), ended("blocked")], "both stand").toEqual([
+			false,
+			false,
+		]);
+		expect(told, "no note of a line to what stands").toEqual([]);
+	});
+});
+
 describe("words written to an asking where nothing of its kind is asked now", () => {
 	it("end nothing else the session waits on", () => {
 		const { wants, here, ended } = asking();

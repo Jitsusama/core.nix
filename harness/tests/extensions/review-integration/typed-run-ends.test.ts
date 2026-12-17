@@ -16,6 +16,7 @@
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { describe, expect, it } from "vitest";
+import { steerText } from "../../../extensions/mesh-workflow/steer.ts";
 import { hearTypedWords } from "../../../extensions/review-integration/typed.ts";
 import {
 	awaitTheirYes,
@@ -48,14 +49,15 @@ function session() {
 			handler(event, ctx);
 		}
 	};
-	const types = (text: string) =>
-		fires("input", { type: "input", source: "interactive", text });
+	const reads = (source: string, text: string) =>
+		fires("input", { type: "input", source, text });
+	const types = (text: string) => reads("interactive", text);
 	const runEnds = (stopReason = "stop", text = "It stays open.") =>
 		fires("agent_end", {
 			type: "agent_end",
 			messages: runEndedOn(stopReason, text),
 		});
-	return { ctx, types, runEnds };
+	return { ctx, types, reads, runEnds };
 }
 
 /** A close of `ctx` they left on its row, refused once as left. */
@@ -106,6 +108,28 @@ describe("a close they left, refused in a run", () => {
 		types("go ahead");
 
 		expect(yesTo(ctx, KEY, Date.now())).toBe("go ahead");
+	});
+
+	// Words of theirs that named no asking, to a session that has asked
+	// more than once, are handed over by the mesh as an extension's: a
+	// yes in them is their word for no act a guard holds.
+	it("is not theirs by a yes in words that named no asking, handed over by the mesh", () => {
+		const { ctx, reads, runEnds } = session();
+		leftAndRefused(ctx);
+		const said = steerText(
+			{ text: "go ahead", from: "joel", file: "f" },
+			{ busy: false },
+			{ to: { asking: "unshown", kind: "question" }, asks: undefined },
+		);
+
+		runEnds();
+		reads("extension", said);
+
+		expect(said.endsWith("\n\ngo ahead"), "their words, as typed").toBe(true);
+		expect(yesTo(ctx, KEY, Date.now()), "it took the close").toBeUndefined();
+		expect(leftOnItsRow(ctx, KEY), "the close stays as they left it").toBe(
+			true,
+		);
 	});
 
 	it.each([

@@ -1,6 +1,7 @@
 /**
  * Which raising of its want an ask is: the count each ask says, and
- * that an answer naming one is taken only while the want says it.
+ * that an answer naming one is taken only while the want says it. One
+ * naming none is taken as now only by a want that has said one ask.
  */
 
 import { createEventBus } from "@earendil-works/pi-coding-agent";
@@ -8,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	answerWant,
 	askFrom,
+	createOwnWants,
 	createWants,
 	forgetWants,
 	type GivenAnswer,
@@ -78,9 +80,8 @@ describe("the raising an ask says", () => {
 		expect(answerWant(id, yes, wants, first), "one to the ask now said").toBe(
 			true,
 		);
-		expect(answerWant(id, yes, wants), "one naming none, as before").toBe(true);
 		expect({ send, remove }, "what each panel took").toEqual({
-			send: [yes, yes],
+			send: [yes],
 			remove: [yes],
 		});
 	});
@@ -207,6 +208,111 @@ describe("the raising an ask says", () => {
 		for (const none of ["3", 0, -1, 1.5, null]) {
 			expect(read(none), `no count: ${String(none)}`).toEqual({ choices: [] });
 		}
+	});
+});
+
+// An answer that names no raising went to whichever ask its want said
+// as it arrived, so a yes the person gave one question could land on
+// the next, whose words they had not read.
+describe("an answer naming no raising", () => {
+	const id = wantId("approval", AT.toISOString());
+	const yes = { value: "yes" };
+	const words = { other: "Go ahead, but not tonight." };
+
+	/** Wants bound to a bus, and an ask that takes a yes or words. */
+	function asking() {
+		const { heard, wants } = bound();
+		const taken: [string, GivenAnswer][] = [];
+		const ask = (name: string) => ({
+			choices: [{ value: "yes", label: "Yes" }],
+			allowOther: true,
+			take: (given: GivenAnswer) => taken.push([name, given]),
+		});
+		return { heard, wants, taken, ask };
+	}
+
+	it("is taken as now by a want that has said one ask", () => {
+		const { wants, taken, ask } = asking();
+		wants.raise("approval", "Send the draft?", AT, ask("send"));
+
+		expect(answerWant(id, yes, wants), "a pick").toBe(true);
+		expect(answerWant(id, words, wants), "their words").toBe(true);
+		expect(taken).toEqual([
+			["send", yes],
+			["send", words],
+		]);
+	});
+
+	it("is taken by no ask of a want that has said more than one, and says so", () => {
+		const { heard, wants, taken, ask } = asking();
+		wants.raise("approval", "Send the draft?", AT, ask("send"));
+		const lowerSecond = wants.raise(
+			"approval",
+			"Remove the tree?",
+			LATER,
+			ask("remove"),
+		);
+		const said = heard.length;
+
+		expect(answerWant(id, yes, wants), "a pick, over two asks").toBe("unnamed");
+		expect(answerWant(id, words, wants), "their words").toBe("unnamed");
+		lowerSecond();
+		expect(
+			answerWant(id, yes, wants),
+			"a pick, once the first is said again: it may answer the second",
+		).toBe("unnamed");
+		expect(taken, "no ask took any of them").toEqual([]);
+		expect(heard.length, "and the want said nothing anew for them").toBe(
+			said + 1,
+		);
+		const last = heard.at(-1);
+		const first = last !== undefined && "ask" in last ? last.ask?.raised : 0;
+		expect(answerWant(id, yes, wants, first), "one naming the ask said").toBe(
+			true,
+		);
+	});
+
+	it("counts no raising the want never said, nor one ask said again in place", () => {
+		const { wants, taken, ask } = asking();
+		const own = createOwnWants(wants);
+		const more = { ask: ask("send") };
+		own.say("approval", "Send the draft?", AT, undefined, false, false, more);
+		// Beneath the ask, so the want never says it.
+		wants.raise(
+			"approval",
+			"Held: push the branch",
+			LATER,
+			ask("held"),
+			"",
+			true,
+		);
+		own.say(
+			"approval",
+			"Send the draft now?",
+			LATER,
+			undefined,
+			false,
+			false,
+			more,
+		);
+
+		expect(answerWant(id, yes, wants), "naming none, of one ask").toBe(true);
+		expect(taken).toEqual([["send", yes]]);
+	});
+
+	it("counts from the want's present id, begun anew by an ask over an answer nobody read", () => {
+		const { wants, taken, ask } = asking();
+		const read = "Answered you: the build is green.";
+		wants.raise("question", read, AT, undefined, undefined, false, true);
+		const lowerFirst = wants.raise("question", "Deploy?", AT, ask("deploy"));
+		lowerFirst();
+		wants.raise("question", "Roll back?", LATER, ask("back"));
+
+		expect(
+			answerWant(wantId("question", LATER.toISOString()), yes, wants),
+			"the one ask said under the id it was begun anew at",
+		).toBe(true);
+		expect(taken).toEqual([["back", yes]]);
 	});
 });
 
