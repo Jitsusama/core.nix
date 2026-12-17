@@ -30,6 +30,22 @@ GLIBC_TUNABLES=glibc.malloc.arena_max=1 \
   nix develop -c cargo bench --bench shared
 ```
 
+Another allocator is measured by loading it before the bench, which
+asks the system's for every byte: the bench is built once without
+being run, and the program `cargo` names is run with the library
+ahead of it. The figure the command's own allocator is chosen by
+(`src/main/keeps.rs`) was taken so, of nixpkgs' jemalloc 5.4.0 with
+its thread that gives freed memory back told to run. It is that
+library's under the bench, not the command's own under a node:
+
+```sh
+nix develop -c cargo bench --bench shared --no-run
+LD_PRELOAD="$(nix build --no-link --print-out-paths \
+  nixpkgs#jemalloc)/lib/libjemalloc.so" \
+  MALLOC_CONF=background_thread:true \
+  nix develop -c target/release/deps/shared-HASH --bench
+```
+
 - `main.rs`: what is asked, the steps and the table.
 - `home.rs`: one home's shared hyphae as counts, a row a ledger.
 - `shape.rs`: a row's counts by name, and another home's read from
