@@ -402,9 +402,10 @@
   # doesn't name from kept voices yet; this holds the rule it will name
   # by. It runs on the CPU, a little over two minutes on eight cores. A
   # store without the recordings fetches them first (ami.nix), and
-  # nothing built here holds them in the store, so one collected since
-  # fetches them again the next time ffmpeg or sox moves and the series
-  # is laid out anew.
+  # nothing built here holds them or the series laid out from them in
+  # the store. So on a store collected since, the next change to
+  # dictation's source, which builds this anew, lays the series out
+  # again and fetches all of them first.
   call-transcripts-names-kept-voices-as-well-as-it-did =
     let
       dictation = pkgs.callPackage ./package.nix { };

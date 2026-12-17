@@ -47,7 +47,10 @@
 //! or from a kept one were never more than 0.36 from their own and never
 //! less than 0.45 from another's; three were up to 0.45 from their own
 //! and as little as 0.44 from another's, which is why fewer than
-//! `LEAST_PIECES` name nobody and keep nobody.
+//! `LEAST_PIECES` name nobody and keep nobody. Everyone kept, on a call
+//! or not, can stand between a voice and its name, so the more people
+//! are kept the fewer voices are named; the series keep nine, and how
+//! naming thins past that is unmeasured.
 //!
 //! This is the rule alone. How well it names is kept/measured.rs.
 
