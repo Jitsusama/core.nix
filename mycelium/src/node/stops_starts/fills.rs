@@ -14,8 +14,10 @@
 //! own store knows. So the node whose look is the one to act reads
 //! its store, at each look and each reading between two, for the
 //! let-in of each machine it fills ([`Shared::to_fill`]): those
-//! root's arming file names and the makes of its own book, and no
-//! other, whatever name a link says.
+//! root's arming file names, the makes of its own book and those
+//! a file of root's names to be filled and nothing else
+//! ([`super::fills_too`]), and no other, whatever name a link
+//! says.
 //!
 //! A let-in counts where the store says a link with that name was
 //! let in since this node began, by a key or a dial that proved
@@ -59,6 +61,7 @@ use super::super::Shared;
 use super::acts::Acting;
 use super::armed::{self, ARMED, May};
 use super::empties::{Hands, last_words, program_of};
+use super::fills_too::FILLS_TOO_AT;
 use super::keep_as;
 use crate::store::Store;
 
@@ -191,6 +194,18 @@ struct Turns {
     last: BTreeMap<String, Last>,
     /// Why root's file wasn't taken, as the log was last told.
     untaken: Option<String>,
+    /// Why the file that names more machines to fill wasn't taken,
+    /// as the log was last told.
+    untaken_too: Option<String>,
+}
+
+/// Keeps in `told` why a file isn't taken, `why`, none where it is
+/// taken or there is none, answering the reason where it differs
+/// from the one told last.
+fn told_anew(told: &mut Option<String>, why: Option<String>) -> Option<String> {
+    let anew = why.clone().filter(|why| told.as_ref() != Some(why));
+    *told = why;
+    anew
 }
 
 /// The let-in a machine was last filled for, or passed over at,
@@ -229,15 +244,24 @@ impl Fills {
     }
 
     /// Lays the machines a look names to fill, `names`, where a file
-    /// that names some of them wasn't taken at this look.
+    /// that names some of them wasn't taken at this look: what it
+    /// kept of a machine named no more stays, since the file taken
+    /// again may name that machine at the next look, which is then
+    /// filled no second time for a let-in it was filled for.
     pub(super) fn named_short(&self, names: Vec<String>) {
-        self.named(Some(names));
+        self.held().named = Some(names);
     }
 
     /// What the node's log is told of the file that names more
-    /// machines to fill where it isn't taken for `why`.
-    pub(super) fn untaken_too(&self, _why: Option<String>) -> Option<String> {
-        None
+    /// machines to fill ([`FILLS_TOO_AT`]) where it isn't taken for
+    /// `why`, none where it is taken or there is none: said where
+    /// the reason differs from the one last told.
+    pub(super) fn untaken_too(&self, why: Option<String>) -> Option<String> {
+        let why = told_anew(&mut self.held().untaken_too, why)?;
+        Some(format!(
+            "fills no machine beside those it may stop: the file at {FILLS_TOO_AT} isn't \
+             taken: {why}"
+        ))
     }
 
     /// The machines to read the let-ins of: those named, none while
@@ -297,17 +321,11 @@ impl Fills {
     /// taken for `why`, none where it is taken or there is none:
     /// said where the reason differs from the one last told.
     pub(super) fn untaken(&self, why: Option<String>) -> Option<String> {
-        let mut kept = self.held();
-        let said = (why.as_ref())
-            .filter(|why| kept.untaken.as_ref() != Some(*why))
-            .map(|why| {
-                format!(
-                    "fills no machine as its link is let in: the file at {FILLS_AT} isn't \
-                     taken: {why}"
-                )
-            });
-        kept.untaken = why;
-        said
+        let why = told_anew(&mut self.held().untaken, why)?;
+        Some(format!(
+            "fills no machine as its link is let in: the file at {FILLS_AT} isn't \
+             taken: {why}"
+        ))
     }
 }
 
@@ -344,15 +362,17 @@ async fn said_now() -> Filling {
 
 impl<S: Store> Shared<S> {
     /// The machines a look names to fill, by name: those the arming
-    /// file names, `may`, and the makes this node's own book holds
-    /// standing, its own machine never. A book that can't be read
-    /// adds none.
-    pub(super) async fn to_fill(&self, may: &May, _too: &[String]) -> Vec<String> {
+    /// file names, `may`, the makes this node's own book holds
+    /// standing and those root's other file names to be filled and
+    /// nothing else, `too` ([`super::fills_too`]), its own machine
+    /// never. A book that can't be read adds none.
+    pub(super) async fn to_fill(&self, may: &May, too: &[String]) -> Vec<String> {
         let book = self.book.clone();
         let standing = tokio::task::spawn_blocking(move || book.standing()).await;
         let made = standing.ok().and_then(Result::ok).unwrap_or_default().made;
         let mut names: Vec<String> = (may.keys().cloned())
             .chain(made.into_iter().map(|made| made.machine))
+            .chain(too.iter().cloned())
             .filter(|one| *one != self.machine)
             .collect();
         names.sort_unstable();
@@ -362,17 +382,16 @@ impl<S: Store> Shared<S> {
 
     /// What a look lays of the node's fillings: the machines it
     /// names to fill ([`Self::to_fill`]) where it was armed and the
-    /// one to act, for the machines it `may` stop, and none where
-    /// it wasn't, so a turn that is out ends before its next
-    /// machine. Where it names any, the fillings due are begun
-    /// ([`Self::fills_let_in`]).
+    /// one to act, for the machines it `may` stop and those root's
+    /// file at [`FILLS_TOO_AT`] names at this look, and none where
+    /// it wasn't, that file unread, so a turn that is out ends
+    /// before its next machine ([`Self::names_by`]). Where it names
+    /// any, the fillings due are begun ([`Self::fills_let_in`]).
     pub(super) async fn fills_named(&self, acting: Option<&May>, hands: &Hands, folder: &Path) {
-        let Some(may) = acting else {
-            hands.filling.named(None);
-            return;
-        };
-        hands.filling.named(Some(self.to_fill(may, &[]).await));
-        self.fills_let_in(hands, folder);
+        let too = (Path::new(FILLS_TOO_AT), armed::ROOT);
+        if self.names_by(acting, too, &hands.filling).await {
+            self.fills_let_in(hands, folder);
+        }
     }
 
     /// Begins the fillings due at a look, or at a reading between
