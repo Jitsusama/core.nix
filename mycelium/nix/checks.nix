@@ -215,7 +215,9 @@ let
   # their tests, as `mycelium-passes-clippy` below says of itself:
   # `from` is the package whose source holds them, `lint` what clippy
   # is asked to read, `run` the test programs cargo is asked for,
-  # `count` how many they are and `whose` their name in words.
+  # `count` how many they are and `whose` their name in words. It
+  # builds once from an empty target, thrown away, so it writes no
+  # incremental cache for nothing to read: 266 s where it took 318 s.
   lintsThenRuns =
     {
       name,
@@ -231,6 +233,7 @@ let
         nativeBuildInputs = old.nativeBuildInputs ++ old.nativeCheckInputs ++ [ pkgs.clippy ];
         buildPhase = ''
           set -o pipefail
+          export CARGO_INCREMENTAL=0
           say() { echo "${name}: $*"; }
           built=$TMPDIR/tests-built
           CARGO_TARGET_DIR=$TMPDIR/tests CARGO_PROFILE_DEV_DEBUG=0 \
@@ -277,9 +280,7 @@ let
           fi
         '';
         doCheck = false;
-        installPhase = ''
-          touch $out
-        '';
+        installPhase = "touch $out";
       });
     in
     if pkgs.stdenv.hostPlatform.isDarwin then made.overrideAttrs { __noChroot = true; } else made;
@@ -738,7 +739,8 @@ let
     # built on a Mac, still says that, and the gate's yes still says
     # no Mac built it. Where no cache has the Mac's rustc the check
     # cannot be built, and says so as a build that could not start,
-    # never as a red of the tree.
+    # never as a red of the tree. Like the lint it writes no incremental
+    # cache: the same check for Linux took 247 s so, 289 s writing one.
     mycelium-type-checks-for-a-mac =
       let
         sysroot = pkgs.runCommand "mycelium-mac-sysroot" { } ''
@@ -771,6 +773,7 @@ let
         forMac = whole.overrideAttrs {
           pname = "mycelium-type-checks-for-a-mac";
           buildPhase = ''
+            export CARGO_INCREMENTAL=0
             export RUSTFLAGS="''${RUSTFLAGS:-} --sysroot ${sysroot}"
             export CC_aarch64_apple_darwin=${noCc} AR_aarch64_apple_darwin=${noAr}
             mkdir "$TMPDIR/no-sdk"
@@ -781,9 +784,7 @@ let
             fi
           '';
           doCheck = false;
-          installPhase = ''
-            touch $out
-          '';
+          installPhase = "touch $out";
         };
       in
       # Every test is type-checked only where the tests are in its source.
