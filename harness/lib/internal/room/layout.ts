@@ -13,8 +13,8 @@
  * A config that tells a layout out of shape, or can't be read at all,
  * is read as the one held before too, and the reading keeps how it
  * failed so what reports the key can say so. A home folder a test
- * suite holds (`layout-held.ts`) is read as the one held before with
- * no config read. That is what a machine
+ * suite holds (`layout-held.ts`) is read as the layout the suite
+ * tells, with no config read. That is what a machine
  * did before a config could tell, so nothing is looser for it; it is
  * no answer for a place laid out otherwise, whose machine would then
  * read as no cloud machine. Refusing there instead comes with the
@@ -53,7 +53,8 @@ const readings = (): Map<string, RoomReading> =>
 export function roomReading(home: string = homedir()): RoomReading {
 	const known = readings().get(home);
 	if (known !== undefined) return known;
-	if (roomLayoutHeld(home)) return { layout: ROOM_BEFORE };
+	const held = roomLayoutHeld(home);
+	if (held !== undefined) return { layout: held };
 	const settled = settledRoom(ownConfig(home));
 	const reading: RoomReading =
 		settled.unread === undefined

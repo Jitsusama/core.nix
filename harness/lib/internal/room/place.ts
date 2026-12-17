@@ -283,6 +283,7 @@ export function roomWorkFolder(
 	disk: Pick<RoomDisk, "isFolder"> = MACHINE_DISK,
 	layout: RoomLayout = roomLayout(),
 ): string | undefined {
+	if (!disk.isFolder(layout.root)) return undefined;
 	if (!disk.isFolder(roomMark(layout))) return undefined;
 	if (!disk.isFolder(roomTrees(layout))) return undefined;
 	return roomWork(layout);

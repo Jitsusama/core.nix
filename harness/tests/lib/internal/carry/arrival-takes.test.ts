@@ -19,7 +19,7 @@ const diskOf = (...folders: string[]) => ({
 	isFolder: (path: string) => folders.includes(path),
 });
 
-const ROOM = diskOf("/world/world.git/objects", "/world/trees");
+const ROOM = diskOf("/atoll", "/atoll/atoll.git/objects", "/atoll/trees");
 
 describe("what a pi-carry says its arrival takes", () => {
 	it("says on a room's disk that it makes a tree in the room's shared trees, on one line", () => {

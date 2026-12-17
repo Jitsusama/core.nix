@@ -96,7 +96,16 @@ useSecretStore(memorySecretStore());
 // Nothing is laid at this one, and a case about the file names its own.
 useLauncherFileForTests(join(sandbox, "launcher-says"));
 // Nor is a case that leaves a cloud machine's layout unsaid judged by
-// what the config of the machine it runs on tells: it reads the one
-// the package held before a config could, on every machine. A case
-// about a told layout names a home folder of its own.
-holdRoomLayoutForTests();
+// what the config of the machine it runs on tells, or by that machine
+// being a cloud one: it reads this layout, which no machine has, on
+// every machine. A case about a told layout names a home folder of
+// its own.
+holdRoomLayoutForTests({
+	root: "/atoll",
+	store: "atoll.git",
+	repositories: [
+		["home", "basin", "git"],
+		["home", "basin", "trees"],
+	],
+	machines: "skiff-cloud-room-",
+});

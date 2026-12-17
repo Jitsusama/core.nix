@@ -89,7 +89,8 @@ describe("workDir", () => {
 		deviceOf: (path) =>
 			path === "/atoll" ? 2064 : path === homedir() ? home : undefined,
 		isFolder: (path) =>
-			folders && ["/atoll/reef.git/objects", "/atoll/trees"].includes(path),
+			folders &&
+			["/atoll", "/atoll/reef.git/objects", "/atoll/trees"].includes(path),
 		stands: (path) => links.includes(path),
 		laneId: () => id,
 	});
@@ -271,7 +272,10 @@ describe("the folders a room's sessions share", () => {
 
 	it("are its trees folder, its bare repository and where its arrivals make trees and put a returning session's earlier one aside, on a disk that holds both", () => {
 		expect(
-			roomShared({ isFolder: (path) => [STORE, TREES].includes(path) }, ATOLL),
+			roomShared(
+				{ isFolder: (path) => [ATOLL.root, STORE, TREES].includes(path) },
+				ATOLL,
+			),
 		).toEqual({
 			trees: TREES,
 			store: "/atoll/reef.git",
@@ -280,9 +284,14 @@ describe("the folders a room's sessions share", () => {
 		});
 	});
 
-	it.each([STORE, TREES])("are none on a disk without %s", (missing) => {
-		expect(
-			roomShared({ isFolder: (path) => path !== missing }, ATOLL),
-		).toBeUndefined();
-	});
+	// The root too: one reached by a link is no folder, and a fenced
+	// command that could swap it would move what every fence keeps.
+	it.each([ATOLL.root, STORE, TREES])(
+		"are none on a disk without %s",
+		(missing) => {
+			expect(
+				roomShared({ isFolder: (path) => path !== missing }, ATOLL),
+			).toBeUndefined();
+		},
+	);
 });

@@ -6,7 +6,7 @@
  */
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -91,23 +91,25 @@ describe("the layout a machine reads for its cloud machines", () => {
 
 	// The suite's setup holds its own home folder, so a case that says
 	// no layout is the same on a machine whose config tells one.
-	it("is the one held before for a home folder a suite holds, whatever its config tells", () => {
+	it("is the layout a suite tells for the home folder it holds, whatever its config tells", () => {
 		const home = homeWith(
 			"held",
-			telling({ root: "/atoll", store: "reef.git" }),
+			telling({ root: "/strait", store: "reef.git" }),
 		);
+		const suite = { root: "/holm", store: "reef.git", repositories: [] };
 		const own = process.env.HOME;
+		const before = roomLayoutHeld(homedir());
 		process.env.HOME = home;
 		try {
-			holdRoomLayoutForTests();
-			expect(roomLayoutHeld(home), "the folder held").toBe(true);
-			expect(roomReading(home)).toEqual({ layout: ROOM_BEFORE });
+			holdRoomLayoutForTests(suite);
+			expect(roomLayoutHeld(home), "the folder held").toBe(suite);
+			expect(roomReading(home)).toEqual({ layout: suite });
 		} finally {
 			process.env.HOME = own;
-			holdRoomLayoutForTests();
+			if (before !== undefined) holdRoomLayoutForTests(before);
 		}
-		expect(roomLayoutHeld(home), "held no longer").toBe(false);
-		expect(roomLayout(home).root).toBe("/atoll");
+		expect(roomLayoutHeld(home), "held no longer").toBeUndefined();
+		expect(roomLayout(home).root).toBe("/strait");
 	});
 
 	it("says nothing went unread where the config tells one, or tells none", () => {
