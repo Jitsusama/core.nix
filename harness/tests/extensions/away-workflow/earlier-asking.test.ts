@@ -9,22 +9,9 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { hereWants } from "../../../extensions/away-workflow/here.ts";
-import { keptWants } from "../../../extensions/away-workflow/kept-wants.ts";
 import type { Earlier } from "../../../lib/internal/session/askings.ts";
-import {
-	readKept,
-	readTaken,
-	writeKept,
-} from "../../../lib/internal/session/kept-wants.ts";
-import {
-	createOwnWants,
-	createWants,
-	onWants,
-	type WantEvent,
-} from "../../../lib/internal/session/wants.ts";
+import { askingIn } from "./support/asking.ts";
 
 const ASKED = new Date("2026-12-16T12:00:00.000Z");
 /** When they wrote: before the ask that stands was said. */
@@ -42,33 +29,7 @@ afterEach(() => {
 });
 
 /** A session that asks, what its wants say, and each ask it is told a line of theirs came for. */
-function asking() {
-	const all = createWants(0);
-	const said: WantEvent[] = [];
-	const told: string[] = [];
-	const bus = createEventBus();
-	onWants(bus, (want) => said.push(want));
-	all.bind(bus);
-	const wants = keptWants(createOwnWants(all), {
-		written: (ask) => told.push(ask),
-		save: (name, kept, taken) => writeKept(name, kept, dir, taken),
-		taken: (name) => readTaken(name, dir),
-		load: (name) => readKept(name, dir) ?? [],
-		session: () => "sess-earlier",
-	});
-	const here = hereWants(wants, (kind) => all.stands?.(kind) ?? false);
-	/** Whether a want of `kind` was ever said ended. */
-	const ended = (kind: string) =>
-		said.some((want) => want.kind === kind && want.said === null);
-	/** Whether the question, as last said, says a line of theirs came. */
-	const marked = () => {
-		const last = said.filter((want) => want.kind === "question").at(-1);
-		return last !== undefined && "writtenTo" in last;
-	};
-	const ctx = { sessionManager: { getSessionId: () => "sess-earlier" } };
-	const ends = (text: string) => here.settled(ctx as never, text);
-	return { wants, here, told, ended, marked, ends };
-}
+const asking = () => askingIn(dir, "sess-earlier");
 
 describe("words written to an asking that gave way to another ask", () => {
 	const to: Earlier = { asking: "other", kind: "question", was: FIRST };
