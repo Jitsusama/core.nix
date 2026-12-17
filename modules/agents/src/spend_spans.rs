@@ -205,10 +205,8 @@ pub fn rows(survey: &Survey, place: &str, cells: &[&Cell], seen: SpendSeen) -> V
         // what stands between it and the whole.
         // A mark copies nothing: its one act opens why.
         let copy = json!({"key": "verb:copy", "copy": said});
-        let mut acts: Vec<Value> = Some(copy)
-            .filter(|_| said != spoken.unread())
-            .into_iter()
-            .collect();
+        let copies = said != spoken.unread();
+        let mut acts: Vec<Value> = copies.then_some(copy).into_iter().collect();
         let drawer = why.map(|why| {
             acts.push(page::peek());
             json!({"title": name, "facts": [{"name": name, "said": why}]})

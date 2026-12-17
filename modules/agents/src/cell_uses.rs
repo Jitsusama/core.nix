@@ -223,6 +223,7 @@ mod tests {
 
     use crate::contract;
     use crate::inputs::Inputs;
+    use crate::uses::Failed;
 
     const PAGE: &str = "cell/TIDE01";
     const LENS: &str = "lens/heaviest";
