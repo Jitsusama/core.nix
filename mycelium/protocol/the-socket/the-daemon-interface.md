@@ -1624,12 +1624,12 @@ the quest holding its turn of the pair this machine and `to` are.
 The reason is held as a worker machine
 holds it (The Socket, `"CarryAsked"`), with the unit's name and this
 machine's, before anything is asked. A quest is carried between a pair
-of worker machines one session at a time, and the pair carries four
+of worker machines one session at a time, and the pair carries sixteen
 quests' at once, whichever way round. A second ask of a quest whose
 carry is out is `refused`, saying that the quest holds the turn, since
-when, that it is held an hour at most and when to ask again; a fifth
+when, that it is held an hour at most and when to ask again; a seventeenth
 quest's is `refused`, saying which quest holds the oldest turn, since
-when, that four are a pair's most and when to ask again. Both open with
+when, that sixteen are a pair's most and when to ask again. Both open with
 the quest that holds the turn, are said before anything is waited for,
 and the log says that ask: at most one line for each ask refused,
 fewer where the words repeat inside the 256 lines the node keeps. It

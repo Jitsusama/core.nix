@@ -15,17 +15,16 @@
 //! A call keeps a voice only where it's a Meet with one other person in
 //! it, whose far end is then theirs, which is what the measure keeps
 //! from, and only from what was heard by the Meet's last look, since
-//! someone may have joined after it. The Meet's people are those it
-//! gave a name for: someone in it under no name, or one of asterisks
-//! alone, isn't among them (the google daemon and meet.rs each pass such a one
-//! by), so a Meet of three can read as one of two and its far end be
-//! kept as the named one's. A voice named among several isn't
-//! kept, since voices told apart each hold a little of the others; nor
-//! is a Tuple call's, nor that of someone only invited, who may not be
-//! who came; nor any of a call Joel stopped the transcribing of, which
-//! is how he honours someone asking not to be written down (hear.rs
-//! keeps those from here). A call stopped after an earlier leg of it
-//! kept a voice lets that voice go (`let_go`).
+//! someone may have joined after it. Someone in it under no name, or
+//! one of asterisks alone, is on its record as someone Meet hasn't
+//! named (meet.rs), so a Meet of three never reads as one of two whose
+//! far end would be kept as the named one's. A voice named among
+//! several isn't kept, since voices told apart each hold a little of
+//! the others; nor is a Tuple call's, nor that of someone only invited,
+//! who may not be who came; nor any of a call Joel stopped the
+//! transcribing of, which is how he honours someone asking not to be
+//! written down (hear.rs keeps those from here). A call stopped after
+//! an earlier leg of it kept a voice lets that voice go (`let_go`).
 //!
 //! Someone in a Meet twice, as from a second device, is on its record
 //! twice, and can't be told from two people of one name, so on that

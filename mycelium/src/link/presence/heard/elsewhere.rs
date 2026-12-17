@@ -33,6 +33,12 @@ enum Kept {
     /// A link of this node's own says who lives on that machine, so
     /// the word is let go and nothing is said of it.
     HeardHere,
+    /// This node holds the session, or held it, by its id or by an
+    /// address, so the word is let go for why it says, which a link
+    /// says whole of a few in a while ([`Refusals::held_whole`]).
+    ///
+    /// [`Refusals::held_whole`]: crate::link::presence::heard::refusals::Refusals::held_whole
+    Held(String),
 }
 
 impl<S: Store> End<S> {
@@ -55,13 +61,14 @@ impl<S: Store> End<S> {
         } else {
             Err("as relayed from another machine, which a worker can't".to_owned())
         };
-        let why = match kept {
+        let (why, held) = match kept {
             Ok(Kept::Listed) => {
                 self.shown_refused.remove(session);
                 return Refused::Unsaid;
             }
-            Ok(Kept::HeardHere) => None,
-            Err(why) => Some(why),
+            Ok(Kept::HeardHere) => (None, false),
+            Ok(Kept::Held(why)) => (Some(why), true),
+            Err(why) => (Some(why), false),
         };
         // What it told of that session before stands no longer: its
         // newest word is the one let go.
@@ -88,6 +95,15 @@ impl<S: Store> End<S> {
                 "{why}; that is {most} sessions whose word was let go, so a word of another \
                  is let go unsaid until one of them ends or is kept"
             ));
+        }
+        // A link's opening tells of every session on the machines it
+        // links, so past a few in a while one held here is counted.
+        if held {
+            let now = tokio::time::Instant::now();
+            self.say_refusals_owed(now);
+            if !self.refusals.held_whole(&self.other, session, now) {
+                return Refused::Unsaid;
+            }
         }
         dropped(&why)
     }
@@ -135,7 +151,7 @@ impl<S: Store> End<S> {
             return Ok(Kept::HeardHere);
         }
         match (told.held_as(&reading.presences, &gone), &self.tells_shown) {
-            (Some(why), _) => Err(why),
+            (Some(why), _) => Ok(Kept::Held(why)),
             (None, Some(teller)) => {
                 let cut = told.cut();
                 teller.keep(told)?;

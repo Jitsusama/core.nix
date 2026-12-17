@@ -275,6 +275,14 @@ export interface KeptWants extends OwnWants {
 	 */
 	unwritten(cause: KeptCause, now?: Date, parts?: WantParts): boolean;
 	/**
+	 * Log that the reply to their line asked the question it was
+	 * written to on the line `said`, the same ask in other words: kept
+	 * by the reply, with both lines. The caller then says it on that
+	 * line, which puts the words in its place and takes the mark off.
+	 * Answers whether a mark was there.
+	 */
+	reworded(said: string, now?: Date): boolean;
+	/**
 	 * Whether the question that stands, unanswered, is asked on the
 	 * line `said`, whatever its parts: the line is the ask's name.
 	 */
@@ -524,8 +532,9 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 		wrote: KeptWant,
 		cause: KeptCause | OverCause,
 		now: Date,
+		askedAs?: string,
 	) => {
-		const outcome = outcomeOf(wrote, cause, now);
+		const outcome = outcomeOf(wrote, cause, now, askedAs);
 		if (outcome !== undefined) store.askedAgain?.(outcome);
 	};
 	/**
@@ -719,6 +728,17 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			if (kept?.writtenTo === undefined) return false;
 			unmark(kept, cause, now, parts);
 			save();
+			return true;
+		},
+		reworded(said, now = new Date()) {
+			session();
+			const kept = held.get("question");
+			if (kept?.writtenTo === undefined) return false;
+			try {
+				logOutcome(kept, "reply", now, keptLine(said));
+			} catch {
+				// Unwritten: one fewer is counted, and the ask is said all the same.
+			}
 			return true;
 		},
 		asksOn(said) {

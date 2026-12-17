@@ -38,9 +38,11 @@ import { questRecordFor } from "../../lib/internal/quest/workspace/record-of.ts"
 import { isRecord } from "../../lib/internal/record.ts";
 import { askOwnOnMesh } from "../../lib/internal/session/own-on-mesh.ts";
 import { askQuestSpent } from "../../lib/internal/session/quest-spent.ts";
-import { type BuiltFrom, builtFromAt } from "../../lib/mesh/built-from.ts";
+import type { BuiltFrom } from "../../lib/mesh/built-from.ts";
+import { machinesRunAt } from "../../lib/mesh/code-run.ts";
+import { machineAsked } from "../../lib/mesh/looks/machine-held.ts";
 import { ownChangesBeside } from "../../lib/mesh/looks/own-changes.ts";
-import { type RunGh, trunkHeldBy } from "../../lib/mesh/looks/trunk-held.ts";
+import type { RunGh } from "../../lib/mesh/looks/trunk-held.ts";
 import {
 	countsMoved,
 	keepReading,
@@ -119,7 +121,7 @@ export function readingPlaces(pi: Pick<ExtensionAPI, "exec">): LandingPlaces {
 		// The folder the spend report's missions keep the same points in
 		// (extensions/spend-workflow/reports.ts), so either fills it.
 		trunkHeld: stateDir("trunk-held"),
-		built: (patience) => builtFromAt(undefined, patience),
+		built: (patience) => machinesRunAt(undefined, patience),
 		gh: async (args) =>
 			(await pi.exec("gh", [...args], { timeout: GH_WAIT_MS })).stdout,
 		questOf: (session) => questRecordedIn(session),
@@ -210,7 +212,7 @@ function askWhatBuildsHold(
 	const trunks = trunksLanded(places.ownChanges, quest);
 	if (trunks.length === 0) return;
 	const asked = built.map((one) =>
-		trunkHeldBy(places.trunkHeld, one.commit, trunks, places.gh, now),
+		machineAsked(places.trunkHeld, one, trunks, places.gh, now),
 	);
 	// A host that can't be asked leaves the landing not known, as it was.
 	Promise.all(asked).catch(() => undefined);

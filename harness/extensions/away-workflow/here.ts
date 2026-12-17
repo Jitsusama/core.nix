@@ -170,18 +170,38 @@ export interface HereWants {
 		toLook?: boolean,
 		to?: Earlier,
 	): readonly KeptKind[];
-	/** A run settled on `text` with them not away, in a session they can read. */
-	settled(ctx: ExtensionContext, text: string, now?: number): void;
 	/**
-	 * The line `text` asks them on, where no question of the session's
+	 * A run settled with them not away, in a session they can read:
+	 * `ran` is the run, or the words it settled on alone. A question
+	 * their line was written to is kept by a reply that ends on its
+	 * line; and by one that asks the same ask in other words
+	 * (same-ask.ts), where no run since their line may have changed
+	 * something: in place, with the start and count it had and the
+	 * words the reply gives it. A run that may have, or one nobody
+	 * counted, has most likely moved the question on, and what it asks
+	 * is a new ask.
+	 */
+	settled(ctx: ExtensionContext, ran: Weighed | string, now?: number): void;
+	/**
+	 * The line `ran` asks them on, where no question of the session's
 	 * own stands: an ask said for the first time, which is sent back
 	 * once before it is said (settle-first.ts). Nothing while one
 	 * stands, whatever its line, since a run a peer woke says it again
 	 * in other words; an answer listed as unseen is no such question.
-	 * A question their line was written to stands only on its own
-	 * line: the reply to them that asks on another asks anew.
+	 * A question their line was written to stands only as
+	 * {@link HereWants.settled} keeps it: the reply to them that asks
+	 * otherwise asks anew. What `ran` may have changed is weighed here
+	 * too, as {@link HereWants.ran} weighs it.
 	 */
-	asksAnew(text: string): string | undefined;
+	asksAnew(ran: Weighed | string): string | undefined;
+	/**
+	 * A run ended, whoever judges it and whether or not it is sent
+	 * back: what it may have changed is weighed, so a question kept
+	 * for the same ask in other words rests on every run since their
+	 * line, the ones nothing else here is told of among them. Handed
+	 * back as it was.
+	 */
+	ran<R extends Ran | undefined>(run: R): R;
 	/**
 	 * The ask an earlier reply of the settling `ran` ended on, where it
 	 * is still to be judged before the last reply is: its reply, the
@@ -243,7 +263,24 @@ export interface Ran {
 	readonly aborted: boolean;
 	/** The last words it said. */
 	readonly lastText: string;
+	/**
+	 * How many of its tool calls may have changed something
+	 * (keep-going.ts). Unsaid where nobody counted, which is read as
+	 * some.
+	 */
+	readonly changes?: number;
 }
+
+/** A run's last words, with what it may have changed where counted. */
+type Weighed = Pick<Ran, "lastText" | "changes">;
+
+/** What `ran` may have changed, where counted, for what is judged in it. */
+const changedIn = (ran: Pick<Ran, "changes">): Pick<Ran, "changes"> =>
+	ran.changes === undefined ? {} : { changes: ran.changes };
+
+/** The words a run settled on. */
+const wordsOf = (ran: Weighed | string): string =>
+	typeof ran === "string" ? ran : ran.lastText;
 
 const KEPT_KINDS: readonly KeptKind[] = ["question", "blocked"];
 
@@ -293,6 +330,26 @@ export function hereWants(
 	/** When their newest line to the session as it asks now was written. */
 	let wroteAt: number | undefined;
 	/**
+	 * Whether a run since their last line may have changed something:
+	 * so, until a line of theirs comes and each run after it is known
+	 * to have changed nothing.
+	 */
+	let moved = true;
+	/** Take note of what `ran` may have changed. */
+	const ranOn = (ran: Pick<Ran, "changes"> | string | undefined) => {
+		if (typeof ran !== "object" || ran.changes !== 0) moved = true;
+	};
+	/**
+	 * How a reply that asks on `asked` keeps the question their line
+	 * was written to: on its very line; or as the same ask in other
+	 * words, where nothing may have changed since their line. Neither,
+	 * it is another ask.
+	 */
+	const keptBy = (asked: string): "line" | "reworded" | undefined => {
+		if (wanting.asksOn(asked)) return "line";
+		return !moved && !wanting.another(asked) ? "reworded" : undefined;
+	};
+	/**
 	 * End the question their line was written to, since the reply to
 	 * that line asks it no more: ended as their word ended one before
 	 * a question stood through their line, and from when the line
@@ -314,6 +371,7 @@ export function hereWants(
 	// Settle the question their line was written to as a run ends that
 	// is not judged here, by the rule a judged reply is held to.
 	const unjudged = (ran: Ran | undefined = undefined, now = Date.now()) => {
+		ranOn(ran);
 		const at = wanting.standing("question")?.writtenTo;
 		if (at === undefined) return;
 		const when = new Date(now);
@@ -456,17 +514,21 @@ export function hereWants(
 		const asked = askIn(text);
 		if (asked !== undefined) {
 			// Another ask than the one they wrote to: that one is over,
-			// and this is new, however near its words. The line is the
-			// ask's name, so its parts may differ and it is the same.
-			const other = written && !wanting.asksOn(asked);
+			// and this is new. The line is the ask's name, so its parts
+			// may differ and it is the same.
+			const kept = written ? keptBy(asked) : undefined;
+			const other = written && kept === undefined;
 			if (other) over("other ask", now);
 			// The ask they wrote to, said again: the want it was, with the
 			// words that first laid it out, so nothing of it reads as new.
 			// Only the parts this reply says under its mark replace those.
-			else if (written) {
+			else if (kept === "line") {
 				wanting.unwritten("reply", at, askPartsIn(text));
 				return;
 			}
+			// The same ask in other words: its log says both lines, and
+			// saying it below puts the new words in its place, mark off.
+			else if (kept === "reworded") wanting.reworded(asked, at);
 			// A look they can answer, raised in this run, is the ask the
 			// line makes: the question is kept, and said by nothing while
 			// that look asks. Never where the reply answers a line of
@@ -541,24 +603,33 @@ export function hereWants(
 				// stands, marked, and the reply to the line settles it. A
 				// block ends at their line, as does an answer they had not
 				// read and a question a look asks.
+				const marked = wanting.standing(kind)?.writtenTo !== undefined;
 				const stands = kind === "question" && wanting.written(new Date(at));
 				if (!stands) wanting.endedByWord(kind, new Date(at));
+				// The run their line starts is the one weighed from here.
+				else if (!marked) moved = false;
 			}
 			if (awaited) heard(answering, at);
 			return answered;
 		},
-		settled(ctx, text, now = Date.now()) {
+		settled(ctx, ran, now = Date.now()) {
 			const since = ended;
 			ended = now;
 			resting = () => rests(ctx);
-			judged(ctx, text, now, since);
+			ranOn(ran);
+			judged(ctx, wordsOf(ran), now, since);
 			// A look that left in the run, which neither took its question
 			// back nor asked anew: the question asks by itself now.
 			unasked();
 		},
-		asksAnew(text) {
+		ran(run) {
+			ranOn(run);
+			return run;
+		},
+		asksAnew(ran) {
+			ranOn(ran);
 			const standing = wanting.standing("question");
-			const asked = askIn(text);
+			const asked = askIn(wordsOf(ran));
 			// One their line was written to stands only for the reply to
 			// settle: another ask than it is said for the first time. So
 			// is another ask said over one unwritten, which reaches them
@@ -566,7 +637,7 @@ export function hereWants(
 			const written = standing?.writtenTo !== undefined;
 			const other =
 				asked !== undefined &&
-				(written ? !wanting.asksOn(asked) : wanting.another(asked));
+				(written ? keptBy(asked) === undefined : wanting.another(asked));
 			const stands = standing !== undefined && standing.answered !== true;
 			return stands && !other ? undefined : asked;
 		},
@@ -577,7 +648,8 @@ export function hereWants(
 			// Their line after it may answer it, and the reply to that
 			// line is the one that says whether it does.
 			if (wroteAt !== undefined && wroteAt >= ask.endedAt) return undefined;
-			return { ...ask, asked, stood: wanting.asksOn(asked) };
+			const stood = wanting.asksOn(asked);
+			return { ...ask, asked, stood, ...changedIn(ran) };
 		},
 		earlierBlocked(ran) {
 			const block = earlierBlockedOf(ran);
@@ -585,7 +657,8 @@ export function hereWants(
 			if (wroteAt !== undefined && wroteAt >= block.endedAt) return undefined;
 			const line = blockedLine(block.lastText) || BLOCKED_UNSAID;
 			const stood = saidAlready("blocked", line, false);
-			return { ...block, asked: lastLineOf(block.lastText), stood };
+			const asked = lastLineOf(block.lastText);
+			return { ...block, asked, stood, ...changedIn(ran) };
 		},
 		restedBlocked(text, answers) {
 			const line = blockedLine(text) || BLOCKED_UNSAID;

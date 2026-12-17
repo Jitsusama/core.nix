@@ -25,16 +25,16 @@
  * a session's senses only while it gathers the session: the pi that
  * starts says each sense again and the node takes each anew, at a new
  * count, told how it stands with nothing marked as changed. Read
- * against what the wait had read before, that is no word, and a change
- * made between the quit and the start would never be told. So the wait
- * of a process the park watch armed is written without what it had
- * read ({@link startsAnew}), as one carried to another machine is, and
- * the pi that starts is told once how each sense stands: one turn
- * after a start, and no change missed.
- *
- * Known wrong: a room's seat writes its wait with what it had read,
- * and its node takes its presence away as its link closes, so a seat
- * is open to that miss.
+ * against the marks the wait kept of the node's records, that is no
+ * word, and a change made between the quit and the start would never
+ * be told. So the wait of a process the park watch armed is written
+ * without those marks ({@link startsAnew}), as one carried to another
+ * machine is. Every wait is written with what each unit held as it
+ * last read it, which any node can say, and the pi that starts is
+ * told how a sense stands only where a unit holds something else: no
+ * turn for a start, and no change missed. A room's seat, whose node
+ * takes its presence away as its link closes, is held the same way
+ * (the mesh's tools/sense-carried.ts).
  *
  * Two things join the park watch, which decides the start, to the job
  * workflow, which carries at the quit:
