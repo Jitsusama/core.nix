@@ -158,6 +158,9 @@ QtObject {
         const beside = Grounds.falls(half.fall,
             Object.assign({}, at, { y: half.y, her: 300, clock: 1516 }));
         expect("she straight under it and further on, it's beside her", beside.y, 300);
+        expect("she held there a tenth of a second, it's at her height yet and never past her",
+            Grounds.falls(beside.fall, Object.assign({}, at, { y: 300, her: 300, clock: 1616 })).y,
+            300);
         const alone = Grounds.falls(beside.fall,
             Object.assign({}, at, { y: 300, her: null, clock: 1532 }));
         expect("she gone aside, it goes on down from there at the speed it had, no hitch: "

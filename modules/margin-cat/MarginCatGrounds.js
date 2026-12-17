@@ -156,8 +156,10 @@ function falls(fall, at) {
     if (at.her !== null && at.her < at.y) {
         return { y: at.her, landed: false, fall: { from: at.her, at: at.clock } };
     }
-    const own = begun.from + Ways.fallen(speed, (at.clock - begun.at) / 1000);
-    const y = Math.min(at.to, Math.max(at.y, own, at.her ?? at.y));
+    // Beside her it's at her height and no lower: its own fall would edge
+    // it past her a turn and back the next.
+    const own = at.her ?? begun.from + Ways.fallen(speed, (at.clock - begun.at) / 1000);
+    const y = Math.min(at.to, Math.max(at.y, own));
     return { y, landed: y >= at.to - 0.5, fall: { from: begun.from,
         at: at.clock - lasted(speed, y - begun.from) * 1000 } };
 }

@@ -328,7 +328,7 @@ function rounds(lies, at, puppy, around) {
         && Math.abs(perch.top - at.column.top) >= 1;
     const stacked = apart && Math.abs(perch.left - at.column.left) < 1
         && Math.abs(perch.width - at.column.width) < 1;
-    const goes = stacked || (apart && (perch.floors || at.column.top < perch.top));
+    const goes = stacked || (apart && at.column.top < perch.top);
     const round = side => {
         const { next, out: off, x, lifted } = Hops.counted(lies, at, puppy, side);
         if (!next || next.ends < Letters.REACH || next.closed.ends) {
