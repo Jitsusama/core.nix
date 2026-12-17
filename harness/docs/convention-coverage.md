@@ -441,7 +441,8 @@ is followed by judgment, not by a regex.
   (`extensions/review-integration/tools/change-size.ts`) by the
   measure `outweighs` (`lib/core/review/diff.ts`). The call that
   marks it gives the why as `comment`, said as that remark down
-  `review_say`'s road (`tools/offer-ready.ts`). Not read: a
+  `review_say`'s road, in `setReady`
+  (`extensions/review-integration/tools/offer-ready.ts`). Not read: a
   change proposed ready or put to reviewers as a draft, one
   whose diff or head its host won't give, and lines removed,
   so tests rewritten in place count as added.
