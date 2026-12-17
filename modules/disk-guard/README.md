@@ -4108,8 +4108,10 @@ the power and weighs each new look against it.
   USB port that can give power shows as a supply of the system's, offline for good, and
   read as off the charger it kept routine work waiting for ever. A Mac on a UPS still
   reads as off the charger with no battery, since `pmset` says so itself. A Mac's
-  reading waits five seconds for `pmset` and no longer, as its desktop's commands do:
-  asked with no bound, one that wedged held the step and every pass with it.
+  reading gives `pmset` five seconds and then kills it, as its desktop's commands are:
+  asked with no bound, one that wedges would hold the step and every pass with it.
+  Known and left: one the kill can't end holds the step until the kernel lets it go,
+  and a step that also asks whether power is being saved may wait ten seconds.
 - One look that reads the charger come or gone is doubted until the next agrees. Gone,
   because a dock or a USB supply settling its contract anew reads so for a moment, and
   that look stopped a count or a deduplication under way, the deduplication to begin

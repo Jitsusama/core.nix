@@ -1,7 +1,9 @@
 //! A Mac's desktop: whether the person has asked to save power, through
 //! pmset, and the notice the user daemon keeps them told with, through
 //! osascript. macOS keeps what it showed, so a notice once shown can't be
-//! withdrawn, only followed by the next.
+//! withdrawn, only followed by the next. The machine's guard, which has
+//! no desktop, asks pmset where power comes from through the bounded
+//! runner kept here.
 
 use crate::commands::{Job, Ran};
 use crate::notices::{Change, Urgency};

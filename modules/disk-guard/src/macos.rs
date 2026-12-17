@@ -126,8 +126,8 @@ pub fn pressure(_proc_pressure: &Path) -> io::Result<crate::moments::Pressure> {
 
 /// Where power comes from, as `pmset` says, waited for no longer
 /// than the desktop's commands are: each step asks, and a `pmset`
-/// that wedged held the step, and every pass of a nearly full disk
-/// with it, for as long as it stayed.
+/// that wedges would hold the step, and every pass of a nearly full
+/// disk with it, for as long as it stays.
 pub fn power(_supplies: &Path) -> io::Result<crate::moments::Power> {
     let said = crate::desktop::ran(&["/usr/bin/pmset", "-g", "batt"]).map_err(io::Error::other)?;
     crate::pmset::power(&said)
