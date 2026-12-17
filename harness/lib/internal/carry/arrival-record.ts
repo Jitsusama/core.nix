@@ -62,6 +62,18 @@ export interface ArrivalRecord {
 	 */
 	readonly scratch?: ScratchLaid;
 	/**
+	 * When the archive of its scratch, landed after it came on without
+	 * it, was laid to its end (scratch-late.ts): `scratch` is then
+	 * that laying's word, and the rest the arrival's still. Written
+	 * only beside a `scratch` that says it was laid, since whoever
+	 * empties the machine it left ends its hold on the two together.
+	 */
+	readonly scratchLate?: string;
+	/** When that archive was read late and not laid to its end. */
+	readonly scratchTried?: string;
+	/** That a late reading's word is still to be said home, on a room. */
+	readonly scratchOwed?: true;
+	/**
 	 * The trees its done file says its carry left where they stood, on
 	 * the machine it came from (trees-left.ts); absent where it named
 	 * none.

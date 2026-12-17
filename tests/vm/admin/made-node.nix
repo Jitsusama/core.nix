@@ -1,0 +1,104 @@
+# A machine a cloud provider makes, built from core's outputs alone,
+# boots to a running node: root keeps the keys and the node's words of
+# the VM's metadata, the mycelium account's manager starts the node on
+# them in the realm the metadata names, lend serve starts beside it, the
+# program the link's key runs stands on the system's path and follows
+# the node's take, the node's health line is kept where any account
+# reads it, nothing the machine starts fails, and the machine says its
+# host key and that its node is up by its guest attributes. The machine is core's gcp-node and what
+# examples/cloud-node.nix says of its node, so nothing of a machine
+# repository's own is there to hold any of it up: until this test no
+# check booted such a machine, and a made machine was first seen to
+# start no node once it was made and billed.
+#
+# Lower tiers prove each program over stand-ins and each unit by what
+# the evaluated machine says of it (modules/gcp-node/checks.nix). Only
+# a boot shows them wired: tmpfiles laying each folder to whom the node
+# demands, the account's manager running from boot with nobody logged
+# in, this core's mycelium taking every word the start gives it, and
+# root alone reaching the metadata server.
+#
+# One thing stands in for what a VM lacks, the metadata server: a
+# program on the address Compute Engine answers at, saying the
+# attributes a provider writes for a machine and keeping what the
+# machine says back (made-node-metadata.py). No lender is reached: the
+# node starts with no link to the maker it is told, as on a made
+# machine before its maker dials.
+#
+# The tests are made-node-vm-test.py, which pytest runs inside the
+# driver (tests/lib/vm_pytest.py).
+{ self, pkgs }:
+let
+  # What the machine says back by its guest attributes, a file each.
+  guest = "/run/metadata-stands-in";
+  realm = "made";
+  name = "made-gcp-machine-a";
+  # The address every unit of the machine asks the metadata server at.
+  address = "169.254.169.254";
+in
+import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
+  name = "a-made-machine-starts-its-node";
+
+  nodes.machine =
+    { pkgs, ... }:
+    {
+      imports = [ self.nixosModules.gcp-node ];
+
+      jitsusama.gcp-node = {
+        declared.agents = [ ];
+        mycelium = self.lib.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+        kit = "/etc/mycelium/kits/made";
+        senses = pkgs.writeText "senses.json" (builtins.toJSON { open = [ ]; });
+        lend.budget = "made";
+      };
+      environment.etc."mycelium/kits/made".source = pkgs.buildEnv {
+        name = "mycelium-kit-made";
+        paths = [ pkgs.git ];
+        pathsToLink = [ "/bin" ];
+      };
+
+      # The metadata server's address, on the machine itself.
+      networking.interfaces.lo.ipv4.addresses = [
+        {
+          inherit address;
+          prefixLength = 32;
+        }
+      ];
+      systemd.services.metadata-stands-in = {
+        description = "Answers as the VM's metadata server";
+        wantedBy = [ "multi-user.target" ];
+        before = [
+          "node-keys.service"
+          "node-said.service"
+          "host-key-published.service"
+        ];
+        serviceConfig = {
+          ExecStart = pkgs.lib.concatStringsSep " " [
+            (pkgs.lib.getExe pkgs.python3)
+            "${./made-node-metadata.py}"
+            address
+            guest
+            realm
+            name
+          ];
+          RuntimeDirectory = baseNameOf guest;
+          # The address may not be the machine's yet when this starts.
+          Restart = "on-failure";
+          RestartSec = 1;
+        };
+      };
+    };
+
+  values = pkgs.writeText "made-node-values.json" (
+    builtins.toJSON {
+      inherit
+        address
+        guest
+        realm
+        name
+        ;
+    }
+  );
+
+  tests = ./made-node-vm-test.py;
+}

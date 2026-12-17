@@ -43,7 +43,7 @@ use crate::rested::Rested;
 use crate::session::Session;
 use crate::sources::{Heard, Paths};
 use crate::typed::Typed;
-use crate::{cells_search, clock, named, portals};
+use crate::{cells_search, clock, in_view, named, portals};
 
 /// How long a watch beginning waits for what it names to be made,
 /// whoever makes it. A place is made in a few milliseconds; past this
@@ -57,7 +57,7 @@ const ARRIVES_WITHIN: Duration = Duration::from_secs(5);
 
 /// The kinds a place's rows and headline are served as, which a watch
 /// names with the place.
-const OF_A_PLACE: [&str; 2] = ["row", "head"];
+pub(crate) const OF_A_PLACE: [&str; 2] = ["row", "head"];
 
 #[derive(Default)]
 struct Held {
@@ -292,6 +292,9 @@ pub struct Places {
     measures: Paced,
     /// When what is watched while the launcher is shut was last made.
     rested: Rested,
+    /// How many of the node's answers had moved a network (inputs.rs's
+    /// `networks_moved`) as the places were last made or left to rest.
+    networks: u64,
     /// The watches, for a watch's thread to tell: held weakly, since
     /// they hold what hears a watch begin, which holds this.
     told: Weak<Shared>,
@@ -453,6 +456,11 @@ impl Places {
         };
         let first: First = Box::new(move |names, waits| beside.made(names, waits));
         let _ = self.watching.first.set(first);
+        self.asks.in_view().reads(in_view::Reads {
+            inputs: Arc::clone(&held),
+            ready: Arc::clone(&self.ready),
+            told: Weak::clone(&self.told),
+        });
         held
     }
 
@@ -541,6 +549,9 @@ impl Places {
             let paced = shared.told_every(kind, place);
             paced.filter(|_| !keys.contains(key))
         };
+        // Made here or owed at the rest's end, each network that moved
+        // by now is answered.
+        self.networks = inputs.networks_moved;
         if !owed && self.rested.rests(&watched, pace, at) {
             return false;
         }
@@ -568,6 +579,7 @@ impl Places {
             told = !moved.is_empty();
             if told {
                 shared.mend(moved.changed, &moved.gone, json!({}));
+                self.asks.in_view().moved();
             }
         }
         // Said once the watches are told, so one waiting is answered
@@ -580,7 +592,9 @@ impl Places {
     /// keeping moved, or the machines' measures owe a making
     /// (measured.rs), or a making that rested is due (rested.rs): the
     /// loop's where nothing the rows read did, since a place's rows are
-    /// owed, or let go, all the same. Answers whether it served.
+    /// owed, or let go, all the same. A network that moved is made for
+    /// here too, since no row reads one (sources.rs), and rests as a
+    /// making after the rows does. Answers whether it served.
     pub fn serve_moved(&mut self, shared: &Shared, inputs: &Inputs) -> bool {
         self.serve_moved_at(shared, inputs, Instant::now())
     }
@@ -592,10 +606,12 @@ impl Places {
         let rested = self.rested.due(at) == Some(Duration::ZERO);
         // Each asked, so none is left saying it moved.
         let moved = self.watching.moved() | self.asks.moved() | measured | rested;
-        if moved {
-            self.made_at(shared, inputs, true, at);
+        let networks = inputs.networks_moved != self.networks;
+        if moved || networks {
+            self.made_at(shared, inputs, moved, at);
         }
-        moved
+        // A making that rested is owed, and has served nothing yet.
+        moved || (networks && self.rested.due(at).is_none())
     }
 
     /// How long from `now` until machines' measures the places were
@@ -624,11 +640,15 @@ impl Places {
 pub fn follow(shared: &Arc<Shared>, to: Sender<Heard>, asks: Arc<Asks>, steer: &Path) -> Places {
     let watching = Arc::new(Watching::default());
     let stirred = to.clone();
-    let his = move || {
-        let _ = to.send(Heard::Asked);
+    let his = move |names: &[String]| {
+        let _ = to.send(Heard::Stepped(names.to_vec()));
     };
+    let view = Arc::clone(&asks);
     let stir = move || {
         let _ = stirred.send(Heard::Files(Vec::new()));
+        // What the shell says the launcher shows is believed while a
+        // watch holds it, so a watch held or ended may move it.
+        view.in_view().moved();
     };
     heard_by(shared, &watching, WAITS, his, stir);
     Places {
@@ -638,6 +658,7 @@ pub fn follow(shared: &Arc<Shared>, to: Sender<Heard>, asks: Arc<Asks>, steer: &
         typed: Typed::beside(steer),
         measures: Paced::default(),
         rested: Rested::default(),
+        networks: 0,
         told: Arc::downgrade(shared),
     }
 }
@@ -651,7 +672,7 @@ fn heard_by(
     shared: &Shared,
     watching: &Arc<Watching>,
     waits: Duration,
-    his: impl Fn() + Send + Sync + 'static,
+    his: impl Fn(&[String]) + Send + Sync + 'static,
     stir: impl Fn() + Send + Sync + 'static,
 ) {
     let this = Arc::clone(watching);
@@ -659,7 +680,7 @@ fn heard_by(
         let names = this.asked(wanted, Instant::now());
         if !names.is_empty() {
             let until = Instant::now() + waits;
-            his();
+            his(&names);
             let left = this.first(&names, waits);
             if !left.is_empty() {
                 this.wait(&left, until.saturating_duration_since(Instant::now()));
@@ -687,3 +708,7 @@ mod first_tests;
 #[cfg(test)]
 #[path = "watching_rest_tests.rs"]
 mod rest_tests;
+
+#[cfg(test)]
+#[path = "watching_view_tests.rs"]
+mod view_tests;

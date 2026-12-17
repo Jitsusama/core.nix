@@ -88,16 +88,33 @@ mark.
 A steer that crossed a link is written into its inbox by the link's
 end, which may run apart from the node. That end asks its node to lay
 the mark first, with
-`{"SteerCrossed": {"from", "address", "name", "sha", "typed"}}`, and
-is answered `"SteerCrossed"`: `from` is the machine the steer crossed
-from. The node takes it only from the end of its own link with
-`from`, proved as an end that hands it a secret is, and only where
-`from` is the machine that made this one. The mark bears no surface.
+`{"SteerCrossed": {"from", "address", "name", "sha", "typed",
+"surface"}}`, and is answered `"SteerCrossed"`: `from` is the machine
+the steer crossed from, and `surface` which of the person's surfaces
+asked it there, left out or `null` where none is said. The node takes
+it only from the end of its own link with `from`, proved as an end
+that hands it a secret is, and only where `from` is the machine that
+made this one. The mark bears that surface, and `null` where none is
+said. The proof of it is not this node's: the node of `from` proved
+it and the link carried the word (A Link, `Steer`), so it says which
+surface a steer came by and guards nothing against a node that lies.
 It is a word of the node's own socket alone: a worker socket answers
 it as it does any word it doesn't know.
-An end answered nothing in time delivers the steer unmarked, and says
-so once in its log. One function makes the sum both writers say
-(`steer::sum`), so they can't come to differ.
+The end asks before it writes any of the steer, by the name the
+file is to have and the sum of its bytes, so a link that ends while
+its node is asked leaves nothing in the inbox, and the steer's asker
+hears that no answer came, as of any ask its link let go. An end
+answered nothing in 2 s, or refused, delivers the steer unmarked,
+and says so once in its log while its link stands, with why. One
+answered nothing asks its node of no steer for the 60 s after, and
+delivers each that crosses in them unmarked at once, since its
+link carries nothing else while it waits. A steer a page asked in
+the person's name is never delivered unmarked: the end refuses it,
+writing nothing, wherever no mark bearing that surface was laid
+(A Link, `Steer`). A mark laid of a steer its inbox then refuses
+stands for no file until the bounds below drop it. One function
+makes the sum both writers say (`steer::sum`), so they can't come
+to differ.
 
 The node keeps 4096 marks at most, of both kinds together, and 256
 at most of one share: the typed lines of one session at its own
@@ -140,6 +157,7 @@ its control characters escaped.
 | `WasSteered` | worker | `this connection holds no presence that goes by ADDRESS, so it is told nothing of a steer sent there: ask on the connection that holds that session's presence` |
 | `SteerCrossed` | own | `` `SteerCrossed` names where a steer crossed from, its address, its name, its sha and whether it was typed, and this doesn't: say all five `` |
 | `SteerCrossed` | own | `` `from` is the machine a steer crossed from, by its name, and this is no machine's name: say the machine at the link's other end `` |
+| `SteerCrossed` | own | `` HERE takes no such `surface`: it is which of the person's surfaces asked a steer, in 1 to 32 lowercase letters. Say the word its node proved, or leave it out `` |
 | `SteerCrossed` | own | `HERE marks a steer that crossed only for the end of its link with the machine that made it, and this asker isn't proved that end: deliver it unmarked` |
 
 What a mark does not say. A node that restarted holds none of the
@@ -156,7 +174,9 @@ on the same machine. A reader that trims a line, or joins it again,
 before it sums it asks of another sum and reads `null`. A steer's
 `surface: null` says a process of the person's login outside every
 hold asked, no more than `fenced: false` says, and nothing that can't
-be undone rests on it either. A worker's mark is always
+be undone rests on it either. Of a steer that crossed a link it says
+the node of the machine it crossed from proved no surface, or that an
+end of that link is from before the word. A worker's mark is always
 `fenced: false`. A Mac's node says `fenced: false` of every line: its
 kernel counts no start the node reads. A steer between two of the
 person's machines neither of which made the other is not marked. A

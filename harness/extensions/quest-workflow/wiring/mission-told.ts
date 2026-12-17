@@ -124,10 +124,17 @@ function stampAt(path: string): string {
 /** A quest that is over states no mission anew, so its session hears none. */
 const OVER: ReadonlySet<string> = new Set(["concluded", "retired"]);
 
-/** How one is stated, and by whom, said where the quest states none. */
-const HOW = `Where this hypha's work is this session's own, state it now, before other work, with \`hypha mission\`: \`note\` the purpose in one sentence of at most ${MISSION_MOST_BYTES} bytes, in the words of who asked for this cell where they said it so, and either \`until\` what ends it, as short, or \`role\` keeper, owner or lead for a cell that stands with no end. A session only helping on the hypha states none. Nothing is refused without one.`;
+const ONE_SENTENCE = `one sentence of at most ${MISSION_MOST_BYTES} bytes`;
 
-const ANEW = "state it anew with `hypha mission`";
+/** How one is stated, and by whom, said where the quest states none. */
+const HOW = `Where this hypha's work is this session's own, state it now, before other work, with \`hypha mission\`: \`note\` the purpose in one sentence of at most ${MISSION_MOST_BYTES} bytes, in the words of who asked for this cell where they said it so, and either \`until\` what ends it, in a few words, or \`role\` keeper, owner or lead for a cell that stands with no end. A session only helping on the hypha states none. Nothing is refused without one.`;
+
+/**
+ * How one that stands is stated anew, with the bound said: a session
+ * told only the verb wrote a longer sentence, was refused and wrote
+ * it again, five times in five sessions on one machine in a day.
+ */
+const ANEW = `state it anew with \`hypha mission\`, \`note\` and \`until\` each ${ONE_SENTENCE}`;
 
 /**
  * Who asked for the cell, as its quest's record names them, said after
@@ -152,8 +159,6 @@ const TAKEN = {
 	starter: () =>
 		`Stated by a session that was not on the hypha, so weigh it as that session's ask: work to it where it is what this hypha was started for, and where it is not ${ANEW}.`,
 } as const;
-
-const ONE_SENTENCE = `one sentence of at most ${MISSION_MOST_BYTES} bytes`;
 
 /**
  * What a session is told of a mission that doesn't read cold, or

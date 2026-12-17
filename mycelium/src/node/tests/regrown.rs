@@ -7,7 +7,7 @@
 //! holder is a stand-in that says what it was given.
 
 use super::agent_machines::answers;
-use super::begins_again::{booted, left_by_a_boot, line};
+use super::begins_again::{booted, judged, left_by_a_boot, line};
 use super::*;
 use crate::declared::Kind;
 
@@ -203,6 +203,44 @@ async fn a_session_gone_is_regrown_by_its_line_and_answered_once_present_and_tol
             && text.contains("no hold here held you any more"),
         "that it was regrown, at whose asking and into which hold: {text}"
     );
+}
+
+// A session regrown on a worker machine, whose row named the cell
+// that asked for it, named none once it was present again: the
+// regrow's start is the node's own, in a new hold, and it named
+// nobody. The line keeps who asked for the session's cell, so the
+// row names them in the hold begun and that hold's line keeps the
+// word, laid of the old one before the session stands there.
+#[tokio::test]
+async fn a_session_regrown_names_the_maker_its_line_keeps() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = asked_by(dir.path(), By::Person);
+    let maker = json!({"cell": "OSPREY"});
+    let made = json!({"ran": "none", "made_by": maker});
+    left_by_a_boot(&skiff, dir.path(), "a1", ("s-gone", "GONE01"), &made);
+
+    let its = ("s-gone", "GONE01");
+    let (answered, given, _let_go) = regrown(&skiff, dir.path(), "GONE01", its).await;
+
+    let held = given_after(&given, "--id");
+    assert_eq!(
+        answered["Ok"]["Regrew"]["started"]["held"],
+        json!(held),
+        "it is regrown: {answered}"
+    );
+    let none = json!({});
+    comes_back::stands_in(&skiff.store, dir.path(), its, held, &none);
+    judged(&skiff).await;
+    let rows = skiff.lock().state.sessions();
+    let row = rows.iter().find(|one| easing::id(one) == "s-gone");
+    let row = serde_json::to_value(row).expect("a row in JSON");
+    assert_eq!(
+        (&row["held"], &row["made_by"]),
+        (&json!(held), &maker),
+        "its row names who asked for its cell in the hold begun: {row}"
+    );
+    let laid = line(dir.path(), held).expect("the new hold's line is kept");
+    assert_eq!(laid["made_by"], maker, "as that hold's line does: {laid}");
 }
 
 // A regrow begins a session by what a line says of it and nothing
