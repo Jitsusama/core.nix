@@ -64,6 +64,8 @@ What `../wire.rs` keeps apart from itself for its length:
 - `made_said.rs`: what the program that made a machine says it did
   to it, stopped, started or released, and what the node answers it
   kept of the word.
+- `maker.rs`: who asked for a cell, as a start says it, and how
+  what is said of one is read whatever its shape.
 - `marked.rs`: the person's marks: a pi's word that a line was typed
   in it, the ask whether one was, a session's ask of a steer it took
   and a link's end asking one that crossed be marked, each read

@@ -3394,7 +3394,7 @@ pub(crate) mod tests {
             1,
             "his answer wasn't handed as its session said the ask again"
         );
-        let steer = wants::answer_of(&give[0].ask, std::slice::from_ref(&give[0].record), 0);
+        let steer = wants::handed_of(&give[0].ask, &give[0].record, 0);
         let steer = steer
             .expect("an answer")
             .expect("one the ask as said now takes");
