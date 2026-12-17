@@ -5,6 +5,7 @@
  * and whether a tree already stands that way, as an arrival left it.
  */
 
+import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import type { ExecResult } from "../../core/exec/index.ts";
 import type { HandedTree } from "./handover.ts";
@@ -71,14 +72,16 @@ export async function takeBundle(
 	if (!inPart && !listed) {
 		return `git couldn't take its bundle: it holds no branch ${tree.branch}.`;
 	}
-	return (await came()) ?? (inPart ? undefined : lacking(git, tree, whole));
+	return (
+		(await came()) ?? (inPart ? undefined : lacking(git, [tree.head], whole))
+	);
 }
 
 /**
  * Whether the tree keeps only part of its repository, with a remote
  * that promises the rest; so too where git couldn't say.
  */
-async function keepsPart(git: ViewGit): Promise<boolean> {
+export async function keepsPart(git: ViewGit): Promise<boolean> {
 	const said = await git.run(
 		"config",
 		"--get-regexp",
@@ -122,17 +125,18 @@ const ANOTHERS_COMMIT = "160000";
  * folder is in no pack of this one, and isn't asked for.
  *
  * What the bundle brought is its head less `whole`
- * ({@link takeBundle}).
+ * ({@link takeBundle}); a bundle of several branches has a head for
+ * each (arrive-branches.ts).
  */
-async function lacking(
+export async function lacking(
 	git: ViewGit,
-	tree: HandedTree,
+	heads: readonly string[],
 	whole: readonly string[],
 ): Promise<string | undefined> {
 	const said = (asked: ExecResult) =>
 		asked.stderr.trim() || `git exited ${asked.code}`;
 	const timed = git.within(READING);
-	const own = await timed.run("rev-list", tree.head, "--not", ...whole);
+	const own = await timed.run("rev-list", ...heads, "--not", ...whole);
 	if (own.code !== 0) {
 		return `git couldn't list the commits its bundle brought: ${said(own)}`;
 	}
@@ -178,14 +182,50 @@ async function lacking(
 }
 
 /**
+ * How many hands git writes a tree's files with at the most as it
+ * checks it out. Left to itself git writes them one by one: a tree
+ * of 22,210 files took 1.42 and 1.53 s so on a cloud machine on 17
+ * December, 0.45 and 0.49 s with eight hands, and 0.34 s with one
+ * for each of its 96 cores, which is 96 processes on a machine other
+ * sessions work on for a tenth of a second more.
+ */
+const HANDS = 8;
+
+/**
+ * What git is told before it checks out a tree made alone, so it
+ * writes the files with several hands: {@link HANDS}, or half the
+ * machine's `cores` where that is fewer, and nothing where that
+ * leaves one. Nothing either where the tree's own settings, the
+ * person's among them, say how many, which is theirs to say. A git
+ * too old to know the word writes the files one by one as before.
+ *
+ * Only for a tree made alone. A room's trees are made several
+ * together, and the machine's turns count each as the one core a
+ * checkout keeps busy (tree-turns.ts), which eight hands a tree would
+ * make eight.
+ */
+export async function manyHands(
+	git: ViewGit,
+	cores: number = availableParallelism(),
+): Promise<readonly string[]> {
+	if ((await git.said("config", "--get", "checkout.workers")) !== undefined) {
+		return [];
+	}
+	const hands = Math.min(HANDS, Math.floor(cores / 2));
+	return hands > 1 ? ["-c", `checkout.workers=${hands}`] : [];
+}
+
+/**
  * Checks the tree out on its branch at its head and gives it its
  * changes; answers why not, or nothing once it stands as carried. A
  * branch here holding commits the carried one lacks is never moved.
+ * git is told `told` first, which is nothing unless said.
  */
 export async function standOnBranch(
 	git: ViewGit,
 	tree: HandedTree,
 	from: string,
+	told: readonly string[] = [],
 ): Promise<string | undefined> {
 	const local = await git.said(
 		"rev-parse",
@@ -200,6 +240,7 @@ export async function standOnBranch(
 		return `Its branch ${tree.branch} here has commits the carried one lacks.`;
 	}
 	const checkedOut = await git.run(
+		...told,
 		"checkout",
 		"-q",
 		"-B",

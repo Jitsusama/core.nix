@@ -123,7 +123,7 @@ number you can report. Query for it.
 | `google` | Message records, or a document's `file`, `content` and `comments` |
 | `lsp` | Locations with `path`, `line`, `character` |
 | `review_see` | The findings raised on a change, newest run last |
-| `quest` | The verb's own details, with rows under `listing` |
+| `hypha` | The verb's own details, with rows under `listing` |
 | `subagent` | Per-subagent results, alongside the files each one wrote |
 
 Reading the cited shape is always more reliable than this table:

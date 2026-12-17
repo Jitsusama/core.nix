@@ -15,11 +15,10 @@ import {
 } from "../../lib/internal/carry/handover.ts";
 import { ASKED_WRONGLY } from "../../lib/internal/carry/help.ts";
 import { thisMachine } from "../../lib/internal/machine/machine.ts";
-import { folder, removeAll } from "../lib/internal/carry/support/machines.ts";
+import { removeAll } from "../lib/internal/carry/support/machines.ts";
 import {
-	leavingWith,
+	leavingAndArriving,
 	linesOf,
-	machineIn,
 	piCarry,
 	piCarrySaid,
 } from "./support/carry-machines.ts";
@@ -32,9 +31,7 @@ afterEach(() => removeAll(made));
 
 /** One machine a session left by a carry, and one it arrives on. */
 async function carriedBetween() {
-	const cache = folder(made, "cache");
-	const from = await leavingWith(made, cache, QUEST, SESSION);
-	const to = machineIn(made, "arriving", cache);
+	const { cache, from, to } = await leavingAndArriving(made, QUEST, SESSION);
 	const carried = await piCarry(from.env, QUEST, "--to", "elsewhere-machine");
 	expect(carried.code, "it left whole").toBe(0);
 	const handover = join(

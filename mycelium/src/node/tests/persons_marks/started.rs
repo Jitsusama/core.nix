@@ -1,0 +1,287 @@
+//! A start's mark at the node's own socket: laid as the node begins
+//! here a sprout it saw the person's own login ask, named by the sum
+//! of the first words that start hands its session, bearing the
+//! surface the node proved and whether the sprout said its words
+//! were typed there; told once, to a pi the node proves owns the
+//! session it asks for, and to no other asker. A sprout says its
+//! words were typed there only as the person's own login, in words
+//! and for no cell.
+
+use super::steered::{PI, skiff_listening};
+use super::*;
+
+/// The session on skiff that the pi [`PI`] is proved to own.
+pub(super) const SESSION: &str = "s-here";
+
+/// The variable a start hands its session's first words in.
+const FIRST: &str = "QUEST_WORKFLOW_FIRST_TEXT=";
+
+/// A sprout that says a cell asks it and a word of the person too.
+const WITH_THE_PERSONS: &str = "a sprout that says a cell asks it says nothing of the person, \
+                                and this one says what they typed or that they are behind it, \
+                                so nothing was started: leave those out, or leave the asker \
+                                out where the person asks";
+
+/// A sprout of a link alone that says its words were typed.
+const TYPED_A_LINK: &str = "`typed_here` says the person typed a sprout's words where it was \
+                            asked, and this sprout is of a link alone, which is no words of \
+                            theirs, so nothing was started: leave `typed_here` out";
+
+/// A sprout that says its words were typed, asked by a process
+/// nothing can be read of.
+const TYPED_UNREAD: &str = "`typed_here` says the person typed a sprout's words where it was \
+                            asked, which only the person's own login says, and the node \
+                            can't see that login ask this one, so nothing was started: leave \
+                            `typed_here` out";
+
+/// The person's sprout of new work on skiff, begun in `dir`'s
+/// harbour, as the line a client writes says it, saying `more` too.
+fn sprout_saying(dir: &Path, more: &Value) -> Value {
+    let mut asked = serde_json::to_value(sprout_on_skiff(dir)).expect("a sprout is JSON");
+    for (key, said) in more.as_object().into_iter().flatten() {
+        asked[key] = said.clone();
+    }
+    asked
+}
+
+/// What `skiff` answers the sprout `asked`, read as a node of this
+/// build reads the line, once it has waited a moment for a session
+/// of it.
+async fn sprouted(skiff: &Shared<Memory>, asked: Value) -> Value {
+    let asked = serde_json::from_value::<Sprout>(asked);
+    let asked = asked.expect("wanted a sprout this node reads");
+    let answer = skiff.sprouted_within(asked, Duration::from_millis(20));
+    let answer = tokio::time::timeout(PATIENCE, answer).await;
+    serde_json::to_value(answer.expect("a sprout is answered")).expect("an answer is JSON")
+}
+
+/// Begins on `skiff`, by a holder under `dir` that runs for real,
+/// the person's sprout of new work saying `more` too, and answers
+/// the sum of the first words its start handed its session, with
+/// what lets its hold go. A session of it is never present.
+pub(super) async fn begun(skiff: &Shared<Memory>, dir: &Path, more: Value) -> (String, LetGo) {
+    let asked = serde_json::from_value::<Sprout>(sprout_saying(dir, &more));
+    let asked = asked.expect("wanted a sprout this node reads");
+    let sprouting = skiff.sprouted_within(asked, Duration::from_millis(20));
+    tokio::pin!(sprouting);
+    let given = holder_given(dir, &mut sprouting).await;
+    let mut let_go = LetGo::default();
+    let (holder, program) = holds_for_real(&dir.join("held"), given_after(&given, "--id"));
+    let_go.0.extend([holder, program]);
+    let _never_present = tokio::time::timeout(PATIENCE, sprouting)
+        .await
+        .expect("it answers once its patience is spent");
+    // The next start's holder writes its own.
+    fs::remove_file(dir.join("given")).expect("what its holder was given is cleared");
+    let first = given.iter().find_map(|word| word.strip_prefix(FIRST));
+    let first = first.unwrap_or_else(|| panic!("wanted its first words handed it: {given:?}"));
+    (sum_of(first.as_bytes()), let_go)
+}
+
+/// The ask of the start whose first words have the sum `sha`, by the
+/// pi of `session`.
+pub(super) fn was_started(session: &str, sha: &str) -> Value {
+    json!({"WasStarted": {"session": session, "sha": sha}})
+}
+
+/// `skiff` as it answers [`PI`], the pi that owns [`SESSION`].
+fn its_pi(skiff: &Shared<Memory>) -> Shared<Memory> {
+    asked_by(skiff, PI, Some(started_at(PI)))
+}
+
+// A start's first words say who sprouted it, and any process of the
+// account starts a pi handed words that say the person did. So the
+// node marks the starts it began itself for an asker it saw was the
+// person's own login, and the session asks whether its first words
+// are such a start's: by their sum, which no other words share. It
+// is told once, so a second pi handed the same words is vouched by
+// no mark of the first; a miss and a refusal drop nothing; and only
+// a pi the node proves owns the session it asks for is told.
+#[tokio::test]
+async fn a_start_the_persons_login_asks_is_marked_and_its_mark_told_once_to_a_proved_pi() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_listening(&dir);
+    let before = now_ms();
+    let (sha, _held) = begun(&skiff, &dir, json!({"surface": "launcher"})).await;
+    let after = now_ms();
+    // The process that asked the sprout owns no session here.
+    let asker = skiff.client.expect("the kit names its asker");
+    let not_its_pi = words::naming(words::NOT_ITS_PI_STARTED, asker, SESSION);
+    let answer = said(&skiff, &was_started(SESSION, &sha)).await;
+    refused_as(&answer, &not_its_pi, "a process that owns no session here");
+    let pi = its_pi(&skiff);
+    let anothers = words::naming(words::NOT_ITS_PI_STARTED, PI, "s-quay");
+    let answer = said(&pi, &was_started("s-quay", &sha)).await;
+    refused_as(
+        &answer,
+        &anothers,
+        "a pi asking for a session it doesn't own",
+    );
+    assert_eq!(
+        said(&pi, &was_started(SESSION, &sum_of(b"other words"))).await,
+        none_of("WasStarted"),
+        "wanted none of other words"
+    );
+    let answer = said(&pi, &was_started(SESSION, &sha)).await;
+    let at = answer.pointer("/Ok/WasStarted/at").and_then(Value::as_i64);
+    let at = at.unwrap_or_else(|| panic!("wanted the start's mark, saying when: {answer}"));
+    assert!(
+        (before..=after).contains(&at),
+        "wanted it marked between {before} and {after}, on the node's clock: {at}"
+    );
+    assert_eq!(
+        answer,
+        json!({"Ok": {"WasStarted": {"surface": "launcher", "at": at, "typed": false}}}),
+        "wanted the mark whole, after two refusals and a miss that dropped nothing"
+    );
+    assert_eq!(
+        said(&pi, &was_started(SESSION, &sha)).await,
+        none_of("WasStarted"),
+        "wanted the mark told once"
+    );
+}
+
+// Which surface asked is the node's to prove, and whether the words
+// were typed at it is that surface's to say: the launcher's prompt
+// and the portal's own both take words the person types. The mark
+// says so only of a sprout that said it. Two starts of the same
+// words keep a mark each, the older told first, so neither session
+// is told the other's.
+#[tokio::test]
+async fn a_sprout_that_says_its_words_were_typed_there_is_marked_typed_beside_one_that_didnt() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_listening(&dir);
+    let (sha, _held) = begun(&skiff, &dir, json!({"surface": "launcher"})).await;
+    let typed = json!({"surface": "launcher", "typed_here": true});
+    let (again, _held_too) = begun(&skiff, &dir, typed).await;
+    assert_eq!(sha, again, "wanted the same words handed both starts");
+    let pi = its_pi(&skiff);
+    let mut told = Vec::new();
+    for _ in 0..3 {
+        let answer = said(&pi, &was_started(SESSION, &sha)).await;
+        told.push(answer.pointer("/Ok/WasStarted/typed").cloned());
+    }
+    assert_eq!(
+        told,
+        [Some(json!(false)), Some(json!(true)), None],
+        "wanted the older start's mark, then the typed one's, then none"
+    );
+}
+
+// A sprout the node starts for any other asker is begun as the
+// person's by who vouched its socket, and bears no mark: here one
+// the kernel's stand-in tells nothing of, which the node can't see
+// as the person's login.
+#[tokio::test]
+async fn a_start_the_node_did_not_see_the_persons_login_ask_bears_no_mark() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_listening(&dir);
+    let unread = asked_by(&skiff, crate::stand_in::pid(7654), None);
+    let (sha, _held) = begun(&unread, &dir, json!({})).await;
+    assert_eq!(
+        said(&its_pi(&skiff), &was_started(SESSION, &sha)).await,
+        none_of("WasStarted"),
+        "wanted no mark of a start no login of the person's was seen to ask"
+    );
+}
+
+// The mark is laid before the start is asked, so a session that is
+// quick to ask finds it, and taken back where nothing began here:
+// a sprout for tern, which no link reaches, hands no session its
+// words, and its mark would vouch the next pi handed them.
+#[tokio::test]
+async fn a_sprout_that_begins_nothing_here_keeps_no_mark() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_listening(&dir);
+    let for_tern = sprout_saying(&dir, &json!({"on": "tern", "surface": "launcher"}));
+    let answer = sprouted(&skiff, for_tern).await;
+    assert!(
+        answer.get("Ok").is_none(),
+        "wanted nothing begun for a machine no link reaches: {answer}"
+    );
+    let (sha, _held) = begun(&skiff, &dir, json!({})).await;
+    let pi = its_pi(&skiff);
+    let mut told = Vec::new();
+    for _ in 0..2 {
+        let answer = said(&pi, &was_started(SESSION, &sha)).await;
+        told.push(answer.pointer("/Ok/WasStarted/surface").cloned());
+    }
+    assert_eq!(
+        told,
+        [Some(Value::Null), None],
+        "wanted the one mark of the start that began, of no surface, and none of the other"
+    );
+}
+
+// A pi asks of its own session's start, so an asker the kernel
+// names no process for is told nothing, in words that end on a way;
+// and an ask of another shape is refused in the page's words, never
+// in a parser's, which would read as a node from before the word.
+#[tokio::test]
+async fn a_starts_mark_is_told_to_no_asker_unnamed_and_asked_for_in_no_other_shape() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_listening(&dir);
+    let sha = sum_of(b"make tea");
+    let mut unnamed = skiff.clone();
+    (unnamed.client, unnamed.client_started) = (None, None);
+    let answer = said(&unnamed, &was_started(SESSION, &sha)).await;
+    refused_as(&answer, words::UNNAMED_STARTED, "an asker unnamed");
+    let wrong = [
+        (
+            json!({"WasStarted": {"session": SESSION}}),
+            words::WAS_STARTED_ALL,
+        ),
+        (json!({"WasStarted": sha}), words::WAS_STARTED_ALL),
+        (was_started("", &sha), words::SESSION),
+        (was_started(&"s".repeat(257), &sha), words::SESSION),
+        (was_started(SESSION, "tea"), words::SHA),
+        (was_started(SESSION, &sha.to_ascii_uppercase()), words::SHA),
+    ];
+    let pi = its_pi(&skiff);
+    for (ask, why) in wrong {
+        let answer = said(&pi, &ask).await;
+        refused_as(&answer, why, &ask.to_string());
+    }
+}
+
+// That the words were typed is the person's to say of words, at a
+// surface of theirs: a cell's sprout says nothing of the person, a
+// link alone is no words of theirs, and an asker the node can't see
+// as their login is taken at no such word. Each is refused whole,
+// and starts nothing.
+#[tokio::test]
+async fn a_sprout_says_its_words_were_typed_only_as_the_persons_login_and_of_words() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_listening(&dir);
+    let unread = asked_by(&skiff, crate::stand_in::pid(7654), None);
+    let a_cells = json!({"typed_here": true, "asker": "HARBOR"});
+    let a_link = json!({"typed_here": true, "words": ["https://forge.example/rows/pull/7"]});
+    let refused = [
+        (&skiff, a_cells, WITH_THE_PERSONS),
+        (&skiff, a_link, TYPED_A_LINK),
+        (&unread, json!({"typed_here": true}), TYPED_UNREAD),
+    ];
+    for (asked_of, more, why) in refused {
+        let answer = sprouted(asked_of, sprout_saying(&dir, &more)).await;
+        let said = answer.pointer("/Refused/why").or_else(|| answer.get("Err"));
+        assert_eq!(
+            said,
+            Some(&json!(why)),
+            "wanted a sprout saying {more} refused so: {answer}"
+        );
+        assert!(
+            why.len() < 240 && why.rsplit_once(": ").is_some(),
+            "wanted one line under 240 characters that ends on a way: {why}"
+        );
+    }
+    assert!(
+        !dir.join("given").exists(),
+        "wanted no holder started for a sprout refused"
+    );
+}

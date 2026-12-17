@@ -1,8 +1,13 @@
 /**
  * Idle warming says how long the session's cache entry lives by its
- * doing, for the idle clock to read before it ends the process.
+ * doing, for the idle clock to read before it ends the process, and
+ * the carry it writes as the session parks says what a live neighbour
+ * warms it on by: the budget it drew on, and when its entry was last
+ * refreshed.
  */
 
+import { statSync } from "node:fs";
+import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -16,6 +21,9 @@ const { registerIdleWarming } = await import(
 );
 const { keepsWarm, keptWarmUntil } = await import(
 	"../../../lib/internal/cache/kept-warm.ts"
+);
+const { readWarmingCarry, warmingCarryDir } = await import(
+	"../../../lib/internal/cache/warming-carry.ts"
 );
 
 const HOUR = 60 * 60_000;
@@ -60,6 +68,7 @@ async function settled() {
 	await on.get("context")?.({}, ctx);
 	await on.get("before_provider_request")?.({ payload: request }, ctx);
 	await on.get("agent_settled")?.({}, ctx);
+	return { park: () => on.get("session_shutdown")?.({ reason: "quit" }, ctx) };
 }
 
 beforeEach(() => {
@@ -86,6 +95,31 @@ describe("what idle warming says of how long the cache lives", () => {
 		for (let i = 0; i < 20; i++) await Promise.resolve();
 		expect(keptWarmUntil(sent), "after the first warm").toBe(
 			sent + WARM_AT + HOUR,
+		);
+	});
+});
+
+describe("the carry a session under no host writes as it parks", () => {
+	beforeEach(() => vi.useRealTimers());
+
+	it("says the machine's default where it draws on no budget", async () => {
+		vi.stubEnv("PI_BUDGET", "");
+		const before = Date.now();
+		await (await settled()).park();
+
+		const carry = readWarmingCarry(warmingCarryDir(), KESTREL);
+		expect(carry?.drawsOn, "the budget it says").toBeNull();
+		const file = join(warmingCarryDir(), `${KESTREL}.json.gz`);
+		expect(statSync(file).mtimeMs, "the file's time").toBe(carry?.refreshedAt);
+		expect(carry?.refreshedAt).toBeGreaterThanOrEqual(before);
+	});
+
+	it("says the budget it draws on", async () => {
+		vi.stubEnv("PI_BUDGET", "harbour");
+		await (await settled()).park();
+
+		expect(readWarmingCarry(warmingCarryDir(), KESTREL)?.drawsOn).toBe(
+			"harbour",
 		);
 	});
 });

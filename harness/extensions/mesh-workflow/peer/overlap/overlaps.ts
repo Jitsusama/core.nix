@@ -15,7 +15,7 @@
  */
 
 import { join } from "node:path";
-import { othersOnQuest } from "../../../lib/mesh/on-quest.ts";
+import { othersOnQuest } from "../../../../lib/mesh/on-quest.ts";
 import {
 	ABOUT_QUEST,
 	keepOverlap,
@@ -24,9 +24,9 @@ import {
 	overlapsOf,
 	questStanding,
 	untoldOf,
-} from "../../../lib/mesh/overlap.ts";
-import type { StandingContextWording } from "../../../lib/prompt/standing.ts";
-import type { MeshState } from "./mesh.ts";
+} from "../../../../lib/mesh/overlap.ts";
+import type { StandingContextWording } from "../../../../lib/prompt/standing.ts";
+import type { MeshState } from "../mesh.ts";
 
 /** How the note reads in the prompt and as a change. */
 export const OVERLAP_STANDS: StandingContextWording = {

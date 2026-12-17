@@ -47,13 +47,10 @@
  */
 
 import {
-	cacheLifetimeOf,
-	LONG_CACHE_LIFETIME_MS,
 	MAX_IDLE_WARMS,
+	nextWarm,
 	prefixMissed,
 	replayable,
-	warmDeadline,
-	warmingDelayMs,
 	warmingPayload,
 } from "../../lib/internal/cache/cache-warming.ts";
 import { CALL_LOOK_MS } from "../../lib/internal/cache/calls.ts";
@@ -162,16 +159,7 @@ export function parkedWarming(options: {
 	};
 
 	/** When its next warm falls due and when that is too late, or nothing to warm. */
-	const due = (carry: WarmingCarry) => {
-		if (carry.warms >= MAX_IDLE_WARMS) return undefined;
-		const lifetimeMs = cacheLifetimeOf(carry.payload);
-		if (lifetimeMs !== LONG_CACHE_LIFETIME_MS) return undefined;
-		const delayMs = warmingDelayMs(lifetimeMs);
-		if (delayMs === undefined) return undefined;
-		const dueAt = carry.refreshedAt + delayMs;
-		const deadline = warmDeadline(dueAt, lifetimeMs);
-		return Date.now() > deadline ? undefined : { dueAt, deadline };
-	};
+	const due = (carry: WarmingCarry) => nextWarm(carry, Date.now());
 
 	const schedule = (sessionId: string, warming: Warming, at: number) => {
 		warming.timer = setTimeout(

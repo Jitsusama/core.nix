@@ -130,8 +130,12 @@ git looks for, a merge driver its config names `text`, the repository's own
 the host makes the merge itself after any yes. The harness's join alone is
 made by its run's own words, which read no attributes either
 (`tools/merge-net/src/ready/harness/join.rs`). The merge `ready` commits
-into a writer's tree has no merge of the host's after it, so a tree whose
-own git makes another merge of the two is left to its writer
+into a writer's tree has no merge of the host's after it, so a tree set to
+merge another way is left to its writer and told what sets it so: one of
+the settings the plain merge pins, set otherwise in the tree's git, or a
+file both moved that the tree marks to merge by a driver or by no line. The
+settings and the mark are read, and no merge is made by the tree's own git,
+which would run whatever driver its config names
 (`tools/merge-net/src/ready/brought/way.rs`). A page both moved stops no yes
 where git merges it and no build or check reads it as data: a file whose
 name ends in `.md`, and none of these. One named `AGENTS.md`,
@@ -198,8 +202,14 @@ caused: it is kept whatever else stopped the yes too.
 A move that stops a yes any other way is told to the head with what stopped
 it, the first of main's files that did among them, and kept under `stopped`,
 or under `leant` where a gate of the weighing judged nothing
-(`tools/merge-net/src/ready/weighed/apart/lines.rs`). Until 17 December 2026
-such a head heard only that main moved, and no line was kept.
+(`tools/merge-net/src/ready/weighed/apart/lines.rs`). A `stopped` line bears
+a `why` too, what stopped the yes as the head was told it, since `moved`
+names only the first three files main moved: so the stops can be counted by
+their cause. Where git makes no tree of the head and main the head is told
+that, as where the two conflict, and the weighing made again says which it
+was. A main that doesn't come after the one weighed is no move of main's,
+and is said as that ahead of any stop. Until 17 December 2026 such a head
+heard only that main moved, and no line was kept.
 
 Lines kept on or before that day may bear older words. `met-unlisted` stood
 for the three of a list that can't say, written then at any move of main.
@@ -1154,8 +1164,19 @@ builds itself (`modules/nix-offload/offload/src/changed.rs`).
 ## VM Tests Held Before the Merge
 
 Last, it refuses a head until each VM test `needs` named for it
-has a pass kept at the commit being merged: one kept at an earlier
-commit of the same change ran another tree, and doesn't count. A test
+has a pass kept at the commit being merged. One kept at an earlier
+commit of the same change ran another tree, and counts only for a test
+nix gives, at the head, the very derivation it has at that commit: the
+same build, so its pass there is one of what the head builds
+(`ready/carried/before.rs`). Only a test with no pass at the head is
+asked of, once, at the newest earlier commit that keeps its pass, among
+the commits a `needs` answer is carried from; another change's pass is
+never read. A pass by subtests stands on the whole check's derivation
+being one at both commits: the subtests' own derivation isn't asked.
+Where the derivations differ, or nix refuses to say, the
+test is owed at the head; where nix was stopped, killed or never ran,
+`ready` says to ask again. A machine that builds none of its own checks
+asks nix nothing, and counts no earlier pass. A test
 named to run whole is passed by
 its whole check alone, built at a clean tree with `nix-offload there --here`;
 one named for the subtests that reach the change is passed by that too,
@@ -1185,7 +1206,8 @@ other. Built alone it keeps no whole pass while those fail;
 failure in those alone as the net does, and keeps its pass. That run
 builds every VM test the change moved and keeps a pass only when all of
 it passes; one nix-offload replayed onto a main a lent builder keeps is
-kept under the replay's commit, which `ready` doesn't read.
+kept under the replay's commit, which counts as an earlier commit of
+the change does.
 
 Neither record is signed: they keep a lane from forgetting a test, not
 from lying about one.

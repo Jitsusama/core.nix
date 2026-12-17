@@ -241,9 +241,10 @@ export interface HereWants {
 	 * same, and whether there was one, written within the eight hours
 	 * before `now`, is answered. A question or a block that line was
 	 * written to is settled by {@link HereWants.unjudged}, as `ran`
-	 * ended.
+	 * ended: as a run stopped where `stopped` says its settling was,
+	 * though its last words are an earlier reply's and read as none.
 	 */
-	passed(now?: number, ran?: Ran): boolean;
+	passed(now?: number, ran?: Ran, stopped?: boolean): boolean;
 	/**
 	 * Settle the question their line was written to as a run ended
 	 * that {@link HereWants.settled} does not judge. With no `ran`, or
@@ -719,9 +720,9 @@ export function hereWants(
 			if (kept || saidAlready("blocked", line, answers)) return;
 			wanting.say("blocked", line, undefined, text);
 		},
-		passed(now = Date.now(), ran = undefined) {
+		passed(now = Date.now(), ran = undefined, stopped = false) {
 			ended = now;
-			unjudged(ran, now);
+			unjudged(stopped && ran ? { ...ran, aborted: true } : ran, now);
 			unasked();
 			return answersLine(answering, now);
 		},

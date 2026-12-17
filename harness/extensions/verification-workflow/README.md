@@ -20,7 +20,7 @@ still builds, without grinding an autonomous run to a halt.
   files`, with the list behind the expand key, and the cost
   ledger and compaction quotes never read it as something you
   typed. An error set already said is not said again; the
-  footer's ✕ still shows it failing. Files under a quest's
+  footer's ✕ still shows it failing. Files under a hypha's
   workspace are scratch, not the work, and are not checked. It
   runs in milliseconds against a warm server and skips
   entirely when no server resolves.
@@ -54,13 +54,13 @@ back to the user rather than thrashing.
 
 ## Check-command resolution
 
-The verify command is resolved by precedence: a quest's
+The verify command is resolved by precedence: a hypha's
 verify field, then a package.json verify script, then
 detection of the conventional lint, typecheck and test
-scripts, run with the project's package manager. The quest
-field is fed from the loaded quest: quest-workflow mirrors the
-quest frontmatter's `verify` onto its session entry, and this
-workflow reads it from there, so a quest can name the exact
+scripts, run with the project's package manager. The hypha
+field is fed from the loaded hypha: quest-workflow mirrors the
+hypha frontmatter's `verify` onto its session entry, and this
+workflow reads it from there, so a hypha can name the exact
 check that proves its work (a subdirectory or a single zone)
 rather than the whole repo's.
 

@@ -14,6 +14,14 @@
 //! kestrel said tern was given, one not shown to be of its realm,
 //! one whose handover names a secret, or to the machine that made
 //! it, each lane asked as it was before.
+//!
+//! What tern's lane writes of the quest reaches kestrel only once
+//! kestrel gives tern the quest, and kestrel gives by the carries a
+//! worker machine it made tells it left it. So skiff's node keeps a
+//! line of each gift a sprout of its made that stands, and tells it
+//! among its carries as one that left skiff for tern: named by the
+//! sprout's id where a carry names its session, the newest alone of
+//! each machine and quest, and told again by a node started again.
 
 use super::beside::{skiff_beside_machines, sprouts};
 use super::maker::skiff_made_by_a_persons;
@@ -153,6 +161,147 @@ async fn a_lane_refused_in_other_words_leaves_what_its_sprout_gave() {
     assert!(
         places_of(&skiff).given_to_write("tern", WORKED),
         "and what the sprout gave stands"
+    );
+}
+
+/// Has skiff keep its carries under `dir`, as a node given folders
+/// does, and not where nothing can be kept.
+fn keeps_carries_in(skiff: &mut Shared<Memory>, dir: &Path) {
+    skiff.carries = dir.join("kept").join("carries.jsonl");
+}
+
+/// What skiff's node tells, among its carries, of the quests its
+/// sprouts gave: each line it tells that names no session.
+fn told_given(skiff: &Shared<Memory>) -> Vec<Value> {
+    let told = skiff.store.told_carries().remove("skiff");
+    let told = told.unwrap_or_default().into_iter();
+    told.filter(|line| line.get("session").is_none()).collect()
+}
+
+/// The machine and the quest `line` names, where it is one told of
+/// a sprout's gift as a carry that left skiff: timed, named by a
+/// sprout's id, left, and saying nothing else.
+fn gift_told(line: &Value) -> Option<(&str, &str)> {
+    let said = |name: &str| line.get(name).and_then(Value::as_str);
+    let timed = said("at").is_some_and(|at| at.parse::<jiff::Timestamp>().is_ok());
+    let named = said("sprout").is_some_and(crate::sprout::is_sprout_id);
+    let left = said("from") == Some("skiff") && line.get("left") == Some(&json!(true));
+    let only = line.as_object().is_some_and(|line| line.len() == 6);
+    (timed && named && left && only).then_some((said("to")?, said("quest")?))
+}
+
+// Kestrel, which made skiff and tern, gives tern a quest only for a
+// carry skiff tells it left skiff for tern, and a sprout kept no
+// such line: what the lane wrote on tern reached kestrel by no road.
+#[tokio::test]
+async fn a_gift_a_sprout_made_that_stands_is_told_as_a_carry_that_left_for_that_machine() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _given, _book) = skiff_beside_machines(dir.path());
+    keeps_carries_in(&mut skiff, dir.path());
+    quest_reads(&skiff, WORKED);
+    let _tern = skiff.asks.starting_as("tern", "7e7e7e7e");
+    let sprouted = sprouts(&skiff, lane_on("tern", Some(WORKED))).await;
+    sprouted.expect("it sprouts on tern");
+    let told = told_given(&skiff);
+    assert_eq!(
+        told.iter().map(gift_told).collect::<Vec<_>>(),
+        [Some(("tern", WORKED))],
+        "skiff tells of the gift as left for tern, by the sprout's id: {told:?}"
+    );
+}
+
+// A refusal in other words may be of a lane that began, so the gift
+// stands and is told as one whose start was answered is.
+#[tokio::test]
+async fn a_gift_left_standing_by_a_lane_refused_in_other_words_is_told_too() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _given, _book) = skiff_beside_machines(dir.path());
+    keeps_carries_in(&mut skiff, dir.path());
+    quest_reads(&skiff, WORKED);
+    let refused = "tern's node answered: it holds as many sessions as it may";
+    let _tern = skiff.asks.refusing_starts_as("tern", refused);
+    let came = sprouts(&skiff, lane_on("tern", Some(WORKED))).await;
+    came.expect_err("tern began nothing it says");
+    let told = told_given(&skiff);
+    assert_eq!(
+        told.iter().map(gift_told).collect::<Vec<_>>(),
+        [Some(("tern", WORKED))],
+        "the gift stands, so it is told: {told:?}"
+    );
+}
+
+// A gift taken back is nobody's to write under, so the machine that
+// made both is told of none: told, it would give tern a quest no
+// lane of skiff's began there under.
+#[tokio::test]
+async fn a_gift_taken_back_as_nothing_started_is_told_to_nobody() {
+    let refused = "nothing started: tern starts no lane of QEST-20261106-KP0L6A for skiff, \
+                   since it keeps no word of the machine that made it that skiff was given it";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _given, _book) = skiff_beside_machines(dir.path());
+    keeps_carries_in(&mut skiff, dir.path());
+    quest_reads(&skiff, WORKED);
+    let _tern = skiff.asks.refusing_starts_as("tern", refused);
+    let came = sprouts(&skiff, lane_on("tern", Some(WORKED))).await;
+    came.expect_err("tern started nothing");
+    skiff.tell_carries();
+    assert_eq!(
+        told_given(&skiff),
+        Vec::<Value>::new(),
+        "nothing is told of a gift that was taken back"
+    );
+}
+
+// Each sprout of a quest on a machine gives it again, and a cell may
+// sprout many: told each, they would crowd the node's carries out of
+// what it may tell at once, and the newest says all the older do.
+#[tokio::test]
+async fn gifts_are_told_the_newest_alone_of_each_machine_and_quest() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _given, _book) = skiff_beside_machines(dir.path());
+    keeps_carries_in(&mut skiff, dir.path());
+    quest_reads(&skiff, WORKED);
+    let _tern = skiff.asks.starting_as("tern", "7e7e7e7e");
+    let _wren = skiff.asks.starting_as("wren", "3e3e3e3e");
+    for machine in ["tern", "wren", "tern"] {
+        let sprouted = sprouts(&skiff, lane_on(machine, Some(WORKED))).await;
+        sprouted.unwrap_or_else(|why| panic!("it sprouts on {machine}: {why}"));
+    }
+    let told = told_given(&skiff);
+    assert_eq!(
+        told.iter().map(gift_told).collect::<Vec<_>>(),
+        [Some(("tern", WORKED)), Some(("wren", WORKED))],
+        "one line of each machine given the quest, the newest first: {told:?}"
+    );
+}
+
+// Kestrel's node may be silent as the lane is sprouted and skiff's
+// started again before kestrel answers: told from its memory alone,
+// the gift would be told to nobody.
+#[tokio::test]
+async fn a_node_started_again_tells_of_the_gifts_its_sprouts_made() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (first, again) = (dir.path().join("first"), dir.path().join("again"));
+    for run in [&first, &again] {
+        fs::create_dir_all(run).expect("a run's folder");
+    }
+    let (mut skiff, _given, _book) = skiff_beside_machines(&first);
+    keeps_carries_in(&mut skiff, dir.path());
+    quest_reads(&skiff, WORKED);
+    let _tern = skiff.asks.starting_as("tern", "7e7e7e7e");
+    let sprouted = sprouts(&skiff, lane_on("tern", Some(WORKED))).await;
+    sprouted.expect("it sprouts on tern");
+    // A node over the same kept carries, with a store that holds
+    // nothing the first told.
+    let (mut skiff, _given, _book) = skiff_beside_machines(&again);
+    keeps_carries_in(&mut skiff, dir.path());
+    assert_eq!(told_given(&skiff), Vec::<Value>::new(), "nothing told yet");
+    skiff.tell_carries();
+    let told = told_given(&skiff);
+    assert_eq!(
+        told.iter().map(gift_told).collect::<Vec<_>>(),
+        [Some(("tern", WORKED))],
+        "it tells of the gift from what the first run kept: {told:?}"
     );
 }
 
