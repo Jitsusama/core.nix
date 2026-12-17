@@ -24,7 +24,7 @@ import {
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
 import { isRecord } from "../../lib/internal/record.ts";
@@ -118,7 +118,7 @@ const stamp = (on: Kept, id: string): string => join(on.home, "named", id);
 
 /** Says the commit `id` was last named by a gate `ago` before now. */
 function named(on: Kept, id: string, ago: number): void {
-	mkdirSync(join(on.home, "named"), { recursive: true });
+	mkdirSync(dirname(stamp(on, id)), { recursive: true });
 	writeFileSync(stamp(on, id), "");
 	aged(stamp(on, id), ago);
 }
