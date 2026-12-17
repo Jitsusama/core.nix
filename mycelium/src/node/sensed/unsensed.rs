@@ -61,6 +61,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::found::wanted;
 use super::machines::Machines;
 use super::record::Record;
+use super::whole::{Named, takes};
 use super::{Held, Kept, asked::Asking};
 use crate::sense::Unit;
 
@@ -174,12 +175,20 @@ impl Held {
     /// that moved or was said anew past that count and doesn't lie
     /// unsensed ([`Kept::told_after`]). By the count each is told
     /// by, which no two share, so a unit beneath two of those asked
-    /// is told once.
-    pub(super) fn told_beneath(&self, asked: &[Unit], after: u64) -> BTreeMap<u64, Told<'_>> {
+    /// is told once. One that holds a name, as `named` says, is told
+    /// only where it was asked of itself ([`takes`]): what another
+    /// machine or a cell here named isn't this machine's to hear.
+    pub(super) fn told_beneath(
+        &self,
+        asked: &[Unit],
+        after: u64,
+        named: Named<'_>,
+    ) -> BTreeMap<u64, Told<'_>> {
         let mut told = BTreeMap::new();
         for above in asked {
             let beneath = self.units.range(above..);
             let beneath = beneath.take_while(|(unit, _)| above.holds(unit));
+            let beneath = beneath.filter(|(unit, _)| takes(above, unit, named));
             told.extend(beneath.filter_map(|held| Some((held.1.told_after(after)?, held))));
         }
         told

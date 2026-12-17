@@ -363,19 +363,18 @@ impl Tray {
             let from = (cell.rolled_from.as_deref()).filter(|from| !cells.contains_key(*from));
             for wanted in &cell.taken {
                 let key = (session.clone(), wanted.id.clone());
-                let stands = records.get(&key).is_some_and(|record| {
-                    record.cell == cell.address
-                        && record.stands == Stands::Taken(wanted.sense.clone())
-                });
                 let (cell, sense) = (&cell.address, &wanted.sense);
+                let stands = (records.get(&key)).is_some_and(|it| aside::stands(it, cell, sense));
                 if !stands {
                     // What nothing sensed until this sense came is
                     // behind its source for all the tray knows.
                     unsensed::lay(units, records, (&*machines, &*asking), sense.unit(), &named);
                 }
-                let mut back = (!stands).then(|| aside.taken(&key, cell, sense, units));
+                // A unit that holds a name moves beneath no sense above it.
+                let beneath = whole::Beneath::of(units, &named);
+                let mut back = (!stands).then(|| aside.taken(&key, cell, sense, beneath));
                 if let (Some(None), Some(from)) = (&back, from) {
-                    back = Some(gone.taken((from, &wanted.id), session, cell, sense, units));
+                    back = Some(gone.taken((from, &wanted.id), session, cell, sense, beneath));
                 }
                 let (stood, before) = aside::Back::split(back.flatten());
                 if let Some(stood) = stood {
@@ -394,7 +393,7 @@ impl Tray {
                     let mut reached = None;
                     let stood = again.taken(&key, |rested| {
                         reached = Record::reached_as_rested(cell, sense, rested, *seq);
-                        let stood = || Record::taken_again(cell, sense, units, rested, *seq);
+                        let stood = || Record::taken_again(cell, sense, beneath, rested, *seq);
                         judged(sense).then(stood).flatten()
                     });
                     *seq += 1;
@@ -695,6 +694,7 @@ mod tests;
 mod tied;
 mod unsensed;
 mod wait;
+mod whole;
 pub(super) use self::{
     asked::{Reads, Through},
     moved::Moved,
