@@ -9,6 +9,11 @@
 //! the machine named, by `--on` or in `nix-offload/gates-on` under XDG's
 //! config folder. It then waits for `result.json` to come back beside
 //! them, at most `--longest` seconds, and exits as the gate did.
+//!
+//! Origin's main is fetched first, into a repository of the ask's own
+//! (`archived/history.rs`), and the bundle is made there: the tree's own
+//! record of origin's main is read only where that fetch fails, and is
+//! never moved.
 
 use std::env;
 use std::fs;
@@ -20,6 +25,7 @@ use std::time::{Duration, Instant};
 use terminal_kit::{Exit, Failure};
 
 use super::{BUNDLE, Found, LARGEST_BUNDLE, LOG, NOT_NOW, REFUSED, REQUEST, RESULT, Repo, Request};
+use crate::archived::History;
 
 /// How long `ask` waits for a result unless told: a gate's run is an
 /// evaluation of each side and the builds, which took up to an hour under
@@ -98,13 +104,17 @@ fn asked(arguments: &[String]) -> Result<Asked, String> {
     })
 }
 
-/// git in the tree, its output trimmed, or what it said, given no hook
-/// and no watcher its config names.
-fn git(arguments: &[&str]) -> Result<String, String> {
+/// git in the tree at `here`, its output trimmed, or what it said, given
+/// no hook and no watcher its config names. Nor is an object it lacks
+/// fetched: the promisor remote its config names would run its transport
+/// as the person.
+fn git(here: &Path, arguments: &[&str]) -> Result<String, String> {
     let output = Command::new("git")
         .args(["-c", "core.hooksPath=/dev/null"])
         .args(["-c", "core.fsmonitor=false"])
         .args(arguments)
+        .current_dir(here)
+        .env("GIT_NO_LAZY_FETCH", "1")
         .stdin(Stdio::null())
         .output()
         .map_err(|error| format!("git couldn't start: {error}"))?;
@@ -131,8 +141,13 @@ pub(super) fn failed(exit: Exit, what: &str, why: &str, instead: &str) -> Failur
 /// rather than made afresh: an ask asked again after a start that went
 /// unanswered may find that start's `answer` still working in it, and
 /// each file is put in place whole, by rename, so that answer reads the
-/// old one or the new, never half of either.
-fn left(request: &Request, gate: &Path) -> Result<(), String> {
+/// old one or the new, never half of either. `bundled` writes the bundle
+/// at the file it's given.
+fn left(
+    request: &Request,
+    gate: &Path,
+    bundled: impl FnOnce(&Path) -> Result<(), String>,
+) -> Result<(), String> {
     fs::create_dir_all(gate).map_err(|error| format!("{}: {error}", gate.display()))?;
     match fs::remove_file(gate.join(RESULT)) {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
@@ -142,13 +157,7 @@ fn left(request: &Request, gate: &Path) -> Result<(), String> {
     }
     // Hidden while it's written, since mycelium carries no hidden file.
     let writing = gate.join(format!(".{BUNDLE}.writing"));
-    git(&[
-        "bundle",
-        "create",
-        "--quiet",
-        &writing.to_string_lossy(),
-        "origin/main..HEAD",
-    ])?;
+    bundled(&writing)?;
     let size = fs::metadata(&writing).map_or(0, |meta| meta.len());
     if size > LARGEST_BUNDLE {
         return Err(format!(
@@ -334,7 +343,12 @@ pub fn ask(arguments: &[String]) -> Result<(), Failure> {
             "Name it with --on, or set jitsusama.nix-offload.gatesOn in the machine's home.",
         ));
     };
-    let (commit, repo) = gated_here()?;
+    let Gated {
+        commit,
+        repo,
+        base,
+        history,
+    } = gated_here(Path::new("."), &crate::scratch())?;
     let request = Request {
         repo,
         commit: commit.clone(),
@@ -349,7 +363,13 @@ pub fn ask(arguments: &[String]) -> Result<(), Failure> {
             "Set HOME, or XDG_CACHE_HOME, to an absolute folder.",
         ));
     };
-    if let Err(why) = left(&request, &gate) {
+    let bundled = left(&request, &gate, |file| {
+        history.bundled(&base, &commit, file)
+    });
+    // What was fetched is held in memory until it's dropped, and the
+    // gate's answer may be an hour away.
+    drop(history);
+    if let Err(why) = bundled {
         return Err(failed(
             Exit::Bug,
             "ask couldn't leave the gate's request",
@@ -383,9 +403,37 @@ pub fn ask(arguments: &[String]) -> Result<(), Failure> {
     })
 }
 
-/// This tree's commit and its repo on GitHub, once it's committed whole
-/// and past origin's main, or why it can't be gated, already said.
-fn gated_here() -> Result<(String, Repo), Failure> {
+/// What `ask` gates: a tree's commit, its repo on GitHub, and the commit
+/// of origin's main it's bundled from, in the repository that holds it.
+struct Gated {
+    commit: String,
+    repo: Repo,
+    base: String,
+    history: History,
+}
+
+/// The repository apart that the commits of the tree `top` are read in,
+/// and the commit of origin's main they're bundled from: the one fetched
+/// there from `url`, else the one the tree has, said so, or why neither.
+fn since_main(top: &Path, url: &str, scratch: &Path) -> Result<(History, String), String> {
+    let history = History::new(top, scratch).map_err(|why| format!("the tree {why}"))?;
+    let base = match history.fetched(url, "main") {
+        Ok(base) => base,
+        Err(why) => {
+            let instead = "so it bundles from the one it has";
+            eprintln!("nix-offload: ask couldn't fetch origin's main, {instead}: {why}");
+            let has = ["rev-parse", "--verify", "refs/remotes/origin/main^{commit}"];
+            git(top, &has).map_err(|_| "it wasn't fetched, and the tree has none".to_owned())?
+        }
+    };
+    Ok((history, base))
+}
+
+/// The commit of the tree at `here` and its repo on GitHub, once it's
+/// committed whole and past origin's main, with what it's bundled from,
+/// or why it can't be gated, already said.
+fn gated_here(here: &Path, scratch: &Path) -> Result<Gated, Failure> {
+    let git = |arguments: &[&str]| git(here, arguments);
     let commit = git(&["rev-parse", "--verify", "HEAD^{commit}"]).map_err(|why| {
         failed(
             Exit::NotFound,
@@ -397,7 +445,8 @@ fn gated_here() -> Result<(String, Repo), Failure> {
     // Read apart from the tree's own repository, where git's status runs
     // the filter its config and attributes name (`archived/files.rs`).
     let top = git(&["rev-parse", "--show-toplevel"]).unwrap_or_default();
-    match crate::archived::unchanged(Path::new(&top), &commit, &crate::scratch()) {
+    let top = Path::new(&top);
+    match crate::archived::unchanged(top, &commit, scratch) {
         Ok(true) => {}
         Ok(false) => {
             return Err(failed(
@@ -416,11 +465,8 @@ fn gated_here() -> Result<(String, Repo), Failure> {
             ));
         }
     }
-    let Some(repo) = git(&["remote", "get-url", "origin"])
-        .ok()
-        .as_deref()
-        .and_then(Repo::of_remote)
-    else {
+    let url = git(&["remote", "get-url", "origin"]).unwrap_or_default();
+    let Some(repo) = Repo::of_remote(&url) else {
         return Err(failed(
             REFUSES,
             "ask gates a repo on GitHub",
@@ -428,12 +474,18 @@ fn gated_here() -> Result<(String, Repo), Failure> {
             "Point origin at the repo on GitHub.",
         ));
     };
-    if let Err(why) = git(&["fetch", "--quiet", "origin", "main"]) {
-        eprintln!(
-            "nix-offload: ask couldn't fetch origin's main, so it bundles from the one it has: {why}"
-        );
-    }
-    if git(&["rev-list", "--count", "origin/main..HEAD"]).as_deref() == Ok("0") {
+    // Fetched and read apart from the tree's own repository, where a
+    // fetch reaches the remote by what its config names
+    // (`archived/history.rs`).
+    let (history, base) = since_main(top, &url, scratch).map_err(|why| {
+        failed(
+            Exit::NotFound,
+            "ask couldn't find origin's main",
+            &why,
+            "Fetch origin's main in the tree, and ask again.",
+        )
+    })?;
+    if history.past(&base, &commit) == Ok(0) {
         return Err(failed(
             REFUSES,
             "ask has nothing to gate",
@@ -441,7 +493,12 @@ fn gated_here() -> Result<(String, Repo), Failure> {
             "Commit the change first.",
         ));
     }
-    Ok((commit, repo))
+    Ok(Gated {
+        commit,
+        repo,
+        base,
+        history,
+    })
 }
 
 /// What mycelium is asked to start `answer` on `on` with, for `quest`'s

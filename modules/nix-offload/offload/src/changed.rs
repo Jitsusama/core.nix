@@ -576,24 +576,16 @@ pub fn theirs(arguments: &[String]) -> &str {
 /// given, else with origin's main, here in `folder`, or none when git
 /// can't say.
 pub fn base_of(arguments: &[String], folder: &Path, commit: &str) -> Option<String> {
-    let theirs = theirs(arguments);
-    // A fenced session's tree may name programs for git to start, as
-    // there.rs's git says, and finding a merge base needs none.
-    let found = Command::new("git")
-        .args([
-            "-c",
-            "core.hooksPath=/dev/null",
-            "-c",
-            "core.fsmonitor=false",
-        ])
-        .arg("-C")
-        .arg(folder)
-        .args(["merge-base", commit, theirs])
-        .stderr(Stdio::null())
-        .output()
-        .ok()
-        .filter(|found| found.status.success())?;
-    Some(String::from_utf8_lossy(&found.stdout).trim().to_owned())
+    // Asked as there.rs asks git of a fenced session's tree: a name that
+    // stands for an object the tree lacks would have its promisor remote
+    // fetch it, by the transport its config names, and a commit it
+    // replaces or grafts would move the base.
+    there::git_with(
+        folder,
+        &["merge-base", commit, theirs(arguments)],
+        None,
+        &[],
+    )
 }
 
 /// Waits for `host`'s turn to evaluate, had while what this gives is

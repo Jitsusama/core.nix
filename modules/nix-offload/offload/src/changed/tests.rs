@@ -5,6 +5,8 @@
 use super::*;
 use std::path::PathBuf;
 
+mod base;
+
 fn words(line: &str) -> Vec<String> {
     line.split_whitespace().map(str::to_owned).collect()
 }

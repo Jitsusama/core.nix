@@ -5,7 +5,7 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Output};
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
 /// Whether `ask` is so within five seconds, stretched by the host's
@@ -68,10 +68,24 @@ pub fn ran(folder: &Path) -> Vec<String> {
     ran
 }
 
-/// git's answer to `arguments` in the tree `top`, read with its own
-/// config and no other, as one person: the test fails when git does.
+/// git's answer to `arguments` in the tree `top`, as [`asked_in`] has it
+/// read: the test fails when git does.
 pub fn git_in(top: &Path, arguments: &[&str]) -> String {
-    let output = Command::new("git")
+    let output = asked_in(top, arguments);
+    assert!(output.status.success(), "git {arguments:?}: {output:?}");
+    String::from_utf8_lossy(&output.stdout).trim().to_owned()
+}
+
+/// Whether git does `arguments` in the tree `top`, read as [`git_in`]
+/// reads it, for what a case has git fail at.
+pub fn git_does(top: &Path, arguments: &[&str]) -> bool {
+    asked_in(top, arguments).status.success()
+}
+
+/// What git gave for `arguments` in the tree `top`, read with its own
+/// config and no other, as one person.
+fn asked_in(top: &Path, arguments: &[&str]) -> Output {
+    Command::new("git")
         .args(["-c", "user.name=Test", "-c", "user.email=test@example.org"])
         .arg("-C")
         .arg(top)
@@ -79,9 +93,42 @@ pub fn git_in(top: &Path, arguments: &[&str]) -> String {
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .output()
-        .expect("git didn't start");
-    assert!(output.status.success(), "git {arguments:?}: {output:?}");
-    String::from_utf8_lossy(&output.stdout).trim().to_owned()
+        .expect("git didn't start")
+}
+
+/// Have the git tree `top` name its origin a promisor remote, as a clone
+/// made without every object does, whose far side a program [`planted`]
+/// in `folder` as `promisor` answers for: origin's address, a repository
+/// in `folder` with no commit.
+pub fn promisor(folder: &Path, top: &Path) -> String {
+    git_in(
+        folder,
+        &["init", "-q", "--bare", "-b", "main", "origin.git"],
+    );
+    let url = folder.join("origin.git").to_string_lossy().into_owned();
+    let far = planted(folder, "promisor");
+    for (key, value) in [
+        ("remote.origin.url", url.as_str()),
+        ("remote.origin.promisor", "true"),
+        ("remote.origin.uploadpack", far.as_str()),
+        ("extensions.partialClone", "origin"),
+        ("core.repositoryFormatVersion", "1"),
+    ] {
+        git_in(top, &["config", key, value]);
+    }
+    url
+}
+
+/// Fail unless `roles` alone, of what was [`planted`] in `folder`, ran
+/// once git in the tree's own repository was asked what the case asks
+/// it last: a plant that never fires would pass a case that says
+/// nothing ran.
+pub fn fired_in_its_own(folder: &Path, roles: &[&str]) {
+    assert_eq!(
+        ran(folder),
+        roles,
+        "git in the tree's own repository ran other than what was planted"
+    );
 }
 
 /// A git tree in `folder` as a fenced session can leave one: its one

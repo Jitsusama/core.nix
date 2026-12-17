@@ -1,5 +1,6 @@
 //! The cases of `ask`: what mycelium's reply to a start is read as, what
-//! the gate's folder keeps, and what an ask names.
+//! the gate's folder keeps, what an ask names, and that origin's main is
+//! found with nothing the tree's config names run.
 
 use super::*;
 
@@ -197,7 +198,7 @@ fn an_ask_asked_again_keeps_the_gates_folder() {
         quest: "QEST-20261115-ABC123".to_owned(),
         session: None,
     };
-    let _ = left(&request, &gate);
+    let _ = left(&request, &gate, |_| Err("no bundle".to_owned()));
     assert!(
         gate.join("answering").is_dir(),
         "what an earlier answer works in must survive the ask asked again"
@@ -272,4 +273,98 @@ fn an_ask_names_its_quest_and_may_name_the_rest() {
         asked(&words("--quest QEST-20261115-ABC123 --session $(x)")).is_err(),
         "a session that isn't an address should be refused"
     );
+}
+
+// `ask` fetched origin's main in the tree's own repository, where a
+// fetch reaches the remote by what the tree's config names: an address
+// rewritten to a program's ran that program as the person, outside the
+// fence of the session that wrote it.
+#[test]
+fn origins_main_is_fetched_and_bundled_with_nothing_of_the_trees_repository_run() {
+    use crate::testing::{fired_in_its_own, git_does, git_in, planted, ran};
+    let folder = tempfile::tempdir().expect("a folder");
+    let here = folder.path();
+    let wrote = |tree: &Path, file: &str| {
+        fs::write(tree.join(file), file).expect("a file written");
+        git_in(tree, &["add", file]);
+        git_in(tree, &["commit", "-q", "-m", file]);
+        git_in(tree, &["rev-parse", "HEAD"])
+    };
+    git_in(here, &["init", "-q", "--bare", "-b", "main", "origin.git"]);
+    let (seed, top) = (here.join("seed"), here.join("tree"));
+    git_in(here, &["clone", "-q", "origin.git", "seed"]);
+    wrote(&seed, "first");
+    git_in(&seed, &["push", "-q", "origin", "HEAD:refs/heads/main"]);
+    git_in(here, &["clone", "-q", "origin.git", "tree"]);
+    let head = wrote(&top, "mine");
+    let theirs = wrote(&seed, "second");
+    git_in(&seed, &["push", "-q", "origin", "HEAD:refs/heads/main"]);
+    let had = git_in(&top, &["rev-parse", "refs/remotes/origin/main"]);
+    let url = git_in(&top, &["remote", "get-url", "origin"]);
+    let rewritten = format!("url.ext::{} .insteadOf", planted(here, "transport"));
+    git_in(&top, &["config", &rewritten, &url]);
+    git_in(&top, &["config", "protocol.ext.allow", "always"]);
+
+    let (history, base) =
+        since_main(&top, &url, &here.join("scratch")).expect("origin's main wasn't found");
+    assert_eq!(base, theirs, "origin's main wasn't fetched");
+    assert_eq!(
+        history.past(&base, &head),
+        Ok(1),
+        "the tree's one commit past origin's main wasn't counted"
+    );
+    let bundle = here.join("bundle");
+    history
+        .bundled(&base, &head, &bundle)
+        .expect("the commit past origin's main wasn't bundled");
+    assert_eq!(
+        git_in(&top, &["bundle", "list-heads", &bundle.to_string_lossy()]),
+        format!("{head} HEAD"),
+        "the bundle's one head isn't the tree's commit, named HEAD"
+    );
+    let ran = ran(here);
+    assert!(ran.is_empty(), "the repository's {ran:?} ran");
+    assert_eq!(
+        git_in(&top, &["rev-parse", "refs/remotes/origin/main"]),
+        had,
+        "the fetch moved the tree's own record of origin's main"
+    );
+    assert!(
+        !git_does(&top, &["fetch", "--quiet", "origin", "main"]),
+        "git in the tree's own repository fetched past the program planted"
+    );
+    fired_in_its_own(here, &["transport"]);
+}
+
+// Where origin's main can't be fetched, the one the tree has is read,
+// and a tree whose config names a promisor remote has git fetch an
+// object it lacks from it, by the program that config names for the far
+// side: a reference a session wrote to a commit the tree lacks ran it.
+#[test]
+fn a_tree_that_lacks_its_origins_main_starts_no_promisor_remote_for_it() {
+    use crate::testing::{fired_in_its_own, git_does, git_in, promisor, ran};
+    let folder = tempfile::tempdir().expect("a folder");
+    let here = folder.path();
+    let top = here.join("tree");
+    git_in(here, &["init", "-q", "-b", "main", "tree"]);
+    git_in(&top, &["commit", "-q", "--allow-empty", "-m", "mine"]);
+    let url = promisor(here, &top);
+    let theirs = top.join(".git/refs/remotes/origin");
+    fs::create_dir_all(&theirs).expect("a folder for origin's references");
+    fs::write(theirs.join("main"), format!("{}\n", "1".repeat(40))).expect("a reference");
+
+    let why = since_main(&top, &url, &here.join("scratch")).err();
+    assert_eq!(
+        why.as_deref(),
+        Some("it wasn't fetched, and the tree has none"),
+        "an origin's main the tree lacks was found"
+    );
+    let ran = ran(here);
+    assert!(ran.is_empty(), "the repository's {ran:?} ran");
+    let has = ["rev-parse", "--verify", "refs/remotes/origin/main^{commit}"];
+    assert!(
+        !git_does(&top, &has),
+        "git in the tree's own repository found a commit it lacks"
+    );
+    fired_in_its_own(here, &["promisor"]);
 }

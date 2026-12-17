@@ -26,7 +26,9 @@
 //! caller that asks what changed in them. A replay's merge is made in one
 //! of its own (`archived/apart.rs`), since a merge in the tree's own runs
 //! the merge driver the two pick; that one alone writes among the tree's
-//! objects, the merged tree and the commit made of it.
+//! objects, the merged tree and the commit made of it. `ask` fetches
+//! origin's main into one more (`archived/history.rs`), since a fetch in
+//! the tree's own reaches the remote by what its config names.
 //!
 //! Each run packs in a folder of its own in the scratch, made afresh and
 //! locked for as long as its process lives, so a run in another fence,
@@ -681,6 +683,32 @@ impl Drop for Borrowed {
     }
 }
 
+/// A run's folder in the scratch and the repository in it that borrows
+/// a tree's objects; the folder is gone when this is dropped.
+struct Borrowing {
+    borrowed: Borrowed,
+    run: Run,
+}
+
+impl Borrowing {
+    /// One for the git tree `top`, in a folder of its own in `scratch`,
+    /// or why not, as the objects that couldn't be lent `to` something.
+    fn new(top: &Path, scratch: &Path, to: &str) -> Result<Self, String> {
+        let run = Run::new(scratch)?;
+        let Some(borrowed) = Borrowed::new(top, &run) else {
+            run.gone();
+            return Err(format!("couldn't lend its objects to {to}"));
+        };
+        Ok(Self { borrowed, run })
+    }
+}
+
+impl Drop for Borrowing {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.run.dir);
+    }
+}
+
 /// git told of no config, attributes, hook, replaced object or other
 /// repository but what it's given, whatever the caller's environment says.
 fn clean() -> Command {
@@ -713,8 +741,10 @@ fn clean() -> Command {
 
 mod apart;
 mod files;
+mod history;
 pub use apart::Apart;
 pub use files::Files;
+pub use history::History;
 
 #[cfg(test)]
 mod tests;
