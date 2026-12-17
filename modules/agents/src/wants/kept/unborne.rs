@@ -10,6 +10,54 @@
 //! crate's `unreached.rs`), so of that the line says only how many
 //! characters (VV0WMB, 2026-12-17).
 
+use super::{Stood, quoted};
+use crate::clock;
+
+impl Stood {
+    /// What the journal's line of his answer let go ends on where no
+    /// ask is left to bear it: who asked, by its session's title,
+    /// the ask's kind and start and its words as last served, when he
+    /// answered, and the label of what he chose or how many
+    /// characters he typed. What a session wrote is quoted as
+    /// `quoted` has it.
+    pub(super) fn unborne(&self) -> String {
+        let line = |field: &str| {
+            let said = self.record[field].as_str().map(str::trim);
+            said.filter(|said| !said.is_empty())
+        };
+        let who =
+            line("title").map_or_else(String::new, |title| format!(" by \"{}\"", quoted(title)));
+        let what = line("said")
+            .or_else(|| line("asked"))
+            .map_or_else(String::new, |asked| format!(": \"{}\"", quoted(asked)));
+        let answer = self.answer.as_ref();
+        let at = answer
+            .and_then(|answer| answer["at"].as_i64())
+            .map_or_else(|| "a time not kept".to_owned(), clock::text_of);
+        let choices = self.record["answers"]["choices"].as_array();
+        let chose = answer.and_then(|answer| {
+            let value = answer["value"].as_str()?;
+            let label = choices
+                .into_iter()
+                .flatten()
+                .find_map(|choice| (choice["value"] == value).then(|| choice["label"].as_str())?);
+            Some(format!("chose \"{}\"", quoted(label.unwrap_or(value))))
+        });
+        let typed = answer.and_then(|answer| {
+            let typed = answer["other"].as_str()?.chars().count();
+            Some(format!("typed {typed} characters"))
+        });
+        format!(
+            ". It was asked{who} ({}) at {}{what}. The person answered at {at}: {}",
+            line("wants").unwrap_or(""),
+            quoted(line("since").unwrap_or("")),
+            typed
+                .or(chose)
+                .unwrap_or_else(|| "what, it does not say".to_owned())
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::{Value, json};
@@ -143,7 +191,10 @@ mod tests {
         let _ = kept.heard(&most, |_| Heard::Unheard, NOON);
         let _ = kept.heard(&[], |_| Heard::Unheard, NOON + 1);
         let yes = json!({"want": format!("question@{AT}"), "value": "yes"});
-        assert!(kept.answered("SKIFF", &yes, NOON + 2), "his yes wasn't kept");
+        assert!(
+            kept.answered("SKIFF", &yes, NOON + 2),
+            "his yes wasn't kept"
+        );
         let one_more = [asks("BUOY", "2026-12-15T11:00:00.000Z", "aa")];
         let lines = kept.heard(&one_more, |_| Heard::Unheard, NOON + 3);
         let ends = tail("question", "chose \"Yes\"");

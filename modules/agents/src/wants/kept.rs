@@ -716,7 +716,8 @@ impl Stood {
             .or(named);
         let Some(thing) = found else {
             if self.yes_for_reach() {
-                return (false, Some(self.yes_let_go(unreached::ELSE, now_ms)));
+                let line = self.yes_let_go(unreached::ELSE, now_ms) + &self.unborne();
+                return (false, Some(line));
             }
             set_beside(&mut self.record);
             return (self.owed(), None);
@@ -1001,14 +1002,15 @@ impl Kept {
                     lines.push(format!(
                         "agents: his answer kept for {} is let go, never given: his yes to \
                          what it asked at {} is twelve hours old or more, and it raises \
-                         that no more",
+                         that no more{}",
                         one.address,
-                        one.record["since"].as_str().unwrap_or("")
+                        one.record["since"].as_str().unwrap_or(""),
+                        one.unborne()
                     ));
                     false
                 }
                 (_, true) if one.yes_for_reach() => {
-                    lines.push(one.yes_let_go(unreached::NO_MORE, now_ms));
+                    lines.push(one.yes_let_go(unreached::NO_MORE, now_ms) + &one.unborne());
                     false
                 }
                 (_, true) => {
@@ -1060,8 +1062,9 @@ impl Kept {
             if one.words >= WORDS_AT_MOST {
                 lines.push(format!(
                     "agents: his answer kept for {} wasn't given as words and is let go: \
-                     the node was handed it {WORDS_AT_MOST} times and took it none",
-                    one.address
+                     the node was handed it {WORDS_AT_MOST} times and took it none{}",
+                    one.address,
+                    one.unborne()
                 ));
                 return false;
             }
@@ -1193,15 +1196,20 @@ impl Kept {
                 continue;
             }
             let answered = gone.answer.is_some().then(|| since(&gone.record));
+            // His answer goes with it, and no ask is left to say so.
             let costs = [
-                (answered, "his answer to it never given"),
-                (unmet, "unanswered, and off his list from now"),
+                (answered, "his answer to it never given", gone.unborne()),
+                (
+                    unmet,
+                    "unanswered, and off his list from now",
+                    String::new(),
+                ),
             ];
-            for (since, how) in costs {
+            for (since, how, bore) in costs {
                 lines.extend(since.map(|since| {
                     format!(
                         "agents: let go what {} asked at {since}, {how}: the oldest of the \
-                         asks kept, past the {AT_MOST} kept at most",
+                         asks kept, past the {AT_MOST} kept at most{bore}",
                         gone.address
                     )
                 }));
@@ -1645,7 +1653,7 @@ impl Kept {
             .zip(gave_at)
             .map_or(0, |(told, gave)| told - gave)
             / 1_000;
-        self.asks.remove(at);
+        let bore = self.asks.remove(at).unborne();
         self.unwritten = true;
         Some(why.map_or_else(
             || {
@@ -1660,7 +1668,7 @@ impl Kept {
             |why| {
                 format!(
                     "agents: his answer kept for {address} wasn't given as words and is let \
-                     go: {why}"
+                     go: {why}{bore}"
                 )
             },
         ))
@@ -2668,7 +2676,10 @@ mod tests {
                 [true, true],
                 vec![
                     "agents: let go what SKIFF asked at 2026-12-15T12:00:05.000Z, his answer \
-                     to it never given: the oldest of the asks kept, past the 64 kept at most"
+                     to it never given: the oldest of the asks kept, past the 64 kept at \
+                     most. It was asked (question) at 2026-12-15T12:00:05.000Z: \"asked at \
+                     2026-12-15T12:00:05.000Z\". The person answered at \
+                     2026-12-15T12:00:00.003Z: chose \"Yes\""
                         .to_owned()
                 ],
                 Some(&second["known"]),

@@ -311,7 +311,8 @@ mod tests {
                 "agents: the person's yes kept for SKIFF while its machine was out of reach \
                  is let go, never given: its session is heard again and raises that gate no \
                  more. It was to what it asked (approval) at 2026-12-15T12:00:00.000Z, and \
-                 was kept 60 s"
+                 was kept 60 s. It was asked (approval) at 2026-12-15T12:00:00.000Z. The \
+                 person answered at 2026-12-15T12:00:01.000Z: chose \"Yes\""
                     .to_owned()
             ],
             "a yes kept for reach wasn't let go, with its line, as its session was heard \
