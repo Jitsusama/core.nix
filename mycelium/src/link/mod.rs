@@ -7925,6 +7925,7 @@ mod tests {
     mod steered;
     mod stood_dialled;
     mod stops_kept;
+    mod stubs_opening;
     mod successor;
     mod successor_stands;
     mod taken_over;
@@ -15101,6 +15102,7 @@ mod tests {
                     messages: Vec::new(),
                     living: Some(Vec::new()),
                 },
+                linking(&facts::measure("kestrel", &facts::Sources::nowhere()), &[]),
             ],
         )
         .await;
@@ -15208,60 +15210,18 @@ mod tests {
 
     #[tokio::test]
     async fn a_home_end_tells_a_worker_no_stub_of_a_machine_the_worker_links_itself() {
-        // Proves a home node's link to a room ends the stub it told of
-        // a session whose machine the room says it links itself, and
-        // tells it again once the room has said for as long as the
-        // hold that it links that machine no longer
-        // ([`stubs::Spared`]): two rooms that link each other heard of
-        // each other's sessions twice, from the room and from home. A
-        // machine with
-        // more sessions than one worker tells another whole keeps its
-        // stubs, since the room may be told fewer of them over its own
-        // link than home tells it, and other ones. The clock stands
-        // still from here, so the hold is let by and not waited out.
         tokio::time::pause();
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let skiff = Memory::default();
-        skiff.mark_worker("wren", true);
-        skiff.mark_worker("tern", true);
-        let presence = |session: &str| json!({"session": session, "addresses": [], "groups": []});
-        skiff
-            .put_presence("tern01", "tern", &presence("tern01"))
-            .expect("tern's session kept");
-        for nth in 0..=stubs::MOST_FROM {
-            let session = format!("wren{nth:03}");
-            skiff
-                .put_presence(&session, "wren", &presence(&session))
-                .expect("wren's session kept");
-        }
-        let (_skiff_end, far_reading, mut far_writing) = home_over(skiff.clone(), true, dir.path());
-        says(
-            &mut far_writing,
-            &[
-                Frame::Hello(realm("kestrel").hello()),
-                Frame::Have {
-                    messages: Vec::new(),
-                    living: Some(Vec::new()),
-                },
-            ],
-        )
-        .await;
-        let mut lines = BufReader::new(far_reading).lines();
-        let mut heard = heard_until(&mut lines, |frame| presence_of(frame, "wren063")).await;
-        // Kestrel's machine as the wire says it, so this reads against
-        // a build that doesn't know the word.
-        let as_wired = |links: &[&str]| {
-            let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
-            let mut machine = serde_json::to_value(kestrel).expect("a machine says itself");
-            machine["links"] = json!(links);
-            serde_json::from_value::<Frame>(json!({"Machine": machine})).expect("a frame")
-        };
+        let skiff = home_of_workers(stubs::MOST + 1);
+        let (_skiff_end, mut far_writing, mut lines) =
+            home_with_a_made(&skiff, dir.path(), "wren063").await;
+        let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
         let ended =
             |frame: &Frame| matches!(frame, Frame::Ended { session } if session == "tern01");
 
-        says(&mut far_writing, &[as_wired(&["tern", "wren"])]).await;
-        heard.extend(heard_until(&mut lines, ended).await);
-        says(&mut far_writing, &[as_wired(&["wren"])]).await;
+        says(&mut far_writing, &[linking(&kestrel, &["tern", "wren"])]).await;
+        let mut heard = heard_until(&mut lines, ended).await;
+        says(&mut far_writing, &[linking(&kestrel, &["wren"])]).await;
         time_passes(stubs::SPARED_FOR).await;
         heard.extend(heard_until(&mut lines, |frame| presence_of(frame, "tern01")).await);
 
@@ -15290,6 +15250,9 @@ mod tests {
             .put_presence("tern01", "tern", &presence)
             .expect("tern's session kept");
         let (_skiff_end, far_reading, mut far_writing) = home_over(skiff.clone(), true, dir.path());
+        // One measure said each time, as an end says its machine
+        // again when only the machines it links moved.
+        let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
         says(
             &mut far_writing,
             &[
@@ -15298,14 +15261,12 @@ mod tests {
                     messages: Vec::new(),
                     living: Some(Vec::new()),
                 },
+                linking(&kestrel, &[]),
             ],
         )
         .await;
         let mut lines = BufReader::new(far_reading).lines();
         heard_until(&mut lines, |frame| presence_of(frame, "tern01")).await;
-        // One measure said twice, as an end says its machine again
-        // when only the machines it links moved.
-        let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
         let ended =
             |frame: &Frame| matches!(frame, Frame::Ended { session } if session == "tern01");
         says(&mut far_writing, &[linking(&kestrel, &["tern"])]).await;
@@ -15342,6 +15303,7 @@ mod tests {
                     messages: Vec::new(),
                     living: Some(Vec::new()),
                 },
+                linking(&facts::measure("kestrel", &facts::Sources::nowhere()), &[]),
             ],
         )
         .await;
