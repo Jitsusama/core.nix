@@ -154,12 +154,23 @@ export interface Post {
 	readonly verdict?: "comment" | "request-changes" | "approve";
 	/**
 	 * What let it go: the change being their own, a line of theirs,
-	 * their ask of the start, or their list.
+	 * their ask of the start, their list, or what they arranged with
+	 * its author at their node.
 	 */
-	readonly on: "own" | "line" | "start" | "list";
+	readonly on: (typeof POSTED_ON)[number];
 	/** How many posts the session has made on the change, this one counted. */
 	readonly posts: number;
 }
+
+/** Each word a post's landing says for what let it go. */
+const POSTED_ON = [
+	"own",
+	"line",
+	"start",
+	"list",
+	"bidding",
+	"arrangement",
+] as const;
 
 /** Whether a landing's `posted` is one, as this version says it. */
 function isPost(data: unknown): data is Post {
@@ -174,7 +185,7 @@ function isPost(data: unknown): data is Post {
 			verdict === "comment" ||
 			verdict === "request-changes" ||
 			verdict === "approve") &&
-		(on === "own" || on === "line" || on === "start" || on === "list") &&
+		POSTED_ON.some((one) => one === on) &&
 		typeof posts === "number" &&
 		Number.isInteger(posts) &&
 		posts >= 1

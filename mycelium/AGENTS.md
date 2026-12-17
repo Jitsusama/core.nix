@@ -12,8 +12,7 @@ says what crosses between machines and how clients speak to a node.
 - `src/link/`: two machines' stores kept as one, with its seams for
   dialling, discovery and membership
 - `protocol/`: the protocol, a page for each subject, in the order
-  PROTOCOL.md's list gives; a change to what it says is a change to
-  the page of its subject
+  PROTOCOL.md's list gives
 - `benches/`: how fast the node is, each bench a program printing what
   it measured
 - `tests/`: the `mycelium` command tested as its own process
@@ -113,7 +112,7 @@ How this repository keeps Joel's repository standard:
 - **Gate:** `nix flake check`, run locally, and the Mac's build and
   tests, `checks.aarch64-darwin.mycelium`, built on a Mac through
   core.nix's `nix-offload there`, since what compiles on Linux can fail
-  on macOS (its `mode_t` is 16 bits, not 32); there is no hosted CI.
+  on macOS; there is no hosted CI.
   Where `nix-offload` can't reach a Mac, the same check is built with
   plain `nix build` on one whose Nix sets `sandbox = relaxed`, which
   lets this check alone out of the sandbox it asks to leave; a Mac with
@@ -181,9 +180,9 @@ How this repository keeps Joel's repository standard:
   Those four are built on main right after it lands, and no lock in
   core.nix and no node takes a main until `scripts/merge-gate.sh --after
   SHA` says they passed there. Its yes is for SHA, on main's own line,
-  and all it held. A debug build shows the tests that race under load
-  more than a release one does, and at main it builds beside the
-  release builds. So a check red on one test alone, at a head or at
+  and all it held. A debug build shows the tests that race under load,
+  the more so at main beside the release builds. So a check red on
+  one test alone, at a head or at
   main, where that test then passes run alone many times there, is
   built once more before the red is laid to any change, and whoever
   says the red names the test in the words that say it. A second red
@@ -258,9 +257,9 @@ How this repository keeps Joel's repository standard:
   landers builds that check on its own merge; read as none's, the
   set is laid once more, and a second red then is a row for whoever
   keeps the failed test's file. Third,
-  `merge-net needs`, asked of a merge-net built from main, since an
-  older one answers from an older list, and each VM test it names,
-  run whole. Fourth, `WRITERS_GATE_OUT=FOLDER merge-net ready HEAD`,
+  `merge-net needs`, asked of a merge-net built from main, and each
+  VM test it names, run whole. Fourth,
+  `WRITERS_GATE_OUT=FOLDER merge-net ready HEAD`,
   FOLDER the one the writers' gate left its log in, HEAD the head's
   full sha: ready refuses a head under `mycelium/` unless that folder
   holds the log of that very head, `gate-HEAD8.log`, run with no tip
@@ -432,17 +431,10 @@ How this repository keeps Joel's repository standard:
   grepped at and "no test held the changed words", which means the
   source's own lines alone were found, or which test it moved, so a
   reader can run the same again. No grep is run again before the
-  landing, which would hold a head on a main that keeps moving; but
-  where the main it landed on is not the main it grepped at, however
-  that came about, it greps once after, with SHA the main it landed
-  as:
-
-  ```sh
-  git grep -F -e "WORDS" -e "MORE WORDS" SHA -- \
-    :/mycelium/src :/mycelium/tests :/mycelium/scripts \
-    :/mycelium/nix
-  ```
-
+  landing; but where the main it landed on is not the main it
+  grepped at, however that came about, it greps once after, the same
+  `git grep` with the sha of the main it landed as in the place of
+  `"${main}"`.
   There the source holds the new words, so nothing found is the
   pass, and the landing line says that sha and what it found. A find
   there is a test that still holds the old words: it mends it
@@ -485,9 +477,7 @@ How this repository keeps Joel's repository standard:
   line that opens `Nothing judged`, and it ends so for a pin that
   fails. Its writer owes the suite at the head, rc 0, before it
   merges, and its landing line quotes the `Nothing judged` line and
-  names that suite run's rc and the minute it ended at the head, so
-  the one check such a pin has before the merge is seen by whoever
-  reads the line.
+  names that suite run's rc and the minute it ended at the head.
   A head that only takes main back, each of its commits git's own
   `git revert -m 1` of one merge on main's own line that brought no
   taking back itself, and nothing else in it, adds no test and is
@@ -511,15 +501,12 @@ How this repository keeps Joel's repository standard:
   is not ended and stays on the machine. Run a test it names alone, at
   the head and at main: one that hangs at main too is main's fault,
   said with that file to whoever keeps main's merge rules. It runs
-  no lint and no build in nix: the format check, clippy, the
-  type-check for a Mac, the counts, the tree's rules and the
-  markdown are checks of the repository's flake
-  (`mycelium-rust-is-formatted`, `mycelium-passes-clippy`,
+  no lint and no build in nix: those are checks of the repository's
+  flake (`mycelium-rust-is-formatted`, `mycelium-passes-clippy`,
   `mycelium-type-checks-for-a-mac`, `mycelium-counts-only-fall`,
   `mycelium-tree-keeps-its-rules`, `mycelium-markdown-is-clean`),
   which the repository's gate builds where the head moved them. So
   a lint's fault is said at the second step, after the suite has
   run: run the format check and
   `cargo clippy --all-targets -- -D warnings` in the crate's shell
-  before the head is pushed, since a lint said only after the suite
-  costs a change a round of each step.
+  before the head is pushed.

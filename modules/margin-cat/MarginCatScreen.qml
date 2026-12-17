@@ -2304,6 +2304,17 @@ PanelWindow {
             });
         }
         column: window.seatedOn
+        // The tile of the window its seat is counted from, as niri's layout
+        // says it with its id, null where `seatedOn` is: `sat` read once
+        // and the tile taken from it, so the two are never read apart.
+        sat: {
+            void window.scene.settled;
+            void Niri.revision;
+            const id = window.sat;
+            if (window.scene.shared || Niri.overview || window.tile(id) === null)
+                return null;
+            return window.tilesOf(Niri.windows[id].workspace_id).find(one => one.id === id) ?? null;
+        }
         doing: ({
             place: window.place,
             sitting: window.going === null,

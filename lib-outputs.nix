@@ -249,6 +249,31 @@
   # `lib.getExe (core.lib.qmllintCounted pkgs)`.
   qmllintCounted = pkgs: pkgs.callPackage ./tests/lib/qmllint-counted.nix { };
 
+  # How a repository built on core holds a spend feed of its own to the
+  # contract every feed's lines keep: `lib.getExe (core.lib.spendWatch
+  # pkgs)` is spend-watch, whose `contract check FILE` reads a feed's
+  # lines and fails on one out of it (modules/spend-watch/contract).
+  # It is the command homeModules.spend-watch runs, on Linux alone.
+  spendWatch = pkgs: pkgs.callPackage ./modules/spend-watch/package.nix { };
+
+  # The program that empties a machine of its sessions, for a unit of
+  # the machine's own that runs it: `lib.getExe (core.lib.emptiesAMachine
+  # pkgs)` is mycelium-empties-a-machine, which asks whatever
+  # `mycelium` is on the path of what runs it and brings none of its
+  # own (modules/mycelium/empties/README.md), on Linux alone.
+  emptiesAMachine = pkgs: pkgs.callPackage ./modules/mycelium/empties/package.nix { };
+
+  # Three files of core's a check outside core reads the text of, to
+  # hold what a machine declares to what core is written to do: the
+  # script the Linux builder's room job runs, which a machine's job is
+  # held to word for word; the measure that files a stale list of
+  # machines, read for the key it files it under; and the shaper's
+  # lanes, read for whether a node's tunnels have a class of their own.
+  # Each is a file of its own in the store when read as a string.
+  builderRoomWrittenIn = ./modules/linux-builder/room.sh;
+  staleListMeasureWrittenIn = ./modules/cadence/src/hour/measures/listed.rs;
+  shaperLanesWrittenIn = ./modules/shaper/src/lanes.rs;
+
   # How a repository built on core holds its docs to naming only what
   # exists, as core does: `core.lib.docsNameWhatExists pkgs { src = ./.;
   # exempt = [ ... ]; }` is a check that fails on a link or a backticked
@@ -276,6 +301,12 @@
   heldCounts = import ./tests/rules/held-counts-name-their-days.nix (
     import ./tests/rules/held-counts.nix
   );
+
+  # The file those figures are kept in, by its path from core's top,
+  # for a reader that is told a checkout of core and reads the figures
+  # there as they stand, where `heldCounts` gives them as they stood at
+  # the core a machine was built from.
+  heldCountsLieIn = "tests/rules/held-counts.nix";
 
   # How a repository built on core holds every folder to saying what it
   # holds, as core does: `core.lib.everyFolderSaysWhatItHolds pkgs { src =

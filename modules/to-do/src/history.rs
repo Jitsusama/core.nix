@@ -536,8 +536,8 @@ mod tests {
         let cases = [
             (
                 "pr",
-                "https://github.com/Shop/world/pull/2396409/files",
-                "world#2396409 review",
+                "https://github.com/Quay/wharf/pull/2396409/files",
+                "wharf#2396409 review",
             ),
             ("diff", "https://github.com/a/b/pull/7", "b#7 diff"),
             (

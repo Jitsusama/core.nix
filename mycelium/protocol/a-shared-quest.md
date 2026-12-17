@@ -1508,7 +1508,17 @@ a look reads of one, and never written over one that stands. One
 not taken is said in the log each time it is sent: `MACHINE, a
 worker beside this one, sent a README of QUEST that is no text or
 says nothing a look reads, so it isn't taken: this machine holds
-none, and that hypha's other files cross as ever`. Taking the quest
+none, and that hypha's other files cross as ever`. A worker says
+what it holds once. So what a worker said of a quest's record to a
+worker beside it that takes no record from it yet is kept on their
+link, as what it said of a handover is (above): only of a quest it
+names as shared, 10,000 files in all at most, and none of them
+asked for or written. None is kept where the worker beside it says
+that quest's record to the first worker itself. It is heard at the
+first look after the worker beside it comes to take the record from
+it, by the maker's word or by its `on-its-word` mark, or at the
+first worker's next word of the record, whichever comes first.
+Taking the quest
 back on either worker (`mycelium unshare --from`) ends it there,
 and once the maker says the worker landed on was given the quest
 the worker left says the record by that word, as above. What the
@@ -2024,7 +2034,21 @@ A change found while hearing the other end is said at the next look:
   names it, that end takes its own scratch away, as concluding did
   where the quest ended, then stops sharing it and isn't taken up
   again, its record left as it is, but for a quest shared again for
-  a machine that missed its end, below. Where the README that ended
+  a machine that missed its end, below. On a machine whose sessions
+  run as another account than its node, a folder a session made for
+  itself alone is one the node can neither enter nor make writable,
+  and a temporary folder kept apart from the scratches is one it
+  can't see. So once its own taking of the scratch has ended,
+  whatever came of it, the node asks that account to take what is
+  left, with `pi-carry shed`, by the quest's id and never a path.
+  It asks of one quest at a time, and no link waits on the ask,
+  and believes an answer only of its own scratch of the quest. A
+  scratch only
+  listed is asked of again at once; one that stays, or whose
+  removal is unfinished, a minute on; and after five asks the log
+  says that it stays and why, and it is asked of no more. The asks
+  are kept in memory alone, so a node started afresh asks of no
+  quest it stopped sharing before. Where the README that ended
   it is
   one a worker given the quest to write wrote, taken as its writing
   is or merged with the one here, over a README here that didn't say

@@ -1165,7 +1165,7 @@ def test_new_work_in_a_zone_by_its_name_begins_at_its_checkouts_top(desktop: Des
     """
     machine = desktop.machine
     checkout = "/home/jitsusama/src/github.com/harbour/basin"
-    zone = "//system/beacon"
+    zone = "//shoals/beacon"
     row = f"In {zone}"
     opened = "$XDG_RUNTIME_DIR/pi-opened"
     first = "$XDG_RUNTIME_DIR/pi-first-text"

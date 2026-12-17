@@ -1,1 +1,0 @@
-{ "modules/quickshell" = 5; }
