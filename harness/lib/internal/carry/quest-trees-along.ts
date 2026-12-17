@@ -27,7 +27,10 @@
  *   folder: named there it would be refused after its session had
  *   ended here, so it goes named at a place of its own in the work
  *   tool's trees (along-placed.ts), and stays where its carry is
- *   told of no such folder.
+ *   told of no such folder. A tree no record names is read as one
+ *   its hypha added, held by no session, where it stands in a
+ *   checkout's hidden folder under its hypha's own id: `tree-add`
+ *   names one so, and wrote no record before core#14418.
  * - No other done file in the quest's handover here names it, where
  *   it stands or at that place: that one went with its own session,
  *   or with the quest's rest, and a second copy would meet the first
@@ -92,6 +95,7 @@ import { treeRecordDir, treesHeldByNow } from "../work-records.ts";
 import {
 	type AlongPlaced,
 	alongPlace,
+	cutFor,
 	liesNowhere,
 	saidOfPlaced,
 } from "./along-placed.ts";
@@ -394,7 +398,8 @@ export async function questTreesAlong(
 	const placed: AlongPlaced[] = [];
 	for (const [folder, path] of listed) {
 		const asked = { session, quest, sessions, gone };
-		const by = holders.get(folder);
+		const by =
+			holders.get(folder) ?? (cutFor(folder, quest) ? CUT_BEFORE : undefined);
 		const nowhere =
 			by?.added === true ? liesNowhere(folder, places.home) : undefined;
 		const place = nowhere === undefined ? undefined : placeOf(folder);
@@ -423,6 +428,9 @@ interface Holders {
 	/** Whether only its hypha's own record of adding it names it. */
 	readonly added: boolean;
 }
+
+/** Who holds a tree no record names that stands where `tree-add` cuts its hypha's own (along-placed.ts's `cutFor`): its hypha, by no session. */
+const CUT_BEFORE: Holders = { sessions: [], unnamed: false, added: true };
 
 /** A tree as a record names it, and the sessions it says hold it. */
 interface Named {

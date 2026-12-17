@@ -184,7 +184,9 @@ function questsTrees(
 	const all = [...new Set([...listed, ...held])].sort();
 	if (all.length === 0) return all;
 	const recorded = kept.map((tree) => tree.path);
-	const placed = new Set(carryPlaces(all, from, recorded));
+	const placed = new Set(
+		carryPlaces(all, from, recorded, quest.frontMatter.id),
+	);
 	return all.filter((tree) => !placed.has(tree));
 }
 

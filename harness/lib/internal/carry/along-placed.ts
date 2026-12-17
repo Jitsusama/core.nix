@@ -30,6 +30,19 @@
  * of the work tool's, is named so: the work tool and an arrival put
  * the trees their records name where every machine takes one.
  *
+ * `tree-add` wrote no such record before core#14418, so a tree it
+ * cut before a machine held that head has none. One of those is
+ * read as its hypha's by where it stands ({@link cutFor}): in a
+ * checkout's hidden folder of trees, under its hypha's own id, which
+ * is the name `tree-add` gives a tree it is asked no name for. That
+ * is the word of a folder's name, which whoever writes in that
+ * checkout can give one. What it lets leave is that one folder, and
+ * only with the last session of the hypha that both lists it and
+ * names it: a README can send no folder under another hypha's name,
+ * none outside a checkout's hidden folder, and none a link under
+ * the name leads to, since the name is read of the folder the disk
+ * has.
+ *
  * What it costs: the tree arrives away from the checkout it was cut
  * from, where the other machine has one; the hypha's README still
  * lists it where it stood, on the machine it left, and nothing lists
@@ -40,7 +53,7 @@
  * is still refused where it arrives.
  */
 
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { codesShown } from "../../mesh/one-line.ts";
 import { addedTreesRead } from "../quest/workspace/added-tree.ts";
 import { roomSharesPlace } from "./arrival-place.ts";
@@ -56,6 +69,21 @@ export interface AlongPlaced {
 	readonly place: string;
 	/** That it is its hypha's, and no tree of the session's own. */
 	readonly along: true;
+}
+
+/** The hidden folder of a checkout the built-in provider cuts trees in (harness/lib/core/internal/tree/providers/git-worktree.ts). */
+const CUT_IN = ".worktrees";
+
+/**
+ * Whether `folder`, as the disk has it, is where `tree-add` cuts the
+ * tree it names for `hypha` when asked for no name: in a checkout's
+ * hidden folder of trees, under the hypha's id in small letters.
+ */
+export function cutFor(folder: string, hypha: string): boolean {
+	return (
+		basename(folder) === hypha.toLowerCase() &&
+		basename(dirname(folder)) === CUT_IN
+	);
 }
 
 /**
@@ -89,29 +117,31 @@ export interface PlacedFrom {
 }
 
 /**
- * Those of `trees`, a hypha's on the machine `from`, that a carry of
+ * Those of `trees`, `hypha`'s on the machine `from`, that a carry of
  * its last session names at a place of its own: one only its hypha's
- * record of adding names, `recorded` being the folders the work
- * tool's records name, lying where no arrival takes it by its name.
- * None where the records of adding can't be read, which leaves each
- * as a carry would: where it stands.
+ * record of adding names, or none and where it stands
+ * ({@link cutFor}), `recorded` being the folders the work tool's
+ * records name, lying where no arrival takes it by its name. Where
+ * the records of adding can't be read, only one told by where it
+ * stands, as a carry reads them.
  */
 export function carryPlaces(
 	trees: readonly string[],
 	from: PlacedFrom,
 	recorded: readonly string[],
+	hypha: string,
 ): string[] {
-	let added: Set<string>;
+	let added = new Set<string>();
 	try {
 		added = new Set(addedTreesRead(from.added).map((one) => one.path));
 	} catch {
-		return [];
+		// Unread, they name none: a tree is then told only by where it stands.
 	}
 	const held = new Set(recorded.map(folderAt));
 	return trees.filter((tree) => {
 		const folder = folderAt(tree);
 		return (
-			added.has(folder) &&
+			(added.has(folder) || cutFor(folder, hypha)) &&
 			!held.has(folder) &&
 			liesNowhere(folder, from.home) !== undefined
 		);
