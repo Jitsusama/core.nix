@@ -21,6 +21,7 @@ import {
 	type HeardElsewhere,
 	writeDays,
 } from "./elsewhere.ts";
+import { NUMBERED_SHAPE, shapeNumbered, shapeOf } from "./numbered.ts";
 import {
 	type CostDimension,
 	type CostSlice,
@@ -32,11 +33,9 @@ import {
 	total,
 	verifierOutcomes,
 } from "./reports.ts";
-import { NUMBERED_SHAPE, shapeNumbered, shapeOf } from "./numbered.ts";
 import { shapeLedger } from "./shape.ts";
 import { type ShedMarks, shedMarks } from "./shed.ts";
 import { type LedgerPages, LOG_BYTES } from "./shrink.ts";
-import { type LedgerWrites, writesOf } from "./writes.ts";
 import type {
 	CallScope,
 	DeclarationRecord,
@@ -51,6 +50,7 @@ import type {
 	TurnRecord,
 	VerifierOutcome,
 } from "./types.ts";
+import { type LedgerWrites, writesOf } from "./writes.ts";
 
 export type {
 	DayElsewhere,
@@ -58,7 +58,7 @@ export type {
 	ElsewhereTotal,
 	HeardElsewhere,
 } from "./elsewhere.ts";
-export { type Numbered, numberLedger } from "./number.ts";
+export { numberLedger } from "./number.ts";
 export {
 	LEDGER_QUERY_ROW_CAP,
 	type LedgerReader,

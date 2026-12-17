@@ -49,9 +49,7 @@ const NAMES = [
 ];
 
 /** Every row of the ledger at `path`, as a statement written against the first shape reads it. */
-export async function rowsOf(
-	path: string,
-): Promise<Record<string, unknown[]>> {
+export async function rowsOf(path: string): Promise<Record<string, unknown[]>> {
 	const read: Record<string, unknown[]> = {};
 	for (const table of NAMES) {
 		const all = await readRows<Record<string, unknown>>(

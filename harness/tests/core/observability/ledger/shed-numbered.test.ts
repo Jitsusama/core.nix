@@ -71,7 +71,10 @@ async function fill(into: TurnStore): Promise<void> {
 		callAged("c-old-failed", 40, { isError: true, sessionId: "s2" }),
 		callAged("c-young", 2),
 	]);
-	await into.recordInnerCalls([innerAged("i-old", 40), innerAged("i-young", 2)]);
+	await into.recordInnerCalls([
+		innerAged("i-old", 40),
+		innerAged("i-young", 2),
+	]);
 	await into.recordDropped([
 		droppedAged("c-old", 39),
 		droppedAged("gone-old", 39),

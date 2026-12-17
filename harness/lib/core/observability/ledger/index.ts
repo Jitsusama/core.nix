@@ -23,7 +23,6 @@ export {
 	type LedgerPages,
 	type LedgerReader,
 	type LedgerTotal,
-	type Numbered,
 	numberLedger,
 	oldRows,
 	openLedgerReader,

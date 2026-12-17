@@ -257,17 +257,20 @@ describe("a numbered ledger met by a harness that does not write it", () => {
 		"INSERT OR IGNORE INTO dropped_calls (digest, session_id, dropped_at_entry_id, dropped_at_timestamp) VALUES ('x', 's1', 'e', 't')",
 	];
 
-	it.each(OLD_WRITES)("refuses with a sentence a write of the first shape: %s", async (write) => {
-		await fill(store);
-		await numberLedger(path);
-		const before = await rows();
-		const old = await openDb(path);
+	it.each(OLD_WRITES)(
+		"refuses with a sentence a write of the first shape: %s",
+		async (write) => {
+			await fill(store);
+			await numberLedger(path);
+			const before = await rows();
+			const old = await openDb(path);
 
-		await expect(old.run(write)).rejects.toThrow(WRITES_FIRST);
-		await old.close();
+			await expect(old.run(write)).rejects.toThrow(WRITES_FIRST);
+			await old.close();
 
-		expect(await rows()).toEqual(before);
-	});
+			expect(await rows()).toEqual(before);
+		},
+	);
 
 	it("is not opened, and nothing is made in it, by a harness from before it was numbered", async () => {
 		await fill(store);
@@ -361,7 +364,10 @@ describe("a numbering that ends before the ledger changes", () => {
 		expect(numbered).toEqual({ shape: 0, paused: "The apps' memory stalled." });
 		expect(await shape()).toBe(0);
 		expect(await rows()).toEqual(before);
-		expect(existsSync(`${path}.numbered`)).toBe(false);
+		expect(
+			existsSync(`${path}.numbered`),
+			"the file written anew is removed",
+		).toBe(false);
 	});
 
 	it("leaves the ledger as it was, a writer's row in it, where a row was written under it", async () => {

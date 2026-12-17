@@ -172,9 +172,7 @@ const numberedLeaves = (leaves: string): string =>
 const NUMBERED_WALKS: readonly Walk[] = WALKS.map((plan) => ({
 	...plan,
 	rows: ROWS[plan.table],
-	...(plan.leaves === undefined
-		? {}
-		: { leaves: numberedLeaves(plan.leaves) }),
+	...(plan.leaves === undefined ? {} : { leaves: numberedLeaves(plan.leaves) }),
 }));
 
 /** The tables a walk writes as it goes, so copied before any walk. */

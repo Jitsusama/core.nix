@@ -85,7 +85,7 @@ const RESHAPED = ["tool_calls", "inner_calls", "dropped_calls", "turns"];
 const NUMBERED_ONLY = ["sessions", "accounts", ...Object.values(ROWS)];
 
 /** The session's own columns, which stand in either shape. */
-const SESSION_FACTS = "cwd, repo, quest, first_seen, last_seen";
+const SESSION_FACTS = ["cwd", "repo", "quest", "first_seen", "last_seen"];
 
 /** How a ledger's shape is changed. */
 export interface NumberOptions extends RebuildAsks {
@@ -238,12 +238,13 @@ async function agreeWhole(
 
 /** Copy the old ledger's sessions into the new file, or what they say now where it holds them. */
 async function sessionsCopied(db: Db): Promise<void> {
-	const said = SESSION_FACTS.split(", ")
-		.map((fact) => `${fact} = excluded.${fact}`)
-		.join(", ");
+	const facts = SESSION_FACTS.join(", ");
+	const said = SESSION_FACTS.map((fact) => `${fact} = excluded.${fact}`).join(
+		", ",
+	);
 	await db.exec(
-		`INSERT INTO main.sessions (session_id, ${SESSION_FACTS})
-			SELECT session_id, ${SESSION_FACTS} FROM old.sessions WHERE true
+		`INSERT INTO main.sessions (session_id, ${facts})
+			SELECT session_id, ${facts} FROM old.sessions WHERE true
 			ON CONFLICT (session_id) DO UPDATE SET ${said}`,
 	);
 }
@@ -294,7 +295,10 @@ async function number(
 			db,
 			[
 				{ from: "tool_calls", each: [...namedBy("tool_calls"), CALLS_FORWARD] },
-				{ from: "inner_calls", each: [...namedBy("inner_calls"), INNER_FORWARD] },
+				{
+					from: "inner_calls",
+					each: [...namedBy("inner_calls"), INNER_FORWARD],
+				},
 				{
 					from: "dropped_calls",
 					each: [...namedBy("dropped_calls"), ALONE_FORWARD],
