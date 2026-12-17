@@ -140,6 +140,31 @@ fn moved_since_kept(tree: &Tree, moved: &str) -> (String, String, String) {
     (kept, base, head)
 }
 
+/// The lines of the file main and a change both move in [`both_moved`].
+const LINES: &str = "1\n2\n3\n4\n5\n6\n7\n8\n";
+
+/// main and a change that each moved one end of `modules/one/a`, so a
+/// replay merges the file's two sides: the base, the change's head and
+/// main's.
+fn both_moved(tree: &Tree) -> (String, String, String) {
+    let base = tree.wrote("modules/one/a", LINES, "start");
+    tree.said(&["checkout", "-q", "-b", "change"]);
+    let head = tree.wrote("modules/one/a", &LINES.replace('1', "one"), "change one");
+    tree.said(&["checkout", "-q", "main"]);
+    let kept_head = tree.wrote("modules/one/a", &LINES.replace('8', "eight"), "main moves");
+    (base, head, kept_head)
+}
+
+/// Fail unless `modules/one/a` at `commit` holds what main and the
+/// change of [`both_moved`] each moved.
+fn holds_both_moves(tree: &Tree, commit: &str) {
+    assert_eq!(
+        tree.said(&["cat-file", "-p", &format!("{commit}:modules/one/a")]),
+        LINES.replace('1', "one").replace('8', "eight").trim(),
+        "the file both moved isn't git's own merge of the two"
+    );
+}
+
 fn kept(heads: &[&str]) -> HashSet<String> {
     heads.iter().map(|head| (*head).to_owned()).collect()
 }
@@ -784,20 +809,17 @@ fn a_replay_merges_as_text_whatever_the_trees_attributes_ask() {
 
 // The empty tree the merge is told to read attributes from is named as
 // the tree names its objects: named by SHA-1 in a tree of SHA-256, git
-// refused every merge, and each change read as one that doesn't apply.
+// refused each merge of a file both sides moved, the first that asks a
+// file's attributes, and the change read as one that doesn't apply.
 #[test]
 fn a_change_is_replayed_in_a_tree_whose_objects_are_named_by_sha256() {
     let tree = Tree::of("sha256");
     let scratch = tempfile::tempdir().expect("no scratch");
-    let (kept_head, base, head) = moved_since_kept(&tree, "modules/two/b");
+    let (base, head, kept_head) = both_moved(&tree);
     let replay = onto_kept(&tree, &base, &head, &kept_head, scratch.path())
         .expect("the replay of a SHA-256 tree's change was refused")
         .expect("nothing of a SHA-256 tree's change was replayed");
-    assert_eq!(
-        tree.said(&["diff", &kept_head, &replay.commit]),
-        tree.said(&["diff", &base, &head]),
-        "the replay changed what the change does"
-    );
+    holds_both_moves(&tree, &replay.commit);
 }
 
 // The repository a replay merges in is made only in a scratch that's the
@@ -833,13 +855,8 @@ fn a_replay_is_refused_where_the_scratch_isnt_the_persons_alone() {
 fn a_replay_runs_nothing_the_repository_says_of_a_merge() {
     let tree = Tree::new();
     let folder = tempfile::tempdir().expect("no folder");
-    let lines = "1\n2\n3\n4\n5\n6\n7\n8\n";
-    let base = tree.wrote("modules/one/a", lines, "start");
-    tree.said(&["checkout", "-q", "-b", "change"]);
-    let head = tree.wrote("modules/one/a", &lines.replace('1', "one"), "change one");
+    let (base, head, kept_head) = both_moved(&tree);
     let head = tree.signed(&head);
-    tree.said(&["checkout", "-q", "main"]);
-    let kept_head = tree.wrote("modules/one/a", &lines.replace('8', "eight"), "main moves");
     tree.plants(folder.path());
     let replay = replayed(
         tree.top(),
@@ -853,15 +870,7 @@ fn a_replay_runs_nothing_the_repository_says_of_a_merge() {
     .expect("nothing was replayed");
     let ran = crate::testing::ran(folder.path());
     assert!(ran.is_empty(), "the repository's {ran:?} ran");
-    assert_eq!(
-        tree.said(&[
-            "cat-file",
-            "-p",
-            &format!("{}:modules/one/a", replay.commit)
-        ]),
-        lines.replace('1', "one").replace('8', "eight").trim(),
-        "the file both moved isn't git's own merge of the two"
-    );
+    holds_both_moves(&tree, &replay.commit);
     // git makes a commit by `commit-tree` with no program, whatever the
     // config asks, so nothing planted is shown to fire for that one.
     fires_in_its_own(

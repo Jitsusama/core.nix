@@ -651,7 +651,9 @@ mod tests {
     fn what_a_change_touches_is_listed_with_nothing_of_its_repository_run() {
         let folder = tempfile::tempdir().expect("a folder");
         let (top, head) = crate::testing::planted_tree(folder.path());
-        std::fs::write(top.join("file"), "changed").expect("the file changed");
+        // As long as it was: git says a file whose length moved is
+        // changed without reading it, through a filter or otherwise.
+        std::fs::write(top.join("file"), "y").expect("the file changed");
         assert_eq!(
             touched(&top, &head, &folder.path().join("scratch")),
             ["file"],
