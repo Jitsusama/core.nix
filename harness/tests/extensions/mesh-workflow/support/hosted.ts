@@ -86,8 +86,14 @@ export async function peer(
 		appendEntry() {},
 		sendMessage: (message: { content: string }) => messages.push(message),
 		events: {
-			on: (name: string, handler: (data: unknown) => void) =>
-				bus.set(name, [...(bus.get(name) ?? []), handler]),
+			// As pi's bus: what `on` returns takes the listener off again.
+			on: (name: string, handler: (data: unknown) => void) => {
+				bus.set(name, [...(bus.get(name) ?? []), handler]);
+				return () => {
+					const left = (bus.get(name) ?? []).filter((one) => one !== handler);
+					bus.set(name, left);
+				};
+			},
 			emit: (name: string, data: unknown) => {
 				for (const handler of bus.get(name) ?? []) handler(data);
 			},

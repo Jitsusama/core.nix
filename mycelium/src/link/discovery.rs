@@ -14,10 +14,17 @@ use std::time::Duration;
 
 use tokio::sync::{mpsc, watch};
 
+use self::lines::Lines;
+use self::woken::Woken;
 use super::dial::{Dial, Lined, Program, Ssh, Way, runs::Dialled};
 use super::reached::unborne;
 use super::ways::{self, Heard, Unkept};
 use crate::share::exchange::Places;
+
+#[cfg(test)]
+mod as_changed;
+mod lines;
+mod woken;
 
 /// Tells a node of each machine to link with.
 pub trait Discovery: Send + 'static {
@@ -161,19 +168,21 @@ pub const READ_EVERY: Duration = Duration::from_secs(30);
 
 /// Machines named up front, and more named in a file of `PROGRAM:PLACE`
 /// lines, as `--via` takes each, read again every [`READ_EVERY`] while
-/// the node runs, so a machine added to it is dialled without the node
-/// starting again. A line already dialled, by up front or by an earlier
+/// the node runs and a moment after each change to it ([`Woken`]), so
+/// a machine added to it is dialled without the node starting again
+/// or the clock coming round. A line already dialled, by up front or by an earlier
 /// read, is dialled no second time, nor one that only moves the path to
 /// a program the file had dialled ([`Dialled`]); one taken out of the
 /// file is no longer named, so its link ends, and is dialled afresh if
-/// put back. A line is taken out only once two reads running don't name
-/// it, whatever else changed, since a file written in place may be read
-/// half written. A read that finds the file's text changed names each of
+/// put back. A line is taken out only once two reads by the clock
+/// running don't name it, whatever else changed, since a file written
+/// in place may be read half written, as two reads a change wakes may
+/// both find it. A read that finds the file's text changed names each of
 /// its lines afresh, so one whose provider said its machine is stopped is
 /// dialled again. A file that can't be read takes nothing out. Blank lines and lines
 /// starting with `#` are passed over, a last line with no newline is
-/// taken only once a second read finds it unchanged, since it may be a
-/// write still under way, though one already dialled stays named
+/// taken only once a second read by the clock finds it unchanged, since
+/// it may be a write still under way, though one already dialled stays named
 /// meanwhile, and a line that isn't `PROGRAM:PLACE` is said on the log
 /// once. Since each line names a program the node runs, a file owned by
 /// any user but the node's own or root, or that its group or anyone may
@@ -427,7 +436,8 @@ impl Reading {
     }
 }
 
-/// Reads each of the links `files` every `every`, in the order given,
+/// Reads each of the links `files` every `every`, and a moment after
+/// a change to one ([`Woken`]), in the order given,
 /// as `reading` takes its lines, dialling each line not `dialled` yet
 /// and ending the link of each line its file no longer names, until the
 /// node stops. A line two files name is dialled for the first of them
@@ -454,17 +464,19 @@ fn follow(
         }
         reading.says_what_it_weighs(&files);
         let mut each = tokio::time::interval(every);
+        let mut woken = Woken::of(files.iter().map(|file| file.file.as_path()));
         loop {
-            tokio::select! {
-                _ = each.tick() => {}
+            let early = tokio::select! {
+                _ = each.tick() => false,
+                () = woken.heard() => true,
                 () = sender.closed() => return,
-            }
+            };
             let mut ended: HashSet<String> = HashSet::new();
             // Each is read before a line changes hands, so what a
             // file names, and whether it can be read, is this read's.
             let mut read = Vec::with_capacity(files.len());
             for file in &mut files {
-                let taken = file.read().await;
+                let taken = file.read(early).await;
                 if let Some(taken) = &taken {
                     file.names(taken, &reading);
                 }
@@ -477,8 +489,8 @@ fn follow(
                 };
                 // Moved ahead of a line named afresh, which may dial it.
                 let dials = files[at].dials(&taken.lines, &reading);
-                dialled.moves(&dials, files[at].lines.unended(), &files[at].file);
-                for (gone, naming) in files[at].gone(&taken) {
+                dialled.moves(&dials, taken.unended.as_deref(), &files[at].file);
+                for (gone, naming) in files[at].gone(&taken, early) {
                     if let Some(ends) = passed_on(&mut files, at, gone, naming) {
                         dialled.forgets(&ends);
                         ended.insert(ends);
@@ -585,6 +597,9 @@ struct Taken {
     said: String,
     /// Its lines to dial.
     lines: Vec<String>,
+    /// Its last line where no newline ends it yet, taken or not,
+    /// and it names a line to dial.
+    unended: Option<String>,
 }
 
 impl Followed {
@@ -604,8 +619,10 @@ impl Followed {
     }
 
     /// Reads the file again, or says once why it can't be, and again
-    /// once it can.
-    async fn read(&mut self) -> Option<Taken> {
+    /// once it can. An `early` read, one a change woke, may be one of
+    /// several inside a write, so it settles no last line, nor is it
+    /// one a line is found gone at ([`Self::gone`]).
+    async fn read(&mut self, early: bool) -> Option<Taken> {
         // Read on a thread of its own, so a file on a stalled disk
         // holds up nothing but the files of links.
         let path = self.file.clone();
@@ -626,21 +643,30 @@ impl Followed {
         if self.unreadable.take().is_some() {
             said!("the links file {} can be read again", self.file.display());
         }
-        let lines = self.lines.read(&said);
-        Some(Taken { said, lines })
+        let (lines, unended) = self.lines.taken(&said, early);
+        Some(Taken {
+            said,
+            lines,
+            unended,
+        })
     }
 
     /// Keeps what `taken`, this read of the file, names.
     fn names(&mut self, taken: &Taken, reading: &Reading) {
         let still = taken.lines.iter().map(String::as_str);
-        let still = still.chain(self.lines.unended());
+        let still = still.chain(taken.unended.as_deref());
         self.named = still.filter_map(|line| reading.described(line)).collect();
         self.said.clone_from(&taken.said);
     }
 
     /// Each line dialled from the file that `taken`, the read just
-    /// kept, names no longer, with what names its machine.
-    fn gone(&mut self, taken: &Taken) -> Vec<(String, Naming)> {
+    /// kept, names no longer, with what names its machine: none
+    /// for an `early` read, which only names afresh.
+    fn gone(&mut self, taken: &Taken, early: bool) -> Vec<(String, Naming)> {
+        if early {
+            self.filed.written(&taken.said, &self.named);
+            return Vec::new();
+        }
         self.filed.read(&taken.said, self.named.iter().cloned())
     }
 
@@ -970,15 +996,7 @@ impl Filing {
     /// a file a tool writes afresh each time still has its lines leave.
     fn read(&mut self, said: &str, still: impl Iterator<Item = String>) -> Vec<(String, Naming)> {
         let still: HashSet<String> = still.collect();
-        if self.said.as_deref() != Some(said) {
-            self.said = Some(said.to_owned());
-            self.writes += 1;
-            for (line, naming) in &self.naming {
-                if still.contains(line) {
-                    naming.afresh(self.writes);
-                }
-            }
-        }
+        self.written(said, &still);
         let absent: HashSet<String> = self
             .naming
             .keys()
@@ -994,6 +1012,20 @@ impl Filing {
             Some((line, naming))
         });
         gone.collect()
+    }
+
+    /// Names afresh each line the file, which says `said` and names
+    /// `still`, still has, where its text changed since the last read.
+    fn written(&mut self, said: &str, still: &HashSet<String>) {
+        if self.said.as_deref() != Some(said) {
+            self.said = Some(said.to_owned());
+            self.writes += 1;
+            for (line, naming) in &self.naming {
+                if still.contains(line) {
+                    naming.afresh(self.writes);
+                }
+            }
+        }
     }
 
     /// Takes `line`, dialled for another file that names it no longer,
@@ -1138,39 +1170,6 @@ pub(crate) fn read_as(file: &Path, most: u64, me: u32) -> Result<String, Untaken
             "stream did not contain valid UTF-8",
         ))
     })
-}
-
-/// The lines a links file says, read after read: each whole line, and a
-/// last line with no newline once a second read finds it unchanged.
-#[derive(Debug, Default)]
-struct Lines {
-    /// The last line with no newline the read before found.
-    unended: Option<String>,
-}
-
-impl Lines {
-    /// The lines `said` names to dial, trimmed, past blanks and comments.
-    fn read(&mut self, said: &str) -> Vec<String> {
-        let (whole, unended) = said.rsplit_once('\n').unwrap_or(("", said));
-        let unended = Some(unended.trim()).filter(|line| !line.is_empty());
-        let settled = unended.filter(|line| self.unended.as_deref() == Some(*line));
-        self.unended = unended.map(str::to_owned);
-        whole
-            .lines()
-            .map(str::trim)
-            .chain(settled)
-            .filter(|line| !line.is_empty() && !line.starts_with('#'))
-            .map(str::to_owned)
-            .collect()
-    }
-
-    /// The last line with no newline the last read found, settled or
-    /// not, where it names a line to dial.
-    fn unended(&self) -> Option<&str> {
-        self.unended
-            .as_deref()
-            .filter(|line| !line.starts_with('#'))
-    }
 }
 
 #[cfg(test)]

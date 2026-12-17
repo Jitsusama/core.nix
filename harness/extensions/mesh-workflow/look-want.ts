@@ -37,13 +37,16 @@ import {
 } from "../../lib/internal/sandbox/session-file-fence.ts";
 import { isSaidNoticeKind } from "../../lib/internal/session/notice-kind.ts";
 import {
+	choiceOfLook,
+	type WantChoice,
+} from "../../lib/internal/session/want-choice.ts";
+import {
 	type GivenAnswer,
 	isLay,
 	LOOK_PART_CHARS,
 	lookFrom,
 	SEEN,
 	sessionWants,
-	type WantChoice,
 	type WantLook,
 	type Wants,
 } from "../../lib/internal/session/wants.ts";
@@ -217,11 +220,7 @@ function lowerWhere(
 /** The choices a look offers as a want's, or the one saying it was seen. */
 function choicesOf(look: Look): WantChoice[] {
 	if (look.choices && look.choices.length > 0) {
-		return look.choices.map((one) => ({
-			value: one.label,
-			label: one.label,
-			...(one.follows ? { description: one.follows } : {}),
-		}));
+		return look.choices.map((one) => choiceOfLook(one));
 	}
 	return [{ value: SEEN, label: look.act?.trim() || "Seen" }];
 }

@@ -101,7 +101,17 @@ session resolves it ("answered: <label>", with `answer` and
 `answeredAt`) and tells its agent what he picked. A look pointed
 at again keeps its id and its place, so its record counts which
 showing it is (`raised`), and an answer naming the showing it
-read is taken by no later one. A session carried to another
+read is taken by no later one. One look is laid by no session's
+call: the row a review held for the person's say is shown on
+([`held-review.ts`](../tools/held-review.ts)), which the
+review integration asks for over the bus
+(`lib/internal/session/held-review.ts`) and the mesh words itself.
+Each of its two choices carries a `bid`, the change and `post` or
+`decline`, in the look's file and on the want a machine with no
+launcher raises; the person's surface asks their node to keep that
+as their bidding before it tells the session of the pick
+(`lib/mesh/biddings.ts`). `show_person` takes no bid, so a
+session's own words never dress a choice that posts. A session carried to another
 machine takes its own standing looks with it: its done file names
 the newest sixteen, and arriving writes each into the looks folder
 there before its log is placed, as a record of a look's own parts:

@@ -12199,7 +12199,9 @@ impl<S: Store> Shared<S> {
     /// has carried it for a day, under that machine's claim, so never
     /// while a link holds it: the claim is what keeps each put of what
     /// a machine told apart from the next ([`link::run`] takes it
-    /// before it keeps anything a machine told).
+    /// before it keeps anything a machine told). What it owes the
+    /// machine that made it past a carry's day it lays apart, for the
+    /// end that tells that machine alone ([`Self::own_carries_told`]).
     ///
     /// It reads each carry's handover files every time, which is cheap at
     /// the carries of one day and a minute between, but not at a second
@@ -12207,12 +12209,7 @@ impl<S: Store> Shared<S> {
     /// changes instead.
     fn tell_carries(&self) {
         let since = shown_since();
-        let here = self.carries_here(since);
-        let here = here.iter().map(|carry| {
-            let seen = self.handed(carry);
-            let told = kept::told(carry, seen.refused.as_deref(), seen.left);
-            (carry.at, told)
-        });
+        let here = self.own_carries_told(since).into_iter();
         let asked = self.asked_carries_read(since);
         let asked = asked
             .iter()
@@ -14536,6 +14533,7 @@ impl<S: Store> Shared<S> {
             Request::Stood { .. } => Err("how a take went is answered by `stood`".to_owned()),
             Request::DialTurn { .. } => Err(dial_turn::AT_ITS_OWN.into()),
             Request::StandsOn(_) => Err(ended::asked_there::ANSWERED_BY.into()),
+            Request::UsesOn(_) => Err(ended::asked_there::uses::ANSWERED_BY.into()),
             Request::Stays(_) => Err("a brake is answered by `stays`".to_owned()),
             Request::CarryAsked(_) => Err("an asked carry is answered by `carry_asked`".to_owned()),
             Request::Unbegun(_)
@@ -14548,9 +14546,7 @@ impl<S: Store> Shared<S> {
             Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
             Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
             Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
-            Request::Turn { .. } | Request::TurnTold { .. } => {
-                Err("a turn is answered by `take_turn`".to_owned())
-            }
+            Request::Turn { .. } | Request::TurnTold { .. } => Err(turns::ANSWERED_BY.into()),
             Request::Found { .. } => Err("what a receptor found is answered by `found`".to_owned()),
             Request::Sensed { .. } => Err("what a cell senses is answered by `sensed`".to_owned()),
             Request::MachineSenses {
@@ -24444,6 +24440,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Update { machine }) => shared.update(&machine).await.into(),
         Ok(Request::Stood { machine }) => shared.stood(&machine).await.into(),
         Ok(Request::StandsOn(on)) => shared.stands_on(&on).await.into(),
+        Ok(Request::UsesOn(on)) => shared.uses_on(&on).await.into(),
         Ok(Request::Stays(stay)) => shared.stays(stay).await.into(),
         Ok(Request::CarryAsked(asked)) => shared.carry_asked(asked).await.into(),
         Ok(of) if secret::is_an_ends(&of) => shared.of_an_end(of).await.into(),

@@ -82,8 +82,15 @@ function writeAgentFolder(): void {
 	);
 }
 
-/** Build H1's engine over a host's ownership, on the pi PI_HOST_PACKAGE_DIR names. */
-export async function engine(host: SessionHost): Promise<ConversationEngine> {
+/**
+ * Build H1's engine over a host's ownership, on the pi
+ * PI_HOST_PACKAGE_DIR names; given a `child`, as a child host's, of the
+ * one conversation it names, as the host's program builds a child's.
+ */
+export async function engine(
+	host: SessionHost,
+	child?: { conversation(): string },
+): Promise<ConversationEngine> {
 	const packageDir = process.env.PI_HOST_PACKAGE_DIR;
 	if (!packageDir)
 		throw new Error("PI_HOST_PACKAGE_DIR names no pi built for the host");
@@ -101,9 +108,17 @@ export async function engine(host: SessionHost): Promise<ConversationEngine> {
 		streamSimple: core.streamSimple,
 	});
 	writeAgentFolder();
+	const stateDir = join(homedir(), ".local", "state", "host-engine");
 	return createEngine({
 		packageDir,
-		stateDir: join(homedir(), ".local", "state", "host-engine"),
+		stateDir,
+		...(child
+			? {
+					oneConversation: {
+						keptIn: () => join(stateDir, child.conversation()),
+					},
+				}
+			: {}),
 		host,
 		// What the host program gives every conversation, less what only
 		// the host may see.

@@ -1189,7 +1189,16 @@ addresses exist.
 A post on somebody else's change is held by one thing, the
 posting rule: it goes where the person is behind your session,
 or where they keep the change's author on their list, and is
-refused otherwise in words that say what to do. Nothing else
+refused otherwise in words that say what to do. What they
+pressed at their own machine comes first, on any machine: a
+post on a change they bid to be shown first, or declined, is
+held until they say otherwise, and a post on a change whose
+author they arranged to post for goes. A review you publish
+that waits on their say is shown to them by the publish
+itself, on a row with a press to post it and a press to
+decline: finish it whole, publish it, and where the refusal
+says it is shown, lay no look of your own for it; publish
+again when you are told they pressed. Nothing else
 waits on the person for a post. So a review they asked for is
 published as soon as you are confident in it; you never hold
 one for a word of theirs. Only the person's own line asking to
