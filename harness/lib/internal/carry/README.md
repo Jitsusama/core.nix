@@ -39,7 +39,9 @@ last),
 `scratch-bulk.ts` for the folder `bulk` right in a scratch, kept
 for a carry's parts and named as staying where it holds anything
 else,
-`above-left.ts`,
+`above-left.ts`, `above-realm.ts` for whether the README of a hypha
+above the carried one names the node's realm, asked before it leaves
+a machine nothing made,
 `set-aside.ts`,
 `second-name.ts`,
 `closed-here.ts` for whether a carry closed a session on this
