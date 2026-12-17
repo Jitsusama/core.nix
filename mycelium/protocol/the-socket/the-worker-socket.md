@@ -2990,8 +2990,8 @@ Otherwise the node asks the machine `--lends-from` names, over the
 link it dialled, to start exactly `nix-offload lend QUEST ID`, with
 no folder and no carry, and answers as it does, one line:
 `{"Ok": {"Started": {"machine", "held", "folder", "attach",
-"launched"?, "tree"?, "no_starter"?}}}`, the last three as the
-node's own socket says them of any start
+"launched"?, "tree"?, "no_starter"?, "fence"?}}}`, the last four as
+the node's own socket says them of any start
 ([The Socket](../the-socket.md#the-socket)), or
 `{"Err": "why"}`, a refusal there in its own words. That machine
 judges again whether it lends this worker a builder for that quest.

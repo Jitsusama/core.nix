@@ -68,7 +68,7 @@ keyed, and costs its ask that word alone.
 | `"Offers"` | `{"Offers": {"offers", "unanswered"}}`, asked of each provider now |
 | `{"Place": work}` | `{"Placement": placement}`, where the work goes |
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
-| `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach", "launched"?, "tree"?, "no_starter"?}}` |
+| `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach", "launched"?, "tree"?, "no_starter"?, "fence"?}}` |
 | `{"Takes": {"starts", "ordered", "proven", "told"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
 | `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface", "screen", "quest_as", "fence"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
@@ -8433,6 +8433,20 @@ are not told: an ask under a name another ask began is answered as
 that first one was, whoever asks; and a carry's arrival, whose line
 says it left with no starter, is answered as any start a proved
 cell asked.
+
+A `"Started"` says `fence`: the fence its hold was begun in, in the
+word the node that began it says beside the hold, `none`, `fence`
+or `strict`. A hold begun in no fence says `none`. A node that says
+the key leaves it out only where it couldn't say the fence beside
+the hold, which its log says. Only the node that began the hold
+says the key: a node that hands another's answer on hands the key
+on as it came and never fills it in. An answer that leaves the key
+out says nothing of the fence, and never that there was none: a
+node from before the key leaves it out, and so does an answer
+handed on by one. A reader that doesn't know the word the key holds
+reads the key as not said and the rest of the answer as it is.
+`mycelium sprout -o json` and `mycelium start` print the key with
+the answer, and neither says more of it.
 
 `mycelium sprout` says on its error stream, before it asks, that
 the node answers once a session of it is present. Once answered it
