@@ -83,6 +83,7 @@ keyed, and costs its ask that word alone.
 | `{"GlimpseFor": {"from", "asker", "asked", "proven"}}` | `{"Glimpsed": {"lines", "ended"}}`, or an `Err`: what a daemon this node was given serves, read for five seconds, asked by this machine's end of a link for the session `asker` on the machine at its other end; answered only where `proven` says a key proved that machine, and no node answers it yet (Glimpses) |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Regrow": {"session"}}` | `{"Regrew": {"session", "address", "started", "ended"?, "took_ms"}}`, the same session under a new hold, once present: its start as `"Started"` says it, the hold ended for it where one was, and the milliseconds from the ask to its presence |
+| `{"RegrowFor": {"from", "session", "by", "asker"?}}` | `"Regrew"` as a `"Regrow"` answers it, of a session here that the node of the machine `from` asks regrown, to the end of its link with `from` alone, or an `Err` saying why none was (below) |
 | `{"BulkSend": {"quest", "session", "to"}}` | `{"BulkFared": {"parts": [{"file", "bytes", "sent", "landed"?, "refused"?}]}}`, a send taken: the parts of a carried session's scratch this node then sends the machine `to` by a stream of their own, each as its done file names it and `sent` 0, only where the carry is marked as going there ([A Send Asked of a Node](the-bulk-road.md#a-send-asked-of-a-node)) |
 | `{"BulkFared": {"quest", "session", "to"}}` | `{"BulkFared": {"parts"}}` as `BulkSend` answers it, each part as it fares now: the bytes the machine sent to holds of it, the sum it hashed once the part `landed`, or the words it was `refused` in; an `Err` where this run of the node took no such send |
 | `{"Steer": {"address", "steer", "proven", "surface"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with", "surface"}}`, where it was put, or judged where a wake or a park written nowhere leaves no line, who ordered a carry, whether the node carries it on, whether with those it named, and the surface the node laid on its line |
@@ -133,7 +134,7 @@ keyed, and costs its ask that word alone.
 | `{"WasTyped": {"sha", "session"?}}` | `{"WasTyped": {"at", "session", "machine", "joined", "fenced"}}`, or `{"WasTyped": null}` where the node holds no such mark (The Person's Marks) |
 | `{"WasSteered": {"address", "name", "sha"}}` | `{"WasSteered": {"surface", "at", "typed"}}` once, to the pi that goes by `address`, then `{"WasSteered": null}` (The Person's Marks) |
 | `{"SteerCrossed": {"from", "address", "name", "sha", "typed"}}` | `"SteerCrossed"`, from the end of the node's link with the machine that made it (The Person's Marks) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "starts_of", "entries", "feeds", "entries_as", "chemosense"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "starts_of", "entries", "feeds", "entries_as", "chemosense", "regrows"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -575,7 +576,9 @@ there, `{"Take": {"kind", "path", "passed"?}}` for a build that machine
 is asked to take, `passed` being `true` where the node proved the build
 and passes it on, `{"Stays": {"lift"?}}` for a mark that machine is
 asked to lay or lift, `{"Unbegun": {"session", "held"?}}` for an
-arrival that machine is asked after, `{"Stops": act}` for a stop's
+arrival that machine is asked after,
+`{"Regrow": {"session", "by", "asker"?}}` for a session of that
+machine it is asked to regrow, `{"Stops": act}` for a stop's
 record that machine is asked to keep or drop, `{"Weigh": {"start"}}`
 for an arrival that machine is asked whether it would let,
 `{"Stands": {"sessions"}}` for sessions that machine is asked how
@@ -613,6 +616,10 @@ takes one where it says `senses` in its hello. A link says
 `chemosense` as it connects too, since one older can't read a
 `Chemosense`, and to one that doesn't the node answers such an ask
 itself as `<machine>'s link here is too old to carry a chemosense`.
+A link says `regrows` as it connects too, since one older can't
+read a `Regrow`, and to one that doesn't the node answers such an
+ask itself as `this machine's link with <machine> is from before a
+link could carry a regrow: ask it there`.
 A link
 that can't read a line ends its connection, and every ask waiting on
 it hears the link dropped, so the node answers such an ask and writes
@@ -8685,17 +8692,39 @@ node's worker socket (The Worker Socket); and the node itself, of a
 hold its own judge found not presenting. A strictly fenced asker is
 refused `a session that runs strictly fenced regrows none: it may
 read text a stranger wrote, so nothing it asks ends a hold. Tell the
-cell that started you which session is gone, as a finding`. No link
-carries the ask: a session of another machine is refused naming that
-machine, `ask it there`.
+cell that started you which session is gone, as a finding`. And
+another machine's node, of a session here, over the link between
+the two (`"RegrowFor"`, below).
+
+Where no line here names the session and this node knows it for
+another machine's, by a row of its state or else by the newest
+start its book keeps of it, the person's ask and a cell's are
+carried to that machine's node, over the link between the two
+machines and by no third (`Regrow`, A Link), and what that node
+answers is this ask's answer: the session regrown there, or that
+node's refusal in its own words, whose ways are that machine's.
+The ask says who asked here as this node judged them, and the cell
+it proved asks. It is asked once and waited on 225 seconds. Where
+no link reaches that machine nothing was asked, and the refusal
+says so, `SESSION is a session of MACHINE, whose node wasn't asked:
+WHY. Ask it there`; where that machine's end of the link is from
+before the ask, `MACHINE's node is from before a regrow could be
+asked of it over a link, so it was asked nothing: ask it there`;
+and where the ask went and no answer came, ``MACHINE was asked to
+regrow SESSION and no answer came: WHY. It may have: `mycelium
+sessions` says whether it is present``, since it may have ended a
+hold and begun another there, and nothing asks again by itself.
+The node's own judge and an ask another machine carried here are
+carried nowhere.
 
 It regrows none, saying why, where:
 
-- no line here names the session, or the lines of two holds each
-  keep it. A line stands while its hold lies. One whose hold ended
-  with nobody asking is laid aside two minutes on, for a day, and a
-  regrow that finds no line of the session it names takes the
-  newest laid aside of it back and goes by that (A Held Session).
+- no line here names the session and no other machine is known to
+  keep it, or the lines of two holds each keep it. A line stands
+  while its hold lies. One whose hold ended with nobody asking is
+  laid aside two minutes on, for a day, and a regrow that finds no
+  line of the session it names takes the newest laid aside of it
+  back and goes by that (A Held Session).
   So a session whose hold ended as asked, or more than a day ago,
   is regrown by nothing here;
 - its cell lives or left, as a boot's return reads that: it is
@@ -8710,8 +8739,12 @@ It regrows none, saying why, where:
   `end` refuses a regrow and a later `carried-on` takes that back,
   whoever wrote either;
 - its hold was ended as asked, by anything but a regrow;
-- the person stopped agents' starts and it ran in a fence or a cell
-  asks, since either is an agent's start, or its line's tree or
+- another regrow of it is under way on this node, which waits up to
+  180 seconds for its session to present: a second ask would begin
+  the session twice or end the hold the first just began, so it is
+  refused until the first has answered;
+- the person stopped agents' starts and it ran in a fence, or a cell
+  or another machine's node asks, since each is an agent's start, or its line's tree or
   fence isn't believed, each read before any hold is ended. The
   person's own regrow of a session that ran in no fence is held by
   no stop, as a boot's return of one isn't;
@@ -8750,9 +8783,12 @@ as, `ended` the hold ended for it, left out where none was, and
 zone where it names one, and not in `folder`, which is then only
 the folder its launcher was asked to begin it in. One not
 present by then is refused naming the new hold, which is left as it
-stands. The session is then told once, as a steer from the machine,
-that it was regrown, when, at whose asking, into which hold, and of
-the hold that was ended; what it had under way in the old hold, its
+stands. The session is told as its new hold begins, by the address
+its line keeps, so the harness that starts in that hold finds the
+word there, and again once it is present where it presents under
+another address: a steer from the machine whose `act` is `regrown`,
+saying that it was regrown, when, at whose asking, into which hold,
+and of the hold that was ended; what it had under way in the old hold, its
 commands and what it sensed, went with that hold and is its
 harness's to say and lay again. Where a regrow ended a hold and the
 begin after it was refused, the line of that hold is kept as of an
@@ -8762,6 +8798,38 @@ which holds a regrow ended are kept by the running node alone, so its
 restart forgets both, and reads such a hold as ended as asked. A
 node from before `"Regrow"` answers `not a
 request: unknown variant` naming it, and nothing is ended or begun.
+
+`"RegrowFor"` is a `"Regrow"` that the node of the machine `from`
+asks of a session here, handed on by the end of this node's link
+with that machine (`Regrow`, A Link): `session` as a `"Regrow"`
+names it, `by` who asked there, `"Person"` or `{"Agent": FENCE}`,
+and `asker` the address of the cell that node proved asks, left out
+where it proved none. A key beside these is no ask at all. It is
+taken only from that end, proved as the asker of an `"Unbegun"` is
+(below), on a machine whose sessions run as an account apart from
+its node's, as a worker machine's do: a session's process can say a
+link's words at this socket, and would name any machine. So a node
+whose sessions run as its own account regrows none so, `HERE
+regrows no session at another machine's asking: its sessions run as
+its node's own account, so nothing here tells a link's end from any
+other process. Ask it there`, and any other asker is refused `HERE
+regrows a session for another machine only as the end of its link
+with that machine hands the ask on, and this asker isn't proved
+that end`. One that names a session past 128 bytes or an asker
+that is no address is refused, `HERE takes no regrow that names a
+session past 128 bytes or an asker that is no address`, and so is
+one said to be a strictly fenced session's, `HERE regrows none for
+a session that runs strictly fenced, on this machine or another: it
+may read text a stranger wrote`. What passes is regrown as a
+`"Regrow"` asked here is, by this node's own line, judge and
+counts, and answered as one: what the other machine says of who
+asked buys nothing here. It is weighed as a cell's ask whoever
+`by` says asked, so the person's stop of agents' starts holds it;
+the session is told that the machine `from` asked, and whom that
+machine says asked it; and it is carried on to no other machine.
+So a worker machine's session is regrown from the machine that made
+it, and a session on a machine whose sessions run as its node's own
+account is regrown only there.
 
 Where the judgement stops. It reads the asker's mount view only, so a
 fence made of Landlock or file permissions is judged as though the
