@@ -25,9 +25,7 @@
 #                         2,049 bytes, one past what a sum may be, so
 #                         one too long is told from one that fits
 #   about <session>...    the harness's record and presence of each, as a
-#                         line of base64 apiece, and whether a park marked
-#                         it; then how the machine's node says they stand,
-#                         where it says, as one line of base64
+#                         line of base64 apiece, and whether a park marked it
 #   reads <log> <size> exact|grown <seconds> <machine> [<word>...]
 #                         has necromass read the one log where it lies and
 #                         write its line into the humus here, <machine>'s
@@ -119,13 +117,6 @@ about() {
       done
     done
   done
-  # Who asked a session's end is the node's alone to say: an end asked
-  # through its hold reaches pi as a signal, and no log names its asker.
-  # A machine with no node to ask, or one that doesn't say, says nothing.
-  stood=$(mycelium stands "$@" -o json 2> /dev/null | head -c "$record" | base64 -w 0)
-  if [ -n "$stood" ]; then
-    printf 'stands %s\n' "$stood"
-  fi
 }
 
 reads() {

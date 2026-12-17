@@ -257,12 +257,17 @@ class Far:
         return kept | {"put_to": 1}
 
     def stands(self, said: Mapping[str, object] | str) -> None:
-        """Have this machine's node say how sessions stand: these, or words that are none."""
+        """Have the node say how sessions stand here: these, or words that are none."""
         answer = said if isinstance(said, str) else json.dumps(said)
         (self.home / "stands.says").write_text(f"{answer}\n")
+        (self.home / "stands.refuses").unlink(missing_ok=True)
+
+    def refuses(self, why: str) -> None:
+        """Have the node refuse to say how sessions stand here, in these words."""
+        (self.home / "stands.refuses").write_text(f"{why}\n")
 
     def stood(self) -> list[str]:
-        """Give each ask of how sessions stand this machine's node got, as it was worded."""
+        """Give each ask the node got of how sessions stand here, as it was worded."""
         asked = self.home / "stands.asked"
         return asked.read_text().splitlines() if asked.exists() else []
 
@@ -321,13 +326,6 @@ class Realm:
         self.path = f"{self.root / 'bin'}:{os.environ['PATH']}"
         (self.root / "bin").mkdir()
         self.reads_with(self.necromass)
-        # And its node's command, which a login there asks how sessions stand: it says what
-        # the case left in that machine's folder, and otherwise nothing, as an older one.
-        node = self.root / "bin/mycelium"
-        asked = 'echo "$*" >> "$HOME/stands.asked"'
-        says = '[ ! -e "$HOME/stands.says" ] || cat "$HOME/stands.says"'
-        node.write_text(f"#!{shutil.which('sh')}\n{asked}\n{says}\n")
-        node.chmod(0o755)
         (self.root / "machines.json").write_text(json.dumps({"Ok": {"Machines": []}}))
         self.running()
 
@@ -1669,10 +1667,11 @@ def an_end_its_node_says_was_asked_names_who_asked_it(realm: Realm) -> None:
         }
     )
     assert set(realm.became().values()) == {"wrote"}
-    # It is asked once, of the sessions the machine is asked about and in the form a
-    # program reads.
+    # The node here is asked once, naming the machine and the sessions whose logs are read
+    # there, in the form a program reads; the machine's own login is asked nothing of it.
     sessions = " ".join(session(number) for number in range(1, 7))
-    assert far.stood() == [f"stands {sessions} -o json"], far.stood()
+    assert far.stood() == [f"stands --on far-one {sessions} -o json"], far.stood()
+    assert "mycelium" not in (realm.root / "sent").read_text()
     # Only an end asked, by a cell or the person, is said to be whose it was: the line
     # then says it was ended by tending, where its log alone says only that a signal came.
     lines = {line["session"]: line for line in realm.humus("far-one")}
@@ -1688,6 +1687,39 @@ def an_end_its_node_says_was_asked_names_who_asked_it(realm: Realm) -> None:
         assert realm.became()["far-one", session(number)] == "wrote"
     lines = {line["session"]: line for line in realm.humus("far-one")}
     assert [lines[session(number)]["ended_by"] for number in (7, 8)] == [None, None]
+    # Nothing is asked of a session whose log isn't read.
+    far.log(9, written=time.time())
+    asks = len(far.stood())
+    assert realm.became()["far-one", session(9)] == "unsettled"
+    assert len(far.stood()) == asks, far.stood()
+
+
+def a_node_that_refuses_to_say_who_asked_costs_no_line_and_one_ask_a_pass(realm: Realm) -> None:
+    far = realm.machine("far-one")
+    # More ended logs than one ask is about, so a pass would ask twice.
+    for number in range(1, 11):
+        far.log(number)
+        far.closed(number, "signalled")
+    asked = {"is": "ended", "since": stamp(ENDED), "how": "asked", "asked_by": "AB12CD"}
+    far.stands({session(number): asked for number in range(1, 11)})
+    far.refuses("far-one is reached by no link here now, and this ask dials none")
+    assert set(realm.became("--at-most=10").values()) == {"wrote"}
+    # Each line is as its log makes it, and the machine was asked of once in the pass.
+    assert [line["ended_by"] for line in realm.humus("far-one")] == [None] * 10
+    assert len(far.stood()) == 1, far.stood()
+    # A node that answers is asked of each few: the next pass's logs name who asked.
+    for number in range(11, 21):
+        far.log(number)
+        far.closed(number, "signalled")
+    far.stands({session(number): asked for number in range(11, 21)})
+    became = realm.became("--at-most=10")
+    assert {became["far-one", session(number)] for number in range(11, 21)} == {"wrote"}
+    lines = {line["session"]: line["ended_by"] for line in realm.humus("far-one")}
+    assert [lines[session(number)] for number in range(11, 21)] == ["AB12CD"] * 10, lines
+    # Past the machine's name and before the form: the sessions each ask after the first named.
+    again = [ask.split()[3:-2] for ask in far.stood()[1:]]
+    assert sorted(len(named) for named in again) == [2, 8], far.stood()
+    assert {one for named in again for one in named} == {session(n) for n in range(11, 21)}
 
 
 def a_machine_reads_the_one_log_it_is_asked_as_it_is_asked(realm: Realm) -> None:
@@ -2004,6 +2036,7 @@ def main() -> None:
         it_gathers_when_the_node_says_a_session_elsewhere_ended,
         a_line_is_written_where_its_cell_ended_by_that_machines_own_necromass,
         an_end_its_node_says_was_asked_names_who_asked_it,
+        a_node_that_refuses_to_say_who_asked_costs_no_line_and_one_ask_a_pass,
         a_machine_reads_the_one_log_it_is_asked_as_it_is_asked,
         a_line_taken_after_one_cut_short_starts_on_a_line_of_its_own,
         a_machine_being_let_go_leaves_every_line,
