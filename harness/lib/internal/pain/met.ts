@@ -41,9 +41,13 @@
  *   mark for no, since the tree is not where it was asked to be, but
  *   two sides changed the same lines and the tool did its work. On 17
  *   December it went sore on two machines within three hours, and
- *   each session told had only a conflict to settle. A replay that
- *   halted with nothing unmerged is still read: something else
- *   stopped it.
+ *   each session told had only a conflict to settle. It is left out
+ *   only where its answer names the paths left unmerged, so a halt
+ *   that names none is still read: something else stopped it. And a
+ *   halt that is the session's last one over again, at the same
+ *   commit on the same paths, is read: a resume that changed nothing
+ *   is the tool not taking what was settled, or a session resuming
+ *   with nothing settled, and five of either are worth a cell.
  *
  * A pain is known again by its signature: its kind, its tool and the
  * first six words of its answer's first line, with what most often
@@ -56,7 +60,9 @@
  * pains, and two refusals that open alike count as one. A tool the
  * harness does not own that prints `⊘` first is read as refusing. A
  * bash that fails for the machine's reasons, as a gate red for a cause
- * that is not the change's, is not read here at all.
+ * that is not the change's, is not read here at all. A stack's
+ * restack that halts at a conflict is still read as refused: its
+ * answer has another shape, and none has gone sore.
  */
 
 import { createHash } from "node:crypto";
@@ -107,22 +113,26 @@ const REFUSAL = /^(?:⊘|Not sent:)/u;
  */
 const DONE_AS_ASKED = /^⊘ F\d+ dismissed\b/u;
 
-/**
- * How the work tool opens its answer for a replay that halted, and
- * what that answer holds where no path is unmerged: only the second is
- * a halt the tool can't account for.
- */
+/** How the work tool opens its answer for a replay that halted. */
 const REPLAY_HALTED = /^⊘ Replay halted[:.]/u;
-const HALTED_BY_NO_CONFLICT =
-	"nothing is unmerged, so something else stopped it";
 
-/** Whether `call` is the work tool's replay halted at a conflict. */
-function haltedAtAConflict(call: EndedCall, opening: string): boolean {
-	return (
-		call.tool === "work" &&
-		REPLAY_HALTED.test(opening) &&
-		!opening.includes(HALTED_BY_NO_CONFLICT)
-	);
+/** How that answer says each path the halt left unmerged. */
+const UNMERGED = /^ {3}▪ \S/u;
+
+/**
+ * Where the work tool's replay halted at a conflict, as `call`'s
+ * answer says it: its first line, which names the branch and the
+ * commit, and the unmerged paths under it. Nothing for any other
+ * answer, and nothing for a halt that names no unmerged path, so an
+ * answer that changes its shape is read as a refusal again.
+ */
+export function haltOf(call: EndedCall): string | undefined {
+	if (call.tool !== "work") return undefined;
+	const [head = "", ...under] = call.text.trimStart().split("\n");
+	if (!REPLAY_HALTED.test(head)) return undefined;
+	const end = under.findIndex((line) => !UNMERGED.test(line));
+	const paths = end === -1 ? under : under.slice(0, end);
+	return paths.length === 0 ? undefined : [head, ...paths].join("\n");
 }
 
 /**
@@ -250,18 +260,24 @@ function kindOf(call: EndedCall): PainKind | undefined {
 		return call.isError && !nobodys ? "refused" : undefined;
 	}
 	if (OWN_ANSWERS.has(call.tool)) return undefined;
-	if (haltedAtAConflict(call, opening)) return undefined;
 	if (REFUSAL.test(opening) && !DONE_AS_ASKED.test(opening)) return "refused";
 	return call.isError ? "failed" : undefined;
 }
 
 /**
  * The pain `call` came to, or nothing where it came to none: a call
- * that went as asked, an error that is the work's own answer, or a
- * tool whose name does not read as one.
+ * that went as asked, an error that is the work's own answer, a
+ * replay halted at a conflict, or a tool whose name does not read as
+ * one. `haltedBefore` is where the session's last replay halted, as
+ * `haltOf` says it: a halt there again is a pain.
  */
-export function painOf(call: EndedCall): Met | undefined {
+export function painOf(
+	call: EndedCall,
+	haltedBefore?: string,
+): Met | undefined {
 	if (!TOOL.test(call.tool)) return undefined;
+	const halt = call.stopped ? undefined : haltOf(call);
+	if (halt !== undefined && halt !== haltedBefore) return undefined;
 	const kind = kindOf(call);
 	if (kind === undefined) return undefined;
 	const words = signatureWords(call.text);

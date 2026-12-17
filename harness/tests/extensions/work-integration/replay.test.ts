@@ -9,9 +9,26 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { GLYPH } from "../../../extensions/work-integration/render.ts";
-import { painOf } from "../../../lib/internal/pain/met.ts";
-import { git, REAL_GIT_MS } from "../../support/git-fixture.ts";
+import {
+	type EndedCall,
+	haltOf,
+	painOf,
+} from "../../../lib/internal/pain/met.ts";
+import { git } from "../../support/git-fixture.ts";
 import { cut, work } from "./worked.ts";
+
+/**
+ * The work tool's answer `text` as a session's count is given it: no
+ * error, since the tool answers a halt as any refusal, and no more of
+ * it than the count reads of an answer's opening.
+ */
+const asCounted = (text: string): EndedCall => ({
+	tool: "work",
+	isError: false,
+	ran: true,
+	stopped: false,
+	text: text.slice(0, 2048),
+});
 
 describe("rebase", () => {
 	it("refuses without a base to replay onto", async () => {
@@ -53,39 +70,38 @@ describe("rebase", () => {
 		);
 	});
 
-	it(
-		"says a halt at a conflict in words the count of pains leaves out",
-		async () => {
-			const { path } = await cut();
-			for (const { branch, words } of [
-				{ branch: "topic", words: "mine" },
-				{ branch: "main", words: "theirs" },
-			]) {
-				await git(path, "checkout", "-q", branch);
-				writeFileSync(join(path, "notes.md"), `${words}\n`);
-				await git(path, "add", "notes.md");
-				await git(path, "commit", "-q", "-m", words);
-			}
-			await git(path, "checkout", "-q", "topic");
+	it("says a halt at a conflict as the count of pains knows one", async () => {
+		const { path } = await cut();
+		for (const { branch, words } of [
+			{ branch: "topic", words: "mine" },
+			{ branch: "main", words: "theirs" },
+		]) {
+			await git(path, "checkout", "-q", branch);
+			writeFileSync(join(path, "notes.txt"), `${words}\n`);
+			await git(path, "add", "notes.txt");
+			await git(path, "commit", "-q", "-m", words);
+		}
+		await git(path, "checkout", "-q", "topic");
 
-			const answer = await work({ action: "rebase", onto: "main" });
+		const halted = asCounted(
+			(await work({ action: "rebase", onto: "main" })).text,
+		);
+		// Resumed with its markers still in the file, it halts where it stood.
+		const again = asCounted((await work({ action: "resume" })).text);
 
-			expect(answer.text, "the halt, as the tool says it").toContain(
-				`${GLYPH.refused} Replay halted: topic onto main`,
-			);
-			expect(
-				painOf({
-					tool: "work",
-					isError: true,
-					ran: true,
-					stopped: false,
-					text: answer.text,
-				}),
-				answer.text,
-			).toBeUndefined();
-		},
-		REAL_GIT_MS,
-	);
+		expect(halted.text, "the halt, as the tool says it").toContain(
+			`${GLYPH.refused} Replay halted: topic onto main`,
+		);
+		expect(haltOf(halted), halted.text).toContain(
+			`\n   ${GLYPH.dirty} notes.txt`,
+		);
+		expect(painOf(halted), halted.text).toBeUndefined();
+		expect(haltOf(again), again.text).toBe(haltOf(halted));
+		expect(painOf(again, haltOf(halted)), again.text).toMatchObject({
+			kind: "refused",
+			tool: "work",
+		});
+	});
 });
 
 describe("resume and abandon", () => {
