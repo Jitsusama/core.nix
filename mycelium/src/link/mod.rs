@@ -6023,11 +6023,10 @@ impl<S: Store> End<S> {
         if std::mem::take(&mut self.unsaid) == store::Revived::Unsaid {
             store::unsaid_still(&self.store, &self.other);
         }
-        // A message is sent as the store's watch tells of it, and a watch
-        // can miss one and say nothing: a Mac's messages stopped crossing
-        // for 38 minutes on 22 November while its link stood. The mark
-        // below is where the next link begins its offer, so what was
-        // missed is offered first, or it would never cross.
+        // A message is sent as the store's watch tells of it, and a
+        // watch can miss one and say nothing, so a keep reads what was
+        // sent near it, and the week where none read it lately.
+        self.has.keeps();
         self.held_back.look_again();
         // This machine may have said since that it is a worker.
         self.send_its_own_held(true, writing).await?;
