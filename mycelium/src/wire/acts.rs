@@ -9,10 +9,12 @@ use crate::placement::{Need, Work};
 /// A named act asked of a machine: one of the fixed commands its own
 /// configuration declares, which only root writes, run there by the
 /// name alone, or with the one word its machine says it takes
-/// ([`crate::acts::takes`]). Nothing else is said: any other field is
+/// ([`crate::acts::takes`]) and the input it says it is fed
+/// ([`crate::acts::input`]). Nothing else is said: any other field is
 /// refused, so no word of the asker's reaches what runs but that one,
-/// held to the shape its row names. An act is never placed: it runs
-/// on the machine named or nowhere.
+/// held to the shape its row names, and nothing of theirs but that
+/// input, held to the bytes it names. An act is never placed: it
+/// runs on the machine named or nowhere.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Act {
@@ -26,13 +28,22 @@ pub struct Act {
     /// the act judges it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub with: Option<String>,
+    /// How many bytes of its asker's input follow the ask, as a fed
+    /// run's do ([`crate::run::fed`]), where its machine says it is
+    /// fed; left out where none follow. The machine that declares
+    /// the act judges the count.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fed: Option<u64>,
 }
 
 impl Act {
     /// The run this act is between nodes ([`Run::act`]): one needing
     /// the machine it names and nothing else, naming no command, no
     /// folder and nobody, since the node asked judges who asks, and
-    /// saying its word where it was asked with one.
+    /// saying its word where it was asked with one. Asked with
+    /// input, it is a fed run that names no command to feed
+    /// ([`Run::fed`]), so it crosses a link by a fed run's road and
+    /// no node from before is sent a name it can't read.
     #[must_use]
     pub fn run(self) -> Run {
         let work = Work {
@@ -49,6 +60,10 @@ impl Act {
                 asker: None,
                 with: self.with,
             })),
+            fed: self.fed.map(|bytes| {
+                let command = Vec::new();
+                Box::new(crate::run::fed::Fed { command, bytes })
+            }),
             ..crate::run::asked(work, None, Vec::new())
         }
     }

@@ -22991,7 +22991,7 @@ impl<S: Store> Shared<S> {
             return self.at_commit(asked).await;
         }
         if asked.act.is_some() {
-            return self.act(asked).await;
+            return self.act(asked, None).await;
         }
         self.run_counted(asked, None).await
     }

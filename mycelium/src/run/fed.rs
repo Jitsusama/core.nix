@@ -559,6 +559,26 @@ pub async fn here(
     }
 }
 
+/// Runs `words` as [`super::declared`] runs an act's, with its
+/// standard input fed from `pieces` as they come and closed once
+/// they say it ended: an act whose machine says it is fed
+/// ([`crate::acts::input`]). One whose pieces stop before saying so
+/// is stopped, and says why.
+pub async fn declared(words: Vec<String>, pieces: Pieces, ran: mpsc::Sender<Ran>) {
+    let started = super::alone(&words).and_then(|mut run| {
+        run.stdin(Stdio::piped());
+        run.spawn()
+    });
+    let ended = match started {
+        Ok(child) => follow(child, pieces, &ran, false).await,
+        Err(error) => Some(Ran::Failed(format!("it didn't start: {error}"))),
+    };
+    if let Some(ended) = ended {
+        // A reader that let go meanwhile hears nothing.
+        let _ = ran.send(ended).await;
+    }
+}
+
 /// Why a run whose input stopped coming before its end was said is
 /// stopped.
 const UNSAID: &str = "the run was stopped: its input stopped coming before its end was said";

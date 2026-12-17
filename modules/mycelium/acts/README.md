@@ -81,6 +81,17 @@ its node refuses an ask that hands it one. An act root does takes none:
 a unit is started with nothing, and the sudoers line names no argument.
 A node from before the word leaves the whole act out.
 
+An act the account does may be fed its asker's input too. It names the
+most bytes of it (`takes.input`, a whole number from 1 to 16777216),
+which the declaration hands the node beside the hosts, under `takes`.
+What whoever asks hands `mycelium act NAME --on MACHINE --input` as
+its standard input then reaches the act's command as its own, whole,
+wherever the asker is; the node refuses an ask that says more bytes
+follow before anything runs, and the act's program closes no input. An
+act that names no such bytes is fed nothing, reads an empty input, and
+its node refuses an ask that says input follows. An act root does is
+fed none. A node from before the word runs the act for no one.
+
 An act that must reach the network names the hosts it reaches
 (`reaches`), for one the account does itself on NixOS. Its command runs
 under bubblewrap in a network of its own, where `reach.py` listens at

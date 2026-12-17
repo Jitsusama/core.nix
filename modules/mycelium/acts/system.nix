@@ -37,7 +37,9 @@
 # An act the account does may take one word from whoever asks, an
 # https address on a host the act names (`takes.https`): the node
 # refuses any other before anything runs and hands the word to the
-# command as its one last word, through no shell. And one that must
+# command as its one last word, through no shell. One may be fed
+# its asker's input too, as its command's standard input, to the most
+# bytes the act names (`takes.input`). And one that must
 # reach the network names the hosts it reaches (`reaches`) and what
 # of the account's home it sees (`sees`): on NixOS its command then
 # runs with no network but a way out to those hosts alone (reach.py
@@ -218,6 +220,23 @@ in
                   it for no one.
                 '';
               };
+              takes.input = lib.mkOption {
+                type = lib.types.nullOr (lib.types.ints.between 1 16777216);
+                default = null;
+                example = 262144;
+                description = ''
+                  The most bytes of its asker's input the act is fed,
+                  for an act the account does itself: what whoever
+                  asks it with `mycelium act NAME --on MACHINE --input`
+                  hands that command as its standard input reaches
+                  the act's command as its own, and its node refuses
+                  an ask that says more bytes follow before anything
+                  runs. Left null, the act is fed nothing, its
+                  command reads an empty input and its node refuses
+                  an ask that says input follows. A node from before
+                  the word runs the act for no one.
+                '';
+              };
               reaches = lib.mkOption {
                 type = lib.types.listOf lib.types.str;
                 default = [ ];
@@ -334,8 +353,11 @@ in
                   # The one word an act takes, as the node hands it:
                   # the program's own first, passed on whole.
                   word = lib.optionalString (config.takes.https != [ ]) " \"$1\"";
+                  # An act that is fed reads what the node feeds it;
+                  # any other reads nothing.
+                  input = lib.optionalString (config.takes.input == null) " </dev/null";
                 in
-                pkgs.writeShellScriptBin "mycelium-acts-${name}" "cd /\nexec ${tool "env"} -i ${ended} ${fenced}${command}${word} </dev/null";
+                pkgs.writeShellScriptBin "mycelium-acts-${name}" "cd /\nexec ${tool "env"} -i ${ended} ${fenced}${command}${word}${input}";
             };
           }
         )
@@ -381,6 +403,10 @@ in
         message = "Each act in jitsusama.mycelium.acts that takes a word is one the account does itself: as = \"account\".";
       }
       {
+        assertion = lib.all (act: act.takes.input == null || act.as == "account") (lib.attrValues cfg.acts);
+        message = "Each act in jitsusama.mycelium.acts that is fed input is one the account does itself: as = \"account\".";
+      }
+      {
         assertion = lib.all (act: lib.all host (act.takes.https ++ act.reaches)) (lib.attrValues cfg.acts);
         message = "Each host in jitsusama.mycelium.acts is named in a-z, 0-9, . and -, at most 253 of them, opening and ending with a letter or digit.";
       }
@@ -420,7 +446,8 @@ in
     # act runs for go the same way: left out, the node runs it for any
     # session, and an empty list would run it for none. The hosts a
     # word may be on go so too: left out, the node takes no word for
-    # the act, and an empty list would run it for no ask.
+    # the act, and an empty list would run it for no ask. And the most
+    # input it is fed: left out, the node feeds the act nothing.
     jitsusama.mycelium.actsDeclared = lib.mapAttrs (
       name: act:
       {
@@ -429,7 +456,11 @@ in
       }
       // lib.optionalAttrs (act.apart != null) { apart_s = act.apart; }
       // lib.optionalAttrs (act.hyphae != [ ]) { inherit (act) hyphae; }
-      // lib.optionalAttrs (act.takes.https != [ ]) { inherit (act) takes; }
+      // lib.optionalAttrs (act.takes.https != [ ] || act.takes.input != null) {
+        takes =
+          lib.optionalAttrs (act.takes.https != [ ]) { inherit (act.takes) https; }
+          // lib.optionalAttrs (act.takes.input != null) { inherit (act.takes) input; };
+      }
     ) cfg.acts;
 
     # A system links what its node runs for each act its account does

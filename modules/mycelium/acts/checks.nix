@@ -202,6 +202,42 @@ let
       home-manager.users.someone.jitsusama.mycelium.declares.reach = [ "internet" ];
     }
   ];
+  # An act the account does that is fed its asker's input and takes
+  # no word, beside one that takes a word and is fed too.
+  feeding = bareNixos [
+    self.nixosModules.workstation
+    {
+      jitsusama.mycelium.account = "someone";
+      jitsusama.mycelium.acts = {
+        posts-a-note = act // {
+          as = "account";
+          takes.input = 262144;
+        };
+        ${own} = act // {
+          as = "account";
+          takes.https = [ "pages.example" ];
+          takes.input = 1;
+        };
+        wakes-a-disk = act;
+      };
+      home-manager.users.someone.jitsusama.mycelium.declares.reach = [ "internet" ];
+    }
+  ];
+  # Whether an act fed so many bytes at most is no act a machine may name.
+  unfed =
+    most:
+    !(builtins.tryEval
+      (acts (bareNixos [
+        self.nixosModules.workstation
+        {
+          jitsusama.mycelium.account = "someone";
+          jitsusama.mycelium.acts.posts-a-note = act // {
+            as = "account";
+            takes.input = most;
+          };
+        }
+      ])).posts-a-note.takes.input
+    ).success;
   # An act the account does, named wrongly in one more word.
   wrong =
     more:
@@ -567,5 +603,60 @@ onLinux {
                 }
               ]).config.assertions
           ) == [ true ]
+      );
+
+  # An act the account does that is fed its asker's input says the
+  # most bytes of it to the node, under the key the node reads
+  # (`takes.input`), beside the hosts of its word where it takes one
+  # and alone where it takes none, and its program closes no standard
+  # input, so what the node feeds it reaches the command; an act that
+  # names no such bytes says none and reads nothing. Input for root's
+  # act is refused in this module's words, and bytes that are no whole
+  # number from 1 to 16777216 are no value the option takes.
+  mycelium-feeds-only-the-acts-that-say-input =
+    let
+      tools = "${feeding.pkgs.coreutils}/bin";
+    in
+    holds "mycelium-feeds-only-the-acts-that-say-input"
+      "A NixOS machine naming an act that is fed input says other bytes to its node than the act names, says them beside hosts the act doesn't name or says some of an act that names none; the fed act's program closes its standard input or one fed nothing leaves it open; or input for root's act is refused nothing or more than its own line, or bytes outside 1 to 16777216 are taken."
+      (
+        (said feeding).posts-a-note.takes == {
+          input = 262144;
+        }
+        &&
+          (said feeding).${own}.takes == {
+            https = [ "pages.example" ];
+            input = 1;
+          }
+        && !((said feeding).wakes-a-disk ? takes)
+        && !((said reaching).reads-a-page.takes ? input)
+        &&
+          lines (acts feeding).posts-a-note.asAccount == [
+            "cd /"
+            "exec ${tools}/env -i ${tools}/timeout 900 ${tool}"
+          ]
+        &&
+          lines (acts feeding).${own}.asAccount == [
+            "cd /"
+            ''exec ${tools}/env -i ${tools}/timeout 900 ${tool} "$1"''
+          ]
+        &&
+          lines (acts linux).${own}.asAccount == [
+            "cd /"
+            "exec ${tools}/env -i ${tools}/timeout 30 ${tool} --today 'two words; $HOME' </dev/null"
+          ]
+        && refusedOnly {
+          jitsusama.mycelium.account = "someone";
+          jitsusama.mycelium.acts.wakes-a-disk = act // {
+            takes.input = 1024;
+          };
+        } "that is fed input is one the account does itself"
+        && lib.all unfed [
+          0
+          (-1)
+          16777217
+          "1024"
+        ]
+        && !(unfed 16777216)
       );
 }

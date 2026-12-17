@@ -6,7 +6,8 @@
 # one of those that says it only reads writes no file that lasts and
 # sees no network, and one that reaches a host is handed its one word,
 # sees of the account's home only what it names and is joined to that
-# host's port 443 and to nothing else. No node runs here: the account runs the declared words itself, as the node would. The
+# host's port 443 and to nothing else, and one that is fed reads its
+# asker's input within that fence while any other reads none. No node runs here: the account runs the declared words itself, as the node would. The
 # tests are named-acts-vm-test.py, which pytest runs inside the driver
 # (tests/lib/vm_pytest.py).
 { self, pkgs }:
@@ -75,6 +76,26 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
             "${pkgs.writeShellScript "tries-to-reach" (builtins.readFile ./named-acts-reaches.sh)}"
           ];
           says = "says what it sees and which hosts it is joined to";
+        };
+        # Counts the bytes it reads: fed, behind the fence of one that
+        # reaches a host, and beside it one that is fed nothing.
+        counts-its-input = {
+          as = "account";
+          takes.input = 1024;
+          reaches = [ "pages.example" ];
+          command = [
+            "${pkgs.coreutils}/bin/wc"
+            "--bytes"
+          ];
+          says = "counts the bytes it is fed";
+        };
+        counts-no-input = {
+          as = "account";
+          command = [
+            "${pkgs.coreutils}/bin/wc"
+            "--bytes"
+          ];
+          says = "counts the bytes it reads, which are none";
         };
       };
     };

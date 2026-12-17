@@ -11,7 +11,8 @@ than fewer, longer ones.
 
 - `acting.rs`: `mycelium act`, the act asked of this machine's node,
   or of the worker socket by a session that has no node's socket,
-  with the one word it takes where one is typed.
+  with the one word it takes where one is typed and, asked with
+  `--input`, fed the command's standard input.
 - `agent_machines.rs`: what `mycelium rooms` is asked to do of the
   machines made for agents to share.
 - `asking.rs`: the flags that say what a machine must be for work
@@ -43,6 +44,9 @@ than fewer, longer ones.
   table at a terminal, of the quests that haven't ended, the one
   changed last at its end and the rest counted under it, and every
   row into a pipe, as it always was.
+- `below.rs`: a run or an act asked of the worker socket by a
+  session that has no node's socket: the one ask, what it writes as
+  it comes, and the input an act is fed after it.
 - `bearing.rs`: what `mycelium bearing` takes: a file's text laid
   at this machine's node as the realm's bearing, and the bearing
   the node shows beside the socket printed, the node asked nothing.

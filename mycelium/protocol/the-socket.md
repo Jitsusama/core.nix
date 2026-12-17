@@ -122,7 +122,7 @@ keyed, and costs its ask that word alone.
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there, or the hold that start's session stands in since (A Held Session) |
 | `{"EndOrphan": {"held", "from", "orphaned"}}` | as `EndStart`, for the orchestrator `orphaned` names of a starter that has ended, barred by what this node sees of the hold (A Held Session) |
 | `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made", "made_alike", "act"?, "fed"?, "asked_on"?, "commit"?, "stranger"?, "laid"?, "ran"?}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
-| `{"Act": {"name", "on", "with"?}}` | as `Run`, `{"Running": {"machine"}}`, then a `Ran` a line: the act machine `on` declares by `name`, run there by the name alone, or `with` the one word its row says it takes; any other word is refused as no request |
+| `{"Act": {"name", "on", "with"?, "fed"?}}` | as `Run`, `{"Running": {"machine"}}`, then a `Ran` a line: the act machine `on` declares by `name`, run there by the name alone, or `with` the one word its row says it takes, and `fed` the bytes of input that follow as a fed run's do where its row says it is fed; any other word is refused as no request |
 | `{"Lend": {"budget", "method", "path", "headers", "body"}}` | a `Lent` a line, no reply first (Borrowing a Lend) |
 | `{"LendBeside": {"from", "lend"}}` | a `Lent` a line, no reply first, lent of what this machine was handed to `from`, a worker machine beside it a link proved, asked by that link's end alone (A Worker Machine Lends One Beside It) |
 | `{"Hands": {"from", "hands"}}` | `"Handed"`, from a link the node keeps to the machine this one borrows from, asked by the node's own process alone, taking its lend as this machine's own (Borrowing a Lend) |
@@ -12391,8 +12391,10 @@ none of the input: where a run goes through a login shell, a plain
 shell ahead of it keeps the input on descriptor 3 with nothing on
 the standard input, and the login shell's script takes it back
 before the command. The node refuses, with nothing started, a fed
-run that is an act, that says a `"command"` of its own too, and that
-says more bytes than a run is fed. One it places on another machine
+run that says a `"command"` of its own too, and one that says more
+bytes than a run is fed; one that is an act names no command beside
+its bytes and goes by an act's road (below, an act's input). One it
+places on another machine
 it asks of the link that reaches it, the `"command"` empty again
 beside `"fed"` as it came, and hands the link each piece as the far
 end takes one; where that link's far end is older than `feeds`, or
@@ -12595,7 +12597,8 @@ there for whoever asks the name: what a cell on one machine needs
 done on another that no account's run may do, as what only root may.
 A machine declares its acts in `acts` of `declared.json`,
 `{"<name>": {"runs": [words], "does": "a line", "apart_s":
-seconds, "hyphae": [ids], "takes": {"https": [hosts]}}}`, a name
+seconds, "hyphae": [ids], "takes": {"https": [hosts], "input":
+bytes}}}`, a name
 being one to 64 small letters, digits and dashes, `does`, `apart_s`,
 `hyphae` and `takes` each left out
 where the machine names none. The
@@ -12636,11 +12639,12 @@ root is theirs to hold, as the machine's configuration writes them
 and bounds them: the node knows no such road and runs the words
 exactly.
 
-It is asked as `{"Act": {"name", "on", "with"?}}`, and nothing else
-may be said: an ask holding any other word is no request, so no word
-of an asker's reaches what runs but the one an act takes, below.
-Between nodes it is a `Run` that names no command and says `"act":
-{"name", "asker"?, "with"?}`, needing the machine
+It is asked as `{"Act": {"name", "on", "with"?, "fed"?}}`, and
+nothing else may be said: an ask holding any other word is no
+request, so no word of an asker's reaches what runs but the one an
+act takes, and nothing of theirs but the input one is fed, both
+below. Between nodes it is a `Run` that names no command and says
+`"act": {"name", "asker"?, "with"?}`, needing the machine
 `on` and nothing else, so it goes by a run's road: who asks is
 judged as a run's asker is, another machine's act is carried over
 the link that proves that machine, and it is answered and kept as a
@@ -12697,8 +12701,9 @@ again, here or on the way: an act refused or failed ran at most once.
 An act whose row says `takes` takes one word of whoever asks it,
 said as `with`, and an act whose row says none takes none: what a
 session on one machine must tell an act on another, as which page
-to read where the sign-in is. `takes` is `{"https": [hosts]}` and
-nothing else, each host a name of one to 253 small letters, digits,
+to read where the sign-in is. `takes` is `{"https": [hosts]}`,
+with nothing beside it but the input an act is fed (below), each
+host a name of one to 253 small letters, digits,
 dots and dashes that opens and ends with a letter or digit and holds
 no two dots together. The word is then an https address on one of
 those hosts: it opens with `https://`, in small letters, and what
@@ -12749,6 +12754,67 @@ asked by its name alone, and a word that crosses such a node on its
 way is lost, which the machine that declares the act refuses as an
 ask that hands it none. One asked `{"Act"}` with a word at its own
 socket refuses it as no request.
+
+An act whose row says `"input"` in its `takes` is fed its asker's
+input, as a fed run is: what a session on one machine must hand an
+act on another that is no one word, as the review it posts where
+the sign-in is. `takes` is then `{"input": bytes}`, for an act
+that takes no word, or `{"https": [hosts], "input": bytes}`, for
+one that takes both, `bytes` a whole number from 1 to 16777216: the
+most the act is fed. The ask says how many bytes follow, `"fed":
+bytes` beside the act's name, and once the node answers `Running`
+the lines after it carry them as a fed run's do, `{"Piece":
+base64}` then `"End"`, read, counted and stopped by a fed run's
+rules. Between nodes it is the act's `Run` saying `"fed":
+{"command": [], "bytes"}` beside its `"act"`, a fed run that
+names no command, so it crosses a link as a fed run does and no
+node from before it is sent a name it can't read. The machine that
+declares the act judges the count against the row, after its word
+and before anything runs: as ``<machine>'s act <name> takes no
+input, and this ask says input follows, so nothing is run: ask it
+without `--input` ``, since input is never dropped; and as
+`<machine>'s act <name> takes <most> bytes of input at most, and
+this ask's is <bytes>, so nothing is run: feed it <most> bytes or
+fewer`. An act whose row says input, asked with none, reads an
+empty input and is refused nothing. Input that passes is the
+standard input of the act's program, each piece as it comes and
+closed once its end was said; the record of runs keeps its count as
+a fed run's, `"input"`, and never the bytes. A node refuses input
+from an asker it judges strictly fenced itself, before any machine
+is asked, as `this node judges its asker strictly fenced, and such
+an asker feeds an act no input, since the act may do with it what
+is the person's to do, so nothing is asked: ask it from a session
+fenced looser than strict`; an ask a link carried, or a worker's
+session asks, is held as for a word. And input bound for another
+machine is put to the one judge of what leaves a machine first, as
+a fed run's is (above), which keeps it as ``<here> sends <machine>
+no input of this session: its node finds it on no hypha its realm
+shares, so its words stay and nothing is asked: ask the act without
+`--input` ``, with nothing said to any link. A row whose `input` is
+anything but such a number stays an act and runs for no ask: as
+`<machine>'s act <name> names the most bytes of input it is fed,
+and what it names is no whole number from 1 to 16777216, so it is
+run for no ask. What mends it is its declaration naming one, or
+leaving "input" out of "takes", in <machine>'s configuration, which
+is for whoever keeps <machine> to bring about. No ask runs <name>
+there until then:` then the telling. A node from before the word
+reads a `takes` that says `input` as one in no shape, so it runs
+that act for no ask, and refuses a run that says an act and `fed`
+with nothing started, as `an act takes no input, so nothing was
+started:` then the telling; the node that handed the act on says
+that as `<machine>'s node is from before an act's input, so nothing
+ran there. What mends it is a build of mycelium there that feeds an
+act its input, which is for whoever keeps <machine> to bring about.
+No ask feeds an act there until then:` then the telling. One asked
+`{"Act"}` with `fed` at its own socket refuses it as no request,
+which `mycelium act` says as `this machine's node is from before an
+act's input, so nothing ran. What mends it is a build of mycelium
+here that feeds an act its input, this command's build or a later,
+which is for whoever keeps this machine to bring about. No ask from
+here feeds an act until then:` then the telling, none of the input
+sent. `mycelium act NAME --on MACHINE --input` reads its standard
+input whole before it asks anything, to 16777216 bytes at most, as
+`mycelium run --input` does, and asks once.
 
 An act whose row says `apart_s` has its runs held that many seconds
 apart on its machine, for a command that costs something each time

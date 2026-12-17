@@ -102,6 +102,13 @@ pub(super) struct Running {
     /// as it was said for the machine that declares the act to judge.
     #[serde(default)]
     with: Option<String>,
+    /// How many bytes of input follow its ask, for that act, where
+    /// its machine says it is fed ([`acts::input`]): an act's
+    /// alone, in the lines a fed run's input comes by
+    /// ([`run_asked`]), and handed on by its count for the machine
+    /// that declares the act to judge.
+    #[serde(default)]
+    fed: Option<u64>,
     /// The commit its command runs at, which the machine it runs on
     /// lays first: none beside an act.
     #[serde(default)]
@@ -124,7 +131,9 @@ pub(super) struct Running {
 /// process `client`: why it isn't asked, in one line ([`asking`]); or
 /// where it runs and then what it says as it goes, each as the node's
 /// own socket writes it, until it ends ([`hand_on_run`]). An asker
-/// that hangs up, or says anything more on `lines`, stops it.
+/// that hangs up, or says anything more on `lines`, stops it, but
+/// for the input of an act that is fed, which `lines` carry as
+/// they do at the node's own socket.
 pub(super) async fn run<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
@@ -134,8 +143,14 @@ pub(super) async fn run<S: Store>(
 ) {
     match asking(shared, client, asked) {
         Ok((node, run, None)) => hand_on_run(&node, run, lines, writing).await,
+        Ok((node, run, Some((maker, named)))) if run.fed.is_some() => {
+            let runs = |run, input| async move {
+                through::asked(&node, (&maker, &named), run, Some(input)).await
+            };
+            run_asked::fed_by(run, lines.into_inner(), writing, runs).await;
+        }
         Ok((node, run, Some((maker, named)))) => {
-            let running = through::asked(&node, (&maker, &named), run).await;
+            let running = through::asked(&node, (&maker, &named), run, None).await;
             run_asked::told(running, lines, writing).await;
         }
         Err(why) => {
@@ -173,7 +188,8 @@ pub(super) async fn run<S: Store>(
 /// machine: where the command is empty or longer than
 /// [`COMMAND_MOST`]; where it names an act and a command too, or an
 /// act by what is no act's name; where it says a word with no act,
-/// or one in no shape a word has; where it names a commit beside an
+/// or one in no shape a word has; where it says input follows with
+/// no act; where it names a commit beside an
 /// act, or one in no shape a machine lays a commit by; where it
 /// says a stranger's beside an act; where the
 /// process runs in no hold here; where
@@ -196,6 +212,7 @@ fn asking<S: Store>(
         on: named,
         act,
         with,
+        fed,
         commit,
         stranger,
         laid,
@@ -285,7 +302,7 @@ fn asking<S: Store>(
     // it says for itself who asks, which that machine says again.
     let said_by = through.is_some().then_some(by);
     let run = if let Some(name) = act {
-        an_act((name, with), named, session.address.clone(), said_by)
+        an_act((name, with, fed), named, session.address.clone(), said_by)
     } else {
         Run {
             quest: Some(quest),
@@ -297,8 +314,7 @@ fn asking<S: Store>(
     // Asked as the node, vouched for as the session the kernel named,
     // as a sprout is, since no client of the node's own socket asks.
     let mut node = shared.clone();
-    node.client = None;
-    node.client_started = None;
+    (node.client, node.client_started) = (None, None);
     node.vouched = Some(Arc::new(Vouched {
         by,
         charged: Some(session.id),
@@ -312,7 +328,8 @@ fn asking<S: Store>(
 /// it, where it names what it asks as one may: what it runs
 /// ([`names_what_is_laid`], [`names_what_runs`]), no act as a
 /// stranger's run, a word only with an act and in a word's shape
-/// ([`acts::takes::worded`]), and where it runs
+/// ([`acts::takes::worded`]), input only with an act, and where it
+/// runs
 /// ([`names_where_it_runs`]).
 ///
 /// # Errors
@@ -327,6 +344,10 @@ fn named_as_one_may(asked: &mut Running) -> Result<Vec<String>, String> {
             return Err(acts::takes::SHAPELESS.to_owned());
         }
         Some(_) | None => {}
+    }
+    // Nor is input: this socket feeds an act alone.
+    if asked.fed.is_some() && !acts {
+        return Err(crate::run::fed::not_by_a_worker_socket());
     }
     let said = (std::mem::take(&mut asked.command), acts);
     let lays = (asked.laid.as_ref(), asked.ran.as_ref());
@@ -468,12 +489,13 @@ fn names_what_is_laid(
 }
 
 /// The act `name` on the machine `named` as the run it crosses as:
-/// its name, the word it is asked `with` where one was said, its
-/// machine and `asker`, the address this node proved of the session
-/// that asks, said to be asked `by` where another machine places it;
-/// no quest, as no command.
+/// its name, the word it is asked `with` where one was said, the
+/// bytes it is `fed` where its ask said some follow, its machine
+/// and `asker`, the address this node proved of the session that
+/// asks, said to be asked `by` where another machine places it; no
+/// quest, as no command.
 fn an_act(
-    (name, with): (String, Option<String>),
+    (name, with, fed): (String, Option<String>, Option<u64>),
     named: String,
     asker: String,
     by: Option<By>,
@@ -482,6 +504,7 @@ fn an_act(
         name,
         on: named,
         with,
+        fed,
     }
     .run();
     run.by = by;

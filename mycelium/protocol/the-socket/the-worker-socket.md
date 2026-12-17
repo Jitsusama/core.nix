@@ -3285,7 +3285,21 @@ of printable ASCII with no space, quote or backslash, and this ask's
 is not, so nothing is asked: ask it as `mycelium act NAME --on
 MACHINE -- WORD` ``, each before any machine is asked. The word
 crosses as it was said, and the machine that declares the act judges
-it. What crosses is the act's name, its word, its machine
+it. And beside the act it may say how many bytes of input follow,
+`{"Run": {"on", "act", "with"?, "fed": bytes}}`, which `mycelium
+act NAME --on MACHINE --input` writes: once the node answers
+`Running` the lines after the ask carry them as at the node's own
+socket, `{"Piece": base64}` then `"End"`, and the count crosses
+with the act for the machine that declares it to hold to its row
+([The Socket](../the-socket.md#the-socket), an act's input). Input
+is an act's alone here: `fed` beside a command is refused as `this
+run would be asked through a worker socket, which carries no run's
+input, so nothing was asked and nothing started: no call of
+mycelium's feeds a run asked through one:` then the telling. A node
+from before this reads no ask of its socket in one that says `fed`,
+which `mycelium act` says as a node started before it took an act's
+input through its worker socket. What crosses is the act's name, its
+word, the bytes it is fed, its machine
 and the address this node proved of the session that asks, as a
 strictly fenced agent's where it is asked of or through the machine
 that made this one: no command, quest or folder, since no word of an

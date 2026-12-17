@@ -11,7 +11,8 @@ of those that says it only reads leaves no file in the account's home or the mac
 and sees no network but its own loopback. One that takes a word and reaches a host is handed
 the word whole, sees of the account's home only what it names, and is joined to port 443 of
 that host and to nothing else: no other host, no other port, no plain page, and no network
-but a loopback of its own.
+but a loopback of its own. One that is fed reads what its asker hands it, behind that same
+fence, and one that is not reads nothing of it.
 """
 
 from __future__ import annotations
@@ -129,6 +130,17 @@ def test_an_act_that_reaches_a_host_is_joined_to_it_alone_and_sees_only_what_it_
     # The other host answers anything not fenced, so the refusal was the way out's.
     up.succeed("(exec 3<>/dev/tcp/other.example/443)")
     assert up.succeed("cat /home/someone/hidden") == "unseen\n"
+
+
+def test_an_act_that_is_fed_reads_its_askers_input_and_any_other_reads_none(
+    up: BaseMachine, values: dict[str, Any]
+) -> None:
+    def fed(act: str) -> tuple[int, str]:
+        words = shlex.join(values[act])
+        return up.execute(f"cd / && printf 'a review' | runuser -u someone -- env -i {words} 2>&1")
+
+    assert fed("counts-its-input") == (0, "8\n")
+    assert fed("counts-no-input") == (0, "0\n")
 
 
 def test_the_nodes_account_starts_no_unit_an_act_does_not_name(up: BaseMachine) -> None:

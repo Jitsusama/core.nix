@@ -130,6 +130,9 @@ macro_rules! tell {
 // Declared below the macro it says its lines with.
 #[path = "main/acting.rs"]
 mod acting;
+#[path = "main/below.rs"]
+mod below;
+use below::run_below;
 #[path = "main/running.rs"]
 mod running;
 use running::Running;
@@ -8762,55 +8765,6 @@ fn sessions_machine(asked: &Running) -> Option<String> {
     match work.needs.as_slice() {
         [Need::Machine(machine)] if plain => Some(machine.clone()),
         _ => None,
-    }
-}
-
-/// Asks the worker socket at `worker` the run `asked`, a machine and
-/// a command or an act's name, as a machine's session does of the
-/// machine beside its own: the node names the quest itself, as it
-/// lists the session that asks. It writes
-/// what the run writes as it comes and ends as it ended, or with
-/// [`DIDNT_RUN`], saying why, where the node asked that machine nothing,
-/// the machine ran nothing, or the node hung up before the run ended.
-/// A refusal opens with the command's name as `says` it, and a node
-/// from before it `took` the ask is said as that.
-fn run_below(
-    worker: &Path,
-    asked: &serde_json::Value,
-    (says, took): (&str, &str),
-) -> io::Result<ExitCode> {
-    use std::io::BufRead as _;
-    let ask = serde_json::json!({"Run": asked});
-    let mut stream = std::os::unix::net::UnixStream::connect(worker).map_err(|error| {
-        let why = format!("no node answers at {}: {error}", worker.display());
-        io::Error::new(error.kind(), why)
-    })?;
-    let mut line = ask.to_string();
-    line.push('\n');
-    stream.write_all(line.as_bytes())?;
-    let mut said = io::BufReader::new(&stream).lines();
-    let unread = |error: serde_json::Error| io::Error::new(io::ErrorKind::InvalidData, error);
-    let first = (said.next().transpose()?)
-        .ok_or_else(|| io::Error::other("the node hung up with no answer"))?;
-    match serde_json::from_str::<Reply>(&first).map_err(unread)? {
-        Ok(Response::Running { .. }) => {}
-        Ok(other) => return Err(io::Error::other(format!("the node answered {other:?}"))),
-        Err(why) if why.starts_with(NO_SUCH_ASK) => {
-            tell!("{says}: {}", from_before::told(took, Some(&why)));
-            return Ok(ExitCode::from(DIDNT_RUN));
-        }
-        Err(why) => {
-            tell!("{says}: {why}");
-            return Ok(ExitCode::from(DIDNT_RUN));
-        }
-    }
-    loop {
-        let ran = (said.next().transpose()?)
-            .map(|line| serde_json::from_str::<Ran>(&line).map_err(unread))
-            .transpose()?;
-        if let Some(code) = run_said(ran)? {
-            return Ok(ExitCode::from(code));
-        }
     }
 }
 

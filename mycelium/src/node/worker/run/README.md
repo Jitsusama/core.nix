@@ -27,7 +27,9 @@ before, which `../run.rs` itself reads and asks as it asks a run.
 
 An ask may name an act in its command's place, which `../run.rs`
 itself reads: asked by the same roads as the act's name, its machine
-and the asking session's address alone. Beside its command it may
+and the asking session's address alone, with how many bytes of
+input follow where it says some do, which the lines after the ask
+carry as they do at the node's own socket. Beside its command it may
 name a commit, which `../run.rs` reads too: asked by the same roads
 as the run the node's own socket takes, its command inside its
 commit, and kept in the record of runs with that commit.
