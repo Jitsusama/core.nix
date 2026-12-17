@@ -22,6 +22,7 @@ use crate::store::memory::Memory;
 use crate::wire::Request;
 
 mod apart;
+mod follow_asked;
 mod given_up;
 mod guarded;
 mod here_mark;
