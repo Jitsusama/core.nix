@@ -249,7 +249,7 @@ describe("recording through the work tool", () => {
 	});
 
 	// The old side of a rename is in neither the tree nor the index, and
-	// git's add of it failed the whole record, five times in one day.
+	// git's add of it failed the whole record.
 	it("records a rename whose old path is named beside its new", async () => {
 		await git(repo, "mv", "README.md", "GUIDE.md");
 
