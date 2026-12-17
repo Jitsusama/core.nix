@@ -158,7 +158,10 @@ where the folder `WRITERS_GATE_OUT` names holds no log of the head's own,
 and lends it where git's merge of that head with the new head's base on
 main conflicts in pages alone and differs from the new head's tree in
 pages alone: the pages the road names below, and a folder's note while no
-Rust takes one in for the compiler. The earlier head's changed-checks run
+Rust takes one in for the compiler. A log lends nothing where main moved a
+file under `mycelium/scripts/` or `mycelium/nix/`, or the list of checks
+left to the gate, between the two heads' bases, since the gate that ran is
+then not the one that would run. The earlier head's changed-checks run
 speaks for the new head by the same test, as an earlier commit of a change
 does, and what main moved since its base is weighed as before. Where a page
 differs, `mycelium-says-its-pages`, `mycelium-protocol-reads-as-one` and
@@ -168,7 +171,8 @@ none of them lends nothing. A yes that stands on a lent pass says so: the
 head that lent it, the log and each page apart, in the line of the yes and
 in the status at GitHub. A head refused for want of its gate is told of
 each pass in the folder that lends it nothing, with the file that is no
-page. A head whose own log is in the folder is judged by it alone, and one
+page, and to lay the gate again. A head that was lent a gate leaves no log,
+so no lend rests on another. A head whose own log is in the folder is judged by it alone, and one
 whose own lines in a page differ from the earlier head's finds no second
 step (`tools/merge-net/src/ready/writers/lent.rs`).
 

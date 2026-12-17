@@ -145,6 +145,11 @@ fn only_the_two_pages_and_what_the_protocols_and_the_rows_folders_hold_are_pages
         ("mycelium/tests/protocol/the-socket.md", false),
         ("mycelium/tests/retries/a-row.md", false),
         ("retries/a-row.md", false),
+        ("mycelium/tests/library-readers.txt", false),
+        ("mycelium/Cargo.toml", false),
+        ("mycelium/Cargo.lock", false),
+        ("mycelium/scripts/writers-gate.sh", false),
+        ("mycelium/nix/tree.sh", false),
         ("mycelium/nix/counts.sh", false),
         ("PROTOCOL.md", false),
     ];

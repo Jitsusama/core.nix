@@ -29,7 +29,12 @@
 //! any `gate-EIGHT.log` there that is a pass of its own head's by
 //! every hold the gate has (`writers.rs`). A head whose own log is
 //! there is judged by it alone, so a run of its own that failed is
-//! never passed over for another head's. The second step's lender is
+//! never passed over for another head's. The gate that ran for the
+//! lender is the one that would run for the head only while main has
+//! moved nothing the gate is made of between their two bases: its
+//! scripts, mycelium's Nix and the list of checks left to it. Where
+//! it has, the log lends nothing. A head that was lent a gate leaves
+//! no log, so no lend rests on another. The second step's lender is
 //! found as an earlier commit of a change is (`earlier/mod.rs`), by
 //! its subject and the id of its lines, and what main has moved
 //! since its base is weighed as it is for any such commit.
@@ -68,6 +73,10 @@ const NOTES: &str = "mycelium-tree-keeps-its-rules";
 /// How many of a folder's logs are read for a lender, newest first: a
 /// folder two heads ran into holds two, and each costs a merge.
 const LOGS: usize = 8;
+
+/// What the writers' gate is made of: the folders of its scripts and
+/// of mycelium's Nix, and the list of checks left to it.
+const GATE: [&str; 3] = ["mycelium/scripts", "mycelium/nix", super::LEFT];
 
 /// The most letters GitHub keeps of a status's description.
 pub(in crate::ready) const DESCRIBED: usize = 140;
@@ -144,7 +153,7 @@ fn merged(
         .arg("-C")
         .arg(repo)
         .args(["merge-tree", "--write-tree", "-z", "--name-only"])
-        .args(["--no-messages", &from, branched, lender])
+        .args(["--no-messages", from.as_str(), branched, lender])
         .output()
         .map_err(|error| format!("git couldn't be run: {error}"))?;
     if !matches!(ran.status.code(), Some(0 | 1)) {
@@ -241,6 +250,31 @@ fn kept(
     Ok(pages)
 }
 
+/// Why a gate run for a head cut from `base` isn't the one that
+/// would run for a head cut from `branched`, in the repository at
+/// `repo`: main moved a file the gate is made of between the two, or
+/// git couldn't say.
+fn regated(repo: &Path, base: &str, branched: &str) -> Result<(), String> {
+    let asked = ["diff", "--name-only", "-z", "--no-renames"];
+    let between = [base, branched, "--"];
+    let asked = [&asked[..], &between[..], &GATE[..]].concat();
+    let moved = crate::said_at(repo, &asked).map_err(|why| {
+        format!(
+            "what main moved of the gate's own between that head's base and this one's \
+             couldn't be read: {}",
+            super::super::plainly(&why)
+        )
+    })?;
+    match moved.split('\0').find(|file| !file.is_empty()) {
+        None => Ok(()),
+        Some(file) => Err(format!(
+            "main moved {}, which the gate is made of, between that head's base and this \
+             one's",
+            super::super::plainly(file)
+        )),
+    }
+}
+
 /// Whether `head` is `lender` made again on `main` with nothing but
 /// pages apart, in the repository at `repo`, so that what `lender`
 /// passed speaks for it: kept, where it is, as the second step lent.
@@ -292,7 +326,7 @@ fn logs(folder: &Path, commit: &str) -> Vec<(String, String)> {
 /// says whether a head's own log is a pass of that head's, and
 /// `builds` whether this machine builds the checks that read a page.
 /// Where none lends, `owed`, and after it each pass there with why it
-/// lends nothing.
+/// lends nothing, ending on what is then left to do.
 pub(super) fn or(
     repo: &Path,
     (commit, main): (&str, &str),
@@ -310,7 +344,9 @@ pub(super) fn or(
         let (Ok(Some(told)), Ok(base)) = (passed(&lender), base_of(&lender)) else {
             continue;
         };
-        match kept(repo, (&base, &lender), (&branched, commit), builds) {
+        let apart = regated(repo, &base, &branched)
+            .and_then(|()| kept(repo, (&base, &lender), (&branched, commit), builds));
+        match apart {
             Ok(pages) => {
                 let lent = Lent {
                     log: Some(log),
@@ -339,7 +375,10 @@ pub(super) fn or(
     if beyond.is_empty() {
         Err(owed)
     } else {
-        Err(format!("{owed}; {}", beyond.join("; ")))
+        Err(format!(
+            "{owed}; {}; so lay the gate again, at this head",
+            beyond.join("; ")
+        ))
     }
 }
 
@@ -383,7 +422,8 @@ pub fn with(passes: &[&str], also: &[String]) -> Vec<String> {
 }
 
 /// `said`, the line of a yes, and after it each pass the head was
-/// lent: nothing more where it earned each itself.
+/// lent and what its writer does next: nothing more where it earned
+/// each itself.
 pub fn beside(said: &str) -> String {
     LENT.with_borrow(|kept| {
         let lent: Vec<String> = kept
@@ -395,7 +435,8 @@ pub fn beside(said: &str) -> String {
         } else {
             format!(
                 "{said}; lent to it, a head made again, from git's merge of an earlier one \
-                 with its base on main: {}",
+                 with its base on main: {}; it merges as it stands, and made again with \
+                 any other file apart it lays its gate again",
                 lent.join("; and ")
             )
         }

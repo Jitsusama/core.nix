@@ -12,6 +12,9 @@ use crate::tests::{git_in, scratch};
 /// The file of Rust each case's head changes.
 const RUST: &str = "mycelium/src/lib.rs";
 
+/// What a head with no gate of its own is owed, in each case's words.
+const OWED: &str = "it owes its gate";
+
 /// Write each of `files` in `repo` as the words beside it, and give
 /// the commit that holds them on the line `repo` stands on.
 fn laid_as(repo: &Path, files: &[(&str, &str)]) -> String {
@@ -25,11 +28,13 @@ fn laid_as(repo: &Path, files: &[(&str, &str)]) -> String {
     git_in(repo, &["rev-parse", "HEAD"])
 }
 
-/// A repository where a head and main each rewrote a row of `page`,
+/// A repository where a head and main each rewrote a row of a page,
 /// one beside the other, so git merges the two only with a conflict
 /// there, and the head was made again on main by hand.
 struct Recut {
     repo: PathBuf,
+    /// The page both rewrote, and with [`RUST`] the head's change.
+    files: Vec<String>,
     /// Where the earlier head was cut from main.
     base: String,
     /// The head that was gated, cut from `base`.
@@ -43,9 +48,10 @@ struct Recut {
     astray: String,
 }
 
-/// A [`Recut`] named for `case`, whose rows are `page`'s and whose
-/// main holds each of `before` from the base on.
-fn recut_over(case: &str, page: &str, before: &[(&str, &str)]) -> Recut {
+/// A [`Recut`] named for `case`, whose rows are `page`'s, whose main
+/// holds each of `before` from the base on and has since laid the
+/// file `since` beside its row.
+fn recut_over(case: &str, page: &str, before: &[(&str, &str)], since: &str) -> Recut {
     let repo = scratch(case);
     let rows = |one: &str, two: &str| format!("{one}\n{two}\nthree\n");
     let first = rows("one", "two");
@@ -56,7 +62,7 @@ fn recut_over(case: &str, page: &str, before: &[(&str, &str)]) -> Recut {
     git_in(&repo, &["checkout", "-q", "-b", "topic"]);
     let earlier = laid_as(&repo, &[(page, &rows("one", "two, its own")), (RUST, made)]);
     git_in(&repo, &["checkout", "-q", "main"]);
-    let main = laid_as(&repo, &[(page, &rows("one, main's", "two")), ("other", "")]);
+    let main = laid_as(&repo, &[(page, &rows("one, main's", "two")), (since, "")]);
     let both = rows("one, main's", "two, its own");
     git_in(&repo, &["checkout", "-q", "-b", "again"]);
     let again = laid_as(&repo, &[(page, &both), (RUST, made)]);
@@ -64,6 +70,7 @@ fn recut_over(case: &str, page: &str, before: &[(&str, &str)]) -> Recut {
     let astray = laid_as(&repo, &[(page, &both), (RUST, "fn a() {}\nfn c() {}\n")]);
     Recut {
         repo,
+        files: change(&[page, RUST]),
         base,
         earlier,
         main,
@@ -72,49 +79,57 @@ fn recut_over(case: &str, page: &str, before: &[(&str, &str)]) -> Recut {
     }
 }
 
-/// Keep a pass of the gate's at `head` in `folder`, under the name
-/// the gate gives that head's log.
-fn pass_at(folder: &Path, head: &str, rc: &str) {
-    let log = left(rc, &line(head, "none"))
-        .log
-        .expect("a run leaves a log");
-    fs::write(folder.join(format!("gate-{}.log", &head[..8])), log).unwrap();
+impl Recut {
+    /// What `head`, owed its gate, is told by the logs in `folder`,
+    /// on a machine that builds the checks that read a page.
+    fn lent_in(&self, folder: &Path, head: &str) -> Result<Option<String>, String> {
+        let (repo, main) = (self.repo.as_path(), self.main.as_str());
+        let passed = |lender: &str| its_own(repo, lender, main, &self.files, Some(folder));
+        or(repo, (head, main), folder, OWED.to_owned(), &passed, true)
+    }
+
+    /// The pages `head` is apart in from the merge the earlier head
+    /// lends by, where `builds` says this machine builds their checks.
+    fn apart_in(&self, head: &str, builds: bool) -> Result<Vec<String>, String> {
+        let earlier = (self.base.as_str(), self.earlier.as_str());
+        kept(&self.repo, earlier, (&self.main, head), builds)
+    }
+}
+
+/// Keep the log of a gate's run at `head` that ended `rc` with `tip`
+/// laid over it in `folder`, under the name the gate gives that
+/// head's log, and give that name.
+fn log_at(folder: &Path, head: &str, rc: &str, tip: &str) -> String {
+    let log = left(rc, &line(head, tip)).log.unwrap_or_default();
+    let name = format!("gate-{}.log", &head[..8]);
+    fs::write(folder.join(&name), log).expect("the log wasn't written");
+    name
 }
 
 #[test]
 fn a_head_made_again_with_only_a_page_apart_is_lent_the_earlier_heads_gate_and_says_so() {
-    let page = "mycelium/RETRIES.md";
-    let made = recut_over("lent-gate", page, &[]);
-    let (repo, main) = (made.repo.as_path(), made.main.as_str());
+    let made = recut_over("lent-gate", "mycelium/RETRIES.md", &[], "other");
     let folder = folder("lent-gate");
-    pass_at(&folder, &made.earlier, "rc=0");
-    let files = change(&[page, RUST]);
-    let passed = |lender: &str| its_own(repo, lender, main, &files, Some(&folder));
-    let asked = |head: &str| {
-        let owed = "it owes its gate".to_owned();
-        or(repo, (head, main), &folder, owed, &passed, true)
-    };
-    let (earlier, onto) = (short(&made.earlier), short(main));
-    let log = format!("gate-{}.log", &made.earlier[..8]);
+    let log = log_at(&folder, &made.earlier, "rc=0", "none");
+    let (earlier, onto) = (short(&made.earlier), short(&made.main));
 
-    let astray = asked(&made.astray);
     assert_eq!(
-        (astray, with(&[], &[])),
+        (made.lent_in(&folder, &made.astray), with(&[], &[])),
         (
             Err(format!(
-                "it owes its gate; {log} there is a pass at {earlier}, which lends this head \
+                "{OWED}; {log} there is a pass at {earlier}, which lends this head \
                  nothing: git's merge of {earlier} with {onto}, this head's base on main, \
-                 differs from this head's tree in {RUST}, which is no page of mycelium's"
+                 differs from this head's tree in {RUST}, which is no page of mycelium's; \
+                 so lay the gate again, at this head"
             )),
             Vec::new()
         ),
         "a head whose Rust is another than the earlier head's was lent its gate, or wasn't \
-         told which file is no page"
+         told which file is no page and what to do"
     );
 
-    let told = asked(&made.again)
-        .expect("only a page is apart")
-        .unwrap_or_default();
+    let told = made.lent_in(&folder, &made.again);
+    let told = told.expect("only a page is apart").unwrap_or_default();
     let lent = format!(
         "; {} has no run of its own and is lent that one: its tree differs from git's merge \
          of {earlier} with {onto}, its own base on main, only in the pages RETRIES.md, which \
@@ -137,7 +152,8 @@ fn a_head_made_again_with_only_a_page_apart_is_lent_the_earlier_heads_gate_and_s
         format!(
             "ready: yes; lent to it, a head made again, from git's merge of an earlier one \
              with its base on main: the writers' gate that passed at {earlier}, by {log}, \
-             only in the pages RETRIES.md apart"
+             only in the pages RETRIES.md apart; it merges as it stands, and made again \
+             with any other file apart it lays its gate again"
         ),
         "the line of a yes didn't say the gate was lent, by which head and log, and the page"
     );
@@ -150,34 +166,59 @@ fn a_head_made_again_with_only_a_page_apart_is_lent_the_earlier_heads_gate_and_s
         ],
         "the status didn't say the lender, the log and the page in the room it had"
     );
-    // Asked as `ready` asks, the same is said wherever this is built.
-    let builds = crate::ready::merged::builds_here();
+    assert_eq!(
+        logs(&folder, &made.astray),
+        [(log, made.earlier.clone())],
+        "a head that was lent a gate left a log of its own, which could lend on"
+    );
+    // Asked as `ready` asks, it is lent wherever the pages' checks are built.
     let named = Some(folder.as_os_str());
     assert_eq!(
-        at(repo, &made.again, main, &files, named).is_ok(),
-        builds,
+        at(&made.repo, &made.again, &made.main, &made.files, named).is_ok(),
+        crate::ready::merged::builds_here(),
         "the head's ask didn't read the folder's other logs for a lender"
     );
     let _ = fs::remove_dir_all(&folder);
-    let _ = fs::remove_dir_all(repo);
+    let _ = fs::remove_dir_all(&made.repo);
 }
 
 #[test]
-fn a_head_whose_own_run_failed_is_never_lent_another_heads_pass() {
-    let page = "mycelium/RETRIES.md";
-    let made = recut_over("lent-own-failed", page, &[]);
-    let folder = folder("lent-own-failed");
-    pass_at(&folder, &made.earlier, "rc=0");
-    pass_at(&folder, &made.again, "rc=1");
-    let files = change(&[page, RUST]);
-    let said = at(
-        &made.repo,
-        &made.again,
-        &made.main,
-        &files,
-        Some(folder.as_os_str()),
+fn a_gate_main_has_moved_a_file_of_between_the_two_bases_lends_nothing() {
+    let moved = "mycelium/scripts/writers-gate.sh";
+    let made = recut_over("lent-regated", "mycelium/RETRIES.md", &[], moved);
+    let folder = folder("lent-regated");
+    let log = log_at(&folder, &made.earlier, "rc=0", "none");
+    assert_eq!(
+        made.lent_in(&folder, &made.again),
+        Err(format!(
+            "{OWED}; {log} there is a pass at {}, which lends this head nothing: main moved \
+             {moved}, which the gate is made of, between that head's base and this one's; \
+             so lay the gate again, at this head",
+            short(&made.earlier)
+        )),
+        "a gate run before main moved its own script was lent to a head cut after"
     );
-    let refused = said.expect_err("its own run ended 1");
+    let _ = fs::remove_dir_all(&folder);
+    let _ = fs::remove_dir_all(&made.repo);
+}
+
+#[test]
+fn a_log_that_is_no_pass_lends_nothing_and_a_head_whose_own_run_failed_is_lent_none() {
+    let made = recut_over("lent-own-failed", "mycelium/RETRIES.md", &[], "other");
+    let folder = folder("lent-own-failed");
+    for (rc, tip) in [("rc=1", "none"), ("rc=0", "a-tip")] {
+        log_at(&folder, &made.earlier, rc, tip);
+        assert_eq!(
+            made.lent_in(&folder, &made.again),
+            Err(OWED.to_owned()),
+            "a log of the earlier head's that ended {rc} with the tip {tip} lent its gate"
+        );
+    }
+    log_at(&folder, &made.earlier, "rc=0", "none");
+    log_at(&folder, &made.again, "rc=1", "none");
+    let named = Some(folder.as_os_str());
+    let refused = at(&made.repo, &made.again, &made.main, &made.files, named)
+        .expect_err("its own run ended 1");
     assert!(
         refused.contains("its log ends this head's own run with rc=1") && !refused.contains("lend"),
         "a head whose own run failed was read against another head's log: {refused}"
@@ -194,16 +235,14 @@ fn a_head_whose_own_run_failed_is_never_lent_another_heads_pass() {
 #[test]
 fn a_second_step_is_lent_only_across_pages_a_machine_that_reads_them_builds() {
     let page = "mycelium/protocol/the-socket.md";
-    let made = recut_over("lent-step", page, &[]);
-    let repo = made.repo.as_path();
-    let earlier = (made.base.as_str(), made.earlier.as_str());
-    let over = |head: &str, builds| kept(repo, earlier, (&made.main, head), builds);
+    let made = recut_over("lent-step", page, &[], "other");
     assert_eq!(
-        over(&made.again, true),
+        made.apart_in(&made.again, true),
         Ok(vec![page.to_owned()]),
         "a head made again with one page apart wasn't read as the earlier head's change"
     );
-    let unbuilt = over(&made.again, false).expect_err("no check reads the page here");
+    let unbuilt = made.apart_in(&made.again, false);
+    let unbuilt = unbuilt.expect_err("no check reads the page here");
     assert!(
         unbuilt.ends_with(
             "differs from this head's tree in the pages protocol/the-socket.md, and this \
@@ -212,18 +251,13 @@ fn a_second_step_is_lent_only_across_pages_a_machine_that_reads_them_builds() {
         "a pass was lent across a page on a machine that builds no check of it: {unbuilt}"
     );
     assert!(
-        over(&made.astray, true).is_err(),
+        made.apart_in(&made.astray, true).is_err(),
         "a head with another line of Rust was read as the earlier head's change"
     );
-    // The earlier head's base isn't under a head cut before it.
-    let older = kept(
-        repo,
-        (&made.main, &made.again),
-        (&made.base, &made.earlier),
-        true,
-    );
+    // The head made again lends nothing back to the one cut before it.
+    let later = (made.main.as_str(), made.again.as_str());
     assert_eq!(
-        older,
+        kept(&made.repo, later, (&made.base, &made.earlier), true),
         Err(format!(
             "its base on main, {}, isn't under this head's, {}",
             short(&made.main),
@@ -232,7 +266,7 @@ fn a_second_step_is_lent_only_across_pages_a_machine_that_reads_them_builds() {
         "a head was lent a pass by one cut from a later main than its own"
     );
     // A step is kept as lent only by a commit the ask stands on.
-    let lent = recut(repo, &made.main, &made.earlier, &made.again);
+    let lent = recut(&made.repo, &made.main, &made.earlier, &made.again);
     let built = if lent { PAGES.to_vec() } else { Vec::new() };
     assert_eq!(
         (lent, with(&[&made.earlier], &[])),
@@ -244,15 +278,14 @@ fn a_second_step_is_lent_only_across_pages_a_machine_that_reads_them_builds() {
         Vec::<String>::new(),
         "a second step no pass of this ask's lent was kept as lent"
     );
-    let _ = fs::remove_dir_all(repo);
+    let _ = fs::remove_dir_all(&made.repo);
 }
 
 #[test]
 fn a_folders_note_apart_lends_only_while_no_rust_takes_a_note_in() {
     let note = "mycelium/src/README.md";
-    let made = recut_over("lent-note", note, &[]);
-    let earlier = (made.base.as_str(), made.earlier.as_str());
-    let pages = kept(&made.repo, earlier, (&made.main, &made.again), true);
+    let made = recut_over("lent-note", note, &[], "other");
+    let pages = made.apart_in(&made.again, true);
     assert_eq!(
         pages.as_deref().map(checks),
         Ok(vec![PAGES[0], PAGES[1], PAGES[2], NOTES]),
@@ -260,14 +293,11 @@ fn a_folders_note_apart_lends_only_while_no_rust_takes_a_note_in() {
     );
     let _ = fs::remove_dir_all(&made.repo);
 
-    let taker = (
-        "mycelium/src/taker.rs",
-        "const NOTE: &str = include_str!(\"README.md\");\n",
-    );
-    let taken = recut_over("lent-note-taken", note, &[taker]);
-    let earlier = (taken.base.as_str(), taken.earlier.as_str());
-    let refused = kept(&taken.repo, earlier, (&taken.main, &taken.again), true)
-        .expect_err("a file of Rust takes a note in");
+    let taker = "const NOTE: &str = include_str!(\"README.md\");\n";
+    let taker = [("mycelium/src/taker.rs", taker)];
+    let taken = recut_over("lent-note-taken", note, &taker, "other");
+    let refused = taken.apart_in(&taken.again, true);
+    let refused = refused.expect_err("a file of Rust takes a note in");
     assert!(
         refused.ends_with(
             "differs from this head's tree in mycelium/src/README.md, a folder's note, and \
