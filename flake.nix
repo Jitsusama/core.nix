@@ -711,6 +711,19 @@
       # leaves out).
       lib.aCallIsOn = pkgs: pkgs.callPackage ./modules/calls/package.nix { };
 
+      # What `pi-carry brings` says of a folder, for a repository built on
+      # core whose unit believes that command by the harness's own line and
+      # end: the text of the three files that word it. `says` words each
+      # line (harness/lib/internal/carry/brings.ts), `ends` names each end
+      # (help.ts) and `folder` reads the folder asked of (start-folder.ts).
+      # A check there holds the lines its unit believes to these, so core
+      # wording one anew fails there rather than keeping every session.
+      lib.carryBrings = {
+        says = builtins.readFile ./harness/lib/internal/carry/brings.ts;
+        ends = builtins.readFile ./harness/lib/internal/carry/help.ts;
+        folder = builtins.readFile ./harness/lib/internal/carry/start-folder.ts;
+      };
+
       # The terminal kit's crate, for a repository built on core whose
       # commands take their shape from it: its Rust package lays this folder
       # beside its own crate, whose Cargo.toml names the kit by a path beside

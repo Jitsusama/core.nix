@@ -127,7 +127,7 @@ rule sees a path that follows the input's own name, so `inputs` lists every
 name the repository takes core by, and a path built through another name is
 unseen.
 
-Three things such lines have read are outputs already:
+Four things such lines have read are outputs already:
 
 ```nix
 # The command that exits 0 while a call is on, 1 while none is and 69 when
@@ -146,6 +146,14 @@ boots = core.lib.pytestVmTest pkgs {
   tests = ./boots-vm-test.py;
   nodes.machine = { };
 };
+# The text `pi-carry brings` is worded in, at the core this lock holds,
+# which is the harness that core's own modules install: `says` words each
+# line, `ends` names each end and `folder` reads the folder asked of. A
+# check holds each line and end its unit believes to this text, so core
+# wording one anew fails that check when the lock moves. Read as
+# `core.lib.carryBrings or null`, a lock from before it reads as null:
+# build the unit to believe nothing then, never as if every word held.
+brings = core.lib.carryBrings;
 ```
 
 Each list is a folder of a file an entry, as core keeps its own
