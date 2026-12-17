@@ -436,9 +436,10 @@ impl<S: Store> Shared<S> {
     /// asker. Where the book holds none, what the arming file says
     /// of it does, `outside`, by the one provider the node asks.
     /// For one the node stopped itself (`by`), that the machine
-    /// says this node made it was judged as it was stopped; for one
-    /// another stopped, the record the node keeps of it must say
-    /// so, as it must for a stop.
+    /// says this node made it, or the maker the file's line names,
+    /// was judged as it was stopped; for one another stopped, the
+    /// record the node keeps of it must say so, as it must for a
+    /// stop.
     async fn how_to_start(
         &self,
         machine: &str,
@@ -487,15 +488,15 @@ impl<S: Store> Shared<S> {
                 self.providers.len()
             ));
         };
-        let made_here = |one: &facts::Machine| {
-            one.name == machine && one.made_by.as_deref() == Some(self.machine.as_str())
-        };
-        if by == By::Provider && !self.others().iter().any(made_here) {
-            return Err(
+        let maker = outside.made_by(&self.machine);
+        let says_its_maker =
+            |one: &facts::Machine| one.name == machine && one.made_by.as_deref() == Some(maker);
+        if by == By::Provider && !self.others().iter().any(says_its_maker) {
+            return Err(format!(
                 "its book holds no make of it standing, another stopped it, and its record \
-                 doesn't say this node made it"
-                    .to_owned(),
-            );
+                 doesn't say {}",
+                outside.unsaid()
+            ));
         }
         Ok(ToStart::Outside(
             provider.clone(),

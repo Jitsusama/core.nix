@@ -5,14 +5,15 @@ What `../stops_starts.rs` keeps in files of their own:
 - `armed.rs`: the file that arms a node, which root lays outside
   the node's state folder and which names the machines it may stop:
   how it is read, what is taken, what a line says of a machine the
-  node's book of makes doesn't hold, and what the log is told as
-  the arming changes.
+  node's book of makes doesn't hold, its maker among it where
+  another node made it, and what the log is told as the arming
+  changes.
 - `acts.rs`: what an armed node does by its look: which line has
   it ask to stop a machine, how seldom it asks, and the asking
   itself, which stops only a make of the node's own book, or a
   machine the file says the place and asker of that says this
-  node made it, on which the machine's own record and the node
-  say nothing is there.
+  node made it, or the maker the file names, on which the
+  machine's own record and the node say nothing is there.
 - `cordons.rs`: how an armed node cordons a machine its watch
   would empty before it empties it: which look cordons one and
   that it moves nothing then, that one machine is cordoned at a

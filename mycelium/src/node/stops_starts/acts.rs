@@ -16,6 +16,7 @@
 //! make this node's book holds standing, its time not up, whose
 //! provider the node still asks, or else one the arming file says
 //! the place and the asker of, which itself says this node made it,
+//! or the maker the file's line names,
 //! stopped by the one provider the node asks ([`Shared::how_to_stop`]);
 //! and nothing is there, by the
 //! machine's own record, said under [`SAID_WITHIN`] ago, and by what
@@ -244,7 +245,8 @@ impl<S: Store> Shared<S> {
     /// provider: at its place, for its asker. Where the book holds
     /// none, what the arming file says of it does, `outside`, by
     /// the one provider the node asks, and only of a machine whose
-    /// own record says this node made it: the file's word and the
+    /// own record says this node made it, or the maker the file's
+    /// line names where it names one: the file's word and the
     /// machine's must meet, though neither alone is believed.
     pub(super) async fn how_to_stop(
         &self,
@@ -292,15 +294,14 @@ impl<S: Store> Shared<S> {
                 self.providers.len()
             ));
         };
-        let says_made_here = |one: &facts::Machine| {
-            one.name == machine && one.made_by.as_deref() == Some(self.machine.as_str())
-        };
-        if !self.others().iter().any(says_made_here) {
-            return Err(
-                "its book holds no make of it standing, and the machine doesn't say this \
-                 node made it"
-                    .to_owned(),
-            );
+        let maker = outside.made_by(&self.machine);
+        let says_its_maker =
+            |one: &facts::Machine| one.name == machine && one.made_by.as_deref() == Some(maker);
+        if !self.others().iter().any(says_its_maker) {
+            return Err(format!(
+                "its book holds no make of it standing, and the machine doesn't say {}",
+                outside.unsaid()
+            ));
         }
         Ok(ToStop {
             provider: provider.clone(),

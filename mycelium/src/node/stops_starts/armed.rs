@@ -20,10 +20,14 @@
 //! and reached by a line of its ways: the line says what a line of
 //! the book would, the place its provider knows it by and whom it
 //! was made for, whom the provider is told ([`Outside`]). It may not
-//! say the person, who asks nothing a file asks. No file
+//! say the person, who asks nothing a file asks. Such a line may
+//! say a fourth word, `MACHINE PLACE ASKER MAKER`: the machine
+//! whose node made it, where that is another than this node, which
+//! the machine's own record must name too before the node acts on
+//! it. No file
 //! is off. Anything else is a file not taken, and off: a word
-//! half written, a line that could be no machine's name, a place
-//! or an asker that could be none, a file
+//! half written, a line that could be no machine's name, a place,
+//! an asker or a maker that could be none, a file
 //! past [`ARMED_HOLDS`] or more names than [`NAMED_MOST`]. It is
 //! read at each look and kept by none, so taking it away, or a
 //! name out of it, ends the node's acts at the next look with no
@@ -101,6 +105,29 @@ pub(super) struct Arming {
     /// What it was told: the names it may stop, or why it may stop
     /// none; nothing while no file was there and nothing was said.
     told: Option<Result<May, String>>,
+}
+
+impl Outside {
+    /// The machine whose node made the one this is said of, as the
+    /// machine's own record must name it: the line's fourth word,
+    /// and `here`, this node's own machine, where it says none.
+    pub(super) fn made_by<'a>(&'a self, here: &'a str) -> &'a str {
+        self.maker.as_deref().unwrap_or(here)
+    }
+
+    /// What the machine's record doesn't say, as a refusal ends on
+    /// it where that record names another maker: that this node
+    /// made it, or that the maker the line names did.
+    pub(super) fn unsaid(&self) -> String {
+        self.maker.as_ref().map_or_else(
+            || "this node made it".to_owned(),
+            |maker| {
+                format!(
+                    "it was made by {maker}, the maker the file that arms the node names for it"
+                )
+            },
+        )
+    }
 }
 
 impl Arming {
@@ -248,28 +275,35 @@ fn an_asker(asker: &str) -> bool {
 
 /// What `said`, a line's words after its machine's name, says of a
 /// machine outside the book: a place and an asker, one blank
-/// between.
+/// between, and after one blank more the machine whose node made
+/// it, where the line says one.
 fn outside(said: &str) -> Result<Outside, String> {
-    let Some((place, asker)) = said.split_once(' ') else {
+    let mut words = said.splitn(3, ' ');
+    let (Some(place), Some(asker)) = (words.next(), words.next()) else {
         return Err("a line of it names a place and not whom it was made for".to_owned());
     };
+    let maker = words.next();
     if !a_place(place) {
         return Err("a line of it names a place that could be none".to_owned());
     }
     if !an_asker(asker) {
         return Err("a line of it names an asker that could be none".to_owned());
     }
+    if !maker.is_none_or(names_a_machine) {
+        return Err("a line of it names a maker that could be none".to_owned());
+    }
     Ok(Outside {
         place: place.to_owned(),
         asker: asker.to_owned(),
-        maker: None,
+        maker: maker.map(str::to_owned),
     })
 }
 
 /// The machines `text` names, or why it isn't taken: [`ARMED`] on
 /// its first line, then a line a machine, the last line ended or
 /// not: a name that could be a machine's, alone or with a place
-/// and an asker after it ([`outside`]). A machine named twice is
+/// and an asker after it, and its maker where it says one
+/// ([`outside`]). A machine named twice is
 /// taken as its last line says.
 fn named(text: &str) -> Result<May, String> {
     let mut lines = text.strip_suffix('\n').unwrap_or(text).split('\n');

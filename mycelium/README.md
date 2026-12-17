@@ -514,6 +514,11 @@ The harness mesh's messages and presence, carried between machines:
   hold, as one made beside the node and reached by a line of its
   ways, saying what a line of the book would: the place its
   provider knows it by and whom it was made for, never the person.
+  Such a line may say a fourth word, `MACHINE PLACE ASKER MAKER`:
+  the machine whose node made it, where that is another than this
+  node's own, so a node may be armed for machines it made none of;
+  three words say this node made it, and a maker that could be no
+  machine's name leaves the file not taken.
   The word alone arms it for no machine, no
   file is off, and anything else is a file not taken, which is off.
   It is read at each look and kept by none, so the file taken away,
@@ -550,7 +555,8 @@ The harness mesh's messages and presence, carried between machines:
   the machine is a make the node's own book holds standing, its
   time not up, whose provider the node still asks, or else one
   the file says the place and asker of, which itself says this
-  node made it, stopped by the one provider the node asks; and the
+  node made it, or the maker its line names where it names one,
+  stopped by the one provider the node asks; and the
   machine's own record, said within a minute and a half, and what
   the node holds of it say nothing is there, weighed as a link that
   would rest is. Then its provider is asked `PROGRAM stop PLACE`,
@@ -642,7 +648,8 @@ The harness mesh's messages and presence, carried between machines:
   provider's word, as the node's own way in to it said since
   the node began, for twenty minutes or more, the last stopped
   first; one made beside the book only where the record the
-  node keeps of it says this node made it, as for a stop. One
+  node keeps of it says this node made it, or the maker its
+  line names, as for a stop. One
   that reads stopped and runs still, its link at rest or
   holding the node off, is none to start. A start is one of its
   askings: one at a time, and none of a machine inside twenty
