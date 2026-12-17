@@ -541,9 +541,28 @@ The harness mesh's messages and presence, carried between machines:
   `quiet` where it counts one fewer of this machine and hasn't for
   twenty minutes, with the seconds it has under `quiet`; and `due`
   where its watch would stop or empty the machine at this look,
-  which the lines of the asking or the emptying carry on from. A
-  file that names no machine adds no `machines`. Where such a node
-  is the one to act
+  which the lines of the asking or the emptying carry on from. An
+  entry whose `why` is `stopped` says too, under `start`, where
+  the machine's start stands at that look, the first of these
+  that is so: `asking` where an asking of it by the node is
+  under way, a look's or a start at need; `started` where a start of
+  it at need ended well inside ten minutes and no reading counts
+  it; `just-asked` where an asking of it ended inside twenty
+  minutes, however it ended; `stop-unproved` where the node didn't
+  stop it by a look and its provider's word of the stop is under
+  twenty minutes old or says it runs still; `no-need` where the
+  look's watch would start none and no two readings together
+  between two looks say one more, as a start at need asks of
+  them; `settling` where one more is
+  wanted and the starts that are out cover it, or a look's start
+  ended well inside ten minutes; `another` where more is wanted and
+  another machine is asked first, named under `of`; and `due` where
+  it is the one a start would ask next. `due` says a start would be
+  asked, by the readings between two looks or by a look whose watch
+  holds one more, and not that one was: the start's own line says
+  how it went. An entry says no `start` where the node's file of the
+  machines it stopped can't be read. A file that names no machine
+  adds no `machines`. Where such a node is the one to act
   and its watch would stop a machine the file names, it asks that
   machine stopped, one machine at a time and none again inside
   twenty minutes of its last asking's end. The asking judges anew:

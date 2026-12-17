@@ -21,11 +21,12 @@ use serde::Serialize;
 use tokio::time::Instant;
 
 use super::super::Shared;
-use super::Line;
 use super::armed::May;
 use super::empties::Hands;
+use super::starts::{self, to_start};
 use super::whys::Entry;
-use crate::balance::Reading;
+use super::{Line, acts, needs};
+use crate::balance::{Act, Reading, Verdict};
 use crate::facts;
 use crate::store::Store;
 
@@ -40,17 +41,17 @@ pub(super) enum Start {
     /// A start of it at need ended well and it isn't weighed yet.
     Started,
     /// An asking of it by this node ended inside
-    /// twenty minutes, however it ended.
+    /// [`acts::ASKED_AGAIN_AFTER`], however it ended.
     JustAsked,
     /// Nothing proves it stopped for good: the node didn't stop it
     /// by a look, and its provider's word of the stop is younger
-    /// than twenty minutes or says it runs still.
+    /// than [`acts::ASKED_AGAIN_AFTER`] or says it runs still.
     StopUnproved,
     /// The look's watch would start none, and the readings between
     /// two looks haven't said one more together.
     NoNeed,
     /// One more is wanted, and the starts that are out cover it, or
-    /// a look's start ended well inside ten minutes.
+    /// a look's start ended well inside [`starts::SETTLES_WITHIN`].
     Settling,
     /// More is wanted, and another machine is asked first.
     Another,
@@ -85,12 +86,38 @@ impl Held {
     /// What the node holds at `now`: of its askings (`hands`), and
     /// of need as `reading` says it of the machines `others` say.
     pub(super) fn of(
-        _reading: &Reading,
-        _hands: &Hands,
-        _others: &[facts::Machine],
-        _now: Instant,
+        reading: &Reading,
+        hands: &Hands,
+        others: &[facts::Machine],
+        now: Instant,
     ) -> Self {
-        Self::default()
+        let pack = reading.pack.as_deref();
+        let (look, ended) = hands.stopping.held(now);
+        let out = hands.starting.asks.held(now);
+        let unsettled = |one: &String| !needs::settled(one, pack, others);
+        let short = pack.filter(|pack| pack.verdict == Some(Verdict::OneMore));
+        Self {
+            look,
+            need: out.asking,
+            started: out.started.into_iter().filter(unsettled).collect(),
+            just_asked: ended.into_iter().chain(out.refused).collect(),
+            settling: !hands.starting.started.settled(now),
+            together: hands.starting.need.together(),
+            more: short.map_or(0, |pack| pack.more.unwrap_or(1).max(1)),
+        }
+    }
+
+    /// How many machines the node wants started as the look that
+    /// made `line` ends: none unless its watch would start one or
+    /// the readings between two looks said one more together, then
+    /// as many as its reading says are short, one at the least.
+    fn wanted(&self, line: &Line) -> usize {
+        let would = |would: &crate::balance::Would| would.act == Act::Start;
+        if self.together || line.would.as_ref().is_some_and(would) {
+            self.more.max(1)
+        } else {
+            0
+        }
     }
 
     /// What holds the start of `machine` at the look that made
@@ -99,35 +126,94 @@ impl Held {
     /// first ([`order`]).
     pub(super) fn holds(
         &self,
-        _machine: &str,
-        _line: &Line,
-        _order: &[String],
+        machine: &str,
+        line: &Line,
+        order: &[String],
     ) -> (Start, Option<String>) {
-        (Start::NoNeed, None)
+        let among = |list: &[String], one: &str| list.iter().any(|other| other == one);
+        let asked = |one: &str| self.look.as_deref() == Some(one) || among(&self.need, one);
+        if asked(machine) {
+            return (Start::Asking, None);
+        }
+        if among(&self.started, machine) {
+            return (Start::Started, None);
+        }
+        if among(&self.just_asked, machine) {
+            return (Start::JustAsked, None);
+        }
+        if !among(order, machine) {
+            return (Start::StopUnproved, None);
+        }
+        let wanted = self.wanted(line);
+        if wanted == 0 {
+            return (Start::NoNeed, None);
+        }
+        let out = self.need.len().saturating_add(self.started.len());
+        let free = wanted.saturating_sub(out);
+        if self.settling || free == 0 {
+            return (Start::Settling, None);
+        }
+        let free_to_ask = |one: &&String| {
+            !asked(one) && !among(&self.started, one) && !among(&self.just_asked, one)
+        };
+        let mut next = order.iter().filter(free_to_ask);
+        let first = next.next();
+        let ahead = |one: &String| one == machine;
+        if first.is_some_and(ahead) || next.take(free.saturating_sub(1)).any(ahead) {
+            return (Start::Due, None);
+        }
+        (Start::Another, first.cloned())
     }
 }
 
-/// The machines a start may ask at `now`, the first to ask first.
+/// The machines a start may ask at `now`, the first to ask first:
+/// those the node `may` act on that it `kept` as stopped or whose
+/// record among `others` proves them stopped ([`to_start`]), the
+/// last stopped first, none of them its `own` or one it kept that
+/// says itself now.
 pub(super) fn order(
-    _own: &str,
-    _may: &May,
-    _others: &[facts::Machine],
-    _kept: &[String],
-    _now: Timestamp,
+    own: &str,
+    may: &May,
+    others: &[facts::Machine],
+    kept: &[String],
+    now: Timestamp,
 ) -> Vec<String> {
-    Vec::new()
+    let says =
+        |name: &String| (others.iter()).any(|one| one.name == *name && acts::said_now(one, now));
+    let up = |name: &String| kept.contains(name) && says(name);
+    (to_start(may, others, kept, now).into_iter().rev())
+        .filter(|one| one != own && may.contains_key(one) && !up(one))
+        .collect()
 }
 
 impl<S: Store> Shared<S> {
     /// Says of each of `machines` that reads stopped, at the look
-    /// that made `line`, what holds its start ([`Held::holds`]).
+    /// that made `line`, what holds its start ([`Held::holds`]), by
+    /// what the node `held` as the look began, the file in `folder`
+    /// of the machines it stopped and the records it keeps of the
+    /// others. Nothing is said where no machine reads stopped, the
+    /// file then unread, or where the file can't be read, which the
+    /// node's log is told as a start is next judged.
     pub(super) async fn unstarted(
         &self,
-        _line: &Line,
-        _may: &May,
-        _held: &Held,
-        _folder: &Path,
-        _machines: &mut [Entry],
+        line: &Line,
+        may: &May,
+        held: &Held,
+        folder: &Path,
+        machines: &mut [Entry],
     ) {
+        if !machines.iter().any(Entry::stopped) {
+            return;
+        }
+        let within = folder.to_owned();
+        let read = tokio::task::spawn_blocking(move || starts::stopped(&within));
+        let Ok(Ok(kept)) = read.await else {
+            return;
+        };
+        let order = order(&self.machine, may, &self.others(), &kept, Timestamp::now());
+        for entry in machines.iter_mut().filter(|entry| entry.stopped()) {
+            let (start, of) = held.holds(entry.machine(), line, &order);
+            entry.unstarted(start, of);
+        }
     }
 }
