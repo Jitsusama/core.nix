@@ -3971,6 +3971,26 @@ as an exception with the reason.
 
 What each studio round settled, newest first, with the reason.
 
+- **A notices history set aside gives none of its ids again**
+  (2026-12-17). A history that doesn't read is set aside and the
+  daemon starts with none, and it began its ids at one again. The
+  shell lives on through that, and where it still held a notice
+  open under an id from before and came back on the socket after
+  the new one was laid, it took the new notice for the one it held:
+  no knock, no letter, nothing said to have come, which a test of
+  the desktop met as a notice the shell never reported. The ids now
+  begin at the second the history was set aside, which is past any
+  it gave, and the journal's line of the setting aside says the
+  number. The second rather than a count kept in a file of its own,
+  since that file is one more thing to tear, and rather than what
+  can be read out of the torn one, since an empty file says
+  nothing. The shell's own mend, a notice whose arrival time
+  differs under an id it holds is one that came, stands beside
+  this. Known wrong: a history that gave more than a notice a
+  second since its ids began, or one set aside while the clock
+  stands before them, can still give an id twice; a history taken
+  away by a hand, with none set aside, counts from one as it did;
+  and the ids after are ten digits long in the journal.
 - **What came in a call knocks once as the call ends** (2026-12-16,
   at Joel's word the day before, "silence the bell in calls for
   sure"). A message that came while he was in a call made no sound
