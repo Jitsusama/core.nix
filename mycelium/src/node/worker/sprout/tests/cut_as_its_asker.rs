@@ -55,6 +55,21 @@ fn cut_afresh(given: &Path, program: &Path, of: &str) {
     assert_eq!(cut_of, of, "cut of what its asker's tree was cut of");
 }
 
+/// Asks that a lane naming nothing begins on `skiff` in its asker's
+/// hold's folder, which `dir` is.
+async fn begins_in_its_holds_folder(skiff: &Shared<Memory>, dir: &Path) {
+    let sprouted = match sprouts(skiff, naming_nothing()).await {
+        Ok(sprouted) => sprouted,
+        Err(why) => panic!("a lane begins in its asker's hold's folder: {why}"),
+    };
+    let folder = fs::canonicalize(dir).expect("the hold's folder");
+    assert_eq!(
+        (sprouted.machine.as_str(), sprouted.folder.as_path()),
+        ("skiff", folder.as_path()),
+        "in its asker's hold's folder, on its asker's machine"
+    );
+}
+
 // A hold whose start cut its tree stands where its launcher began
 // it, and a lane begun there stands in no tree: a launcher that
 // begins a sprout's own command only in a tree or in a folder of its
@@ -133,16 +148,7 @@ async fn a_lane_naming_nothing_from_a_hold_cut_a_tree_begins_in_its_folder_where
     let (mut skiff, given, cut) = a_machine(dir.path(), "skiff");
     cut_a_zone(&mut skiff, dir.path());
     cuts_none(&skiff);
-    let sprouted = match sprouts(&skiff, naming_nothing()).await {
-        Ok(sprouted) => sprouted,
-        Err(why) => panic!("a lane begins in its asker's hold's folder: {why}"),
-    };
-    let folder = fs::canonicalize(dir.path()).expect("the hold's folder");
-    assert_eq!(
-        (sprouted.machine.as_str(), sprouted.folder.as_path()),
-        ("skiff", folder.as_path()),
-        "in its asker's hold's folder, on its asker's machine"
-    );
+    begins_in_its_holds_folder(&skiff, dir.path()).await;
     assert_eq!(cut_as(&given, &cut), None, "and no tree is cut");
 }
 
@@ -154,16 +160,7 @@ async fn a_lane_of_a_hold_cut_a_repositorys_tree_begins_in_its_folder_where_none
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut skiff, given, cut) = a_machine(dir.path(), "skiff");
     cut_a_repository(&mut skiff, dir.path());
-    let sprouted = match sprouts(&skiff, naming_nothing()).await {
-        Ok(sprouted) => sprouted,
-        Err(why) => panic!("a lane begins in its asker's hold's folder: {why}"),
-    };
-    let folder = fs::canonicalize(dir.path()).expect("the hold's folder");
-    assert_eq!(
-        (sprouted.machine.as_str(), sprouted.folder.as_path()),
-        ("skiff", folder.as_path()),
-        "in its asker's hold's folder, on its asker's machine"
-    );
+    begins_in_its_holds_folder(&skiff, dir.path()).await;
     assert_eq!(cut_as(&given, &cut), None, "and no zone's tree is cut");
 }
 
