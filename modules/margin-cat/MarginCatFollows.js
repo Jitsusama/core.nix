@@ -97,8 +97,11 @@ function amid(to, from, piles) {
 // Letters out from under the bag's lip to their `places` together, two
 // pixels a frame, each stopping where it lies: the pile as it lies in
 // each frame, the last with all of them home. Backwards, into the bag.
-function spills(places) {
-    const frames = Math.ceil((Letters.UNDER - places[0]) / Mail.PUSH);
+// For as many frames as a pile that closes up a `gap` as they come
+// takes too, and never for none.
+function spills(places, gap) {
+    const frames = Math.max(1, Math.ceil(Math.max(Letters.UNDER - places[0], gap ?? 0)
+        / Mail.PUSH));
     return Array.from({ length: frames }, (_, at) => places
         .map(place => Math.max(place, Letters.UNDER - Mail.PUSH * (at + 1))));
 }

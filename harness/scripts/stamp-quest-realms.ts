@@ -124,7 +124,7 @@ export function formatStamp(report: StampReport): string {
 	const done = report.write ? "stamped" : "to be stamped";
 	const lines = report.realms.map(
 		(r) =>
-			`${r.realm}: ${verb} ${r.stamped} open quests; ${r.marked} already marked; ${r.closed} concluded or retired, left alone.`,
+			`${r.realm}: ${verb} ${r.stamped} open hyphae; ${r.marked} already marked; ${r.closed} autolysed or regressed, left alone.`,
 	);
 	for (const d of report.disagreements) {
 		const where = d.parentRealm ?? "no realm";
@@ -163,7 +163,7 @@ async function main(): Promise<void> {
 		sessionRealmName();
 	if (home === undefined) {
 		console.error(
-			"Neither PI_HOME_REALM nor MYCELIUM_REALM names a realm, so home's quests can't be named.",
+			"Neither PI_HOME_REALM nor MYCELIUM_REALM names a realm, so home's hyphae can't be named.",
 		);
 		process.exit(2);
 	}

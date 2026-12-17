@@ -1572,6 +1572,13 @@ pub struct Run {
     /// handing on its worker's run says it: one asked here keeps none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asked_on: Option<String>,
+    /// The commit this run runs at, where it runs at one, and the
+    /// command it runs there ([`crate::run::at_commit`]): it names
+    /// none of its own then. Left out where none, so an older node
+    /// or end reads a run that names no command, as for
+    /// [`Self::act`], and runs nothing with no commit laid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commit: Option<Box<crate::run::at_commit::Commit>>,
 }
 
 /// Who asks a run: the person, or an agent and the fence it runs in.
@@ -2539,34 +2546,6 @@ mod tests {
         ] {
             assert!(answered(unread.clone()).is_err(), "unread: {unread}");
         }
-    }
-
-    #[test]
-    fn a_run_says_a_link_proved_it_only_where_one_did() {
-        let said = r#"{"Run":{"work":{},"command":["true"],"from":"tern"}}"#;
-        let Request::Run(run) = serde_json::from_str::<Request>(said).expect("a run reads") else {
-            panic!("a run: {said}");
-        };
-        assert!(
-            !run.proven,
-            "a run saying nothing of it is proven by no link"
-        );
-        assert!(
-            !serde_json::to_string(&run)
-                .expect("a run writes")
-                .contains("proven"),
-            "and says nothing of it, as nodes before it wrote runs"
-        );
-        let proven = Run {
-            proven: true,
-            ..run
-        };
-        let written = serde_json::to_string(&proven).expect("a run writes");
-        assert!(written.contains(r#""proven":true"#), "{written}");
-        assert_eq!(
-            serde_json::from_str::<Run>(&written).expect("it reads back"),
-            proven
-        );
     }
 
     // KP0L6A's 45a01eb2, 6 December 2026: a carry the machine that

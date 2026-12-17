@@ -26,8 +26,9 @@
  * write, so the sweep never takes an end's word over the process: one
  * on a row it sees running is taken off, and said.
  *
- * Nothing here takes a tree, and it forgets no record but one whose
- * tree is gone from disk, which any reading drops. The sweep reads a
+ * Nothing here takes a tree or forgets a record: one whose tree is
+ * gone from disk is passed over, and only a session's listing drops
+ * it, on its provider's word that the tree is gone. The sweep reads a
  * row gone with its own eyes, with an end written or not, so the
  * rules that judge a tree are the ones that judged it before.
  *

@@ -36,7 +36,7 @@ describe("what of a scratch stayed, as a record says it", () => {
 			{ path: "labs/result-1.json", why: "build output", needed: true },
 			{ path: "to-a-file", why: "a link", needed: true },
 			{ path: "labs/target/", why: "build output", needed: false },
-			{ path: "tmp/", why: "the quest's temporary folder", needed: false },
+			{ path: "tmp/", why: "the hypha's temporary folder", needed: false },
 		]);
 		expect(said).toHaveProperty("stayedNeeded", 6);
 	});
@@ -45,7 +45,7 @@ describe("what of a scratch stayed, as a record says it", () => {
 		expect(saidOf([])).toEqual({ stayed: [], stayedNeeded: 0 });
 		expect(saidOf([{ path: "tmp/", why: WHY.tmp, needed: false }])).toEqual({
 			stayed: [
-				{ path: "tmp/", why: "the quest's temporary folder", needed: false },
+				{ path: "tmp/", why: "the hypha's temporary folder", needed: false },
 			],
 			stayedNeeded: 0,
 		});

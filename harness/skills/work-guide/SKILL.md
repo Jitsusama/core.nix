@@ -260,6 +260,14 @@ It names the base it replays onto as it was given, such as
 moved. Starting a second replay over a halted one is refused
 by name rather than making the state worse.
 
+Git replays a commit at a time, so a branch whose later
+commits change the same file may halt at each of them. A halt
+counts the commits still to replay that change a file now in
+conflict, and names them, so the first halt says how many more
+to expect. Settle each in turn: the edit that settles one and
+the `resume` after it go in one batch, which runs in the order
+written, and the answer is the next halt.
+
 ## Keeping a Stack
 
 A stack is branches each sitting on the one below it. **Git

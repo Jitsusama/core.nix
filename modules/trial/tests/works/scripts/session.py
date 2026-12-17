@@ -84,9 +84,16 @@ def main() -> None:
     said({"type": "turn_start"})
     if effort == "errors":
         turn("", "error")
+        # Still there when its turn is read, so a cap wrongly taken for it would be kept.
+        time.sleep(0.5)
         return
     said({"type": "tool_execution_start", "toolName": "edit", "args": {"path": "answer.txt"}})
     said({"type": "tool_execution_end", "toolName": "edit", "isError": False})
+    # Repositories of its own with nothing committed, which git won't take in: they mustn't
+    # cost the session its change, the one whose name is a pattern no more than the other.
+    for name in ("scratch", "[more]"):
+        subprocess.run(["git", "init", "-q", str(tree / name)], check=False)
+        (tree / name / "note.txt").write_text("unkept\n")
     wrong = model.startswith("birch") or (effort == "half" and "/second/" in named)
     answer = {"garbles": "garble", "stalls": "stall"}.get(effort, "41" if wrong else "42")
     (tree / "answer.txt").write_text(f"{answer}\n")

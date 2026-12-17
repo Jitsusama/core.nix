@@ -488,16 +488,26 @@ export function askHereMark(
 	});
 }
 
-/** What the node answered an ask for the record of the hold a process runs in. */
+/**
+ * What the node answered an ask for the record of the hold a process
+ * runs in: the command it starts with and, where the node says one,
+ * the session it holds as that hold's own (`own_session`). A node
+ * from before that word says none, as does one that holds none so.
+ */
 export type HeldAnswer =
-	| { readonly ok: true; readonly command: readonly string[] }
+	| {
+			readonly ok: true;
+			readonly command: readonly string[];
+			readonly ownSession?: string;
+	  }
 	| { readonly ok: false; readonly why: string };
 
 /**
  * Ask the node at `socket` for the record its holder keeps of the hold
  * this process runs in (`HeldOwn`), which it answers to any process in
  * that hold and writes nothing for. Answers the command that hold
- * starts with, as the record says it, or why none was read.
+ * starts with, as the record says it, with the hold's own session
+ * where the node says it, or why none was read.
  */
 export function askHeld(
 	socket: string,
@@ -514,12 +524,16 @@ export function askHeld(
 		} catch {
 			return unread;
 		}
-		const command = field(field(field(heard, "Ok"), "HeldOwn"), "command");
+		const record = field(field(heard, "Ok"), "HeldOwn");
+		const command = field(record, "command");
 		if (
 			Array.isArray(command) &&
 			command.every((word) => typeof word === "string")
 		) {
-			return { ok: true, command };
+			const own = field(record, "own_session");
+			return typeof own === "string"
+				? { ok: true, command, ownSession: own }
+				: { ok: true, command };
 		}
 		const why = field(heard, "Err");
 		return typeof why === "string" ? { ok: false, why: oneLine(why) } : unread;

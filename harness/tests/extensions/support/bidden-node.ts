@@ -5,7 +5,13 @@
  * person bid on drive.
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { dirname } from "node:path";
 import { vi } from "vitest";
 import { postedFile } from "../../../lib/core/review/posting/posted.ts";
@@ -57,6 +63,24 @@ export const arranged = (over: object = {}) => ({
 	at: made(MINUTE),
 	...over,
 });
+
+/**
+ * Stand a node in as at home, where no worker socket is named and the
+ * machine's node serves in the account's own runtime folder: it holds
+ * `held` as {@link nodeHolding}'s does, and is reached at the node's
+ * own socket there, which any command of the account could listen at
+ * in its place.
+ */
+export const nodeAtHome = async (held: Record<string, object[]>) => {
+	const heard = await nodeHolding(held);
+	mkdirSync(`${dir}/home/mycelium`, { recursive: true });
+	symlinkSync(`${dir}/worker.sock`, `${dir}/home/mycelium/tern.sock`);
+	vi.stubEnv(WORKER_SOCKET_VARIABLE, "");
+	vi.stubEnv("AGENTS_RUNTIME_DIR", "");
+	vi.stubEnv("XDG_RUNTIME_DIR", `${dir}/home`);
+	vi.stubEnv("MYCELIUM_REALM", "tern");
+	return heard;
+};
 
 /** What a node says of the session's start, `asked` laid beside its hold. */
 const started = (asked: object = {}) =>

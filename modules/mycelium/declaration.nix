@@ -89,6 +89,12 @@ builtins.toJSON (
   # (acts/system.nix), said only where it names one, so a machine
   # that names none declares what it did.
   // lib.optionalAttrs (acts != { }) { inherit acts; }
+  # The repositories it lays commits of, by name, each with the words
+  # that lay one (../mycelium-repositories/home.nix), said only where it
+  # names one.
+  // lib.optionalAttrs (cfg.repositoriesDeclared != { }) {
+    repositories = cfg.repositoriesDeclared;
+  }
   // lib.optionalAttrs (cfg.declares.within != null) { inherit (cfg.declares) within; }
   // lib.optionalAttrs (cfg.declares.hosts != [ ]) { inherit (cfg.declares) hosts; }
   // lib.optionalAttrs (needsIn != [ ]) { needs_in = needsIn; }

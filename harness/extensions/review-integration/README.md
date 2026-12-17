@@ -196,6 +196,16 @@ machines need to be treated the same").
   run in the strict sandbox reads neither say: it reads strangers'
   text, so what it would post is not theirs to have bid on, and a
   node lists neither to it.
+- A say that lets a post go, a press to post or an arrangement that
+  posts, is read only from a listener that stands apart from the
+  session's own account (`lib/mesh/stands-apart.ts`): a worker
+  machine's socket, in a folder of the node's own account. At home
+  the node serves in the person's own runtime folder, where any
+  command of a session could listen in its place and say they let a
+  post go; what is listed there may hold a post back and never lets
+  one go, and no row is laid there, since a press could post
+  nothing. A post there goes by the list and by the person behind
+  the session, as before.
 
 A node that lists no biddings, by not answering in time, by knowing
 no such kind or by a record for the change that doesn't read whole,
@@ -231,9 +241,10 @@ gate. One row stands for a change, the same review is shown once
 while its row is fresh (a day), or once more for a press that
 could not be read as made on it, and none is laid for a change they
 declined, for a plan, in the strict sandbox, in a session started
-with no person, or where no node lists their biddings, since no
-press could come back. Where no row is laid the refusal says what
-it said before. A row that comes back says why in its own words:
+with no person, or where no node that stands apart lists their
+biddings, since no press could come back. Where no row is laid the
+refusal says what it said before. A row that comes back says why in
+its own words:
 their press to post could not be matched to the review, the review
 changed since it was shown, or its row left their list unanswered.
 The same review is laid no row again while its first still stands
@@ -250,10 +261,13 @@ theirs the session did not get.
 
 Known wrong, 17 December. A worker machine's node serves a session
 neither kind until it runs the node's change of 16 December, so a
-session there reads nothing said and lays no row. No surface asks
-a node to keep an arrangement; the list root declares is the one
-maker of a standing say with no press. A press kept at the
-person's own node that a worker machine's node hears late finds
+session there reads nothing said and lays no row. At home, and on
+any machine whose node runs as the person's own account, no press
+and no arrangement posts and no row is laid, until the node there
+runs as an account of its own as a worker machine's does. No
+surface asks a node to keep an arrangement; the list root declares
+is the one maker of a standing say with no press. A press kept at
+the person's own node that a worker machine's node hears late finds
 the session's publish held: nothing publishes again by itself, so
 the review waits until the session next tries. A row leaves the
 list as its session ends, as any look does, and a press after that
@@ -274,8 +288,8 @@ for agents the node's file of biddings lies where sessions hold
 root, so there a bidding is that machine's own word. A session
 whose commands run unfenced asks the node's own socket, which lies
 in the account's folder: a command of that session can listen there
-in the node's place and answer an arrangement that posts, the reach
-a line forged in its log has, by a second road. A fenced session
+in the node's place, so no say that lets a post go is read from
+it, and a line forged in its log is the one such road. A fenced session
 asks the worker socket alone, which its commands can't replace. A
 node that is there and answers late is read as one that lists nothing, so a
 decline it holds is not heard and the list and the person behind
@@ -576,10 +590,33 @@ command, as a search for it does. In the seven days before this
 was written no session on the machine it was written on had
 typed one, in 140 logs and 122,746 bash calls.
 
-Not asked either question yet: a raw `gh api` call that posts a
-comment or a review, any other program that reaches a host, and
-a merge typed in the shell beyond what is said under What a
-Merge Tells the Person. And the rule holds a session to the lists as they are
+Each is read as the shell would run it: its words unquoted, and
+its verb found past a flag that stands before it, as `gh pr -R
+OWNER/REPO comment`. The other commands that act on a change in
+the person's name are asked the same question. A `gh issue comment` goes on
+a pull request by its number as on an issue, so the host is asked
+which the number is: an issue that is no pull request is no
+change and runs, a pull request is asked whose it is, and where
+the host doesn't say which, the comment is refused until it
+does. A `gh pr close` or `gh pr reopen` that carries a comment
+is refused on another's change and sent to `review_offer close`
+or `review_offer reopen`; one with no comment is not read. Any
+`gh pr edit` is refused on another's change, its title, labels
+and reviewers no more the session's to set than its description,
+and sent to `review_offer edit` and `review_offer reviewers`.
+Each of those tools acts on another's change only at the
+person's word.
+
+A guard on a shell narrows a road and walls none. Not asked
+either question yet: a raw `gh api` call that posts, any other
+program that reaches a host, what `xargs` runs, a verb that
+comes from a variable or an alias, a close's comment or an edit
+inside another command's words, a `gh issue close` or `gh issue
+edit` on a pull request's number, and a merge typed in
+the shell beyond what is said under What a Merge Tells the
+Person. What posts in the person's name through the review tools
+is held by their own gate, whatever the shell lets by. And the
+rule holds a session to the lists as they are
 written, not the lists to the person: where a session can write
 the package config, nothing here stops it adding an author or
 calling an account the person's own, so keep the config where

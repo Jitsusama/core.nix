@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from trial_folder import Sheet
+    from trial_folder import Sheet, Trial
 
 
 @dataclass(frozen=True)
@@ -66,6 +66,67 @@ def _inside(base: Path, said: str, trial: Path, where: str, wrong: list[str]) ->
     if Path(said).is_absolute() or not path.is_relative_to(os.path.normpath(trial)):
         wrong.append(f"{where}: {said} lies outside the trial's folder")
     return path
+
+
+# What publishing lays itself, which no file named under `public` may stand in for.
+LAID = ("report.txt", "report.md", "report.json", "trial.toml")
+# The least and the most a measure's figure of a piece can be, by its kind.
+SCALES = {
+    "panel": (1.0, 10.0, "a mark from 1 to 10"),
+    "quiz": (0.0, 1.0, "a share from 0 to 1"),
+    "tests": (1.0, 1.0, "1 for an item solved and nothing else"),
+}
+
+
+def public_name(said: str) -> str:
+    """Give the name a file named under `public` is laid by, however its path was written."""
+    return Path(os.path.normpath(said)).as_posix()
+
+
+def _behind(trial: Trial) -> list[Path]:
+    """Give what never leaves a trial: its records, trees and models, a private item's own."""
+    behind = [trial.records, trial.heavy.work, trial.models_file]
+    for item in trial.items.values():
+        if item.private:
+            behind += [trial.folder / "items" / item.name]
+            behind += [item.context] if item.context else []
+            behind += [item.real.piece] if item.real else []
+            behind += [item.tests.expect] if item.tests else []
+    return [path.resolve() for path in behind]
+
+
+def unpublishable(trial: Trial, said: str) -> str:
+    """Say why a file named under `public` can't be published, nothing where it can.
+
+    It is judged by the file it reaches and not by how its name was written: `./models.toml`
+    is the models file, and a link to a record is a record.
+    """
+    name = public_name(said)
+    path, parts = trial.folder / name, Path(name).parts
+    if Path(said).is_absolute() or ".." in parts or not path.is_file():
+        return "which is no file under the trial"
+    real = path.resolve()
+    if not real.is_relative_to(trial.folder.resolve()):
+        return "which is a link to a file outside the trial"
+    if any(real == kept or real.is_relative_to(kept) for kept in _behind(trial)):
+        return (
+            "which stays behind: a record, a tree, the models file and what a private item "
+            "holds are never published"
+        )
+    if name in LAID or parts[0] == "arms" or (parts[0] == "items" and parts[-1] == "item.toml"):
+        return "which publishing lays itself, or leaves where its item is private"
+    return ""
+
+
+def good_wrong(measure: str, kind: str, at_least: float) -> list[str]:
+    """Say what is wrong with what a trial says will do, nothing where it can be met."""
+    here = "trial.toml: [good_enough]"
+    if kind not in {"panel", "quiz", "tests"}:
+        return [f"{here} names {measure}, which is no panel, quiz or tests of the trial's"]
+    least, most, scale = SCALES.get(kind, (at_least, at_least, ""))
+    if not least <= at_least <= most:
+        return [f"{here} `at_least` is {at_least:g}, and {measure} gives {scale}"]
+    return []
 
 
 def _script(base: Path, said: str, trial: Path, where: str, wrong: list[str]) -> Path:

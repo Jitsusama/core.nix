@@ -217,6 +217,30 @@ async fn a_bid_from_a_surface_that_isnt_proved_is_refused_and_nothing_is_kept() 
     );
 }
 
+// The word `command` is proved by less of a sprout alone. A bid
+// that says it is the person's say only where the declared program
+// says it, as any surface's word, so from a terminal's unit nothing
+// is kept.
+#[tokio::test]
+async fn a_bid_that_says_the_command_asks_is_proved_as_any_surface_and_so_refused() {
+    let (skiff, dir, _dir) = proving(By::Person);
+    let found = "app.slice/app-kitty-2830.scope";
+    grouped(
+        &dir,
+        &format!("/user.slice/user-1000.slice/user@1000.service/{found}"),
+    );
+    let why = refused(&skiff, asked(&skiff, bid(TIDE, "post", "command")).await);
+    assert_eq!(
+        why,
+        format!(
+            "no bidding is kept: the surface command isn't proved: its asker runs in the unit \
+             {found}, not in {UNIT}, which this machine declares as proving its surfaces; a \
+             bidding is kept only of a press at a surface this node proves"
+        ),
+        "the refusal says the unit found, the one declared and what is kept"
+    );
+}
+
 // What is said for a surface in any other shape than its word is
 // never said back, as a sprout's isn't.
 #[tokio::test]
