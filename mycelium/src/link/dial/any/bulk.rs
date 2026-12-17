@@ -12,6 +12,7 @@
 //! reads it and ends it is the bulk road's own ([`crate::bulk`]).
 
 use super::Way;
+use crate::link::dial::Dial as _;
 
 /// A bulk stream to ask of a way's machine.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,8 +28,9 @@ pub struct Asked {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Unborne {
     /// It is the way the node's own start names, which pins no name
-    /// its machine said: no key proves which machine a stream over
-    /// it would reach by name.
+    /// its machine said, or a line whose machine has said none yet:
+    /// no key proves which machine a stream over it would reach by
+    /// name.
     Unproved,
     /// It is a provider's program, which has no word for one.
     ByProgram,
@@ -44,13 +46,14 @@ impl Way {
     ///
     /// # Errors
     ///
-    /// When the way is no line of a file of SSH links, or is the
-    /// dial of the machine that keeps copies ([`Unborne`]).
+    /// When the way is no line of a file of SSH links whose machine
+    /// has said its name, or is the dial of the machine that keeps
+    /// copies ([`Unborne`]).
     pub fn bulk(&self, realm: &str) -> Result<Asked, Unborne> {
         let ssh = match self {
             Self::Program(_) => return Err(Unborne::ByProgram),
             Self::Ssh(ssh) if ssh.held.is_some() => return Err(Unborne::KeepsCopies),
-            Self::Ssh(ssh) if ssh.named.is_none() => return Err(Unborne::Unproved),
+            Self::Ssh(ssh) if ssh.machine().is_none() => return Err(Unborne::Unproved),
             Self::Ssh(ssh) => ssh,
         };
         // A link's own words, so the options that prove its far end
