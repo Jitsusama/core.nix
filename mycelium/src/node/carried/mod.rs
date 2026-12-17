@@ -39,7 +39,8 @@
 //!   as `back.rs` and `failed.rs` both say it.
 //! - `looked_at.rs`: the carries the node ordered as far back as
 //!   settling looks, and those of the last day, read off its record,
-//!   which a look that finds it past its length trims first.
+//!   which a look that finds it past its length trims first; and
+//!   those shown, each with what settling it came to.
 //! - `counted.rs`: how long that record is, said in the node's log
 //!   once as it starts, and the trim of one past its length.
 //! - `told_beside.rs`: a carry a worker this node made told it of,

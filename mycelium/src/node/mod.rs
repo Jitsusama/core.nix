@@ -366,10 +366,6 @@ const NO_AGENT_LAUNCHER: &str =
 const NAMING_UNTAKEN: &str = "no start naming a session is taken on ";
 const CARRIES_UNREAD: &str = ", as its carries can't be read";
 
-/// How the node says what settling carries came to can't be read, the
-/// reader's error after it.
-const SETTLED_UNREAD: &str = "what settling carries came to can't be read";
-
 /// The words a machine, named after the first, answers a start of a
 /// session another start holds, and how each of its other refusals of
 /// one session coming back or parked ends, as [`starts::UNLESS_RUNNING`]
@@ -10530,45 +10526,6 @@ impl<S: Store> Shared<S> {
                 (daemon::key(kept::KIND, &id), record)
             })
             .collect()
-    }
-
-    /// The carries this node ordered that are shown at `since`
-    /// (`kept::shown`), newest first; none where they can't be read.
-    fn carries_here(&self, since: jiff::Timestamp) -> Vec<kept::Kept> {
-        self.carries_here_read(since).unwrap_or_default()
-    }
-
-    /// As [`Shared::carries_here`], or why they can't be read.
-    fn carries_here_read(&self, since: jiff::Timestamp) -> io::Result<Vec<kept::Kept>> {
-        let settled = match self.settles.as_ref().map(|settler| settler.settled()) {
-            Some(Ok(settled)) => {
-                // Read, so a later outage of it is said again, though its
-                // error be the same.
-                self.unreadable.read_again(SETTLED_UNREAD);
-                settled
-            }
-            Some(Err(error)) => {
-                let error = format!("{SETTLED_UNREAD}: {error}");
-                if self.unreadable.first(&error) {
-                    said!("{error}");
-                }
-                HashMap::new()
-            }
-            None => HashMap::new(),
-        };
-        Ok(self
-            .carries_looked_at_read()?
-            .into_iter()
-            .map(|mut carry| {
-                if let (Some(said), Some(line)) =
-                    (settled.get(&carry.id), carry.line.as_object_mut())
-                {
-                    line.insert("settle".to_owned(), said.clone());
-                }
-                carry
-            })
-            .filter(|carry| kept::shown(carry, since))
-            .collect())
     }
 
     /// Settles each carry ordered from here that is due (`settle::due`),
