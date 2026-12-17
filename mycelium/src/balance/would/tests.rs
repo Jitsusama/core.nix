@@ -179,16 +179,16 @@ fn a_machine_with_no_session_and_work_in_hand_isnt_said_to_stop() {
          at work"
     );
     let mut lines = vec![fewer("skiff", 0); 10];
-    lines.push(working("skiff", 1.0));
+    lines.extend(vec![working("skiff", 1.0); 2]);
     lines.extend(vec![fewer("skiff", 0); 21]);
     let said = said(&lines);
     assert!(
-        said[..31].iter().all(Option::is_none),
-        "the count ran on through a minute the machine had a core in hand"
+        said[..32].iter().all(Option::is_none),
+        "the count ran on through two minutes running the machine had a core in hand"
     );
     assert_eq!(
-        said[31],
-        Some(would(Act::Stop, Some("skiff"), 11)),
+        said[32],
+        Some(would(Act::Stop, Some("skiff"), 12)),
         "twenty minutes after its work was done, it isn't said to stop from then"
     );
 }

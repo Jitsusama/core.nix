@@ -4,7 +4,8 @@
 //! are lent to whichever machine has cores free and what empties it
 //! waits for it to say none; and a machine with no session, which
 //! would be stopped where it stands, isn't said to stop while it
-//! says one.
+//! says one. Where it says none, a core read as taken at one look
+//! alone is carried, and at two looks running is work in hand.
 
 use serde_json::json;
 
@@ -102,6 +103,32 @@ fn a_machine_with_no_session_that_says_no_count_of_its_runs_would_stop_by_its_co
     assert!(
         said(&vec![at_work; 23]).iter().all(Option::is_none),
         "a machine with no session and a core taken is said to stop"
+    );
+}
+
+// The first count a node made of a run machine met a look that
+// read one core taken on it, none before or after and no run in
+// hand: a core is taken where one was busy over the five seconds
+// its machine last measured, and every machine keeps its checkouts
+// each ten minutes at a quarter minute of a core. A count that
+// began again at each such sample would end on few idle machines,
+// whatever the realm did.
+#[test]
+fn one_look_that_reads_a_core_taken_on_a_machine_that_says_no_run_is_carried() {
+    let mut lines = vec![fewer("skiff", 0); 22];
+    for busy in [5, 12, 20] {
+        lines[busy] = working("skiff", 1.0);
+    }
+    let said = said(&lines);
+    assert!(
+        said[..21].iter().all(Option::is_none),
+        "an act is said before the count's end, or at a look that read a core taken"
+    );
+    assert_eq!(
+        said[21],
+        Some(would(Act::Stop, Some("skiff"), 0)),
+        "three looks apart that each read a core taken, with no run in hand, began the \
+         count again"
     );
 }
 
