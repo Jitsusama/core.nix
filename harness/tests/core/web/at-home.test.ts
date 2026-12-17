@@ -128,9 +128,24 @@ describe("a page the person's own machine doesn't hand back", () => {
 		);
 	});
 
-	it("says its mycelium takes no such ask, where it reads no word with an act", async () => {
+	it("quotes a line that opens with the program's name alone without it", async () => {
 		const refused = await refusal(
-			ran(2, "", "error: unexpected argument 'https://pages.example/a?b=1'"),
+			ran(255, "", "mycelium: kestrel refused the run: it declares no acts\n"),
+		);
+
+		expect(refused.message).toContain(
+			'no read began there: "kestrel refused the run: it declares no acts".',
+		);
+	});
+
+	it("says its mycelium takes no such ask, where it reads no word with an act", async () => {
+		// As the mycelium of 17 December ends for a word after `--`.
+		const refused = await refusal(
+			ran(
+				64,
+				"",
+				"✕ unexpected argument 'https://pages.example/a?b=1' found\n  try  mycelium act --help\n",
+			),
 		);
 
 		expect(refused.kind).toBe("node");
