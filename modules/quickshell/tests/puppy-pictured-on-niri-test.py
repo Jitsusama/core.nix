@@ -216,7 +216,8 @@ def burst(
 
 def scene(name: str, play: Callable[[], None]) -> None:
     """Play a scene, and say in the notes how it went rather than fail."""
-    if name != "cut" and (ONLY not in name if ONLY else "frame-by-frame" in name):
+    wanted = any(part in name for part in ONLY.split("+")) if ONLY else "frame-by-frame" not in name
+    if name != "cut" and not wanted:
         return
     note(f"scene {name} begins")
     try:
@@ -328,6 +329,13 @@ def test_she_climbs_a_stack_and_goes_down_it(shell: Shell) -> None:
         shell.as_account(f"niri msg action focus-window --id {lower['id']}")
         burst(shell, heard, "e-down-the-stack", rests(lower, 2), 40 + 40 * SLOW)
         still(shell, heard, "e2-on-the-lower-row-again")
+        time.sleep(1)
+        shell.as_account(f"niri msg action focus-window --id {third['id']}")
+        burst(shell, heard, "e-up-from-the-lower-row", rests(third, 2), 40 + 40 * SLOW)
+        still(shell, heard, "e3-on-the-upper-row-again")
+        time.sleep(1)
+        shell.as_account(f"niri msg action focus-window --id {lower['id']}")
+        burst(shell, heard, "e-down-the-stack-again", rests(lower, 2), 40 + 40 * SLOW)
 
     scene("the stack", play)
 
@@ -552,6 +560,30 @@ def test_he_bounds_to_each_lone_width(shell: Shell) -> None:
         say_letters(shell, "held")
 
     scene("each lone width frame-by-frame", play)
+
+
+def test_he_goes_up_and_down_a_lone_stack(shell: Shell) -> None:
+    """Slowed only: a lone column of two rows, the keys to the upper row and back to the lower."""
+
+    def play() -> None:
+        heard = Heard(shell)
+        shell.as_account(f"niri msg output winit scale {SCALE}")
+        time.sleep(3)
+        upper = shell.opened("the upper row")
+        under = shell.opened("the lower row")
+        say_letters(shell, 1)
+        shell.as_account("niri msg action consume-or-expel-window-left")
+        waited(heard, rests(under, 1), 60 + 60 * SLOW, "the letter lies on the lower row")
+        time.sleep(2)
+        note("s windows: " + shell.as_account("niri msg --json windows").strip())
+        shell.as_account(f"niri msg action focus-window --id {upper['id']}")
+        burst(shell, heard, "s1-up-a-lone-stack", rests(upper, 1), 30 + 30 * SLOW)
+        time.sleep(2)
+        shell.as_account(f"niri msg action focus-window --id {under['id']}")
+        burst(shell, heard, "s2-down-a-lone-stack", rests(under, 1), 30 + 30 * SLOW)
+        say_letters(shell, "held")
+
+    scene("a lone stack frame-by-frame", play)
 
 
 def test_it_lies_down_in_time(shell: Shell) -> None:
