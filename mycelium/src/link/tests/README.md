@@ -324,6 +324,17 @@ module:
 - `starts_read.rs`: when a start's line was read off the link, kept
   until the link's loop hears it. One read past the most kept takes
   the place of the one read longest ago.
+- `steered.rs`: a steer the person asked on the machine that made
+  this one, as this end has its node mark it. The node is asked
+  before any of the steer is written, by the surface the frame says
+  where its maker's node checked the steer; a word that is no
+  surface is read as none; a node that lays no mark leaves the steer
+  delivered without one, said once a link; and one that answered
+  nothing is asked of no steer for a minute after. A steer a page
+  asked is refused unwritten where no mark is laid. The other
+  end's half is here too: the surface its node proved rides the
+  frame, and none of the steer's own words, and a page's steer
+  stays there where this end's hello reads no surface.
 - `successor.rs`: a link its node keeps, handed on to a newer one once
   it is ten hours old, with no drop marked at either machine. A newer
   one that can't be made, or says nothing, leaves the older standing

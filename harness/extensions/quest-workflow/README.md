@@ -1060,7 +1060,16 @@ while it waits its turn leaves without running.
   two readings. And a hypha a cell asked for is held as theirs
   where a line of their own stands in the log of the session
   that closes it, so work they took up after it was made is not
-  closed without them. Where a
+  closed without them. One whose record names nobody at all is
+  theirs too, but a row for it rings them, and on a worker
+  machine a cell begun for another cell's need makes such a
+  record. So there its node is asked, as it closes, whether
+  they asked the session's start or stood behind it: where it
+  says so, or a line of theirs stands in the session's log, the
+  close is held for their word; else it neither closes nor
+  raises a row, and its session is told to write who asked
+  into the record, or to say what is open to the cell that
+  started it. With no worker socket it is held as before. Where a
   session concludes its own quest of theirs with items of its
   plan unchecked, child quests live, changes it proposed open
   (each asked of its host as the quest concludes, so one merged

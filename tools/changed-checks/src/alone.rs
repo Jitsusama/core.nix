@@ -601,10 +601,9 @@ pub fn note(
 /// `to`, a commit or, when none, the working tree, reaches none of, and the
 /// rest; nothing when there's no record, it was made from another tree, or
 /// git can't say what changed. A check the record lacks is among the rest,
-/// and one it holds that `ordinary` doesn't name is left out. That holds
-/// because the change is judged from `head` itself, not the gate's base: a
-/// check added since is one the record lacks, and one whose set of checks
-/// moved read the file that added or removed one.
+/// and one it holds that `ordinary` doesn't name is left out: the change is
+/// judged from `head`, not the gate's base, so a check added since is one the
+/// record lacks, and one resting on which checks there are read what moved.
 fn partitioned(
     root: &str,
     (head, known): (&str, &Derivations),
@@ -615,6 +614,7 @@ fn partitioned(
     let text = fs::read_to_string(keeping(&crate::cache(), head, system)).ok()?;
     let each = from_kept(&text, &reads::tree(root, head).ok()?)?;
     let touched = touched::touched_since(root, head, to)?;
+    let listed = gathered::list::Listed::of(root, head, to, &touched);
     // Each check asks of the same folders, so git is asked of each once.
     let seen: RefCell<HashMap<String, bool>> = RefCell::new(HashMap::new());
     let came_or_went = |folder: &str| {
@@ -630,7 +630,7 @@ fn partitioned(
             && each.get(name).is_some_and(|reads| {
                 touched
                     .iter()
-                    .all(|(file, how)| !reads.reached_by(file, *how, &came_or_went))
+                    .all(|(file, how)| !listed.reaches(reads, (file, *how), &came_or_went))
             })
     }))
 }

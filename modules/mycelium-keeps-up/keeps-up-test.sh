@@ -131,6 +131,12 @@ exit \"\$(cat ${world}/nix)\""
 # asked, which the look's own words can't show once both are written.
 stand_in update-to-main "
 cat >/dev/null
+# Where the test says so, the record stops taking lines while the
+# ask is made, which is before its line is written.
+if [ -e ${world}/record-goes-at-ask ] && [ -f ${state}/record.jsonl ]; then
+  mv ${state}/record.jsonl ${world}/record-was
+  mkdir ${state}/record.jsonl
+fi
 grep -c 'asking update-to-main for ' ${world}/said >>${world}/said-by-the-ask || true
 [ ! -e ${world}/switches ] || echo '{\"step\":\"switching\",\"commit\":\"${one}\"}'
 [ ! -e ${world}/says ] || cat ${world}/says
@@ -246,7 +252,8 @@ fresh() {
     "${world}/taken" "${world}/leaves" "${world}/holds" "${world}/holds-waiting" \
     "${world}/switches" "${world}/rm-stops" "${world}/says" "${world}/said-by-the-ask" \
     "${world}/reads" "${world}/kept-at-the-read" "${world}/record-goes" \
-    "${world}/record-goes-at-read" "${world}/record-was"
+    "${world}/record-goes-at-read" "${world}/record-goes-at-ask" "${world}/record-was" \
+    "${world}/record-at-the-telling"
   echo "$1	refs/checks/green" >"${world}/green"
   echo holds >"${world}/main"
   : >"${world}/behind"
@@ -1493,6 +1500,27 @@ look "a silent node whose record can't be written by its read" 69 \
 grep -qF "the node doesn't answer after the ask for ${one} went through" "${world}/told" ||
   fail "a silent node whose record couldn't be written wasn't told: $(<"${world}/said")"
 rmdir "${state}/record.jsonl"
+# Nor is the node left unread where the record stops while the ask
+# itself is made. The ask is kept all the same: the node is read
+# and its silence told, and the look after asks for nothing.
+fresh "${one}"
+: >"${world}/record-goes-at-ask"
+look "a silent node whose record can't be written by its ask's end" 69 \
+  "it can't write ${state}/record.jsonl" "${bin}/tell" -- "${bin}/answers"
+grep -qF "the node doesn't answer after the ask for ${one} went through" "${world}/told" ||
+  fail "a silent node whose ask couldn't be recorded wasn't told: $(<"${world}/said")"
+look "the look after an ask that couldn't be recorded" 0 "" "${bin}/tell" -- "${bin}/answers"
+calls "is asked for once" "update-to-main" 1
+rmdir "${state}/record.jsonl"
+# The read's line is kept by the time the silence is told: the
+# telling goes through the silent node and may take a minute, and a
+# look stopped in it would else leave no line of the read.
+stand_in tell "cat >${world}/told; cp ${state}/record.jsonl ${world}/record-at-the-telling"
+fresh "${one}"
+look "a silent node, its read kept before it is told" 0 "the node doesn't answer" \
+  "${bin}/tell" -- "${bin}/answers"
+lines "its read is kept as it is told" "${world}/record-at-the-telling" '"step":"read"' 1
+stand_in tell "cat >${world}/told"
 # Nor does a log that can't be written end a look, here one given
 # nowhere to say anything: it gives up, tells and ends well.
 fresh "${one}"
@@ -1578,9 +1606,11 @@ names fails
 look "and unread a third time" 69 "named no commit"
 recorded "is kept a third time" "\"why\":\"the remote named no commit" 3
 fresh "${one}"
-mkdir -p "${state}/record.jsonl"
+mkdir -p "${state}/record.jsonl" "${state}/logs"
+echo "what the build before said" >"${state}/logs/${one}.1.log"
 look "a record it can't write" 69 "it can't write ${state}/record.jsonl"
 calls "builds nothing" "nix build" 0
+lines "and empties no words kept" "${state}/logs/${one}.1.log" "what the build before said" 1
 rm -r "${state}/record.jsonl"
 # Nor from words it can't keep. The shell runs no command whose words
 # it can't open a file for, and ends 1 as a check that went red or an
