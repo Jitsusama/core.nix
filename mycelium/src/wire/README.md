@@ -40,7 +40,8 @@ What `../wire.rs` keeps apart from itself for its length:
 - `event.rs`: a change of the sessions or the messages a watch
   hears, as the node sends it down the watch.
 - `fared.rs`: how lines fared on a link, as its end on this machine
-  says to its node.
+  says to its node, with what that end heard the far machine say
+  its sessions are stuck on.
 - `fork.rs`: a session to fork and the session forked, as a socket
   is asked for one and answers it.
 - `hypha.rs`: a quest as the node that holds it answers an ask for
