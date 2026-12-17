@@ -108,7 +108,7 @@ import {
 	letPass,
 	READ_AGAIN_MS,
 } from "./sense-judged.ts";
-import { refusedSaysRead, refusedWayOn } from "./sense-words.ts";
+import { refusedSaysRead, refusedWayOn, WAIT_AGAIN } from "./sense-words.ts";
 
 /** What mesh_sense is called with. */
 export interface SenseParams {
@@ -483,7 +483,7 @@ function unread(tray: {
 /** What a wait says of the records that have word, as outside data. */
 function wordOf(records: readonly Sensed[], passed: number): Outcome {
 	return {
-		summary: `Word of ${count(records.length, "sense")} this cell wanted:\n${sensedText(records.map(wantOf), records, WAIT_CHARS)}${passedOver(passed)}${refusedSaysRead(records)}`,
+		summary: `Word of ${count(records.length, "sense")} this cell wanted:\n${sensedText(records.map(wantOf), records, WAIT_CHARS)}${passedOver(passed)}${WAIT_AGAIN}${refusedSaysRead(records)}`,
 	};
 }
 

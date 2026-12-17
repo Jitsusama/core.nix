@@ -63,6 +63,7 @@ pub mod lost;
 pub mod relayed;
 mod reopened;
 pub mod sessions_held;
+pub mod signs;
 
 /// The kind of an ended session's records.
 pub const KIND: &str = "ended";

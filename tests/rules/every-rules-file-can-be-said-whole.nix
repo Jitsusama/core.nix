@@ -63,6 +63,6 @@ runCommandLocal name { } ''
     exit 1
   fi
   diff ${said} heard
-  ${lib.getExe python3} ${./every-rules-file-can-be-said-whole.py} ${src} ${writeText "waiting.json" (builtins.toJSON waiting)}
+  ${lib.getExe python3} ${./every-rules-file-can-be-said-whole.py} ${import ./as-stored.nix src} ${writeText "waiting.json" (builtins.toJSON waiting)}
   touch $out
 ''

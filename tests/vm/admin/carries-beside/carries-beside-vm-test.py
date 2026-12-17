@@ -3,11 +3,14 @@
 default.nix, beside this, runs this through pytest inside the driver (tests/lib/vm_pytest.py),
 and says which machines boot and what stands in for a cloud, a machine's repository and pi.
 The tests run in the order written, each from where the one before left the machines: kestrel
-links to skiff and tern, which it made, and passes each the other's way; it gives skiff a
-quest and starts a session on it; kestrel is shut down; the session asks its own carry to
-tern; tern starts it; the handover and the quest's record are tern's; and skiff reads the
-session as running there. Kestrel is touched by no test after the one that stops it: the
-driver would boot a machine it is asked anything of.
+makes skiff and tern for the starts a session of its own asks, links to both and passes each
+the other's way; it gives skiff a quest and starts a session on it; kestrel is shut down; the
+session asks its own carry to tern; tern starts it; the handover and the quest's record are
+tern's; and skiff reads the session as running there. Kestrel is touched by no test from the
+one that stops it to the one that starts it again: the driver would boot a machine it is
+asked anything of. Then kestrel is started again: skiff tells it of the carry and it gives
+tern a session on the quest; tern lets go of its mark of skiff's own word; and, with skiff
+shut down, what the session writes of the quest on tern reaches kestrel.
 """
 
 from __future__ import annotations
@@ -29,6 +32,12 @@ if TYPE_CHECKING:
 
 NODE = "systemctl --user --machine=mycelium@ is-active mycelium-node.service"
 MAKER = "systemctl --user --machine=maker@ is-active mycelium-node.service"
+# Kestrel's session, which asks its node for the machines.
+ASKER = "systemctl --user --machine=maker@ is-active maker-pi.service"
+# Where kestrel's node keeps the machines it made, a line a make.
+BOOK = "/home/maker/.local/state/mycelium/made.jsonl"
+# Where kestrel keeps its quests.
+HELD = "/home/maker/.local/share/pi/agentic-harness.pi/quest-workflow/quests"
 # What the node's account said, the node and each link's end among it.
 SAID = "journalctl _UID=1000 -o cat --no-pager"
 # A machine with a few units of root's to run and one account's node to start has started
@@ -69,14 +78,15 @@ def shows(machine: BaseMachine, records: str) -> None:
 
 @contextlib.contextmanager
 def shown(rig: Rig) -> Iterator[None]:
-    """Say what the machines show where what is inside fails, kestrel only while it runs."""
+    """Say what the machines show where what is inside fails, each only while it runs."""
     try:
         yield
     except BaseException:
         if rig.kestrel.is_up():
             print(rig.kestrel.execute(f"{SAID} | tail -n 300")[1])
-        shows(rig.skiff, rig.records)
-        shows(rig.tern, rig.records)
+        for made in (rig.skiff, rig.tern):
+            if made.is_up():
+                shows(made, rig.records)
         raise
 
 
@@ -96,6 +106,20 @@ def lines(machine: BaseMachine, file: str, within: dt.timedelta) -> list[dict[st
     """Wait for a file of JSON lines on a machine and give each line."""
     machine.wait_until_succeeds(f"test -s {file}", timeout=within)
     return [json.loads(line) for line in machine.succeed(f"cat {file}").splitlines() if line]
+
+
+def asks(
+    kestrel: BaseMachine, values: dict[str, Any], name: str, words: list[str]
+) -> dict[str, Any]:
+    """Have kestrel's session ask its node these words, and give what the node answered."""
+    folder = values["maker"]["asks"]
+    laid = f"printf %s {shlex.quote(json.dumps(words))} > {folder}/.{name}"
+    as_account(kestrel, f"{laid} && mv {folder}/.{name} {folder}/{name}.ask", account="maker")
+    # A start that has a machine made answers once the machine has linked and begun it.
+    answer = kept(kestrel, f"{folder}/{name}.answer", LINKING)
+    assert answer["ended"] == 0, f"the session's ask ended badly: {answer}"
+    said: dict[str, Any] = json.loads(answer["said"])
+    return said
 
 
 def unreached(worker: BaseMachine, values: dict[str, Any]) -> None:
@@ -118,15 +142,26 @@ def rig(driver: Driver, machines: dict[str, BaseMachine], values: dict[str, Any]
             made.wait_until_succeeds(NODE, timeout=STARTING)
         rig.kestrel.wait_for_unit("multi-user.target")
         rig.kestrel.wait_until_succeeds(MAKER, timeout=STARTING)
+        rig.kestrel.wait_until_succeeds(ASKER, timeout=STARTING)
     return rig
 
 
-def test_kestrel_links_to_the_two_it_made_and_each_is_told_the_others_way(
+def test_kestrel_makes_skiff_and_tern_for_its_sessions_starts_and_passes_each_the_others_way(
     rig: Rig, values: dict[str, Any]
 ) -> None:
-    """Kestrel links to skiff and tern, and each of them hears the other by the way it passed."""
+    """Kestrel makes both for a session's starts, links, and each hears the other by its way."""
     realm = values["realm"]
     with shown(rig):
+        for name in ("skiff", "tern"):
+            # A start only a machine on that network takes, which no machine of the realm is.
+            start = ["mycelium", "--realm", realm, "start", "--need", f"reach={name}-net"]
+            answered = asks(rig.kestrel, values, f"make-{name}", [*start, "--", "pi"])
+            where = answered.get("Ok", {}).get("Started", {}).get("machine")
+            assert where == name, f"kestrel made no {name} for its session's start: {answered}"
+        book = [one["made"] for one in lines(rig.kestrel, BOOK, FOLLOWING) if "made" in one]
+        whose = {one["machine"]: one.get("asker") for one in book}
+        session = values["maker"]["address"]
+        assert whose == {"skiff": session, "tern": session}, f"kestrel's book says: {book}"
         for made, other in ((rig.skiff, "tern"), (rig.tern, "skiff")):
             way = f"mycelium@{values['inner'][other]}"
             made.wait_until_succeeds(
@@ -144,7 +179,7 @@ def test_kestrel_gives_skiff_a_quest_and_starts_a_session_there(
 ) -> None:
     """Kestrel gives skiff a quest to write and starts a session, worker's, in the agent fence."""
     realm, quest = values["realm"], values["quest"]
-    folder = f".local/share/pi/agentic-harness.pi/quest-workflow/quests/{quest}"
+    folder = f"{HELD}/{quest}"
     mycelium = f"mycelium --realm {realm}"
     with shown(rig):
         as_account(
@@ -158,11 +193,10 @@ def test_kestrel_gives_skiff_a_quest_and_starts_a_session_there(
         held = f"{values['quests']}/{quest}/README.md"
         rig.skiff.wait_until_succeeds(f"test -s {held}", timeout=FOLLOWING)
         assert rig.skiff.succeed(f"cat {held}") == README, "skiff holds another README"
-        session = f"env QUEST_WORKFLOW_AUTOLOAD_ID={quest} pi"
-        started = as_account(
-            rig.kestrel, f"{mycelium} start --need machine=skiff -- {session}", account="maker"
-        )
-        assert "Started" in json.loads(started).get("Ok", {}), f"skiff started none: {started}"
+        start = ["mycelium", "--realm", realm, "start", "--need", "machine=skiff", "--"]
+        session = ["env", f"QUEST_WORKFLOW_AUTOLOAD_ID={quest}", "pi"]
+        started = asks(rig.kestrel, values, "session", [*start, *session])
+        assert "Started" in started.get("Ok", {}), f"skiff started none: {started}"
         present = kept(rig.skiff, f"{values['records']}/present.json", STARTING)
         assert present["account"] == WORKER, f"the session isn't worker's: {present}"
         assert present["fence"] == "fence", f"the session runs in another fence: {present}"
@@ -267,3 +301,48 @@ def test_skiff_reads_the_session_as_running_on_tern_with_kestrel_still_stopped(
     assert not rig.kestrel.is_up(), "kestrel was started again"
     for made in (rig.skiff, rig.tern):
         unreached(made, values)
+
+
+def test_kestrel_started_again_is_told_of_the_carry_by_skiff_and_gives_tern_a_session(
+    rig: Rig, values: dict[str, Any]
+) -> None:
+    """Kestrel, back on the disk it kept, hears of the carry from skiff and gives tern by it."""
+    quest = values["quest"]
+    rig.kestrel.start()
+    with shown(rig):
+        rig.kestrel.wait_for_unit("multi-user.target")
+        rig.kestrel.wait_until_succeeds(MAKER, timeout=STARTING)
+        # Kestrel's node links again each machine its book says it made, skiff tells it of
+        # the carries that left it once their link stands, and the node gives by them each
+        # minute.
+        told = "since skiff told this node it carried a session"
+        says(rig.kestrel, f"tern is given a session on {quest}, the carry's own, {told}", LINKING)
+
+
+def test_tern_lets_go_of_skiffs_own_word_once_kestrel_says_tern_was_given_the_quest(
+    rig: Rig, values: dict[str, Any]
+) -> None:
+    """Tern holds the quest on skiff's own word no more, once its maker says it was given it."""
+    marked = f"{values['state']}/siblings/skiff/{values['quest']}/on-its-word"
+    with shown(rig):
+        rig.tern.wait_until_fails(f"test -e {marked}", timeout=LINKING)
+
+
+def test_what_the_session_writes_on_tern_reaches_kestrel_with_skiff_shut_down(
+    rig: Rig, values: dict[str, Any]
+) -> None:
+    """With skiff gone, a note the session writes of the quest on tern comes to kestrel."""
+    quest, records, note = values["quest"], values["records"], values["note"]
+    # Kestrel gave skiff the quest to write, and skiff links to both still. Shut down, it
+    # brings kestrel nothing, so the note comes over tern's own link or not at all.
+    rig.skiff.shutdown()
+    with shown(rig):
+        rig.tern.succeed(f"touch {records}/write")
+        wrote = kept(rig.tern, f"{records}/wrote.json", STARTING)
+        assert wrote["account"] == WORKER, f"the note isn't worker's: {wrote}"
+        there = f"{values['quests']}/{quest}/{note}"
+        assert wrote["note"] == there, f"the session wrote elsewhere: {wrote}"
+        rig.kestrel.wait_until_succeeds(f"test -s {HELD}/{quest}/{note}", timeout=LINKING)
+        came = rig.kestrel.succeed(f"cat {HELD}/{quest}/{note}")
+        assert came == values["found"], f"the note crossed torn: {came!r}"
+    assert not rig.skiff.is_up(), "skiff was started again"
