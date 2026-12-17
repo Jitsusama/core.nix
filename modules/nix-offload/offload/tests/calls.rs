@@ -135,6 +135,70 @@ fn a_mistyped_subcommand_ends_64_and_says_so() {
     );
 }
 
+// `ask` read the tree's changes by git's status in the tree's own
+// repository, which reads a file whose time moved through the filter its
+// config and its git folder's attributes name, and asks the watcher its
+// config names, in whatever tree it's asked.
+#[test]
+fn ask_reads_the_trees_changes_with_nothing_of_its_repository_run() {
+    let home = tempfile::tempdir().expect("a home folder");
+    let top = home.path().join("tree");
+    std::fs::create_dir(&top).expect("a folder for the tree");
+    std::fs::write(top.join("file"), "x").expect("the tree's file");
+    let git = |arguments: &[&str]| {
+        let ran = Command::new("git")
+            .args(["-c", "user.name=Test", "-c", "user.email=test@example.org"])
+            .current_dir(&top)
+            .args(arguments)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .output()
+            .expect("git runs");
+        assert!(ran.status.success(), "git {arguments:?}: {ran:?}");
+    };
+    git(&["init", "-q"]);
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "files"]);
+    let ran = |role: &str| home.path().join(format!("ran-{role}"));
+    let clean = format!("touch {}; cat", ran("clean").display());
+    let watcher = format!("touch {}; :", ran("watcher").display());
+    git(&["config", "filter.planted.clean", &clean]);
+    git(&["config", "core.fsmonitor", &watcher]);
+    std::fs::write(top.join(".git/info/attributes"), "* filter=planted\n")
+        .expect("its git folder's attributes");
+    let long_ago = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
+    std::fs::File::options()
+        .write(true)
+        .open(top.join("file"))
+        .and_then(|file| file.set_modified(long_ago))
+        .expect("the file touched");
+    let asked = Command::new(env!("CARGO_BIN_EXE_nix-offload"))
+        .args(["ask", "--quest", "QEST-20261115-ABC123", "--on", "kestrel"])
+        .current_dir(&top)
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+        .env("HOME", home.path())
+        .env("XDG_RUNTIME_DIR", home.path().join("runtime"))
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .output()
+        .expect("nix-offload runs");
+    let said = String::from_utf8_lossy(&asked.stderr);
+    assert!(
+        said.contains("origin isn't a GitHub repo"),
+        "ask didn't read the tree as its commit and go on to its origin: {said}"
+    );
+    for role in ["clean", "watcher"] {
+        assert!(!ran(role).exists(), "the repository's {role} ran: {said}");
+    }
+    // git's own status there runs both, so the two are ones git reads.
+    git(&["status", "--porcelain"]);
+    for role in ["clean", "watcher"] {
+        assert!(
+            ran(role).exists(),
+            "git's own status in the tree never ran the {role} planted"
+        );
+    }
+}
+
 #[test]
 fn a_word_that_isnt_text_is_asked_wrongly_not_a_panic() {
     use std::ffi::OsStr;

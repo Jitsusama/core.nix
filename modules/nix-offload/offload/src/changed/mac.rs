@@ -17,11 +17,11 @@
 //! machine that builds as the person, as a Mac nearby does.
 
 use std::path::Path;
-use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use super::wanted;
-use crate::there::Load;
+use crate::archived::Files;
+use crate::there::{self, Load};
 
 /// The system a Mac builds for.
 pub const SYSTEM: &str = "aarch64-darwin";
@@ -119,30 +119,15 @@ pub fn read_among<'a>(
 }
 
 /// The files the tree in `folder` changes from `base`, committed or not,
-/// or none when git can't say.
-pub fn touched(folder: &Path, base: &str) -> Vec<String> {
-    // A fenced session's tree may name programs for git to start, as
-    // there.rs's git says, and listing what changed needs none.
-    Command::new("git")
-        .args([
-            "-c",
-            "core.hooksPath=/dev/null",
-            "-c",
-            "core.fsmonitor=false",
-        ])
-        .arg("-C")
-        .arg(folder)
-        .args(["diff", "--name-only", base])
-        .stderr(Stdio::null())
-        .output()
-        .ok()
-        .filter(|listed| listed.status.success())
-        .map(|listed| {
-            String::from_utf8_lossy(&listed.stdout)
-                .lines()
-                .map(str::to_owned)
-                .collect()
-        })
+/// or none when git can't say. They're read in `scratch`, apart from the
+/// tree's own repository, where the diff reads a file whose time moved
+/// through the filter its config and attributes name, as the person,
+/// outside the fence of the session that wrote them
+/// (`archived/files.rs`).
+pub fn touched(folder: &Path, base: &str, scratch: &Path) -> Vec<String> {
+    there::git_with(folder, &["rev-parse", "--show-toplevel"], None, &[])
+        .and_then(|top| Files::new(Path::new(&top), scratch).ok())
+        .and_then(|files| files.changed_from(base).ok())
         .unwrap_or_default()
 }
 
@@ -656,5 +641,24 @@ mod tests {
             words("--no-vm --system aarch64-darwin"),
             "a Mac's system wasn't added where none was named"
         );
+    }
+
+    // The diff that lists what a change touches ran in the tree's own
+    // repository, and read a file whose time moved through the filter its
+    // config and its git folder's attributes name, as the person, outside
+    // the fence of the session that wrote them.
+    #[test]
+    fn what_a_change_touches_is_listed_with_nothing_of_its_repository_run() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let (top, head) = crate::testing::planted_tree(folder.path());
+        // As long as it was: git says a file whose length moved is
+        // changed without reading it, through a filter or otherwise.
+        std::fs::write(top.join("file"), "y").expect("the file changed");
+        assert_eq!(
+            touched(&top, &head, &folder.path().join("scratch")),
+            ["file"],
+            "the one file changed since the base wasn't what's listed"
+        );
+        crate::testing::ran_only_in_its_own(folder.path(), &top);
     }
 }
