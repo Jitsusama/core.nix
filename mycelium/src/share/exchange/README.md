@@ -45,6 +45,13 @@ in its own `tests`, under `tests/`, and:
 - `emptied.rs`: a worker's copy of a record's file that holds
   nothing, where this end's holds something: never taken, and let
   be, nothing laid beside it here and nothing over the worker's.
+- `ended_carried.rs`: a session carried to a worker beside the one
+  it rests on, of a quest that ended there: the quest's handover,
+  and nothing else of its scratch, crossing on the two machines'
+  own link, and the six hours from the carry's mark in which
+  neither machine stops the quest as ended or on its maker's word
+  that it knows it, a live quest carried on a machine's own word
+  among them.
 - `ended_given.rs`: a quest that ends here while a worker is given
   it: its share stops on that worker's link once the worker's own
   word says it ended there too or names it no more, a stop leaves
