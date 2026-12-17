@@ -219,7 +219,7 @@ impl Log {
     /// # Errors
     ///
     /// When the folder can't be made or the file written.
-    pub fn keep(&self, record: &Record, day: jiff::civil::Date) -> io::Result<()> {
+    pub fn keep(&self, record: &impl Serialize, day: jiff::civil::Date) -> io::Result<()> {
         fs::create_dir_all(&self.folder)?;
         let file = self.folder.join(format!("{day}.jsonl"));
         if !file.exists() {
@@ -240,8 +240,20 @@ impl Log {
     /// where it couldn't, since a timing lost costs a number, never the
     /// act it timed.
     pub fn keep_today(&self, record: &Record) {
+        self.keep_as_today(record, record);
+    }
+
+    /// Keeps `carry` as a line of today's file, as [`Self::keep_today`]
+    /// keeps its record alone.
+    pub fn keep_carry_today(&self, carry: &Carry) {
+        self.keep_as_today(carry, &carry.record);
+    }
+
+    /// Keeps `line`, which is `record` and may say more, as a line of
+    /// today's file.
+    fn keep_as_today(&self, line: &impl Serialize, record: &Record) {
         let day = jiff::Zoned::now().date();
-        if let Err(error) = self.keep(record, day) {
+        if let Err(error) = self.keep(line, day) {
             said!(
                 "{} {} wasn't kept in {}: {error}",
                 act_name(record.act),

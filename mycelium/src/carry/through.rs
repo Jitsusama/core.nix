@@ -2323,7 +2323,7 @@ const DONE_LARGEST: u64 = 1 << 20;
 /// grows as it is read ([`Plain::whole`]), so nothing left at a done
 /// file's name, a pipe or a link to what never ends included, holds a
 /// carry or floods it.
-fn done_read(path: &Path) -> Result<String, String> {
+pub(crate) fn done_read(path: &Path) -> Result<String, String> {
     let read = plain(path)?.whole().map_err(|unwhole| unwhole.why())?;
     String::from_utf8(read).map_err(|_| "it holds no carry's done file".to_owned())
 }
@@ -2913,7 +2913,7 @@ fn back_marked(done: &Path, mark: &Path) -> bool {
 /// too, so whatever stands at the aside name, a link planted there
 /// included, is taken away and the file made new rather than written
 /// through it.
-fn laid_whole(handover: &Path, named: &str, said: &[u8]) -> Result<(), String> {
+pub(crate) fn laid_whole(handover: &Path, named: &str, said: &[u8]) -> Result<(), String> {
     let aside = handover.join(format!(".{named}.part"));
     let _ = fs::remove_file(&aside);
     fs::OpenOptions::new()

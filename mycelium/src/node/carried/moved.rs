@@ -20,11 +20,17 @@
 //! file: once as the answer step begins, with the steps done by then,
 //! and again as the carry ends, over that.
 
-use std::path::PathBuf;
+use std::ffi::OsStr;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use crate::timings::{Log, Record, Timed};
+use crate::carry::through;
+use crate::record::Session;
+use crate::share::exchange::Places;
+use crate::timings::{Carry, Log, Moved, Record, Timed, Took};
 
 /// The file of a quest's outbox a machine another made lays its
 /// carries' lines in, one a line.
@@ -42,10 +48,76 @@ const STEPS_MOST: usize = 101;
 /// The most bytes of a step's name.
 const NAME_MOST: usize = 24;
 
-/// A stand-in for the tests that name it: the change that says a
-/// carry's sessions in its line gives it its body.
-fn act(_said: &Value) -> Option<Timed> {
-    todo!("an act is read as the file pi-carry wrote says it")
+/// How far before a carry was asked the file an arrival sent home may
+/// be stamped and still be this carry's: it is stamped by the clock
+/// of the machine it arrived on, and two clocks differ.
+const CLOCKS_APART: jiff::SignedDuration = jiff::SignedDuration::from_mins(1);
+
+/// Whether `name` is a step's as a line keeps it: a lowercase letter,
+/// then lowercase letters, digits and dashes, [`NAME_MOST`] bytes at
+/// the most. A session writes these files, and the node's log names
+/// nothing in a session's own words.
+fn plain(name: &str) -> bool {
+    let mut bytes = name.bytes();
+    name.len() <= NAME_MOST
+        && bytes.next().is_some_and(|first| first.is_ascii_lowercase())
+        && bytes.all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+}
+
+/// What `said` says an act took, as `pi-carry` writes one: its `ms`,
+/// each of its first [`STEPS_MOST`] `steps` that is a plain name and
+/// whole milliseconds, and where it `failed`. One that says no `ms`
+/// says nothing.
+fn act(said: &Value) -> Option<Timed> {
+    let ms = said.get("ms")?.as_u64()?;
+    let steps = said.get("steps").and_then(Value::as_array);
+    let steps = steps
+        .into_iter()
+        .flatten()
+        .take(STEPS_MOST)
+        .filter_map(|one| {
+            let step = one.get("step")?.as_str().filter(|step| plain(step))?;
+            let ms = one.get("ms")?.as_u64()?;
+            Some(Took {
+                step: step.to_owned(),
+                ms,
+            })
+        })
+        .collect();
+    let failed = said.get("failed").and_then(Value::as_str);
+    Some(Timed {
+        ms,
+        steps,
+        failed: failed.filter(|step| plain(step)).map(str::to_owned),
+    })
+}
+
+/// What the file `session` names in `folder` holds, its name ending
+/// `ending`, read as a carry reads a done file: none where the
+/// session's id names no file of that folder, or the file isn't
+/// there, is no file or holds no JSON.
+fn read(folder: &Path, session: &str, ending: &str) -> Option<Value> {
+    if Path::new(session).file_name() != Some(OsStr::new(session)) {
+        return None;
+    }
+    let held = through::done_read(&folder.join(format!("{session}{ending}"))).ok()?;
+    serde_json::from_str(&held).ok()
+}
+
+/// The time `file` says under `key`.
+fn time(file: &Value, key: &str) -> Option<jiff::Timestamp> {
+    file.get(key)?.as_str()?.parse().ok()
+}
+
+/// Whether `one` and `other` are one carry, laid twice: of one quest,
+/// their first session the same and asked at one time.
+fn same(one: &Carry, other: &Carry) -> bool {
+    let first = |carry: &Carry| {
+        let moved = carry.sessions.first()?;
+        Some((moved.session.clone(), moved.asked.clone()))
+    };
+    one.record.subject == other.record.subject
+        && first(one).is_some_and(|it| Some(it) == first(other))
 }
 
 /// One carry's sessions, as its line says them.
@@ -69,16 +141,152 @@ pub(in crate::node) struct Moves {
 }
 
 impl Moves {
-    /// A stand-in for the tests that name it: the change that says a
-    /// carry's sessions in its line gives it its body.
-    pub(in crate::node) fn heard(&mut self, _line: &Value, _so_far: impl FnOnce() -> Record) {
-        todo!("a machine another made lays its carry as the answer begins")
+    /// The carry of `sessions`, of `quest`, to `to`, ordered by `by`
+    /// and asked at `asked`, from the machine whose folders `places`
+    /// names.
+    pub(in crate::node) fn of(
+        places: &Places,
+        (quest, to): (&str, &str),
+        sessions: &[Session],
+        (by, asked): (&str, jiff::Timestamp),
+    ) -> Self {
+        let host = rustix::system::uname()
+            .nodename()
+            .to_string_lossy()
+            .into_owned();
+        let scratch = places.scratch.join(quest);
+        Self {
+            handover: through::handover(&places.scratch, quest, &host),
+            landed: (crate::gate::outbox::landing(to).ok()).map(|folder| scratch.join(folder)),
+            scratch,
+            sessions: (sessions.iter())
+                .filter_map(crate::carry::session_id)
+                .map(str::to_owned)
+                .collect(),
+            asked,
+            by: by.to_owned(),
+            made: places.maker().ok().flatten().is_some(),
+            answering: false,
+        }
     }
 
-    /// A stand-in for the tests that name it: the change that says a
-    /// carry's sessions in its line gives it its body.
-    pub(in crate::node) fn ended(&self, _log: &Log, _record: Record) {
-        todo!("a carry is kept with what it says of each session")
+    /// What the files of `session` on this machine say of its carry.
+    fn moved(&self, session: &str) -> Moved {
+        let asked = jiff::Timestamp::from_millisecond(self.asked.as_millisecond()).ok();
+        // A done file dated before the carry was asked is one an
+        // earlier carry left.
+        let done = read(&self.handover, session, through::DONE)
+            .and_then(|done| Some((time(&done, "at").filter(|at| *at >= self.asked)?, done)));
+        let handover = (done.as_ref()).and_then(|(_, done)| act(&done["timed"]["handover"]));
+        let told = done
+            .as_ref()
+            .zip(handover.as_ref())
+            .and_then(|((at, _), packed)| {
+                let since = u64::try_from(at.duration_since(self.asked).as_millis()).ok()?;
+                since.checked_sub(packed.ms)
+            });
+        let arrive = (self.landed.as_ref())
+            .and_then(|landed| read(landed, session, ".arrival.json"))
+            .filter(|arrival| {
+                let since = self.asked.checked_sub(CLOCKS_APART).ok();
+                time(arrival, "at")
+                    .zip(since)
+                    .is_some_and(|(at, since)| at >= since)
+            })
+            .and_then(|arrival| act(&arrival["timed"]["arrive"]));
+        Moved {
+            session: session.to_owned(),
+            asked: asked.map(|asked| asked.to_string()),
+            told,
+            handover,
+            arrive,
+        }
+    }
+
+    /// The carry `record` records, with what each session's files say
+    /// now.
+    fn carry(&self, record: Record) -> Carry {
+        Carry {
+            record,
+            by: Some(self.by.clone()),
+            sessions: (self.sessions.iter())
+                .map(|session| self.moved(session))
+                .collect(),
+        }
+    }
+
+    /// Hears `line`, one the carry says: at the first that says its
+    /// answer step begun, a machine another made lays the carry as
+    /// `so_far` records it for its maker. Each session here has ended
+    /// by then, so the machine may be stopped before the carry ends.
+    pub(in crate::node) fn heard(&mut self, line: &Value, so_far: impl FnOnce() -> Record) {
+        if !self.made || self.answering || line["step"] != "answer" || line["state"] != "doing" {
+            return;
+        }
+        self.answering = true;
+        self.laid(&self.carry(so_far()));
+    }
+
+    /// Keeps the carry `record` records in `log`, with what it says of
+    /// each session, and lays it for the maker of a machine another
+    /// made.
+    pub(in crate::node) fn ended(&self, log: &Log, record: Record) {
+        let carry = self.carry(record);
+        log.keep_carry_today(&carry);
+        if self.made {
+            self.laid(&carry);
+        }
+    }
+
+    /// Lays `carry` in the quest's outbox, saying in the log where it
+    /// couldn't: a line not laid costs its maker a number, never the
+    /// carry.
+    fn laid(&self, carry: &Carry) {
+        if let Err(why) = self.lay(carry) {
+            said!(
+                "the carry of {} wasn't laid for this machine's maker: {why}",
+                carry.record.subject.escape_debug()
+            );
+        }
+    }
+
+    /// Writes [`CARRIED`] whole: the carries it held but this one as
+    /// it was laid before, then this one, the last [`KEPT`] of them.
+    fn lay(&self, carry: &Carry) -> Result<(), String> {
+        let outbox = self.outbox()?;
+        let held = through::done_read(&outbox.join(CARRIED)).unwrap_or_default();
+        let mut kept: Vec<Carry> = (held.lines())
+            .filter_map(|line| serde_json::from_str(line).ok())
+            .filter(|one| !same(one, carry))
+            .collect();
+        kept.push(carry.clone());
+        let mut said = Vec::new();
+        for one in &kept[kept.len().saturating_sub(KEPT)..] {
+            serde_json::to_writer(&mut said, one).map_err(|error| error.to_string())?;
+            said.push(b'\n');
+        }
+        through::laid_whole(&outbox, CARRIED, &said)
+    }
+
+    /// The quest's outbox, each folder of it made where it isn't
+    /// there: each from the quest's scratch down is a folder and no
+    /// link, since a session may write there and a link would lead
+    /// the node's write wherever it pointed.
+    fn outbox(&self) -> Result<PathBuf, String> {
+        let mut folder = self.scratch.clone();
+        for below in [None, Some("handover"), Some("outbox")] {
+            folder.extend(below);
+            let cant = |why: &dyn std::fmt::Display| format!("{}: {why}", folder.display());
+            match fs::symlink_metadata(&folder) {
+                Ok(found) if found.is_dir() => {}
+                Ok(_) => return Err(cant(&"a link or no folder")),
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                    fs::create_dir(&folder).map_err(|error| cant(&error))?;
+                }
+                Err(error) => return Err(cant(&error)),
+            }
+        }
+        Ok(folder)
     }
 }
 
