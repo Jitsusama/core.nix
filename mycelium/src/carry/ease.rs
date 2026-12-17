@@ -2756,6 +2756,32 @@ pub(super) mod tests {
         );
     }
 
+    #[test]
+    fn the_persons_stay_awake_while_memory_is_short() {
+        let realm = short_realm();
+        let history = minutely(&[&realm[..]; 11]);
+        let theirs = |change: &dyn Fn(&mut Cell)| {
+            let mut one = awake("s2");
+            change(&mut one);
+            chose(&realm, &[awake("s1"), one], &history)
+        };
+        assert_eq!(
+            theirs(&|_| {}),
+            sleeps(&["s1", "s2"], None),
+            "left as it is, the second sleeps beside the first"
+        );
+        assert_eq!(
+            theirs(&|one| one.driven = Some(true)),
+            sleeps(&["s1"], None),
+            "one the person has written in stays awake"
+        );
+        assert_eq!(
+            theirs(&|one| one.driven = None),
+            sleeps(&["s1"], None),
+            "as does one nobody can say of"
+        );
+    }
+
     /// A session of skiff's waiting, awake.
     fn awake(id: &str) -> Cell {
         Cell {

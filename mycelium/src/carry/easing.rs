@@ -2048,6 +2048,69 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_machine_is_seen_gone_for_as_long_as_this_node_has_seen_it_gone() {
+        // Out of reach since `since` minutes back, seen so by this run from
+        // `seen` minutes back, and by earlier runs for `earlier` minutes:
+        // how many minutes it has been seen gone.
+        let gone = |since: i64, seen: Option<i64>, earlier: Option<i64>| {
+            let mut presence = json!({"session": "s2",
+                                      "unreachableSince": ago(since).as_millisecond()});
+            if let Some(mins) = seen {
+                presence["unreachableSeen"] = json!(ago(mins).as_millisecond());
+            }
+            if let Some(mins) = earlier {
+                presence["unreachableSeenFor"] = json!(mins * 60_000);
+            }
+            seen_out_of_reach(&presence, now().as_millisecond()).map(|seen| seen / 60_000)
+        };
+        for (marks, minutes, what) in [
+            (
+                (120, Some(10), None),
+                10,
+                "dropped two hours since, while this node was down, but seen gone ten minutes",
+            ),
+            (
+                (120, Some(61), None),
+                61,
+                "seen gone 61 minutes, whatever restarts came after",
+            ),
+            (
+                (300, Some(2), Some(55)),
+                57,
+                "seen 55 minutes before a stop and 2 since the start: the stop's hours aren't seen",
+            ),
+            (
+                (300, None, Some(55)),
+                300,
+                "put away by a stop and not seen again by a start: from the drop",
+            ),
+            (
+                (-5, None, None),
+                -5,
+                "a drop the clock has since set behind reads as no time gone",
+            ),
+            (
+                (120, Some(-5), Some(61)),
+                61,
+                "a clock set behind this run's sight takes nothing from what earlier runs saw",
+            ),
+            (
+                (10, None, Some(61)),
+                61,
+                "seen over the hour before the stop, however recent the drop says",
+            ),
+            (
+                (10, None, None),
+                10,
+                "marked by an older node with no time seen: by when it dropped",
+            ),
+        ] {
+            let (since, seen, earlier) = marks;
+            assert_eq!(gone(since, seen, earlier), Some(minutes), "{what}");
+        }
+    }
+
     /// The lane S4, parked in a boot that can't be told, as a reason names it.
     const PARKED_UNTOLD: &str = "S4, parked, though whether in this boot can't be told";
 

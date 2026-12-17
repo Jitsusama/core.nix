@@ -1771,6 +1771,31 @@ mod tests {
     }
 
     #[test]
+    fn the_session_it_would_move_is_idle_longest() {
+        let moved =
+            |sessions: &[Session]| would_move(&read(&osprey_over(), sessions, now()), "osprey");
+        assert_eq!(
+            moved(&[waiting("B", "osprey", ""), waiting("C", "osprey", "23:30")]),
+            json!({"session": "C", "to": "kestrel"}),
+            "one that says no time waits behind one that says its own"
+        );
+        assert_eq!(
+            moved(&[waiting("C", "osprey", ""), waiting("B", "osprey", "")]),
+            json!({"session": "B", "to": "kestrel"}),
+            "and those that say none go by address"
+        );
+        assert_eq!(
+            moved(&[
+                session("A", "osprey", "busy"),
+                session("E", "osprey", "ended"),
+                waiting("D", "kestrel", "20:00"),
+            ]),
+            json!({"to": "kestrel"}),
+            "none in a turn, none ended and none of another machine"
+        );
+    }
+
+    #[test]
     fn it_would_move_only_to_a_machine_with_room_that_takes_any_work() {
         use crate::declared::{Effect, Taint};
         let tainted = |name: &str, effect: Effect| {
