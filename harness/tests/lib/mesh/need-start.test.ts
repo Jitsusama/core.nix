@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { sproutedWords } from "../../../lib/internal/quest/sessions/sprout-seed.ts";
 import {
 	forgetNeedStarts,
 	keepNeedStart,
@@ -478,6 +479,47 @@ describe("a cell started for a need", () => {
 			),
 		).toEqual(unsaid);
 		expect(needCellIn(seed)).toEqual(unsaid);
+	});
+
+	it("is known where its harness made its hypha from the node's seed, by what that start says in the prose's place", () => {
+		const cell = { need: "7M6JKG/mxp1.abc", asker: "7M6JKG" };
+		const made = sproutedWords("QEST-20261216-AB12CD", {
+			words: seed,
+			from: "7M6JKG",
+			id: "sprout-1",
+		});
+		const joined = sproutedWords(
+			"QEST-20261216-AB12CD",
+			{ words: seed, from: "7M6JKG" },
+			{ also: [] },
+		);
+
+		expect(needCellIn(made), "a hypha made for it").toEqual(cell);
+		expect(needCellIn(joined), "a hypha it joined").toEqual(cell);
+		expect(
+			needCellIn(
+				`[Automated message, no human input: this session's start left it these words.] ${made}`,
+			),
+			"under a start's header",
+		).toEqual(cell);
+	});
+
+	it("is still a need's cell, its asker unsaid, where that start names no cell that asked", () => {
+		const made = sproutedWords("QEST-20261216-AB12CD", { words: seed });
+
+		expect(needCellIn(made)).toEqual({
+			need: "7M6JKG/mxp1.abc",
+			asker: "its asker",
+		});
+	});
+
+	it("is none where that start's words only quote a need further in", () => {
+		const made = sproutedWords("QEST-20261216-AB12CD", {
+			words: `Look at this: ${seed}`,
+			from: "7M6JKG",
+		});
+
+		expect(needCellIn(made)).toBe(undefined);
 	});
 
 	it("is none where a cell sprouted it from other words, or a need is only quoted", () => {

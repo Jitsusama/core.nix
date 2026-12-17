@@ -183,7 +183,7 @@ let
   # Whether a node built from `mycelium` may make carries, by
   # carry-guards.nix's own rule, what the switch warns of an account
   # setting it anyway, and whether its node is told to carry.
-  inherit (import ./carry-guards.nix { inherit lib; }) guards keepsTheLed missing;
+  inherit (import ./carry-guards.nix { inherit lib; }) guards keepsThePersons missing;
   warnedOf = account: lib.filter (lib.hasInfix "easesCarry") account.warnings;
   carriesIn =
     account:
@@ -204,45 +204,27 @@ let
   # types the lock reads them into.
   lockedLines = file: lib.splitString "\n" (builtins.readFile "${self.lib.mycelium}/src/${file}");
   rust = import ./rust-items.nix { inherit lib; };
-  # The stand-ins lacking a guard, by what the switch must say of each
-  # file a guard is looked for in: that it has no line matching the
-  # guard's pattern, named so the person can tell what form it takes, that
-  # it is missing, or nothing (`kept`) where it keeps its guard. All but
-  # `without` and `older` lack one in one file alone, so loosening either
-  # pattern lets its own case through.
+  # The stand-ins lacking the guard, by what the switch must say of the
+  # file it is looked for in: that it has no line matching the
+  # guard's pattern, named so the person can tell what form it takes, or
+  # that it is missing. `commented` names the guard in line comments
+  # alone, so loosening the pattern to take one lets its case through.
   refusedSays =
     let
       lacks = file: "${file} has no line of code matching ${guards.${file}}";
       gone = file: "${file} is missing";
-      kept = null;
-      each = says: lib.mapAttrs (file: say: if say == kept then kept else say file) says;
+      each = says: lib.mapAttrs (file: say: say file) says;
       easeFile = "src/carry/ease.rs";
-      easingFile = "src/carry/easing.rs";
     in
     lib.mapAttrs (_: each) {
       without = {
         ${easeFile} = lacks;
-        ${easingFile} = lacks;
       };
       older = {
         ${easeFile} = gone;
-        ${easingFile} = gone;
-      };
-      half = {
-        ${easeFile} = kept;
-        ${easingFile} = lacks;
-      };
-      other-half = {
-        ${easeFile} = lacks;
-        ${easingFile} = kept;
       };
       commented = {
         ${easeFile} = lacks;
-        ${easingFile} = kept;
-      };
-      commented-leads = {
-        ${easeFile} = kept;
-        ${easingFile} = lacks;
       };
     };
   refused = lib.attrNames refusedSays;
@@ -1552,14 +1534,14 @@ onLinux {
         && lib.any (package: (package.pname or "") == "mycelium") apart.home.packages
       );
 
-  # Core's own lock keeps carry-guards.nix's guards, so a lock moving to
-  # a mycelium that wrote either line in a form the patterns don't accept
+  # Core's own lock keeps carry-guards.nix's guard, so a lock moving to
+  # a mycelium that wrote its line in a form the pattern doesn't accept
   # fails here, naming what it lacks, rather than every machine on core's
   # lock quietly ceasing to carry.
   mycelium-carry-guards-match-its-lock =
     holds "mycelium-carry-guards-match-its-lock"
-      "Core's locked mycelium doesn't keep carry-guards.nix's guards, so every machine on core's lock would stop carrying: change the patterns there to the lines it has, or lock a mycelium with them. What the switch would say: ${missing self.lib.mycelium}"
-      (keepsTheLed self.lib.mycelium);
+      "Core's locked mycelium doesn't keep carry-guards.nix's guard, so every machine on core's lock would stop carrying: change the pattern there to the line it has, or lock a mycelium with it. What the switch would say: ${missing self.lib.mycelium}"
+      (keepsThePersons self.lib.mycelium);
 
   # A Reopen reads three things of mycelium's as text
   # (modules/quickshell/SessionStarts.js): the two phrases its node
@@ -1665,21 +1647,21 @@ onLinux {
       (said == [ ]);
 
   # A machine's node carries only from a mycelium that keeps the person's
-  # and the leading sessions in place. Each stand-in lacking a guard says
-  # which of its files lack one, and all but two lack one in one file
-  # alone, so neither pattern can be loosened unseen; the one keeping both
-  # in other forms carries, so neither can be made too strict. The switch
+  # sessions in place. Each stand-in lacking the guard says how its file
+  # lacks it, one naming it in line comments alone, so the pattern can't
+  # be loosened unseen; the one keeping it in another form carries, so it
+  # can't be made too strict. The switch
   # warns, in the system's own warnings on Linux and a Mac alike, naming
-  # that mycelium and only the files lacking a guard, and never where the
+  # that mycelium and the file lacking the guard, and never where the
   # machine doesn't carry or runs no node.
   mycelium-carries-only-with-its-guards =
     holds "mycelium-carries-only-with-its-guards"
-      "A machine's node is told to carry from a mycelium whose code lacks either guard that keeps the person's and the leading sessions, names one only in a line comment, or has no file to hold it, or the switch doesn't warn of it once in the system's warnings on Linux or a Mac, naming that mycelium and only the files lacking one and how, or a node built from a mycelium keeping both in forms the patterns accept doesn't carry, or a machine that doesn't carry, or runs no node, is warned, or the stand-ins' table doesn't name exactly the files carry-guards.nix's guards read."
+      "A machine's node is told to carry from a mycelium whose code lacks the guard that keeps the person's sessions, names it only in a line comment, or has no file to hold it, or the switch doesn't warn of it once in the system's warnings on Linux or a Mac, naming that mycelium and the file lacking it and how, or a node built from a mycelium keeping it in a form the pattern accepts doesn't carry, or a machine that doesn't carry, or runs no node, is warned, or the stand-ins' table doesn't name exactly the files carry-guards.nix's guards read."
       (
-        keepsTheLed (standIn "reshaped")
+        keepsThePersons (standIn "reshaped")
         && carriesIn staleAccounts.reshaped
         && warnedOf staleAccounts.reshaped == [ ]
-        && !(keepsTheLed { })
+        && !(keepsThePersons { })
         && warnedOf easingLinux == [ ]
         && lib.hasInfix "--eases --eases-sleep " (
           toString stale.systemd.user.services.mycelium.Service.ExecStart
@@ -1688,17 +1670,15 @@ onLinux {
           name:
           let
             warning = staleWarning name;
-            saysOf =
-              file: said: if said == null then !(lib.hasInfix file warning) else lib.hasInfix said warning;
           in
-          !(keepsTheLed (standIn name))
+          !(keepsThePersons (standIn name))
           && !(carriesIn staleAccounts.${name})
           && lib.length (warnedOf staleAccounts.${name}) == 1
           && lib.hasInfix "(stand-in-${name})" warning
           # The table must name the guards' files before its rows are read, so
           # a guard it lacks fails with this check's message, not a missing key.
           && lib.attrNames refusedSays.${name} == lib.attrNames guards
-          && lib.all (file: saysOf file refusedSays.${name}.${file}) (lib.attrNames guards)
+          && lib.all (file: lib.hasInfix refusedSays.${name}.${file} warning) (lib.attrNames guards)
         ) refused
         && warnsOfWithout staleMachines.without == 1
         && warnsOfWithout staleMac == 1
@@ -1719,7 +1699,7 @@ onLinux {
   # one everything that asks them is built from. The node's start, on
   # Linux and a Mac, then names that build and not core's; what the
   # switch reads of a node's source is read there, so a source lacking
-  # the guards is not told to carry, and one that names no mark of the
+  # the guard is not told to carry, and one that names no mark of the
   # person's being here is handed none, though core's own has both; and
   # the command the account is given stays core's. A machine that names
   # none starts its nodes as core's build. The named build is a
@@ -17700,6 +17680,34 @@ onLinux {
         # Read: src/link/frames/kinds.rs where it is laid out, and
         # the files named here. Not read: the tests.
         "frame Uses"
+        # Another machine's node asking of this machine's own sessions,
+        # each as this machine's node says it: its id, address, quest
+        # and state, whether a terminal is joined to it, and of its
+        # presence the kinds and instants a judge of what may be moved
+        # off a machine reads (when the person spoke, what stands to
+        # them by kind, its to-dos by quest, id and how each is done,
+        # what it says of a carry but its why), each a word within 128
+        # bytes, a boolean or an instant the node spells, 512 sessions
+        # at most, and none of a session's words. The end hands the ask
+        # to its node only where something proved which machine the
+        # other end is, as for `frame Stands`; refuses an end it hears
+        # as a worker unless its own machine declares itself one, so a
+        # machine that is no worker says this to no worker; and keeps
+        # one ask with its node at a time a link, for the thirty
+        # seconds its asker waits at the most. A refusal is in the
+        # end's own words, said once a reason in its log while the
+        # link stands. The node is asked as any asker at its own
+        # socket asks it of its own machine (`Request::SessionsOn`),
+        # and by the frame's comment it changes nothing here. So a
+        # proved machine this end hears as no worker, and a proved
+        # worker where this machine declares itself one, learns which
+        # sessions run here, on which quests, and whether each has
+        # something standing to the person, a terminal joined or a
+        # carry asked.
+        # Read: src/link/stands/sessions_here.rs whole, `own_sessions`
+        # and `cut` of src/node/ended/asked_there/own_sessions.rs and
+        # src/wire/sessions_on.rs. Not read: the tests.
+        "frame Sessions"
         # The machine that made this one handing its node a secret's
         # value, with the one command the person approved for it.
         # No end of this build sends one: a search of src at

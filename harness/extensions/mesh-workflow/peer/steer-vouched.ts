@@ -19,14 +19,20 @@
  * is asked again, and one still unanswered is not taken. Asked again
  * first, since his own pick turned away on one slow answer is an
  * answer of his not delivered.
+ *
+ * Which steers are asked of is the session's to say too: one with no
+ * screen of pi's asks of a move to plain pi as well.
  */
 
+import { drawsNothing } from "../../../lib/internal/session/no-screen.ts";
 import { NODE_PATIENCE_MS, nodeSocket } from "../../../lib/mesh/node.ts";
 import { wasSteeredAt } from "../../../lib/mesh/node-steered.ts";
+import type { Steer } from "../../../lib/mesh/steer.ts";
 import {
 	type AskedOfNode,
 	type AsksOnLink,
 	type AsksSteered,
+	asksVouch,
 	NOT_ANSWERED,
 	NOT_LAID,
 	type Vouching,
@@ -134,6 +140,18 @@ async function askedOnLink(
 		if (!knows && !ask.unsaid) break;
 	}
 	return { kind: knows ? "unanswered" : "unreached" };
+}
+
+/**
+ * Which steers a session's steering asks its node of: `asksVouch`'s,
+ * read with whether the session was bound with no screen of pi's as
+ * each steer is taken, since it is bound after its steering starts.
+ */
+export function steerAsks(
+	m: Pick<MeshState, "ctx">,
+): (steer: Steer) => boolean {
+	return (steer) =>
+		asksVouch(steer, m.ctx !== undefined && drawsNothing(m.ctx));
 }
 
 /**

@@ -43,8 +43,19 @@
 //! fold lands. So the refusal says that the rise is weighed against
 //! that room alone, and ends on both ways through: a fold of the
 //! head's own lines, or a fold that lands on main first.
+//!
+//! The check says nothing of a count that stands exactly at its
+//! figure, so main's log names none for it, and a head refused over
+//! such a main read nix's words alone. A count the log doesn't name
+//! is read as standing at the figure main's tree holds it at
+//! (`tests/rules/held-counts.nix`), where that is the figure at the
+//! merge: the head is told its whole rise and that main has no room.
+//! Where main's tree holds the count at another figure, or at none,
+//! the head moved the figure or brought the count, and is told no
+//! rise, as one whose figure the log shows moved is told none.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use crate::SYSTEM;
 use crate::state::short;
@@ -67,6 +78,9 @@ const UNDER: &str = " now, under its held ";
 /// How code-health ends where a count is over its figure, and the
 /// builder of the check with it, which runs it last.
 const OVER_ENDS: &str = "77";
+
+/// Where a tree keeps the figures its counts are held at.
+const FIGURES: &str = "tests/rules/held-counts.nix";
 
 /// What a refusal says of the room a head's rise is weighed against.
 const WEIGHED: &str = "the rise is weighed against that room alone, not the room at the \
@@ -152,31 +166,55 @@ pub(crate) fn over_alone(said: &str) -> Option<BTreeMap<&str, (u64, u64)>> {
     (ended_over(said) && !over.is_empty()).then_some(over)
 }
 
+/// What a refusal reads of origin's main to say a head's own rise.
+pub(super) struct Main<'a> {
+    /// What the check of held counts said there, where nix says.
+    pub logged: &'a dyn Fn() -> Option<String>,
+    /// The figure its tree holds the count named at, where it holds
+    /// one.
+    pub held: &'a dyn Fn(&str) -> Option<u64>,
+}
+
+/// The figure `text`, a tree's file of figures, holds `name` at: the
+/// first line that reads `name = N;`, as the check is given it.
+fn figure_in(text: &str, name: &str) -> Option<u64> {
+    text.lines().find_map(|line| {
+        let figure = line.trim().strip_prefix(name)?.strip_prefix(" = ")?;
+        figure.strip_suffix(';')?.parse().ok()
+    })
+}
+
 /// What `refused`, a refusal that quotes what nix said at the merge,
 /// goes on to say of each count over its figure there that this head
-/// raises: its own rise, from main's count as the check's log `mains`
-/// gives it, the room, and how many lines to fold. Nothing where the
-/// refusal names no count, the log can't be had, the head moved the
-/// figure or it raises no count.
-fn rises(refused: &str, mains: &dyn Fn() -> Option<String>) -> Option<String> {
+/// raises: its own rise, from the count at origin's `main`, the room,
+/// and how many lines to fold. Main's count is the one its check's
+/// log names, and where the log names none, the figure main's tree
+/// holds it at: the check says nothing of a count that stands at its
+/// figure. Nothing where the refusal names no count, the log can't
+/// be had, the head moved the figure or brought the count, or it
+/// raises no count.
+fn rises(refused: &str, main: &Main) -> Option<String> {
     let merge = over(refused);
     if merge.is_empty() {
         return None;
     }
-    let log = mains()?;
-    let main: BTreeMap<&str, (u64, u64)> = log.lines().filter_map(count).collect();
+    let log = (main.logged)()?;
+    let said: BTreeMap<&str, (u64, u64)> = log.lines().filter_map(count).collect();
     let rises: Vec<String> = merge
         .iter()
         .filter_map(|(name, (at_merge, figure))| {
-            let (at_main, held) = main.get(name)?;
-            let rise = at_merge.checked_sub(*at_main)?;
-            if rise == 0 || held != figure {
+            let (at_main, held) = match said.get(name) {
+                Some(said) => *said,
+                None => (main.held)(name).map(|held| (held, held))?,
+            };
+            let rise = at_merge.checked_sub(at_main)?;
+            if rise == 0 || held != *figure {
                 return None;
             }
             let rise = Rise {
                 name,
                 by: rise,
-                at_main: *at_main,
+                at_main,
                 at_merge: *at_merge,
                 figure: *figure,
             };
@@ -232,11 +270,40 @@ impl Rise<'_> {
 
 /// `refused` with the head's own rise and the room after it, where
 /// [`rises`] finds them.
-pub(super) fn roomed(refused: String, mains: &dyn Fn() -> Option<String>) -> String {
-    match rises(&refused, mains) {
+fn roomed(refused: String, main: &Main) -> String {
+    match rises(&refused, main) {
         Some(rises) => format!("{refused}; {rises}"),
         None => refused,
     }
+}
+
+/// What a weighing at the merge that ended as `built` answers: its
+/// yes, main's own red said where that is all the merge failed, or
+/// its refusal, ended with each rise of the head's own ([`roomed`]).
+/// A refusal is answered as one whatever it says and whatever room
+/// `main` or any other has: nothing here makes a yes of it.
+fn answered_by(built: Result<Option<String>, String>, main: &Main) -> Result<(), String> {
+    built
+        .map(|red| red.iter().for_each(|red| eprintln!("merge-net: {red}")))
+        .map_err(|refused| roomed(refused, main))
+}
+
+/// [`answered_by`], of a head weighed on `main`, a commit of the
+/// checkout at `top`, read as nix and git give it there.
+pub(super) fn answered(
+    built: Result<Option<String>, String>,
+    top: &str,
+    main: &str,
+) -> Result<(), String> {
+    let held = |name: &str| {
+        let figures = crate::ready::text_at(Path::new(top), main, FIGURES).ok()?;
+        figure_in(&figures, name)
+    };
+    let main = Main {
+        logged: &|| logged(top, main),
+        held: &held,
+    };
+    answered_by(built, &main)
 }
 
 /// Whether `said`, what nix said where it was asked what the check
@@ -256,14 +323,18 @@ fn believed(said: &str, well: bool, first: bool) -> bool {
 /// checkout at `top`: the log nix kept of its build, or, where a
 /// cache gave the check and so no log is kept here, what it says built
 /// once more, each within [`LOG_WITHIN`]. Or, where this machine
-/// never built it, as a main whose gates ran elsewhere, what it
-/// says built for the first time, which is said before it. That
-/// build runs that commit's own code-health, built first where the
-/// store lacks it, so it has the time a build of one check has at
-/// the merge; a build stopped sooner keeps nothing, and the next ask
-/// would be stopped at the same place. None where nix says none of
-/// them that is believed ([`believed`]).
-pub(super) fn logged(top: &str, main: &str) -> Option<String> {
+/// never built it, what it says built for the first time, which is
+/// said before it. A refused head's main is built here before this
+/// is asked (`merged.rs`), but as one build of every check, which
+/// nix ends at the first that fails: a main red for another check
+/// may never have come to this one, and one over a figure keeps no
+/// output to build once more. That first build runs that commit's
+/// own code-health, built first where the store lacks it, so it has
+/// the time a build of one check has at the merge; a build stopped
+/// sooner keeps nothing, and the next ask would be stopped at the
+/// same place. None where nix says none of them that is believed
+/// ([`believed`]).
+fn logged(top: &str, main: &str) -> Option<String> {
     let of = format!("git+file://{top}?rev={main}#checks.{SYSTEM}.{CHECK}");
     let of = of.as_str();
     let asks: [(&[&str], u64, bool); 3] = [
@@ -331,30 +402,78 @@ mod tests {
         }
     }
 
-    /// A refusal that quotes what nix said of `repeated` lines at the
-    /// merge, as `weighed_by` ends one.
-    fn refusal(repeated: u32) -> String {
+    /// A refusal that quotes `said`, what nix said at the merge, as
+    /// `weighed_by` ends one.
+    fn refusal_of(said: &str) -> String {
         format!(
             "the checks that judge the whole tree weren't built at what aaaaaaaaaaaa merged \
-             into origin's main, bbbbbbbbbbbb, lands as: exit status: 1, saying:\n{}\n\
+             into origin's main, bbbbbbbbbbbb, lands as: exit status: 1, saying:\n{said}\n\
              aaaaaaaaaaaa can't merge as it stands: where one of the checks failed, take \
-             origin/main in, mend it there and ask again",
-            nix_said(repeated, 50645, UNDER_ITS)
+             origin/main in, mend it there and ask again"
         )
     }
 
-    /// The check's log at a main with `repeated` lines, said as
-    /// `said`, as nix keeps it and as it echoes it built once more.
-    fn mains_log(repeated: u32, said: &str, echoed: bool) -> String {
+    /// A refusal that quotes what nix said of `repeated` lines at the
+    /// merge.
+    fn refusal(repeated: u32) -> String {
+        refusal_of(&nix_said(repeated, 50645, UNDER_ITS))
+    }
+
+    /// The line the check says of the count `name` at `count`, held at
+    /// `figure`, as code-health words it: none where the count stands
+    /// at its figure.
+    fn line_of(name: &str, count: u32, figure: u32) -> String {
+        match count.cmp(&figure) {
+            std::cmp::Ordering::Greater => format!(
+                "{name}: {count} now, held at {figure}. Fold what this change adds to it, or \
+                 raise the figure where the check is given it, saying why, for its reviewer \
+                 to weigh.\n"
+            ),
+            std::cmp::Ordering::Less => format!(
+                "{name}: {count} now, under its held {figure}. Lower the figure to {count} \
+                 to keep it.\n"
+            ),
+            std::cmp::Ordering::Equal => String::new(),
+        }
+    }
+
+    /// The check's log at a main with `repeated` lines against 38115
+    /// and `vm` test lines against 51414, as nix keeps it and as it
+    /// echoes it built once more.
+    fn mains_said(repeated: u32, vm: u32, echoed: bool) -> String {
         let by = if echoed {
             "no-change-raises-a-held-count> "
         } else {
             ""
         };
-        format!(
-            "{by}duplicated-lines: {repeated} now, {said} 38115. Lower the figure.\n\
-             {by}vm-test-lines: 50645 now, under its held 51414.\n"
-        )
+        let lines = [
+            line_of("duplicated-lines", repeated, 38115),
+            line_of("vm-test-lines", vm, 51414),
+        ];
+        let said = lines.iter().filter(|line| !line.is_empty());
+        said.flat_map(|line| [by, line.as_str()]).collect()
+    }
+
+    /// [`mains_said`] at a main with 50645 VM test lines.
+    fn mains_log(repeated: u32, echoed: bool) -> String {
+        mains_said(repeated, 50645, echoed)
+    }
+
+    /// The figures the tree of the main in these cases holds.
+    fn held_at(name: &str) -> Option<u64> {
+        match name {
+            "duplicated-lines" => Some(38115),
+            "vm-test-lines" => Some(51414),
+            _ => None,
+        }
+    }
+
+    /// Origin's main as a refusal reads it, its check's log by `logged`.
+    fn main_by(logged: &dyn Fn() -> Option<String>) -> Main<'_> {
+        Main {
+            logged,
+            held: &held_at,
+        }
     }
 
     // As on 16 December: main stood three under the figure, and a head
@@ -362,9 +481,8 @@ mod tests {
     #[test]
     fn a_head_refused_for_a_count_is_told_its_own_rise_and_the_room() {
         for echoed in [false, true] {
-            let told = roomed(refusal(38166), &|| {
-                Some(mains_log(38112, UNDER_ITS, echoed))
-            });
+            let logged = || Some(mains_log(38112, echoed));
+            let told = roomed(refusal(38166), &main_by(&logged));
             assert_eq!(
                 told,
                 format!(
@@ -378,7 +496,8 @@ mod tests {
                  ways through"
             );
         }
-        let over = roomed(refusal(38130), &|| Some(mains_log(38123, "held at", false)));
+        let logged = || Some(mains_log(38123, false));
+        let over = roomed(refusal(38130), &main_by(&logged));
         assert!(
             over.ends_with(
                 format!(
@@ -400,16 +519,59 @@ mod tests {
     const WEIGHED: &str = "the rise is weighed against that room alone, not the room at the \
                            main the head's gate ran on";
 
-    // A rise of 37 that fitted the room of 49 at the main its gate ran
-    // on, weighed on a main other merges had left room for seven on.
+    // The check says nothing of a count that stands at its figure, so
+    // the log of a main that stands there names none for it.
     #[test]
-    fn a_rise_that_fitted_where_its_gate_ran_is_weighed_by_the_room_at_the_main_it_lands_on() {
+    fn a_head_refused_over_a_main_that_stands_at_its_figure_is_told_its_rise_and_no_room() {
+        let logged = || Some(mains_log(38115, false));
+        assert_eq!(
+            logged().as_deref(),
+            Some(
+                "vm-test-lines: 50645 now, under its held 51414. Lower the figure to 50645 \
+                 to keep it.\n"
+            ),
+            "the log of a main at its figure names that count, which the check never does"
+        );
+        let told = roomed(refusal(38130), &main_by(&logged));
+        let rise = format!(
+            "; duplicated-lines rises by 15 with this head, from 38115 at origin's main to \
+             38130 at the merge, and that main has no room, its count being at the figure \
+             38115 or over it: {WEIGHED}, so fold all 15 of what it adds and ask again, or \
+             ask again once a fold on main leaves room for 15"
+        );
+        assert_eq!(
+            told.strip_prefix(refusal(38130).as_str()),
+            Some(rise.as_str()),
+            "a head refused over a main that stands at its figure isn't told its rise, \
+             that main has no room and both ways through"
+        );
+        for (why, held) in [
+            ("whose main holds the count at another figure", Some(38100)),
+            ("whose main holds no such count", None),
+        ] {
+            let main = Main {
+                logged: &logged,
+                held: &|_| held,
+            };
+            assert_eq!(
+                roomed(refusal(38130), &main),
+                refusal(38130),
+                "a head {why} was told a rise from the merge's figure"
+            );
+        }
+    }
+
+    // A rise of 37 that fitted a room of 49 somewhere, weighed on a
+    // main other merges had left room for seven on: what the weighing
+    // answers is a refusal, and a yes stays a yes.
+    #[test]
+    fn a_merge_that_fails_for_a_held_count_is_answered_as_a_refusal_whatever_rooms_there_are() {
         let asked = Cell::new(0);
         let weighed_on = || {
             asked.set(asked.get() + 1);
-            Some(mains_log(38108, UNDER_ITS, false))
+            Some(mains_log(38108, false))
         };
-        let told = roomed(refusal(38145), &weighed_on);
+        let main = main_by(&weighed_on);
         let rise = format!(
             "; duplicated-lines rises by 37 with this head, from 38108 at origin's main to \
              38145 at the merge, and that main's room is 7, the figure 38115 less its \
@@ -417,11 +579,65 @@ mod tests {
              again once a fold on main leaves room for 37"
         );
         assert_eq!(
-            (told.strip_prefix(refusal(38145).as_str()), asked.get()),
-            (Some(rise.as_str()), 1),
-            "a head whose rise fits no room at the main it is weighed on wasn't refused \
-             with that room and both ways through, or another main's count was read"
+            (answered_by(Err(refusal(38145)), &main), asked.get()),
+            (Err(format!("{}{rise}", refusal(38145))), 1),
+            "a merge that fails for a held count alone wasn't answered as a refusal with \
+             its rise and main's room, or main's count was read more than once"
         );
+        // Over a main with no room at all, and where nothing can be
+        // said of the rise, it is a refusal still.
+        for (why, log) in [
+            ("over a main with no room", Some(mains_log(38140, false))),
+            ("whose main's log nix didn't say", None),
+        ] {
+            let logged = || log.clone();
+            let answer = answered_by(Err(refusal(38145)), &main_by(&logged));
+            assert!(
+                answer.is_err_and(|said| said.starts_with(refusal(38145).as_str())),
+                "a merge that fails for a held count, {why}, wasn't answered as a refusal"
+            );
+        }
+        for red in [None, Some("main's own red".to_owned())] {
+            assert_eq!(
+                (answered_by(Ok(red), &main), asked.get()),
+                (Ok(()), 1),
+                "a yes wasn't answered as one, or main's count was read for it"
+            );
+        }
+    }
+
+    // A head is told each count it raises, in the order of their
+    // names, and none that stands at the merge where main has it.
+    #[test]
+    fn a_head_is_told_each_count_it_raises_and_none_that_is_mains_own() {
+        let both = refusal_of(&nix_said(38166, 51500, "held at"));
+        let repeated = format!(
+            "duplicated-lines rises by 54 with this head, from 38112 at origin's main to \
+             38166 at the merge, and that main's room is 3, the figure 38115 less its \
+             count: {WEIGHED}, so fold 51 of what it adds, or more, and ask again, or ask \
+             again once a fold on main leaves room for 54"
+        );
+        let vm = format!(
+            "vm-test-lines rises by 100 with this head, from 51400 at origin's main to \
+             51500 at the merge, and that main's room is 14, the figure 51414 less its \
+             count: {WEIGHED}, so fold 86 of what it adds, or more, and ask again, or ask \
+             again once a fold on main leaves room for 100"
+        );
+        for (why, vm_at_main, rises) in [
+            ("that raises two counts", 51400, format!("{repeated}; {vm}")),
+            (
+                "that raises one beside one main is over",
+                51500,
+                repeated.clone(),
+            ),
+        ] {
+            let logged = || Some(mains_said(38112, vm_at_main, false));
+            assert_eq!(
+                roomed(both.clone(), &main_by(&logged)),
+                format!("{both}; {rises}"),
+                "a head {why} isn't told each rise of its own and no other"
+            );
+        }
     }
 
     #[test]
@@ -429,33 +645,30 @@ mod tests {
         let asked = Cell::new(0);
         let unasked = || {
             asked.set(asked.get() + 1);
-            Some(mains_log(38112, UNDER_ITS, false))
+            Some(mains_log(38112, false))
         };
         let plain = "git couldn't merge aaaaaaaaaaaa into origin's main".to_owned();
         assert_eq!(
-            (roomed(plain.clone(), &unasked), asked.get()),
+            (roomed(plain.clone(), &main_by(&unasked)), asked.get()),
             (plain, 0),
             "a refusal that names no count was added to, or main's log was read for it"
         );
-        let moved = mains_log(38112, UNDER_ITS, false).replace("38115", "38200");
+        let moved = mains_log(38112, false).replace("38115", "38200");
         for (why, log) in [
             ("whose main's log nix didn't say", None),
-            (
-                "whose main's log names no count",
-                Some("built\n".to_owned()),
-            ),
             ("that moved the figure", Some(moved)),
             (
                 "that raises nothing over main",
-                Some(mains_log(38166, "held at", false)),
+                Some(mains_log(38166, false)),
             ),
             (
                 "that lowers a count main is over",
-                Some(mains_log(38170, "held at", false)),
+                Some(mains_log(38170, false)),
             ),
         ] {
+            let logged = || log.clone();
             assert_eq!(
-                roomed(refusal(38166), &|| log.clone()),
+                roomed(refusal(38166), &main_by(&logged)),
                 refusal(38166),
                 "a head {why} was told a rise"
             );

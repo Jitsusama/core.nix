@@ -599,4 +599,4 @@ pub(super) fn asked_at(
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

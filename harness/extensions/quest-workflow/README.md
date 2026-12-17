@@ -576,7 +576,11 @@ shipped and tested.
   `--model`, `--thinking` and `--session` or words to say first, a
   node that can't replace its process) keeps pi's screen, drops the
   variable so nothing it starts or carries asks again, and says why
-  once it is up.
+  once it is up. The tender is handed the pi to become should the
+  session leave its host for plain pi: this pi's own program and its
+  `--model` and `--thinking`, and the variables that pi starts
+  without, `PI_SCREEN` and what the first start alone was given
+  (`host/tender/` has the way back).
 - **Decide before any window opens**: to take out that blink, the
   launcher first runs `scripts/spawn-decide.ts --session-id ID
   [--model M]` headless, in the spawn's folder and environment. It
@@ -953,7 +957,16 @@ while it waits its turn leaves without running.
   before, since a README's Journey section only points
   there: each line found is listed under its file with its
   number there, its entry's stamp and the part of the entry
-  that holds the words. A search of a plan that finds no
+  that holds the words. Where no line holds the words as
+  written, the search lists the lines holding the most of
+  those of three letters or more, in any order: at least
+  two, and more than half of them
+  (`lib/internal/quest/documents/sought.ts`). A session
+  remembers a row of its record by a few of its words, in
+  another order or form than the record says them. A search
+  that finds nothing says so in a line, without the list of
+  items a `tick` that names none is given. A search of a
+  plan that finds no
   line names the call that searches the Journey. With
   neither an id nor either of those, `show` projects the
   hypha as before. Plans grow past 400 KB, mostly as notes
@@ -1375,7 +1388,7 @@ started where its folder lies in or holds such a place opens in its
 hypha's workspace, as for any place the fence hides; where the rows
 can't be read its folder stays, and its own sandbox says why.
 
-Three more keys name what the package holds no name of, and
+Four more keys name what the package holds no name of, and
 `hypha config` says each on a line of its own. `changeHost` is the
 host the machine's changes live on
 (`lib/internal/workplace/change-host.ts`): a host's name in lower
@@ -1395,15 +1408,23 @@ launcher's command that prints a host's gateway key
 words, its program first, as a bare name or a path from the root,
 which `host/service` runs as written, by no shell, where its
 environment holds no key. The report says that command by its
-program and how many words follow it, never the words.
+program and how many words follow it, never the words. `room` is
+how the place's cloud machines are laid out
+(`lib/internal/workplace/room.ts`): the root each keeps what its
+sessions share under, the bare repository there that marks one, and
+any further folders under the root whose repositories pi's git
+accepts, each of plain parts. Untold or unread, a machine goes by
+the layout the package held before a config could say
+(`lib/internal/room/layout-told-before.ts`), and the report says
+which.
 
-All three are read from the home folder's own config alone
+All four are read from the home folder's own config alone
 (`lib/internal/workplace/own-config.ts`), as `hidden` is, and only
 where no link on the way to the file strays from the home's
 `.config`, which the fence keeps read-only, by the rule the fence's
 own reader of that file holds to: one names a host a token is asked
-for and the other two a program run as the person outside every
-fence, so none comes from a config home the process names or from a
+for, two a program run as the person outside every fence, and the
+last the folders a fence keeps and pi's git runs in, so none comes from a config home the process names or from a
 file reached through a link out of the settings, and the report says
 so of one that is. None is refused for: a machine told no host, or
 one that can't be read, is handed no token, and a host told no command

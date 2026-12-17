@@ -12,8 +12,8 @@ let
   cfg = config.jitsusama.mycelium;
   carryGuards = import ./carry-guards.nix { inherit lib; };
   # The node carries only where the source it's built from keeps the
-  # person's and the leading sessions (carry-guards.nix).
-  carries = cfg.easesCarry && carryGuards.keepsTheLed mycelium;
+  # person's sessions (carry-guards.nix).
+  carries = cfg.easesCarry && carryGuards.keepsThePersons mycelium;
   # What marks, in the source the node is built from, that it reads a
   # day's count: the flag's own item, as a pattern a whole line of its
   # main.rs matches, read as text as carry-guards.nix reads its guards.
@@ -75,11 +75,11 @@ in
         is carried, so with `easesSleep` off it carries only those the
         harness parked once its own rule held. The session's harness must take a carry from the node, or the carry is
         kept and told but never made. It never carries a session the person
-        has written in or one leading others, nor one whose harness doesn't
-        say which, and reads its limits back from what it keeps, so a
-        restart lifts none. The two that keep the person's and the leading
+        has written in, nor one whose harness doesn't
+        say whether he has, and reads its limits back from what it keeps, so a
+        restart lifts none. What keeps the person's
         sessions came in mycelium's #381: where the source the node is built
-        from has no line of code for either, the node isn't told to carry
+        from has no line of code for it, the node isn't told to carry
         and the switch warns, rather than the machine refusing to update.
         Off, the node only writes what it would do. To stop, set it false
         and switch; on Linux, where no switch restarts the node, restart it
@@ -170,7 +170,7 @@ in
 
   # The node always writes, as it judges the machine, what it would do to
   # ease it, so its lines can be read before it may act. Where the machine
-  # says so, and its source keeps the guards, it makes the carries it
+  # says so, and its source keeps the guard, it makes the carries it
   # chooses. Where the machine says so, it asks the harness to park the
   # idle sessions it would put to sleep, in the folder each session's
   # harness reads. It names each machine lent for agents it may ease onto whether or not it

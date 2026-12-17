@@ -302,6 +302,12 @@ nothing and are taken from anything of his account: a line or a
 window undoes a stop and a park, and a cell may hold and wake a
 session anyway.
 
+One move does ask: a move to plain pi of a session with no screen of
+pi's. The window that shows such a session is not pi's, and the move
+takes it out of that window and onto pi's screen in its hold
+(`host/tender/`), so it is taken only on the node's vouch, and one
+the node didn't lay is told to the session as an act not taken.
+
 A session on a worker asks its node too, on the link that holds its
 presence ([`lib/mesh/worker-link.ts`](../../../lib/mesh/worker-link.ts)):
 a worker socket answers a steer's mark only on the connection that

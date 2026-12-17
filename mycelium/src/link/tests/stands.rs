@@ -16,6 +16,9 @@ use super::*;
 // What sessions use here, asked and handed on the same way.
 mod uses;
 
+// A machine's own sessions, asked over its link.
+mod sessions_here;
+
 /// What skiff, a room kestrel made, answers each ask of `asks` that
 /// `carrier` makes by the lines `asked`, as JSON, and what its node
 /// was asked for them.
@@ -24,11 +27,23 @@ async fn stands_asked_of_skiff(
     asked: &str,
     asks: &[u64],
 ) -> (Vec<Value>, Vec<Value>) {
+    asked_of_skiff(carrier, asked, asks, braking_node).await
+}
+
+/// What skiff answers each ask of `asks` that `carrier` makes by the
+/// lines `asked`, as JSON, and what the node that `node` stands at
+/// its socket was asked for them.
+async fn asked_of_skiff(
+    carrier: Carrier,
+    asked: &str,
+    asks: &[u64],
+    node: impl FnOnce(&std::path::Path) -> mpsc::UnboundedReceiver<Value>,
+) -> (Vec<Value>, Vec<Value>) {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let kept = dir.path().join("worker");
     std::fs::create_dir_all(&kept).expect("its folder");
     let starting = steering(&kept);
-    let mut node = braking_node(&starting.node);
+    let mut node = node(&starting.node);
     let (mut lines, mut far) = skiff_opened_by(carrier, &kept, starting).await;
     far.write_all(asked.as_bytes()).await.expect("it asks");
     let mut answers = started_for(&mut lines, asks).await;

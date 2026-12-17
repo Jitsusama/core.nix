@@ -162,6 +162,7 @@ pub(super) fn forget(memory: &mut Memory, still: &[Frozen]) {
         frozen(unit) && (away || matches!(state, PutOff::Owed(_)))
     };
     memory.put_off.retain(kept);
+    memory.files_unread.retain(|unit, _| frozen(unit));
 }
 
 #[cfg(test)]
@@ -411,8 +412,8 @@ pub(super) mod tests {
 
     /// A service manager that refuses every thaw, and says each writer is
     /// frozen unless it's `away`.
-    struct Refusing {
-        away: bool,
+    pub(in crate::daemon) struct Refusing {
+        pub(in crate::daemon) away: bool,
     }
 
     impl crate::freeze::Freeze for Refusing {

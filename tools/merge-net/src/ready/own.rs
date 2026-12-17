@@ -199,7 +199,7 @@ impl Own for At<'_> {
     }
 
     fn each_passed(&self, heard: &Heard) -> Tests {
-        super::passes::each_passed(self.commit, self.main, self.files, heard)
+        super::carried::before::each_passed((self.commit, self.main, self.files), heard)
     }
 
     /// What the head's runs left to the net is told (`own/left.rs`), then a pass

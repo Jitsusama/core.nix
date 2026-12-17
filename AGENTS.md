@@ -141,8 +141,8 @@ main, the same checks are built once more there first, under that limit anew
 check is built alone there, fifteen minutes at most over all of them, and a head
 that fails only what main fails, and the same way, merges with main's red named:
 main's own red holds no head. Where the merge fails for a held count the head raises, it
-is refused with its own rise and the room at the main it was weighed on, whatever room
-the main its gate ran on had (`tools/merge-net/src/ready/merged/held.rs`). On a Mac it
+is refused with its rise and that main's room (`tools/merge-net/src/ready/merged/held.rs`),
+the count's check built at main first, fifteen minutes at most, where it never was. On a Mac it
 builds none of them, says so, and the head passes unweighed. On any machine, a
 `merge-net` older than the one origin's main builds, asked of a head main doesn't hold
 yet, first builds main's and hands it the ask

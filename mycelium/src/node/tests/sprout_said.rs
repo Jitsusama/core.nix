@@ -37,7 +37,17 @@ async fn answered(skiff: &Shared<Memory>, asked: Sprout) -> Answer {
 /// the case if the node left them running, and what its asker is
 /// answered once the one second it is waited on is spent.
 pub(super) async fn never_present(skiff: &Shared<Memory>, dir: &Path) -> (String, LetGo, Answer) {
-    let sprouting = skiff.sprouted_within(sprout_on_skiff(dir), Duration::from_secs(1));
+    never_present_of(skiff, dir, sprout_on_skiff(dir)).await
+}
+
+/// As [`never_present`] says of a sprout that names skiff, of the
+/// sprout `asked`.
+async fn never_present_of(
+    skiff: &Shared<Memory>,
+    dir: &Path,
+    asked: Sprout,
+) -> (String, LetGo, Answer) {
+    let sprouting = skiff.sprouted_within(asked, Duration::from_secs(1));
     tokio::pin!(sprouting);
     let given = holder_given(dir, &mut sprouting).await;
     let held = given_after(&given, "--id").to_owned();
@@ -673,7 +683,8 @@ fn an_asker_in(procs: &Path, cwd: &Path) -> (i32, u64) {
 
 /// What a sprout by `by`, asked from a checkout under `home` by a
 /// process that sees the whole disk, is judged as on osprey, where
-/// what osprey declares is `known`.
+/// what osprey declares is `known` and a cloud machine is in its
+/// reach.
 fn judged_on_osprey(
     by: By,
     home: &Path,
@@ -683,7 +694,7 @@ fn judged_on_osprey(
     fs::create_dir_all(rows.join(".git")).expect("a checkout");
     let connected = Some(an_asker_in(&procs, &rows));
     let (asked, processes) = (sprout_here(Some(&rows)), Processes::Folder(procs));
-    let known = (known, &Guarded::of(&[]));
+    let known = (known, &Guarded::of(&[]), true);
     sprouted::sprouted_known(&asked, by, connected, &processes, home, "osprey", known)
 }
 

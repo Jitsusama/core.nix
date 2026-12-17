@@ -100,6 +100,7 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   nothing moved. Every reader lays what the file says of a record
   over the whole it follows; the node writes a machine's records
   whole, and says nothing more of them, as its claim is taken and
-  as it is let go.
+  as it is let go. The file is held to 192 KiB: past that the
+  records it says most of are written whole, most first.
 - `tests/`: the cases of `../folders.rs` kept apart from it, whose
   own note says each file.

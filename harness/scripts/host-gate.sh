@@ -85,8 +85,9 @@ generations=${HOST_GATE_GENERATIONS:-/nix/var/nix/profiles}
 # are the two modules that say which pid namespace a process is in, which
 # the setup pins for every case in the lane, and the reader of what a
 # machine's launcher says with the errors it reads a missing file by,
-# which the setup points away from the machine's own file.
-hosted='^(host/|lib/ui/|lib/core/session/|lib/core/viewer/|lib/internal/record\.ts$|lib/internal/reload/launcher-says\.ts$|lib/internal/files/errno\.ts$|lib/core/internal/keyring/(secrets\.ts|store\.ts|keychain\.ts|secret-service\.ts|secret-service-call\.mjs)$|tests/host/|tests/setup/(pi-install|xdg-sandbox|held-session|temp-root|scripts-as-text|pid-namespace)\.ts$|lib/internal/process/(pid-namespace|process-global)\.ts$|tests/support/memory-secret-store\.ts$|lib/internal/stripped-source(-start|-sweep|-comments)?\.mjs$|scripts/pi-host|scripts/host-|scripts/spawn-decide\.ts$|package\.json$|pnpm-lock\.yaml$|vitest\.config\.ts$)'
+# which the setup points away from the machine's own file, and the
+# home folder the setup holds to one layout of a cloud machine.
+hosted='^(host/|lib/ui/|lib/core/session/|lib/core/viewer/|lib/internal/record\.ts$|lib/internal/reload/launcher-says\.ts$|lib/internal/files/errno\.ts$|lib/core/internal/keyring/(secrets\.ts|store\.ts|keychain\.ts|secret-service\.ts|secret-service-call\.mjs)$|tests/host/|tests/setup/(pi-install|xdg-sandbox|held-session|temp-root|scripts-as-text|pid-namespace)\.ts$|lib/internal/process/(pid-namespace|process-global)\.ts$|lib/internal/room/layout-held\.ts$|tests/support/memory-secret-store\.ts$|lib/internal/stripped-source(-start|-sweep|-comments)?\.mjs$|scripts/pi-host|scripts/host-|scripts/spawn-decide\.ts$|package\.json$|pnpm-lock\.yaml$|vitest\.config\.ts$)'
 # Every extension, since a host loads every one and its parity cases
 # compare what each one's hooks leave in a hosted conversation with what
 # they leave in pi; and the libraries under the extensions whose tools

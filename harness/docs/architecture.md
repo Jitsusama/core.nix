@@ -105,7 +105,13 @@ each prompt, and it does not filter or rewrite earlier messages
 from a `context` hook. State that changes is said as a new
 message (`before_agent_start` can return one), and context that
 has gone stale is superseded by a message saying so, never
-removed. For state the model should always know, register a
+removed. Nor does it place a message from a `context` hook: pi
+answers any list changed there by folding the prompt and every
+tool change since into one leading system message, so the
+request's head moves at the next tool a session loads. Words
+placed in what a request sends go in from `context_with_system`,
+which leaves each system message where it stood (`sendsBehind`
+in `lib/internal/session/said-behind.ts`). For state the model should always know, register a
 standing context (`registerStandingContext` in `lib/prompt`,
 exported as `agentic-harness.pi/prompt`): it freezes the text
 into the system prompt once per session and says each change
