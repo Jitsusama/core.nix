@@ -9,7 +9,10 @@ use std::path::{Path, PathBuf};
 
 /// The folders of the guard's whose lookup fails with no disk held
 /// for them, each from its first such failure until it has been
-/// looked up for a minute or a disk is held for it. A disk is held
+/// looked up for a minute or a disk is held for it. Which disk such
+/// a folder lies on the guard can't tell, so its line says that and
+/// no more: the disk may be watched all the same, for another folder
+/// on it. A disk is held
 /// for a folder found on it before, while it answers where it was
 /// mounted, and that disk's own outage says the lookup
 /// (`Watched::looked_up`). With none to hold, the failure was
@@ -27,9 +30,12 @@ impl Unheld {
     /// as that begins and a day on, and that it fails no longer
     /// once the folder has been looked up for a minute, found or
     /// gone. A folder a disk is held for from now is said by that
-    /// disk's outage, so its own ends here unsaid: left to read on,
-    /// it was said to fail no longer a minute into a lookup that
-    /// failed still.
+    /// disk's outage, so its own ends here: left to read on, it was
+    /// said to fail no longer a minute into a lookup that failed
+    /// still. It ends with a line of its own, since the disk's
+    /// outage says nothing where another folder had begun it, and
+    /// the journal's last word of the folder was then that no disk
+    /// was watched for it.
     pub(super) fn looked_up(
         &mut self,
         tick: &Tick,
@@ -38,7 +44,13 @@ impl Unheld {
         let mut said = Vec::new();
         for (path, why) in failed {
             let Some(why) = why else {
-                self.0.remove(*path);
+                if self.0.remove(*path).is_some() {
+                    said.push(format!(
+                        "disk-guard: looking up {} fails again, with the disk it was \
+                         found on held for it now",
+                        path.display()
+                    ));
+                }
                 continue;
             };
             let outage = self.0.entry(path.to_path_buf()).or_default();
@@ -46,8 +58,8 @@ impl Unheld {
                 continue;
             };
             let unwatched = format!(
-                "{WARNING_LEVEL}disk-guard: looking up {}: {why}; the guard watches no \
-                 disk for it until it is found",
+                "{WARNING_LEVEL}disk-guard: looking up {}: {why}; the guard knows no \
+                 disk it lies on, so watches none for it until it is found",
                 path.display()
             );
             said.push(match told {
@@ -127,7 +139,7 @@ mod tests {
         let mut unheld = Unheld::default();
         let unwatched = format!(
             "{WARNING_LEVEL}disk-guard: looking up /gone/scratch: too many links; the \
-             guard watches no disk for it until it is found"
+             guard knows no disk it lies on, so watches none for it until it is found"
         );
         let steps = [
             (0.0, Some(false)),
@@ -164,11 +176,12 @@ mod tests {
     }
 
     // A folder a disk is held for is said by that disk's outage:
-    // its own ends as the hold begins, with no line. Left to read
-    // on, it was said to fail no longer a minute into a lookup that
-    // failed still.
+    // its own ends as the hold begins, with one line that says so.
+    // Left to read on, it was said to fail no longer a minute into a
+    // lookup that failed still; ended with no line, the journal's
+    // last word of it was that no disk was watched for it.
     #[test]
-    fn a_lookup_a_disk_comes_to_be_held_for_is_said_over_by_no_line() {
+    fn a_lookup_a_disk_comes_to_be_held_for_ends_with_one_line_of_the_hold() {
         let mut unheld = Unheld::default();
         let steps = [
             (0.0, Some(false)),
@@ -177,12 +190,15 @@ mod tests {
             (15.0, Some(true)),
             (80.0, None),
         ];
-        let said = steps.map(|(seconds, failed)| says(&mut unheld, seconds, failed).len());
+        let said = steps.map(|(seconds, failed)| says(&mut unheld, seconds, failed));
+        let handed = "disk-guard: looking up /gone/scratch fails again, with the disk \
+                      it was found on held for it now";
         assert_eq!(
-            (said, unheld.0.len()),
-            ([1, 0, 0, 0, 0], 0),
+            (said.each_ref().map(Vec::len), &said[2][..], unheld.0.len()),
+            ([1, 0, 1, 0, 0], &[handed.to_owned()][..], 0),
             "a folder whose lookup failed with no disk held, found and then failing \
-             with one held, was said to fail no longer; or its outage stayed open"
+             with one held, was said to fail no longer; or the hold wasn't said \
+             once, plainly, as it began; or its outage stayed open"
         );
     }
 }

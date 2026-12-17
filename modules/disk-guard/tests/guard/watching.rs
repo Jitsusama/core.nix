@@ -15,7 +15,8 @@ const SAYING: &str = "DISK_GUARD_TEST_WATCHING_SAYS";
 
 /// What a line says of a folder whose lookup fails with no disk held
 /// for it.
-const UNWATCHED: &str = "; the guard watches no disk for it until it is found";
+const UNWATCHED: &str =
+    "; the guard knows no disk it lies on, so watches none for it until it is found";
 
 /// Puts at `folder` a link to itself, which is there and leads
 /// nowhere: looking it up fails, and not as a folder that is gone.
@@ -216,6 +217,9 @@ fn said_over(named: &str, folder: &str, steps: &[(f64, Lies, u64)]) -> Option<Ve
             let warned = warned && looked.contains(&format!("/{folder}: "));
             let lasts = lasts.split(" since ").next().unwrap_or(lasts);
             Some(format!("unwatched{lasts}, warned {warned}"))
+        } else if let Some((looked, _)) = line.split_once(" fails again, with the disk ") {
+            let named = looked.ends_with(&format!("/{folder}"));
+            Some(format!("handed on, named {named}, warned {warned}"))
         } else if let Some((disk, over)) = line.split_once(" fails no longer: ") {
             let named = disk.ends_with(&format!("looking up the folders on {mount}"));
             let over = counted(over);
@@ -310,6 +314,74 @@ fn a_folder_that_cant_be_looked_up_at_a_guards_start_is_said_with_no_disk_held()
         "a lookup that failed from a guard's start, no disk held for its folder, isn't \
          said once as a warning naming the folder, or its end once and plainly, naming \
          the folder, after a minute looked up, with every step it failed"
+    );
+}
+
+// A folder said so that is found and fails again has a disk held
+// for it, and that disk's outage says the lookup from then: the
+// folder's own telling ends as the hold begins, with one plain line
+// after the disk's. Left open, it read each held failure as the
+// folder looked up, and said the lookup failed no longer a minute
+// into one that failed still.
+#[test]
+fn a_folder_said_with_no_disk_held_is_handed_to_the_disk_it_comes_to_be_held_on() {
+    use Lies::{Found, Unfound};
+    let steps = [
+        (0.0, Unfound, 10),
+        (5.0, Found, 10),
+        (10.0, Unfound, 10),
+        (15.0, Unfound, 10),
+        (70.0, Unfound, 10),
+        (75.0, Unfound, 10),
+    ];
+    let Some(said) = said_over(
+        "a_folder_said_with_no_disk_held_is_handed_to_the_disk_it_comes_to_be_held_on",
+        "scratch",
+        &steps,
+    ) else {
+        return;
+    };
+    assert_eq!(
+        said,
+        [
+            "unwatched, warned true",
+            "held, warned true",
+            "handed on, named true, warned false"
+        ],
+        "a folder said to have no disk held, found and then failing with its disk \
+         held, wasn't handed to the disk's own telling with one plain line after the \
+         disk's; or was said to fail no longer while its lookup failed still"
+    );
+}
+
+// A command's guard looks once and has found no folder before, so
+// each lookup of its that fails has no disk held: said there, the
+// line told whoever ran `plan` or `explain` that no disk was watched
+// for a folder the running guard held one for. A guard that steps
+// over the same folder says it, once.
+#[test]
+fn a_commands_one_look_says_nothing_of_a_folder_it_cant_look_up() {
+    const NAMED: &str = "a_commands_one_look_says_nothing_of_a_folder_it_cant_look_up";
+    if std::env::var(SAYING).is_ok_and(|asked| asked == NAMED) {
+        let (asked, stepped, start) = (Home::new(), Home::new(), wall());
+        let (mut command, _) = watching(&asked);
+        let scratch = asked.root.join("scratch");
+        unfound(&scratch);
+        // Whatever each answers of a folder it can't read, its look
+        // comes first.
+        let _ = command.preview(&after(start, 0.0), None, None, true);
+        let _ = command.explain(&after(start, 5.0), &scratch);
+        let (mut guard, _) = watching(&stepped);
+        unfound(&stepped.root.join("scratch"));
+        guard.step(&after(start, 10.0), &CALM).unwrap();
+        return;
+    }
+    let said = crate::quests_unread::said_in(&format!("watching::{NAMED}"), SAYING, NAMED);
+    assert_eq!(
+        said.matches(UNWATCHED).count(),
+        1,
+        "a plan's or an explain's one look said a lookup failed with no disk held, as \
+         only a step does; or the step didn't: {said}"
     );
 }
 

@@ -169,7 +169,13 @@ impl Guard {
     /// was seen of those already watched, and those whose folder can't
     /// be looked up at this step. A user daemon watches the store
     /// when it looks after an account's generations, which free it.
-    pub(super) fn watch(&mut self, tick: &Tick) {
+    /// Answers what is to be said of the folders whose lookup fails
+    /// with no disk held for them (`Unheld`), which a step says and a
+    /// command's one look doesn't: its guard has found no folder yet,
+    /// so each failing lookup of its is unheld, and the line said
+    /// there told whoever ran `plan` that no disk was watched for a
+    /// folder the running guard held one for.
+    pub(super) fn watch(&mut self, tick: &Tick) -> Vec<String> {
         let mut seen: BTreeMap<u64, Watched> = BTreeMap::new();
         let lay_on: BTreeMap<PathBuf, u64> = self
             .watched
@@ -249,9 +255,12 @@ impl Guard {
         for (device, watched) in &mut seen {
             watched.looked_up(tick, unfound.get(device).map(String::as_str));
         }
-        for unwatched in self.unheld.looked_up(tick, &unheld) {
-            say!("{unwatched}");
-        }
+        // A folder two sources name is looked up for each, and a
+        // fault of the moment fails one look and not the other: found
+        // at either, it lies on a disk watched at this step.
+        let found = |path: &Path| seen.values().any(|disk| disk.under.contains(path));
+        unheld.retain(|path, why| why.is_none() || !found(path));
+        let unwatched = self.unheld.looked_up(tick, &unheld);
         // What is left went. The beats' record is had behind no
         // more than a beat's write, as at each write of the status.
         let mut beaten = self.beaten.lock().unwrap_or_else(PoisonError::into_inner);
@@ -281,6 +290,7 @@ impl Guard {
         self.spent_on.retain(|device| seen.contains_key(device));
         self.memory.spent_due = !self.spent_on.is_empty();
         self.watched = seen;
+        unwatched
     }
 }
 
@@ -299,6 +309,7 @@ mod tests {
     use std::io;
     use std::os::unix::fs::symlink;
     use std::path::{Path, PathBuf};
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex};
 
     // Which lookups say a folder is gone and which that it couldn't be
@@ -359,16 +370,58 @@ mod tests {
         guard.watch(&tick);
         fs::remove_dir(&scratch).unwrap();
         symlink(&scratch, &scratch).unwrap();
-        guard.watch(&tick);
+        let while_held = guard.watch(&tick).len();
         let held: Vec<u64> = guard.watched.keys().copied().collect();
         let disk = guard.watched.remove(&here).unwrap();
         guard.watched.insert(here.wrapping_add(1), disk);
-        guard.watch(&tick);
+        // With its hold ended the folder has no disk to say its
+        // lookup, so it is said of the folder from that look.
+        let unheld: Vec<bool> = (guard.watch(&tick).iter())
+            .map(|line| line.contains("; the guard knows no disk it lies on, "))
+            .collect();
         assert_eq!(
-            (held, guard.watched.len()),
-            (vec![here], 0),
+            (held, guard.watched.len(), while_held, unheld),
+            (vec![here], 0, 0, vec![true]),
             "a disk whose folder can't be looked up isn't held, or is held still under \
-             a number its mount no longer answers to"
+             a number its mount no longer answers to; or the folder's lookup was said \
+             of it while its disk was held, or wasn't once the hold had ended"
+        );
+    }
+
+    // A folder two sources name is looked up once for each. With
+    // descriptors short a look fails at one try and not at the next:
+    // failed for one source and found for the other, the folder was
+    // said to have no disk watched for it at a step that watched its
+    // disk with the folder under it.
+    #[test]
+    fn a_folder_found_at_one_of_a_steps_looks_is_said_to_have_no_disk_at_neither() {
+        let home = tempfile::tempdir().unwrap();
+        let scratch = home.path().join("scratch");
+        let mut guard = crate::daemon::tests::watching(home.path());
+        let again = guard.config.sources["scratch"].clone();
+        guard
+            .config
+            .sources
+            .insert("scratch-again".to_owned(), again);
+        let failed = AtomicBool::new(false);
+        guard.lookup_with(Arc::new(move |path: &Path| {
+            if path == scratch.as_path() && !failed.swap(true, Ordering::Relaxed) {
+                return Err(io::Error::other("out of descriptors"));
+            }
+            pool(path)
+        }));
+        let tick = Tick {
+            wall: 0.0,
+            monotonic: 0.0,
+            suspended: 0.0,
+            boot: String::new(),
+        };
+        let said = guard.watch(&tick);
+        assert_eq!(
+            (said, guard.watched.len()),
+            (vec![], 1),
+            "a folder whose lookup failed for one source and found its disk for \
+             another was said to have no disk watched for it, or its disk isn't watched"
         );
     }
 

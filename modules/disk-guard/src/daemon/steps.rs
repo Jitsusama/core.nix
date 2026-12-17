@@ -149,6 +149,7 @@ impl Guard {
     /// it, and how it's in use now. Nothing is taken.
     pub fn explain(&mut self, tick: &Tick, path: &Path) -> io::Result<Explained> {
         self.memory.awake.observe(tick);
+        // Its lines are a stepping guard's to say, as `watch` says.
         self.watch(tick);
         let (mut scan, offers, _) = self.offers(tick, None)?;
         let holds = |held: &Path| path.starts_with(held);
@@ -275,7 +276,9 @@ impl Guard {
             self.resume(tick)?;
         }
         self.memory.awake.observe(tick);
-        self.watch(tick);
+        for unwatched in self.watch(tick) {
+            say!("{unwatched}");
+        }
         if let Some(disks) = &mut self.disks {
             disks.observe(tick);
         }
