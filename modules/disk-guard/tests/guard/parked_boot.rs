@@ -8,9 +8,9 @@
 #[cfg(target_os = "linux")]
 use crate::daemon::{CALM, Home, held_tree, tick_at, touch};
 use crate::discover::{dir, file};
-use crate::parked::set;
 #[cfg(target_os = "linux")]
 use crate::parked::{cut_for, marker, parking};
+use crate::parked::{going, set};
 use crate::survey::{DAY, now, real, written_ago};
 use disk_guard::clock::Awake;
 #[cfg(target_os = "linux")]
@@ -20,42 +20,49 @@ use disk_guard::parks::{Parks, Token};
 use std::fs;
 use std::path::Path;
 
-/// What the markers in `parked` say to a guard whose boot's token
-/// can't be read: one that names no boot is judged by its time, as
-/// every marker was before one named its boot.
+/// What the markers in `parked` say to a guard that asks for no token:
+/// each is judged by its time, as every marker was before one named its
+/// boot.
 pub(crate) fn read(parked: &Path, quests: &Path, clock: (f64, f64), awake: &Awake) -> Parks {
-    disk_guard::parks::read(parked, quests, clock, &Token::Unread, awake)
+    disk_guard::parks::read(parked, quests, clock, &Token::Unasked, awake)
 }
 
 // A marker that names its boot is this boot's by the token alone, on
 // either side of when the clock says the boot began; one that names
 // none, or names it in no words, or can't be read, is judged by its
 // time as before. With this boot's token unread each that names one
-// holds, and where none is asked for, as on a Mac, each is judged by
-// its time whatever it names. The week ends one that names this boot
-// too.
+// holds, counted as telling less, and where none is asked for, as on a
+// Mac, each is judged by its time whatever it names. One written since
+// this boot that names another is let go and counted. A marker that
+// names its boot is read for its quest as any is, and the week ends
+// one whether this boot's token reads or not.
 #[test]
 fn a_marker_that_names_its_boot_is_judged_by_the_token_whatever_its_time() {
     let home = tempfile::tempdir().unwrap();
     let home = real(home.path());
     let (quests, parked) = (dir(&home.join("quests")), dir(&home.join("parked")));
     let said = [
-        ("s-this", r#"{"boot":"boot-a"}"#),
+        (
+            "s-this",
+            r#"{"boot":"boot-a","quest":"QEST-20200101-HELDAA"}"#,
+        ),
         ("s-other", r#"{"boot":"boot-b"}"#),
         ("s-none", r#"{"session":"s-none"}"#),
         ("s-blank", r#"{"boot":""}"#),
         ("s-seven", r#"{"boot":7}"#),
         ("s-torn", r#"{"boot":"boot-a""#),
     ];
+    going(&quests, "QEST-20200101-HELDAA");
     for (name, said) in said {
         let path = parked.join(format!("{name}.json"));
         file(&path, said);
         written_ago(&path, 3600.0);
     }
     let at = now();
-    let read = |booted: f64, token: &Token| {
-        disk_guard::parks::read(&parked, &quests, (booted, at), token, &Awake::default()).sessions
+    let whole = |booted: f64, token: &Token| {
+        disk_guard::parks::read(&parked, &quests, (booted, at), token, &Awake::default())
     };
+    let read = |booted: f64, token: &Token| whole(booted, token).sessions;
     // A boot the clock dates a day before the markers, and one it dates
     // a day after them, as a clock stepped forward dates it.
     let (before, after) = (at - DAY, at + DAY);
@@ -80,11 +87,33 @@ fn a_marker_that_names_its_boot_is_judged_by_the_token_whatever_its_time() {
         (set(&[]), with(&["s-this", "s-other"], &unnamed)),
         "where no token is asked for, a marker wasn't judged by its time"
     );
+    let other = parked.join("s-other.json");
+    let (stepped, since) = (whole(after, &this), whole(before, &this));
+    assert_eq!(
+        (stepped.quests, stepped.untold),
+        (set(&["QEST-20200101-HELDAA"]), vec![]),
+        "a marker that names this boot held no quest, or one of another boot dated before \
+         this one was counted"
+    );
+    assert!(
+        since.untold.contains(&other),
+        "a marker written since this boot that names another wasn't counted: {:?}",
+        since.untold
+    );
+    let unjudged = whole(after, &Token::Unread).untold;
+    assert_eq!(
+        unjudged,
+        [other, parked.join("s-this.json")],
+        "with this boot's token unread, the markers held unjudged weren't the ones counted"
+    );
     written_ago(&parked.join("s-this.json"), 8.0 * DAY);
     assert_eq!(
-        read(at - 9.0 * DAY, &this),
-        with(&[], &unnamed),
-        "a marker that names this boot held past its week"
+        (
+            read(at - 9.0 * DAY, &this),
+            read(at - 9.0 * DAY, &Token::Unread)
+        ),
+        (with(&[], &unnamed), with(&["s-other"], &unnamed)),
+        "a marker that names a boot held past its week"
     );
 }
 
@@ -101,6 +130,11 @@ fn this_boots_token_is_the_kernels_line_for_it_or_unread() {
     file(&line, "3f6a9d02-51c4-4e0b-9a77-0c1d2e3f4a5b\n");
     let token = Token::Read("3f6a9d02-51c4-4e0b-9a77-0c1d2e3f4a5b".to_owned());
     assert_eq!(Token::of(&processes), token, "with a line");
+    assert_eq!(
+        (Token::said(" boot-a\n"), Token::said("\n")),
+        (Token::Read("boot-a".to_owned()), Token::Unread),
+        "a tick's word for its boot"
+    );
     for (what, said) in [
         ("an empty line", b" \n".to_vec()),
         ("a line too long", [b'a'; 257].to_vec()),
@@ -120,12 +154,13 @@ fn this_boots_token_is_the_kernels_line_for_it_or_unread() {
 // from before this boot holds no tree, and one written a minute into it
 // does. The guard's clock is an hour past the boot, so both are within
 // their week however long the machine has been up, and only the boot
-// tells them apart. One that names its boot is told by the name: this
+// tells them apart. One that names its boot is told by the name, which
+// the guard's steps hold against their tick's word for this boot: this
 // boot's holds its tree though dated before the boot, and another's
 // holds none though dated since.
 #[cfg(target_os = "linux")]
 #[test]
-fn a_marker_from_before_this_boot_holds_no_tree() {
+fn a_guard_tells_a_markers_boot_by_its_name_and_by_its_time_where_it_names_none() {
     let boot = disk_guard::sys::boot(Path::new("/proc/stat")).unwrap();
     let hour_in = |monotonic: f64| Tick {
         wall: boot.wall + 3600.0 + (monotonic - 3600.0),
@@ -134,15 +169,11 @@ fn a_marker_from_before_this_boot_holds_no_tree() {
     let rows = [
         (60, None, true),
         (-60, None, false),
-        (-60, Some("boot-a"), true),
-        (60, Some("boot-b"), false),
+        (-60, Some("test"), true),
+        (60, Some("another"), false),
     ];
     for (written, named, held) in rows {
         let home = Home::new();
-        file(
-            &home.root.join("proc/sys/kernel/random/boot_id"),
-            "boot-a\n",
-        );
         let built = held_tree(&home, 400);
         let mut guard = home.guard(parking(&home));
         guard.step(&hour_in(3600.0), &CALM).unwrap();
@@ -153,7 +184,8 @@ fn a_marker_from_before_this_boot_holds_no_tree() {
             "QEST-20200101-ABSENT",
         );
         if let Some(named) = named {
-            file(&parked, &format!(r#"{{"boot":"{named}"}}"#));
+            let said = format!(r#"{{"boot":"{named}","quest":"QEST-20200101-ABSENT"}}"#);
+            file(&parked, &said);
         }
         touch(&parked, crate::whole_seconds(boot.wall) + written);
         fs::remove_dir_all(home.root.join("proc/400")).unwrap();

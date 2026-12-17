@@ -37,8 +37,8 @@ const READ: u64 = 64 * 1024;
 /// step reads the markers for its look and again for each survey.
 const LINGERS: f64 = 300.0;
 
-/// What tells this boot from another whatever the clock says: the
-/// token its kernel minted for it, which a marker names as `boot`.
+/// What tells this boot from another where the clock can't: the token
+/// its kernel minted for it, which a marker names as `boot`.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Token {
     /// The kernel's own for this boot, as the harness reads it.
@@ -50,27 +50,31 @@ pub enum Token {
 }
 
 impl Token {
-    /// This boot's, as the kernel says it under `processes`, where the
-    /// harness reads it too. One that won't read, or reads as nothing,
-    /// is unread, and holds a marker that names any.
-    #[cfg(target_os = "linux")]
+    /// This boot's, as the kernel's `line` for it says, trimmed, which
+    /// is how the harness reads it: a line that says nothing is unread,
+    /// and holds a marker that names any. On a Mac none is asked for,
+    /// whatever the line: its markers are judged by their time alone,
+    /// and its boot is its clock's zero, so there the week ends one.
+    pub fn said(line: &str) -> Self {
+        if cfg!(target_os = "macos") {
+            return Self::Unasked;
+        }
+        match line.trim() {
+            "" => Self::Unread,
+            token => Self::Read(token.to_owned()),
+        }
+    }
+
+    /// This boot's, read from the kernel's own file under `processes`,
+    /// for a command, which has no tick to say it: the guard's own
+    /// steps go by their tick's. One that won't read is unread.
     pub fn of(processes: &Path) -> Self {
         // The kernel's line is thirty-six letters; a longer one is no
         // token.
         const MOST: u64 = 256;
-        let said = small(&processes.join("sys/kernel/random/boot_id"), MOST).ok();
-        let said = said.and_then(|said| String::from_utf8(said).ok());
-        match said.as_deref().map(str::trim) {
-            Some(token) if !token.is_empty() => Self::Read(token.to_owned()),
-            _ => Self::Unread,
-        }
-    }
-
-    /// None on a Mac, whose markers are judged by their time alone: its
-    /// boot is its clock's zero, so there the week ends one.
-    #[cfg(target_os = "macos")]
-    pub fn of(_processes: &Path) -> Self {
-        Self::Unasked
+        let line = small(&processes.join("sys/kernel/random/boot_id"), MOST).ok();
+        let line = line.and_then(|line| String::from_utf8(line).ok());
+        Self::said(line.as_deref().unwrap_or_default())
     }
 
     /// Whether a marker is of the boot this token is of: by the boot it
@@ -101,9 +105,11 @@ pub struct Parks {
     /// The markers that told less than one should: those that couldn't be
     /// read as a JSON object or were too large to be, the folder of them
     /// where that can't be, those naming a quest by no id or one there's
-    /// no README of, and those dated over an hour ahead. Each keeps no
-    /// less than a guard that read no marker kept, and a survey's line
-    /// counts them and names the first.
+    /// no README of, those dated over an hour ahead, and those naming
+    /// a boot while this boot's token was unread. Each keeps no less
+    /// than a guard that read no marker kept. Counted with them, and
+    /// holding nothing: one written since this boot that names
+    /// another. A survey's line counts them all and names the first.
     pub untold: Vec<PathBuf>,
 }
 
@@ -114,14 +120,16 @@ pub struct Parks {
 /// its quest read as nobody's. A marker holds from the boot it was
 /// made in, as the harness reads one, since what would wake its session
 /// goes with the machine. One that names its boot, in `boot`, is this
-/// boot's where it names `token`, whatever the clock says: the boot's
-/// time is the wall clock less the time since boot, so a clock stepped
-/// forward by more than a park's age dates the boot after the marker,
-/// and the guard then read as nobody's a quest whose session the
-/// harness still held parked. One that names none is this boot's where
-/// its file was written since `booted`. Either holds for a week awake
-/// from its writing, by `awake`, so a session parked and forgotten
-/// still ages out. A Mac's boot is its clock's zero and it is asked for
+/// boot's where it names `token`, whenever the clock says the boot
+/// began: the boot's time is the wall clock less the time since boot,
+/// so a clock stepped forward by more than a park's age dates the boot
+/// after the marker, and the guard then read as nobody's a quest whose
+/// session the harness still held parked. One that names none is this
+/// boot's where its file was written since `booted`. Either holds for
+/// a week awake from its writing, by `awake`, so a session parked and
+/// forgotten still ages out; the week is counted on the wall clock, so
+/// a step forward of a week less a park's age still ends it. A Mac's
+/// boot is its clock's zero and it is asked for
 /// no token, so there the week alone ends one. A link is no marker. The
 /// session is the one the file is named for, whatever it holds, and the
 /// quest the one it says in `quest`, read whatever else it says.
@@ -190,10 +198,20 @@ pub fn read(
             .and_then(|said| said.get("boot"))
             .and_then(serde_json::Value::as_str)
             .filter(|named| !named.is_empty());
-        if !token.made(named, written.is_some_and(|at| at >= booted)) {
+        let since = written.is_some_and(|at| at >= booted);
+        if !token.made(named, since) {
+            // One written since this boot that names another is let go,
+            // as the harness lets it go, and counted: the clock went
+            // back, or the harness reads another token than this does.
+            if since {
+                found.untold.push(path);
+            }
             continue;
         }
-        let mut told = written.is_some_and(|at| at - now <= AHEAD);
+        // One that names a boot this guard couldn't judge it by holds
+        // with its boot untold.
+        let unjudged = named.is_some() && *token == Token::Unread;
+        let mut told = !unjudged && written.is_some_and(|at| at - now <= AHEAD);
         match path.file_stem().and_then(|name| name.to_str()) {
             Some(session) => {
                 found.sessions.insert(session.to_owned());

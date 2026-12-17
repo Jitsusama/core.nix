@@ -302,7 +302,9 @@ impl Guard {
     /// reading of the processes.
     pub(super) fn parks(&mut self, boot: &crate::snapshots::Boot, tick: &Tick) -> Parked {
         let clock = (boot.wall, tick.wall);
-        let token = crate::parks::Token::of(&self.processes);
+        // The tick's own word for this boot, which this look's session
+        // records are judged by too.
+        let token = crate::parks::Token::said(&tick.boot);
         let mut read = crate::parks::read_each(&self.config, clock, &token, &self.memory.awake);
         self.lingering.hold(&mut read, tick.monotonic);
         read

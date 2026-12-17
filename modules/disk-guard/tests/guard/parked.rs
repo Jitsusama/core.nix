@@ -21,7 +21,8 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 /// The marker session `name` leaves in `parked` as it parks with `quest`
-/// loaded, as the harness writes one.
+/// loaded, as the harness writes one where it reads no token for its
+/// boot.
 pub(crate) fn marker(parked: &Path, name: &str, quest: &str) -> PathBuf {
     let path = parked.join(format!("{name}.json"));
     let said = format!(

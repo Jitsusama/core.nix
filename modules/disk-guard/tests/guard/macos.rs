@@ -343,6 +343,18 @@ fn this_mac_places_a_root_through_no_link() {
     );
 }
 
+// A Mac's guard asks for no boot token, of its tick's word or of a
+// kernel's file, so a park's marker is judged there by its time alone.
+#[test]
+fn this_mac_s_guard_asks_for_no_boot_token() {
+    use disk_guard::parks::Token;
+    assert_eq!(
+        (Token::said("boot-a"), Token::of(Path::new("/proc"))),
+        (Token::Unasked, Token::Unasked),
+        "a Mac's guard was given a token to judge a marker by"
+    );
+}
+
 // macOS says 1 of a thread in the background band and 0 of one that
 // isn't, and says the same of a process whole. The night's count
 // lowers its own thread, and the process is left as it was: lowered

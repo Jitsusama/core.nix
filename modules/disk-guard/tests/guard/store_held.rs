@@ -453,7 +453,7 @@ fn where_nothing_read_says_who_holds_a_tree_no_tree_is_said_to_have_ended() {
 // boot it still holds where it names this one or this one's can't be
 // read, and dated since it holds nothing where it names another.
 #[test]
-fn a_marker_from_before_the_boot_and_a_holder_started_too_far_off_hold_nothing() {
+fn a_marker_of_another_boot_and_a_holder_started_too_far_off_hold_nothing() {
     let machine = keeping(&kept(&owners()));
     holding(&machine);
     record(&machine, "stray", "/home/u/trees/stray", (9, 100), "s-3");
