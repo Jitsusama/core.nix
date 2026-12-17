@@ -81,19 +81,31 @@ output is in the file and none is left in `flake.nix`.
   read line by line and merge apart, a pass isn't left standing over a move
   of it on main, a yes is weighed again where main moved it under the
   weighing, and a Mac's checks are taken to read it.
-- A gate's run is replayed onto a main a builder keeps evaluated whichever
-  way main moved the file. Going back, a change one of whose added lines
-  names an output main gave or took away since, as `lib.clippy` or in an
-  `inherit (self.lib)` on one line, still runs on its own base
-  (`modules/nix-offload/offload/src/replay.rs`). A change that calls an
-  output whose body alone main moved is checked with the body the kept
-  main holds, as it is for any file main moved that it doesn't touch.
-- A `merge-net` or `nix-offload` installed before this record takes
-  `lib-outputs.nix` for any file at the top: two changes that each add an
-  output are not read apart, a pass can stand over main's move of it, and a
-  change that names an output given minutes before can fail on a replayed
-  base, until the machine switches: run it again once a newer main is
-  kept.
+- A gate's run is not replayed onto another main across a move of the
+  file, as it was not across a move of `flake.nix` (`EVERYWHERE` in
+  `modules/nix-offload/offload/src/replay.rs`): every check reads it, and
+  an output may be given by a name on its line, by an `inherit` or as a
+  member of a set, which its lines read apart don't tell.
+- `merge-net ready` asks the `merge-net` that main builds, so it holds the
+  file from the merge on. A `nix-offload` installed before this record
+  takes `lib-outputs.nix` for any file at the top until its machine
+  switches: it replays a gate across main's move of it, so a change that
+  names an output given minutes before can fail on a replayed base, and
+  it leaves a Mac's checks uncompared for a change that moves only this
+  file.
+- A head that only adds an output no longer waits for a review round for
+  touching `flake.nix`, which `ready` asks of every head that moves that
+  file, since it pins outside code. `lib-outputs.nix` pins none: an input
+  is still named in `flake.nix`.
+- The kept pass of the merged tree's lint of the mycelium (`alike` in
+  `tools/merge-net/src/ready/which/past/check.rs`) is told by the crate's
+  folder, `flake.nix` and `flake.lock`, and not by this file, which hands
+  the mycelium on as `flake.nix` made it. An output that changed what it
+  hands on would have to be added there.
+- No output reads `self.checks` or `self.legacyPackages`: changed-checks
+  takes a use of those outside `flake.nix` and `checks.nix` as a read of
+  every folder's checks.
+- `lib-outputs.nix` is held to the same 800 lines, and stands at 437.
 - No VM test owns `lib-outputs.nix`, as none owned these lines of
   `flake.nix`: the net's round after the merge is what runs a VM test that
   reads an output through it.

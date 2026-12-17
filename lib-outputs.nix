@@ -5,9 +5,10 @@
 # file may reach. Every check reads this file as it reads flake.nix,
 # since the checks' names are read through `self.lib`
 # (mycelium/checks.nix), so an output added still reaches every check
-# (docs/decisions/0014-lib-outputs-beside-the-flake.md). An output is a
-# line here that opens with its name, under a comment saying what a
-# repository does with it.
+# (docs/decisions/0014-lib-outputs-beside-the-flake.md). An output is
+# given here by its name, under a comment saying what a repository does
+# with it, and none may read `self.checks` or `self.legacyPackages`,
+# which would have every check read every folder's checks.
 {
   self,
   moduleFrom,

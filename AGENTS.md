@@ -10,8 +10,7 @@ no framework, and nothing found by scanning the file tree.
 | Path                | Holds                                                     |
 | ------------------- | --------------------------------------------------------- |
 | `flake.nix`         | the index: every module, role and input, by module system |
-| `home-modules.nix`, `darwin-modules.nix`, `nixos-modules.nix` | the lists `flake.nix` reads: a module system's modules, roles and hardware |
-| `lib-outputs.nix` | the `lib` outputs `flake.nix` reads |
+| `home-modules.nix`, `darwin-modules.nix`, `nixos-modules.nix`, `lib-outputs.nix` | what `flake.nix` reads: a module system's modules, roles and hardware, and `lib` |
 | `modules/<tool>/`   | one tool: a module per system, its config files, checks   |
 | `roles/<role>/`     | what a machine is for: imports only, one file per system  |
 | `hardware/<model>/` | one machine model's needs, and the kernel it runs         |
