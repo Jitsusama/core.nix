@@ -31,6 +31,14 @@
  * session could have settled that week 12 read, by their words, as
  * kinds that are his. One run on a warm cache is what a guess-free
  * rule costs an ask that was his all along.
+ *
+ * A reply that ended on an ask with another reply after it, before
+ * the session settled, is weighed the same way and once: its line is
+ * sent back saying it was a reply before the last that asked, and
+ * where it was itself the answer to a send-back it goes on to them,
+ * as of when that reply ended. Each such settling is said in the
+ * session's log ({@link EARLIER_ASK_ENTRY}), since until 17 December
+ * 2026 nothing read such an ask and no list showed the loss.
  */
 
 /** The log entry that says an ask was sent back before it reached its person. */
@@ -50,12 +58,58 @@ export function freshSettleFirst(): SettleFirstMemory {
 	return { sentBack: false };
 }
 
-/** What a first ask is sent back with. */
-export function settleFirstText(asked: string): string {
+/**
+ * The log entry that says a settling held an earlier reply ended on
+ * an ask while its last reply said nothing of it: its data is a
+ * {@link CarriedAsk}.
+ */
+export const EARLIER_ASK_ENTRY = "away-ask-carried";
+
+/** An earlier reply's ask, and what became of it as its session settled. */
+export interface CarriedAsk {
+	/** The ask's line. */
+	readonly asked: string;
+	/** When the reply that asked ended, as an ISO time. */
+	readonly endedAt: string;
+	/**
+	 * What was done with it: `raised` to its person, as of when its
+	 * reply ended; `stood` already on that line, so nothing was said
+	 * anew; `sent-back` to be weighed as a first ask is; or left to
+	 * the absence that judges a run while its person is `away`.
+	 */
+	readonly did: "raised" | "stood" | "sent-back" | "away";
+}
+
+/**
+ * What the log says of an earlier reply's ask, by its `fate`: one
+ * `judged` was raised, or stood already on its line.
+ */
+export function carriedAsk(
+	ask: { readonly asked: string; endedAt: number; stood: boolean },
+	fate: "judged" | "sent-back" | "away",
+): CarriedAsk {
+	const judged = ask.stood ? "stood" : "raised";
+	return {
+		asked: ask.asked,
+		endedAt: new Date(ask.endedAt).toISOString(),
+		did: fate === "judged" ? judged : fate,
+	};
+}
+
+/** Which reply asked, as a send-back opens: the last, or one before it. */
+export function replyThatAsked(earlier: boolean): string {
+	return earlier ? "A reply before your last" : "Your last reply";
+}
+
+/**
+ * What a first ask is sent back with, `earlier` where a reply before
+ * the last asked it.
+ */
+export function settleFirstText(asked: string, earlier = false): string {
 	const line =
 		asked.length > MAX_ASKED ? `${asked.slice(0, MAX_ASKED)}…` : asked;
 	return [
-		`Your last reply asks the person: "${line}". It has not reached them yet. First settle what is yours to settle.`,
+		`${replyThatAsked(earlier)} asks the person: "${line}". It has not reached them yet. First settle what is yours to settle.`,
 		"Theirs alone are a release to production, spending, anything in their name, a step nothing undoes, and taste that no rule, skill or earlier word of theirs settles. Everything else is yours: look for the answer in your records, the skills and the repository's guide, put what you can't find to the network (mesh_send to need), then choose, act, and tell them after what you did and what undoes it.",
 		"If it is theirs, end again on the `Needs you:` line and the lines under it, saying in them which of those it is. It reaches them as you write it then.",
 	].join("\n");
@@ -64,13 +118,15 @@ export function settleFirstText(asked: string): string {
 /**
  * Decide what follows a run that ended asking `asked`, a line nothing
  * says to its person yet, or `undefined` where it asked nothing new:
- * the words to send it back with, as `words` says them of its line,
- * or nothing where it goes on to them. Updates `memory`.
+ * the words to send it back with, as `words` says them of its line
+ * and of whether an `earlier` reply than the last asked it, or
+ * nothing where it goes on to them. Updates `memory`.
  */
 export function beforeAsking(
 	asked: string | undefined,
 	memory: SettleFirstMemory,
-	words: (asked: string) => string = settleFirstText,
+	words: (asked: string, earlier: boolean) => string = settleFirstText,
+	earlier = false,
 ): string | undefined {
 	if (memory.sentBack) {
 		memory.sentBack = false;
@@ -78,5 +134,5 @@ export function beforeAsking(
 	}
 	if (asked === undefined) return undefined;
 	memory.sentBack = true;
-	return words(asked);
+	return words(asked, earlier);
 }

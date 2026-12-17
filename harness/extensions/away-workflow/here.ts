@@ -78,6 +78,15 @@
  * that went while the session was down is known gone once its start
  * has raised the looks that stand, and the question is said then.
  *
+ * A run can end more than once before its session settles, and only
+ * the last reply was judged: on 16 December a reply that ended on a
+ * `Needs you:` line had a reply to a peer after it 3.6 seconds on,
+ * and no row rose for 3 h 20 min. So the ask an earlier reply of the
+ * settling ended on is judged first, as a reply that settled then
+ * would have been, and stands from when that reply ended. Not where
+ * the last reply governs, nor where a line of theirs came after the
+ * ask: the reply to that line settles it, as it does one that stood.
+ *
  * Nothing tells whether the line and the look ask one thing, so the
  * look is taken for the ask only where that costs least. A look
  * raised in an earlier run, raised again by a start, or said again
@@ -122,6 +131,11 @@ import {
 } from "./answered.ts";
 import { askIn, askPartsIn, needsNothing } from "./asking.ts";
 import { choiceOnlyInQuestion } from "./folded.ts";
+import {
+	type EarlierAsk,
+	earlierAskOf,
+	type RunSummary,
+} from "./keep-going.ts";
 import { type KeptWants, sweepKept } from "./kept-wants.ts";
 import type { OverCause } from "./written-to.ts";
 
@@ -154,6 +168,14 @@ export interface HereWants {
 	 * line: the reply to them that asks on another asks anew.
 	 */
 	asksAnew(text: string): string | undefined;
+	/**
+	 * The ask an earlier reply of the settling `ran` ended on, where it
+	 * is still to be judged before the last reply is: its reply, the
+	 * line it asks on, and whether a question stood on that line
+	 * already. Nothing where the last reply governs (keep-going.ts), or
+	 * a line of theirs was written since that reply ended.
+	 */
+	earlier(ran: RunSummary): EarlierAsked | undefined;
 	/**
 	 * A run their absence judges rests blocked, on `text`: what it is
 	 * blocked on is said for them, once while that line stands, as with
@@ -190,6 +212,14 @@ export interface HereWants {
 	present(): void;
 	/** Take up what the session's file says still stands. */
 	restore(): void;
+}
+
+/** An earlier reply's ask, as it is judged when its session settles. */
+export interface EarlierAsked extends EarlierAsk {
+	/** The line it asks on. */
+	readonly asked: string;
+	/** Whether a question stood on that line before it was judged. */
+	readonly stood: boolean;
 }
 
 /** How a run ended, as far as settling a line of theirs asks. */
@@ -245,6 +275,8 @@ export function hereWants(
 	const answering: Answering = freshAnswering();
 	/** When the run before this one ended: a look raised since is this run's. */
 	let ended = Date.now();
+	/** When their newest line was written, of any kind. */
+	let wroteAt: number | undefined;
 	/**
 	 * End the question their line was written to, since the reply to
 	 * that line asks it no more: ended as their word ended one before
@@ -428,8 +460,9 @@ export function hereWants(
 			const more = parts === undefined ? undefined : { parts };
 			// The line it last said, whole as it was: nothing is said anew.
 			if (saidAlready("question", asked, answers, more)) return;
-			// Its line asks; the launcher shows the whole.
-			wanting.say("question", asked, undefined, text, false, false, more);
+			// Its line asks; the launcher shows the whole. From when its
+			// reply ended, which for an earlier reply is before now.
+			wanting.say("question", asked, at, text, false, false, more);
 			// Said beside a look that asks and folded with none: counted.
 			wanting.unfolded(asked, asking().length, beside());
 			return;
@@ -453,6 +486,7 @@ export function hereWants(
 	};
 	return {
 		wrote(at, awaited = true, toLook = false) {
+			wroteAt = Math.max(wroteAt ?? at, at);
 			// Words written before it stood answer nothing it asks: before
 			// it first did, or for an ask taken back and asked again,
 			// before it was asked again, when nothing stood.
@@ -500,6 +534,15 @@ export function hereWants(
 				!wanting.asksOn(asked);
 			const stands = standing !== undefined && standing.answered !== true;
 			return stands && !other ? undefined : asked;
+		},
+		earlier(ran) {
+			const ask = earlierAskOf(ran);
+			const asked = ask === undefined ? undefined : askIn(ask.lastText);
+			if (ask === undefined || asked === undefined) return undefined;
+			// Their line after it may answer it, and the reply to that
+			// line is the one that says whether it does.
+			if (wroteAt !== undefined && wroteAt >= ask.endedAt) return undefined;
+			return { ...ask, asked, stood: wanting.asksOn(asked) };
 		},
 		restedBlocked(text, answers) {
 			const line = blockedLine(text) || BLOCKED_UNSAID;

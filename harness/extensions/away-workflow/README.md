@@ -602,6 +602,26 @@ send-back leaves an `away-settle-first` entry in the session's log,
 which the ask sensor counts apart from the asks that reached you
 (`scripts/ask-sensor.ts`). `PI_SETTLE_FIRST=off` turns it off.
 
+A run can end more than once before its session settles: a message
+that waited while a reply was written starts the next at once. Until
+17 December 2026 only the last reply of such a settling was judged,
+and on 16 December a reply that ended on `Needs you:` had a reply to
+a peer after it 3.6 seconds on: nothing listed its ask for 3 h 20
+min, while its session took the ask to stand. So an ask an earlier
+reply ended on is judged before the last reply is, as it would have
+been had the session settled between the two: sent back once where
+it is a first ask, saying a reply before the last asked it, and else
+listed from when its reply ended. It gives way to a later reply of
+the settling that ends on another ask, on `Done:`, `Waiting:`,
+`Blocked:` or `Needs you: nothing`, and to a line you wrote after
+it, which the reply to that line settles as it does an ask that
+stood. Where you stopped the run after it, it is listed without
+being sent back; while you are away it is judged as any reply is,
+which lists no `Needs you:` line. Each such settling leaves an
+`away-ask-carried` entry in the session's log with the ask's line,
+when its reply ended and what was done with it: `raised`, `stood`
+(it was listed on that line already), `sent-back` or `away`.
+
 A session its node says was started with no person has nobody for a
 `Needs you:` line to reach, and what it wants is said to no one. Its
 run is sent back once all the same, and never with the words above,
