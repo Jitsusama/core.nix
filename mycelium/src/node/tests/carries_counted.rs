@@ -4,8 +4,6 @@
 //! lines a reader of it still reads, whole and in their order, and
 //! says how many it let go.
 
-use std::os::unix::fs::PermissionsExt as _;
-
 use super::*;
 use crate::carry::kept;
 
@@ -425,5 +423,26 @@ async fn a_look_trims_a_record_its_last_trim_left_long_only_once_it_grows_by_the
         of_a_trim(said),
         [trimmed_to(10_002, 10_001), trimmed_to(20_002, 10_001)],
         "wanted the two trims said, and none at the look between them"
+    );
+}
+
+#[tokio::test]
+async fn a_record_at_the_mark_stands_whole_as_its_node_starts() {
+    let (_, long_gone) = carry_of("s-wren", "skiff", 90);
+    let (_, newest) = carry_of("s-wren", "skiff", 80);
+    let lines = [vec!["{}".to_owned(); 9_998], vec![long_gone, newest]].concat();
+    let lay =
+        |record: &Path| fs::write(record, lines.join("\n") + "\n").expect("the record is laid");
+
+    let (said, stands) = started_over(lay).await;
+
+    assert_eq!(
+        stands, lines,
+        "wanted each of the record's 10000 lines left as it was laid"
+    );
+    assert_eq!(
+        of_a_trim(said),
+        Vec::<String>::new(),
+        "wanted no trim said of a record at the mark"
     );
 }
