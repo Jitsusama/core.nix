@@ -317,6 +317,18 @@ fn followed_out(
 /// every other answered as the machine does, and answers where
 /// each path looked up is noted.
 fn failing_after_two_beats(guard: &mut Guard, failing: &Path) -> Arc<Mutex<Vec<PathBuf>>> {
+    ending_after_two_beats(guard, failing, || std::io::Error::other("stale"))
+}
+
+/// Has the first lookup of `ending` that `guard` makes stay out
+/// for two beats of the heartbeat's thread and then end as
+/// `ends` says, every other answered as the machine does, and
+/// answers where each path looked up is noted.
+fn ending_after_two_beats(
+    guard: &mut Guard,
+    failing: &Path,
+    ends: fn() -> std::io::Error,
+) -> Arc<Mutex<Vec<PathBuf>>> {
     let beats: Arc<Mutex<Option<Beat>>> = Arc::default();
     let asked: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
     let (out, looks, failing) = (Arc::clone(&beats), Arc::clone(&asked), failing.to_owned());
@@ -330,7 +342,7 @@ fn failing_after_two_beats(guard: &mut Guard, failing: &Path) -> Arc<Mutex<Vec<P
             beat();
             beat();
         }
-        Err(std::io::Error::other("stale"))
+        Err(ends())
     }));
     *beats.lock().unwrap() = Some(guard.beats());
     asked
@@ -341,6 +353,14 @@ fn failing_after_two_beats(guard: &mut Guard, failing: &Path) -> Arc<Mutex<Vec<P
 /// that it hasn't answered and one that it failed as stale, each
 /// opening with that very name.
 fn said_out_and_failed(said: &str, asked: &Path) -> bool {
+    said_out_and_ended(said, asked, ("failed", ": stale"))
+}
+
+/// Whether the lines a guard `said` of the lookup of `asked`, out
+/// for two beats, are two and no more: a warning that it hasn't
+/// answered and a warning of how it `ended` and with `what`,
+/// each opening with that very name.
+fn said_out_and_ended(said: &str, asked: &Path, (ended, what): (&str, &str)) -> bool {
     let opens = format!(
         "{}disk-guard: {} ",
         disk_guard::WARNING_LEVEL,
@@ -352,8 +372,8 @@ fn said_out_and_failed(said: &str, asked: &Path) -> bool {
         .collect();
     said.len() == 2
         && said[0].starts_with(&format!("{opens}hasn't answered a lookup for "))
-        && said[1].starts_with(&format!("{opens}failed its lookup after "))
-        && said[1].ends_with(": stale")
+        && said[1].starts_with(&format!("{opens}{ended} its lookup after "))
+        && said[1].ends_with(what)
 }
 
 /// `text` with each made-up home under `base` named «HOME»: a case
@@ -427,6 +447,43 @@ fn a_look_above_a_disk_first_watched_that_fails_is_said_as_failed() {
         "a directory above a disk first watched, found out by two heartbeats and \
          then failing, wasn't warned of once as out and once as having failed its \
          lookup, with why, each naming that directory: {said}"
+    );
+}
+
+// A folder the guard watches whose lookup, found out by two
+// heartbeats, ends on no folder there is warned of as that, and
+// not said to have answered: its disk is watched no longer from
+// that step, with no line of its own, so said as answered the
+// journal's last word read as a folder that was back.
+#[test]
+fn a_watched_folder_found_gone_after_two_beats_out_is_said_gone_not_answered() {
+    let name =
+        "held_step::a_watched_folder_found_gone_after_two_beats_out_is_said_gone_not_answered";
+    let (home, start) = (Home::new(), wall());
+    let (mut guard, _) = watching(&home);
+    let folder = home.root.join("scratch");
+    let gone = || std::io::Error::from(std::io::ErrorKind::NotFound);
+    let asked = ending_after_two_beats(&mut guard, &folder, gone);
+    guard.step(&after(start, 0.0), &CALM).unwrap();
+    let asked = asked.lock().unwrap().clone();
+    assert!(
+        asked.contains(&folder),
+        "the folder the guard watches wasn't looked up through its lookup: {asked:?}"
+    );
+    if std::env::var(SAYING).is_ok_and(|asked| asked == name) {
+        return;
+    }
+    // The case run again makes a home of another name.
+    let said = homes_named(
+        &crate::said_in(name, SAYING, name),
+        home.root.parent().unwrap(),
+    );
+    let ended = ("answered", ": no folder is there now");
+    assert!(
+        said_out_and_ended(&said, Path::new("HOME/scratch"), ended),
+        "a folder the guard watches, found out by two heartbeats and then found \
+         gone, wasn't warned of once as out and once as answering that no folder \
+         is there, each naming that folder: {said}"
     );
 }
 

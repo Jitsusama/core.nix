@@ -571,3 +571,46 @@ fn a_folder_a_line_cant_say_as_it_is_is_said_quoted_in_every_line_that_names_it(
          beat or as it answered: {lines:?}"
     );
 }
+
+// A look for a folder's disk that was said out and finds no
+// folder there is said so, as a warning: an automount that lets
+// a folder go answers so after minutes, and its disk then
+// leaves what the guard watches with no line. One that finds
+// its disk, or fails, is said as any asking is, and one never
+// said out says nothing. Said as answered, the last word of
+// the folder read as a disk that was back.
+#[test]
+fn a_look_said_out_that_finds_no_folder_there_is_said_so_and_not_as_answered() {
+    let warns = crate::WARNING_LEVEL;
+    let found_by = |beats: u32| {
+        let mut out = Out::asked(Path::new("/mnt/x"), 100.0, By::Step).of(Asking::Place);
+        for _ in 0..beats {
+            let _ = out.unanswered(140.0);
+        }
+        out
+    };
+    let said = [
+        found_by(2).looked(150.0, &Ok(None)),
+        found_by(2).looked(150.0, &Ok(Some(7))),
+        found_by(2).looked(150.0, &Err(io::Error::other("stale"))),
+        found_by(1).looked(150.0, &Ok(None)),
+    ];
+    assert_eq!(
+        said,
+        [
+            Some(format!(
+                "{warns}disk-guard: /mnt/x answered its lookup after 50 s: no folder is \
+                 there now"
+            )),
+            Some("disk-guard: /mnt/x answered its lookup after 50 s".to_owned()),
+            Some(format!(
+                "{warns}disk-guard: /mnt/x failed its lookup after 50 s: stale"
+            )),
+            None
+        ],
+        "a look for a folder's disk, found out by two beats, that found no folder \
+         there wasn't said so as a warning; or one that found its disk, or failed, \
+         was said otherwise than any asking; or one a single beat found out said \
+         something"
+    );
+}

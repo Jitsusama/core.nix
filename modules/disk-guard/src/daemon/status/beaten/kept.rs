@@ -4,15 +4,17 @@
 use super::super::super::wall_now;
 use super::{Asking, Beaten, By, Out};
 use std::path::Path;
-use std::sync::{Mutex, PoisonError};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// What the heartbeat's thread keeps beside the status, held as
 /// out on the guard's state from its beginning until it is let
 /// go: its keepers write there, on a disk the guard watches and as
 /// likely the one a step waits on. Held as out by nothing, a write
 /// that didn't return left a step that went out after it with no
-/// line, and no thread to name a disk.
-pub(in crate::daemon) struct Kept<'a>(&'a Mutex<Beaten>, &'a Path);
+/// line, and no thread to name a disk. Its last field is what the
+/// thread says its keepers done by (`Kept::done`).
+pub(in crate::daemon) struct Kept<'a>(&'a Mutex<Beaten>, &'a Path, Arc<AtomicBool>);
 
 impl Beaten {
     /// Begins what the heartbeat's thread keeps in `state`, or
@@ -36,9 +38,10 @@ impl Beaten {
             return None;
         }
         let read = read(&held);
+        let done = Arc::new(AtomicBool::new(false));
         let out = Out::asked(state, wall_now(), By::Heartbeat).of(Asking::Write);
-        held.out.push(out);
-        Some((Kept(beaten, state), read))
+        held.out.push(out.ended_by(&done));
+        Some((Kept(beaten, state, done), read))
     }
 
     /// Lets the heartbeat's thread go from what it kept in `state`,
@@ -49,13 +52,31 @@ impl Beaten {
     }
 }
 
+impl Kept<'_> {
+    /// Says the keepers done, and answers when, with no hold of
+    /// the status: a write of the step's can hold that for as
+    /// long as its disk takes, and a step that goes out
+    /// meanwhile finds this thread out on no write
+    /// (`Out::is_out`).
+    fn done(&self) -> f64 {
+        self.2.store(true, Ordering::Release);
+        wall_now()
+    }
+}
+
 impl Drop for Kept<'_> {
     fn drop(&mut self) {
-        // Timed before the status is waited for, which a write of
-        // the step's can hold.
-        let now = wall_now();
-        let mut beaten = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(back) = beaten.kept(self.1, now) {
+        let now = self.done();
+        let back = self
+            .0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .kept(self.1, now);
+        // Said with the status let go: the thread is listed as out
+        // no longer, so no line of its write can follow this one,
+        // and the guard's lines may go to a file on the disk that
+        // was slow, which a step shouldn't wait behind.
+        if let Some(back) = back {
             say!("{back}");
         }
     }
@@ -65,7 +86,7 @@ impl Drop for Kept<'_> {
 mod tests {
     use super::super::super::stepped::of_two_disks;
     use super::{Asking, Beaten, By, Out};
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
 
     // What the heartbeat's thread kept is let go with what is to
     // be said of it: that the thread is back from its write, where
@@ -90,6 +111,42 @@ mod tests {
             "a step that went out three seconds behind the heartbeat's write into the \
              state didn't warn of it; or that thread, let go, wasn't handed the line \
              of its return from the write; or it was held as out still"
+        );
+    }
+
+    // Keepers that are done are out on no write, though their
+    // thread still waits for the status to be let go in: a step
+    // that holds the status through its own write, and takes it
+    // again first, finds the state's disk free to ask and says
+    // nothing of a write that returned; and the thread lets
+    // itself go as it is dropped. Found out until let go, the
+    // step warned of a write nobody was making, for as long as
+    // its own had taken.
+    #[test]
+    fn keepers_done_are_out_on_no_write_while_their_thread_waits_for_the_status() {
+        let (_home, guard) = of_two_disks();
+        let state = Path::new("/one");
+        let (kept, ()) = Beaten::keeps(&guard.beaten, state, |_| ()).unwrap();
+        let held = || guard.beaten.lock().unwrap();
+        let later = kept.done() + 3.0;
+        let pacer = held().asks(later, By::Step).0;
+        let beside = held().begun(Path::new("/two"), later, By::Step);
+        let of_it = held().begun(state, later, By::Step);
+        drop(kept);
+        let listed = held().returned(state, By::Heartbeat).is_some();
+        assert_eq!(
+            (pacer, beside, of_it, listed),
+            (
+                vec![PathBuf::from("/one"), PathBuf::from("/two")],
+                (true, None),
+                (true, None),
+                false
+            ),
+            "a pacer's beat left out the disk the heartbeat's thread had written \
+             what it keeps on, its keepers done and the thread only waiting for the \
+             status; or a step that went out beside that disk, or on it, three \
+             seconds on said something of the write or made no measure; or the \
+             thread, dropped, was listed as out still"
         );
     }
 

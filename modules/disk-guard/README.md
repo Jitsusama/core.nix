@@ -3016,7 +3016,12 @@ parts live; it does not name every file.
   keepers are told, so its wait for a status the step is
   writing reads as no write, and it is said back from its
   write as it is let go, not answered: a keeper says its own
-  failure. The step is looked for once, as the keepers
+  failure. Its keepers done, the thread says so before it
+  waits for the status to be let go in, and is out on no
+  write from then: the step holds the status through its own
+  write of it and may take it again first, and found the
+  thread listed still, it warned of a write that had
+  returned. The step is looked for once, as the keepers
   begin: one that goes out as they keep finds them writing
   still. What a pass at rest syncs there, and the opening of
   that probe, is the step's own asking, held as out as its
@@ -3034,7 +3039,10 @@ parts live; it does not name every file.
   any, and each look is held as out as a measure is, said as a
   lookup of the folder: one that won't be looked up holds the
   step there, the status goes unstamped, and the folder is
-  named. Held as out by nothing, the disk above such a folder
+  named. One that was said out and then finds no folder
+  there is warned of as that, and not said to have answered:
+  its disk is watched no longer from that step, with no line
+  of its own. Held as out by nothing, the disk above such a folder
   answered the heartbeat's thread, and the status was stamped
   all the while. Each asking is out by itself, so the
   heartbeat's beats that find the step out, the step's thread

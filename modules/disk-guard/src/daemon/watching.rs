@@ -4,7 +4,7 @@
 mod first;
 
 use super::outage::{Told, lasted};
-use super::status::{Asking, held_as_out};
+use super::status::{Asking, held_as_out, looked_as_out};
 use super::{Guard, Watched};
 use crate::WARNING_LEVEL;
 use crate::band::Band;
@@ -193,9 +193,7 @@ impl Guard {
             // nothing that guard read as at work, the disk above the
             // folder answering the heartbeat's thread all the while.
             let lookup = &*self.lookup;
-            let looked = held_as_out(&self.beaten, (path, Asking::Place), || {
-                lies_on(path, lookup)
-            });
+            let looked = looked_as_out(&self.beaten, path, || lies_on(path, lookup));
             // A folder that can't be looked up is held to lie where it
             // last did, so its disk stays watched with all that is
             // held of it, and the step's measure says what the disk
