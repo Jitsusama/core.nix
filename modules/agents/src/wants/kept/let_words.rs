@@ -199,11 +199,13 @@ mod tests {
         );
     }
 
-    /// His words stand for half a day from when he gave them, as a
-    /// yes does, and go when he answers that ask again: the ask then
-    /// says when he answered and why, and lays nothing before him.
+    /// His words stand by no clock: half a day on the ask still lays
+    /// them before him, an undelivered thing not being closed without
+    /// his say (the person, 2026-12-17). They go when he answers that
+    /// ask again: it then says when he answered and why, and lays
+    /// nothing before him.
     #[test]
-    fn his_words_let_go_leave_half_a_day_on_and_once_he_answers_again() {
+    fn his_words_let_go_stand_half_a_day_on_and_leave_once_he_answers_again() {
         let (kept, other) = let_go_in(WORDS);
         let why = Some(REWORDED.to_owned());
         let mut aged = kept.clone();
@@ -225,7 +227,7 @@ mod tests {
             ),
             (
                 (Some(WORDS.to_owned()), why.clone()),
-                (None, why.clone()),
+                (Some(WORDS.to_owned()), why.clone()),
                 (None, why)
             ),
             "what the ask standing again says of his words and why: as they are let go, \
