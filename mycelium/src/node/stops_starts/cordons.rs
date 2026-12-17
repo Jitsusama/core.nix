@@ -23,7 +23,10 @@
 //! The cordon comes off where the verdict turns, the watch holding
 //! one more or that the machines stay as they are
 //! ([`super::Line::turned`]); where root's file names the machine no
-//! more or arms the node no more; and once the machine is stopped.
+//! more or arms the node no more; where the look's reading says the
+//! machine is kept by its own word ([`super::Line::stays`]), such a
+//! machine being none to empty or to stop; and once the machine is
+//! stopped.
 //! It stays through a watch that holds nothing, as one short of
 //! readings does, through one fewer held of another machine, through
 //! an emptying that ends badly and through a stop its provider or
@@ -72,8 +75,9 @@ impl<S: Store> Shared<S> {
     /// on the machines it `may` stop, answering the emptying to
     /// begin, if any, and laying the machines it cordons now for its
     /// machine's record to say. A cordon comes off where root's file
-    /// names its machine no more or the verdict has turned, whether
-    /// or not the node is the one to act. Where it is, and `with`
+    /// names its machine no more, its machine says it is kept, or
+    /// the verdict has turned, whether or not the node is the one
+    /// to act. Where it is, and `with`
     /// says how it empties, a machine its watch would empty is
     /// cordoned, while none is; and a machine cordoned at an earlier
     /// look, not emptied and waiting for its stop, is to be emptied
@@ -91,6 +95,8 @@ impl<S: Store> Shared<S> {
         for machine in self.demand.cordoned() {
             let why = if !may.contains_key(&machine) {
                 "root's file names it no more"
+            } else if line.stays.contains(&machine) {
+                "it is kept by its own word"
             } else if line.turned {
                 "its watch holds one fewer no longer"
             } else {

@@ -1,0 +1,270 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2310,SC2312 # each ask of the cloud's stand-in is asked for its answer: a refusal is read, not a fault to stop at.
+# curl as the check a-start-reaches-the-cloud-by-its-api has provider.sh
+# ask it (api.sh's api_asks): Compute Engine's API, answered from the
+# one folder of VMs stand-in-gcloud.sh keeps, by asking that stand-in,
+# named in $STAND_IN_GCLOUD, as the cloud itself, so every fault a check
+# plants there is the API's too. What the stand-in cloud writes down of
+# such an ask goes to ${ASKED}.cloud, not $ASKED, where only what the
+# provider itself ran is written: each URL asked here, as `curl`, its
+# method and the URL, split by tabs.
+#
+# It takes only the words the provider asks curl with, and refuses an
+# ask that leaves one of them out: no curlrc, its config on its input,
+# nothing said but errors, no globbing, HTTPS alone, a bound on the
+# connect and on each answer, the status written after each body on a
+# line of its own that ends ` answered`, and for a POST the JSON
+# content type and a body. As Compute Engine's API does, it says an
+# error's body on many lines though asked for one, and every body so
+# while $API_PRETTY is set. Any other word is refused, as is a header
+# in its words, where a token would be read by any process: the token
+# comes in the config on its input, one line, and any but
+# stand-in-api-token.sh's is answered 401.
+#
+# - `GET instances/NAME` says the VM's id, status, boot disk, the
+#   seconds a run of it lasts (600 or $RUNS_FOR, none where that is set
+#   empty), its labels and their fingerprint, asked for those fields
+#   alone; 404 of a VM the cloud doesn't find and 503 where it can't be
+#   asked. `GET disks/NAME` says the disk's id and when it was last
+#   attached and detached, or 404.
+# - `POST instances/NAME/start` and `.../stop` ask the stand-in cloud
+#   for it, a stop dropping local disks only where its query says so,
+#   and answer with an operation that runs, whose `wait` says it done,
+#   with the cloud's refusal as its error where it refused; a start
+#   whose answer is lost ($START_ANSWER_LOST) starts the VM and answers
+#   nothing, ending 28 as a curl cut off does.
+# - `POST instances/NAME/setLabels` lays the labels its body holds that
+#   the VM lacks or holds with another value, where the body names
+#   each the VM has and their fingerprint as last read; else 412, or
+#   400 of a body that would drop one.
+# - `POST operations/NAME/wait` says the operation done, or, the first
+#   time while $OP_RUNS_ONCE names a file that isn't there, running
+#   still, making the file.
+# - An ask whose method and path match $API_SILENT is never heard and
+#   answered nothing, ending 28 and saying so on its error output as
+#   curl does; one matching $API_UNAVAILABLE is answered 503, and one
+#   matching $API_REFUSES 400, neither heard.
+#
+#   bash stand-in-curl.sh --disable --config - WORD... URL...
+set -euo pipefail
+
+stand_in=${STAND_IN_GCLOUD:?}
+token=stand-in-token-of-the-agents-account
+beside=${CLOUD:?}-beside
+
+refuse() {
+  printf 'stand-in curl: %s\n' "$1" >&2
+  exit 2
+}
+
+[[ "${1:-} ${2:-} ${3:-}" = "--disable --config -" ]] ||
+  refuse "asked $*, not with no curlrc and its config on its input"
+shift 3
+method=GET data='' with_data='' wrote='' urls=() given=' '
+while (($#)); do
+  case $1 in
+  --silent | --show-error | --globoff)
+    given+="$1 "
+    shift
+    ;;
+  --proto)
+    [[ "${2:-}" = '=https' ]] || refuse "asked over ${2:-nothing}, not HTTPS alone"
+    given+="$1 "
+    shift 2
+    ;;
+  --connect-timeout | --max-time)
+    [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || refuse "asked with $1 ${2:-}, which bounds nothing"
+    given+="$1 "
+    shift 2
+    ;;
+  --write-out)
+    wrote=${2:-}
+    shift 2
+    ;;
+  --request)
+    method=${2:-}
+    shift 2
+    ;;
+  --header)
+    [[ "${2:-}" = 'Content-Type: application/json' ]] || refuse "asked with the header ${2:-} in its words"
+    shift 2
+    ;;
+  --data)
+    data=${2:-}
+    with_data=yes
+    shift 2
+    ;;
+  https://*)
+    urls+=("$1")
+    shift
+    ;;
+  *) refuse "asked with $1, which it never is" ;;
+  esac
+done
+[[ "${wrote}" = '\n%{http_code} answered\n' ]] || refuse "asked to write ${wrote:-nothing} after each answer"
+for word in --silent --show-error --globoff --proto --connect-timeout --max-time; do
+  [[ "${given}" = *" ${word} "* ]] || refuse "asked without ${word}, which every ask of the provider's has"
+done
+((${#urls[@]})) || refuse "asked of no URL"
+config=$(cat)
+
+# Says an answer as curl writes one: its body, on many lines while
+# $API_PRETTY is set, then its status on a line of its own.
+answer() {
+  local body=$2
+  [[ -z "${API_PRETTY:-}" || -z "${body}" ]] || body=$(jq . <<<"${body}")
+  printf '%s\n%s answered\n' "${body}" "$1"
+}
+
+# An error's body, of the status $1, saying $2, on many lines.
+error() {
+  jq -n --argjson code "$1" --arg message "$2" '{error: {code: $code, message: $message}}'
+}
+
+# Asks the stand-in cloud as gcloud's stand-in is asked, what it writes
+# down going to ${ASKED}.cloud.
+cloud() {
+  ASKED=${ASKED:?}.cloud bash "${stand_in}" \
+    "--impersonate-service-account=${CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT:-}" compute "$@"
+}
+
+# The labels of the VM $1 as JSON, from the lines its create and each
+# labelling left, and their fingerprint.
+labels_of() {
+  if [[ -f "${beside}/$1.labels" ]]; then
+    tr ',' '\n' <"${beside}/$1.labels" |
+      jq -Rn '[inputs | select(test("=")) | capture("^(?<key>[^=]+)=(?<value>.*)$")] | from_entries'
+  else
+    printf '{}\n'
+  fi
+}
+fingerprint_of() {
+  labels_of "$1" | jq -c . | cksum | cut -d ' ' -f 1
+}
+
+# Keeps an operation of the kind $1 as done, with the error $2 where
+# there is one, and answers with it as running still.
+operation() {
+  local name at
+  mkdir -p "${beside}/operations"
+  name=operation-$1-$(($(find "${beside}/operations" -type f | wc -l) + 1))
+  at=$(date +%Y-%m-%dT%H:%M:%S.%3N%:z)
+  jq -cn --arg name "${name}" --arg at "${at}" --arg error "${2:-}" \
+    '{name: $name, status: "DONE", insertTime: $at}
+    + (if $error == "" then {} else {error: {errors: [{code: "STAND_IN_REFUSAL", message: $error}]}} end)' \
+    >"${beside}/operations/${name}"
+  answer 200 "$(jq -c '.status = "RUNNING" | del(.error)' "${beside}/operations/${name}")"
+}
+
+silent=
+for url in "${urls[@]}"; do
+  printf 'curl\t%s\t%s\n' "${method}" "${url}" >>"${ASKED:?}"
+  rest=${url#https://compute.googleapis.com/compute/v1/projects/}
+  [[ "${rest}" != "${url}" ]] || refuse "asked of ${url}, which is no project's of Compute Engine's API"
+  project=${rest%%/*}
+  rest=${rest#*/}
+  [[ "${rest}" = zones/*/* ]] || refuse "asked of ${url}, which is in no zone"
+  rest=${rest#zones/}
+  zone=${rest%%/*}
+  rest=${rest#*/}
+  query=
+  if [[ "${rest}" = *\?* ]]; then
+    query=${rest#*\?}
+    rest=${rest%%\?*}
+  fi
+  [[ "&${query}&" = *"&prettyPrint=false&"* ]] || refuse "asked of ${url} for a body on more than one line"
+  if [[ "${config}" != "header = \"Authorization: Bearer ${token}\"" ]]; then
+    answer 401 "$(error 401 "Request had invalid authentication credentials.")"
+    continue
+  fi
+  if [[ -n "${API_SILENT:-}" && "${method} ${rest}" =~ ${API_SILENT} ]]; then
+    answer 000 ''
+    printf 'curl: (28) Operation timed out\n' >&2
+    silent=yes
+    continue
+  fi
+  if [[ -n "${API_UNAVAILABLE:-}" && "${method} ${rest}" =~ ${API_UNAVAILABLE} ]]; then
+    answer 503 "$(error 503 "The service is currently unavailable.")"
+    continue
+  fi
+  if [[ -n "${API_REFUSES:-}" && "${method} ${rest}" =~ ${API_REFUSES} ]]; then
+    answer 400 "$(error 400 "stand-in refusal")"
+    continue
+  fi
+  said=$(mktemp)
+  case "${method} ${rest}" in
+  "GET instances/"*/*) refuse "asked to GET ${rest}, which it never is" ;;
+  "GET instances/"*)
+    name=${rest#instances/}
+    [[ "&${query}&" = *"&fields=id,status,disks(source),scheduling/maxRunDuration,labels,labelFingerprint&"* ]] ||
+      refuse "asked of a VM for ${query}, not the fields the provider reads"
+    if body=$(cloud instances describe "${name}" "--project=${project}" "--zone=${zone}" --format=json 2>"${said}"); then
+      answer 200 "$(jq -c --arg runs "${RUNS_FOR-600}" --argjson labels "$(labels_of "${name}")" \
+        --arg fingerprint "$(fingerprint_of "${name}")" \
+        '{id, status, disks: [.disks[] | {source}], labels: $labels, labelFingerprint: $fingerprint}
+        + (if $runs == "" then {} else {scheduling: {maxRunDuration: {seconds: $runs}}} end)' <<<"${body}")"
+    elif grep -q 'was not found' "${said}"; then
+      answer 404 "$(error 404 "The resource 'projects/${project}/zones/${zone}/instances/${name}' was not found")"
+    else
+      answer 503 "$(error 503 "The service is currently unavailable.")"
+    fi
+    ;;
+  "GET disks/"*)
+    name=${rest#disks/}
+    [[ "&${query}&" = *"&fields=id,lastAttachTimestamp,lastDetachTimestamp&"* ]] ||
+      refuse "asked of a disk for ${query}, not the fields the provider reads"
+    if body=$(cloud disks describe "${name}" "--project=${project}" "--zone=${zone}" --format=json 2>/dev/null); then
+      answer 200 "$(jq -c '{id} + with_entries(select(.key == "lastAttachTimestamp" or .key == "lastDetachTimestamp"))' <<<"${body}")"
+    else
+      answer 404 "$(error 404 "The resource 'projects/${project}/zones/${zone}/disks/${name}' was not found")"
+    fi
+    ;;
+  "POST instances/"*/start | "POST instances/"*/stop)
+    verb=${rest##*/}
+    name=${rest#instances/}
+    name=${name%/*}
+    [[ -n "${with_data}" && -z "${data}" ]] || refuse "asked to ${verb} a VM with the body ${data:-left out}, not an empty one"
+    words=()
+    [[ "${verb}" != stop || "&${query}&" != *"&discardLocalSsd=true&"* ]] || words=(--discard-local-ssd=true)
+    if cloud instances "${verb}" "${name}" "--project=${project}" "--zone=${zone}" "${words[@]}" >/dev/null 2>"${said}"; then
+      operation "${verb}"
+    elif [[ "${verb}" = start && -n "${START_ANSWER_LOST:-}" ]]; then
+      answer 000 ''
+      printf 'curl: (28) Operation timed out\n' >&2
+      silent=yes
+    else
+      operation "${verb}" "$(tr '\n' ' ' <"${said}")"
+    fi
+    ;;
+  "POST instances/"*/setLabels)
+    name=${rest#instances/}
+    name=${name%/*}
+    has=$(labels_of "${name}")
+    if ! jq -e --arg fingerprint "$(fingerprint_of "${name}")" '.labelFingerprint == $fingerprint' <<<"${data}" >/dev/null 2>&1; then
+      answer 412 "$(error 412 "Labels fingerprint either invalid or resource labels have changed")"
+    elif ! jq -e --argjson has "${has}" '.labels as $new | $has | keys | all(.[]; . as $key | $new | has($key))' <<<"${data}" >/dev/null 2>&1; then
+      answer 400 "$(error 400 "the body would drop a label the VM has")"
+    else
+      mkdir -p "${beside}"
+      jq -r --argjson has "${has}" '[.labels | to_entries[] | select($has[.key] != .value) | "\(.key)=\(.value)"] | join(",")' \
+        <<<"${data}" >>"${beside}/${name}.labels"
+      operation setLabels
+    fi
+    ;;
+  "POST operations/"*/wait)
+    name=${rest#operations/}
+    name=${name%/*}
+    if [[ ! -f "${beside}/operations/${name}" ]]; then
+      answer 404 "$(error 404 "The resource 'projects/${project}/zones/${zone}/operations/${name}' was not found")"
+    elif [[ -n "${OP_RUNS_ONCE:-}" && ! -e "${OP_RUNS_ONCE}" ]]; then
+      : >"${OP_RUNS_ONCE}"
+      answer 200 "$(jq -c '.status = "RUNNING" | del(.error)' "${beside}/operations/${name}")"
+    else
+      answer 200 "$(jq -c . "${beside}/operations/${name}")"
+    fi
+    ;;
+  *) refuse "asked to ${method} ${rest}, which it never is" ;;
+  esac
+  rm -f "${said}"
+done
+[[ -z "${silent}" ]] || exit 28

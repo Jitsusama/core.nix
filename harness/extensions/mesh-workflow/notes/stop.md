@@ -26,7 +26,7 @@ runs:
   answers to its own questions too.
 - **Kept:** a stop lives in the stopper's presence, so it
   survives a reload, and names the stopped peer's session, so
-  it follows that peer to a new quest's address.
+  it follows that peer to a new hypha's address.
 
 Only the stopper lifts it, and nothing lifts it on a clock.
 Unlike damping, the stop is said to both models: it is the

@@ -96,15 +96,20 @@ fn keeping() -> MutexGuard<'static, ()> {
 }
 
 /// Whether the turn to write `over.json` is free, or is within two
-/// seconds: a case asks it from what must run outside that turn.
+/// seconds: a case asks it from what must run outside that turn. The
+/// ask that finds it free answers, since every case takes the turn
+/// and one asked again would meet a neighbour's.
 #[cfg(test)]
 pub(super) fn free() -> bool {
     let asked = std::time::Instant::now();
     let taken = || matches!(KEEPING.try_lock(), Err(std::sync::TryLockError::WouldBlock));
-    while taken() && asked.elapsed().as_secs() < 2 {
+    while taken() {
+        if asked.elapsed().as_secs() >= 2 {
+            return false;
+        }
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
-    !taken()
+    true
 }
 
 fn path(state: &State) -> PathBuf {
@@ -141,8 +146,17 @@ fn opened(state: &State) -> Value {
         json!({})
     });
     // A part that isn't kept as the net keeps it is written anew: a
-    // count named in one that is no object ended the thread.
+    // count named in one that is no object ended the thread. One a
+    // file doesn't hold yet is no loss, and nothing is said of it.
     for part in ["told", "rose"] {
+        if !kept[part].is_object() && !kept[part].is_null() {
+            state.say(&format!(
+                "what over.json keeps under {part} doesn't read as the merges told for \
+                 each count, so it is written anew: a merge it held may be told to the \
+                 figure's keeper once more, and a head to come names it only where a \
+                 head before it did"
+            ));
+        }
         if !kept[part].is_object() {
             kept[part] = json!({});
         }
@@ -333,9 +347,11 @@ pub(super) fn stood(state: &State, (base, head): (&str, &str), test: &str) -> bo
             state.say(&format!(
                 "{test} fails at {} for a count over its figure, but a count its log names \
                  isn't named as a held count is, in lower-case letters, digits and hyphens \
-                 and {NAMED} bytes at most, so it is held as a check that failed another \
-                 way: give the count such a name where the tree holds its figure",
-                short(head)
+                 and {NAMED} bytes at most, so it is read as a check that failed another \
+                 way: read the count's name in {} and give it such a name where the tree \
+                 holds its figure",
+                short(head),
+                state.log(head, test, 2).display()
             ));
             return false;
         }
@@ -506,7 +522,8 @@ pub(super) fn told_by(
         })
         .collect();
     // A merge blamed with no count of its own is told of each.
-    if crossed.is_empty() {
+    let unowned = crossed.is_empty();
+    if unowned {
         crossed = over.iter().map(|one| (one, None)).collect();
     }
     // The line is said before the mark that it was is kept, so a net
@@ -516,7 +533,7 @@ pub(super) fn told_by(
         let told = &kept[which(*was)][name.as_str()];
         told["merge"] == found.commit && told["said"] == true
     });
-    name_in(&mut kept, &crossed, found, &heads, (head, said));
+    name_in(&mut kept, (&crossed, unowned), found, &heads, (head, said));
     see(&mut kept, head, &at_head);
     if let Err(why) = keep(state, &kept) {
         let why = format!("that it crossed a figure couldn't be kept: {why}");
@@ -550,7 +567,7 @@ pub(super) fn told_by(
             short(&found.commit),
             pull(found.pr)
         ));
-        name_in(&mut kept, &crossed, found, &heads, (head, true));
+        name_in(&mut kept, (&crossed, unowned), found, &heads, (head, true));
         // A mark that isn't kept has the line said again by a settle
         // that comes again, which none does once this one ends.
         let _unmarked = keep(state, &kept);
@@ -569,14 +586,17 @@ fn which(was: Option<u64>) -> &'static str {
 /// was raised by where main stood over in it before: for the lines of
 /// each of `heads`, main's merges from that one to the head its
 /// search ran for, and of each head kept that carried the count from
-/// one of them, with no merge named or, for a merge that raised it,
-/// kept after them, whose rounds ended before the search did; and
-/// for the heads to come, with whether the keeper's line was `said`.
-/// A telling begins a stretch, whose line that main stood over
-/// before a round's merges is then said once more.
+/// one of them, with no merge named or kept after them, whose rounds
+/// ended before the search did; and for the heads to come, with
+/// whether the keeper's line was `said`. A count the merge took over
+/// its figure again, behind a fold, is from this merge at its heads
+/// and those kept after them, whichever merge they carried: but not
+/// where they are `unowned`, the merge blamed with no count its own. A
+/// telling begins a stretch, whose line that main stood over before
+/// a round's merges is then said once more.
 fn name_in(
     kept: &mut Value,
-    crossed: &[(&Count, Option<u64>)],
+    (crossed, unowned): (&[(&Count, Option<u64>)], bool),
     found: &Bad,
     heads: &[String],
     (head, said): (&str, bool),
@@ -603,12 +623,17 @@ fn name_in(
             let Some(at) = of(entry) else { continue };
             let listed = among(entry);
             let one = &mut entry["counts"][at];
-            let carried = place >= after && sinces.contains(&one["since"]);
-            if was.is_some() && (listed || carried) {
+            let within = sinces.contains(&one["since"]);
+            let later = listed || (place >= after && within);
+            if was.is_some() && later {
                 let mut raised = one["raised"].take();
                 raise(&mut raised, &from);
                 one["raised"] = raised;
-            } else if was.is_none() && one["from"].is_null() && sinces.contains(&one["since"]) {
+            } else if was.is_none() && within && (one["from"].is_null() || (later && !unowned)) {
+                // What raised the count before the fold isn't this crossing's.
+                if !one["from"].is_null() && one["from"] != from {
+                    one["raised"] = Value::Null;
+                }
                 one["from"] = from.clone();
             }
         }
