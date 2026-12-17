@@ -76,6 +76,11 @@
  * ({@link awaitTheirYes}), and their press of its row, put back as
  * it was for a try inside a run of theirs
  * ({@link backForTheirPress}).
+ *
+ * Long because it is one record kept private to this file: what
+ * raises a row, what answers it, what stands it again and what
+ * takes it back each read and write the same holds, which a split
+ * would have to export.
  */
 
 import { createHash } from "node:crypto";
