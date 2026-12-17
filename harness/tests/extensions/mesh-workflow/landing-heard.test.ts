@@ -23,6 +23,7 @@ import {
 	hearLanding,
 	keepLandingHeard,
 	LANDING_UNKEPT,
+	landingConcern,
 } from "../../../extensions/mesh-workflow/peer/landing-heard.ts";
 import type { Landing } from "../../../lib/internal/session/landings.ts";
 import {
@@ -194,6 +195,41 @@ describe("a note that keeps nothing", () => {
 
 		expect(wrote, "nothing written").toBe(false);
 		expect(judged(file)).toBeUndefined();
+	});
+});
+
+describe("whose business a merge the mesh told the network is", () => {
+	it("is this peer's, of a change its quest proposed", async () => {
+		mergedElsewhere();
+
+		expect(await landingConcern(hearer().m, noted())).toBe("receiver");
+	});
+
+	it("is another's, of a change its quest never proposed", async () => {
+		expect(await landingConcern(hearer().m, noted())).toBe("other");
+	});
+
+	it("is another's where the merge was found with nobody's word", async () => {
+		mergedElsewhere();
+		const found = noted({ ...LANDING, untold: true });
+
+		expect(found.text).toContain("nobody had said it landed");
+		expect(await landingConcern(hearer().m, found)).toBe("other");
+	});
+
+	it("is left unsaid of any other word on the network", async () => {
+		const other = { ...noted(), text: "GEC99M: widgets#7 is ready to merge." };
+
+		expect(await landingConcern(hearer().m, other)).toBeUndefined();
+	});
+
+	it("is left unsaid where the record can't be asked", async () => {
+		// A name too long for a folder: the note is read whole.
+		mergedElsewhere();
+
+		expect(
+			await landingConcern(hearer("Q".repeat(300)).m, noted()),
+		).toBeUndefined();
 	});
 });
 
