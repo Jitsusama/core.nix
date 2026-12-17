@@ -30,7 +30,8 @@
  * written again (shed-guards.sql), whichever log gives it.
  */
 
-import { rmSync, statSync } from "node:fs";
+import { closeSync, fsyncSync, openSync, rmSync, statSync } from "node:fs";
+import { dirname } from "node:path";
 import { type Db, openDb, restoreDb } from "../../internal/sqlite/db.ts";
 import { sqlFile } from "../../internal/sqlite/sql-file.ts";
 import { LOG_BYTES, WAITS_MS } from "./shrink.ts";
@@ -89,9 +90,11 @@ export interface ShedOptions {
 	readonly turnsKeptMs?: number;
 	readonly pieceRows?: number;
 	/**
-	 * Asked at each chunk's end, each index's and each step's into the
-	 * ledger: a reason ends the run there with the ledger as it was,
-	 * and one that takes its time to answer rests it.
+	 * Asked at each chunk's end and each index's, what the new file
+	 * holds written out to the drive first: a reason ends the run there
+	 * with the ledger as it was, and one that takes its time to answer
+	 * rests it. Not asked once the new file is being put in, when the
+	 * ledger is held against writers.
 	 */
 	readonly pause?: () => string | undefined | Promise<string | undefined>;
 	/**
@@ -118,6 +121,8 @@ export interface Shed {
 	readonly tables: readonly ShedTable[];
 	/** Why it ended with the ledger as it was, where it did. */
 	readonly paused?: string;
+	/** How long the ledger was held against writers while the new file went in, in milliseconds. */
+	readonly heldMs?: number;
 }
 
 /** How one table is shed. */
@@ -474,6 +479,43 @@ export async function oldRows(
 }
 
 /**
+ * Have the kernel write out what the file at `path` holds unwritten,
+ * so that what the drives are then read to have written is no less
+ * than what the run gave them; nothing where no such file stands.
+ */
+function settle(path: string): void {
+	let fd: number;
+	try {
+		fd = openSync(path, "r");
+	} catch {
+		// No such file yet, or none any more: nothing of it is unwritten.
+		return;
+	}
+	try {
+		fsyncSync(fd);
+	} finally {
+		closeSync(fd);
+	}
+}
+
+/**
+ * Have this process's sort files go into `dir` until the answer is
+ * called: beside the ledger, on its drive and in the room the run
+ * asked for. One setting for the whole process, so it is put back.
+ */
+async function sortsIn(db: Db, dir: string): Promise<() => Promise<void>> {
+	const [was] = await db.all<{ temp_store_directory: string }>(
+		"PRAGMA temp_store_directory",
+	);
+	const put = (to: string): Promise<void> =>
+		db.exec(`PRAGMA temp_store_directory = '${to.replaceAll("'", "''")}'`);
+	await put(dir);
+	return async () => {
+		await put(was?.temp_store_directory ?? "").catch(() => undefined);
+	};
+}
+
+/**
  * Shed the ledger at `dbPath` of what is older than it keeps. The file
  * must have been opened by `openTurnStore` at this version, which is
  * what gives it the tables a shedding leaves its counts and marks in.
@@ -487,9 +529,20 @@ export async function shedLedger(
 	const waitsMs = options.waitsMs ?? WAITS_MS;
 	const next = `${dbPath}${NEXT_SUFFIX}`;
 	const paused = (why: string): Shed => ({ before, tables: [], paused: why });
+	// The count of what the drives wrote lags what a process gave them
+	// by all the kernel holds unwritten, so each ask is made with the
+	// new file written out: a cap read then is read true.
+	const asking: ShedOptions = {
+		...options,
+		pause: async () => {
+			settle(next);
+			return await options.pause?.();
+		},
+	};
 	// One a killed run left: nothing reads it.
 	clear(next);
 	const db = await openDb(next);
+	let sortsBack: (() => Promise<void>) | undefined;
 	try {
 		// Nothing reads the new file until it is whole, so it keeps no
 		// journal and waits for no disk: each page is written once.
@@ -497,6 +550,7 @@ export async function shedLedger(
 		await db.exec("PRAGMA synchronous = OFF");
 		await db.exec(`PRAGMA cache_size = -${CACHE_KIB}`);
 		await db.exec(`PRAGMA busy_timeout = ${waitsMs}`);
+		sortsBack = await sortsIn(db, dirname(dbPath));
 		await db.run("ATTACH DATABASE ? AS old", [dbPath]);
 		// The backup copies pages, so theirs must be the ledger's size.
 		await db.exec(
@@ -506,30 +560,42 @@ export async function shedLedger(
 			`PRAGMA main.user_version = ${await figure(db, "old.user_version")}`,
 		);
 		const made = await madeIn(db);
-		const built = await build(db, made, before, options);
+		const built = await build(db, made, before, asking);
 		if (typeof built === "string") return paused(built);
+		settle(next);
 		// The log and then the file: a backup once committed is folded
 		// in whoever asks, so what it costs is weighed before it begins.
 		const ahead = options.ahead?.(2 * statSync(next).size);
 		if (ahead !== undefined) return paused(ahead);
 		let held = false;
+		const began = performance.now();
+		// Straight through, nothing asked: the ledger is held against
+		// writers from its first step, and a session that opens it then
+		// waits its five seconds and fails, so it is held no longer than
+		// the copy takes.
 		const stopped = await restoreDb(dbPath, next, {
 			pages: STEP_PAGES,
 			waitsMs,
 			logBytes: LOG_BYTES,
 			between: async () => {
-				if (!held) {
-					held = true;
-					if (await writtenSince(db, made, built)) return WRITTEN;
-				}
-				return await options.pause?.();
+				if (held) return undefined;
+				held = true;
+				return (await writtenSince(db, made, built)) ? WRITTEN : undefined;
 			},
 		});
 		return stopped === undefined
-			? { before, tables: built.tables }
+			? {
+					before,
+					tables: built.tables,
+					heldMs: Math.round(performance.now() - began),
+				}
 			: paused(stopped);
 	} finally {
+		await sortsBack?.();
 		await db.close().catch(() => undefined);
 		clear(next);
+		// So that whoever reads the drives next reads the whole run.
+		settle(dbPath);
+		settle(`${dbPath}-wal`);
 	}
 }

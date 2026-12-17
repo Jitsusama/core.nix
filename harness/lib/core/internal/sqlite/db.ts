@@ -206,6 +206,7 @@ export async function restoreDb(
 			new Promise((resolve, reject) => {
 				backup.step(pages, (err) => (err ? reject(err) : resolve()));
 			});
+		let reason: string | undefined;
 		try {
 			// One page first: it takes the database's write lock, so what
 			// `between` then reads of the database no writer changes after.
@@ -215,8 +216,8 @@ export async function restoreDb(
 				if (backup.failed) {
 					throw new Error(`The copy of ${from} into ${dbPath} failed.`);
 				}
-				const reason = await options.between?.();
-				if (reason !== undefined) return reason;
+				reason = await options.between?.();
+				if (reason !== undefined) break;
 			}
 		} finally {
 			// Ended before its last step, this undoes what the steps wrote.
@@ -224,8 +225,10 @@ export async function restoreDb(
 				backup.finish(() => resolve());
 			});
 		}
+		// After a restore ended early too: the steps it undid stand in the
+		// log until it is cut.
 		await db.all("PRAGMA wal_checkpoint(TRUNCATE)").catch(() => undefined);
-		return undefined;
+		return reason;
 	} finally {
 		await db.close().catch(() => undefined);
 	}

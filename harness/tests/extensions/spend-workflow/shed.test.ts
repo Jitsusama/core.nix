@@ -171,6 +171,64 @@ describe("the ledger's shedding, settled", () => {
 		expect(await held()).toEqual(all(3));
 	});
 
+	it("ends itself at whichever ask finds the drives past its cap, an index's too", async () => {
+		await aged();
+		let asked = 0;
+
+		await run({
+			capBytes: 1000,
+			drivesWrote: () => {
+				asked += 1;
+				return asked > 6 ? 5000 : 0;
+			},
+		});
+
+		expect(record()).toMatchObject({
+			paused: "The drives wrote 5000 bytes, past the cap of 1000.",
+			whole: false,
+			drives: { cap: 1000, wrote: 5000 },
+		});
+		expect(await held()).toEqual(all(3));
+	});
+
+	it("ends itself where the machine stops saying what its drives write", async () => {
+		await aged();
+		let asked = 0;
+
+		await run({
+			drivesWrote: () => {
+				asked += 1;
+				return asked > 3 ? undefined : 0;
+			},
+		});
+
+		expect(record()).toMatchObject({
+			paused:
+				"The machine stopped saying what its drives write, so the run's cap could no longer hold.",
+			whole: false,
+		});
+		expect(await held()).toEqual(all(3));
+	});
+
+	it("says of a failure that came after the ledger was shed that it was", async () => {
+		await aged();
+
+		await expect(
+			run({
+				stops: () => {
+					throw new Error("The record could not be made.");
+				},
+			}),
+		).rejects.toThrow("The record could not be made.");
+
+		expect(record().failed).toEqual({
+			at: new Date(NOON).toISOString(),
+			why: "The record could not be made.",
+			ledger: "shed",
+		});
+		expect(await held()).toEqual(["young"]);
+	});
+
 	it("refuses without room for its work, saying the figure", async () => {
 		await aged();
 
@@ -200,6 +258,7 @@ describe("the ledger's shedding, settled", () => {
 		expect(record().failed).toEqual({
 			at: new Date(NOON).toISOString(),
 			why: "The stops could not be read.",
+			ledger: "as it was",
 		});
 		expect(await held()).toEqual(all(3));
 	});
@@ -227,6 +286,7 @@ describe("the ledger's shedding, settled", () => {
 			failed: {
 				at: new Date(later).toISOString(),
 				why: "The stops could not be read.",
+				ledger: "as it was",
 			},
 		});
 	});

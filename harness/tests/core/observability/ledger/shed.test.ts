@@ -423,9 +423,10 @@ describe("a shedding into a new file", () => {
 		expect((await store.queryCalls()).map((c) => c.digest)).toEqual(["old"]);
 	});
 
-	it("undoes the steps it put into the ledger where it is told to end among them", async () => {
+	it("asks the run nothing once it puts the new file in, and says how long the ledger was held", async () => {
 		await store.recordCalls([callAged("old", 40), callAged("young", 1)]);
 		let putting = false;
+		let asked = 0;
 
 		const shed = await shedLedger(path, {
 			now: NOON,
@@ -433,15 +434,16 @@ describe("a shedding into a new file", () => {
 				putting = true;
 				return undefined;
 			},
-			pause: () => (putting ? "The lease was lost." : undefined),
+			pause: () => {
+				if (putting) asked += 1;
+				return undefined;
+			},
 		});
 
-		expect(shed).toMatchObject({ paused: "The lease was lost.", tables: [] });
-		expect((await store.queryCalls()).map((c) => c.digest).sort()).toEqual([
-			"old",
-			"young",
-		]);
-		expect(await counts()).toEqual([]);
+		expect(asked).toBe(0);
+		expect(shed.paused).toBeUndefined();
+		expect(shed.heldMs).toEqual(expect.any(Number));
+		expect((await store.queryCalls()).map((c) => c.digest)).toEqual(["young"]);
 	});
 });
 

@@ -22,6 +22,10 @@
  * before and after (the whole, and spend by model, day, session, kind,
  * repo and hypha) and the rows old enough to take, prints them with
  * the record, and ends 1 where a sum came apart by a cent or a turn.
+ *
+ * It ends 3 where the ledger was not shed: refused, left to a pass
+ * that holds it, or ended before the ledger changed, in which case it
+ * wrote up to its cap for nothing and the next run begins anew.
  */
 
 import { join } from "node:path";
@@ -183,6 +187,10 @@ export async function shedAgreeing(
 	};
 }
 
+/** Whether a run shed the ledger, which it does whole or not at all. */
+const shedWhole = (settled: ShedSettled): boolean =>
+	settled.kind === "shed" && settled.record.whole;
+
 async function main(): Promise<void> {
 	const asked = shedArguments(process.argv.slice(2));
 	if ("stray" in asked) {
@@ -193,11 +201,13 @@ async function main(): Promise<void> {
 	if (!agree) {
 		const settled = await shedHere(how, dir);
 		console.log(JSON.stringify(settled, null, 2));
+		if (!shedWhole(settled)) process.exit(3);
 		return;
 	}
 	const agreeing = await shedAgreeing(how, dir);
 	console.log(JSON.stringify(agreeing, null, 2));
 	if (agreeing.apart.length > 0) process.exit(1);
+	if (!shedWhole(agreeing.settled)) process.exit(3);
 }
 
 if (import.meta.main) {

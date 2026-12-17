@@ -5,10 +5,14 @@
  *
  * It is told before it runs how many bytes the machine's drives may
  * write while it does (drives.ts), and ends itself past that with the
- * ledger as it was: the count is read at each chunk of rows, each
- * index and each step into the ledger, and before the ledger changes
- * what is still to be written is added to it. It is refused with no
- * cap, and where the machine doesn't count what its drives write.
+ * ledger as it was: the count is read at each chunk of rows and each
+ * index, what the new file holds written out first so that the count
+ * is no less than the run gave the drives, and before the ledger
+ * changes what is still to be written is added to it. Past that the
+ * new file is put in with nothing asked, the ledger held against
+ * writers the while. It is refused with no cap, and where the machine
+ * doesn't count what its drives write, and ends where the machine
+ * stops saying.
  *
  * It refuses without room beside the ledger for three times what the
  * ledger keeps and a spare: the new file, the log it is put in by and
@@ -19,8 +23,9 @@
  * At each of those moments the run also asks whether to end: its time
  * spent, the lease lost, or the machine's own stops (shed-stops.ts);
  * and whether to rest, while the apps wait on the disk. A run that
- * ends before the ledger changed has shed nothing. What it did is
- * said in one record beside the ledger.
+ * ends before the ledger changed has shed nothing and has written up
+ * to its cap for it; the next begins anew. What it did is said in one
+ * record beside the ledger.
  *
  * Nothing sheds by itself. Writing the ledger anew is worth its bytes
  * only when enough of it is old, and where that line lies, and under
@@ -59,6 +64,10 @@ export const BOUND_BYTES = 4 * 1024 ** 3;
 /** What a run with no cap is told. */
 const NO_CAP =
 	"A shedding is told before it runs how many bytes the drives may write, and this one was not.";
+
+/** What a run is told where the machine stops saying what its drives write. */
+const NO_COUNT_NOW =
+	"The machine stopped saying what its drives write, so the run's cap could no longer hold.";
 
 /** What a run is told where its cap could not be held. */
 const NO_COUNT =
@@ -109,6 +118,8 @@ export interface ShedRecord {
 	/** The bytes the drives might write, and what they wrote while it ran. */
 	readonly drives: { readonly cap: number; readonly wrote: number };
 	readonly ms: number;
+	/** How long the ledger was held against writers while the new file went in. */
+	readonly heldMs?: number;
 	/** The most memory the run's process held. */
 	readonly peakRssBytes: number;
 	/** What the run's process wrote to the disk, where the kernel says. */
@@ -205,8 +216,17 @@ export async function settleShed(
 	const wrote = deps.drivesWrote ?? drivesWrote;
 	const drivesBefore = wrote();
 	if (drivesBefore === undefined) return refused(dir, now, NO_COUNT);
-	/** What the drives have written since the run began. */
-	const took = (): number => (wrote() ?? drivesBefore) - drivesBefore;
+	let drivesTook = 0;
+	/**
+	 * What the drives have written since the run began; nothing once
+	 * the machine stops saying, or says less than it did.
+	 */
+	const took = (): number | undefined => {
+		const now = wrote();
+		if (now === undefined || now - drivesBefore < drivesTook) return undefined;
+		drivesTook = now - drivesBefore;
+		return drivesTook;
+	};
 
 	const keptBefore = await keptBytes(dir);
 	const needed = 3 * keptBefore + SHRINK_SPARE_BYTES;
@@ -220,6 +240,7 @@ export async function settleShed(
 	}
 
 	let lost = false;
+	let changed = false;
 	// By the machine's own clock, as the lease's file is stamped, not
 	// the time rows are aged against.
 	const release = claimLease(
@@ -255,6 +276,7 @@ export async function settleShed(
 						return `Its ${atMost} ms were spent before the ledger was shed.`;
 					}
 					const drives = took();
+					if (drives === undefined) return NO_COUNT_NOW;
 					if (drives > cap) {
 						return `The drives wrote ${drives} bytes, past the cap of ${cap}.`;
 					}
@@ -274,13 +296,17 @@ export async function settleShed(
 				}
 			},
 			ahead: (bytes) => {
-				const drives = took() + bytes;
+				if (lost) return "The keepers' lease was lost to another pass.";
+				const sofar = took();
+				if (sofar === undefined) return NO_COUNT_NOW;
+				const drives = sofar + bytes;
 				return drives > cap
 					? `Putting the new file in the ledger's place would take the drives to ${drives} bytes written, past the cap of ${cap}.`
 					: undefined;
 			},
 		});
 		const whole = shed.paused === undefined;
+		changed = whole;
 		const keptAfter = await keptBytes(dir);
 		const bytesAfter = ledgerBytes(dir);
 		const wroteAfter = wroteSoFar();
@@ -298,8 +324,9 @@ export async function settleShed(
 			},
 			kept: [keptBefore, keptAfter],
 			room: { needed, had },
-			drives: { cap, wrote: took() },
+			drives: { cap, wrote: took() ?? drivesTook },
 			ms: clock() - began,
+			...(shed.heldMs === undefined ? {} : { heldMs: shed.heldMs }),
 			peakRssBytes: process.resourceUsage().maxRSS * 1024,
 			...(wroteBefore === undefined || wroteAfter === undefined
 				? {}
@@ -313,12 +340,13 @@ export async function settleShed(
 		writeWhole(join(dir, SHED_NAME), `${JSON.stringify(record)}\n`);
 		return { kind: "shed", record };
 	} catch (error) {
-		// A run that failed says so where the next reads it. The ledger
-		// is as it was unless the failure came after it changed.
+		// A run that failed says so where the next reads it, and whether
+		// the failure came before the ledger changed or after.
 		noteRecord(dir, {
 			failed: {
 				at: new Date(now).toISOString(),
 				why: error instanceof Error ? error.message : String(error),
+				ledger: changed ? "shed" : "as it was",
 			},
 		});
 		throw error;

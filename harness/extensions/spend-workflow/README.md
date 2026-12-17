@@ -452,32 +452,52 @@ call past thirty days or a turn past sixty (asked of each reader on
   no row more. Otherwise the new file is removed and the ledger is as
   it was.
 - **Put in the ledger's place by SQLite's own backup**, as one
-  transaction of the ledger's, in steps of 64 MiB. Not by renaming
-  files: every session holds the ledger open for as long as it
-  lives, and would go on reading and writing the file it had. Through
-  the backup each reads the new ledger at its next statement. A
-  checkpoint then cuts the file to its new size, so no shrink
-  follows. A run ended anywhere before that transaction commits
-  leaves the ledger as it was, and a new file left beside it is
-  removed by the next run.
+  transaction of the ledger's. Not by renaming files: every session
+  holds the ledger open for as long as it lives, and would go on
+  reading and writing the file it had. Through the backup each reads
+  the new ledger at its next statement. A checkpoint then cuts the
+  file to its new size, so no shrink follows. The backup goes
+  straight through with nothing asked, since the ledger is held
+  against writers from its first step: a session that opens the
+  ledger meanwhile waits five seconds and fails, and the record's
+  `heldMs` says how long that was. A run ended anywhere before that
+  transaction commits leaves the ledger as it was.
+- **What a killed run leaves**: the new file, `ledger.db.shed`, until
+  the next run removes it, and where it was killed in the backup a
+  log as long as what the backup had put in, until a later checkpoint
+  cuts it.
 - **Nothing puts the old rows back.** A copy of the ledger taken
   before a run is the way back. The captures that earlier sheddings
   left in `ledger-shed/` are swept by nothing now.
+- **Not carried into the new file**: `sqlite_stat1`, an
+  `application_id` and an `AUTOINCREMENT` table's highest id. The
+  ledger has none of the three.
 - **By hand, under a cap**:
   `node scripts/shed-ledger.ts --cap BYTES [--minutes N]`. The cap
   is how many bytes the machine's drives may write while it runs, by
   the kernel's count of sectors over every drive that is a device of
   its own ([`drives.ts`](drives.ts)), so what else writes meanwhile
-  counts against it. The run reads the count at each chunk of rows,
-  each index and each step of the backup, and ends itself past the
-  cap; before the backup it adds what is left to write, the new
-  file's size twice over, and ends there if that would pass it. It is
+  counts against it. The run reads the count at each chunk of
+  100,000 rowids and each index, with what the new file holds
+  written out first, since the count lags what the kernel still
+  holds; it ends itself past the cap, and where the machine stops
+  saying. Before the backup it adds what is left to write, the new
+  file's size twice over, and ends there if that would pass the cap.
+  What can pass it: one ask's worth, which is a chunk, an index
+  whole, or the gigabyte of pages a table holds until it is whole;
+  and what the filesystem writes of its own for the backup. It is
   refused with no cap, and on a machine that doesn't count what its
-  drives write. Nothing sheds by itself: writing the ledger anew is
-  worth its bytes only when enough of it is old, and that line is not
-  drawn yet.
+  drives write. A run that ends before the ledger changed has
+  written up to its cap for nothing, and the script ends 3. Nothing
+  sheds by itself: writing the ledger anew is worth its bytes only
+  when enough of it is old, and that line is not drawn yet.
 - **What it writes** is about three times what the ledger keeps: the
-  new file, the log and the file, each in order.
+  new file, the log and the file, each in order, and the indexes'
+  sort files, beside the ledger. A table's key is a hash its rows
+  reach in no order, so its index is held in a gigabyte of memory
+  until the table is whole and written once; past some twelve million
+  rows in one table it no longer fits, and its pages are written many
+  times.
 - **`--agree`** reads the ledger's sums on either side: the whole,
   and spend by model, day, session, kind, repo and hypha, with the
   rows old enough to take. It ends 1 where a sum came apart by a cent
@@ -500,7 +520,8 @@ call past thirty days or a turn past sixty (asked of each reader on
   ends on it. The record says `rests`, how many and how long in all.
 - **`ledger-shed.json`** says the last run: the times shed before,
   each table's rows, the file and log before and after, what the
-  ledger kept, the room, the cap and what the drives wrote, the
+  ledger kept, the room, the cap and what the drives wrote, how long
+  the ledger was held, the
   process's peak memory and bytes written, its rests, the stops as
   last read, and `overBound` where the ledger keeps more than 4 GiB
   once shed. A run refused or failed since adds `refused` or
