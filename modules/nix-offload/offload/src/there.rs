@@ -3540,8 +3540,8 @@ const ELSEWHERE: [&str; 6] = [
 /// such as the reference transaction `update-ref` runs, no file system
 /// monitor, which a diff would start, no program to check a signature,
 /// which a `log` or a `show` runs for a signed commit where its config
-/// asks every signature shown, no replaced object and none from a
-/// caller's alternates. Nor is a missing object fetched: a partial clone's
+/// asks every signature shown, no replaced object, no parent its grafts
+/// file gives a commit, and no object from a caller's alternates. Nor is a missing object fetched: a partial clone's
 /// promisor remote, which the tree's config names, would run its transport
 /// as the person.
 fn git(top: &Path, arguments: &[&str], index: Option<&Path>) -> Option<String> {
@@ -3625,6 +3625,7 @@ fn git_asked(
         .arg(top)
         .args(arguments)
         .env("GIT_NO_REPLACE_OBJECTS", "1")
+        .env("GIT_GRAFT_FILE", "/dev/null")
         .env("GIT_NO_LAZY_FETCH", "1")
         .envs(vars.iter().copied());
     for name in ELSEWHERE {
@@ -13328,5 +13329,31 @@ mod tests {
             "a tree whose file was only touched isn't at its commit"
         );
         crate::testing::ran_only_in_its_own(folder.path(), &top);
+    }
+
+    // A tree's grafts file gives a commit parents it never had, and
+    // nothing said of replaced objects switches it off: a session that
+    // wrote one had its change read as under main's head, so a replay
+    // back was judged a replay forward and passed over its guards.
+    #[test]
+    fn a_trees_history_is_read_whatever_its_grafts_file_says() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let top = folder.path();
+        a_git_tree(top);
+        let start = empty_commit(top, &[], "start");
+        let main = empty_commit(top, &[&start], "main");
+        let change = empty_commit(top, &[&start], "a change");
+        let info = top.join(".git/info");
+        fs::create_dir_all(&info).expect("the git folder's info");
+        fs::write(info.join("grafts"), format!("{main} {change}\n")).expect("a grafts file");
+        let under = ["merge-base", "--is-ancestor", &change, &main];
+        assert!(
+            git(top, &under, None).is_none(),
+            "a commit main never held was read as under it, by the tree's grafts"
+        );
+        assert!(
+            crate::testing::git_does(top, &under),
+            "git in the tree's own repository never read its grafts file"
+        );
     }
 }

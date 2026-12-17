@@ -14,6 +14,7 @@ import {
 	LAID_LATE_TOLD,
 	laysLate,
 } from "../../../lib/internal/carry/scratch-late.ts";
+import { takesLaid } from "../../../lib/internal/carry/scratch-taken.ts";
 import { turnAway } from "../../../lib/internal/session/turned-away.ts";
 import { cameWithout } from "../../lib/internal/carry/support/came-without.ts";
 import {
@@ -41,8 +42,9 @@ const cameOnWithout = () =>
 
 /**
  * What stands in for `pi-carry lays` in a pi under test: the same
- * laying, in this process, off no room, with how often it was asked;
- * it ends once `ends` does where one is given.
+ * laying and then the same taking away, in this process, off no
+ * room, with how often it was asked; it ends once `ends` does where
+ * one is given.
  */
 function laying(workspaces: string, ends?: Promise<void>) {
 	const asked: string[] = [];
@@ -50,6 +52,7 @@ function laying(workspaces: string, ends?: Promise<void>) {
 		asked.push(session);
 		await ends;
 		laysLate({ workspaces, session, now: NOW, room: false });
+		takesLaid({ workspaces, session, now: NOW });
 	};
 	return { asked, lays };
 }
@@ -167,7 +170,11 @@ describe("a session that came on without its scratch's archive", () => {
 			told,
 			"a session whose log holds it is told no more",
 		).toBeUndefined();
-		expect(asked, "nothing is asked for an archive laid already").toEqual([]);
+		expect(
+			asked,
+			"the first pi asks for the archive laid already, to be taken away, and the second finds none",
+		).toEqual([SESSION]);
+		expect(existsSync(one.archive), "the archive").toBe(false);
 	});
 
 	it("asks nothing in a pi that turned the session away, whose copy runs elsewhere", async () => {

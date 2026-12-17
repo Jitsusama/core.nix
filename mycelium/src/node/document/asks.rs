@@ -63,19 +63,39 @@ impl<S: Store> Shared<S> {
     /// The answer to a client of this node's own socket asking which
     /// of this machine's quests say `asked`'s words
     /// ([`crate::wire::Request::Chemosense`]): this node's own records
-    /// and no other machine's, under its own name, once the ask is
-    /// seen to keep its bounds. The log names the asker as the kernel
-    /// does, as it does of a quest asked for.
+    /// under its own name, once the ask is seen to keep its bounds.
+    /// The log names the asker as the kernel does, as it does of a
+    /// quest asked for.
+    ///
+    /// Where this node hangs from no machine and the asker is a
+    /// session in a hold it keeps ([`worker::own_asker`]), each
+    /// machine its links reach is asked the same words at the same
+    /// time, and stands after this one in the answer
+    /// ([`worker::beside_own`]): a record a worker alone keeps is no
+    /// file here. Such an asker is answered as many a minute as a
+    /// hold is on the worker socket, counted with what it asks
+    /// there, since each ask costs every machine reached a reading.
+    /// Any other asker is answered of this machine alone, the end of
+    /// a link among them, and counted as nothing.
     pub(in crate::node) async fn chemosense(&self, asked: Chemosense) -> Reply {
         asked.bounded()?;
+        let held = worker::own_asker(self, &asked).await?;
         let procs = match self.processes.kernel() {
             Processes::Folder(procs) => Some(procs.as_path()),
             _ => None,
         };
         let client = (self.client, self.client_user);
         let by = crate::take::told::Asker::of(client, procs, None).to_string();
-        let said = Arc::clone(&self.documents).chemosensed(by, asked).await?;
-        let machines = vec![OneMachine::said(self.machine.clone(), said)];
+        let own = Arc::clone(&self.documents).chemosensed(by, asked.clone());
+        let far = async {
+            match &held {
+                Some(held) => worker::beside_own(self, held, asked).await,
+                None => Vec::new(),
+            }
+        };
+        let (own, far) = tokio::join!(own, far);
+        let mut machines = vec![OneMachine::said(self.machine.clone(), own?)];
+        machines.extend(far);
         Ok(Response::Chemosense(Chemosensed { machines }))
     }
 

@@ -5,9 +5,12 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use daemon_client::{Client, Daemon, until};
 use serde_json::{Value, json};
@@ -112,7 +115,54 @@ fn notices(folder: &Path, bus: &Bus) -> Command {
         .arg("--marks")
         .arg(folder.join("marks.json"))
         .env("DBUS_SESSION_BUS_ADDRESS", &bus.address);
+    // The chat programs judged by who Joel is in them, where the test
+    // wrote any.
+    let addressed = folder.join("addressed.json");
+    if addressed.exists() {
+        command.arg("--addressed").arg(addressed);
+    }
     command
+}
+
+/// A stand-in for a chat program's daemon at `socket`: asked what Joel
+/// set in the program, it says he's Ada there and that Merge Bot is a
+/// bot while `says` holds, and that it's signed out once it doesn't.
+fn chat_daemon(socket: &Path, says: Arc<AtomicBool>) {
+    let listener = UnixListener::bind(socket).expect("the stand-in listens");
+    std::thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let mut asked = String::new();
+            if BufReader::new(&stream).read_line(&mut asked).is_err() {
+                continue;
+            }
+            let answer = if says.load(Ordering::SeqCst) && asked.contains("\"addressed\"") {
+                json!({"id": 1, "names": ["ada"], "bots": ["Merge Bot"]})
+            } else {
+                json!({"id": 1, "error": {"code": "signed-out"}})
+            };
+            let _ = writeln!(&stream, "{answer}");
+        }
+    });
+}
+
+/// Which of his kinds the daemon says a direct message in Slack from
+/// Merge Bot is, sent now.
+fn kind_of_a_bots(connection: &Connection, client: &mut Client) -> Value {
+    let none: &[&str] = &[];
+    let sent = (
+        "Slack",
+        0u32,
+        "slack",
+        "[work] from Merge Bot",
+        "merged",
+        none,
+        HashMap::<&str, Variant>::new(),
+        5000i32,
+    );
+    let id: u32 = Proxy::new(connection, NAME, PATH, NAME)
+        .and_then(|proxy| proxy.call("Notify", &sent))
+        .expect("the notice is taken");
+    held(client, &format!("notice:{id}"))["notice"]["noticeKind"].clone()
 }
 
 /// The daemon started over the test's folder, once it holds the name and
@@ -524,6 +574,38 @@ fn the_history_and_its_ids_outlive_a_restart() {
         second > first,
         "no id is given twice: {first} then {second}"
     );
+    stopped(daemon, &folder);
+}
+
+#[test]
+fn who_he_is_in_a_chat_program_is_asked_of_its_daemon_and_kept_through_a_restart() {
+    let folder = folder("said");
+    let bus = Bus::start(&folder);
+    let connection = bus.connect();
+    let socket = folder.join("notices.sock");
+    let says = Arc::new(AtomicBool::new(true));
+    chat_daemon(&folder.join("chat.sock"), Arc::clone(&says));
+    let addressed = json!({"slack": {"posted": folder.join("chat.sock")}});
+    std::fs::write(folder.join("addressed.json"), addressed.to_string())
+        .expect("the chat programs are written");
+    let daemon = started(&folder, &bus, &connection);
+    // It asks on a thread of its own once it serves, and keeps what
+    // it's told once its notices are judged by it.
+    until("what the chat program's daemon said was never kept", || {
+        folder.join("state").join("said.json").exists()
+    });
+    let mut client = Client::connect(&socket);
+    let kind = kind_of_a_bots(&connection, &mut client);
+    assert_eq!(kind, "interest", "a bot its daemon named knocks");
+    stopped(daemon, &folder);
+
+    // Signed out as the daemon starts again, the program's daemon can't
+    // say, and what it last said stands from the first notice.
+    says.store(false, Ordering::SeqCst);
+    let daemon = started(&folder, &bus, &connection);
+    let mut client = Client::connect(&socket);
+    let kind = kind_of_a_bots(&connection, &mut client);
+    assert_eq!(kind, "interest", "what it last said was lost to a restart");
     stopped(daemon, &folder);
 }
 

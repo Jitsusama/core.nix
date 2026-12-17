@@ -77,18 +77,49 @@ onLinux {
   # It is told where to keep the messages done with, in the runtime
   # folder beside its socket, so a switch restarting it loses none of
   # them: nothing takes that file as it stops, nor systemd its folder.
-  # The bots it knows are kept beside them, for the same restart.
+  # The bots it knows are kept beside them, for the same restart. Its
+  # socket is the one the notices daemon asks who Joel is in Slack, and
+  # Slack's notices are judged by that with nothing given by a machine:
+  # the notices daemon is told of Slack and that socket, and of no
+  # program named for its level alone, and a home that takes the
+  # socket away from Slack is refused, since nothing then says who he
+  # is and every notice of Slack's would knock.
   slack-unreads-go-with-the-service =
     let
-      home = account (bareNixos [ { home-manager.sharedModules = [ self.homeModules.slack ]; } ]);
+      # With the notices daemon, which is told whom to ask, and a
+      # program named only for how far its notices reach.
+      with-notices = more: [
+        self.homeModules.slack
+        self.homeModules.notices
+        { jitsusama.quickshell.notices.senders.Tunes.level = "history"; }
+        more
+      ];
+      home = account (bareNixos [ { home-manager.sharedModules = with-notices { }; } ]);
+      unasked = account (bareNixos [
+        {
+          home-manager.sharedModules = with-notices {
+            jitsusama.quickshell.notices.senders.Slack.posted = lib.mkForce null;
+          };
+        }
+      ]);
       unit = home.systemd.user.services.slack-unreads;
+      notices = home.jitsusama.quickshell.notices.senders.Slack;
+      # What the notices daemon is told, as modules/notices/home.nix
+      # writes it: a file's path in the store says its whole text. Only
+      # its name is looked for, so the path is kept as plain text.
+      told = builtins.unsafeDiscardStringContext "${pkgs.writeText "notices-addressed.json" (
+        builtins.toJSON { slack.posted = "daemons/slack-unreads.sock"; }
+      )}";
+      judging = lib.concatStringsSep " " (
+        lib.toList home.systemd.user.services.notices.Service.ExecStart
+      );
       socket = home.systemd.user.sockets.slack-unreads;
       waiting = "${home.xdg.stateHome}/mission/waiting/slack.json";
       done = "%t/slack-unreads/done.json";
       bots = "%t/slack-unreads/bots.json";
     in
     holds "slack-unreads-go-with-the-service"
-      "slack-unreads lacks its start, keyring, restart, watchdog, cleanup, socket, words or files."
+      "slack-unreads lacks a start, keyring, restart, watchdog, cleanup, socket, word, file or asker."
       (
         # Each start is listed, as home-manager takes ExecStart.
         lib.any (lib.hasInfix waiting) (lib.toList unit.Service.ExecStart)
@@ -109,6 +140,11 @@ onLinux {
         && lib.elem "SLACK_BOTS=${bots}" (lib.toList unit.Service.Environment)
         && !(lib.hasInfix "%t/slack-unreads/" unit.Service.ExecStopPost)
         && !(unit.Service ? RuntimeDirectory)
+        && notices.addressed == true
+        && "%t/${notices.posted}" == socket.Socket.ListenStream
+        && lib.hasInfix "--addressed ${told} " judging
+        && lib.all (held: held.assertion) home.assertions
+        && lib.any (held: !held.assertion) unasked.assertions
       );
   # The daemon reads Slack for cells only where the machine says both a
   # realm and the workspace's word: it is then told its mycelium, the
@@ -284,7 +320,8 @@ onLinux {
   # node of the mycelium locked here, started on it, with each line as
   # the reader hands one (a channel's newest, a thread's newest and
   # replies, what waits on the person alone and with its newest and
-  # where; src/sense/unit.rs and waits.rs) and a line of every shape
+  # where, a direct message's sort; src/sense/unit.rs, waits.rs and
+  # direct.rs) and a line of every shape
   # with every field senses.json says: plain, and at the longest id and
   # stamp and the largest count written here. The reader's own cases
   # hold it to senses.json and to those bounds (src/sense/unit/tests.rs
@@ -294,8 +331,8 @@ onLinux {
   # shape or a field it refuses, a line of some fields and not others
   # it won't take, or a longest it holds shorter fails here and not on
   # a machine, where a node refusing its table shuts every unit. Nothing
-  # but a stamp, a count or an id leaves for a cell by the node's own
-  # hand too: a line of a field the table doesn't
+  # but a stamp, a count, an id or a word of the table leaves for a cell
+  # by the node's own hand too: a line of a field the table doesn't
   # say, of words where a stamp belongs or of a shape of no unit must be
   # refused, and the node still take a sound line after. No cell wants
   # anything, so a line taken is passed over, which is all a reader's
@@ -349,7 +386,9 @@ onLinux {
             ]
             ++ map (level: if lib.isList level then lib.head level else of.${level}) shape
           );
-          fields = lib.mapAttrs (_: kind: of.${kind}) grammar.fields;
+          fields = lib.mapAttrs (
+            _: kind: if lib.isList kind then lib.head kind else of.${kind}
+          ) grammar.fields;
         };
       # A line of UNIT with FIELDS alone, as the reader hands one.
       said =
@@ -364,6 +403,7 @@ onLinux {
           latest = plain.stamp;
           replies = plain.count;
         })
+        (said "channels/D0123ABCE" { sort = "direct"; })
         (said "mentions/U0123ABCE" { waiting = 0; })
         (said "mentions/U0123ABCF" {
           waiting = plain.count;

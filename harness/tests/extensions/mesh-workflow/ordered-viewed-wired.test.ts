@@ -6,125 +6,36 @@
  * either dropped there, every part still passes on its own.
  */
 
-import {
-	existsSync,
-	mkdirSync,
-	readFileSync,
-	renameSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { REFUSAL_ENTRY } from "../../../extensions/mesh-workflow/peer/refusal-kept.ts";
-import { type Host, installHost } from "../../../lib/core/session/host.ts";
-import { refusedFileOf } from "../../../lib/internal/carry/ordered.ts";
-import { closeLanded } from "../../../lib/internal/carry/under-way.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
-import { sessionRegistryDir } from "../../../lib/internal/quest/sessions/loaded.ts";
-import { questWorkspacesRoot } from "../../../lib/internal/quest/workspace/workspace-root.ts";
-import { letIn } from "../../../lib/internal/session/turned-away.ts";
-import { inboxOf } from "../../../lib/mesh/steer.ts";
 import { until } from "../../support/until.ts";
-import { fixture, session, startSession } from "./support/mesh.ts";
+import {
+	refusedFor as refusedOff,
+	viewedAndSeated as seated,
+	viewedGone,
+} from "./support/viewed.ts";
 
 const QUEST = "QEST-20261211-V1EWED";
 
-/** How often the session looks at its inboxes again, here. */
-const LOOK_MS = 200;
+const refusedFor = () => refusedOff(QUEST);
 
-const loaded = () => join(sessionRegistryDir(), `${session}.json`);
+afterEach(() => viewedGone(QUEST));
 
-/** The folder a carry of the session from here leaves its word in. */
-const handover = () =>
-	join(questWorkspacesRoot(), QUEST, "handover", thisMachine());
-
-/** Why the session refused its carry, once it has; nothing before. */
-function refusedFor(): string | undefined {
-	const file = refusedFileOf(handover(), session);
-	if (!existsSync(file)) return undefined;
-	return JSON.parse(readFileSync(file, "utf8")).why;
-}
-
-let unhosted: () => void = () => undefined;
-
-afterEach(() => {
-	unhosted();
-	unhosted = () => undefined;
-	closeLanded(session);
-	letIn(session);
-	rmSync(loaded(), { force: true });
-	rmSync(join(questWorkspacesRoot(), QUEST), { recursive: true, force: true });
-});
-
-/**
- * The session started idle with a quest loaded, then a host whose one
- * word is that a window views this conversation, and what steers a
- * carry into its inbox as `by` would.
- */
+/** The session a window views, and what steers a carry to it as `by` would. */
 async function viewedAndSeated() {
-	mkdirSync(sessionRegistryDir(), { recursive: true });
-	writeFileSync(
-		loaded(),
-		JSON.stringify({
-			sessionId: session,
-			instanceId: "i-1",
-			cwd: fixture.root,
-			quest: QUEST,
-			openedAt: "2026-12-11T07:00:00.000Z",
-		}),
-	);
-	const steer = join(fixture.root, "steer");
-	fixture.paths = { ...fixture.paths, steer };
-	const told: string[] = [];
-	// Every other call a screen takes is answered with nothing.
-	const ui = new Proxy(
-		{},
-		{
-			get: (_, key) =>
-				key === "notify" ? (text: string) => told.push(text) : () => undefined,
-		},
-	);
-	const { entries } = await startSession(
-		{},
-		{
-			hasUI: true,
-			ui,
-			isIdle: () => true,
-			hasPendingMessages: () => false,
-			abort: () => undefined,
-			shutdown: () => {},
-		},
-		undefined,
-		undefined,
-		undefined,
-		undefined,
-		LOOK_MS,
-	);
-	// Installed once the session stands, as it reads its host at each
-	// look: one there as it starts would be asked for its sessions too.
-	unhosted = installHost({
-		owner: { pid: process.pid, startedAt: Date.now() },
-		// Of this conversation alone, so the id its state hands is held.
-		viewed: (id: string) => id === session,
-	} as unknown as Host);
-	const inbox = inboxOf(steer, "7M6JKG");
-	mkdirSync(inbox, { recursive: true });
-	const steered = (by: string) => {
-		const name = join(inbox, `${Date.now()}-0a1b.json`);
-		writeFileSync(
-			`${name}.tmp`,
-			JSON.stringify({
+	const { told, steered, entries } = await seated(QUEST);
+	return {
+		told,
+		entries,
+		steered: (by: string) =>
+			steered({
 				act: "ordered-carry",
-				to: "skiff",
 				why: "this machine has stalled",
 				by,
 				from: by,
 			}),
-		);
-		renameSync(`${name}.tmp`, name);
 	};
-	return { told, steered, entries };
 }
 
 // Given 30 s, so one that hangs says so soon: a session first looks at

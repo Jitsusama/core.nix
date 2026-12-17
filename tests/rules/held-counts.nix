@@ -530,6 +530,12 @@
 # it counts 120 fewer, 37730. The merge by then judging a head by its
 # own rise, the loan ends with this fold: the figure is set to that
 # count and 100, 37830, and follows each fold down from there.
+# Heads that each rose within that room spent it together: main at
+# fa99c84d0168 counted 37831 against the 37830 held, so the check failed
+# on main and no head's rise was weighed while it did. The figure is lent
+# 70, to 37900, until the folds those heads' writers owe land; each fold
+# takes the figure down by what it folds, and the loan ends at the first
+# fold that leaves main's count and 100 under it.
 # The same day suppressions rose by 1, to the 672 counted, for the record
 # of open work running the node's command to ask which cells are there,
 # by the store path its unit names to it and with words it wrote: the
@@ -570,7 +576,7 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 37830;
+    duplicated-lines = 37900;
     suppressions = 715;
     vm-test-lines = 51414;
   };

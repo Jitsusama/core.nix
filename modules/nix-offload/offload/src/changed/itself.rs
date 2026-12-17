@@ -73,7 +73,7 @@ pub const CHECKOUTS: &str = "NIX_OFFLOAD_CHECKOUTS";
 /// builder's shell had none; a caller that git ran, a hook or an alias,
 /// carries them, and the checkout's git would then read and write the
 /// caller's repository rather than its own.
-const GITS: [&str; 15] = [
+pub const GITS: [&str; 15] = [
     "GIT_ALTERNATE_OBJECT_DIRECTORIES",
     "GIT_COMMON_DIR",
     "GIT_CONFIG",
