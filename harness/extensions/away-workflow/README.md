@@ -427,9 +427,11 @@ to a pick is not listed as answering you):
     line of yours does, and mark or end nothing beside it. Where
     the session asks something else now, or nothing, they settle
     nothing it asks now: no ask is marked or ended, and they are
-    no typed line and lift no pause. An ask an earlier reply of
-    that run ended on is listed as the run ends all the same,
-    whatever the reply to them ends on. The session is told to take
+    no typed line and lift no pause. An ask or a `Blocked:` an
+    earlier reply of that run ended on is judged as the run ends
+    all the same, as if no line came: listed, or sent back once
+    to be weighed as any earlier ask is, where the reply to them
+    ends on no mark of its own. The session is told to take
     them as your answer to the ask you wrote to only where
     nothing it has learned since you were shown that ask changes
     what the ask rested on, and otherwise to act on nothing, say

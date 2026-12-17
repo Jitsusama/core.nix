@@ -85,8 +85,9 @@
  * settling ended on is judged first (earlier-ask.ts), as a reply
  * that settled then would have been, and stands from when that
  * reply ended. Not where the last reply governs, nor where a line
- * of theirs came after the ask: the reply to that line settles it,
- * as it does one that stood.
+ * of theirs to the session as it asks now came after the ask: the
+ * reply to that line settles it, as it does one that stood. Words
+ * written to an asking that gave way are no such line.
  *
  * Nothing tells whether the line and the look ask one thing, so the
  * look is taken for the ask only where that costs least. A look
@@ -186,14 +187,16 @@ export interface HereWants {
 	 * is still to be judged before the last reply is: its reply, the
 	 * line it asks on, and whether a question stood on that line
 	 * already. Nothing where the last reply governs (keep-going.ts), or
-	 * a line of theirs was written since that reply ended.
+	 * a line of theirs to the session as it asks now was written since
+	 * that reply ended.
 	 */
 	earlier(ran: RunSummary): EarlierAsked | undefined;
 	/**
 	 * As {@link HereWants.earlier}, of the `Blocked:` an earlier reply
 	 * of the settling `ran` ended on: its whole line, mark and all, and
 	 * whether that line stood already. A line of theirs written since
-	 * ended it, as it ends any.
+	 * ended it, as it ends any; words to an asking that gave way to
+	 * another ask, or to none, end nothing.
 	 */
 	earlierBlocked(ran: RunSummary): EarlierAsked | undefined;
 	/**
