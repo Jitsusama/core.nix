@@ -230,6 +230,20 @@ a guard, a token's reach, an ask of the person's, a disk sweep or
 a post in the person's name tells or asks its holder first:
 [`docs/before-the-gate.md`](./docs/before-the-gate.md).
 
+## How a Head Lands
+
+A writer runs `pnpm check` in its own tree, pushes, and puts the
+head up with `review_offer propose`. It then asks the cell that holds
+the harness's gate, by question, to gate that sha; `mesh_send` with
+`to` set to `need`, about the harness's gate, finds that cell. The
+gate runs on that sha and hands a green head to the merge loop, which
+merges it, and the landing is said in the repository's group. A
+writer does not merge a harness head from a worker machine itself:
+`pnpm check` green in its tree is not the gate's pass, and the merge
+is refused without that pass. It hands the head on, `review_offer
+merge` with `handed: true` and its line for the person, which merges
+nothing and keeps that line for whoever merges.
+
 ## Bindings
 
 How this repository holds the `repo-quality-standard` skill's
