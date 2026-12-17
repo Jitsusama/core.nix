@@ -4,16 +4,13 @@
 //! writes a message, for the node to say as the session of the hold
 //! the process runs in.
 
-use std::io::{BufRead as _, BufReader, Write as _};
-use std::os::unix::net::UnixListener;
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
-
 use serde_json::{Value, json};
 
 mod worker;
+mod worker_answers;
 
 use worker::on_worker;
+use worker_answers::worker;
 
 /// What a node that kept the line answers: the stand-in's own word,
 /// which the command prints as it came.
@@ -22,27 +19,6 @@ const SENT: &str = r#"{"Ok":{"Sent":{"id":"1795000000000-HARBOR-4242-ab12cd"}}}"
 /// What a node from before the ask answers it.
 const OLDER: &str = "{\"Err\":\"not an ask of the worker socket: unknown variant `SendOwn`, \
                      expected one of `Presence`, `Cells`\"}";
-
-/// A worker socket in `dir` whose node answers every connection's
-/// first line `answer`, with each line as it was asked.
-fn worker(dir: &Path, answer: &'static str) -> (PathBuf, Arc<Mutex<Vec<String>>>) {
-    let path = dir.join("worker.sock");
-    let listener = UnixListener::bind(&path).expect("a worker socket");
-    let asked = Arc::new(Mutex::new(Vec::new()));
-    let heard = Arc::clone(&asked);
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let Ok(mut stream) = stream else { return };
-            let mut line = String::new();
-            let read = BufReader::new(&stream).read_line(&mut line);
-            if read.is_ok_and(|read| read > 0) {
-                heard.lock().expect("heard").push(line.trim().to_owned());
-                let _ = stream.write_all(format!("{answer}\n").as_bytes());
-            }
-        }
-    });
-    (path, asked)
-}
 
 fn said(output: &[u8]) -> String {
     String::from_utf8_lossy(output).into_owned()
