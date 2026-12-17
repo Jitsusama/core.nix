@@ -32,6 +32,12 @@
   another or answers it nothing and dials it again,
   gathers from that machine alone when the node says a session on it ended, tries an end it
   couldn't read and a machine a pass wasn't done with so often and says each it gives up,
+  gathers from a machine alone once the node lists it as taking work again after it was out
+  of reach or unlisted at the first look or at two running, never one a look found out once
+  or one that came back within the hour, takes one no look has met for come back where a
+  line of it is kept and meets it the once where none is, and passes one come back again
+  past those tries while each pass writes a line of it,
+  keeps in counts what each machine's last pass came to,
   watches on past a pass that fails, soon again and said once where the node didn't answer,
   says once a pass of every machine that reaches none,
   says into the machine's count of its own pains a node that doesn't hear the watch, such a

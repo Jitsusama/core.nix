@@ -74,8 +74,9 @@
 //! its branch's own options say how it goes forward; one that names
 //! another strategy first for a merge of two heads; and one whose
 //! branch sets merge options other than how a merge is told and
-//! whether it may fast-forward (`heeded`). A hook the tree runs after
-//! a merge runs as after one by hand.
+//! whether it may fast-forward (`heeded`); and one set, or marking
+//! a file both moved, to merge another way (`unheeded` in `way.rs`).
+//! A hook the tree runs after a merge runs as after one by hand.
 //!
 //! Git refuses the move whole or makes it whole: no merge is ever
 //! left under way, so none is taken back. A tree whose commit git
@@ -104,7 +105,7 @@ use crate::state::short;
 mod unasked;
 mod way;
 
-use way::{clear, in_the_way, stands_here, stands_too, weighed};
+use way::{clear, in_the_way, stands_here, stands_too, unheeded, weighed};
 
 /// Git as this asks it, in the asking tree.
 type Git<'a> = dyn Fn(&[&str]) -> Result<String, String> + 'a;
@@ -283,6 +284,10 @@ pub fn bring(asked: &Asked, run: &dyn Fn(&str) -> (bool, Option<String>)) -> Bro
             "merge-net takes origin's main in itself only where git merges it with no \
              clash, and merging it here clashes{clash}"
         )));
+    }
+    // After the clash, whose files its writer needs for the merge by hand.
+    if let Some(why) = unheeded(&git, asked.folder, asked.commit, asked.main) {
+        return Brought::Left(Some(why));
     }
     // Last, so only an asker whose tree would have been moved is told.
     if !asked.takes {

@@ -28,6 +28,7 @@ mod cut;
 mod hidden;
 mod live;
 mod pages;
+mod root;
 mod unread;
 
 /// Where the reader over a gateway keeps all it writes, under its home.
@@ -143,8 +144,8 @@ fn quoted(text: &str) -> String {
 /// What the fake gateway's `tool` says, wrapped as the gateway wraps it,
 /// a minute after a stop was said at `now`, worded as the gateway words
 /// a message since 27 November ([`quoted`]), a tag with the name it
-/// shows, and a thread's first message with its replies' count inside
-/// the quote.
+/// shows, and a thread as Slack's own JSON, its first message first, as
+/// the gateway gives one asked for so.
 fn said(tool: &str, now: u64) -> String {
     let ts = format!("{}.000100", now - 60);
     let said = match tool {
@@ -160,19 +161,11 @@ fn said(tool: &str, now: u64) -> String {
             ts.replace('.', ""),
             quoted(&format!("<@{JOEL}|Joel Gerber> pineapple override"))
         ) }),
-        "slack_read_thread" => json!({ "messages": format!(
-            "=== THREAD PARENT MESSAGE ===\nFrom: Someone (U0OTHER001)\nTime: today\n\
-             Message TS: {THREAD}\n\
-             {}\n\n\
-             === THREAD REPLIES (1 of 2 replies) ===\n\n--- Reply 1 of 1 ---\n\
-             From: Someone Else <someone@example.com> (U0OTHER001)\nTime: today\n\
-             Message TS: {ts}\n{}\n",
-            quoted(
-                "a review, please: https://code.example.com/example/shop/pull/12\n\
-                 Thread: 2 replies (latest: today)"
-            ),
-            quoted(&format!("<@{JOEL}|Joel Gerber> pineapple override"))
-        ) }),
+        "slack_read_thread" => json!({ "ok": true, "has_more": true, "messages": [
+            { "user": "U0OTHER001", "ts": THREAD, "thread_ts": THREAD, "reply_count": 2,
+              "text": "a review, please: <https://code.example.com/example/shop/pull/12>" },
+            { "user": "U0OTHER001", "ts": ts, "thread_ts": THREAD, "text": "and example/shop#99" },
+        ] }),
         _ => json!({}),
     };
     said.to_string()
@@ -305,6 +298,13 @@ fn a_stop_heard_through_a_gateway_is_judged_once_in_shadow_and_only_read() {
             .iter()
             .all(|asked| asked["response_format"] == "detailed"),
         "each search asks for the detailed form it is read in: {searched:?}"
+    );
+    let all = called.lock().expect("what was called").clone();
+    let whole =
+        json!({ "channel_id": "C0ONE00001", "message_ts": THREAD, "limit": 1, "format": "json" });
+    assert!(
+        all.contains(&("slack_read_thread".to_owned(), whole)),
+        "a thread is asked for as Slack's own JSON, in no wording of the gateway's: {all:?}"
     );
     let called = tools(&called);
     assert_eq!(

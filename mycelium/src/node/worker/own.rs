@@ -437,7 +437,9 @@ pub(super) fn named<S: Store>(
         Asked::ParkOwn { wakes_at } => park(shared, client, wakes_at),
         Asked::StoodOwn {} => stood(shared, client),
         Asked::HeldOwn {} => held(shared, client),
-        Asked::Typed(_) | Asked::WasTyped(_) | Asked::WasSteered(_) => marks::alone(shared, asked),
+        Asked::Typed(_) | Asked::WasTyped(_) | Asked::WasSteered(_) | Asked::WasStarted(_) => {
+            marks::alone(shared, asked)
+        }
         _ => Err("a hold's next program is named or taken back, and nothing else".to_owned()),
     }
 }

@@ -17,6 +17,8 @@
 //!   says in the handover of each session's done file.
 //! - `dated_before.rs`: what is told of a told session at rest here
 //!   whose done file is dated before its carry was ordered.
+//! - `judged.rs`: the words a node lays on what a session is told as
+//!   its carry is ordered, its own to say whatever the asker gave.
 //! - `kept.rs`: what is kept beside a failed carry's line, and the
 //!   telling an earlier run of the node left untold.
 //! - `stopped.rs`: a failed carry a stopped run of the node left, done
@@ -39,12 +41,16 @@
 //! - `told_beside.rs`: a carry a worker this node made told it of,
 //!   made to a worker beside it: the session on its quest the node
 //!   gives the worker it went to, each minute, by the marks.
+//! - `gave_beside.rs`: a quest a sprout of this node's gave the
+//!   worker beside it, kept and told as a carry that left for it.
 
 mod arrival_said;
 mod back;
 pub(super) mod counted;
 mod dated_before;
 mod failed;
+mod gave_beside;
+pub(super) mod judged;
 mod kept;
 mod looked_at;
 mod moved;

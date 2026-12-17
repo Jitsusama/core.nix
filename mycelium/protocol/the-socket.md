@@ -68,9 +68,9 @@ keyed, and costs its ask that word alone.
 | `"Offers"` | `{"Offers": {"offers", "unanswered"}}`, asked of each provider now |
 | `{"Place": work}` | `{"Placement": placement}`, where the work goes |
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
-| `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach", "launched"?, "tree"?, "no_starter"?}}` |
+| `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach", "launched"?, "tree"?, "no_starter"?, "fence"?}}` |
 | `{"Takes": {"starts", "ordered", "proven", "told"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
-| `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface", "screen", "quest_as", "fence"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
+| `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface", "typed_here", "screen", "quest_as", "fence"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
@@ -78,7 +78,7 @@ keyed, and costs its ask that word alone.
 | `{"ReadsAsHere": {"machine", "held", "session"}}` | `{"ReadsAsHere": "Yes"}` or `{"ReadsAsHere": {"No": why}}`, whether a session in that hold on that machine reads a quest here as it would here, by this node's book of starts alone ([A Hold That Reads as Here](the-socket/hyphae.md#a-hold-that-reads-as-here)) |
 | `{"Hypha": {"quest", "document", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](the-socket/hyphae.md#hyphae)); `asked_by`, `{"machine", "by"}`, is who asked as the end of a link says, for the log alone, and absent where a client asks for itself |
 | `{"HyphaPiece": {"quest", "document", "begins", "hash", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, one piece of a document too long for one answer: the piece that begins `begins` bytes into its text, with the `hash` its first piece gave where this asks a later one ([A Long Document, a Piece an Ask](the-socket/hyphae.md#a-long-document-a-piece-an-ask)); `asked_by` as `Hypha` has it |
-| `{"Chemosense": {"words", "most"}}` | `{"Chemosense": {"machines": [{"machine", "said"}]}}`, which of this node's quests say the words, of its own machine's records alone: at most `most` rows, one a quest, each with a document's name and a passage, and refused whole past a bound ([Chemosense](the-socket/chemosense.md#chemosense)) |
+| `{"Chemosense": {"words", "most", "of_realm"?}}` | `{"Chemosense": {"machines": [{"machine", "said"}]}}`, which of this node's quests say the words, of its own machine's records, and of each machine its links reach for a session in a hold where the node hangs from none; only of the quests that name its realm where `of_realm` says so: at most `most` rows a machine, one a quest, each with a document's name and a passage, and refused whole past a bound ([Chemosense](the-socket/chemosense.md#chemosense)) |
 | `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened", "fences"?}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a worker machine this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first, named in any list of the table where `fences` says its cell runs in `"fence"` or `"none"`, open to every cell where it says `"strict"` or nothing; answered only to the node's own process and for a machine a link it keeps in that process reaches; one that would tell nothing is held until something it asks of moves, an hour at most, or its asker hangs up |
 | `{"Recall": {"from", "asked", "proven", "made"}}` | `{"Recalled": {"recalled", "unread", "unread_why"}}`, what this machine's reader found of a recall the machine that made this one asked, as the end of its link says (A `recall` searches what sessions wrote); every other asker is refused |
 | `{"Entries": {"session", "after", "follow", "last", "before", "lean"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what a reader says of the log a session writes, or of a page of it, this machine's for a session here and, over a link this node dialled, the reader of the machine that runs it, which `machine` names (A session's entries are said as data); the person's own login is answered any session's; an asker the node proves is a session is answered those of any session this node keeps where it runs looser than strictly fenced, and where it is strictly fenced those of a session it started, judged as `EntriesAs` is; of a session on another machine it is judged by that machine's node, which is told the session that asks and whether this node judged it looser than strictly fenced; any other is refused |
@@ -137,6 +137,7 @@ keyed, and costs its ask that word alone.
 | `{"Typed": {"session", "sha", "at"}}` | `"Typed"`, from the pi that owns `session`, of a line its own terminal gave it, on a connection of its own (The Person's Marks) |
 | `{"WasTyped": {"sha", "session"?}}` | `{"WasTyped": {"at", "session", "machine", "joined", "fenced"}}`, or `{"WasTyped": null}` where the node holds no such mark (The Person's Marks) |
 | `{"WasSteered": {"address", "name", "sha"}}` | `{"WasSteered": {"surface", "at", "typed"}}` once, to the pi that goes by `address`, then `{"WasSteered": null}` (The Person's Marks) |
+| `{"WasStarted": {"session", "sha"}}` | `{"WasStarted": {"surface", "at", "typed"}}` once, to the pi that owns `session`, of the first words its start handed it, then `{"WasStarted": null}` (The Person's Marks) |
 | `{"SteerCrossed": {"from", "address", "name", "sha", "typed"}}` | `"SteerCrossed"`, from the end of the node's link with the machine that made it (The Person's Marks) |
 | `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "starts_of", "entries", "feeds", "entries_as", "chemosense", "regrows"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
@@ -6541,6 +6542,20 @@ counts toward; where they differ, or no session is proved, the key
 is left out and the sprout begins all the same. No node says it of
 a plain `"Start"` or of the person's sprout.
 
+Where a worker machine's node relays a sprout to a worker machine
+beside it, and gave that machine the quest the lane works to write
+on its own word (The Worker Socket, a sprout's `quest`), `asked`
+says `"gives": ID` beside its other keys: that quest's id. It is the
+node's word and no asker's: nothing asked at either of a node's
+sockets sets it, and a node keeps none of one relayed to it. It is
+held to an `asked` otherwise kept, of a cell's ask and as a quest's
+id: said of the person's ask, in any other shape or twice, that key
+is left out and the `asked` stands without it. The end of a link
+that hears a worker machine beside it reads it before the start is
+handed to its node (A Link), and nothing else does. A node from
+before the key passes over it, and an end from before it hands the
+start on as one that said none.
+
 A node a start is relayed to keeps that key of a start it takes as an
 agent's too, and nothing else the relaying node said. Where the link's
 key proved the relay, the asker that relayed it is that link's own
@@ -7486,7 +7501,7 @@ on the machine it went to.
 in no window: the node makes the `"Start"` and starts it as above, under
 the same limits. `words` is the work, a link alone or words, which
 become the session's first words; `from` the cell it comes from, by
-its address or its quest's id: one to forty letters, digits and
+its address or its hypha's id: one to forty letters, digits and
 dashes, opening with no dash, so it is never a flag in a command
 that names it; `on` the machine; `needs`,
 a list of needs as a `"Start"`'s work says them, such as `"cloud"`,
@@ -7602,8 +7617,9 @@ before anything is asked, saying `mycelium sprout: --typed is left
 out, since WHY: the lane is asked all the same and is told nothing
 of what was typed`. `quest` is the quest its session works, by that
 quest's id (`mycelium sprout --quest`), as a worker's sprout names
-one and on its terms (The Worker Socket): the node shares no quest
-and judges nothing of whose it is. The session is told `Work them in
+one and on its terms (The Worker Socket), but that a sprout asked
+here gives no machine the quest: the node shares no quest and
+judges nothing of whose it is. The session is told `Work them in
 hypha ID: extend it now, with hypha extend ID, and make none. If that
 is refused, say so to FROM in the refusal's own words and do
 nothing more.` in place of the words that have it make a quest,
@@ -7805,6 +7821,33 @@ its surface, and a worker's sprout (The Worker Socket) names none. A
 node from before `surface` refuses a sprout that says it, as any
 field it doesn't know, naming the field, and begins nothing, so an
 asker that says it asks again without it.
+`typed_here` is whether the person typed its words where it was
+asked, as a surface that takes their words says of its own prompt:
+`true`, and left out where it says nothing. The node keeps it with
+the mark it lays of the start, which that start's session asks of
+(`WasStarted`, The Person's Marks), and nothing else comes of it.
+The person's sprout of words alone says it. One that names its
+`asker` too is refused as one said beside `typed` is; one whose
+`words` are a link alone is refused `` `typed_here` says the person
+typed a sprout's words where it was asked, and this sprout is of a
+link alone, which is no words of theirs, so nothing was started:
+leave `typed_here` out ``; one an agent asks is refused
+`` `typed_here` says the person typed a sprout's words where it was
+asked, which only the person's own login says, and an agent asks
+this one, so nothing was started: leave `typed_here` out ``; and one
+whose asker the node can't see as the person's own login is refused
+`` `typed_here` says the person typed a sprout's words where it was
+asked, which only the person's own login says, and the node can't
+see that login ask this one, so nothing was started: leave
+`typed_here` out ``, which says no more of what asks, so that it
+stays one line whatever asks. Nothing is begun for any of them. `mycelium sprout
+--typed-here` says it, and refuses it itself from a worker's
+session. A node from before `typed_here` refuses a sprout that says
+it, as any field it doesn't know, naming the field, so the command
+asks once more without it, at once, saying on its error stream
+`mycelium sprout: the node here is from before a sprout said its
+words were typed where it was asked, so it is asked once more
+without it: its session isn't told the person typed them`.
 `asker` is the cell that asks it, by its address, where its asker
 says a cell asks and not the person, as a need no cell holds does
 for the cell it starts: its session is then told what a worker
@@ -7815,8 +7858,8 @@ its seed names that cell as the one it came from where it names no
 alone: the node keeps nothing of it, trusts nothing by it and
 counts the start as it does any other, and the word only lowers
 what the words may ask. It is 1 to 32 letters and digits and is
-never said back; one that isn't, one said beside `typed` or
-`behind`, and one whose `words` are a link alone are each refused
+never said back; one that isn't, one said beside `typed`,
+`typed_here` or `behind`, and one whose `words` are a link alone are each refused
 by the code `not_a_cell` in one line that ends on a way, and
 nothing is begun. `mycelium sprout --asker ADDRESS` says it, and
 refuses it itself from a worker's session. A node from before
@@ -7848,8 +7891,9 @@ doesn't know. `mycelium sprout --screen none` says it, and refuses
 it itself from a worker's session. A node from before `screen`
 refuses a sprout that says it, as any field it doesn't know, naming
 the field, and begins nothing. The command asks that node nothing
-in its stead and ends `Until then ask again without --screen, for a
-session pi draws`: an asker that can show a session pi draws asks
+in its stead and ends `Ask again without --screen for such a
+session, or with it once this machine's mycelium is this command's
+build or a later`: an asker that can show a session pi draws asks
 once more without the word and says that it did, and one that
 can't starts nothing. A command that sets
 `PI_REALM_CHOSEN_BY=sprout` last before `pi`, after `PI_SCREEN=none`
@@ -7883,7 +7927,7 @@ and says so in the session.
 Named beside `quest` it is refused `not_a_cell`, ``MACHINE takes
 `quest` or `quest_as` on a sprout, never both, so nothing was
 started: leave one out``; written otherwise it is refused
-`not_a_cell` too, ``MACHINE makes no quest under "ID", so nothing
+`not_a_cell` too, ``MACHINE makes no hypha under "ID", so nothing
 was started: `quest_as` is one to 40 letters, digits and dashes, no
 dash first. Name one so written, or leave it out and the session
 mints its own``, `MACHINE` the node's own and `"ID"` the first
@@ -8084,8 +8128,8 @@ any start is asked, is said by one line and no id,
 refusal's own words for the taints it names and for one that failed,
 as an agent's whose folders can't be read or whose machine's declared
 file has given no answer. For any other it is a clause that stands for
-the refusal, and no letter of what its asker named: `the quest it
-names isn't a quest's id` for a quest that is no id, and else the
+the refusal, and no letter of what its asker named: `the hypha it
+names isn't a hypha's id` for a hypha that is no id, and else the
 clause of the refusal's code,
 `the cell it says its work comes from isn't a cell`,
 `it says no work`, `the folder it names is a home folder`,
@@ -8199,7 +8243,7 @@ none, as one asked `none` does, in a folder of its own on whichever
 machine placement chooses, its session told that it has no
 repository, that it was asked to work in `<host>/<owner>/<repo>`, in
 small letters, which no checkout on the machine it was asked on is
-of, and to clone that into its quest's own folders first and work in
+of, and to clone that into its hypha's own folders first and work in
 the clone: said plainly, since its asker named the repository, and
 the node clones nothing. A node from before this refuses it as
 `no_such_place` where none is. `mycelium sprout` asks its node for
@@ -8241,7 +8285,7 @@ none begin as words do.
 What the judging refuses is answered `{"Refused": {"code", "why"}}`,
 as a crossing's refusal is, `why` saying it in words and `code` one of
 `no_work` (`say what the work is: a link or words`), `not_a_cell`
-(`"<from>" isn't a cell: give its address or its quest's id`, a
+(`"<from>" isn't a cell: give its address or its hypha's id`, a
 backtick in `<from>` said as its code point, `\u{60}`, as one in a
 quest's word is; or, of a `quest` that is no quest's id, the words
 above),
@@ -8438,6 +8482,20 @@ are not told: an ask under a name another ask began is answered as
 that first one was, whoever asks; and a carry's arrival, whose line
 says it left with no starter, is answered as any start a proved
 cell asked.
+
+A `"Started"` says `fence`: the fence its hold was begun in, in the
+word the node that began it says beside the hold, `none`, `fence`
+or `strict`. A hold begun in no fence says `none`. A node that says
+the key leaves it out only where it couldn't say the fence beside
+the hold, which its log says. Only the node that began the hold
+says the key: a node that hands another's answer on hands the key
+on as it came and never fills it in. An answer that leaves the key
+out says nothing of the fence, and never that there was none: a
+node from before the key leaves it out, and so does an answer
+handed on by one. A reader that doesn't know the word the key holds
+reads the key as not said and the rest of the answer as it is.
+`mycelium sprout -o json` and `mycelium start` print the key with
+the answer, and neither says more of it.
 
 `mycelium sprout` says on its error stream, before it asks, that
 the node answers once a session of it is present. Once answered it
