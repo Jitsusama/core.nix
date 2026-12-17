@@ -233,15 +233,36 @@ fn a_change_is_checked_where_main_moved_its_own_files_as_ready_takes() {
             "refused over {file}, whose lines ready reads apart"
         );
     }
-    // A change listing a module of its own, where main listed another.
-    let listing = ["home-modules.nix", "modules/one/home.nix"].map(str::to_owned);
-    for file in ["home-modules.nix", "nixos-modules.nix"] {
+    // A change listing a module of its own in each list, where main
+    // listed another in one: only a list the change touches is beside
+    // it, so each is asked of a change that touches it.
+    let lists = [
+        "darwin-modules.nix",
+        "home-modules.nix",
+        "nixos-modules.nix",
+    ];
+    let listing: Vec<String> = lists
+        .iter()
+        .chain(&["modules/one/home.nix"])
+        .map(|file| (*file).to_owned())
+        .collect();
+    for file in lists {
         assert_eq!(
             refusal(&[file.to_owned()], &listing, false, &none),
             None,
             "refused over {file}, a list of modules ready reads apart"
         );
     }
+    assert!(
+        refusal(
+            &["README.md".to_owned()],
+            &["README.md".to_owned()],
+            false,
+            &none
+        )
+        .is_some(),
+        "replayed back over a file at the top both moved, which ready reads whole"
+    );
     assert!(
         refusal(&["modules/one/a".to_owned()], &change, false, &none).is_some(),
         "replayed back over main moving its own code, where ready refuses the pass"
@@ -454,6 +475,53 @@ fn a_change_isnt_replayed_back_over_a_crate_its_crate_reads() {
                 replay.as_ref().is_ok_and(Option::is_some),
                 "not replayed back over {moved}, in a crate the change's never reads: \
                  {replay:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_change_isnt_replayed_back_before_a_module_it_names_was_listed() {
+    // 17 December: a list of modules left flake.nix for a file of its
+    // own, so main listing a module no longer sends each change to its
+    // own base; one that names the module would fail on a main from
+    // before it was listed, for that alone.
+    let before = "{\n  one = ./modules/one/home.nix;\n}\n";
+    let after = "{\n  one = ./modules/one/home.nix;\n  two = ./modules/two/home.nix;\n}\n";
+    for (line, named) in [
+        ("imports = [ self.homeModules.two ];\n", true),
+        (
+            "imports = [ self.homeModules.two-fold self.nixosModules.two ];\n",
+            false,
+        ),
+    ] {
+        let tree = Tree::new();
+        let scratch = tempfile::tempdir().expect("no scratch");
+        tree.wrote("home-modules.nix", before, "start");
+        let kept_head = tree.wrote("modules/two/home.nix", "{ }\n", "kept");
+        let base = tree.wrote("home-modules.nix", after, "main lists two");
+        tree.said(&["checkout", "-q", "-b", "change"]);
+        let head = tree.wrote("roles/base/home.nix", line, "bring a module");
+        tree.said(&["checkout", "-q", "main"]);
+        let replay = replayed(
+            tree.top(),
+            &base,
+            &head,
+            "main",
+            &kept(&[&kept_head]),
+            scratch.path(),
+        );
+        if named {
+            assert!(
+                replay
+                    .as_ref()
+                    .is_err_and(|why| why.contains("homeModules.two,")),
+                "replayed back before the module it names was listed: {replay:?}"
+            );
+        } else {
+            assert!(
+                replay.as_ref().is_ok_and(Option::is_some),
+                "not replayed back over a listing of a module it doesn't name: {replay:?}"
             );
         }
     }
