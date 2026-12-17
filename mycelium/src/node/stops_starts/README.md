@@ -28,7 +28,13 @@ What `../stops_starts.rs` keeps in files of their own:
   step by step, as a line of the node's timings: a stop's is its
   provider's call, and a start's goes on, by a watch of the
   machine, to its first run or session.
-- `tests/`: the cases of those five.
+- `needs.rs`: how an armed node starts machines between its
+  looks, the second need rises: how often it reads the realm's
+  balance, how many readings together have it ask, how many
+  machines at once, how long a start it asked counts against
+  the next reading, and that only a stop still under way holds
+  a start of its machine back.
+- `tests/`: the cases of those six.
 - `tests.rs`: the cases of a node's dry look at the machines that
   cost money: when it is the one to act and how long it listens
   first, what its line says, how its log is told that it stood back

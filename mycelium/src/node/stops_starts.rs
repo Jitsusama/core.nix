@@ -556,13 +556,27 @@ impl<S: Store> Shared<S> {
     /// begins its emptying ([`Self::asks_empty`]), one that says to
     /// start a machine begins the start of one that is stopped
     /// ([`Self::starts_by`]), and its log is told as the arming
-    /// changes ([`Self::acts_by`]).
+    /// changes ([`Self::acts_by`]). Between two looks, where the last
+    /// was armed and the one to act, it reads the realm's balance
+    /// each [`needs::READ_EVERY`] and starts what that says is
+    /// wanted now ([`Self::reads_need`]).
     pub(super) async fn looks_to_stop_and_start(self, folder: PathBuf) {
         let (mut arming, mut hands) = (armed::Arming::default(), empties::Hands::default());
         let mut looped = Looped::laying(self.stops_starts.clone());
         let mut every = super::ticking(LOOKS_EVERY);
+        let mut between = super::ticking(needs::READ_EVERY);
+        let mut acting: Option<armed::May> = None;
         loop {
-            every.tick().await;
+            tokio::select! {
+                _ = every.tick() => {}
+                _ = between.tick() => {
+                    if let Some(may) = &acting {
+                        let held = (&hands.stopping, &mut hands.starting);
+                        self.reads_need(may, held, &folder).await;
+                    }
+                    continue;
+                }
+            }
             let read = folder.clone();
             let word = tokio::task::spawn_blocking(move || word(&read))
                 .await
@@ -574,6 +588,7 @@ impl<S: Store> Shared<S> {
             }
             let Some(looking) = looking else {
                 arming = armed::Arming::default();
+                acting = None;
                 self.acts_no_more(&hands);
                 continue;
             };
@@ -598,7 +613,9 @@ impl<S: Store> Shared<S> {
                 self.acts_by(&line, &may, &lands, &mut hands, &folder).await;
                 let held = (&hands.stopping, &mut hands.starting);
                 self.starts_by(&line, &may, held, &folder).await;
+                acting = line.acts.then_some(may);
             } else {
+                acting = None;
                 self.acts_no_more(&hands);
             }
             let into = folder.clone();

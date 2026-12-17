@@ -605,7 +605,30 @@ The harness mesh's messages and presence, carried between machines:
   and is kept as stopped no longer. It makes no machine: where
   none the arming file names is stopped, a watch that would
   start one is only said, and a new machine is made by whoever
-  asks one. Known of the start: its
+  asks one. Between two looks, a node armed and the one to act
+  at its last reads the realm's balance each five seconds too,
+  and where two readings together say one more it asks stopped
+  machines started at once, not waiting for its watch to hold
+  that: as many as the reading says the realm is short, one
+  where it says no count, less the starts it asked so that are
+  out. The machines are those a look would start, the last
+  stopped first, and one it stopped a second ago is among them:
+  only a stop still under way holds a start of its machine
+  back. Such a start is out from its asking until the machine
+  is weighed among those that say their figures and its own
+  record says a session there would lack nothing, ten minutes
+  at the most, and one its provider didn't start is asked again
+  no sooner than twenty minutes on. Its end is a line as a
+  look's start is, and its log says it was at need. A look
+  begins no start while one of these is out, and these begin
+  none inside ten minutes of a look's start that ended well.
+  Known of the start at need: two readings five seconds apart
+  may say one more of a moment a third would take back, and the
+  machine so started is paid for until a stop's twenty quiet
+  minutes pass; a machine whose node says nothing of what a
+  session there would lack is out the whole ten minutes; and
+  nothing here feeds a machine started the sign-ins it lost at
+  its stop. Known of the start: its
   watch names no machine to start, so the last stopped is
   started whatever its size; a machine a person stopped by hand
   and means to keep stopped is started all the same while the
