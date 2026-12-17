@@ -6,20 +6,25 @@
 //! other has, so a session on a worker reads what orchestrates its
 //! quest as one on the machine that made the worker does. The
 //! READMEs here are walked up their `parent`, whoever wrote each,
-//! a worker among them, and the walk ends before a quest that says
-//! it is none of this realm's, or that a person stopped sharing
-//! here. So a worker names what is above a quest it writes, and is
-//! served the README of any quest this machine holds that says
-//! neither, by naming it there: a README alone, of which nothing
-//! it writes is taken. What a quest says is asked again at each
-//! look, so one that comes to say so is served no longer.
+//! a worker among them, and the walk ends before a quest that
+//! doesn't say it is this realm's, or that a person stopped
+//! sharing here and nothing shares since. So a worker names what
+//! is above a quest it writes, and is served the README of any
+//! quest this machine holds that the walk doesn't end before, by
+//! naming it there: a README alone, of which nothing it writes is
+//! taken. A quest that names no realm may be the person's own, so
+//! no worker is served it by naming it above. What a quest says is
+//! asked again at each look, so one that says it no longer is
+//! served no longer from that look on, and again as the worker
+//! asks for its README, which is sent to no ask heard once the
+//! quest says it no longer.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 
 use super::{Exchange, Places, README, is_quest, may_be_machine};
-use crate::node::document::says_anothers;
+use crate::node::document::says_it_is_of;
 use crate::place::recorded_realm;
 
 /// The name, beside what else stands between this machine and a
@@ -68,18 +73,18 @@ impl Places {
     /// it is served: the READMEs here are walked up their `parent`
     /// ([`Self::above`]), whoever wrote each, to the nearest
     /// [`ABOVE_KEPT`], and the walk ends before the first quest that
-    /// says it is none of this machine's realm, by a realm its
-    /// README names or the mark that keeps its documents home
-    /// ([`says_anothers`]), and before one a person stopped sharing
+    /// doesn't say it is this machine's realm's, by the one realm
+    /// its README names and no mark that keeps its documents home
+    /// ([`says_it_is_of`]), and before one a person stopped sharing
     /// here that nothing shares since, so a worker's word of what is
     /// above shares none again. Where this machine's state records
-    /// no realm, a README that names any ends it.
+    /// no realm, every README ends it.
     fn above_in_realm(&self, id: &str) -> Vec<String> {
         let realm = recorded_realm(&self.state);
         let ledgers = self.ledgers();
         let ours = |quest: &String| {
             let stopped = ledgers.unshared(quest) && !ledgers.shares(quest);
-            !stopped && !says_anothers(&self.quests, quest, &realm)
+            !stopped && says_it_is_of(&self.quests, quest, &realm)
         };
         let above = self.above(id).into_iter().take(ABOVE_KEPT);
         above.take_while(ours).collect()
@@ -163,10 +168,10 @@ impl Places {
     /// write or as a session ([`Self::above_given`]), while the quest
     /// given is shared here still: one a person stopped sharing
     /// serves nothing above it, whatever mark stands. Each line is
-    /// read as far as the first quest that says now that it is none
-    /// of this machine's realm ([`says_anothers`]), each quest asked
-    /// once, so one marked to keep its documents home, or given
-    /// another realm, since its line was kept is served no longer.
+    /// read as far as the first quest that doesn't say now that it
+    /// is this machine's realm's ([`says_it_is_of`]), each quest
+    /// asked once, so one marked to keep its documents home, or left
+    /// naming another realm or none, is served no longer.
     /// They are found from the folders of what stands between this
     /// machine and the worker ([`Self::carry_from`]), a few, and
     /// never by asking of each of its marks: a worker given many
@@ -206,7 +211,7 @@ impl Places {
                 continue;
             }
             for quest in kept {
-                let says = || !says_anothers(&self.quests, &quest, &realm);
+                let says = || says_it_is_of(&self.quests, &quest, &realm);
                 if !*ours.entry(quest.clone()).or_insert_with(says) {
                     break;
                 }
@@ -236,9 +241,40 @@ impl Places {
         let above = kept.lines().filter(|above| is_quest(above));
         above.take(ABOVE_KEPT).map(str::to_owned).collect()
     }
+
+    /// The quests above quest `id` whose README alone worker
+    /// `worker` may be served now by this gift's line, nearest
+    /// first: those last kept for it ([`Self::above_given`]) as far
+    /// as the first that doesn't say now that it is this machine's
+    /// realm's ([`says_it_is_of`]), where a look of its link ends
+    /// that line too ([`Self::above_kept_for`]); whether each is
+    /// shared here still is its caller's to ask, and a look that
+    /// can't list what is kept for the worker serves none of them,
+    /// which this doesn't ask. For a wait, which
+    /// counts as it begins the README of no quest the link serves
+    /// no longer then.
+    #[must_use]
+    pub fn above_served(&self, worker: &str, id: &str) -> Vec<String> {
+        let realm = recorded_realm(&self.state);
+        let ours = |quest: &String| says_it_is_of(&self.quests, quest, &realm);
+        let kept = self.above_given(worker, id).into_iter();
+        kept.take_while(ours).collect()
+    }
 }
 
 impl Exchange {
+    /// Whether the other end, asking for a file of quest `id`, is
+    /// served that quest ([`Self::serves`]) as the ask is heard:
+    /// one it is served only as a quest above one it writes
+    /// ([`Self::above_alone`]) is asked of the READMEs as they
+    /// stand now ([`Places::above_kept_for`]), since a README may
+    /// leave off saying it is the realm's between two looks, and
+    /// what can't be asked is served to no ask.
+    pub(super) fn serves_an_ask(&self, id: &str) -> bool {
+        let now = || self.places.above_kept_for(&self.other);
+        self.serves(id) && (!self.above_alone(id) || now().is_ok_and(|kept| kept.contains(id)))
+    }
+
     /// Keeps anew what stands above quest `id` once file `key` of
     /// it, its README, was taken from the other end, a worker that
     /// writes the quest ([`Places::keep_above_anew`]), so the next
@@ -252,14 +288,14 @@ impl Exchange {
         }
         match self.places.keep_above_anew(&self.other, id) {
             Ok(true) if self.untaken.named_above.insert(id.to_owned()) => said!(
-                "{}, a worker, wrote the README of {id}, so the quests it names above are \
+                "{}, a worker, wrote the README of {id}, so the hyphae it names above are \
                  kept anew, and the README alone of each is served it from the next look; \
-                 said once on this link of that quest",
+                 said once on this link of that hypha",
                 self.other
             ),
             Ok(_) => {}
             Err(error) => said!(
-                "the quests above {id} couldn't be kept anew for {}, a worker that wrote \
+                "the hyphae above {id} couldn't be kept anew for {}, a worker that wrote \
                  its README, so it is served those kept before: {error}",
                 self.other
             ),

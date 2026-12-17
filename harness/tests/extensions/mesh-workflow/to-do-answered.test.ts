@@ -4,6 +4,9 @@
  * finding, settles the item or marks it ready in the quest's file, and
  * the presence says what waits at once. It is held to the saying it
  * names, to this session's own items and to the quest it has loaded.
+ * The person's done on an item whose session ended is taken by the
+ * session that extends its hypha now, and one on an item nothing here
+ * holds is told to that session in words.
  */
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,11 +18,14 @@ import {
 	TO_DO_ANSWER_LOST,
 	TO_DO_UNWRITTEN,
 	toDoGone,
+	unheldText,
 } from "../../../extensions/mesh-workflow/wait.ts";
 import {
 	type GivenAnswer,
 	NO_RAISING,
 } from "../../../lib/internal/session/wants.ts";
+import { flowFolder } from "../../../lib/mesh/own-flow.ts";
+import { rowName, saidAt } from "../../../lib/mesh/remains.ts";
 import { inboxOf } from "../../../lib/mesh/steer.ts";
 import { talkFile } from "../../../lib/mesh/talk.ts";
 import {
@@ -34,6 +40,12 @@ const QUEST = "QEST-20261021-7M6JKG";
 const SAID = 1_797_192_000_000;
 const TALK = "said-1-ab";
 const MACHINE = { from: "machine", by: "to-do" } as const;
+/** A session of the hypha that ended with its item still waiting. */
+const ENDED = {
+	session: "s-ended",
+	address: "D4E5F6",
+	state: "ended",
+} as const;
 
 let roots: string[] = [];
 afterEach(() => {
@@ -73,6 +85,7 @@ function sessionHolding(
 	held: readonly WaitingItem[],
 	quest = QUEST,
 	locked?: () => never,
+	idle = true,
 ) {
 	const waiting = folder();
 	for (const one of held) addWaiting(waiting, one);
@@ -80,7 +93,10 @@ function sessionHolding(
 	const told: string[] = [];
 	const heard: string[][] = [];
 	const emitted: string[] = [];
+	const sent: { content: string; options: unknown }[] = [];
 	const state = {
+		turnAsked: false,
+		pausing: { paused: false },
 		peer: {
 			addresses: [ADDRESS],
 			session: SESSION,
@@ -100,13 +116,16 @@ function sessionHolding(
 			...(locked ? { locked } : {}),
 		},
 		ctx: {
-			isIdle: () => true,
+			isIdle: () => idle,
 			hasUI: true,
 			ui: { notify: (text: string) => told.push(text) },
 			sessionManager: { getSessionId: () => SESSION },
 		},
 		pi: {
 			on: () => undefined,
+			sendMessage: (message: { content: string }, options: unknown) => {
+				sent.push({ content: message.content, options });
+			},
 			events: {
 				emit: (name: string) => {
 					emitted.push(name);
@@ -119,7 +138,7 @@ function sessionHolding(
 	// parts an answer to a to-do reaches.
 	const m = state as unknown as MeshState;
 	const kept = () => waitingOf(waiting, QUEST);
-	return { m, said, told, heard, emitted, kept };
+	return { m, said, told, heard, emitted, sent, kept };
 }
 
 /**
@@ -214,7 +233,34 @@ describe("an answer from away that names a to-do", () => {
 			QUEST,
 			1,
 		],
-		["an item of another name", { want: `to-do:${QUEST}:eero` }, {}, QUEST, 1],
+		[
+			"an item of another name, as a machine's finding",
+			{ want: `to-do:${QUEST}:eero`, ...MACHINE },
+			{},
+			QUEST,
+			1,
+		],
+		[
+			"an item of another name, by a number that is none",
+			{ want: `to-do:${QUEST}:eero`, raised: NO_RAISING },
+			{},
+			QUEST,
+			1,
+		],
+		[
+			"an ended session's item, as a machine's finding",
+			MACHINE,
+			{ owner: ENDED, doneWhen: { check: "true" } },
+			QUEST,
+			0,
+		],
+		[
+			"another saying of an ended session's item",
+			{ raised: SAID - 1 },
+			{ owner: ENDED },
+			QUEST,
+			0,
+		],
 		[
 			"another session's item",
 			{},
@@ -237,6 +283,85 @@ describe("an answer from away that names a to-do", () => {
 		expect(one.told, "and its window says why").toEqual([
 			toDoGone(TO_DO_ANSWER_LOST),
 		]);
+		expect(marks).toEqual([{ stage: "failed", why: TO_DO_ANSWER_LOST }]);
+	});
+
+	it("takes his done on an item whose session ended, as the session that extends its hypha", () => {
+		const one = sessionHolding([
+			item({ owner: ENDED }),
+			item({ id: "beside", said: 7, owner: ENDED }),
+		]);
+
+		const marks = answered(one, { value: "done" });
+
+		expect(one.kept().map((held) => held.id)).toEqual(["beside"]);
+		expect(
+			one.kept().map((held) => held.owner),
+			"what he didn't answer stays its session's",
+		).toEqual([ENDED]);
+		expect(marks).toEqual([{ stage: "delivered" }, { stage: "replied" }]);
+		expect(one.told, "nothing is said in its window").toEqual([]);
+		// Known to the settle watch as this session's own, so its next look
+		// tells the session of it as it tells what the session raised.
+		expect(one.heard).toEqual([["eero-login", "beside"]]);
+		expect(one.sent, "told by the settle watch, not here").toEqual([]);
+	});
+
+	it("leaves an ended session's item that he only made ready", () => {
+		const one = sessionHolding([item({ owner: ENDED, ready: false })]);
+
+		const marks = answered(one, { value: "ready" });
+
+		expect(one.kept().map((held) => held.ready)).toEqual([false]);
+		expect(marks).toEqual([{ stage: "failed", why: TO_DO_ANSWER_LOST }]);
+	});
+
+	it("keeps no say on its own end from his done on an ended session's end row", () => {
+		const row = rowName(ENDED.address);
+		const one = sessionHolding([item({ id: row, owner: ENDED })]);
+
+		answered(one, { value: "done" }, { want: `to-do:${QUEST}:${row}` });
+
+		expect(one.kept()).toEqual([]);
+		expect(saidAt(flowFolder(), SESSION)).toBeUndefined();
+	});
+
+	it.each([
+		["with a turn of its own while it rests", true, { triggerTurn: true }],
+		["after the run under way", false, { deliverAs: "followUp" }],
+	] as const)(
+		"tells the session in words his done on a to-do of its hypha nothing here holds, %s",
+		(_, idle, options) => {
+			const one = sessionHolding([item()], QUEST, undefined, idle);
+
+			const marks = answered(
+				one,
+				{ value: "done" },
+				{ want: `to-do:${QUEST}:ends-unfinished-d4e5f6` },
+			);
+
+			expect(one.sent).toEqual([
+				{ content: unheldText("ends-unfinished-d4e5f6"), options },
+			]);
+			expect(marks).toEqual([{ stage: "delivered" }, { stage: "replied" }]);
+			expect(one.told, "nothing is said lost in its window").toEqual([]);
+			expect(one.kept().map((held) => held.id)).toEqual(["eero-login"]);
+			expect(one.said, "what waits is said as it reads").toEqual([
+				["eero-login: true"],
+			]);
+		},
+	);
+
+	it("tells no words of a to-do of a hypha it doesn't extend", () => {
+		const one = sessionHolding([], QUEST);
+
+		const marks = answered(
+			one,
+			{ value: "done" },
+			{ want: "to-do:QEST-20261021-5GV2AH:eero-login" },
+		);
+
+		expect(one.sent).toEqual([]);
 		expect(marks).toEqual([{ stage: "failed", why: TO_DO_ANSWER_LOST }]);
 	});
 

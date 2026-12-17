@@ -63,6 +63,7 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/host-reach.ts": () => import("../../../scripts/host-reach.ts"),
 	"scripts/host-release.ts": () => import("../../../scripts/host-release.ts"),
 	"scripts/host-take-up.ts": () => import("../../../scripts/host-take-up.ts"),
+	"scripts/hypha-re-id.ts": () => import("../../../scripts/hypha-re-id.ts"),
 	"scripts/idle-cells.ts": () => import("../../../scripts/idle-cells.ts"),
 	"scripts/idle-cells-cache.ts": () =>
 		import("../../../scripts/idle-cells-cache.ts"),
@@ -108,6 +109,7 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/runs-counted.ts": () => import("../../../scripts/runs-counted.ts"),
 	"scripts/runs-refused-there.ts": () =>
 		import("../../../scripts/runs-refused-there.ts"),
+	"scripts/shed-ledger.ts": () => import("../../../scripts/shed-ledger.ts"),
 	"scripts/spawn-decide.ts": () => import("../../../scripts/spawn-decide.ts"),
 	"scripts/splits-on-sign.ts": () =>
 		import("../../../scripts/splits-on-sign.ts"),

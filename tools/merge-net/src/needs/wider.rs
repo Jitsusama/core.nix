@@ -14,7 +14,7 @@
 use std::fmt::Write as _;
 
 use crate::SYSTEM;
-use crate::rules::Needs;
+use crate::rules::{Area, Needs};
 
 /// The tests of timing, by how their names begin: each runs with
 /// nothing beside it on its machine (`must-run.txt`'s pace area).
@@ -42,17 +42,26 @@ fn beyond(lock: bool) -> &'static str {
 /// from `base`, and all it says where only what the change `touched` is
 /// asked: the VM tests the touched areas name (`wide`'s, patterns where
 /// the checks' names aren't `known`), the areas to send one through,
-/// and those that own a file of the change (`owning`), with how one is
-/// started while the gate runs. A plain ask of a change that touches
-/// none says nothing ahead.
+/// and those owed by their subtests, with how one is started while the
+/// gate runs: those that own a file of the change (`owning`) and those
+/// an area among `areas` names for a module's source, each such area
+/// said with the files that named its tests, since none of them owns a
+/// file of the change and a writer told the names alone can't tell why
+/// it owes them. One the list names whole is left out of those, as the
+/// whole answer leaves it: round 53 on #13909 found it listed both
+/// ways here, with nothing under it to say why. A plain ask of a change
+/// that touches none says nothing ahead.
 pub fn said(
     (wide, owning, known): (&Needs, &[String], bool),
+    areas: &[Area],
     base: &str,
     lock: bool,
     touched: bool,
 ) -> String {
     let beyond = beyond(lock);
-    if wide.tests.is_empty() && wide.there.is_empty() && owning.is_empty() {
+    let mut owed = wide.by_subtests(owning);
+    owed.retain(|test| !wide.runs_whole(test));
+    if wide.tests.is_empty() && wide.there.is_empty() && owed.is_empty() {
         if !touched {
             return String::new();
         }
@@ -88,12 +97,16 @@ pub fn said(
             );
         }
     }
-    if !owning.is_empty() {
+    if !owed.is_empty() {
         let _ = writeln!(
             said,
             "  by the subtests that reach what it touched: {}",
-            owning.join(" ")
+            owed.join(" ")
         );
+    }
+    for by in wide.by_area(areas, owning) {
+        let (tests, files) = (by.tests.join(" "), by.files.join(" "));
+        let _ = writeln!(said, "    {} names {tests}, for {files}", by.area);
     }
     for area in &wide.there {
         let _ = writeln!(
@@ -163,7 +176,7 @@ mod tests {
     #[test]
     fn a_plain_ask_touching_no_vm_test_says_nothing_ahead() {
         assert_eq!(
-            said((&wide(&[]), &[], true), "origin/main", false, false),
+            said((&wide(&[]), &[], true), &[], "origin/main", false, false),
             "",
             "a change that touches no VM test's area or files was told a list"
         );
@@ -171,7 +184,7 @@ mod tests {
 
     #[test]
     fn an_ask_of_what_it_touched_that_touches_none_says_so_and_what_may_be_owed_still() {
-        let said = said((&wide(&[]), &[], true), "origin/main", true, true);
+        let said = said((&wide(&[]), &[], true), &[], "origin/main", true, true);
         assert!(
             said.starts_with("the change touches no VM test's area or files."),
             "an ask that names nothing said nothing, or said a list: {said}"
@@ -186,6 +199,7 @@ mod tests {
     fn the_wider_list_names_each_test_and_how_one_is_started() {
         let said = said(
             (&wide(&["vm-a", "vm-b"]), &names(&["vm-c"]), true),
+            &[],
             "origin/main",
             false,
             false,
@@ -222,7 +236,16 @@ mod tests {
 
     #[test]
     fn a_plain_ask_says_how_to_ask_without_evaluating_and_an_ask_of_the_touched_does_not() {
-        let plain = said((&wide(&["vm-a"]), &[], true), "origin/main", false, false);
+        let asked = |touched| {
+            said(
+                (&wide(&["vm-a"]), &[], true),
+                &[],
+                "origin/main",
+                false,
+                touched,
+            )
+        };
+        let plain = asked(false);
         assert!(
             plain.starts_with("before changed-checks says which moved from origin/main")
                 && plain.contains("merge-net needs --touched says this list alone"),
@@ -232,7 +255,7 @@ mod tests {
             plain.contains("made again at a tree with no edits"),
             "it promises a record read at a tree with edits, which reads none: {plain}"
         );
-        let touched = said((&wide(&["vm-a"]), &[], true), "origin/main", false, true);
+        let touched = asked(true);
         assert!(
             touched.starts_with("the change touches the areas or files of these VM tests")
                 && !touched.contains("--touched"),
@@ -244,6 +267,7 @@ mod tests {
     fn a_test_of_timing_is_said_to_wait_for_the_gate_on_its_machine() {
         let said = said(
             (&wide(&["vm-desktop-keeps-pace", "vm-x"]), &[], true),
+            &[],
             "origin/main",
             false,
             true,
@@ -258,6 +282,7 @@ mod tests {
     fn names_no_list_was_found_for_are_said_to_be_patterns() {
         let said = said(
             (&wide(&["vm-desktop-*"]), &[], false),
+            &[],
             "origin/main",
             false,
             false,
@@ -272,6 +297,7 @@ mod tests {
     fn a_change_owning_files_alone_is_told_no_command_for_a_whole_test() {
         let said = said(
             (&wide(&[]), &names(&["vm-c"]), true),
+            &[],
             "origin/main",
             false,
             false,
@@ -283,12 +309,57 @@ mod tests {
     }
 
     #[test]
+    fn a_test_an_area_names_by_its_subtests_is_listed_with_the_area_and_files_that_named_it() {
+        // The round on #13843: the whole answer said what named such a
+        // test, and this list, read first, gave its name alone.
+        let areas = crate::rules::parse(
+            "rows: rows/src/* => vm-rows vm-looks subtests\n\
+             boot: boot/* => vm-boot\n",
+        )
+        .expect("the areas read");
+        let files = names(&["boot/a", "rows/src/place.rs"]);
+        let wide = crate::rules::needs(&areas, &files, None);
+        let owning = names(&["vm-looks", "vm-owner"]);
+        let said = said((&wide, &owning, false), &areas, "origin/main", false, true);
+        assert!(
+            said.contains(
+                "  by the subtests that reach what it touched: vm-looks vm-owner vm-rows\n    \
+                 rows names vm-rows, for rows/src/place.rs\n"
+            ),
+            "a test an area names isn't listed under the area and files that named it, or \
+             one that owns a file of the change is: {said}"
+        );
+        assert!(
+            !said.contains("boot names"),
+            "an area whose tests run whole is said as one that names subtests: {said}"
+        );
+        // One an area runs whole is listed whole alone, an owner of a
+        // file among them, and by a pattern where no names are known.
+        let areas = crate::rules::parse(
+            "rows: rows/src/* => vm-rows vm-looks subtests\n\
+             looks: looks/* => vm-look*\n",
+        )
+        .expect("the areas read");
+        let files = names(&["looks/a", "rows/src/place.rs"]);
+        let wide = crate::rules::needs(&areas, &files, None);
+        let said = super::said((&wide, &owning, false), &areas, "origin/main", false, true);
+        assert!(
+            said.contains(
+                "  whole: vm-look*\n  (the names are patterns: no list of the checks was \
+                 found to match them against)\n  by the subtests that reach what it touched: \
+                 vm-owner vm-rows\n    rows names vm-rows, for rows/src/place.rs\n"
+            ),
+            "a test listed whole is listed by its subtests as well: {said}"
+        );
+    }
+
+    #[test]
     fn an_area_to_send_a_test_through_is_said_with_the_list() {
         let through = Needs {
             there: names(&["nix-offload"]),
             ..Needs::default()
         };
-        let said = said((&through, &[], true), "origin/main", false, true);
+        let said = said((&through, &[], true), &[], "origin/main", false, true);
         assert!(
             said.contains("one VM test sent through the changed nix-offload, end to end"),
             "the step a change to a tool every test goes through owes is left out: {said}"

@@ -468,18 +468,18 @@ fn since_when_the_cells_that_need_him_have_is_read_from_the_node_s_sessions() {
         "GATE01".to_owned(),
         "2026-12-08T09:30:00.250000000".to_owned(),
     )];
-    assert_eq!(reach::waits(&node, &held), Some(cells::Waits::from(read)));
-    // A node that isn't there gives none, which isn't waits read as
-    // empty; and where no cell needs him none is asked for.
+    let since = |node: &Node, held: &_| reach::waits(node, held).map(|read| read.0);
+    assert_eq!(since(&node, &held), Some(cells::Waits::from(read)));
+    // No node gives none, not waits read as empty; none is asked where none needs him.
     let folder = Folder::new();
     let nowhere = Node {
         socket: folder.0.join("node.sock"),
         realm: None,
     };
-    assert_eq!(reach::waits(&nowhere, &held), None);
+    assert_eq!(since(&nowhere, &held), None);
     let resting = start(json!([gate("quiet")]), json!({}));
     let held = node::cells(&node_of(&resting), |_| {}).expect("the stand-in answers");
-    assert_eq!(reach::waits(&nowhere, &held), Some(cells::Waits::new()));
+    assert_eq!(since(&nowhere, &held), Some(cells::Waits::new()));
     // An answer with no list of them is no word that none says a time.
     let unlisting = start(
         json!([gate("needs-you")]),
@@ -489,7 +489,7 @@ fn since_when_the_cells_that_need_him_have_is_read_from_the_node_s_sessions() {
     let failure = node::waits(&node).expect_err("it read waits out of no list");
     assert_eq!(failure.code(), Exit::Refused.code(), "{failure:?}");
     let held = node::cells(&node, |_| {}).expect("the stand-in answers");
-    assert_eq!(reach::waits(&node, &held), None);
+    assert_eq!(since(&node, &held), None);
 }
 
 #[test]

@@ -124,9 +124,28 @@ let
       echo ${toString revision} > $out/share/mycelium/revision
       ${nixpkgs.lib.optionalString (commit != null) "echo ${commit} > $out/share/mycelium/commit"}
     '';
+  checks = each (
+    pkgs:
+    import ./checks.nix {
+      inherit pkgs source;
+      tree = ../.;
+      package = packages.${pkgs.stdenv.hostPlatform.system}.default;
+      static = packages.${pkgs.stdenv.hostPlatform.system}.static or null;
+      staticTested = packages.${pkgs.stdenv.hostPlatform.system}.static-tested or null;
+      # The Mac's own rustc of the same nixpkgs, for the standard
+      # library it carries, which a Linux type-checks the crate
+      # against (checks.nix): fetched from a cache, never built
+      # and never run there. None on a Mac, which builds the crate.
+      macRustc =
+        if pkgs.stdenv.hostPlatform.isLinux then
+          nixpkgs.legacyPackages.aarch64-darwin.rustc.unwrapped
+        else
+          null;
+    }
+  );
 in
 {
-  inherit packages;
+  inherit packages checks;
   outPath = source;
 
   # This mycelium as a machine names it for its nodes, the build of
@@ -152,26 +171,6 @@ in
     }
     // nixpkgs.lib.optionalAttrs (commit != null) { rev = commit; };
 
-  checks = each (
-    pkgs:
-    import ./checks.nix {
-      inherit pkgs source;
-      tree = ../.;
-      package = packages.${pkgs.stdenv.hostPlatform.system}.default;
-      static = packages.${pkgs.stdenv.hostPlatform.system}.static or null;
-      staticTested = packages.${pkgs.stdenv.hostPlatform.system}.static-tested or null;
-      # The Mac's own rustc of the same nixpkgs, for the standard
-      # library it carries, which a Linux type-checks the crate
-      # against (checks.nix): fetched from a cache, never built
-      # and never run there. None on a Mac, which builds the crate.
-      macRustc =
-        if pkgs.stdenv.hostPlatform.isLinux then
-          nixpkgs.legacyPackages.aarch64-darwin.rustc.unwrapped
-        else
-          null;
-    }
-  );
-
   devShells = each (
     pkgs:
     pkgs.mkShell {
@@ -184,6 +183,12 @@ in
         # Ahead of cargo itself, so an agent's whole suite goes to a lent
         # builder (cargo-for-agents.sh).
         (pkgs.callPackage ./cargo-for-agents.nix { })
+        # Clippy as main's check asks it, by the check's own program
+        # (checks.nix), so a tree linted here is asked what that check
+        # asks and no copy of its flags is kept elsewhere:
+        # `lints-as-mycelium-passes-clippy`, what it is handed going
+        # to cargo. `merge-net ready` runs it on a merge's tree.
+        checks.${pkgs.stdenv.hostPlatform.system}.mycelium-passes-clippy.lints
         pkgs.clippy
         pkgs.deadnix
         pkgs.nixfmt

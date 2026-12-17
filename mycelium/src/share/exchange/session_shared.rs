@@ -66,11 +66,11 @@ impl SessionShared {
     #[must_use]
     pub fn untaken(why: &str) -> String {
         format!(
-            "the node here was started before it took a seat's share of a quest through its \
-             worker socket, so nothing is shared, and no ask of a seat's shares a quest here \
+            "the node here was started before it took a seat's share of a hypha through its \
+             worker socket, so nothing is shared, and no ask of a seat's shares a hypha here \
              until this room's node runs a build that does. Starting it on one isn't the \
              person's to do by hand: tell your orchestrator, as a finding, that this room's \
-             node runs a build from before a seat's share of a quest ({why})",
+             node runs a build from before a seat's share of a hypha ({why})",
             why = crate::sprout::said_back(why)
         )
     }
@@ -90,7 +90,7 @@ impl SessionShared {
         match self {
             Self::Now(with) => format!(
                 "{quest} is shared here, with {with}; {made} takes it up at its next look \
-                 where it holds no quest of that id and fewer than {MOST_BEGUN} quests this \
+                 where it holds no hypha of that id and fewer than {MOST_BEGUN} hyphae this \
                  room began stand there"
             ),
             Self::Already { above: false, held } => format!(
@@ -98,11 +98,11 @@ impl SessionShared {
                 holds(*held)
             ),
             Self::Already { above: true, held } => format!(
-                "{quest} is shared here already as a quest above another, its README alone; \
+                "{quest} is shared here already as a hypha above another, its README alone; \
                  a seat's ask makes it no more, and only a share of it by name asked as the \
                  node's own account makes it whole, which isn't the person's to do by hand: \
                  where it is wanted whole, tell your orchestrator, as a finding, that \
-                 {quest} is shared on this room only as a quest above another; {}",
+                 {quest} is shared on this room only as a hypha above another; {}",
                 holds(*held)
             ),
         }

@@ -132,6 +132,12 @@ if [ -e ${world}/taken ]; then
   rm -f ${lock}
   ln -s \"\$(cat ${world}/taken)\" ${lock}
 fi
+# Or a kept file, named by the test, stops taking a write while the
+# build runs: after the look read that it could keep it.
+if [ -e ${world}/goes-at-build ]; then
+  rm -f ${state}/\$(cat ${world}/goes-at-build)
+  mkdir -p ${state}/\$(cat ${world}/goes-at-build)
+fi
 exit \"\$(cat ${world}/nix)\""
 # It keeps whether the look had said that it asks by the time it was
 # asked, which the look's own words can't show once both are written.
@@ -265,7 +271,7 @@ fresh() {
     "${world}/switches" "${world}/rm-stops" "${world}/says" "${world}/said-by-the-ask" \
     "${world}/reads" "${world}/kept-at-the-read" "${world}/record-goes" \
     "${world}/record-goes-at-read" "${world}/record-goes-at-ask" "${world}/record-was" \
-    "${world}/record-at-the-telling" "${world}/goes-at-ask"
+    "${world}/record-at-the-telling" "${world}/goes-at-ask" "${world}/goes-at-build"
   echo "$1	refs/checks/green" >"${world}/green"
   echo holds >"${world}/main"
   : >"${world}/behind"
@@ -336,6 +342,18 @@ calls() {
 }
 limits() {
   lines "$1" "${world}/limits" "$2" "$3"
+}
+# Lays at a kept file's name what can't be written: a folder, or a
+# file nobody may write.
+breaks() {
+  mkdir -p "${state}"
+  rm -rf "${state:?}/$1"
+  if [ "$2" = folder ]; then
+    mkdir "${state}/$1"
+  else
+    : >"${state}/$1"
+    chmod a-w "${state}/$1"
+  fi
 }
 recorded() {
   lines "$1" "${state}/record.jsonl" "$2" "$3"
@@ -762,6 +780,25 @@ calls "what was given up is asked for no more" "update-to-main ask" 0
 passed_ago none 21600
 look "the green, once that pace is over" 0 "asked for node-core at ${two}"
 calls "is built" "github:example/core/${two}#" 1
+# A pass given up that can't be kept is told to nobody, as an ask's
+# giving up is, and ends its look: each look after gives it up again.
+fresh "${one}"
+echo 119 >"${world}/idle"
+look "a pass with someone there, its file then not to be written" 0 "someone is at the Mac"
+names "${two}"
+echo 600 >"${world}/idle"
+echo "${one} ${two} 1" >"${world}/behind"
+chmod a-w "${state}/passed"
+for again in first second; do
+  look "a ${again} look that can't keep a pass given up" 69 \
+    "it can't keep ${state}/passed, so that pass is given up again at the next look" \
+    "${bin}/tell"
+done
+[ ! -e "${world}/told" ] ||
+  fail "a pass given up that couldn't be kept was told: $(<"${world}/told")"
+recorded "is a line of the record once" \
+  "\"sha\":\"${one}\",\"why\":\"the green is behind what passed here" 1
+calls "and nothing is asked for" "update-to-main ask" 0
 # And one asked for once, whose switch went back, is given up the same
 # way, which is why it isn't told as never asked for.
 fresh "${one}"
@@ -1528,22 +1565,26 @@ rmdir "${state}/record.jsonl"
 # went through or one that failed: each would else be asked for
 # again at every look, a switch of the system each time. It is a
 # line of the record once, and the pass waits its ask.
+# What can't be kept is a folder at the file's name, or a file
+# nobody may write.
 for unkept in asked refused; do
-  fresh "${one}"
-  look "a pass before its ask's ending can't be kept in ${unkept}" 0 \
-    "asked for node-core at ${one}"
-  rm -f "${state}/asked"
-  mkdir -p "${state}/${unkept}"
-  for again in first second; do
-    look "a ${again} look that can't keep ${unkept}" 69 \
-      "it can't keep ${state}/${unkept}, so it asks for nothing" "${bin}/tell"
+  for as in folder file; do
+    fresh "${one}"
+    look "a pass before its ask's ending can't be kept in ${unkept}" 0 \
+      "asked for node-core at ${one}"
+    rm -f "${state}/asked"
+    breaks "${unkept}" "${as}"
+    for again in first second; do
+      look "a ${again} look that can't keep ${unkept}, a ${as}" 69 \
+        "it can't keep ${state}/${unkept}, so it asks for nothing" "${bin}/tell"
+    done
+    calls "asks no more where it can't keep ${unkept}" "update-to-main" 1
+    calls "and builds no more" "nix build" 1
+    recorded "is a line of the record once" "\"why\":\"it can't keep ${unkept}" 1
+    rm -rf "${state:?}/${unkept}"
+    look "the look after ${unkept} can be kept" 0 "asked for node-core at ${one}"
+    calls "asks once it can keep ${unkept}" "update-to-main" 2
   done
-  calls "asks no more where it can't keep ${unkept}" "update-to-main" 1
-  calls "and builds no more" "nix build" 1
-  recorded "is a line of the record once" "\"why\":\"it can't keep ${unkept}" 1
-  rmdir "${state}/${unkept}"
-  look "the look after ${unkept} can be kept" 0 "asked for node-core at ${one}"
-  calls "asks once it can keep ${unkept}" "update-to-main" 2
 done
 # An ask that could be kept as it began and can't be once it went
 # through ends its look as one that can't keep its state does, but
@@ -1594,8 +1635,11 @@ echo 1 >"${world}/asks"
 : >"${world}/switches"
 echo refused >"${world}/goes-at-ask"
 look "a switch that failed and can't be kept" 69 \
-  "it can't keep ${state}/refused, so the next look asks for ${one} as if for the first time" \
+  "it can't keep ${state}/refused, so ${one} is asked for as if for the first time once it can be" \
   "${bin}/tell" -- "${bin}/answers"
+look "the look after, its failure still not to be kept" 69 \
+  "it can't keep ${state}/refused, so it asks for nothing" "${bin}/tell" -- "${bin}/answers"
+calls "is asked for no more" "update-to-main" 1
 grep -qF "the node doesn't answer after update-to-main said it was switching" "${world}/told" ||
   fail "a silent node after a failed switch that couldn't be kept wasn't told: $(<"${world}/said")"
 recorded "is no wait of the record" '"why":"update-to-main ended 1' 0
@@ -1609,7 +1653,7 @@ look "an ask refused before its giving up can't be kept" 0 \
 put_off_ago "${one}" 21000 900
 echo refused >"${world}/goes-at-ask"
 look "a giving up that can't be kept" 69 \
-  "it can't keep ${state}/refused, so ${one} isn't given up and the next look asks for it again" \
+  "it can't keep ${state}/refused, so ${one} isn't given up and is asked for again once it can be" \
   "${bin}/tell"
 [ ! -s "${world}/told" ] || fail "a giving up that couldn't be kept was told: $(<"${world}/told")"
 recorded "and is no line of the record" '"step":"refused"' 0
@@ -1621,11 +1665,13 @@ look "a switch that failed before its giving up can't be kept" 0 \
 : >"${world}/told"
 echo refused >"${world}/goes-at-ask"
 look "a giving up after a second switch that can't be kept" 69 \
-  "it can't keep ${state}/refused, so ${one} isn't given up and the next look asks for it again" \
+  "it can't keep ${state}/refused, so ${one} isn't given up and is asked for again once it can be" \
   "${bin}/tell" -- "${bin}/answers"
 grep -qF "the node doesn't answer after update-to-main said it was switching" "${world}/told" ||
   fail "a silent node after an unkept giving up that switched wasn't told: $(<"${world}/said")"
-lines "and the giving up itself is told to nobody" "${world}/told" "stays where it is" 0
+# One telling for each of the two looks, the read's: the stand-in
+# keeps the last telling alone, so the count is what shows no other.
+limits "and the giving up itself is told to nobody" "60 ${bin}/tell" 2
 recorded "and is no line of the record" '"step":"refused"' 0
 # Nor is a silence left untold where no telling was owed before the
 # read, as after a switch that failed once: a record that stops
@@ -1781,18 +1827,45 @@ calls "builds nothing again" "nix build" 1
 # Nor does it build what it couldn't keep the ending of, a pass or a
 # red, which would be built again at every look.
 for unkept in passed red; do
-  fresh "${one}"
-  mkdir -p "${state}/${unkept}"
-  for again in first second; do
-    look "a ${again} look that can't keep ${unkept}" 69 \
-      "it can't keep ${state}/${unkept}, so it builds nothing"
+  for as in folder file; do
+    fresh "${one}"
+    breaks "${unkept}" "${as}"
+    for again in first second; do
+      look "a ${again} look that can't keep ${unkept}, a ${as}" 69 \
+        "it can't keep ${state}/${unkept}, so it builds nothing"
+    done
+    calls "builds nothing where it can't keep ${unkept}" "nix build" 0
+    recorded "is a line of the record once" "\"why\":\"it can't keep ${unkept}" 1
+    rm -rf "${state:?}/${unkept}"
+    look "the look after ${unkept} can be kept" 0 "asked for node-core at ${one}"
+    calls "builds once it can keep ${unkept}" "nix build" 1
   done
-  calls "builds nothing where it can't keep ${unkept}" "nix build" 0
-  recorded "is a line of the record once" "\"why\":\"it can't keep ${unkept}" 1
-  rmdir "${state}/${unkept}"
-  look "the look after ${unkept} can be kept" 0 "asked for node-core at ${one}"
-  calls "builds once it can keep ${unkept}" "nix build" 1
 done
+# And a pass, a red or a wait that could be kept as the look read it
+# and can't be once the build has ended, or the wait is met, is said
+# and ends its look the same way.
+fresh "${one}"
+echo passed >"${world}/goes-at-build"
+look "a pass that can't be kept once built" 69 \
+  "it can't keep ${state}/passed, so the next look takes ${one} as unbuilt"
+calls "is asked for all the same" "update-to-main" 1
+fresh "${one}"
+echo 101 >"${world}/nix"
+echo red >"${world}/goes-at-build"
+look "a red that can't be kept once built" 69 \
+  "it can't keep ${state}/red, so the next look takes ${one} as unbuilt"
+look "the look after it" 69 "it can't keep ${state}/red, so it builds nothing"
+calls "is built once" "nix build" 1
+fresh "${one}"
+look "a pass asked for, before a wait that can't be remembered" 0 \
+  "asked for node-core at ${one}"
+names "${two}"
+breaks waits folder
+for again in first second; do
+  look "a ${again} wait that can't be remembered" 69 \
+    "it can't keep ${state}/waits, so this wait is a line of the record at each look"
+done
+recorded "is a line of the record at each look" '"why":"it last passed' 2
 # A read whose words can't be kept is made all the same, and what it
 # found is said and told with its words kept nowhere: the shell's
 # ending would else be read as a node that doesn't answer.

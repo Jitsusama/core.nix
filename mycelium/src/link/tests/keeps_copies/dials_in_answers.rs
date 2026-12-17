@@ -25,7 +25,7 @@ async fn a_refusal_the_machine_that_dials_in_answers_is_said_on_cut_and_escaped_
         crate::wire::NOTHING_STARTED,
         "w".repeat(5000)
     );
-    for (words, cut) in [(long.as_str(), true), ("tern holds no such quest", false)] {
+    for (words, cut) in [(long.as_str(), true), ("tern holds no such hypha", false)] {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (asks, mut lines, mut far_writing) = skiff_asking(dir.path()).await;
         let view = asks.hypha_within("tern", (QUEST, Some("open"), "WALGIT"), PATIENCE);
@@ -36,7 +36,7 @@ async fn a_refusal_the_machine_that_dials_in_answers_is_said_on_cut_and_escaped_
             answer = &mut view => panic!("the open view was answered before it crossed: {answer:?}"),
         };
         let Some(Frame::Hypha { ask, .. }) = crossed.last() else {
-            panic!("a quest's open view crosses: {crossed:?}");
+            panic!("a hypha's open view crosses: {crossed:?}");
         };
         let refusal = Frame::Started {
             ask: *ask,
@@ -48,7 +48,7 @@ async fn a_refusal_the_machine_that_dials_in_answers_is_said_on_cut_and_escaped_
             other => panic!("the asker is answered: {other:?}"),
         };
         assert!(
-            refused.starts_with("tern refused a quest's open view asked of it, in its own words")
+            refused.starts_with("tern refused a hypha's open view asked of it, in its own words")
                 && refused.ends_with("what it answers is said on as its words and no more"),
             "its refusal is said on between words of this end's, so it opens and ends as \
              nothing a node reads a refusal for: {refused}"
@@ -65,7 +65,7 @@ async fn a_refusal_the_machine_that_dials_in_answers_is_said_on_cut_and_escaped_
         let said = if cut {
             "(nothing started: a line\\nof its own \\u{202e}turned, www"
         } else {
-            "(tern holds no such quest)"
+            "(tern holds no such hypha)"
         };
         assert!(
             refused.contains(said),
@@ -185,7 +185,7 @@ async fn a_record_of_another_quest_or_with_no_view_is_refused_by_its_asker() {
             answer = &mut asked => panic!("the open view was answered before it crossed: {answer:?}"),
         };
         let Some(Frame::Hypha { ask, .. }) = crossed.last() else {
-            panic!("a quest's open view crosses: {crossed:?}");
+            panic!("a hypha's open view crosses: {crossed:?}");
         };
         let document = view.map(|view| crate::wire::Document::Said(view.to_owned()));
         let record = json!({"id": id});
@@ -202,7 +202,7 @@ async fn a_record_of_another_quest_or_with_no_view_is_refused_by_its_asker() {
             other => panic!("the asker refuses it: {other:?}"),
         };
         assert_eq!(
-            refused, "tern answered another quest or document than was asked",
+            refused, "tern answered another hypha or document than was asked",
             "{id} with {view:?} is no answer to the view asked"
         );
     }
@@ -222,7 +222,7 @@ async fn a_view_named_in_other_letters_or_another_view_is_answered_here_and_cros
             other => panic!("the view {view:?} is answered here, at once: {other:?}"),
         };
         assert!(
-            refused.contains("is asked a quest's open view and nothing else")
+            refused.contains("is asked a hypha's open view and nothing else")
                 && refused.ends_with(NO_QUEST_ASKED[0]),
             "the view {view:?} is refused in the fixed words: {refused}"
         );
@@ -356,11 +356,11 @@ async fn a_refusal_a_machine_linked_plainly_answers_is_handed_on_as_it_was_said(
         answer = &mut view => panic!("the open view was answered before it crossed: {answer:?}"),
     };
     let Some(Frame::Hypha { ask, .. }) = crossed.last() else {
-        panic!("a quest's open view crosses: {crossed:?}");
+        panic!("a hypha's open view crosses: {crossed:?}");
     };
     let refusal = Frame::Started {
         ask: *ask,
-        reply: Err("tern holds no such quest; ask again".to_owned()),
+        reply: Err("tern holds no such hypha; ask again".to_owned()),
     };
     says(&mut far_writing, &[refusal]).await;
     let refused = match within_patience(&mut view).await {
@@ -368,7 +368,7 @@ async fn a_refusal_a_machine_linked_plainly_answers_is_handed_on_as_it_was_said(
         other => panic!("the asker is answered: {other:?}"),
     };
     assert_eq!(
-        refused, "tern holds no such quest; ask again",
+        refused, "tern holds no such hypha; ask again",
         "a peer's refusal is its own, with no word of this end's about it"
     );
 }

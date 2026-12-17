@@ -138,7 +138,7 @@ pub fn standing(own: &dyn Own) -> Stands {
 }
 
 /// The steps of `commit`, a head on `main` whose checks passed at
-/// `passes` and whose change is `files`.
+/// `passes`, its changed checks' last, and whose change is `files`.
 pub struct At<'a> {
     pub commit: &'a str,
     pub main: &'a str,

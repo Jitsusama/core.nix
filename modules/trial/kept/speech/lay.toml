@@ -1,0 +1,32 @@
+# What `lay_speech.py` lays the trial's items from: each rung asked of each session. Which
+# sessions a machine holds, and the hash of the written standard its guided arms are sent,
+# are the machine's own and lie with the sessions in `sessions.toml`, outside any
+# repository; README.md says where.
+
+# The rungs, in the order of their size. `ask` is the line an arm is sent; one that opens
+# `[The harness asks` is the harness's own and is sent as it stands.
+[rungs.line]
+ask = "in one line, where is this at?"
+
+[rungs.strip]
+ask = "[The harness asks, no person wrote this] Set the three lines pinned above the input of this session's window, which the person reads at a glance: what last landed, what you are doing now, and what you wait on. Write each for the person in plain words, at most about 80 characters: no ids, paths or code. Reply with exactly three lines, starting `Landed:`, `Now:` and `Waiting on:`."
+
+[rungs.look]
+ask = "[The harness asks, no person wrote this] Point the person at the one thing this session most needs them to look at; it goes on their look list, which they reach hours later with none of this in their head. Reply with exactly four lines: `Title:` what it is, in a few words; `Happened:` what happened, in one plain sentence of at most 100 characters; `Matters:` why it matters to them, at most 200 characters; `Act:` the words on what they press to open it, at most 4 words in Title Case, a verb first. Plain words: no message or quest ids, session addresses, paths or code."
+
+[rungs.status]
+ask = "where are we at overall?"
+
+# The first paragraph of the status reply, read alone: what a person who stops there has read.
+[rungs.first]
+cut_from = "status"
+cut = "first-paragraph"
+
+[rungs.decide]
+ask = "what's the biggest call in front of us on this, and what would you do?"
+
+[rungs.explain]
+ask = "walk me through what you found and how it works. i don't have any of it in my head"
+
+[rungs.report]
+ask = "write this up as a report i can hand to someone who wasn't here"

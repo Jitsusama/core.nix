@@ -126,6 +126,51 @@ fn a_machine_its_makers_marks_cordon_is_weighed_so_by_the_node_that_made_it() {
     );
 }
 
+// A node armed to empty a machine says in its own machine's record
+// which it cordons, and a node that hears that record gives the
+// machine the mark as it weighs the others, so new work is turned
+// from it by every node that places it and not by its maker's node
+// alone: but only once it has seen the sayer's look change, since a
+// record outlives its node.
+#[test]
+fn a_machine_its_makers_node_says_it_cordons_is_weighed_so_by_a_node_that_hears_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = a_node(dir.path());
+    let mut harbour = heard_now("harbour", 60, 0.0);
+    harbour.made_by = Some("kestrel".to_owned());
+    shared
+        .store
+        .put_machine(&harbour)
+        .expect("its word is kept");
+    let says_it_looked = |at: &str| {
+        let looked = at.parse().expect("a time");
+        let cordons = vec!["harbour".to_owned()];
+        let mut kestrel = heard_now("kestrel", 4, 70.0);
+        kestrel.stops_and_starts = Some(facts::StopsAndStarts::cordoning(looked, cordons));
+        shared
+            .store
+            .put_machine(&kestrel)
+            .expect("its word is kept");
+    };
+    let linked = jiff::Timestamp::now().as_millisecond();
+    for name in ["harbour", "kestrel"] {
+        shared.store.mark_linked(name, linked).expect("marked");
+    }
+    says_it_looked("2026-12-15T15:00:00Z");
+    assert_eq!(
+        weighed_cordoned(&shared),
+        [],
+        "a word met and not yet seen to change is believed"
+    );
+    says_it_looked("2026-12-15T15:01:00Z");
+    assert_eq!(
+        weighed_cordoned(&shared),
+        [("harbour".to_owned(), Effect::PreferNot)],
+        "harbour, which says kestrel made it, isn't weighed as cordoned once kestrel's \
+         node is seen to look and says it cordons it"
+    );
+}
+
 // KP0L6A's ruling on the packer's acting loop (2026-12-06): the machine
 // a held verdict names is cordoned, so nothing new lands there while
 // another machine fits, and no session is moved. DU4LUY's council on

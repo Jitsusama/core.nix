@@ -525,10 +525,11 @@
 # the 37847 fell by 330, to the 37517 counted with them; the figure
 # follows that fold down by 330, to 37822, on the same term.
 # Then disk-guard's cases of a quest at work and of collecting said
-# their setups once, and the 37650 main counted with nix-offload's fold
-# fell by 120, to 37530. The merge by then judging a head by its own
-# rise, the loan ends with this fold: the figure is set to that count
-# and 100, 37630, and follows each fold down from there.
+# their setups once. Other heads had spent the room by then: main at
+# e938d1d01e2f counted 37850 against the 37822 held, and with this fold
+# it counts 120 fewer, 37730. The merge by then judging a head by its
+# own rise, the loan ends with this fold: the figure is set to that
+# count and 100, 37830, and follows each fold down from there.
 # The same day suppressions rose by 1, to the 672 counted, for the record
 # of open work running the node's command to ask which cells are there,
 # by the store path its unit names to it and with words it wrote: the
@@ -550,6 +551,11 @@
 # function only a trap runs, and tests whose failed commands are their
 # answers. A launcher that stays beside sudo through a stop was brought
 # whole rather than rewritten to pass a lint.
+# The same day suppressions rose by 1, to the 715 counted, for the one
+# place the kept code trial's scripts run git and a change's own tests,
+# by words the trial's files give them: the lint is against running what
+# was typed, which no program that runs another passes. Every command of
+# those scripts goes through that one line.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -564,8 +570,8 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 37630;
-    suppressions = 714;
+    duplicated-lines = 37830;
+    suppressions = 715;
     vm-test-lines = 51414;
   };
   setOn = {

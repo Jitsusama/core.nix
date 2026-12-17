@@ -17,6 +17,8 @@ use crate::declared::Kind;
 use crate::facts::Machine;
 use crate::room::{Cores, InHand};
 
+mod saturated;
+
 /// Why skiff does nothing by its pressure, which is idle throughout.
 const BY_PRESSURE: &str =
     "skiff's latest reading doesn't say it is over, so it waits for one that does";

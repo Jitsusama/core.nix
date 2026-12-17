@@ -89,7 +89,7 @@ export async function sweepQuests(
 	const sweeping = targets.filter((id) => !heldIds.has(id));
 	if (held.length > 0 && sweeping.length === 0) {
 		return refuse(
-			`No record in the batch is whole yet, so nothing was concluded. Put these right first:\n${describeHeld(held)}`,
+			`No record in the batch is whole yet, so nothing was autolysed. Put these right first:\n${describeHeld(held)}`,
 		);
 	}
 	const swept = bulkConcludeOrRetire(state, action, {

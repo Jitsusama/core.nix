@@ -7,6 +7,7 @@
 import { carryHoldsYet } from "../../../lib/internal/carry/under-way.ts";
 import { onConcluded } from "../../../lib/internal/quest/fields/concluded.ts";
 import { onSessionQuest } from "../../../lib/internal/quest/sessions/session-quest.ts";
+import { askingsOf } from "../../../lib/internal/session/askings.ts";
 import { onCode } from "../../../lib/internal/session/code.ts";
 import { onDid } from "../../../lib/internal/session/events.ts";
 import { onFooter } from "../../../lib/internal/session/footer.ts";
@@ -58,7 +59,10 @@ import {
 	isWakersAsk,
 	WAKERS_ASK,
 } from "../../../lib/internal/session/wakers.ts";
-import { onWants } from "../../../lib/internal/session/wants.ts";
+import {
+	onWants,
+	type WantEvent,
+} from "../../../lib/internal/session/wants.ts";
 import { onWaits } from "../../../lib/jobs/waits.ts";
 import { mentions } from "../../../lib/mesh/attention.ts";
 import { isCurrent } from "../../../lib/mesh/lease.ts";
@@ -208,6 +212,24 @@ export async function carryLooks(
 /** What refuses a park while a message heard is not yet handed over. */
 const STILL_HEARING = "a message it heard is not handed over yet";
 
+/**
+ * Hear a want of the session's said, changed or ended: what stands is
+ * kept for its presence, and each asking for the words a person may
+ * yet write to it (lib/internal/session/askings.ts).
+ */
+export function heardWant(m: MeshState, event: WantEvent): void {
+	askingsOf(m).heard(event);
+	if (event.said === null) {
+		m.wanting.delete(event.kind);
+		m.peer?.settle(event.kind);
+		return;
+	}
+	const want = wantFrom(event);
+	if (!want) return;
+	m.wanting.set(want.kind, want);
+	m.peer?.want(want);
+}
+
 /** Hear what this session's other extensions say over the bus. */
 export function onBus(m: MeshState, f: Handing) {
 	// What this session waits on its person for, as the session says it
@@ -257,19 +279,7 @@ export function onBus(m: MeshState, f: Handing) {
 		});
 	}
 
-	if (m.pi.events) {
-		onWants(m.pi.events, (event) => {
-			if (event.said === null) {
-				m.wanting.delete(event.kind);
-				m.peer?.settle(event.kind);
-				return;
-			}
-			const want = wantFrom(event);
-			if (!want) return;
-			m.wanting.set(want.kind, want);
-			m.peer?.want(want);
-		});
-	}
+	if (m.pi.events) onWants(m.pi.events, (event) => heardWant(m, event));
 
 	// Its strip, as whoever keeps it says it, held in its presence so
 	// where it stands is read there; kept until the peer is made, as its
@@ -347,8 +357,8 @@ export function onBus(m: MeshState, f: Handing) {
 		});
 	}
 
-	// A session on no model answers nothing it is sent, so its
-	// orchestrator hears it from the mesh rather than from its window.
+	// A session on no model answers nothing it is sent, so the person's
+	// steward hears it from the mesh rather than from its window.
 	if (m.pi.events) onNoModel(m.pi.events, f.tellNoModel);
 	// A review round owed to another session failed to start or is past
 	// its promised time: the start line says so once, and the asker hears
@@ -361,8 +371,8 @@ export function onBus(m: MeshState, f: Handing) {
 			if (message) m.seen.add(message.id);
 		});
 	}
-	// A model chosen since: a finding still kept for want of a hub to
-	// hear it would now be false, so it is dropped rather than told late.
+	// A model chosen since: a finding still kept for want of a peer to
+	// say it would now be false, so it is dropped rather than told late.
 	m.pi.on("model_select", async () => {
 		m.onNoModelUntold = undefined;
 	});
@@ -372,12 +382,11 @@ export function onBus(m: MeshState, f: Handing) {
 	// word said on it.
 	if (m.pi.events) onSessionQuest(m.pi.events, () => m.peer?.refresh());
 
-	// A quest or document ended: its orchestrator hears it from the mesh,
-	// not from whether the session remembers to say so.
+	// A hypha or document ended: the mesh tells no cell above, since its
+	// record says so to any that reads it.
 	if (m.pi.events) {
 		onConcluded(m.pi.events, (event) => {
-			f.tellConcluded(event);
-			// And the talk that asked for it hears what came of it.
+			// The talk that asked for it hears what came of it.
 			for (const ref of event.ids) m.talks.came(ended(ref, event.how), ref);
 			// What the quest asked of the person ends with it.
 			endLooksOfQuests(m.paths.looks, (quest) => event.ids.includes(quest));

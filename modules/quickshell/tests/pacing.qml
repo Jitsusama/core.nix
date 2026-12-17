@@ -3644,15 +3644,19 @@ QtObject {
         // its turn, or the collector.
         const act = { key: "Return", name: "agents", by: "the shell", heard: 1000,
             at: 1002, done: 1534, begun: 1534, collected: 40 };
-        check(failures, "a slow act says the key, its work, its turn and the collector",
+        check(failures, "a slow act says the key, quoted, its work, its turn and the collector",
             Pacing.actSaid(act, 1595, 1530, 440),
-            "launcher: what Return changed in agents took 595 ms to its frame: its work "
+            "launcher: what \"Return\" changed in agents took 595 ms to its frame: its work "
             + "took 530 ms; the shell told it 2 ms after the key, its turn came 532 ms "
             + "later, its refresh began 0 ms after that and was drawn 61 ms after it; "
             + "the collector ran 400 ms of the 595");
         check(failures, "a key named by nothing is a key",
             Pacing.actSaid(Object.assign({}, act, { key: "" }), 1595, 1530, 40)
                 .startsWith("launcher: what a key changed in agents took 595 ms"), true);
+        check(failures, "a letter he typed is said whole as JSON says it, never as a word of "
+            + "the launcher's",
+            Pacing.actSaid(Object.assign({}, act, { key: "\"" }), 1595, 1530, 40)
+                .startsWith("launcher: what \"\\\"\" changed in agents took 595 ms"), true);
         check(failures, "and one that says what moved ends with it",
             Pacing.actSaid(Object.assign({}, act, { why: "its rows" }), 1595, 1530, 440)
                 .endsWith("the collector ran 400 ms of the 595; what moved: its rows"), true);

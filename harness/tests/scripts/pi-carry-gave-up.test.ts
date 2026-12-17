@@ -147,17 +147,29 @@ describe("pi-carry, arriving", () => {
 			join(scratch, "handover", "outbox", `${SESSION}.arrival.json`),
 			"utf8",
 		);
-		expect(JSON.parse(home)).toEqual(LEFT);
-		expect(home, "the very words left in the handover").toBe(
-			readFileSync(
-				join(
-					scratch,
-					"handover",
-					"elsewhere-machine",
-					`${SESSION}.arrival.json`,
+		const { timed, ...words } = JSON.parse(home);
+		expect(timed, "and how long it waited, for the node that reads it").toEqual(
+			{
+				arrive: {
+					ms: expect.any(Number),
+					steps: [{ step: "wait", ms: expect.any(Number) }],
+					failed: "wait",
+				},
+			},
+		);
+		expect(words, "the words left in the handover").toEqual(
+			JSON.parse(
+				readFileSync(
+					join(
+						scratch,
+						"handover",
+						"elsewhere-machine",
+						`${SESSION}.arrival.json`,
+					),
+					"utf8",
 				),
-				"utf8",
 			),
 		);
+		expect(words).toEqual(LEFT);
 	});
 });

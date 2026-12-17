@@ -11,6 +11,7 @@ use std::time::{Duration, SystemTime};
 
 use tokio::sync::Semaphore;
 
+use super::super::dialled::How;
 use super::super::ground::Machine;
 use super::super::landing::land;
 use super::super::resumed::{Dialled, Dials, Undialled};
@@ -88,7 +89,7 @@ impl Dials for Way {
             reading: Box::new(reading),
             writing: Box::new(writing),
             answered: Box::new(|| ()),
-            unasked: Box::pin(async { false }),
+            ended: Box::pin(async { How::Otherwise }),
         })
     }
 }

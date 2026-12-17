@@ -4,10 +4,10 @@
 # hardware/<model>/, one file per module system: home.nix for home-manager,
 # darwin.nix, nixos.nix, or system.nix for one file that is both of the last
 # two, and treefmt.nix for how a repository is formatted and linted. A
-# module's other files sit beside it. To see how any file fits, find
-# its path here. Long because it names every module, role and piece of
-# hardware once, so that every connection is found by opening this one
-# file; split up, they would have to be found again across several.
+# module's other files sit beside it. Each module system's modules, roles
+# and hardware are listed in a file beside this one, which this reads:
+# home-modules.nix, darwin-modules.nix and nixos-modules.nix. To see how any
+# file fits, find its path here or in the list of its module system.
 {
   description = "Joel's machines as a library: the modules and roles every machine builds from";
 
@@ -178,364 +178,44 @@
       );
     in
     {
-      homeModules = {
-        agents = ./modules/agents/home.nix;
-        backlight = ./modules/backlight/home.nix;
-        bat = ./modules/bat/home.nix;
-        broot = ./modules/broot/home.nix;
-        btop = ./modules/btop/home.nix;
-        cadence = moduleFrom ./modules/cadence/home.nix { inherit (self.homeModules) quickshell; };
-        call-transcripts = moduleFrom ./modules/call-transcripts/home.nix {
-          inherit mycelium;
-          inherit (self.homeModules) people quickshell;
-        };
-        call-under-load = ./modules/call-under-load/home.nix;
-        camera = ./modules/camera/home.nix;
-        cargo = ./modules/cargo/home.nix;
-        chrome = ./modules/chrome/home.nix;
-        claude = ./modules/claude/home.nix;
-        code-health = ./modules/code-health/home.nix;
-        collector = ./modules/collector/home.nix;
-        curl = ./modules/curl/home.nix;
-        delta = ./modules/delta/home.nix;
-        dictation = moduleFrom ./modules/dictation/home.nix { inherit (self.homeModules) quickshell; };
-        dig = ./modules/dig/home.nix;
-        direnv = ./modules/direnv/home.nix;
-        disk-account = ./modules/disk-account/home.nix;
-        disk-guard = ./modules/disk-guard/home.nix;
-        du = ./modules/du/home.nix;
-        eero = ./modules/eero/home.nix;
-        ergodox = moduleFrom ./modules/ergodox/home.nix { inherit qmk lufa printf; };
-        fd = ./modules/fd/home.nix;
-        file-link-keys = ./modules/file-link-keys/home.nix;
-        find = ./modules/find/home.nix;
-        firmware-notice = ./modules/firmware-notice/home.nix;
-        fontconfig = ./modules/fontconfig/home.nix;
-        fzf = ./modules/fzf/home.nix;
-        gcloud-broker = ./modules/gcloud-broker/home.nix;
-        gcp-provider = moduleFrom ./modules/gcp-provider/home.nix {
-          inherit (self.homeModules) mycelium;
-        };
-        gh = ./modules/gh/home.nix;
-        ghostty = moduleFrom ./modules/ghostty/home.nix { inherit wallpapers; };
-        gimp = moduleFrom ./modules/gimp/home.nix { inherit (self.homeModules) niri quickshell; };
-        git = ./modules/git/home.nix;
-        git-upkeep = ./modules/git-upkeep/home.nix;
-        github-broker = ./modules/github-broker/home.nix;
-        gnupg = ./modules/gnupg/home.nix;
-        google = moduleFrom ./modules/google/home.nix {
-          inherit mycelium;
-          inherit (self.homeModules) people quickshell;
-        };
-        gtk = ./modules/gtk/home.nix;
-        health = ./modules/health/home.nix;
-        home-manager = ./modules/home-manager/home.nix;
-        homebrew = ./modules/homebrew/home.nix;
-        identity = ./modules/identity/home.nix;
-        inkscape = moduleFrom ./modules/inkscape/home.nix {
-          inherit (self.homeModules) niri quickshell;
-        };
-        inlyne = ./modules/inlyne/home.nix;
-        jobs-broker = ./modules/jobs-broker/home.nix;
-        jq = ./modules/jq/home.nix;
-        keys = ./modules/keys/home.nix;
-        kitty = moduleFrom ./modules/kitty/home.nix { inherit (self.homeModules) quickshell; };
-        lag-watch = ./modules/lag-watch/home.nix;
-        libvirt = ./modules/libvirt/home.nix;
-        link-keys = ./modules/link-keys/home.nix;
-        load-proof = ./modules/load-proof/home.nix;
-        local-sites = ./modules/local-sites/home.nix;
-        lock-follows = ./modules/lock-follows/home.nix;
-        looks = ./modules/looks/home.nix;
-        lsd = ./modules/lsd/home.nix;
-        machine = ./modules/machine/home.nix;
-        margin-cat = moduleFrom ./modules/margin-cat/home.nix {
-          inherit (self.homeModules) niri quickshell;
-        };
-        meaning = ./modules/meaning/home.nix;
-        merge-net = ./modules/merge-net/home.nix;
-        merge-ready = ./modules/merge-ready/home.nix;
-        model-relay = ./modules/model-relay/home.nix;
-        mpv = ./modules/mpv/home.nix;
-        mycelium = moduleFrom ./modules/mycelium/home.nix {
-          inherit mycelium;
-          coreMade = self.lastModified or null;
-        };
-        name-lookups = ./modules/name-lookups/home.nix;
-        necromass = moduleFrom ./modules/necromass/home.nix {
-          inherit (self.homeModules) omni;
-          inherit mycelium;
-        };
-        neovim = moduleFrom ./modules/neovim/home.nix { inherit neovim-pi; };
-        net = ./modules/net/home.nix;
-        network-revive = ./modules/network-revive/home.nix;
-        night-shift = ./modules/night-shift/home.nix;
-        niri = ./modules/niri/home.nix;
-        nix-offload = ./modules/nix-offload/home.nix;
-        nixfmt = ./modules/nixfmt/home.nix;
-        noise-cancelled = ./modules/noise-cancelled/home.nix;
-        notices = ./modules/notices/home.nix;
-        omni = ./modules/omni/home.nix;
-        onepassword = moduleFrom ./modules/onepassword/home.nix { inherit (self.homeModules) passwords; };
-        open-quests = moduleFrom ./modules/open-quests/home.nix { inherit mycelium; };
-        open-with = ./modules/open-with/home.nix;
-        opencode = ./modules/opencode/home.nix;
-        openssl = ./modules/openssl/home.nix;
-        ostioles = ./modules/ostioles/home.nix;
-        pain-points = ./modules/pain-points/home.nix;
-        passwords = moduleFrom ./modules/passwords/home.nix { inherit (self.homeModules) quickshell; };
-        pi = ./modules/pi/home.nix;
-        people = moduleFrom ./modules/people/home.nix { inherit (self.homeModules) quickshell; };
-        pi-keys = ./modules/pi-keys/home.nix;
-        pi-packages = ./modules/pi-packages/home.nix;
-        pineapple = ./modules/pineapple/home.nix;
-        pnpm = ./modules/pnpm/home.nix;
-        podman = ./modules/podman/home.nix;
-        portal = ./modules/portal/home.nix;
-        programs = ./modules/programs/home.nix;
-        prompt = ./modules/prompt/home.nix;
-        qt = ./modules/qt/home.nix;
-        quest-backup = ./modules/quest-backup/home.nix;
-        quests = ./modules/quests/home.nix;
-        quickshell = moduleFrom ./modules/quickshell/home.nix { inherit wallpapers; };
-        reader = ./modules/reader/home.nix;
-        repos = moduleFrom ./modules/repos/home.nix { inherit mycelium; };
-        rests-on-battery = ./modules/rests-on-battery/home.nix;
-        rhythm = ./modules/rhythm/home.nix;
-        ripgrep = ./modules/ripgrep/home.nix;
-        sccache = ./modules/sccache/home.nix;
-        screen-text = ./modules/screen-text/home.nix;
-        secret-asks = moduleFrom ./modules/secret-asks/home.nix { inherit (self.homeModules) quickshell; };
-        secure-enclave-signing = ./modules/secure-enclave-signing/home.nix;
-        session-backup = ./modules/session-backup/home.nix;
-        sessions-come-back = moduleFrom ./modules/sessions-come-back/home.nix { inherit mycelium; };
-        signing = ./modules/signing/home.nix;
-        slack = moduleFrom ./modules/slack/home.nix {
-          inherit mycelium;
-          inherit (self.homeModules) people quickshell;
-        };
-        sound = ./modules/sound/home.nix;
-        spend-watch = ./modules/spend-watch/home.nix;
-        spotify = moduleFrom ./modules/spotify/home.nix {
-          inherit spicetify-nix;
-          inherit (self.homeModules) quickshell;
-        };
-        ssh-tpm-agent = ./modules/ssh-tpm-agent/home.nix;
-        subvolumes = ./modules/subvolumes/home.nix;
-        sudo = ./modules/sudo/home.nix;
-        swayidle = ./modules/swayidle/home.nix;
-        swayimg = moduleFrom ./modules/swayimg/home.nix { inherit (self.homeModules) niri quickshell; };
-        system = ./modules/system/home.nix;
-        telnet = ./modules/telnet/home.nix;
-        theme = ./modules/theme/home.nix;
-        to-do = ./modules/to-do/home.nix;
-        tpm-signing = ./modules/tpm-signing/home.nix;
-        tree = ./modules/tree/home.nix;
-        tree-sitter = ./modules/tree-sitter/home.nix;
-        trial = ./modules/trial/home.nix;
-        tuple = moduleFrom ./modules/tuple/home.nix {
-          inherit (self.homeModules) niri people quickshell;
-        };
-        unlisted = ./modules/unlisted/home.nix;
-        vivid = ./modules/vivid/home.nix;
-        wezterm = moduleFrom ./modules/wezterm/home.nix { inherit wallpapers; };
-        wifid = ./modules/wifid/home.nix;
-        windows = ./modules/windows/home.nix;
-        yq = ./modules/yq/home.nix;
-        yubikey-signing = ./modules/yubikey-signing/home.nix;
-        yubikey-spare = ./modules/yubikey-spare/home.nix;
-        zathura = ./modules/zathura/home.nix;
-        zoom = ./modules/zoom/home.nix;
-        zoxide = ./modules/zoxide/home.nix;
-        zsh = ./modules/zsh/home.nix;
-
-        base = moduleFrom ./roles/base/home.nix { inherit (self) homeModules; };
-        workstation = moduleFrom ./roles/workstation/home.nix { inherit (self) homeModules; };
+      # Each module system's list is a file of its own, since 17 December
+      # 2026. Every check reads this file, so a module listed here made every
+      # merge gate evaluate every check until a base past it was kept, and 16
+      # merges moved it in the 48 hours before. A check reads a list only
+      # where what it builds reads that output, so listing a module reaches
+      # those checks alone (tools/changed-checks).
+      homeModules = import ./home-modules.nix {
+        inherit
+          self
+          moduleFrom
+          mycelium
+          lufa
+          neovim-pi
+          printf
+          qmk
+          spicetify-nix
+          wallpapers
+          ;
       };
-
-      darwinModules = {
-        disk-guard = ./modules/disk-guard/darwin.nix;
-        fonts = ./modules/fonts/system.nix;
-        home-manager = moduleFrom ./modules/home-manager/darwin.nix { inherit home-manager; };
-        homebrew = ./modules/homebrew/darwin.nix;
-        house-report = ./modules/house-report/darwin.nix;
-        linux-builder = ./modules/linux-builder/darwin.nix;
-        local-name = ./modules/local-name/darwin.nix;
-        mycelium = moduleFrom ./modules/mycelium/system.nix { inherit mycelium; };
-        # Handed the commit this core is, as the NixOS module of its
-        # name is below, for a Mac that imports it to say the same.
-        mycelium-built-from = moduleFrom ./modules/mycelium-built-from/darwin.nix {
-          commit = self.rev or null;
-          floor = self.lastModified or 0;
-        };
-        mycelium-keeps-up = ./modules/mycelium-keeps-up/darwin.nix;
-        macos-defaults = ./modules/macos-defaults/darwin.nix;
-        netconsole = ./modules/netconsole/darwin.nix;
-        nix-daemon = ./modules/nix-daemon/darwin.nix;
-        nixpkgs = ./modules/nixpkgs/system.nix;
-        openssh = ./modules/openssh/darwin.nix;
-        pi = ./modules/pi/darwin.nix;
-        sudo = ./modules/sudo/darwin.nix;
-        update-to-main = ./modules/update-to-main/darwin.nix;
-        yubikey = ./modules/yubikey/system.nix;
-        zsh = ./modules/zsh/system.nix;
-
-        base = moduleFrom ./roles/base/darwin.nix { inherit (self) darwinModules homeModules; };
-        workstation = moduleFrom ./roles/workstation/darwin.nix {
-          inherit (self) darwinModules homeModules;
-        };
-        graphical = moduleFrom ./roles/graphical/darwin.nix {
-          inherit (self) darwinModules homeModules;
-        };
+      darwinModules = import ./darwin-modules.nix {
+        inherit
+          self
+          moduleFrom
+          mycelium
+          home-manager
+          ;
       };
-
-      nixosModules = {
-        account-keys = ./modules/account-keys/nixos.nix;
-        asahi-audio = ./modules/asahi-audio/nixos.nix;
-        asahi-firmware = ./modules/asahi-firmware/nixos.nix;
-        asahi-nvram = ./modules/asahi-nvram/nixos.nix;
-        backlight = ./modules/backlight/nixos.nix;
-        bluetooth = ./modules/bluetooth/nixos.nix;
-        bluetooth-again = ./modules/bluetooth-again/nixos.nix;
-        bluetooth-disk-prompt = ./modules/bluetooth-disk-prompt/nixos.nix;
-        bluetooth-links = ./modules/bluetooth-links/nixos.nix;
-        btrfs = ./modules/btrfs/nixos.nix;
-        call-transcripts = ./modules/call-transcripts/nixos.nix;
-        camera = ./modules/camera/nixos.nix;
-        camera-guard = ./modules/camera-guard/nixos.nix;
-        cargo = ./modules/cargo/nixos.nix;
-        chrome = ./modules/chrome/nixos.nix;
-        chrony = ./modules/chrony/nixos.nix;
-        console = ./modules/console/nixos.nix;
-        coredump = ./modules/coredump/nixos.nix;
-        creative-pebble-x-plus = ./modules/creative-pebble-x-plus/nixos.nix;
-        dbus = ./modules/dbus/nixos.nix;
-        ddcutil = ./modules/ddcutil/nixos.nix;
-        desk-facts = ./modules/desk-facts/nixos.nix;
-        device-check = ./modules/device-check/nixos.nix;
-        dictation = ./modules/dictation/nixos.nix;
-        disk-dirtiers = ./modules/disk-dirtiers/nixos.nix;
-        disk-guard = ./modules/disk-guard/nixos.nix;
-        disk-loss-panic = ./modules/disk-loss-panic/nixos.nix;
-        disko = moduleFrom ./modules/disko/nixos.nix { inherit disko; };
-        ergodox = ./modules/ergodox/nixos.nix;
-        firmware-errors = ./modules/firmware-errors/nixos.nix;
-        firmware-settings = ./modules/firmware-settings/nixos.nix;
-        fonts = ./modules/fonts/nixos.nix;
-        fwupd = ./modules/fwupd/nixos.nix;
-        gcp-node = ./modules/gcp-node/nixos.nix;
-        gnome-keyring = ./modules/gnome-keyring/nixos.nix;
-        gpu = ./modules/gpu/nixos.nix;
-        greetd = ./modules/greetd/nixos.nix;
-        guide = ./modules/guide/nixos.nix;
-        hang-panic = ./modules/hang-panic/nixos.nix;
-        hardening = ./modules/hardening/nixos.nix;
-        hibernate = ./modules/hibernate/nixos.nix;
-        home-manager = moduleFrom ./modules/home-manager/nixos.nix { inherit home-manager; };
-        house-report = ./modules/house-report/nixos.nix;
-        idevicerestore = ./modules/idevicerestore/nixos.nix;
-        idle-sleep = ./modules/idle-sleep/nixos.nix;
-        inlyne = ./modules/inlyne/nixos.nix;
-        ir-camera = ./modules/ir-camera/nixos.nix;
-        kernel = ./modules/kernel/nixos.nix;
-        key-counts = ./modules/key-counts/nixos.nix;
-        keyboard = ./modules/keyboard/nixos.nix;
-        keyd = ./modules/keyd/nixos.nix;
-        kmscon = ./modules/kmscon/nixos.nix;
-        lag-watch = ./modules/lag-watch/nixos.nix;
-        lanzaboote = moduleFrom ./modules/lanzaboote/nixos.nix { inherit lanzaboote; };
-        last-seconds = ./modules/last-seconds/nixos.nix;
-        libvirt = ./modules/libvirt/nixos.nix;
-        lid = ./modules/lid/nixos.nix;
-        lid-hinge = ./modules/lid-hinge/nixos.nix;
-        linux-id = ./modules/linux-id/nixos.nix;
-        litra = ./modules/litra/nixos.nix;
-        memory = ./modules/memory/nixos.nix;
-        memory-modules = ./modules/memory-modules/nixos.nix;
-        mic-mute-light = ./modules/mic-mute-light/nixos.nix;
-        mpv = ./modules/mpv/nixos.nix;
-        mx-brio = ./modules/mx-brio/nixos.nix;
-        mx-brio-seat = ./modules/mx-brio-seat/nixos.nix;
-        mycelium = moduleFrom ./modules/mycelium/nixos.nix { inherit mycelium; };
-        # Handed the commit this core is, for a machine that imports it
-        # to say its system was built from it; none where core is taken
-        # by a path or from a tree with changes, which is no one commit.
-        mycelium-built-from = moduleFrom ./modules/mycelium-built-from/nixos.nix {
-          commit = self.rev or null;
-          floor = self.lastModified or 0;
-        };
-        name-service = ./modules/name-service/nixos.nix;
-        sd-switch = ./modules/sd-switch/nixos.nix;
-        net = ./modules/net/nixos.nix;
-        netconsole = ./modules/netconsole/nixos.nix;
-        network-revive = ./modules/network-revive/nixos.nix;
-        nftables = ./modules/nftables/nixos.nix;
-        niri = ./modules/niri/nixos.nix;
-        niri-off-cpu = ./modules/niri-off-cpu/nixos.nix;
-        nix-daemon = ./modules/nix-daemon/nixos.nix;
-        nix-offload = ./modules/nix-offload/nixos.nix;
-        nixpkgs = ./modules/nixpkgs/system.nix;
-        onepassword = ./modules/onepassword/nixos.nix;
-        open-with = ./modules/open-with/nixos.nix;
-        openssh = ./modules/openssh/nixos.nix;
-        panel = ./modules/panel/nixos.nix;
-        perf = ./modules/perf/nixos.nix;
-        pi = ./modules/pi/agent-proxy/nixos.nix;
-        pipewire = ./modules/pipewire/nixos.nix;
-        plymouth = moduleFrom ./modules/plymouth/nixos.nix { inherit wallpapers; };
-        podman = ./modules/podman/nixos.nix;
-        power-profiles-daemon = ./modules/power-profiles-daemon/nixos.nix;
-        processor-telemetry = ./modules/processor-telemetry/nixos.nix;
-        quickshell = ./modules/quickshell/nixos.nix;
-        reader = ./modules/reader/nixos.nix;
-        shaper = ./modules/shaper/nixos.nix;
-        shure-mv7 = ./modules/shure-mv7/nixos.nix;
-        slices = moduleFrom ./modules/slices/nixos.nix { inherit mycelium; };
-        speakersafetyd = ./modules/speakersafetyd/nixos.nix;
-        swayimg = ./modules/swayimg/nixos.nix;
-        switch-system = ./modules/switch-system/nixos.nix;
-        systemd = ./modules/systemd/nixos.nix;
-        systemd-networkd = ./modules/systemd-networkd/nixos.nix;
-        tally = ./modules/tally/nixos.nix;
-        tcp = ./modules/tcp/nixos.nix;
-        touchpad = ./modules/touchpad/nixos.nix;
-        tpm = ./modules/tpm/nixos.nix;
-        udp = ./modules/udp/nixos.nix;
-        unlisted = ./modules/unlisted/nixos.nix;
-        update-to-main = ./modules/update-to-main/nixos.nix;
-        usb-camera-holders = ./modules/usb-camera-holders/nixos.nix;
-        usb-wake = ./modules/usb-wake/nixos.nix;
-        v4l2loopback = ./modules/v4l2loopback/nixos.nix;
-        wifid = ./modules/wifid/nixos.nix;
-        wpa_supplicant = ./modules/wpa_supplicant/nixos.nix;
-        yubikey = ./modules/yubikey/nixos.nix;
-        zathura = ./modules/zathura/nixos.nix;
-        zsh = ./modules/zsh/nixos.nix;
-
-        base = moduleFrom ./roles/base/nixos.nix { inherit (self) nixosModules homeModules; };
-        workstation = moduleFrom ./roles/workstation/nixos.nix {
-          inherit (self) nixosModules homeModules;
-        };
-        graphical = moduleFrom ./roles/graphical/nixos.nix {
-          inherit (self) nixosModules homeModules;
-        };
-        laptop = moduleFrom ./roles/laptop/nixos.nix { inherit (self) nixosModules homeModules; };
-
-        # The stick's own system, which installs and repairs a machine.
-        guide-stick = moduleFrom ./modules/guide/stick.nix {
-          inherit (self) nixosModules;
-          inherit nixpkgs;
-        };
-        guide-stick-apple-silicon = ./modules/guide/stick-apple-silicon.nix;
-
-        apple-macbook-air-m2-a2681 = moduleFrom ./hardware/apple-macbook-air-m2-a2681/nixos.nix {
-          inherit (self.nixosModules) bluetooth-disk-prompt hibernate;
-        };
-        apple-macbook-pro-m4-pro-a3401 = moduleFrom ./hardware/apple-macbook-pro-m4-pro-a3401/nixos.nix {
-          inherit (self.nixosModules) bluetooth-disk-prompt hibernate;
-        };
-        dell-xps-14-da14260 = ./hardware/dell-xps-14-da14260/nixos.nix;
-        microsoft-surface-laptop-4-1958 = ./hardware/microsoft-surface-laptop-4-1958/nixos.nix;
+      nixosModules = import ./nixos-modules.nix {
+        inherit
+          self
+          moduleFrom
+          mycelium
+          disko
+          home-manager
+          lanzaboote
+          nixpkgs
+          wallpapers
+          ;
       };
 
       # What core.nix builds that a cache can hold apart from any machine: the
@@ -717,6 +397,32 @@
       # (modules/calls/src/main.rs says what a call is, and what `--here`
       # leaves out).
       lib.aCallIsOn = pkgs: pkgs.callPackage ./modules/calls/package.nix { };
+
+      # How a repository built on core runs git's own clean-up from a unit
+      # of its own, on a machine the night's job doesn't fit
+      # (homeModules.git-upkeep), as one a provider made:
+      # `lib.getExe (core.lib.gitUpkeep pkgs)` is git-upkeep, built with the
+      # pkgs the machine is. The command alone comes with it: the unit
+      # that runs it gives the bounds the home module gave its own, on
+      # its time, its memory and what it runs beside, and names as roots
+      # to keep only those where no fenced command can write a clone's
+      # config, which git reads, and no root to name inside one of them,
+      # which the module refuses and the command doesn't.
+      # modules/git-upkeep/README.md says which roots those are.
+      lib.gitUpkeep = pkgs: pkgs.callPackage ./modules/git-upkeep/package.nix { };
+
+      # What `pi-carry brings` says of a folder, for a repository built on
+      # core whose unit believes that command by the harness's own line and
+      # end: the text of the three files that word it. `says` words each
+      # line (harness/lib/internal/carry/brings.ts), `ends` names each end
+      # (help.ts) and `folder` reads the folder asked of (start-folder.ts).
+      # A check there holds the lines its unit believes to these, so core
+      # wording one anew fails there rather than keeping every session.
+      lib.carryBrings = {
+        says = builtins.readFile ./harness/lib/internal/carry/brings.ts;
+        ends = builtins.readFile ./harness/lib/internal/carry/help.ts;
+        folder = builtins.readFile ./harness/lib/internal/carry/start-folder.ts;
+      };
 
       # The terminal kit's crate, for a repository built on core whose
       # commands take their shape from it: its Rust package lays this folder

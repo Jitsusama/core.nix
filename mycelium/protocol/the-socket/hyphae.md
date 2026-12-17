@@ -183,7 +183,7 @@ is answered the same.
 | `document` | What it says |
 | --- | --- |
 | `{"Said": text}` | the document whole |
-| `{"Kept": "Home"}` | its quest keeps its documents home |
+| `{"Kept": "Home"}` | its hypha keeps its documents home |
 | `{"Kept": "Token"}` | it holds something shaped like a token |
 | `{"Kept": "Long"}` | it is longer than an answer may be |
 | `{"Piece": piece}` | one piece of it, to an ask for a piece |

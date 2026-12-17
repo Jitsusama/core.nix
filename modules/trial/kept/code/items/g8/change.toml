@@ -1,0 +1,14 @@
+# What scripts/code_change.py reads of this change: where it starts and
+# ends, which of the merge's files are its tests, and how they are run.
+pr = 11974
+parent = "8d18a9ba0842d235fd0b8b16fd6e08457b35a1fe"
+merge = "02033d813b31bb15cc58dfb195b9370b9e540007"
+area = "cat"
+# Whether the merge's tests lie in the tree a session starts in, or are kept from it.
+tests_given = true
+hidden = ["modules/margin-cat/tests", "modules/theme/checks.nix", ":(exclude)*.md"]
+
+[[scope]]
+kind = "nixcheck"
+cwd = "."
+checks = ["the-margin-cat-sits-above-its-column"]

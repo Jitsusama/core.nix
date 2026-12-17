@@ -115,7 +115,7 @@ fn the_next_keep_writes_the_whole_and_keeps_the_file_of_lines_passed_over() {
         "and no more at the keep after it"
     );
     assert!(
-        lines_at(other.path()).exists(),
+        fs::symlink_metadata(lines_at(other.path())).is_ok(),
         "which begins the lines anew"
     );
 }
@@ -196,7 +196,7 @@ fn a_process_that_read_the_ledger_passes_over_a_line_added_since_that_doesnt_rea
 fn a_file_of_lines_passed_over_later_takes_the_place_of_the_one_kept() {
     let (other, ledgers, _) = with_a_line_unread(0);
     kept_notes(&ledgers, "three");
-    kept_notes(&ledgers, "four");
+    left_beside(other.path(), "four");
     let later = unread_laid(other.path());
     let third = copied(other.path());
     kept_notes(&Ledgers::in_state(third.path()), "five");
