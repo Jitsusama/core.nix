@@ -4052,7 +4052,8 @@ KEYED = """async (key) => {
   return [handled, performance.now() - began,
     Number(document.querySelector("#lines").dataset.paintMs)];
 }"""
-# The keys a cost is taken over, which walk the cursor and so paint every line again.
+# The keys a cost is taken over, which walk the cursor: each is a drawing at rest, which a
+# day's web paints every line again for and a painted web lays its kept layers for.
 PACED = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]
 # The most a key may take to be drawn, as the web-design skill's checks.md holds an
 # interface to, in milliseconds: held to the quickest of the keys pressed, since a shared

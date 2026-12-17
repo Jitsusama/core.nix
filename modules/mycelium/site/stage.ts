@@ -21,7 +21,7 @@ import { Painted } from "./painted.ts";
 import { hitOf, pointedAt } from "./pointed.ts";
 import { hung } from "./rows.ts";
 import { linesOf, type Scene, type Shown, shownOf, walkedOf } from "./scene.ts";
-import { clearings, type Hung, hangOf } from "./view.ts";
+import { clearings, type Hung, hangOf, type View } from "./view.ts";
 import type { Reached } from "./walk.ts";
 import { RING_LENGTH } from "./web.ts";
 import { described } from "./words.ts";
@@ -100,6 +100,8 @@ class Stage {
   /** The web as it is painted where its marks are too many to be elements, and whether they are. */
   readonly #painted: Painted;
   #paints: boolean = false;
+  /** Where the glide under way goes, once its first drawing was asked for. */
+  #toward: View | undefined;
   /** What is told once a drawing left unfinished is whole. */
   #whole: () => void = () => undefined;
   /** What answers which mark a point is on, made the first time a drawing is asked. */
@@ -157,6 +159,15 @@ class Stage {
    * then finished a slice a frame (painted.ts), which `whenWhole` is told of.
    */
   draw(scene: Scene): boolean {
+    const toward = scene.settled ? undefined : scene.glide?.to;
+    const begins = toward !== undefined && toward !== this.#toward;
+    this.#toward = toward;
+    // A glide draws its first frame as it is asked for, in the key's own turn, and its
+    // second before the screen is next painted. Only that one is seen, and of a painted
+    // web a drawing is a walk of every mark, so the first is left undrawn.
+    if (begins && this.#paints) {
+      return false;
+    }
     const shown = shownOf(scene);
     this.#shown = shown;
     this.#pointed = undefined;

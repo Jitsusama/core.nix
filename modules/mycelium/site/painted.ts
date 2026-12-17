@@ -42,8 +42,8 @@ const SLICE_MS = 8;
 const ALONE_MS = 12;
 /** How many layers are kept: the view he has and the one a cell opens to, or the one before. */
 const KEPT = 2;
-/** How many of a glide's drawings the first frame he sees takes: one unlaid, and the one laid. */
-const FIRST = 2;
+/** How many of a glide's drawings lay the layer it began on alone, and make no other. */
+const FIRST = 1;
 
 /** What one drawing of the painted map is of. */
 interface Picture {
@@ -151,8 +151,8 @@ class Painted {
   /**
    * Draws `picture` with its view on the move: the layer it moved off,
    * moved to the view, and in a glide faded into the layer of where it is
-   * going once that is painted. A glide's first frame paints nothing new,
-   * so a key is answered at once.
+   * going once that is painted. The first frame of a glide he sees paints
+   * nothing new, so a key is answered at once.
    */
   #glide(picture: Picture): boolean {
     const size = sized(this.#canvas);
@@ -173,11 +173,6 @@ class Painted {
     }
     const going = this.#going;
     going.frames += 1;
-    if (going.frames === 1) {
-      // A glide draws its first frame as it is asked for, in the key's own turn, and its
-      // second before the screen is next painted: only that one is seen, so only it is laid.
-      return false;
-    }
     const ground = this.#groundOf(picture, glide.to, size);
     const kept = this.#layers.find((each) => sameGround(each.ground, ground));
     const to = kept ?? (going.frames > FIRST ? this.#layerOf(picture, glide.to, size) : undefined);
