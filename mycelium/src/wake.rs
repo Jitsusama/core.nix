@@ -698,6 +698,41 @@ mod tests {
         }
     }
 
+    // A presence may say who leads its session, as a harness that
+    // names one writes it. A link reads no such word: news or a
+    // finding put to a parked session's address wakes it for nobody's
+    // saying it leads them, and a question put there wakes it as any
+    // sender's does.
+    #[test]
+    fn news_put_to_a_parked_session_wakes_it_for_no_word_of_who_leads() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (park, wakes) = (dir.path().join("park"), dir.path().join("held"));
+        let wake = park_one(&park, &wakes, "s1", "SAK9FZ");
+        let presences = [presence_of("TERN01", Some("SAK9FZ"))];
+        let now = jiff::Timestamp::now().to_string();
+        let line = |intent: &str| {
+            let to = ["@SAK9FZ"];
+            json!({"id": "m2", "from": "TERN01", "to": to, "intent": intent, "at": now})
+        };
+        for worker in [None, Some(WORKER_WAKES)] {
+            for intent in ["fyi", "finding"] {
+                let message = line(intent);
+                let (woken, left) =
+                    wake_for(&park, None, "m2", &message, &presences, |_| None, worker);
+                assert_eq!(
+                    (woken, left),
+                    (Vec::<String>::new(), 0),
+                    "a {intent} of a session that says SAK9FZ leads it wakes nobody"
+                );
+                assert!(!wake.exists(), "no wake is written for a {intent}");
+            }
+            let message = line("question");
+            let (woken, _) = wake_for(&park, None, "m2", &message, &presences, |_| None, worker);
+            assert_eq!(woken, ["s1"], "a question put to its address wakes it");
+            fs::remove_file(&wake).expect("the wake is taken away");
+        }
+    }
+
     #[test]
     fn a_parked_session_given_a_turn_is_woken_through_its_own_file() {
         let dir = tempfile::tempdir().expect("a temporary folder");

@@ -304,6 +304,36 @@ async fn a_parked_session_is_woken_by_its_node_for_news_a_session_it_leads_puts_
     }
 }
 
+// A presence may say who leads its session. A worker machine's node
+// reads no such word: news or a finding a session puts to the
+// address of the parked session it says leads it wakes nobody, and a
+// question put there wakes it as any sender's does.
+#[tokio::test]
+async fn news_put_to_a_parked_sessions_address_wakes_it_not_whoever_says_it_leads_them() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _holdings) = parked_worker_machine(dir.path()).await;
+    let (_, wake, _) = hold_of(&shared);
+    let mut led = presence("0a11", "7WRKR1");
+    led["orchestratedBy"] = json!("3WRKR5");
+    shared.store.start_elsewhere("0a11", "tern", led);
+    shared.read_sessions();
+    let sent = jiff::Timestamp::now().as_millisecond() - 60_000;
+    for (after, intent) in [(1, "fyi"), (2, "finding")] {
+        lands(&shared, &message(sent + after, &["@3WRKR5"], intent)).await;
+        shared.read_sessions();
+        assert!(
+            !wake.exists(),
+            "a {intent} of a session that says 3WRKR5 leads it woke 3WRKR5"
+        );
+    }
+    let asked = lands(&shared, &message(sent + 3, &["@3WRKR5"], "question")).await;
+    assert_eq!(
+        woken_for(&wake),
+        Some(asked),
+        "a question put to its address wakes it"
+    );
+}
+
 /// Has the holder of hold 5e551011 start its program, which the node
 /// reads, and the hold park again with nothing presenting from it.
 pub(super) fn starts_and_parks(shared: &Shared<Memory>) {

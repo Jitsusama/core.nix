@@ -489,4 +489,19 @@ mod tests {
             );
         }
     }
+
+    // Who a presence says leads its session is no part of what a
+    // line is judged against: the session's key is the same with
+    // that word and without it.
+    #[test]
+    fn a_sessions_key_says_nothing_of_who_its_presence_says_leads_it() {
+        let mut said = presence("05f6", "3WRKR5");
+        let plain = judged(said.clone()).key;
+        said["orchestratedBy"] = json!("7WRKR1");
+        assert_eq!(
+            judged(said).key,
+            plain,
+            "a leader named is kept in no session's key"
+        );
+    }
 }
