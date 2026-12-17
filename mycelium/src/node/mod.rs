@@ -238,6 +238,7 @@ pub use tie::{
 };
 mod run_asked;
 mod run_at_commit;
+mod run_launcher;
 mod turns;
 mod typed_said;
 mod unattended;
@@ -23406,61 +23407,6 @@ impl<S: Store> Shared<S> {
             Some(from) if from != self.machine => format!("on {}", self.machine),
             _ => "here".to_owned(),
         }
-    }
-
-    /// The launcher a run `by` asks goes through here, standing on
-    /// `ground` where it was judged, from machine `from`; it keeps in
-    /// `started` the folder a judged run entered and what it was spared.
-    /// One a room `beside` asked goes through the words this machine
-    /// declares for such a run, so its launcher is told every one.
-    fn launcher(
-        &self,
-        by: By,
-        ground: Option<&spares::Ground>,
-        from: &str,
-        beside: bool,
-        started: &mut serde_json::Value,
-    ) -> Result<Vec<String>, String> {
-        let launcher = match by {
-            By::Person => Vec::new(),
-            By::Agent(kind) => {
-                let declared = if beside {
-                    crate::declared::launcher_beside
-                } else {
-                    crate::declared::launcher
-                };
-                declared(&self.declared, kind, &self.runs.declarers)
-                    .map_err(|why| {
-                        let here = self.here_to(Some(from));
-                        format!("this asks as {by}, so it runs {here} only in that fence: {why}")
-                    })
-                    .inspect_err(|why| {
-                        if ground.is_some() {
-                            refused(why);
-                        }
-                    })?
-            }
-        };
-        // A run judged is kept with the folder it entered, which a link
-        // swapped since the ask no longer names.
-        Ok(match ground {
-            Some(spares::Ground::Plain(entered)) => {
-                started["entered"] = serde_json::json!(entered);
-                launcher
-            }
-            Some(spares::Ground::Shared { folder, quests }) => {
-                started["entered"] = serde_json::json!(folder);
-                started["spared"] = serde_json::json!(quests);
-                said!(
-                    "{} runs in {}, a work tree of {}, shared with it",
-                    from.escape_debug(),
-                    folder.display().to_string().escape_debug(),
-                    quests.join(", ")
-                );
-                crate::declared::sparing(launcher)
-            }
-            None => launcher,
-        })
     }
 
     /// Who a run asked from another machine is taken to come from, its

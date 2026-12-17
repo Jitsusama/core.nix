@@ -8680,48 +8680,13 @@ fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<
     let folder = said_within_home(asked.folder)?;
     let command = asked.command;
     if asked.input {
-        return run_fed(socket, asked.work.into(), folder, command);
+        return running::run_fed(socket, asked.work.into(), folder, command);
     }
     let ask = |work: &Work| {
         let run = mycelium::run::asked(work.clone(), folder.clone(), command.clone());
         run_once(socket, &run)
     };
     let code = run_where_taken(asked.work.into(), ask, taken::tells_run)?;
-    Ok(ExitCode::from(code))
-}
-
-/// Asks the node for a run of `command`, as [`run_there`] asks one,
-/// fed this command's standard input, which it reads whole first: one
-/// longer than a run is fed is refused with nothing asked. It is
-/// asked once, since its asker's input is read once: a run a machine
-/// turned away ends so ([`TURNED_AWAY`]), for its asker to ask again,
-/// as does one sent nowhere only for cores or memory busy now.
-fn run_fed(
-    socket: &Path,
-    work: Work,
-    folder: Option<PathBuf>,
-    command: Vec<String>,
-) -> io::Result<ExitCode> {
-    use mycelium::run::fed;
-    let input = match fed::whole(io::stdin().lock())? {
-        Ok(input) => input,
-        Err(why) => {
-            tell!("mycelium: {why}");
-            return Ok(ExitCode::from(DIDNT_RUN));
-        }
-    };
-    // Work that needs nothing is asked for once, whatever answers:
-    // the run itself is asked with all its work needs.
-    let once = Work {
-        needs: Vec::new(),
-        ..work.clone()
-    };
-    let run = Request::Run(fed::asked(work, folder, command, input.len() as u64));
-    let mut input = Some(input);
-    let ask = |_: &Work| asked_once(socket, &run, input.take());
-    let code = run_where_taken(once, ask, |said| {
-        tell!("mycelium: {}", fed::refused(taken::run_refused(said)));
-    })?;
     Ok(ExitCode::from(code))
 }
 
