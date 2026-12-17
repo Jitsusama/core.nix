@@ -18,11 +18,17 @@
 //! person's taking back of it from the worker named stands lifted
 //! or was never made. Which machines are workers this node made is
 //! its node's to say, and whoever asks this has asked it.
+//!
+//! Where the worker that carried is gone before this machine's node
+//! answers again, the worker the session went to tells of the carry
+//! in its place, by a line the one that left swore to ([`sworn`]).
 
 use std::fs;
 use std::io;
 
 use super::{ASKED, Places, SESSION, is_quest, may_be_machine};
+
+pub mod sworn;
 
 /// What became of a session a worker's told carry asked for another
 /// ([`Places::give_as_carried_beside`]).

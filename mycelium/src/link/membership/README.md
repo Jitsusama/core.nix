@@ -10,6 +10,8 @@ What `../membership.rs` keeps apart from itself for its length:
   shared with it, and what such an end's log says as it opens.
 - `passers.rs`: whether a word is one a machine that passed a way
   on may be named by.
+- `withdrawn.rs`: the look a link that stands takes, every two
+  seconds, for an end admitted no longer.
 - `tests.rs`: its tests, which try each wrap of a membership apart:
   one held off, one a key proved, and one whose key was pinned from
   a way.

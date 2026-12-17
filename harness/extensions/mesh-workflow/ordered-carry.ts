@@ -575,9 +575,9 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 		}
 		const after = await host.holds(true, ordered);
 		if (after !== undefined) return refuse(taken, ordered, after);
-		// A seat on another harness than its node laid starts again on that
-		// one first, where it can, and its start takes the order up. It is
-		// asked with its doors let go: a start waits on a carry's hold.
+		// A seat its node laid another harness for past the bar starts again
+		// on that one first, where it can, and its start takes the order up.
+		// It is asked with its doors let go: a start waits on a carry's hold.
 		if (back && host.again && host.followed?.() !== false) {
 			taken.held.release();
 			const put = () => back(taken.ended);

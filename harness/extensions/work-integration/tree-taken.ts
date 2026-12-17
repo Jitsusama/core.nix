@@ -36,7 +36,12 @@ import {
 	TREE_TAKEN,
 } from "../../lib/core/work/tree-taken-file.ts";
 import { stateDir } from "../../lib/internal/paths.ts";
-import { parkedSessions, readParked } from "../../lib/internal/session/park.ts";
+import { parkedSessions } from "../../lib/internal/session/park.ts";
+import {
+	markerStandingAt,
+	type Parked,
+	parkedPath,
+} from "../../lib/internal/session/park-marker.ts";
 import { cutTreeDir } from "../../lib/internal/work-records.ts";
 
 /** The kind the telling is kept under in a session's log. */
@@ -51,30 +56,51 @@ export function treeTakenRows(): string {
 }
 
 /**
- * Whether a session may still be woken where it parked: its marker
- * stands, so its park has neither ended nor been cleared by a boot,
- * and so does the log it starts again from.
+ * A session's park that stands as this boot's, or nothing where none
+ * does. It throws where a fault of the moment kept its marker from
+ * being read, which says nothing of whether it is parked.
  */
-function parkWaits(session: string): boolean {
-	const park = readParked(session);
-	return park !== undefined && existsSync(park.sessionFile);
+type ParkOf = (session: string) => Parked | undefined;
+
+/** A session's park by its marker here (park-marker.ts). */
+const parkHere: ParkOf = (session) => markerStandingAt(parkedPath(session));
+
+/**
+ * Where a session may still be woken: the folder its park stands in,
+ * while its marker stands, so its park has neither ended nor been
+ * cleared by a boot, and so does the log it starts again from; nothing
+ * where it waits nowhere; or "unread" where a fault of the moment kept
+ * its marker from being read. Read as no park, an unread marker had
+ * the run take away the folder its session's next wake starts in.
+ */
+function waitsIn(session: string, park: ParkOf): string | undefined | "unread" {
+	let stands: Parked | undefined;
+	try {
+		stands = park(session);
+	} catch {
+		// Only a fault of the moment is thrown (park-marker.ts).
+		return "unread";
+	}
+	return stands !== undefined && existsSync(stands.sessionFile)
+		? resolvedPath(stands.cwd)
+		: undefined;
 }
 
 /**
  * Whether a session parked still, of any age, stands in `tree`, by the
  * markers of this boot: one told there and parked again keeps the
  * folder, as its next wake starts in it. The markers are listed once,
- * when first asked.
+ * when first asked, and while one of them is unread every tree is
+ * taken as stood in, since that one may stand in any.
  */
-function parkedInReader(): (tree: string) => boolean {
-	let folders: string[] | undefined;
+function parkedInReader(park: ParkOf): (tree: string) => boolean {
+	let folders: (string | "unread")[] | undefined;
 	return (tree) => {
 		folders ??= parkedSessions().flatMap((session) => {
-			const park = readParked(session);
-			return park !== undefined && existsSync(park.sessionFile)
-				? [resolvedPath(park.cwd)]
-				: [];
+			const folder = waitsIn(session, park);
+			return folder === undefined ? [] : [folder];
 		});
+		if (folders.includes("unread")) return true;
 		const top = resolvedPath(tree);
 		return folders.some((one) => one === top || one.startsWith(`${top}/`));
 	};
@@ -83,6 +109,8 @@ function parkedInReader(): (tree: string) => boolean {
 /** What {@link tendLeftFolders} goes by, each its machine's own unless given. */
 export interface Tending {
 	rows?: string;
+	/** A session's park, which the two below are asked of unless given. */
+	park?: ParkOf;
 	waits?: LeftAsks["waits"];
 	parkedIn?: LeftAsks["parkedIn"];
 	/** The folders the work tool's own trees are cut in. */
@@ -118,9 +146,11 @@ export async function tendLeftFolders(
 						log: join(stateDir("work"), "sweep.log"),
 					});
 		if (left.unmade.length === 0 && leftTrees(rows).length === 0) return {};
+		const park = how.park ?? parkHere;
 		const tended = await takeAwayLeft(rows, {
-			waits: how.waits ?? parkWaits,
-			parkedIn: how.parkedIn ?? parkedInReader(),
+			// Unread, it may wait still: the next run asks of it again.
+			waits: how.waits ?? ((one) => waitsIn(one, park) !== undefined),
+			parkedIn: how.parkedIn ?? parkedInReader(park),
 			stoodIn: async (trees) => {
 				const busy = await busyAmong?.(trees.map(resolvedPath));
 				return busy === undefined

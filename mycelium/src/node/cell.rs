@@ -16,6 +16,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use super::json_of;
 use super::network::{self, Holding, Made, Standing};
+use super::written::Written;
 use crate::daemon;
 use crate::networks::{self, Is, Mycelium};
 use crate::record::Session;
@@ -87,11 +88,24 @@ pub fn records(held: &Holding<'_>, standing: &Standing<'_>) -> BTreeMap<String, 
 }
 
 /// The records of the cells `made` holds, which it is left without,
-/// each cell let go as its record is made: for one making that gives
-/// the networks' records too ([`network::records_of`]), which are made
-/// after, of the networks it still holds.
-pub(super) fn records_of(made: &mut Made) -> BTreeMap<String, daemon::Record> {
-    of_cells(std::mem::take(&mut made.mycelium.cells), &made.heard)
+/// with those cells kept for the making after: each written only
+/// where it isn't what `last` kept, heard when that was
+/// ([`Written::records`]). For one making that gives the networks'
+/// records too ([`network::records_of`]), which are made after, of
+/// the networks it still holds.
+pub(super) fn records_of(
+    made: &mut Made,
+    last: &Written<networks::Cell>,
+) -> (BTreeMap<String, daemon::Record>, Written<networks::Cell>) {
+    let cells = std::mem::take(&mut made.mycelium.cells).into_iter();
+    let heard = |cell: &networks::Cell| made.heard.get(&cell.name).copied().unwrap_or_default();
+    Written::records(
+        cells.filter(|cell| cell.is != Is::Builder),
+        last,
+        |cell| daemon::key(KIND, &cell.name),
+        heard,
+        |cell, heard| network::record(KIND, &cell.name, heard, cell),
+    )
 }
 
 /// Says each of the cells' records `cells` heard when `heard` says
