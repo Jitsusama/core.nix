@@ -12,4 +12,6 @@ that shares its helpers:
 - `parked.rs`: a lane that parks is told to nobody. Its presence
   says `parked`, which a node reads as a session that ended, and the
   lane beside it that holds its process is told, so a node that read
-  a park as a session at rest fails here.
+  a park as a session at rest fails here. A lane a minute past the
+  mark, which its harness may park yet, is told to nobody either, so
+  a node that told at the mark fails here too.

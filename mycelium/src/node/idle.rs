@@ -1178,14 +1178,12 @@ mod tests {
         );
     }
 
+    // Its harness may park a lane at the mark, inside the minute, so its cells wait five more.
     #[test]
-    fn a_lane_at_the_mark_is_told() {
-        let sessions = [hub("P9R1KI"), lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 30)];
-
-        assert_eq!(
-            notices(&sessions, "kestrel", now(), &Told::default()).len(),
-            1
-        );
+    fn a_lane_is_told_once_it_holds_its_process_five_minutes_past_the_mark() {
+        let sessions = |at| [hub("P9R1KI"), lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", at)];
+        let told = |at| notices(&sessions(at), "kestrel", now(), &Told::default()).len();
+        assert_eq!([told(30), told(34), told(35)], [0, 0, 1], "idle 30, 34, 35");
     }
 
     #[test]
@@ -1227,7 +1225,7 @@ mod tests {
         let told = Told::default();
         let idle_first = [hub("P9R1KI"), lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 45)];
         let still_idle = [hub("P9R1KI"), lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 45)];
-        let idle_again = [hub("P9R1KI"), lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 31)];
+        let idle_again = [hub("P9R1KI"), lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 36)];
 
         let first = sent(&idle_first, &told);
         let same_stretch = sent(&still_idle, &told);
@@ -1580,7 +1578,7 @@ mod tests {
         );
 
         // Work's lane runs a turn and sits idle afresh: another stretch.
-        let afresh = [hub("P9R1KI"), lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 31)];
+        let afresh = [hub("P9R1KI"), lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 36)];
         assert_eq!(sent(&afresh, &works).len(), 1, "which work's node tells");
         let kept = fs::read_to_string(&work).expect("kept");
         assert_eq!(

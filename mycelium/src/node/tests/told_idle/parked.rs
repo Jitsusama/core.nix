@@ -69,3 +69,40 @@ async fn a_parked_lane_past_the_mark_is_told_to_nobody() {
         "one finding, of the lane that holds its process alone: {told:?}"
     );
 }
+
+// A harness parks a session at rest at its own look past the half
+// hour since its last turn, and that look comes each minute. The
+// node's mark is that same half hour and its look comes each minute
+// too, so a node that told at the mark told a cell of a lane that
+// held its process at the look and parked inside the minute. The
+// lane here stands a minute past the mark, as such a lane does at
+// the node's look, and parks before the next. The telling reads the
+// machine's clock, and four minutes of it or more decide each
+// reading here: the lane passed over stands that far short of when
+// it would be told.
+#[tokio::test]
+async fn a_lane_that_parks_at_the_mark_is_told_to_nobody() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = both_booked(dir.path());
+    stands(&store, PARKS, "idle", 31);
+
+    let skiff = started(dir.path(), &store);
+    assert_eq!(
+        idle_findings(&store),
+        Vec::<String>::new(),
+        "a lane at the mark may park yet, so its starter is told nothing"
+    );
+
+    // Its harness parks it, and the lane beside it holds its process
+    // past the mark and past the time a park takes.
+    stands(&store, PARKS, "parked", 32);
+    stands(&store, HOLDS, "idle", 36);
+    skiff.read_sessions();
+    skiff.tell_idle();
+    let told = idle_findings(&store);
+    assert_eq!(
+        (told.len(), named(&told)),
+        (1, vec![HOLDS.1]),
+        "one finding, of the lane that outlasted a park alone: {told:?}"
+    );
+}
