@@ -76,7 +76,7 @@ mod reached;
 pub(super) mod unplaced;
 mod waited;
 
-pub use emptiest_first::{Emptiest, read_past};
+pub use emptiest_first::{Emptiest, kept, read_past};
 pub use held::VerdictHeld;
 use laden::Laden;
 
@@ -419,12 +419,7 @@ pub(super) fn read(
     let mut pack = Pack {
         machines: counted.len(),
         weighed: names(&mut counted.iter()),
-        kept: names(
-            &mut counted
-                .iter()
-                .chain(&apart)
-                .filter(|one| emptiest_first::kept(one)),
-        ),
+        kept: names(&mut counted.iter().chain(&apart).filter(|one| kept(one))),
         refusing: names(&mut apart.iter()),
         laden: laden.names(),
         laden_cores: laden.cores(),
