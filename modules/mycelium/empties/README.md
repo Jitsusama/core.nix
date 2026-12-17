@@ -104,7 +104,9 @@ given or out at once than `--at-once` says. A gift the landing machine
 holds more files of as a wait ends is waited for once more, fifteen
 waits at the most; one it holds no more of is passed over as a quest
 that wasn't given. A gift still waited for as the asking stops is told
-to end, and its sessions are said left, not asked. Known wrong: a gift
+to end, and its sessions are said left, not asked. A gift whose wait
+was ended from outside, so that it left no answer, is passed over as a
+quest that wasn't given, and the run goes on. Known wrong: a gift
 waited for is asked of `mycelium share` twice, a gift whose wait ended
 is taken up only at the next look at the carries out, and one told to
 end may be made all the same.
