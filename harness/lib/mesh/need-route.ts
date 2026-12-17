@@ -61,9 +61,11 @@ import { createHash, randomBytes } from "node:crypto";
 import { readdirSync, rmSync } from "node:fs";
 import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { thisMachine } from "../internal/machine/machine.ts";
 import { isRecord } from "../internal/record.ts";
 import { isAddress } from "./address.ts";
 import { MOST_NOT_MINE } from "./need-onward.ts";
+import { serveNeed } from "./needs-served.ts";
 import { listAt, TIE_HALF_LIFE_MS } from "./node.ts";
 import { MOST_SUBJECTS } from "./subjects.ts";
 
@@ -184,11 +186,16 @@ export interface NeedRecord
 	/**
 	 * `worker` where it was routed at the door a worker machine's node
 	 * serves its sessions, which lists the realm's cells and hubs whole
-	 * and only the ties its own machine's messages make: a need lost
-	 * there may be lost for want of a far tie. Left out at a node's own
-	 * socket.
+	 * and only the ties its own machine's messages make. Left out at a
+	 * node's own socket.
 	 */
 	readonly door?: "worker";
+	/**
+	 * Set where no hub or tie reached its fit and it went by the list of
+	 * cells, as {@link Reach.far} lets it, so the measure tells a need
+	 * the list placed from one the web did.
+	 */
+	readonly byList?: true;
 	/**
 	 * Set where a worker machine's need was never looked for, neither
 	 * its door nor its node's own socket listing cells and ties: kept so
@@ -225,6 +232,13 @@ export interface Reach {
 	 * cell has.
 	 */
 	readonly stopped?: (address: string) => boolean;
+	/**
+	 * Set where `ties` are only one machine's, as at a worker machine's
+	 * door: a need no hub or tie reaches then goes to the cell there to
+	 * take it that works on most of it, rather than being lost for a tie
+	 * kept elsewhere. Left out, such a need is lost.
+	 */
+	readonly far?: true;
 }
 
 /** The most ties a need passes along before it counts as lost. */
@@ -270,6 +284,13 @@ export function needId(asker: string, at: number): string {
 
 /** How long the node has to list a kind: a realm's every cell or tie. */
 const LIST_PATIENCE_MS = 2000;
+
+/**
+ * How long it has when asked once more: twice as long, since it is
+ * asked again only where it answered one list and not another, which
+ * is a node alive and busy.
+ */
+const LIST_PATIENCE_AGAIN_MS = 2 * LIST_PATIENCE_MS;
 
 /** Words too short to tell one cell's work from another's. */
 const SHORTEST_WORD = 3;
@@ -1006,6 +1027,15 @@ function routeAs(
 		if (path !== undefined && fit !== undefined)
 			finds.push({ word, path, fit });
 	}
+	// A session a need started on a worker machine has no tie there, so
+	// its own needs found nobody though the list held their cells.
+	const byList = finds.length === 0 && reach.far === true;
+	if (byList) {
+		for (const { word } of within) {
+			const fit = best(holders(word).map(({ address }) => address));
+			if (fit !== undefined) finds.push({ word, path: [fit], fit });
+		}
+	}
 	// Hubs' finds first, then walks', each rarest word first, so of fits
 	// working on as much of the need the first found wins, as before.
 	const foundFit = best(finds.map(({ fit }) => fit));
@@ -1075,7 +1105,12 @@ function routeAs(
 			named.add(address);
 		}
 	}
-	return { ...record(found.path, found.fit, named), ...saidUnheld, by };
+	return {
+		...record(found.path, found.fit, named),
+		...saidUnheld,
+		by,
+		...(byList ? { byList } : {}),
+	};
 
 	/**
 	 * The chain along ties, strongest first, from the asker to the
@@ -1434,7 +1469,9 @@ export const NEED_AGAIN_MS = 10 * 60 * 1000;
  * the asker is always said here, since it alone keeps such a cell from
  * being taken: `live` names it too, as one a need may be found through.
  * A record the folder won't take is left unkept rather than refusing the send: the
- * measure misses one line, and the asker still reaches its cell.
+ * measure misses one line, and the asker still reaches its cell. A
+ * door that lists one kind and leaves its cells or ties unanswered is
+ * asked once more before the need is given up there.
  */
 export async function needAt(
 	socket: string | undefined,
@@ -1457,11 +1494,21 @@ export async function needAt(
 	let refused = false;
 	for (const [door, workers] of doors) {
 		if (door === undefined) continue;
-		const [cells, ties, hubs] = await Promise.all([
-			listAt(door, "cell", CELL_FIELDS, LIST_PATIENCE_MS),
-			listAt(door, "tie", ["strength", "heard", "today"], LIST_PATIENCE_MS),
-			listAt(door, "hub", HUB_FIELDS, LIST_PATIENCE_MS),
-		]);
+		const listed = (patience: number) =>
+			Promise.all([
+				listAt(door, "cell", CELL_FIELDS, patience),
+				listAt(door, "tie", ["strength", "heard", "today"], patience),
+				listAt(door, "hub", HUB_FIELDS, patience),
+			]);
+		let [cells, ties, hubs] = await listed(LIST_PATIENCE_MS);
+		// A door that answered one list and left its cells or ties
+		// unanswered is alive and late, as a busy machine's is, so it is
+		// asked once more: a need was lost so with nothing wrong. One
+		// that answered nothing is down, and is waited on no longer.
+		const late = cells === undefined || ties === undefined;
+		if (late && [cells, ties, hubs].some((list) => list !== undefined)) {
+			[cells, ties, hubs] = await listed(LIST_PATIENCE_AGAIN_MS);
+		}
 		if (!lists(cells) || !lists(ties)) {
 			if (workers) refused = cells !== undefined || ties !== undefined;
 			continue;
@@ -1472,6 +1519,7 @@ export async function needAt(
 			hubs: hubs === undefined ? [] : hubsFrom(hubs),
 			live: how.live,
 			stopped: how.stopped,
+			...(workers ? { far: true as const } : {}),
 		});
 		const record: NeedRecord = workers ? { ...routed, door: "worker" } : routed;
 		await keep(record);
@@ -1522,6 +1570,10 @@ export async function keepNeedOnce(
 		}
 	}
 	await keepNeed(dir, record);
+	// The day's file holds the line by now, so a record the node can't
+	// be served (a lock held, a full disk) costs the count one need and
+	// the asker nothing.
+	await serveNeed(dir, record, thisMachine()).catch(() => undefined);
 }
 
 /** Whether `file` holds `record`'s ask, kept within `NEED_AGAIN_MS`. */

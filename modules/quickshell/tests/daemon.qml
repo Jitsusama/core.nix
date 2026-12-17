@@ -492,6 +492,24 @@ ShellRoot {
             `told ${told}`, `kept ${kept}`];
     }
 
+    // What is kept of late with nothing listening, on times given: a line's
+    // whole hearing and a place's refresh that took a millisecond, by name,
+    // never one that took less, and the last 32 alone.
+    function latelyKept() {
+        const said = spans => spans.filter(span => span.to <= 40)
+            .map(span => `${span.name} ${span.from} to ${span.to}`).join(", ");
+        Hearing.heardWhole("b", 5, 9);
+        Hearing.heardWhole("b", 10, 10.4);
+        Hearing.ranLately(() => "on changing", 12, 40);
+        const few = said(Hearing.latelyRan());
+        for (let at = 0; at < 40; at += 1)
+            Hearing.heardWhole("c", 100 + 2 * at, 101 + 2 * at);
+        const kept = Hearing.latelyRan();
+        const oldest = Math.min(...kept.map(span => span.from));
+        return `${few}; ${kept.length} kept from ${oldest}, `
+            + (Hearing.listening() ? "listening" : "quiet");
+    }
+
     // The spans Hearing noted of a line `unlinked` is given, while the
     // launcher listens or not; the listening is left off after.
     function notedOf(listens, line) {
@@ -1282,6 +1300,17 @@ ShellRoot {
                 + " drawer 12,15,18; inside 22, opening 22,25; newest listens, then none;"
                 + " told reading a line from b 31 to 32; kept 512 of 512, 512 of 513",
             shows: () => `heard ${root.besideHeard().join("; ")}`
+        },
+        {
+            // A key that waits to be heard waits behind work begun before
+            // anything listened for it: 18 of Joel's 38 drawers past the bar
+            // on 16 Dec 2026 spent most of their time before they were
+            // followed, and no line said what the thread ran then.
+            what: "a line's whole hearing and a place's refresh are kept of late with"
+                + " nothing listening, each that took a millisecond and the last 32 alone",
+            holds: () => root.latelyKept() === "hearing a line from b 5 to 9,"
+                + " on changing 12 to 40; 32 kept from 116, quiet",
+            shows: () => `kept ${root.latelyKept()}`
         },
         {
             // Joel's Super+N stalled 34 to 139 ms "keeping a line from

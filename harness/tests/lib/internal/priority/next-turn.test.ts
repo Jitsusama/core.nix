@@ -29,6 +29,7 @@ import {
 	waitsWithRoom,
 	whatOf,
 } from "../../../../lib/internal/priority/queue.ts";
+import { PLACE_TOLD } from "./place-told.ts";
 import { BUSY, job, NOW, ROOMY, startedAgo } from "./queue-line.ts";
 
 describe("whose turn it is", () => {
@@ -273,20 +274,23 @@ describe("whose turn it is", () => {
 	});
 
 	it("holds a zone's evaluation tests to what nix-unit held when it was killed, at least", () => {
-		const tec =
-			"~/.local/state/tec/toolchain/base_profile/bin/tec run //system/cistern/converge:evalTests";
-		expect(kindOf(tec)).toBe("build");
+		const tex =
+			"~/.local/state/tex/toolchain/base_profile/bin/tex run //strait/cistern/converge:evalTests";
+		const told = PLACE_TOLD;
+		expect(kindOf(tex, { ...told, home: "/home/j" })).toBe("build");
 		expect(kindOf("nix-unit --flake .#tests")).toBe("build");
-		expect(needsGibOfCommand("build", tec)).toBe(EVAL_TESTS_GIB);
+		expect(needsGibOfCommand("build", tex, told)).toBe(EVAL_TESTS_GIB);
 		// The chain T9C192 ran: its first step is a cargo build's.
-		const chain = `cd converge && { (set -e; cargo fmt --check; cargo clippy --all-targets -- -D warnings; cargo test; ${tec}); echo done; }`;
-		expect(needsGibOfCommand("build", chain)).toBe(EVAL_TESTS_GIB);
-		expect(leastGibOfCommand(chain)).toBe(EVAL_TESTS_GIB);
-		expect(whatOf(chain).slice(0, tec.length)).toBe(tec);
+		const chain = `cd converge && { (set -e; cargo fmt --check; cargo clippy --all-targets -- -D warnings; cargo test; ${tex}); echo done; }`;
+		expect(needsGibOfCommand("build", chain, told)).toBe(EVAL_TESTS_GIB);
+		expect(leastGibOfCommand(chain, told)).toBe(EVAL_TESTS_GIB);
+		expect(whatOf(chain, told).slice(0, tex.length)).toBe(tex);
 		// Named, not run, or another target: no floor.
-		expect(leastGibOfCommand(`echo "then ${tec}"`)).toBe(0);
-		expect(leastGibOfCommand("tec run //system/cistern/converge:test")).toBe(0);
-		expect(leastGibOfCommand("ls /nix/store/x-nix-unit-2.0")).toBe(0);
+		expect(leastGibOfCommand(`echo "then ${tex}"`, told)).toBe(0);
+		expect(
+			leastGibOfCommand("tex run //strait/cistern/converge:test", told),
+		).toBe(0);
+		expect(leastGibOfCommand("ls /nix/store/x-nix-unit-2.0", told)).toBe(0);
 	});
 
 	it("holds a whole flake's check to what its evaluation keeps", () => {

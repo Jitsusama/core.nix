@@ -67,6 +67,16 @@ describe("a reply whose last line says nothing is needed", () => {
 		"Needs you: nothing from me, but say if the first is wrong",
 		"Needs you: nothing from me; the model choice is on your list from its own session.",
 		"Needs you: nothing from this session",
+		// Each puts off on a yes the reader can't tell is the person's,
+		// and rings nothing: what it must never do is end an ask that
+		// stands.
+		"Needs you: nothing until Joel's approval",
+		"Needs you: nothing pending a decision",
+		"Needs you: nothing pending permission to merge",
+		"Needs you: nothing until it is allowed",
+		"Needs you: nothing pending an OK",
+		"Needs you: nothing until I get the green light",
+		"Needs you: nothing until y\u200bou say go",
 	]) {
 		it(`reads "${last}" as no word that an earlier ask is over`, () => {
 			const reply = `Read the peer's line.\n\n${last}`;
@@ -112,6 +122,20 @@ describe("a reply whose last line says nothing is needed", () => {
 	it("reads none of a reply with no words", () => {
 		expect(needsNothing(""), "said nothing is needed").toBe(false);
 	});
+
+	// A character nobody sees changes nothing a reply says.
+	for (const last of [
+		"Needs y\u200bou: nothing",
+		"\ufeffNeeds you: no\u2060thing, a peer answered it.",
+		"Needs\u00a0you: nothing",
+		"Needs you: nothing\n\u200b",
+	]) {
+		it(`reads ${JSON.stringify(last)} through what nobody sees`, () => {
+			const reply = `It was answered elsewhere.\n\n${last}`;
+
+			expect(needsNothing(reply), "said nothing is needed").toBe(true);
+		});
+	}
 });
 
 describe("a reply marked as needing its person", () => {
@@ -199,6 +223,17 @@ describe("a reply marked as needing its person", () => {
 		"nothing since no decision was made on the first",
 		"nothing because the window is not confirmed",
 		"nothing pending the judge's approval",
+		"nothing pending the council's green light",
+		"nothing until the build is OK",
+		"nothing until the gate is green",
+		// Known wrong, each a yes the reader can't tell is the person's:
+		// their own name reads as the judge's does, and a decision,
+		// permission and allowed are a gate's words as often as theirs.
+		"nothing until Joel's approval",
+		"nothing pending a decision",
+		"nothing pending permission to merge",
+		"nothing until it is allowed",
+		"nothing from me. It needs no permission.",
 		"nothing, waiting on the gate",
 		"nothing yet. Your go comes once the gate ends.",
 		"nothing for now, the gate is still running",
@@ -253,6 +288,15 @@ describe("a reply marked as needing its person", () => {
 		"nothing until the owner signs off",
 		"nothing pending the go ahead",
 		"nothing pending a yes on the merge",
+		"nothing pending an OK",
+		"nothing until the okay on the plan",
+		"nothing until I get the green light",
+		"nothing pending a green-light on the deploy",
+		"nothing until the deploy is greenlit",
+		// Known wrong: a yes named after the word is somebody else's,
+		// and is read as the person's all the same.
+		"nothing until the OK from the gate",
+		"nothing pending approval from the council",
 		"nothing until it is authorised",
 		"nothing until the gate ends, then please look at it",
 		"nothing, pending approval of the plan",
@@ -279,6 +323,26 @@ describe("a reply marked as needing its person", () => {
 			expect(needsYouLine(`Needs you: ${asks}`)).toBe(asks);
 		});
 	}
+
+	// A character nobody sees hides no ask, in the mark or under it.
+	it("reads its mark and its line through what nobody sees", () => {
+		expect(
+			needsYouLine("Needs you: nothing until y\u200bou say go"),
+			"a put-off that names them",
+		).toBe("nothing until you say go");
+		expect(
+			needsYouLine("Needs y\u200dou: a yes on the merge"),
+			"a mark with a joiner in it",
+		).toBe("a yes on the merge");
+		expect(
+			needsYouLine("\u200bNeeds\u00a0you: a yes on the merge"),
+			"a mark after one, on a space that never breaks",
+		).toBe("a yes on the merge");
+		expect(
+			needsYouLine("Needs you: which face \u{1f469}\u200d\u{1f4bb} wears"),
+			"a joiner that makes one picture of two",
+		).toBe("which face \u{1f469}\u200d\u{1f4bb} wears");
+	});
 
 	it("is the line where its nothing holds an ask back", () => {
 		expect(

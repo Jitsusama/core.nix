@@ -248,7 +248,8 @@ impl Here {
     fn walk(&mut self, from: u64, lines: &[u8]) -> (Option<String>, Vec<Entry>) {
         self.to = from;
         let lines = lines.split(|byte| *byte == b'\n');
-        self.branch.walk(lines.map(String::from_utf8_lossy))
+        self.branch
+            .walk(lines.map(String::from_utf8_lossy), Entry::of)
     }
 }
 
@@ -292,7 +293,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::record::talk::{PRINT, Part, Printed, Said, Talk, Why};
+    use crate::record::talk::{Came, PRINT, Part, Printed, Said, Talk, Why};
     use crate::wrote::{Folder, add, replied, typed};
 
     const LOG: &str = "--src--/2026-12-09T10-00-00-000Z_s1.jsonl";
@@ -392,6 +393,8 @@ mod tests {
         // A whole log in one piece is the whole talk at once.
         let (_, whole) = Here::of(&folder.0, "s1").expect("the log is read");
         assert_eq!(ids(&whole), (vec!["e1", "e2", "e4"], Before::Nothing));
+        let short = |entry: &Entry| entry.came != Came::Whole;
+        assert!(!whole.entries.iter().any(short), "each as its log holds it");
         let none = Here::of(&folder.0, "s2").map(|(_, stretch)| stretch);
         let none = none.map_err(|why| why.kind());
         assert_eq!(none, Err(io::ErrorKind::NotFound), "no log of it here");

@@ -729,6 +729,7 @@ impl<S: Store> End<S> {
         let reply = match admitted {
             Err(why) => {
                 said!("gate: refused a start from {worker}, a worker: {why}");
+                self.counted_gate(why);
                 let next = roads::of_a_gate(why, &self.here, &worker);
                 Err(format!(
                     "{} starts nothing for a worker but a gate or lend it answers: {why}: {next}",
@@ -785,14 +786,14 @@ impl<S: Store> End<S> {
         // Work started here has reached this machine, however soon it
         // ends: a minute's keep may never see it running.
         self.handover.ran |= matches!(reply, Ok(Response::Started(_)));
-        let quest = matches!(reply, Ok(Response::Hypha(_)));
+        let quest = hyphae::chemosense::turn_of(&reply);
         send(writing, &Frame::Started { ask, reply }).await?;
         // An ask of what a room senses holds its source's place until
         // its answer is written.
         self.sensing.held.retain(|_, (held, _)| *held != ask);
-        if quest {
+        if let Some(sensed) = quest {
             // Its line is written, so the turn its answer held is let go.
-            self.hyphae.crossed();
+            self.hyphae.written(sensed);
         }
         Ok(())
     }

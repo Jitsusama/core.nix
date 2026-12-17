@@ -25,6 +25,12 @@ const MACHINES = JSON.stringify({
 				revision: NEW,
 				made_by: "skiff",
 				holds: 2,
+				taken: {
+					kind: "mycelium",
+					ended: "took",
+					at: "2026-12-16T10:40:00Z",
+					path: "/nix/store/new-node",
+				},
 			},
 			{
 				name: "osprey",
@@ -68,14 +74,27 @@ function answers(over: Record<string, string | undefined> = {}): {
 }
 
 describe("what the node prints", () => {
-	it("gives each machine's name, state, build, maker and sessions", () => {
-		expect(machinesIn(MACHINES)?.slice(0, 1)).toEqual([
+	it("gives each machine's name, state, build, maker, sessions and last take", () => {
+		expect(machinesIn(MACHINES)?.slice(0, 2)).toEqual([
 			{
 				name: "kestrel",
 				state: "ready",
 				revision: NEW,
 				madeBy: "skiff",
 				holds: 2,
+				taken: {
+					kind: "mycelium",
+					ended: "took",
+					at: "2026-12-16T10:40:00Z",
+					path: "/nix/store/new-node",
+				},
+			},
+			{
+				name: "osprey",
+				state: "ready",
+				revision: OLD,
+				madeBy: "skiff",
+				holds: 5,
 			},
 		]);
 		expect(machinesIn(MACHINES)?.[3]).toMatchObject({
@@ -134,12 +153,15 @@ describe("the count read from this machine", () => {
 		});
 	});
 
-	it("counts a machine that doesn't say how its take went by the build it runs", async () => {
+	it("counts a machine that doesn't say how its take went by the list's word of its last take", async () => {
 		const { ask } = answers({ "mycelium stood kestrel -o json": undefined });
 
 		const counted = await count({ now: NOON, ask });
 
-		expect(counted?.newest).toMatchObject({ since: undefined, on: 1 });
+		expect(counted?.newest).toMatchObject({
+			since: "2026-12-16T10:40:00Z",
+			on: 1,
+		});
 		expect(counted?.behind.map((one) => one.machine)).toEqual(["osprey"]);
 	});
 

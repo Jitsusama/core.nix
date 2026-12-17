@@ -5,10 +5,16 @@
 //! repository. One made here takes the place of the one held and is
 //! stamped later than it, and an ended one is kept as any other, so it
 //! stands where the arrangement it ended stood. One that stands never
-//! lapses. At most 1024 are kept, standing and ended together, or the
-//! more its file listed as the node started: a new one past that takes
-//! the place of the one ended longest ago, and where none is ended it
-//! is refused.
+//! lapses. At most 1024 are kept, standing and ended together: a new
+//! one past that takes the place of the one ended longest ago, and
+//! where none is ended it is refused. A node whose file listed more
+//! as it started keeps them, and each one made then lets ended ones
+//! go until 1024 are kept or none is ended.
+//!
+//! A start that left entries of the file out, since they read as no
+//! arrangement or share another's key, says which in the log
+//! ([`started`]), and the first write after it keeps a copy of the
+//! file as it stood beside it first, since the write drops them.
 //!
 //! An arrangement the file can't take is refused and what stood
 //! stands, so what the node answers as kept is what its next start
@@ -23,9 +29,17 @@
 //! the machine that told it, in the file as in memory, and is handed
 //! to no link: a node tells the machines it reaches only what was
 //! made at it, an ended one as any ([`Arrangements::telling`]).
+//!
+//! What root's list declares is kept as made here as the node starts
+//! ([`Arrangements::declaring`]), over nothing a press made.
+//!
+//! The realm's bearing is kept beside them ([`bearing::Kept`]) and
+//! told with them, whoever laid it, since the links that tell a
+//! machine what was arranged are the ones that tell it the bearing.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use jiff::{SignedDuration, Timestamp};
@@ -33,7 +47,11 @@ use serde_json::Value;
 use serde_json::value::RawValue;
 use tokio::sync::watch;
 
+mod declares;
+mod started;
+
 use super::super::own_file;
+use super::bearing;
 use crate::daemon;
 use crate::record::arrangement::{Arrangement, Key, State};
 
@@ -99,7 +117,7 @@ impl std::fmt::Display for Unkept {
 }
 
 /// What is handed every arrangement made here that the node keeps,
-/// as a file lays each out.
+/// as a file lays each out, and after them the bearing it keeps.
 type Tell = Box<dyn Fn(Arc<Vec<Value>>) + Send + Sync>;
 
 /// How a refusal names the file a node keeps its arrangements in.
@@ -119,6 +137,10 @@ pub struct Arrangements {
     /// couldn't be read or moved aside, so it is left as it is and
     /// every arrangement is refused.
     keeps: bool,
+    /// Whether `file` lists an entry this start left out, and no
+    /// copy of it has been kept aside since: read and set by what
+    /// holds the lock on what is held.
+    left: AtomicBool,
     held: Mutex<BTreeMap<Key, Arrangement>>,
     /// Told each time what is kept changes.
     said: watch::Sender<u64>,
@@ -126,6 +148,10 @@ pub struct Arrangements {
     /// here that is kept each time those change: none where the node
     /// keeps no link.
     tell: Option<Tell>,
+    /// The realm's bearing, kept in a file of its own beside this
+    /// one's. Locked only by what holds no lock on `held`, or after
+    /// it.
+    bearing: bearing::Kept,
 }
 
 impl Arrangements {
@@ -133,7 +159,10 @@ impl Arrangements {
     /// [`Arrangements::at`] reads it: one realm's node never reads
     /// another's.
     pub fn beside(file: &Path, realm: &str) -> Self {
-        Self::at(file.with_file_name(format!("arrangements-{realm}.json")))
+        Self {
+            bearing: bearing::Kept::beside(file, realm),
+            ..Self::at(file.with_file_name(format!("arrangements-{realm}.json")))
+        }
     }
 
     /// What `file` says was arranged, nothing where it doesn't exist
@@ -141,27 +170,56 @@ impl Arrangements {
     /// opened, or moved aside, is left where it is and never written,
     /// and every arrangement is then refused. An entry that reads as no
     /// arrangement is left out by itself, the log saying how many were.
+    /// No bearing is kept beside a file named whole
+    /// ([`bearing::Kept::nowhere`]).
     pub fn at(file: PathBuf) -> Self {
         let (said, keeps) = own_file::read::<Box<RawValue>>(&file, &WORDS);
-        let held = read(&file, &said);
+        let (held, left) = started::read(&file, &said);
         Self {
             file,
             keeps,
+            left: AtomicBool::new(left),
             held: Mutex::new(held),
             said: watch::Sender::new(0),
             tell: None,
+            bearing: bearing::Kept::nowhere(),
         }
     }
 
+    /// The realm's bearing as this node keeps it.
+    pub fn bearing(&self) -> &bearing::Kept {
+        &self.bearing
+    }
+
+    /// Hands what tells the node's links what they tell again, once
+    /// the bearing kept is another: under the lock on what is held,
+    /// so the latest handed is the latest kept.
+    pub fn bearing_moved(&self) {
+        let held = self.lock();
+        if let Some(tell) = &self.tell {
+            tell(self.handed(&held));
+        }
+    }
+
+    /// What the node's links tell the machines they reach: each
+    /// arrangement of `held` made at this node, ended ones among them,
+    /// as the file lays one out, in the order of its key, and after
+    /// them the bearing kept, whoever laid it.
+    fn handed(&self, held: &BTreeMap<Key, Arrangement>) -> Arc<Vec<Value>> {
+        let made = here(held).filter_map(|one| serde_json::to_value(one).ok());
+        Arc::new(made.chain(self.bearing.told()).collect())
+    }
+
     /// These arrangements with `tell` handed every one made here that
-    /// is kept, ended ones among them, at once and again each time
-    /// those change, in the order kept: how the node's links learn
+    /// is kept, ended ones among them, and the bearing kept, at once
+    /// and again each time those change, in the order kept: how the
+    /// node's links learn
     /// what to tell the machines they reach. One a link brought is
     /// handed to nobody, and keeping one hands on nothing unless it
     /// takes the place of one made here.
     #[must_use]
     pub fn telling(mut self, tell: impl Fn(Arc<Vec<Value>>) + Send + Sync + 'static) -> Self {
-        tell(made_here(&self.lock()));
+        tell(self.handed(&self.lock()));
         self.tell = Some(Box::new(tell));
         self
     }
@@ -258,12 +316,14 @@ impl Arrangements {
         let mut next = held.clone();
         next.insert(key.clone(), one.clone());
         let most = MOST.max(held.len());
-        while next.len() > most {
-            let Some(ended) = ended_longest_ago(&next, &key) else {
-                return Err(Unkept::Crowded(most));
+        while next.len() > MOST {
+            match ended_longest_ago(&next, &key) {
+                Some(ended) => next.remove(&ended),
+                None if next.len() > most => return Err(Unkept::Crowded(most)),
+                None => break,
             };
-            next.remove(&ended);
         }
+        self.copied_first()?;
         let list: Vec<&Arrangement> = next.values().collect();
         if let Err(error) = own_file::written(&self.file, &list, &WORDS) {
             said!(
@@ -280,11 +340,44 @@ impl Arrangements {
         *held = next;
         if moved && let Some(tell) = &self.tell {
             // Handed under the lock, as a bidding is: the latest handed is the latest kept.
-            tell(made_here(&held));
+            tell(self.handed(&held));
         }
         drop(held);
         self.said.send_modify(|said| *said += 1);
         Ok(one)
+    }
+
+    /// Keeps a copy of the file as it stands beside it, once, where
+    /// this start left entries of it out: the write that follows
+    /// drops them. Refuses where the copy can't be made, so what the
+    /// file held stands.
+    fn copied_first(&self) -> Result<(), Unkept> {
+        if !self.left.load(Ordering::Relaxed) {
+            return Ok(());
+        }
+        match own_file::copied_aside(&self.file) {
+            Ok(Some(aside)) => said!(
+                "{} is kept as {} before it is written: it lists entries this node left \
+                 out as it started, and the write drops them",
+                self.file.display(),
+                aside.display()
+            ),
+            Ok(None) => {}
+            Err(error) => {
+                said!(
+                    "{} lists entries this node left out as it started and can't be copied \
+                     aside before a write drops them ({error}); an arrangement is refused, \
+                     and what stood there stands",
+                    self.file.display()
+                );
+                return Err(Unkept::Unwritten(format!(
+                    "{OWN_FILE} couldn't be copied aside first ({error}), so what it held \
+                     stands; ask again once it can be"
+                )));
+            }
+        }
+        self.left.store(false, Ordering::Relaxed);
+        Ok(())
     }
 
     /// Each arrangement kept, ended ones among them, as the daemon
@@ -324,13 +417,6 @@ fn here(held: &BTreeMap<Key, Arrangement>) -> impl Iterator<Item = &Arrangement>
     held.values().filter(|one| one.from.is_none())
 }
 
-/// Each arrangement of `held` made at this node, ended ones among
-/// them, as the file lays one out, in the order of its key.
-fn made_here(held: &BTreeMap<Key, Arrangement>) -> Arc<Vec<Value>> {
-    let made = here(held).filter_map(|one| serde_json::to_value(one).ok());
-    Arc::new(made.collect())
-}
-
 /// The key of the arrangement in `kept` that ended longest ago, the
 /// one by `new` apart: the one just made never gives up its own place.
 fn ended_longest_ago(kept: &BTreeMap<Key, Arrangement>, new: &Key) -> Option<Key> {
@@ -338,34 +424,6 @@ fn ended_longest_ago(kept: &BTreeMap<Key, Arrangement>, new: &Key) -> Option<Key
         .filter(|(key, one)| *key != new && one.state == State::Ended)
         .min_by_key(|(_, one)| one.at)
         .map(|(key, _)| key.clone())
-}
-
-/// What `said`, the entries `file` lists, say was arranged. Each is
-/// read from its own text, so one that says a field twice is none, as
-/// the type reads any. Of two by one key the one that replaces the
-/// other stands, and the other, which read, isn't counted with those
-/// that didn't.
-fn read(file: &Path, said: &[Box<RawValue>]) -> BTreeMap<Key, Arrangement> {
-    let mut held = BTreeMap::new();
-    let mut unread = 0_usize;
-    for entry in said {
-        let Ok(one) = serde_json::from_str::<Arrangement>(entry.get()) else {
-            unread += 1;
-            continue;
-        };
-        let key = one.key();
-        if held.get(&key).is_none_or(|held| one.replaces(held)) {
-            held.insert(key, one);
-        }
-    }
-    if unread > 0 {
-        said!(
-            "{} holds {unread} entries that read as no arrangement with an author for a \
-             repository of their own; each is left out, and it covers nothing",
-            file.display()
-        );
-    }
-    held
 }
 
 #[cfg(test)]

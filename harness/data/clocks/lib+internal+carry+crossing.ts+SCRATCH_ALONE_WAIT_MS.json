@@ -1,0 +1,7 @@
+{
+	"name": "SCRATCH_ALONE_WAIT_MS",
+	"where": "lib/internal/carry/crossing.ts",
+	"number": 1,
+	"unit": "min",
+	"why": "How long an arrival waits at the least for the archive of a scratch once that is all it lacks, counted from when the last other file its done file names came: then it comes on without the archive and says its size. It waits longer only where it saw other files come, by twice what the archive's bytes take at their pace. A share that holds a file back says so nowhere, and by the bytes alone a large archive was waited on for hours."
+}

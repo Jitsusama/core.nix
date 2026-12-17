@@ -506,7 +506,7 @@ describe("a file's look laid on a room that can ask its node", () => {
 			const answer = await pointedAt(room);
 
 			expect(answer).toContain(
-				'Asked now, this room\'s node says that quest is shared with the machine that made the room: "it is shared here already".',
+				'Asked now, this room\'s node says that hypha is shared with the machine that made the room: "it is shared here already".',
 			);
 			expect(readFileSync(asked, "utf8")).toContain(
 				"share QEST-20261021-7M6JKG",
@@ -693,7 +693,7 @@ describe("what tells nobody", () => {
 
 	/** What a to-do's answer says of whom it reached, on a worker machine. */
 	const NOBODY =
-		"so it has reached nobody: lay it with show_person and its choices, in one look with all else that is open";
+		"so it has reached nobody: lay it with show_person (load it with tool_search) and its choices, in one look with all else that is open";
 	const RELAYED =
 		"it reaches the person only through their steward, who was told of it";
 	const onWorker = () => ({

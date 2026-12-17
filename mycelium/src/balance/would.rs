@@ -12,8 +12,18 @@
 //! verdict looks back ten minutes, and a machine stopped on ten quiet
 //! minutes is started again by the next burst. It is said to stop
 //! only where it holds no session and has no work in hand either, as
-//! a run lent to it ([`IN_HAND`]), and the count is of lines read:
+//! a run lent to it ([`IN_HAND`]), and to empty only where it has
+//! said no heavy run in hand through the whole count ([`at_work`]):
+//! a session with a run out is carried nowhere, and a machine
+//! emptied about a run is refused its stop and filled again. The
+//! count is of lines read:
 //! minutes no line was read in begin it again ([`MISSED_SECONDS`]).
+//! A line the watch holds nothing of only for being short of
+//! readings of the machines weighed, as when one of them read stale
+//! for a look, while its own minute says one fewer of the machine
+//! held, is passed over ([`PASSED_OVER`]): with twenty machines that
+//! each read stale for a look now and then, a count that began again
+//! at each would never end.
 //!
 //! What a line says a machine holds is what the follower's node
 //! knows of it, never the machine's own word in the act: whatever
@@ -22,7 +32,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::pack::Verdicts;
-use super::{Pack, Verdict};
+use super::{Emptiest, HELD_FROM, Pack, Verdict};
 
 /// How long a watch holds one fewer of the same machine, unbroken,
 /// before it says what it would do with it: twenty minutes. Replayed
@@ -42,6 +52,14 @@ pub const IN_HAND: f64 = crate::placement::HELD;
 /// those a follower keeps each minute. Past that the minutes between
 /// were read by nobody, and nothing is said on them.
 pub const MISSED_SECONDS: i64 = 150;
+
+/// How many lines together a count is carried past while the watch
+/// holds nothing for being short of readings ([`Held::passed_over`]):
+/// seven. A list of machines that changed once, for a look or for
+/// good, is held again at its eighth line ([`HELD_FROM`]), so seven
+/// are the most one change costs; an eighth says the list keeps
+/// changing, and nothing is said of twenty minutes of that.
+pub const PASSED_OVER: usize = 7;
 
 /// What a watch would do by the verdict it holds, as a kept line
 /// says it. One with a part this build doesn't know isn't read, so
@@ -141,8 +159,9 @@ pub struct Unbroken {
 /// A verdict held unbroken: the verdict, the machine it names,
 /// whether that machine holds sessions where the pack says, the
 /// time of the first line that held them, as that line said it and
-/// as read, the time of the last, and those every one of them said
-/// could go with the machine ([`with`]).
+/// as read, the time of the last line of the count, those every one
+/// of them said could go with the machine ([`with`]), and how many
+/// lines together it was last carried past ([`Held::passed_over`]).
 #[derive(Debug)]
 struct Held {
     verdict: Verdict,
@@ -152,6 +171,68 @@ struct Held {
     began: jiff::Timestamp,
     last: jiff::Timestamp,
     abreast: Vec<String>,
+    passed: usize,
+}
+
+impl Held {
+    /// This count carried past a line, read at `read`, that the
+    /// watch holds no verdict of, or none where that line begins the
+    /// count again. It is carried only where the count is of one
+    /// fewer and the watch is short of readings and nothing else:
+    /// fewer than [`HELD_FROM`] of its last say what this line says
+    /// of the machines it weighs, as when one of them read stale for
+    /// a look and left them, and it isn't new to its run. A watch
+    /// that spares one fewer has its readings, so a line it spares
+    /// is carried past by nothing here. And only where the line's
+    /// own minute says what the count holds: one fewer, of the same
+    /// machine, holding sessions or none as before and no work in
+    /// hand, of no part short of what it holds, the machine not
+    /// kept. It follows the line before it as any line of the count
+    /// does, and [`PASSED_OVER`] together are the most. A line
+    /// carried past is one of the count: it is the line the next
+    /// follows, and those it says could go with the machine are all
+    /// that may still.
+    fn passed_over(mut self, pack: Option<&Pack>, read: jiff::Timestamp) -> Option<Self> {
+        let pack = pack?;
+        let watched = pack.held.as_ref()?;
+        let short_of_readings =
+            watched.verdict.is_none() && watched.readings < HELD_FROM && watched.taken.is_none();
+        let machine = self.machine.clone()?;
+        let named = pack.emptiest.as_ref()?;
+        let says_the_same = self.verdict == Verdict::OneFewer
+            && pack.verdict == Some(Verdict::OneFewer)
+            && named.machine == machine
+            && self.holds == Some(named.sessions > 0)
+            && !at_work(named)
+            && !pack.short
+            && !pack.kept.contains(&machine);
+        let follows =
+            self.last <= read && read.duration_since(self.last).as_secs() <= MISSED_SECONDS;
+        if !(short_of_readings && says_the_same && follows && self.passed < PASSED_OVER) {
+            return None;
+        }
+        let together = with(Some(pack), Some(&machine));
+        self.abreast.retain(|name| together.contains(name));
+        self.last = read;
+        self.passed = self.passed.saturating_add(1);
+        Some(self)
+    }
+}
+
+/// Whether the machine a pack `named` has work in hand, so is
+/// neither to stop nor to empty. One that holds no session has it
+/// where its room says a heavy run in hand or [`IN_HAND`] of its
+/// cores are taken, which a run that says no count still takes.
+/// One that holds sessions has it unless its room says none in
+/// hand: its cores taken hold its sessions' own work, which moves
+/// with them, so they say nothing of a run, and a line that says no
+/// count of its runs, as one kept by a build from before it, is no
+/// word that it has none.
+fn at_work(named: &Emptiest) -> bool {
+    if named.sessions > 0 {
+        return named.in_hand != Some(0);
+    }
+    named.in_hand.is_some_and(|runs| runs > 0) || named.cores_taken >= IN_HAND
 }
 
 /// Those `pack` says could go together with `machine`, the emptiest
@@ -180,12 +261,16 @@ impl Unbroken {
     /// stay as they are, names another machine or was read at no
     /// time it says, before the line it follows, or more than
     /// [`MISSED_SECONDS`] after it, breaks the count, which begins
-    /// again with the next that holds. So does one in which the
+    /// again with the next that holds; but for a line that holds
+    /// nothing only because the watch is short of readings while
+    /// its own minute says the same of the machine, which the count
+    /// is carried past and which says no act
+    /// ([`Held::passed_over`]). So does one in which the
     /// machine holds sessions where it held none, or none where it
     /// held some: a machine just emptied is quiet for the whole of
     /// the count before it would stop, and a line that reads its
     /// sessions wrongly for a minute stops nothing. A machine with
-    /// no session and work in hand is neither to stop nor to empty,
+    /// work in hand ([`at_work`]) is neither to stop nor to empty,
     /// and a pack whose emptiest isn't the machine held says nothing
     /// of that machine, so each breaks the count too. Beside a stop
     /// or an emptying it names those that may go at once with the
@@ -201,15 +286,15 @@ impl Unbroken {
         let watched = pack.and_then(|pack| pack.held.as_ref());
         let verdict = watched.and_then(|watched| watched.verdict);
         let Some(verdict) = verdict.filter(|verdict| *verdict != Verdict::AsIs) else {
-            self.held = None;
+            let held = self.held.take();
+            self.held = held.and_then(|held| held.passed_over(pack, read));
             return None;
         };
         let machine = watched.and_then(|watched| watched.machine.clone());
         let emptiest = pack.and_then(|pack| pack.emptiest.as_ref());
         let named = emptiest.filter(|one| Some(&one.machine) == machine.as_ref());
         let holds = named.map(|one| one.sessions > 0);
-        let at_work = named.is_some_and(|one| one.sessions == 0 && one.cores_taken >= IN_HAND);
-        if verdict == Verdict::OneFewer && (holds.is_none() || at_work) {
+        if verdict == Verdict::OneFewer && (holds.is_none() || named.is_some_and(at_work)) {
             self.held = None;
             return None;
         }
@@ -227,6 +312,7 @@ impl Unbroken {
                 Held {
                     last: read,
                     abreast,
+                    passed: 0,
                     ..held
                 }
             }
@@ -238,6 +324,7 @@ impl Unbroken {
                 began: read,
                 last: read,
                 abreast,
+                passed: 0,
             },
         });
         let would = |act, machine, abreast| Would {

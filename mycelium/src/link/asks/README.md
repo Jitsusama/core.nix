@@ -41,6 +41,11 @@ folder for each thing asked.
   a link one of whose ends made the other stays in the end's file,
   and so does the line said of what an end asked, which `ends.rs`
   says by too.
+- `chemosense.rs`: a chemosense the other end asks of this machine's
+  node, which of its quests say a need's words. The ask as it
+  crosses, from a node to the link it hands it and in its frame,
+  and the end's answer, handed on with how the asking end stands to
+  this one (`../hyphae/chemosense.rs`).
 - `ends.rs`: the end of a session held here that the other machine
   asks. How one is refused an end weighed as a worker, and the
   handing of it to this machine's node.
@@ -97,12 +102,19 @@ folder for each thing asked.
   vouches that the other end made this machine, which other asks
   read too, here and in the folder above, and the writing of each
   answer that crosses as a start's does, are here as well.
+- `steered.rs`: a steer the other end carries, as this end hears
+  it. What may cross a link, the mark this machine's node is asked
+  to lay of one the person asked on the machine that made this one,
+  by the surface its frame says, before any of it is written, the
+  writing of it into its session's inbox here, and the answer that
+  it reached this machine. A steer a page asked is held closer:
+  why one stays on this machine, and the refusal of one no mark
+  was laid of.
 - `talks.rs`: the talks one end follows and the other carries on
   with, as the end sees to them. Which talks a link opens telling of,
   the replies kept of one, the talks asked for again once they can
-  be, whether a talk is a worker's own to reply in, a steer delivered
-  to a session here, and the following that waited on what the other
-  end declares. The end's file still holds the taking of the frames
+  be, whether a talk is a worker's own to reply in, and the following
+  that waited on what the other end declares. The end's file still holds the taking of the frames
   that ask a following and bring replies, the refusal of a following,
   and the look that carries replies back. The rules of a steer and of
   a talk followed are in
@@ -110,7 +122,10 @@ folder for each thing asked.
 - `unlike.rs`: the asks an end answers no because the other end is
   a worker's, counted on this machine as refusals a machine made for
   the person wouldn't meet. Which ask is which kind, and the counting
-  of one as it is refused; the count itself is the crate's `unlike.rs`.
+  of one as it is refused, a start refused where gates are answered
+  by why it was, and a run refused a worker this machine dialled or
+  a worker machine beside; the count itself is the crate's
+  `unlike.rs`.
 - `unproved.rs`: the words an end nothing proved is told of the
   proof it wants: those of what would prove one a ways-written
   line's place alone reached, where there are any, which each

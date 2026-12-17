@@ -84,12 +84,14 @@ shipped and tested.
   the sweep previews. The list of actions that preview is
   in `dry-run.ts`.
 - **Aliases**: `alias-add`, `alias-remove`.
-- **Orchestration**: `orchestrate` and `unorchestrate` set or
-  clear the `orchestrator` mark on the quest `id` names, else
-  the loaded one. The session with a marked quest loaded
+- **Orchestration**: nothing writes the `orchestrator` mark:
+  `orchestrate` refuses and names `works-to` (Works to, below),
+  and `unorchestrate` clears a mark the quest `id` names, else
+  the loaded one, still carries from before 16 December. While
+  one carries it, the session with that quest loaded
   orchestrates every quest below it, up to the next marked one;
-  those sessions join `#orchestration/<address>` and name it in
-  presence as `orchestratedBy`, with nothing else wired. Each
+  those sessions name it in presence as `orchestratedBy`, with
+  nothing else wired. Each
   of those sessions starts with the marked quest's Context
   section in its prompt, as its standing rules, and is told
   once when that section changes, unless its own quest names
@@ -98,12 +100,12 @@ shipped and tested.
   that they are there by the mark, a road being taken out,
   and how to keep them by naming that quest itself. A quest
   whose README says `context-stands: true` adds its own
-  Context after them. Every
-  open marked quest is listed, parents first, in
-  `orchestrators.json` in quest-workflow's state folder (its
-  id, address, short name, title and parent), looked at again
-  after each quest action and at session start, so the
-  desktop can offer one that has no session.
+  Context after them. No
+  marked quest is listed for the desktop: an
+  `orchestrators.json` an earlier install left in
+  quest-workflow's state folder is emptied at the next quest
+  action or session start, kept in its place for whoever
+  watches it, and written never after.
 - **Mission**: `mission` states what the cell of the quest `id`
   names, else the loaded one, is for and what ends it, in the
   quest's README: `note` is the purpose in one sentence, `until`
@@ -231,16 +233,25 @@ shipped and tested.
 - **Quest index**: every open quest is listed the same way in
   `quests.json` beside it, for the launcher's Agents place:
   its id, address, short name, title, Summary, kind, status,
-  priority, rank, parent, the address of its orchestrator, its
+  priority, rank, parent, its
   documents with their stages, its attached sessions, `resume`
   (the session a closed quest reopens in, its folder, and `at`,
   when it was last live by its log or its presence), `start`
-  (the folder `spawn` would open it in) and `updated`. What a
+  (the folder `spawn` would open it in) and `updated`. A quest
+  a worker machine left behind also says `leftBehind`: the machine it
+  was found `on`, when it was last `written` where the node
+  still says, and when home's node had it `takenUp`. It is one
+  that began on a worker machine, that no living session names
+  and that went a day with no write, by the node's one read of
+  the quests it took up (`lib/internal/quest/discovery/left-behind.ts`),
+  asked once a pass; its priority stands, no file of it changes,
+  and where the node gives no answer no quest says `leftBehind`. What a
   session is doing stays in presence. A session started with
   `QUEST_WORKFLOW_ORCHESTRATE=1` beside
-  `QUEST_WORKFLOW_AUTOLOAD_ID` marks the quest it loads as
-  orchestrating, which is how the launcher starts an
-  orchestrator for a quest that never had one.
+  `QUEST_WORKFLOW_AUTOLOAD_ID` loads its quest and marks
+  nothing, as any start does: the variable is taken out of its
+  environment and read by nothing. The launcher's Orchestrate
+  still sets it until the launcher drops that entry.
 - **Sessions**: `session-attach`, `session-detach`,
   `session-rename`, `session-audit` (report any session active on
   more than one quest). Loading a quest, and each start on one,
@@ -323,7 +334,20 @@ shipped and tested.
   to adopt. `tree-release` and `tree-expand` take `cwd` the same way,
   as a path inside the tree to act on; with several trees on the
   quest they refuse rather than pick one, and a path that names
-  none of them is refused with the list. `tree-expand` pointed at
+  none of them is refused with the list. A tree whose record names
+  another machine is that machine's to release or expand, with one
+  exception: a tree the quest cut whose folder stands on this
+  machine, with no record of this machine's at its path, is
+  released here. A tree moved between machines stands so wherever
+  its path is the same on both, since only cutting or adopting one
+  writes a record. It gets a plain release and no more
+  (`verbs/tree-ended.ts`), since only its path says the folder
+  here is the tree the quest cut: force isn't taken for it, its
+  provider is never told its work has ended, and one its provider
+  refuses is answered with what to do that needs nobody's word.
+  No record is dropped, and the answer names the machines whose
+  records stay and says the folder each names may no longer stand
+  there. `tree-expand` pointed at
   a git tree the quest has no record of adopts it first, as
   `tree-adopt` would, refusing one another quest holds or a
   repository's main checkout, since adding a zone changes nothing
@@ -374,8 +398,9 @@ shipped and tested.
   showing it with no pi left under it is closed: the holder's, and
   any kitty window marked `pi_session=<id>`. A window it opens
   itself ends with its pi (`exec`), carries that mark, and sits
-  on its orchestrator's workspace, the orchestrator's window first
-  and its sessions after it by title (`window-place.ts`). Off
+  on the workspace of the window the session last had, else its
+  asker's, by title among the windows there, none kept first
+  (`window-place.ts`). Off
   Linux, and with `PI_SETTLE=off`, as the tests set, it settles
   nothing.
 - **Reopen through the launcher**: `reopen-sessions` with `force`
@@ -552,15 +577,17 @@ shipped and tested.
   a spawn's open waits that long anywhere, rather than leave its
   outcome unknown. Its log lines end `(headless, N ms)`.
 - **Start into a host**: `startHost` in the same section (`off`, the
-  default, or `attended`) sends the launcher's own Start a Session and
-  Orchestrate to the attended host, apart from `spawnHost`, since a
+  default, or `attended`) sends the launcher's own Start a Session
+  to the attended host, apart from `spawnHost`, since a
   person's own sessions move only by their choice. The launcher asks
-  `scripts/spawn-decide.ts --start [--orchestrate] [--model M]` in the
+  `scripts/spawn-decide.ts --start [--model M]` in the
   quest's folder with the quest to load, with the same lines and exits
-  as a spawn's. A start goes to the host only with the setting on and
+  as a spawn's. Its Orchestrate entry asks the same with
+  `--orchestrate`, which the script takes and reads nowhere until
+  the launcher drops the entry. A start goes to the host only with the setting on and
   the host listening; the conversation opens idle on its quest,
-  orchestrating for Orchestrate, told nothing, since the person types
-  first. On `hosted <host> <session>` the launcher opens its viewer at
+  marked as nothing whichever started it, told nothing, since the
+  person types first. On `hosted <host> <session>` the launcher opens its viewer at
   once (`mycelium --realm <realm> attach --host <host> --session
   <session>`). Otherwise it opens the window as ever.
 - **Resume in a host**: `/quest-resume <id>` switches pi to a
@@ -683,7 +710,15 @@ shipped and tested.
   mycelium's words to the person on its stderr are quoted, and
   so is why a share failed: each between two marks drawn after
   the words were read, so nothing in them reads as the answer's
-  own.
+  own. Where the share's line names files that machine holds cut
+  to nothing by its own writer (`cut_there`), which the share
+  counts as held, a session given first words reads one more
+  line after them (`verbs/spawn-cut-there.ts`): that they are
+  empty there by that machine's own writer, how many there are
+  in all, and the twenty at the most the line names, each as it
+  shows and between two such marks. A line that names none, or
+  nothing that reads as a list of names, adds no line and
+  refuses nothing.
 - **What a quest's model calls draw on**: `budget` with `ref`
   names a quest's budget (`none` for the session's default,
   `inherit` to take its own away), and without `ref` says what
@@ -824,11 +859,34 @@ while it waits its turn leaves without running.
   is the account's alone, and to `/tmp/pi-quest-<ID>` elsewhere: a
   link to the loaded quest's scratch folder's `tmp/`, out of a
   `/tmp` anything may empty, and laid alone in the fence's runtime
-  folder, so nothing fenced plants another. `GOCACHE` and
+  folder, so nothing fenced plants another. Where `PI_QUEST_WORKSPACES`
+  names another store for the scratches, as a cloud room does, that
+  store is its node's group's to write, so the link leads to
+  `quest-temp/<ID>/` in the cache folder instead: a folder of the
+  account's alone that no group can write, nor any folder above it,
+  which conclude and retire remove with the scratch and a carry
+  takes nothing of. `GOCACHE` and
   `GOMODCACHE` lie in the scratch folder's `cache/`. Conclude and retire remove the whole scratch
   folder, unless a process still works in it, which leaves it to the
   disk guard; a path named in system temp is refused with that remedy. Bash targets resolve as the shell
   would, so `~` is the home directory and a `cd` counts.
+- A retired quest's drafts: a retire closes each draft the
+  quest's own record names that the account signed in to its host
+  wrote and nobody else reviewed or commented on, and names each
+  one closed, with what opens it again, in its answer and its
+  Journey (`lib/mesh/looks/own-drafts.ts`). A change out of
+  draft, one another account wrote or spoke on, one another live
+  quest's record keeps as open, one an open change is stacked on,
+  and one whose host can't say which it is stay open and are
+  named with why. Where any change the quest proposed can't be
+  read, none is closed, since the row that holds a retire for
+  the person's word says how many drafts close with it and no
+  count then stands. A close its host refuses is said, and the
+  retire goes on. The first close a retire makes from a machine
+  tells its session to send the person's steward the change's
+  link and how its host reads it before another quest is
+  retired. A conclude closes nothing, and the branch of a draft
+  so closed stays.
 - Sharing the machine by quest: the agent's commands and
   subagents carry `PI_QUEST`, the loaded quest's id, and on
   Linux every session keeps `$XDG_RUNTIME_DIR/jobs/quests.json`,
@@ -937,28 +995,136 @@ while it waits its turn leaves without running.
   sprouts there is handed no seed and makes its quest by calling
   create. It says none where the node names no cell or doesn't
   answer within three seconds, and in a conversation a host runs.
+  Beside it the quest says `split-at`, when the node counted the
+  start, as a UTC time. Where the node's answer names no word of
+  the person's (none asked it, none stands behind it, none was
+  typed), it also says `split-told`: when the cell it split from
+  was last told that its work had outgrown one cell, as that
+  cell's presence says on this machine, taken only where it is no
+  later than the start and no more than a day before it. Home
+  keeps every quest's folder, so a day's count of cells a cell
+  started on that telling, with no person's word, is the quests
+  at home whose `split-at` is in the day and that say a
+  `split-told`, each pair of `split-from` and `split-at` taken
+  once, since a session that makes a second quest with none
+  loaded says the same start again. It counts short otherwise: a cell told again
+  between the start and the quest's making, one that ended or
+  moved before then, and a started session that makes no quest
+  of its own leave no `split-told`; and a lead's word is told
+  from no record, so a start a lead asked for counts.
+
+  Only the first: a `split-said` entry of the session's log keeps
+  that it was said, written once the quest is, so a quest made
+  once that one was let go counts the start no second time and a
+  create that was refused leaves the next quest the first. On a machine with both a seed
+  and a worker socket the node's word is written as the quest is
+  made, and the seed's cell is kept only where the node named none.
+- The hypha a sprout's start made from its seed is retired when
+  its session quits with nothing written under it
+  (`sessions/seeded-hypha-end.ts`): no tree, no other session, no
+  alias but the sprout's marks and its seed's link, a Journey that
+  holds only its making, and no file in its folder or its scratch
+  folder beyond its README, harness log, Journey and sessions. Its
+  Journey says which session quit and that nothing was written.
+  Only where the session's node, asked at the quit, names the
+  cell that asked its start and nobody behind it, and its log
+  holds no line of the person's: a start they asked, one whose
+  asking cell said they were behind it, and one no node vouches
+  for all leave it standing, as does a close of it that waits on
+  their word, held on a row or left by them to stay open. A reload, a park, a swap and a
+  signal that takes the session away close nothing, nor does a
+  session with no record of how it ended; a pi that is killed
+  runs none of this, and no sweep takes what it leaves.
 - A quest the person asked for closes with something open only
   on their word (`verbs/seal-asked.ts`). A quest says who asked
   for it as it is made, in its front matter's `asker`: `person`
   where a line of theirs stands in the session that makes it,
-  else the address of the quest that session is on, else
-  nothing. A quest is theirs where it says `person`, or says
-  nothing and no quest above it names an address. Where a
+  else the address of the quest that session is on, else the
+  cell its node says asked the session's start
+  (`sessions/cell-asked-at-birth.ts`), else nothing. The cell is
+  named also where it said the person was behind it, which says
+  whose voice a post may carry and not who asked for the work,
+  and never where the node may say the person asked the start.
+  It is named by its hypha's address, or by its session's own
+  where it has no hypha: that one ends with its session, and
+  reads as an asker that ended once the session's presence names
+  its end (`lib/mesh/own-flow.ts`). A machine the person sits at
+  has no node to ask, so there the hypha names the cell its
+  sprout's seed says the session came from, as `split-from`
+  takes it: the word of whoever started pi, which no node
+  vouches for.
+  A quest is theirs where it says `person`, or says
+  nothing and no quest above it names an address. A hypha made
+  before its record named a cell says no `asker`, so the cell
+  its `split-from` names is read as its asker
+  (`lib/internal/quest/fields/asker.ts`), and the session's own
+  record and end go by that. `split-from` is written also for a
+  start the person asked through a cell, so as such a hypha
+  closes on a worker machine its node is asked once more who
+  asked the session's start, and it is held as theirs where the
+  node may say they did or gives no answer: the stricter of the
+  two readings. And a hypha a cell asked for is held as theirs
+  where a line of their own stands in the log of the session
+  that closes it, so work they took up after it was made is not
+  closed without them. One whose record names nobody at all is
+  theirs too, but a row for it rings them, and on a worker
+  machine a cell begun for another cell's need makes such a
+  record. So there its node is asked, as it closes, whether
+  they asked the session's start or stood behind it: where it
+  says so, or a line of theirs stands in the session's log, the
+  close is held for their word; else it neither closes nor
+  raises a row, and its session is told to write who asked
+  into the record, or to say what is open to the cell that
+  started it. With no worker socket it is held as before. Where a
   session concludes its own quest of theirs with items of its
-  plan unchecked, child quests live, changes it proposed open,
+  plan unchecked, child quests live, changes it proposed open
+  (each asked of its host as the quest concludes, so one merged
+  since it was last read holds nothing, and what holds is named
+  as read open or as given no answer by its host;
+  `lib/mesh/looks/own-open.ts`),
   changes it merged that no machine they work at yet holds
   (`lib/mesh/looks/undelivered.ts`, each named with the machine)
   or things waiting on them, or retires it, nothing is sealed:
-  the act is held on a row of the session's own, answered
-  Conclude It (or Retire It) or Keep It Open, and the session
+  the act is held for their word. A conclude that gives no
+  `reason` raises no row: it is refused with the two ways, to
+  close what is open or to conclude by the same call with a
+  `reason`, since on 16 December two sessions settled what was
+  open within the minute and a row had stood for each. The
+  second way is said with what it costs: the row rings them and
+  is for work they asked for or took up, and the reason for
+  closing a hypha a cell asked for goes to that cell, with no
+  row. With a
+  `reason`, as a retire always has, the act is held on a row of
+  the session's own, which says what is open and that reason,
+  a later reason in place of an earlier, answered
+  Autolyse It (or Regress It) or Keep It Open, and the session
   is told the answer. The row is kept in a file of its session
   (`lib/guardian/kept-rows.ts`), so it stands through a start of
   that session, as when a new harness is laid on its machine:
-  raised again dated and worded as it was, and answered once. A
+  raised again dated and worded as it was, and answered once.
+  Where the changes it merged that no machine of theirs holds
+  are all that is open, no row is raised, with a `reason` or
+  without, since no word of theirs puts a change on a machine,
+  and five such rows rang on 16 December: the session alone is
+  told each change and the machine it is not on, and that the
+  same call concludes the hypha once they are there; no yes
+  typed in its window takes it. Such a call lowers a row that
+  stood from before, unless they answered it Keep It Open, as
+  does any seal that goes on, a cell's hypha among them. A
   conclude with nothing open seals on no
-  word of theirs and lowers the row. A session's quest, and
+  word of theirs and lowers the row; where items of its plan
+  left by an edit and not a tick since a conclude was refused,
+  its Journey line counts them ("Autolysed the hypha, with 2
+  items of its plan reworded, not ticked."). A session's quest, and
   any quest where nothing shows the session's rows to the
-  person, seals as before.
+  person, seals as before. A conclude held with nothing open
+  but a merge that is not yet on their machines is kept beside
+  the hypha's record of what it proposed
+  (`../../lib/mesh/looks/awaited.ts`),
+  so its session need not wait to ask again: once it has gone
+  and the merge is delivered, the machine's turn at hyphae
+  nobody is on concludes it
+  (`../mesh-workflow/peer/delivery-closes.ts`).
 - A session on screen ends itself once its quest has ended
   (`ends-with-quest.ts`), as Joel asked on 4 November: "make
   sure we are closing any pi processes and/or kitty windows
@@ -968,12 +1134,20 @@ while it waits its turn leaves without running.
   two looks in a row, no turn runs, no message waits and nothing
   is typed in the prompt, it shuts pi down and its window closes
   with it. In a host, the host closes it, and its journal names
-  the quest that ended it. A session with no quest loaded, or one that loaded
+  the hypha that ended it and the session that sealed it, where this
+  machine's journal of such changes says which did. A session with no quest loaded, or one that loaded
   another, is left running. Concluding or retiring a quest wakes each
   session parked with it loaded, which then ends itself the same way,
   and a session whose quest has ended may not park again first.
-  `mesh_end` on a parked session wakes it rather than signalling
-  nothing. Before it ends, the session is asked once to write its
+  That wake is a file the session's marker names, which reaches
+  only one parked on this machine under a holder that watches it.
+  One parked on a worker machine, whose marker names no file, or
+  on another machine, is woken by its node for a message alone: the
+  call asks the mesh to send each such session its ending's ask
+  (`lib/internal/session/sealed-parks.ts`), and says after its
+  answer, and in the hypha's log, whom the mesh sent it and whom
+  nothing reached. Only a hypha the call itself sealed is asked of.
+  Before it ends, the session is asked once to write its
   necromass line, `necromass: {"learnt": [...], "undone": [...]}`
   alone on a line of its reply, for the next cell on its quest,
   unless its log already ends on one. The ask starts a turn, and
@@ -1075,7 +1249,11 @@ on a machine the name isn't, a label's case apart.
 The same section tells the projects whose runs the queue times, as
 `timedProjects` (`extensions/priority-workflow`), and `quest config`
 says them on a line of their own, that none is told, or why none is
-read. It says the places the machine hides of its own on a third,
+read. It tells the heavy builders and heavy checkouts too, as
+`heavyBuilders` and `heavyCheckouts`, and `quest config` says each on
+a line (`lib/internal/priority/heavy-said.ts`): what is told, or that none is, or
+why none is read, with what the queue reads in its place. It says the
+places the machine hides of its own on a line after those,
 as the fence reads them (`lib/internal/fence/fence-hidden.ts`): how
 many, from which file, and by its number each row whose place holds
 nothing or couldn't be looked in, which a fenced session isn't told,

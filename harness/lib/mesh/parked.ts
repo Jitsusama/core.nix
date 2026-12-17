@@ -20,7 +20,9 @@
  * it: mycelium waits for a carried session's done file before it
  * carries the rest. So a peer that looks about it wakes a parked peer
  * whose inbox holds either, through the same holder. A pause or stop
- * does nothing to a peer that isn't running, so it waits. A resume
+ * does nothing to a peer that isn't running, so it waits; so does an
+ * ask to begin again, which the start that wakes it for anything else
+ * already is, and says so to whoever asked. A resume
  * wakes it, words or none: a paused session that parked is paused
  * still (its presence says `paused: true` beside `parked`), and only
  * a running one lifts that. While its person holds it, though,

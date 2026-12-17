@@ -669,9 +669,10 @@ impl Drop for Queued<'_> {
 
 /// A dial begun, until it is dropped, as its link ends or it is
 /// watched for its hello no longer: of which machine, when it
-/// started, whether its link was seen to stand, whether it gave its
-/// turn on already, and how long it waited for its turn with how
-/// many starts in that time given to turns asked at the socket.
+/// started, whether it reached its login, as a link seen to stand
+/// or a stream answered, whether it gave its turn on already, and
+/// how long it waited for its turn with how many starts in that
+/// time given to turns asked at the socket.
 #[derive(Debug)]
 pub struct Flight {
     budget: Budget,
@@ -708,13 +709,34 @@ impl Flight {
         self.budget.0.turned.notify_waiters();
     }
 
+    /// Notes that what this dial reached answered and is no link,
+    /// as a stream of bytes a node sends beside its links: its turn
+    /// is given on ([`Self::gives_on`]), and it reached its login,
+    /// so it counts against its machine no longer
+    /// ([`UNHEARD_MOST`]), nor as one out unheard ([`ALIVE_MOST`]).
+    /// Nobody that waits on a link to stand is told
+    /// ([`Budget::stood`]), nor is one where this is said to stand
+    /// after.
+    pub fn answered(&mut self) {
+        self.gives_on();
+        self.heard();
+    }
+
     /// Notes that the link this dial started was seen to stand, for
     /// whoever waits on one ([`Budget::stood`]): it reached its
     /// login, so it counts against its machine no longer
     /// ([`UNHEARD_MOST`]), nor as one out unheard ([`ALIVE_MOST`]).
     pub fn stands(&mut self) {
+        if self.heard() {
+            self.budget.0.stood.send_modify(|stood| *stood += 1);
+        }
+    }
+
+    /// Counts this dial as one that reached its login, where it
+    /// wasn't yet, and says whether it wasn't.
+    fn heard(&mut self) -> bool {
         if std::mem::replace(&mut self.stood, true) {
-            return;
+            return false;
         }
         let mut paced = self.budget.paced();
         paced.alive = paced.alive.saturating_sub(1);
@@ -725,8 +747,8 @@ impl Flight {
             started.swap_remove(this);
         }
         drop(paced);
-        self.budget.0.stood.send_modify(|stood| *stood += 1);
         self.budget.0.turned.notify_waiters();
+        true
     }
 }
 
@@ -753,3 +775,6 @@ impl Drop for Way {
         paced.ways = paced.ways.saturating_sub(1);
     }
 }
+
+#[cfg(test)]
+mod answered;

@@ -42,12 +42,13 @@ impl Folders {
 }
 
 /// `written`, a file's time, in whole seconds since the epoch, the
-/// part of a second dropped downward on either side of it: fewer
-/// than none for a time before the epoch, so one a part of a second
-/// before it is a second before it and never the epoch. None for a
-/// time further off than the count holds, and the count's furthest
-/// second is held: it is taken from none, never turned about, since
-/// the count holds one second more before the epoch than after it.
+/// part of a second dropped downward on either side of it: a number
+/// below nought for a time before the epoch, so one a part of a
+/// second before it is a second before it and never the epoch. None
+/// for a time further off than the count holds, and the count's
+/// furthest second is held: it is taken from none, never turned
+/// about, since the count holds one second more before the epoch
+/// than after it.
 pub(in crate::store) fn whole_seconds(written: SystemTime) -> Option<i64> {
     match written.duration_since(UNIX_EPOCH) {
         Ok(since) => i64::try_from(since.as_secs()).ok(),

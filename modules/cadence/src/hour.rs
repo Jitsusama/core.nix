@@ -58,6 +58,8 @@ pub(crate) use card::Kept;
 use card::{FOR_JOEL, compose, own_lines};
 use measures::{Class, Measure, nones_reader};
 use moved::moved;
+// The idle tick reads a hypha's asker by it before a line goes there.
+pub(crate) use owing::address;
 use owing::{ask_claims, file_asking};
 pub use owing::{
     closed_together, held_to_a_fix, held_when_fixed, hold_forgotten_by, hold_holder, unasked_now,
@@ -558,7 +560,12 @@ fn read_realms(
     measures::mid_resume(measures, hosts.as_deref(), now);
     let (exit, out) = exit_and_out("mycelium-map-check", &["--json"]);
     measures.push(measures::mapped(exit, &out, fallback));
-    let looks = looks(&state_home.join("pi/agentic-harness.pi/looks"));
+    // A look laid on another machine never reaches this folder: it is on
+    // his list by its session's presence, which each realm's node names.
+    let looks = measures::with_carried(
+        looks(&state_home.join("pi/agentic-harness.pi/looks")),
+        &sessions,
+    );
     measures.push(measures::unasked(
         // The measure judges the last 3 days alone, so older files
         // aren't opened.
@@ -639,6 +646,10 @@ fn read_apart(
     let (landings, file) = measures::to_see::measures(&mesh, now, owner, sends, told, &known);
     measures.extend(landings);
     measures.extend(file);
+    // Every machine's asks reach this one's messages, so they are counted
+    // though no realm is named.
+    let here = terminal_kit::environment::machine();
+    measures.push(measures::idle_asked::read(&mesh, read_at, &here, owner));
     if !sends && *open_work == measures::uncarried::Source::Untold {
         eprintln!(
             "cadence: this look was handed no --open-work, so it shows none of the open \
@@ -1969,7 +1980,7 @@ mod tests {
         assert_eq!(
             landed_by_session([("6EAC3DA6", note)], |a| a != "6EAC3DA6", quest_of),
             BTreeMap::from([("core.nix#6020".to_owned(), "ZINAWZ".to_owned())]),
-            "a merge's rounds went to a session that has ended rather than its quest"
+            "a merge's rounds went to a session that has ended rather than its hypha"
         );
     }
 
@@ -3036,6 +3047,53 @@ mod tests {
             [Some(false), Some(true)],
             "a sweep written while the hour ran read as dated ahead, or the path named \
              made no line saying whether its counts were read"
+        );
+    }
+
+    /// Every machine's ticks lay their asks in this machine's messages,
+    /// so the hour counts them whatever realms it is told of.
+    #[test]
+    fn the_idle_sessions_asked_are_counted_from_this_machines_messages() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let messages = scratch
+            .path()
+            .join("pi/agentic-harness.pi/mesh-workflow/messages");
+        fs::create_dir_all(&messages).expect("its messages");
+        // The hour began on 7 December 2026 at 01:10 UTC, and counts the
+        // asks of 00:00 to 01:00: one at 00:30 is one of them.
+        let began = 1_796_605_800;
+        let asked_at = (began - 2400) * 1000;
+        let id = format!("{asked_at}-CADENCE-7-0000beef");
+        let ask = serde_json::json!({
+            "v": 1, "id": id, "at": "2026-12-07T00:30:00Z", "from": "CADENCE", "pid": 7,
+            "to": ["@WORKR1"], "intent": "question",
+            "text": "WORKR1: this session has sat idle 0 h 20 min with a next step of its own",
+        });
+        fs::write(messages.join(format!("{id}.json")), ask.to_string()).expect("an ask");
+        let mut measures = Vec::new();
+        let untold = measures::uncarried::Source::Untold;
+        let at = (began, began + 5);
+        read_apart(
+            &mut measures,
+            scratch.path(),
+            &untold,
+            None,
+            at,
+            |_| None,
+            no_journal,
+        );
+        let counted: Vec<&Measure> = measures
+            .iter()
+            .filter(|m| m.key == measures::idle_asked::KEY)
+            .collect();
+        assert!(
+            counted.len() == 1
+                && counted[0].target.is_none()
+                && counted[0]
+                    .says
+                    .contains(": 1; 0 took a step, 0 parked, 1 gone"),
+            "the hour made no line of the idle sessions asked, or one that doesn't count \
+             the ask this machine's messages hold: {counted:?}"
         );
     }
 

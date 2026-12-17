@@ -77,9 +77,16 @@ const sprouted = (lanes: readonly unknown[]) => ({
 
 /**
  * What the node is asked from a quest's making to its end: which cell
- * started the session, as the quest is made, then its lanes.
+ * started the session, as the quest is made, for the cell it split
+ * from and again for who asked for it, once more as it closes, since
+ * its record names nobody, then its lanes.
  */
-const ASKED = [{ StartedOwn: {} }, { SproutedOwn: {} }];
+const ASKED = [
+	{ StartedOwn: {} },
+	{ StartedOwn: {} },
+	{ StartedOwn: {} },
+	{ SproutedOwn: {} },
+];
 
 async function loadedQuest() {
 	const state = createQuestState({ questsRoot: join(root, "quests") });

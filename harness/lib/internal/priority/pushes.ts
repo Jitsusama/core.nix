@@ -5,7 +5,7 @@
  * through `GIT_CONFIG_COUNT`, to a folder in the queue's where every
  * hook name runs push-hooks.mjs. That runs the repository's own hooks,
  * and for a push that adds no LFS file it leaves out the one pre-push
- * hook whose scan of a whole World tree once held a push of 4 commits
+ * hook whose scan of a whole heavy tree once held a push of 4 commits
  * for over 90 minutes (see push-hooks.mjs). A push of World from a
  * cloud room's own layout of it runs with the same folder set, waiting
  * no turn (turn.ts's `behindRoomHooks`).
@@ -21,7 +21,7 @@ import {
 	PRIOR_VARIABLE,
 	SKIP_STALE_VARIABLE,
 } from "./push-hooks.mjs";
-import { skipsWorldPushHooks, type Where } from "./queue.ts";
+import { skipsPushHooks, type Where } from "./queue.ts";
 
 /** This harness's own push-hooks.mjs, which its wrappers run. */
 const OWN_SCRIPT = fileURLToPath(new URL("./push-hooks.mjs", import.meta.url));
@@ -37,7 +37,7 @@ export function skippedHooksRefusal(
 	command: string,
 	where: Where,
 ): string | undefined {
-	if (!skipsWorldPushHooks(command, where)) return undefined;
+	if (!skipsPushHooks(command, where)) return undefined;
 	return `This pushes to World with --no-verify, which skips every pre-push hook dev runs: its ancestry and stale-cutoff checks as well as the LFS scan. Run the same push without --no-verify. A push that holds no LFS file already leaves the LFS scan out, so it waits no longer for it. If the stale-cutoff check refuses an old branch, rebase it onto main first so it isn't stale any more. Only for a branch stacked on a parent feature branch, which that check still measures against main, run the same push as ${SKIP_STALE_VARIABLE}=1 git push ...: it leaves out that one check, and the LFS and ancestry hooks still run.`;
 }
 

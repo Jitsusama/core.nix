@@ -52,6 +52,7 @@ use crate::link::starts::Unsent;
 use crate::record::{Session, State};
 
 pub mod asked;
+pub mod asked_there;
 pub mod confirmed;
 mod either_name;
 pub mod every;
@@ -60,6 +61,7 @@ mod goings;
 pub mod gone;
 pub mod lost;
 pub mod relayed;
+mod reopened;
 pub mod sessions_held;
 
 /// The kind of an ended session's records.

@@ -1,7 +1,9 @@
 # Fence Test Helpers
 
 What only the fence tests share: stand-ins for the broker and the mint
-with the arguments bubblewrap reads back into text, whether a real
+with the arguments bubblewrap reads back into text, stand-ins for
+bubblewrap and landrun that write down what they were told and what
+environment they were started with, whether a real
 bubblewrap can make a namespace here, a home folder a test makes with a
 command run through one in its agent fence, a reading of a sandbox-exec profile as sandbox-exec
 reads it, and the words a refusal of a machine's own hidden places

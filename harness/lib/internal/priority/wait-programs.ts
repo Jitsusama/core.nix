@@ -8,7 +8,8 @@
  * December, eighteen of the waits out across the cloud were one such
  * script, waiting on a run another machine made).
  *
- * So a machine may name them: in the package config,
+ * So a machine may name them: in the home folder's own package config
+ * (`../workplace/own-config.ts`), which no fenced command writes,
  *
  * ```json
  * { "sections": { "waits": { "programs": [
@@ -24,16 +25,20 @@
  * texts each run their own. Nothing is named by default, and whoever
  * names one says by it that what the program waits on reaches the
  * machine a session lands on.
+ *
+ * What is run again is the text that was read and summed, handed to
+ * bash as its words: the path is opened once, so whoever can write
+ * the file can't change it between the sum and the run. A setting
+ * read from a config home a command may name, or a file read twice,
+ * would let a fenced command choose what runs unasked.
  */
 
 import { createHash } from "node:crypto";
-import { readFileSync, statSync } from "node:fs";
+import { closeSync, constants, fstatSync, openSync, readSync } from "node:fs";
 import { isAbsolute } from "node:path";
-import {
-	type ConfigLoadResult,
-	loadPackageConfigSync,
-} from "../config/loader.ts";
+import type { ConfigLoadResult } from "../config/loader.ts";
 import { isRecord } from "../record.ts";
+import { ownConfig } from "../workplace/own-config.ts";
 
 /** The section of the package config this reads. */
 export const WAITS_SLUG = "waits";
@@ -52,17 +57,57 @@ const SUM = /^[0-9a-f]{64}$/;
 
 /**
  * The largest file read as a program: a wait script is a few lines,
- * and this is read where a command is judged, on the harness's thread.
+ * this is read where a command is judged, on the harness's thread,
+ * and its text is handed to bash as one word of a command, which a
+ * system holds to 128 KiB however its quotes are written out.
  */
-const LARGEST_BYTES = 1024 * 1024;
+export const LARGEST_PROGRAM_BYTES = 16 * 1024;
 
-/** The text of the plain file at `path`, where it is no larger than one is. */
-function programText(path: string): Uint8Array {
-	const found = statSync(path);
-	// A pipe or a device would hold the read for as long as it liked.
-	if (!found.isFile() || found.size > LARGEST_BYTES)
-		throw new Error(`${path} is no program's text`);
-	return readFileSync(path);
+/**
+ * How a program is opened: to read, and without waiting, so a pipe
+ * laid where one goes opens at once and is asked what it is before a
+ * byte is read.
+ */
+const WITHOUT_WAITING = constants.O_RDONLY | constants.O_NONBLOCK;
+
+/**
+ * The bytes of the plain file at `path`, where it is no larger than a
+ * program is: opened once, and what opened is what is asked and read,
+ * so nothing laid there after the asking is read in its place. A file
+ * on a mount that answers nothing holds this as it holds any read.
+ */
+export function programBytes(path: string): Uint8Array {
+	const file = openSync(path, WITHOUT_WAITING);
+	try {
+		// A pipe or a device would hold the read for as long as it liked.
+		if (!fstatSync(file).isFile())
+			throw new Error(`${path} is no program's text`);
+		// One byte past the most, so a file that grew is told from one
+		// that fits.
+		const bytes = new Uint8Array(LARGEST_PROGRAM_BYTES + 1);
+		let read = 0;
+		while (read < bytes.length) {
+			const more = readSync(file, bytes, read, bytes.length - read, null);
+			if (more === 0) break;
+			read += more;
+		}
+		if (read > LARGEST_PROGRAM_BYTES)
+			throw new Error(`${path} is larger than a program's text`);
+		return bytes.subarray(0, read);
+	} finally {
+		closeSync(file);
+	}
+}
+
+/** Bytes as the text bash is handed, or nothing where they are none. */
+function textOf(bytes: Uint8Array): string | undefined {
+	try {
+		const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+		// A word of a command ends at its first NUL.
+		return text.includes("\0") ? undefined : text;
+	} catch {
+		return undefined;
+	}
 }
 
 /**
@@ -86,26 +131,30 @@ export function readWaitPrograms(section: unknown): readonly WaitProgram[] {
 }
 
 /**
- * The paths of the programs this machine's setting names whose text
- * here has the sum it names: read anew each time, since a session
- * that landed reads another machine's setting and files.
+ * The text of the program at `path`, where this machine's own setting
+ * names that path and its file here has the sum the setting gives it;
+ * nothing otherwise. The setting and the file are read anew each
+ * time, since a session that landed reads another machine's, and the
+ * file once: the text given back is the text that was summed. Only
+ * the program asked for is read, whatever else the setting names.
  */
-export function waitProgramsHere(
-	load: () => ConfigLoadResult = loadPackageConfigSync,
-	textAt: (path: string) => Uint8Array = programText,
-): readonly string[] {
+export function waitProgramHere(
+	path: string,
+	load: () => ConfigLoadResult = ownConfig,
+	bytesAt: (path: string) => Uint8Array = programBytes,
+): string | undefined {
 	const loaded = load();
-	if (!loaded.ok) return [];
-	return readWaitPrograms(loaded.config.sections[WAITS_SLUG])
-		.filter(({ path, sha256 }) => {
-			try {
-				return (
-					createHash("sha256").update(textAt(path)).digest("hex") === sha256
-				);
-			} catch {
-				// No such file here: the program is not this machine's.
-				return false;
-			}
-		})
-		.map(({ path }) => path);
+	if (!loaded.ok) return undefined;
+	const sums = readWaitPrograms(loaded.config.sections[WAITS_SLUG])
+		.filter((program) => program.path === path)
+		.map(({ sha256 }) => sha256);
+	if (sums.length === 0) return undefined;
+	try {
+		const bytes = bytesAt(path);
+		const sum = createHash("sha256").update(bytes).digest("hex");
+		return sums.includes(sum) ? textOf(bytes) : undefined;
+	} catch {
+		// No such file here: the program is not this machine's.
+		return undefined;
+	}
 }

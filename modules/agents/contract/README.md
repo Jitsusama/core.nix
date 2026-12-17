@@ -195,7 +195,9 @@ makings.
 
 The home row reads `summary:mycelium`: its side, its strip and the six
 facts of its drawer. It is the one record watched while the launcher is
-shut, paced at ten seconds.
+shut, paced at ten seconds: the daemon makes it no oftener than its
+watch is told, and at every making again once a watch of it is told at
+once, as the open launcher's is.
 
 AI Spend is spend-watch's place of that name and Landed is the daemon's `landed`
 records, both as they are; the top's rows for them are served here and
@@ -285,8 +287,32 @@ and its folder's name), the door finds no row of Code's.
   says it, while the cell stands as it would wanting nothing. A put-off
   has no undo, so typing the cell's name finds what it asks on its row.
   One stuck says why instead, and one out of reach what it last asked.
+- `note`, of a cell he has written to about the want it leads with:
+  one item, "written to {time} · waiting for its reply", `at` when his
+  line came as its session said it and `as` `moment`. It is read by
+  the one function For You's record of a want is made with: a question
+  whose `writtenTo` is text that reads as a time, for as long as the
+  presence says it. A cell that runs then stands as it would wanting
+  nothing and is counted so, and its page's Standing row carries the
+  same `note`, which stands only on a cell moving or quiet. A cell
+  keeps needing him, and notes nothing of his line, where it can make
+  no reply (parked or paused) or where another want of his stands
+  beside the first and unwritten to (`wanting`: his, no act of the
+  launcher's and no secret, another asking than the first). One whose
+  ask he put off keeps the ask as its note; one stuck says why; one
+  ended or out of reach says nothing of his line. Two readers still
+  differ. The shell alone knows an answer of his put and not yet
+  taken, so a cell he answered from the launcher counts as needing him
+  until its session says his line came. And the session rows made
+  before these places know nothing of `writtenTo`, so such a row
+  still stands as needing him.
 - `note`, of an ended cell: where it ran, its machine and its repository
   or folder, as Recent's row of it said.
+- `side`, of a cell that needs him: how long it has asked is counted
+  from when it first asked, where its want says it asks the same thing
+  again (`firstSince`: a question's, a time earlier than this
+  asking's `since`), on every row of the cell and on its page's
+  Standing row; else from this asking's `since`.
 - `side`: its standing, then how long it has stood so as a time; of an
   ended cell when it ended (`{"as": "moment", "at": …}`), its record's
   `at` where it says one: when its machine last wrote of it, which is
@@ -382,7 +408,7 @@ one until Reopen ends in an ostiole too.
 
 | Standing  | Said        | Reads from                                             | Hue     |
 | --------- | ----------- | ------------------------------------------------------ | ------- |
-| needs you | "needs you" | a want that is Joel's to answer now, and not put off   | alert   |
+| needs you | "needs you" | a want that is Joel's to answer now, not put off, not written to | alert |
 | stuck     | "stuck"     | the node's `stuck`, else the two facts below           | warning |
 | paused    | "paused"    | Joel's own pause                                       | muted   |
 | moving    | "moving"    | in a turn, or its job in line                          | none    |
@@ -627,6 +653,27 @@ The asks Cells answers, each on the daemon's socket:
   as one: only a plain file named for its day, a megabyte a look at the
   most, a line only where it names a cell's address and a moment not
   ahead of the clock.
+- `{"ask": "shown", "place": "cells", "drawer": "drawer:cell:TIDE01"}`
+  is the shell saying what the launcher shows, which only it knows,
+  since it watches places ahead of the one on screen: the place shown,
+  by the name its watch says, and the key of a drawer out on a row that
+  place doesn't list. Whole each time, in place of what it said before,
+  either left out where there is none and both while the launcher is
+  shut; said as the pair changes and once on each new connection, never
+  for a scroll. Answered `{"shown": {…}}`, the place and the drawer as
+  taken, null where none; a place that reads as a key, or a drawer that
+  reads as none, is `not-an-ask` and changes nothing. It
+  makes no row and wakes no loop. The daemon tells its node the sessions
+  it names (`shows`, in mycelium's daemon interface): those the shown
+  place's rows hold as `held.session`, the cell of a `cell/…` page and
+  the cell of a `drawer:cell:…` out, the place only while a watch still
+  holds it and the drawer only beside such a place or while a watch
+  holds its key, so a shell that hung up shows nothing. The
+  node tells a session on another machine that no viewer shows home
+  far more seldom. It takes 256 at once: past that, those on this
+  machine are left out first, then those that ended, then the rows
+  farthest from the one whose drawer is out, or from the top where the
+  place lists no such row, and the journal says so once.
 
 ## A Page
 
@@ -674,30 +721,18 @@ On a cell's page as the daemon makes it today:
   hold it, twelve at the most; Started By is the cell the record's
   `started_by` names, the book of its machine's node; else who the record's
   `asked_by` says, that node's own reading of who asked: "you" where
-  it is `"person"`, the cell where it is `{"cell": ADDRESS}`;
-  else the cell its presence says orchestrates it. `asked_by` is each
+  it is `"person"`, the cell where it is `{"cell": ADDRESS}`.
+  Nothing else is read: the orchestrator a presence once named is its
+  session's own writing and stands in for nothing. `asked_by` is each
   node's reading of the words of a hold's booked start, from its own
   book, and no proof: a start that brings a cell back or carries it
-  says none. A cell the node's carries say left where it was started
-  is then started by nobody said, "…", never the orchestrator its
-  presence claims, which may be whoever carried it: a carry of its
-  session that is on its way, arrived or brought back, or one stuck or
-  failed whose session isn't on the machine it was carried from, since
-  the node says stuck of an order nobody took up too. While the
-  carries are unread, as just after the daemon starts, every cell the
-  node names no starter of says "…". KNOWN WRONG: this holds only
-  while this machine's node keeps the carry, a day, and only of the
-  session carried; past the day, on a machine whose node never held
-  the carry, and for a quest that came back in a new session, the page
-  falls to the claimed orchestrator again, which may be the wrong
-  cell. The cure is the node's, whose record of an arrival would keep
-  who asked for the hold it left. One worded so
+  says none, so a carried cell, like any the node says nothing of, is
+  started by nobody said, "…". One worded so
   the node reads it as new work names whoever brought the cell back; and
   a node the start was neither asked of nor landed on says none, so the
   figure can differ by machine. An address the node wrote counts
   where it has the node's shape of one, letters and digits, thirty-two
-  at the most, and is not the one the cell goes by; what a presence
-  claims is held to twelve, as every address a session says is; one it
+  at the most, and is not the one the cell goes by; one it
   lists after its own is not its own, so listing an address there
   un-says nobody. One no cell goes by, though cells list it, is
   said in capitals: the node books a starter by the address it went by
@@ -716,16 +751,21 @@ On a cell's page as the daemon makes it today:
   `made_by` and a presence that name him name nobody. "…" where none
   is said, and where the node said a word nobody can be named from.
   After it, under the heading Started, come
-  the live cells that say it orchestrates them, each cell's own claim
-  and not the node's book, which the part counts: each a cell's
+  the live cells the node's book says it started, read as Started By
+  reads it so the two can't disagree, which the part counts: each a cell's
   row and a door to that cell's page, in the one order of cells so the
   most urgent lead, keyed `row:cell/<ADDRESS>:started:<ITS ADDRESS>`
   since the same cell may stand above among those it talks with; twelve
   at the most, then one row of kind `fold`,
   `row:cell/<ADDRESS>:started:rest`, named "{count} More" in the role of
   the worst it folds, a step in to `cell/<ADDRESS>/started`, which lists
-  every one as each list is bound and has no headline. One that started
-  none has no heading and no such place.
+  every one as each list is bound and has no headline. One the book
+  says started none has no heading and no such place. Where some live
+  cell's record holds a word of who started it that nobody can be
+  named from, that cell may be one more of any cell's: the part's
+  count is then a floor ("started 2+"), and a cell with none known
+  keeps the heading alone, its side the unread mark, as its part says
+  "started …"; unknown is never said as none.
 - Networks names the first network that holds it and how many more. The
   rows under it are the networks' own, each as Networks makes its row,
   in the order of Networks' headings: twelve at the most, then one row
@@ -802,8 +842,8 @@ On a cell's page as the daemon makes it today:
   moment: today, the week from Monday and the month, each where Joel
   is, and its last hour from the start of the clock hour before this
   one, since it sums by the clock hour.
-- Among its identifying facts the quest's id is named Quest Id
-  (`quest-id`), so no page says Quest twice.
+- Among its identifying facts the quest's id is named Hypha Id
+  (`quest-id`), so no page says Hypha twice.
 - Standing's bar, and Context's, is the share of its context that is
   full, from nothing to one, and warns from four fifths, whatever the
   cell's standing wears.
@@ -862,7 +902,30 @@ On a cell's page as the daemon makes it today:
   sends today (`{"ask": "heard", "address": "KELP01"}`). The contract
   writes that one as `drawer:cell:KELP01`. While a talk of his is still
   on its way it leads with You Asked and How It Went instead, the stage
-  in Talks' words, and names nothing to read.
+  in Talks' words, and names nothing to read. Where its presence says
+  when he last wrote in it (`spoken_at`, a time as text), the drawer
+  says Last Spoke, a moment the shell words: among its facts, ahead of
+  the first of what it waits on, landed, spent, holds of its context
+  and its machine, and last where none of those stands. A drawer of
+  one asking him at length (prose that isn't `whole`) says it in the
+  fold (`nerd`) instead, by the same rule, so what it needs him for
+  stands alone over its ask. A presence that says no such key has no
+  such fact: a harness of before the key and a cell he never wrote in
+  can't be told apart, so neither is said to be never. Nor has one
+  that says a bare count, words that are no time, a time at or before
+  1970 began, or one more than a minute ahead of the daemon's clock;
+  up to a minute ahead is another machine's clock running fast, and
+  is said as written. Where its want says parts apart from its line
+  (`parts`: `ledTo`, `options`, `recommended`, `holdsUp`), the drawer
+  says each that is said as a fact of its own words (`words`), named
+  Led to It, Options, Its Choice and Holds Up in that order, straight
+  after Needs You For, and first where the drawer says no such fact. A
+  part the want doesn't say has no fact, never the unread mark, and an
+  ask for a secret says none. Each is held to one line and its length
+  as For You's record holds it. On the drawer of a cell asking at
+  length only Options and Its Choice stay in the glance, what he
+  chooses between; Led to It and Holds Up lead its fold (`nerd`),
+  ahead of what else gave way.
 
 A part whose rows could be many steps in to a place of its own rather
 than holding them under it: a page's Cells to its lens, its Networks and
@@ -1052,9 +1115,11 @@ note says how many cells and machines; its side is the one a list of
 cells says everywhere; its strip is its cells by standing. Its acts are
 stepping in, Peek and Map. An orchestration's row keeps after them every
 act its lead cell's row has, but the lead's own Map and its steps; a
-lead that is no cell of the network lends it none. The closed
-orchestrators rest under Orchestrations' fold, which is headed for them
-alone where none is open: each a row of kind `closed-orchestrator`,
+lead that is no cell of the network lends it none. A shape the node
+says no network of has no heading. The closed orchestrators rest under
+Orchestrations' fold, which is headed for them alone where none is
+open, theirs being the only row one is reopened from: each a row of
+kind `closed-orchestrator`,
 muted, saying that it is closed (`keep` 4) and what its quests spent
 today (`keep` 3), with no act of the daemon's and its record as
 `held.closed`, which the shell reopens it from. Where the folder its
@@ -1890,7 +1955,7 @@ on the left, a test presses it from its new home.
 | Networks, a network, Peek, its short name | Networks, the second part |
 | Carried, Carry Back | Health › Carried, and by typing |
 | Landed, a landing and its four acts | Landed, the seventh part, unchanged |
-| Start a Session | Start New Work › On a Quest |
+| Start a Session | Start New Work › On a Hypha |
 | Start New Work | the eighth row, unchanged |
 | Quests and a quest's acts | by typing, and from a cell's Work |
 | Queue | Health › Queue, Footprint › Queue, and by typing |

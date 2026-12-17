@@ -69,6 +69,15 @@ found.
 | A question for an act of his names the place it would be done | 🚫 | Replayed over the mesh store's 432 questions to an orchestrator, such a rule refused 30, every one sound |
 | Any other limit an orchestrator adds cites its source | 🚫 | Replayed over a day of one orchestrator's messages and every spawn note, 287 in all, such a rule refused 52, nearly all sound: hardware and network safety, owners' fences, descriptions |
 
+## Every Send's Gates
+
+This rule holds what any session sends on the mesh, and came from a
+miss the person found.
+
+| Rule | Status | Gate |
+| --- | --- | --- |
+| A message puts no work off to a day or an hour: a date stands only where the person passed it in, and what is open is done now, waits on a named thing that is not the clock, is handed on or is dropped | 📋 | `lib/mesh/put-off.ts`, on every `mesh_send` but a line the person typed and a message that replaces the sender's own: it goes, and its sender is told the words to mend. It reads the clock, so a time that has passed only reports, and leaves alone quoted words, a date said to be his and the bound that ends a wait |
+
 ## Open Gaps
 
 One closed by measurement rather than by a new gate. The tool path's
@@ -186,7 +195,7 @@ PR description structure and narrative.
 | Descriptive Title Case title (not conventional commit) | Title | 🟢 | core `title/detect.ts` flags the conventional-commit form; the gate runs in `pr-guardian` |
 | Title Case enforcement | Title (via `github-cli-convention`) | 🟢 | core `title/detect.ts` flags sentence case when lowercase major words number at least two and outnumber the capitalized ones; gated in `pr-guardian`, including title-only edits with no body. `review_offer` rewrites such a title with `toTitleCase` rather than refusing it, and its gate shows the result. A title made mostly of lowercase proper nouns can still false-positive, bounded by the gate relenting on the identical resubmission; over-capitalized minor words stay judgment, skill-only. |
 | Closed four-section body set (💡 TL;DR / 🧩 Problem / 🔧 Solution / 🔬 Validation) | Body Structure | 🟢 | core `sections/detect.ts` against `PR_SECTIONS`, bound to the skill by `tests/core/sections/sanctioned.test.ts`. On the tool path the sections are `review_offer` fields and the tool writes the headings, so no guard mode can let a wrong skeleton through |
-| TL;DR of at most 40 words and two sentences, with no code, links or bullets | Body Structure | 🟢 | core `sections/shape.ts` against `PR_SHAPE`, in the `pr-guardian` section gate and in `proposalComplaint`, which `review_offer` applies whatever the guard policy. `proposalComplaint` lets a count of words, sentences, code spans or a sentence's words through up to a quarter over its ceiling (2,576 refusals in the week to 6 December, none of which saved a reader anything) |
+| TL;DR of at most 40 words and two sentences, with no code, links or bullets | Body Structure | 🟢 | core `sections/shape.ts` against `PR_SHAPE`, in the `pr-guardian` section gate and in `proposalComplaint`, which `review_offer` applies whatever the guard policy. `proposalComplaint` lets a count of words, sentences, code spans or a sentence's words through up to a quarter over its ceiling (2,576 refusals in the week to 6 December, none of which saved a reader anything), and names the counts it let through after a refusal of the body made for something else, so the rewrite does not tip one into a second refusal |
 | Problem in prose, at most 120 words and 3 code spans | Body Structure | 🟢 | Same detector, `words`, `codeSpans` and `bullets` rules |
 | Solution at most 200 words, 8 code spans and 5 bullets, and never a list of artifacts (Docs:, Tests:, Files:) | Body Structure | 🟢 | Same detector, with `artifactLists` matching a bullet labelled Docs, Tests, Files, Changelog or README. A Dependency or Config label is allowed, since that is the must-act item the skill asks for |
 | Validation at most 100 words and 5 bullets | Body Structure | 🟢 | Same detector |
@@ -203,7 +212,7 @@ PR description structure and narrative.
 | Writing for a teammate who will not open the diff (plain words, behaviour over artifacts) | Writing for a Person | ⚪ | Judgment; the shape rules bound the worst of it (code spans, artifact lists, long sentences) |
 | Sections in mandated order | Body Structure | 🟢 | core `sections/detect.ts` flags `misordered` (R3 in the remediation plan) |
 | No invented headings | Body Structure | 🟢 | Same detector, `invented` issue kind. A `####` part under Problem, Solution or Validation belongs to its section, and the shape detector says whether the change may have one |
-| A change of 10,000 changed lines or more may carry parts; any other change, or one whose size is unknown, may not, and the refusal says why | A Large Change | 🟢 | core `sections/shape.ts`, the `depth` rule, against `PR_SHAPE.depth`. The size is measured, never claimed: `review_offer` reads the checkout's `git diff --shortstat` on a propose and per head on a stack, and the backend's additions and deletions on an edit, from the change or, where the change leaves them out as Delta's does, the provider's own `size` read (`tools/change-size.ts`). `gh` hands in no size, so its refusal points to `review_offer` |
+| A change of 10,000 changed lines or more may carry parts; any other change, or one whose size is unknown, may not, and the refusal says why | A Large Change | 🟢 | core `sections/shape.ts`, the `depth` rule, against `PR_SHAPE.depth`. The size is measured, never claimed: `review_offer` reads the checkout's `git diff --shortstat` on a propose and per head on a stack, and the backend's additions and deletions on an edit, from the change or, where the change leaves them out as one host's does, the provider's own `size` read (`tools/change-size.ts`). `gh` hands in no size, so its refusal points to `review_offer` |
 | A large section's opening keeps the ordinary ceiling; at most 8 parts a section, each at most 150 words, with the 40-word sentence and no artifact lists | A Large Change | 🟢 | Same detector: the opening runs the section's own rules, each part the part's, and `parts` counts them |
 | A results table only in a large Validation: at most 12 rows, cells of at most 12 words, a number in every row, and a sentence after it | A Large Change | 🟢 | Same detector, `tableRows`, `cellWords`, `tableNumbers`, `tableAfter` and `tablePlace`. A table is counted by its rows, not as prose. In an ordinary body a table is still read as prose |
 | A large description stands alone: no link or code span to a repository `.md` file | A Large Change | 🟢 | Same detector, `docLinks`, in a large change's every section. An ordinary description is not checked for it |
@@ -322,7 +331,7 @@ is what let a rule and its counterexample drift apart.
 | Heredoc commit messages, never long `-m` | Heredoc Syntax for Commits / Why Heredoc Over -m | ⚪ | No longer mechanically enforced. The attribution interceptor used to rebuild every commit into the heredoc form, but that reconstruction dropped leading env, unrecognized flags and chained commands, so it was removed. Commit attribution now flows through the `prepare-commit-msg` hook, which never reshapes the command. The heredoc form stays a convention the commit guardian's review surfaces, not a rewrite. |
 | AI co-authorship on every commit | n/a (attribution) | 🔇 | The `prepare-commit-msg` hook (`lib/internal/guardian/commit-hook.ts`) is the sole commit attribution path: it appends the trailer to the message file for every commit pi drives (typed, cherry-pick, revert, rebase, merge, editor) without touching the command. The interceptor installs it per repo the session touches and exports `PI_CO_AUTHOR` so child git processes carry the current model. |
 | AI co-authorship on every gh pr/issue body | n/a (attribution) | 🔇 | `extensions/attribution-interceptor` splices the footer into the body in place; a command in an unsupported shape, or with an unquoted inline body, that no other guard refuses runs as written, and its result says what went up without the footer and that no content gate read it; under the defaults that is a wrapped `gh issue`. A body file that can't be read is still refused, since no content gate read it either. Refused until 8 December 2026, which turned down issues the person asked for as a loop; `attribution` set to `block` still refuses. |
-| Guardable command in a reviewable shape | n/a (enforcement) | 🟢 | `lib/guardian/enforce.ts` `blockIfUnsupported`, wired into the guardian pipeline, blocks a detected git commit (including `git -C dir commit` and other global-option forms) or gh pr/issue create/edit wrapped in command substitution, a subshell, a brace group or control flow, so it is reissued in a shape the gates can review. Only under a guard set to `block`: the `issue` guard defaults to `redirect`, so a wrapped `gh issue` create or edit runs unread by the title, section and prose gates, the person told it ran without review and the session told on its result (the row above). |
+| Guardable command in a reviewable shape | n/a (enforcement) | 🟢 | `lib/guardian/enforce.ts` `blockIfUnsupported`, wired into the guardian pipeline, blocks a detected git commit (including `git -C dir commit` and other global-option forms) or gh pr/issue create/edit wrapped in command substitution, a subshell, a brace group or control flow, so it is reissued in a shape the gates can review; the refusal names the guard and what it holds on the line. Only under a guard set to `block`: the `issue` guard defaults to `redirect`, so a wrapped `gh issue` create or edit runs unread by the title, section and prose gates, the person told it ran without review and the session told on its result (the row above). |
 | Quoted heredoc delimiter | Shell Quoting | 🟢 | Same `hasUnquotedHeredoc` check applies to commit heredocs through the guardian |
 | One concern per bash call | Getting the Message Into Git | 🟢 | The `git-cli` guard, which follows the commit, pr and issue guards: it blocks while any of them blocks and reports while they all report, since the rule exists so each panel sees one command. Core's `detectCompoundViolation` blocks two reviewable commands in one call, and a reviewable command chained with a state change (`push`, `checkout`, `switch`, `pull`, `merge`, `rebase`, `reset`, `stash`, `fetch`). Recorded as ⚪ judgment until an audit read the code. Staging alongside a commit stays allowed, which is the judgment the old note was reaching for: what counts as one concern is decided by the pattern list, not left open. |
 | `--amend` only when the person asks | Getting the Message Into Git | ⚪ | Stated in `commit-format` and `git-commit-convention`; nothing in code tells an asked amend from an unasked one. The `commit-shape` guard refused every amend until 8 December, with no way past, which blocked an amend the person had asked for. The commit report still says a commit amends. |
@@ -336,6 +345,7 @@ On-disk shape of a hypha's README and the documents under it.
 | ID format `PREFIX-YYYYMMDD-XXXXXX` (6-char base-36 upper) | Identifiers | 🟢 | `lib/internal/quest/creation/id.ts` `isId` validates; the discovery walk surfaces directory-name vs id mismatches as errors. |
 | Frontmatter required scalars (id, kind, parent, status, priority, rank, started, updated) | Frontmatter | 🟢 | `lib/internal/quest/documents/frontmatter.ts` returns undefined when any required scalar is missing; the discovery walk records the failure. |
 | `kind` enum (quest, subquest, sidequest) | Frontmatter | 🟢 | Same parser rejects unknown kinds. |
+| `due` and `eta` hold only a date the person passed in, never a day a session gives its own work | Frontmatter | ⚪ | Judgment: nothing in a date says who gave it. `tests/package/words/a-day-is-asked-only-as-he-gave-it.test.ts` holds the skill to the words. |
 | `status` enum (active, paused, blocked, concluded, retired) | Frontmatter | 🟢 | Same parser rejects unknown values. |
 | `priority` enum (driving, active, queued, bench, someday) | Frontmatter | 🟢 | Same parser rejects unknown values. |
 | Alias format `type:value` matching the refs registry | Frontmatter | 🚫 | The parser accepts any `type:value` pair; the refs registry decides at lookup time. Unregistered types simply have no URL. |
@@ -413,9 +423,14 @@ is followed by judgment, not by a regex.
   `extensions/pr-guardian/council-first.ts`, reading flags as
   gh does and refusing a `gh pr` in a shape it can't read,
   unless every command on the line only reads or runs nothing
-  it is given. Not
+  it is given, or every `gh` on it stands where a command
+  starts, where the line is read as one in a simple form is.
+  What a command substitution holds is read as a line of its
+  own, in a double-quoted word too, and so are the words after
+  a heredoc's delimiter on the line that opens it. Not
   read: a `gh api` call requesting reviewers, a command quoted
-  for another shell (`bash -c '...'`), and gh aliases.
+  for another shell (`bash -c '...'`), gh aliases, and a
+  substitution in a heredoc's body.
 
   A third is gated: 🟢 a change whose tests, comments and
   documents outweigh its program is marked ready only once a
@@ -425,6 +440,17 @@ is followed by judgment, not by a regex.
   change proposed ready or put to reviewers as a draft, one
   whose diff or head its host won't give, and lines removed,
   so tests rewritten in place count as added.
+
+  A fourth is gated: 🟢 a merge's line for the person opens with
+  the act they do or the thing they see, in `lineRefusal`
+  (`extensions/review-integration/tools/offer-merge.ts`) by the
+  rule in `lib/internal/session/landing-line.ts`: one that opens
+  with "Merged", "Landed" or "Nothing" said of the change is
+  refused with the line that passes, and the one word `nothing`
+  is kept as no line. Not read: a status said after the line's
+  first two words, or with another word, and whether the line
+  speaks of their machine, which the merge's answer says
+  instead.
 
   `review-guide` is worth a note, because it looks gateable and
   is not. Its rules are about what to say rather than what to
@@ -462,7 +488,8 @@ is followed by judgment, not by a regex.
   personas, the rule both `subagent-fleet-guide` and
   `review-guide` state: a job, a run's `defaults` or a round's
   `who` naming another model than the one it would run on
-  unnamed is refused unless the person named that model, in
+  unnamed is refused unless the person named that model, to the
+  session or to the one whose sprout started it, in
   `lib/internal/session/asked-models.ts`, called from
   `extensions/subagent-workflow/fleet-settings.ts` and
   `extensions/review-integration/tools/ask-roster.ts`. Which persona
@@ -526,7 +553,7 @@ is followed by judgment, not by a regex.
   | Residual rule | Now covered by |
   | --- | --- |
   | `--delete-branch` permanently closes dependent PRs | 🟢 core `github-cli/index.ts` `detectDeleteBranchOnMerge`, plus the reasoning in `review-guide` |
-  | Post-merge cleanup: the merged branch on origin and in the checkout | 🟢 `review_offer merge` on GitHub, `lib/core/work/merged-ending.ts`, for a change a tool here proposed; what it leaves, `work-guide` as prose |
+  | Post-merge cleanup: the merged branch on origin and in the checkout | 🟢 `review_offer merge` where the provider says a merged branch is the merge's to end, `lib/core/work/merged-ending.ts`, for a change a tool here proposed, at the merge or as its queue lands it (`queued-ending.ts`); what it leaves, `work-guide` as prose |
 
   The `--delete-branch` rule is the one worth pausing on. It was
   stated in both skills, correct in both, and enforced by

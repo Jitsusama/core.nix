@@ -10,6 +10,7 @@
 import { currentBootToken } from "../../../lib/internal/boot-token.ts";
 import { realmSegments } from "../../../lib/internal/machine/realm.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
+import { documentFolderOf } from "../../../lib/internal/quest/creation/id.ts";
 import {
 	discoverQuests,
 	type QuestIndex,
@@ -180,21 +181,21 @@ export function linksAction(
 	state: QuestState,
 	params: QuestToolParams,
 ): QuestResult {
-	if (!state.questId) return refuse("Load a quest first.");
+	if (!state.questId) return refuse("Extend a hypha first.");
 	const links = linksForLoaded(state, {
 		kind: params.kind,
 		pattern: params.pattern,
 		priority: params.priority,
 		status: params.status,
 	});
-	if (!links) return refuse("Could not project links for this quest.");
+	if (!links) return refuse("Could not project links for this hypha.");
 	const outgoingCount =
 		links.outgoing.quests.length +
 		links.outgoing.refs.length +
 		links.outgoing.urls.length;
 	const lines: string[] = [];
 	lines.push(
-		`Outgoing (${outgoingCount}): ${count(links.outgoing.quests.length, "quest")}, ${count(links.outgoing.refs.length, "ref")}, ${count(links.outgoing.urls.length, "url")}.`,
+		`Outgoing (${outgoingCount}): ${count(links.outgoing.quests.length, "hypha", "hyphae")}, ${count(links.outgoing.refs.length, "ref")}, ${count(links.outgoing.urls.length, "url")}.`,
 	);
 	for (const q of links.outgoing.quests) {
 		lines.push(`  -> ${q.id} ${q.title ?? ""}`.trimEnd());
@@ -225,16 +226,16 @@ export function locate(
 	const needle = (params.id ?? params.query ?? "").trim();
 	if (!needle) {
 		return refuse(
-			"Pass the thing to locate in `id` (or `query`): a quest id, document id, alias ref or session id.",
+			"Pass the thing to locate in `id` (or `query`): a hypha id, document id, alias ref or session id.",
 		);
 	}
 	const hits = locateOwner(state, needle);
 	if (hits.length === 0) {
-		return ok(`No quest owns "${needle}".`, { hits });
+		return ok(`No hypha owns "${needle}".`, { hits });
 	}
 	const lines = hits.map(
 		(h) =>
-			`${h.matchKind}: ${h.questId} ${h.questTitle ?? ""}`.trimEnd() +
+			`${h.matchKind === "quest" ? "hypha" : h.matchKind}: ${h.questId} ${h.questTitle ?? ""}`.trimEnd() +
 			(h.detail ? ` (${h.detail})` : ""),
 	);
 	return ok(lines.join("\n"), { hits });
@@ -251,14 +252,14 @@ export async function sessions(
 	const only = params.id?.trim() || undefined;
 	if (only !== undefined && getQuestEntry(state, only) === undefined) {
 		return refuse(
-			`No quest with id "${only}". Pass a quest's id, or leave id out to list every quest's sessions.`,
+			`No hypha with id "${only}". Pass a hypha's id, or leave id out to list every hypha's sessions.`,
 		);
 	}
 	const entries = await sessionsAtWork(state, only);
 	if (entries.length === 0) {
 		return ok(
 			only === undefined
-				? "No quests are being worked on right now."
+				? "No hyphae are being worked on right now."
 				: `No session is at work on ${only} right now.`,
 			{ sessions: [] },
 		);
@@ -313,7 +314,7 @@ function olderLostSection(older: readonly SessionRecord[]): string[] {
 		`Lost before the last boot ended, so not offered; name one with id to reopen it (${count(older.length, "session")}):`,
 		...shown.map(
 			(record) =>
-				`- ${record.quest ?? "(no quest)"} ${record.cwd} (session ${record.sessionId}, lost ${record.closedAt})`,
+				`- ${record.quest ?? "(no hypha)"} ${record.cwd} (session ${record.sessionId}, lost ${record.closedAt})`,
 		),
 		...(rest > 0 ? [`- and ${count(rest, "older one")}`] : []),
 	];
@@ -504,7 +505,7 @@ export async function restore(
 	const recipe = restoreRecipe(toRestore, saved);
 	const rows = toRestore.map(
 		(record) =>
-			`- ${record.quest ?? "(no quest)"} ${record.cwd} (session ${record.sessionId}, ${wasLost(record) ? "lost" : "closed"} ${record.closedAt}${saved(record.sessionId) ? "" : `; pi never saved it, so it starts fresh${record.quest ? " on its quest" : ""}`})`,
+			`- ${record.quest ?? "(no hypha)"} ${record.cwd} (session ${record.sessionId}, ${wasLost(record) ? "lost" : "closed"} ${record.closedAt}${saved(record.sessionId) ? "" : `; pi never saved it, so it starts fresh${record.quest ? " on its hypha" : ""}`})`,
 	);
 	const read = await terminalOptions(
 		{ ...opts, dryRun: opts.dryRun === true || !opts.act },
@@ -607,9 +608,9 @@ export async function restore(
 	if (outcome.fresh.length > 0) {
 		lines.push(
 			"",
-			"Started fresh on their quests, since pi never saved them:",
+			"Started fresh on their hyphae, since pi never saved them:",
 			...outcome.fresh.map(
-				(each) => `- ${each.sessionId}: ${each.quest ?? "(no quest)"}`,
+				(each) => `- ${each.sessionId}: ${each.quest ?? "(no hypha)"}`,
 			),
 		);
 	}
@@ -653,7 +654,7 @@ export async function restore(
 export async function recent(state: QuestState): Promise<QuestResult> {
 	const { rows, total } = await recentSessions(state);
 	if (rows.length === 0) {
-		return ok("No recent pi sessions on any quest.", { recent: [] });
+		return ok("No recent pi sessions on any hypha.", { recent: [] });
 	}
 	const lines = rows.map((r) => {
 		const where = r.cwd ? ` ${r.cwd}` : "";
@@ -694,11 +695,11 @@ export function ancestors(
 ): QuestResult {
 	const id = (params.id ?? state.questId ?? "").trim();
 	if (!id) {
-		return refuse("Load a quest first, or pass the quest `id` to trace up.");
+		return refuse("Extend a hypha first, or pass the hypha `id` to trace up.");
 	}
 	const chain = ancestorsOf(state, id);
 	if (chain === undefined) {
-		return refuse(`No quest with id "${id}".`);
+		return refuse(`No hypha with id "${id}".`);
 	}
 	if (chain.length === 0) {
 		return ok(`${id} is top-level; it has no ancestors.`, { ancestors: [] });
@@ -721,11 +722,11 @@ export function expand(
 ): QuestResult {
 	const id = params.id ?? state.questId;
 	if (!id) {
-		return refuse("Pass a quest id in `id` or load one first.");
+		return refuse("Pass a hypha id in `id` or extend one first.");
 	}
 	const { index } = discoverQuests(state.questsRoot);
 	const node = expandQuest(index, id);
-	if (!node) return refuse(`No quest with id "${id}".`);
+	if (!node) return refuse(`No hypha with id "${id}".`);
 	return renderTreeAsListing(index, [node]);
 }
 
@@ -733,7 +734,7 @@ function renderTreeAsListing(
 	index: QuestIndex,
 	nodes: TreeNode[],
 ): QuestResult {
-	if (nodes.length === 0) return ok("(no quests)");
+	if (nodes.length === 0) return ok("(no hyphae)");
 	const rows: ListingFlatRow[] = [];
 	const briefLines: string[] = [];
 	const visit = (node: TreeNode, depth: number): void => {
@@ -783,17 +784,5 @@ function renderTreeAsListing(
 
 /** Map a document id's prefix to its storage subdir. */
 export function subdirForDocumentId(id: string): string | undefined {
-	const prefix = id.split("-")[0];
-	switch (prefix) {
-		case "PLAN":
-			return "plans";
-		case "RSCH":
-			return "research";
-		case "BRIF":
-			return "briefs";
-		case "RPRT":
-			return "reports";
-		default:
-			return undefined;
-	}
+	return documentFolderOf(id);
 }

@@ -568,11 +568,11 @@ if [[ ! ${head_rule} =~ ${as_file} ]]; then
     "have nothing to judge the next head by: keep the rule." >&2
   end_as 1
 fi
-# Each of the head's lists against main's, by main's rule, which reads
-# them so of any tree: a line main lacks or counts lower raises the
-# list, and one the rule would misread is refused as it stands.
-# Main's entry is read outside any condition, as the rule's is; one
-# that isn't a file is no list.
+# Each of the head's lists against main's, and its comments naming a
+# day against main's, by main's rule: what it refuses it says a line
+# each, ending on the way out, which the gate says of the head. A line
+# the rule would misread is refused as it stands. Main's entry is read
+# outside any condition, as the rule's is; one that isn't a file is no list.
 for list in nix/long-files-waiting.txt nix/suppressions-waiting.txt; do
   main_entry=$(git ls-tree "${main}" -- "${list}")
   if [[ ! ${main_entry} =~ ${as_file} && -f ${scratch}/main-tree/${list} ]]; then
@@ -581,11 +581,11 @@ for list in nix/long-files-waiting.txt nix/suppressions-waiting.txt; do
 done
 ask_rule "what ${sha:0:12} adds to a list" --name-raised "${scratch}/main-tree"
 rises=$(sed -n 's/^rise //p' <<< "${said}")
-raised=$(sed '/^$/d; /^rise /d' <<< "${said}")
+raised=$(sed '/^$/d; /^rise /d; /^way /d' <<< "${said}")
 if [[ -n ${raised} ]]; then
+  way=$(sed -n 's/^way //p' <<< "${said}")
   echo "${raised}" >&2
-  echo "merge-gate: ${sha:0:12} raises a list that only shrinks, above main's:" \
-    "fix the code the line names rather than listing it." >&2
+  echo "merge-gate: ${sha:0:12} ${way:-raises a count that only falls, as said above.}" >&2
   end_as 1
 fi
 # No code file past 800 lines grows and none arrives, whatever it says
@@ -794,6 +794,6 @@ printf '%s' "${let_rise}"
 
 echo "merge-gate: ${sha:0:12} holds main, ${main:0:12}, and keeps the counts that only" \
   "fall, by main's ${rule}: no list that only shrinks gains a" \
-  "line${let_rise:+ but by the rises said above}, and no code file past 800" \
-  "lines grows or arrives. That is no yes to a merge."
+  "line${let_rise:+ but by the rises said above}, no comment naming a day is added to" \
+  "its Rust, and no code file past 800 lines grows or arrives. That is no yes to a merge."
 end_as 0

@@ -67,6 +67,51 @@ describe("standingContextTurn", () => {
 		expect(after.message?.content).toContain(current);
 	});
 
+	it("hands the caller the frozen text beside the state, to word a change against it", () => {
+		// The frozen text is in the system prompt for good, so a change
+		// worded as what differs from it reads whole however much of the
+		// conversation a compaction took.
+		const against: StandingContextWording = {
+			...WORDING,
+			changed: (text, frozen) => `${frozen} became ${text}`,
+		};
+		const first = standingContextTurn(against, {}, "one");
+		const second = standingContextTurn(against, first.ledger, "two");
+		const third = standingContextTurn(against, second.ledger, "three");
+		expect([second.message?.content, third.message?.content]).toEqual([
+			"one became two",
+			"one became three",
+		]);
+		const late = standingContextTurn(against, turn({}, null).ledger, "one");
+		expect(late.message?.content, "frozen on nothing").toBe("null became one");
+	});
+
+	it("keeps what was told, and says nothing, while the state isn't known", () => {
+		// A source that can't be read now, as a file whose keeper is
+		// starting, has not changed: saying it gone and then whole again
+		// would pay for it twice.
+		const first = turn({}, "Quest QEST-1 loaded.");
+		const told = turn(first.ledger, "Quest QEST-2 loaded.");
+		const unknown = standingContextTurn(WORDING, told.ledger, undefined);
+		expect(unknown.message, "nothing is said").toBeUndefined();
+		expect(unknown.section, "the section stands").toBe(first.section);
+		expect(unknown.ledger, "what was told stands").toEqual(told.ledger);
+		expect(
+			turn(unknown.ledger, "Quest QEST-2 loaded.").message,
+			"and the same state, known again, is not said twice",
+		).toBeUndefined();
+	});
+
+	it("freezes on nothing where the state isn't known at the first turn", () => {
+		const first = standingContextTurn(WORDING, {}, undefined);
+		expect(first.section).toBeUndefined();
+		expect(first.ledger).toEqual({ frozen: null, delivered: null });
+		const later = turn(first.ledger, "Quest QEST-1 loaded.");
+		expect(later.message?.content, "it is said once known").toContain(
+			"Quest QEST-1 loaded.",
+		);
+	});
+
 	it("sends nothing after a compaction when the state is still the frozen one", () => {
 		const first = turn({}, "Quest QEST-1 loaded.");
 		const after = turn(

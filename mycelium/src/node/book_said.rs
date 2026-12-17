@@ -37,9 +37,11 @@ impl<S: Store> Shared<S> {
     /// whatever holds that number since is another's. The log is
     /// told of a session a start keeps the most without, once a
     /// hold, and of starts let go for being too many past the bound.
-    /// The first judgement then has the book say each hold here that
-    /// ended untold, by the outcome its holder kept
-    /// ([`super::starts::Starts::looks_once`]).
+    /// Each judgement then has the book look at the holds here
+    /// whose ends nobody told, those that ended while no node ran
+    /// and those that still ran as this node started, and say each
+    /// whose holder is gone by the outcome that holder kept
+    /// ([`super::starts::Starts::looks`]).
     pub(super) fn tell_book(
         &self,
         first: &[First<'_>],
@@ -84,7 +86,8 @@ impl<S: Store> Shared<S> {
                  whose start was among them is told as started and asked for by nobody"
             );
         }
-        self.starts.looks_once(here, |held| {
+        let runs = |held: &str| holds.iter().any(|one| one.id == held);
+        self.starts.looks(here, runs, |held| {
             let kept = hold::outcome::read(&self.held, held).ok().flatten()?;
             Ended::kept(&kept)
         });

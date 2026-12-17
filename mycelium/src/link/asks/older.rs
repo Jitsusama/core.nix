@@ -117,6 +117,7 @@ pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'sta
         }
         Asked::Hypha { .. } => (said.hyphae, "answer a quest asked of it"),
         Asked::Senses { .. } => (said.senses, "tell a room what it senses"),
+        Asked::Chemosense(_) => (said.chemosense, "answer a chemosense asked of it"),
     };
     (!carries).then_some(cannot)
 }
@@ -185,6 +186,7 @@ fn a_cells(asked: &Asked) -> bool {
         | Asked::Stands { .. }
         | Asked::Take(_)
         | Asked::Passed(_)
-        | Asked::Senses { .. } => false,
+        | Asked::Senses { .. }
+        | Asked::Chemosense(_) => false,
     }
 }

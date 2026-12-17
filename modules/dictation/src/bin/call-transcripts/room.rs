@@ -22,6 +22,15 @@
 //! tree is taken from across one. What it costs is the cache of work
 //! in the background, about half of all the machine holds for a model
 //! this size, which that work reads back from the disk afterwards.
+//! And none is asked for while the memory free is under the least
+//! the machine names for a making to begin with, as none of the
+//! account's own is (ask.rs says why): it's turned back `short`.
+//! So is one the idle cache couldn't make, counted on for the share
+//! the machine names: at the one live making read up to 17 December
+//! 2026, 14,801 MiB sat idle at the top of the tree, at four fifths
+//! 11,841 where the model takes 6234, so the share turns back here
+//! only a machine with little idle cache in all, and what root's
+//! asks free of what they count has no measure yet.
 //!
 //! It runs for whoever connects to its socket (the machine's
 //! modules/call-transcripts/nixos.nix says who may), takes nothing
@@ -147,23 +156,35 @@ pub struct Machine<W: Write> {
     floors: Option<BTreeMap<PathBuf, u64>>,
     /// How often a floor has been taken from since the first read.
     rose: u64,
+    /// The least memory free a making begins with, or why what the
+    /// machine names for it isn't read.
+    least: Result<u64, String>,
+    /// The hundredths of the idle cache a making is counted on to
+    /// free, or why what the machine names for it isn't read.
+    counted: Result<u64, String>,
 }
 
 impl<W: Write> Machine<W> {
     /// The machine this runs on, for whoever `waits`, its round's time
     /// kept in `stamp`.
     fn here(waits: W, stamp: &Path) -> Self {
-        Self::in_tree(
-            Path::new(GROUPS),
-            Path::new("/proc"),
-            Lists::here(),
-            waits,
-            stamp,
-        )
+        Self {
+            least: freed::least_free_here(),
+            counted: freed::idle_counted_here(),
+            ..Self::in_tree(
+                Path::new(GROUPS),
+                Path::new("/proc"),
+                Lists::here(),
+                waits,
+                stamp,
+            )
+        }
     }
 
     /// A machine whose tree of groups is in `groups` and whose kernel
-    /// says its memory in `proc`, ranking pages by `lists`.
+    /// says its memory in `proc`, ranking pages by `lists`, a making
+    /// beginning with any memory free and counted on to free all the
+    /// idle cache.
     fn in_tree(groups: &Path, proc: &Path, lists: Lists, waits: W, stamp: &Path) -> Self {
         Self {
             groups: groups.to_owned(),
@@ -174,6 +195,8 @@ impl<W: Write> Machine<W> {
             unmarked: None,
             floors: None,
             rose: 0,
+            least: Ok(0),
+            counted: Ok(100),
         }
     }
 }
@@ -181,6 +204,14 @@ impl<W: Write> Machine<W> {
 impl<W: Write> Memory for Machine<W> {
     fn free(&mut self) -> Result<u64, String> {
         freed::free_by(&self.proc)
+    }
+
+    fn least_free(&mut self) -> Result<u64, String> {
+        self.least.clone()
+    }
+
+    fn idle_counted(&mut self) -> Result<u64, String> {
+        self.counted.clone()
     }
 
     fn available(&mut self) -> Result<u64, String> {
@@ -336,6 +367,9 @@ fn made(size: u64, memory: &mut dyn Memory) -> Rooted {
     if free >= room {
         eprintln!("call-transcripts: {}", ask::room_free(room, free));
         return Rooted::Made;
+    }
+    if let Err(short) = ask::free_to_begin(free, memory) {
+        return turned_back(short);
     }
     if let Err(short) = ask::within_reach(size, free, memory) {
         return turned_back(short);

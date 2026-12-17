@@ -1,0 +1,7 @@
+{
+	"name": "NODE_WITHIN_MS",
+	"where": "lib/internal/session/person-behind.ts",
+	"number": 3,
+	"unit": "s",
+	"why": "How long a session's node gets to say who asked its start. A node that hasn't answered by then says nothing of who asked, and the session goes on without the word."
+}

@@ -5,7 +5,7 @@
 use jiff::Timestamp;
 use serde::{Deserialize, Deserializer, Serialize, de};
 
-use super::letters::within;
+use super::letters::{spelled, within};
 
 /// The most letters of the person, the host or the author. A longer
 /// one is no arrangement: each is part of the key, and one cut would
@@ -180,6 +180,7 @@ fn repository<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
 /// `said`, where it is a name on a host of 1 to `most` letters, each
 /// an ASCII letter that shows: the key folds ASCII case alone, so a
 /// name in any other letters could be two here and one on its host.
+/// None begins with `-` ([`undashed`]).
 fn name<E: de::Error>(said: String, most: usize, what: &str) -> Result<String, E> {
     let said = within(said, most, what)?;
     if !said.chars().all(|letter| letter.is_ascii_graphic()) {
@@ -187,12 +188,25 @@ fn name<E: de::Error>(said: String, most: usize, what: &str) -> Result<String, E
             "`{what}` holds a letter no name on a host does; a name is ASCII letters that show"
         )));
     }
+    undashed(said, what)
+}
+
+/// `said`, where it doesn't begin with `-`: a tool handed one that
+/// does reads it as other than a name.
+fn undashed<E: de::Error>(said: String, what: &str) -> Result<String, E> {
+    if said.starts_with('-') {
+        return Err(E::custom(format_args!(
+            "`{what}` begins with `-`, which a tool handed it reads as other than a name"
+        )));
+    }
     Ok(said)
 }
 
-/// How it was made, where it is 1 to [`WORD_MOST`] letters.
+/// How it was made, where it is 1 to [`WORD_MOST`] letters, each one
+/// that shows, with no blank at either end and no `-` at its start.
 fn by<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
-    within(String::deserialize(said)?, WORD_MOST, "by")
+    let by = spelled(String::deserialize(said)?, WORD_MOST, "by")?;
+    undashed(by, "by")
 }
 
 /// The surface it was made at, where it is 1 to [`WORD_MOST`] letters.

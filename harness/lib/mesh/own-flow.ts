@@ -470,7 +470,7 @@ export function ownFlowSaid(flow: OwnFlow): string {
 		holdsSaid(flow.holds),
 		webSaid(flow.web),
 		...signsSaid(flow.signs),
-		`Things its quest's record holds open: ${whole(flow.open)}.`,
+		`Things its hypha's record holds open: ${whole(flow.open)}.`,
 		"What it does on reading this is its own. A cell that still has work does it, or names what it waits on. A cell that has none ends itself with mesh_end on its own address (tool_search declares it where it is not yet), which first puts what it holds to the cells live on its mission, or to the network as a need where none is. Answer from what this session holds; run no search.",
 	].join("\n");
 }
@@ -606,7 +606,7 @@ function textOf(content: unknown): string {
  * command's result. The mesh hands a peer's word to pi as one of
  * these, never as a user's message.
  */
-export const BRINGS_WORK = new Set(["mesh", "mesh-glances", "job-results"]);
+const BRINGS_WORK = new Set(["mesh", "mesh-glances", "job-results"]);
 
 /**
  * Whether the custom message `entry` brought work to the session
@@ -622,7 +622,7 @@ export const BRINGS_WORK = new Set(["mesh", "mesh-glances", "job-results"]);
  * one where `own` is not given: quiet is never taken for more than
  * the log shows.
  */
-function broughtWork(
+export function broughtWork(
 	entry: Record<string, unknown>,
 	own: readonly string[] | undefined,
 ): boolean {

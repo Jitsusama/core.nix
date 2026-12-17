@@ -17,6 +17,7 @@
 
 import * as path from "node:path";
 import { stripHeredocBodies } from "../../../shell/index.ts";
+import { DOCUMENT_PREFIXES } from "../creation/id.ts";
 
 /** The document a call reads, by id, and how it reads it. */
 export interface DocumentRead {
@@ -25,7 +26,7 @@ export interface DocumentRead {
 }
 
 const DOCUMENT_DIRS = "(?:plans|research|briefs|reports)";
-const DOCUMENT_ID = "((?:PLAN|RSCH|BRIF|RPRT)-\\d{8}-[0-9A-Z]{6})";
+const DOCUMENT_ID = `((?:${DOCUMENT_PREFIXES.join("|")})-\\d{8}-[0-9A-Z]{6})`;
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -89,5 +90,5 @@ export function documentReadReason(read: DocumentRead): string {
 		read.how === "whole"
 			? `This reads all of ${read.id}`
 			: `This reads ${read.id} from the shell`;
-	return `Quest workflow: ${what}, and every turn after pays for what it brings into the context. Read it through the quest tool instead: \`quest show\` with id ${read.id} gives its outline (sections, their sizes, open items), with \`title\` one section, and with \`query\` one item and its notes, or, given words no item reads, the lines holding them (\`a|b\` for either), numbered for a \`read\` with an offset.`;
+	return `Hypha workflow: ${what}, and every turn after pays for what it brings into the context. Read it through the hypha tool instead: \`hypha show\` with id ${read.id} gives its outline (sections, their sizes, open items), with \`title\` one section, and with \`query\` one item and its notes, or, given words no item reads, the lines holding them (\`a|b\` for either), numbered for a \`read\` with an offset.`;
 }

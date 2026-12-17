@@ -31,17 +31,6 @@ import { defaultWorkspaceRoot } from "../workspace.ts";
 import { updateScoreboard } from "./scoreboard.ts";
 import { recordHere, settleOnLoadedQuest } from "./session.ts";
 
-/** What an `agent_before_settle` handler may return, as pi 0.87 defines it. */
-interface BeforeSettleResult {
-	entries?: {
-		type: "custom_message";
-		customType: string;
-		content: string;
-		display: boolean;
-	}[];
-	continue?: boolean;
-}
-
 /** Guard each tool call, and read back the quest records it touched. */
 export function watchToolCalls(
 	pi: ExtensionAPI,
@@ -78,20 +67,17 @@ export function watchToolCalls(
 	);
 
 	// Before the run settles, continue once with whatever record breakage
-	// it left. The event arrived after the pi this package builds against,
-	// so it is registered through the untyped surface; an older pi never
-	// fires it, and the per-call reports still reach the agent.
-	const onBeforeSettle = pi.on.bind(pi) as unknown as (
-		event: "agent_before_settle",
-		handler: () => Promise<BeforeSettleResult | undefined>,
-	) => void;
-	onBeforeSettle("agent_before_settle", async () => {
+	// it left. An older pi never fires the event, and the per-call
+	// reports still reach the agent. The entries another handler asked
+	// for are kept: what a handler returns takes the place of them all.
+	pi.on("agent_before_settle", async (event) => {
 		const message = watch.settle();
-		if (!message) return;
+		if (!message) return undefined;
 		return {
 			entries: [
+				...event.entries,
 				{
-					type: "custom_message",
+					type: "custom_message" as const,
 					customType: "quest-record",
 					content: message,
 					display: true,
@@ -186,14 +172,14 @@ function settleLate(
 		// the place of the error that came first, so it is said instead.
 		if (threw === undefined) throw error;
 		process.stderr.write(
-			`[quest-workflow] a session that loaded its quest late couldn't be recorded on ${state.questId}: ${messageOf(error)}\n`,
+			`[quest-workflow] a session that extended its hypha late couldn't be recorded on ${state.questId}: ${messageOf(error)}\n`,
 		);
 	}
 	if (threw !== undefined) throw threw.error;
 }
 
 const LET_GO =
-	"The quest this session last held was never found again, so it has none loaded now.";
+	"The hypha this session last held was never found again, so it extends none now.";
 
 /**
  * Say that the quest the log named was let go: on a screen as a warning,

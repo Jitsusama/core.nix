@@ -15,15 +15,48 @@
 //! ask, since asking again may find it there.
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::reader::Reader;
-use super::{Between, NODE_WITHIN, Unreached, Went, one_lined, reaches, reaches_beside, unreached};
+use super::{
+    Answering, Between, NODE_WITHIN, Unreached, Went, one_lined, reaches, reaches_beside, unreached,
+};
 use crate::client::Client;
 use crate::node::document::kept_home;
 use crate::share::exchange::Places;
 use crate::share::ledger::is_quest;
+use crate::unlike::Kind;
 use crate::wire::{ReadsAs, ReadsAsHere, Reply, Request, Response};
+
+impl Answering {
+    /// It, counting in the file `kept` each quest it refuses an end
+    /// that doesn't reach it: a session on this machine reads any
+    /// quest it holds, so each is a difference this machine makes
+    /// ([`Kind::LinkQuestRead`]). With none it counts nothing, as an
+    /// end told no folder of its machine's own.
+    pub(in crate::link) fn counting(&self, kept: Option<PathBuf>) -> Self {
+        Self {
+            unlike: kept,
+            ..self.clone()
+        }
+    }
+
+    /// Says `line` on the log as any is said ([`Self::tell`]), of an
+    /// ask that was judged and went as `went`, counted first where
+    /// the other end was refused the quest for not reaching it. One
+    /// this machine's node refused or didn't answer is refused any
+    /// session so, and counted as nothing.
+    pub(super) fn tell_judged(&self, line: String, went: &Went) {
+        let unreached = matches!(
+            went,
+            Went::Unreached | Went::UnreachedSo(_) | Went::NotAsHere(_) | Went::Unread(_)
+        );
+        if unreached && let Some(kept) = &self.unlike {
+            crate::unlike::count_in(kept, Kind::LinkQuestRead, None);
+        }
+        self.tell(line, went);
+    }
+}
 
 /// By which of this machine's records an end reaches a quest.
 #[derive(Clone)]
@@ -163,7 +196,7 @@ fn kept_from(here: &str) -> String {
 
 /// Whether `error` is of a whole line a node wrote that this build
 /// couldn't read, and not of a node that wrote none.
-fn unreadable(error: &io::Error) -> bool {
+pub(super) fn unreadable(error: &io::Error) -> bool {
     type Inner = dyn std::error::Error + Send + Sync;
     (error.get_ref()).is_some_and(Inner::is::<serde_json::Error>)
 }

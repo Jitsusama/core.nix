@@ -373,13 +373,18 @@
         ../Margin.qml
         ../MarginSays.qml
         ../Marks.js
+        ../../margin-cat/MarginCatComes.js
         ../../margin-cat/MarginCatFollows.js
+        ../../margin-cat/MarginCatHops.js
+        ../../margin-cat/MarginCatLeaps.js
         ../../margin-cat/MarginCatLedge.qml
         ../../margin-cat/MarginCatLetters.js
         ../../margin-cat/MarginCatMail.js
         ../../margin-cat/MarginCatPosts.js
+        ../../margin-cat/MarginCatRests.js
         ../../margin-cat/MarginCatRounds.js
         ../../margin-cat/MarginCatTrots.js
+        ../../margin-cat/MarginCatWaits.js
       ];
     in
     pkgs.runCommandLocal "the-margins-things-stand-level" { } ''
@@ -434,15 +439,23 @@
       pace = 1.0e-2;
       rests = 2000;
     };
+    # A notice lies as a letter beside her and no card is drawn, as on
+    # Joel's machine (modules/margin-cat/home.nix), where the cases on
+    # niri otherwise run with cards: with those, the puppy's case sent
+    # its notice and no letter was ever asked for.
+    shell.notices.reach = "count";
     # Five parts side by side, of 92 to 155 s of cases each by their
     # times on 9 December (--durations): in one run its 25 cases took
     # 665 s, the longest build of every gate a change to the shell's
-    # files ran, eleven minutes of each.
+    # files ran, eleven minutes of each. A sixth is the puppy's one
+    # case, the only one a letter lies in, so the ledge plays in no
+    # other part's count of her frames.
     parts = [
       "test_keys_back_on_its_column_ride_it_back_with_its_window"
       "test_the_cat_stretches_as_the_screen_unlocks"
       "test_an_empty_workspace_has_it_fall_to_the_floor_and_climb_back"
       "test_a_middle_row_closed_under_it_has_it_fall_onto_the_row_below"
+      "test_the_puppy_keeps_beside_her_with_a_letter_lying"
     ];
     # A virtual pointer, to pet it and click beside it.
     given = [

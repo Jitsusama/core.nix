@@ -14,7 +14,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ownerRepoFromRemote } from "../../core/review/providers/github/claims.ts";
-import { opensAsHyphaId } from "../quest/creation/id.ts";
+import { documentFolderOf, opensAsHyphaId } from "../quest/creation/id.ts";
 import { gitRules } from "../sandbox/sandbox.ts";
 import { gitRun } from "../sandbox/tree-git.ts";
 import type { Place } from "./places.ts";
@@ -36,14 +36,6 @@ export interface PlaceWorld {
 }
 
 const GITHUB = "https://github.com";
-
-/** Where each kind of document lives in its quest's folder, by id prefix. */
-const DOCUMENT_FOLDER: Record<string, string> = {
-	PLAN: "plans",
-	RSCH: "research",
-	BRIF: "briefs",
-	RPRT: "reports",
-};
 
 /** A line, or a line and column, after a path, as compilers print them. */
 const LINE_SUFFIX = /:\d+(?::\d+)?$/;
@@ -106,12 +98,11 @@ function pathTarget(path: string, home: string): string | undefined {
 }
 
 function questTarget(id: string, questsRoot: string): string | undefined {
-	const prefix = id.slice(0, 4);
 	if (opensAsHyphaId(id)) {
 		const readme = join(questsRoot, id, "README.md");
 		return existsSync(readme) ? pathToFileURL(readme).href : undefined;
 	}
-	const folder = DOCUMENT_FOLDER[prefix];
+	const folder = documentFolderOf(id);
 	if (!folder) return undefined;
 	const document = documentIn(questsRoot, folder, id);
 	return document ? pathToFileURL(document).href : undefined;

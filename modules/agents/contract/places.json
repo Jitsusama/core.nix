@@ -2974,7 +2974,7 @@
       "depth": 1,
       "key": "row:cell/TIDE01:quest",
       "kind": "figure",
-      "name": "Quest",
+      "name": "Hypha",
       "order": 13312,
       "parent": "row:cell/TIDE01:work",
       "place": "cell/TIDE01",
@@ -4395,7 +4395,7 @@
       "identifies": true,
       "key": "row:cell/TIDE01:quest-id",
       "kind": "figure",
-      "name": "Quest Id",
+      "name": "Hypha Id",
       "order": 59392,
       "place": "cell/TIDE01",
       "side": [
@@ -4889,6 +4889,12 @@
           "said": "thinking"
         },
         {
+          "as": "moment",
+          "at": 1797248400000,
+          "name": "Last Spoke",
+          "said": "{time}"
+        },
+        {
           "figure": {
             "shape": "spark",
             "values": [0, 0, 0, 0, 0, 0, 0.1, 0.5, 1.0, 0.8],
@@ -4945,7 +4951,7 @@
           "said": "Your AI proxy token · $24,349 of $40,000"
         },
         {
-          "name": "Quest",
+          "name": "Hypha",
           "said": "QEST-20261203-TIDE01"
         },
         {
@@ -5020,7 +5026,7 @@
           "said": "#repo/kelp"
         },
         {
-          "name": "Quest",
+          "name": "Hypha",
           "said": "QEST-20261209-KELP01"
         }
       ],
@@ -5235,7 +5241,7 @@
       "key": "row:networks:heading:project",
       "place": "networks",
       "kind": "heading",
-      "name": "Quests",
+      "name": "Hyphae",
       "order": 6144,
       "depth": 0,
       "acts": []

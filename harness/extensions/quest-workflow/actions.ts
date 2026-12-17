@@ -17,8 +17,9 @@ import { nearestWord } from "../../lib/internal/nearest.ts";
  * titles the same evening, and a core release waits on a person.
  * `queue-first` and `queue-normal` came the same way, for one lab's
  * builds to go ahead of the rest that night. `orchestrate` and
- * `unorchestrate` mark a quest whose session orchestrates the quests
- * below it, while core is not published. `need-add` and `need-remove`
+ * `unorchestrate` came for a mark on a quest whose session orchestrated
+ * the quests below it; the first now refuses and the second clears a
+ * mark one still carries (verbs/orchestrate.ts). `need-add` and `need-remove`
  * say what a quest needs of a machine, in mycelium's words, which core
  * knows nothing of. `budget` names what a quest's model calls draw on,
  * which core knows nothing of either, and `budget-sweep` names one for

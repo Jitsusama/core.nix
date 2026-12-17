@@ -22,14 +22,19 @@
  *   they share the CPU with too much else. The VMs running are counted
  *   on the machine as well as in the queue, since a command can pick
  *   its check from a variable the queue can't read, and a session on
- *   older code runs its VMs outside the queue. And walks of World's git
- *   objects, whose packs evict each other from the page cache that the
- *   memory available counts as free (see {@link WALKS_AT_ONCE}), and
- *   which go one at a time once memory stalls (see needs.ts's walksAtOnce).
+ *   older code runs its VMs outside the queue. And walks of a heavy
+ *   checkout's git objects, whose packs evict each other from the page
+ *   cache that the memory available counts as free (see
+ *   {@link WALKS_AT_ONCE}), and which go one at a time once memory
+ *   stalls (see needs.ts's walksAtOnce).
+ * - **What a place tells**: the queue names no project, no build tool
+ *   of one place's own and no repository. The machine's config tells
+ *   the projects whose runs are timed and the heavy builders and
+ *   checkouts (told.ts), handed in with where a command runs.
  * - **Order**: timed work before bulk, quick work before the rest of
  *   bulk, then work another session waits on (see awaited.ts), then the
- *   oldest first. Walks of World's objects then take the places walks
- *   hold by the class their caller gave World's push gate
+ *   oldest first. Walks of a heavy checkout's objects then take the
+ *   places walks hold by the class their caller gave its push gate
  *   (`WORLD_PUSH_CLASS`, 0 first, see push-class.ts), and within a class
  *   pushes, fetches of main and a branch's own work ahead of other
  *   walks, each in the order they had. A job its limit holds back lets
@@ -57,6 +62,11 @@
 
 import { homedir } from "node:os";
 import {
+	searchesCheckoutWhole,
+	searchesHomeWhole,
+	type Where,
+} from "./heavy-walks.ts";
+import {
 	CARGO,
 	CHANGED_CHECKS,
 	EVAL_TESTS,
@@ -73,16 +83,17 @@ import { programsRun } from "./programs-run.ts";
 import { MOST_SHELLS_DEEP, shellBodies } from "./shell-bodies.ts";
 import { markedRunSteps, type RunStep, runSteps, stepsOf } from "./steps.ts";
 import {
-	GIT_WALK,
-	onlyPushesDry,
-	worldWalkSteps,
-	worldWalks,
-} from "./world-git-walks.ts";
+	buildsByTold,
+	escapeRegExp,
+	evaluatesByTold,
+	type Told,
+} from "./told.ts";
 import {
-	searchesHomeWhole,
-	searchesWorldWhole,
-	type Where,
-} from "./world-walk.ts";
+	GIT_WALK,
+	heavyWalkSteps,
+	heavyWalks,
+	onlyPushesDry,
+} from "./walk-steps.ts";
 
 export {
 	CAPPED_NIX,
@@ -104,6 +115,14 @@ export {
 	VM_SPREAD_MS,
 	VM_STEADY_MS,
 } from "./bounds.ts";
+export {
+	pushesApart,
+	pushesHeavy,
+	pushesWithin,
+	skipsPushHooks,
+	type Where,
+	walkOf,
+} from "./heavy-walks.ts";
 export {
 	isVm,
 	type Job,
@@ -148,24 +167,31 @@ export {
 	waitReasons,
 	waitsWithRoom,
 } from "./next-turn.ts";
+
+import { WALK } from "./walk-kind.ts";
+
 export { stepsOf } from "./steps.ts";
-export {
-	pushesRoomWorld,
-	pushesWithin,
-	pushesWorld,
-	skipsWorldPushHooks,
-	type Where,
-	walkOf,
-} from "./world-walk.ts";
+export type { Told } from "./told.ts";
 
 /**
- * The least a command is held to whatever its earlier runs held: a zone's
+ * Whether a step runs evaluation tests: Nix's own, or a told
+ * builder's run of them (`evaluates` in its config).
+ */
+function runsEvalTests(step: string, told: Told): boolean {
+	return (
+		EVAL_TESTS.test(step) ||
+		(evaluatesByTold(told.heavyBuilders)?.test(step) ?? false)
+	);
+}
+
+/**
+ * The least a command is held to whatever its earlier runs held:
  * evaluation tests' {@link EVAL_TESTS_GIB} when a step of it runs them,
  * else nothing. A chain that runs them last may have stopped before them
  * every time it ran, so what it held then says nothing of them.
  */
-export function leastGibOfCommand(command: string): number {
-	return runSteps(command).some((step) => EVAL_TESTS.test(step))
+export function leastGibOfCommand(command: string, told: Told = {}): number {
+	return runSteps(command).some((step) => runsEvalTests(step, told))
 		? EVAL_TESTS_GIB
 		: 0;
 }
@@ -214,26 +240,6 @@ const TYPE_CHECK_SCRIPT = new RegExp(
 	String.raw`(?<![\w./-])(?:(?:pnpm|bun)${RUNNER_FLAGS}(?:\s+run${RUNNER_FLAGS})?|yarn${RUNNER_FLAGS}(?:\s+workspace\s+\S+)?(?:\s+run${RUNNER_FLAGS})?|npm${RUNNER_FLAGS}\s+run(?:-script)?${RUNNER_FLAGS})\s+(?!\S*watch)type-?check(?::[\w-]+)*(?![\w:-])(?![^\n|]*\s(?:-w|--watch)(?![\w-]))`,
 );
 
-/**
- * Tectonix's build or install of a World target, which evaluates World
- * and builds it: on 3 December six ran at once, none waiting a turn, at
- * a load of 99 to 115 on 12 cores (76BFA599). Its run is left out but
- * for evalTests, as one can serve for as long as it runs.
- *
- * tec counts only as the program a step runs, by its name or its path
- * through a bin folder, past what the step sets and runs under and the
- * shell's words that open its part of a compound command: `mv tec
- * build` and `cp ~/bin/tec install/` move files (lean 000004 on #2698,
- * A). Its words are spaced within the step, so they never cross the
- * line that joins two, and one asked for its help builds nothing
- * (council 000018 on #2696). An option's name opens with a word
- * character, so `--ab` reads only one way, and the help is looked for
- * only once a space follows tec, so a step of words like tech isn't
- * scanned again from each (lean 000004, B).
- */
-const TEC_BUILDS =
-	/^\s*(?:\S*\/\.?bin\/)?tec(?=[ \t])(?![^\n|]*[ \t](?:--help|-h)(?![\w-]))(?:[ \t]+--?\w[\w-]*(?:=\S+|[ \t]+[^\s-]\S*)?)*[ \t]+(?:build|install)(?![\w-])/;
-
 /** A test of what runs, one step a line, as `kindOf` joins them. */
 interface ReadsRuns {
 	readonly test: (runs: string) => boolean;
@@ -261,15 +267,33 @@ const GATE_CHECK: ReadsRuns = {
 			),
 };
 
-/** Whether any step of `runs` builds or installs with Tectonix. */
-const TEC_BUILD: ReadsRuns = {
-	test: (runs) =>
+/**
+ * Whether any step of `runs` is a told builder's heavy work, which
+ * waits a build's turn: one of its builds, each of which evaluates
+ * and builds a target of its place's repository, or its run of
+ * evaluation tests. On 3 December six such builds ran at once, none
+ * waiting a turn, at a load of 99 to 115 on 12 cores (76BFA599). Any
+ * other run of it is left out, as one can serve for as long as it
+ * runs.
+ *
+ * A builder counts only as the program a step runs, by its name or
+ * its path through a bin folder, past what the step sets and runs
+ * under and the shell's words that open its part of a compound
+ * command: `mv` and `cp` given its name and a verb move files (lean
+ * 000004 on #2698, A; told.ts has how its words are read).
+ */
+function toldBuilds(runs: string, told: Told): boolean {
+	const builders = told.heavyBuilders;
+	if (builders === undefined || builders.length === 0) return false;
+	return (
+		(evaluatesByTold(builders)?.test(runs) ?? false) ||
 		runs
 			.split("\n")
 			.some((step) =>
-				programsRun(step).some((program) => TEC_BUILDS.test(program)),
-			),
-};
+				programsRun(step).some((program) => buildsByTold(program, builders)),
+			)
+	);
+}
 
 /**
  * The one map from a command to its kind, first match winning. A VM
@@ -333,7 +357,6 @@ const KINDS: readonly (readonly [ReadsRuns, Kind])[] = [
 		),
 		"build",
 	],
-	[TEC_BUILD, "build"],
 	[GATE_CHECK, "build"],
 	[CHANGED_CHECKS, "build"],
 	[new RegExp(THERE_HERE), "build"],
@@ -370,16 +393,19 @@ function kindWithin(
 	const timed = timedKindOf(runs, where, runsInTimedProject);
 	if (timed !== undefined) return timed;
 	// A search of the whole home folder runs and is spoken to on its
-	// result (world-walk.ts's homeSearchWords). It walks World's
-	// checkouts with everything else, so it waits as a whole-World
-	// search does.
-	if (searchesWorldWhole(command, where)) return "build";
+	// result (heavy-walks.ts's homeSearchWords). It walks every
+	// checkout with everything else, so it waits as a search of a
+	// whole heavy checkout does.
+	if (searchesCheckoutWhole(command, where)) return "build";
 	if (searchesHomeWhole(command, where) !== undefined) return "build";
 	// An evaluation's expression is quoted, which reading the steps blanks
 	// as prose, so what it evaluates is read from the command as written.
 	if (EVALUATES.test(runs) && SYSTEM_EVALUATION.test(command)) return "build";
 	const kind = KINDS.find(([pattern]) => pattern.test(runs))?.[1];
 	if (kind !== undefined) return kind;
+	// Read after the map: every kind the map reads past where a told
+	// builder once stood in it is a build too, so the kind is the same.
+	if (toldBuilds(runs, where)) return "build";
 	if (depth < MOST_SHELLS_DEEP) {
 		for (const body of shellBodies(command)) {
 			const within = kindWithin(body, where, depth + 1);
@@ -388,7 +414,7 @@ function kindWithin(
 	}
 	// A dry push with its hooks off walks nothing, so it waits behind none.
 	if (onlyPushesDry(command)) return undefined;
-	return worldWalks(marked, where).length > 0 ? "world-walk" : undefined;
+	return heavyWalks(marked, where).length > 0 ? WALK : undefined;
 }
 
 /**
@@ -401,7 +427,7 @@ function kindWithin(
  * variables before a walk). Reading kindOf over each run of steps
  * instead costs the square of their count, and a quoted expression the
  * steps blank reads as no evaluation at all. None when no one step
- * runs it, as a search of a whole World checkout or home, which kindOf
+ * runs it, as a search of a whole heavy checkout or home, which kindOf
  * reads off the whole command, runs none.
  */
 export function heavyStepsAt(
@@ -423,12 +449,13 @@ export function heavyStepsAt(
 		return inTimedProject;
 	};
 	const evaluatesSystem = SYSTEM_EVALUATION.test(command);
-	const walking = new Set(worldWalkSteps(read, where).map(({ at }) => at));
+	const walking = new Set(heavyWalkSteps(read, where).map(({ at }) => at));
 	return read.flatMap(({ step }, place) =>
 		((TIMED_RUN.test(step) || NPM_TEST.test(step)) && timedProject()) ||
 		STAMP_SUITE.test(step) ||
 		(EVALUATES.test(step) && evaluatesSystem) ||
 		KINDS.some(([pattern]) => pattern.test(step)) ||
+		toldBuilds(step, where) ||
 		walking.has(place)
 			? [place]
 			: [],
@@ -486,51 +513,6 @@ function timedProject(
 	if (words === undefined || words.length === 0) return undefined;
 	const any = words.map((word) => escapeRegExp(word)).join("|");
 	return new RegExp(`(?:^|/)[^/\\s]*(?:${any})[^/\\s]*(?:/|$)`);
-}
-
-/** `text` as a pattern that matches it and nothing else. */
-function escapeRegExp(text: string): string {
-	return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-/**
- * Whether a command may be a timed project's run or a deploy's stamp,
- * were its folder one: the reading that needs the config's word, so a
- * caller that reads the config anew asks it only for such a command.
- * It is {@link kindOf}'s own reading of a timed run and a stamp
- * ({@link timedKindOf}) with every folder taken as a timed project's,
- * so it passes over no command that reading takes as one whatever the
- * config tells, however the command is spelt. It reads on into what a
- * shell runs from its quoted word whatever else the command runs,
- * where kindOf stops at the first kind it finds: what reads a command
- * step by step takes such a step as a timed run though a build stands
- * beside it (council 000032, F36). Each step is looked at alone as
- * well, parted as such a reader parts them ({@link stepsOf}, at a
- * separator within quotes too), since it reads each with shells of
- * its own to open and a part of a quoted word as a step (council
- * 000033, F59). A stamp known by its suite's file, which needs no word
- * of the config, is one too. Where it runs says nothing here: every
- * folder is taken as a timed project's.
- */
-export function mayBeTimed(command: string): boolean {
-	return (
-		mayBeTimedWithin(command, 0) ||
-		stepsOf(command).some((step) => mayBeTimedWithin(step, 0))
-	);
-}
-
-/** A place for the look's reading, which asks nothing of it. */
-const ANYWHERE: Where = { home: "/" };
-
-/** {@link mayBeTimed}, read `depth` shells in, as {@link kindWithin} goes. */
-function mayBeTimedWithin(command: string, depth: number): boolean {
-	if (timedKindOf(runsOf(command).runs, ANYWHERE, () => true) !== undefined) {
-		return true;
-	}
-	return (
-		depth < MOST_SHELLS_DEEP &&
-		shellBodies(command).some((body) => mayBeTimedWithin(body, depth + 1))
-	);
 }
 
 /**
@@ -601,7 +583,7 @@ export const KIND_SAID: Readonly<Record<Kind, string>> = {
 	"vm-check": "a VM check",
 	benchmark: "a benchmark",
 	build: "a build",
-	"world-walk": "a walk of World's git objects",
+	[WALK]: "a walk of a heavy checkout's git objects",
 	stamp: "a deploy stamp",
 	"timed-run": "a timed run",
 };
@@ -609,22 +591,20 @@ export const KIND_SAID: Readonly<Record<Kind, string>> = {
 /**
  * The step of a command that does its heavy work, whole, never a line of
  * a heredoc: a commit message naming changed-checks was once the step
- * named, and the build beside it was held to that tool's memory. A
- * zone's evaluation tests name it wherever they come in a chain, since
+ * named, and the build beside it was held to that tool's memory.
+ * Evaluation tests name it wherever they come in a chain, since
  * they hold the most: named by the cargo build before them, a chain's
  * peak would be charged to every plain run of that build.
- * `timedProjects` are the words the machine's config tells of the
- * projects whose runs are timed, by which a step that names its
- * wrapper by its path is known: left out, such a step is none.
+ * `told` is what the machine's config tells the queue of its place:
+ * the words of the projects whose runs are timed, by which a step
+ * that names its wrapper by its path is known, and the heavy builders,
+ * by which a step that runs one is. Left out, such a step is none.
  */
-export function stepOf(
-	command: string,
-	timedProjects: readonly string[] = [],
-): string {
+export function stepOf(command: string, told: Told = {}): string {
 	const steps = stepsOf(command);
-	const heavy = (one: string) => kindOfStep(one, timedProjects) !== undefined;
+	const heavy = (one: string) => kindOfStep(one, told) !== undefined;
 	return (
-		steps.find((one) => EVAL_TESTS.test(one) && heavy(one)) ??
+		steps.find((one) => runsEvalTests(one, told) && heavy(one)) ??
 		steps.find(heavy) ??
 		// A walk alone says nothing of the folder a `cd` before it gave it.
 		steps.find((one) => GIT_WALK.test(one)) ??
@@ -637,17 +617,17 @@ export function stepOf(
  * Each step of a command that runs heavy work, in order, as written,
  * with its kind. The queue gives the whole command one turn, as the
  * heaviest of these, so a VM step beside a build makes the build hold a
- * VM slot (shell/shell-habits.ts refuses that). `timedProjects` are
- * the config's words, as {@link stepOf} takes them: with them, a timed
+ * VM slot (shell/shell-habits.ts refuses that). `told` is what the
+ * config tells, as {@link stepOf} takes it: with its words, a timed
  * run that names its wrapper by its path is one step of its own kind,
  * whatever it times.
  */
 export function heavySteps(
 	command: string,
-	timedProjects: readonly string[] = [],
+	told: Told = {},
 ): { readonly step: string; readonly kind: Kind }[] {
 	return stepsOf(command).flatMap((step) => {
-		const kind = kindOfStep(step, timedProjects);
+		const kind = kindOfStep(step, told);
 		return kind === undefined ? [] : [{ step, kind }];
 	});
 }
@@ -657,11 +637,8 @@ export function heavySteps(
  * session runs in or a `cd` in another step says nothing of it, so a
  * timed run is known only by its wrapper's path.
  */
-function kindOfStep(
-	step: string,
-	timedProjects: readonly string[],
-): Kind | undefined {
-	return kindOf(step, { home: homedir(), timedProjects });
+function kindOfStep(step: string, told: Told): Kind | undefined {
+	return kindOf(step, { ...told, home: homedir() });
 }
 
 /**
@@ -670,15 +647,26 @@ function kindOfStep(
  * and then ran it, and was held to the build's 4 GiB while the tool
  * used 11.8.
  */
-export function needsGibOfCommand(kind: Kind, command: string): number {
+export function needsGibOfCommand(
+	kind: Kind,
+	command: string,
+	heavy: Pick<Told, "heavyBuilders" | "heavyCheckouts"> = {},
+): number {
 	// With no word of the timed projects: a step known only by its
 	// wrapper's path needs what its kind does, which the first line
-	// already takes.
+	// already takes. The heavy builders are handed on, since a step
+	// that runs one is heavy by them alone.
+	const { heavyBuilders, heavyCheckouts } = heavy;
+	const told: Told = {
+		...(heavyBuilders === undefined ? {} : { heavyBuilders }),
+		...(heavyCheckouts === undefined ? {} : { heavyCheckouts }),
+	};
+	const evalTests = evaluatesByTold(heavyBuilders);
 	return Math.max(
-		needsGibOf({ kind, what: stepOf(command) }),
+		needsGibOf({ kind, what: stepOf(command, told) }, evalTests),
 		...stepsOf(command)
-			.filter((step) => kindOf(step) !== undefined)
-			.map((step) => needsGibOf({ kind, what: step })),
+			.filter((step) => kindOfStep(step, told) !== undefined)
+			.map((step) => needsGibOf({ kind, what: step }, evalTests)),
 	);
 }
 
@@ -686,10 +674,7 @@ export function needsGibOfCommand(kind: Kind, command: string): number {
 const MOST_WHAT = 120;
 
 /** The step of a command that does its heavy work, as one short line. */
-export function whatOf(
-	command: string,
-	timedProjects: readonly string[] = [],
-): string {
-	const step = stepOf(command, timedProjects);
+export function whatOf(command: string, told: Told = {}): string {
+	const step = stepOf(command, told);
 	return step.length > MOST_WHAT ? `${step.slice(0, MOST_WHAT - 3)}...` : step;
 }

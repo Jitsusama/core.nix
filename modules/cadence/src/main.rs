@@ -85,6 +85,7 @@ mod record;
 mod records;
 mod reverted;
 mod revive;
+mod said;
 mod speed;
 mod start;
 mod stats;
@@ -166,6 +167,7 @@ fn asked(context: &Context) -> Result<(), Failure> {
     let rest = rest.iter().cloned();
     match command.as_str() {
         "tick" => run(&ticking(rest)?).map_err(failed),
+        "idle" => idle::run(rest),
         "day" => day(rest),
         "units" => units_now(rest),
         "axes" => axes::run(rest, &context.out),

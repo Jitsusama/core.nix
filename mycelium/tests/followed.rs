@@ -2,7 +2,8 @@
 //! that answers as a node's does: only the command reads a node's
 //! answers off the socket, names the folder it keeps in and chooses how
 //! it ends, so only this shows that a refusal ends it badly, that a
-//! machine's `taken` fact is read as its node writes it, that no node
+//! machine's `taken` fact is read as its node writes it, that other
+//! machines' are read as it says them, that no node
 //! is asked where no record names a build, which build its node is
 //! started from, that a node which never answers holds no run, that
 //! a run its node stops still prints what it did before, and that a
@@ -19,68 +20,19 @@
 //! Long because each test runs a command against a socket or a remote
 //! it makes, over one set of helpers the two commands' tests share.
 
-use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
-use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+mod as_a_node;
+
+use as_a_node::{machine, node, node_among, said};
+
 const MYCELIUM: &str = "/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-mycelium-0.1.0";
 const HARNESS: &str = "/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-harness-0.1.0";
-
-/// Serves `socket` as a node would, answering each client that comes
-/// with the next of `answers`, and says what each asked. An answer of
-/// null is none: the node goes once it has read the ask. A client that
-/// hasn't come in half a minute ends it, so a command that asks less
-/// than a test expects fails the test and doesn't hold it.
-fn node(socket: &Path, answers: Vec<Value>) -> JoinHandle<Vec<Value>> {
-    let listener = UnixListener::bind(socket).expect("the node listens");
-    listener.set_nonblocking(true).expect("it waits by turns");
-    std::thread::spawn(move || {
-        let mut asked = Vec::new();
-        for answer in answers {
-            let waited = Instant::now();
-            let client = loop {
-                match listener.accept() {
-                    Ok((client, _)) => break client,
-                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                        assert!(
-                            waited.elapsed() < Duration::from_secs(30),
-                            "no client came for {answer}; asked so far: {asked:?}"
-                        );
-                        std::thread::sleep(Duration::from_millis(10));
-                    }
-                    Err(error) => panic!("a client comes: {error}"),
-                }
-            };
-            client
-                .set_nonblocking(false)
-                .expect("it reads the ask whole");
-            let mut line = String::new();
-            let mut reading = BufReader::new(&client);
-            reading.read_line(&mut line).expect("it asks");
-            asked.push(serde_json::from_str(&line).expect("an ask is JSON"));
-            if !answer.is_null() {
-                writeln!(&client, "{answer}").expect("it is answered");
-            }
-        }
-        asked
-    })
-}
-
-/// What a node says this machine is, with `taken` as its fact.
-fn machine(taken: &Value) -> Value {
-    json!({"Ok": {"Machine": {
-        "name": "kestrel", "measured_at": "2026-12-05T10:00:00Z", "state": "ready",
-        "os": null, "arch": "x86_64", "model": null, "cpu": {"model": null, "cores": null},
-        "memory": null, "disk": null, "accelerators": null, "power": null, "room": null,
-        "declared": null, "declares_nothing": true, "reached": {}, "updated": null,
-        "taken": taken, "health": null,
-    }}})
-}
 
 /// Writes `kind`'s record under `home` as naming `path`.
 fn names(home: &Path, kind: &str, path: &str) {
@@ -178,6 +130,46 @@ fn a_build_its_node_refuses_ends_the_command_badly_and_is_kept() {
         "kept in mycelium's own folder where none is named"
     );
     assert_eq!(kept("harness")["at"], "2026-12-05T10:00:02Z");
+}
+
+// Only the command reads other machines' facts off the socket, as
+// the node says them of every machine it knows, this one among them.
+#[test]
+fn a_build_two_other_machines_went_back_from_is_asked_of_no_node() {
+    let home = tempfile::tempdir().expect("a temporary folder");
+    names(home.path(), "mycelium", MYCELIUM);
+    names(home.path(), "harness", HARNESS);
+    let back = json!({"kind": "mycelium", "path": MYCELIUM, "ended": "pointed back",
+        "at": "2026-12-05T09:59:00Z"});
+    let others = ["kestrel", "osprey", "skiff"].map(|name| said(name, &back));
+    let took = json!({"kind": "harness", "path": HARNESS, "ended": "took",
+        "at": "2026-12-05T10:00:02Z"});
+    let answers = vec![machine(&Value::Null), json!({"Ok": {"Taken": took}})];
+    let node = node_among(&home.path().join("node.sock"), answers, &others);
+    let ran = follows(home.path());
+    let said = lines(&ran);
+    assert_eq!(
+        (
+            ran.status.code(),
+            said[0]["ended"].clone(),
+            said[0]["why"].clone()
+        ),
+        (
+            Some(0),
+            json!("waited"),
+            json!("osprey and skiff pointed back from it")
+        ),
+        "{said:?} {}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    assert_eq!(
+        node.join().expect("the node ends"),
+        [
+            json!("Machine"),
+            json!({"Take": {"machine": "kestrel", "kind": "harness", "path": HARNESS}}),
+        ],
+        "the harness is asked and mycelium isn't"
+    );
 }
 
 #[test]

@@ -4,8 +4,10 @@ What `../sprout.rs` keeps apart from itself for its length:
 
 - `asked.rs`: what a sprout asks, as the worker socket takes it: its
   words, where it begins, and the name, model, needs, cell and quest
-  it may name too; what its lane is told first and runs as; what its
-  asker is answered of that lane; and what the node says of its
+  it may name too, and the id its quest is made under; what its lane
+  is told first and runs as, a sprout's own command with that id in
+  its seed where it names one; what its asker is answered of that
+  lane; and what the node says of its
   asking, how the asking hold stood and what its session says was
   typed, kept only from a process its pi started itself and fenced
   in nothing, as the start carries it and as the lane's seat is told
@@ -36,9 +38,20 @@ What `../sprout.rs` keeps apart from itself for its length:
   which is no worker beside it: asked of that machine with no
   repository and strict, whatever fence its asker's hold runs in,
   and refused a folder, a zone or a machine no link reaches.
+- `placed.rs`: where a sprout that names no machine, no folder and
+  no zone begins, from a hold that stands in its sessions' home
+  on a cloud machine: where the node places it among this machine
+  and the cloud machines beside it that a sprout may name, in a
+  tree cut there for its asker's zone or with no repository; and
+  on its asker's machine, as every other lane does.
+- `regrow.rs`: a regrow a session asks of another session of its
+  machine, refused of a hold the node says runs strictly fenced. It
+  is no sprout, and is asked as one is, from a hold the node started.
 - `within.rs`: the folder a lane below its asker's hold begins in,
   the hold's tree or one within it as the disk has it, and the word
   that asks for no repository where that tree holds nothing so named.
+  A folder named beyond that tree is counted as it is refused, as
+  one a session on a machine made for the person may name.
 - `tests.rs`: a lane sprouted through the worker socket. Its words and
   folder are judged, it starts on this machine within the asking hold's
   tree in the strict fence, it counts toward the asking session, and its

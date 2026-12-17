@@ -2,7 +2,7 @@
 // machines, which the page is never drawn without, and apart from them the
 // ties, the feedings, the forages, the networks, the builders and the
 // balance, each of which only a node new enough, or one where its service
-// runs, serves. A kind watched apart moves the page as any does, but its
+// runs, serves. His looks are watched apart too, of the to-do daemon's feed. A kind watched apart moves the page as any does, but its
 // standing and its trouble aren't the page's, so a node that doesn't serve
 // it just says none of it. The web is laid out once the ties have answered, so until then the
 // page says it is reaching; a node that refuses to tell them, as one too old
@@ -103,11 +103,11 @@ function watch(heeding: Heeding): Watches {
    * Watches a kind the page is drawn without, saying none of its trouble; the page is told
    * as its watch breaks or mends, since a kind refused is one it may have to say.
    */
-  const apart = (kind: string): Apart => {
+  const apart = (kind: string, feed = "node"): Apart => {
     let once = false;
     let broken = false;
     const { held } = follow(
-      { feed: "node", kind },
+      { feed, kind },
       {
         moved: () => {
           once = true;
@@ -153,6 +153,7 @@ function watch(heeding: Heeding): Watches {
 
   const [ties, feedings, forages] = [apart("tie"), apart("fed"), apart("forage")];
   const networks = apart("network");
+  const looks = apart("look", "to-do");
   // What each watch holds, filled as its records arrive. A kind watched apart is
   // there only once it has answered, so a node that doesn't serve it reads as
   // one that says nothing of it rather than one with none.
@@ -175,6 +176,10 @@ function watch(heeding: Heeding): Watches {
     // three, and is taken once the node says its networks.
     get network() {
       return networks.answered() ? networks.held : undefined;
+    },
+    // A machine whose sites name no such feed, or whose daemon is away, says none.
+    get look() {
+      return looks.answered() ? looks.held : undefined;
     },
   };
   document.addEventListener("visibilitychange", () => {

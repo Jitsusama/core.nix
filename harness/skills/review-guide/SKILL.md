@@ -18,8 +18,8 @@ writing the review rather than reading the change.
 Six tools cover the whole arc, from a branch to a merge. They
 speak one vocabulary
 regardless of what hosts the change, so the same phrasing
-works on a GitHub pull request, a Meteorite change and a
-stack of local branches.
+works on a GitHub pull request, a change on another host and
+a stack of local branches.
 
 They are split by what you are trying to do, not by what you
 are doing it to. The subject is nearly always the change, so
@@ -254,9 +254,15 @@ so do not read an uncontested finding as a corroborated one.
 ## Putting Work Up
 
 `review_offer propose` turns a branch into a change. From a checkout,
-`review_offer propose draft:false` is usually the whole call: the head
-comes from the branch you are on, the base from the repo's trunk, and
-the title from the last commit's subject.
+`review_offer propose` with `draft` said is usually the whole call: the
+head comes from the branch you are on, the base from the repo's trunk,
+and the title from the last commit's subject, with a conventional type
+and scope taken off and the rest put in Title Case. A title you give
+is held to the same form, so never give a commit's subject as one.
+`draft:false` asks people to look, so outside the person's own
+repositories it is refused until a council of ours has read the
+change, as below: there, put it up with `draft:true`, which needs no
+council unless it names reviewers, or start the council first.
 
 **Our own council reads it first.** A proposal that isn't a draft, a
 move to ready and a request for reviewers are each refused until a
@@ -434,8 +440,14 @@ commit: the individual commits carry why a change was made and what
 drove it, and a squash throws that away.
 
 Every merge says `person`: one sentence of what changes for the
-person, or that there is nothing for them to see or try. A merge
-without it is refused before anything merges. The answer gives what
+person, which opens with the act they do or the thing they see
+("Type /harness to read which code a session runs"). A merge without
+it, or with one that opens with "Merged", "Landed" or "Nothing", is
+refused before anything merges. Leave out that it merged and whether
+their machine runs it yet: the answer says whether it does, for you
+to tell them beside anything they could type or press. Where the
+change alters nothing they meet, say the one word `nothing`, and no
+line is kept for them. The answer gives what
 undoes the merge, worked out from the commit it made; tell the person
 both in the reply that ends the run, the undoing as what you do at
 their word ("say so and I revert it"), never as a command for them to
@@ -617,7 +629,8 @@ A round's roster is chosen in layers, and the first that applies wins:
 
 1. The set the round names with `set`, from `review.ask.sets`, or
    `built-in` for the package's own.
-2. The set `review.ask.quests` names for the loaded quest.
+2. The set `review.ask.quests` names for the hypha the session
+   extends.
 3. The set `review.ask.projects` names for the change's repository,
    keyed like `github:Jitsusama/agentic-harness.pi`.
 4. The roster written straight under `review.ask`.
@@ -1015,9 +1028,9 @@ That caution is not decoration. `changed` comes from the
 backend saying an anchor no longer describes the change, and
 the backends do not mean the same thing by its absence.
 GitHub's flag tracks whether the diff hunk is still there, so
-absence does correlate with unchanged code. Meteorite reports
-it absent **always**, because its server keeps the witness
-commit reachable and an anchor there can never strand. So a
+absence does correlate with unchanged code. A backend whose
+server keeps the witness commit reachable reports it absent
+**always**, since an anchor there can never strand. So a
 positive signal is evidence and its absence is not evidence of
 the opposite, which is why the reception never claims nothing
 moved and the wording says which backend you are looking at.

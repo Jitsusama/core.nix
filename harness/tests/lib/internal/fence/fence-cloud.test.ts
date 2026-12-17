@@ -8,15 +8,7 @@
  * what they were told.
  */
 
-import { spawnSync } from "node:child_process";
-import {
-	chmodSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	statSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -33,84 +25,29 @@ import {
 	withCloudNote,
 } from "../../../../lib/internal/sandbox/sandbox.ts";
 import { sandboxFolders } from "../../../../lib/internal/sandbox/strict-rules.ts";
+import { type ToldStandIns, toldStandIns } from "./support/told-stand-ins.ts";
+// Imported only to be named, so `--changed` runs this file when it changes.
+import "../../../support/landrun-stand-in.sh";
 
 const token = `ya29.${"a0B1-c2_D3".repeat(20)}`;
 
 describe("a fenced command's cloud account", () => {
-	let base: string;
-	let bwrap: string;
-	let landrun: string;
-
-	/**
-	 * A stand-in that writes its arguments to `said`, then runs what follows
-	 * the first `--`. landrun's hands the command only what each `--env`
-	 * names, as landrun does, so a variable it isn't told never arrives.
-	 */
-	function standIn(name: string): string {
-		const path = join(base, name);
-		const run =
-			name === "landrun"
-				? [
-						"given=()",
-						'while [ "$#" -gt 0 ] && [ "$1" != -- ]; do',
-						// biome-ignore lint/suspicious/noTemplateCurlyInString: bash expands it, not JavaScript.
-						'  if [ "$1" = --env ]; then shift; case $1 in *=*) given+=("$1");; *) [ -n "${!1+set}" ] && given+=("$1=${!1}");; esac; fi',
-						"  shift",
-						"done",
-						// biome-ignore lint/suspicious/noTemplateCurlyInString: bash expands it, not JavaScript.
-						'shift; exec env -i "${given[@]}" "$@"',
-					]
-				: [
-						'while [ "$#" -gt 0 ] && [ "$1" != -- ]; do shift; done',
-						'shift; exec "$@"',
-					];
-		writeFileSync(
-			path,
-			[
-				"#!/usr/bin/env bash",
-				`printf '%s\\n' "$@" > ${join(base, `${name}.said`)}`,
-				...run,
-			].join("\n"),
-		);
-		chmodSync(path, 0o755);
-		return path;
-	}
-
-	/** What the stand-in `name` was told, a word a line. */
-	function told(name: string): string[] {
-		return readFileSync(join(base, `${name}.said`), "utf8").split("\n");
-	}
+	let standIns: ToldStandIns;
 
 	beforeAll(() => {
-		base = mkdtempSync(join(tmpdir(), "fence-cloud-"));
-		bwrap = standIn("bwrap");
-		landrun = standIn("landrun");
+		standIns = toldStandIns(
+			"fence-cloud-",
+			new URL("../../../support/landrun-stand-in.sh", import.meta.url),
+		);
 	});
 
 	afterAll(() => {
-		rmSync(base, { recursive: true, force: true });
+		standIns.gone();
 	});
 
-	/** What `script` prints run as a fenced command handed `passed`, in a shell exporting `outside`. */
-	function fenced(
-		script: string,
-		passed: Record<string, string>,
-		outside: Record<string, string> = {},
-	): string {
-		const text = fencedCommand(script, {
-			bwrap,
-			landrun,
-			args: [],
-			rules: [],
-			passed,
-		});
-		const ran = spawnSync("bash", ["-c", text], {
-			encoding: "utf8",
-			env: { PATH: process.env.PATH ?? "", ...outside },
-		});
-		expect(ran.status, ran.stderr).toBe(0);
-		return ran.stdout;
-	}
+	/** What `script` prints fenced, as the stand-ins run it. */
+	const fenced: ToldStandIns["fenced"] = (...asked) =>
+		standIns.fenced(...asked);
 
 	it("reaches the command, in place of the settings folder the person's shell names", () => {
 		const said = fenced(
@@ -130,10 +67,13 @@ describe("a fenced command's cloud account", () => {
 			CLOUDSDK_AUTH_ACCESS_TOKEN: token,
 			CLOUDSDK_CORE_PROJECT: "a-lab-project",
 		});
-		for (const name of ["bwrap", "landrun"]) {
-			expect(told(name).join(" "), `${name}'s arguments`).not.toContain(token);
+		for (const name of ["bwrap", "landrun"] as const) {
+			expect(
+				standIns.told(name).join(" "),
+				`${name}'s arguments`,
+			).not.toContain(token);
 		}
-		const words = told("landrun");
+		const words = standIns.told("landrun");
 		for (const name of [
 			"CLOUDSDK_AUTH_ACCESS_TOKEN",
 			"CLOUDSDK_CORE_PROJECT",
@@ -168,8 +108,8 @@ describe("a fenced command's cloud account", () => {
 			expect(isHandedName(name), name).toBe(false);
 		}
 		const text = fencedCommand("true", {
-			bwrap,
-			landrun,
+			bwrap: standIns.bwrap,
+			landrun: standIns.landrun,
 			args: [],
 			rules: [],
 			passed: { "A;touch /tmp/x": "value" },

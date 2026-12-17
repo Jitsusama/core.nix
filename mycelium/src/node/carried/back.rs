@@ -408,6 +408,7 @@ impl<S: Store> Shared<S> {
             made_by: None,
             asked: None,
             starter: None,
+            arrival_kept: false.into(),
             unattended: crate::wire::Unattended::Unsaid,
             behind: false.into(),
         }

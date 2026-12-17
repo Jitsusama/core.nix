@@ -7,6 +7,8 @@
 import { describe, expect, it } from "vitest";
 import {
 	BESIDE_PATIENCE_MS,
+	callsName,
+	FRESH_NAME,
 	type Ran,
 	SPROUT_PATIENCE_MS,
 	sprout,
@@ -78,23 +80,78 @@ describe("a worker's sprout's arguments", () => {
 		]);
 	});
 
+	// KP0L6A, 16 December: a worker's start that names no machine may be
+	// placed on one beside it, so a start told as answering nothing was
+	// asked again under no name and began a second cell.
 	it.each([
 		["no worker's session asks", { on: "skiff" }],
 		["a worker's session names no machine", { worker: true }],
-	])(
-		"names no start where %s, since only a worker's start beside it takes one",
-		(_where, asked) => {
-			const args = sproutArguments({
-				words: "tea",
-				once: "sprout-17-4bca",
-				...asked,
-			});
-			expect(
-				args.some((arg) => arg.startsWith("--once")),
-				JSON.stringify(args),
-			).toBe(false);
-		},
-	);
+	])("names a start where %s, as every start is named", (_where, asked) => {
+		const args = sproutArguments({
+			words: "tea",
+			once: "sprout-17-4bca",
+			...asked,
+		});
+		expect(args, JSON.stringify(args)).toContain("--once=sprout-17-4bca");
+	});
+});
+
+describe("the name a start is asked under", () => {
+	it("is the same for the same call, and another's for another", () => {
+		const name = callsName("sess-1", "call-1");
+
+		expect(callsName("sess-1", "call-1")).toBe(name);
+		expect(callsName("sess-1", "call-2")).not.toBe(name);
+		expect(callsName("sess-2", "call-1")).not.toBe(name);
+	});
+
+	// A far machine tells the tree it cut for a start by this shape
+	// (lib/internal/reload/sprout-tree.ts).
+	it("is shaped as a fresh one is", () => {
+		const shape = new RegExp(`^${FRESH_NAME}$`, "u");
+
+		expect(callsName("sess-1", "toolu_01A-b_c")).toMatch(shape);
+		expect(callsName("", ""), "of nothing, the same shape").toMatch(shape);
+	});
+
+	// A mycelium from before the node's own socket took a name refuses
+	// one itself, before it asks any node, so nothing can have begun.
+	it("is marked as taken by no node where mycelium refuses it at its own socket", async () => {
+		const { run } = answering({
+			code: 1,
+			stdout: "",
+			stderr:
+				"mycelium sprout: --once names a sprout a worker's session asks, which the node's own socket takes no name for\n",
+		});
+
+		const answer = await sprout(
+			{ words: "tea", on: "skiff", once: "sprout-17-4bca" },
+			"/",
+			run,
+		);
+
+		expect(answer).toMatchObject({ ok: false, unnamed: true });
+		expect(answer, "no name to ask again under").not.toHaveProperty("under");
+	});
+
+	it("goes back with a failure that says those words only in passing", async () => {
+		const { run } = answering({
+			code: 1,
+			stdout: JSON.stringify({
+				Err: "skiff said: --once names a sprout a worker's session asks",
+			}),
+			stderr: "",
+		});
+
+		const answer = await sprout(
+			{ words: "tea", on: "skiff", once: "sprout-17-4bca" },
+			"/",
+			run,
+		);
+
+		expect(answer).toMatchObject({ ok: false, under: "sprout-17-4bca" });
+		expect(answer).not.toHaveProperty("unnamed");
+	});
 });
 
 describe("a worker's sprouting", () => {
@@ -165,8 +222,9 @@ describe("a worker's sprouting", () => {
 
 	// A machine beside a worker's cuts a tree of its own before the lane
 	// starts, which took about three minutes cold where a start here
-	// answers within its node's two.
-	it("gives a machine beside a worker's longer to answer than a start here has", async () => {
+	// answers within its node's two; and a worker's start that names no
+	// machine may be placed on one beside it (WT3NC4, 16 December).
+	it("gives every worker's start longer to answer than one at a node's own socket has", async () => {
 		const beside = answering({ code: 0, stdout: SPROUTED, stderr: "" });
 		const below = answering({ code: 0, stdout: SPROUTED, stderr: "" });
 		const own = answering({ code: 0, stdout: STARTED, stderr: "" });
@@ -175,7 +233,7 @@ describe("a worker's sprouting", () => {
 		await sprout({ words: "tea", on: "skiff" }, "/", own.run);
 		expect(BESIDE_PATIENCE_MS).toBeGreaterThan(3 * 60_000);
 		expect(beside.asked[0]?.timeoutMs).toBe(BESIDE_PATIENCE_MS);
-		expect(below.asked[0]?.timeoutMs).toBe(SPROUT_PATIENCE_MS);
+		expect(below.asked[0]?.timeoutMs).toBe(BESIDE_PATIENCE_MS);
 		expect(own.asked[0]?.timeoutMs).toBe(SPROUT_PATIENCE_MS);
 	});
 
@@ -357,7 +415,7 @@ describe("a worker's sprouting", () => {
 		const answer = await sprout({ words: "tea", worker: true }, "/", run);
 		expect(answer).toMatchObject({ ok: false, mayLand: true });
 		expect(!answer.ok && answer.reason).toBe(
-			`mycelium sprout answered nothing within ${SPROUT_PATIENCE_MS / 1000} s (${NAMED_ITSELF.trim()}), so look for it on the mesh before asking again, since another ask begins a second lane`,
+			`mycelium sprout answered nothing within ${BESIDE_PATIENCE_MS / 1000} s (${NAMED_ITSELF.trim()}), so look for it on the mesh before asking again, since another ask begins a second lane`,
 		);
 	});
 

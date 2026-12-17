@@ -76,8 +76,10 @@ import {
 	type BillPeriod,
 	isBillCut,
 } from "../../lib/internal/spend/spend-watch.ts";
+import { toldLedgerTools } from "../../lib/ledger/index.ts";
 import { builtFromAt } from "../../lib/mesh/built-from.ts";
 import { oneLine } from "../../lib/mesh/one-line.ts";
+import { boundFolder, RESOURCES_FOLDER } from "./bound.ts";
 import { budgetAsks, registerBudgetItem } from "./budget-item.ts";
 import { formatHoldings, measureQuests } from "./disk.ts";
 import { elsewhereCut, whyUnheard } from "./elsewhere.ts";
@@ -106,7 +108,7 @@ import { recordWhoServed } from "./served.ts";
 import { settlingAfter } from "./unread.ts";
 
 /** Where each session's per-turn resource figures are kept. */
-const resourcesDir = () => join(stateDir("observability"), "resources");
+const resourcesDir = () => join(stateDir("observability"), RESOURCES_FOLDER);
 
 /** The period the bill is asked for when the caller names none. */
 const BILL_PERIOD: BillPeriod = "30 days";
@@ -141,7 +143,7 @@ type Grouping = CostDimension | typeof BUDGET;
 /** Human wording for each dimension's heading. */
 const HEADINGS: Record<CostDimension, string> = {
 	repo: "Cost by repo",
-	quest: "Cost by quest",
+	quest: "Cost by hypha",
 	document: "Cost by document",
 	model: "Cost by model",
 	day: "Cost by day",
@@ -310,6 +312,7 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 			watermarks,
 			undefined,
 			AbortSignal.any([ending.signal, lost]),
+			toldLedgerTools().relays,
 		)
 			.then(async (outcome) => {
 				// Other machines' sessions write no log here, so each pass
@@ -358,14 +361,16 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 		}
 	};
 
-	// The keeper's pass alone takes away the table nothing reads: it is
-	// the one pass every machine runs unasked, and it is told when its
-	// own lease is lost.
+	// The keeper's pass alone takes away the table nothing reads, and
+	// then keeps the folder within its bound: it is the one pass every
+	// machine runs unasked, and it is told when its own lease is lost.
 	const keeping = settlingAfter(
 		() => stateDir("observability"),
 		open,
 		indexOnce,
 		ending.signal,
+		Date.now,
+		(opened, stop) => boundFolder(stateDir("observability"), opened, stop),
 	);
 	registerKeeper(pi, keeping.pass);
 
@@ -518,7 +523,7 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 			"incremental and runs automatically before a report; pass " +
 			"reindex to force a pass without reporting. Every answer states " +
 			"its coverage, including turns that carried no usage and spend " +
-			"whose session named no repo or quest, and says apart what " +
+			"whose session named no repo or hypha, and says apart what " +
 			"sessions on other machines said they took. Its own figures are list " +
 			"prices; where spend-watch is installed, a report also quotes " +
 			"its bill for a period (30 days unless period is given), in the " +
@@ -598,7 +603,7 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 			disk: Type.Optional(
 				Type.Boolean({
 					description:
-						"Report what each quest holds on disk (its scratch folder and the " +
+						"Report what each hypha holds on disk (its scratch folder and the " +
 						"trees it made) and how much could go now, heaviest first, " +
 						"instead of a spend report. It walks directories at low " +
 						"priority, so it can take up to a minute.",
@@ -608,7 +613,7 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 				Type.Boolean({
 					description:
 						"Report the CPU time, disk reads and writes and peak memory " +
-						"each quest's sessions used, heaviest CPU first, instead of a " +
+						"each hypha's sessions used, heaviest CPU first, instead of a " +
 						"spend report. Counted from the kernel at the end of every " +
 						"turn, including the commands and subagents a session ran. " +
 						"Shared hosts have separate rows, not per-conversation figures.",
@@ -627,9 +632,9 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 			missions: Type.Optional(
 				Type.Boolean({
 					description:
-						"Report what each quest spent in the last seven days against " +
+						"Report what each hypha spent in the last seven days against " +
 						"what it landed in them that is live on a machine the person " +
-						"works at, merged and not live, or not known, the quests with " +
+						"works at, merged and not live, or not known, the hyphae with " +
 						"nothing live first by spend, instead of a spend report. " +
 						"Start here when asked what the spend delivered. It asks " +
 						"GitHub how unread changes stand, so it can take half a minute.",

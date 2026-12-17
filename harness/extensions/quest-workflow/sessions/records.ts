@@ -131,10 +131,13 @@ export function forgetRecord(sessionId: string): void {
  *
  * Metadata only, because this runs on a timer for the life of every
  * tab: a touch costs microseconds where rewriting the file costs an
- * order of magnitude more. The heartbeat is never consulted to decide
- * whether a session is alive, only to date a death that nothing else
- * can date, so a missed touch can stale one ordering timestamp and
- * can never manufacture a false death.
+ * order of magnitude more. The heartbeat dates a death that nothing
+ * else can date, so a missed touch can stale one ordering timestamp
+ * and can never manufacture a false death. One reader goes by it for
+ * more: the rule that a hypha a week without a living session keeps no
+ * clean snapshot (`lib/internal/quest/sessions/last-living.ts`) reads
+ * an open record untouched for a week as a session gone, and what goes
+ * by it is a snapshot cut again at its commit by asking.
  */
 export function touchHeartbeat(sessionId: string): void {
 	const path = recordPath(sessionId);

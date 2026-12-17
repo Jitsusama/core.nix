@@ -27,9 +27,12 @@
 //! The talk is folded from the messages first ([`talk`]), cheaply enough
 //! to be done while the messages are held, each cell and group kept once
 //! and known by its number, and made records after ([`records`]), as
-//! `tests/ties.rs` measures.
+//! `tests/ties.rs` measures. A node keeps the talk it folded, and has
+//! it hear each message that comes after ([`standing`]).
 
 pub(super) mod folded;
+mod named;
+mod standing;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::{BuildHasher, BuildHasherDefault, Hasher};
@@ -79,12 +82,106 @@ const INTENTS: [(Intent, &str); 5] = [
 /// What the realm's cells said to each other in the last day.
 #[derive(Debug, Default)]
 pub struct Talk {
-    /// Each pair of cells that talked.
-    ties: Vec<Tie>,
+    /// Each pair of cells that talked, by their numbers, the lower
+    /// first.
+    ties: HashMap<(u32, u32), Tie, Quick>,
     /// Each cell that talked or was talked to, by its number.
     cells: Vec<Cell>,
+    /// Each cell's number, by its name.
+    numbers: HashMap<String, u32, Quick>,
     /// Each group a tie's messages went to, by its number.
     groups: Vec<Group>,
+    /// Each group's number.
+    numbered: HashMap<Group, u32, Quick>,
+}
+
+impl Talk {
+    /// Hears `messages`, each sent after every one heard before, as
+    /// `now` stands, each cell named as `aliases` says, the sender of
+    /// a message one answers found by `answered`; `touched` is told
+    /// the sender of each that is heard and the cells it ties it to.
+    fn hear<'m, S: BuildHasher>(
+        &mut self,
+        messages: impl IntoIterator<Item = &'m Message>,
+        answered: impl Fn(&str) -> Option<&'m str>,
+        (aliases, now): (&HashMap<String, String, S>, i64),
+        mut touched: impl FnMut(u32, &[u32]),
+    ) {
+        let mut names = Names::new(aliases, &mut self.cells, &mut self.numbers);
+        let mut others: Vec<u32> = Vec::new();
+        let mut went: Vec<u32> = Vec::new();
+        for message in messages {
+            let sent = millis_at(&message.at).min(now);
+            if now - sent >= LIVES_FOR {
+                continue;
+            }
+            let Some(from) = names.of(&message.from) else {
+                continue;
+            };
+            names.said(from, sent, now);
+            others.clear();
+            let peers = message
+                .groups
+                .iter()
+                .filter_map(|group| group.as_str().strip_prefix("peer."));
+            let answers = message.re.as_deref().and_then(&answered);
+            for other in peers.chain(answers) {
+                let Some(other) = names.of(other) else {
+                    continue;
+                };
+                if other != from && !others.contains(&other) {
+                    others.push(other);
+                }
+            }
+            touched(from, &others);
+            if others.is_empty() {
+                continue;
+            }
+            went.clear();
+            for group in &message.groups {
+                let number = self.numbered.get(group).copied().unwrap_or_else(|| {
+                    self.groups.push(group.clone());
+                    let number = u32::try_from(self.groups.len() - 1).unwrap_or(u32::MAX);
+                    self.numbered.insert(group.clone(), number);
+                    number
+                });
+                went.push(number);
+            }
+            for &other in &others {
+                names.heard(other, sent);
+                let pair = (from.min(other), from.max(other));
+                let tie = (self.ties.entry(pair)).or_insert_with(|| names.tie(pair, sent));
+                let end = usize::from(from != tie.ends[0]);
+                tie.hear(end, sent, (message.intent, &went), now);
+            }
+        }
+    }
+
+    /// Its records, by key ([`records`]), the talk kept to hear more.
+    fn records(&mut self) -> BTreeMap<String, daemon::Record> {
+        made(self.ties.values_mut(), &self.cells, &self.groups)
+    }
+
+    /// Lays in `records` the record of each of `cells` and of the tie
+    /// between each of `pairs`, as it stands now, and gives the key
+    /// of each cell's.
+    fn lay(
+        &mut self,
+        cells: &[u32],
+        pairs: &[(u32, u32)],
+        records: &mut BTreeMap<String, daemon::Record>,
+    ) -> Vec<String> {
+        for pair in pairs {
+            if let Some(tie) = self.ties.get_mut(pair) {
+                records.extend([tie.record(&self.cells, &self.groups)]);
+            }
+        }
+        let laid = cells.iter().map(|cell| self.cells[*cell as usize].record());
+        let laid: Vec<(String, daemon::Record)> = laid.collect();
+        let keys = laid.iter().map(|(key, _)| key.clone()).collect();
+        records.extend(laid);
+        keys
+    }
 }
 
 /// Two cells that talked in the last day, and how.
@@ -141,6 +238,35 @@ impl Tie {
             }
         }
     }
+
+    /// Its record, keyed by its ends joined, `tie:<A>~<B>`, and heard
+    /// at its last message, `cells` and `groups` naming each by its
+    /// number.
+    fn record(&mut self, cells: &[Cell], groups: &[Group]) -> (String, daemon::Record) {
+        let [first, second] = self.ends.map(|end| cells[end as usize].name.as_str());
+        let id = format!("{first}{SEPARATOR}{second}");
+        let strength = (self.strength * 1000.0).round() / 1000.0;
+        let intents: Vec<Value> = INTENTS
+            .iter()
+            .enumerate()
+            .filter(|(bit, _)| self.intents & (1 << bit) != 0)
+            .map(|(_, (_, name))| Value::from(*name))
+            .collect();
+        self.groups.sort_by_key(|group| &groups[*group as usize]);
+        let went: Vec<Value> = self
+            .groups
+            .iter()
+            .map(|group| Value::from(groups[*group as usize].as_str()))
+            .collect();
+        let fields = Map::from_iter([
+            ("hour".to_owned(), Value::from(self.hour.to_vec())),
+            ("today".to_owned(), Value::from(self.today.to_vec())),
+            ("intents".to_owned(), Value::from(intents)),
+            ("groups".to_owned(), Value::from(went)),
+            ("strength".to_owned(), Value::from(strength)),
+        ]);
+        record(&id, self.at, fields)
+    }
 }
 
 /// A cell's own talk in the last day: every message it sent, to whatever
@@ -158,6 +284,19 @@ struct Cell {
     /// When it last sent a message or was talked to, in milliseconds
     /// since the epoch.
     at: i64,
+}
+
+impl Cell {
+    /// Its record of talk, keyed by its name, `tie:<A>`, and heard as
+    /// it last sent a message or was talked to.
+    fn record(&self) -> (String, daemon::Record) {
+        let fields = Map::from_iter([
+            ("hour".to_owned(), Value::from(self.hour)),
+            ("today".to_owned(), Value::from(self.today)),
+            ("ties".to_owned(), Value::from(self.ties)),
+        ]);
+        record(&self.name, self.at, fields)
+    }
 }
 
 /// What strength is left of one after `since` milliseconds: none past
@@ -247,76 +386,33 @@ pub fn talk<'a, S: BuildHasher>(
     now: i64,
 ) -> Talk {
     let messages: Vec<&Message> = messages.into_iter().collect();
+    folding(&messages, aliases, now).0
+}
+
+/// [`talk`] of `messages`, and the id of each message one of the day
+/// answers that is not among them.
+fn folding<'m, S: BuildHasher>(
+    messages: &[&'m Message],
+    aliases: &HashMap<String, String, S>,
+    now: i64,
+) -> (Talk, HashSet<&'m str, Quick>) {
     let first = messages.partition_point(|message| now - millis_at(&message.at) >= LIVES_FOR);
     let (before, today) = messages.split_at(first);
-    let senders = senders(before, today);
-    let mut names = Names::new(aliases);
-    let mut numbered: HashMap<&Group, u32, Quick> = HashMap::default();
-    let mut groups: Vec<Group> = Vec::new();
-    let mut ties: HashMap<(u32, u32), Tie, Quick> = HashMap::default();
-    let mut others: Vec<u32> = Vec::new();
-    let mut went: Vec<u32> = Vec::new();
-    for message in today.iter().copied() {
-        let sent = millis_at(&message.at).min(now);
-        if now - sent >= LIVES_FOR {
-            continue;
-        }
-        let Some(from) = names.of(&message.from) else {
-            continue;
-        };
-        names.said(from, sent, now);
-        others.clear();
-        let peers = message
-            .groups
-            .iter()
-            .filter_map(|group| group.as_str().strip_prefix("peer."));
-        let answered = message
-            .re
-            .as_deref()
-            .and_then(|re| senders.get(re).copied());
-        for other in peers.chain(answered) {
-            let Some(other) = names.of(other) else {
-                continue;
-            };
-            if other != from && !others.contains(&other) {
-                others.push(other);
-            }
-        }
-        if others.is_empty() {
-            continue;
-        }
-        went.clear();
-        for group in &message.groups {
-            let number = *numbered.entry(group).or_insert_with(|| {
-                groups.push(group.clone());
-                u32::try_from(groups.len() - 1).unwrap_or(u32::MAX)
-            });
-            went.push(number);
-        }
-        for &other in &others {
-            names.heard(other, sent);
-            let pair = (from.min(other), from.max(other));
-            let tie = ties.entry(pair).or_insert_with(|| names.tie(pair, sent));
-            let end = usize::from(from != tie.ends[0]);
-            tie.hear(end, sent, (message.intent, &went), now);
-        }
-    }
-    for tie in ties.values() {
-        for end in tie.ends {
-            names.cells[end as usize].ties += 1;
-        }
-    }
-    Talk {
-        ties: ties.into_values().collect(),
-        cells: names.cells,
-        groups,
-    }
+    let (senders, unfound) = senders(before, today);
+    let mut talk = Talk::default();
+    let answered = |re: &str| senders.get(re).copied();
+    talk.hear(today.iter().copied(), answered, (aliases, now), |_, _| {});
+    (talk, unfound)
 }
 
 /// The sender of each message `today` answers, by its id: today's own,
 /// then the older ones, newest first, until each answered is found, as
-/// most answer what was said lately.
-fn senders<'m>(before: &[&'m Message], today: &[&'m Message]) -> HashMap<&'m str, &'m str, Quick> {
+/// most answer what was said lately; and the ids answered that none
+/// of them bears.
+fn senders<'m>(
+    before: &[&'m Message],
+    today: &[&'m Message],
+) -> (HashMap<&'m str, &'m str, Quick>, HashSet<&'m str, Quick>) {
     let mut senders: HashMap<&str, &str, Quick> = today
         .iter()
         .map(|message| (message.id.as_str(), message.from.as_str()))
@@ -334,7 +430,7 @@ fn senders<'m>(before: &[&'m Message], today: &[&'m Message]) -> HashMap<&'m str
             senders.insert(&message.id, &message.from);
         }
     }
-    senders
+    (senders, unfound)
 }
 
 /// How the fold's own maps hash, by its names, ids and numbers: a
@@ -386,23 +482,27 @@ impl Hasher for Quickly {
 /// The cells a fold meets, each held once and known by its number.
 struct Names<'m, 'a, S> {
     aliases: &'a HashMap<String, String, S>,
-    numbers: HashMap<String, u32, Quick>,
+    numbers: &'a mut HashMap<String, u32, Quick>,
     /// Each name as a message says it, and the cell it names, so a
     /// name said again is looked up once.
     said: HashMap<&'m str, Option<u32>, Quick>,
-    cells: Vec<Cell>,
+    cells: &'a mut Vec<Cell>,
     /// A name as said, uppercase, kept to look up without making one
     /// for each message.
     upper: String,
 }
 
 impl<'m, 'a, S: BuildHasher> Names<'m, 'a, S> {
-    fn new(aliases: &'a HashMap<String, String, S>) -> Self {
+    fn new(
+        aliases: &'a HashMap<String, String, S>,
+        cells: &'a mut Vec<Cell>,
+        numbers: &'a mut HashMap<String, u32, Quick>,
+    ) -> Self {
         Self {
             aliases,
-            numbers: HashMap::default(),
+            numbers,
             said: HashMap::default(),
-            cells: Vec::new(),
+            cells,
             upper: String::new(),
         }
     }
@@ -463,14 +563,18 @@ impl<'m, 'a, S: BuildHasher> Names<'m, 'a, S> {
     }
 
     /// A new tie between `pair`'s cells, first heard at `sent`, the one
-    /// whose name sorts first its first end.
-    fn tie(&self, (one, other): (u32, u32), sent: i64) -> Tie {
+    /// whose name sorts first its first end, counted as one more of
+    /// each end's.
+    fn tie(&mut self, (one, other): (u32, u32), sent: i64) -> Tie {
         let name = |number: u32| &self.cells[number as usize].name;
         let ends = if name(one) <= name(other) {
             [one, other]
         } else {
             [other, one]
         };
+        for end in ends {
+            self.cells[end as usize].ties += 1;
+        }
         Tie {
             ends,
             hour: [0, 0],
@@ -490,44 +594,24 @@ impl<'m, 'a, S: BuildHasher> Names<'m, 'a, S> {
 /// held whole parsed.
 pub fn records(talk: Talk) -> BTreeMap<String, daemon::Record> {
     let Talk {
-        ties,
+        mut ties,
         cells,
         groups,
+        ..
     } = talk;
-    let made = ties.into_iter().map(|mut tie| {
-        let [first, second] = tie.ends.map(|end| cells[end as usize].name.as_str());
-        let id = format!("{first}{SEPARATOR}{second}");
-        let strength = (tie.strength * 1000.0).round() / 1000.0;
-        let intents: Vec<Value> = INTENTS
-            .iter()
-            .enumerate()
-            .filter(|(bit, _)| tie.intents & (1 << bit) != 0)
-            .map(|(_, (_, name))| Value::from(*name))
-            .collect();
-        tie.groups.sort_by_key(|group| &groups[*group as usize]);
-        let went: Vec<Value> = tie
-            .groups
-            .iter()
-            .map(|group| Value::from(groups[*group as usize].as_str()))
-            .collect();
-        let fields = Map::from_iter([
-            ("hour".to_owned(), Value::from(tie.hour.to_vec())),
-            ("today".to_owned(), Value::from(tie.today.to_vec())),
-            ("intents".to_owned(), Value::from(intents)),
-            ("groups".to_owned(), Value::from(went)),
-            ("strength".to_owned(), Value::from(strength)),
-        ]);
-        record(&id, tie.at, fields)
-    });
-    let mut records: BTreeMap<String, daemon::Record> = made.collect();
-    records.extend(cells.into_iter().map(|cell| {
-        let fields = Map::from_iter([
-            ("hour".to_owned(), Value::from(cell.hour)),
-            ("today".to_owned(), Value::from(cell.today)),
-            ("ties".to_owned(), Value::from(cell.ties)),
-        ]);
-        record(&cell.name, cell.at, fields)
-    }));
+    made(ties.values_mut(), &cells, &groups)
+}
+
+/// The record of each of `ties` and of each of `cells`, by key, which
+/// with `groups` name by its number each end and each group a tie
+/// says.
+fn made<'t>(
+    ties: impl Iterator<Item = &'t mut Tie>,
+    cells: &[Cell],
+    groups: &[Group],
+) -> BTreeMap<String, daemon::Record> {
+    let mut records: BTreeMap<_, _> = ties.map(|tie| tie.record(cells, groups)).collect();
+    records.extend(cells.iter().map(Cell::record));
     records
 }
 

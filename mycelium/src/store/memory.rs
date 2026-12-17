@@ -22,14 +22,14 @@ use crate::link::tally::Tally;
 
 mod gate;
 mod gone;
+mod leaves;
 mod links;
 mod reads;
 
 use gate::Gate;
 
 /// A store in memory, shared by its clones as the folders are, with
-/// what the folders keep in memory alone for the process that opened
-/// them.
+/// what the folders keep in memory alone for their opening process.
 #[derive(Clone, Default)]
 pub struct Memory(Arc<Mutex<Held>>, Opened);
 
@@ -39,6 +39,7 @@ pub struct Memory(Arc<Mutex<Held>>, Opened);
 struct Opened {
     /// Which far ends have each message a link lately spoke of.
     far: super::far::Noted,
+    leaves: super::leaves::Marks,
     /// The machines whose claim it holds now.
     claimed: Arc<Mutex<BTreeSet<String>>>,
 }
@@ -110,8 +111,7 @@ struct Held {
     told_unread_of: BTreeSet<String>,
     /// How many reads of one machine's carries told have failed.
     told_failed: usize,
-    /// How many reads of one machine's carries told were made, failed
-    /// or not.
+    /// How many reads of one machine's carries told were made at all.
     told_read: usize,
     /// How removing a machine's presence fails, while it does, as a
     /// folder the account can't write does.

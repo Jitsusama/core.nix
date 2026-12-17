@@ -6,7 +6,8 @@
  * job of its own is out, which would wake it by ending.
  *
  * What costs least is read first: the session's own log, then its
- * jobs, and only past those the mesh and the record. Each turn is
+ * jobs, then the mesh for the address it signs with, and only past
+ * those the record. Each turn is
  * kept in the mesh folder's record of strains before it is asked,
  * `stands` with how long it rested, so a turn given is always
  * counted, and after it `needed` naming the cell itself as the one
@@ -28,6 +29,7 @@ import {
 } from "../../lib/internal/session/ending.ts";
 import { askOwnFlow } from "../../lib/internal/session/own-flow-ask.ts";
 import { findJobHost } from "../../lib/jobs/host.ts";
+import { sessionAddress } from "../../lib/mesh/address.ts";
 import { takeTurn } from "../../lib/mesh/own-flow.ts";
 import {
 	MOST_WAKES_A_DAY,
@@ -141,10 +143,12 @@ export async function stillAtRest(
 ): Promise<StillTold | undefined> {
 	const rest = restOf(at.log, at.now);
 	if (rest === undefined || places.jobs() > 0) return undefined;
-	const due = stillDue(rest.since, stillInLog(at.entries), at.now);
-	if (due === undefined || due > at.now) return undefined;
 	const mesh = askOwnFlow(bus, at.session, undefined);
 	if (mesh === undefined || mesh.paused) return undefined;
+	// Only a word put to an address of its own ends a row of turns.
+	const own = [sessionAddress(at.session), mesh.cell];
+	const due = stillDue(rest.since, stillInLog(at.entries, own), at.now);
+	if (due === undefined || due > at.now) return undefined;
 	const strain = stillKey(mesh.cell);
 	const lines = await strainsKept(places.mesh, at.now);
 	if (stillsInDay(lines, [strain], at.now) >= MOST_WAKES_A_DAY) {

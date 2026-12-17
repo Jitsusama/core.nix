@@ -18,6 +18,7 @@ import {
 	PRIORITY_WORDS,
 	saidId,
 	saidKind,
+	saidStanding,
 } from "../../../lib/core/quest/said.ts";
 import { hosted } from "../../../lib/core/session/host.ts";
 import { sessionRealmName } from "../../../lib/internal/machine/realm.ts";
@@ -76,9 +77,9 @@ import {
 	showLoaded,
 	showQuestById,
 } from "../lookup.ts";
-import { livePeers, peersSaid } from "../peers.ts";
+import { countSecondLive, livePeers, peersSaid } from "../peers.ts";
 import { startedWith, trackSession } from "../session-registry.ts";
-import { splitAtBirth } from "../sessions/split-at-birth.ts";
+import { splitAtBirth, splitWasSaid } from "../sessions/split-at-birth.ts";
 import { budgetAtBirth } from "./budget.ts";
 import { STATE_IT_FIRST } from "./mission.ts";
 import { askerAtBirth } from "./seal-asked.ts";
@@ -200,6 +201,7 @@ export async function create(
 	ctx: ExtensionContext,
 	params: QuestToolParams,
 	signal?: AbortSignal,
+	under?: string,
 ): Promise<QuestResult> {
 	const kind = (params.kind ?? "sidequest") as QuestKind;
 	if (!QUEST_KINDS_SET.has(kind)) {
@@ -248,7 +250,7 @@ export async function create(
 		);
 	}
 	ensureQuestsRoot(state);
-	const id = mintId("QEST");
+	const id = under ?? mintId("QEST");
 
 	const parent = params.parent ?? null;
 	// Validate the priority before it reaches disk: an unchecked cast
@@ -302,10 +304,16 @@ export async function create(
 		(parent !== null
 			? index.quests.get(parent)?.doc.frontMatter.realm
 			: undefined) ?? sessionRealmName();
+	// Each asks the session's node of its start, so together: neither
+	// waits out the other's time where a start is still going.
+	const [asker, split] = await Promise.all([
+		askerAtBirth(ctx, state.questId),
+		splitAtBirth(state.questId, ctx),
+	]);
 	const said = {
 		...(born.name ? { budget: born.name } : {}),
-		...askerAtBirth(ctx, state.questId),
-		...(await splitAtBirth(state.questId)),
+		...asker,
+		...split,
 	};
 	const frontMatter: QuestFrontMatter = {
 		id,
@@ -357,6 +365,7 @@ export async function create(
 	}
 	mkdirSync(dir, { recursive: true });
 	atomicWriteFile(path, body);
+	splitWasSaid(pi, said);
 	// The scaffold writes its first entry into the README, as core's
 	// does; move it to the Journey file so the quest is born in shape.
 	sweepJourney(dir);
@@ -501,7 +510,9 @@ export async function load(
 	const priorSessions = loaded?.frontMatter.sessions ?? [];
 	// Read before this session attaches, since attaching writes this
 	// process's identity over the record it finds.
-	const peers = peersSaid(state.questId ?? "", livePeers(priorSessions));
+	const alive = livePeers(priorSessions);
+	const peers = peersSaid(state.questId ?? "", alive);
+	if (state.questId) countSecondLive(state.questId, priorSessions, alive);
 
 	const { sid, attached, reconciled } = moveSessionOnto(state, ctx, {
 		questId: priorQuestId,
@@ -585,9 +596,7 @@ function renderShow(
 	const fm = projection.frontMatter;
 	const lines: string[] = [];
 	lines.push(`${fm.id}: ${projection.title ?? "(untitled)"}`);
-	lines.push(
-		`  kind: ${fm.kind}  status: ${fm.status}  priority: ${fm.priority}  parent: ${fm.parent ?? "none"}  updated: ${fm.updated}`,
-	);
+	lines.push(`  ${saidStanding(fm)}  updated: ${fm.updated}`);
 	if (projection.summary) lines.push(`  summary: ${projection.summary}`);
 	if (projection.purpose) lines.push(`  purpose: ${projection.purpose}`);
 	if (projection.cast.length > 0) {

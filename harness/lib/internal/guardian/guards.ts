@@ -119,7 +119,7 @@ export const GUARDS = {
 		name: "world-build-here",
 		class: "form",
 		description:
-			"Refuses a tec build, install or test, a Nix build or check, or a zone's dev environment (dev up, nix develop or shell) of World, on the person's own machine, naming a lent builder or a cloud machine",
+			"Refuses a heavy build on the person's own machine, naming a lent builder or a cloud machine: a build or test by a builder its config tells, and a Nix build or check or a dev environment (nix develop or shell, or a told builder's) in a heavy checkout it tells",
 		// The machine is the person's, and a word that builds go elsewhere
 		// failed three times on 3 December, so a repeat never goes ahead;
 		// the person can turn it off.
@@ -151,6 +151,16 @@ export const GUARDS = {
 		class: "form",
 		description:
 			"Sends a call that sleeps ten seconds or more to the background, and refuses a pause that spins a core",
+		defaultMode: "redirect",
+		groups: ["shell"],
+	}),
+	remotePoll: declare({
+		name: "remote-poll",
+		class: "form",
+		description:
+			"Refuses once a loop that waits beside a git fetch, pull or ls-remote of a remote, naming the sense that watches a pull request or a main branch's head in its place; the same call made again runs",
+		// A poll reaches nobody else, and a node may sense no such unit
+		// or refuse the want, so the loop goes ahead when it is sent again.
 		defaultMode: "redirect",
 		groups: ["shell"],
 	}),
@@ -311,7 +321,7 @@ export const GUARDS = {
 	questRecord: declare({
 		name: "quest-record",
 		class: "form",
-		description: "Keeps quest folders to their record's shape",
+		description: "Keeps hypha folders to their record's shape",
 		defaultMode: "block",
 		groups: ["quest"],
 	}),
@@ -319,7 +329,7 @@ export const GUARDS = {
 		name: "quest-owned-fields",
 		class: "form",
 		description:
-			"Sends hand edits of a quest's stage, status, id or kind to the verb that owns them",
+			"Sends hand edits of a hypha's stage, status, id or kind to the verb that owns them",
 		defaultMode: "block",
 		groups: ["quest"],
 	}),
@@ -327,7 +337,7 @@ export const GUARDS = {
 		name: "quest-document-read",
 		class: "form",
 		description:
-			"Sends a shell search or whole read of a quest document to quest show",
+			"Sends a shell search or whole read of a hypha document to hypha show",
 		// A repeat goes ahead: a session that needs the raw file, to check
 		// what the quest tool wrote, says so by asking again.
 		defaultMode: "redirect",
@@ -336,7 +346,7 @@ export const GUARDS = {
 	questTemp: declare({
 		name: "quest-temp",
 		class: "form",
-		description: "Sends system temp writes to the quest's workspace",
+		description: "Sends system temp writes to the hypha's workspace",
 		defaultMode: "redirect",
 		groups: ["quest"],
 	}),
@@ -352,7 +362,7 @@ export const GUARDS = {
 		name: "quest-untracked-tree",
 		class: "form",
 		description:
-			"Adopts a git tree a quest in build writes into; block refuses instead",
+			"Adopts a git tree a fruiting hypha writes into; block refuses instead",
 		defaultMode: "redirect",
 		groups: ["quest"],
 	}),

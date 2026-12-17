@@ -6,6 +6,7 @@ import {
 	KEPT_SEED,
 	keepSeed,
 	keptSeedIn,
+	namedToStarter,
 	SEED_MOST,
 	wasSprouted,
 } from "../../../../../lib/internal/quest/sessions/kept-seed.ts";
@@ -16,6 +17,23 @@ const SEED = JSON.stringify({ v: 1, words: "tea", id: "S1" });
 function kept(seed: unknown, session: unknown = "a-session") {
 	return { type: "custom", customType: KEPT_SEED, data: { session, seed } };
 }
+
+describe("the models the person named to a session's starter", () => {
+	const named = [{ model: "gemini", at: 1_797_000_000_000 }];
+	const naming = JSON.stringify({ v: 1, words: "tea", persons_model: named });
+
+	it("are those the seed its log keeps as its own says", () => {
+		expect(namedToStarter([kept(naming)], "a-session")).toEqual(named);
+	});
+
+	it.each([
+		["its log keeps no seed", []],
+		["the seed it keeps names none", [kept(SEED)]],
+		["another session wrote the seed", [kept(naming, "another")]],
+	])("are none where %s", (_, entries) => {
+		expect(namedToStarter(entries, "a-session")).toEqual([]);
+	});
+});
 
 describe("a session that was sprouted", () => {
 	it.each([

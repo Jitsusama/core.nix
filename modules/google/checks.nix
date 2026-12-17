@@ -200,6 +200,15 @@ onLinux {
           source sensing == said && source strayed == said;
         "one opening no unit of the word doesn't say the source, or has a reader" =
           source shut == said && !(reads shut);
+        "the account's word isn't the one word of the calendar and of the mail that stays on the machine, or one saying no source says one stays" =
+          sensing.jitsusama.mycelium.stays == {
+            calendar = [ "work" ];
+            mail = [ "work" ];
+          }
+          && shut.jitsusama.mycelium.stays == sensing.jitsusama.mycelium.stays
+          && wordless.jitsusama.mycelium.stays == { }
+          && accountless.jitsusama.mycelium.stays == { }
+          && realmless.jitsusama.mycelium.stays == { };
         "one without the word, the account or a realm says the calendar, or has a reader" =
           source wordless == null
           && source accountless == null
@@ -216,6 +225,8 @@ onLinux {
           && lib.elem "harbour" started;
         "its reader is told how often its rounds come, so it would say itself the receptor" =
           !(lib.elem "--every" started);
+        "its reader isn't told how far apart its rounds come, so a daemon starting would fail a round" =
+          lib.hasInfix " --apart 60" (toString round.Service.ExecStart);
         "its reader has a unit to say it off, or its rounds are part of one" =
           !(services sensing ? sense-reader-calendar-stands)
           && !(round.Unit ? PartOf)
@@ -321,6 +332,7 @@ onLinux {
           since = plain.time;
         })
         (nearSaid { near = "no"; })
+        (nearSaid { near = "unknown"; })
       ];
       # Whether a meeting is near, under the word of its own.
       nearSaid =
@@ -463,6 +475,8 @@ onLinux {
           && lib.elem "harbour" started;
         "its reader is told how often its rounds come, so it would say itself the receptor" =
           !(lib.elem "--every" started);
+        "its reader isn't told how far apart its rounds come, so a daemon starting would fail a round" =
+          lib.hasInfix " --apart 60" (toString round.Service.ExecStart);
         "its reader has a unit to say it off, or its rounds are part of one" =
           !(services sensing ? sense-reader-mail-stands) && !(round.Unit ? PartOf) && !(timer.Unit ? PartOf);
         "its reader isn't told the account alone, or runs outside the daemons' slice" =

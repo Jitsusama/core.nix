@@ -20,7 +20,7 @@ import {
 	unitsOf,
 } from "../../../lib/compaction/selection/units.ts";
 import { sessionResultDir } from "../../../lib/core/result/index.ts";
-import { PAGE_HITS } from "../../../lib/internal/logs/recall.ts";
+import { ENTRIES_MOST, PAGE_HITS } from "../../../lib/internal/logs/recall.ts";
 import { ROLLOVER_RECORD } from "../../../lib/internal/session/rollover.ts";
 import { resultSession } from "../../support/result-session.ts";
 
@@ -309,6 +309,63 @@ describe("the session recall tool", () => {
 			);
 		} finally {
 			write.mockRestore();
+		}
+	});
+
+	it("stops at its count of entries, names where, and goes on from there when asked", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "recall-"));
+		const lines = (entries: unknown[]) =>
+			`${entries.map((line) => JSON.stringify(line)).join("\n")}\n`;
+		const rolledFrom = (id: string, parentSession: string, leaf: string) => ({
+			...said(id, ""),
+			type: "custom",
+			customType: ROLLOVER_RECORD,
+			data: { parentSession, parentLeaf: leaf, dropped: 1, carried: {} },
+		});
+		const oldest = join(dir, "oldest.jsonl");
+		writeFileSync(oldest, lines([said("old1", "the ancient flake")]));
+		const turns = Array.from({ length: ENTRIES_MOST }, (_, i) => ({
+			...said(`e${i}`, `turn ${i}`),
+			parentId: i === 0 ? "r0" : `e${i - 1}`,
+		}));
+		const middle = join(dir, "middle.jsonl");
+		writeFileSync(middle, lines([rolledFrom("r0", oldest, "old1"), ...turns]));
+		const branch = [
+			rolledFrom("r1", middle, `e${ENTRIES_MOST - 1}`),
+			said("a1", "something newer"),
+		];
+		const write = vi
+			.spyOn(process.stderr, "write")
+			.mockImplementation(() => true);
+		try {
+			const { tool } = activate();
+			const on = ctxWith(branch);
+			const ask = async (params: unknown) => {
+				const told = await tool.execute("t", params, undefined, undefined, on);
+				return told.content[0]?.text;
+			};
+
+			expect(await ask({ query: "ancient", olderThan: "r0" })).toMatch(
+				/^No read of this session's log stopped at "r0" /,
+			);
+			const stopped = await ask({ query: "ancient" });
+			expect(stopped).toMatch(
+				/^No entry in the logs this call read matches "ancient"\. This call stopped at its bound of 10,000 entries or 1,024 MiB of logs read from disk, whichever comes first: it read 10,001 entries and [\d.]+ MiB, back to entry r0, written 2026-09-30T12:00:00\.000Z\. At least one older log is unread, the nearest [\d.]+ MiB\. Ask again with olderThan set to r0 /,
+			);
+			expect(await ask({ entryId: "old1" })).toMatch(
+				/^No entry in the logs this call read has id old1\. This call stopped /,
+			);
+			expect(write).toHaveBeenCalledWith(
+				expect.stringMatching(
+					/ read [\d.]+ MiB from 1 log on disk, 10001 entries, in \d+ ms; it stopped at its bound, leaving "[^"]+oldest\.jsonl" unread\n$/,
+				),
+			);
+			expect(await ask({ query: "ancient", olderThan: "r0" })).toBe(
+				"[old1] the ancient flake",
+			);
+		} finally {
+			write.mockRestore();
+			rmSync(dir, { recursive: true, force: true });
 		}
 	});
 

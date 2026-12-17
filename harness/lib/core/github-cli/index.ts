@@ -172,7 +172,7 @@ function hostsNamed(
  * among them reaches it whatever `GH_HOST` says, so a merge there
  * isn't let through for naming another host beside it.
  */
-function reachesAnotherHost(
+export function reachesAnotherHost(
 	gh: SimpleCommand,
 	env: { readonly GH_HOST?: string | undefined },
 ): boolean {

@@ -16,7 +16,7 @@
 # the mounts and the feeds alone, never a document or the home, so a page
 # there shares its origin with nothing a session wrote. Only such a page
 # may ask a feed to act, and only an act the feed names (acts); the node's
-# feed names three, for the map. A browser can't say another page's origin,
+# feed names six, for the map. A browser can't say another page's origin,
 # but any process on this machine that reaches the port can, so on Linux
 # the server takes an act only from a browser proven as Joel's: one that
 # holds a word the server keeps in a folder of its own (proof), which the
@@ -225,15 +225,17 @@ let
             "stop"
             "close"
             "talk"
+            "answer"
           ]
         );
         default = [ ];
         description = ''
           The acts a page may ask the feed's daemon to do to a session, named
-          by its address: each of these but talk as the steer of its name,
-          and talk as words said to it. The server writes each as a steer
-          from Joel (src/act.rs), so a feed naming any lets a page steer his
-          sessions as he does. Only a page on the acting name,
+          by its address: each of these but talk and answer as the steer
+          of its name, talk as words said to it, and answer as a pick of a
+          choice it offers, which the server asks of the feed `agents`. The
+          server writes each other as a steer from Joel (src/act.rs), so a
+          feed naming any lets a page steer his sessions as he does. Only a page on the acting name,
           http://${acting}:${toString port}, may ask one, since no document is
           served there; a page on any other name is refused, as is every
           act on a feed that names none.
@@ -527,22 +529,27 @@ in
       # question waiting or a hold any more, and none of those is passed.
       #
       # The map acts too: from a cell it opens, a session can be paused,
-      # resumed and woken, as the launcher's row does each
-      # (modules/mycelium/site/acting.ts). Each is the server's own steer,
-      # from Joel, for the address the page names; only a page on the
-      # acting name in a browser proven as his may ask it, and the server
-      # keeps a line of each asked. A command in a fence can still read
-      # that browser's own store on a machine whose fence doesn't hide it,
-      # so the feed names nothing that ends a session's turn or the
-      # session, nor a park: stop, close and park wait until such a
-      # command is seen to read neither the word nor the browser's copy
-      # of it, and no words can be said to one yet.
+      # resumed, parked, woken, stopped and closed, as the launcher's row
+      # does each (modules/mycelium/site/acting.ts). Each is the server's
+      # own steer, from Joel, for the address the page names; only a page
+      # on the acting name in a browser proven as his may ask it, and the
+      # server keeps a line of each asked. A command in a fence reads
+      # neither the word nor that browser's own copy of it, which the
+      # harness hides from one; no words can be said to a session yet.
+      # A cell that asks is answered by a pick of a choice it offers,
+      # which the server hands to the launcher's daemon, the feed
+      # `agents` below: it finds the want and keeps what bids on a change
+      # to a key of his own (modules/agents/src/wants.rs).
       node = {
         socket = "mycelium/${realm}.sock";
         acts = [
           "pause"
           "resume"
+          "park"
           "wake"
+          "stop"
+          "close"
+          "answer"
         ];
         kinds = {
           forage.fields = [
@@ -595,6 +602,25 @@ in
             "lead"
           ];
         };
+      };
+      # His look list, as the to-do daemon keeps it
+      # (modules/to-do/src/stream.rs): the map draws, under the cell that
+      # pointed him at each, the looks that still wait
+      # (modules/mycelium/site/looks.ts). The daemon says a look as its
+      # session's file under one field, so the feed passes that file
+      # whole, its target and choices with it; the map reads its title,
+      # what it says happened or why, how it stands, when it lapses and
+      # the quest that asked, writes each as text and follows no target.
+      # A to-do, and the count of what waits, reach no page: only `look`
+      # is named. It names no act: the map opens and settles no look.
+      to-do = {
+        socket = "daemons/to-do.sock";
+        kinds.look.fields = [ "look" ];
+      };
+      # The launcher's daemon, asked only for an answer: no page reads it.
+      agents = {
+        socket = "daemons/agents.sock";
+        kinds = { };
       };
     }
     // lib.optionalAttrs (roots != null) {

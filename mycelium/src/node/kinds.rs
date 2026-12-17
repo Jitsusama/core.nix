@@ -12,9 +12,13 @@ use super::{
     sensing, starts, team, tie, woven,
 };
 
+/// The kind of what the node's judge of what leaves a machine
+/// answered of each message ([`crate::store::leaves`]).
+pub(super) const LEAVES: &str = crate::store::leaves::KIND;
+
 /// The kinds the node holds itself in the daemon interface, which no
 /// served file may take.
-pub const HOLDS: [&str; 27] = [
+pub const HOLDS: [&str; 28] = [
     "session",
     "machine",
     "message",
@@ -42,6 +46,7 @@ pub const HOLDS: [&str; 27] = [
     ended::every::KIND,
     ended::gone::KIND,
     starts::KIND,
+    LEAVES,
 ];
 
 /// Each of those kinds with the fields of its records that move
@@ -75,6 +80,7 @@ pub(super) fn live() -> BTreeMap<String, Vec<&'static str>> {
         ends,
         gone,
         starts,
+        leaves,
     ] = HOLDS.map(str::to_owned);
     BTreeMap::from([
         (
@@ -143,5 +149,8 @@ pub(super) fn live() -> BTreeMap<String, Vec<&'static str>> {
         (ends, ended::every::LIVE.to_vec()),
         (gone, ended::gone::LIVE.to_vec()),
         (starts, starts::LIVE.to_vec()),
+        // What the judge answered of a message stands while its
+        // record does: a node asks it once of each in a run.
+        (leaves, Vec::new()),
     ])
 }

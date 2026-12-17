@@ -48,8 +48,10 @@ which is no beginning.
 #### The Stretch
 
 A node already looks each minute for sessions idle half an hour and
-tells the cells that started and own each. Of a session of its own
-machine it reads at each look:
+tells the cells that started and own each, once it has held its
+process five minutes past that: one its harness parks at the half
+hour holds none, and its cells are told nothing. Of a session of its
+own machine it reads at each look:
 
 - whether the session stands idle at all: whether its presence still
   lives, judged from its process, and the presence's `busy` and
@@ -120,7 +122,7 @@ other, its log saying why once of a session and a way it failed (The
 Socket). The networks it serves pass the mission with its session's
 cell for a reader to draw, and a node ends, carries and places no
 session by it. The harness read for this page writes none
-(agentic-harness.pi, at its commit 5eb88c72 of 7 December 2026).
+(agentic-harness.pi, at its commit 5eb88c72).
 
 Two lines of what a cell is for are read today: the line its session
 tells its peers of its work, `worksOn` in its presence, which a node

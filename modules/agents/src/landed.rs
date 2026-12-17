@@ -25,6 +25,9 @@
 //! - Each is kept by a key of its session's, its ref and when it landed,
 //!   so the same change landed again reads anew, and which is how Joel's
 //!   reading is kept, by the daemon, in a file of its own (`Reading`).
+//! - One its own session withdrew says when (`withdrawn`), beside when
+//!   he read it and never as that, and waits in To Try no more
+//!   (withdrawn.rs).
 //! - Its order is its time, newest first, so a landing coming moves no
 //!   other's record: two thousand of them were the realm's on 2026-11-11.
 //! - How many landed each day, by Joel's own clock, is served beside them,
@@ -79,11 +82,18 @@ pub fn days_key() -> String {
 }
 
 /// The landings Joel has read, by key, and when, in milliseconds; none
-/// where he read it before the shell kept when.
+/// where he read it before the shell kept when. Beside them, and never
+/// among them, those the sessions that landed them withdrew, by key,
+/// and when (withdrawn.rs): what he read says only what he did.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Reading {
     pub at: BTreeMap<String, Option<i64>>,
+    pub withdrawn: BTreeMap<String, i64>,
 }
+
+/// The keys the landings are served by, and the keys what's kept of
+/// them stays kept by ([`landed`]'s second answer).
+pub type Standing<'a> = (&'a HashSet<&'a str>, &'a HashSet<String>);
 
 impl Reading {
     /// What `path` keeps, or nothing read when it isn't there or can't be
@@ -97,7 +107,14 @@ impl Reading {
             .iter()
             .map(|(key, when)| (key.clone(), when.as_i64()))
             .collect();
-        Some(Self { at })
+        // None where the file is from before any was kept.
+        let withdrawn = said["withdrawn"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter_map(|(key, when)| Some((key.clone(), when.as_i64()?)))
+            .collect();
+        Some(Self { at, withdrawn })
     }
 
     /// What the launcher kept of Joel's reading before the daemon did, in
@@ -121,7 +138,10 @@ impl Reading {
                 }
             }
         }
-        Self { at }
+        Self {
+            at,
+            withdrawn: BTreeMap::new(),
+        }
     }
 
     /// Writes what's read to `path` whole, renamed into place, so a daemon
@@ -131,18 +151,72 @@ impl Reading {
             fs::create_dir_all(folder)?;
         }
         let writing = path.with_extension("json.new");
-        fs::write(&writing, json!({"read": self.at}).to_string())?;
+        let kept = json!({"read": self.at, "withdrawn": self.withdrawn});
+        fs::write(&writing, kept.to_string())?;
         fs::rename(&writing, path)
     }
 
-    /// Joel reads `keys` at `now`, keeping of what he read before only
-    /// what's still `held`, so what's kept never grows past what's there.
-    pub fn mark(&mut self, keys: &[String], now: i64, held: &HashSet<String>) {
-        self.at.retain(|key, _| held.contains(key));
-        for key in keys {
-            self.at.entry(key.clone()).or_insert(Some(now));
+    /// Joel reads at `now` those of `keys` a landing served has, and
+    /// whether any is read that wasn't: one read before keeps its first
+    /// time, and a key no landing has is no reading of his, so it is
+    /// kept nowhere. Only as one is newly read is what's no longer
+    /// `held` let go ([`Self::keep_only`]), so a key of nothing drops
+    /// nothing either.
+    pub fn mark(&mut self, keys: &[String], now: i64, (served, held): Standing) -> bool {
+        let anew: Vec<&String> = keys
+            .iter()
+            .filter(|key| served.contains(key.as_str()) && !self.at.contains_key(*key))
+            .collect();
+        if anew.is_empty() {
+            return false;
         }
+        self.keep_only(held);
+        for key in anew {
+            self.at.insert(key.clone(), Some(now));
+        }
+        true
     }
+
+    /// The sessions that landed those of `said` withdrew them, each by
+    /// its landing's key and when, and whether any is kept that wasn't:
+    /// only one of a landing `held`, listed or not, the first said of
+    /// it standing, and none of it among what he read.
+    pub fn withdraw(&mut self, said: &[(String, i64)], held: &HashSet<String>) -> bool {
+        let anew: Vec<&(String, i64)> = said
+            .iter()
+            .filter(|(key, _)| held.contains(key) && !self.withdrawn.contains_key(key))
+            .collect();
+        if anew.is_empty() {
+            return false;
+        }
+        self.keep_only(held);
+        for (key, at) in anew {
+            self.withdrawn.insert(key.clone(), *at);
+        }
+        true
+    }
+
+    /// Keeps of what he read, and of what was withdrawn, only what's
+    /// still `held`, so what's kept never grows past what's there.
+    fn keep_only(&mut self, held: &HashSet<String>) {
+        self.at.retain(|key, _| held.contains(key));
+        self.withdrawn.retain(|key, _| held.contains(key));
+    }
+}
+
+/// The key of each landing among `records`, as it is served and read by.
+pub fn served(records: &[Value]) -> HashSet<&str> {
+    records
+        .iter()
+        .filter(|one| one["kind"] == "landed")
+        .filter_map(|one| one["landed"]["key"].as_str())
+        .collect()
+}
+
+/// The key a landing `one` of the session going `by` is kept and read
+/// by: who landed it, its ref and when it landed, as it said them.
+pub(crate) fn key_by(by: &str, one: &Value) -> String {
+    format!("{by} {} {}", text(one, "ref"), text(one, "at"))
 }
 
 /// A change as a landing names it, `repo#number`, never a quest
@@ -473,7 +547,7 @@ impl Lander {
     /// The key a landing of this session's is read by, its id's, else its
     /// address's, as the launcher kept it.
     fn key_of(&self, one: &Value) -> String {
-        format!("{} {} {}", self.by(), text(one, "ref"), text(one, "at"))
+        key_by(self.by(), one)
     }
 
     /// What every saying of the landing `one` shares, by which they fold
@@ -638,10 +712,13 @@ impl Listing {
     }
 }
 
-/// A landing's `try` record, where it waits in To Try or was read since.
+/// A landing's `try` record, where it waits in To Try or was read since:
+/// none of one its session withdrew that he never read, which waits on
+/// him no more and is no reading of his for History.
 fn tried(record: &Value) -> Option<Value> {
     let said = &record["landed"];
-    (said["tries"] == true && !said["read"].is_boolean()).then(|| {
+    let withdrawn_unread = said["withdrawn"].is_number() && said["read"].is_null();
+    (said["tries"] == true && !said["read"].is_boolean() && !withdrawn_unread).then(|| {
         let mut waits = json!({"landing": record["key"], "read": said["read"]});
         if let Some(kind) = said.get("noticeKind") {
             waits["noticeKind"] = kind.clone();
@@ -909,6 +986,14 @@ pub fn landed<'a>(
                 Some(None) => json!(true),
                 None => Value::Null,
             };
+            // When its session withdrew it, beside when he read it and
+            // never as that. Not of a review approved for him or a post
+            // made in his name, which are his record of what was said as
+            // him: no session takes those from it.
+            let in_his_name = said["approval"].is_object() || said["posted"].is_object();
+            if let Some(at) = read.withdrawn.get(&key).filter(|_| !in_his_name) {
+                said["withdrawn"] = json!(at);
+            }
             let read_by = format!("landed:{place}:{key}");
             json!({"key": read_by, "kind": "landed", "order": -at.unwrap_or(0), "landed": said})
         })
@@ -1353,7 +1438,8 @@ mod tests {
         read.at.insert("gone".into(), Some(1));
         read.at.insert("still".into(), Some(2));
         let held: HashSet<String> = ["still", "new"].map(str::to_owned).into();
-        read.mark(&["new".into(), "still".into()], 9, &held);
+        let served: HashSet<&str> = ["still", "new"].into();
+        read.mark(&["new".into(), "still".into()], 9, (&served, &held));
         assert_eq!(
             read.at,
             BTreeMap::from([("new".into(), Some(9)), ("still".into(), Some(2))]),
@@ -1366,6 +1452,82 @@ mod tests {
             Reading::read(&folder.join("none.json")),
             None,
             "nothing kept"
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_key_no_landing_has_is_read_by_nobody_and_lets_nothing_go() {
+        let mut read = Reading::default();
+        read.at.insert("gone".into(), Some(1));
+        read.withdrawn.insert("gone too".into(), 2);
+        let before = read.clone();
+        let held: HashSet<String> = ["there", "unlisted"].map(str::to_owned).into();
+        let served: HashSet<&str> = ["there"].into();
+        let sent = ["landed:agents:there".to_owned(), "unlisted".to_owned()];
+        let marked = read.mark(&sent, 9, (&served, &held));
+        assert_eq!(
+            (marked, &read),
+            (false, &before),
+            "keys no landing served has were kept as read, or let go what was kept before"
+        );
+        let marked = read.mark(&["there".into(), "nothing".into()], 9, (&served, &held));
+        assert_eq!(
+            (marked, &read.at, read.withdrawn.len()),
+            (true, &BTreeMap::from([("there".into(), Some(9))]), 0),
+            "a landing's own key is read and the key of nothing beside it isn't, and only \
+             then is what's gone let go"
+        );
+        assert!(
+            !read.mark(&["there".into()], 12, (&served, &held)),
+            "one read already was told as read anew"
+        );
+    }
+
+    #[test]
+    fn what_its_session_withdrew_is_kept_apart_from_what_joel_read() {
+        let folder = std::env::temp_dir().join(format!("agents-withdrew-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let mut read = Reading::default();
+        read.at.insert("his".into(), Some(4));
+        read.at.insert("gone".into(), Some(1));
+        let held: HashSet<String> = ["his", "mine", "unlisted"].map(str::to_owned).into();
+        let said = [
+            ("mine".to_owned(), 7),
+            ("unlisted".to_owned(), 8),
+            ("no landing's".to_owned(), 7),
+        ];
+        assert!(
+            read.withdraw(&said, &held),
+            "a landing its session withdrew wasn't told as newly kept"
+        );
+        assert_eq!(
+            (&read.withdrawn, &read.at),
+            (
+                &BTreeMap::from([("mine".into(), 7), ("unlisted".into(), 8)]),
+                &BTreeMap::from([("his".into(), Some(4))])
+            ),
+            "each landing held is kept withdrawn at its time, one not listed too, and the \
+             key of no landing isn't; none is among what he read, of which the gone go"
+        );
+        assert!(
+            !read.withdraw(&[("mine".to_owned(), 99)], &held),
+            "one withdrawn already was told as withdrawn anew"
+        );
+        assert_eq!(read.withdrawn["mine"], 7, "its first time wasn't kept");
+        let path = folder.join("agents").join("landed.json");
+        read.write(&path).expect("written");
+        assert_eq!(
+            Reading::read(&path),
+            Some(read.clone()),
+            "what was withdrawn isn't read back as it was written"
+        );
+        fs::write(&path, json!({"read": {"his": 4}}).to_string()).expect("written");
+        read.withdrawn.clear();
+        assert_eq!(
+            Reading::read(&path),
+            Some(read),
+            "a file from before any was withdrawn reads as his reading, with none withdrawn"
         );
         let _ = fs::remove_dir_all(&folder);
     }
@@ -1464,7 +1626,7 @@ mod tests {
                 ],
                 "body": "Nothing changes on screen.",
                 "nerd": [{"label": "Change", "value": "core.nix#2140"},
-                    {"label": "Quest", "value": "QEST-1"}],
+                    {"label": "Hypha", "value": "QEST-1"}],
             }),
             "who landed it by its session's title, when as a time the shell words, its ids folded"
         );
@@ -1536,7 +1698,7 @@ mod tests {
                 ],
                 "body": "It reads slow chips every five seconds.",
                 "nerd": [{"label": "Change", "value": "core.nix#2140"},
-                    {"label": "Quest", "value": "QEST-1"},
+                    {"label": "Hypha", "value": "QEST-1"},
                     {"label": "Repository", "value": "o/r"},
                     {"label": "Machine", "value": "skiff"}],
             }),
@@ -1888,6 +2050,7 @@ mod tests {
                 ("s o#2 2026-11-11T10:00:00Z".to_owned(), Some(1000)),
                 ("s o#3 2026-11-11T09:00:00Z".to_owned(), None),
             ]),
+            withdrawn: BTreeMap::new(),
         };
         let (records, _) = landed(landings.iter(), &[], &read, now());
         let tries: Vec<(&Value, &Value)> = records

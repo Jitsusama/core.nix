@@ -238,6 +238,12 @@ export interface HeldRow {
 	 * not that no line they typed asks for the act.
 	 */
 	readonly since?: string;
+	/**
+	 * Raise it in place of what the act is held as, inside the half
+	 * day, where its words differ and they have not left it: an act
+	 * whose row must say what the session last said of it.
+	 */
+	readonly replaces?: true;
 }
 
 /**
@@ -360,8 +366,9 @@ function raiseRow(
  * Keep the act `key`, said to the person as `what`, as held for
  * their word since `at`. Answers whether it is newly held, so the
  * caller tells them once: an act asked again while it waits is the
- * same wait, and one that waited half a day is asked anew. With a
- * `row` it is raised as one too, in place of any row it had.
+ * same wait, and one that waited half a day is asked anew, as is one
+ * whose `row` replaces it. With a `row` it is raised as one too, in
+ * place of any row it had.
  */
 export function noteWanted(
 	session: ExtensionContext,
@@ -372,7 +379,9 @@ export function noteWanted(
 ): boolean {
 	const state = wanted(session);
 	const held = state.held.get(key);
-	if (held !== undefined && held.at > at - HELD_FOR_MS) return false;
+	const anew =
+		row?.replaces === true && held?.left !== true && held?.what !== what;
+	if (held !== undefined && held.at > at - HELD_FOR_MS && !anew) return false;
 	held?.lower?.();
 	state.held.set(key, {
 		what,
@@ -514,11 +523,28 @@ export function wentOn(line: string, most: number): string {
 /**
  * Lower the row of the act `key` and forget it was held, as what it
  * held is replaced by another: an answer to it is then taken by none.
+ * With `what`, only where it is held as that and still waits on
+ * their answer: a key several acts share is held for the one first
+ * refused, and an act they left stays left.
  */
-export function dropWanted(session: ExtensionContext, key: string): void {
+export function dropWanted(
+	session: ExtensionContext,
+	key: string,
+	what?: string,
+): void {
 	const state = wanted(session);
-	state.held.get(key)?.lower?.();
+	const held = state.held.get(key);
+	if (what !== undefined && (held?.what !== what || held.left)) return;
+	held?.lower?.();
 	if (state.held.delete(key)) keepRows(idOf(session), state);
+}
+
+/**
+ * Whether the act `key` waits in `session` on the person's word: held
+ * for their yes, or left undone by them on its row.
+ */
+export function waitsOnWord(session: ExtensionContext, key: string): boolean {
+	return wanted(session).held.has(key);
 }
 
 /** Whether the person left the act `key` undone on its row. */
@@ -583,4 +609,71 @@ export function forgetWanted(session: ExtensionContext): void {
 	for (const held of state.held.values()) held.lower?.();
 	state.held.clear();
 	state.yeses.clear();
+}
+
+/** An act a session holds for the person's word, as its session names it. */
+export interface HeldAct {
+	/** The name it is held under, which takes it back. */
+	readonly key: string;
+	/** What it says is held. */
+	readonly what: string;
+	/** Whether the person left it undone on its row. */
+	readonly left: boolean;
+}
+
+/** An act taken back, and whether its session's file let it go. */
+export interface TakenBack extends HeldAct {
+	/** Set where the file still holds it, so a start may raise it again. */
+	readonly kept?: true;
+}
+
+/**
+ * What a refusal that holds the act `key` for the person's word adds,
+ * so its session knows the door that takes it back: each session of
+ * 16 December said it had no tool for it, and a door nobody is
+ * pointed at changes nothing. The away tool is the door, as it is
+ * for a call held while they are away (apply.ts).
+ */
+export function takeBackDoor(key: string): string {
+	return `If it stops being wanted, or needs no word of theirs after all, take it back with the away tool (withdraw: "${key}", sent alone): that only stops asking them, and nothing is done or closed.`;
+}
+
+/** Each act `session` holds for the person's word, in the order it was held. */
+export function heldActs(session: ExtensionContext): HeldAct[] {
+	return [...wanted(session).held].map(([key, held]) => ({
+		key,
+		what: held.what,
+		left: held.left === true,
+	}));
+}
+
+/**
+ * Take back the act `session` holds under `name`, as its session
+ * does once it no longer wants it: its row is lowered and leaves the
+ * session's file, so nothing asks the person for it and no start
+ * raises it again. Nothing else happens: the act is not done, no
+ * yes is given or ended, and an answer to the row is then taken by
+ * none. On 16 December six sessions left rows asking for a yes to
+ * acts they no longer wanted, having no call that said so. Only
+ * what `session` holds itself is in reach, by its whole name, the
+ * case of its letters aside. An act they left on its row stays as
+ * left, since forgetting it would let the session ask anew what they
+ * answered. Answers the act as it was held, saying where the file
+ * holds it still, or nothing where none is held under `name`.
+ */
+export function takeBackWanted(
+	session: ExtensionContext,
+	name: string,
+): TakenBack | undefined {
+	const held = heldActs(session);
+	const asked = name.trim();
+	const act =
+		held.find((one) => one.key === asked) ??
+		held.find((one) => one.key.toLowerCase() === asked.toLowerCase());
+	if (act === undefined || act.left) return act;
+	dropWanted(session, act.key);
+	const id = idOf(session);
+	const kept =
+		id === undefined || readKeptRows(id).some((row) => row.key === act.key);
+	return kept ? { ...act, kept } : act;
 }

@@ -353,6 +353,8 @@ describe("a run that ends on a mark with its labelled lines", () => {
 				said: "pick the first or the second.",
 				asked: reply,
 				parts: PARTS,
+				// It offers no choice and takes his own words (line-ask.ts).
+				ask: { choices: [], allowOther: true, raised: expect.any(Number) },
 			},
 		]);
 		expect(readKept("sess-1", dir)?.[0]).toMatchObject({

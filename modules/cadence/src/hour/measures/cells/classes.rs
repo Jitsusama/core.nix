@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use super::{Cell, IDLE_AT_MOST, Quest};
 use crate::DAY;
 use crate::hour::measures::{Class, Measure, count};
-use crate::idle::resting;
+use crate::idle::{resting, wait_holds};
 
 /// The key of the count of sessions by how they stand.
 pub const BY_CLASS: &str = "cells-by-class";
@@ -63,17 +63,20 @@ const WORDS: [(Stands, &str); 12] = [
     ),
     (
         Stands::Stepless,
-        "idle naming no step, on a quest not benched",
+        "idle naming no step, on a hypha not at rest",
     ),
     (
         Stands::Stale,
-        "with no turn in a day, on a quest not benched",
+        "with no turn in a day, on a hypha not at rest",
     ),
-    (Stands::Parked, "parked, on a quest not benched"),
-    (Stands::Benched, "on a quest queued, benched or put off"),
+    (Stands::Parked, "parked, on a hypha not at rest"),
+    (
+        Stands::Benched,
+        "on a hypha primordial, sclerotial or latent",
+    ),
     (Stands::Routing, "routing, idle by design"),
-    (Stands::Done, "on a quest concluded or retired"),
-    (Stands::Unquested, "on no quest the store holds"),
+    (Stands::Done, "on a hypha autolysed or regressed"),
+    (Stands::Unquested, "on no hypha the store holds"),
     (Stands::Unreachable, "on a machine the node can't reach"),
 ];
 
@@ -82,7 +85,8 @@ const WORDS: [(Stands, &str); 12] = [
 /// is that whatever its quest; one idle longer is read by its quest
 /// first, so a benched quest's session never counts as holding work,
 /// and a day without a turn outranks the step it still names. A step
-/// naming Joel is his to move, as the idle measure reads it.
+/// naming Joel is his to move, and a wait named on its strip that still
+/// holds is waited on, as the idle measure reads both.
 fn stands(c: &Cell, quest: Option<&Quest>, now: i64) -> Stands {
     if c.state == "unreachable" {
         return Stands::Unreachable;
@@ -91,7 +95,7 @@ fn stands(c: &Cell, quest: Option<&Quest>, now: i64) -> Stands {
         return Stands::Working;
     }
     let step = c.next.filter(|next| !next.contains("Joel"));
-    if c.wanting || (c.next.is_some() && step.is_none()) {
+    if c.wanting || wait_holds(c.waits, now) || (c.next.is_some() && step.is_none()) {
         return Stands::Waiting;
     }
     let idle_for = c.at.map(|at| now - at);
@@ -206,8 +210,8 @@ pub(super) fn by_class(
             near.1, near.0, far.1, far.0
         ));
     }
-    let says = "sessions by how they stand, an idle one's work read from its step and its \
-                quest's priority";
+    let says = "sessions by how they stand, an idle one's work read from its step and its hypha's \
+                growth";
     Measure {
         key: BY_CLASS.to_owned(),
         class: Class::Cells,
@@ -325,6 +329,43 @@ mod tests {
         .collect()
     }
 
+    /// A session ten hours idle on a moving quest, naming a step of its
+    /// own, whose strip's line of what it waits on is `line`.
+    fn resting_on(address: &str, line: Value) -> Value {
+        let mut c = session(address, "listening", 600, "MOVING");
+        c["doing"] = json!({"next": "read it at home"});
+        c["presence"]["strip"]["waitingOn"] = line;
+        c
+    }
+
+    #[test]
+    fn a_session_whose_strip_names_a_wait_is_counted_waiting_while_it_holds() {
+        let quests = [quest_of("MOVING", "active", "driving", None)];
+        let wait = |minutes: i64| json!({"text": "a laptop update", "at": at(minutes)});
+        let read = counted(
+            &[
+                resting_on("HOLDS1", wait(30)),
+                resting_on("HOLDS2", wait(119)),
+                resting_on("AHEAD1", wait(-1)),
+                resting_on("STALE1", wait(120)),
+                resting_on("AHEAD2", wait(-2)),
+                resting_on("BLANK1", json!({"text": " ", "at": at(30)})),
+                resting_on("UNDATED", json!({"text": "a laptop update"})),
+            ],
+            Some(&quests),
+        );
+        assert_eq!(
+            read.behind,
+            [
+                "3 waiting on something they named, or on a step that is Joel's",
+                "4 idle with a step of their own and no wait: no orchestrator 4",
+                "at work: 0 of 7 on this machine, 0 of 0 on others",
+            ],
+            "a wait that holds wasn't counted as waiting, or one two hours old, stamped two \
+             minutes ahead, blank or undated was"
+        );
+    }
+
     #[test]
     fn every_session_is_counted_once_by_how_it_stands() {
         let mut router = quest_of("ROUTER", "active", "active", None);
@@ -344,13 +385,13 @@ mod tests {
                 "2 waiting on something they named, or on a step that is Joel's",
                 "5 idle with a step of their own and no wait: \
                  ORCH1 2, no orchestrator 2, ORCH2 1",
-                "1 idle naming no step, on a quest not benched",
-                "1 with no turn in a day, on a quest not benched",
-                "2 parked, on a quest not benched",
-                "1 on a quest queued, benched or put off",
+                "1 idle naming no step, on a hypha not at rest",
+                "1 with no turn in a day, on a hypha not at rest",
+                "2 parked, on a hypha not at rest",
+                "1 on a hypha primordial, sclerotial or latent",
                 "1 routing, idle by design",
-                "1 on a quest concluded or retired",
-                "1 on no quest the store holds",
+                "1 on a hypha autolysed or regressed",
+                "1 on no hypha the store holds",
                 "1 on a machine the node can't reach",
                 "at work: 0 of 17 on this machine, 1 of 1 on others",
             ],
@@ -367,10 +408,10 @@ mod tests {
         let read = counted(&every_class(), None);
         assert!(
             read.says
-                .ends_with("(the quests' READMEs couldn't be read)")
+                .ends_with("(the hyphae's READMEs couldn't be read)")
                 && read
                     .behind
-                    .contains(&"13 on no quest the store holds".to_owned()),
+                    .contains(&"13 on no hypha the store holds".to_owned()),
             "with no README read, the count didn't say so: {read:?}"
         );
         let none = counted(&[], Some(&[]));

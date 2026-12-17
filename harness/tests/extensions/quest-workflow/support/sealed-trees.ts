@@ -65,6 +65,8 @@ export const sessionState = () =>
 		},
 		sessionRuns: (session) =>
 			running.has(session.id) ? "a pi here runs it" : undefined,
+		// No fence, whatever the suite itself runs inside.
+		fenceOf: async () => undefined,
 	});
 
 beforeEach(() => {

@@ -4,7 +4,7 @@
 //! writes, and records what it's asked to build. The stand-ins and what
 //! the tests share are here, but nix-store's and strace's, each in a file
 //! of its own; the tests are beside this, a file to each of building, evaluating, a
-//! base got beside its tree, keeping a base, carrying one past a record,
+//! base got beside its tree, checks built first, keeping a base, carrying one past a record,
 //! sharing one between machines, what each check read alone, and the command.
 
 mod aging;
@@ -18,6 +18,8 @@ mod costing;
 mod evaluating;
 mod holding;
 mod keeping;
+mod landing;
+mod leading;
 mod leaving;
 mod lending;
 mod nix_store;
@@ -55,23 +57,22 @@ fn starting() -> MutexGuard<'static, ()> {
 /// `unpushed`, one it doesn't, and no untracked files. Asked with
 /// `rev-list` for at most 512 commits of a base's own line, it lists the
 /// base and then `RECORDED`, or after origin's merge base what a test
-/// writes `behind`, nearest first; it knows no line of `unpushed`'s. Main's quarantine
-/// list is `quarantine.json`, once a test writes it, listed as `ls-tree
-/// -z` lists it, ended by a NUL. The working
-/// tree has a change in it, until a test writes `clean`, and then it's its
-/// commit, which is `head`'s once a test writes that; origin has that
-/// commit once a test writes `pushed`. A
-/// commit's tree is `tree`'s, or `basetree`; asked to verify it, as keeping
-/// by tree does, git gives `tree.<commit>`'s, or one of the commit's own;
-/// the change from the base
-/// is `diff`, and the base holds the paths `based` lists. A commit's
-/// `flake.lock` is `lock.<commit>`, once a test writes it. The commit a
-/// clean tree is holds what the tree does: the change to it is `diff`
-/// too, a folder is in it where the tree has one, and its lock is the
-/// tree's. Each change asked for is kept in `diffs`, from and to. Asked
-/// with `ls-tree -d` whether a commit holds a folder, it names the
-/// folder or says nothing, and once a test writes `probe-fails` it
-/// fails to say, in git's words for a tree it can't read: of every
+/// writes `behind`, nearest first; it knows no line of `unpushed`'s. Main's
+/// quarantine list is `quarantine.json`, once a test writes it, listed as
+/// `ls-tree -z` lists it, ended by a NUL. The working tree has a change in
+/// it, until a test writes `clean`, and then it's its commit, which is
+/// `head`'s once a test writes that; origin has that commit once a test
+/// writes `pushed`. A commit's tree is `tree`'s, or `basetree`; asked to
+/// verify it, as keeping by tree does, git gives `tree.<commit>`'s, or one
+/// of the commit's own; the change from the base is `diff`, and the base
+/// holds the paths `based` lists. A commit's `flake.lock` is
+/// `lock.<commit>` and its `checks.nix` `root.<commit>`, once a test
+/// writes them. The commit a clean tree is holds what the tree does: the
+/// change to it is `diff` too, a folder is in it where the tree has one,
+/// and its lock is the tree's. Each change asked for is kept in `diffs`,
+/// from and to. Asked with `ls-tree -d` whether a commit holds a folder, it
+/// names the folder or says nothing, and once a test writes `probe-fails`
+/// it fails to say, in git's words for a tree it can't read: of every
 /// commit where the file is empty, else of the commit it names. Asked
 /// with `ls-files -z` what the tree tracks under a folder, it names a
 /// file where the tree has the folder, and fails once that file names
@@ -149,6 +150,7 @@ case "$1" in
           fedcba9876543210fedc:flake.lock)
             cat "$STAND_IN/repo/flake.lock" 2>/dev/null || exit 128 ;;
           *:flake.lock) cat "$STAND_IN/lock.${4%%:*}" 2>/dev/null || exit 128 ;;
+          *:checks.nix) cat "$STAND_IN/root.${4%%:*}" 2>/dev/null || exit 128 ;;
           *) cat "$STAND_IN/quarantine.json" 2>/dev/null || exit 128 ;;
         esac ;;
     esac ;;
@@ -178,7 +180,8 @@ esac
 /// second; once one writes `base-chunk-fails`, the tree's first chunk
 /// leaves `tree-began` and waits for the base to fail, the base's first
 /// is killed once a second is under way, leaving `base-failed`, and that
-/// second goes on a second and a half more. Each chunk begun is kept in
+/// second goes on a second and a half more, each of the two once the
+/// run has had the killed one's end. Each chunk begun is kept in
 /// `chunks`, a line naming its side. Once a test
 /// writes `vm-beside-build`, the working tree's VM tests answer only once a
 /// build has begun, failing if none begins within ten seconds. Once a test
@@ -236,6 +239,14 @@ esac
 awaited() {
   tries=0
   until [ -e "$STAND_IN/$1" ] || [ "$tries" -ge 200 ]; do tries=$((tries + 1)); sleep 0.05; done
+}
+# The killed chunk's end is had once nothing lists its process: a run
+# that was slow to have it gave the place a chunk left to the tree's.
+reaped() {
+  killed=$(cat "$STAND_IN/base-failed" 2>/dev/null); tries=0
+  while [ -n "$killed" ] && [ -e "/proc/$killed" ] && [ "$tries" -lt 1200 ]; do
+    tries=$((tries + 1)); sleep 0.05
+  done
 }
 case "$1" in
   store) echo "$STAND_IN/copy"; exit 0 ;;
@@ -398,12 +409,13 @@ case "$5" in
       case "$5" in *"$(cat "$STAND_IN/holds")"*) awaited let-go ;; esac
     fi
     if [ -e "$STAND_IN/base-chunk-fails" ] && [ "$side" = working ]; then
-      : > "$STAND_IN/tree-began"; awaited base-failed; sleep 0.3
+      : > "$STAND_IN/tree-began"; awaited base-failed; reaped; sleep 0.3
     elif [ -e "$STAND_IN/base-chunk-fails" ] && mkdir "$STAND_IN/base-chunk-began"; then
       awaited base-second-began; sleep 0.2
-      echo "the base's chunk was killed" >&2; : > "$STAND_IN/base-failed"; exit 1
+      echo "the base's chunk was killed" >&2; echo $$ > "$STAND_IN/base-killed"
+      mv "$STAND_IN/base-killed" "$STAND_IN/base-failed"; exit 1
     elif [ -e "$STAND_IN/base-chunk-fails" ]; then
-      : > "$STAND_IN/base-second-began"; awaited base-failed; sleep 1.5
+      : > "$STAND_IN/base-second-began"; awaited base-failed; reaped; sleep 1.5
     fi
     if [ -e "$STAND_IN/base-fails" ]; then
       tries=0

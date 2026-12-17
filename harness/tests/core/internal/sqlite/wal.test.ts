@@ -44,6 +44,7 @@ function answering(turning: readonly (Error | undefined)[]): {
 		run: async () => ({ changes: 0 }),
 		all: async () => [],
 		close: async () => undefined,
+		interrupt: () => undefined,
 		exec: async (sql) => {
 			asked.push(sql);
 			if (!sql.includes("journal_mode")) return;

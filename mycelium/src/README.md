@@ -33,8 +33,8 @@ reader finds the file before reading any.
   it.
 - `guarded.rs`, `guarded/`: the networks a node guards, as its judges
   are handed them.
-- `busy.rs`, `disk.rs`, `room.rs`, `within.rs`, `reach.rs`,
-  `own_health.rs`: one measured fact each.
+- `busy.rs`, `disk.rs`, `room.rs`, `room/`, `within.rs`,
+  `reach.rs`, `own_health.rs`: one measured fact each.
 - `itself.rs`: a node counting what it itself takes of its machine.
 - `awake.rs`, `handover.rs`: a machine kept awake, and one leaving.
 - `unlike.rs`, `unlike/`: what a machine refused a session because it runs on a
@@ -64,7 +64,10 @@ reader finds the file before reading any.
   on it.
 - `acts.rs`, `acts/`: the commands a machine declares by name, run by
   that name, and how far apart the runs of one are held.
-- `timings.rs`: how long each act on a session took.
+- `repositories.rs`: the repositories a machine declares by name,
+  each with the words that lay one of its commits in a folder.
+- `timings.rs`: how long each act on a session took, and each
+  start and stop of a machine a node asked.
 
 ## Sessions
 
@@ -84,6 +87,8 @@ reader finds the file before reading any.
 
 - `link/`: two machines' stores kept as one, over any byte stream.
 - `ssh.rs`, `ssh/`: what another machine's link key may run here.
+- `bulk/`: a byte stream of its own between two machines, by which
+  the parts of a carried session's scratch cross at any size.
 - `gate/`: the one program a worker may have this machine run.
 - `lend/`: a model call one machine lends another.
 - `hidden.rs`: a secret handed on and never said.
@@ -136,8 +141,9 @@ reader finds the file before reading any.
 ## For Tests Alone
 
 - `stand_in.rs`: programs the tests stand in for, put in place whole,
-  a folder short enough for the sockets a test binds beneath it, and
-  a shared quest's ledger as another process finds and keeps it.
+  a folder short enough for the sockets a test binds beneath it, a
+  shared quest's ledger as another process finds and keeps it, and a
+  folder that says nothing in it was written for an hour.
 
 ## Where a New File Goes
 

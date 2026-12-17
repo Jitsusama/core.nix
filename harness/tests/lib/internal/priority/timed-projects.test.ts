@@ -1,7 +1,6 @@
 /**
  * The projects whose runs are timed, as the queue is told them: which
- * commands may be such a run whatever the words, so a caller that
- * reads the config anew asks it for no other, and the words a session
+ * commands are such a run by the words, and the words a session
  * carries in its queueing, by which a command the host's own process
  * reads for it is read too.
  */
@@ -18,14 +17,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { queueFolder } from "../../../../lib/internal/priority/folder.ts";
-import { kindOf, mayBeTimed } from "../../../../lib/internal/priority/queue.ts";
+import { kindOf } from "../../../../lib/internal/priority/queue.ts";
 import {
 	queuedCommand,
 	queueHeavyWork,
 } from "../../../../lib/internal/priority/turn.ts";
 import { ROOMY } from "./queue-folder.ts";
 
-describe("a command that may be a timed project's run", () => {
+describe("a command that is a timed project's run", () => {
 	const home = "/home/someone";
 	const there = { home, cwd: `${home}/src/tideline` };
 	const tideline = { ...there, timedProjects: ["tideline"] };
@@ -53,48 +52,39 @@ describe("a command that may be a timed project's run", () => {
 		"npm '|' test",
 	];
 
-	// The look is the reading itself with every folder a timed
-	// project's, so each line is held to both: a spelling the reading
-	// stops taking fails here as one the look passes over does.
+	// Each is one by the words alone: told none, the same command is
+	// no heavy work.
 	it.each(timed)(
 		"is one the reading takes as a stamp or a timed run in its folder: %s",
 		(command) => {
 			expect({
 				timed: isTimed(command),
-				may: mayBeTimed(command),
 				untold: kindOf(command, there),
-			}).toEqual({ timed: true, may: true, untold: undefined });
+			}).toEqual({ timed: true, untold: undefined });
 		},
 	);
 
-	// A stamp known by its suite's file needs no word of the config, and
-	// is one all the same: the look is no narrower than the reading.
+	// A stamp known by its suite's file needs no word of the config.
 	it("is a stamp by its suite's file, which the reading takes untold", () => {
-		const suite = "node deploy/suite.mjs";
-
-		expect([kindOf(suite, there), mayBeTimed(suite)]).toEqual(["stamp", true]);
+		expect(kindOf("node deploy/suite.mjs", there)).toBe("stamp");
 	});
 
-	// What reads a command step by step takes a shell's body as a timed
-	// run though a build stands beside it, where the reading of the
-	// whole command stops at the build: the look reads on, or such a
-	// reader would be handed no words (council 000032, F36).
+	// The reading of a whole command stops at the first kind it finds,
+	// so a timed run in a shell's body beside a build is a build as a
+	// whole (council 000032, F36).
 	it.each([
 		"bash -c 'node tools/timed.mjs boot -- true' && cargo build",
 		"cargo build; bash -c 'npm test'",
 		"bash -c 'cargo build'; bash -c 'node tools/timed.mjs a -- true'",
 		"cargo build && bash -c \"bash -c 'npm test'\"",
 	])(
-		"is one in a shell's body though the command is a build as a whole: %s",
+		"is a build as a whole where a build stands beside it in a shell's body: %s",
 		(command) => {
-			expect({
-				whole: kindOf(command, tideline),
-				may: mayBeTimed(command),
-			}).toEqual({ whole: "build", may: true });
+			expect(kindOf(command, tideline)).toBe("build");
 		},
 	);
 
-	// Nearly every command is none, and nothing is read for it.
+	// Nearly every command is none.
 	it.each([
 		"pnpm test",
 		"ls tools",
@@ -107,10 +97,7 @@ describe("a command that may be a timed project's run", () => {
 	])(
 		"is not one that runs neither npm's test nor the timing wrapper: %s",
 		(command) => {
-			expect({
-				may: mayBeTimed(command),
-				timed: isTimed(command),
-			}).toEqual({ may: false, timed: false });
+			expect(isTimed(command), command).toBe(false);
 		},
 	);
 });
@@ -180,7 +167,7 @@ describe("the timed projects a session's queueing tells", () => {
 			session: "session-a",
 			room: () => ROOMY,
 			cgroupFor: () => undefined,
-			...(told ? { timedProjects: told } : {}),
+			...(told ? { told: () => ({ timedProjects: told() }) } : {}),
 		});
 	};
 

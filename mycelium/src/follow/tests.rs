@@ -15,13 +15,13 @@ use super::{
 };
 use crate::take::{Kind, LET_GO, POINTED_BACK, RESTARTING, TOOK, Take, Taken, UNPROVED};
 
-const MYCELIUM: &str = "/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-mycelium-0.1.0";
-const HARNESS: &str = "/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-harness-0.1.0";
+pub(super) const MYCELIUM: &str = "/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-mycelium-0.1.0";
+pub(super) const HARNESS: &str = "/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-harness-0.1.0";
 const NEXT: &str = "/nix/store/cccccccccccccccccccccccccccccccc-harness-0.1.0";
 
 /// A node that answers what it is given to, in turn, and says what it
 /// was asked.
-struct Fake {
+pub(super) struct Fake {
     taken: Option<Taken>,
     answers: VecDeque<io::Result<Answered>>,
     asked: Vec<(String, Take)>,
@@ -37,7 +37,7 @@ struct Fake {
 }
 
 impl Fake {
-    fn answering(answers: impl IntoIterator<Item = Answered>) -> Self {
+    pub(super) fn answering(answers: impl IntoIterator<Item = Answered>) -> Self {
         Self {
             taken: None,
             answers: answers.into_iter().map(Ok).collect(),
@@ -66,7 +66,7 @@ impl Fake {
     }
 
     /// The paths it was asked to take, each with its kind.
-    fn asked(&self) -> Vec<(Kind, &str)> {
+    pub(super) fn asked(&self) -> Vec<(Kind, &str)> {
         let asked = self.asked.iter();
         asked
             .map(|(_, take)| (take.kind, take.path.to_str().expect("a path of text")))
@@ -100,13 +100,13 @@ impl Node for Fake {
 }
 
 /// The time `seconds` after the tests' first.
-fn at(seconds: i64) -> jiff::Timestamp {
+pub(super) fn at(seconds: i64) -> jiff::Timestamp {
     let first: jiff::Timestamp = "2026-12-05T10:00:00Z".parse().expect("a time");
     first + jiff::SignedDuration::from_secs(seconds)
 }
 
 /// A take of `path` that `ended` at `seconds`.
-fn taken(kind: Kind, path: &str, ended: &str, seconds: i64) -> Taken {
+pub(super) fn taken(kind: Kind, path: &str, ended: &str, seconds: i64) -> Taken {
     Taken {
         kind,
         path: path.into(),
@@ -116,7 +116,7 @@ fn taken(kind: Kind, path: &str, ended: &str, seconds: i64) -> Taken {
     }
 }
 
-fn took(kind: Kind, path: &str, seconds: i64) -> Answered {
+pub(super) fn took(kind: Kind, path: &str, seconds: i64) -> Answered {
     Answered::Taken(taken(kind, path, TOOK, seconds))
 }
 
@@ -124,16 +124,16 @@ fn restarting(path: &str, seconds: i64) -> Answered {
     Answered::Taken(taken(Kind::Mycelium, path, RESTARTING, seconds))
 }
 
-fn refused() -> Answered {
+pub(super) fn refused() -> Answered {
     Answered::Refused("its cache holds no such path".to_owned())
 }
 
 /// Two folders, of records and of what a follower keeps, and a run's
 /// givens over them.
-struct PlayedMachine(tempfile::TempDir);
+pub(super) struct PlayedMachine(tempfile::TempDir);
 
 impl PlayedMachine {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let dir = tempfile::tempdir().expect("a temporary folder");
         std::fs::create_dir(dir.path().join("records")).expect("a folder of records");
         Self(dir)
@@ -143,7 +143,7 @@ impl PlayedMachine {
         self.0.path().join("records")
     }
 
-    fn given(&self, seconds: i64) -> Given {
+    pub(super) fn given(&self, seconds: i64) -> Given {
         Given {
             records: self.records(),
             kept: self.0.path().join("kept"),
@@ -153,7 +153,7 @@ impl PlayedMachine {
     }
 
     /// Writes `kind`'s record as naming `path`, with all a record says.
-    fn names(&self, kind: Kind, path: &str) {
+    pub(super) fn names(&self, kind: Kind, path: &str) {
         let record = json!({
             "v": 1, "kind": kind, "sha": "0123abcd", "path": path, "sig": "key:sig",
             "closure": 412, "green": {"by": "skiff", "id": "9", "at": "2026-12-05T09:50:00Z"},
@@ -175,7 +175,7 @@ impl PlayedMachine {
 
     /// Keeps, as a run before would have, that `kind`'s `path` was
     /// asked `asks` times, the last of which `ended` at `seconds`.
-    fn keeps(&self, (kind, path): (Kind, &str), asks: u32, ended: &str, seconds: i64) {
+    pub(super) fn keeps(&self, (kind, path): (Kind, &str), asks: u32, ended: &str, seconds: i64) {
         let followed = Followed {
             kind,
             sha: "0123abcd".to_owned(),
@@ -191,7 +191,7 @@ impl PlayedMachine {
     }
 
     /// What is kept of `kind`.
-    fn kept(&self, kind: Kind) -> Followed {
+    pub(super) fn kept(&self, kind: Kind) -> Followed {
         let file = self.kept_file(kind);
         let held = std::fs::read(&file).expect("a kept file");
         assert_eq!(held.last(), Some(&b'\n'), "kept as a line");
@@ -205,7 +205,7 @@ impl PlayedMachine {
 }
 
 /// The lines of a run that reached every kind it would.
-fn whole(ran: Ran) -> Vec<Line> {
+pub(super) fn whole(ran: Ran) -> Vec<Line> {
     assert!(ran.stopped.is_none(), "a run: {:?}", ran.stopped);
     ran.lines
 }

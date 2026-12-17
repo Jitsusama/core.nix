@@ -32,8 +32,8 @@ holding a space, as one broken across two lines does, is counted too.
 ## Apps Under Load Unread
 
 - Measures: `apps-under-load`
-- Target: 6 hours with no hour read, counted from the last rest on battery where one
-  followed the last hour: a machine on battery makes no test call.
+- Target: 6 hours with no hour read, the hours a machine rested on battery left out: one on
+  battery makes no test call.
 - Joel, 19 Nov: "have everything be very quick to respond ... run insanely high quality video
   and audio while the machine is totally under all the pressures"
 - Over costs him: nothing watches his apps, so a call or a window going slow under load goes
@@ -709,6 +709,16 @@ holding a space, as one broken across two lines does, is counted too.
   work that got auto-paused and is slowing down progress."
 - Over costs him: nothing judged. It shows what a count of idle sessions is made of: those
   between turns, waiting, holding a step, a day without a turn, parked, or on a benched quest.
+
+## Idle Sessions Asked
+
+- Measures: `idle-asked`
+- Target: none, shown and never judged.
+- Joel, 16 Dec 20:22Z: "work should be constantly moving towards done. we need flow, not
+  scheduling"
+- Over costs him: nothing judged. It shows how many idle sessions each machine's tick asked
+  in the last whole hour and how each ended: at work, parked, answered and sat, or
+  unanswered, a row a machine.
 
 ## Open Work Nobody Carries
 

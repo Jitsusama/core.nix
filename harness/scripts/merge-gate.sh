@@ -665,6 +665,11 @@ if [[ ${#gone[@]} -gt 0 ]]; then
   printf '  %s\n' "${owned[@]}" | shown >&2
 fi
 
+# The gates' store is tidied as this gate's own work ends: the commits no
+# gate has named in a fortnight go, never this run's main or head, which
+# the gates after it read too (gate-store-kept.sh).
+gate_store_kept merge-gate
+
 # exec replaces this shell, so its EXIT trap would never run: the head's
 # copy goes first. The next gate is given the commit judged here, not the
 # name it was asked by, so a branch that moves in between can't have it

@@ -41,6 +41,12 @@ pub(super) struct Watching {
 /// the watch asks again once [`BETWEEN_SENDS`] passes, when a newer build
 /// may be made, so the last change of a stream still reaches it, within
 /// twice [`BETWEEN_SENDS`].
+///
+/// A watch woken asks at the moment the daemon's watches woken before it
+/// wait for, of whatever kind, where that is still to come and no sooner
+/// than [`BETWEEN_SENDS`] after its own last send ([`asks_at`]): the
+/// kinds they watch are then built one after another there, and none of
+/// them asks later than [`BETWEEN_SENDS`] after it was woken.
 pub(super) async fn keep_watching<H: Holds>(
     holds: Arc<H>,
     id: Value,
@@ -71,6 +77,7 @@ pub(super) async fn keep_watching<H: Holds>(
     if answering.send(first).await.is_err() {
         return;
     }
+    let mut sent_at = Instant::now();
     loop {
         let owed = tokio::time::sleep_until(again.unwrap_or_else(Instant::now));
         tokio::select! {
@@ -80,7 +87,7 @@ pub(super) async fn keep_watching<H: Holds>(
                 if heard.is_err() {
                     return;
                 }
-                tokio::time::sleep(BETWEEN_SENDS).await;
+                tokio::time::sleep_until(asks_at(holds.as_ref(), sent_at)).await;
             }
             () = owed, if again.is_some() => {}
             asked = when.changed() => {
@@ -112,7 +119,21 @@ pub(super) async fn keep_watching<H: Holds>(
         if answering.send(said).await.is_err() {
             return;
         }
+        sent_at = Instant::now();
     }
+}
+
+/// The moment a watch woken now, which last sent at `sent`, asks `holds`
+/// at: the one its watches woken before this one wait for, of whatever
+/// kind, where it shares its builds and that is still to come
+/// ([`super::Built::due`]), else [`BETWEEN_SENDS`] from now; and no
+/// sooner than [`BETWEEN_SENDS`] after `sent`. Neither is later than
+/// [`BETWEEN_SENDS`] from now, where each watch asked while it waited
+/// that long from its own waking.
+fn asks_at(holds: &impl Holds, sent: Instant) -> Instant {
+    let alone = || Instant::now() + BETWEEN_SENDS;
+    let due = holds.built().map_or_else(alone, super::Built::due);
+    due.max(sent + BETWEEN_SENDS)
 }
 
 /// When a watch given `given` asks again of its own accord: once

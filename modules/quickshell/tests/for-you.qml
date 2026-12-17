@@ -1574,6 +1574,22 @@ QtObject {
             Array(9).fill(false));
         expect("a change of three hundred letters is bid whole",
             Asks.bidOf(bids("c".repeat(300), "post")).change.length, 300);
+        // A bid may name the showing its row shows by that showing's mark, sixty-four
+        // lower-case hex letters, which his pick says back with it; a showing said any
+        // other way leaves the whole bid unread, as the daemon reads one.
+        const showingMark = "0123456789abcdef".repeat(4);
+        const bidsOn = showing => ({ value: "v",
+            bid: { change: change, mode: "post", showing: showing } });
+        expect("a bid that names its showing by a mark of sixty-four hex letters is read "
+            + "with it",
+            Asks.bidOf(bidsOn(showingMark)),
+            { change: change, mode: "post", showing: showingMark });
+        expect("a bid whose showing is a letter short or long, in capitals, no hex, no text, "
+            + "null or a list is unread",
+            [showingMark.slice(1), `${showingMark}0`, showingMark.toUpperCase(),
+                `g${showingMark.slice(1)}`, 7, null, [showingMark]]
+                .map(one => Asks.bidOf(bidsOn(one))),
+            Array(7).fill(false));
         // Its row says it in the launcher's words alone: a session writes its label and
         // what follows it, and could word a post as a no.
         const bidSaid = { bidPost: "Post", bidDecline: "Don't", bidPosts: "posts on {change}",

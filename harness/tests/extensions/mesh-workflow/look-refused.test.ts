@@ -179,7 +179,7 @@ describe("a look show_person refuses", () => {
 		},
 	);
 
-	it("keeps which refusal it was in the quest's harness log, without its words", async () => {
+	it("keeps which refusal it was in the hypha's harness log, without its words", async () => {
 		const show = await showing();
 
 		await show({ ...pr, happened: `${"Hidden ".repeat(20)}words.` });
@@ -249,7 +249,7 @@ describe("a look show_person refuses", () => {
 		await show.runEnds();
 
 		expect(logged()).toEqual([
-			"show_person refused: This session or its quest proposed that change",
+			"show_person refused: This session or its hypha proposed that change",
 		]);
 	});
 
@@ -307,11 +307,11 @@ describe("where a refusal's line is kept", () => {
 	function folderBeside(name: string): string {
 		const dir = join(fixture.root, name);
 		mkdirSync(dir, { recursive: true });
-		writeFileSync(join(dir, "README.md"), "# Not a quest\n");
+		writeFileSync(join(dir, "README.md"), "# Not a hypha\n");
 		return dir;
 	}
 
-	it("is only a quest's own folder, by its id's shape", () => {
+	it("is only a hypha's own folder, by its id's shape", () => {
 		const beside = folderBeside("elsewhere");
 		const quests = join(fixture.root, "quests");
 		mkdirSync(quests, { recursive: true });
@@ -322,11 +322,11 @@ describe("where a refusal's line is kept", () => {
 
 		expect(
 			existsSync(join(beside, "harness.log")),
-			"a quest named as a path writes outside the quests",
+			"a hypha named as a path writes outside the hyphae",
 		).toBe(false);
 	});
 
-	it("is tried once for a quest whose log can't be written, and still kept for another", () => {
+	it("is tried once for a hypha whose log can't be written, and still kept for another", () => {
 		const quests = join(fixture.root, "quests");
 		const [heldId, freeId] = ["QEST-20261021-AAAAAA", "QEST-20261021-BBBBBB"];
 		const held = join(quests, heldId);
@@ -343,13 +343,13 @@ describe("where a refusal's line is kept", () => {
 		refusals.keep();
 
 		expect(free, "the two are told apart").not.toBe(held);
-		expect(tried, "a held lock is waited on once a quest").toEqual([
+		expect(tried, "a held lock is waited on once a hypha").toEqual([
 			"held: show_person refused: A look needs what it opens",
 			"free: show_person refused: A look needs its act",
 		]);
 	});
 
-	it("is nowhere for a session on no quest", () => {
+	it("is nowhere for a session on no hypha", () => {
 		const quests = folderBeside("quests");
 
 		const refusals = refusalsMet();
@@ -378,7 +378,7 @@ describe("a look show_person can neither keep nor take back", () => {
 		expect(
 			await show({ kind: pr.kind, target: pr.target, withdraw: true }),
 		).toBe(
-			"Nothing to take back: neither this session nor its quest has a look standing at that. One already taken back or answered owes nothing more, and one another quest put up isn't this session's to take back: tell the cell on that quest, by address, as a finding, which look should go. One of this quest's put up under another kind or target is taken back by those: call show_person again with withdraw set to true and that kind and target.",
+			"Nothing to take back: neither this session nor its hypha has a look standing at that. One already taken back or answered owes nothing more, and one another hypha put up isn't this session's to take back: tell the cell on that hypha, by address, as a finding, which look should go. One of this hypha's put up under another kind or target is taken back by those: call show_person again with withdraw set to true and that kind and target.",
 		);
 	});
 });

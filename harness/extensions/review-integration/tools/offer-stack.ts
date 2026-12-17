@@ -19,6 +19,7 @@ import { composePrBody } from "../../../lib/core/sections/compose.ts";
 import { PR_SHAPE } from "../../../lib/core/sections/sanctioned.ts";
 import { usesDepth } from "../../../lib/core/sections/shape.ts";
 import { sessionCwd, sessionKeyOf } from "../../../lib/core/session/index.ts";
+import { titleFromSubject } from "../../../lib/core/title/index.ts";
 import { GUARDS } from "../../../lib/internal/guardian/guards.ts";
 import { sayProposed } from "../../../lib/internal/session/landings.ts";
 import { count } from "../../../lib/ui/count.ts";
@@ -163,12 +164,14 @@ export async function proposeStack(
 	}
 
 	// Each onto the one before it, which is what makes this a stack rather
-	// than a handful of changes proposed together.
+	// than a handful of changes proposed together. A stack takes no
+	// titles, so each is its tip's subject with a conventional type and
+	// scope off it, the form the title convention refuses.
 	const drafts = heads.map((head, at) => ({
 		repo: bound.repo,
 		base: at === 0 ? base : (heads[at - 1] ?? base),
 		head,
-		title: subjects[at] ?? head,
+		title: titleFromSubject(subjects[at] ?? head),
 		body: bodies?.[at] ?? "",
 		draft: params.draft === true,
 	}));

@@ -403,6 +403,43 @@ fn test_takes_no_journey_file_through_a_symlink() {
 }
 
 #[test]
+fn test_knows_a_document_and_a_quest_by_either_of_its_prefixes() {
+    for document in [
+        "plans/PLAN-20261026-IZH11J.md",
+        "plans/RHIZ-20261026-IZH11J.md",
+        "research/RSCH-20261026-IZH11J.md",
+        "research/HAUS-20261026-IZH11J.md",
+        "briefs/BRIF-20261026-IZH11J.md",
+        "briefs/INOC-20261026-IZH11J.md",
+        "reports/RPRT-20261026-IZH11J.md",
+        "reports/PRNT-20261026-IZH11J.md",
+    ] {
+        assert!(
+            is_document(document),
+            "{document} would be kept as an attachment, or left out"
+        );
+    }
+    for other in [
+        "plans/QEST-20261026-IZH11J.md",
+        "plans/HYPH-20261026-IZH11J.md",
+        "plans/RHIZ-2026-IZH11J.md",
+        "plans/RHIZOME-20261026-IZH11J.md",
+    ] {
+        assert!(!is_document(other), "{other} would be taken as a document");
+    }
+    for quest in ["QEST-20261026-IZH11J", "HYPH-20261026-IZH11J"] {
+        assert!(
+            QUEST_NAME.is_match(quest),
+            "{quest} would be left out of a restore"
+        );
+    }
+    assert!(
+        !QUEST_NAME.is_match("RHIZ-20261026-IZH11J"),
+        "a document's id was read as a quest's"
+    );
+}
+
+#[test]
 fn test_knows_the_journeys_files_from_attachments() {
     for document in [
         "attachments/journey.md",

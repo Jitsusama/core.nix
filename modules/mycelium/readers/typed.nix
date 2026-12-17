@@ -10,14 +10,24 @@
 # said here, since a table's word is lowercase letters, digits and `-`
 # and a machine's name may be longer or hold a dot, and ADDRESS the
 # address the session goes by. Its fields are `at`, when the line was
-# typed; `chars`, how many characters it holds; `sha`, the sha256 of its
-# words, which a line the harness carries on names too; `how`, typed at
-# the session's window or said to it from outside; and `quest`, the last
-# part of the id of the quest the session had loaded, or NONE. Each is
-# of a kind the node holds no sentence in, so a word of the line never
-# leaves the record: a cell told of one asks its session, or is handed
-# the line by the harness, and what it is told is a pointer and data,
-# never an instruction.
+# typed; `chars`, how many characters it holds; `sha`, a sum that names
+# that one line; `how`, typed at the session's window or said to it
+# from outside; and `quest`, the last part of the id of the quest the
+# session had loaded, or NONE. Each is of a kind the node holds no
+# sentence in, so a word of the line never leaves the record: a cell
+# told of one asks its session, or is handed the line by the harness,
+# and what it is told is a pointer and data, never an instruction.
+#
+# The sum is made of the session's address, the second and the words
+# under a secret the reader's program makes once and keeps in its own
+# state. It is no sha256 of the words and matches none the harness
+# keeps of a line: a plain sha256 beside a length would name a short
+# line to whoever tries the few it could be, wherever a cell's
+# conversation took it, and a sum of the words alone would name every
+# line of the same words once one was known. A cell pairs a reading
+# with a line of the record by the session, `at` and `chars`. The
+# secret is kept under the machine's word, so a machine given another
+# word says other sums from then.
 #
 # The reader is the changes reader's own (sense-reader), run for `typed`
 # each half minute, the machine's word its one host, whose program is
@@ -41,8 +51,16 @@
 # lines typed on their own machine (node/sensed/machines.rs). So the
 # maker says each such word in the source and opens a row for it, and
 # then holds what is asked open and unread: nothing here reads another
-# machine's record, and nothing typed here is told there, since the
-# made machine's own table opens only its own word.
+# machine's record.
+#
+# What is typed here stays here. A maker's node tells a machine it
+# made any unit its table names, the made machine's own table being
+# the only judge of what it asks, and that table is the made machine's
+# sessions' to change. So this machine's own word is said to stay
+# (`stays`, senses.nix): its node answers a unit beneath it shut to
+# every machine it made, whatever fence is said, and keeps nothing of
+# it for one. The words said for other machines are never among those
+# that stay, or their nodes would be refused their own.
 {
   config,
   lib,
@@ -133,10 +151,14 @@ in
       realm's node each half minute what its cells sense of it and
       hands on, of each line the harness's record holds that was typed
       to a wanted session since the last round: when it was typed, how
-      many characters it holds, the sha256 of its words, whether it was
+      many characters it holds, a sum that names that one line, keyed
+      by a secret the reader keeps on this machine, whether it was
       typed at the session or said to it from outside, and the last
-      part of its quest's id, or NONE. Never a word of the line. None
-      by default, and with none nothing is said or read.
+      part of its quest's id, or NONE. Never a word of the line, and
+      the sum is no sha256 of them: the same words typed again say
+      another, and it compares with nothing the harness or another
+      machine says of a line. None by default, and with none nothing
+      is said or read.
 
       Every reading is of the person's own lines, so a unit
       `senses` opens is a reading granted to the cells it opens it to;
@@ -169,6 +191,10 @@ in
       };
     };
   };
+
+  # This machine's own word stays: a line typed here is told to no
+  # machine this one made.
+  stays = lib.mkIf said { typed = [ word ]; };
 
   # Whether a cell may sense a line typed to a session read here.
   sensed = lib.any read ofTyped;

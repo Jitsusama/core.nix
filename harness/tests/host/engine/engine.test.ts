@@ -216,6 +216,15 @@ interface Seen {
 	/** Each conversation a screen was told closed, and each told it parks. */
 	readonly screensClosed?: readonly string[];
 	readonly screensParked?: readonly string[];
+	/** Each end the screens were told of: why, and whether it was for good. */
+	readonly screensTold?: readonly {
+		readonly sessionId: string;
+		readonly why?: string;
+		readonly forGood?: boolean;
+	}[];
+	/** The conversation a host's stop stopped, and the one closed for good. */
+	readonly stopped?: string;
+	readonly closed?: string;
 	/** The conversation opened asking for no screen of pi's, and the one opened beside it without. */
 	readonly bare?: string;
 	readonly shown?: string;
@@ -724,8 +733,8 @@ describe("the host's engine", () => {
 
 	// A team's quest draws on its agent's key, which the quest workflow
 	// lays over the conversation's environment. The host wrote its own key
-	// over it on every request, so from 17 to 18 November Delta's hosted
-	// conversations logged $170.55 and Delta's key was billed nothing.
+	// over it on every request, so from 17 to 18 November Ridge's hosted
+	// conversations logged $170.55 and Ridge's key was billed nothing.
 	it(
 		"sends a budget's key for a conversation on it, warms included, and the host's for one on none",
 		async () => {
@@ -921,6 +930,35 @@ describe("the host's engine", () => {
 				"first-key",
 			]);
 			expect(seen.pending, "the warm waits for its next start").toBe(1);
+		},
+		HOST_LIFE_MS,
+	);
+
+	// On 15 December a window read a conversation that quit for good and
+	// one its host only let go as the same end: the screens said "closed"
+	// of both, having no word from the engine of which it was.
+	it(
+		"tells its screens an end is for good only of a close, never of a stop or a hand to another holder",
+		async () => {
+			const seen = await step(hostFolder(), "ends-told");
+			expect(seen.screensTold).toEqual([
+				{ sessionId: seen.stopped, why: "host stopped", forGood: false },
+				{
+					sessionId: seen.closed,
+					why: "closed, asked by a test",
+					forGood: true,
+				},
+				{
+					sessionId: seen.stopped,
+					why: "handed to a hold of its own",
+					forGood: false,
+				},
+				{
+					sessionId: seen.closed,
+					why: "closed, asked by a test",
+					forGood: true,
+				},
+			]);
 		},
 		HOST_LIFE_MS,
 	);

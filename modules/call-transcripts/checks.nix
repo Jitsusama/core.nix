@@ -68,6 +68,10 @@ onLinux {
   # the VM test of calls summed up runs around a stand-in; it ends
   # where it's named no cache folder, and a load lets go of whatever
   # else its folder holds, so the service must name each model its own.
+  # And the least memory free a room's making begins with, and the
+  # share of the idle cache it's counted on to free, are each the
+  # machine's one figure, told to root's unit and to the account's
+  # service alike, as they stand and where a machine names others.
   the-model-is-run-held-to-its-bar =
     let
       xps = [
@@ -91,9 +95,31 @@ onLinux {
       barred = model: pkgs.callPackage ./barred.nix { } (asks model);
       smaller = pkgs.callPackage ./barred-smaller.nix { } (asks smallerModel);
       has = words: lib.hasInfix (builtins.unsafeDiscardStringContext words);
+      another = {
+        jitsusama.call-transcripts.summarizerLeastFree = 2048;
+        jitsusama.call-transcripts.summarizerIdleCounted = 90;
+      };
+      # What each program is told of the least free and of the idle
+      # cache counted on, on a machine of `modules`: root's unit names
+      # the two alone, the service among others.
+      toldTheLeast =
+        modules:
+        let
+          machine = bareNixos modules;
+          figure = machine.config.jitsusama.call-transcripts.summarizerLeastFree;
+          least = "SUMMARIZER_LEAST_FREE=${toString figure}";
+          share = machine.config.jitsusama.call-transcripts.summarizerIdleCounted;
+          counted = "SUMMARIZER_IDLE_COUNTED=${toString share}";
+        in
+        machine.config.systemd.services."summarizer-room@".serviceConfig.Environment == [
+          least
+          counted
+        ]
+        && lib.elem least (serviceOf modules).Environment
+        && lib.elem counted (serviceOf modules).Environment;
     in
     holds "the-model-is-run-held-to-its-bar"
-      "The XPS 14's call-transcripts isn't given barred.nix's program around Gemma 4 E4B's command and no other, or a machine that names a larger model and a smaller isn't given the larger's and then barred-smaller.nix's around the smaller's, or the service doesn't name each a cache folder of its own, or the room the machine makes isn't sized by the model the service asks first."
+      "The XPS 14's call-transcripts isn't given barred.nix's program around Gemma 4 E4B's command and no other, or a machine that names a larger model and a smaller isn't given the larger's and then barred-smaller.nix's around the smaller's, or the service doesn't name each a cache folder of its own, or the room the machine makes isn't sized by the model the service asks first, or root's unit and the service aren't told the machine's one least memory free to begin a room with and its one share of the idle cache to count on."
       (
         has "${barred smallerModel} %h/" (given xps)
         && has "${barred larger} ${smaller} %h/" (given (xps ++ [ both ]))
@@ -101,6 +127,11 @@ onLinux {
         && has " room ${larger} " (room (xps ++ [ both ]))
         && lib.elem "SUMMARIZER_CACHE=%C/call-transcripts/gemma" service.Environment
         && lib.elem "SUMMARIZER_SMALLER_CACHE=%C/call-transcripts/gemma-smaller" service.Environment
+        && toldTheLeast xps
+        && toldTheLeast (xps ++ [ another ])
+        && lib.elem "SUMMARIZER_LEAST_FREE=2048" (serviceOf (xps ++ [ another ])).Environment
+        && lib.elem "SUMMARIZER_IDLE_COUNTED=80" service.Environment
+        && lib.elem "SUMMARIZER_IDLE_COUNTED=90" (serviceOf (xps ++ [ another ])).Environment
       );
 
   # The calls are read for cells only where the machine says a realm and
@@ -110,8 +141,9 @@ onLinux {
   # hold it to, and a reader makes rounds each minute for that realm
   # alone, with calls-senses its one program. The reader says nothing of
   # itself as the calls' receptor, which is the daemon's to say with its
-  # counts: it isn't told how often its rounds come and has no unit to
-  # say it off. A machine that opens no unit has the source and no
+  # counts: it is told how far apart its rounds come by the word that
+  # makes it say nothing, so the daemon starting fails no round, and has
+  # no unit to say it off. A machine that opens no unit has the source and no
   # reader; one without the word or a realm has neither; and the machine
   # is warned while it says the word and opens no unit of it, opens a
   # unit of the calls nothing here reads, or says the word with no realm.
@@ -174,6 +206,13 @@ onLinux {
           source sensing == said && source strayed == said;
         "one opening no unit of the word doesn't say the source, or has a reader" =
           source shut == said && !(reads shut);
+        "the machine's word isn't the one word of the calls that stays on it, or one saying no source says one stays" =
+          sensing.jitsusama.mycelium.stays == {
+            calls = [ "desk" ];
+          }
+          && shut.jitsusama.mycelium.stays == { calls = [ "desk" ]; }
+          && wordless.jitsusama.mycelium.stays == { }
+          && realmless.jitsusama.mycelium.stays == { };
         "one without the word or a realm says the calls, or has a reader" =
           source wordless == null && source realmless == null && !(reads wordless) && !(reads realmless);
         "a machine that senses has no reader of the calls for its realm alone" =
@@ -183,6 +222,8 @@ onLinux {
           && lib.elem "harbour" started;
         "its reader is told how often its rounds come, so it would say itself the receptor" =
           !(lib.elem "--every" started);
+        "its reader isn't told how far apart its rounds come, so a daemon starting would fail a round" =
+          lib.hasInfix " --apart 60" (toString round.Service.ExecStart);
         "its reader has a unit to say it off, or its rounds are part of one" =
           !(services sensing ? sense-reader-calls-stands) && !(round.Unit ? PartOf) && !(timer.Unit ? PartOf);
         "its reader is told something of the account, or runs outside the daemons' slice" =

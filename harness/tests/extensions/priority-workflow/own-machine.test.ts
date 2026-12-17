@@ -16,7 +16,7 @@ import { refuseWorkOnOwnMachine } from "../../../extensions/priority-workflow/ow
 import { restoreSessionModes } from "../../../lib/guardian/policy.ts";
 import { machineRecordOf } from "../../../lib/internal/machine/machine.ts";
 import { packageConfigPath } from "../../../lib/internal/paths.ts";
-import { toldOwnMachine } from "../../../lib/internal/priority/told-own-machine.ts";
+import { toldWorkplace } from "../../../lib/internal/priority/told-workplace.ts";
 
 type Verdict = { block?: boolean; reason?: string } | undefined;
 type Session = {
@@ -34,7 +34,10 @@ const HERE: Session = {
 	ui: { notify: (said, level) => WARNED.push(`${level}: ${said}`) },
 };
 
-/** A build the guard refuses on the person's own machine. */
+/**
+ * A build the guard refuses on the person's own machine: these configs
+ * tell no heavy builder, so each is read as the queue knew them before.
+ */
 const BUILD = "tec build //a:b";
 
 /** What the guards wired with `reads` say of each command they refuse. */
@@ -62,7 +65,7 @@ function wired(reads?: Reads): (command: string) => Promise<Verdict[]> {
 const onTern = () =>
 	wired({
 		machine: () => "tern",
-		own: toldOwnMachine(async () => ({ ownMachine: "tern" })),
+		place: toldWorkplace(async () => ({ ownMachine: "tern" })),
 	});
 
 beforeEach(() => {
@@ -75,7 +78,7 @@ describe("work on the person's own machine", () => {
 		const [verdict, ...more] = await onTern()(BUILD);
 
 		expect(verdict).toMatchObject({ block: true });
-		expect(verdict?.reason).toContain("builds World on tern");
+		expect(verdict?.reason).toContain("is a heavy build, refused on tern");
 		expect(more).toEqual([]);
 	});
 

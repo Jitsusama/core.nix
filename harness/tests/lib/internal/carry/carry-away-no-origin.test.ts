@@ -33,6 +33,9 @@ const UNSET =
 const EMPTY =
 	"Its origin is written with no address, so the other machine has nowhere to clone it from.";
 
+const HELPER =
+	"Its origin names a program for git to start, which no machine takes from a done file, so it isn't carried: point its origin at an address git reaches itself first.";
+
 /** A clone of `origin` under `home`, on a branch with work to carry. */
 async function working(origin: string, home: string, name: string) {
 	const tree = await cloneAt(origin, join(home, "src", name));
@@ -46,6 +49,12 @@ describe("carrying away a tree that names no origin", () => {
 		["unset", ["--unset", "remote.origin.url"], UNSET],
 		["written empty", ["remote.origin.url", ""], EMPTY],
 		["written as spaces", ["remote.origin.url", "  "], EMPTY],
+		// Every arrival refuses it, so it stays where its work is.
+		[
+			"one that names a program for git to start",
+			["remote.origin.url", "hg::https://example.com/app"],
+			HELPER,
+		],
 	])(
 		"refuses one whose origin is %s, and the rest of its carry is read",
 		async (_how, naming, why) => {

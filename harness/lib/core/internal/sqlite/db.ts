@@ -20,6 +20,7 @@ interface Sqlite3Database {
 	): void;
 	exec(sql: string, cb: (err: Error | null) => void): void;
 	close(cb: (err: Error | null) => void): void;
+	interrupt(): void;
 }
 
 /** What a statement did to the table it ran against. */
@@ -33,6 +34,11 @@ export interface Db {
 	run(sql: string, params?: readonly unknown[]): Promise<RunResult>;
 	all<T>(sql: string, params?: readonly unknown[]): Promise<T[]>;
 	exec(sql: string): Promise<void>;
+	/**
+	 * Have the statement this connection runs now end on an error,
+	 * what it wrote undone. It does nothing where none runs.
+	 */
+	interrupt(): void;
 	close(): Promise<void>;
 }
 
@@ -105,6 +111,7 @@ export async function openDb(
 			new Promise((resolve, reject) => {
 				database.exec(sql, (err) => (err ? reject(err) : resolve()));
 			}),
+		interrupt: () => database.interrupt(),
 		close: () =>
 			new Promise((resolve, reject) => {
 				database.close((err) => (err ? reject(err) : resolve()));

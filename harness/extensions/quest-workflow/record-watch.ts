@@ -9,18 +9,29 @@
  * broke, in the result it is about to read. Before the run settles, it
  * asks the agent to continue once with whatever it broke and left.
  *
+ * One thing a call leaves is mended rather than told: a file under a
+ * quest's attachments that its group can't read, where the folder is
+ * shared by group, is given that read, since the machine's node reads
+ * the record as that group and would never carry the file on
+ * (`lib/internal/quest/group-read.ts`).
+ *
  * Only breakage a call introduced is ever reported. A quest broken
  * before the session started stays quiet until its migration, rather
  * than repeating itself after every command.
  */
 
-import { join } from "node:path";
-import { questRecordPath } from "../../lib/core/internal/quest/record.ts";
+import { join, relative } from "node:path";
+import {
+	ATTACHMENTS_FOLDER,
+	questRecordPath,
+} from "../../lib/core/internal/quest/record.ts";
 import {
 	auditQuestRecord,
 	type RecordAudit,
 	recordStamp,
 } from "../../lib/core/internal/quest/record-audit.ts";
+import { appendHarnessLog } from "../../lib/internal/quest/documents/harness-log.ts";
+import { giveTheGroupItsRead } from "../../lib/internal/quest/group-read.ts";
 import { noteWriteMadeElsewhere } from "../../lib/internal/quest/io.ts";
 import { recordWritesOf } from "./enforce.ts";
 import type { QuestState } from "./state.ts";
@@ -57,6 +68,9 @@ export class RecordWatch {
 		{ readonly stamp: string; readonly found: Map<string, Breakage> }
 	>();
 
+	/** The files left unread by a record's group that its log was told of. */
+	private readonly leftSaid = new Set<string>();
+
 	private readonly roots: WatchRoots;
 
 	constructor(roots: WatchRoots) {
@@ -90,7 +104,7 @@ export class RecordWatch {
 			this.reported.set(quest, reported);
 		}
 		if (fresh.size === 0) return;
-		return `Quest workflow: that call left a quest record out of shape. Put it right now:\n${describe(fresh)}`;
+		return `Hypha workflow: that call left a hypha record out of shape. Put it right now:\n${describe(fresh)}`;
 	}
 
 	/**
@@ -114,7 +128,7 @@ export class RecordWatch {
 			return;
 		}
 		this.lastAsked = asked;
-		return `Quest workflow: this run left quest records out of shape. Put them right before finishing:\n${describe(left)}`;
+		return `Hypha workflow: this run left hypha records out of shape. Put them right before finishing:\n${describe(left)}`;
 	}
 
 	private breakage(quest: string): Map<string, Breakage> {
@@ -122,6 +136,11 @@ export class RecordWatch {
 		let stamp: string;
 		let audit: RecordAudit;
 		try {
+			// Before the stamp, which a changed mode moves: mended after
+			// it, every call that laid a file would cost a second audit.
+			giveTheGroupItsRead(join(questDir, ATTACHMENTS_FOLDER), {
+				left: (path, why) => this.sayLeft(questDir, path, why),
+			});
 			stamp = recordStamp(questDir);
 			const before = this.audited.get(quest);
 			if (before?.stamp === stamp) return before.found;
@@ -137,6 +156,25 @@ export class RecordWatch {
 		);
 		this.audited.set(quest, { stamp, found });
 		return found;
+	}
+
+	/**
+	 * Say once, in the quest's harness log, a file under its attachments
+	 * that was left unread by the record's group, and why.
+	 */
+	private sayLeft(questDir: string, path: string, why: string): void {
+		const said = `${path}\t${why}`;
+		if (this.leftSaid.has(said)) return;
+		this.leftSaid.add(said);
+		try {
+			appendHarnessLog(
+				questDir,
+				`Left ${relative(questDir, path)} unread by the record's group: ${why}.`,
+			);
+		} catch {
+			// A log that can't be written keeps nothing, and the watch
+			// still judges the record.
+		}
 	}
 }
 

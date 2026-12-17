@@ -19,7 +19,7 @@ use crate::store::memory::Memory;
 
 /// What the node of `shared` told of a hold's program in which
 /// nothing presents: the group each finding went to, and its words.
-fn told(shared: &Shared<Memory>) -> Vec<(String, String)> {
+pub(super) fn told(shared: &Shared<Memory>) -> Vec<(String, String)> {
     let words = ["not presenting", "hung up at", "named by no session"];
     let mut told = Vec::new();
     for id in &shared.store.message_ids(0) {
@@ -38,7 +38,7 @@ fn told(shared: &Shared<Memory>) -> Vec<(String, String)> {
 
 /// What the store of `shared` holds said of session 05f6 being
 /// stuck, as each machine linked hears it.
-fn stuck(shared: &Shared<Memory>) -> Value {
+pub(super) fn stuck(shared: &Shared<Memory>) -> Value {
     let reading = shared.store.reading();
     (reading.stuck.iter())
         .find(|(session, _)| session.as_str() == "05f6")
@@ -88,19 +88,19 @@ fn started(shared: &Shared<Memory>, by: &str, held: &str) {
 
 /// Lets `seconds` pass on the node's clock, each timer that comes
 /// due within them run in its turn.
-async fn passes(seconds: u64) {
+pub(super) async fn passes(seconds: u64) {
     // The clock is paused, so this sleep ends at once by the wall
     // and runs the judge's own timer where it comes due.
     tokio::time::sleep(Duration::from_secs(seconds)).await;
 }
 
-// On 16 December 2026 the lead session of a quest was begun again by
-// a bare command and stood at a question on a terminal nobody had.
-// Its node looked each minute and waited five, so nobody heard for
-// five minutes and a look, and by then its end was written. The
-// bound is 45 seconds, counted from the close in a hold that runs,
-// and the look comes for it: no look is asked here, and the node
-// judges all the same, inside a minute of the close.
+// A lead session begun again by a bare command stands at a question
+// on a terminal nobody has. A node that looks each minute and waits
+// five tells nobody for five minutes and a look, by when the
+// session's end is written. The bound is 45 seconds, counted from
+// the close in a hold that runs, and the look comes for it: no look
+// is asked here, and the node judges all the same, inside a minute
+// of the close.
 #[tokio::test(start_paused = true)]
 async fn a_session_not_presenting_is_judged_inside_a_minute_with_no_look_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -303,7 +303,7 @@ async fn a_hold_started_in_a_fence_that_nothing_presents_in_is_told_to_its_asker
     let said = told(&shared);
     let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
     assert_eq!(to, ["peer.oar001"], "its asker by the book is told");
-    let text = &said[0].1;
+    let (_, text) = said.first().expect("its asker is told");
     for part in [
         "The cell you asked for on skiff, held there as 5e551011, is named by no session 45 s",
         "its hold still runs.",

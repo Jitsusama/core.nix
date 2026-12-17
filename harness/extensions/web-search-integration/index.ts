@@ -23,6 +23,11 @@ import {
 } from "../../lib/core/internal/artifacts/ownership.ts";
 import { hosted, sessionKeyOf } from "../../lib/core/session/index.ts";
 import { heldSessionStatus } from "../../lib/core/session/roster.ts";
+import {
+	ageStoredBundles,
+	BUNDLE_AGING_EVERY_MS,
+	BUNDLE_MAX_AGE_MS,
+} from "../../lib/core/web/aging.ts";
 import { closeBrowser, killBrowserSync } from "../../lib/core/web/browser.ts";
 import {
 	hasCachedKey,
@@ -30,7 +35,7 @@ import {
 	StaleKeyError,
 	setupChromeKey,
 } from "../../lib/core/web/cookies/index.ts";
-import { sessionDir } from "../../lib/core/web/envelope/sink.ts";
+import { BUNDLE_ROOT, sessionDir } from "../../lib/core/web/envelope/sink.ts";
 import {
 	AuthSetupNeeded,
 	cleanupSessionBundles,
@@ -39,11 +44,11 @@ import {
 } from "../../lib/core/web/reader.ts";
 import { webSearch as doSearch } from "../../lib/core/web/search.ts";
 import { processGlobal } from "../../lib/internal/process/process-global.ts";
+import { lending, tokenRules } from "../../lib/internal/web/tokens.ts";
 import { runOrHandOff, runsNested } from "../../lib/jobs/hand-off.ts";
 import { count } from "../../lib/ui/count.ts";
 import { asText, drawInto, renderToolCall } from "../../lib/ui/tool-call.ts";
 import { formatManifest } from "./manifest.ts";
-import { lending, tokenRules } from "./tokens.ts";
 
 /** Details returned by web_read on success. */
 interface ReaderDetails {
@@ -141,7 +146,9 @@ async function readAnswer(
 	try {
 		const bundle = await readPage(url, signal, session, lent.tokenFor);
 		return {
-			content: [{ type: "text", text: lent.said(formatManifest(bundle)) }],
+			content: [
+				{ type: "text", text: await lent.said(formatManifest(bundle)) },
+			],
 			details: {
 				title: bundle.title,
 				url: bundle.url,
@@ -159,7 +166,7 @@ async function readAnswer(
 			err instanceof KeyringSetupNeeded
 		) {
 			return {
-				content: [{ type: "text", text: lent.said(err.message) }],
+				content: [{ type: "text", text: await lent.said(err.message) }],
 				details: { error: true, authSetupNeeded: true },
 				isError: true,
 			};
@@ -167,7 +174,7 @@ async function readAnswer(
 		const msg = err instanceof Error ? err.message : String(err);
 		return {
 			content: [
-				{ type: "text", text: lent.said(`Failed to read page: ${msg}`) },
+				{ type: "text", text: await lent.said(`Failed to read page: ${msg}`) },
 			],
 			details: { error: true },
 			isError: true,
@@ -431,6 +438,15 @@ export default function webSearch(pi: ExtensionAPI) {
 		} catch {
 			// Reaping is best-effort housekeeping; never block session start.
 		}
+		// Awaited by nothing: it lists every session's folder, which is no
+		// reason to hold this session's start, and it never rejects. Age
+		// bounds what a live owner keeps: a conversation held for weeks
+		// would else keep every page it read.
+		void ageStoredBundles({
+			root: BUNDLE_ROOT,
+			olderThanMs: BUNDLE_MAX_AGE_MS,
+			everyMs: BUNDLE_AGING_EVERY_MS,
+		});
 	});
 
 	// A token rule that can't be taken sends no token anywhere, which

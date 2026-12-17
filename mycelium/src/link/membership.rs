@@ -340,6 +340,23 @@ pub struct Hello {
     /// can't read, so none is sent to an end that doesn't say this.
     #[serde(default)]
     pub arrangements: bool,
+    /// Whether it answers a chemosense asked of its node
+    /// ([`Frame::Chemosense`](super::Frame::Chemosense)), or refuses
+    /// it saying why, and reads the answer to one it asked. An end
+    /// older than this skips the frame, as one it can't read, and
+    /// would end its link at an answer, so none is asked of it and
+    /// none it asks is answered.
+    #[serde(default)]
+    pub chemosense: bool,
+    /// Whether it reads the `surface` a steer's frame says
+    /// ([`Frame::Steer`](super::Frame::Steer)) and has its node mark
+    /// the steer by it, or refuses the steer where a page asked it
+    /// and no mark was laid. An end older than this drops the word
+    /// unread and delivers the steer unmarked, which its session
+    /// reads as the person's own line, so none is sent a steer a
+    /// page asked.
+    #[serde(default)]
+    pub steers_surface: bool,
 }
 
 /// Which machines a node links with.
@@ -558,6 +575,8 @@ impl Membership for Realm {
             away: true,
             biddings: true,
             arrangements: true,
+            chemosense: true,
+            steers_surface: true,
         }
     }
 

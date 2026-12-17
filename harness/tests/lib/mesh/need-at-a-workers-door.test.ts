@@ -103,6 +103,32 @@ describe("a need asked on a worker machine", () => {
 		);
 	});
 
+	it("goes by the door's list where none of the door's ties reaches a cell, and only there", async () => {
+		const untied = { ...REALM, tie: [] };
+		const worker = await serving("worker.sock", untied);
+		const own = await serving("own.sock", untied);
+
+		const atDoor = await needAt(
+			join(root, "none.sock"),
+			asked("AAAAAA", "carry"),
+			{ ...everyone, keep: root, worker },
+		);
+		const atOwn = await needAt(own, asked("AAAAAA", "session"), {
+			...everyone,
+			keep: root,
+		});
+
+		expect(atDoor).toMatchObject({
+			fit: "BBBBBB",
+			door: "worker",
+			byList: true,
+		});
+		expect(atOwn).toMatchObject({ fit: null });
+		expect(readFileSync(needsFile(root, AT), "utf8")).toContain(
+			'"byList":true',
+		);
+	});
+
 	it("is routed at the node's own socket where the door lists no cells, as a node before these kinds does", async () => {
 		const worker = await serving("worker.sock", {});
 		const own = await serving("own.sock", REALM);
@@ -153,6 +179,40 @@ describe("a need asked on a worker machine", () => {
 		) as Record<string, unknown>;
 		expect(kept).toMatchObject({ unlisted: true });
 		expect(kept.refused, "whether a door refused the lists").toBeUndefined();
+	});
+
+	it("asks a door once more where it listed one kind and left the other unanswered, so a busy node loses no need", async () => {
+		// One of 242 needs on a worker machine was lost on 16 December
+		// with the door alive: one list of the two came and the other ran
+		// past its wait under load.
+		const socket = join(root, "late.sock");
+		let ties = 0;
+		const server = createServer((client) => {
+			client.setEncoding("utf8");
+			client.on("data", (chunk: string) => {
+				const ask = JSON.parse(chunk.slice(0, chunk.indexOf("\n")));
+				// The first ask for its ties is dropped, as one never answered.
+				if (ask.kind === "tie" && ties++ === 0) {
+					client.destroy();
+					return;
+				}
+				const records = REALM[ask.kind as keyof typeof REALM];
+				client.write(`${JSON.stringify({ id: ask.id, records })}\n`);
+			});
+		});
+		servers.push(server);
+		await new Promise<void>((listening) =>
+			server.listen(socketName(socket), listening),
+		);
+
+		const found = await needAt(
+			join(root, "none.sock"),
+			asked("AAAAAA", "carry"),
+			{ ...everyone, keep: root, worker: socket },
+		);
+
+		expect(found).toMatchObject({ fit: "BBBBBB", door: "worker" });
+		expect(ties, "its ties were asked for twice").toBe(2);
 	});
 
 	it("goes on to the node's own socket at once where the door speaks no daemon interface", async () => {

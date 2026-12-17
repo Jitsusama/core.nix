@@ -3321,11 +3321,8 @@ Provider {
     // still and saying for how long (ForYouHolds.besideOf's seconds), as its first's does;
     // the list is said anew as that count turns, so a held For You makes its row again.
     readonly property var besideKept: ({ said: null, held: [] })
-    readonly property var besideAsks: besideAlike(besideKept,
-        Sessions.running.concat(Sessions.parked))
-    function besideAlike(kept, sessions) {
-        const all = sessions.reduce((rows, session) => rows.concat(
-            ForYouHolds.besideOf(session).map(one => ({ session, one }))), []);
+    readonly property var besideAsks: besideAlike(besideKept, ForYouHolds.besideEach)
+    function besideAlike(kept, all) {
         const said = all.map(each => [each.session.address, each.session.title, each.one.known,
             each.one.since, each.one.said, each.one.whole, each.one.seconds,
             JSON.stringify(each.one.answers ?? null)].join(" ")).join("\n");
@@ -3621,22 +3618,22 @@ Provider {
             () => madeWantRow(made, session, asked, resting, answers, undefined, before, put));
     }
     // Whether the node has put his answer to what the session at `address` asks in its
-    // inbox, the session asking it still, as Super+N's pile reads it (Letters.answeredBy,
-    // by the answers Agents keeps for the session), so the pile, this row and the count
+    // inbox, the session asking it still, or he has written to it, by Super+N's pile's
+    // own test (LetterPile's answered, which is Letters.withSession over the answers
+    // Agents keeps for the session), so the pile, this row and the count
     // can't part: the ask left the pile at the node's word while For You listed and
     // counted it until its session stopped asking, one more than the pile for those
     // seconds (E6N55C, 2026-12-16: "his count is one number everywhere"). A thing asked
     // beside a session's first is never read so.
     function askAnswered(address) {
-        const agents = source("agents");
-        const want = agents?.wantOf(address) ?? null;
-        return Letters.answeredBy(agents?.answeredTo?.[String(address).toUpperCase()],
-            want?.answers?.want, TalkAnswers.asksOf(want));
+        return letters.answered(address);
     }
     // The sessions whose ask he has answered so, their addresses as one line, which For
     // You's items read: a line tells its readers only as it changes, where the wants and
     // the kept answers it's read off are said again as they were at every hearing, and
-    // would have For You banded again for nothing each time.
+    // would have For You banded again for nothing each time. The pile's stamps of the
+    // answers taken are read with it, so it's read again as one is stamped and as its
+    // hold ends.
     readonly property string answeredAsks: sessions.map(session => String(session.address))
         .filter(address => askAnswered(address)).join(" ")
     readonly property var answeredNow: answeredAsks === "" ? [] : answeredAsks.split(" ")

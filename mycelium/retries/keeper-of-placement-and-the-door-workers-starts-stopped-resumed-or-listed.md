@@ -1,0 +1,3 @@
+| Loop | Owner | Dials | Waits before this page | Jitter | Budget | A try costs the far end |
+|---|---|---|---|---|---|---|
+| A worker machine's starts asked stopped, resumed or listed (`src/node/starts_of.rs`) | the cell that keeps placement and the door | nothing: one ask over a link that stands | none of the node's or the link's: asked once, 30 s for its answer, and whatever asked sees how it ended and asks again | n/a | none of the node's: one ask a worker machine a try, and only the person's | one judging of who asks, then one mark written or taken away in the worker machine's state folder, or nothing for a list, and one read of its newest starts |

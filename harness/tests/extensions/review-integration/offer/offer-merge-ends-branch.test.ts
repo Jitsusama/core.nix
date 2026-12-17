@@ -8,13 +8,8 @@
  * is left holding and what the answer says of it.
  */
 
-import { execFile, execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { promisify } from "node:util";
+import { rmSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { runCommandsWith } from "../../../../extensions/review-integration/commands.ts";
 import {
 	type AuthoringCapabilities,
 	type Change,
@@ -24,47 +19,35 @@ import {
 	registerReviewProvider,
 } from "../../../../lib/core/review/index.ts";
 import { stateDir } from "../../../../lib/internal/paths.ts";
+import { ownChangesBeside } from "../../../../lib/mesh/looks/own-changes.ts";
 import {
-	keepProposed,
-	ownChangesBeside,
-} from "../../../../lib/mesh/looks/own-changes.ts";
-import { signedInAs, stubProvider } from "../../../support/stub-provider.ts";
+	MERGES_ONLY,
+	signedInAs,
+	stubProvider,
+	unused,
+} from "../../../support/stub-provider.ts";
 import {
-	activate,
-	HEADLESS,
-	toolNamed,
-} from "../../support/review-extension.ts";
+	BRANCH,
+	git,
+	type Offered,
+	offered,
+	PLAIN_FORGE,
+	proposedHere,
+	remoteBesideCheckout,
+	stands,
+	tidyChange,
+} from "../../support/forge-beside-checkout.ts";
 
 /** What every merge here asks with: no merge goes through without a line for its person. */
-const MERGE = { action: "merge", person: "Nothing to see or try." } as const;
+const MERGE = { action: "merge", person: "The bar keeps its branch." } as const;
 
 // Each case runs some twenty real git commands, more than the default
 // five seconds allow on a busy machine.
 vi.setConfig({ testTimeout: 20_000 });
 
-const BRANCH = "lane/tidy-the-shelf";
-const URL = "https://forge.example/acme/tern/pull/7";
-const KEY = "plain-forge:acme/tern";
-
 const CAN_MERGE: AuthoringCapabilities = {
-	propose: false,
-	proposeStack: false,
-	reviewersAt: "never",
-	retarget: "never",
-	setDraft: false,
-	close: false,
-	reopen: false,
-	merge: true,
-	labels: false,
-	assignees: false,
-	identifies: "login",
-	rerunChecks: false,
-	refusesWhileEnqueued: false,
+	...MERGES_ONLY,
 	endsMergedBranch: true,
-};
-
-const unused = (method: string) => async (): Promise<never> => {
-	throw new Error(`this test never asks a provider to ${method}`);
 };
 
 let root: string;
@@ -72,37 +55,8 @@ let origin: string;
 let checkout: string;
 let head: string;
 
-const git = (...args: string[]): string =>
-	execFileSync("git", args, { encoding: "utf8" }).trim();
-
 beforeEach(() => {
-	root = mkdtempSync(join(tmpdir(), "merge-ends-"));
-	// Named as a host names a repository, which is how the checkout's
-	// origin is told to be the change's own.
-	mkdirSync(join(root, "acme"));
-	origin = join(root, "acme", "tern");
-	checkout = join(root, "checkout");
-	execFileSync("git", ["init", "-q", "--bare", origin]);
-	const stamp = "committer Test <test@example.com> 1700000000 +0000";
-	execFileSync("git", ["--git-dir", origin, "fast-import", "--quiet"], {
-		input: [
-			"commit refs/heads/main",
-			stamp,
-			"data 5",
-			"main",
-			"",
-			`commit refs/heads/${BRANCH}`,
-			stamp,
-			"data 5",
-			"tidy",
-			"from refs/heads/main",
-			"",
-		].join("\n"),
-	});
-	git("--git-dir", origin, "symbolic-ref", "HEAD", "refs/heads/main");
-	git("clone", "-q", origin, checkout);
-	git("-C", checkout, "branch", "-q", BRANCH, `origin/${BRANCH}`);
-	head = git("-C", checkout, "rev-parse", BRANCH);
+	({ root, origin, checkout, head } = remoteBesideCheckout("merge-ends-"));
 });
 
 afterEach(() => {
@@ -114,23 +68,7 @@ afterEach(() => {
 
 /** The change as its forge reports it. */
 function proposal(): Change {
-	return {
-		ref: {
-			provider: "plain-forge",
-			repo: { key: KEY },
-			id: "7",
-			label: "acme/tern#7",
-		},
-		title: "Tidy the Shelf",
-		body: "It was untidy.\n",
-		state: "open",
-		draft: false,
-		author: { id: "somebody" },
-		base: "main",
-		head: BRANCH,
-		headCommit: head,
-		url: URL,
-	};
+	return tidyChange(head);
 }
 
 /** What a forge here does beyond landing a merge and listing nothing. */
@@ -160,15 +98,7 @@ function forge(
 	const asked: ChangeFilter[] = [];
 	let landed = false;
 	const provider = stubProvider({
-		id: "plain-forge",
-		priority: 50,
-		claimRepo: () => ({ key: KEY }),
-		claimReference: (input) => ({
-			provider: "plain-forge",
-			repo: { key: KEY },
-			id: input,
-			label: `acme/tern#${input}`,
-		}),
+		...PLAIN_FORGE,
 		capabilities: {
 			authoring: ends ? CAN_MERGE : { ...CAN_MERGE, endsMergedBranch: false },
 		},
@@ -210,56 +140,9 @@ function forge(
 	return { provider, asked };
 }
 
-/** Real commands, in place of the stub's empty answers. */
-const REAL = {
-	exec: async (command: string, args: string[] = []) => {
-		try {
-			const { stdout, stderr } = await promisify(execFile)(command, args);
-			return { code: 0, stdout, stderr, killed: false };
-		} catch (error) {
-			const e = error as { code?: number; stdout?: string; stderr?: string };
-			return {
-				code: typeof e.code === "number" ? e.code : 1,
-				stdout: e.stdout ?? "",
-				stderr: e.stderr ?? "",
-				killed: false,
-			};
-		}
-	},
-};
-
 /** Merge the change through the tool, from the checkout, with real git. */
-async function merged(): Promise<{ said: string; details: unknown }> {
-	const stub = activate();
-	runCommandsWith(REAL as never);
-	try {
-		const answer = (await toolNamed(stub, "review_offer").execute(
-			"1",
-			{ ...MERGE, change: "7", expectedHead: head, repo: checkout },
-			undefined,
-			undefined,
-			HEADLESS,
-		)) as { content: { text: string }[]; details: unknown };
-		return { said: answer.content[0]?.text ?? "", details: answer.details };
-	} finally {
-		runCommandsWith(undefined);
-	}
-}
-
-/** Whether `ref` stands in the repository at `at`. */
-function stands(at: string, ref: string): boolean {
-	try {
-		git("-C", at, "rev-parse", "--verify", "--quiet", ref);
-		return true;
-	} catch {
-		// Git exits non-zero for a ref that is not there.
-		return false;
-	}
-}
-
-/** Keep the change as one a tool on this machine proposed. */
-function proposedHere(): void {
-	keepProposed(ownChangesBeside(stateDir("looks")), "0193-session", [URL]);
+function merged(): Promise<Offered> {
+	return offered({ ...MERGE, expectedHead: head, repo: checkout });
 }
 
 describe("merging a change through the tool", () => {

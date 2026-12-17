@@ -26,6 +26,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	vi.unstubAllEnvs();
 	vi.useRealTimers();
 	rmSync(stateDir("own-lines"), { recursive: true, force: true });
 });
@@ -86,7 +87,7 @@ describe("the count of the person's lines, asked by a session", () => {
 		expect(text).toContain(
 			`By the record kept on this machine, between ${at(NOON)} and ${at(NOON + 2 * MINUTE)} the person said 2 lines to 1 session.`,
 		);
-		expect(text).toContain(`- ${sessionAddress(ALPHA)} on no quest: 2 lines`);
+		expect(text).toContain(`- ${sessionAddress(ALPHA)} on no hypha: 2 lines`);
 		expect(text).not.toContain(SECRET);
 		expect(text).not.toContain("saturn");
 	});
@@ -156,5 +157,18 @@ describe("the count of the person's lines, asked by a session", () => {
 
 		expect(result.details).toMatchObject({ said: 1, started: 0 });
 		expect(JSON.stringify(result)).not.toContain(SECRET);
+	});
+
+	it("says on a machine that names a worker socket that its count is of that machine alone", async () => {
+		said(NOON);
+		const here = await answer({ from: at(NOON - MINUTE) });
+		vi.stubEnv("MYCELIUM_WORKER_SOCKET", "/run/mycelium/work-worker.sock");
+
+		const away = await answer({ from: at(NOON - MINUTE) });
+
+		expect(away).toContain(
+			"so this counts only the lines said to sessions here, never their whole day.",
+		);
+		expect(here).not.toContain("never their whole day");
 	});
 });

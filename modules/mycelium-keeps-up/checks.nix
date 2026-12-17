@@ -224,13 +224,20 @@ in
   # most, so the green after it is built; the pace, the Mac's floors,
   # a cargo, a held lock, a person's hold and someone at the keys are
   # each a wait kept once; what it can't read builds and asks
-  # nothing; and, over git itself, a green the remote's main doesn't
+  # nothing, nor does a build or an ask whose words it can't keep,
+  # which the record holds once; an ask, a put-off, a failure or a
+  # giving up it can't keep is said and ends the look 69 once the
+  # node is read, the giving up told to nobody and the ask made
+  # again at each look; what only one look tells is told though the
+  # record or the log can't be written by then; and, over git itself, a green the remote's main doesn't
   # hold is neither built nor read, nor one behind what it asked for
   # built; and it says it asks before it does, and where a command
-  # reads the node it is run once an ask went through, again for a
-  # minute while the node doesn't answer, with what it found kept
-  # beside the ask and a node that doesn't answer told
-  # (keeps-up-test.sh).
+  # reads the node it is run once an ask went through, or one failed
+  # having said it was switching and that failure is kept and, where
+  # given up, told, twenty seconds a read and killed five on, seven
+  # reads at most while the node doesn't answer, with what it found
+  # and what it came after kept in the record and a node that doesn't
+  # answer told, by a telling killed as a read is (keeps-up-test.sh).
   a-macs-mycelium-moves-only-to-a-green-that-passed-there =
     pkgs.runCommandLocal "a-macs-mycelium-moves-only-to-a-green-that-passed-there"
       {

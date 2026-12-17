@@ -119,6 +119,14 @@ It is off until one of these turns it on:
   job or a draft that holds it says itself. An answer picked in the
   launcher to a question it asked is not yet counted as a line.
 - **`PI_PARK=on`,** read at start, as the line `on` does.
+- **A line `awake` and a session's id** in the switch keeps that
+  session from the clock whatever else the switch says, for one that
+  acts in its person's name or watches the machine and must answer
+  at once. A line that opens `awake` and names no session, or more
+  than one, keeps every session from the clock, since whoever wrote
+  it meant one to stay awake. Its awake note says `the switch keeps
+  it awake`, and the line holds no park its person asks for
+  ([`idle-wait.ts`](../../lib/internal/session/idle-wait.ts)).
 - **An ask to ease,** `ease/<session>` beside the switch, which the
   node writes for an idle session of its machine while the machine
   reads over, and takes back once it reads calm. An ask written in
@@ -236,12 +244,23 @@ and by an answer to a question it had asked in 16.3 s, with what it
 was told kept, and a line that gives no turn left it parked and was
 read at its next wake.
 
+Its person's Park there is held to one thing more than any park
+([`worker-asked.ts`](worker-asked.ts)): a wake that begins in the
+folder its conversation was made in, by the proof a start made again
+is held to, the folder its node said its hold was begun in among it
+(asked once as the session starts). Where nothing vouches for that,
+it parks nothing, since the session would wake at a question nobody
+answers and be lost to them, and the refusal names the folder the
+wake would begin in, that it stays awake and nothing is lost, and
+what they can do: park it again once it has moved to a newer cloud
+machine. A refused Park is not kept and tried again.
+
 The idle rule parks unasked, with nobody at the machine, so more
 holds it there than holds its person's Park, which asks none of
-this. Its awake note says which:
+what follows. Its awake note says which:
 
 - **A wake that would not come back as itself**
-  ([`worker-clock.ts`](worker-clock.ts)), read each look from the
+  ([`worker-clock.ts`](../../lib/internal/session/worker-clock.ts)), read each look from the
   machine alone: a flag its starter named that a wake drops, a
   folder gone, a sprout's tree moved off the branch its worker
   machine cut, and a wake nothing says begins in the folder its
@@ -305,9 +324,10 @@ its window and in its awake note. A refusal holds the clock's next
 try for half an hour, as any failed park does, and never its
 person's next Park. Only
 the switch's `off` and `PI_PARK=off` refuse the person there, a log
-not yet written, a room whose launcher keeps no conversation
-across a start (`PI_ROOM_KEEPS_SESSIONS`), where a wake would open
-an empty one, and a seat whose record lies anywhere but directly in
+not yet written, a launcher that did not say, as the session began,
+that it keeps a conversation across a start
+(`PI_ROOM_KEEPS_SESSIONS`), where a wake would open an empty one,
+and a seat whose record lies anywhere but directly in
 pi's sessions folder, as one a carry brought does, since its node
 wakes it by its id from that folder alone and would find nothing;
 the clock's park of such a seat is refused the same. One a carry
@@ -324,6 +344,15 @@ wakes it where no conversation is found. A pi that a
 seat's command started never parks: its
 node finds a hold by the asker's forebears, so its park would name
 and mark the seat's.
+
+Each thing a launcher says here is read as the park is judged, from
+the file its machine lays at `/etc/pi-launcher/says`, a word a line
+(`keeps-sessions`, `begins-carried`, `begins-where-held`,
+`cut-takes-moved`), and from the variable named above only where no
+file is laid (`lib/internal/reload/launcher-says.ts`). So a launcher
+laid under a running session is read at its next look, and a word
+the file lacks is taken back whatever the session began with.
+Something laid there that can't be read says nothing.
 
 Nothing takes the node's mark back, and a marked hold is parked by
 its next exit whatever the code. So a turn or a typed line begun
@@ -505,3 +534,18 @@ over the mesh notes no turn has read yet, so a key that woke it is
 not left waiting for the person to type something (on 2026-11-07
 Joel had to type "." into three woken orchestrators). A first prompt
 to come, a run under way or a turn already asked reads them instead.
+
+A marker written before the machine booted is no park: its holder
+went with that boot, so nothing would start its session on a wake.
+Each session's start clears every such marker
+([`outlived.ts`](outlived.ts)). A marker's going is not undone, and
+the first start after a boot takes them all, so the line naming the
+boot it judged by and each session whose marker went is kept in
+`cleared.log` beside the markers, whichever session cleared them. It
+is written to standard error too where that is a log, a host's or a
+session's with no screen, and a session with a screen is told the
+count and the file in its window, never under it. Each session still
+resumes from its log, and its park keeps no tree from the sweep. A Mac says when it booted through `sysctl -n kern.boottime`
+(`lib/internal/machine/booted.ts`). Until 16 December 2026 it said
+nothing, a marker there read as this boot's for good, and one Mac
+held 48 of them, 43 of earlier boots.

@@ -451,6 +451,15 @@ function within(rows, maker) {
     return (rows ?? []).some(row => own(row) || rested(row) !== "");
 }
 
+// What the launcher shows, as the daemon is told it whole (the seam's
+// `shown`): the place the last step holds while a step holds Agents
+// (`inside`), its top where none names one, and the key of the `drawer`
+// out, each left out where there is none.
+function shownOf(inside, wanted, drawer) {
+    const place = inside ? { place: wanted[wanted.length - 1] ?? "mycelium" } : {};
+    return Object.assign({ ask: "shown" }, place, drawer === "" ? {} : { drawer });
+}
+
 // The places watched: those the steps hold, in the order held, then the one
 // rested on where no step holds it.
 function watchedWith(wanted, ahead) {

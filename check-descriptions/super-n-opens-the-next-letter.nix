@@ -3,7 +3,9 @@
   can do, then what is only to read, whatever it came from; holds still while the launcher is
   open, a newcomer joining at its end; opens the next once a letter is done with, an ask
   being done with once the node has put his answer to it though its session asks still and
-  back where the session took nothing of that, and steps to
+  back where the session took nothing of that or, a hold after it took it, asks the same
+  still, saying then what he answered and when on a line it never cuts, and done with
+  while its want says he has written to it, and steps to
   the one beside without wrapping; opens as a letter only what a session asks, a thing to do, a
   meeting and the machine's own; takes Return on what a letter is to its way in, never to an
   answer or an act that changes things; and says over its rows what led to an ask, what it

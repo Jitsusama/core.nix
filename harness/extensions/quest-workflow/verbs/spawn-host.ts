@@ -182,7 +182,7 @@ export async function hostBySetting(
 	const said = `${named} is ${setting}`;
 	if (!spawn.placedHere) {
 		return {
-			note: `${said}, but this quest's needs place it on another machine, where no host of this one's runs it, so it opens there in a terminal.`,
+			note: `${said}, but this hypha's needs place it on another machine, where no host of this one's runs it, so it opens there in a terminal.`,
 		};
 	}
 	if (spawn.heldHere) {
@@ -324,8 +324,6 @@ export interface HostSpawn {
 	 * launcher's own start is.
 	 */
 	readonly untold?: boolean;
-	/** Whether a fresh session orchestrates its quest. */
-	readonly orchestrate?: boolean;
 	/** How a fresh session runs its commands, as the pi it stands for did. */
 	readonly carried?: CarriedEnvironment;
 	/**
@@ -676,13 +674,13 @@ function requestFor(
 		if (resumed.liveness === "live") {
 			return {
 				ok: false,
-				refusal: `Session ${resumed.id} is still live, so adopting its log would give it a second writer; nothing was opened. End it first, or detach it from the quest to start fresh.`,
+				refusal: `Session ${resumed.id} is still live, so adopting its log would give it a second writer; nothing was opened. End it first, or detach it from the hypha to start fresh.`,
 			};
 		}
 		if (spawn.note?.trim()) {
 			return {
 				ok: false,
-				refusal: `Session ${resumed.id} would be adopted, and a host adopts a session without first words, so the note can't reach it; nothing was opened. Spawn without a note, or detach it from the quest to start fresh.`,
+				refusal: `Session ${resumed.id} would be adopted, and a host adopts a session without first words, so the note can't reach it; nothing was opened. Spawn without a note, or detach it from the hypha to start fresh.`,
 			};
 		}
 		const found = sessionActivity(resumed.id, spawn.logs ?? sessionsDir());
@@ -724,7 +722,6 @@ function requestFor(
 			...(spawn.untold
 				? {}
 				: { first: spawn.first ?? spawnedWords(spawn.questId, spawn.note) }),
-			...(spawn.orchestrate ? { orchestrate: true } : {}),
 			...(spawn.carried ? { env: spawn.carried } : {}),
 			...(spawn.model
 				? { model: { provider: spawn.model.provider, id: spawn.model.id } }

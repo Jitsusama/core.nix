@@ -26,7 +26,9 @@ use tokio::sync::mpsc;
 use crate::placement::Work;
 use crate::wire::{By, Ran, Run};
 
+pub mod at_commit;
 pub mod fed;
+pub mod stranger;
 
 /// How long what a run started has to end once asked to stop, before it
 /// is killed.
@@ -164,6 +166,12 @@ pub fn kept_command(command: &[String]) -> Vec<String> {
 /// and a line more: 128 MiB.
 pub const RECORD_KEPT: u64 = 64 * 1024 * 1024;
 
+/// How long a record of runs set aside is kept after its last line:
+/// fourteen days. Its bound alone let it go only once the record
+/// filled again, weeks on for a machine that runs little, and the
+/// day's count of runs reads the day before and no further back.
+pub const ASIDE_KEPT: Duration = Duration::from_secs(14 * 24 * 60 * 60);
+
 /// Held while a record of runs is measured and set aside, so of two
 /// lines kept at once only one sets it aside: the other would take the
 /// record just begun for the full one and put it in its place.
@@ -177,14 +185,41 @@ fn set_aside(journal: &Path) -> PathBuf {
     PathBuf::from(aside)
 }
 
+/// Lets go of the record of runs set aside at `aside` once it was
+/// last written more than [`ASIDE_KEPT`] ago, saying so in the log
+/// with its age. One that isn't there, or whose last write can't be
+/// read or lies ahead of this machine's clock, is left.
+fn let_go_once_old(aside: &Path) {
+    let written = std::fs::metadata(aside).and_then(|kept| kept.modified());
+    let Some(age) = written.ok().and_then(|at| at.elapsed().ok()) else {
+        return;
+    };
+    if age <= ASIDE_KEPT {
+        return;
+    }
+    let (path, days) = (aside.display(), age.as_secs() / (24 * 60 * 60));
+    match std::fs::remove_file(aside) {
+        Ok(()) => said!(
+            "the record of runs set aside at {path} was last written {days} days ago, as \
+             long as one is kept, so it is let go"
+        ),
+        Err(error) => said!(
+            "the record of runs set aside at {path} was last written {days} days ago and \
+             isn't let go, so it lies on: {error}"
+        ),
+    }
+}
+
 /// Sets the record of runs at `journal` aside whole where it is past
 /// [`RECORD_KEPT`], in place of any set aside before, so the line kept
-/// next begins a new one. A record that can't be set aside is kept on
+/// next begins a new one, and lets go of one set aside too long ago
+/// ([`let_go_once_old`]). A record that can't be set aside is kept on
 /// in, and the log says why.
 fn keep_to_bound(journal: &Path) {
     let _one = SETTING_ASIDE
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let_go_once_old(&set_aside(journal));
     // A record that isn't there, or can't be measured, is past nothing.
     if !std::fs::metadata(journal).is_ok_and(|kept| kept.len() > RECORD_KEPT) {
         return;
@@ -200,7 +235,8 @@ fn keep_to_bound(journal: &Path) {
 
 /// Keeps `line` in the record of runs at `journal`, and tells the
 /// machine's journal of it too. A record past [`RECORD_KEPT`] is set
-/// aside first, its name with `.1` after, and the line begins a new one.
+/// aside first, its name with `.1` after, and the line begins a new one;
+/// one set aside more than [`ASIDE_KEPT`] ago is let go.
 pub fn journal(journal: &Path, line: &Value) {
     // As JSON escapes it, so a reader still parses it.
     crate::lines::say_json("run: ", line);
@@ -390,6 +426,9 @@ pub fn asked(work: Work, folder: Option<PathBuf>, command: Vec<String>) -> Run {
         made_alike: false,
         act: None,
         fed: None,
+        asked_on: None,
+        commit: None,
+        stranger: stranger::Whose::Own,
     }
 }
 

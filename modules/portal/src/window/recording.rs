@@ -600,9 +600,13 @@ impl<Out: Write> Window<Out> {
     }
 
     /// How many cells need Joel and how many are stuck, as the node
-    /// last said; none while it isn't answering.
+    /// last said; none while it isn't answering. A cell elsewhere
+    /// that wants him only to have seen a look read in that cell
+    /// is counted out, as next passes it (waiting.rs).
     pub(super) fn counts(&self) -> Option<(usize, usize)> {
-        self.answering.then(|| cells::wanting(&self.held))
+        let (needs, stuck) = cells::wanting(&self.held);
+        self.answering
+            .then(|| (needs.saturating_sub(self.shown_only()), stuck))
     }
 }
 

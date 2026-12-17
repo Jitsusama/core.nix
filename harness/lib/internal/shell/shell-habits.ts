@@ -26,7 +26,7 @@ import {
 	type CommandPlace,
 	resolveBashWrites,
 } from "../../core/internal/quest/bash-write.ts";
-import { heavySteps, isVm, KIND_SAID } from "../priority/queue.ts";
+import { heavySteps, isVm, KIND_SAID, type Told } from "../priority/queue.ts";
 import { isTracked } from "../quest/workspace/git-signals.ts";
 
 /**
@@ -68,7 +68,7 @@ const STASH_SAVE =
 /** Why a command that stashes work is refused, or nothing. */
 export function stashRefusal(stripped: string): string | undefined {
 	if (!STASH_SAVE.test(stripped)) return undefined;
-	return "git stash keeps work where no other session and no quest can see it, in a list every worktree of the repo shares. Keep it on a branch instead: work's branch action, then record, or copy the file aside into $TMPDIR.";
+	return "git stash keeps work where no other session and no hypha can see it, in a list every worktree of the repo shares. Keep it on a branch instead: work's branch action, then record, or copy the file aside into $TMPDIR.";
 }
 
 /**
@@ -82,7 +82,7 @@ export function stashRefusal(stripped: string): string | undefined {
  * on top of a list every worktree shares.
  */
 export const STASH_SAID =
-	"This command stashes work, which no other session and no quest can see, in a list every worktree of the repo shares. If its output says it saved something and did not bring it back itself, `git stash list` shows which entry it is; the top of the list may be another session's, so bring it back by its entry, `git stash pop stash@{N}`. Work a later session should find belongs on a branch: work's branch action, then record.";
+	"This command stashes work, which no other session and no hypha can see, in a list every worktree of the repo shares. If its output says it saved something and did not bring it back itself, `git stash list` shows which entry it is; the top of the list may be another session's, so bring it back by its entry, `git stash pop stash@{N}`. Work a later session should find belongs on a branch: work's branch action, then record.";
 
 /**
  * The files git tracks that a command rewrites from the shell: the
@@ -149,15 +149,16 @@ const SECONDS: Record<string, number> = {
  * heaviest step, for the call's whole length, so a build or changed-checks
  * run before a VM test holds a VM slot the whole time: on 28 October 32
  * of 41 VM-test jobs did, 9.6 of 10.6 slot hours. One build naming VM
- * checks among others is one step, and passes. `timedProjects` are
- * the machine's config's words: a timed run is no VM work, whatever it
- * times.
+ * checks among others is one step, and passes. `told` is what the
+ * machine's config tells the queue of its place: by its words a timed
+ * run is no VM work, whatever it times, and a told builder's build is
+ * a build.
  */
 export function mixedTurnRefusal(
 	command: string,
-	timedProjects: readonly string[] = [],
+	told: Told = {},
 ): string | undefined {
-	const steps = heavySteps(command, timedProjects);
+	const steps = heavySteps(command, told);
 	const vms = steps.filter((one) => isVm(one));
 	const rest = steps.filter((one) => !isVm(one));
 	if (vms.length === 0 || rest.length === 0) return undefined;
@@ -202,13 +203,25 @@ export function spinningPauseRefusal(stripped: string): string | undefined {
  * Why a command that waits with a long sleep is refused, or nothing.
  * A short sleep between polls of something is how a wait should go,
  * so only one of ten seconds or more is refused.
+ *
+ * `handsOff` is whether a call sent with `background: true` would be
+ * handed to a job where this one runs. Where it would not (a run that
+ * ends with its prompts, a session with no job host, a call under one
+ * that can't move) the refusal names no background, which there runs
+ * the call in place: it says how long a sleep may be instead. Both
+ * open alike, so the machine's count of its pains reads them as one.
  */
-export function sleepRefusal(stripped: string): string | undefined {
+export function sleepRefusal(
+	stripped: string,
+	handsOff = true,
+): string | undefined {
 	for (const match of stripped.matchAll(SLEEP)) {
 		const seconds = Number(match[1]) * (SECONDS[match[2] ?? ""] ?? 1);
-		if (seconds >= LONGEST_SLEEP_S) {
-			return `A sleep of ${seconds} s holds this session and hears nothing meanwhile. Run what you are waiting on with background: true and carry on: its result arrives as a message of its own. To wait on something already running, check it in short calls.`;
-		}
+		if (seconds < LONGEST_SLEEP_S) continue;
+		const held = `A sleep of ${seconds} s holds this session and hears nothing meanwhile`;
+		return handsOff
+			? `${held}. Run what you are waiting on with background: true and carry on: its result arrives as a message of its own. To wait on something already running, check it in short calls.`
+			: `${held}, and no call goes to the background here: sent with background: true, this one would run in place. To wait on something, check it in short calls, each sleeping under ${LONGEST_SLEEP_S} s.`;
 	}
 	return undefined;
 }

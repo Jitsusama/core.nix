@@ -5,8 +5,9 @@
  * Kept apart from the session because arriving honestly is its own
  * policy: cookies carried to the url, a crash under the navigation
  * waited out and retried, the emulation put back and the page let
- * settle before anything reads it. That changes with what a page
- * does on arrival, not with what is read once it has.
+ * settle before anything reads it, and the token of where it was
+ * sent lent to it for the stay. That changes with what a page does
+ * on arrival, not with what is read once it has.
  */
 
 import type { Page } from "puppeteer-core";
@@ -26,7 +27,9 @@ import {
 	type Target,
 } from "../target/index.ts";
 import { failureText } from "../telemetry/index.ts";
+import type { TokenFor } from "../token.ts";
 import type { EmulationController } from "./emulation.ts";
+import type { SessionLending } from "./lending.ts";
 import type { PageSettler } from "./settling.ts";
 import type { SessionTab } from "./tab.ts";
 import type { SessionTargeting } from "./targeting.ts";
@@ -39,6 +42,8 @@ export interface NavigationParts {
 	readonly cookies: boolean;
 	/** What the session pretends, put back after each arrival. */
 	readonly emulation: EmulationController;
+	/** The token the tab is lent where it is sent. */
+	readonly lending: SessionLending;
 	/** The wait between arriving and an honest reading. */
 	readonly settler: PageSettler;
 	/** The tab, and its recovery when it dies under a navigation. */
@@ -58,6 +63,9 @@ export class SessionNavigation {
 	/** What the session pretends, put back after each arrival. */
 	private readonly emulation: EmulationController;
 
+	/** The token the tab is lent where it is sent. */
+	private readonly lending: SessionLending;
+
 	/** The wait between arriving and an honest reading. */
 	private readonly settler: PageSettler;
 
@@ -71,17 +79,31 @@ export class SessionNavigation {
 		this.wires = wires;
 		this.cookies = parts.cookies;
 		this.emulation = parts.emulation;
+		this.lending = parts.lending;
 		this.settler = parts.settler;
 		this.tab = parts.tab;
 		this.targeting = parts.targeting;
 	}
 
-	/** Navigate the tab to a URL and wait for the network to settle. */
-	async navigate(url: string): Promise<{ status?: number; failure?: string }> {
+	/**
+	 * Navigate the tab to a URL and wait for the network to settle.
+	 *
+	 * Where `token` gives one for the URL, the tab sends it to the
+	 * URL's own origin for its stay there (lending.ts). What it was
+	 * lent where it was sent before goes no further, whether or not
+	 * this URL is lent one.
+	 */
+	async navigate(
+		url: string,
+		token?: TokenFor,
+	): Promise<{ status?: number; failure?: string }> {
 		await this.wires.ready();
 		// Cookies are per-domain, so they are injected against the
 		// URL we are about to visit rather than once at open.
 		if (this.cookies) await injectCookies(this.wires.page(), url);
+		await this.lending.end();
+		const sent = await token?.(url);
+		await this.lending.lend(url, sent);
 		// A navigation that never arrives is an answer, not an
 		// exception. Offline, or against a host that does not resolve,
 		// this threw a raw driver error straight past a doc that
@@ -109,6 +131,9 @@ export class SessionNavigation {
 				return { failure };
 			}
 			try {
+				// The token went with the tab that died: the one in its
+				// place is lent it anew, with no second ask of its command.
+				await this.lending.lend(url, sent);
 				response = await this.wires
 					.page()
 					.goto(url, { waitUntil: "networkidle2" });

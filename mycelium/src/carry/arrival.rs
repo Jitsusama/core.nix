@@ -1,7 +1,7 @@
 //! The start a carried session arrives by, on the machine it was
 //! carried to, and the name that start is asked under.
 
-use super::{Done, Ordered, PI_CARRY, arrival_script, carry_on};
+use super::{Done, Ordered, PI_CARRY, carry_on};
 use crate::placement::{Need, Work};
 use crate::wire::Start;
 
@@ -62,6 +62,7 @@ pub(crate) fn arriving(
         made_by: None,
         asked: None,
         starter: None,
+        arrival_kept: false.into(),
         // Said by the node that asks the arrival, off the line it
         // kept of the carry: nothing here knows who attends it.
         unattended: crate::wire::Unattended::Unsaid,
@@ -84,4 +85,45 @@ fn arrival_name(quest: &str, to: &str, one: &Done) -> String {
         hasher.update(before.as_bytes());
     }
     format!("carry-{}", &hasher.finalize().to_hex()[..16])
+}
+
+/// The script a session's start on its new machine runs, as [`arriving`]
+/// says: the quest's `own` trees' arriving alone, or a session's taken up
+/// after; one an orchestrator `ordered` saying who and why.
+pub(super) fn arrival_script(own: bool, ordered: bool) -> String {
+    let arrive = if ordered {
+        // Each joined to its value, so a reason opening with a dash
+        // isn't read as an option of pi-carry's.
+        r#"pi-carry arrive "$1" --from "$2" --session "$3" --by="$5" --why="$6""#
+    } else {
+        r#"pi-carry arrive "$1" --from "$2" --session "$3""#
+    };
+    // The harness alone knows which trees came and where a quest's
+    // scratch is, so it says the folder: the session's own where a tree
+    // it brought holds it, else its quest's scratch, never a folder of
+    // the person's that no tree brought. That folder is entered as it
+    // stands, never made here. A session taken up again loads its quest
+    // only when told, as the shell's starts tell it, so pi is told which.
+    // It starts in the fence it ran in, as its done file says it, since
+    // the node's own environment names none: a move never loosens a
+    // session. Where the node started it in a fence of its own, the
+    // tighter of the two holds, so a done file never loosens the fence
+    // the node placed it in. One whose fence can't be told, as from a
+    // harness that can't say it, doesn't start, rather than start
+    // looser; one whose done file names none, from an older harness,
+    // starts as the node started it.
+    if own {
+        arrive.to_owned()
+    } else {
+        [
+            arrive,
+            r#" || exit; folder=$(pi-carry where "$1" --from "$2" --session "$3") || exit; "#,
+            r#"fence=$(pi-carry fence "$1" --from "$2" --session "$3") || exit; "#,
+            r#"case "${PI_SANDBOX-}" in strict) ;; "#,
+            r#"fence) if [ "$fence" = strict ]; then export PI_SANDBOX=strict; fi ;; "#,
+            r#"*) if [ -n "$fence" ]; then export PI_SANDBOX="$fence"; fi ;; esac; "#,
+            r#"cd "$folder" && QUEST_WORKFLOW_AUTOLOAD_ID="$1" exec pi --session "$3" -- "$4""#,
+        ]
+        .concat()
+    }
 }

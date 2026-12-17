@@ -6,11 +6,12 @@ module of it that shares its helpers:
 - `dialled.rs`: an act a worker this machine dialled asks of it.
   One naming this machine runs what this machine declares; one
   naming one other machine is handed on to it as its name, its
-  machine and the address its worker's node proved, a strictly
-  fenced agent's whatever it said, kept here from the worker, and
-  counted among that worker's runs until it ends, refused past
-  them. An act from a machine this one didn't dial is handed on to
-  none.
+  machine, the address its worker's node proved and the worker it
+  was asked on, a strictly fenced agent's whatever it said, kept
+  here from the worker, and counted among that worker's runs until
+  it ends, refused past them. An act from a machine this one didn't
+  dial is handed on to none, and one that runs here is kept with
+  where the machine that sent it says it was asked.
 - `refused.rs`: an act refused. An older node's refusal of the run an
   act is between nodes is heard as what it means, and any other
   failure as its machine said it; and each refusal a node makes of an
@@ -25,3 +26,10 @@ module of it that shares its helpers:
   past that one's end. Seconds in any shape but a whole number above
   none leave the act unread, its asker told what the key holds and
   whose it is to mend, and the acts beside it stand.
+- `hyphae.rs`: an act whose machine names the hyphae it runs for
+  (`hyphae`). It runs for a session of one of them, read of the
+  presence this node holds by the asker's address and machine
+  together, an id the same under either word it opens with, and for
+  the person; a session of another hypha, or of none the node holds,
+  is refused naming the first the act runs for, a count of the
+  rest and its own, once in the log and under 240 characters.

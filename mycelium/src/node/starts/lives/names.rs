@@ -322,24 +322,45 @@ impl Starts {
                 named.keeps(session, *hold);
             }
         };
+        // A start that keeps each session told of its hold already is
+        // left as it is, and any other is told on a copy that takes
+        // its place only where the telling changed it. So a judgement
+        // that names nothing new borrows no start to change, and what
+        // was read of the starts stands ([`crate::node::starts::landed`]).
+        let mut told = |start: &Kept, at: usize| {
+            let keeps = |session: &&str| start.session.iter().any(|kept| kept == session);
+            if naming[at].1.iter().all(keeps) {
+                return None;
+            }
+            let mut anew = start.clone();
+            tell(&mut anew, at);
+            Some(anew).filter(|anew| anew != start)
+        };
         // The newest start of a hold is the one past the bound, else
         // the last within it.
         let mut found = vec![false; naming.len()];
+        let (mut past, mut within) = (Vec::new(), Vec::new());
         for (at, (hold, _)) in naming.iter().enumerate() {
             let hold = (hold.0.to_owned(), hold.1.to_owned());
-            if let Some(start) = book.past.kept.get_mut(&hold) {
+            if let Some(start) = book.past.kept.get(&hold) {
                 found[at] = true;
-                tell(start, at);
+                past.extend(told(start, at).map(|anew| (hold, anew)));
             }
         }
-        for start in book.kept.iter_mut().rev() {
-            let place = |hold| naming.binary_search_by(|told| told.0.cmp(&hold)).ok();
-            let Some(at) = landed(start).and_then(place) else {
+        for (place, start) in book.kept.iter().enumerate().rev() {
+            let told_at = |hold| naming.binary_search_by(|told| told.0.cmp(&hold)).ok();
+            let Some(at) = landed(start).and_then(told_at) else {
                 continue;
             };
             if !std::mem::replace(&mut found[at], true) {
-                tell(start, at);
+                within.extend(told(start, at).map(|anew| (place, anew)));
             }
+        }
+        for (hold, anew) in past {
+            book.past.kept.insert(hold, anew);
+        }
+        for (place, anew) in within {
+            book.kept[place] = anew;
         }
         let names_one = |one: &&Kept| {
             one.session

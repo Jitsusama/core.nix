@@ -49,7 +49,7 @@ import {
 } from "../../support/review-extension.ts";
 
 /** What every merge here asks with: no merge goes through without a line for its person. */
-const MERGE = { action: "merge", person: "Nothing to see or try." } as const;
+const MERGE = { action: "merge", person: "The bar keeps its branch." } as const;
 
 const AT = "b8210c7420448a5390ca3b2d8bc65c5ceab2af0f";
 const CLAIMED = "b8210c7409c9c25e5c62ac0cbe0d84d8c2ea0d33";
@@ -84,8 +84,8 @@ const unused = (method: string) => async (): Promise<never> => {
  */
 const proposal: Change = {
 	ref: {
-		provider: "meteorite",
-		repo: { key: "meteorite:quay/world" },
+		provider: "elsewhere",
+		repo: { key: "elsewhere:quay/world" },
 		id: "438",
 		label: "quay/world#438",
 	},
@@ -107,12 +107,14 @@ const PUSHED = "0f3c9a1d7e2b4c6a8d0e1f2a3b4c5d6e7f8a9b0c";
  * A backend that merges, and records whether it was ever asked to. Its
  * change reads as `read` says, at AT unless a test moves it, on the
  * forge `forge` names, under the provider id `id`, the forge's own
- * unless a real provider would be registered over it.
+ * unless a real provider would be registered over it. It says a queue
+ * lands its changes where `lands` does.
  */
 function mergingProvider(
 	read: () => Change = () => proposal,
-	forge = "meteorite",
+	forge = "elsewhere",
 	id = forge,
+	lands = false,
 ) {
 	const merges: unknown[] = [];
 	const trailers: unknown[] = [];
@@ -127,7 +129,9 @@ function mergingProvider(
 			id: input,
 			label: `quay/world#${input}`,
 		}),
-		capabilities: { authoring: CAN_MERGE },
+		capabilities: {
+			authoring: lands ? { ...CAN_MERGE, landsByQueue: true } : CAN_MERGE,
+		},
 		facets: {
 			conversation: signedInAs("Jitsusama"),
 			changes: {
@@ -163,7 +167,7 @@ function mergingProvider(
  * Name `command` as the stub repo's merge gate in the package config,
  * on the forge `forge` names, its base queued when `queued` says.
  */
-function gateIs(command: string, forge = "meteorite", queued = false): void {
+function gateIs(command: string, forge = "elsewhere", queued = false): void {
 	mkdirSync(dirname(packageConfigPath()), { recursive: true });
 	const gate = { command, minutes: 1, ...(queued ? { base: "queued" } : {}) };
 	writeFileSync(
@@ -778,6 +782,28 @@ describe("merging behind a head guard", () => {
 		).toContain("gitea isn't known here to land every change through a queue");
 		expect(gateRan, "the gate never ran").toBe(false);
 		expect(merges, "nothing merges").toEqual([]);
+	});
+
+	it("takes a queued base on any forge whose provider says a queue lands its changes", async () => {
+		const { checkout, root, moveMain } = checkoutWithOrigin();
+		const { provider, merges } = mergingProvider(
+			() => proposal,
+			"gitea",
+			"gitea",
+			true,
+		);
+		registerReviewProvider(provider);
+		gateIs(`${moveMain} && test ${AT} =`, "gitea", true);
+
+		try {
+			await offer({ ...MERGE, change: "438", repo: checkout });
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+
+		expect(merges, "the gated head goes to the queue, its base unread").toEqual(
+			[{ expectedHead: AT }],
+		);
 	});
 
 	it("merges once approved when the base stayed put", async () => {

@@ -9,7 +9,7 @@ use crate::wire::{Bid, Bidden, Request, Response};
 const TIDE: &str = "https://harbour.example/tide/pull/12";
 
 /// Why `said` reads as no ask, in the reader's own words.
-fn unread(said: Value) -> String {
+pub(super) fn unread(said: Value) -> String {
     match serde_json::from_value::<Request>(said) {
         Ok(read) => panic!("wanted no ask, and it read: {read:?}"),
         Err(error) => error.to_string(),

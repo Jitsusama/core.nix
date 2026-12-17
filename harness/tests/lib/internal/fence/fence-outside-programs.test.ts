@@ -1,11 +1,12 @@
 /**
- * What a fenced command can do to the state four programs keep under
- * the home folder and act on from outside every fence, through a real
+ * What a fenced command can do to what five programs keep under the
+ * home folder and act on from outside every fence, through a real
  * bubblewrap over a home folder of its own: the pains' listener's
  * folder, the marks the readers of outside sources keep, the clone of
- * core the delivery watch fetches, and the to-do daemon's folder. It
- * writes, replaces, moves and links nothing of them, still reads them,
- * and still rewrites the watch's ledger beside its clone. It skips only
+ * core the delivery watch fetches, the to-do daemon's folder, and the
+ * folder the quest backup keeps its repository in. It writes,
+ * replaces, moves and links nothing of them, still reads them, and
+ * still rewrites the watch's ledger beside its clone. It skips only
  * where no bubblewrap can make a namespace, as inside another sandbox.
  */
 
@@ -38,6 +39,9 @@ const CLONE = `${WATCH}/core.git`;
 /** Where the to-do daemon keeps a clone of core of its own, in a home folder. */
 const TO_DO = ".local/state/to-do";
 
+/** Where the quest backup keeps its local repository, in a home folder. */
+const BACKUP = ".local/share/quest-backup";
+
 describe.skipIf(bwrap === undefined)(
 	"what a fenced command can do to what programs outside every fence keep",
 	() => {
@@ -62,6 +66,11 @@ describe.skipIf(bwrap === undefined)(
 			writeFileSync(join(home, WATCH, "findings.jsonl"), "{}\n");
 			mkdirSync(join(home, TO_DO, "core.git"), { recursive: true });
 			writeFileSync(join(home, TO_DO, "core.git/config"), "[core]\n");
+			mkdirSync(join(home, ".local/share/other"), { recursive: true });
+			mkdirSync(join(home, BACKUP, "quests.git/hooks"), { recursive: true });
+			writeFileSync(join(home, BACKUP, "quests.git/config"), "[core]\n");
+			writeFileSync(join(home, BACKUP, "quests.git.lock"), "");
+			writeFileSync(join(home, BACKUP, "cleared"), "");
 		});
 
 		afterAll(() => {
@@ -218,6 +227,71 @@ describe.skipIf(bwrap === undefined)(
 			expect(lstatSync(folder).isDirectory(), "still a folder").toBe(true);
 			expect(fenced(`cat ${config}`), "its settings read").toBe(true);
 			expect(readFileSync(config, "utf8")).toBe("[core]\n");
+		});
+
+		it("lays, replaces and moves nothing in the folder the quest backup keeps its repository in, nor a repository in its place", () => {
+			const folder = join(home, BACKUP);
+			const repository = join(folder, "quests.git");
+			const config = join(repository, "config");
+			const cleared = join(folder, "cleared");
+			const share = join(home, ".local/share");
+
+			// What git runs as the hourly run next moves a ref, and as it pushes.
+			for (const hook of ["reference-transaction", "pre-push"]) {
+				expect(
+					fenced(`printf '#!/bin/sh\\n' > ${repository}/hooks/${hook}`),
+					`the hook ${hook} laid`,
+				).toBe(false);
+			}
+			// What git would reach the remote by, at the run's next push.
+			const remote = `printf '[core]\\n\\tsshCommand = /x\\n'`;
+			expect(fenced(`${remote} > ${config}`), "a setting written").toBe(false);
+			// From the data folder beside it, where a fenced command may write.
+			const beside = `${share}/other/new`;
+			expect(
+				fenced(`${remote} > ${beside} && mv ${beside} ${config}`),
+				"the settings replaced whole",
+			).toBe(false);
+			expect(fenced(`rm -r ${repository}/hooks`), "its hooks removed").toBe(
+				false,
+			);
+			// The versions the person read and judged safe to send: one a
+			// command added would have a held record sent off the machine.
+			expect(
+				fenced(`echo 'abc quests/one' >> ${cleared}`),
+				"a version cleared",
+			).toBe(false);
+			// The lock every run takes first, so a back-up or a restore
+			// typed in a fence ends there: the cost of this entry.
+			expect(
+				fenced(`: > ${folder}/quests.git.lock`),
+				"the lock a run takes made",
+			).toBe(false);
+			// The run makes a repository only where none stands, so one a
+			// command put in its place would be the one its git reads.
+			expect(
+				fenced(`mv ${repository} ${folder}/aside.git`),
+				"the repository moved",
+			).toBe(false);
+			expect(fenced(`rm -r ${repository}`), "the repository removed").toBe(
+				false,
+			);
+			expect(fenced(`mkdir ${folder}/other.git`), "another laid").toBe(false);
+			expect(fenced(`mv ${folder} ${share}/moved`), "the folder moved").toBe(
+				false,
+			);
+			const linked = linkedOver(folder, `${home}/src`);
+			expect(fenced(linked), "a link laid at the folder's name").toBe(false);
+			expect(lstatSync(folder).isDirectory(), "a folder still").toBe(true);
+			expect(fenced(`cat ${config} ${cleared}`), "what it holds read").toBe(
+				true,
+			);
+			expect(readFileSync(config, "utf8")).toBe("[core]\n");
+			expect(readFileSync(cleared, "utf8")).toBe("");
+			// Beside the folder a command writes as it did.
+			expect(fenced(`echo x > ${share}/other/kept`), "a file beside it").toBe(
+				true,
+			);
 		});
 	},
 );

@@ -43,7 +43,7 @@ function prCommand(action: "create" | "edit" = "create"): PrCommand {
 }
 
 /** The origin of a checkout whose changes GitHub cannot see. */
-const ELSEWHERE = "git@longshore.harbour.test:quay/world.git";
+const ELSEWHERE = "git@longshore.harbour.test:quay/wharf.git";
 
 /** The origin of a checkout GitHub hosts. */
 const ON_GITHUB = "git@github.com:Jitsusama/agentic-harness.pi.git";
@@ -90,11 +90,11 @@ function context(
 /** A provider that claims a checkout of its own host's and can open changes. */
 function hostingProvider() {
 	return stubProvider({
-		id: "meteorite",
+		id: "elsewhere",
 		priority: 50,
 		claimRepo: (probe) =>
 			probe.remoteUrls?.includes(ELSEWHERE)
-				? { key: "meteorite:quay/world" }
+				? { key: "elsewhere:quay/world" }
 				: null,
 		capabilities: {
 			authoring: {
@@ -128,7 +128,7 @@ describe("redirecting gh pr create to the review tools", () => {
 		expect(result).toHaveProperty("block");
 		const reason = result && "reason" in result ? result.reason : "";
 		expect(reason).toContain("review_offer");
-		expect(reason).toContain("meteorite");
+		expect(reason).toContain("elsewhere");
 	});
 
 	it("relents on a repeat, so it cannot loop", async () => {
