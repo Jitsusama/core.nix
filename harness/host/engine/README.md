@@ -462,7 +462,13 @@ left uncollected and said, until the heap falls within it. A child,
 holding one conversation, forgets a pace an hour after its collection
 and then collects to measure afresh, so one pause slowed by swap can't
 skip every later look; the shared host keeps its paces, since there a
-long pause stalls every conversation. The `host` section of the package's config
+long pause stalls every conversation. A child also looks at its heap
+each second while its build runs, and collects beside the build once
+the heap uses more than 900 MB, and again only once it has doubled what
+that left: a cold load's transpile can leave V8 collecting nothing until
+the build ends on a heap of 1.8 GB, as the module says with its
+figures. That collection keeps no pace and says
+`Collected beside a build`. The `host` section of the package's config
 file turns it off with `collectWhenQuiet: false` (service/settings.ts). Given
 screens, the engine hands each built conversation to them; without, it
 binds extensions with no interface, as pi's RPC mode does.
