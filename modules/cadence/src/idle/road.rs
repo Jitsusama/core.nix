@@ -91,18 +91,19 @@ fn handed(program: &str, args: &[String], text: &str, within: Duration) -> io::R
         .map_or(Ok(()), |mut input| input.write_all(text.as_bytes()));
     let deadline = Instant::now() + within;
     let status = loop {
-        if let Some(status) = child.try_wait()? {
-            break status;
+        match child.try_wait()? {
+            Some(status) => break status,
+            // A node says a line in tens of milliseconds, so it is
+            // looked at again that soon.
+            None if Instant::now() < deadline => thread::sleep(Duration::from_millis(50)),
+            None => {
+                child.kill()?;
+                child.wait()?;
+                let asked = args.join(" ");
+                let why = format!("{program} {asked} was still running after {within:?}");
+                return Err(io::Error::new(io::ErrorKind::TimedOut, why));
+            }
         }
-        if Instant::now() >= deadline {
-            child.kill()?;
-            child.wait()?;
-            return Err(io::Error::new(
-                io::ErrorKind::TimedOut,
-                format!("{program} {} took over {within:?}", args.join(" ")),
-            ));
-        }
-        thread::sleep(Duration::from_millis(50));
     };
     // Its own failure first: one that ended without reading its input
     // leaves a write that failed too, which says less of why.
@@ -172,6 +173,21 @@ mod tests {
         assert!(
             absent.is_err(),
             "a program that isn't there was said to have run"
+        );
+    }
+
+    #[test]
+    fn a_program_still_running_at_its_deadline_is_stopped_and_said() {
+        // Its deadline is the moment it starts, so no time is waited.
+        let slow = ["-c".to_owned(), "exec sleep 30".to_owned()];
+        let stopped = handed("sh", &slow, "a line", Duration::ZERO);
+        assert!(
+            stopped
+                .as_ref()
+                .is_err_and(|err| err.kind() == io::ErrorKind::TimedOut
+                    && err.to_string() == "sh -c exec sleep 30 was still running after 0ns"),
+            "a program past its deadline wasn't stopped and said to be still running: \
+             {stopped:?}"
         );
     }
 }
