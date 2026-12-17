@@ -249,17 +249,8 @@ fn rounds(
 }
 
 /// The recent passed runs that could be `commit`'s change, as
-/// `candidates::could_be` chooses them from what git says of each.
-fn candidates(
-    commit: &str,
-    main: &str,
-    files: &[String],
-    records: &[String],
-) -> Result<Vec<String>, String> {
-    candidates_at(Path::new("."), commit, main, files, records)
-}
-
-/// [`candidates`], asking git in the repo at `repo`.
+/// `candidates::could_be` chooses them from what git says of each in
+/// the repo at `repo`.
 fn candidates_at(
     repo: &Path,
     commit: &str,
@@ -426,9 +417,9 @@ fn needs_heard(
     let mut asked: Vec<&str> = passes.to_vec();
     asked.push(commit);
     gated::heard(&asked, &speaks).or_else(|| {
-        let records = ready::recent_records();
-        let found = earlier::same::same_change(commit, main, files, &records, gits::patch_id);
-        let earlier = carried_of(Path::new("."), main, commit, found);
+        let (at, records) = (Path::new("."), ready::recent_records());
+        let found = earlier::same::same_change(at, commit, main, files, &records, gits::patch_id);
+        let earlier = carried_of(at, main, commit, found);
         gated::heard(
             &earlier.iter().map(String::as_str).collect::<Vec<_>>(),
             &speaks,

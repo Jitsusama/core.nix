@@ -74,7 +74,7 @@ echo "$commit $#" >> "$KEPT""#;
         let tests: Vec<&str> = names.iter().map(String::as_str).collect();
         let asked = kept.join(format!("asked-{count}"));
         assert_eq!(
-            at_both(&told(first, &asked), "/a", ("h", "m"), &tests, 3),
+            at_both(&told(first, &asked), "/a", ("h", "m"), &tests, (3, OR)),
             Ok((at("h", &tests), at("m", &tests))),
             "{count} tests weren't said in their order at each commit, each part given \
              its own limit"
@@ -135,12 +135,12 @@ fn parts_are_asked_at_once_and_no_more_than_told() {
 if mkdir "$KEPT/first" 2>/dev/null; then await second; else : > "$KEPT/second"; fi"#
     );
     let (two, one) = (folder("beside"), folder("alone"));
-    let at_once = at_both(&told(&beside, &two), "/a", ("h", "m"), &tests, 2);
+    let at_once = at_both(&told(&beside, &two), "/a", ("h", "m"), &tests, (2, OR));
     // A nix that fails where another runs beside it: each leaves its
     // mark before it looks, so two begun together both see two.
     let alone = r#": > "$KEPT/$$"; trap 'rm -f "$KEPT/$$"' EXIT
 [ $(($(ls "$KEPT" | wc -l))) -eq 1 ] || { echo 'another nix runs beside' >&2; exit 1; }"#;
-    let in_turn = at_both(&told(alone, &one), "/a", ("h", "m"), &tests, 1);
+    let in_turn = at_both(&told(alone, &one), "/a", ("h", "m"), &tests, (1, OR));
     for kept in [two, one] {
         fs::remove_dir_all(&kept).expect("the case's folder wasn't cleared");
     }
@@ -166,7 +166,7 @@ fn a_part_nix_refuses_is_told_though_the_rest_answer_or_one_was_stopped() {
     };
     let asked = |first: &str, at_once: usize| {
         let kept = folder("refused");
-        let said = at_both(&told(first, &kept), "/a", ("h", "m"), &tests, at_once);
+        let said = at_both(&told(first, &kept), "/a", ("h", "m"), &tests, (at_once, OR));
         let asked = fs::read_to_string(kept.join("asked")).unwrap_or_default();
         fs::remove_dir_all(&kept).expect("the case's folder wasn't cleared");
         (said, asked)
