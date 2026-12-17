@@ -165,6 +165,23 @@ export function carriedAwayWorkflow(looking: CarriedLooking = {}) {
 				now: (looking.now ?? Date.now)(),
 			};
 		};
+		// A session that came on a rolled log has the whole log that
+		// follows it laid once that has landed: looked for as its pi
+		// starts it here, since between machines no pace holds apart it
+		// lands a moment after the arrival placed the rolled log and a
+		// session may take no run for hours, and again as each run
+		// begins, for one that lands later. Behind any laying of its
+		// scratch: each writes the arrival's record anew, so one is asked
+		// at a time. Nothing is held for it or told of it.
+		const looks = {
+			workspaces: () => looking.workspaces ?? questWorkspacesRoot(),
+			now: looking.now ?? Date.now,
+			lays: oneAtATime(looking.lays ?? laysByName),
+		};
+		const parents = lateParents({
+			...looks,
+			...(looking.sessions === undefined ? {} : { sessions: looking.sessions }),
+		});
 		pi.on("session_start", async (event, ctx) => {
 			// A reload is of a session this pi already opened, or one it
 			// turned away, which the process still holds as such.
@@ -185,6 +202,7 @@ export function carriedAwayWorkflow(looking: CarriedLooking = {}) {
 				if ("stood" in settled) {
 					letIn(session);
 					unnoted(session, env);
+					parents(session);
 					for (const left of settled.stood) {
 						const stood = stoodOf(session, left);
 						// A screen draws over standard error; a host's is its journal.
@@ -316,22 +334,9 @@ export function carriedAwayWorkflow(looking: CarriedLooking = {}) {
 		// names no late reading. Never in a pi that turned the session
 		// away, whose copy runs elsewhere, nor told where the session was
 		// turned away, or the pi took another, while the run was held.
-		// A session that came on a rolled log has the whole log that
-		// follows it laid the same way, once that has landed, behind any
-		// laying of its scratch: each writes the arrival's record anew, so
-		// one is asked at a time. No run is held for it or told of it.
-		const looks = {
-			workspaces: () => looking.workspaces ?? questWorkspacesRoot(),
-			now: looking.now ?? Date.now,
-			lays: oneAtATime(looking.lays ?? laysByName),
-		};
 		const late = lateArchives({
 			...looks,
 			...(looking.lookMs === undefined ? {} : { heldMs: looking.lookMs }),
-		});
-		const parents = lateParents({
-			...looks,
-			...(looking.sessions === undefined ? {} : { sessions: looking.sessions }),
 		});
 		pi.on("before_agent_start", async (_event, ctx) => {
 			const session = ctx.sessionManager.getSessionId();

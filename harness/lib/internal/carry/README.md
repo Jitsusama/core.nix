@@ -26,7 +26,8 @@ scratch folder stays,
 model still reads, with its whole log following as its parent, which
 its done file names (`sessionParent`: a file, its bytes and their
 SHA-256), and `rolls-here.ts` for how the session's own pi says its
-log is rolled, asked only for a machine that says it lays a parent, `scratch-goes.ts`, `scratch-packed.ts` and
+log is rolled, asked only for a machine that says it lays a parent,
+`scratch-goes.ts`, `scratch-packed.ts` and
 `scratch-tar.ts` for the archive a carry takes of that folder,
 `scratch-parts.ts` for the parts a scratch past one archive's
 bounds goes in, as its done file names them (`scratch.parts`, each
@@ -123,7 +124,8 @@ one has landed,
 `parent-laid.ts` for a rolled log's parent laid beside it in pi's
 store once it landed whole by its bytes and their sum,
 `parent-late.ts` for one that lands after its session started, laid
-by `pi-carry lays` as a run of the session begins, and
+by `pi-carry lays` as the session's pi starts it and as a run of it
+begins, and
 `parent-owed.ts` for the word home naming one not yet laid among
 what stayed and is needed, so the machine left is kept until it is,
 `scratch-taken.ts` for the archive taken away once each file it holds

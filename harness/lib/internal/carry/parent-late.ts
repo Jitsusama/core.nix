@@ -1,15 +1,16 @@
 /**
  * The parent of a rolled log that landed after its session started:
- * laid by `pi-carry lays`, which the session's own pi asks as a run
- * begins.
+ * laid by `pi-carry lays`, which the session's own pi asks as it
+ * starts the session and as a run begins.
  *
  * A session leaves with its log rolled, and its whole log follows
  * as its parent, waited for by nothing (log-rolled.ts, crossing.ts).
- * Between machines no pace holds, the parent has landed by the time
- * the arrival places the log, and the arrival lays it
- * (parent-laid.ts). From a machine whose node paces what it sends it
- * lands minutes later, and the arrival's record then names it and
- * says of no laying. So the session's pi looks, as a run of it
+ * A parent that has landed by the time the arrival places the log
+ * is laid by the arrival (parent-laid.ts). Between machines no pace
+ * holds apart it lands a moment after, and from a machine whose
+ * node paces what it sends, minutes after; the arrival's record
+ * then names it and says of no laying. So the session's pi looks,
+ * as it starts the session here and as each run of it
  * begins: where its newest arrival here names a parent it hasn't
  * laid, and that parent now stands beside its done file with the
  * bytes the done file gives it, it asks `pi-carry lays` for the
@@ -38,9 +39,10 @@
  * record anew from what they read, so two at once would each write
  * over the other's word.
  *
- * What it doesn't do: look while the session takes no run, so an
- * idle session's parent lies unlaid, and the machine it left held,
- * until its next; ask again by itself for one that was read and
+ * What it doesn't do: look between a session's start and its next
+ * run, so a parent that lands after the start of a session that
+ * takes no run lies unlaid, and the machine it left held, until
+ * that run; ask again by itself for one that was read and
  * didn't hold up, which `pi-carry lays --session ID` by hand does;
  * or keep two pis of one session from asking at once, where the
  * second lays the same bytes over the first's.
@@ -246,12 +248,13 @@ export function oneAtATime(lays: Lays): Lays {
 }
 
 /**
- * One pi's look for its sessions' late parents: as a run of
- * `session` begins, asks `lays` for it where its newest arrival
- * names a parent it hasn't laid and that one has landed, once for
- * each session the pi runs. The arrival's record is read once for
- * each session; the parent is looked for at each run until it is
- * asked for. Nothing here holds or fails a run.
+ * One pi's look for its sessions' late parents: each time it is
+ * called for `session`, as the pi starts it and as a run of it
+ * begins, asks `lays` for it where its newest arrival names a
+ * parent it hasn't laid and that one has landed, once for each
+ * session the pi runs. The arrival's record is read once for each
+ * session; the parent is looked for at each call until it is
+ * asked for. Nothing here holds or fails a start or a run.
  */
 export function lateParents(at: {
 	readonly workspaces: () => string;
