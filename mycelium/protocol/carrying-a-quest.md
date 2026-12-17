@@ -318,10 +318,12 @@ in order and says each step:
    carry gave by the time it answers, and of one that gives after,
    the carry's own line is the only word. Where a link's look stops
    the sharing of a quest that ended, by a person's end or by what
-   a worker wrote, the quest is then taken back from every worker
-   it was given to, to read or to write, the one that ended it and
-   any other, and the node's log names each: so one opened and
-   shared again after that is no worker's until it is given again.
+   a worker wrote, the quest is then taken back from the worker
+   that link serves and from each whose gift is no person's. Each
+   other worker a person gave it, to read or to write, keeps it for
+   its end alone until its own link takes it back (A Shared Quest),
+   and the node's log names each, so one opened and shared again
+   after that is served to no worker until it is given again.
    A mark that can't be taken away stands, and the log says whose
    and why: so does one in a worker's folder that is a link, which
    serving the worker follows and taking a gift away doesn't. It is
@@ -1788,6 +1790,18 @@ Only an ordered carry carries `takes`, always as a string: a steer
 of another act that names it is refused, so the person's `carry`
 never says it. Every ordered carry a node tells a session says it,
 asked, eased or a session's of itself.
+
+The steer says too, as `bulk`, that this node sends the parts of the
+session's scratch to the machine it goes to (The Bulk Road): `true`,
+only where that machine declares `takes_bulk` (The Socket) and a way
+this node keeps to it carries a bulk stream as the carry is judged,
+and nothing otherwise: a `bulk` the client gave is dropped. It is
+for the session's harness, which packs a scratch past one archive
+in parts only where it reads it. An ordered carry with no `bulk`
+was ordered by a node from before the field or by one that keeps no
+such way, and goes with one archive. Only an ordered carry carries
+`bulk`: on a steer of another act, and in any shape but `true`, it
+is passed over and refuses nothing.
 
 `mycelium carry QEST-... --to <machine> --why <reason>`, typed where
 every session of the quest that runs or is parked is on one other

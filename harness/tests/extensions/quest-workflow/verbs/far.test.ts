@@ -534,7 +534,7 @@ describe("loading a quest this room's files don't hold", () => {
 		const answer = refused(loadFar(NONE, QUEST, "room-7"));
 
 		expect(answer.guidance).toBe(
-			`⊘ No hypha with id "${QUEST}". If another machine keeps it, \`hypha show\` reads it through this room's node. Working on it here takes a share of it given to this room for its seat: a session on the machine that keeps it gives one with \`hypha inoculate\`, or by hand with \`mycelium share ${QUEST} --to room-7 --seat\`. Shared without \`--seat\`, the hypha is here to read only.`,
+			`⊘ No hypha with id "${QUEST}". If another machine keeps it, \`hypha show\` reads it through this room's node. Working on it here takes a share of it given to this room for its seat: a session on the machine that keeps it gives one with \`hypha inoculate\`, or by hand with \`mycelium share ${QUEST} --to room-7 --for-a-session\` (\`--seat\` where its mycelium knows only that). Shared without it, the hypha is here to read only.`,
 		);
 	});
 
@@ -549,7 +549,7 @@ describe("loading a quest this room's files don't hold", () => {
 			const answer = refused(loadFar(NONE, ` ${QUEST} `));
 
 			expect(answer.guidance).toContain(
-				`\`mycelium share ${QUEST} --to room-9 --seat\``,
+				`\`mycelium share ${QUEST} --to room-9 --for-a-session\``,
 			);
 		} finally {
 			vi.unstubAllEnvs();

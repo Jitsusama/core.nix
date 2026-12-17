@@ -617,6 +617,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         google-rows = google;
         google-senses = google;
         guide = pkgs.callPackage ../../modules/guide/package.nix { };
+        hardware-report = pkgs.callPackage ../../modules/hardware-report/package.nix { };
         health = pkgs.callPackage ../../modules/health/package.nix { };
         hibernate-unlock = pkgs.callPackage ../../modules/hibernate/unlock/package.nix { };
         house-report = pkgs.callPackage ../../modules/house-report/package.nix { };

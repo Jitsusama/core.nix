@@ -443,7 +443,7 @@ export function loadFar(
 	}
 	return saidAfter(
 		here,
-		`If another machine keeps it, \`hypha show\` reads it through this room's node. Working on it here takes a share of it given to this room for its seat: a session on the machine that keeps it gives one with \`hypha inoculate\`, or by hand with \`mycelium share ${named} --to ${machine} --seat\`. Shared without \`--seat\`, the hypha is here to read only.`,
+		`If another machine keeps it, \`hypha show\` reads it through this room's node. Working on it here takes a share of it given to this room for its seat: a session on the machine that keeps it gives one with \`hypha inoculate\`, or by hand with \`mycelium share ${named} --to ${machine} --for-a-session\` (\`--seat\` where its mycelium knows only that). Shared without it, the hypha is here to read only.`,
 	);
 }
 

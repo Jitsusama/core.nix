@@ -4,7 +4,7 @@
 
 use super::super::unmeasured::{Missing, Moment, Unmeasured};
 use super::super::wall_now;
-use super::out::{Asking, By, Out};
+use super::out::{Asking, By, Lay, Out};
 use super::run::Run;
 use super::{FilesystemStatus, Status};
 use crate::band::Space;
@@ -28,6 +28,8 @@ pub(in crate::daemon) struct Beaten {
     out: Vec<Out>,
     /// The heartbeat's beats since one found the step out.
     stepless: Run,
+    /// Which watched disk each folder the step asks lies on.
+    pub(in crate::daemon) lay: Lay,
 }
 
 /// What a beat needs beside the status to take a measure: the
@@ -158,7 +160,7 @@ impl Beaten {
     pub(super) fn steps(&mut self, (path, asking): (&Path, Asking), now: f64) -> Option<String> {
         let heartbeats = |out: &&mut Out| out.by == By::Heartbeat;
         let other = self.out.iter_mut().find(heartbeats);
-        let said = other.and_then(|other| other.followed((path, asking), now));
+        let said = other.and_then(|other| other.followed((path, asking), &self.lay, now));
         self.out.push(Out::asked(path, now, By::Step).of(asking));
         said
     }

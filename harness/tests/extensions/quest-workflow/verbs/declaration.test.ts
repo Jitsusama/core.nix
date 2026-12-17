@@ -58,6 +58,15 @@ describe("the quest tool's declaration", () => {
 		);
 	});
 
+	// A cell that read «retitle: `id`'s new H1» beside an `id` that
+	// defaults for every other act gave a title alone and was refused: 5
+	// times in 5 sessions on one machine in the day to 17 December 2026.
+	it("says what a retitle with no id renames", () => {
+		expect(said("title")).toContain(
+			"retitle: `id`'s new H1, else this session's hypha's.",
+		);
+	});
+
 	it("says what a spawn, a forced release and a conclude risk", () => {
 		expect(said("command")).toContain("past every guard");
 		expect(said("force")).toContain(
