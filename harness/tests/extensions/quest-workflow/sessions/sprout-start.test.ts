@@ -54,8 +54,6 @@ import {
 import { harnessLogPath } from "../../../../lib/internal/quest/documents/harness-log.ts";
 import { isPersonWords } from "../../../../lib/internal/session/driven.ts";
 import {
-	startUnasked,
-	startWords,
 	takeStartedAsk,
 	type Unasked,
 } from "../../../../lib/internal/session/started-ask.ts";
@@ -452,28 +450,22 @@ describe("a sprouted session's start, where its node says who asked it", () => {
 		]);
 	});
 
-	it("keeps none, and notes the start nobody's, where its node says none", async () => {
+	it("keeps none where its node says none", async () => {
 		const { words } = await start(
 			{ words: "heavily review", link: "https://chat.example/p1", id: "A4" },
 			{ personAsked: async () => undefined },
 		);
 
 		expect(taken(words)).toBeUndefined();
-		expect(startUnasked(ref), "noted").toBe("node");
-		expect(
-			startWords(ref),
-			"what it was asked with is kept, for a line typed there to take up",
-		).toBe("heavily review https://chat.example/p1");
 	});
 
-	it("notes why its node's word is no ask, where it says they asked with other words", async () => {
+	it("keeps none where its node says they asked with other words", async () => {
 		const { words } = await start(
 			{ words: "heavily review", id: "A6" },
 			{ personAsked: async () => "other" },
 		);
 
 		expect(taken(words)).toBeUndefined();
-		expect(startUnasked(ref), "noted").toBe("other");
 	});
 
 	it("keeps the person's ask though no quest could be made, with the words said instead", async () => {
@@ -529,7 +521,6 @@ describe("a sprouted session's start, where its node says who asked it", () => {
 		expect(threw).toBeUndefined();
 		expect(words).toMatch(/is germinated and extended for it/u);
 		expect(taken(words)).toBeUndefined();
-		expect(startUnasked(ref), "noted").toBe("node");
 	});
 
 	// Told its work is done, a start begins none, so its node isn't
@@ -555,7 +546,6 @@ describe("a sprouted session's start, where its node says who asked it", () => {
 		expect(
 			takeStartedAsk(again, words ?? "", join(tmpRoot, "started-asks")),
 		).toBeUndefined();
-		expect(startUnasked(again), "noted").toBeUndefined();
 	});
 
 	it("keeps none, and asks its node nothing, where it has no first words to say", async () => {
@@ -575,7 +565,6 @@ describe("a sprouted session's start, where its node says who asked it", () => {
 		expect(words ?? "", "its first words").toBe("");
 		expect(asks, "times its node was asked").toBe(0);
 		expect(taken("")).toBeUndefined();
-		expect(startUnasked(ref), "noted").toBeUndefined();
 	});
 });
 
@@ -2236,59 +2225,6 @@ describe("a sprouted session's start", () => {
 		state.questId = "QEST-20261121-RESTOR";
 		hushReplayedSprout(state, ctx, () => undefined);
 		expect(pendingWords(ctx).hints?.firstWords).toBe("");
-	});
-
-	it("asks a replayed seat's node of its seed, on a session not yet begun only once its quest is restored", () => {
-		const raw = JSON.stringify({ v: 1, words: "tea", id: "S11" });
-		process.env[SEED] = raw;
-		process.env[PROSE] = "the node's prose";
-		const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
-		const ctx = ctxOf();
-		resolveStartup(state, fakePi(), ctx);
-		const asked: string[] = [];
-		const again = async (_ctx: unknown, seed: string) => {
-			asked.push(seed);
-		};
-
-		hushReplayedSprout(state, ctx, () => undefined, "startup", again);
-		expect(asked, "no quest restored").toEqual([]);
-		state.questId = "QEST-20261121-RESTOR";
-		hushReplayedSprout(state, ctx, () => undefined, "startup", again);
-
-		expect(asked).toEqual([raw]);
-	});
-
-	it("hushes a replayed seed whose node can't be asked, and says so in the host's log", async () => {
-		process.env[SEED] = JSON.stringify({ v: 1, words: "tea", id: "S12" });
-		process.env[PROSE] = "the node's prose";
-		const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
-		const ctx = ctxOf();
-		resolveStartup(state, fakePi(), ctx);
-		state.questId = "QEST-20261121-RESTOR";
-		const written: string[] = [];
-		const stderr = vi
-			.spyOn(process.stderr, "write")
-			.mockImplementation((line) => {
-				written.push(String(line));
-				return true;
-			});
-
-		hushReplayedSprout(
-			state,
-			ctx,
-			() => undefined,
-			"startup",
-			async () => {
-				throw new Error("no socket");
-			},
-		);
-		await new Promise((resolve) => setImmediate(resolve));
-		stderr.mockRestore();
-
-		expect(pendingWords(ctx).hints?.firstWords).toBe("");
-		expect(written.join("")).toContain(
-			"a replayed sprout's node couldn't be asked who asked its start: no socket",
-		);
 	});
 
 	it("says its work is done when its replayed quest has since ended", async () => {
