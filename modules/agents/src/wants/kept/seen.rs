@@ -18,9 +18,9 @@ use super::Stood;
 impl Stood {
     /// Whether what it asks is a gate, an approval that asks the
     /// person for a yes: what a yes ages for and is to one raising
-    /// of.
+    /// of. A look is none, though it is served as an approval.
     pub(super) fn gate(&self) -> bool {
-        self.record["wants"] == "approval"
+        self.record["wants"] == "approval" && !super::super::shown_alone(&self.record)
     }
 }
 
@@ -175,9 +175,11 @@ mod tests {
             "a seen kept for reach was let go where its session asks something else: {lines:?}"
         );
         for (kept, how) in [(&mut gone, "no more"), (&mut other, "something else")] {
+            // The question asked meanwhile leaves with its own line.
             let lines = kept.heard(&[look(1)], |_| Heard::Held, NOON + 20_000);
             assert!(
-                lines.is_empty() && hands_seen(kept, NOON + 20_000),
+                !lines.iter().any(|line| line.contains("let go"))
+                    && hands_seen(kept, NOON + 20_000),
                 "a seen kept for reach ({how}) didn't go to its look shown again: {lines:?}"
             );
         }
