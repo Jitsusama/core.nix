@@ -158,6 +158,10 @@ folder for each thing asked.
   session left. Which worker's telling is dropped is here too,
   and the carries a made machine's node owes that machine past
   their day, told after the day's and kept as told for its node.
+- `sworn.rs`: the carries a worker swears to, as a link says them:
+  the key the machine that made a worker says it, the lines a worker
+  swears to the worker beside it, and those that worker tells the
+  machine that made it, each said once and again as it changes.
 - `unlike.rs`: the asks an end answers no because the other end is
   a worker's, counted on this machine as refusals a machine made for
   the person wouldn't meet, and the answer each such refusal is:

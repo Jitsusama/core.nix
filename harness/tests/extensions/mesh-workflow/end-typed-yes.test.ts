@@ -46,6 +46,7 @@ import {
 	node,
 	useStandInNode,
 } from "../../support/worker-node.ts";
+import { runEndedOn } from "../support/run-ended.ts";
 import {
 	fixture,
 	noNode,
@@ -131,20 +132,7 @@ async function held(home: boolean) {
 		)?.content[0]?.text ?? "";
 	/** The run under way ends: on a reply, unless `stopReason` says how else. */
 	const runEnds = (stopReason = "stop", text = "A row waits on you.") =>
-		started.fire(
-			"agent_end",
-			{
-				messages: [
-					{ role: "user", content: "carry on" },
-					{
-						role: "assistant",
-						stopReason,
-						content: text === "" ? [] : [{ type: "text", text }],
-					},
-				],
-			},
-			ctx,
-		);
+		started.fire("agent_end", { messages: runEndedOn(stopReason, text) }, ctx);
 	/** The person types `text` in the session's window, as its hearing keeps it. */
 	const types = (text: string, into = false) =>
 		keepTypedLine(ctx as never, text, Date.now(), into);

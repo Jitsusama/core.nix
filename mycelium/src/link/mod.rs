@@ -1479,7 +1479,7 @@ async fn run_paced<S: Store>(
         asks: HashMap::new(),
         carrying_back: CarryingBack {
             booked: name_booked,
-            asked: HashMap::new(),
+            ..CarryingBack::default()
         },
         runs,
         runless,
@@ -3692,11 +3692,7 @@ impl<S: Store> End<S> {
         // go ([`Self::put_told`]). An end the record names another
         // against tells the same way, so what it told is let go here
         // too, though what it tells is kept as a peer's.
-        if self.lets_told_go_as_it_opens() {
-            let record = format!("{}'s carries", self.other);
-            self.kept(&record, self.put_told(&[]));
-        }
-        self.send_carries(writing).await?;
+        self.open_carries(writing).await?;
         self.send_presence(writing).await?;
         self.send_follow(writing).await
     }
@@ -4120,6 +4116,8 @@ impl<S: Store> End<S> {
             Frame::Watched { sessions } => self.hear_watched(sessions, writing).await?,
             Frame::Got { ids } => self.hear_got(ids),
             Frame::Carries { carries } => self.keep_carries(&carries),
+            Frame::SwearBy { key } => self.hear_swear_by(&key),
+            Frame::Sworn { carries } => self.hear_sworn(&carries),
             Frame::Start { ask, start, within } => self.hear_start(ask, *start, within),
             steer @ Frame::Steer { .. } => self.hear_steer(steer, writing).await?,
             renews @ (Frame::Update { .. } | Frame::Take { .. }) => self.renew(renews),
@@ -4374,6 +4372,9 @@ impl<S: Store> End<S> {
             // [`Self::hear_got`]): neither opens what a worker's own don't.
             | Frame::Watched { .. }
             | Frame::Got { .. }
+            // Kept or let go by what the other end is to this one, as
+            // each is heard (`asks/sworn.rs`).
+            | Frame::SwearBy { .. } | Frame::Sworn { .. }
             | Frame::HandedOver
             | Frame::Started { .. }
             // What a run this machine asked of the worker says, and how a
@@ -6194,9 +6195,7 @@ impl<S: Store> End<S> {
         // behind what is within it, once.
         self.read_its_own_back(writing).await?;
         // A watch may have missed this node's carries changing too.
-        if matches!(self.arrivals, Arrivals::Tells | Arrivals::Keeps) {
-            self.send_carries(writing).await?;
-        }
+        self.catch_up_carries(writing).await?;
         // Every session is judged again, whatever stood: whether a
         // quest is kept home, and whether the person gave it, are
         // read from files that tell a link nothing as they change.
