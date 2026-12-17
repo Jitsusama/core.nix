@@ -18,13 +18,14 @@
  */
 
 import { isRecord } from "../internal/record.ts";
-
-/** The provider a role is listed under, as a model's name: `role/find`. */
-const ROLE_PROVIDER = "role";
+import { ROLE_PROVIDER } from "../roles/index.ts";
 
 /**
  * A role's name. What a log says is kept in the ledger and printed in
- * its reports, so a word not shaped as a name is no role.
+ * its reports, so a word not shaped as a name is no role. It is held
+ * to a name's shape and not to the roles this harness knows: a log is
+ * read for its role once, and a pass of an older harness would keep
+ * none for good of a role named since.
  */
 const ROLE_NAME = /^[a-z][a-z0-9-]{0,31}$/u;
 
