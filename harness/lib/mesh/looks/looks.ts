@@ -71,6 +71,7 @@ import type { SaidNoticeKind } from "../../internal/session/notice-kind.ts";
 import { type GivenAnswer, isRaising } from "../../internal/session/wants.ts";
 import { writeWhole } from "../../internal/write-whole.ts";
 import { sessionAddress } from "../address.ts";
+import { type ChoiceBids, choicesKept, type LookChoice } from "./choice.ts";
 import type { LookCopy } from "./copy.ts";
 import { CALL_AGAIN, targetCall, targetRefusal } from "./target.ts";
 
@@ -179,14 +180,6 @@ const STAKE_WORDS = 4;
 
 /** The most words a look's act runs to: what he presses. */
 export const ACT_WORDS = 4;
-
-/** One answer a look offers, as the launcher shows it and steers it back. */
-export interface LookChoice {
-	readonly value: string;
-	readonly label: string;
-	/** What follows once he picks it, in a sentence. */
-	readonly follows?: string;
-}
 
 /**
  * What a look wants back, as its second form says it: the choices he
@@ -337,6 +330,11 @@ export interface Pointing {
 	readonly ask: string;
 	/** The labels of the answers it offers, when it asks for a word back. */
 	readonly choices?: readonly string[];
+	/**
+	 * What a press on each choice bids of a change, in the order of
+	 * `choices`, where the harness lays the look itself.
+	 */
+	readonly bids?: ChoiceBids;
 	/** A thread of the session's, such as a question's id, to fold on. */
 	readonly thread?: string;
 	/**
@@ -897,18 +895,7 @@ export function pointAt(
 		title: pointing.title.trim(),
 		why: pointing.why.trim(),
 		ask: pointing.ask.trim(),
-		...(pointing.choices?.length
-			? {
-					choices: pointing.choices.map((one, at) => {
-						const follows = pointing.follows?.[at]?.trim();
-						return {
-							value: one.trim(),
-							label: one.trim(),
-							...(follows ? { follows } : {}),
-						};
-					}),
-				}
-			: {}),
+		...(pointing.choices?.length ? { choices: choicesKept(pointing) } : {}),
 		...secondForm(pointing),
 		asks,
 		...(asks

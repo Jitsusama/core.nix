@@ -4,7 +4,13 @@
  * and a test hands in a disk of its own.
  */
 
-import { lstatSync, readdirSync, realpathSync } from "node:fs";
+import {
+	lstatSync,
+	readdirSync,
+	readFileSync,
+	realpathSync,
+	statSync,
+} from "node:fs";
 import { questLockFolder } from "../quest/lock-folder.ts";
 
 /** What the fence needs to know of the disk: what a path is, and what a folder holds. */
@@ -33,6 +39,17 @@ export interface Disk {
 	/** Where a path ends once its links are followed, if it ends anywhere. */
 	real?(path: string): string | undefined;
 	/**
+	 * The machine's mount table as Linux writes it, a line a mount, which
+	 * a folder's other names are read from (`fence-home-names.ts`).
+	 * Nothing on a machine that has no such table, as a Mac has none.
+	 */
+	mounts?(): string | undefined;
+	/**
+	 * Which file or folder `path` is, as one mark (its device and inode),
+	 * the same by every name the path has; nothing where it isn't there.
+	 */
+	identity?(path: string): string | undefined;
+	/**
 	 * The quest lock folder in a login's runtime folder, judged as every
 	 * writer outside judges it, and whether it may be bound: undefined
 	 * where there is none, so writers outside lock in `.writing` too.
@@ -48,6 +65,9 @@ export interface Disk {
  * changes never share the time a kept read was made at.
  */
 const SETTLED_MS = 2000;
+
+/** Where Linux says what this process has mounted, a line a mount. */
+const MOUNT_TABLE = "/proc/self/mountinfo";
 
 /** The disk as it is. */
 export const DISK: Disk = {
@@ -100,6 +120,23 @@ export const DISK: Disk = {
 			return realpathSync(path);
 		} catch {
 			// A link to nothing: there is no file to bind over.
+			return undefined;
+		}
+	},
+	mounts() {
+		try {
+			return readFileSync(MOUNT_TABLE, "utf8");
+		} catch {
+			// No table here, as on a Mac, so no folder has another name by it.
+			return undefined;
+		}
+	},
+	identity(path) {
+		try {
+			const stat = statSync(path, { throwIfNoEntry: false });
+			return stat && `${stat.dev}:${stat.ino}`;
+		} catch {
+			// Past a folder that can't be searched, so no file to tell apart.
 			return undefined;
 		}
 	},

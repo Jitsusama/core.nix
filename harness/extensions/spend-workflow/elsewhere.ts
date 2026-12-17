@@ -38,6 +38,7 @@ import { stateDir } from "../../lib/internal/paths.ts";
 import { isName, oneLine } from "../../lib/mesh/one-line.ts";
 import { createPresences, type Presence } from "../../lib/mesh/presence.ts";
 import { isUsage } from "../../lib/mesh/usage.ts";
+import { saidGrouping } from "./grouping.ts";
 
 /** A day as a session's usage says it. */
 const DAY = /^\d{4}-\d\d-\d\d$/;
@@ -179,5 +180,5 @@ export function elsewhereCut(by: CostDimension | undefined): {
 	readonly title: string;
 } {
 	const dimension = (by && CUTS[by]) ?? "machine";
-	return { dimension, title: `Other machines by ${dimension}` };
+	return { dimension, title: `Other machines by ${saidGrouping(dimension)}` };
 }

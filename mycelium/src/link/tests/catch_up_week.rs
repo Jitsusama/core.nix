@@ -19,6 +19,14 @@
 //! minute. One stamped two hours inside is within the week of each
 //! catch-up a case waits for.
 //!
+//! A minute's keep reads the week only where no catch-up read it in
+//! the ten minutes before, and between two such readings reads from
+//! an hour before the last. So a case that wants the week read lets
+//! ten minutes of keeps pass, and one case holds what a keep between
+//! reads: a line laid with no watch told, sent half an hour before,
+//! crosses at the next keep, and one sent two hours before with the
+//! week's next reading.
+//!
 //! And how far back the first catch-up reads on a link to a machine
 //! linked at no time before, which reaches back to nothing: to one
 //! that is no worker it takes nothing said before the link, and to
@@ -52,6 +60,23 @@ async fn crossed_at_a_keep(store: &Memory, id: &str) {
     );
 }
 
+/// Waits until `store` holds the message `id`, which no watch told
+/// of and which was sent long before, so only a keep that reads the
+/// week sends it: ten minutes of keeps and two more at the most.
+async fn crossed_with_the_week(store: &Memory, id: &str) {
+    let mut changes = store.changes().expect("a memory store tells its changes");
+    let waited = tokio::time::timeout(12 * KEEP_EVERY, async {
+        while store.message(id).is_none() {
+            changes.changes.recv().await;
+        }
+    })
+    .await;
+    assert!(
+        waited.is_ok(),
+        "the line sent long before that no watch told of crossed at no keep of twelve"
+    );
+}
+
 /// Skiff's store and kestrel's, apart for two weeks, so the reach
 /// of the link that joins them is the week before it began, and
 /// that link's two ends once it has stood an hour, a first line
@@ -78,34 +103,70 @@ fn missed(store: &Memory, id: &str) {
 // began. Once it has stood an hour, a line stamped a minute inside
 // the week before now is inside the link's reach and over a week
 // before any catch-up to come. No watch tells of it, so only a
-// catch-up could send it, and the one that sends the line laid
-// beside it reads the older first, as ids go. A third, stamped two
-// hours inside the week, crosses: the week is held from both sides.
+// catch-up that reads the week could send it, and the one that
+// sends the line laid beside it, stamped two hours inside the week,
+// reads the older first, as ids go: the week is held from both
+// sides.
 #[tokio::test(start_paused = true)]
 async fn a_catch_up_reads_no_line_sent_over_a_week_before_it() {
     let (skiff, kestrel, _link) = stood_an_hour().await;
 
     let old = recent(millis(REACH) - MINUTE, "E1EV6B", 0);
     let inside = recent(millis(REACH) - 2 * millis(HOUR), "E1EV6B", 3);
-    let young = recent(0, "E1EV6B", 1);
     missed(&skiff, &old);
     missed(&skiff, &inside);
-    missed(&skiff, &young);
 
-    crossed_at_a_keep(&kestrel, &young).await;
+    crossed_with_the_week(&kestrel, &inside).await;
     assert_eq!(
         kestrel.message(&old),
         None,
         "a line sent over a week before the catch-up that read it crossed"
     );
+}
+
+// A keep that reads the week lists it and looks up each id of it,
+// on every link of a node, so one keep in ten minutes does and the
+// keeps between read from an hour before it. What shows which a
+// keep read is what it sends of lines no watch told of. The first,
+// sent two hours before, crosses only with a reading of the week,
+// so the keep after it is one between. Three are laid then: one
+// sent two hours before, one sent half an hour before and one sent
+// now. The keep that sends the last sends the second with it and
+// leaves the first. Once ten minutes have passed since the week
+// was read, the next keep reads it again whatever came between, so
+// the first goes at that keep.
+#[tokio::test(start_paused = true)]
+async fn a_keep_between_two_readings_of_the_week_reads_from_an_hour_before_the_last() {
+    let (skiff, kestrel, _link) = stood_an_hour().await;
+    let read_with_the_week = recent(2 * millis(HOUR), "E1EV6B", 0);
+    missed(&skiff, &read_with_the_week);
+    crossed_with_the_week(&kestrel, &read_with_the_week).await;
+
+    let long_before = recent(2 * millis(HOUR), "E1EV6B", 1);
+    let near = recent(millis(HOUR) / 2, "E1EV6B", 2);
+    let young = recent(0, "E1EV6B", 3);
+    missed(&skiff, &long_before);
+    missed(&skiff, &near);
+    missed(&skiff, &young);
+
+    crossed_at_a_keep(&kestrel, &young).await;
     assert!(
-        kestrel.message(&inside).is_some(),
-        "a line sent two hours inside the week before the catch-up that read it didn't cross"
+        kestrel.message(&near).is_some(),
+        "a line sent half an hour before didn't cross at the keep after its laying"
     );
+    assert_eq!(
+        kestrel.message(&long_before),
+        None,
+        "a line sent two hours before crossed at a keep a minute after one that read the week"
+    );
+    tokio::time::advance(10 * KEEP_EVERY).await;
+    crossed_at_a_keep(&kestrel, &long_before).await;
 }
 
 // What shows a forgetting: a line skiff sent, and so noted, is told
-// of again by its watch once a catch-up has come. Noted still, it is
+// of again by its watch once a catch-up that reads the week has
+// come, which a line sent two hours before that no watch told of
+// crosses with. Noted still, it is
 // let be. Forgotten, it is judged anew and goes again, so kestrel,
 // which holds it, is asked to keep it a second time. Both go as
 // they are first told of, which the count of what kestrel was asked
@@ -114,11 +175,11 @@ async fn a_catch_up_reads_no_line_sent_over_a_week_before_it() {
 // they were told: the one sent two hours inside the week is let be,
 // and the one sent over a week before goes again, which notes it
 // again. Told of once more with no keep between, it is let be: its
-// going again noted it. Then two keeps more come, and each brings
-// kestrel nothing but the line that marks it: a catch-up reads no
-// line so old, its id noted or not. Told of once more after them it
-// goes a third time, so the id its going again noted was forgotten
-// again at a keep since.
+// going again noted it. Then two keeps more that read the week
+// come, and each brings kestrel nothing but the line that marks it:
+// a catch-up reads no line so old, its id noted or not. Told of
+// once more after them it goes a third time, so the id its going
+// again noted was forgotten again at a keep since.
 #[tokio::test(start_paused = true)]
 async fn a_link_forgets_an_id_it_noted_once_sent_over_a_week_before() {
     let (skiff, kestrel, _link) = stood_an_hour().await;
@@ -140,9 +201,9 @@ async fn a_link_forgets_an_id_it_noted_once_sent_over_a_week_before() {
         "how many lines kestrel was asked to keep as skiff was first told of two: the one \
          sent over a week before the keeps to come, and the one sent two hours inside the week"
     );
-    let young = recent(0, "E1EV6B", 1);
-    missed(&skiff, &young);
-    crossed_at_a_keep(&kestrel, &young).await;
+    let with_the_week = recent(2 * millis(HOUR), "E1EV6B", 1);
+    missed(&skiff, &with_the_week);
+    crossed_with_the_week(&kestrel, &with_the_week).await;
 
     let asked = kestrel.messages_put();
     said(&skiff, &inside, "@CIJMZQ");
@@ -181,10 +242,11 @@ async fn a_link_forgets_an_id_it_noted_once_sent_over_a_week_before() {
     );
 
     let asked = kestrel.messages_put();
-    let marks = [recent(0, "E1EV6B", 5), recent(0, "E1EV6B", 6)];
+    let hours = 2 * millis(HOUR);
+    let marks = [recent(hours, "E1EV6B", 5), recent(hours, "E1EV6B", 6)];
     for mark in &marks {
         missed(&skiff, mark);
-        crossed_at_a_keep(&kestrel, mark).await;
+        crossed_with_the_week(&kestrel, mark).await;
     }
     assert_eq!(
         kestrel.messages_put() - asked,

@@ -51,6 +51,7 @@
         "noneToday": "none today",
         "nothing": "nothing",
         "nothingMore": "nothing more here",
+        "notSaid": "not said",
         "onceToday": "once today",
         "parked": "parked",
         "paused": "paused",
@@ -819,6 +820,7 @@
         "stuckStepSilent": "its step has gone silent",
         "stuckTurnFailed": "its turn ended on a failed call",
         "stuckUnread": "why is said in a word that isn't read here",
+        "stuckUnsaid": "it says it is stuck, and not why",
         "toFind": "{count} more · type to find",
         "toReopen": "{count} to reopen",
         "writtenTo": "written to {time} · waiting for its reply"

@@ -18,6 +18,7 @@ move is tested beside that step, pause or move.
 | `words.test.ts`         | the words only a person reads, told at most once in 30 s |
 | `moves.test.ts`         | what a node needs to move it                            |
 | `kept.test.ts`          | the groups, stops and landings it keeps across a reload |
+| `landings-withdrawn.test.ts` | the landings it took back from its person's list   |
 | `trees.test.ts`         | the trees its session holds, named by repository        |
 | `subjects.test.ts`      | the subjects it says it works on, owned and declared    |
 | `serves.test.ts`        | the needs its hypha took, as the node reads them        |
@@ -31,6 +32,7 @@ move is tested beside that step, pause or move.
 | `scrubbed-once.test.ts` | one listing of the environment's credentials a record read |
 | `reread.test.ts`        | what a file replaced keeps of the presence it read as   |
 | `stuck.test.ts`         | its own stuck word, held still and never said of a pause |
+| `to-dos-held.test.ts`   | which to-dos it still holds, running and as it ends     |
 
 - `support/`: what they share, this session's id, a peer's presence and
   the surroundings its own peer runs in.

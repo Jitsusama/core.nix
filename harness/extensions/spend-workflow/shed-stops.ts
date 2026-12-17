@@ -1,11 +1,11 @@
 /**
- * What pauses a shedding at a piece's end on the machine it runs on,
- * so that its deletes never cost the person's own programs: the
- * kernel's reclaim having given up on a node, or the apps' memory
- * stalling more than a tenth of a second in a minute. And what it
- * rests for before its next piece: the apps waiting on the disk past
- * twice what they did before the run. A shedding's own deletes make
- * the apps wait, so that one is waited out, not ended on, and it is
+ * What ends a shedding on the machine it runs on, so that its writes
+ * never cost the person's own programs: the kernel's reclaim having
+ * given up on a node, or the apps' memory stalling more than a tenth
+ * of a second in a minute. And what it rests for before it goes on:
+ * the apps waiting on the disk past twice what they did before the
+ * run. A shedding's own writes make the apps wait, so that one is
+ * waited out, not ended on, and it is
  * weighed over the run's own last ten seconds: what the kernel still
  * averages of the time before the run is none of its doing.
  *
@@ -59,9 +59,9 @@ export interface StopsRead {
 
 /** What a shedding asks of its machine. */
 export interface HomeStops {
-	/** Why the run should pause now, where it should. */
+	/** Why the run should end now, where it should. */
 	pause(): string | undefined;
-	/** Why the run should rest before its next piece, where it should. */
+	/** Why the run should rest before it goes on, where it should. */
 	waits(): string | undefined;
 	/** The three stops as `pause` and `waits` last read them. */
 	reads(): StopsRead;

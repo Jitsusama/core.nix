@@ -78,7 +78,7 @@ rustPlatform.buildRustPackage rec {
       }
   '';
   meta = {
-    description = "Backs up the quest records as a chain of age-encrypted git bundles";
+    description = "Backs up the hyphae's records as a chain of age-encrypted git bundles";
     license = lib.licenses.mit;
     mainProgram = "quest-backup";
     platforms = lib.platforms.linux ++ lib.platforms.darwin;

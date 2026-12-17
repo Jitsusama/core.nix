@@ -1479,7 +1479,7 @@ async fn run_paced<S: Store>(
         asks: HashMap::new(),
         carrying_back: CarryingBack {
             booked: name_booked,
-            asked: HashMap::new(),
+            ..CarryingBack::default()
         },
         runs,
         runless,
@@ -3692,11 +3692,7 @@ impl<S: Store> End<S> {
         // go ([`Self::put_told`]). An end the record names another
         // against tells the same way, so what it told is let go here
         // too, though what it tells is kept as a peer's.
-        if self.lets_told_go_as_it_opens() {
-            let record = format!("{}'s carries", self.other);
-            self.kept(&record, self.put_told(&[]));
-        }
-        self.send_carries(writing).await?;
+        self.open_carries(writing).await?;
         self.send_presence(writing).await?;
         self.send_follow(writing).await
     }
@@ -4120,6 +4116,8 @@ impl<S: Store> End<S> {
             Frame::Watched { sessions } => self.hear_watched(sessions, writing).await?,
             Frame::Got { ids } => self.hear_got(ids),
             Frame::Carries { carries } => self.keep_carries(&carries),
+            Frame::SwearBy { key } => self.hear_swear_by(&key),
+            Frame::Sworn { carries } => self.hear_sworn(&carries),
             Frame::Start { ask, start, within } => self.hear_start(ask, *start, within),
             steer @ Frame::Steer { .. } => self.hear_steer(steer, writing).await?,
             renews @ (Frame::Update { .. } | Frame::Take { .. }) => self.renew(renews),
@@ -4374,6 +4372,9 @@ impl<S: Store> End<S> {
             // [`Self::hear_got`]): neither opens what a worker's own don't.
             | Frame::Watched { .. }
             | Frame::Got { .. }
+            // Kept or let go by what the other end is to this one, as
+            // each is heard (`asks/sworn.rs`).
+            | Frame::SwearBy { .. } | Frame::Sworn { .. }
             | Frame::HandedOver
             | Frame::Started { .. }
             // What a run this machine asked of the worker says, and how a
@@ -5317,6 +5318,7 @@ impl<S: Store> End<S> {
             || self.linked.leaves_due(stands, ENDS_AFTER)
             || self.stubs_lapse.is_some_and(|lapses| now() >= lapses)
             || self.linked.spared.due(tokio::time::Instant::now())
+            || self.linked.unsaid.due()
             || self.parks_ended.moved(self.held.as_deref())
         {
             self.send_presence(writing).await?;
@@ -5529,6 +5531,8 @@ impl<S: Store> End<S> {
             said.talked = None;
         }
         let relinked = links != self.linked.there;
+        let tells = self.tells_maker();
+        self.linked.unsaid.keep(tells, &self.linked.there, &links);
         self.linked.there = links;
         // What it told of a machine it links no longer leaves the
         // list, whatever else becomes of these facts, but for one
@@ -6020,11 +6024,10 @@ impl<S: Store> End<S> {
         if std::mem::take(&mut self.unsaid) == store::Revived::Unsaid {
             store::unsaid_still(&self.store, &self.other);
         }
-        // A message is sent as the store's watch tells of it, and a watch
-        // can miss one and say nothing: a Mac's messages stopped crossing
-        // for 38 minutes on 22 November while its link stood. The mark
-        // below is where the next link begins its offer, so what was
-        // missed is offered first, or it would never cross.
+        // A message is sent as the store's watch tells of it, and a
+        // watch can miss one and say nothing, so a keep reads what was
+        // sent near it, and the week where none read it lately.
+        self.has.keeps();
         self.held_back.look_again();
         // This machine may have said since that it is a worker.
         self.send_its_own_held(true, writing).await?;
@@ -6191,9 +6194,7 @@ impl<S: Store> End<S> {
         // behind what is within it, once.
         self.read_its_own_back(writing).await?;
         // A watch may have missed this node's carries changing too.
-        if matches!(self.arrivals, Arrivals::Tells | Arrivals::Keeps) {
-            self.send_carries(writing).await?;
-        }
+        self.catch_up_carries(writing).await?;
         // Every session is judged again, whatever stood: whether a
         // quest is kept home, and whether the person gave it, are
         // read from files that tell a link nothing as they change.
@@ -6769,7 +6770,8 @@ impl<S: Store> End<S> {
         if !self.tells_maker() {
             return HashSet::new();
         }
-        let (stubs, left) = stubs::beside(reading, &self.other, &self.linked.there);
+        let theirs = self.linked.unsaid.with(&self.linked.there);
+        let (stubs, left) = stubs::beside(reading, &self.other, &theirs);
         if left != std::mem::replace(&mut self.beside_left, left) && left > 0 {
             said!(
                 "{} is told of {} sessions living on machines {} links itself, and of \
@@ -7938,6 +7940,7 @@ mod tests {
     mod successor;
     mod successor_stands;
     mod taken_over;
+    mod unsaid_back;
     mod wants_over;
     mod watched;
     mod ways_counted;
@@ -32627,7 +32630,7 @@ mod tests {
                 "fed with it only where feeding: {feeding}"
             );
             let minted = crate::lend::Fed {
-                name: "delta".to_owned(),
+                name: "atoll".to_owned(),
                 token: crate::lend::Key(FED.to_owned()),
                 until: 4_000_000_000,
             };
@@ -32696,7 +32699,7 @@ mod tests {
         let fed = dir.join("feeds.json");
         let shell = std::env::var("BASH").unwrap_or_else(|_| "/bin/sh".to_owned());
         let printed = format!("printf '%s\\n' {FED}");
-        let feeds = json!({"delta": {"command": [shell, "-c", printed]}});
+        let feeds = json!({"atoll": {"command": [shell, "-c", printed]}});
         std::fs::write(&fed, feeds.to_string()).expect("the feeds written");
         let declarers = vec![0, 65534, rustix::process::getuid().as_raw()];
         handing_tern(dir).feeding(Some(Feeds::new(fed, declarers)))
@@ -36597,25 +36600,18 @@ mod tests {
         );
     }
 
-    // The machine that made a room says back which of the machines the
-    // room links its own links reach too. Of those it hears each
-    // session from the session's own machine, so the room tells it
-    // none, ends what it told, and tells again once that machine says
-    // it reaches the room beside no longer.
+    // The machine that made a worker says back which of the machines
+    // the worker links its own links reach too. Of those it hears each
+    // session from the session's own machine, so the worker tells it
+    // none, ends what it told, and tells again once that machine has
+    // said for as long as a stub stands that it reaches one no longer.
     #[tokio::test(start_paused = true)]
     async fn a_machine_tells_its_maker_of_no_machine_the_makers_own_links_reach() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = skiff_beside_wren(&["wren01"]);
         let machine = dir.path().join("worker");
-        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
-        heard_until(&mut lines, |frame| presence_of(frame, "wren01")).await;
-
-        says(&mut writing, &[tern_linking(&["wren"])]).await;
-        let ended =
-            |frame: &Frame| matches!(frame, Frame::Ended { session } if session == "wren01");
-        heard_until(&mut lines, ended).await;
-
-        says(&mut writing, &[tern_linking(&[])]).await;
+        let (_end, mut lines, _writing) = unsaid_back::stopped_saying(&skiff, &machine).await;
+        time_passes(stubs::STANDS).await;
         let again = heard_until(&mut lines, |frame| presence_of(frame, "wren01")).await;
         assert_eq!(
             again.last().and_then(said_to_live_on),

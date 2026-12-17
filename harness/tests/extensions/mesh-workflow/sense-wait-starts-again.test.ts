@@ -44,7 +44,7 @@ import {
 	FIRST,
 	holding,
 	QUIET,
-	record,
+	stands,
 	UNIT,
 	useCells,
 } from "./support/sense.ts";
@@ -118,20 +118,6 @@ const carriedIn = (log: unknown[]) =>
 				entry.customType === CARRIED_ENTRY,
 		)
 		.flatMap((entry) => entry.data.jobs);
-
-/** How the unit stands, as a node tells a sense it took: nothing named as changed. */
-const stands = (seq: number, checks = "passing") =>
-	record({
-		seq,
-		told: [
-			{
-				unit: UNIT,
-				at: "2026-12-04T23:39:00Z",
-				changed: [],
-				fields: { checks: [checks] },
-			},
-		],
-	});
 
 /** A tray's answer that comes when the test says: its node took the sense anew. */
 function later() {

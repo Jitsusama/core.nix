@@ -62,8 +62,12 @@ export interface KeptRow {
 	readonly left?: true;
 	/** Set with `left` where a line they typed left it, and no answer on its row. */
 	readonly line?: true;
+	/** Set where it stands again after they left it on its row, for their press. */
+	readonly back?: true;
 	/** What it asks, apart from why, where it is one ask however often tried. */
 	readonly asks?: string;
+	/** Set where its words say that what it asks changed since they left it. */
+	readonly changed?: true;
 	/** What its yes is called. */
 	readonly yes: string;
 	/** What else its yes covers, where it covers more. */
@@ -121,7 +125,11 @@ function rowFrom(data: unknown): KeptRow | undefined {
 		...(data.left === true && data.line === true
 			? { line: true as const }
 			: {}),
+		...(data.left !== true && data.back === true
+			? { back: true as const }
+			: {}),
 		...(asks === undefined ? {} : { asks }),
+		...(data.changed === true ? { changed: true as const } : {}),
 		yes,
 		...(more === undefined ? {} : { more }),
 		...(leave === undefined ? {} : { leave }),

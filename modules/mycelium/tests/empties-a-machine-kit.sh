@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 # What each file of cases for empties/a-machine.sh stands on, which
 # sources this as its first step: a folder of its own for the run, a
-# stand-in mycelium and a stand-in sleep put first on the path, the
+# stand-in mycelium, a stand-in sleep and a clock a case may put ahead
+# (`ahead`, in seconds), each put first on the path, the
 # lists a case lays for them, and the words a case holds the program
 # to. It is sourced with the program and then the stand-in mycelium
 # (a-node-an-emptying-asks.sh, which says what marks a case lays for
@@ -64,6 +65,22 @@ EOF
 printf '#!%s\n' "$BASH" >"$WORK/bin/mycelium"
 cat "$node" >>"$WORK/bin/mycelium"
 chmod +x "$WORK/bin/sleep" "$WORK/bin/mycelium"
+
+# A clock a case may put ahead: asked the second, it answers that of
+# the true clock and as many more as `ahead` holds; asked anything
+# else it is the true clock.
+clock=$(command -v date)
+printf '#!%s\n' "$BASH" >"$WORK/bin/date"
+cat >>"$WORK/bin/date" <<EOF
+if [[ "\$*" == "-u +%s" && -s "\$WORK/ahead" ]]; then
+	now=\$("$clock" -u +%s)
+	ahead=\$(cat "\$WORK/ahead")
+	echo \$((now + ahead))
+else
+	exec "$clock" "\$@"
+fi
+EOF
+chmod +x "$WORK/bin/date"
 
 # A session as the node lists one: its id and address from NAME, on
 # MACHINE under QUEST (`-` for none), idle, no terminal joined, driven

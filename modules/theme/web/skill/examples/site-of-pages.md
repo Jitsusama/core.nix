@@ -147,7 +147,8 @@ underline, `--jade`, is `--accent` by night and `--program` by day.
 
 Each page links only `kit/theme.css` and then its own stylesheet, and that
 stylesheet does what `base.css` would not. It uses fixed pixel ranks in
-place of base's fluid `--step` clamps, and a 36rem measure in place of 30em.
+place of base's fluid `--step` clamps, and a 36rem measure in place of
+base's, which was 30em then and is 36em since 15 December 2026.
 It sets the axes by hand in place of optical sizing. It turns the tint. And
 it carries the site's own parts: the two-tier bar, the replay player,
 diagram inks, status marks and container-sized titles. The cost is real:

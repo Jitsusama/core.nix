@@ -6,6 +6,7 @@ use std::thread;
 use agents::floor::{Lift, Whose};
 use agents::places;
 use agents::said::Said;
+use agents::session::Session;
 use agents::sprout;
 
 use super::*;

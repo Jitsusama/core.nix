@@ -43,6 +43,12 @@ import { recentEvents, type SessionEvent } from "../internal/session/events.ts";
 import type { SaidFooter } from "../internal/session/footer.ts";
 import { type HeldAsk, heldAsksFrom } from "../internal/session/held-asks.ts";
 import {
+	type LandingTakeBack,
+	type LandingWithdrawn,
+	takeBackLanding,
+	withdrawnAmong,
+} from "../internal/session/landing-withdrawn.ts";
+import {
 	type Landing,
 	standing,
 	withLanding,
@@ -104,7 +110,12 @@ import { type ScreenFocus, screenToSay } from "./presence-screen.ts";
 import type { Share } from "./presence-shares.ts";
 import { type Strip, stripToSay } from "./presence-strip.ts";
 import { stuckHeld } from "./presence-stuck.ts";
-import { type SaidToDo, toDosNow, toDosToSay } from "./presence-to-dos.ts";
+import {
+	type SaidToDo,
+	toDosHeldBy,
+	toDosNow,
+	toDosToSay,
+} from "./presence-to-dos.ts";
 import { waitsToSay } from "./presence-waits.ts";
 import { heldTreesOf, sharedRepositories } from "./scope.ts";
 import { type Sense, sensesIn } from "./sense.ts";
@@ -113,6 +124,7 @@ import type { Stop } from "./stop.ts";
 import { ownedPrefixes, subjectsOf } from "./subjects.ts";
 import { carriedUsage, type SessionUsage } from "./usage.ts";
 import type { WaitingItem } from "./waiting.ts";
+import { everyItemKnown } from "./waiting-known.ts";
 import {
 	shownFirst,
 	type Want,
@@ -229,6 +241,16 @@ export interface Peer {
 	landed(landing: Landing): void;
 	/** Take back what landed as `ref`, when it did. */
 	unlanded(ref: string): void;
+	/**
+	 * The landings it took back from its person's list, of those it
+	 * holds, newest first (internal/session/landing-withdrawn.ts).
+	 */
+	readonly landingsWithdrawn: readonly LandingWithdrawn[];
+	/**
+	 * Take the landing it said as `ref` back from its person's list,
+	 * answering what became of it: the landing stays, said withdrawn.
+	 */
+	withdrawLanding(ref: string): LandingTakeBack;
 	/** Say it waits on its person for this, in place of any of its kind. */
 	want(want: Want): void;
 	/** Say it no longer waits for this kind; answers whether it did. */
@@ -307,8 +329,9 @@ export interface Peer {
 	unpark(): void;
 	/**
 	 * Say its session has ended for good, as its last word, so the
-	 * presence it leaves reads apart from a crashed session's. A parked
-	 * peer says nothing more: it is still there to wake.
+	 * presence it leaves reads apart from a crashed session's, and which
+	 * to-dos of its own it still holds, read afresh from its waiting
+	 * folder. A parked peer says nothing more: it is still there to wake.
 	 */
 	end(): void;
 	/**
@@ -389,7 +412,10 @@ export interface Peer {
 	setLooks(looks: readonly Look[]): void;
 	/**
 	 * Say what it has waiting on the person, as its quest's file
-	 * keeps them, at once (see Presence's `toDos`).
+	 * keeps them, at once (see Presence's `toDos`), and with them which
+	 * of its own its waiting folder still keeps, read then as it is
+	 * when the peer is made, parks and ends (see Presence's
+	 * `toDosHeld`).
 	 */
 	setToDos(items: readonly WaitingItem[]): void;
 	/**
@@ -489,6 +515,12 @@ export interface Surroundings {
 	 * led-areas.ts). Left out, it says none.
 	 */
 	readonly ledAreas?: (quest: string) => readonly string[];
+	/**
+	 * The folder of what waits on the person (waiting.ts), where it
+	 * reads which to-dos of its own it still holds. Left out, it says
+	 * nothing of them.
+	 */
+	readonly waiting?: string;
 	/**
 	 * Told the joined groups a refresh newly sets aside (`setAside`), as a
 	 * scope gained at a refresh no join is asked about, so the session
@@ -626,6 +658,12 @@ export function localPeer(at: Surroundings): Peer {
 	let stops: Stop[] = [...(before?.stops ?? [])];
 	const now = at.now ?? Date.now;
 	let landings: Landing[] = standing(before?.landings ?? [], now());
+	// Which of them it took back from its person's list, as it last said:
+	// a start says them again, and one whose landing is gone is let go.
+	let withdrawn: LandingWithdrawn[] = withdrawnAmong(
+		landings,
+		before?.landingsWithdrawn ?? [],
+	);
 	let events: SessionEvent[] = recentEvents(before?.events ?? [], now());
 	// The trees it holds, read again at each publish (scope.ts), those it
 	// said before standing until the process has read the records.
@@ -911,6 +949,19 @@ export function localPeer(at: Surroundings): Peer {
 	let looks: readonly SaidLook[] | undefined;
 	// Never carried either: whoever keeps what waits says it at a start.
 	let toDos: readonly SaidToDo[] = [];
+	// Never carried either: what a last presence held may have settled
+	// since, so it is read from its waiting folder as the peer is made,
+	// before its first presence, and none of a quest kept home is named.
+	const toDosHeldNow = () =>
+		at.waiting === undefined
+			? undefined
+			: toDosHeldBy(everyItemKnown(at.waiting), at.session, (of) =>
+					questKeptHome(at.records.quests, of),
+				);
+	let toDosHeld = toDosHeldNow();
+	const readToDosHeld = () => {
+		toDosHeld = toDosHeldNow();
+	};
 	// Never carried either: the code that loads says what it is as the
 	// session starts (lib/internal/session/code.ts).
 	let code: Code | undefined;
@@ -957,6 +1008,7 @@ export function localPeer(at: Surroundings): Peer {
 		const lines = Object.fromEntries(
 			Object.entries(strip ?? {}).filter(([, line]) => !kept(line.at)),
 		);
+		const landingsSaid = landings.filter((landing) => !kept(landing.at));
 		const said: Omit<Presence, "at"> = {
 			session: at.session,
 			addresses,
@@ -1028,12 +1080,15 @@ export function localPeer(at: Surroundings): Peer {
 			),
 			// Its loaded quest's: none ended, none of a quest kept home.
 			...listed("toDos", toDosNow(toDos, quest, Boolean(ended) || home)),
+			// Said by an ended session too, and empty where it holds none: a
+			// reader lets go what it lacks, and keeps all where it is missing.
+			...(toDosHeld ? { toDosHeld } : {}),
 			// An ended session runs nothing, whatever it last said.
 			...(code && !ended ? { code } : {}),
-			...listed(
-				"landings",
-				landings.filter((landing) => !kept(landing.at)),
-			),
+			...listed("landings", landingsSaid),
+			// Those of them it took back from its person's list, said for as
+			// long as the landing is.
+			...listed("landingsWithdrawn", withdrawnAmong(landingsSaid, withdrawn)),
 			...listed(
 				"events",
 				events.filter((event) => !kept(event.at)),
@@ -1414,6 +1469,7 @@ export function localPeer(at: Surroundings): Peer {
 		},
 		setToDos(next) {
 			toDos = toDosToSay(next);
+			readToDosHeld();
 			publish();
 		},
 		setCode(next) {
@@ -1449,6 +1505,8 @@ export function localPeer(at: Surroundings): Peer {
 		},
 		landed(landing) {
 			landings = withLanding(landings, landing, now());
+			// A ref said again is another landing, which nothing took back.
+			withdrawn = withdrawnAmong(landings, withdrawn);
 			publish();
 			// The history is a file the node serves whole, for a month: what
 			// a quest kept home lands stays in this session's own memory.
@@ -1462,8 +1520,22 @@ export function localPeer(at: Surroundings): Peer {
 		},
 		unlanded(ref) {
 			landings = withoutLanding(landings, ref);
+			withdrawn = withdrawnAmong(landings, withdrawn);
 			publish();
 			at.history?.unlanded(at.session, ref);
+		},
+		get landingsWithdrawn() {
+			return withdrawnAmong(landings, withdrawn);
+		},
+		withdrawLanding(ref) {
+			const took = takeBackLanding(landings, withdrawn, ref, now());
+			if (took.how !== "taken") return took;
+			// Only the marks of landings it holds are kept, so they stay as
+			// few as the landings. The history is told nothing: the landing
+			// stands there as it was said.
+			withdrawn = withdrawnAmong(landings, [...withdrawn, took.mark]);
+			publish();
+			return took;
 		},
 		want(want) {
 			wanting.set(want.kind, want);
@@ -1555,6 +1627,8 @@ export function localPeer(at: Surroundings): Peer {
 		park(wake) {
 			parked = true;
 			wakeFile = wake;
+			// Read as it parks: no clock of its own reads it again until it wakes.
+			readToDosHeld();
 			publish();
 			// A sender finds it parked by this, so it lands before the park.
 			at.presences.settle();
@@ -1569,6 +1643,8 @@ export function localPeer(at: Surroundings): Peer {
 			// A parked session is still there to wake, so it hasn't ended.
 			if (parked) return;
 			ended = new Date(now()).toISOString();
+			// Read afresh: another hand may have settled one since it last read.
+			readToDosHeld();
 			publish();
 		},
 		chooseEnd() {

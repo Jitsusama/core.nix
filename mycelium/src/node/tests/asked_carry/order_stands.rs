@@ -2,10 +2,16 @@
 //! session is told until when, the node waits out a refusal of it
 //! and tells the session no second carry meanwhile, and the program
 //! takes the order back in a word of its own, which tells the
-//! session and ends the wait.
+//! session and ends the wait, though not for a session that says it
+//! took the order up, and not where its session wasn't told.
+
+use std::os::unix::fs::PermissionsExt;
 
 use super::super::carries_itself::PlayedSession;
 use super::*;
+use crate::carry::Hands;
+use crate::carry::through::{Stands, Through};
+use crate::share::exchange::Places;
 
 /// The carry of skiff's session to tern that [`UNIT`] on kestrel
 /// asks for [`WHY`], said with `more` beside its words: how long its
@@ -58,9 +64,29 @@ fn writes(handover: &Path, named: &str, said: &Value) {
 /// Skiff's session refuses its carry in `handover`, as its harness
 /// writes it.
 fn refuses(handover: &Path) {
+    refuses_as(handover, "01b2");
+}
+
+/// The session `id` refuses its carry in `handover`, as its harness
+/// writes it.
+fn refuses_as(handover: &Path, id: &str) {
     let at = jiff::Timestamp::now().to_string();
-    let refusal = json!({"session": "01b2", "why": "it holds a lease", "at": at});
-    writes(handover, "01b2.refused.json", &refusal);
+    let refusal = json!({"session": id, "why": "it holds a lease", "at": at});
+    writes(handover, &format!("{id}.refused.json"), &refusal);
+}
+
+/// The session `id` of the quest as skiff's node lists it, saying in
+/// its presence that the carry to tern ordered of it stands as
+/// `state` says.
+fn listed(id: &str, state: &str) -> Session {
+    let carry = json!({"to": "tern", "at": "2026-12-17T07:00:00.000Z", "state": state,
+                       "since": "2026-12-17T07:05:00.000Z"});
+    let said = json!({
+        "id": id, "address": id.to_uppercase(), "machine": "skiff", "groups": [],
+        "state": "busy", "quest": QUEST, "at": "2026-12-17T07:05:00Z",
+        "presence": {"carry": carry},
+    });
+    serde_json::from_value(said).expect("a session")
 }
 
 /// Each steer in the inbox of skiff's session, all `dir` holds of
@@ -230,8 +256,8 @@ async fn a_refused_order_that_stands_is_waited_out_until_the_program_takes_it_ba
         "then its taking back, naming the machine and who ordered it as the order did"
     );
     let counted = crate::lines::said_holding(
-        "is taken back: 7WRKR1 told; 1 order of it stood here, and no refusal of one is \
-         waited out now",
+        "is taken back: 7WRKR1 told; 1 order of it stood here, and a refusal of one ends \
+         its carry two minutes on, where its session doesn't say the order is in hand",
     );
     assert!(
         !counted.is_empty(),
@@ -272,5 +298,100 @@ async fn a_session_that_went_on_an_order_it_refused_first_is_not_failed_as_refus
     assert!(
         !why.contains("refused its carry"),
         "its carry goes past the refusal it wrote first: {line}"
+    );
+}
+
+// A session takes its kept order up at a look of its own, and one
+// that can't watch its inbox reads a taking back up to a minute
+// after it was put. Taken up, the order carries the session though
+// it was taken back, so a refusal read as final at the taking back
+// failed a carry whose session then left with nothing carrying it
+// on. Hands wait a taking back's refusal out a while, and after it
+// for as long as the session says in its presence that the order is
+// in hand.
+#[test]
+fn a_refusal_of_an_order_taken_back_ends_no_carry_of_a_session_that_says_it_took_it_up() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let began = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(60);
+    let handover = its_handover(dir.path());
+    refuses_as(&handover, "01b2");
+    refuses_as(&handover, "01c3");
+    let under = dir.path().join("places");
+    let places = Places {
+        quests: under.join("quests"),
+        scratch: under.join("scratch"),
+        home: under.join("home"),
+        state: under.join("state"),
+    };
+    let sessions = vec![listed("01b2", "refused"), listed("01c3", "waiting")];
+    let stands = Arc::new(Stands::until(
+        jiff::Timestamp::now() + jiff::SignedDuration::from_mins(20),
+    ));
+    let mut hands = Through::new(dir.path().join("work.sock"), places, QUEST, PATIENCE)
+        .asking(Box::new(move |request| match request {
+            Request::Sessions => Ok(Response::Sessions(sessions.clone())),
+            other => Err(format!("its node is asked {other:?}")),
+        }))
+        .since(began)
+        .standing(Some(Arc::clone(&stands)));
+    assert_eq!(
+        hands.refused().expect("its handover is read"),
+        [],
+        "while the order stands no refusal of it ends the carry"
+    );
+    let before = jiff::Timestamp::now();
+    stands.take_back();
+    assert!(
+        stands.waits(before),
+        "as it is taken back its refusal is waited out a while yet, for a session that \
+         takes it up before it reads so"
+    );
+    let patience = std::time::Instant::now() + PATIENCE;
+    let ended = loop {
+        let ended = hands.refused().expect("its handover is read");
+        if !ended.is_empty() || std::time::Instant::now() > patience {
+            break ended;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let of: Vec<&str> = ended.iter().map(|one| one.session.as_str()).collect();
+    assert_eq!(
+        of,
+        ["01b2"],
+        "then the refusal of the session at rest ends its carry, and that of the one that \
+         says it took the order up is waited out: {ended:?}"
+    );
+}
+
+// The order was taken back in this node's book before its session
+// was told, so where the session's inbox refused the word the
+// program was answered to ask again, and meanwhile the order stood
+// for the session alone: it left on it with nothing carrying it on.
+// The session is told first, and an order whose session wasn't told
+// stands here as it did.
+#[tokio::test]
+async fn an_order_whose_session_wasnt_told_it_is_taken_back_stands_as_it_did() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (machine, end) = told_an_order(dir.path()).await;
+    refuses(&its_handover(dir.path()));
+    let inbox = dir.path().join("steer").join("7WRKR1");
+    let closed = fs::set_permissions(&inbox, fs::Permissions::from_mode(0o500));
+    let back = answered(&end, Ok(asks_with("", &json!({"withdrawn": true})))).await;
+    let opened = fs::set_permissions(&inbox, fs::Permissions::from_mode(0o700));
+    let again = answered(&end, Ok(asks_with(WHY, &json!({"stands": 1200})))).await;
+    stops(&machine);
+    assert!(
+        closed.is_ok() && opened.is_ok(),
+        "its inbox is closed to a new steer for the taking back alone: {closed:?}, {opened:?}"
+    );
+    assert!(
+        refused(&back)
+            .starts_with("skiff didn't tell 7WRKR1 that its carry to tern is taken back: "),
+        "the taking back is refused, naming the session that wasn't told: {back:?}"
+    );
+    assert!(
+        refused(&again).contains("7WRKR1 was told a carry to tern at "),
+        "and its order stands as it did, so asked again the session is told no other: \
+         {again:?}"
     );
 }

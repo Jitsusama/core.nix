@@ -653,6 +653,8 @@ pub const fn kind(frame: &Frame) -> &'static str {
         Frame::Ways { .. } => "Ways",
         Frame::Watched { .. } => "Watched",
         Frame::Got { .. } => "Got",
+        Frame::SwearBy { .. } => "SwearBy",
+        Frame::Sworn { .. } => "Sworn",
     }
 }
 
