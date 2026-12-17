@@ -46,8 +46,9 @@ fn a_stretch_says_how_many_were_weighed_and_their_cores() {
     pack.unsaid = serde_json::from_value(json!([{"machine": "wren", "lacks": []}]))
         .expect("one that doesn't say its figures");
     pack.cores = Some(288);
+    let said = weighed(&[silent]);
     assert_eq!(
-        [&weighed(&[silent.clone()])["saying"], &weighed(&[silent])["cores"]],
+        [&said["saying"], &said["cores"]],
         [&json!(3.0), &json!(288.0)],
         "those of them whose figures made the sums are counted beside them"
     );
