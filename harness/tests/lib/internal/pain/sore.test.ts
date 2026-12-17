@@ -292,6 +292,30 @@ describe("what a told session does with it", () => {
 		expect((await markKept(folder(), BODY_SIGN))?.put).toEqual(first);
 	});
 
+	it("keeps a put by a session told before the one told last", async () => {
+		await nearlySore();
+		await countPain(folder(), pain(0), true);
+		await tellingBack(folder(), BODY_SIGN, "session-a");
+		await countPain(folder(), later(40, "session-d"), true);
+		expect(
+			(await markKept(folder(), BODY_SIGN))?.told.map((one) => one.session),
+			"the sessions the mark told, in order",
+		).toEqual(["session-a", "session-d"]);
+		const put = {
+			at: "2026-12-16T12:50:00.000Z",
+			session: "session-a",
+			to: ["PPXNM0"],
+		};
+
+		expect(
+			await painPut(folder(), BODY_SIGN, put),
+			"whether the first told session's send is kept as the put",
+		).toBe(true);
+		expect((await markKept(folder(), BODY_SIGN))?.put, "the put kept").toEqual(
+			put,
+		);
+	});
+
 	it("keeps nothing of a send by a session the pain was never told to", async () => {
 		await nearlySore();
 		await countPain(folder(), pain(0), true);
@@ -487,6 +511,42 @@ describe("a pain a program says of itself", () => {
 		).toMatchObject({ sign: COPY_SIGN, met: 1, counted: true });
 	});
 
+	it("is marked once where its program says it counted a second time", async () => {
+		await countProgramPain(folder(), copyFailed(0), true);
+
+		expect(
+			await countProgramPain(folder(), copyFailed(-1), true),
+			"what became of the second line",
+		).toEqual({ kept: true });
+		expect(await markKept(folder(), COPY_SIGN)).toMatchObject({
+			soreAt: "2026-12-16T12:00:00.000Z",
+			stillAt: "2026-12-16T13:00:00.000Z",
+			told: [],
+			counted: true,
+		});
+	});
+
+	it("is told at its next day's line where nobody looked on its first", async () => {
+		await countProgramPain(folder(), copyFailed(0), true);
+		await countProgramPain(folder(), copyFailed(-25), true);
+
+		expect(
+			await programPainFor(folder(), "session-b", NOON + 30 * HOUR),
+			"what a session looking on the second day is told of",
+		).toMatchObject({ sign: COPY_SIGN, met: 1, counted: true });
+	});
+
+	it("is said as counted from the line its program comes to count it at", async () => {
+		await programSore();
+
+		await countProgramPain(folder(), copyFailed(-1), true);
+
+		expect(
+			(await markKept(folder(), COPY_SIGN))?.counted,
+			"whether the living mark now says its program counted it",
+		).toBe(true);
+	});
+
 	it("is found sore once while its mark lasts, and the mark told it is sore still", async () => {
 		await programSore();
 
@@ -552,6 +612,14 @@ describe("a pain a program says of itself", () => {
 
 		expect(await sore("unit-d")).toEqual({ kept: true, unmarked: true });
 		expect(await markKept(folder(), saidBy("unit-d", 0).sign)).toBeUndefined();
+		expect(
+			await countProgramPain(folder(), saidBy("unit-e", 0), true),
+			"a fifth program's one line, counted to its own bar",
+		).toEqual({ kept: true, unmarked: true });
+		expect(
+			await markKept(folder(), saidBy("unit-e", 0).sign),
+			"the mark of the counted line the day turned away",
+		).toBeUndefined();
 		expect(PROGRAM_SORE_A_DAY).toBe(3);
 	});
 

@@ -449,7 +449,9 @@ async function programsSoreToday(folder: string, now: number): Promise<number> {
  * A program that says its line only once it has counted the pain to
  * a bar of its own, as the node does a kind of refusal, passes
  * `counted`: its one line is sore, since five such lines would be
- * five days of it. The hour and the day bind it as they do the rest.
+ * five days of it. The hour and the day bind it as they do the rest,
+ * and a line they turn away is not said again by anything here: its
+ * program says it once a day.
  */
 export async function countProgramPain(
 	folder: string,
@@ -481,7 +483,13 @@ export async function countProgramPain(
 			const mark = await markKept(folder, row.sign);
 			if (mark !== undefined && lives(mark, now)) {
 				if (mark.put === undefined) {
-					await keepMark(folder, { ...mark, met: sore.met, stillAt: row.at });
+					await keepMark(folder, {
+						...mark,
+						met: sore.met,
+						stillAt: row.at,
+						// A program that came to count for itself: said so from now.
+						...(counted && { counted: true as const }),
+					});
 				}
 				return { kept };
 			}

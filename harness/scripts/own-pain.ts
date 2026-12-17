@@ -160,7 +160,7 @@ export async function painsSection(
 	return [
 		"## Pains This Machine Read on Itself",
 		"",
-		"The calls this machine's sessions had refused or failed and the pains its programs said of themselves, by UTC day, each kept as it happened. A pain is sore at five alike in a day. The session whose call made it so, or for a program's pain the next session to end a call, is told to put it to the network as a need, or to say it was its own doing where no cell has a cause to mend.",
+		"The calls this machine's sessions had refused or failed and the pains its programs said of themselves, by UTC day, each kept as it happened. A pain is sore at five alike in a day, or at one line where its program counted it to a bar of its own. The session whose call made it so, or for a program's pain the next session to end a call, is told to put it to the network as a need, or to say it was its own doing where no cell has a cause to mend.",
 		"",
 		summed,
 		"",
@@ -243,6 +243,13 @@ async function said(
 	if (!became.kept) return lost(`${folder} would not take the line`);
 	const kept = `${sign} said, kept in ${folder}`;
 	if (became.unmarked) {
+		// Its program says it once a day, and keeps only what goes to
+		// standard error: said there too, or nothing would show it.
+		if (counted) {
+			console.error(
+				`own-pain: ${sign} kept, and marked for no session: ${PROGRAM_SORE_A_DAY} programs' pains went sore here in the day already.`,
+			);
+		}
 		say(
 			`${kept}; sore, and marked for no session: ${PROGRAM_SORE_A_DAY} programs' pains went sore here in the day already.`,
 		);

@@ -381,6 +381,40 @@ describe("own-pain met", () => {
 				why: "the program mycelium counted one pain of its own to its own bar",
 			},
 		]);
+		const section = await painsSection(Date.parse("2026-12-17T10:40:00Z"), 1);
+		expect(section, "how the measure says a pain goes sore").toContain(
+			"A pain is sore at five alike in a day, or at one line where its program counted it to a bar of its own.",
+		);
+		expect(section, "the day's row of the measure").toContain(
+			"| 2026-12-16 | 0 | 0 | 1 | 1 | 1 | 0 | 1 | none |",
+		);
+	});
+
+	it("says on standard error a counted line the day marks for no session", async () => {
+		const error = vi.spyOn(console, "error").mockImplementation(() => {});
+		for (const named of ["unit-a", "unit-b", "unit-c"]) {
+			for (let time = 0; time < 5; time++) {
+				await said("met", "failed", named, "The unit failed");
+			}
+		}
+
+		const fourth = await said(
+			"counted",
+			"refused",
+			"mycelium",
+			"socket:sprout-there was refused past the bar",
+		);
+
+		expect(fourth.code, "the exit").toBe(0);
+		expect(fourth.lines[0], "what it said").toContain(
+			"; sore, and marked for no session: 3 programs' pains went sore here in the day already.",
+		);
+		// Its program keeps only this of what the command says.
+		expect(error).toHaveBeenLastCalledWith(
+			expect.stringMatching(
+				/^own-pain: pain-[0-9a-f]{10} kept, and marked for no session: 3 programs' pains went sore here in the day already\.$/u,
+			),
+		);
 	});
 
 	it("says a program's lines apart in the day's count", async () => {

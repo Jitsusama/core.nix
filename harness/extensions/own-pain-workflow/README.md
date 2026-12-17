@@ -116,6 +116,18 @@ Its one line is sore: five would be five days of it. The hour and
 the day bind it as they do the rest, and the session told reads that
 the program counted it, in place of how often it was said.
 
+Known wrong of `counted`: a line the hour or the day turns away is
+the only one its program says that day, so nobody is told of it; the
+command says so on standard error and still exits 0, and the program
+says it again a day on. Three counted kinds use the day's three
+marks with three lines, where pains said with `met` need fifteen.
+The day's bound is read under one pain's lock, so kinds said in the
+same moment can pass it. A harness from before the word reads
+`counted` as a day, says it names none and exits 2, so a program
+takes the word up only once every machine it runs on holds it; and a
+session on such a harness that looks first drops the mark's
+`counted`, after which the telling says «1 time in a day».
+
 Known wrong: a program says its pain only where its owner added the
 line to it, so each such kind is moved by the cell that holds the
 program. One with no node and no path to the script says it another
@@ -164,7 +176,10 @@ what became of the finding:
   a cell, whose words hold the signature. Nothing more is said of the
   pain for a week. A send of a session never told is no put: cells
   name a pain to each other in talk of it, and the first pain to go
-  sore on a machine read as put for that.
+  sore on a machine read as put for that. Known wrong: a told session
+  whose log rolls over before it sends puts under an id the mark
+  never told, so its need is on the network and the day says «not
+  put», and the next session to meet the pain is told too.
 - **its own**: the told session said the pain was its own doing and
   no cell's to mend, by one bash call that only echoes the pain's
   signature, `mine:` and why in a few words, as its telling says.
