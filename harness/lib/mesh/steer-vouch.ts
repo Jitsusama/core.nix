@@ -11,7 +11,9 @@
  * a socket (KP0L6A, 16 December 2026): as a session takes such a
  * file it asks its node `WasSteered {address, name, sha}`, the file's
  * name and the sha256 of its bytes and none of its words, and the node
- * answers what it laid, once, or nothing.
+ * answers what it laid, once, or nothing. At a worker socket the node
+ * answers only on the connection that holds the session's presence,
+ * so the worker link asks there (worker-link.ts).
  *
  * Nothing is a no: the words go to the session under the harness's
  * header, as a writer's the node doesn't vouch for, and the act is not
@@ -84,6 +86,13 @@ export type Vouching =
 
 /** Asks this machine's node whether it laid a steer. */
 export type AsksSteered = (asked: AskedOfNode) => Promise<Vouching>;
+
+/**
+ * Asks a worker's node whether it laid a steer, on the link that holds
+ * the session's presence: nothing where the link holds none, so the
+ * ask was never said, dropped no mark and may be said again.
+ */
+export type AsksOnLink = (asked: AskedOfNode) => Promise<Vouching | undefined>;
 
 /** Why a steer a node that knows the word said nothing of isn't the person's. */
 export const NOT_LAID = "this machine's node says it laid no such steer";
