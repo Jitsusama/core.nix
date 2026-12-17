@@ -32,13 +32,21 @@ export const GONE = "gone";
  */
 export const UNREAD = "unread";
 
+/**
+ * What an ask's `take` answers where it read the answer as one of its
+ * own and nothing vouched that its person gave it where the ask takes
+ * one (`given-by.ts`): nothing is kept and the ask stands as it was.
+ */
+export const UNVOUCHED = "unvouched";
+
 /** What an ask's `take` says became of the answer, by name. */
 export type Became =
 	| typeof TAKEN
 	| typeof LINE
 	| typeof UNTOLD
 	| typeof GONE
-	| typeof UNREAD;
+	| typeof UNREAD
+	| typeof UNVOUCHED;
 
 /**
  * Whether an ask took the answer, or what became of it where none
@@ -55,5 +63,6 @@ export type Took = boolean | Exclude<Became, typeof TAKEN>;
  */
 export function tookAs(became: unknown): Took {
 	if (became === LINE || became === UNTOLD) return became;
-	return became === GONE || became === UNREAD ? became : true;
+	if (became === GONE || became === UNREAD) return became;
+	return became === UNVOUCHED ? became : true;
 }

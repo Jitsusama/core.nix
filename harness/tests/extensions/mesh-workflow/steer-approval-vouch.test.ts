@@ -37,6 +37,7 @@ import {
 	type WantKind,
 	wantId,
 } from "../../../lib/internal/session/wants.ts";
+import { FROM_PERSON } from "../../../lib/mesh/address.ts";
 import type { Steer } from "../../../lib/mesh/steer.ts";
 import { approvalSaid } from "../../../lib/ui/panel/panel-said.ts";
 import type { SinglePromptConfig } from "../../../lib/ui/types.ts";
@@ -153,7 +154,10 @@ describe("an answer to a gate said as an approval with no screen", () => {
 	it("hands his words to the session as a line, vouched or not, and still stands", () => {
 		const { heard } = gateSaid();
 		const want = standingWant(heard);
-		const words = { given: { other: "Hold on, mend the tests first." } };
+		const words = {
+			from: FROM_PERSON,
+			given: { other: "Hold on, mend the tests first." },
+		};
 
 		const byName = given(pick(heard, words));
 		const vouched = given(pick(heard, { ...words, asked: WINDOW }));
@@ -165,6 +169,24 @@ describe("an answer to a gate said as an approval with no screen", () => {
 			[],
 		);
 		expect(standingWant(heard), "words answer no approval").toBe(want);
+	});
+
+	it("hands his words to the session as a line once the approval is over", async () => {
+		const back = new AbortController();
+		const closer = { signal: back.signal, verdict: "taken back" };
+		const { heard, asked } = gateSaid({ closer });
+		const late = pick(heard, {
+			from: FROM_PERSON,
+			given: { other: "Never mind, I pushed it myself." },
+		});
+		back.abort();
+		await asked;
+
+		const { took, told, lines } = given(late);
+
+		expect(lines).toEqual(["Never mind, I pushed it myself."]);
+		expect(took, "taken").toBe(true);
+		expect(told, "nothing turned back").toEqual([]);
 	});
 
 	it("says the approval was asked anew and still waits, of a pick that named the raising before", async () => {

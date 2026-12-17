@@ -17,7 +17,8 @@
  * whole. One call is one raising; made again after it was taken back
  * it is another, never the first put back. Its answer comes by the
  * want's id, naming that raising, and is taken only where the node
- * vouched for it (approval-vouch.ts). Nobody
+ * vouched it was given at a window of the person's own
+ * (approval-vouch.ts). Nobody
  * answering, it is taken back as a panel is and its call refused
  * (unanswered.ts), never let through.
  *
