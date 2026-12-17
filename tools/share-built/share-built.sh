@@ -23,15 +23,18 @@
 # lacks, as a keeper does for the newest main, whose builds make what
 # lies beneath them. It then runs PUSH with, as its last words, each of
 # their outputs this store built itself and hasn't handed on before, a
-# few at once. Two kinds are left out: a download, which a derivation
+# few at once. Three kinds are left out: a download, which a derivation
 # naming the hash of what it makes is, since it lies where it was fetched
 # from and one fetched with a credential stays with the machine that
-# holds the credential; and an output of more than 256 MiB of its own,
-# which a disk image or a folder of dependencies is and a package isn't.
+# holds the credential; an output of more than 256 MiB of its own,
+# which a disk image or a folder of dependencies is and a package isn't;
+# and an output whose closure holds such a one, which a PUSH that packs
+# what an output refers to would pack with it.
 #
 # It ends 0 whatever PUSH or the store does, and says one line of what
-# was handed on or why nothing was, and how many it left out for their
-# size where any: no gate waits on it and none fails
+# was handed on or why nothing was, how many it left out for their
+# size or their closure's where any, and the seconds it took to ask the
+# store of their closures: no gate waits on it and none fails
 # by it. A path PUSH carried is kept in a file under the state folder
 # and never handed on twice; one it didn't carry goes again at a later
 # run. Its help and failures take the shape every command of ours does
@@ -104,8 +107,9 @@ trap 'said "handed on nothing: a step of its own ended $? at line $LINENO"' ERR
 # however many times xargs runs the words for a list too long for one,
 # where the longest ask, of all that lies beneath some 1600 checks, took
 # under 11 s with every other on 15 December.
+ask=(timeout --kill-after=10 60 xargs -r -d '\n')
 asked() {
-  sed '/^$/d' | timeout --kill-after=10 60 xargs -r -d '\n' "$@"
+  sed '/^$/d' | "${ask[@]}" "$@"
 }
 
 home=${HOME:-}
@@ -189,8 +193,7 @@ sized=$(asked nix path-info --size --sigs <<< "$held" |
 # One past the largest size, by its own bytes, is left out and counted:
 # the checks build on disk images and whole folders of dependencies,
 # which no gate fetches and which would fill the place other machines
-# fetch from. A PUSH that carries what an output refers to carries such
-# a one all the same where one handed on refers to it.
+# fetch from.
 most=$((largest * 1024 * 1024))
 built=$(awk -v most="$most" '$1 <= most { print $2 }' <<< "$sized")
 over=$(awk -v most="$most" '$1 > most' <<< "$sized" | wc -l)
@@ -200,7 +203,44 @@ unsent=$(grep -vxFf "$handed" <<< "$built" | grep . || true)
 [ -n "$unsent" ] ||
   said "handed on nothing: this store built nothing of $short's that it hasn't" \
     "handed on$left_out"
-mapfile -t shared <<< "$unsent"
+
+# One whose closure holds an output past the largest size is left out
+# and counted as well. A PUSH that packs what an output refers to packs
+# the large one with it: on 16 December two outputs of 356 and 1,472
+# bytes, each referring to a disk image of 22 GiB, had the pair of images
+# packed for about every main, 403,000 MiB in eleven hours that nothing
+# carried or read. And where others fetch from, such an output is no use
+# to a machine that lacks the large one: its substitute fails on the
+# missing reference, so the machine builds both, as it does with the
+# output left out. Two asks of the store for them all, since this runs
+# after every main: each path their closures hold with its bytes, and
+# all that refers to those past the size, themselves among it. Where
+# the store answers neither, none is handed on: one handed on unasked is
+# how the images were packed. Neither list holds an empty line, so each
+# ask is made with asked's own words, whose failing is read here.
+asking=$SECONDS
+unasked=''
+reaching=''
+closures=$("${ask[@]}" nix path-info --recursive --size <<< "$unsent") || unasked=yes
+giants=$(awk -v most="$most" '$2 > most { print $1 }' <<< "$closures")
+if [ -z "$unasked" ] && [ -n "$giants" ]; then
+  reaching=$("${ask[@]}" nix-store --query --referrers-closure <<< "$giants") || unasked=yes
+fi
+count=$(wc -l <<< "$unsent")
+[ -z "$unasked" ] ||
+  said "handed on nothing: the store didn't say what the closures of $short's $count outputs" \
+    "hold, so none is handed on$left_out"
+fit=$(grep -vxFf <(printf '%s\n' "$reaching") <<< "$unsent" || true)
+held_back=$((count - $(grep -c . <<< "$fit" || true)))
+if [ "$held_back" -gt 0 ]; then
+  left_out="${left_out:-, leaving out}${left_out:+ and} $held_back whose closure holds an"
+  left_out+=" output past $largest MiB"
+fi
+left_out+="; closures asked in $((SECONDS - asking)) s"
+[ -n "$fit" ] ||
+  said "handed on nothing: this store built nothing of $short's that it hasn't" \
+    "handed on$left_out"
+mapfile -t shared <<< "$fit"
 count=${#shared[@]}
 
 # 120 s is the bound set on 13 December for one main's push: past it
