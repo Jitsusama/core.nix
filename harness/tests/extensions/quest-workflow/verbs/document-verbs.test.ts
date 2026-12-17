@@ -336,11 +336,12 @@ describe("show with words no item reads", () => {
 		expect(result.message).toContain("- [ ] First item");
 	});
 
-	it("refuses words no line holds, saying so", async () => {
-		const { run } = await questWithPlan();
+	it("refuses words no line holds in a line, with no list of the items", async () => {
+		const { state, run } = await questWithPlan();
 		const result = refused(await run({ action: "show", query: "nowhere" }));
-		expect(result.guidance).toContain('No item reads "nowhere"');
-		expect(result.guidance).toContain("No line holds it either.");
+		expect(result.guidance).toBe(
+			`⊘ No item reads "nowhere". No line holds it either. Its hypha's Journey is searched by \`show\` with \`id\` ${state.questId} and the same \`query\`.`,
+		);
 	});
 
 	it("refuses a number no item has, rather than searching for it", async () => {
