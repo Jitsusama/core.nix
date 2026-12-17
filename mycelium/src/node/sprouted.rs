@@ -20,6 +20,8 @@ use crate::sprout;
 use crate::store::Store;
 use crate::wire::{Answer, By, Response, Sprout, Start};
 
+mod off_home;
+
 /// `start`, sprouted by `by`, declaring the fence it runs in where it
 /// goes: a worker machine takes a start relayed to it as an agent's,
 /// strict where it declares none, and a strict session there can't
@@ -104,7 +106,11 @@ fn fenced_as_asked(strictly: bool, mut start: Start) -> Start {
 /// might have moved it with nobody told. The person's is judged as
 /// on a machine that declares nothing, since he named where it
 /// begins, and keeps for the log, once it has started, that no rule
-/// moved it ([`sprout::LeftOut::judged_unruled`]).
+/// moved it ([`sprout::LeftOut::judged_unruled`]). One that nothing
+/// says a machine for, on one of the person's own machines outside
+/// the cloud, is judged again as needing the cloud
+/// ([`off_home::needing_the_cloud`]), so it begins on that machine
+/// only where it names it, and what it is refused then says so.
 pub(super) fn sprouted_known(
     asked: &Sprout,
     by: By,
@@ -121,7 +127,14 @@ pub(super) fn sprouted_known(
         }
         (Err(NotKnown), By::Person) => (None, guarded),
     };
-    let (mut judged, moved) = sprouted(asked, by, connected, processes, home, here, declared)?;
+    let (judged, moved) = sprouted(asked, by, connected, processes, home, here, declared)?;
+    let (mut judged, moved) = match off_home::needing_the_cloud(asked, &judged, declared) {
+        Some(cloud) => {
+            let judged = sprouted(&cloud, by, connected, processes, home, here, declared);
+            off_home::asked_of_the_cloud(judged, here)?
+        }
+        None => (judged, moved),
+    };
     if known.is_err() {
         judged.left_out.judged_unruled(here);
     }
@@ -410,6 +423,7 @@ impl<S: Store> Shared<S> {
         let reply = asking.start(start).await;
         self.marks.start_asked(laid, &reply, &self.machine);
         self.logs(|log| left_out.tell_began(&reply, log));
+        let reply = reply.map_err(|why| left_out.unbegun(why));
         match reply {
             Ok(Response::Started(started)) => {
                 // The proof takes the start, and its line is said of
