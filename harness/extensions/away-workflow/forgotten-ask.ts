@@ -38,7 +38,14 @@ import {
 	type CarriedAsk,
 	EARLIER_ASK_ENTRY,
 	restsAskingText,
+	type SettleFirstMemory,
 } from "./settle-first.ts";
+
+/** What a start takes of the session to take a kept ask up. */
+type StartHere = Pick<
+	HereWants,
+	"restore" | "asksAnew" | "earlier" | "earlierBlocked" | "settled"
+>;
 
 /** What the log says of a kept ask once it was judged. */
 const JUDGED: readonly string[] = [
@@ -108,26 +115,37 @@ export function forgottenAsk(
 }
 
 /**
+ * The ask a starting session's log says an absence kept. Read
+ * before the start follows the machine's word: a return it hears
+ * of then is said in the log at once, which reads from there on as
+ * the session having judged what it kept ({@link forgottenAsk}).
+ */
+export function keptBeforeStart(ctx: ExtensionContext): EarlierAsk | undefined {
+	try {
+		return forgottenAsk(ctx.sessionManager.getBranch());
+	} catch {
+		// No history to read: it kept no ask.
+		return undefined;
+	}
+}
+
+/**
  * A session somebody reads starts: take up what its file says still
- * stands, and the ask its log says an absence kept. With its person
+ * stands, and `ask`, the one its log said an absence kept. With its person
  * away it is listed, as a session resting on it in their absence
  * is, and the session told. With them back, nothing is listed: it
  * rides `run` as an earlier reply's ask, to be judged as the
  * session's next run settles. Answers `run`.
  */
 export function takeUpAtStart(
-	here: Pick<HereWants, "restore" | "earlier" | "earlierBlocked" | "settled">,
+	here: StartHere,
 	ctx: ExtensionContext,
 	run: RunSummary,
 	by: AbsentJudge,
+	_memory: SettleFirstMemory,
+	ask: EarlierAsk | undefined,
 ): RunSummary {
 	here.restore();
-	let ask: EarlierAsk | undefined;
-	try {
-		ask = forgottenAsk(ctx.sessionManager.getBranch());
-	} catch {
-		// No history to read: it kept no ask.
-	}
 	if (ask === undefined) return run;
 	if (!isAway()) {
 		const kept: EarlierAsk = { ...ask, absent: true };

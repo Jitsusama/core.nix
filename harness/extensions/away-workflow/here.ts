@@ -148,6 +148,7 @@ import {
 	type CarriedAsk,
 	carriedAsk,
 	EARLIER_ASK_ENTRY,
+	SETTLE_FIRST_ENTRY,
 	unreadAskText,
 } from "./settle-first.ts";
 import type { OverCause } from "./written-to.ts";
@@ -260,7 +261,16 @@ export interface AbsentJudge
 	extends Required<Pick<EarlierJudge, "log" | "answered">> {
 	/** Tell the session `text`, starting no run. */
 	tell(text: string): void;
+	/**
+	 * Send the session back with `text` to weigh an ask, as a message
+	 * that starts a run and waits on no job host; `asked`, where it is
+	 * given, is said in the log as an ask that did not reach its person.
+	 */
+	weigh(text: string, asked?: string): void;
 }
+
+/** A session sent back as it starts, to weigh the ask an absence kept. */
+const WEIGH_MESSAGE = "away-weigh-kept";
 
 /**
  * What judging an ask says through `pi`: in the session's log, and to
@@ -292,6 +302,13 @@ export function askJudge(
 				{ customType: note, content, display: true },
 				{ triggerTurn: false },
 			),
+		weigh: (content, asked) => {
+			if (asked !== undefined) pi.appendEntry(SETTLE_FIRST_ENTRY, { asked });
+			pi.sendMessage(
+				{ customType: WEIGH_MESSAGE, content, display: true },
+				{ triggerTurn: true },
+			);
+		},
 	};
 }
 
