@@ -298,6 +298,33 @@ mod tests {
     }
 
     #[test]
+    fn a_line_whose_third_word_is_prefer_not_orders_and_refuses_nothing() {
+        assert_eq!(
+            given(
+                "wren cordoned prefer_not  it holds many sessions \n",
+                "wren"
+            ),
+            [(
+                "cordoned".to_owned(),
+                Effect::PreferNot,
+                "it holds many sessions".to_owned()
+            )],
+            "the machine named would only rather not have the work, for the why that \
+             follows the word, so no work is refused it"
+        );
+    }
+
+    #[test]
+    fn a_line_that_prefers_not_and_gives_no_why_says_the_file_names_it() {
+        assert_eq!(
+            given("wren cordoned prefer_not\n", "wren"),
+            [("cordoned".to_owned(), Effect::PreferNot, NAMED.to_owned())],
+            "the word is the line's effect and never its why, so the why is the one a \
+             line with none is given"
+        );
+    }
+
+    #[test]
     fn the_taints_file_keeps_work_off_each_machine_it_names() {
         let tainted = taints_said(
             "# shown list\n\nwren unshown not yet on the shown list\n\
