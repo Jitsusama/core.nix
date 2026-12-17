@@ -2,7 +2,9 @@
 //! the person's own login does. A session starts a long run as a
 //! service of the person's manager, which the manager starts itself,
 //! so nothing above such a service's processes is a pi and their
-//! forebears alone would tell them as the person's.
+//! forebears alone would tell them as the person's. And what a laid
+//! run asks from its holder's scope, which the node starts: as an
+//! agent where an agent laid it, as the person where they did.
 
 use super::*;
 
@@ -31,6 +33,24 @@ fn machine(below: &str, started: &[&str]) -> (tempfile::TempDir, Processes) {
     }
     let processes = folder(&procs);
     (root, processes)
+}
+
+/// The control group, below the person's manager, of the scope a node
+/// starts the holder of a run laid `by` in, and that scope's name,
+/// both as the words the node starts a holder with say them.
+fn laid_scope(by: By) -> (String, String) {
+    let program = Path::new("/bin/mycelium");
+    let scope = crate::hold::start::Scope::Apart;
+    let words = crate::run::laid::scoped(scope, program, "abcdefghijklmnop", by);
+    let given = |flag: &str| {
+        words
+            .iter()
+            .find_map(|word| word.strip_prefix(flag))
+            .expect("systemd-run is told it")
+            .to_owned()
+    };
+    let unit = format!("{}.scope", given("--unit="));
+    (format!("{}/{unit}", given("--slice=")), unit)
 }
 
 /// What speaks as the person.
@@ -122,4 +142,57 @@ fn a_service_the_machine_declares_and_a_scope_a_command_started_stay_the_persons
             "and speaks as the person, seen to be theirs"
         );
     }
+}
+
+// A laid run's holder is started by the node, in a scope of its own:
+// nothing above its processes is a pi, and a scope is not refused as
+// a service a command started is. Told by its forebears, what an
+// agent's laid run asked was the person's own login's for the run's
+// whole life, past the end of the session that laid it. So the scope
+// an agent's is held in is read as an agent's unit, by its name. A
+// run the person lays is held by the same node in the same slice,
+// and stays theirs: its scope's name opens as an agent's does and is
+// none of the agents' units.
+#[test]
+fn a_laid_run_asks_as_an_agent_or_the_person_by_who_laid_it() {
+    let (below, unit) = laid_scope(By::Agent(Kind::Fence));
+    let (_root, processes) = machine(&below, &[&unit]);
+    assert_eq!(
+        persons_own_or_agents(Some(41), &processes, "carry a quest"),
+        Err((
+            format!(
+                "this asks from {unit}, an agent's, so it can't carry a quest: only the \
+                 person's own login does"
+            ),
+            true
+        )),
+        "what runs in {below} carries no quest as the person"
+    );
+    assert_eq!(
+        may_say(Some(41), &processes, &as_the_person()),
+        Err(format!(
+            "this asks from {unit}, an agent's, and an agent can't speak as the person: \
+             only the person's own login says what they say"
+        )),
+        "nor does it speak as the person"
+    );
+    assert_eq!(
+        judge(Some(41), &processes, &[]),
+        By::Agent(Kind::Strict),
+        "and a command it asks to run is an agent's, strictly fenced where no session \
+         claims it"
+    );
+
+    let (below, unit) = laid_scope(By::Person);
+    let (_root, processes) = machine(&below, &[&unit]);
+    assert_eq!(
+        persons_own_or_agents(Some(41), &processes, "carry a quest"),
+        Ok(()),
+        "what runs in {below} carries a quest as the person"
+    );
+    assert_eq!(
+        may_say(Some(41), &processes, &as_the_person()),
+        Ok(true),
+        "and speaks as the person, seen to be theirs"
+    );
 }

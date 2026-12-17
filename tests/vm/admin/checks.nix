@@ -86,10 +86,11 @@ onLinux {
   # mycelium given the start's own words and a metadata server to ask.
   vm-a-made-machine-starts-its-node = import ./made-node.nix { inherit self pkgs; };
   # Whether a made machine's session carries itself to the made machine
-  # beside it, into that one's agent fence, with their maker stopped
-  # shows only with machines of two accounts, where a session asks at
-  # the worker socket and runs through a launcher, and with three nodes
-  # linked over sshd, one of them shut down.
+  # beside it, into that one's agent fence, with their maker stopped,
+  # and whether that maker hears of it once it is back, shows only with
+  # machines of two accounts, where a session asks at the worker socket
+  # and runs through a launcher, and with three nodes linked over sshd,
+  # one of them shut down and started again on the book it kept.
   vm-a-made-machines-session-carries-itself-beside-while-its-maker-is-stopped =
     import ./carries-beside
       { inherit self pkgs; };

@@ -19,11 +19,7 @@ import type {
 import { Type } from "@sinclair/typebox";
 import { citeListing } from "../../lib/core/result/listing.ts";
 import { openSessionStore } from "../../lib/core/result/location.ts";
-import {
-	ambientSession,
-	sessionKeyOf,
-	sessionSlot,
-} from "../../lib/core/session/index.ts";
+import { ambientSession, sessionKeyOf } from "../../lib/core/session/index.ts";
 import { askAuthored } from "../../lib/internal/session/authored.ts";
 import { noPersonRefusal } from "../../lib/internal/session/no-person.ts";
 import {
@@ -121,6 +117,7 @@ import {
 	sense,
 	takeUpWait,
 } from "./tools/sense.ts";
+import { keepStood, senseSlot } from "./tools/sense-carried.ts";
 import { SENSE_SAYS } from "./tools/sense-words.ts";
 import { SETTLE_TOOL, settle } from "./tools/settle.ts";
 import {
@@ -134,9 +131,6 @@ import { SAID_AGAIN } from "./tools/wait-first-raised.ts";
 import { sayToDos, waitAsked } from "./wait.ts";
 
 export type { Local } from "./tools/local.ts";
-
-/** The slot keeping what a session's mesh_sense holds between its calls. */
-const SENSE_SLOT = "agentic-harness.mesh-workflow.sense.v1";
 
 /** A target a change's host could claim: a web address, not a file or a session. */
 const WEB_ADDRESS = /^https?:\/\//i;
@@ -669,13 +663,17 @@ export function registerTools(
 		// Named now: the wait reads the tray long after this call, when no
 		// session is the one running.
 		const session = ambientSession();
-		return takeUpWait(work, {
+		const state = senseSlot<SenseState>();
+		const taking = takeUpWait(work, {
 			tray: commandTray(
 				() => carriedCell(work),
 				() => session,
 			),
-			state: sessionSlot<SenseState>(SENSE_SLOT, undefined, () => ({})),
+			state,
 		});
+		// Bound once the wait gave what it had read: the log holds the same.
+		keepStood(state, pi);
+		return taking;
 	});
 
 	pi.registerTool({
@@ -719,7 +717,7 @@ export function registerTools(
 						() => cell,
 						() => session,
 					),
-					state: sessionSlot<SenseState>(SENSE_SLOT, ctx, () => ({})),
+					state: keepStood(senseSlot<SenseState>(ctx), pi, ctx),
 					hold: (label, carry) =>
 						findJobHost(pi.events)?.start({ kind: "sense", label, carry }),
 					watched: (id) => findSenseWatcher(pi.events)?.reads(id) ?? false,

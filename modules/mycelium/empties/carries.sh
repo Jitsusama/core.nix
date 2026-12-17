@@ -42,6 +42,10 @@ declare -A out_waited=() out_bound=() out_under=()
 # the node that carries it on waits the refusal out. A node from
 # before that word says no time, and a refusal spends its order.
 order_stands=1200 order_said=0
+# Whether this machine's mycelium takes that word (`--stands`): one
+# from before it ends on its own usage, which is no refusal of the
+# carry, so from the first such answer each carry is asked without.
+order_word=1
 # The carries whose session refused while its order stands, by the id
 # of their session: out no longer, so that another is asked in its
 # place, and looked at beside those out until the session stands on
@@ -54,6 +58,23 @@ declare -A out_until=() out_said=() out_why=()
 # Whether the carry last looked at is kept though its session says
 # it refused (`stands_by`).
 waits_on=0
+# The sessions of the list a look read, each as `judged` says it
+# (judges.sh), made at the first order that look finds standing, and
+# the quests whose order that look took back (`fits_still`).
+look_judged="" look_back=" "
+
+# One asking of a quest's carry, keeping how it ended (`carried`) and
+# what was said (`answer`): with how long its order stands, or
+# without where this machine's mycelium takes no such word.
+asks_once() {
+	carried=0
+	if ((order_word == 1)); then
+		answer=$("${asks[@]}" carry "$1" --to "$to" --why "$why" --stands "$order_stands" \
+			2>&1 </dev/null) || carried=$?
+	else
+		answer=$("${asks[@]}" carry "$1" --to "$to" --why "$why" 2>&1 </dev/null) || carried=$?
+	fi
+}
 
 # Asks the node the carry of a quest, whose session an address names,
 # and keeps how that ended (`carried`), what was said (`answer`) and
@@ -64,22 +85,27 @@ waits_on=0
 # session told nothing. That one refusal is asked again each two
 # seconds, sixteen at the most (RETRIES.md). Each asking says how long
 # its order stands, and whether the answer said until when is kept
-# (`order_said`).
+# (`order_said`), unless this machine's mycelium takes no such word:
+# that is said once, as its usage first ends an asking (64, naming
+# the word), and the carry is asked again at once without it.
 asks_carry() {
 	local again until
 	unheard="never said \"$to\" was given $1,"
-	carried=0 order_said=0
-	answer=$("${asks[@]}" carry "$1" --to "$to" --why "$why" --stands "$order_stands" \
-		2>&1 </dev/null) || carried=$?
+	order_said=0
+	asks_once "$1"
+	if ((carried == 64 && order_word == 1)) && [[ "$answer" == *--stands* ]]; then
+		order_word=0
+		say "asks each carry with no time for its order to stand: this machine's mycelium" \
+			"takes no --stands, so a session that refuses is asked again each time round"
+		asks_once "$1"
+	fi
 	for ((again = 0; carried != 0 && again < 16; again += 2)); do
 		if [[ "$answer" != *"$unheard"* ]]; then
 			break
 		fi
 		sleep 2
 		say "asks the carry of $2 again: $from hadn't heard that $to was given $1"
-		carried=0
-		answer=$("${asks[@]}" carry "$1" --to "$to" --why "$why" --stands "$order_stands" \
-			2>&1 </dev/null) || carried=$?
+		asks_once "$1"
 	done
 	until=$(jq -Rr 'fromjson? | objects | .standsUntil | strings' <<<"$answer")
 	if ((carried == 0)) && [[ -n "$until" ]]; then
@@ -205,6 +231,34 @@ stands_by() {
 	later "${out_address[$id]}" "${out_quest[$id]}" "${out_why[$id]}"
 }
 
+# Judges the session of an id again while its order stands, from the
+# list a look read, as it was judged before its asking: it may have
+# put a question to the person since, and a carry onto a machine that
+# doesn't say it lays that again would ring them for it twice. One
+# the judge now passes over is said so, with that it was read again
+# while its order stood, and the order of its quest is taken back, a
+# quest once a look (cordons.sh). Only one that still says it refused
+# is judged: one that took the order up leaves all the same.
+fits_still() {
+	local id=$1 barred address quest
+	if [[ -z "$look_judged" ]]; then
+		look_judged=$(judged <<<"$2")
+	fi
+	barred=$(awk -F '\t' -v id="$id" '$2 == id && $1 == "pass" { print $8 }' <<<"$look_judged")
+	if [[ -z "$barred" ]]; then
+		return 0
+	fi
+	address=${out_address[$id]} quest=${out_quest[$id]}
+	stands_no_more "$address" "$quest"
+	comes_in "$id"
+	asked_of["$id"]=refused
+	pass "$address" "$quest" "$barred, read again while its order stood"
+	if [[ "$look_back" != *" $quest "* ]]; then
+		look_back+="$quest "
+		withdraws "$quest" "$to"
+	fi
+}
+
 # Takes from those left what was said of a session while its order
 # stood, with what the run counted for it, as its carry ends another
 # way: it went, its order's time passed or the run ends.
@@ -262,6 +316,7 @@ looks() {
 	done
 	sleep "$pace"
 	listed=$("${asks[@]}" sessions -o json </dev/null) || listed=""
+	look_judged="" look_back=" "
 	for id in "${out[@]+"${out[@]}"}" "${standing[@]+"${standing[@]}"}"; do
 		looks_at "$id" "$pace" "$listed"
 	done
@@ -272,13 +327,13 @@ looks() {
 # What the session says of this carry is read from the same list as
 # where it stands: one that says it refused it moved nothing and is
 # waited for no longer, unless its order stands (`stands_by`): then
-# it is looked at on, as any carry once its session took the order
-# up. Where a folder of arrivals is named its
-# arrival's file is read too. A session stands on the landing machine
-# only once its arrival ended, so one whose file says the arrival is
-# under way is waited for an hour from its asking where the bound is
-# shorter, and one whose file says it didn't come whole is waited for
-# no longer.
+# it is judged again (`fits_still`) and, still fit, looked at on, as
+# any carry once its session took the order up. Where a folder of
+# arrivals is named its arrival's file is read too. A session
+# stands on the landing machine only once its arrival ended, so one
+# whose file says the arrival is under way is waited for an hour
+# from its asking where the bound is shorter, and one whose file
+# says it didn't come whole is waited for no longer.
 looks_at() {
 	local id=$1 look stood its whole
 	look=$(stands_on "$id" "$3")
@@ -286,7 +341,10 @@ looks_at() {
 	its=$(of_this_carry "${out_before[$id]}" "${look#*"$tab"}")
 	if [[ "$stood" != "$to" && "$its" == refused"$tab"* ]]; then
 		stands_by "$id" "${its#*"$tab"}"
-		((waits_on == 0)) || return 0
+		if ((waits_on == 1)); then
+			fits_still "$id" "$3"
+			return 0
+		fi
 	fi
 	if [[ "$stood" == "$to" || "$its" == refused"$tab"* ]]; then
 		ends_one "$id" "$stood" "$its"

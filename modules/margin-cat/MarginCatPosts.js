@@ -55,7 +55,8 @@ function packs(to, seen, keeps, hurried) {
 
 // It leaves a ledge it's on, as `wanted` (shows()): with nothing left for
 // him, every letter lying is gone at once, it puts the one it held out
-// back in the bag, takes the bag up and goes by the pile's end; and
+// back in the bag, takes the bag up and goes by the pile's end, or out
+// along the tops where it's told a way (Comes.exits); and
 // as she leaves her seat it packs up, stands with its bag on until she's
 // off its top, and goes after her, by the end on the side she left by;
 // or, as she sets off for another window (`wanted.after`) under a screen
@@ -92,6 +93,9 @@ function leaves(to, wanted) {
     if (now.puppy.set === "laden" && (now.puppy.lifted ?? 0) !== 0 && !runs) {
         // On another top than hers, with no way to her from it.
         Leaps.quits(to);
+    } else if (wanted.laid && to.chase?.exits) {
+        now.seen = 0;
+        Comes.departs(to, to.chase.exits);
     } else if (wanted.laid) {
         now.seen = 0;
         Rounds.goes(to, 1);

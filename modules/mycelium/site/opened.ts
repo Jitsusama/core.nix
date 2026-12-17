@@ -3,7 +3,8 @@
 // with it, and since when; its ways out, each a word with its key; what it
 // is for, in its quest's own words; a row for each plan it keeps, with how
 // many of its steps are ticked; and last, said aside, a line each for who
-// made it, who it talks with and where it works, then how it stands, where
+// made it, who it talks with, who it owes an answer and waits on for one,
+// and where it works, then how it stands, where
 // it asks nothing, and one line of facts. A receptor opens to the cells
 // that took what it heard, with who listens to it said aside, and a husk
 // to the cells it made, since the node holds nothing else of one. Decided
@@ -16,6 +17,7 @@ import { contextWords } from "./health.ts";
 import type { Look } from "./looks.ts";
 import type { Talk } from "./talks.ts";
 import { brief, cut, repoName } from "./names.ts";
+import { waitAsides } from "./waits.ts";
 import { type Drawn, type Mark, type Pair, talkOf, type Web } from "./web.ts";
 import { age, dayClock } from "./when.ts";
 import { type Cell, NUMBER, plural, STANDING_WORD, turnedWords } from "./words.ts";
@@ -60,7 +62,7 @@ interface Named {
  */
 interface Aside {
   /** What it is of, which its mark draws. */
-  readonly kind: "made" | "talk" | "heard" | "place";
+  readonly kind: "made" | "talk" | "wait" | "heard" | "place";
   readonly lead: string;
   readonly named: readonly Named[];
   readonly rest: string;
@@ -561,12 +563,16 @@ function openedOf(web: Web, id: string): Opened | undefined {
       ...lookRows(web.looks.get(id) ?? []),
       ...keptRows(forage?.documents ?? []),
     ],
-    asides: [...talkAsides(web, id), ...placeAside(cell)],
+    asides: [
+      ...talkAsides(web, id),
+      ...waitAsides(web.waits, id, { at: web.at, named: (other) => namedOf(web, other) }),
+      ...placeAside(cell),
+    ],
     facts: factsOf(cell),
     ways: waysOf(cell),
     acts: actsOf(cell),
   };
 }
 
-export type { Aside, Opened, Row, RowKind, Way };
+export type { Aside, Named, Opened, Row, RowKind, Way };
 export { cellAddress, codeAddress, openedOf, saysBriefly, saysOf };

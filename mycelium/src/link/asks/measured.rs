@@ -24,8 +24,8 @@
 //! [`Asks::machine_moved`]: crate::link::starts::Asks::machine_moved
 
 use crate::facts::Machine;
+use crate::link::End;
 use crate::link::starts::{Measure, Moved};
-use crate::link::{End, HereSaid};
 use crate::store::Store;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -90,7 +90,7 @@ impl<S: Store> End<S> {
     /// say its machine, and one its node wakes by nothing, runs
     /// `measure` for itself.
     pub(in crate::link) fn measures_once(&self, measure: &Measure) -> Measure {
-        let opened = self.here_said != HereSaid::Unsaid;
+        let opened = self.said_last.opened();
         let Some(wakes) = self.moved.clone().filter(|_| opened) else {
             return Arc::clone(measure);
         };

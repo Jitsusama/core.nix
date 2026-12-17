@@ -115,9 +115,10 @@
 # that says no time, since that may be inside the day.
 # Each is judged so three times: from the list the run first reads,
 # from a list read just before its own asking, since a carry takes
-# minutes and the person may sit down at a session
-# while the ones before it move, and from a list read once its
-# quest was given, which may take two minutes. Sessions the person
+# minutes and the person may sit down at a session while the ones
+# before it move, and from a list read once its quest was given,
+# which may take two minutes; and one whose order stands is judged
+# again at each look (carries.sh). Sessions the person
 # doesn't drive are asked first. A later run asks a session passed
 # over. The sessions of one quest on the machine go in one carry, as
 # the node carries them, so they are judged as one (a-quest.sh): all

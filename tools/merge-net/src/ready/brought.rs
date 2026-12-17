@@ -76,7 +76,7 @@
 //! branch sets merge options other than how a merge is told and
 //! whether it may fast-forward (`heeded`); and one set, or marking
 //! a file the merge makes of both, to merge another way (`unheeded`
-//! in `way.rs`, where one that names a merge driver is weighed by none).
+//! in `way.rs`; one no plain merge is made in is weighed by none).
 //! A hook the tree runs after a merge runs as after one by hand.
 //!
 //! Git refuses the move whole or makes it whole: no merge is ever
@@ -266,7 +266,8 @@ pub fn bring(asked: &Asked, run: &dyn Fn(&str) -> (bool, Option<String>)) -> Bro
     };
     let merge = match weighed(asked.folder, asked.commit, asked.main) {
         Ok(merge) => merge,
-        Err(why) => return Brought::Left(Some(why)),
+        // The way went unread with the merge, and is said as that.
+        Err(why) => return Brought::Left(Some(format!("{why}; {UNKNOWN}"))),
     };
     let way = match clear(&git, asked.folder, &merge.writes) {
         Ok(way) => way,
@@ -296,6 +297,9 @@ pub fn bring(asked: &Asked, run: &dyn Fn(&str) -> (bool, Option<String>)) -> Bro
     moved(&git, asked, branch, &merges, run)
 }
 
+/// What is said of a tree whose merge couldn't be weighed, after why.
+const UNKNOWN: &str = "so whether a merge by hand writes over a file here isn't known";
+
 /// A tree `ready` doesn't move, for `why`, where its writer is told.
 /// They are then told to take main in by hand, and git writes over a
 /// file it ignores without a word, by hand as here. So what stands in
@@ -324,10 +328,7 @@ fn left(asked: &Asked, head: &str, why: Option<String>) -> Brought {
         Ok(way) if way.is_empty() => Brought::Left(Some(why)),
         Ok(way) if head == asked.commit => Brought::Stuck(format!("{why}; {}", stands_too(&way))),
         Ok(way) => Brought::Left(Some(format!("{why}; {}", stands_here(&way, asked.commit)))),
-        Err(unread) => Brought::Left(Some(format!(
-            "{why}; {}, so whether a merge by hand writes over a file here isn't known",
-            plainly(&unread)
-        ))),
+        Err(unread) => Brought::Left(Some(format!("{why}; {}, {UNKNOWN}", plainly(&unread)))),
     }
 }
 

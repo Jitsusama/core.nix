@@ -40,11 +40,12 @@ pub(super) struct Sprouting {
     /// `~/src` fetching from a remote or a bare repository's trunk (this
     /// one where the machine chosen hasn't it), else this one. Name this
     /// one for work on what a checkout holds uncommitted. On one of the
-    /// person's own machines outside the cloud, a sprout that names no
-    /// machine and no `--need` is asked as needing `cloud`, so name this
-    /// machine with `--on` to begin it here. From a worker's session, its
-    /// own machine or one beside it, with `--in` its zone, a repository
-    /// by its host, or `none` for no repository.
+    /// person's own machines outside the cloud, with a cloud machine in
+    /// its node's reach, a sprout that names no machine and no `--need`
+    /// is asked as needing `cloud`, so name this machine with `--on` to
+    /// begin it here. From a worker's session, its own machine or one
+    /// beside it, with `--in` its zone, a repository by its host, or
+    /// `none` for no repository.
     #[arg(long, value_name = "MACHINE")]
     pub(super) on: Option<String>,
     /// What that machine must be, such as `cloud`.

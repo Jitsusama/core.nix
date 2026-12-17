@@ -18,36 +18,59 @@
 //! declares that gives the work a need has said where it may go,
 //! and it is left to that rule.
 //!
+//! A machine with no cloud machine in its reach
+//! ([`Shared::reaches_a_cloud`]) has nowhere else to begin such
+//! work: asked of the cloud there it would begin nowhere, so there
+//! it stands as asked.
+//!
 //! A machine that declares nothing is one of the person's own, as a
 //! carry reads it, and so is one whose file gave no answer as the
 //! sprout was judged: what isn't known to be lent is never taken for
 //! it, so no start stays for want of a reading.
 
+use super::Shared;
 use crate::declared::Declared;
+use crate::facts::Machine;
 use crate::guarded::Guarded;
 use crate::placement::Need;
 use crate::sprout::{LeftOut, Sprouted};
+use crate::store::Store;
 use crate::wire::{Answer, Sprout};
+
+impl<S: Store> Shared<S> {
+    /// Whether a cloud machine is in this node's reach: it has a
+    /// provider to ask for one, or holds the record of a machine that
+    /// declares it costs money, which is where work needing the cloud
+    /// is placed. With neither, no machine takes such work and none
+    /// is made for it.
+    pub(super) fn reaches_a_cloud(&self) -> bool {
+        let costs_money =
+            |one: &Machine| one.declared.as_ref().is_some_and(|said| said.costs_money);
+        !self.providers.is_empty() || self.others().iter().any(costs_money)
+    }
+}
 
 /// `asked` as it is asked again, needing the cloud, where it was
 /// `judged` on a machine that is one of the person's own outside
-/// the cloud, as what it declares says by the node's own word, and
-/// nothing says where it may go: it names no machine and no need,
-/// and no rule the machine declares gave it one. The need that
-/// keeps it on this machine for its folder's sake
-/// ([`Sprouted::kept_here`]) is no such word: nobody said it.
-/// Nothing where it stands as asked.
+/// the cloud, as what it declares says by the node's own word, with
+/// a cloud machine `reached` from it ([`Shared::reaches_a_cloud`]),
+/// and nothing says where it may go: it names no machine and no need,
+/// and no rule the machine declares gave it one. Each of those is
+/// read from the needs its work was judged to have, among which a
+/// machine or a need it names is laid. The need that keeps it on
+/// this machine for its folder's sake ([`Sprouted::kept_here`]) is
+/// no such word: nobody said it. Nothing where it stands as asked.
 pub(super) fn needing_the_cloud(
     asked: &Sprout,
     judged: &Sprouted,
     (declared, guarded): (Option<&Declared>, &Guarded),
+    reached: bool,
 ) -> Option<Sprout> {
     let for_its_folder =
         |need: &Need| judged.kept_here && matches!(need, Need::Machine(on) if *on == judged.here);
-    let ruled = !judged.start.work.needs.iter().all(for_its_folder);
-    let says_where = asked.on.is_some() || !asked.needs.is_empty() || ruled;
+    let says_where = !judged.start.work.needs.iter().all(for_its_folder);
     let lent = declared.is_some_and(|said| said.held_as_worker(guarded));
-    (!says_where && !lent).then(|| Sprout {
+    (reached && !says_where && !lent).then(|| Sprout {
         needs: vec![Need::Cloud],
         ..asked.clone()
     })

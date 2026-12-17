@@ -33,16 +33,30 @@ before carries that run's name and no command, and is put to none.
 The node of the machine it is placed on starts it through what it
 starts sessions' holders with: where the account has a service
 manager, in a user scope of its own in the slice the machine runs its
-agents in, named `mycelium-run-` and the sixteen letters of its name,
-apart from a session's `mycelium-pi-`, which other programs read as
-a session; elsewhere, as on a Mac, beside the node, in a process
-group of its own. What holds it is the `mycelium` program
-(`run-holder`), which starts the run's words, keeps what they say and
-writes how they ended. It holds on to nothing of the node once it
-has said it holds. Its scope is none of the units a node reads as an
-agent's, as the node's own unit, where a run its asker waits on
-runs, is none: what an agent's laid run reaches is bounded by its
-fence's launcher, as its run's is, and by nothing more.
+agents in, named `mycelium-run-` and the sixteen letters of its name
+where the person laid it, and `mycelium-run-a-` and those letters
+where an agent did, each apart from a session's `mycelium-pi-`,
+which other programs read as a session; elsewhere, as on a Mac,
+beside the node, in a process group of its own. What holds it is the
+`mycelium` program (`run-holder`), which starts the run's words,
+keeps what they say and writes how they ended. It holds on to
+nothing of the node once it has said it holds.
+
+The scope of a run an agent laid is one of the units a node reads as
+an agent's ([The Socket](../the-socket.md#the-socket)). So what that
+run asks at its node's socket is asked as an agent for as long as it
+runs, past the end of the session that laid it. It doesn't speak as
+the person and does nothing only the person's own login does, and a
+command it asks to run is an agent's, strictly fenced where no
+session claims it. The scope of a run the person laid is none of
+those units, and what it asks is the person's own. Known wrong: where
+a run is held in no scope, the node stands above its processes and
+no pi does, so what an agent's laid run asks there is read as the
+person's, as is what a process an agent left behind asks. The node's
+own unit, where a run its asker waits on runs, is none of those units
+either, and such a run ends with its asker's connection. What an
+agent's laid run reaches is bounded too by its fence's launcher, as
+any run of the agent's is.
 
 Its asker is answered as a run that says one line and ends 0:
 `{"laid": NAME, "machine", "began_at"}`. `NAME` is the node's: the

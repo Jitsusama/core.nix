@@ -1,15 +1,22 @@
 # A session on a made machine carries itself to the made machine beside
-# it while the machine both take for their maker is stopped. Three machines
-# boot: kestrel, a node of a person's account, and skiff and tern, each
-# core's gcp-node as a provider makes one, their node the mycelium
-# account's and their sessions the worker account's. Kestrel links to
-# both, gives skiff a quest to write, passes each the other's way and
-# starts a session on skiff; then kestrel is shut down. The session, as
-# worker, asks its own carry to tern at skiff's worker socket; skiff's
-# node judges it on skiff's own word; tern lets it and starts the
-# arrival as worker in its agent fence; the handover the session left
-# is tern's; and skiff reads the session as running there, with kestrel
-# still down.
+# it while the machine that made both is stopped, and that machine,
+# started again, hears of it. Three machines boot: kestrel, a node of
+# a person's account, and skiff and tern, each core's gcp-node as a
+# provider makes one, their node the mycelium account's and their
+# sessions the worker account's. A session on kestrel, in the agent
+# fence, asks two starts no machine of the realm takes, and kestrel
+# makes skiff for the one and tern for the other, through its
+# provider's program. It links to both, passes each the other's way,
+# gives skiff a quest to write and starts a session on skiff; then
+# kestrel is shut down. The session, as worker, asks its own carry to
+# tern at skiff's worker socket; skiff's node judges it on skiff's own
+# word; tern lets it and starts the arrival as worker in its agent
+# fence; the handover the session left is tern's; and skiff reads the
+# session as running there, with kestrel still down. Then kestrel is
+# started again: skiff tells it of the carry, kestrel gives tern a
+# session on the quest, tern lets go of the mark that it held the quest
+# on skiff's own word, and, with skiff shut down, what the session
+# writes of the quest on tern reaches kestrel.
 #
 # The crate's own case of this (mycelium/tests/lands_beside.rs) stands
 # both workers in one account, so its session asks its node's own
@@ -21,22 +28,26 @@
 # declared.
 #
 # Which rig this is: kestrel is a third machine running a real node,
-# stopped, by a shutdown, before the carry is asked, and still down
-# when the last test ends. Nothing of kestrel's word about tern and
-# the quest is laid on either worker: all kestrel said is what a
-# maker's node says over its links before it falls silent. Kestrel
-# asked no provider to make either: it reaches both by ways named at
-# its start, and each takes it for its maker by what its metadata
-# names and what a dial through a provider's program says, so
-# kestrel's book holds no make of them. Kestrel is not started again
-# here, and nothing is held of what it hears once it is back.
+# stopped, by a shutdown, before the carry is asked, down until the
+# session runs on tern, and then started again on the disk it kept.
+# Nothing of kestrel's word about tern and the quest is laid on either
+# worker, and no make is laid in kestrel's book: kestrel's node makes
+# both itself, and all it says is what a maker's node says over its
+# links. It makes them for a session and not for its person, since a
+# node keeps what a machine tells of its own carries only where it
+# made that machine as a worker, which one made for its person isn't.
 #
 # What stands in for what the VMs lack, each a machine repository's or
 # a cloud's and none of it core's:
 # - the metadata server of each worker (../made-node-metadata.py),
 #   naming kestrel as its maker and the test key as the link's;
-# - kestrel's provider (stand-in-provider.sh), which reaches a worker
-#   over SSH with that key, as a provider's program does in the end;
+# - kestrel's provider (stand-in-provider.sh), which offers the two
+#   machines the test boots, makes one by naming it, since no cloud is
+#   here to boot one, and reaches it over SSH with that key, as a
+#   provider's program does in the end;
+# - pi on kestrel (stand-in-maker-pi.py), the session that asks the
+#   starts the two machines are made for and the session's start, each
+#   when the tests say;
 # - the key a worker's own links present, which its maker's bar lays
 #   once the machine runs (a unit here makes one at boot);
 # - the node's share and scratch outside its home, where both accounts
@@ -47,7 +58,8 @@
 #   into launchers by core's own `worker.launcher`;
 # - and pi (stand-in-pi.py), which presents a session at the worker
 #   socket, asks its carry when the tests say, writes its handover when
-#   steered and ends its hold, and on tern takes the handover up.
+#   steered and ends its hold, and on tern takes the handover up and
+#   writes a note of the quest when the tests say.
 #
 # The tests are carries-beside-vm-test.py, which pytest runs inside the
 # driver (tests/lib/vm_pytest.py); it bears the folder's name since mypy
@@ -90,6 +102,17 @@ let
     records = "/run/carries-beside";
     state = "/home/mycelium/.local/state/mycelium";
     inherit inner;
+    # The session on kestrel that asks for the machines, and the folder
+    # the tests lay its asks in.
+    maker = {
+      session = "s-headland";
+      address = "KESTR1";
+      asks = "/run/maker-asks";
+    };
+    # What the session writes of the quest on tern, and where in the
+    # quest's record.
+    note = "attachments/notes.md";
+    found = "What was found on tern.\n";
   };
   values = pkgs.writeText "carries-beside-values.json" (builtins.toJSON told);
   nodeUnit = lib.removeSuffix ".service" (import ../../../../modules/gcp-node/node-unit.nix);
@@ -159,6 +182,10 @@ let
           attributes = {
             mycelium-from = "kestrel";
             mycelium-carries = "takes";
+            # Kept for good, as a provider says of a machine it lets go
+            # only when asked: one that says when it leaves is let go by
+            # its maker once the work it was made for has ended.
+            mycelium-leaves-at = "9999-01-01T00:00:00Z";
             mycelium-link-key = keys.snakeOilEd25519PublicKey;
           };
           instance."network-interfaces/0/ip" = inner.${name};
@@ -171,7 +198,9 @@ let
       jitsusama.gcp-node = {
         declared = {
           agents.${realm} = "pi";
-          reach = [ ];
+          # A network of its own, which a start names to have this
+          # machine and no other made for it.
+          reach = [ "${name}-net" ];
           outlives = [ ];
           costs_money = true;
           taints = [ ];
@@ -314,15 +343,72 @@ import ../../../lib/pytest-vm-test.nix { inherit pkgs; } {
   name = "a-made-machines-session-carries-itself-beside-while-its-maker-is-stopped";
 
   nodes.kestrel =
-    { pkgs, ... }:
+    { pkgs, nodes, ... }:
     let
+      # What kestrel's provider offers: skiff and tern, a shape each,
+      # each said to be what that machine's own configuration declares,
+      # at no cost, so a start that never said it may cost has one made.
+      offers = pkgs.writeText "carries-beside-offers.jsonl" (
+        lib.concatMapStrings
+          (
+            name:
+            builtins.toJSON {
+              shape = name;
+              facts.declared = nodes.${name}.jitsusama.gcp-node.declared;
+              costs = {
+                hourly = "0.000";
+                currency = "USD";
+              };
+              lasts = 86400;
+            }
+            + "\n"
+          )
+          [
+            "skiff"
+            "tern"
+          ]
+      );
       # Kestrel's provider. Kept in Nix because each line but the last
       # names a store path or a file the program reads.
       provider = pkgs.writeShellScript "stand-in-provider" ''
         ssh=${lib.getExe pkgs.openssh}
+        date=${pkgs.coreutils}/bin/date
         key=/etc/maker-link-key
+        offers=${offers}
         ${builtins.readFile ./stand-in-provider.sh}
       '';
+      # What kestrel declares: every fence shut, as the two it makes
+      # shut theirs, since a machine is made for an agent's start only
+      # where it would land on ground as firm as its asker's.
+      shut = {
+        builders = [ ];
+        forges = [ ];
+        secrets = [ ];
+      };
+      declared = pkgs.writeText "carries-beside-kestrel-declared.json" (
+        builtins.toJSON {
+          reach = [ ];
+          outlives = [ ];
+          costs_money = false;
+          taints = [ ];
+          fence = {
+            none = shut;
+            fence = shut;
+            strict = shut;
+          };
+        }
+      );
+      # Pi's stand-in under pi's own name, which a node proves a
+      # session's process by.
+      pi = pkgs.writeTextFile {
+        name = "carries-beside-maker-pi";
+        destination = "/bin/pi";
+        executable = true;
+        text = ''
+          #!${lib.getExe pkgs.python3}
+          ${builtins.readFile ./stand-in-maker-pi.py}
+        '';
+      };
     in
     {
       # The account kestrel's node is, its units started at boot with
@@ -345,7 +431,7 @@ import ../../../lib/pytest-vm-test.nix { inherit pkgs; } {
         }
       ];
       systemd.user.services.mycelium-node = {
-        description = "mycelium's node, linking to the two machines it made";
+        description = "mycelium's node, which makes the two machines and links to them";
         wantedBy = [ "default.target" ];
         unitConfig.ConditionUser = "maker";
         serviceConfig = {
@@ -353,13 +439,24 @@ import ../../../lib/pytest-vm-test.nix { inherit pkgs; } {
             (lib.getExe mycelium)
             "--realm ${realm}"
             "node --machine kestrel"
-            "--via ${provider}:skiff"
-            "--via ${provider}:tern"
+            "--provider ${provider}"
+            "--declared ${declared}"
           ];
           Restart = "on-failure";
           RestartSec = 5;
         };
       };
+      # The session on kestrel, told the agent fence as a harness tells
+      # pi, and the folder the tests lay its asks in.
+      systemd.user.services.maker-pi = {
+        description = "Stands in for pi, as the session that asks for the two machines";
+        wantedBy = [ "default.target" ];
+        unitConfig.ConditionUser = "maker";
+        path = [ mycelium ];
+        environment.PI_SANDBOX = "fence";
+        serviceConfig.ExecStart = "${pi}/bin/pi ${values}";
+      };
+      systemd.tmpfiles.rules = [ "d ${told.maker.asks} 0755 maker users -" ];
     };
   nodes.skiff = made "skiff";
   nodes.tern = made "tern";

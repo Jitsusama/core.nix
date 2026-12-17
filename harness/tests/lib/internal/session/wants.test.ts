@@ -661,7 +661,7 @@ describe("an ask answered from away", () => {
 		});
 		const id = wantId("approval", AT.toISOString());
 
-		expect(answerWant(id, { value: "keep" }, wants), "the look").toBe(true);
+		expect(answerWant(id, { value: "keep" }, wants, 2), "the look").toBe(true);
 
 		expect(heard.at(-1), "the gate's line and choices are back").toEqual({
 			kind: "approval",
@@ -669,7 +669,7 @@ describe("an ask answered from away", () => {
 			said: "Send the draft?",
 			ask: { choices: [{ value: "allow", label: "Allow" }], raised: 1 },
 		});
-		expect(answerWant(id, { value: "allow" }, wants), "the gate").toBe(true);
+		expect(answerWant(id, { value: "allow" }, wants, 1), "the gate").toBe(true);
 		expect(gate).toEqual([{ value: "allow" }]);
 	});
 

@@ -98,6 +98,9 @@ export function parkedPresence(
 		boot: _boot,
 		paused: asParked,
 		carry,
+		// Its pi's word of its own carry; whichever harness wakes it
+		// carries it, and says its own once it runs.
+		carryLeaves: _carryLeaves,
 		...kept
 	} = presence;
 	return {

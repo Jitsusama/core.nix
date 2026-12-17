@@ -1821,22 +1821,30 @@ mod tests {
         assert!(!door.pacing(last), "with nothing held the pace is over");
     }
 
+    /// A door that held six through a call and, a minute on, let none in
+    /// for want of room, with those six and the instant by which they have
+    /// waited LONGEST since.
+    fn six_held_past_longest() -> (Door, Vec<Coming<'static>>, Instant) {
+        let mut door = Door::default();
+        let at = Instant::now();
+        let work = thirteen()[..6].to_vec();
+        let calling = Machine {
+            calling: true,
+            ..free(ROOM + GROWS)
+        };
+        assert_eq!(held(&door.look(&work, calling, at, 1000, |_, _| true)), 6);
+        let short = free(1 << 30);
+        assert_eq!(door.look(&work, short, at + MINUTE, 1001, |_, _| true), []);
+        (door, work, at + MINUTE + LONGEST)
+    }
+
     // Each start is counted to grow by GROWS, but an evaluation grows to
     // 11 GB, so those that waited LONGEST come in together only held to
     // what they're counted as, and only while there's room for each.
     #[test]
     fn a_backlog_past_longest_comes_in_ranked_together_while_there_s_room_then_spaced() {
-        let mut door = Door::default();
-        let at = Instant::now();
-        let work = &thirteen()[..6];
-        let calling = Machine {
-            calling: true,
-            ..free(ROOM + GROWS)
-        };
-        assert_eq!(held(&door.look(work, calling, at, 1000, |_, _| true)), 6);
-        let short = free(1 << 30);
-        assert_eq!(door.look(work, short, at + MINUTE, 1001, |_, _| true), []);
-        let longest = at + MINUTE + LONGEST;
+        let (mut door, work, longest) = six_held_past_longest();
+        let work = &work[..];
         let came = door.look(work, free(ROOM + 3 * GROWS), longest, 1002, |_, _| true);
         assert_eq!(
             came,
@@ -1857,17 +1865,8 @@ mod tests {
     // at that, or they'd give the room it was promised away again.
     #[test]
     fn a_rushed_start_is_counted_at_its_share_on_later_looks() {
-        let mut door = Door::default();
-        let at = Instant::now();
-        let work = &thirteen()[..6];
-        let calling = Machine {
-            calling: true,
-            ..free(ROOM + GROWS)
-        };
-        assert_eq!(held(&door.look(work, calling, at, 1000, |_, _| true)), 6);
-        let short = free(1 << 30);
-        assert_eq!(door.look(work, short, at + MINUTE, 1001, |_, _| true), []);
-        let longest = at + MINUTE + LONGEST;
+        let (mut door, work, longest) = six_held_past_longest();
+        let work = &work[..];
         let roomy = free(ROOM + 12 * GROWS);
         assert_eq!(
             let_in(&door.look(work, roomy, longest, 1002, |_, _| true)),
@@ -1890,17 +1889,8 @@ mod tests {
     // them together still fit.
     #[test]
     fn a_roomy_backlog_past_longest_shares_the_room_it_comes_in_to() {
-        let mut door = Door::default();
-        let at = Instant::now();
-        let work = &thirteen()[..6];
-        let calling = Machine {
-            calling: true,
-            ..free(ROOM + GROWS)
-        };
-        assert_eq!(held(&door.look(work, calling, at, 1000, |_, _| true)), 6);
-        let short = free(1 << 30);
-        assert_eq!(door.look(work, short, at + MINUTE, 1001, |_, _| true), []);
-        let longest = at + MINUTE + LONGEST;
+        let (mut door, work, longest) = six_held_past_longest();
+        let work = &work[..];
         let came = door.look(work, free(ROOM + 12 * GROWS), longest, 1002, |_, _| true);
         let share = 10 * GROWS / 4;
         assert_eq!(
@@ -1922,17 +1912,8 @@ mod tests {
     // rank was refused isn't, so the rest come in one each SPACED.
     #[test]
     fn a_refused_rank_ends_the_rush_there() {
-        let mut door = Door::default();
-        let at = Instant::now();
-        let work = &thirteen()[..6];
-        let calling = Machine {
-            calling: true,
-            ..free(ROOM + GROWS)
-        };
-        assert_eq!(held(&door.look(work, calling, at, 1000, |_, _| true)), 6);
-        let short = free(1 << 30);
-        assert_eq!(door.look(work, short, at + MINUTE, 1001, |_, _| true), []);
-        let longest = at + MINUTE + LONGEST;
+        let (mut door, work, longest) = six_held_past_longest();
+        let work = &work[..];
         let came = door.look(work, free(ROOM + 12 * GROWS), longest, 1002, |_, act| {
             !matches!(act, Act::Rank { .. })
         });
@@ -1948,17 +1929,8 @@ mod tests {
     // with it has gone, the next rush comes in together.
     #[test]
     fn a_refused_rank_ends_with_the_backlog_it_was_in() {
-        let mut door = Door::default();
-        let at = Instant::now();
-        let work = &thirteen()[..6];
-        let calling = Machine {
-            calling: true,
-            ..free(ROOM + GROWS)
-        };
-        assert_eq!(held(&door.look(work, calling, at, 1000, |_, _| true)), 6);
-        let short = free(1 << 30);
-        assert_eq!(door.look(work, short, at + MINUTE, 1001, |_, _| true), []);
-        let longest = at + MINUTE + LONGEST;
+        let (mut door, work, longest) = six_held_past_longest();
+        let work = &work[..];
         let roomy = free(ROOM + 12 * GROWS);
         let refuses = |_: &Path, act: Act| !matches!(act, Act::Rank { .. });
         assert_eq!(let_in(&door.look(work, roomy, longest, 1002, refuses)), 3);
@@ -1975,17 +1947,8 @@ mod tests {
     // until one holds: a look a second later lets none in uncapped.
     #[test]
     fn a_refused_rank_keeps_the_rest_spaced_until_a_rank_holds() {
-        let mut door = Door::default();
-        let at = Instant::now();
-        let work = &thirteen()[..6];
-        let calling = Machine {
-            calling: true,
-            ..free(ROOM + GROWS)
-        };
-        assert_eq!(held(&door.look(work, calling, at, 1000, |_, _| true)), 6);
-        let short = free(1 << 30);
-        assert_eq!(door.look(work, short, at + MINUTE, 1001, |_, _| true), []);
-        let longest = at + MINUTE + LONGEST;
+        let (mut door, work, longest) = six_held_past_longest();
+        let work = &work[..];
         let roomy = free(ROOM + 12 * GROWS);
         let refuses = |_: &Path, act: Act| !matches!(act, Act::Rank { .. });
         assert_eq!(let_in(&door.look(work, roomy, longest, 1002, refuses)), 3);

@@ -14,8 +14,9 @@
 //! changes are `records`, a record's fields are told apart in its bytes
 //! in `split`, each kind's records built once for its watches is
 //! `built`, what that building takes is counted in `building`, a
-//! record kept until what it was made of moves is `made`, and a
-//! running watch is `watching`.
+//! record kept until what it was made of moves is `made`, a running
+//! watch is `watching`, what one has sent and holds back is `sent`,
+//! and what of its kind it is sent, cut as a list cuts it, is `cut`.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -28,9 +29,11 @@ use tokio::sync::{mpsc, watch};
 mod ask;
 pub mod building;
 mod built;
+mod cut;
 pub mod fields;
 mod made;
 mod records;
+mod sent;
 mod shows;
 mod split;
 #[cfg(test)]
@@ -39,8 +42,10 @@ mod watching;
 
 pub use ask::{Ask, CarryAsk, Refusal, What, read, refused};
 pub use built::{Built, Given};
+pub use cut::Cut;
 pub use made::Made;
 pub use records::{Build, Record, changes, key, record};
+pub use sent::held_back_said;
 pub use shows::{SHOWS_MOST, Shown, Shows};
 use watching::{Watching, keep_watching};
 
@@ -106,8 +111,9 @@ pub trait Holds: Send + Sync + 'static {
         Vec::new()
     }
     /// Whether `kind`'s records are listed, and a watch's first answer
-    /// sent, newest first, by when each was heard, rather than by key;
-    /// not, unless it says.
+    /// sent, newest first rather than by key: by the time each says in
+    /// its own `at`, where that is one written as a time, else by when
+    /// it was heard; not, unless it says.
     fn newest_first(&self, _kind: &str) -> bool {
         false
     }
@@ -139,16 +145,11 @@ fn in_order<'a>(
     kind: &str,
     records: impl Iterator<Item = &'a Record>,
 ) -> Vec<&'a Record> {
-    let mut records: Vec<&Record> = records.collect();
-    if holds.newest_first(kind) {
-        records.sort_by_key(|record| std::cmp::Reverse(record.heard()));
-    }
-    records
+    first_listed(holds, kind, records, |record| record, usize::MAX)
 }
 
 /// The first `limit` of `records`, all where it says none, in the order
-/// `kind`'s are listed. The records are moved out, never copied; only a
-/// kind listed newest first is gathered whole to be sorted.
+/// `kind`'s are listed. The records are moved out, never copied.
 fn listed(
     holds: &impl Holds,
     kind: &str,
@@ -156,13 +157,39 @@ fn listed(
     limit: Option<usize>,
 ) -> Vec<Record> {
     let limit = limit.unwrap_or(usize::MAX);
+    first_listed(holds, kind, records.into_values(), |record| record, limit)
+}
+
+/// The first `limit` of `items`, given in key order, each listed by its
+/// `record`, in the order `kind`'s are listed: as given, or newest first
+/// where `holds` says, the same moment's as given. Only a kind listed
+/// newest first is gathered whole to be sorted.
+fn first_listed<T>(
+    holds: &impl Holds,
+    kind: &str,
+    items: impl Iterator<Item = T>,
+    record: impl Fn(&T) -> &Record,
+    limit: usize,
+) -> Vec<T> {
     if !holds.newest_first(kind) {
-        return records.into_values().take(limit).collect();
+        return items.take(limit).collect();
     }
-    let mut all: Vec<Record> = records.into_values().collect();
-    all.sort_by_key(|record| std::cmp::Reverse(record.heard()));
+    let mut all: Vec<T> = items.collect();
+    all.sort_by_cached_key(|item| std::cmp::Reverse(listed_at(record(item))));
     all.truncate(limit);
     all
+}
+
+/// When `record` is listed as of, in milliseconds since the epoch: the
+/// time its own `at` says, where it is one written as a time, as a
+/// landing's is, since a served file's records are all heard as the
+/// file is written; else when it was heard.
+fn listed_at(record: &Record) -> i64 {
+    let at = split::fields(record.as_str())
+        .and_then(|fields| fields.into_iter().find(|field| field.name == "at"))
+        .and_then(|at| serde_json::from_str::<String>(at.value).ok())
+        .and_then(|at| at.parse::<jiff::Timestamp>().ok());
+    at.map_or_else(|| record.heard(), jiff::Timestamp::as_millisecond)
 }
 
 /// What a daemon does for its clients beyond reading: what the person says
@@ -435,6 +462,7 @@ fn answer<H: Holds + Steers + Shows>(
             keys,
             when,
             deep,
+            cut,
         } => {
             let deep = offered(holds.as_ref(), &kind, deep);
             // Asked again for the same records, as a launcher opening asks
@@ -444,6 +472,7 @@ fn answer<H: Holds + Steers + Shows>(
                 && running.kind == kind
                 && running.keys == keys
                 && running.deep == deep
+                && running.cut == cut
                 && !running.task.is_finished()
             {
                 running.when.send_replace(when);
@@ -460,7 +489,7 @@ fn answer<H: Holds + Steers + Shows>(
                     let task = tokio::spawn(keep_watching(
                         Arc::clone(holds),
                         id.clone(),
-                        (kind.clone(), keys.clone(), deep.clone()),
+                        (kind.clone(), keys.clone(), deep.clone(), cut.clone()),
                         told,
                         sent,
                         answering.clone(),
@@ -469,6 +498,7 @@ fn answer<H: Holds + Steers + Shows>(
                         kind,
                         keys,
                         deep,
+                        cut,
                         when: sends,
                         task,
                     };

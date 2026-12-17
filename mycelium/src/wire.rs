@@ -39,6 +39,8 @@ mod by;
 pub use by::By;
 mod business;
 pub use business::{Business, Linked};
+mod carry_asked;
+pub use carry_asked::{ByAProgram, CarryAsked};
 mod chemosense;
 pub use chemosense::{Chemosense, Chemosensed, OneMachine, OneSaid, Row};
 mod dial_turn;
@@ -846,6 +848,13 @@ pub enum Request {
         /// handed none.
         #[serde(default)]
         regrows: bool,
+        /// Whether the link reads the line its node writes it as
+        /// what its machine says of itself moves
+        /// (`link/carried/moved.rs`), which one older than that
+        /// reads as none of a node's and ends its connection on;
+        /// a link that doesn't say is written none.
+        #[serde(default)]
+        machine_moved: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
@@ -1130,33 +1139,6 @@ impl<'de> serde::de::Visitor<'de> for Said {
         }
         Ok(cell.filter(|_| keys == 1).map(Maker::Cell))
     }
-}
-
-/// Who asks a carry the person didn't: a program on the machine that
-/// made a room, by the unit it runs in, and why it asks.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ByAProgram {
-    /// The unit the program runs in, as its machine's node told it.
-    pub unit: String,
-    /// Why it asks, in its own words.
-    pub why: String,
-    /// How long its order stands, or that it takes one back.
-    #[serde(flatten)]
-    pub standing: crate::carry::Standing,
-}
-
-/// A carry a program on this machine's maker asks ([`Request::CarryAsked`]).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CarryAsked {
-    /// The quest whose seat is carried.
-    pub quest: String,
-    /// The room beside this one it goes to.
-    pub to: String,
-    /// The machine whose program asks, as its link's end here says.
-    pub from: String,
-    /// The unit that program runs in, why it asks and for how long.
-    #[serde(flatten)]
-    pub asked: ByAProgram,
 }
 
 /// A secret's value on its way to the one command the person
@@ -1449,21 +1431,21 @@ pub enum Response {
     Steered {
         /// The machine the session runs on.
         machine: String,
-        /// Who the node proved ordered it, for an `ordered-carry`: the
-        /// orchestrator's address, which the carried session arrives as
-        /// carried by.
+        /// Who the node proved asked it, for a session's carry of
+        /// itself: its own address, which the carried session arrives
+        /// as carried by.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         by: Option<String>,
-        /// Whether the node carries the rest of this `ordered-carry` on
-        /// itself, once the session has carried and ended, so the command
+        /// Whether the node carries the rest of this carry on itself,
+        /// once the session has carried and ended, so the command
         /// that asked may end without leaving it half done. A node too
         /// old to say leaves the rest to the command, as before.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         carries_on: bool,
         /// Whether it carries on, with this one, every session the steer
-        /// named `with`, told the same carry before it, so the command
-        /// that told them all has none left to carry. A node too old to
-        /// say carries on this one alone, as `carries_on` says.
+        /// named `with`, told the same carry before it. Only a node
+        /// that takes one session's order of another's carry says it;
+        /// this one refuses such an order, so it says it of none.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         carries_with: bool,
         /// The surface the node proved asks it, where it laid one on its

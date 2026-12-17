@@ -22,6 +22,15 @@
  * for its silence: a machine whose node is from before marks would
  * raise one on every day until its node is replaced.
  *
+ * A fourth is the node's word of a carried line: whether the message
+ * a line typed on this machine came in may leave the machine
+ * (`lib/mesh/may-leave.ts`). Its condition holds at every carried
+ * line a session asks its node of before keeping it, and it fires
+ * where the node says the message may leave; where it doesn't, the
+ * line is kept by nothing and the row says why. No notice is worded
+ * for its silence either: a line the node keeps home is the node
+ * doing its work.
+ *
  * What judged a line says what came of it on the session's bus, and
  * the firings workflow keeps it: neither imports the other.
  */
@@ -39,8 +48,16 @@ export const LINE_NEED = "line-need";
 /** The node's word's name in the machine's file. */
 export const LINE_MARK = "line-mark";
 
+/** The node's word of a carried line's name in the machine's file. */
+export const LINE_LEAVES = "line-leaves";
+
 /** The mechanisms whose holdings are said here. */
-const COUNTED: readonly string[] = [LINE_JUDGE, LINE_NEED, LINE_MARK];
+const COUNTED: readonly string[] = [
+	LINE_JUDGE,
+	LINE_NEED,
+	LINE_MARK,
+	LINE_LEAVES,
+];
 
 /** The channel a line's counts are said on. */
 const LINE_COUNTED = "agentic-harness.pi/firings/line-counted";

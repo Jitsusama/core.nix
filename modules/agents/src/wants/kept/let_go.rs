@@ -9,7 +9,8 @@
 //! refusing it though its session stands in reach. He believes he
 //! answered, so none of them is silent at his side: the ask stands
 //! again saying when he answered (`answeredAt`) and why that answer
-//! could not be given (`answerRefused`), the journal says it once
+//! could not be given (`answerRefused`, its kind in one word beside
+//! it as `answerRefusedBy`: `let_by.rs`), the journal says it once
 //! with the why quoted, and each is counted by its why, said each
 //! hour one was let go. Both stay on the ask until he answers it
 //! again or it ends.
@@ -36,9 +37,14 @@ pub(super) const OLD_YES: &str = "your yes was more than twelve hours old, so it
 /// gate anew: his yes was to the raising his row showed him.
 pub(super) const RAISED_ANEW: &str = "it was raised again after your yes, so it is asked again";
 
+/// Why an answer the node wouldn't hand on is kept nowhere where its
+/// session raised the ask again between his press and the keeping
+/// (`Kept::laid`): his answer was to the raising his row showed him.
+pub(super) const ASKED_AGAIN: &str = "its session asked this again before your answer reached it";
+
 /// What stands for a why the node left empty, so his row is never
 /// blank where it says why (VV0WMB, 2026-12-17).
-const NO_REASON: &str = "no reason was given";
+pub(super) const NO_REASON: &str = "no reason was given";
 
 /// How long the node must go on refusing an answer, its session read
 /// in reach all the while, before the keep ends: twice the time the
@@ -76,6 +82,11 @@ pub(super) struct Handing {
     /// last read out of reach: when the first was handed, and how
     /// many there are.
     run: Option<(i64, u8)>,
+    /// Whether the node's refusal of the last handing ended the
+    /// keep, so the why his answer was let go for is the node's own
+    /// sentence: known here alone, since no words tell the node's
+    /// sentence from another's (`let_by.rs`).
+    by_node: bool,
 }
 
 impl PartialEq for Handing {
@@ -126,6 +137,13 @@ impl Handing {
     pub(super) fn settled(&mut self) {
         self.missed = false;
         self.run = None;
+        self.by_node = false;
+    }
+
+    /// Takes that the node's refusal of the last handing ended the
+    /// keep, until the answer is next taken or let go.
+    pub(super) fn ended_by_node(&mut self) {
+        self.by_node = true;
     }
 }
 
@@ -192,7 +210,7 @@ impl Gone {
 
 /// `why` as an ask says it and the journal quotes it: on one line
 /// (`quoted`), and `NO_REASON` where that leaves nothing.
-pub(super) fn said_why(why: &str) -> String {
+pub(crate) fn said_why(why: &str) -> String {
     let said = quoted(why);
     if said.is_empty() {
         return NO_REASON.to_owned();
@@ -229,8 +247,10 @@ impl Stood {
     /// Says on `record`, the one served of this ask, when he gave an
     /// answer to it that reached no session (`answeredAt`) and, where
     /// that answer was let go and not lost with a daemon, why it could
-    /// not be given (`answerRefused`) and, where he gave it in words
-    /// that stand still, those words and whether they are cut
+    /// not be given (`answerRefused`), that why's kind in one word
+    /// where it is known (`answerRefusedBy`; `let_by.rs`) and, where
+    /// he gave it in
+    /// words that stand still, those words and whether they are cut
     /// (`answerWords`, `answerWordsCut`; `let_words.rs`).
     pub(super) fn says_lost(&self, record: &mut Value) {
         let Some(at) = self.lost_at else {
@@ -239,6 +259,10 @@ impl Stood {
         record["answeredAt"] = json!(at);
         if let Some(why) = &self.lost_why {
             record["answerRefused"] = json!(why);
+            let node = self.handing.by_node.then_some(super::let_by::NODE);
+            if let Some(by) = super::let_by::by(why).or(node) {
+                record["answerRefusedBy"] = json!(by);
+            }
             if let Some(words) = &self.lost_words {
                 words.say(record);
             }
@@ -574,7 +598,12 @@ mod tests {
     /// Why an answer was let go is kept in the file beside when he
     /// gave it, so the ask says both past a start of the daemon, which
     /// says no loss of it; one line of it, since the file is one
-    /// another hand may write, and none without the time.
+    /// another hand may write, and none without the time. The why's
+    /// kind is said past a start only for a sentence that is this
+    /// daemon's own: the node's words are free text, so read from the
+    /// file nothing proves a sentence the node's, and one this daemon
+    /// does not name may be of an ask that changed, whose words must
+    /// never go by one key.
     #[test]
     fn why_an_answer_was_let_go_is_read_back_from_the_file_on_one_line() {
         let mut kept = answered_unheard("aa");
@@ -587,23 +616,46 @@ mod tests {
             "the file doesn't say when he answered and why it was let go: {entry}"
         );
         let [asked] = said();
+        let unkinded = |why: &str| {
+            let mut stands = back(asked.clone(), why);
+            let kind = stands
+                .as_object_mut()
+                .and_then(|all| all.remove("answerRefusedBy"));
+            assert!(kind.is_some(), "the ask as built bore no kind to take away");
+            stands
+        };
         assert_eq!(
             (lines, served(&mut read, &said(), Heard::Held, NOON + 9)),
-            (Vec::new(), vec![back(asked.clone(), NOBODY)]),
-            "started again, the ask doesn't say when and why, or a loss was said"
+            (Vec::new(), vec![unkinded(NOBODY)]),
+            "started again, the ask doesn't say when and why, a loss was said, or a \
+             sentence read from the file is said to be the node's"
         );
 
         let mut laid = entry.clone();
         laid["lostWhy"] = json!("a line\nagents: of its own");
         let mut blank = entry.clone();
         blank["lostWhy"] = json!(" ");
+        let mut other = entry.clone();
+        other["lostWhy"] = json!("what it asks was changed since your answer");
+        let mut own = entry.clone();
+        own["lostWhy"] = json!(REWORDED);
         let mut untimed = entry;
         untimed["lostAt"] = Value::Null;
         for (entry, stands, what) in [
             (
                 laid,
-                back(asked.clone(), "a line agents: of its own"),
-                "a why laid with a line's end wasn't served on one line",
+                unkinded("a line agents: of its own"),
+                "a why laid with a line's end wasn't served on one line, or says a kind",
+            ),
+            (
+                other,
+                unkinded("what it asks was changed since your answer"),
+                "a sentence this daemon doesn't name was given a kind",
+            ),
+            (
+                own,
+                back(asked.clone(), REWORDED),
+                "this daemon's own sentence read from the file lost its kind",
             ),
             (
                 blank,

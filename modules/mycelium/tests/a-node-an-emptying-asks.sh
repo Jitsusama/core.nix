@@ -47,9 +47,14 @@
 # `carry-goes.QUEST` beside `carry-refuses.QUEST` refuses and then
 # lands all the same, as many sleeps later as the mark counts, as a
 # session does that kept its order and went once nothing held it. A
+# case may say what the list of sessions holds once a quest's carry
+# was refused so (`after-refusal.QUEST`, a jq filter over the list). A
 # carry said `--withdrawn` carries nothing: it answers the sessions of
 # the quest on kestrel as those told that their order is taken back,
 # or, marked `withdrawn-refused.QUEST`, is refused in the mark's words.
+# Marked `no-stands`, it is a mycelium from before a carry's order
+# stood: a carry said `--stands` or `--withdrawn` is no carry it
+# knows, and ends 64 on the command line's own words for that.
 # An act ends 0 and says nothing, or, marked `act-ends.NAME`, ends as
 # the mark's first line counts, saying its second.
 set -euo pipefail
@@ -122,6 +127,15 @@ share)
 carry)
 	quest=$1 to=$3
 	cat >>"$WORK/read"
+	if [[ -e "$WORK/no-stands" ]]; then
+		for word in --stands --withdrawn; do
+			if [[ " $* " == *" $word "* ]]; then
+				echo "✕ unexpected argument '$word' found" >&2
+				echo "  try  mycelium carry --help" >&2
+				exit 64
+			fi
+		done
+	fi
 	stands=0
 	for ((word = 1; word < $#; word++)); do
 		if [[ "${!word}" == --stands ]]; then
@@ -234,6 +248,10 @@ carry)
 					why: "it is in a turn"}
 				else . end)' "$WORK/sessions" >"$WORK/sessions.next"
 		mv "$WORK/sessions.next" "$WORK/sessions"
+		if [[ -e "$WORK/after-refusal.$quest" ]]; then
+			jq -c -f "$WORK/after-refusal.$quest" "$WORK/sessions" >"$WORK/sessions.next"
+			mv "$WORK/sessions.next" "$WORK/sessions"
+		fi
 		if [[ -s "$WORK/carry-goes.$quest" ]]; then
 			mkdir -p "$WORK/arrivals/$quest/outbox.from-$to"
 			goes=$(($(wc -l <"$WORK/sleeps") + $(cat "$WORK/carry-goes.$quest")))

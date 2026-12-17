@@ -76,14 +76,15 @@ function tops(route, cols, at) {
             .map(one => ({ left: one.left, top: one.top, width: one.right - one.left }));
 }
 
-// Every tile of her workspace that's whole on a glass `across` wide, each { left, top, width },
-// from the left and down each stack, over `cols` as tops() takes them: the ground her puppy
-// may go by, top to top, where her own way is none of his (a climb, a fall). A column part
-// off the glass, as niri's scroll leaves one, is none.
+// Every tile of her workspace any of which is on a glass `across` wide, each { left, top,
+// width } cut to that glass, from the left and down each stack, over `cols` as tops() takes
+// them: the ground her puppy may go by, top to top, where her own way is none of his (a
+// climb, a fall, its way in from the screen's edge). A column part off the glass, as niri's
+// scroll leaves one, is ground as far as it's seen; one wholly off it is none.
 function glass(cols, across) {
-    return (cols ?? []).filter(one => one.left >= 0 && one.right <= across)
-        .reduce((all, one) => all.concat(one.rows.map(row =>
-            ({ left: one.left, top: row.top, width: one.right - one.left }))), []);
+    return (cols ?? []).filter(one => one.right > 0 && one.left < across)
+        .reduce((all, one) => all.concat(one.rows.map(row => ({ left: Math.max(0, one.left),
+            top: row.top, width: Math.min(across, one.right) - Math.max(0, one.left) }))), []);
 }
 
 // How a walk reached the screen, as the journal says it once it sits:

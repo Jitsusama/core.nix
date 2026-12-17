@@ -140,6 +140,16 @@ function startNote(placed, record, place) {
     return record ? side(record, place) : "";
 }
 
+// The note of a row whose Return starts a session: the realm it starts
+// in, where its row is given one to draw (Sessions.qml's realmDrawn, only
+// while two or more are linked), then what it says besides. The realm
+// comes first, where Machines' own rows say theirs last, since a note
+// gives way by whole items from its end and the start says he chose its
+// realm only where his row showed it.
+function startsNoted(realm, rest) {
+    return [realm, rest].filter(part => part !== "").join(BETWEEN);
+}
+
 // Whether a machine's record says it is lent or paid for and none of his
 // own: the node reached it as a worker, which it marks `worker` and never
 // takes from the machine's own word, or the machine declares a cost or a

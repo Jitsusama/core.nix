@@ -12,7 +12,7 @@ in milliseconds.
 | `hello` | `version`, `domain` (`node`), `state` and `kinds`, each with its `live` fields, and those it offers `deep` |
 | `get` with `keys` | `records`, those held, in the order asked |
 | `list` with `kind`, and `limit` and `fields` | `records`, every one of the kind |
-| `watch` with `kind`, and `keys`, `when` and `deep` | `records` whole, then `changed` and `gone` |
+| `watch` with `kind`, and `keys`, `when`, `deep`, `limit` and `fields` | `records` whole, then `changed` and `gone` |
 | `unwatch` | nothing; the watch with that `id` ends |
 | `shows` with `keys` | `shows`, how many sessions it took of them |
 | `health` | `state`, and each linked machine and served file, and the lend, as a source; a machine's state is `answering`, `refused` with `why`, or `stopped` with `why`, its provider's words, for one stopped on purpose, which is never read as broken |
@@ -1045,7 +1045,19 @@ handover as it left, the mark there that the other machine started it,
 or that machine's own word of it standing there, each unless the
 session said something here later than one leaving by it could, an
 hour after the carry was ordered or a quarter of an hour after any of
-the others, as only one that came back does. What the node saw of a
+the others, as only one that came back does. Where sessions run as
+another account than the node's, a carry's order, a done file and the
+mark of a start each count only where written no earlier than the
+hold kept as the session's began. An older one is of a leaving the
+session came back from, into that hold, so the session's end there is
+an end. Where sessions run as the node's own account no hold is kept
+as a session's. There, where a look finds standing here a session the
+node kept as having left, those three count only where written no
+earlier than the look before it that read who stands here: an older
+one is of the leaving the session came back from. Known wrong: the
+node keeps the time of that look in memory alone, so for a node
+started again since each of the three counts as it is. What the node
+saw of a
 leaving is kept with the ends, so a handover cleared away later makes
 no end of it. A node holds one presence a session, so one kept as
 ended that another machine then says anything of, by its own word or
@@ -1244,10 +1256,11 @@ quests notes, which reads no handover. An end that says `own` alone
 was noted by a node older than `seen`, which took the hold's end as
 the session's last word, and is kept and told as it was noted: whoever
 purges by `own` asks for `seen` and `leaving` after it. An end a node
-older than these noted says no `by`. An `ended` says besides `how`
-and `asked_by`, each as the `end` kind's record of that end says it
-and left out where that says none, so one may be said at a later
-ask that an earlier left out; whoever purges judges by neither.
+older than these noted says no `by`. An `ended` says besides `how`,
+`asked_by` and, of one that `exited`, `code`, each as the `end`
+kind's record of that end says it and left out where that says none,
+so one may be said at a later ask that an earlier left out; whoever
+purges judges by none of them.
 `{"is": "unknown"}` is everything
 else: an id of no session here, another machine's session, one that
 left with no start marked, one that ended before the record began or
@@ -1579,8 +1592,19 @@ rather than sent as null, and so is an object left empty. A reader of
 thousands of sessions needs a few dozen of each one's hundreds of
 fields: `mycelium networks` reads 41, about a quarter of a session's
 bytes. Paths may not index lists, and more than 64 of them, or a path
-that isn't one, is `not-an-ask`. A watch sends records whole, as
-before.
+that isn't one, is `not-an-ask`.
+
+A watch naming `fields` reads them as a list does: its first answer
+holds only those fields of each record, with its `key` and `kind`, and
+each change after it only those of them that moved, a path the record
+no longer has as null. A change that moves none of them is not sent.
+What `when` holds back and what `deep` says are judged of the records
+whole, so a field held back still comes once it is let through. A
+watch naming a `limit` holds what a list of that limit would answer
+now: its first answer is the first so many records in the order its
+kind is listed, a record that comes among them is sent whole, one
+pushed out of them is `gone`, and a change to a record outside them is
+not sent.
 
 A watch sends what
 changed by key, with only the fields that differ, a dropped one as null; nothing
@@ -2546,15 +2570,18 @@ program appending what happens keeps one: its record holds `lines`,
 each whole line in the order written, as a talk's does. Each record's
 fields pass as they are, beside the interface's
 own, `heard` being when its file was last written, and none is marked
-live. The node reads a source whole whenever a change reaches its
-folder, as its program writes each file whole and renames it into
-place; a file it removes takes its records with it, sent as `gone`. A
-file or folder not there, not written yet or removed, holds nothing,
-which is no trouble, and a folder not there is looked for again each
-minute. A source it can't read, or one of a folder's files, is a source
-`refused` in `health`, with why, while the records it could read are
-still served. A kind the node holds itself, `session`, `machine`,
-`message`, `team`, `network`, `formed`, `bidding`,
+live. A served `landing` is listed, and a watch's first answer sent,
+newest first by the time its own `at` says, since every record of a
+file is heard as it is written; one whose `at` says no time is listed
+by when it was heard. The node reads a source whole whenever a change
+reaches its folder, as its program writes each file whole and renames
+it into place; a file it removes takes its records with it, sent as
+`gone`. A file or folder not there, not written yet or removed, holds
+nothing, which is no trouble, and a folder not there is looked for
+again each minute. A source it can't read, or one of a folder's files,
+is a source `refused` in `health`, with why, while the records it could
+read are still served. A kind the node holds itself, `session`,
+`machine`, `message`, `team`, `network`, `formed`, `bidding`,
 `arrangement`, `cell`,
 `unanswered`, `said`,
 `event`, `receptor`, `builder`, `carry`, `forage`, `murmur`, `woven`,

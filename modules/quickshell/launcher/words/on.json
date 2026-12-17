@@ -498,6 +498,11 @@
         "ownWordsKept": "your answer \u00b7 kept until its session is heard again",
         "answerLost": "answered {clock} \u00b7 lost before its session got it \u00b7 answer again",
         "answerLostWhole": "given {clock} \u00b7 lost when the agents daemon stopped, before its session got it \u00b7 answer again",
+        "answerRefused": "your answer could not be given: {why}",
+        "answerRefusedWhole": "given {clock} \u00b7 could not be given: {why}",
+        "wordsLaid": "what you typed before is laid in",
+        "wordsLaidMaybe": "what you typed before is laid in \u00b7 it may not be all of it",
+        "wordsLaidCut": "what you typed before is laid in \u00b7 it was cut short",
         "followsUnsaid": "it doesn't say what follows",
         "heldBack": "{count} worded as the launcher's own acts, so not offered",
         "heldUnvouched": "{count} with a character the launcher can't vouch for, so not offered",
@@ -631,6 +636,16 @@
       "id": "on:waiting:answeredBefore",
       "in": "on:waiting",
       "name": "Your Answer"
+    },
+    {
+      "id": "on:waiting:answeredWords",
+      "in": "on:waiting",
+      "name": "What You Typed"
+    },
+    {
+      "id": "on:waiting:sendAgain",
+      "in": "on:waiting",
+      "name": "Send What You Typed Again"
     },
     {
       "id": "on:waiting:asked",
@@ -996,17 +1011,6 @@
       "name": "Open",
       "verb": "open",
       "glyph": "link"
-    },
-    {
-      "id": "verb:on:look:read",
-      "act": "do",
-      "in": "on",
-      "name": "Read It",
-      "verb": "read",
-      "glyph": "done",
-      "said": {
-        "outside": "a look is read only by Return on it in the launcher \u00b7 nothing asked from outside reads one"
-      }
     },
     {
       "id": "verb:on:look:pick",

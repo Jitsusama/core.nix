@@ -454,8 +454,9 @@ reason in the row's note:
    isn't read here", with its `of` after it, and its key is never drawn:
    the set grows with the nodes and harnesses that say it. The page's
    Waiting On and the drawer say the same sentence, whole. A `stuck`
-   that says no `why` holds its cell stuck and says no reason: its row
-   notes what it would at rest. A node's three are read on the record
+   that says no `why` holds its cell stuck and is said as "it says it
+   is stuck, and not why", with its `of` after it: a cell said stuck
+   always says what holds it, in words. A node's three are read on the record
    alone: a session writes its own presence, so one saying there what
    only a node can know says nothing and holds no cell stuck. Where the
    word is `carry-stuck` and the carry is among those of the third
@@ -473,7 +474,8 @@ reason in the row's note:
    is `[{"said": "past its time"}, {"as": "lasted", "at": <its until>}]`,
    the words Asked For's row says of a time gone by, and it stands since
    its `until`. The job's label is said on the page's Waiting On and in
-   the drawer, never on the row.
+   the drawer, never on the row, and "a job it waits on is past its
+   time" where it has none.
 3. **A carry that stands unfinished**: the session's newest `carry`
    record, by its session or an address it goes by, where that is
    `stuck`: on its way and never answered. The note is what Carried's
@@ -483,6 +485,12 @@ reason in the row's note:
    stuck: the cell never left and may be working where it is, so the
    refusal is the carry's fault, ill in Health's Carried and on
    Carried's own row and nowhere on the cell.
+
+What holds a stuck cell leads its page's Waiting On and its drawer's:
+the sentence above, then after a dot the line its own strip says it
+waits on (`presence.strip.waitingOn`), where that says something else.
+A cell that isn't stuck says its strip's line alone, and "nothing"
+where it says none.
 
 Judged nowhere here, and read only as the first rule's word: a step
 silent, a peer's question unanswered, a process gone, calls refused.
@@ -900,7 +908,13 @@ On a cell's page as the daemon makes it today:
   cells that spent a cent today, so one running on a plan, or on a
   machine whose logs weren't brought, may have rebuilt unseen. It
   says nothing while the screen is shared.
-- Since and A Turn say "…".
+- Since says the moment the cell came to stand as it does
+  (`{"as": "moment", "at": ms}`), the one its row's and its Standing
+  row's lasted count from: when it asked, when it stuck, when its turn
+  began, when it went out of reach, else when it last went from a turn
+  to none or back. It is "not said" where its record holds no such
+  time, and "…" where it writes one that can't be read.
+- A Turn says "…".
 - Delivered, the last figure under AI Spend (`spend:delivered`), says
   what the cell's own quest delivered as the harness's daily measure
   last wrote it: "2 live · 1 merged, not live · 1 open", the merged
@@ -1148,8 +1162,9 @@ first said it. One rule holds every figure:
 
 - One that exists and can't be said yet is "…", never nought: a rate of
   one reading (its counts are said from the first), and one whose count
-  fell and began again; a cell on another machine, whose node nothing
-  here asks yet; a cell its node hasn't answered of, or hasn't listed
+  fell and began again; a cell on another machine, whose node is asked
+  only while the launcher shows it, and one whose node refused that
+  ask; a cell its node hasn't answered of, or hasn't listed
   yet, as one begun since its last answer; one whose `uses` is in a
   shape that isn't read here; and one its node lists with no `uses`
   while it says no session's, as a node from before it counted them
@@ -1169,8 +1184,31 @@ first said it. One rule holds every figure:
 `realm.json` says the readings as `uses`: the node's answers in turn,
 the earlier first, each by session id, with null by one the node listed
 and said nothing of. It says them of cells on other
-machines too, as an answer brought from there will, though no ask
-reaches another machine's node yet; DORY01 has none, and says "…".
+machines too, as an answer brought from there does; DORY01 has none,
+and says "…".
+
+What a cell on another machine uses is asked of that machine's node
+through this machine's (`UsesOn`, in mycelium's daemon interface), and
+only while the launcher shows it: the cell of a `cell/…` page, and
+every cell that hasn't ended while `lens/heaviest` or its fold is
+shown, which orders them all by it, as the shell's `shown` says the
+place and while a watch still holds it. A place only watched, a drawer
+out on a row elsewhere and a launcher shut ask nothing, since each ask
+crosses a link and has that machine read its holds. A page asks its
+cell's machine every five seconds; the lens, which asks every machine,
+asks each every thirty, two asks a minute of each. A machine is asked
+at once as it comes to be shown and no oftener than that after, though
+what shows it went and came back, of the sessions there in a hold of
+their own, one ask out to it at a time and of 64 machines at most. A
+reading asked for each thirty seconds is one of now for forty-two.
+Which sessions are asked of is kept too: a cell says its node hasn't
+answered only while that node is asked of it, and one nothing asks of
+says so whatever its machine's
+node says of another. Its answer is heard as this machine's is. A
+session it leaves out has no figure there and says "not counted". A
+refusal is said in the drawers in the node's own words, held to one
+line, which open with the machine's name, and the part and the row say
+"…"; a reading of now stands through it.
 
 **Numbers.** A measure keeps three significant digits with its zeros
 and a decimal unit: "71.0 GB of 384 GB", "1.40 TB held", "14.0 cores".

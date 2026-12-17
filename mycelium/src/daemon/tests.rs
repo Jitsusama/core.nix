@@ -11,6 +11,8 @@ use tokio::sync::watch;
 
 use super::*;
 
+mod cut;
+pub(super) mod held_back;
 mod paced;
 
 /// How long a test waits for what it needs before failing, far past

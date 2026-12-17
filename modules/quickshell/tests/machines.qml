@@ -278,6 +278,17 @@ QtObject {
                 "busy \u00b7 short of memory and processors", "this machine", ""]),
             JSON.stringify(offered));
 
+        // A row that starts a session says first the realm it starts in, where it's
+        // given one to draw, then what it said before: first, since a note gives way
+        // from its end, and Machines' own rows keep theirs last.
+        const started = [["work", "this machine"], ["work", ""], ["", "this machine"], ["", ""],
+            ["home", "ready \u00b7 on battery 40%"]]
+            .map(([realm, rest]) => Machines.startsNoted(realm, rest));
+        expect("a start's note says its realm first, where it has one to draw",
+            JSON.stringify(started) === JSON.stringify(["work \u00b7 this machine", "work",
+                "this machine", "", "home \u00b7 ready \u00b7 on battery 40%"]),
+            JSON.stringify(started));
+
         // The folder a start names there: a machine that's lent holds none of his, and is
         // known by the node's own `worker`, said only as true, or by the cost or the
         // leaving time it declares, as cadence reads the same records.

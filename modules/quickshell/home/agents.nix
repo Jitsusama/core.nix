@@ -22,6 +22,8 @@
   "SessionTalks.js"
   "SessionStarts.js"
   "SessionWindows.js"
+  # What a start's row draws of its realm and leaves its pi, read by Sessions.qml.
+  "StartRealm.js"
   "TalkAsks.js"
   "TalkColon.js"
   "TalkAttached.qml"

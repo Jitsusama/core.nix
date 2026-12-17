@@ -311,14 +311,28 @@ between. A release is decided from that file, runs later.
   the carry is out no longer, another is asked in its place, and the
   session is said passed over once and looked at beside the carries out,
   and each five seconds of the minute between two times round, until it
-  stands on the landing machine, read back as any carry is. One whose
-  time passed is said to have refused and is asked anew as the run next
-  goes round. An order that still stands as the run ends is taken back
+  stands on the landing machine, read back as any carry is. While it
+  still says it refused, each look judges it again from the list that
+  look read, as it was judged before its asking. One it passes over now
+  is said so, and the order of its quest is taken back then: so is one
+  that put a question to the person since, where the landing machine
+  doesn't say it lays that again. Known wrong: one that took the order
+  up is judged no more and leaves all the same, and no look is made
+  while the run gives a quest, two minutes at the most, so a question
+  put to the person in that time goes unjudged. One whose time passed is
+  said to have refused and is asked anew as the run next goes round. An
+  order that still stands as the run ends is taken back
   (`mycelium carry QUEST --to MACHINE --withdrawn`), a quest once, so no
   session leaves for a run that ended; what the node answered is said, and
   a taking back it refuses ends nothing, since the order lapses at its
   time. A node whose answer says no time spends its order by a refusal:
-  its session is asked each time round, and nothing is taken back.
+  its session is asked each time round, and nothing is taken back. The
+  program asks the `mycelium` of the machine it runs on, which may be
+  from before these words. One that ends on its own usage at `--stands`
+  is said once to take no such word, and that carry and each after it
+  are asked without it, so a refusal spends the order as the sentence
+  before says. One that takes no `--withdrawn` takes nothing back,
+  which is said.
 - **It has no more carries out than the node keeps turns for.** The node
   keeps a turn of two machines for each carry until it sees that carry's
   session, an hour at the most, as many turns as it says and an older node

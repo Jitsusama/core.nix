@@ -17,8 +17,10 @@
 //!
 //! A worker's node tells the machine that made it, too, of the
 //! carries that left that worker, which that machine keeps under
-//! the worker's name where a make of its own booked the name, and
-//! of no machine's but the worker's own.
+//! the worker's name where its own node held the worker to the
+//! name before it said one, by a make that booked the name or by
+//! its program's dial of a place that is the name, and of no
+//! machine's but the worker's own.
 
 use super::*;
 
@@ -26,6 +28,8 @@ mod order_stands;
 // And what a made machine's end tells of the carries its node owes
 // the machine that made it past their day.
 mod owed_home;
+// What a link says and keeps of the carries a worker swears to.
+mod sworn;
 
 /// How a test shapes the connection skiff's end runs over.
 type Shaped = fn(Connection) -> Connection;
@@ -369,6 +373,32 @@ async fn a_worker_a_make_booked_tells_of_the_carries_that_left_it_and_they_are_k
     );
 }
 
+// A node dials each machine a line of its ways names by its
+// provider's program at a place that is the machine's name, and
+// books none of them: the place held such a worker to its name
+// before it said one, as a make's booking does. Its telling
+// dropped, the machine that made two such workers gave neither a
+// hypha a session carried between them, and the one the session
+// left refused its way back.
+#[tokio::test]
+async fn a_worker_at_a_place_of_its_name_tells_of_the_carries_that_left_it_and_they_are_kept() {
+    let (skiff, _reading, mut writing) =
+        skiff_hearing_a_worker("sand-box-1", placed_by_its_name, LetIn::Unkeyed).await;
+    let left = left_for("sand-box-1", "osprey", "s1");
+    tells_of(&skiff, &mut writing, vec![left.clone()], 1).await;
+    assert_eq!(
+        kept_as_told(&skiff),
+        [left],
+        "what a worker dialled at a place of its name told of a carry that left it is kept"
+    );
+    tells_of(&skiff, &mut writing, Vec::new(), 2).await;
+    let kept = skiff.told_carries();
+    assert!(
+        kept.is_empty(),
+        "once it tells of none, none is kept under any name: {kept:?}"
+    );
+}
+
 // A worker tells of what left it. One heard of another machine's
 // sessions would have this node read those as gone on a carry, and
 // give by a carry the worker never made.
@@ -400,6 +430,46 @@ async fn a_worker_that_tells_of_a_carry_that_left_another_machine_has_none_of_it
             "{what} is refused with all told beside it, and what was kept stays"
         );
     }
+}
+
+// Whatever holds a worker to its name, it tells of what left it:
+// a line of another machine's carry, or of no machine's, told by
+// one dialled at a place that is its name is kept under no name.
+#[tokio::test]
+async fn a_worker_at_a_place_of_its_name_has_none_kept_of_a_carry_that_left_another() {
+    let (skiff, _reading, mut writing) =
+        skiff_hearing_a_worker("sand-box-1", placed_by_its_name, LetIn::Unkeyed).await;
+    let mut unnamed = left_for("sand-box-1", "osprey", "s2");
+    unnamed.as_object_mut().expect("a line").remove("from");
+    let anothers = vec![left_for("tern", "osprey", "s1")];
+    let unkept = [
+        (anothers, "left tern"),
+        (vec![unnamed], "names no machine it left"),
+    ];
+    for (n, (told, what)) in unkept.into_iter().enumerate() {
+        tells_of(&skiff, &mut writing, told, n + 1).await;
+        let kept = skiff.told_carries();
+        assert!(
+            kept.is_empty(),
+            "a carry that {what}, told by a worker at a place of its name, is kept: {kept:?}"
+        );
+    }
+}
+
+// A place holds a worker to the name that is the place and to no
+// other: one that says another name over that way chose it by its
+// hello, and what it tells of carries is dropped.
+#[tokio::test]
+async fn a_worker_that_says_another_name_than_its_place_has_none_kept_of_its_carries() {
+    let (skiff, _reading, mut writing) =
+        skiff_hearing_a_worker("sand-box-2", placed_by_its_name, LetIn::Unkeyed).await;
+    let told = vec![left_for("sand-box-2", "tern", "s1")];
+    tells_of(&skiff, &mut writing, told, 1).await;
+    let kept = skiff.told_carries();
+    assert!(
+        kept.is_empty(),
+        "a worker dialled at a place of another name had what it told of carries kept: {kept:?}"
+    );
 }
 
 // A worker tells again, as each link opens, of what stands still,
@@ -522,8 +592,10 @@ async fn a_made_machine_tells_the_machine_that_made_it_of_the_carries_that_left_
 }
 
 // Quest ids and reasons aren't work, so what any worker tells of
-// carries is dropped but that of one a make of this node booked:
-// its hello, a key, or a way's first name chooses no such worker.
+// carries is dropped but that of one this node held to its name
+// before it said one, by a make's booking or by a place that is
+// the name: its hello, a key, or a way's first name chooses no
+// such worker.
 #[tokio::test]
 async fn a_worker_no_make_booked_tells_of_carries_and_none_is_kept() {
     let let_in: [(Shaped, LetIn); 4] = [

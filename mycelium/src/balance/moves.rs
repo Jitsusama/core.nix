@@ -18,11 +18,9 @@ use crate::record::{Session, State};
 /// go to is), so this names only where a move would begin.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WouldMove {
-    /// The address of its session idle longest that leads no other:
-    /// since the earliest time, one saying no time it reads after
-    /// those that do, then by address. A session leads another where
-    /// one that hasn't ended, other than itself, says it answers to
-    /// it. None where it has no such session.
+    /// The address of its session idle longest: since the earliest
+    /// time, one saying no time it reads after those that do, then
+    /// by address. None where it has no idle session.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session: Option<String>,
     /// A machine that takes work and has room, refuses none by a
@@ -137,8 +135,8 @@ fn roomy(loads: &[Load]) -> Vec<String> {
     roomy.into_iter().map(|one| one.machine.clone()).collect()
 }
 
-/// The address of the session of `machine` idle longest that leads no
-/// other, if it has one.
+/// The address of the session of `machine` idle longest, if it has
+/// one.
 fn longest_idle(machine: &str, sessions: &[Session]) -> Option<String> {
     let since = |one: &Session| {
         let said = one.since.as_deref()?;
@@ -147,20 +145,9 @@ fn longest_idle(machine: &str, sessions: &[Session]) -> Option<String> {
     sessions
         .iter()
         .filter(|one| one.machine == machine && one.state == State::Idle)
-        .filter(|one| !leads(one, sessions))
         .min_by_key(|&one| {
             let since = since(one);
             (since.is_none(), since, one.address.as_str())
         })
         .map(|one| one.address.clone())
-}
-
-/// Whether a session of `sessions` that hasn't ended, other than
-/// `session`, says it answers to it.
-fn leads(session: &Session, sessions: &[Session]) -> bool {
-    sessions.iter().any(|other| {
-        other.id != session.id
-            && other.state != State::Ended
-            && (other.orchestrated_by.as_deref()).is_some_and(|said| session.goes_by(said))
-    })
 }

@@ -4,7 +4,8 @@
 //! `row:agents:<id>` with the row's fields under `row`, placed by a
 //! spaced `order` the shell never sorts. A fold holds its members' keys,
 //! each member saying the fold it's in, and each session's drawer is a
-//! record of its own kind, `drawer`, watched by key while it's shown.
+//! record of its own kind, `drawer`, watched by key while it's shown
+//! and made only while a watch names it (`served_drawn.rs`).
 //! Each making is held against the last, so a change sends only the
 //! records that read differently and the keys gone, and a session whose
 //! step alone moved sends nothing.
@@ -16,10 +17,12 @@
 //! alone (`served_part.rs`); the rest, which cost most of a making
 //! ([`WHOLE`]), stay as the last whole one served them, and are made
 //! as a watch is told of them ([`costly`]). Only sessions already held
-//! saying how they do are made light ([`doing`]), and only where no
-//! row is to come by it ([`Served::lacks`]): a record new to a watch
-//! is told at once whatever its pace, so a row that may come is made
-//! with the rows, and whatever else may bring a record is made whole.
+//! saying how they do are made light (weighed.rs's `doing`), and only
+//! where no row is to come by it ([`Served::lacks`]): a record new to
+//! a watch is told at once whatever its pace, so a row that may come
+//! is made with the rows, and whatever else may bring a record is made
+//! whole. What they say that none of [`LIGHT`] reads makes nothing
+//! until a watch's pace asks (weighed.rs's `paced`).
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -29,8 +32,11 @@ use serde_json::{Value, json};
 use crate::figures::Item;
 use crate::row::{Row, Shown};
 
+#[path = "served_drawn.rs"]
+mod drawn;
 #[path = "served_part.rs"]
 mod part;
+pub use drawn::Drawn;
 // The places that space their own rows read it here, beside `PLACE`.
 pub use crate::spacing::SPACING;
 
@@ -83,48 +89,6 @@ pub fn costly(kind: &str, place: Option<&str>) -> bool {
     here && kind != crate::landed::DRAWER && WHOLE.contains(&kind)
 }
 
-/// The fields by which a session says how it does (turns.rs's
-/// `differing` names them so): its step and what it is doing, how busy
-/// its machine is, what it spent, what it holds, and whether it works
-/// or listens and since when. In a minute at rest the sessions were
-/// said again 545 times, and these were all but 18 of the 1,635
-/// fields that moved, beyond when each was said (journal,
-/// 2026-12-16). None decides whether a record of [`WHOLE`] is there
-/// but a fold's, which is looked for ([`Served::lacks`]), or its
-/// reach, named apart (turns.rs); a field not named here may bring a
-/// row, so what it moves is made with the rows (floor.rs).
-pub const DOING: [&str; 18] = [
-    "step",
-    "doing",
-    "since",
-    "told",
-    "state",
-    "presence.step",
-    "presence.doing",
-    "presence.strip",
-    "presence.trees",
-    "presence.stepDetail",
-    "presence.load",
-    "presence.footer",
-    "presence.usage",
-    "presence.changed",
-    "presence.waits",
-    "presence.since",
-    "presence.state",
-    "presence.busy",
-];
-
-/// Whether `field`, one a session said read otherwise, says only how
-/// it does ([`DOING`]): one of those, or a field under one.
-pub fn doing(field: &str) -> bool {
-    let under = |one: &str| {
-        field
-            .strip_prefix(one)
-            .is_some_and(|rest| rest.starts_with('.'))
-    };
-    DOING.iter().any(|one| field == *one || under(one))
-}
-
 /// What moved from `was` to `now`: the records that read differently,
 /// whole, and the keys gone.
 fn between(was: &BTreeMap<String, Value>, now: &BTreeMap<String, Value>) -> Moved {
@@ -154,6 +118,9 @@ pub struct Served {
     /// rather than a copy, which held 24 MB more than the daemon had
     /// before (2026-11-16).
     landed_at: BTreeMap<String, usize>,
+    /// The sessions whose drawers are made for it, and those drawn as
+    /// a watch first named them (`served_drawn.rs`).
+    drawing: drawn::Drawing,
 }
 
 /// What a making moved: the records that read differently, whole, and
@@ -167,6 +134,13 @@ pub struct Moved {
 impl Moved {
     pub fn is_empty(&self) -> bool {
         self.changed.is_empty() && self.gone.is_empty()
+    }
+
+    /// Whether a record of `kind` is among them: one that reads
+    /// otherwise, or one gone, whose key its kind begins.
+    pub fn holds(&self, kind: &str) -> bool {
+        let gone = |key: &String| key.split(':').next() == Some(kind);
+        self.changed.iter().any(|one| one["kind"] == kind) || self.gone.iter().any(gone)
     }
 }
 

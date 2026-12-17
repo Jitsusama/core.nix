@@ -65,8 +65,7 @@ use agents::read::{self, Reads};
 use agents::reopen::Kept;
 use agents::row::Words;
 use agents::seen::Seen;
-use agents::served::Served;
-use agents::session::Session;
+use agents::served::{Served, Tier};
 use agents::sources::{self, Heard, Paths};
 use agents::starts::{self, Keeping};
 use agents::starts_stopped;
@@ -76,6 +75,7 @@ use agents::unreached;
 use agents::wants::kept::Gave;
 use agents::wants::{self, PUT_OFF_FOR_MS, PutOff, Wants};
 use agents::watching;
+use agents::windows;
 use daemon_serve::asks::Domain;
 use daemon_serve::serve::{self, Own, Shared};
 use serde_json::{Value, json};
@@ -711,9 +711,8 @@ fn serve(args: Args) -> Result<(), Failure> {
     let inputs = mycelium.holding(inputs);
     let mut served = Served::default();
     let mut held_landed = Arc::clone(served.landed());
-    let mut still = Still::default();
+    let (mut still, mut floor) = (Still::default(), Floor::default());
     let mut turns = Turns::from(Instant::now());
-    let mut floor = Floor::default();
     while let Ok(said) = hear(&heard, (&still, &floor, &mycelium), &inputs) {
         // The rows are made again only once something they read may have
         // moved, or a time came due, as a want put off needs Joel again:
@@ -733,9 +732,16 @@ fn serve(args: Args) -> Result<(), Failure> {
         let (made, inputs) = mycelium.weighed_in(&inputs, said, heard, &paths, (began, ms));
         give_kept(&inputs, args.node.as_deref(), &to, ms);
         turns.weighed(&inputs.weighing, Instant::now());
+        // A drawer is made only while a watch names it, so one first
+        // named is drawn here, before any making (served_drawn.rs).
+        served.draw_named(&shared, |keys| inputs.drawers_of(keys, clock::now_ms()));
         let Some(ahead) = made else {
-            // A place's own rows are owed as its watch begins, all the same.
-            turns.places_alone(mycelium.serve_moved(&shared, &inputs), Instant::now());
+            // A place's own rows are owed as its watch begins, all the
+            // same; what sessions said that is left to a watch's pace
+            // is made for the places as after the making it once had.
+            let places = inputs.weighing.left && mycelium.serve(&shared, &inputs)
+                || !inputs.weighing.left && mycelium.serve_moved(&shared, &inputs);
+            turns.places_alone(places, Instant::now());
             continue;
         };
         let moved = served.take(turns.timed(Part::Making, || inputs.made_by(&mut floor, &served)));
@@ -752,6 +758,7 @@ fn serve(args: Args) -> Result<(), Failure> {
                 landings.hold(held_landed.iter());
             }
         }
+        let windows = moved.holds(windows::KIND);
         if !moved.is_empty() {
             // Each thing asked that is new here says so, with how long
             // after it began it came (wants.rs's reached).
@@ -761,13 +768,13 @@ fn serve(args: Args) -> Result<(), Failure> {
             shared.mend(moved.changed, &moved.gone, json!({}));
         }
         turns.lap(Part::Telling, Instant::now());
-        // A quest can change whom a line reaches with no row moving. No
-        // window's record is among Landed's, so those aren't read.
-        routes.hold(
-            inputs.sessions.records().map(|(_, one)| Session(one)),
-            inputs.quests.records().map(|(_, one)| one),
-            served.but_landed(),
-        );
+        // A quest can change whom a line reaches with no row moving. A
+        // light making is made for how sessions held do alone, which
+        // decides whom none reaches (tell.rs), so only a window's
+        // record it moved has them held again.
+        if floor.tier() != Tier::Light || windows {
+            inputs.routed(&routes, &served);
+        }
         turns.lap(Part::Routes, Instant::now());
         turns.places(mycelium.serve(&shared, &inputs), Instant::now());
     }

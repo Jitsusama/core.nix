@@ -3,7 +3,9 @@
 default.nix, beside this, has the session's program (stand-in-session.sh) run it as worker.
 It does what a session's harness does at its node's worker socket, and nothing of a model:
 
-- started with no more words, it is the session on the machine it leaves. It says its
+- started with no quest to load, it ends at once: the start a machine is made for runs
+  something there, and nothing more is asked of that one.
+- started with a quest to load, it is the session on the machine it leaves. It says its
   presence, in its quest, and keeps the connection. Once the tests lay the file `ask` in
   its records, it asks its own carry to the machine beside as a session does, by
   `mycelium carry QUEST --to MACHINE --itself --why WHY` run as its child, and keeps how
@@ -15,7 +17,10 @@ It does what a session's harness does at its node's worker socket, and nothing o
   for the session's file and the done file in the handover the leaving machine's name
   stands over, since a node starts an arrival before the handover has crossed, reads the
   session's file, says its presence as that session, keeps what it was given and what it
-  read, and stays.
+  read, and stays, its connection kept as a harness keeps one: a node takes a session
+  that hung up in a hold that lives for one to start again, and ends the hold for it.
+  Once the tests lay the file `write` in its records, it writes a note into the quest's
+  record, as a session writes of its quest where it runs.
 
 What it shares with the tests, the quest and the session among it, is the file of JSON named
 first. Each thing it keeps is a file of JSON in the records folder that file names, written
@@ -136,7 +141,8 @@ def arrives(told: dict[str, Any], records: Path, words: list[str]) -> None:
         time.sleep(LOOKS)
     talk = file.read_text()
     address: str = json.loads(talk.splitlines()[0])["address"]
-    present = Node().present(told, session, address)
+    node = Node()
+    present = node.present(told, session, address)
     arrived = {
         "quest": quest,
         "from": origin,
@@ -150,18 +156,26 @@ def arrives(told: dict[str, Any], records: Path, words: list[str]) -> None:
         "answered": present,
     }
     kept(records, "arrived.json", arrived)
-    while True:
+    while not (records / "write").exists():
+        time.sleep(LOOKS)
+    note = Path(told["quests"]) / quest / told["note"]
+    note.parent.mkdir(parents=True, exist_ok=True)
+    laying = note.with_name(f".{note.name}.laying")
+    laying.write_text(told["found"])
+    laying.rename(note)
+    kept(records, "wrote.json", {"note": str(note), "account": os.getuid()})
+    while node.connection.fileno() >= 0:
         signal.pause()
 
 
 def main() -> None:
-    """Leave or arrive, by the words the session's program gave."""
+    """Leave or arrive, by the words the session's program gave, or end with no quest."""
     file, *words = sys.argv[1:]
     told: dict[str, Any] = json.loads(Path(file).read_text())
     records = Path(told["records"])
     if words[:1] == ["--arrive"]:
         arrives(told, records, words[1:])
-    else:
+    elif os.environ.get("QUEST_WORKFLOW_AUTOLOAD_ID"):
         leaves(told, records)
 
 
