@@ -439,6 +439,34 @@ mod tests {
         );
     }
 
+    /// Another link's sweep of the same scratch, come first: it takes
+    /// the folder away as this sweep asks what works inside it.
+    struct Sweeping(PathBuf);
+
+    impl Users for Sweeping {
+        fn inside(&self, _: &Path) -> bool {
+            fs::remove_dir_all(&self.0).expect("swept by another");
+            false
+        }
+    }
+
+    // Each link that hears a quest ended at both its ends sweeps the
+    // one scratch. The sweep that comes second finds it gone under
+    // its hands, which is no failure to tell the log of.
+    #[test]
+    fn a_scratch_another_sweep_took_first_is_absent_and_no_failure() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let scratch = dir.path().join("scratch");
+        fs::create_dir_all(scratch.join("clone")).expect("made");
+        fs::write(scratch.join("clone/notes.md"), "notes\n").expect("written");
+
+        let taken = take_away_keeping_aside(&scratch, &Sweeping(scratch.clone()));
+        assert!(
+            matches!(taken, Removal::Absent),
+            "wanted a scratch gone before this sweep removed it absent, not {taken:?}"
+        );
+    }
+
     #[test]
     fn only_a_dotted_name_holding_the_mark_is_a_copy_aside() {
         assert!(is_beside(&beside("notes", "20261127T000000Z")));
