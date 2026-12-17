@@ -240,7 +240,7 @@ async fn hand_on_fed<S: Store>(
         said: counted.as_ref().map_or(0, Counted::said),
         pieces,
     };
-    let (machine, said) = match shared.run_placed(asked, Some(input)).await {
+    let (machine, said) = match shared.run_counted(asked, Some(input)).await {
         Ok(running) => running,
         Err(why) => {
             let _ = write(&mut writing, &Reply::Err(why)).await;
