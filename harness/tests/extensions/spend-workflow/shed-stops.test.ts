@@ -55,10 +55,11 @@ describe("what pauses a shedding", () => {
 		state.appsMemory = pressure(0, 0, 60_000);
 
 		expect(stops.pause()).toBeUndefined();
+		expect(stops.waits()).toBeUndefined();
 		expect(stops.reads()).toEqual({
 			reclaimGaveUp: false,
 			appsStallUs: 59_000,
-			appsDiskWait: [0.3, 0.2],
+			appsDiskWait: [0.3, 0],
 		});
 	});
 
@@ -121,6 +122,16 @@ describe("what pauses a shedding", () => {
 		expect(stops.waits()).toBe(
 			"The apps' disk wait reads 2.5%, past twice the 1% before the run.",
 		);
+	});
+
+	it("weighs nothing of a run with less than a second behind it", () => {
+		const { state, stops } = machine({ appsIo: pressure(0, 0, 0) });
+
+		state.now = 500;
+		state.appsIo = pressure(0, 0, 400_000);
+
+		expect(stops.waits()).toBeUndefined();
+		expect(stops.reads()).toMatchObject({ appsDiskWait: [0, 0] });
 	});
 
 	it("leaves out what the apps waited before the run began, whatever the kernel still averages of it", () => {

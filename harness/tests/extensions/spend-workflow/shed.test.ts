@@ -287,7 +287,10 @@ describe("the ledger's shedding, settled", () => {
 
 	it("rests while the apps wait on the disk, and goes on once they don't", async () => {
 		await aged(4);
-		const waits: (string | undefined)[] = ["The disk waits.", "The disk waits."];
+		const waits: (string | undefined)[] = [
+			"The disk waits.",
+			"The disk waits.",
+		];
 		const rested: number[] = [];
 
 		await run({
