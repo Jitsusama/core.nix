@@ -19,7 +19,7 @@ use either::{as_a_node_before, asks_of, begun, sprouts};
 use sprout::{always, checkout_on_tern, node_answering};
 
 /// The key either socket reads the models under.
-const KEY: &str = "persons_model";
+const KEY: &str = mycelium::wire::PersonsModel::KEY;
 
 /// Two models the person named, as the option takes them.
 const NAMED: &str = r#"[{"model":"opus","at":1795000000000},{"model":"fable","at":1795000000500}]"#;
