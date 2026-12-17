@@ -183,3 +183,30 @@ fn a_quest_whose_word_was_made_long_ago_and_is_no_more_held_is_taken_on_another_
         "the quest is held on heron's word, and what stood of tern's is gone"
     );
 }
+
+#[test]
+fn a_word_counts_while_its_quest_is_held_while_newly_made_and_where_it_says_no_time() {
+    let (_dir, skiff) = skiff();
+    full_of_terns_words(&skiff);
+    assert!(
+        skiff.takes_on_its_word("tern", CARRIED).is_err(),
+        "a mark that says no time counts however long it stands"
+    );
+
+    held_on_word(&skiff, "tern", HELD, &made(Duration::ZERO));
+    assert!(
+        skiff.takes_on_its_word("tern", CARRIED).is_err(),
+        "a word newly made counts though none of its quest is held yet"
+    );
+
+    held_on_word(&skiff, "tern", HELD, &made(LONG_AGO));
+    fs::create_dir_all(skiff.scratch.join(HELD)).expect("its scratch");
+    assert!(
+        skiff.takes_on_its_word("tern", CARRIED).is_err(),
+        "a word made long ago counts while skiff holds the quest's scratch"
+    );
+    assert!(
+        skiff.takes_on_its_word("heron", HELD).is_err(),
+        "and no other machine's word is taken for a quest skiff still holds"
+    );
+}
