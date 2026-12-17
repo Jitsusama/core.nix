@@ -14,6 +14,9 @@
 # It asks `mycelium`, the first of that name on its path, and runs on
 # the machine that made both machines, in the person's login or a unit
 # of theirs, since only there may a quest be given to a machine.
+# Asked of a worker's node, which is told some sessions without what
+# they hold for the person, it judges nothing: it says which machine
+# made the node's own and to run there, and ends 78 (judges.sh).
 #
 # For each session it asks, in turn: the quest is given to the landing
 # machine (`share QUEST --to MACHINE --for-a-session --wait`), the
@@ -41,7 +44,7 @@
 # so, or one whose scratch its file says wasn't laid where the session
 # landed, or says in a way that doesn't read, stops the asking: those
 # still out are read back, and the run says which session and ends 1,
-# so four carries at the most are ever in doubt.
+# so no more carries than are out at once are ever in doubt.
 #
 # The node keeps a turn of the two machines for each carry until it
 # sees that carry's session, as many as it says and an older node
@@ -90,7 +93,7 @@
 # A session is passed over, with a line saying why, and never forced:
 # one a terminal is joined to, one with a question, an approval or a
 # block standing to
-# the person (`wanting`) where the landing machine doesn't say a
+# the person (`wanting`, `wants`) where the landing machine doesn't say a
 # carry onto it lays that again (`wants`), which no word here asks
 # past, one whose presence the list doesn't hold, one with no quest,
 # one that ended and waits for no start, one whose quest has a
@@ -138,14 +141,14 @@
 # Asked with a word it doesn't take, or without two machines and which
 # sessions, it ends 64 and asks nothing. Where a machine is not fit it
 # ends 77, where a list of the node's can't be read, or is answered
-# with no list in it, 69, and stopped short for a turn the node
-# keeps, 75. It reads seven parts of itself from its own folder
-# (judges.sh, reads-back.sh, ends.sh, carries.sh, a-quest.sh,
-# laid-late.sh and cordons.sh), and one it can't
-# read ends it 69 with nothing asked. Its last lines count the sessions
-# moved, those read back whole by an arrival's file apart from those
-# read back by the list alone, and are said however a run that began
-# to read the node's lists ends.
+# with no list in it, 69, stopped short for a turn the node
+# keeps, 75, and asked of a worker's node, 78. It reads seven
+# parts of itself from its own folder (judges.sh, reads-back.sh,
+# ends.sh, carries.sh, a-quest.sh, laid-late.sh and cordons.sh),
+# and one it can't read ends it 69 with nothing asked. Its last
+# lines count the sessions moved, those read back whole by an
+# arrival's file apart from those read back by the list alone, and
+# are said however a run that began to read the node's lists ends.
 #
 # Its help takes the shape every command of ours does (docs/commands.md),
 # by hand.
@@ -159,7 +162,7 @@ help() {
 mycelium-empties-a-machine  move a machine's sessions away
 
   Moves the sessions on one machine made for agents onto
-  another, four at a time at the most, by the node's own
+  another, four at a time unless said, by the node's own
   carry. Each is read back on the landing machine. One
   at work is asked as any other, and one the person is
   at is passed over with a line saying why. It stops no
@@ -193,7 +196,7 @@ OPTIONS
                      1800 unless said and at the most,
                      and under 60 each is asked once
   --at-once CARRIES  how many carries are out at once, 1
-                     to 4; 4 unless said
+                     to 16; 4 unless said
   --arrivals FOLDER  where each quest's scratch folder is
                      kept here, whose arrival files say a
                      session came whole; with none, the
@@ -235,6 +238,9 @@ EXIT
         when to ask again
   77    a machine isn't fit: not ready, older than this
         carry, or with no place for an arrival
+  78    the node asked is a worker's, which is told some
+        sessions without what they hold for the person:
+        nothing is judged, and the line says where to run
 EOF
 }
 
@@ -353,8 +359,8 @@ if [[ ! "$again_for" =~ ^[0-9]{1,4}$ ]] || ((10#$again_for > 1800)); then
 	wrong "--again wants whole seconds, 1800 at the most, and $again_for is none"
 fi
 again_for=$((10#$again_for))
-[[ "$at_once" =~ ^[1-4]$ ]] ||
-	wrong "--at-once wants how many carries are out at once, 1 to 4, and $at_once is none"
+[[ "$at_once" =~ ^([1-9]|1[0-6])$ ]] ||
+	wrong "--at-once wants how many carries are out at once, 1 to 16, and $at_once is none"
 # Whom the person typed to inside the day, where a file says it: one
 # that may be broken or old is refused whole, so none reads as nobody.
 typed=null typed_at="" typed_names=""
@@ -438,11 +444,19 @@ fi
 # How many rows the file that keeps what stayed and may be needed
 # may hold, a session adding 65 at the most (RETRIES.md).
 kept_most=4096
-taken=$(unready)
-if [[ "$taken" == unlisted ]]; then
+# The list of machines is read once for the node asked and the
+# machine left.
+machines=$(listed machines)
+if [[ -z "$machines" ]]; then
 	unlisted=1
 	closes
 fi
+taken=$(judged_elsewhere <<<"$machines")
+if [[ -n "$taken" ]]; then
+	say "$taken"
+	exit 78
+fi
+taken=$(unready <<<"$machines")
 if [[ -n "$taken" ]]; then
 	say "nothing is moved, and $from is left as it is: $taken"
 	exit 77

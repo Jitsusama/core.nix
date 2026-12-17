@@ -40,10 +40,10 @@ const FLAGS: [(&str, &str); 36] = [
     ),
     (
         "--by-quest SLICE",
-        "a slice of split work that goes in its quest's slice",
+        "a slice of split work that goes in its hypha's slice",
     ),
-    ("--quests FILE", "each quest's weight"),
-    ("--tiers FILE", "each quest's tier, with --parents"),
+    ("--quests FILE", "each hypha's weight"),
+    ("--tiers FILE", "each hypha's tier, with --parents"),
     (
         "--parents FILE",
         "where each tier's slice sits, with --tiers",

@@ -5,6 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
+use mycelium::daemon::building::Building;
 use mycelium::facts::Counted;
 use mycelium::link::membership::Realm;
 use mycelium::store::folders::Folders;
@@ -70,8 +71,9 @@ fn ways_given(
 }
 
 /// What the node of `realm` counts itself by: the links and presences
-/// of `store`, its `state` folder and its kernel's own word, kept
-/// beside its socket.
+/// of `store`, its `state` folder, its kernel's own word and what its
+/// process counts of the building of its watches' records, kept beside
+/// its socket.
 fn counts_itself(store: &Folders, realm: &Realm, state: &Path) -> itself::Given<Folders> {
     itself::Given {
         store: store.clone(),
@@ -79,5 +81,7 @@ fn counts_itself(store: &Folders, realm: &Realm, state: &Path) -> itself::Given<
         record: Counted::beside(&place::reached(), &realm.name),
         state: state.to_owned(),
         procs: "/proc".into(),
+        building: Building::of_process(),
+        unshared: Building::unshared_of_process(),
     }
 }

@@ -82,10 +82,12 @@
  * the last reply was judged: on 16 December a reply that ended on a
  * `Needs you:` line had a reply to a peer after it 3.6 seconds on,
  * and no row rose for 3 h 20 min. So the ask an earlier reply of the
- * settling ended on is judged first, as a reply that settled then
- * would have been, and stands from when that reply ended. Not where
- * the last reply governs, nor where a line of theirs came after the
- * ask: the reply to that line settles it, as it does one that stood.
+ * settling ended on is judged first (earlier-ask.ts), as a reply
+ * that settled then would have been, and stands from when that
+ * reply ended. Not where the last reply governs, nor where a line
+ * of theirs to the session as it asks now came after the ask: the
+ * reply to that line settles it, as it does one that stood. Words
+ * written to an asking that gave way are no such line.
  *
  * Nothing tells whether the line and the look ask one thing, so the
  * look is taken for the ask only where that costs least. A look
@@ -99,11 +101,9 @@
  * which a clock set back can mislead.
  */
 
-import type {
-	ExtensionAPI,
-	ExtensionContext,
-} from "@earendil-works/pi-coding-agent";
+import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { hosted } from "../../lib/core/session/index.ts";
+import type { Earlier } from "../../lib/internal/session/askings.ts";
 import {
 	blockedLine,
 	endingOf,
@@ -133,24 +133,14 @@ import {
 	heard,
 } from "./answered.ts";
 import { askIn, askPartsIn, needsNothing } from "./asking.ts";
+import type { EarlierAsked } from "./earlier-ask.ts";
 import { choiceOnlyInQuestion } from "./folded.ts";
 import {
-	combine,
-	type EarlierAsk,
 	earlierAskOf,
 	earlierBlockedOf,
-	NOTHING_RUN,
 	type RunSummary,
-	type Verdict,
 } from "./keep-going.ts";
 import { type KeptWants, sweepKept } from "./kept-wants.ts";
-import {
-	type CarriedAsk,
-	carriedAsk,
-	EARLIER_ASK_ENTRY,
-	SETTLE_FIRST_ENTRY,
-	unreadAskText,
-} from "./settle-first.ts";
 import type { OverCause } from "./written-to.ts";
 
 /** What a `Blocked:` line that names nothing is listed as. */
@@ -167,9 +157,19 @@ export interface HereWants {
 	 * whether they wait on the reply as on a typed line's: a pick's
 	 * reply answers no line of theirs, and is listed as none. `toLook`
 	 * is whether the words are their answer to a look: a question that
-	 * another look still asks is left for that look's own answer.
+	 * another look still asks is left for that look's own answer. `to`
+	 * is what became of the asking they wrote to, where it gave way
+	 * before their words arrived: the same ask said again is marked or
+	 * ended, and nothing beside it; another ask, or none, leaves all
+	 * that stands as it is, since a yes to one question settles no
+	 * other.
 	 */
-	wrote(at: number, awaited?: boolean, toLook?: boolean): readonly KeptKind[];
+	wrote(
+		at: number,
+		awaited?: boolean,
+		toLook?: boolean,
+		to?: Earlier,
+	): readonly KeptKind[];
 	/** A run settled on `text` with them not away, in a session they can read. */
 	settled(ctx: ExtensionContext, text: string, now?: number): void;
 	/**
@@ -187,14 +187,16 @@ export interface HereWants {
 	 * is still to be judged before the last reply is: its reply, the
 	 * line it asks on, and whether a question stood on that line
 	 * already. Nothing where the last reply governs (keep-going.ts), or
-	 * a line of theirs was written since that reply ended.
+	 * a line of theirs to the session as it asks now was written since
+	 * that reply ended.
 	 */
 	earlier(ran: RunSummary): EarlierAsked | undefined;
 	/**
 	 * As {@link HereWants.earlier}, of the `Blocked:` an earlier reply
 	 * of the settling `ran` ended on: its whole line, mark and all, and
 	 * whether that line stood already. A line of theirs written since
-	 * ended it, as it ends any.
+	 * ended it, as it ends any; words to an asking that gave way to
+	 * another ask, or to none, end nothing.
 	 */
 	earlierBlocked(ran: RunSummary): EarlierAsked | undefined;
 	/**
@@ -235,186 +237,6 @@ export interface HereWants {
 	restore(): void;
 }
 
-/**
- * An earlier reply's ask, or its `Blocked:`, as it is judged when its
- * session settles.
- */
-export interface EarlierAsked extends EarlierAsk {
-	/** The line it asks on, or its `Blocked:` line with the mark. */
-	readonly asked: string;
-	/** Whether that line stood already before it was judged. */
-	readonly stood: boolean;
-}
-
-/** What judging an earlier reply takes of the session it is judged in. */
-export interface EarlierJudge {
-	/** Send an ask back to be weighed first, answering whether it went. */
-	sendBack(ask: EarlierAsked): boolean;
-	/** A run settles: say whether it asks, where it answers a return's send-back. */
-	answered?(ran: RunSummary): void;
-	/** Say in the session's log what became of one. */
-	log(entry: CarriedAsk): void;
-}
-
-/** What an ask written in an absence says of itself, beside the log. */
-export interface AbsentJudge
-	extends Required<Pick<EarlierJudge, "log" | "answered">> {
-	/** Tell the session `text`, starting no run. */
-	tell(text: string): void;
-	/**
-	 * Send the session back with `text` to weigh an ask, as a message
-	 * that starts a run and waits on no job host; `asked`, where it is
-	 * given, is said in the log as an ask that did not reach its person.
-	 */
-	weigh(text: string, asked?: string): void;
-}
-
-/** A session sent back as it starts, to weigh the ask an absence kept. */
-const WEIGH_MESSAGE = "away-weigh-kept";
-
-/**
- * What judging an ask says through `pi`: in the session's log, and to
- * the session as a message named `note` that starts no run.
- */
-export function askJudge(
-	pi: Pick<ExtensionAPI, "appendEntry" | "sendMessage">,
-	note: string,
-): AbsentJudge {
-	// Whether a return's send-back waits on the run that answers it.
-	let weighing = false;
-	const log = (entry: CarriedAsk) => {
-		if (entry.did === "weighed-at-return") weighing = true;
-		pi.appendEntry(EARLIER_ASK_ENTRY, entry);
-	};
-	return {
-		log,
-		answered: (ran) => {
-			const answers = weighing;
-			weighing = false;
-			const lastText = earlierAskOf(ran)?.lastText ?? ran.lastText;
-			const asked = askIn(lastText);
-			if (!answers || asked === undefined) return;
-			const endedAt = ran.repliedAt ?? Date.now();
-			log(carriedAsk({ asked, endedAt, stood: false }, "asked-at-return"));
-		},
-		tell: (content) =>
-			pi.sendMessage(
-				{ customType: note, content, display: true },
-				{ triggerTurn: false },
-			),
-		weigh: (content, asked) => {
-			if (asked !== undefined) pi.appendEntry(SETTLE_FIRST_ENTRY, { asked });
-			pi.sendMessage(
-				{ customType: WEIGH_MESSAGE, content, display: true },
-				{ triggerTurn: true },
-			);
-		},
-	};
-}
-
-/** Tell a session nobody reads that its `ask` reached nobody. */
-function tellUnread(ask: EarlierAsk, by: AbsentJudge): void {
-	const asked = askIn(ask.lastText) ?? "";
-	by.log(carriedAsk({ ...ask, asked, stood: false }, "told"));
-	by.tell(unreadAskText(asked));
-}
-
-/**
- * List the ask a reply ended on while its person was away, as the
- * session rests on it in their absence, sent back no more. As of
- * when its reply ended and unweighed, since the send-backs before it
- * said what is the session's to settle; not where a line of theirs
- * came since, which the reply to it settles. A session nobody reads
- * lists nothing, and is told so.
- */
-function raiseAbsent(
-	here: Pick<HereWants, "earlier" | "earlierBlocked" | "settled">,
-	ctx: ExtensionContext,
-	ask: EarlierAsk,
-	by: AbsentJudge,
-): void {
-	const run = { ...NOTHING_RUN, earlierAsk: ask };
-	if (!ctx.hasUI && !hosted()) tellUnread(ask, by);
-	else judgeEarlier(here, ctx, run, { sendBack: () => false, log: by.log });
-}
-
-/**
- * Their absence ended with the ask `verdict` hands on still kept,
- * its session not yet at rest on it. Nothing is listed for it then:
- * a row raised as they return would ring for a question hours old
- * (VV0WMB, 17 December 2026). It is judged as an earlier reply's ask
- * is with them here: as the run under way settles, which may yet end
- * it, and by `judge` at once where none is, so it is sent back once
- * to be weighed and reaches them only as the answering run asks it.
- * A session nobody reads is told. Answers `run`, the run under way,
- * holding the ask where it waits for that run.
- */
-export function absenceEnded(
-	ctx: ExtensionContext,
-	verdict: Verdict,
-	run: RunSummary,
-	judge: (ctx: ExtensionContext, ran: RunSummary) => unknown,
-	by: AbsentJudge,
-): RunSummary {
-	if (verdict.kind !== "quiet" || verdict.ask === undefined) return run;
-	const ask: EarlierAsk = { ...verdict.ask, absent: true };
-	const kept = { ...NOTHING_RUN, earlierAsk: ask };
-	if (!ctx.hasUI && !hosted()) tellUnread(ask, by);
-	else if (!rests(ctx)) return combine(kept, run);
-	else judge(ctx, kept);
-	return run;
-}
-
-/**
- * Do what an absence's `verdict` on a run says of an ask: one the
- * send-back names is said in the log, and one the session now rests
- * on is listed ({@link raiseAbsent}).
- */
-export function judgeAbsent(
-	here: Pick<HereWants, "earlier" | "earlierBlocked" | "settled">,
-	ctx: ExtensionContext,
-	verdict: Verdict,
-	by: AbsentJudge,
-): void {
-	if (verdict.kind === "rest" || verdict.ask === undefined) return;
-	if (verdict.kind !== "nudge") {
-		raiseAbsent(here, ctx, verdict.ask, by);
-		return;
-	}
-	const asked = askIn(verdict.ask.lastText) ?? "";
-	by.log(carriedAsk({ ...verdict.ask, asked, stood: false }, "away"));
-}
-
-/**
- * Judge what earlier replies of the settling `ran` ended on, before
- * its last reply is, in the order they ended: a `Blocked:` is said,
- * and an ask is sent back to be weighed as a first ask is, where
- * `by` takes it, and else said, each as of when its own reply ended
- * and each told to the log. Answers whether an ask was sent back, for
- * which the last reply waits.
- */
-export function judgeEarlier(
-	here: Pick<HereWants, "earlier" | "earlierBlocked" | "settled">,
-	ctx: ExtensionContext,
-	ran: RunSummary,
-	by: EarlierJudge,
-): boolean {
-	by.answered?.(ran);
-	const block = here.earlierBlocked(ran);
-	const ask = here.earlier(ran);
-	const says = (one: EarlierAsked) => {
-		by.log(carriedAsk(one, "judged"));
-		here.settled(ctx, one.lastText, one.endedAt);
-	};
-	const first = ask === undefined || (block?.endedAt ?? 0) <= ask.endedAt;
-	if (block !== undefined && first) says(block);
-	const back = ask !== undefined && by.sendBack(ask);
-	if (ask !== undefined && back) by.log(carriedAsk(ask, "sent-back"));
-	else if (ask !== undefined) says(ask);
-	if (block !== undefined && !first) says(block);
-	return back;
-}
-
 /** How a run ended, as far as settling a line of theirs asks. */
 export interface Ran {
 	/** Whether it was stopped before it ended by itself. */
@@ -439,7 +261,7 @@ function unseen(ctx: ExtensionContext): boolean {
  * nothing any more is taken as resting: a line asked once too often
  * rings, and one never asked is lost.
  */
-function rests(ctx: ExtensionContext): boolean {
+export function rests(ctx: ExtensionContext): boolean {
 	try {
 		return ctx.isIdle();
 	} catch {
@@ -468,7 +290,7 @@ export function hereWants(
 	const answering: Answering = freshAnswering();
 	/** When the run before this one ended: a look raised since is this run's. */
 	let ended = Date.now();
-	/** When their newest line was written, of any kind. */
+	/** When their newest line to the session as it asks now was written. */
 	let wroteAt: number | undefined;
 	/**
 	 * End the question their line was written to, since the reply to
@@ -682,7 +504,17 @@ export function hereWants(
 		if (unread) wanting.settle("question");
 	};
 	return {
-		wrote(at, awaited = true, toLook = false) {
+		wrote(at, awaited = true, toLook = false, to = undefined) {
+			// Written to an asking that gave way to another ask, or to
+			// none: they answer nothing asked now. The frame their words
+			// come under tells the session so (mesh-workflow's steer.ts).
+			// So they are no line to an ask an earlier reply of the run
+			// ended on either: left to the reply to them, which need not
+			// end on it, that ask is said to nobody.
+			if (to !== undefined && to.asking !== "again") {
+				if (awaited) heard(answering, at);
+				return [];
+			}
 			wroteAt = Math.max(wroteAt ?? at, at);
 			// Words written before it stood answer nothing it asks: before
 			// it first did, or for an ask taken back and asked again,
@@ -697,8 +529,12 @@ export function hereWants(
 				const look = toLook ? wanting.standing(kind)?.look : undefined;
 				return look !== undefined && asks(look);
 			};
-			const answered = KEPT_KINDS.filter(
-				(kind) => answers(kind) && !anothers(kind),
+			// Written to an earlier asking of one ask, said again since:
+			// that ask alone, though it was said again after they wrote.
+			const answered = KEPT_KINDS.filter((kind) =>
+				to === undefined
+					? answers(kind) && !anothers(kind)
+					: kind === to.kind && wanting.standing(kind) !== undefined,
 			);
 			for (const kind of answered) {
 				// Their line closes no question of the session's own: it

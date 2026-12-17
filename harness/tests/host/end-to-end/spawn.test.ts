@@ -1,10 +1,12 @@
 /**
  * E6: a quest's session spawned into a host, as W12's done-means puts
- * it (extensions.md, W12). A plain pi in the seal orchestrates a parent
- * quest and spawns the child quest's session into the realm's attended
- * host with `quest spawn host:attended`. The child's first words arrive;
- * it shows on the mesh, in its presence and on a node of the sealed
- * realm, as one of the orchestration's; the orchestrator's `mesh_end`
+ * it (extensions.md, W12). A plain pi in the seal loads a parent
+ * quest that still bears the orchestrator's mark and spawns the child
+ * quest's session into the realm's attended host with
+ * `quest spawn host:attended`. The child's first words arrive; it
+ * shows on the mesh, in its presence and on a node of the sealed
+ * realm, and neither presence names a session above or below it,
+ * whatever the mark; the parent's `mesh_end`
  * ends nothing, since a session ends only itself, so the host closes
  * the child alone as a hand at its window would; and `/quest-resume`, as
  * the first words of a conversation
@@ -40,7 +42,7 @@ import { sealQuest } from "./support/quests.ts";
 import { SCRIPTED } from "./support/scripted-model.ts";
 import { type Seal, seal } from "./support/seal.ts";
 
-/** The orchestrating quest, and the one under it whose session is hosted. */
+/** The marked quest, and the one under it whose session is hosted. */
 const PARENT = "QEST-20261110-E6P000";
 const CHILD = "QEST-20261110-E6C000";
 
@@ -163,11 +165,16 @@ it(
 
 			await opened.prompt(`load ${PARENT}`);
 			await untilAnswered(
-				"the plain pi orchestrates",
+				"the plain pi signs with the marked quest's address",
 				async () =>
-					presenceOf(orchestrator.sessionId)?.orchestrates ===
-					questAddress(PARENT),
+					presenceOf(orchestrator.sessionId)?.addresses.includes(
+						questAddress(PARENT),
+					) === true,
 			);
+			expect(
+				presenceOf(orchestrator.sessionId)?.orchestrates,
+				"its presence says it heads nothing, whatever the mark",
+			).toBeUndefined();
 
 			await opened.prompt(`spawn ${CHILD}`);
 			const spawnedId = () =>
@@ -191,23 +198,25 @@ it(
 
 			const address = questAddress(CHILD);
 			await untilAnswered(
-				"the child shows on the mesh as the orchestration's",
+				"the child shows on the mesh, hosted, by its own address",
 				async () => {
 					const presence = presenceOf(child);
 					return (
-						presence?.hosted === true &&
-						presence.addresses.includes(address) &&
-						presence.orchestratedBy === questAddress(PARENT)
+						presence?.hosted === true && presence.addresses.includes(address)
 					);
 				},
 			);
+			expect(
+				presenceOf(child)?.orchestratedBy,
+				"its presence names no session above it",
+			).toBeUndefined();
 			await untilAnswered("the node sees the child", async () =>
 				(await mycelium.sessions()).some((one) => one.address === address),
 			);
 
 			await opened.prompt(`end ${address}`);
 			await untilAnswered(
-				"mesh_end's answer reaches the orchestrator's log",
+				"mesh_end's answer reaches the parent's log",
 				async () => lastSaid("mesh_end") !== undefined,
 				ROUND_TRIP_MS,
 			).catch((error: unknown) => {

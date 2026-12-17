@@ -17,7 +17,9 @@
  * stopped call ends it. A document is asked by its quest and its name, and a
  * document's id alone names no quest, so the documents of each quest
  * shown this way are remembered for the session, and `show` of one of
- * their ids then finds it.
+ * their ids then finds it. Words searched in such a quest's README are
+ * searched in its Journey too, asked for file by file
+ * (lib/internal/quest/documents/far-journey.ts).
  *
  * A node is asked for a quest by its long id alone, and the tool names
  * a hypha by its tag, which says nothing of the day the long id holds.
@@ -41,6 +43,11 @@ import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { isId } from "../../../lib/internal/quest/creation/id.ts";
 import {
+	farJourney,
+	KEPT_ELSEWHERE,
+	keptWhy,
+} from "../../../lib/internal/quest/documents/far-journey.ts";
+import {
 	askHypha,
 	type Hypha,
 	type HyphaRecord,
@@ -51,7 +58,7 @@ import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { count } from "../../../lib/ui/count.ts";
 import type { QuestState } from "../state.ts";
 import { addressOf } from "./address.ts";
-import { readText } from "./document.ts";
+import { holding, readText, wordsSought } from "./document.ts";
 import { subdirForDocumentId } from "./queries.ts";
 import {
 	ok,
@@ -100,10 +107,6 @@ const TAGS_MOST = 1_024;
 
 /** How many of a quest's documents a showing lists. */
 const DOCUMENTS_LISTED = 60;
-
-/** Where an outline says a document read this way is kept. */
-const KEPT_ELSEWHERE =
-	"kept on another machine and read through this room's node";
 
 function seen(state: QuestState): Map<string, Named> {
 	state.shownElsewhere ??= new Map();
@@ -194,20 +197,6 @@ export function asksNode(state: QuestState, id: string | undefined): boolean {
 	return "refusal" in addressOf(state, named, { focused: false });
 }
 
-/** Why a document's text stays on the machine that keeps it. */
-function keptWhy(word: string): string {
-	switch (word) {
-		case "Home":
-			return "its hypha keeps its documents at home";
-		case "Token":
-			return "it holds something shaped like a token";
-		case "Long":
-			return "it is too long to send";
-		default:
-			return `the node's word for why is ${word}`;
-	}
-}
-
 /** What a node's no comes to; nothing for a node from before the ask. */
 function failed(id: string, heard: Hypha): QuestResult | undefined {
 	if ("unanswered" in heard) {
@@ -291,18 +280,33 @@ export async function showFar(
 	const { record, document } = heard;
 	remember(state, record);
 	const section = Boolean(params.title?.trim() || params.query?.trim());
+	const said = document && "said" in document ? document.said : undefined;
+	// A README's words are searched in its hypha's Journey too, which
+	// the node is asked for only where the search reads lines at all.
+	const sought =
+		quest && said !== undefined ? wordsSought(said, params) : undefined;
+	const journey =
+		sought === undefined
+			? undefined
+			: await farJourney(
+					(file) => ask(named.quest, file, signal),
+					record,
+					holding(sought),
+				);
 	const text =
-		document && "said" in document
-			? readText(
+		said === undefined
+			? undefined
+			: readText(
 					{
 						name: id,
 						where: KEPT_ELSEWHERE,
-						text: document.said,
+						text: said,
 						readOnly: true,
+						...(journey ? { journey } : {}),
+						...(quest ? {} : { hypha: named.quest }),
 					},
 					params,
-				)
-			: undefined;
+				);
 	if (!quest || section) {
 		if (text) {
 			return text.ok

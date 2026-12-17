@@ -213,13 +213,27 @@ asks for by hand. A rollover asks the same start again, so it too now
 ends the process where parking is off, rather than switching logs
 within it.
 
-A start again on the log the session runs on, as moved links ask
-or its person asks by hand, takes its bash calls with it: one out
-within its watch holds it no longer, and job-workflow lets the calls
-go at the quit and takes them up as the log is opened again
-(`lib/internal/session/restart-carries.ts`). On 9 December three
-sessions ran code ten to seventeen hours old, each refused a start
-every ten minutes for a command it laid again as the last ended. A
+A start again on the log the session runs on, as moved links or a
+grown process ask or its person asks by hand, takes its bash calls
+with it: one out within its watch holds it no longer, and
+job-workflow lets the calls go at the quit and takes them up as the
+log is opened again (`lib/internal/session/restart-carries.ts`). On
+9 December three sessions ran code ten to seventeen hours old, each
+refused a start every ten minutes for a command it laid again as the
+last ended. A wait for word (`mesh_sense`) goes with it the same
+way: it keeps nothing running, the quit writes it in the log, and
+the pi opened on the log waits on under the job's id. On 17 December
+a session that always held one, grown past 1,300 MB, was refused its
+start for that wait and kept what it held. The quit ends the pi's
+presence, so its node lets go of what it kept of the session's senses
+and takes each anew as the pi that starts says it, told how it stands
+with nothing marked as changed. So the wait is written without its
+marks of the node's records and with what each unit held as it last
+read it, and the pi that starts is told how a sense stands only
+where a unit holds something else: no turn for a start, and no
+change made between the quit and the start is missed. A room's seat
+writes what each unit held the same way. A park that keeps bash
+calls in a host takes no wait with it. A
 fleet, a review round, a heavy run, a call a day old or past its
 time limit, and an end not yet said hold it as before, and so does
 every job where the start is on another log, as a rollover's is,

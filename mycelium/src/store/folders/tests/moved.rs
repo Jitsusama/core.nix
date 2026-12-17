@@ -524,3 +524,49 @@ fn a_look_beside_one_under_way_looks_at_the_files_that_one_took() {
         "each read by its name, the folder not listed"
     );
 }
+
+// Its own fault: a look that mends what waits unread before it
+// learns whether its word of a file is kept, and answers what stands
+// kept as whole by what it read itself. An older look that read a
+// file then takes away the mark a newer one left on finding it
+// unread: the file is neither kept nor waited on nor named, the
+// older look's reading stands as whole without it, and its session
+// reads as gone until the minute's listing, though its file stands.
+#[test]
+fn a_file_a_newer_look_left_unread_waits_though_an_older_look_read_it() {
+    let (_dir, store) = store();
+    let _watch = store.reading.watch();
+    put(&store, "s-stands", "first");
+    assert_eq!(sessions(&store), ["s-stands"], "the first reading");
+    let listed = store.presence_listings();
+    let fails = |how: Option<io::ErrorKind>| {
+        *store.counted.failing.lock().expect("the knob") =
+            how.map(|kind| ("s-kept.json".to_owned(), kind));
+    };
+
+    put(&store, "s-kept", "first");
+    let (open, held) = held_look(&store);
+    fails(Some(io::ErrorKind::Other));
+    assert_eq!(
+        sessions(&store),
+        ["s-stands"],
+        "a look beside the held one can't read the file that one read"
+    );
+    open.send(()).expect("the held look goes on");
+    assert_eq!(
+        held.join().expect("the held look ends"),
+        ["s-stands"],
+        "the held look's word of the file yields to the newer"
+    );
+    fails(None);
+    assert_eq!(
+        sessions(&store),
+        ["s-kept", "s-stands"],
+        "the file, untouched and named by nothing, is read at the next reading"
+    );
+    assert_eq!(
+        store.presence_listings() - listed,
+        0,
+        "by its name, the folder not listed"
+    );
+}

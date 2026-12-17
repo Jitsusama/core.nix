@@ -28,7 +28,12 @@
  * machine a session leaves packs parts only where its node says of
  * its own road that it reaches here as well
  * ({@link scratchPartsSaid}, scratch-parts-packed.ts). A pi-carry
- * older than the key says none, and lays one archive. Whatever else the
+ * older than the key says none, and lays one archive. And
+ * `scratchPartsAwaited`, that an arrival here starts its session
+ * ahead of such parts and lays them once they have landed
+ * (scratch-late-parts.ts), as a node sends them: a pi-carry that
+ * says `scratchParts` alone reads its parts as it comes on, and
+ * would call ones still on their way missing. Whatever else the
  * line holds is passed over, so a later pi-carry may say more. A
  * reader vouches for nothing it can't read: a word of another
  * number, one that is no such line, one longer than any pi-carry
@@ -75,6 +80,7 @@ export function takesSaid(disk?: Pick<RoomDisk, "isFolder">): string {
 		sharedTrees: made,
 		wants: true,
 		scratchParts: true,
+		scratchPartsAwaited: true,
 	});
 }
 

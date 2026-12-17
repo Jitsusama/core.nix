@@ -3,7 +3,8 @@
  * what it keeps of each: which folders the walk takes for one, and that
  * a fenced command and pi's file tools are kept from a found clone's
  * settings and hooks while its tree and what a commit writes stay
- * writable.
+ * writable. The same for the one clone kept by its name, Nix's store
+ * of fetched sources in the home folder's cache.
  */
 
 import { describe, expect, it } from "vitest";
@@ -16,11 +17,13 @@ import {
 	CLONE_DEPTH,
 	homeClones,
 } from "../../../../lib/internal/fence/fence-home-clones.ts";
+import { seatbeltProfile } from "../../../../lib/internal/fence/fence-seatbelt.ts";
 import { diskOf } from "./support/disk-of.ts";
 
 const HOME = "/home/someone";
 const STATE = `${HOME}/.local/state`;
 const SHARE = `${HOME}/.local/share`;
+const NIX_STORE = `${HOME}/.cache/nix/tarball-cache-v2`;
 
 /** What a git folder holds, as the walk and the fence ask of it. */
 function gitAt(git: string): string[] {
@@ -86,6 +89,23 @@ describe("the clones found in the home folder's state and data", () => {
 	it("finds none in a state folder that is a link", () => {
 		const disk = diskOf(gitAt(`${STATE}/net/core/.git`), [STATE]);
 		expect(homeClones(HOME, disk)).toEqual([]);
+	});
+
+	it("finds Nix's store of fetched sources by its name in the cache, and nothing beside it there", () => {
+		const disk = diskOf([
+			...gitAt(NIX_STORE),
+			...gitAt(`${HOME}/.cache/nix/gitv3/one`),
+			...gitAt(`${HOME}/.cache/other/.git`),
+		]);
+		expect(homeClones(HOME, disk)).toEqual([NIX_STORE]);
+	});
+
+	it("finds no store where its folder is no repository, or lies through a link", () => {
+		expect(homeClones(HOME, diskOf([`${NIX_STORE}/notes`]))).toEqual([]);
+		for (const link of [`${HOME}/.cache`, `${HOME}/.cache/nix`, NIX_STORE]) {
+			const disk = diskOf(gitAt(NIX_STORE), [link]);
+			expect(homeClones(HOME, disk), `a link at ${link}`).toEqual([]);
+		}
 	});
 
 	it("takes a tree whose .git is a file for no clone, and looks no deeper in it", () => {
@@ -294,5 +314,59 @@ describe("what the fence keeps of a clone in the home folder's state and data", 
 			fenceRefusesWrite(`${git}/config`, at, mine),
 			"its settings refused to pi's file tools",
 		).toBe(false);
+	});
+});
+
+describe("what the fence keeps of Nix's store of fetched sources", () => {
+	const disk = diskOf([...gitAt(NIX_STORE), `${NIX_STORE}/objects/pack/`]);
+	const place = { home: HOME, runtimeDir: undefined };
+	const args = fenceArgs(place, disk);
+	const kept = ["config", "hooks", "info"].map(
+		(name) => `${NIX_STORE}/${name}`,
+	);
+	const readOnly = (path: string) =>
+		args.some(
+			(word, at) =>
+				word === "--ro-bind" && args[at + 1] === path && args[at + 2] === path,
+		);
+
+	it("binds its settings, hooks and info read-only for a command, and not its packs or refs", () => {
+		for (const path of kept) expect(readOnly(path), path).toBe(true);
+		for (const path of [
+			NIX_STORE,
+			`${NIX_STORE}/objects`,
+			`${NIX_STORE}/objects/pack`,
+			`${NIX_STORE}/refs`,
+		]) {
+			expect(readOnly(path), `${path} kept`).toBe(false);
+		}
+	});
+
+	it("says the same to a Mac's fence", () => {
+		const { profile } = seatbeltProfile(args, {
+			sockets: [],
+			real: (path) => path,
+		});
+		for (const path of kept) {
+			expect(profile, path).toContain(`(deny file-write* (subpath "${path}"))`);
+		}
+	});
+
+	it("keeps pi's file tools from them, and not from its packs or refs", () => {
+		const refused = (path: string) => fenceRefusesWrite(path, place, disk);
+		for (const path of [
+			`${NIX_STORE}/config`,
+			`${NIX_STORE}/hooks/pre-commit`,
+			`${NIX_STORE}/info/attributes`,
+		]) {
+			expect(refused(path), `${path} written`).toBe(true);
+		}
+		for (const path of [
+			`${NIX_STORE}/objects/pack/pack-1.pack`,
+			`${NIX_STORE}/refs/heads/main`,
+			`${HOME}/.cache/nix/config`,
+		]) {
+			expect(refused(path), `${path} refused`).toBe(false);
+		}
 	});
 });

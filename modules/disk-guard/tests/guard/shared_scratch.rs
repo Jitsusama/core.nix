@@ -263,7 +263,7 @@ fn a_ledger_that_cant_be_read_and_a_folder_of_them_not_there_are_noted() {
     let notes = home.noted(&[&home.ledgers, &home.further, &gone]);
     let kept = |why: &str| LedgerNote {
         keeps: true,
-        tail: format!("can't be read ({why}), so all its quest left is kept until it can"),
+        tail: format!("can't be read ({why}), so all its hypha left is kept until it can"),
         place: String::new(),
     };
     let list = kept("it isn't a JSON object");
@@ -288,7 +288,7 @@ fn a_ledger_that_cant_be_read_and_a_folder_of_them_not_there_are_noted() {
     assert_eq!(said(&home.ledgers, long), Some(&kept(&cut)), "{notes:?}");
     let missing = LedgerNote {
         keeps: false,
-        tail: "isn't there, so no quest is read as shared through it".to_owned(),
+        tail: "isn't there, so no hypha is read as shared through it".to_owned(),
         place: String::new(),
     };
     assert_eq!(notes.noted.get(&gone), Some(&missing), "{notes:?}");
@@ -399,14 +399,14 @@ fn a_ledger_that_keeps_a_quest_is_said_whole_as_a_warning() {
     let level = if cfg!(target_os = "linux") { "<4>" } else { "" };
     let said = format!(
         "{level}disk-guard: {} can't be read (missing field `files`), so \
-         all its quest left is kept until it can; its reader stopped at \
+         all its hypha left is kept until it can; its reader stopped at \
          line 1 column 11",
         ledger.display()
     );
     assert_eq!(line, Some(said), "the line said wasn't whole");
     let missing = notes.noted.get(&gone).map(|note| note.line(&gone));
     let said = format!(
-        "disk-guard: {} isn't there, so no quest is read as shared through it",
+        "disk-guard: {} isn't there, so no hypha is read as shared through it",
         gone.display()
     );
     assert_eq!(missing, Some(said), "a folder not there was marked");
@@ -437,7 +437,7 @@ fn a_reason_is_cut_only_where_that_makes_it_shorter() {
         let tail = notes.noted.get(&ledger).map(|note| note.tail.clone());
         let tail = tail.unwrap_or_default();
         let why = tail.strip_prefix("can't be read (").unwrap_or_default();
-        let end = "), so all its quest left is kept until it can";
+        let end = "), so all its hypha left is kept until it can";
         why.strip_suffix(end).unwrap_or_default().to_owned()
     };
     let whole = why(quests[0].0);

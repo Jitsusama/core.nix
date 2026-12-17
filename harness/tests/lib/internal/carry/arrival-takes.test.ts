@@ -26,8 +26,16 @@ describe("what a pi-carry says its arrival takes", () => {
 	// reads only the older, and takes a line without it for no word.
 	it("says on a room's disk that it makes a tree in the room's shared trees, on one line, under its newer key and its older", () => {
 		expect(takesSaid(ROOM)).toBe(
-			'{"takes":1,"roomTrees":true,"sharedTrees":true,"wants":true,"scratchParts":true}',
+			'{"takes":1,"roomTrees":true,"sharedTrees":true,"wants":true,"scratchParts":true,"scratchPartsAwaited":true}',
 		);
+	});
+
+	it("says an arrival lays a scratch's parts that land after its session started, on any disk", () => {
+		const said = [takesSaid(ROOM), takesSaid(diskOf())].map(
+			(line) => JSON.parse(line).scratchPartsAwaited,
+		);
+
+		expect(said).toEqual([true, true]);
 	});
 
 	it("says an arrival lays again what its session had standing to its person, on any disk", () => {
@@ -40,7 +48,7 @@ describe("what a pi-carry says its arrival takes", () => {
 
 	it("says it makes none where the disk is no room's", () => {
 		const none =
-			'{"takes":1,"roomTrees":false,"sharedTrees":false,"wants":true,"scratchParts":true}';
+			'{"takes":1,"roomTrees":false,"sharedTrees":false,"wants":true,"scratchParts":true,"scratchPartsAwaited":true}';
 		expect(takesSaid(diskOf("/world/trees")), "no store").toBe(none);
 		expect(takesSaid(diskOf()), "neither mark").toBe(none);
 	});

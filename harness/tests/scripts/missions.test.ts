@@ -10,11 +10,12 @@ import { missionsDay, missionsDayFile } from "../../scripts/missions.ts";
 
 const NOW = Date.parse("2026-12-16T06:00:00Z");
 
-/** A row that spent `here` and landed `live` changes that are live. */
+/** A row that spent `here`, a dollar of it the day before, and landed `live` changes that are live. */
 const row = (quest: string, here: number, live: number) => ({
 	quest,
 	here,
 	said: 0,
+	day: 1,
 	live: Array.from({ length: live }, (_, at) => ({
 		url: `https://github.com/acme/widgets/pull/${at + 1}`,
 		at: NOW - 1,
@@ -37,7 +38,7 @@ describe("a day's missions as data", () => {
 		]);
 	});
 
-	it("says when and where it was read, what it came to and each row in reading order", () => {
+	it("says when and where it was read, what it came to and each row in reading order, its changes named", () => {
 		const input: MissionsInput = {
 			now: NOW,
 			rows: [
@@ -58,9 +59,10 @@ describe("a day's missions as data", () => {
 			kept.unnamed,
 			kept.built,
 			kept.rows.map((one: { quest: string }) => one.quest),
+			kept.rows[1].live,
 		]).toEqual([
-			1,
-			"2026-12-16T06:00:00.000Z",
+			2,
+			NOW,
 			"kestrel",
 			{
 				missions: 2,
@@ -68,10 +70,24 @@ describe("a day's missions as data", () => {
 				said: 0,
 				nothingLive: { missions: 1, spent: 9 },
 				whole: 2,
+				day: {
+					on: "2026-12-15",
+					missions: 2,
+					spent: 2,
+					whole: 2,
+					nothingLive: { missions: 1, spent: 1 },
+				},
 			},
 			2,
 			null,
 			["QEST-20261203-TALKS1", "QEST-20261201-SHIPS1"],
+			[
+				{
+					url: "https://github.com/acme/widgets/pull/1",
+					at: NOW - 1,
+					ref: "widgets#1",
+				},
+			],
 		]);
 	});
 });

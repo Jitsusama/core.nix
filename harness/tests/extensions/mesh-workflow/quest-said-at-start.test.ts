@@ -1,21 +1,22 @@
 /**
  * A session this machine's record puts on no quest as the mesh starts,
  * as one carried here or freshly spawned is until the quest workflow's
- * own start records it: its first turn's note names its orchestrator
- * once its quest is said on the bus, and no later note corrects it.
+ * own start records it: its presence says its hypha once that is said
+ * on the bus, its first turn's note names no session above it though
+ * a hypha above carries an old mark, and no later note corrects it.
  */
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { advisory } from "../../../extensions/mesh-workflow/delivery.ts";
+import { ADVISORY } from "../../../extensions/mesh-workflow/delivery.ts";
 import { SESSION_QUEST_CHANGED } from "../../../lib/internal/quest/sessions/session-quest.ts";
 import { createPresences } from "../../../lib/mesh/presence.ts";
 import { fixture, session, startSession } from "./support/mesh.ts";
 
 const QUEST = "QEST-20261021-7M6JKG";
 
-/** The fixture's quest, under 5GV2AH, which orchestrates it. */
+/** The fixture's hypha, under 5GV2AH, which still carries a mark. */
 function orchestrated(): void {
 	for (const [id, parent, mark] of [
 		[QUEST, "QEST-20261021-5GV2AH", ""],
@@ -32,10 +33,9 @@ function orchestrated(): void {
 /** Where this machine records the fixture's session. */
 const record = () => join(fixture.paths.sessions, `${session}.json`);
 
-/** Whom the session's presence says orchestrates it. */
-const orchestratedBy = () =>
-	createPresences(join(fixture.paths.mesh, "presence")).of(session)
-		?.orchestratedBy;
+/** What the session's presence says of itself. */
+const said = () =>
+	createPresences(join(fixture.paths.mesh, "presence")).of(session);
 
 /** The first turn's prompt section and whatever was said beside it. */
 async function firstNote(
@@ -49,20 +49,19 @@ async function firstNote(
 }
 
 describe("a session recorded on its quest after the mesh starts", () => {
-	it("names its orchestrator in its first turn's note once its quest is said on the bus", async () => {
+	it("says its hypha once that is said on the bus, and names no session above it in its first turn's note", async () => {
 		orchestrated();
 		rmSync(record());
 		const { fire, emit } = await startSession();
 		writeFileSync(record(), JSON.stringify({ quest: QUEST }));
-		expect(orchestratedBy(), "its peer read no quest").toBeUndefined();
+		expect(said()?.quest, "its peer read no hypha").toBeUndefined();
 
 		emit(SESSION_QUEST_CHANGED, { quest: QUEST });
 
-		expect(orchestratedBy()).toBe("5GV2AH");
+		expect(said()?.quest).toBe(QUEST);
+		expect(Object.keys(said() ?? {})).not.toContain("orchestratedBy");
 		const note = await firstNote(fire);
-		expect(note.section).toBe(
-			`[Mesh messages] ${advisory({ address: "5GV2AH", by: "mark" })}`,
-		);
+		expect(note.section).toBe(`[Mesh messages] ${ADVISORY}`);
 		expect(note.beside, "and nothing corrects it").toBeUndefined();
 	});
 });

@@ -21,7 +21,9 @@
  * What is never read as delivered: a landing a later commit on its
  * trunk says it reverts, asked of the host as one search for the
  * commit it merged as; a landing with no such commit kept; one in a
- * repository no machine's build holds; and anything where the node
+ * repository no machine's build holds, or, for a change to the
+ * harness, where no living session there says the code it runs
+ * (grounds.ts); and anything where the node
  * or the host gave no answer, which is asked again at the next turn
  * and closes nothing meanwhile.
  *
@@ -63,6 +65,7 @@ import { join } from "node:path";
 import { isRecord } from "../../internal/record.ts";
 import { writeWhole } from "../../internal/write-whole.ts";
 import type { BuiltFrom } from "../built-from.ts";
+import { codeGround, groundsOf } from "./grounds.ts";
 import { ownerFolder } from "./own-changes.ts";
 import {
 	landingsOf,
@@ -252,12 +255,18 @@ export function forgetLeftOpen(dir: string, quest: string): void {
 }
 
 /**
- * The builds `built` names as one line, the same for the same builds
- * in any order: what a hypha is kept as held against.
+ * The builds `built` names as one line, with the code each machine's
+ * living sessions run, the same for the same in any order: what a
+ * hypha is kept as held against. The code is in it since a change to
+ * the harness is delivered by a session loading it, with no build
+ * of the machine's system moving.
  */
 export function buildsSaid(built: readonly BuiltFrom[]): string {
 	return built
-		.map(({ machine, commit }) => `${machine}=${commit}`)
+		.flatMap(({ machine, commit, code = [] }) => [
+			`${machine}=${commit}`,
+			...code.map((run) => `${machine}#code=${run.commit}`),
+		])
 		.sort()
 		.join(" ");
 }
@@ -457,11 +466,16 @@ export interface DeliveredTo {
 	readonly machine: string;
 	/** The commit its system is built from, whole. */
 	readonly commit: string;
+	/**
+	 * The commit the harness its living sessions run is built from,
+	 * whole, where a landing was held against that code.
+	 */
+	readonly code?: string;
 }
 
 /** What holding a hypha's landings against the person's machines found. */
 export type Delivery =
-	/** Every landing is on every machine whose build holds its repository. */
+	/** Every landing is on every machine that holds what it moved. */
 	| {
 			readonly found: "delivered";
 			readonly to: readonly DeliveredTo[];
@@ -477,8 +491,9 @@ export type Delivery =
 /**
  * Hold the landings among `changes` against what the person's
  * machines are built from, asking the node and the changes' host as
- * `asks` say. A hypha with no landing waits, as does one with a
- * landing in a repository no machine's build holds.
+ * `asks` say, each against what it moved (grounds.ts). A hypha with
+ * no landing waits, as does one with a landing no machine's build,
+ * or no living session's code, can be held against.
  */
 export async function deliveryOf(
 	changes: readonly OwnChange[],
@@ -494,11 +509,13 @@ export async function deliveryOf(
 	if (built === undefined || machines === undefined) {
 		return { found: "unanswered" };
 	}
-	const repositories = new Set(
-		landings.map(({ change }) => repositoryOf(change.url)),
+	const grounds = new Set(
+		landings.flatMap(({ change }) =>
+			groundsOf(repositoryOf(change.url), change.stands?.moves),
+		),
 	);
 	const silent = machines.some(({ unanswered }) =>
-		unanswered.some((repository) => repositories.has(repository)),
+		unanswered.some((ground) => grounds.has(ground)),
 	);
 	if (silent) return { found: "unanswered" };
 	const { notOn, unread } = undeliveredOf(changes, machines);
@@ -506,18 +523,25 @@ export async function deliveryOf(
 	const undone = await undoneOnTrunk(landings, asks.gh);
 	if (undone === undefined) return { found: "unanswered" };
 	if (undone.length > 0) return { found: "undone", changes: undone };
-	const holds = new Set(
+	const holds = new Map(
 		machines
 			.filter(({ held }) =>
-				held.some(({ repository }) => repositories.has(repository)),
+				held.some(({ repository }) => grounds.has(repository)),
 			)
-			.map(({ machine }) => machine),
+			.map(({ machine, running = [] }) => [
+				machine,
+				running.find(({ repository }) => grounds.has(codeGround(repository)))
+					?.commit,
+			]),
 	);
 	return {
 		found: "delivered",
 		to: built
 			.filter(({ machine }) => holds.has(machine))
-			.map(({ machine, commit }) => ({ machine, commit })),
+			.map(({ machine, commit }) => {
+				const code = holds.get(machine);
+				return { machine, commit, ...(code === undefined ? {} : { code }) };
+			}),
 		changes: landings.map(({ change }) => change.url),
 	};
 }
@@ -534,13 +558,18 @@ function changesSaid(changes: readonly string[]): string {
 	);
 }
 
-/** The machines and their builds, as one phrase. */
+/**
+ * The machines and their builds, as one phrase, each with the code
+ * its sessions run where a landing was held against that.
+ */
 function buildsNamed(to: readonly DeliveredTo[]): string {
 	return SAID_TOGETHER.format(
-		to.map(
-			({ machine, commit }) =>
-				`${machine}, built from ${commit.slice(0, COMMIT_SAID)}`,
-		),
+		to.map(({ machine, commit, code }) => {
+			const built = `${machine}, built from ${commit.slice(0, COMMIT_SAID)}`;
+			return code === undefined
+				? built
+				: `${built} and running a harness built from ${code.slice(0, COMMIT_SAID)}`;
+		}),
 	);
 }
 

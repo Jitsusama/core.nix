@@ -15,7 +15,11 @@
  * no quest is loaded, which is the start's own work. The cell is the
  * one its node's book counted the start toward, asked of the node
  * through the worker socket and not read from the words the session
- * was started with. One made later, with a quest loaded, is that
+ * was started with. A start a cell asked on another machine is counted
+ * toward nobody where it lands, so there the cell is the one the
+ * relayed ask names, read as the hypha's asker is
+ * (./cell-asked-at-birth.ts), and the time the one that ask says. One
+ * made later, with a quest loaded, is that
  * quest's work and splits from no cell by this.
  *
  * Only the first: the node says the same of a hold for as long as it

@@ -565,7 +565,7 @@ impl Source {
                 {
                     return Err(format!(
                         "its {name} is under six hours, which a critically full disk waits \
-                         for what a quest left in its tmp/"
+                         for what a hypha left in its tmp/"
                     ));
                 }
             }

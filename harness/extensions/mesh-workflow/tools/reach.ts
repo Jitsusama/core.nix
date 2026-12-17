@@ -25,7 +25,9 @@ import { wantingOf } from "./said.ts";
  * The peers' home groups among `groups` that no session in this mesh
  * goes by, there or ended. The node writes the presence of every
  * session in this realm here, those on other machines too, so such an
- * address is mistyped or belongs to a realm kept apart from this one.
+ * address is mistyped, belongs to a realm kept apart from this one, or
+ * is a cell's whose session a node let go, which the records still
+ * know (unheard.ts).
  * `known` names homes heard of otherwise, as a message's sender.
  */
 export function unheardOf(
@@ -193,9 +195,7 @@ export function reach(
  * December. Nothing for news, which starts no
  * turn anywhere; nor for an answer to a question that window asked,
  * which it waits on and takes its turn for, though one answering its
- * news or its hold is kept as any other; nor where its presence says
- * it orchestrates, since it then takes its turn whatever the flag,
- * last judged before its role changed, still says.
+ * news or its hold is kept as any other.
  */
 function ownWindows(
 	message: Message,
@@ -212,7 +212,6 @@ function ownWindows(
 			address === undefined ||
 			one.ownWindow !== true ||
 			one.session === peer.session ||
-			one.orchestrates !== undefined ||
 			(answered?.intent === "question" &&
 				one.addresses.includes(answered.from)) ||
 			!one.addresses.some((each) => addressed.includes(homeOf(each)))
@@ -337,10 +336,7 @@ function idleAddressed(
 		) {
 			return [];
 		}
-		const leadsThis =
-			peer.orchestratedBy !== undefined &&
-			one.addresses.includes(peer.orchestratedBy);
-		return leadsThis ? [] : [address];
+		return [address];
 	});
 }
 

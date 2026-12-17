@@ -39,6 +39,24 @@ export const storeEndingAt =
 			? Promise.resolve(said)
 			: exec(command, args);
 
+/** Whether git is asked with `args` which refs stand at a commit. */
+export const asksWhatStandsAt = (args: readonly string[]): boolean =>
+	args.some((arg) => arg.startsWith("--format=%(if:equals="));
+
+/**
+ * Whether git is asked with `args` which refs name a commit: those
+ * that hold it, or those that stand at it.
+ */
+export const asksWhatNames = (args: readonly string[]): boolean =>
+	asksWhatStandsAt(args) || args.some((arg) => arg.startsWith("--contains="));
+
+/** The exec above, but for a store asked what names a commit, which ends as `said`. */
+export const storeNamingAs =
+	(said: Said) => (command: string, args: readonly string[]) =>
+		args[0]?.startsWith("--git-dir=") === true && asksWhatNames(args)
+			? Promise.resolve(said)
+			: exec(command, args);
+
 /** A git that was stopped before it answered. */
 export const STOPPED: Said = { code: 143, stdout: "", stderr: "" };
 

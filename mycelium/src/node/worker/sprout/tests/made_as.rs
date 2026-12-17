@@ -3,8 +3,9 @@
 //! session is handed that id in a seed, behind a sprout's own guard
 //! below its asker's hold as beside it, and told first what a lane
 //! naming none is; the id is held and refused as the node's own socket
-//! holds and refuses it; and what is said where the seed is left out,
-//! or where a machine places no lane in its fence.
+//! holds and refuses it; that a lane of the most words this socket
+//! takes keeps its seed; and what is said where a machine places no
+//! lane in its fence.
 //!
 //! Whoever starts a cell learns its address only once its session is
 //! up and has made its quest. An asker that mints the quest's id and
@@ -315,48 +316,51 @@ async fn an_id_that_may_not_be_named_is_refused_at_a_worker_socket_as_at_the_nod
     }
 }
 
-// Words past what a seed holds go unseeded, and the id with them. The
-// lane is then the lane naming no id, a bare pi told its first words,
-// whose session makes its quest under an id of its own, and the log
-// says why the seed went and that the id went with it.
+// A cell says its brief to this socket, which takes 8192 bytes of
+// words and refuses a byte more, and a seed holds twice that. So no
+// lane's seed goes for its words, and the id never with it: a lane of
+// the most words this socket takes runs a sprout's own command, its
+// seed saying those words whole and the id named, and the log says
+// nothing was left out.
 #[tokio::test]
-async fn a_lane_whose_seed_is_left_out_is_the_lane_naming_no_id_and_the_log_says_the_id_went() {
+async fn a_lane_of_the_most_words_a_worker_socket_takes_is_handed_the_id_in_its_seed() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, given, _book) = a_machine(dir.path(), "skiff");
-    let long = "a".repeat(4001);
+    let most = "a".repeat(8192);
     let before = crate::lines::said().len();
 
-    sprouts(&skiff, json!({"words": [long.as_str()], "quest_as": UNDER}))
+    sprouts(&skiff, json!({"words": [most.as_str()], "quest_as": UNDER}))
         .await
-        .expect("it begins all the same");
+        .expect("it begins");
 
     let logged = crate::lines::said().split_off(before);
     let ran = fs::read_to_string(&given).expect("the holder was started");
     assert!(
-        !ran.contains(SEED) && !ran.lines().any(|word| word == "sprout"),
-        "words too long for a seed go unseeded, in a bare pi's command"
+        ran.lines().any(|word| word == "sprout"),
+        "a lane of the most words runs a sprout's own command, never a bare pi's"
     );
-    assert!(
-        ran.lines().any(|word| word == "pi") && ran.contains(&long),
-        "which is told its first words, the words asked among them"
+    let seed = seed_of(&sprouts_own(&given)).expect("which hands its session a seed");
+    assert_eq!(
+        (seed["words"].as_str().map(str::len), &seed["quest_as"]),
+        (Some(8192), &json!(UNDER)),
+        "that says its words whole and the id named"
     );
     let its_own: Vec<&String> = (logged.iter())
         .filter(|line| line.contains("naming an id for its quest"))
         .collect();
-    assert_eq!(
-        its_own,
-        [
-            &left_out(
-                "its seed is left out, its id with it: 4001 UTF-16 units of words, past the \
-                 4000 a session reads, so its first words alone make the quest, and a session \
-                 of it started again can't tell it made one"
-            ),
-            &left_out(
-                "the id its quest was to be made under, QEST-20261207-K3STR1, goes with its \
-                 seed, so its session makes that quest under an id of its own"
-            ),
-        ],
-        "the log says why the seed went, and that the id went with it"
+    assert!(
+        its_own.is_empty(),
+        "and the log says nothing was left out: {its_own:?}"
+    );
+
+    let longer = json!({"words": [format!("{most}a")], "quest_as": UNDER});
+    let refused = sprouts(&skiff, longer)
+        .await
+        .expect_err("a byte more than a worker socket takes");
+    assert!(
+        refused.contains("8192 bytes at most and these are 8193"),
+        "a byte more is refused whole, so no seed is weighed for it: {}",
+        &refused[..refused.len().min(200)]
     );
 }
 

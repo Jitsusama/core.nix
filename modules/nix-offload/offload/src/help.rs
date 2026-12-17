@@ -216,13 +216,13 @@ fn ask() -> Help {
     )
     .example(
         "nix-offload ask --quest QEST-20261112-0TUD09",
-        "gates this commit for a quest",
+        "gates this commit for a hypha",
     )
     .example(
         "nix-offload ask --quest QEST-20261112-0TUD09 --session SK1FF0 --on kestrel",
         "gates it on a named machine, for a session's journal",
     )
-    .option("--quest QUEST", "the quest whose scratch carries the gate")
+    .option("--quest QUEST", "the hypha whose scratch carries the gate")
     .option(
         "--session ADDRESS",
         "the asking session, for the gate's journal",
@@ -239,11 +239,11 @@ fn ask() -> Help {
     .exit(Exit::NotFound, "it isn't in a git tree with a commit")
     .exit(
         Exit::Unavailable,
-        "mycelium couldn't share the quest or start the gate",
+        "mycelium couldn't share the hypha or start the gate",
     )
     .exit(
         Exit::Refused,
-        "the node refused to share the quest or start the gate",
+        "the node refused to share the hypha or start the gate",
     )
     .exit(Exit::Bug, "it couldn't leave the gate's request")
     .exit(Exit::TryAgain, "no result came in time")
@@ -264,7 +264,7 @@ fn borrow() -> Help {
         "nix-offload borrow --quest QEST-20261112-0TUD09 --size large --hours 4 -- make",
         "runs a command with a large builder for four hours",
     )
-    .option("--quest QUEST", "the quest whose scratch carries the ask")
+    .option("--quest QUEST", "the hypha whose scratch carries the ask")
     .option(
         "--size SIZE",
         "small, of 8 jobs, or large, of 16; else small",
@@ -287,7 +287,7 @@ fn borrow() -> Help {
     )
     .exit(
         Exit::Unavailable,
-        "mycelium couldn't share the quest or ask for the builder",
+        "mycelium couldn't share the hypha or ask for the builder",
     )
     .exit(Exit::Refused, "the node or the lending machine refused")
     .exit(
@@ -303,14 +303,14 @@ fn lend() -> Help {
         "lend",
         "lends the worker that asked a builder, leaving where it is beside the asking",
     )
-    .argument("QUEST", "the quest that asked")
+    .argument("QUEST", "the hypha that asked")
     .argument("ID", "the lend's id, forty lowercase hex digits")
     .argument("WORKER", "the worker's name, as its link is pinned to")
     .example(
         "nix-offload lend QEST-20261112-0TUD09 0123456789abcdef0123456789abcdef01234567 skiff",
         "as mycelium starts it on the machine that lends",
     )
-    .exit(Exit::Usage, "it wasn't given a quest, an id and a worker")
+    .exit(Exit::Usage, "it wasn't given a hypha, an id and a worker")
     .exit(Exit::BadInput, "what was asked can't be lent")
     .exit(Exit::NotFound, "no request was left there")
     .exit(Exit::TryAgain, "as many builders are lent as may be")
@@ -321,7 +321,7 @@ fn lend() -> Help {
     )
     .exit(
         Exit::Config,
-        "there's no quest's scratch here to find the request in",
+        "there's no hypha's scratch here to find the request in",
     )
 }
 
@@ -358,9 +358,9 @@ fn ends_with() -> Help {
 fn answer() -> Help {
     Help::new(
         "answer",
-        "runs the gate a quest asked for at a commit, leaving its result beside the asking",
+        "runs the gate a hypha asked for at a commit, leaving its result beside the asking",
     )
-    .argument("QUEST", "the quest that asked")
+    .argument("QUEST", "the hypha that asked")
     .argument("COMMIT", "the commit it's gated at")
     .example(
         "nix-offload answer QEST-20261112-0TUD09 $(git rev-parse HEAD)",
@@ -368,7 +368,7 @@ fn answer() -> Help {
     )
     .exit(
         Exit::Usage,
-        "it wasn't given a quest's id and a full commit hash",
+        "it wasn't given a hypha's id and a full commit hash",
     )
     .exit(Exit::BadInput, "what was asked can't be gated")
     .exit(

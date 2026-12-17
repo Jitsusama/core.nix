@@ -293,8 +293,9 @@ impl Asked {
     /// a GitHub flake at a whole commit, or a git tree here that's its
     /// commit. Nothing applied, copied back or brought here, whose output
     /// is wanted, and nothing but checks, which are built for their passing.
-    pub fn kept_at(&self) -> Option<passed::At> {
-        self.checks_alone().then(|| self.at()).flatten()
+    /// The tree's files are read in `scratch` ([`clean_at`]).
+    pub fn kept_at(&self, scratch: &Path) -> Option<passed::At> {
+        self.checks_alone().then(|| self.at(scratch)).flatten()
     }
 
     /// Whether what's asked is checks alone, built for their passing.
@@ -310,9 +311,9 @@ impl Asked {
     /// is a VM test's subtests, as run-subtests sends them, with their
     /// pictures copied back: run again at the same commit with the same
     /// words, they pass again and take the same pictures.
-    pub fn subtests_at(&self) -> Option<(passed::At, String)> {
+    pub fn subtests_at(&self, scratch: &Path) -> Option<(passed::At, String)> {
         let run = self.subtests_run()?;
-        Some((self.at()?, run))
+        Some((self.at(scratch)?, run))
     }
 
     /// What's run as one line, when what's asked is a VM test's subtests
@@ -350,11 +351,11 @@ impl Asked {
     /// none for a folder asked for with a query of its own, which may
     /// read another commit than the tree's (`?rev=`) or more than it
     /// holds, so its pass would be kept where it wasn't built.
-    fn at(&self) -> Option<passed::At> {
+    fn at(&self, scratch: &Path) -> Option<passed::At> {
         match folder_of(&self.flake) {
             Some(_) if !as_git_tracks(&self.flake) => None,
             Some(_) if self.pinned.is_some() => self.pinned.as_ref()?.at.clone(),
-            Some(folder) => clean_at(&folder),
+            Some(folder) => clean_at(&folder, scratch),
             None => passed::At::of_github(&self.flake),
         }
     }
@@ -3707,7 +3708,7 @@ fn pinned_at(folder: &Path, scratch: &Path) -> Option<Pinned> {
     let top = PathBuf::from(git(&folder, &["rev-parse", "--show-toplevel"], None)?);
     let commit = committed(&top, scratch).ok()?;
     let tree = git(&top, &["rev-parse", &format!("{commit}^{{tree}}")], None)?;
-    let at = clean_at(&folder).filter(|at| at.commit == commit);
+    let at = clean_at(&folder, scratch).filter(|at| at.commit == commit);
     Some(Pinned { commit, tree, at })
 }
 
@@ -7429,12 +7430,17 @@ pub fn note_already(journal: &Path, at: u64, asked: &Asked, already: &[String]) 
 }
 
 /// Where the flake in `folder` is when its git tree is its commit: none
-/// with any change to what git tracks, which no commit names yet.
-pub fn clean_at(folder: &Path) -> Option<passed::At> {
+/// with any change to what git tracks, which no commit names yet, and
+/// none where its files can't be read in `scratch`, apart from the tree's
+/// own repository: a diff there reads a file whose time moved through
+/// the filter its config and attributes name (`archived/files.rs`).
+pub fn clean_at(folder: &Path, scratch: &Path) -> Option<passed::At> {
     let folder = fs::canonicalize(folder).ok()?;
     let top = PathBuf::from(git(&folder, &["rev-parse", "--show-toplevel"], None)?);
-    git(&top, &["diff", "--quiet", "HEAD"], None)?;
     let head = git(&top, &["rev-parse", "HEAD"], None)?;
+    if archived::unchanged(&top, &head, scratch) != Ok(true) {
+        return None;
+    }
     let dir = folder
         .strip_prefix(&top)
         .ok()
@@ -13304,5 +13310,23 @@ mod tests {
             refused.contains(&blob),
             "a bundle git couldn't pack didn't name the object it lacked: {refused}"
         );
+    }
+
+    // A run's pass is kept at its tree's commit while the tree's files
+    // are that commit's, and the diff that said so ran in the tree's own
+    // repository: a file whose time moved was read through the filter its
+    // config and its git folder's attributes name, as the person, outside
+    // the fence of the session that wrote them.
+    #[test]
+    fn where_a_trees_pass_is_kept_is_read_with_nothing_of_its_repository_run() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let (top, head) = crate::testing::planted_tree(folder.path());
+        let at = clean_at(&top, &folder.path().join("scratch"));
+        assert_eq!(
+            at.map(|at| at.commit),
+            Some(head),
+            "a tree whose file was only touched isn't at its commit"
+        );
+        crate::testing::ran_only_in_its_own(folder.path(), &top);
     }
 }

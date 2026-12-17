@@ -274,11 +274,11 @@ fn linked_at(revision: Option<&str>) -> Stood {
 fn fetched(tern: &Stood) -> bool {
     tern.asked_of_nix()
         .iter()
-        .any(|asked| asked.starts_with("nix-store --realise"))
+        .any(|asked| asked.starts_with("nix-store --") && asked.contains("--realise "))
 }
 
 /// A take of the harness at `path`.
-fn harness_take(path: &Path) -> Take {
+pub(super) fn harness_take(path: &Path) -> Take {
     Take {
         kind: Kind::Harness,
         path: path.to_owned(),
@@ -448,5 +448,37 @@ async fn a_harness_isnt_taken_where_what_its_profile_names_cant_be_found() {
     assert_eq!(
         asking::asked_of_its_unit(&tern, &harness_take(&path)).await,
         format!("{} sha256-AAAA\n", path.display())
+    );
+}
+
+// On a worker machine a harness was swept from the store minutes after
+// its unit took it. Its profile then named a build that was there no
+// more, and the node refused every later harness, for want of one to
+// hold it against, until a hand had the store fetch the lost build
+// back.
+#[tokio::test]
+async fn a_harness_is_taken_where_the_build_its_profile_names_is_gone_from_the_store() {
+    let tern = stood();
+    let profiles = &tern.given.harness.profiles;
+    let (profile, swept) = (profiles.join(harness::NAME), tern.path("jjj-swept"));
+    std::os::unix::fs::symlink(&swept, profiles.join("node-harness-7-link"))
+        .expect("its generation");
+    std::os::unix::fs::symlink("node-harness-7-link", &profile).expect("its profile");
+    let path = harness_at(&tern, "kkk-next", Some("2000\n"));
+    assert_eq!(
+        asking::asked_of_its_unit(&tern, &harness_take(&path)).await,
+        format!("{} sha256-AAAA\n", path.display()),
+        "it is asked of its unit, held to the machine's clock alone"
+    );
+    assert_eq!(
+        crate::lines::said_holding("the store holds no more"),
+        [format!(
+            "mycelium: {} names {}, a build the store holds no more, so {} is held against \
+             no harness before it",
+            profile.display(),
+            swept.display(),
+            path.display()
+        )],
+        "and the log says what the profile named"
     );
 }

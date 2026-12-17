@@ -11,7 +11,7 @@ said=$1
 failed=0
 
 # A line ending in what's wanted, so one saying more after the code doesn't pass for it.
-wanted="launcher: verb:wifi-join refused: WrongPassword"
+wanted='launcher: "verb:wifi-join" refused: "WrongPassword"'
 if ! WANTED=$wanted awk 'BEGIN { w = ENVIRON["WANTED"] }
   substr($0, length($0) - length(w) + 1) == w { found = 1 }
   END { exit !found }' "$said"; then

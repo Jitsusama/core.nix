@@ -36,6 +36,14 @@ export interface TitleViolation extends Violation {
  */
 export const MAX_TITLE_LENGTH = 72;
 
+/**
+ * A title length to aim for: nine tenths of the limit, to the five
+ * below. A limit said alone is written to, and a length judged by eye
+ * runs a few characters over, so a declaration says this beside the
+ * limit and the miss still lands inside it.
+ */
+export const TITLE_AIM = Math.floor((MAX_TITLE_LENGTH * 9) / 10 / 5) * 5;
+
 // The conventional-commit type words. A title that opens with one
 // of these followed by an optional `(scope)`, an optional `!` and
 // a colon is conventional-commit format, which the title
