@@ -1810,8 +1810,8 @@ Provider {
     // `collection`, the place of the launcher's it opens; `rows`, the walk under it, none
     // for the top, a part's row for Health and Footprint, Footprint then the node's cost
     // for that part of it, offered there as a door's row is (Mycelium.js's nodeCost), and
-    // Cells then its page for a cell; and `lands`, the row to rest on there, a quest's in Quests or a budget's in AI
-    // Spend, which are the launcher's own. Null for a link that names no place, a part the
+    // Cells then its page for a cell; and `lands`, the row to rest on there, a quest's in
+    // Quests or a budget's in AI Spend, which are the launcher's own. Null for a link that names no place, a part the
     // daemon doesn't serve, a cell nobody here has, or a quest or a budget not listed.
     function placeWalk(said) {
         const place = Mycelium.linked(said)?.place ?? "";
