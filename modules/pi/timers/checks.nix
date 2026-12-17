@@ -369,6 +369,62 @@ onLinux {
       touch $out
     '';
 
+  # The spend ledger is shed by night with nobody starting it: once a
+  # night at 08:22 by UTC and never caught up, only where its condition
+  # lets it, given the calls module's test, with logind's lock against
+  # sleep held for the run, by the store's node, told it is the night's,
+  # in the background, giving pages back at 4 GiB with no hard limit,
+  # ended after two hours, failing where it ends 3, and only where the
+  # harness is installed; a Mac gets none.
+  pi-sheds-its-ledger-by-night =
+    let
+      home = account workstation;
+      mac = account macWorkstation;
+      service = home.systemd.user.services.pi-ledger-shed-by-night;
+      timer = home.systemd.user.timers.pi-ledger-shed-by-night;
+      first = value: lib.head (lib.toList value);
+      condition = lib.splitString " " (first service.Service.ExecCondition);
+      start = first service.Service.ExecStart;
+    in
+    holds "pi-sheds-its-ledger-by-night"
+      "pi's shedding of its spend ledger by night starts other than once a night at 08:22 by UTC, catches up a night missed, starts without asking pi-ledger-shed-may-start with a-call-is-on, lets the machine sleep under it, runs a node off the PATH or without saying it is the night's, runs outside background.slice, holds past 4 GiB without giving pages back or has a hard limit, outlasts two hours, counts ending 3 as no failure, is wanted by a target itself, fails where the harness isn't installed, or reaches a Mac."
+      (
+        timer.Timer == {
+          OnCalendar = "*-*-* 08:22:00 UTC";
+        }
+        && lib.elem "timers.target" timer.Install.WantedBy
+        && !(service ? Install)
+        && lib.length condition == 2
+        && lib.hasSuffix "/bin/pi-ledger-shed-may-start" (lib.head condition)
+        && lib.hasSuffix "/bin/a-call-is-on" (lib.elemAt condition 1)
+        && lib.hasPrefix "${lib.getExe' pkgs.systemd "systemd-inhibit"} --what=sleep --mode=block " start
+        && lib.hasInfix " ${lib.getExe pkgs.nodejs} " start
+        && lib.hasSuffix "/scripts/shed-ledger.ts --night" start
+        && lib.hasSuffix "/scripts/shed-ledger.ts" (first service.Unit.ConditionPathExists)
+        && service.Service.Slice == "background.slice"
+        && service.Service.MemoryHigh == "4G"
+        && !(service.Service ? MemoryMax)
+        && service.Service.TimeoutStartSec == "2h"
+        && !(service.Service ? SuccessExitStatus)
+        && !(mac.systemd.user.services ? pi-ledger-shed-by-night)
+        && !(mac.systemd.user.timers ? pi-ledger-shed-by-night)
+      );
+
+  # The night shedding's start condition, the one its unit runs, at the
+  # edges of its hours by UTC on a clock that isn't UTC's, with a call
+  # on, one that can't be told of and a summary being made
+  # (ledger-shed-may-start-holds.sh).
+  pi-sheds-its-ledger-only-when-it-may =
+    let
+      service = (account workstation).systemd.user.services.pi-ledger-shed-by-night;
+      condition = lib.head (lib.toList service.Service.ExecCondition);
+      program = lib.head (lib.splitString " " condition);
+    in
+    pkgs.runCommandLocal "pi-sheds-its-ledger-only-when-it-may" { } ''
+      ${lib.getExe pkgs.bash} ${./ledger-shed-may-start-holds.sh} ${lib.getExe' pkgs.libfaketime "faketime"} ${program}
+      touch $out
+    '';
+
   # The sweep's room check, the one its unit runs, over readings of a
   # quiet machine, one at each mark, one past each, the worst of several
   # slices' stalls wherever it comes, named, with those not there or
