@@ -128,6 +128,13 @@ pub struct Memory {
     /// started tries afresh.
     #[serde(skip)]
     pub thaws_refused: std::collections::BTreeMap<String, (f64, u32)>,
+    /// The frozen writers taken with no record that are held on while
+    /// a fault of the moment keeps their open files from being read,
+    /// by unit, with the wall time that was last said: said as it
+    /// begins and a day on, not at every step. Never saved, as a
+    /// guard started reads afresh.
+    #[serde(skip)]
+    pub files_unread: std::collections::BTreeMap<String, f64>,
     /// The owners the last look found ended, so one ending since makes
     /// upkeep due, even across a restart.
     #[serde(default)]
@@ -249,6 +256,7 @@ impl Default for Memory {
             unanswered: std::collections::BTreeMap::new(),
             put_off: std::collections::BTreeMap::new(),
             thaws_refused: std::collections::BTreeMap::new(),
+            files_unread: std::collections::BTreeMap::new(),
             owners: None,
             emptied: std::collections::BTreeMap::new(),
             emptied_for: std::collections::BTreeMap::new(),

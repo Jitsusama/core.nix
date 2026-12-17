@@ -162,6 +162,7 @@ pub(super) fn forget(memory: &mut Memory, still: &[Frozen]) {
         frozen(unit) && (away || matches!(state, PutOff::Owed(_)))
     };
     memory.put_off.retain(kept);
+    memory.files_unread.retain(|unit, _| frozen(unit));
 }
 
 #[cfg(test)]

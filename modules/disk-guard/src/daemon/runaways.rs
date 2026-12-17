@@ -93,7 +93,7 @@ pub(super) fn thaw(
         // Read only for a thaw about to be made, and not at every
         // step one is put off: each look opens every file its
         // writer has open.
-        let roomy = roomy && !holds_on(&mut frozen, running, watched);
+        let roomy = roomy && !holds_on(&mut frozen, (running, watched), memory, tick);
         let (kept, outcome) = if roomy {
             match freeze.thaw(&frozen.unit) {
                 Ok(()) => {
