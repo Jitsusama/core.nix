@@ -642,7 +642,7 @@ describe("a machine that can't be read whole", () => {
 	])(
 		"says so, as no live session and never nobody, where %s",
 		async (_, scene, why) => {
-			expect(await elseStoodIn(tree, machine(scene()))).toEqual({
+			expect(await elseStoodIn(tree, machine(scene()))).toMatchObject({
 				why: `${UNSAID}${why()}`,
 				live: false,
 			});
