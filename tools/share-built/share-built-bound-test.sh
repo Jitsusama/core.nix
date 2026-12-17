@@ -7,9 +7,10 @@
 # handed on each path whose narinfo the command took; hands it a nar no
 # narinfo names only at a later run, once its seconds have passed, and
 # never one a narinfo names again; asks the store nothing; and takes
-# nothing where no main was handed on for within its hours, none names
-# anything of the folder, the command fails, what it keeps can't be read
-# or another run holds what was handed on.
+# nothing where names have been kept for less than its hours or never,
+# no main was handed on for within them, none names anything of the
+# folder, the command fails, what it keeps can't be read or another run
+# holds what was handed on.
 #
 #   bash share-built-bound-test.sh SHARE-BUILT
 set -euo pipefail
@@ -54,7 +55,8 @@ pack() {
   touch -d "$4" "$folder/${1%%-*}.narinfo"
 }
 
-# Lays what the runs that hand on kept, and the folder, anew. A run for a
+# Lays what the runs that hand on kept, and the folder, anew. They have
+# kept names for twenty-five hours, more than any run's. A run for a
 # main, now, named a package, a source, a deeper package and a check, as
 # what each path's name opens with; a run for another main, thirteen
 # hours ago, named one more. The folder holds, packed, the package, the
@@ -72,6 +74,7 @@ lay() {
   printf '%s\n' "$now a" "$now d" "$now e" "$now g" "$((now - 46800)) y" \
     > state/share-built/named
   printf '%s\n' "$now $main" "$((now - 46800)) $past" > state/share-built/named-for
+  printf '%s\n' "$((now - 90000))" > state/share-built/named-since
   pack a-package-out a1 3 '2026-12-16 17:00Z'
   pack e-source e1 1 '2026-12-16 17:00Z'
   pack g-deep-out g1 1 '2026-12-16 17:00Z'
@@ -164,6 +167,36 @@ rm at/take-fails
 run --bound "$folder" -- take
 says 0 "took 4 narinfos and 0 nars of $folder, 0 MiB" \
   "the narinfos a failed command left weren't taken by the next run"
+
+# The runs that hand on began to keep names two hours ago, as they do
+# when this first lands on a machine or its state folder was lost: what
+# a main named three hours ago is kept nowhere, so a run of twelve hours
+# would take it, and a run of one hour reads all it needs.
+lay
+began=$(date +%s)
+printf '%s\n' "$((began - 7200))" > state/share-built/named-since
+run --bound "$folder" -- take
+when='[0-2][0-9]:[0-5][0-9]Z [0-9]* [A-Z][a-z][a-z]'
+says 0 "took nothing: what a main names is kept here only since $when, under 12 h ago; a \
+run from $when reads 12 h of it$" \
+  "share-built took by names kept for two hours of its twelve"
+[ "$stands" = "$whole" ] || fail "the folder changed though names span too few hours: $stands"
+run --bound "$folder"
+says 0 "took nothing: what a main names is kept here only since $when, under 12 h ago" \
+  "share-built listed by names kept for two hours of its twelve"
+SHARE_BUILT_BOUND_HOURS=1 run --bound "$folder"
+says 0 "would take 4 narinfos and 3 nars of $folder, 6 MiB, .*, named within 1 h by a main \
+of the 1 this handed on for$" \
+  "a run of one hour didn't list over names kept for two"
+
+# No run that hands on has said since when it keeps names, as none has
+# on a machine whose runs are of before they kept any.
+lay
+rm state/share-built/named-since
+run --bound "$folder" -- take
+says 0 "took nothing: no run that hands on has kept here what a main names$" \
+  "share-built took where no run says since when names are kept"
+[ "$stands" = "$whole" ] || fail "the folder changed though no names are kept: $stands"
 
 lay
 sed -i "s/^[0-9]* $main\$/1 $main/" state/share-built/named-for

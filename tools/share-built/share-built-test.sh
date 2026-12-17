@@ -7,7 +7,8 @@
 # closure holds such a one, and all of them where the store can't say
 # what their closures hold; keeps, at every run, all that lies beneath
 # its main and every output of that, each once and none of over a day
-# ago, which a run that bounds a folder then leaves there; passes over a
+# ago, and once since when it keeps them, which a run that bounds a
+# folder then reads and leaves what they name there; passes over a
 # part its push fails and stops at its bound, ending 0 and handing the
 # rest on at the next run; builds first, for a keeper, what the store
 # lacks, and hands on what a failed build did build; and ends 0 with one
@@ -215,9 +216,17 @@ stale=$(awk -v now="$now" '$1 > now || $1 < now - 60' "$kept")
 [ -z "$stale" ] || fail "what the run's main names wasn't kept as named now: $stale"
 ran_for=$(cut -d ' ' -f 2 "$kept-for")
 [ "$ran_for" = "$main" ] || fail "the run didn't keep which main it ran for: $ran_for"
+since=$(awk -v now="$now" '$1 <= now && $1 >= now - 60' "$kept-since" || true)
+[ -n "$since" ] ||
+  fail "the first run to keep names didn't keep that names are kept since now, in $kept-since"
 
+# Names are kept since long ago, as a keeper's of some days are, and a
+# later run leaves that as it found it.
+printf '5\n' > "$kept-since"
 rm "$kept"
 run "$main" -- push carried
+since=$(tr '\n' ' ' < "$kept-since")
+[ "$since" = '5 ' ] || fail "a later run moved since when names are kept: $since"
 says 0 "handed on nothing: this store built nothing of $short's that it hasn't handed on$" \
   "share-built didn't say it had nothing new"
 [ "$pushed" = "carried $store/a-package-out $store/g-deep-out " ] ||
