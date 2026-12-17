@@ -70,7 +70,7 @@ it is shared only as a quest above another or its own record still
 waits to move aside, or a
 machine is first named as holding some of the quest or as having
 changed a file of its record or of its scratch; where its lines
-would pass the larger of half the whole's bytes and 65,536 bytes;
+would pass the larger of the whole's own bytes and 65,536 bytes;
 where a line that follows it was passed over; where a file of
 lines stands beside it; and where the disk holds anything but what
 the writing process last found there. A line whose count is more
@@ -114,7 +114,7 @@ link as no lines, and its keep writes the whole. And a mycelium
 older than lines
 reads none: a whole it writes is made from the whole before
 without them and names no number, so every line kept since that
-whole is lost, up to half its size, or 65,536 bytes where that is
+whole is lost, up to its size, or 65,536 bytes where that is
 more; of a file's lines the next read passes them over, and the
 log says so once a whole, with the quest and how many, and of the
 journal's it says nothing. A program outside mycelium
