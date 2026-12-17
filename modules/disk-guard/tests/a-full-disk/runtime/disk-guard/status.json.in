@@ -41,9 +41,9 @@
     {
       "at": @NOW-9000@,
       "kind": "git-temporary",
-      "path": "/home/joel/src/world/.git/objects/pack/tmp_pack_Xk2Pq9",
+      "path": "/home/joel/src/wharf/.git/objects/pack/tmp_pack_Xk2Pq9",
       "bytes": 1288490188,
-      "says": "Cleared what an unfinished git fetch left, ~/src/world/.git/objects/pack/tmp_pack_Xk2Pq9 (1.2 GiB of files)."
+      "says": "Cleared what an unfinished git fetch left, ~/src/wharf/.git/objects/pack/tmp_pack_Xk2Pq9 (1.2 GiB of files)."
     }
   ],
   "last": {

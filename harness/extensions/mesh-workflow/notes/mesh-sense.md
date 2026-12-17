@@ -77,10 +77,19 @@ session can be named the command is handed none. `wait` runs `mycelium sensed --
 says the record that changed as the job's result, since a
 receptor's word starts no turn unasked. What is shown is held to
 the grammar's letters and framed as outside data. Where no node
-keeps a tray the tool says so, and that the cell must look itself.
+answers for the tray the tool says so, and that the cell must look
+itself. A wait whose node stops answering under it, as a node that
+restarts does, reads the tray a minute apart until the node answers
+and is then asked again from what the node holds, each restart
+counted anew. Where the node answers none of sixteen reads running,
+leaves sixteen waits running unanswered, or the wait's own time
+passes first, the session is told once that the wait is gone and how
+to lay it again
+([`extensions/mesh-workflow/tools/sense-cut.ts`](../tools/sense-cut.ts)).
 Where a node keeps the tray and can't yet wait on it (a wait
-refused beside a read that answers), the wait reads again every
-quarter minute until there is word or its time passes.
+refused twice running, each at once beside a read that answers),
+the wait reads again every quarter minute until there is word or its
+time passes.
 A `wait` that names no `seconds` has no end: it asks its node an
 hour at a time under the one job, an hour passing starts no turn,
 and a move carries it as `still`. One that names `seconds` ends

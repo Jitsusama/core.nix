@@ -193,7 +193,10 @@ describe("what a session has waiting on its person, in its presence", () => {
 		).toMatch(/^Nothing was kept: /);
 		expect(waitingOf(waiting(), QUEST), "none of them kept").toEqual([]);
 
-		expect(await waits("boot", "osprey")).toMatch(/^Kept eero-login /);
+		// Written, and never said kept where nothing confirms it.
+		expect(await waits("boot", "osprey")).toMatch(
+			/^Wrote eero-login on this machine /,
+		);
 		expect(await raise({ id: TO_DO.id, done: true })).toMatch(
 			/no longer waits/,
 		);

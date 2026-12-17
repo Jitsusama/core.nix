@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
+use self::mark_named::{controls, names_a_mark};
 use self::pi_carry_said::{failed_why, how_ended};
 use super::cell::{self, Brought};
 use super::{
@@ -31,6 +32,7 @@ use crate::wire::{BulkPart, Reply, Request, Response, Start, Started, Taking, Te
 
 mod bulk_asked;
 mod looks;
+mod mark_named;
 mod may_be_given;
 mod named_in;
 mod pi_carry_said;
@@ -504,7 +506,7 @@ pub fn session_for_asked(
     if shares.given_a_session(to, quest) || shares.given_to_write(to, quest) {
         return Ok(false);
     }
-    let (read, whole) = (shares.given(to, quest), shares.given_attachments(to, quest));
+    let read = shares.given(to, quest);
     let begun = match shares.begun_read(quest) {
         Ok(false) => false,
         _ if read => false,
@@ -536,11 +538,6 @@ pub fn session_for_asked(
              carry again once it can be: {error}"
         )
     })?;
-    let less = if whole {
-        ", and is sent its attachments whole no more"
-    } else {
-        ""
-    };
     let ungated = if begun {
         ", as one that began it too, a worker having begun it, so no gate it asks of it \
          is answered"
@@ -549,7 +546,7 @@ pub fn session_for_asked(
     };
     said!(
         "mycelium: {to} is given a seat on {quest}{ungated}, for the carry there asked of \
-         {}{less}; it stays so{}, until the quest ends or \
+         {}; it stays so{}, until the quest ends or \
          `mycelium unshare {quest} --from {to}`",
         crate::declared::controls_escaped(from),
         if read {
@@ -1504,6 +1501,10 @@ impl Hands for Through {
             .map(|(session, hash)| (*session, hash.as_deref()))
             .collect();
         crate::share::crossing::done_looked(&self.shares, quest, here, &read).unwrap_or(false)
+    }
+
+    fn parts_named(&mut self, session: &str) -> usize {
+        self.parts_in_done(session)
     }
 
     fn bulk_send(&mut self, quest: &str, session: &str, to: &str) -> Result<usize, String> {
@@ -3043,18 +3044,6 @@ pub fn left_since(handover: &Path, since: jiff::Timestamp) -> Vec<String> {
         .collect();
     gone.sort();
     gone
-}
-
-/// Whether a mark can be named for `session` and hold it as its first
-/// line: one name in a folder, with no control character.
-fn names_a_mark(session: &str) -> bool {
-    Path::new(session).file_name() == Some(OsStr::new(session)) && !controls(session)
-}
-
-/// Whether `line` holds a control character, a line's end among them,
-/// so it would read as more or other than the one line it is to be.
-fn controls(line: &str) -> bool {
-    line.chars().any(char::is_control)
 }
 
 /// Puts what `brought` says of its session's cell in `handover`, beside

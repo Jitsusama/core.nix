@@ -2,14 +2,15 @@
 //! of cores or memory: summed over each machine counted that says
 //! them, weighed or not, since the oldest, one out of reach for a
 //! look by the last it said; none from a machine stopped or whose
-//! facts are stale; left out where none waits; and read by no
-//! verdict.
+//! facts are stale; and left out where none waits.
 
 use serde_json::json;
 
 use super::{Machine, machine, now, pack};
 use crate::balance::STALE_SECONDS;
 use crate::facts::Readiness;
+
+mod verdict;
 
 /// A second of 2026 the cases count from.
 const THEN: i64 = 1_797_454_000;
@@ -98,19 +99,4 @@ fn a_machine_stopped_or_stale_counts_as_none_and_one_out_of_reach_by_its_last_wo
     );
     let none = pack(&three(osprey(), vec![stopped, stale]));
     assert!(none.get("waited").is_none(), "none that counts: {none}");
-}
-
-// No verdict reads it: the three say what they say with it and
-// without, and nothing is asked for by it.
-#[test]
-fn runs_that_waited_move_no_verdict() {
-    let without = pack(&three(osprey(), vec![asked_at("heron")]));
-    let heron = saying(asked_at("heron"), (40, 640, THEN, 3));
-    let mut with = pack(&three(osprey(), vec![heron]));
-    let said = with.as_object_mut().expect("a pack").remove("waited");
-    assert_eq!(
-        said,
-        Some(json!({"runs": 40, "cores": 640, "since": THEN, "for_memory": 3}))
-    );
-    assert_eq!(with, without, "all else as it was");
 }

@@ -361,13 +361,18 @@ fn unsaid_and_held() -> Vec<(String, [usize; 4])> {
 // known_to_be_a_worker` in src/link/declared_heard.rs). A held one
 // is written twice more for each end in src/link/mod.rs, where the
 // end marks that a machine left its hold, which one yet to declare
-// has none of. And a word that waits on what a machine is known for
-// is held back by the count that bounds such a wait, where the
-// catch-up holds it.
+// has none of, and once where a chemosense is answered
+// (src/link/asks/chemosense.rs), for the words a held machine says
+// to a worker beside it, as a quest's asks say them; one yet to
+// declare is taken there with it, by the one reading both share
+// (`stands_beside`). And a word that waits on what a machine is
+// known for is held back by the count that bounds such a wait,
+// where the catch-up holds it.
 #[test]
 fn a_held_machine_is_written_where_one_yet_to_declare_is_and_its_words_wait_by_the_count() {
-    const WRITTEN: [(&str, [usize; 4]); 7] = [
+    const WRITTEN: [(&str, [usize; 4]); 8] = [
         ("link/asks/carries.rs", [1, 1, 0, 0]),
+        ("link/asks/chemosense.rs", [0, 1, 0, 0]),
         ("link/asks/quests.rs", [1, 2, 0, 0]),
         ("link/beside.rs", [1, 1, 1, 1]),
         ("link/declared_heard.rs", [0, 1, 0, 1]),

@@ -11,16 +11,20 @@
 //! says no order, so nothing on it waits for them.
 //!
 //! The same answer says which of those cells want him only to have
-//! seen a look that asks nothing of him. Where such a look is read
-//! in its own cell and nowhere here, the cell needs nothing he can
-//! do: the key that goes to the next cell that needs him passes it
-//! and the line counts it out, and it is come to by its name as
-//! before, which tells its session he saw it (looks/shows.rs).
+//! seen a look that asks nothing of him. Such a cell needs nothing
+//! he can do in it: the key that goes to the next cell that needs
+//! him passes it and the line counts it out. Where the look is read
+//! in its own cell and nowhere here, the cell is come to by its name
+//! as before, which tells its session he saw it (looks/shows.rs).
+//! Where it opens from here, a page or a file copied over, it is the
+//! looks list's to open, and the line counts it as a look waiting,
+//! so the fact goes on being said in one place (docs/design.md, One
+//! Home for Each Fact).
 
 use std::io::Write;
 
 use super::Window;
-use crate::cells::{self, Standing, Waits, Wants};
+use crate::cells::{self, Waits, Wants};
 use crate::looks::Look;
 use crate::reach::Asked;
 
@@ -101,27 +105,39 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Whether the cell at `address` wants him only to have seen a
-    /// look that asks nothing of him, lies on its session's own
-    /// machine and is read in that cell, nothing of it opening
-    /// here: a cell next passes and the line counts out. One whose
-    /// look opens here, or offers him a pick or takes his words,
-    /// is none, nor one that needs him no more.
+    /// look that asks nothing of him, wherever that look is read:
+    /// a cell next passes and the line counts out. One whose look
+    /// offers him a pick or takes his words is none, nor one that
+    /// needs him no more, whose look went with its wait
+    /// (`read_waits`).
     pub(super) fn only_shows(&self, address: &str) -> bool {
-        let its = |look: &&Look| look.address.as_deref() == Some(address);
-        let shown = self.waiting.shows.iter().find(its);
-        let led = shown.and_then(|look| self.led_by(look));
-        led.is_some_and(|cell| cell.standing == Standing::NeedsYou)
+        let its = |look: &Look| look.address.as_deref() == Some(address);
+        self.waiting.shows.iter().any(its)
     }
 
-    /// How many cells other than the one shown want him only so:
-    /// what the line's count of the cells that need him leaves out.
-    /// The cell shown is counted as the line counts any he is in.
-    pub(super) fn shown_only(&self) -> usize {
+    /// The looks that are all a cell other than the one shown wants
+    /// him for. The cell shown is counted as the line counts any he
+    /// is in, and its look with it.
+    fn shown_elsewhere(&self) -> impl Iterator<Item = &Look> {
         let elsewhere = |look: &&Look| {
             let address = look.address.as_deref().unwrap_or_default();
             address != self.cell.address && self.only_shows(address)
         };
-        self.waiting.shows.iter().filter(elsewhere).count()
+        self.waiting.shows.iter().filter(elsewhere)
+    }
+
+    /// How many cells other than the one shown want him only so:
+    /// what the line's count of the cells that need him leaves out.
+    pub(super) fn shown_only(&self) -> usize {
+        self.shown_elsewhere().count()
+    }
+
+    /// How many of those looks open from here, read in no cell: the
+    /// looks the line counts after the cells that need him, each
+    /// opened from the looks list.
+    pub(super) fn looks_waiting(&self) -> usize {
+        let opens_here = |look: &&Look| self.led_by(look).is_none();
+        self.shown_elsewhere().filter(opens_here).count()
     }
 
     /// Whether since when the cells that need Joel have isn't read:

@@ -15,8 +15,14 @@ an area, each a module of that `tests` that shares its helpers:
   of that README stays on it; a quest a person stopped sharing is
   shared again by no worker that names it; and a quest that keeps
   its documents home, as the line was kept or since, or names
-  another realm, or any where the machine records none, ends what
-  is served above.
+  another realm, or none as the line was kept or since, ends what
+  is served above, as one that names a realm does where the
+  machine records none.
+- `beside_record.rs`: a quest two workers of one maker were both
+  given, crossing between them over their own link with the maker
+  silent: what the maker's word of who writes it lets a worker
+  take, what is turned away and said once, what waits for the
+  maker to settle, and what never crosses so.
 - `emptied_then_written.rs`: what stands of a record's file a
   worker's writer emptied and wrote after, the two ends talking
   between the two. Home lets the empty copy be, laying nothing
@@ -173,6 +179,10 @@ an area, each a module of that `tests` that shares its helpers:
   a ledger that names none; any other record set to wait is said
   once; and a share or a carry of one that waits is refused with the
   finding to tell.
+- `session_sent.rs`: what a worker given a session on a quest is
+  sent of the quest's attachments: each whole, by hand or for a
+  carry, and nothing of its handover; a reader given a session is
+  said those that stayed home.
 - `scratch_named.rs`: the archive of a quest's scratch that a carry's
   done file names beside it. A worker the carry goes to is sent it
   whatever its size, and no other worker is; a name said as a path

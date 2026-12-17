@@ -21,7 +21,7 @@
 import { existsSync, realpathSync, renameSync } from "node:fs";
 import type { Exec, ExecResult } from "../../core/exec/index.ts";
 import { within } from "../sandbox/tree-git.ts";
-import { placeJudged, placeRefused } from "./arrival-place.ts";
+import { placedFor, placeRefused } from "./arrival-place.ts";
 import { andLeft, claimed, letGoOf } from "./clone-aside.ts";
 import { type Cut, cutFrom, holderOf, uncut } from "./cut.ts";
 import { flagIn, type HandedTree, helperIn, underHome } from "./handover.ts";
@@ -86,6 +86,16 @@ export interface TreeLine {
 	 * to be put aside, and not moved back.
 	 */
 	readonly stranded?: string;
+	/**
+	 * For a tree made as a folder's `src` on a room, why that folder
+	 * bears no mark of its hypha (tree-mark.ts).
+	 */
+	readonly unmarked?: string;
+	/**
+	 * For a tree made on a room, why its top couldn't be laid for
+	 * another account to enter (tree-top.ts).
+	 */
+	readonly topShut?: string;
 }
 
 /**
@@ -150,16 +160,12 @@ const OUT_OF_TIME = `the ${CATCHING_UP} seconds its tree had to reach origin all
 export function ownInRoom(
 	tree: Pick<HandedTree, "path">,
 	here: Pick<Here, "home" | "trees" | "room">,
+	from?: string,
 ): boolean {
 	if (here.room === undefined) return false;
 	const path = underHome(tree.path, here.home);
-	const placed = placeJudged(
-		path,
-		here.home,
-		here.trees,
-		undefined,
-		here.room.trees,
-	);
+	const { home, trees, room } = here;
+	const placed = placedFor(path, home, trees, room.trees, from);
 	return !("refused" in placed) && placed.lies === "room";
 }
 
@@ -190,7 +196,7 @@ export async function arriveTree(
 		};
 	}
 	const judge = () =>
-		placeJudged(path, here.home, here.trees, undefined, here.room?.trees);
+		placedFor(path, here.home, here.trees, here.room?.trees, from);
 	const placed = judge();
 	if ("refused" in placed) {
 		return { ...line, did: "refused", why: placed.refused };

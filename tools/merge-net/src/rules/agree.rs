@@ -144,30 +144,28 @@ mod tests {
     }
 
     #[test]
-    fn a_modules_source_named_anew_or_owed_another_way_is_asked_again() {
-        // #13451 moved the agents daemon's source on an answer that named
-        // no VM test. An answer from a list without its line can't have
-        // named the two, and one that owed them by their subtests
-        // doesn't speak for a list that runs them whole.
+    fn a_modules_source_owed_another_way_is_asked_again() {
+        // An answer that owed a source's tests by their subtests doesn't
+        // speak for a list that runs them whole. Nor the other way, as an
+        // area given other tests doesn't: the line `ready` holds a pass
+        // against keeps each test under the way it was owed, and what
+        // main's list would keep is then another line.
         let line = "agents' rows: modules/agents/src/* => vm-finds-sessions vm-looks";
         let by_subtests = format!("{HEARD}{line} subtests\n");
         let whole = format!("{HEARD}{line}\n");
         let source = files(&["modules/agents/src/networks_place.rs"]);
         assert!(
-            !names_no_more(&by_subtests, HEARD, &source),
-            "an answer from before the source's line spoke for a change moving it"
-        );
-        assert!(
             !names_no_more(&whole, &by_subtests, &source),
             "an answer that owed the tests by their subtests spoke for a list running them whole"
         );
         assert!(
-            names_no_more(
-                &by_subtests,
-                HEARD,
-                &files(&["modules/agents/contract/README.md"])
-            ),
-            "a change leaving the source was held to its line"
+            !names_no_more(&by_subtests, &whole, &source),
+            "an answer that ran the tests whole spoke for a list owing them by their subtests"
+        );
+        let grown = format!("{by_subtests}a pager: modules/pager/* => vm-pages\n");
+        assert!(
+            names_no_more(&grown, &by_subtests, &source),
+            "an answer that owed the tests as main's list does was asked again"
         );
     }
 

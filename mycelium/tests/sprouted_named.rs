@@ -112,8 +112,8 @@ fn a_sprout_below_says_what_it_names_besides_to_the_worker_socket() {
 
 // The lead's rule of 11 December 2026 (ce089263): a refusal ends on
 // the call that works from where its asker stands. The worker
-// socket's refusals of a sprout's words and of the folder it names
-// end on `mycelium --realm REALM sprout -- WORDS`, so that call is
+// socket's refusal of a sprout's words past the most ends on
+// `mycelium --realm REALM sprout -- WORDS`, so that call is
 // held by a run: told a worker socket and naming its words alone,
 // after the two dashes that let them open with one, it asks that
 // socket once, for a lane of those words in no folder named, which is

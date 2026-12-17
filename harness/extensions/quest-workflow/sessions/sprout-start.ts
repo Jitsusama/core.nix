@@ -61,7 +61,6 @@ import {
 import {
 	begunIn,
 	keepSeed,
-	keptSeedIn,
 	type SeedLog,
 } from "../../../lib/internal/quest/sessions/kept-seed.ts";
 import {
@@ -82,10 +81,7 @@ import {
 } from "../../../lib/internal/quest/sessions/sprout-seed.ts";
 import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
 import {
-	askSeatsNode,
 	keepStartedAsk,
-	noteStartUnasked,
-	type SeedFrom,
 	startAskedByPerson,
 	type Unasked,
 } from "../../../lib/internal/session/started-ask.ts";
@@ -158,8 +154,8 @@ export async function startSprouted(
 	const raw = hints?.sprout;
 	if (!hints || !raw?.trim()) return;
 	// Kept before anything can fail: a start made again on this
-	// conversation is handed no seed where the seat names its own
-	// command, and asks its node of this one.
+	// conversation may be handed no seed, and is known as a sprout's
+	// by this one.
 	if (sproutSeedFrom(raw)) {
 		keepSeed(
 			seedLog(ctx, (type, data) => pi.appendEntry(type, data)),
@@ -405,8 +401,6 @@ const SHARE_REPORTED =
 const NOT_TAKEN: Record<Exclude<Unasked, "node">, string> = {
 	other: "with other words than its seed's",
 	lapsed: "at a time more than a day from this machine's clock",
-	taken: "that ask was taken before",
-	unwritten: "its taking couldn't be written down",
 };
 
 /**
@@ -415,11 +409,11 @@ const NOT_TAKEN: Record<Exclude<Unasked, "node">, string> = {
  * (`asked`), with the first words about to be said, so the words the
  * work was asked with are their ask from the run those start
  * (lib/internal/session/started-ask.ts). Anything else, a node
- * that can't be asked among it, is noted as nobody's with why, so a
- * refusal can say what it holds; a node that said the person asked,
- * yet not so that it can be taken, goes in the host's log too, since
- * that is the case a person would want looked into. A start that says
- * no first words begins no run, and keeps none.
+ * that can't be asked among it, is nobody's and keeps nothing; a
+ * node that said the person asked, yet not so that it can be taken,
+ * goes in the host's log, since that is the case a person would want
+ * looked into. A start that says no first words begins no run, and
+ * keeps none.
  */
 async function keepPersonsAsk(
 	ctx: ExtensionContext,
@@ -438,7 +432,6 @@ async function keepPersonsAsk(
 	const text = seedAskText(raw);
 	if (said === undefined || typeof said === "string" || text === undefined) {
 		const why = typeof said === "string" ? said : "node";
-		noteStartUnasked(ctx, why, text);
 		if (why !== "node") {
 			process.stderr.write(
 				`[quest-workflow] a sprout's node says the person asked its start, but ${NOT_TAKEN[why]}, so its words are taken as nobody's ask\n`,
@@ -619,69 +612,37 @@ export function replayedQuest(
 }
 
 /**
- * A start that is no sprout's own, on a session that was sprouted:
- * do none of a sprout's work, and ask its node whose ask its seed
- * was (`again`), off the start's path. A seat the person started for
- * a review takes its ask up again from that
- * (lib/internal/session/started-ask.ts). A node that can't be asked
- * leaves the start as it was, and the host's log says so.
+ * A start that is no sprout's own, on a session that was sprouted
+ * and is handed its seed again: do none of a sprout's work. The seed
+ * is kept in the log (`write`) where the log's is another
+ * (lib/internal/quest/sessions/kept-seed.ts), and its prose goes
+ * unsaid: the session restored its hypha, or has begun, and the prose
+ * would only ask for a second. Its node is asked nothing of who asked
+ * the seed: who is behind a session is read from its node's own count
+ * (lib/internal/session/person-behind.ts), at a start made again as
+ * at any.
  *
- * The seed is the one the start was handed, else the one the
- * session's log kept (lib/internal/quest/sessions/kept-seed.ts): a
- * seat that names the command it is started again with is handed
- * none. A handed one is kept in the log (`write`) where the log's is
- * another, and its prose goes unsaid: the session restored its quest,
- * or has begun, and the prose would only ask for a second. A kept one
- * says and silences nothing; it is only asked of, and `again` is told
- * which of the two it was (`from`), since a seed its node refuses
- * leaves words for a typed line to take up only where a start was
- * handed it. The log's is read where a process starts (`reason`) and
- * at no reload or resume: the pi that kept it has asked already, and
- * one refused the ask as taken would be answered as the seat is.
- *
- * Nothing is asked where the start restored no quest and the one the
- * seed's sprout made has ended: that work is done, its ask with it,
- * and a start handed the seed is told so as before. A start handed a
- * seed on a session that has not begun, with no quest restored, is
- * the sprout's own (`startSprouted`), and is left to it.
+ * Where the start restored no hypha and the one the seed's sprout
+ * made has ended, that work is done, and the start is told so. A
+ * start handed a seed on a session that has not begun, with no hypha
+ * restored, is the sprout's own (`startSprouted`), and is left to it;
+ * one handed none says and silences nothing.
  */
 export function hushReplayedSprout(
 	state: QuestState,
 	ctx: ExtensionContext,
 	write: (customType: string, data: unknown) => void,
-	reason = "startup",
-	again: (
-		ctx: ExtensionContext,
-		raw: string,
-		from: SeedFrom,
-	) => Promise<void> = (seat, raw, from) =>
-		askSeatsNode(seat, raw, undefined, from),
 ): void {
 	const hints = pendingWords(ctx).hints;
-	if (!hints) return;
+	const handed = hints?.sprout;
+	const seed = sproutSeedFrom(handed);
+	if (!hints || !handed || !seed) return;
 	const log = seedLog(ctx, write);
-	const handed = sproutSeedFrom(hints.sprout) ? hints.sprout : undefined;
-	const kept =
-		reason === "startup" ? keptSeedIn(log.entries, log.session) : undefined;
-	const raw = handed ?? kept;
-	const seed = sproutSeedFrom(raw);
-	if (!raw || !seed) return;
-	if (handed && !state.questId && !begunIn(log.entries)) return;
-	if (handed) {
-		hints.firstWords = "";
-		keepSeed(log, handed);
-	}
+	if (!state.questId && !begunIn(log.entries)) return;
+	hints.firstWords = "";
+	keepSeed(log, handed);
 	const ended = state.questId ? undefined : replayedQuest(state, seed).replayed;
-	if (ended?.sealed) {
-		if (handed) hints.firstWords = endedSaid(ended.id);
-		return;
-	}
-	again(ctx, raw, handed ? "handed" : "log").catch((error: unknown) => {
-		const why = error instanceof Error ? error.message : String(error);
-		process.stderr.write(
-			`[quest-workflow] a replayed sprout's node couldn't be asked who asked its start: ${why}\n`,
-		);
-	});
+	if (ended?.sealed) hints.firstWords = endedSaid(ended.id);
 }
 
 /** A quest found holding an alias, its folder, and whether it has ended. */

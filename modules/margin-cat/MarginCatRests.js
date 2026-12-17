@@ -51,16 +51,14 @@ const LIES = { least: 25000, ends: 5 / 6 };
 const WAGS = 25000;
 
 // Its sit with its lids half down and shut, its chest and head a row
-// up on a breath in, and an ear lifted at its root; its slide from its
-// sit down to lying, its fore paws out under its head and then its
-// chest nearly down; and lying, its lids half down and shut in a doze,
-// as the theme names them.
+// up on a breath in, and an ear lifted at its root; and lying, its
+// lids half down and shut in a doze, as the theme names them. Its
+// slide between its sit and lying is Mail's, which gets it up by it.
 const DRAWN = {
     lids: "puppyOfferingLidded",
     shuts: "puppyOfferingShut",
     breathes: "puppyOfferingBreath",
     flicks: "puppyOfferingFlicked",
-    sinks: ["puppySlidingA", "puppySlidingB"],
     dozes: ["puppyLyingLidded", "puppyLyingShut"]
 };
 
@@ -68,19 +66,14 @@ const DRAWN = {
 // gap before a second; a breath in, from its least by as much more as a
 // roll says, which is a rest of its own with no frame drawn (rests());
 // its head's turn after her, held that long before it may turn again;
-// an ear's twitch, up, and one time in three down and up again; each
-// drawing of its slide down, the second longer as its weight settles,
-// and back up the other way about; its lids half down as a doze comes
-// on and as it stirs of its own, each a rest of its own as a breath
-// is, since lids that droop in a blink's time are a blink; and its
-// lids and its open eyes as it's called from a doze.
+// an ear's twitch, up, and one time in three down and up again; its
+// lids half down as a doze comes on and as it stirs of its own, each
+// a rest of its own as a breath is, since lids that droop in a
+// blink's time are a blink; and its lids and its open eyes as it's
+// called from a doze.
 const HELD = { lids: 3, shuts: 3, opens: 9, breath: [40, 20], heeds: 6, flicks: [3, 5, 2],
-    sinks: [5, 7], droops: [48, 24], stirs: [24, 12], wakes: 6 };
+    droops: [48, 24], stirs: [24, 12], wakes: 6 };
 const TWICE = 1 / 3;
-// How far out each drawing of its slide is, between its seat and where
-// it lies: its fore paws stay off the bag as its rump goes back, never
-// over two pixels a drawing.
-const SINKS = [Letters.SEAT + 1, Letters.SEAT + 3];
 
 // How far over her ground she must be for it to look up at her and how
 // far before it looks down again, and how far past its middle for it to
@@ -184,8 +177,8 @@ function flicks(to, twice) {
 // fore paws slide out under its head, its chest comes down, and its
 // chin is on its paws.
 function lies(to) {
-    for (const [nth, pose] of DRAWN.sinks.entries()) {
-        Mail.show(to, HELD.sinks[nth], "lies", { puppy: Mail.posed(pose, SINKS[nth]) });
+    for (const [nth, pose] of Mail.DRAWN.sinks.entries()) {
+        Mail.show(to, Mail.HELD.sinks[nth], "lies", { puppy: Mail.posed(pose, Mail.SINKS[nth]) });
     }
     Mail.show(to, Mail.HELD.sits, "lies",
         { puppy: Mail.posed(Mail.DRAWN.lies, Mail.LIES, "lying") });
@@ -223,8 +216,8 @@ function dozes(to, roll, at) {
     } else if (pose === lids) {
         Mail.show(to, HELD.wakes, "sits", lain(Mail.DRAWN.lies));
         for (const nth of [1, 0]) {
-            Mail.show(to, HELD.sinks[1 - nth], "sits",
-                { puppy: Mail.posed(DRAWN.sinks[nth], SINKS[nth]) });
+            Mail.show(to, Mail.HELD.sinks[1 - nth], "sits",
+                { puppy: Mail.posed(Mail.DRAWN.sinks[nth], Mail.SINKS[nth]) });
         }
         Mail.show(to, Mail.HELD.wags, "sits",
             { puppy: Mail.posed(Mail.DRAWN.sits, Letters.SEAT, "sat") });

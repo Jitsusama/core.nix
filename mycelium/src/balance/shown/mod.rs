@@ -263,7 +263,11 @@ fn sentences(reading: &Reading) -> Vec<(&'static str, String)> {
             ),
         ));
     }
-    if let Some(said) = reading.pack.as_deref().and_then(packs) {
+    if let Some(said) = reading
+        .pack
+        .as_deref()
+        .and_then(|pack| packs(pack, &reading.at))
+    {
         sentences.push(("pack", said));
     }
     sentences
@@ -334,8 +338,10 @@ fn passed_over(loads: &[Load]) -> Option<String> {
 
 /// Whether the machines that cost money and take work pack, as a
 /// person reads it: this minute's verdict with the reason and the
-/// figures the pack holds for it, then what a follower's watch holds
-/// of it, since a verdict is of its minute alone; then, or with no
+/// figures the pack holds for it, the runs held unplaced and those
+/// nodes turned away as of `at`, when it was read
+/// ([`Pack::turned_away`]), then what a follower's watch holds of
+/// it, since a verdict is of its minute alone; then, or with no
 /// verdict, the machines that don't say their figures and what they
 /// lack ([`lacking`]), one fewer said beside them being said of as
 /// many as do say, and no verdict beside them saying where those
@@ -344,7 +350,7 @@ fn passed_over(loads: &[Load]) -> Option<String> {
 /// is weighed. No reason is made up: one more wanted for neither
 /// reason the pack shows is said plainly, and figures it doesn't
 /// hold aren't said as none.
-fn packs(pack: &Pack) -> Option<String> {
+fn packs(pack: &Pack, at: &str) -> Option<String> {
     if pack.machines == 0 {
         let refusing = refusers(pack)?;
         return Some(format!(
@@ -433,6 +439,7 @@ fn packs(pack: &Pack) -> Option<String> {
         }
     };
     said.push_str(&unplaced_of(pack));
+    said.push_str(&pack.turned_away(pack.roomy, at));
     if let Some(held) = &pack.held {
         said.push_str(&watched(held));
     }

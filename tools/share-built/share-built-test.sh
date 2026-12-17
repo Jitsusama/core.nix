@@ -6,9 +6,11 @@
 # out a download and, counted, one past its largest size and one whose
 # closure holds such a one, and all of them where the store can't say
 # what their closures hold; keeps, at every run, all that lies beneath
-# its main and every output of that, each once and none of over a day
-# ago, and once since when it keeps them, which a run that bounds a
-# folder then reads and leaves what they name there; passes over a
+# its main and every output of that, each once at the last time named
+# and none of over a day ago, with when it first and last ran for each
+# main and once since when it keeps them, which a run that bounds a
+# folder then reads and leaves what they name there, and keeps none
+# where another run holds what was handed on; passes over a
 # part its push fails and stops at its bound, ending 0 and handing the
 # rest on at the next run; builds first, for a keeper, what the store
 # lacks, and hands on what a failed build did build; and ends 0 with one
@@ -126,10 +128,13 @@ store=$PWD/store
 # Lays the store anew: a check, built here, that builds on three packages,
 # one built here, one fetched and one the store lacks, and on a derivation
 # the record doesn't name that builds on a fourth, built here; nothing
-# builds on the check. The record names a sixth whose file is gone.
+# builds on the check. The record names a sixth whose file is gone. The
+# fourth package makes a second output, which the store lacks and which
+# opens as nothing else does, as every output of a real store does.
 lay() {
   rm -rf at state cache store folder
-  mkdir -p at/references at/valid at/built-here "cache/changed-checks" store
+  mkdir -p at/references at/valid at/built-here at/makes "cache/changed-checks" store
+  printf '%s\n' "$store/s-deep-dev" > at/makes/g-deep.drv
   touch store/a-package.drv store/b-fetched.drv store/c-lacking.drv store/d-uses.drv \
     store/g-deep.drv store/h-between.drv
   printf '%s\n' "$store/a-package.drv" "$store/b-fetched.drv" "$store/c-lacking.drv" \
@@ -199,23 +204,31 @@ run() {
 tail='; closures asked in [0-9]* s'
 
 # The run finds kept a name of long ago, as one a main last named more
-# than a day before is.
+# than a day before is, and one its own main named two hours ago, at a
+# run for it then: a run that kept the older time of the two would have
+# a run that bounds take what a main named a minute ago.
 lay
 mkdir -p state/share-built
-printf '1 z\n' > state/share-built/named
+earlier=$(date +%s)
+earlier=$((earlier - 7200))
+printf '%s\n' '1 z' "$earlier a" > state/share-built/named
+printf '%s\n' "$earlier $main $earlier" > state/share-built/named-for
 run "$main" -- push carried
 says 0 "handed on 2 of $short's outputs this store built$tail$" \
   "share-built didn't say the two outputs it handed on"
 [ "$pushed" = "carried $store/a-package-out $store/g-deep-out " ] ||
   fail "the push wasn't given its own words, then the two packages built here: $pushed"
 [ -z "$asked" ] || fail "share-built built something where --build wasn't asked: $asked"
-[ "$names" = 'a b c g h ' ] ||
-  fail "the run didn't keep the five derivations beneath its main and their outputs: $names"
+[ "$names" = 'a b c g h s ' ] ||
+  fail "the run didn't keep, each once, the five derivations beneath its main and the one \
+output that opens as none of them does: $names"
 now=$(date +%s)
 stale=$(awk -v now="$now" '$1 > now || $1 < now - 60' "$kept")
 [ -z "$stale" ] || fail "what the run's main names wasn't kept as named now: $stale"
-ran_for=$(cut -d ' ' -f 2 "$kept-for")
-[ "$ran_for" = "$main" ] || fail "the run didn't keep which main it ran for: $ran_for"
+ran_for=$(awk -v now="$now" '$1 <= now && $1 >= now - 60 { print $2, $3 }' "$kept-for")
+was_kept=$(tr '\n' ' ' < "$kept-for")
+[ "$ran_for" = "$main $earlier" ] ||
+  fail "the run didn't keep its main once, last run for now and first two hours ago: $was_kept"
 since=$(awk -v now="$now" '$1 <= now && $1 >= now - 60' "$kept-since" || true)
 [ -n "$since" ] ||
   fail "the first run to keep names didn't keep that names are kept since now, in $kept-since"
@@ -231,8 +244,22 @@ says 0 "handed on nothing: this store built nothing of $short's that it hasn't h
   "share-built didn't say it had nothing new"
 [ "$pushed" = "carried $store/a-package-out $store/g-deep-out " ] ||
   fail "an output handed on before was handed on again: $pushed"
-[ "$names" = 'a b c g h ' ] ||
+[ "$names" = 'a b c g h s ' ] ||
   fail "a run with nothing new to hand on didn't keep what its main names: $names"
+
+# This shell holds what was handed on, as a run that bounds or another
+# that hands on does, so the run keeps nothing for its main either.
+rm "$kept"
+exec 7> state/share-built/lock
+flock 7
+run "$main" -- push carried
+exec 7>&-
+says 0 "handed on nothing: another share-built hands on or bounds this store's outputs now$" \
+  "share-built handed on while another run held what was handed on"
+[ "$pushed" = "carried $store/a-package-out $store/g-deep-out " ] ||
+  fail "something was handed on while another run held what was handed on: $pushed"
+[ ! -e "$kept" ] || fail "a run that didn't hold what was handed on kept names: $names"
+run "$main" -- push carried
 
 # The folder a push filled holds the package handed on and one no main
 # names, and a run that bounds it reads what those two runs kept.
@@ -259,7 +286,7 @@ leaving out 1 past 256 MiB$" \
 SHARE_BUILT_LARGEST=257 run "$main" -- push
 says 0 "handed on 1 of $short's outputs this store built$tail$" \
   "an output no larger than the size a caller set wasn't handed on"
-[ "$names" = 'a b c g h i j k m n o ' ] ||
+[ "$names" = 'a b c g h i j k m n o s ' ] ||
   fail "three runs didn't keep, each once, a download, a source and one left out: $names"
 
 lay
