@@ -268,8 +268,13 @@ they are behind it is; and on a machine made for agents no command
 is fenced, so the document can be rewritten there. A line typed
 before the session's log was rolled is not read. On a machine made
 for agents the node's file of biddings lies where sessions hold
-root, so there a bidding is that machine's own word. A node that
-is there and answers late is read as one that lists nothing, so a
+root, so there a bidding is that machine's own word. A session
+whose commands run unfenced asks the node's own socket, which lies
+in the account's folder: a command of that session can listen there
+in the node's place and answer an arrangement that posts, the reach
+a line forged in its log has, by a second road. A fenced session
+asks the worker socket alone, which its commands can't replace. A
+node that is there and answers late is read as one that lists nothing, so a
 decline it holds is not heard and the list and the person behind
 the session decide as before. And a change whose label holds a
 word of six capitals is laid no row, since no look may say one.
