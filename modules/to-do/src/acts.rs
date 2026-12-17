@@ -46,8 +46,8 @@ use crate::interface::{Act, DOMAIN, LookSettled, act_of, look_settled_of};
 use crate::looked::{iso, settle_look};
 use crate::owed::Done;
 use crate::sends::{self, Sends};
-use crate::settle::{field_of, settle};
-use crate::stream::{SAID, Settled, said};
+use crate::settle::{Saying, field_of, settle};
+use crate::stream::{SAID, Settled, done_word, said};
 
 /// What wakes the daemon's loop to tell the shell again.
 pub type Wake = Box<dyn Fn() + Send + Sync>;
@@ -496,7 +496,13 @@ impl Acts {
             if act.said.is_some() {
                 return self.unread(item);
             }
-            return self.filed(act, &now, told.afar.contains_key(item));
+            let done = done_word(&record["item"]);
+            let done = done.as_deref();
+            return self.filed(
+                act,
+                Saying { said: &now, done },
+                told.afar.contains_key(item),
+            );
         };
         let shown = act.said.as_deref().unwrap_or_default();
         if of.is_empty() || shown.is_empty() {
@@ -555,7 +561,7 @@ impl Acts {
     /// folder's to-do, by whoever lists it, and goes in the file. Its key
     /// may still be told as a session's elsewhere (`afar`), the folder's
     /// not yet read, which the journal is told of, once a run.
-    fn filed(&self, act: &Act, now: &str, afar: bool) -> Value {
+    fn filed(&self, act: &Act, now: Saying, afar: bool) -> Value {
         let item = &act.item;
         let Some(path) = &self.settled else {
             return error(&Value::Null, "refused", "nowhere to keep Joel's word");

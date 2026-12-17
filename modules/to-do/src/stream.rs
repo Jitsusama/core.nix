@@ -18,13 +18,20 @@
 //! in each of theirs. Given the launcher's words, each to-do's record is
 //! worded for For You beside its item too (worded.rs).
 //!
+//! His word holds to what a to-do asks of him, as the shell holds it
+//! (WaitingWord.js): its title, its steps, the time it is for, its
+//! deadline and how it is known done, and to nothing else it says. So
+//! his put-off stands through a why reworded, and `joel` says what of
+//! the ask `changed` once it stands no longer; and his done on one of
+//! the folder's stands until its owner raises it `anew` after it.
+//!
 //! Left out: whether a to-do's quest has ended, which only the harness's
 //! index of quests says and the mycelium node serves; For You drops one
 //! whose quest has ended, so a record of it still counts here until its
 //! owner takes it out of its file, as a quest's ending does.
 
 use std::cmp::Ordering;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{self, Read};
 use std::os::unix::fs::OpenOptionsExt;
@@ -38,8 +45,8 @@ use crate::verdicts::{State, Verdict, iso};
 use crate::worded::worded;
 use crate::words::Words;
 
-/// What an item says, so one Joel put off comes back once its owner says
-/// something new of it: the fields Waiting.js's `said` names, in its
+/// What an item says, whole, as it is kept beside Joel's put-off on it:
+/// the fields Waiting.js's `said` names, in its
 /// order, written as `JSON.stringify` writes them. Its numbers are
 /// written as JavaScript writes them (`as_javascript`); an object among
 /// them would have its keys sorted, where `JSON.stringify` keeps them as
@@ -48,13 +55,21 @@ pub(crate) const SAID: [&str; 10] = [
     "title", "why", "detail", "when", "ready", "minutes", "window", "steps", "at", "deadline",
 ];
 
+/// Where in what an item says (`SAID`) each thing it asks of Joel
+/// stands, by its name, as WaitingWord.js's `ASKS` has them: a field
+/// added there goes here.
+const ASKS: [(&str, usize); 4] = [("title", 0), ("steps", 7), ("at", 8), ("deadline", 9)];
+
 /// Joel's word on each to-do, as the shell keeps it in settled.json:
 /// `done`, by identity, when he said it; `notNow`, by identity, what the
-/// item said when he put it off, and when.
+/// item said when he put it off, how it was known done where it said,
+/// and when. `elsewhere` is the keys sessions on other machines say,
+/// where his word is the daemon's own (`beside`).
 #[derive(Debug, Default)]
 pub struct Settled {
     done: Map<String, Value>,
     not_now: Map<String, Value>,
+    elsewhere: BTreeSet<String>,
 }
 
 impl Settled {
@@ -86,6 +101,7 @@ impl Settled {
         Settled {
             done: told(&self.done, &far.done),
             not_now: told(&self.not_now, &far.not_now),
+            elsewhere: afar.keys().cloned().collect(),
         }
     }
 }
@@ -99,6 +115,7 @@ pub fn settled(text: &str) -> Option<Settled> {
         Settled {
             done: field("done").unwrap_or_default(),
             not_now: field("notNow").unwrap_or_default(),
+            elsewhere: BTreeSet::new(),
         }
     })
 }
@@ -185,6 +202,49 @@ pub fn said(item: &Value) -> String {
         .map(|name| item.get(*name).map_or(Value::Null, as_javascript))
         .collect();
     Value::Array(fields).to_string()
+}
+
+/// How `item` is known done, in the one word WaitingWord.js's `doneWord`
+/// gives: person, check, or signal: and the signal's name; none where
+/// it doesn't say. Never a check's command, nor whose check it is.
+pub fn done_word(item: &Value) -> Option<String> {
+    let done = item.get("doneWhen")?;
+    let by = done.get("by").and_then(Value::as_str);
+    if by == Some("person") {
+        return Some("person".to_owned());
+    }
+    if done.get("check").is_some_and(Value::is_string) || by == Some("session") {
+        return Some("check".to_owned());
+    }
+    let signal = done.get("signal").and_then(Value::as_str);
+    signal.map(|signal| format!("signal:{signal}"))
+}
+
+/// Which of what `item` asks reads otherwise than when his put-off
+/// `put` was given on it, by name, in `ASKS`' order and then `done`, as
+/// WaitingWord.js's `asksOtherwise` gives them: none while it asks the
+/// same; nothing where what was kept can't be read. A put-off that
+/// names no way its to-do was known done, as one kept before his word
+/// held to the ask, or a to-do that names none, counts as unchanged.
+fn asks_otherwise(put: &Value, item: &Value) -> Option<Vec<&'static str>> {
+    let was = put.get("said").and_then(Value::as_str)?;
+    let was = serde_json::from_str::<Vec<Value>>(was).ok()?;
+    let written = |field: Option<&Value>| field.map_or(Value::Null, as_javascript).to_string();
+    let moved =
+        |(name, place): &(&str, usize)| written(was.get(*place)) != written(item.get(*name));
+    let mut changed: Vec<&str> = ASKS
+        .iter()
+        .filter(|ask| moved(ask))
+        .map(|ask| ask.0)
+        .collect();
+    let known = put.get("done").and_then(Value::as_str);
+    if known
+        .zip(done_word(item))
+        .is_some_and(|(was, now)| was != now)
+    {
+        changed.push("done");
+    }
+    Some(changed)
 }
 
 /// The most of a look's file that is read. Joel's largest of 1091 was
@@ -346,21 +406,60 @@ fn ready(item: &Value, verdict: Option<&Verdict>) -> bool {
     }
 }
 
-/// Joel's word on one to-do, and whether he put it off while it said
-/// what it says now.
-fn joel(todo: &ToDo, settled: &Settled) -> (Option<Value>, bool) {
-    if let Some(at) = settled.done.get(&todo.key) {
-        return (Some(json!({"said": "done", "at": at})), false);
+/// When an item was raised, in milliseconds, as the shell reads it;
+/// none for one that doesn't say.
+fn raised_at(item: &Value) -> Option<i64> {
+    let raised = item.get("raisedAt").and_then(Value::as_str)?;
+    let raised = raised.parse::<jiff::Timestamp>().ok()?;
+    Some(raised.as_millisecond())
+}
+
+/// Joel's word on one to-do, and how it stands (WaitingWord.js's
+/// `wordOn`).
+enum Word {
+    /// He said it done, and it hasn't been raised since.
+    Done,
+    /// He put it off, and it asks the same.
+    PutOff,
+    /// None of his holds: none given, or one it waits again under.
+    Open,
+}
+
+/// Joel's word on one to-do as it is told, and how it stands. His done
+/// holds whatever the to-do says after, until its owner settles it and
+/// raises it anew, which is an ask he has never seen: told so (`anew`)
+/// only of the folder's, since one said elsewhere says when it was
+/// raised by another machine's clock, and is brought back by the saying
+/// his done was given on (acts.rs). His put-off holds while the to-do
+/// asks the same (`current`), and says what of its ask reads otherwise
+/// (`changed`) once it doesn't. The later of the two is his word.
+fn joel(todo: &ToDo, settled: &Settled) -> (Option<Value>, Word) {
+    let done = settled.done.get(&todo.key);
+    let since = done.and_then(Value::as_i64);
+    let anew = !settled.elsewhere.contains(&todo.key)
+        && since
+            .zip(raised_at(&todo.item))
+            .is_some_and(|(done, raised)| raised > done);
+    if let Some(at) = done.filter(|_| !anew) {
+        return (Some(json!({"said": "done", "at": at})), Word::Done);
     }
-    let Some(put) = settled.not_now.get(&todo.key) else {
-        return (None, false);
+    let put = settled.not_now.get(&todo.key).filter(|put| {
+        let given = put.get("at").and_then(Value::as_i64);
+        !(anew && given.zip(since).is_some_and(|(put, done)| done > put))
+    });
+    let Some(put) = put else {
+        let word = done.map(|at| json!({"said": "done", "at": at, "anew": true}));
+        return (word, Word::Open);
     };
-    let current = put.get("said").and_then(Value::as_str) == Some(said(&todo.item).as_str());
     let at = put.get("at").cloned().unwrap_or(Value::Null);
-    (
-        Some(json!({"said": "not now", "at": at, "current": current})),
-        current,
-    )
+    let changed = asks_otherwise(put, &todo.item);
+    if changed.as_ref().is_some_and(Vec::is_empty) {
+        let word = json!({"said": "not now", "at": at, "current": true});
+        return (Some(word), Word::PutOff);
+    }
+    let changed = changed.unwrap_or_default();
+    let word = json!({"said": "not now", "at": at, "current": false, "changed": changed});
+    (Some(word), Word::Open)
 }
 
 /// Every record: each to-do, each look, and the count of what waits.
@@ -385,13 +484,12 @@ pub fn records(
     for index in places(&titled) {
         let todo = titled[index];
         let verdict = found.get(&todo.key);
-        let (word, put_off) = joel(todo, settled);
-        let done = verdict.is_some_and(|v| v.state == State::Done)
-            || word.as_ref().is_some_and(|w| w["said"] == "done");
+        let (word, stands) = joel(todo, settled);
+        let done = verdict.is_some_and(|v| v.state == State::Done) || matches!(stands, Word::Done);
         let ready = ready(&todo.item, verdict);
         let state = if done {
             "done"
-        } else if ready && !put_off {
+        } else if ready && !matches!(stands, Word::PutOff) {
             "now"
         } else {
             "later"
