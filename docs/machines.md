@@ -127,7 +127,7 @@ rule sees a path that follows the input's own name, so `inputs` lists every
 name the repository takes core by, and a path built through another name is
 unseen.
 
-Four things such lines have read are outputs already:
+Five things such lines have read are outputs already:
 
 ```nix
 # The command that exits 0 while a call is on, 1 while none is and 69 when
@@ -135,6 +135,10 @@ Four things such lines have read are outputs already:
 # only on 0, as core's daily read of its code is, runs when it can't tell;
 # work that must never run beside a call runs on 1 alone.
 aCallIsOn = lib.getExe (core.lib.aCallIsOn pkgs);
+# git's own clean-up for the repositories under the roots it is given, for
+# a unit of the machine's own where the night's job (homeModules.git-upkeep)
+# doesn't fit; its --help says its words and its ends.
+gitUpkeep = lib.getExe (core.lib.gitUpkeep pkgs);
 # The terminal kit's crate alone, which a Rust package lays beside its own
 # crate (commands.md says how its Cargo.toml names it).
 kit = core.lib.terminalKit;

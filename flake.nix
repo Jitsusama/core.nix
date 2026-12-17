@@ -718,6 +718,14 @@
       # leaves out).
       lib.aCallIsOn = pkgs: pkgs.callPackage ./modules/calls/package.nix { };
 
+      # How a repository built on core runs git's own clean-up from a unit
+      # of its own, on a machine the night's job doesn't fit
+      # (homeModules.git-upkeep), as one a provider made:
+      # `lib.getExe (core.lib.gitUpkeep pkgs)` is git-upkeep, built with the
+      # pkgs the machine is. modules/git-upkeep/upkeep.sh says what it
+      # keeps, what it only names and how it ends.
+      lib.gitUpkeep = pkgs: pkgs.callPackage ./modules/git-upkeep/package.nix { };
+
       # What `pi-carry brings` says of a folder, for a repository built on
       # core whose unit believes that command by the harness's own line and
       # end: the text of the three files that word it. `says` words each
