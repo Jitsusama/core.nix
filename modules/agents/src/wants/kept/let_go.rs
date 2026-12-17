@@ -9,7 +9,8 @@
 //! refusing it though its session stands in reach. He believes he
 //! answered, so none of them is silent at his side: the ask stands
 //! again saying when he answered (`answeredAt`) and why that answer
-//! could not be given (`answerRefused`), the journal says it once
+//! could not be given (`answerRefused`, its kind in one word beside
+//! it as `answerRefusedBy`: `let_by.rs`), the journal says it once
 //! with the why quoted, and each is counted by its why, said each
 //! hour one was let go. Both stay on the ask until he answers it
 //! again or it ends.
@@ -229,8 +230,9 @@ impl Stood {
     /// Says on `record`, the one served of this ask, when he gave an
     /// answer to it that reached no session (`answeredAt`) and, where
     /// that answer was let go and not lost with a daemon, why it could
-    /// not be given (`answerRefused`) and, where he gave it in words
-    /// that stand still, those words and whether they are cut
+    /// not be given (`answerRefused`), that why's kind in one word
+    /// (`answerRefusedBy`; `let_by.rs`) and, where he gave it in
+    /// words that stand still, those words and whether they are cut
     /// (`answerWords`, `answerWordsCut`; `let_words.rs`).
     pub(super) fn says_lost(&self, record: &mut Value) {
         let Some(at) = self.lost_at else {
@@ -239,6 +241,7 @@ impl Stood {
         record["answeredAt"] = json!(at);
         if let Some(why) = &self.lost_why {
             record["answerRefused"] = json!(why);
+            record["answerRefusedBy"] = json!(super::let_by::by(why));
             if let Some(words) = &self.lost_words {
                 words.say(record);
             }

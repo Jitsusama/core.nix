@@ -83,6 +83,7 @@ use crate::clock;
 
 mod ended;
 mod left;
+mod let_by;
 mod let_go;
 mod let_words;
 mod owed;
@@ -1244,7 +1245,8 @@ impl Kept {
     /// his own words (`own_words`). One of either whose answer went
     /// with a daemon, or was let go, says when he gave it
     /// (`answeredAt`, the name the file gives that moment) and, let
-    /// go, why it could not be given (`answerRefused`), so its row
+    /// go, why it could not be given (`answerRefused`, and the why's
+    /// kind in one word, `answerRefusedBy`), so its row
     /// tells him he answered and is asked again. Of either, each thing his answer is kept for is
     /// shown no more, at its first or beside it: one whose first he
     /// answered serves the first thing of it he has not, moved up, and
