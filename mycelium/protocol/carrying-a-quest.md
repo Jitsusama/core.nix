@@ -2587,14 +2587,17 @@ it lets a session only of a quest it holds nothing of, 32 such quests
 of one machine and 64 of all, and none a person took back from that
 machine there (A Link). Its no reads as any other of its refusals, so
 the leaving machine learns nothing of what it holds. The node's log
-says of a carry so asked `, on MACHINE's own word`. KNOWN WRONG: what
-a session so carried writes of its quest on the machine it landed on
-reaches the machine that made the two by no road, since that machine
-gave the landing machine no such quest and takes nothing of one it
-never gave; the quest's record doesn't cross with the session, only
-its handover; the session can't carry itself back to the machine it
-left, which holds the quest, nor on to a third before the quest's
-README is on the machine it landed on; and a session of a quest the
+says of a carry so asked `, on MACHINE's own word`. The quest's
+record crosses with a session so carried, over the same link and
+from the leaving machine alone: each file of it a made machine may
+write, and its README as a first copy (A Shared Quest). KNOWN WRONG:
+what a session so carried writes of its quest on the machine it
+landed on reaches the machine that made the two by no road, since
+that machine gave the landing machine no such quest and takes nothing
+of one it never gave; the session can't carry itself back to the
+machine it left, which holds the quest, nor on to a third before the
+quest's README has crossed to the machine it landed on, at the two
+machines' next look of their link; and a session of a quest the
 machine beside holds any of waits on its maker's word as before.
 
 Before a made machine's node keeps or tells a carry of a session to a

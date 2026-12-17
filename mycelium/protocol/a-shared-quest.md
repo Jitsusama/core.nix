@@ -25,16 +25,27 @@ times at most; written under each, it fails that read alone, saying
 so, and the next is made as any is. A stop's mark holds the ledger
 whole and names no file.
 A keep of the ledger writes what moved in it, as one line added to
-`<QUEST>.since` beside it, under the quest's lock: for each map of
-the ledger, each key that moved with what it now holds, or `null`
-where it went. The ledger's own file, the whole, is one line that
-opens with its number, `"whole"`, made anew each time it is
-written, and the lines open with the number of the whole they
-follow, `{"follows":N}`. A read takes the whole and then each line
-of a file that follows it, and a process that read the ledger
-before reads only the lines added since. Four rules hold the two
-files. The ledger is written whole, under a new number, and its
-lines taken away: where it has no whole that names a number, or
+the node's journal, `ledgers.since` in the folder of its ledgers,
+under the quest's lock: for each map of the ledger, each key that
+moved with what it now holds, or `null` where it went. One journal
+holds the lines of every ledger, so the keeps of many quests add to
+one file. The ledger's own file, the whole, is one line that opens
+with its number, `"whole"`, made anew each time it is written. A
+line of the journal stands alone, written in one write with a
+newline before it and after, so what a machine's stop cut short
+joins no line added later:
+`{"quest":"QEST-…","follows":N,"line":K,"moved":{…}}` names its
+quest, the number of the whole it follows, its count among the
+lines that follow that whole, from 1, and what moved. A keep adds
+its line holding the journal's lock, `ledgers.lock`, with every
+other keep that adds one. A read takes the whole and then the
+journal's lines that name its quest and its whole's number, each
+one past the count laid before it, a line whose count was laid
+already being no line; a process reads the journal once for every
+ledger and then only what was added to it, and reads a journal put
+in the place of the one it read from its start. The ledger is
+written whole, under a new number its lines follow no longer: where
+it has no whole that names a number, or
 one that names a file beside it for two of its parts; where the
 shared folders of its scratch moved, which the disk guard
 reads from the whole alone, or its journey, the machines carrying
@@ -44,28 +55,53 @@ waits to move aside, or a
 machine is first named as holding some of the quest or as having
 changed a file of its record or of its scratch; where its lines
 would pass the larger of half the whole's bytes and 65,536 bytes;
-and where its lines follow another whole, end short of a line's
-end, or the disk holds anything but what the writing process last
-found there. The whole is written first and its lines taken away
-after, so a machine that stops between the two leaves lines that
-a numbered whole holds already: lines that follow another whole
-are passed over, and of those the log says nothing. A last line
-with no end, as a machine that stopped while writing it leaves,
-is passed over, and the next keep writes the whole and the keep
-after it begins the lines anew. A whole line that doesn't read as
-what moved is passed over with every line after it, since each
-line is what moved from the ledger the lines before it made: the
-ledger is read as the keep before that line left it, the next
-keep writes the whole, and the file the lines stood in is kept
-beside it as `<QUEST>.passed`, one a quest, a later one taking
-its place, until the ledger ends; the log says once how many
-lines were passed over and where that file is. And a mycelium
+where a line that follows it was passed over; where a file of
+lines stands beside it; and where the disk holds anything but what
+the writing process last found there. A line whose count is more
+than one past the last laid, or whose `moved` doesn't read, is
+passed over with every line after it, since each line is what
+moved from the ledger the lines before it made: the ledger is read
+as the keep before that line left it, the next keep writes the
+whole, and the lines passed over are kept beside it as
+`<QUEST>.passed`, one a quest, a later one taking its place, until
+the ledger ends; the log says so once, and where that file is.
+What a write cut short left names no quest and is no ledger's
+line: its keep failed, so nothing counted on it. A journal that
+can't be read fails the read of each ledger, naming itself. Past
+1,048,576 bytes, and past twice the bytes its last turn carried
+over, the keep that finds the journal so turns it: holding its
+lock alone, it writes anew each line whose ledger's whole still
+names the number the line follows, after a first line that says
+how many bytes of them it carried, `{"carried":N}`, and puts that
+in the journal's place. A node from before the journal kept a
+ledger's lines in a file beside it, `<QUEST>.since`, which opens
+with the number of the whole it follows, `{"follows":N}`. Such a
+file is read as that node read it, and the next keep writes the
+whole and takes it away: its lines that follow another whole are
+passed over, and of those the log says nothing; a last line with
+no end is passed over; and a whole line that doesn't read as what
+moved is passed over with every line after it, the file kept as
+`<QUEST>.passed` and the log told how many. No node keeps lines of
+one whole in both, so beside such a file the journal's lines that
+follow the whole are passed over. Such a node reads no journal:
+it would take a ledger from its whole alone, and tell every
+machine what it then found, a file that a line had moved away as
+deleted. So before a ledger's first line after a whole, a keep
+lays a link at `<QUEST>.since` to `ledgers.since/lines-stand-here`,
+where nothing can stand, and the whole written next takes the link
+away. A node from before the journal fails its read of that ledger
+at the link, its log reading
+`sharing quests with <machine>: Not a directory (os error 20)`,
+so it reads no ledger the journal's lines are missing from; the
+node before this, which reads a journal and writes none, reads the
+link as no lines, and its keep writes the whole. And a mycelium
 older than lines
 reads none: a whole it writes is made from the whole before
 without them and names no number, so every line kept since that
 whole is lost, up to half its size, or 65,536 bytes where that is
-more; the next read passes them over, and the log says so once a
-whole, with the quest and how many. A program outside mycelium
+more; of a file's lines the next read passes them over, and the
+log says so once a whole, with the quest and how many, and of the
+journal's it says nothing. A program outside mycelium
 that reads `<QUEST>.json` alone finds as they are the shared
 folders of the scratch and each other part named above, and finds
 named every machine that holds some of the quest or changed a file
@@ -73,35 +109,6 @@ of its record or of its scratch; each map of the ledger (`files`,
 `clones`, `theirs`, `forgotten`, `away`, `read`, `held_by`,
 `cut_by`, `sent`, `written`, `landed` and `weighed`) it finds as
 the last whole write left it.
-A node may keep the lines of all its ledgers in one journal,
-`ledgers.since` in the folder of its ledgers, in place of a file
-beside each. This build writes no journal and reads one, so it runs
-beside a build that writes one, and such a build may be taken back
-to it. A line of the journal stands alone, written with a newline
-before it and after, so what a machine's stop cut short joins no
-line added later:
-`{"quest":"QEST-…","follows":N,"line":K,"moved":{…}}` names its
-quest, the number of the whole it follows, its count among the
-lines that follow that whole, from 1, and what moved, as a line
-beside a ledger holds it. A read of a ledger with no file of lines
-beside it lays the journal's lines that name its quest and its
-whole's number, each one past the count laid before it; a line
-whose count was laid already is no line, and one whose count is
-further on, or whose `moved` doesn't read, is passed over with each
-after it, as each of them is where a file of lines stands beside
-the ledger, no build keeping lines of one whole in both. A
-process reads the journal once for every ledger and then only what
-was added to it, and reads a journal put in the place of the one it
-read from its start. A keep of a ledger with any line in the
-journal writes the whole, which those lines follow no longer, and
-then keeps its lines beside it; where some were passed over the log
-says so once, and they stand in the journal. A link at
-`<QUEST>.since` is no lines: the keep that would begin lines there
-writes the whole and takes it away. A journal that can't be read
-fails the read of each ledger, naming itself. A node from before
-this reads no journal: beside a build that writes one, it reads and
-keeps a ledger as its whole and the file beside it left it, without
-the journal's lines.
 Two changes are written later than they are made, which come once
 a file
 for each worker a quest is given to: which copy a worker was sent,
@@ -369,10 +376,14 @@ README ends it. A quest whose README names no realm says it of none,
 and ends the walk: it may be the person's own, and a worker names
 what stands above. What a quest says is asked again at each look, so
 one that says it no longer while its line stands is served no
-longer from the next look, nor is any above it. One that comes to
-say it is served from the next look where its line names it still;
-a line kept while it didn't ends before it until the line is next
-kept. The walk
+longer from the next look, nor is any above it, and again as the
+worker asks for its README, which is sent to no ask heard once the
+quest says it no longer; a look that can't list what is kept for a
+worker serves it none above, and nor does an ask heard then. One
+that comes to
+say it is served from the next look where its line names it still
+and this machine shares it still; a line kept while it didn't ends
+before it until the line is next kept. The walk
 ends too before a quest a person stopped sharing here that nothing
 shares since, so a worker's word shares none again. A quest kept so
 that isn't shared here yet is shared for its README alone, with
@@ -1142,9 +1153,10 @@ machine's own word for a session it carries there, kept as
 stands until the quest is taken
 back from that machine (`mycelium unshare --from`). Of a marked quest
 it takes the files under the sending end's folder of the handover and
-nothing else, whatever that end says: no file of the record, no other
-scratch, no clone, no word that the quest ended, and no deletion, so
-a handover swept away where it was left stays where it was taken. It
+nothing else, whatever that end says: no file of the record but of a
+quest it holds on that end's own word (below), no other scratch, no
+clone, no word that the quest ended, and no deletion, so a handover
+swept away where it was left stays where it was taken. It
 says back what it then holds of those files, which the sending end
 keeps apart as it keeps a worker's word, so a carry waiting for its
 handover to reach that machine reads it there, and no deletion waits
@@ -1467,10 +1479,38 @@ from a worker beside it it doesn't say on to its maker until the
 maker says the same text, so the maker never takes it for that
 worker's own writing and lays it beside its own copy. Known wrong:
 two workers that different machines made hear no `writes` of each
-other and share by their makers still; a README, and a file whose
-name says it holds a secret, cross by the maker alone; and a file
-one worker wrote and the worker beside it then changed, with their
-maker silent, comes home as written apart.
+other and share by their makers still; a README, past the first
+copy below, and a file whose name says it holds a secret, cross by
+the maker alone; and a file one worker wrote and the worker beside
+it then changed, with their maker silent, comes home as written
+apart.
+
+A session a worker carries to a worker beside it on its own word
+(A Link) brings the quest's record with it by neither of those
+words, while the machine that made the two has said nothing of
+them. The worker left says the record to a worker it gave the quest
+to write, as the share step of a carry there does, where its maker
+said nothing of that worker and the quest. The worker landed on
+takes it from the worker whose own word it holds the quest on
+(`siblings/<machine>/<quest>/on-its-word`, above) and from no
+other, so a third worker's say of that quest is taken by nobody.
+What crosses is what crosses by the maker's words, held back from
+the maker the same way, and the quest's README besides, as a first
+copy and no more: asked for only while the worker landed on holds
+no README of the quest, taken only where it is text that says what
+a look reads of one, and never written over one that stands. One
+not taken is said in the log each time it is sent: `MACHINE, a
+worker beside this one, sent a README of QUEST that is no text or
+says nothing a look reads, so it isn't taken: this machine holds
+none, and that hypha's other files cross as ever`. Taking the quest
+back on either worker (`mycelium unshare --from`) ends it there,
+and once the maker says the worker landed on was given the quest
+the worker left says the record by that word, as above. Known
+wrong: what either worker writes in the README after that first
+copy reaches the other by no road, and what the worker landed on
+writes of the quest reaches the machine that made the two by none
+(A Link); an attachment past a worker's sizes stays where it was
+written.
 
 Any end that dials in can say `releases` in its hello, so a machine
 keeps as the one that made it the first that does over a link a

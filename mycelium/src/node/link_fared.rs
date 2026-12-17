@@ -63,10 +63,12 @@
 //! taken.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use serde_json::{Map, Value, json};
 
 use super::Shared;
+use super::machines_read::AsOf;
 use crate::store::Store;
 
 /// How far back a drop of a link is counted: a day, in
@@ -98,9 +100,12 @@ impl<S: Store> Shared<S> {
     /// The machines as the `machine` kind is served: each as the
     /// node holds it ([`Self::machine_records`]), and every one but
     /// this machine's with how this node's link with it fared laid
-    /// on it (`link`, [`Self::link_fared`]).
-    pub(super) fn machines_served(&self) -> BTreeMap<String, Value> {
-        let mut machines = self.machine_records();
+    /// on it (`link`, [`Self::link_fared`]). An asker that waited
+    /// until `as_of` is served a copy of the reading the kinds built
+    /// as of it share ([`Self::machines_as_of`]).
+    pub(super) fn machines_served(&self, as_of: AsOf) -> BTreeMap<String, Value> {
+        let read = self.machines_as_of(as_of);
+        let mut machines = Arc::try_unwrap(read).unwrap_or_else(|shared| (*shared).clone());
         for record in machines.values_mut() {
             let other = record.get("name").and_then(Value::as_str);
             let Some(other) = other.filter(|other| *other != self.machine) else {

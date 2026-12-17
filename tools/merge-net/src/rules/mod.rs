@@ -113,7 +113,10 @@ fn lines(text: &str) -> Result<Vec<Area>, String> {
 /// apart, in `subtests`, each owed by the subtests that reach what the
 /// change touched; `whole` says whether it touches an area not so
 /// marked, or one a test is sent through, of which `needs` says more
-/// than the tests.
+/// than the tests. `moved` says whether the tests are only those that
+/// moved from main, as `first` finds them where changed-checks could
+/// compare: it is kept here, beside the tests it speaks of, so what is
+/// said of them can't claim a reading that picked none of them.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Needs {
     pub touched: Vec<(String, Vec<String>)>,
@@ -121,18 +124,7 @@ pub struct Needs {
     pub there: Vec<String>,
     pub subtests: Vec<String>,
     pub whole: bool,
-}
-
-impl Needs {
-    /// The VM tests owed by the subtests that reach the change: those
-    /// `owning` a file of it and those an area marked `subtests` names,
-    /// sorted, each once.
-    pub fn by_subtests(&self, owning: &[String]) -> Vec<String> {
-        let mut owed: Vec<String> = owning.iter().chain(&self.subtests).cloned().collect();
-        owed.sort();
-        owed.dedup();
-        owed
-    }
+    pub moved: bool,
 }
 
 /// Say which areas `files` touch, and which of `known`'s VM tests they run.
@@ -207,7 +199,9 @@ pub fn first(
         );
     }
     let moved = said.map(moved);
-    needs(areas, &touching, moved.as_deref().or(known))
+    let mut found = needs(areas, &touching, moved.as_deref().or(known));
+    found.moved = moved.is_some();
+    found
 }
 
 /// How an area's path names a check that moved rather than a file.
@@ -442,8 +436,18 @@ mod tests {
         let found = first(&areas, &files, Some("changed  formatting\n"), Some(&known));
         assert_eq!(found.touched.len(), 1, "touched, all the same");
         assert!(found.tests.is_empty(), "none moved, so none runs");
+        assert!(
+            found.moved,
+            "what moved was read, and isn't said to have been"
+        );
         let found = first(&areas, &files, None, Some(&known));
         assert_eq!(found.tests, known, "with nothing compared, all run");
+        // Round 53 on #13909: whether it was read was written beside the
+        // call, where `true` passed every case.
+        assert!(
+            !found.moved,
+            "tests nothing compared are said to have moved"
+        );
     }
 
     #[test]
@@ -593,6 +597,7 @@ mod tests {
             Needs {
                 touched: vec![("agents' rows".to_owned(), words(source))],
                 subtests: pinned.clone(),
+                moved: true,
                 ..Needs::default()
             },
             "#13451's paths don't name the two tests by their subtests, and none whole"
@@ -638,7 +643,11 @@ mod tests {
             Some(moved),
             None,
         );
-        assert_eq!(found, Needs::default());
+        let none = Needs {
+            moved: true,
+            ..Needs::default()
+        };
+        assert_eq!(found, none, "what isn't compiled in named a test");
         // What else it is built with is left to the net, as the line says.
         let left = "modules/agents/contract/places.json modules/agents/tests/words.json \
                     modules/quickshell/launcher/words/agents.json \

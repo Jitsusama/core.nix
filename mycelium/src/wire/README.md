@@ -41,7 +41,11 @@ What `../wire.rs` keeps apart from itself for its length:
 - `hypha.rs`: a quest as the node that holds it answers an ask for
   it, one document of it as that answer says it, whole, kept or a
   piece, the ask for a piece, and who asked over a link with how
-  that is read.
+  that is read; where a node keeps the quests it shares, as it says
+  among the folders it was started with; and the hyphae a node took
+  up from the workers that began them, as it answers whoever asks
+  for them: each with the worker that began it, when it was taken
+  up, when its ledger last moved and the sessions that name it.
 - `joined.rs`: what a join says of itself to its machine's node.
 - `laid.rs`: a run that is laid, as it crosses the wire: the word
   that lays one, the word that asks of one laid before, and the one

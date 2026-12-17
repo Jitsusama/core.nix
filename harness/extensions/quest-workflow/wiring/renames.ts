@@ -14,12 +14,12 @@ import {
 	saidActions,
 	saidPriority,
 	tagOf,
-} from "../../lib/core/quest/said.ts";
+} from "../../../lib/core/quest/said.ts";
 import {
 	documentKindOf,
 	isHyphaId,
-} from "../../lib/internal/quest/creation/id.ts";
-import { isRecord } from "../../lib/internal/record.ts";
+} from "../../../lib/internal/quest/creation/id.ts";
+import { isRecord } from "../../../lib/internal/record.ts";
 
 /** Actions renamed before the tool spoke mycelium, by their old name. */
 const RENAMED_ACTIONS: Readonly<Record<string, string>> = {

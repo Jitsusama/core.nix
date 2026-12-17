@@ -22,6 +22,7 @@ use crate::swarm::{self, Standing};
 
 mod begun;
 mod led;
+mod of_session;
 mod read;
 mod receptor_cell;
 mod said;
@@ -29,8 +30,8 @@ mod session;
 mod titled;
 
 pub(crate) use begun::begun;
+pub use of_session::OfSession;
 pub use read::{Reach, read, read_here, read_on_worker};
-use session::session_cell;
 
 pub use led::LeadBy;
 pub use said::LIVE;
@@ -69,6 +70,25 @@ impl Mycelium {
         builders: &[Value],
         formed: &BTreeSet<String>,
     ) -> Self {
+        let read = |session| OfSession::of(std::borrow::Borrow::borrow(&session));
+        let sessions = sessions.into_iter().map(read);
+        Self::of_sessions(
+            realm, teams, sessions, machines, receptors, builders, formed,
+        )
+    }
+
+    /// The mycelium [`Self::of_records`] makes, of what each session's
+    /// record makes, `sessions`, where a caller holds that already.
+    #[must_use]
+    pub fn of_sessions(
+        realm: &str,
+        teams: &[Value],
+        sessions: impl IntoIterator<Item = OfSession>,
+        machines: &[Value],
+        receptors: &[Value],
+        builders: &[Value],
+        formed: &BTreeSet<String>,
+    ) -> Self {
         let sessions = sessions.into_iter();
         // Room for every cell the records make, receptors' and builders'
         // too, since adding one to a full list copies all of it.
@@ -76,7 +96,7 @@ impl Mycelium {
         let mut read = Sessions::room_for(room);
         read.formed.clone_from(formed);
         for session in sessions {
-            read.add(std::borrow::Borrow::borrow(&session));
+            read.take(session);
         }
         Self::whole(realm, teams, read, machines, receptors, builders)
     }
@@ -582,39 +602,23 @@ impl Sessions {
 
     /// What `session` makes, added to what the sessions before it made.
     fn add(&mut self, session: &Value) {
-        // Each quest's title by its short id in lower case, as the last
-        // session working on it says.
-        let quest = &session["presence"]["questInfo"];
-        if let (Some(short), Some(title)) = (quest["short"].as_str(), quest["title"].as_str()) {
-            self.quests.insert(short.to_lowercase(), title.to_owned());
-        }
-        renamed_by(session, &mut self.renamed);
-        let Some(cell) = session_cell(session) else {
-            return;
-        };
-        self.events.extend(events_of(session, &cell));
-        self.cells.push(cell);
+        self.take(OfSession::of(session));
     }
-}
 
-/// The events a session record says, each a line of `cell`'s.
-fn events_of<'a>(session: &'a Value, cell: &'a Cell) -> impl Iterator<Item = EventLine> + 'a {
-    session["events"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(move |event| {
-            let text = |field: &str| event[field].as_str().map(str::to_owned);
-            Some(EventLine {
-                kind: "event",
-                cell: cell.name.clone(),
-                session: cell.id.clone()?,
-                at: text("at")?,
-                what: text("kind")?,
-                place: text("where")?,
-                title: text("title")?,
-            })
-        })
+    /// What one session's record made, added to what the sessions
+    /// before it made: its quest's title as the last session working
+    /// on that quest says it, and each address it was renamed from
+    /// where no earlier session claimed that address.
+    fn take(&mut self, made: OfSession) {
+        if let Some((short, title)) = made.quest {
+            self.quests.insert(short, title);
+        }
+        for (other, own) in made.renamed {
+            self.renamed.entry(other).or_insert(own);
+        }
+        self.events.extend(made.events);
+        self.cells.extend(made.cell);
+    }
 }
 
 /// A machine record as a cell, with how many sessions it holds by name.
@@ -838,31 +842,6 @@ fn shared_trees(sessions: &[Cell], formed: &BTreeSet<String>) -> Vec<Network> {
             each
         })
         .collect()
-}
-
-/// Each address `session`, if living, goes by beside its own, to its own,
-/// both in lower case, added to `renamed` where an earlier session didn't
-/// claim it, as the node's teams fold them (`node::team`): an orchestrator
-/// renamed keeps its old address, and the sessions it spawned before still
-/// hear the old one's group.
-fn renamed_by(session: &Value, renamed: &mut BTreeMap<String, String>) {
-    if !matches!(session["state"].as_str(), Some("busy" | "idle")) {
-        return;
-    }
-    let Some(own) = session["address"].as_str() else {
-        return;
-    };
-    let others = session["presence"]["addresses"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .filter(|other| *other != own);
-    for other in others {
-        renamed
-            .entry(other.to_lowercase())
-            .or_insert_with(|| own.to_lowercase());
-    }
 }
 
 /// The network `name` under its orchestrator's own address, where it

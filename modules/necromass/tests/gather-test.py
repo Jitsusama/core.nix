@@ -709,6 +709,17 @@ def a_machine_that_minds_work_is_asked_again_as_tolerating_it(realm: Realm) -> N
     assert realm.asked_of("far-one") == ["lists", "lists"], realm.asked_of("far-one")
 
 
+def a_machine_being_emptied_is_read_though_its_refusal_names_no_flag(realm: Realm) -> None:
+    # One being emptied refuses work by a key its refusal tells no flag for, and is the
+    # machine let go next: every ask says it tolerates that unasked, so none is refused.
+    far = realm.machine("far-one")
+    far.log(1, written=LONG_QUIET)
+    (far.home / "minds").write_text("cordoned\n")
+    assert realm.became("far-one") == {("far-one", session(1)): "wrote"}
+    assert realm.asked_of("far-one") == ["lists", "about", "reads"], realm.asked_of("far-one")
+    assert [line["session"] for line in realm.humus("far-one")] == [session(1)]
+
+
 def a_machine_out_of_reach_costs_no_other_its_lines(realm: Realm) -> None:
     realm.machine("far-gone", reached=False)
     realm.machine("far-one").log(1, written=LONG_QUIET)
@@ -2033,6 +2044,7 @@ def main() -> None:
         no_log_crosses_and_what_a_pass_took_is_said,
         a_cell_a_later_log_beside_it_carries_on_laid_a_septum,
         a_machine_that_minds_work_is_asked_again_as_tolerating_it,
+        a_machine_being_emptied_is_read_though_its_refusal_names_no_flag,
         a_machine_out_of_reach_costs_no_other_its_lines,
         a_pass_reads_only_so_many_and_the_next_the_rest,
         what_is_asked_about_many_sessions_goes_a_few_at_a_time,

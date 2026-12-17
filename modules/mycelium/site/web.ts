@@ -12,6 +12,7 @@ import { cellsOf } from "./cells.ts";
 import type { Forage } from "./forage.ts";
 import type { Body, Spring } from "./layout.ts";
 import type { Look } from "./looks.ts";
+import type { Talk } from "./talks.ts";
 import type { Now, Tie } from "./model.ts";
 import type { Audience, Cell } from "./words.ts";
 
@@ -73,6 +74,8 @@ interface Web {
   readonly forages: ReadonlyMap<string, Forage>;
   /** The looks that wait on him, by the cell on the map that pointed him at them. */
   readonly looks: ReadonlyMap<string, readonly Look[]>;
+  /** The newest thing he said to a cell on the map, and how it stands, by that cell. */
+  readonly talks: ReadonlyMap<string, Talk>;
 }
 
 /** A strength this great or greater is drawn at a line's full width: a busy hour's talk. */
@@ -265,7 +268,10 @@ function webOf(now: Now): Web | undefined {
       looks.set(look.cell, [...(looks.get(look.cell) ?? []), look]);
     }
   }
-  return { at: now.at, marks, pairs, makings, wants, hears, forages, looks };
+  const talks = new Map(
+    (now.talks ?? []).filter((talk) => marks.has(talk.address)).map((talk) => [talk.address, talk]),
+  );
+  return { at: now.at, marks, pairs, makings, wants, hears, forages, looks, talks };
 }
 
 /** The pairs of `web` that `id` is an end of, each with the mark at its other end. */

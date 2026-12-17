@@ -1,7 +1,8 @@
 //! What the daemon holds of the realm's machines and of what the agents
 //! take of this one, for the places of Machines, Health and Footprint:
-//! the node's `machine` records, how its watch of them stands, each
-//! held session's hold of this machine (holds.rs) and the busy share of
+//! the node's `machine` records, how its watch of them stands, what
+//! each held session uses as its node says it (uses.rs), the agents'
+//! slice of this machine (holds.rs) and the busy share of
 //! the whole's processors over its last readings. The node's receptors,
 //! cadence's two headlines (heads.rs) and open work's count
 //! (`open_work.rs`) are held beside them, for Health's checks (signs.rs).
@@ -29,6 +30,7 @@ use crate::heads;
 use crate::holds::{self, Reading, Wanted};
 use crate::sources::Heard;
 use crate::survey::{self, Hold};
+use crate::uses;
 
 /// The fields of a machine's record a place shows or Health judges: the
 /// node's watch tells of these alone. It matches a change by a field's
@@ -97,8 +99,10 @@ pub enum Told {
     ReceptorsStand(Stood),
     /// A reading of the agents' slice of this machine.
     Holds(Reading),
-    /// What the slice's reader waits on, said once as it starts, so a
-    /// maker that shows a hold keeps it reading.
+    /// What a node said its sessions use.
+    Uses(uses::Answer),
+    /// What the readers of both wait on, said once as they start, so
+    /// a maker that shows a hold keeps them reading.
     Reads(Arc<Wanted>),
     /// What cadence's headlines' follower waits on, said once as it
     /// starts, so a maker that shows Health keeps them watched, and
@@ -186,10 +190,10 @@ pub struct Measured {
     /// memory only: a daemon started since the stop knows it from its
     /// own start.
     pub stopped: HashMap<String, i64>,
-    /// What another machine's node says its sessions hold, by pi's id
-    /// for each, and what the agents' slice takes of it, by its name.
-    /// No node carries either yet, so both stay empty but in the cases.
-    pub told_holds: HashMap<String, Hold>,
+    /// What the nodes last said their sessions use.
+    pub uses: uses::Told,
+    /// What the agents' slice takes of another machine, by its name.
+    /// No node carries it yet, so it stays empty but in the cases.
     pub told_slices: HashMap<String, Hold>,
     /// The node's `receptor` records, none until its watch of them
     /// answers and from its going away until it answers again: what was
@@ -217,7 +221,6 @@ pub struct Measured {
     shared_at: Option<Instant>,
     heard: Tellings,
     read: Option<Reading>,
-    held: HashMap<String, holds::Held>,
     slice: Option<holds::Held>,
     wanted: Arc<Wanted>,
 }
@@ -274,6 +277,7 @@ impl Measured {
             // so the next answer is the whole of them.
             Told::ReceptorsStand(Stood::Away(_)) => self.receptors = None,
             Told::Holds(reading) => self.read(reading),
+            Told::Uses(answer) => self.uses.hear(answer),
             Told::Reads(wanted) => self.wanted = wanted,
             Told::Shows(shown, there) => {
                 self.shown = shown;
@@ -329,7 +333,7 @@ impl Measured {
         }
     }
 
-    /// Takes a reading of the slice, with the processors each scope kept
+    /// Takes a reading of the slice, with the processors it kept
     /// busy since the reading before it. A reading before a rest of the
     /// reader's is no reading before: over it, processors busy now would
     /// be said as their average since.
@@ -339,22 +343,13 @@ impl Measured {
         };
         let before = self.read.as_ref().filter(recent);
         let between = before.map(|before| reading.at.saturating_duration_since(before.at));
-        let held = |counted: &holds::Counted, was: Option<&holds::Counted>| holds::Held {
+        let was = before.and_then(|before| before.slice.as_ref());
+        self.slice = reading.slice.as_ref().map(|counted| holds::Held {
             cores: was.zip(between).and_then(|(was, between)| {
                 holds::cores(was.usage_usec, counted.usage_usec, between)
             }),
             counted: *counted,
-        };
-        self.held = reading
-            .scopes
-            .iter()
-            .map(|(id, counted)| {
-                let was = before.and_then(|before| before.scopes.get(id));
-                (id.clone(), held(counted, was))
-            })
-            .collect();
-        let was = before.and_then(|before| before.slice.as_ref());
-        self.slice = reading.slice.as_ref().map(|counted| held(counted, was));
+        });
         self.read = Some(reading);
     }
 
@@ -411,33 +406,6 @@ impl Measured {
         self.open_work_heard || self.open_work.is_some()
     }
 
-    /// What the session mycelium holds under `held` takes of this
-    /// machine, where its scope was read.
-    #[must_use]
-    pub fn held(&self, held: &str) -> Option<holds::Held> {
-        self.held.get(held).copied()
-    }
-
-    /// What a session's record says it holds of this machine, as the
-    /// places sum it, once two readings say how busy it keeps processors.
-    #[must_use]
-    pub fn hold(&self, session: &Value) -> Option<Hold> {
-        self.hold_at(session, Instant::now())
-    }
-
-    /// The same, as it stands at `now`.
-    fn hold_at(&self, session: &Value, now: Instant) -> Option<Hold> {
-        // A hold on another machine may go by a name one here goes by.
-        if session["here"] == false || !self.read_lately(now) {
-            return None;
-        }
-        let held = self.held(session["held"].as_str()?)?;
-        Some(Hold {
-            cores: held.cores?,
-            memory: held.counted.memory,
-        })
-    }
-
     /// What the agents' slice takes of this machine, once two readings
     /// say how busy it keeps processors.
     #[must_use]
@@ -462,9 +430,9 @@ impl Measured {
     }
 }
 
-/// Follows the node at `node` for its machines and reads the agents'
-/// slice while a place shows a hold, handing each to the loop that
-/// hears `to`.
+/// Follows the node at `node` for its machines, and while a place shows
+/// a hold asks it what its sessions use and reads the agents' slice,
+/// handing each to the loop that hears `to`.
 pub fn follow(node: &Path, to: &Sender<Heard>) {
     let (told, heard) = channel();
     let asked = json!({"kind": "machine", "when": SHOWN});
@@ -492,9 +460,10 @@ pub fn follow(node: &Path, to: &Sender<Heard>) {
     let slice = std::fs::read_to_string(OWN_CGROUP)
         .ok()
         .and_then(|own| holds::slice_under(Path::new(CGROUPS), &own));
-    if let Some(slice) = slice {
-        let wanted = Arc::new(Wanted::default());
-        if told.send(Told::Reads(Arc::clone(&wanted))).is_ok() {
+    let wanted = Arc::new(Wanted::default());
+    if told.send(Told::Reads(Arc::clone(&wanted))).is_ok() {
+        read_uses(node.to_owned(), Arc::clone(&wanted), told.clone());
+        if let Some(slice) = slice {
             read_holds(slice, wanted, told);
         }
     }
@@ -505,6 +474,16 @@ pub fn follow(node: &Path, to: &Sender<Heard>) {
                 return;
             }
         }
+    });
+}
+
+/// Asks the node what its sessions use, on a thread of its own, while a
+/// place shows a hold.
+fn read_uses(node: PathBuf, wanted: Arc<Wanted>, told: Sender<Told>) {
+    thread::spawn(move || {
+        uses::read_while_wanted(&node, &wanted, |answer| {
+            told.send(Told::Uses(answer)).is_ok()
+        });
     });
 }
 
@@ -741,60 +720,35 @@ mod tests {
     }
 
     #[test]
-    fn a_hold_says_its_cores_once_two_readings_are_five_seconds_apart() {
+    fn the_slice_says_its_cores_once_two_readings_are_five_seconds_apart() {
         let mut measured = Measured::default();
         let at = Instant::now();
-        let counted = |usage_usec: u64| holds::Counted {
-            usage_usec,
-            memory: 1_500_000_000,
-            ..holds::Counted::default()
-        };
-        let reading = |at: Instant, usage: u64| Reading {
+        let reading = |at: Instant, usage_usec: u64| Reading {
             at,
-            slice: Some(counted(usage * 2)),
-            scopes: HashMap::from([("e97304ff".to_owned(), counted(usage))]),
+            slice: Some(holds::Counted {
+                usage_usec,
+                memory: 1_500_000_000,
+                ..holds::Counted::default()
+            }),
         };
-        let session = json!({"held": "e97304ff"});
         measured.hear(Told::Holds(reading(at, 1_000_000)), at);
-        assert_eq!(measured.hold(&session), None, "one reading says no cores");
-        assert_eq!(
-            measured.held("e97304ff").map(|held| held.counted.memory),
-            Some(1_500_000_000),
-            "its memory is said from the first"
-        );
+        assert_eq!(measured.slice(), None, "one reading says no cores");
         let later = at + Duration::from_secs(5);
         measured.hear(Told::Holds(reading(later, 11_000_000)), later);
-        let hold = measured.hold(&session).expect("two readings say its cores");
-        assert_eq!((hold.cores, hold.memory), (2.0, 1_500_000_000));
-        assert_eq!(measured.slice().map(|slice| slice.cores), Some(4.0));
-        assert_eq!(
-            measured.hold(&json!({"held": "other"})),
-            None,
-            "a scope not read"
-        );
-        assert_eq!(
-            measured.hold(&json!({})),
-            None,
-            "a session mycelium doesn't hold"
-        );
-        assert_eq!(
-            measured.hold(&json!({"held": "e97304ff", "here": false})),
-            None,
-            "a hold of that name on another machine is not this one's"
-        );
+        let slice = measured.slice().expect("two readings say its cores");
+        assert_eq!((slice.cores, slice.memory), (2.0, 1_500_000_000));
         let stale = later + Duration::from_secs(60);
         assert_eq!(
-            (measured.hold_at(&session, stale), measured.slice_at(stale)),
-            (None, None),
+            measured.slice_at(stale),
+            None,
             "what was last read a minute ago is not what is held now"
         );
         let rested = later + Duration::from_secs(3600);
         measured.hear(Told::Holds(reading(rested, 20_000_000)), rested);
         assert_eq!(
-            measured.hold(&session),
+            measured.slice(),
             None,
             "the first reading after the reader rested says no cores, never an hour's average"
         );
-        assert_eq!(measured.slice(), None, "nor does the slice's");
     }
 }

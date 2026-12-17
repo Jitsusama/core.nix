@@ -411,6 +411,20 @@ enum Action {
     /// each fails, saying why.
     #[command(after_help = "Example:\n  mycelium rests")]
     Rests(Lines),
+    /// Prints the hyphae this node took up from workers.
+    ///
+    /// One JSON line: `made` is when the node answered, and `quests`
+    /// names each hypha a worker began that this node took up whole
+    /// with the worker (`began_on`), when it was taken up
+    /// (`taken_up`), when the node's ledger of it last moved
+    /// (`last_write`, null where it keeps none) and the address of
+    /// each session that names it and lives or is parked
+    /// (`named_by`). The node says these and judges no hypha left
+    /// behind. Nothing is moved by asking. In a session, it is this
+    /// machine's own node that answers. A node from before this word
+    /// refuses it, which fails saying nothing was read.
+    #[command(after_help = "Example:\n  mycelium taken-up")]
+    TakenUp(Lines),
     /// Prints the questions and holds the mesh waits on.
     ///
     /// Each question of the last two hours still waiting on a peer it
@@ -3951,8 +3965,10 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         // reads alone, and this is none of them.
         Action::Shown(Lines) => print_read(&socket, &Request::Shown),
         // The node's own socket too: only the node knows its links.
-        Action::Business(Lines) => print_business(&socket),
+        Action::Business(Lines) => tabled::business(&socket),
         Action::Rests(Lines) => print_rests(&socket),
+        // Whichever socket reads: a worker's answers of its own node.
+        Action::TakenUp(Lines) => tabled::taken_up(reads),
         Action::Unanswered(output) => unanswered(reads, &output),
         Action::Vita(asked) => vita(reads, &realm, &asked),
         Action::Said(Lines) => print_records(&socket, mycelium::words::KIND),
@@ -7063,54 +7079,9 @@ fn print_read(socket: &Path, request: &Request) -> io::Result<()> {
     print_line(&read_reply(Client::connect(socket)?.ask(request)?)?)
 }
 
-/// Prints what the node at `socket` has on each machine it links
-/// ([`Request::Business`]), a line of JSON, or nothing where it
-/// answers none, which fails saying why. A node started before it
-/// took the word refuses it as no request, and this is run first on
-/// such a node, right after a build is taken: so that refusal says to
-/// restart the node, and ends as a failure a pipe can't read as an
-/// answer. A node of a later build may weigh what this one reads
-/// none of: printed through this build's words its rows would lose
-/// that, beside a `weighs` that still named it, so a machine with
-/// something on it would read as weighed and empty. That fails too,
-/// naming the words this build reads none of, as does an answer that
-/// names nothing it weighed, of which no row can be told whole.
-fn print_business(socket: &Path) -> io::Result<()> {
-    use mycelium::wire::Linked;
-    let unread = |said: &mycelium::wire::Business| -> Vec<String> {
-        let unknown = |one: &&String| !Linked::WEIGHS.contains(&one.as_str());
-        said.weighs.iter().filter(unknown).cloned().collect()
-    };
-    match Client::connect(socket)?.ask(&Request::Business)? {
-        Ok(Response::Business(said)) if said.weighs.is_empty() => Err(io::Error::other(
-            "the node here names nothing it weighed, so no row of its answer can be told \
-             whole: ask it with the build it runs",
-        )),
-        Ok(Response::Business(said)) if !unread(&said).is_empty() => {
-            Err(io::Error::other(format!(
-                "the node here weighs {}, more than this build of mycelium reads: it reads \
-                 none of {}, so ask the node with the build it runs",
-                said.weighs.join(", "),
-                unread(&said).join(", ")
-            )))
-        }
-        answer @ Ok(Response::Business(_)) => print_line(&answer),
-        Ok(_) => Err(io::Error::other(
-            "the node answered something other than what it has on its links",
-        )),
-        Err(why) if why.starts_with("not a request: unknown variant") => {
-            Err(io::Error::other(format!(
-                "the node here was started before it said what it has on its links: \
-                 restart it on this build ({why})"
-            )))
-        }
-        Err(why) => Err(io::Error::other(why)),
-    }
-}
-
 /// Prints which links the node at `socket` would let rest
 /// ([`Request::Rests`]), a line of JSON, failing as
-/// [`print_business`] does and for the same reasons: at a node
+/// [`tabled::business`] does and for the same reasons: at a node
 /// started before it took the word, saying to restart it; at an
 /// answer that names nothing it weighed; and at one that weighs what
 /// this build reads none of, naming those words, since a machine
