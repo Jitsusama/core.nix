@@ -324,10 +324,15 @@ fn one_file(name: &str) -> (PathBuf, [String; 2]) {
 // attributes read. A clone that marks a file there for a driver its
 // config names, or names a driver for every file nothing marks, had
 // that program started by `ready`, with no limit of time, before
-// either plain merge after it refused.
+// either plain merge after it refused. Council 000074, B and H: so
+// was a filter's program, where the clone has a merge make each file
+// anew; and each row shows the join's own words start its program,
+// so that the refusal is seen to keep something from happening.
+// Council 000075, A: a default driver named `text` with a blank
+// before it is another driver, whose program the join starts too.
 #[test]
 fn a_join_is_made_in_no_repository_whose_own_git_would_start_a_program_for_it() {
-    let rows: [(&str, &[&str], &str, &str); 2] = [
+    let rows: [(&str, &[&str], &str, &str); 4] = [
         (
             "join-marked",
             &["merge.probe.driver"],
@@ -340,6 +345,22 @@ fn a_join_is_made_in_no_repository_whose_own_git_would_start_a_program_for_it() 
             "",
             "(merge.default)",
         ),
+        (
+            "join-spaced",
+            &["merge. text.driver", "merge.default"],
+            "",
+            "(merge.default)",
+        ),
+        (
+            "join-renormalized",
+            &[
+                "filter.probe.clean",
+                "filter.probe.smudge",
+                "merge.renormalize",
+            ],
+            "* filter=probe\n",
+            "(merge.renormalize)",
+        ),
     ];
     for (name, keys, marks, names) in rows {
         let (repo, [head, main]) = one_file(name);
@@ -347,15 +368,24 @@ fn a_join_is_made_in_no_repository_whose_own_git_would_start_a_program_for_it() 
         let trace = repo.with_extension("started");
         let program = format!("touch '{}'", trace.display());
         for &key in keys {
-            let set = if key.ends_with("driver") {
-                program.as_str()
-            } else {
-                "probe"
+            let set = match key {
+                "merge.default" if name == "join-spaced" => " text",
+                "merge.default" => "probe",
+                "merge.renormalize" => "true",
+                _ => program.as_str(),
             };
             git_in(&repo, &["config", key, set]);
         }
         fs::create_dir_all(repo.join(".git/info")).unwrap();
         fs::write(repo.join(".git/info/attributes"), marks).unwrap();
+        let unguarded = ["merge-tree", "--write-tree", &main, &head];
+        let ran = evenly(&repo).args(unguarded).output();
+        assert!(
+            ran.is_ok() && trace.exists(),
+            "{name}: the join's own words started no program here, so the case shows \
+             nothing of what its refusal keeps from happening: {ran:?}"
+        );
+        fs::remove_file(&trace).unwrap();
         let said = asked(name, &repo, Some(&text), &head, &main);
         let started = trace.exists();
         let _ = fs::remove_file(&trace);

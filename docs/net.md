@@ -130,16 +130,22 @@ git's config sets under `merge.text`, by which git would start a program for
 a file both sides moved, or for one both wrote where a head and main meet at
 more than one commit, or make no merge of it; and a line in the repository's
 own `info/attributes` that says how a file merges (`merge`, `binary` or
-`conflict-marker-size`, or a mark the list makes of its own), which git
+`conflict-marker-size`, a `diff` set with no driver named or unset, by
+which a merge weighs a renamed file as text or not, or a mark the list
+makes of its own), which git
 reads whatever it is told (`tools/merge-net/src/earlier/unpinned.rs`). A
-line there that says nothing of a merge, as one naming how a file is shown
-or filtered, refuses nothing. What is not pinned stays the
+line there that says nothing of a merge, as one naming a driver a file is
+shown by or a filter, refuses nothing; known and not yet held: a driver
+so named that the config marks as binary has a merge miss a renamed file
+as an unset `diff` does, and starts no program. What is not pinned stays the
 asker's: how many renames git looks for and the repository's replace refs.
 No head can write one of them, and
 the host makes the merge itself after any yes. The harness's join alone is
 made by its run's own words, which leave the repository's own config and
 its `info/attributes` read: so it is made only where a plain merge is, and
 where that config names no driver for a file nothing marks (`merge.default`)
+other than `text` and doesn't have a merge make each file anew by its
+filters (`merge.renormalize`), which would start a filter's program
 (`tools/merge-net/src/ready/harness/join.rs`). The merge `ready` commits
 into a writer's tree has no merge of the host's after it, so a tree set to
 merge another way is left to its writer and told what sets it so: one of
