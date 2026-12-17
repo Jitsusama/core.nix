@@ -4,12 +4,52 @@
 //! next with the verdict still deciding, and one that empties
 //! several abreast knows how many the rest would carry. And what a
 //! reading says of the emptiest itself ([`Emptiest`]).
+//!
+//! A reader that acts, and may let only some machines go, reads
+//! past the rest ([`read_past`]): a machine it passes is weighed as
+//! any other and never the one to go, so the verdict is of the
+//! first machine that reader may take, and a machine it may not
+//! take holds back no other. The reading tells that reader which
+//! it passed to name the emptiest ([`super::Pack::passed`]),
+//! whatever its verdict: where the first it may take can't go, the
+//! reader still knows a machine stood before it.
 
 use serde::{Deserialize, Serialize};
 
+use super::super::Reading;
 use super::{Weighed, may_fill};
 use crate::balance::ROOM_MEMORY;
 use crate::facts::Machine;
+use crate::record::Session;
+
+/// The cores work on `machine` may use, as placement counts them: those
+/// it declares, else those it shows.
+pub(super) fn cores_of(machine: &Machine) -> Option<u32> {
+    let declared = machine.declared.as_ref().and_then(|said| said.cores);
+    declared.or(machine.cpu.cores)
+}
+
+/// Reads the realm's balance as [`super::super::read`] does, for a
+/// reader that may let none of `passed` go: its pack is judged
+/// with each of them weighed and none of them the one to go, and
+/// says which it passed to name the emptiest. Passing none is the
+/// plain reading. Where every machine that could go is passed it
+/// names none and says they stay as they are, as a pack whose
+/// every machine is kept does.
+#[must_use]
+pub fn read_past(
+    machines: &[Machine],
+    sessions: &[Session],
+    now: jiff::Timestamp,
+    passed: &[String],
+) -> Reading {
+    let mut reading = super::super::read(machines, sessions, now);
+    if !passed.is_empty() {
+        let pack = super::read(machines, sessions, &reading.machines, now, passed);
+        reading.pack = pack.map(Box::new);
+    }
+    reading
+}
 
 /// Whether `machine` is kept: never software's to drain or stop, by
 /// what it declares ([`crate::declared::Declared::kept`]). This is the
@@ -27,10 +67,17 @@ pub(super) fn kept(machine: &Machine) -> bool {
 /// Those of `weighed` that may be drained, as none named in `kept`
 /// may, the one that would go first leading: the one holding the
 /// fewest sessions, then with the fewest cores taken, then first by
-/// name. None where fewer than two are weighed.
-pub(super) fn ranked<'a, 'b>(weighed: &'b [Weighed<'a>], kept: &[String]) -> Vec<&'b Weighed<'a>> {
+/// name. None where fewer than two are weighed. None a reader
+/// `passed` is among them, and with them are named those it passed
+/// that stood before the first of the rest, in that order: the
+/// machines passed to name that one, and none where none is left.
+pub(super) fn ranked<'a, 'b>(
+    weighed: &'b [Weighed<'a>],
+    kept: &[String],
+    passed: &[String],
+) -> (Vec<&'b Weighed<'a>>, Vec<String>) {
     if weighed.len() < 2 {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     }
     let drained = |one: &&Weighed| !kept.contains(&one.machine.name);
     let mut ranked: Vec<&Weighed> = weighed.iter().filter(drained).collect();
@@ -40,7 +87,16 @@ pub(super) fn ranked<'a, 'b>(weighed: &'b [Weighed<'a>], kept: &[String]) -> Vec
             .then(one.taken.total_cmp(&other.taken))
             .then_with(|| one.machine.name.cmp(&other.machine.name))
     });
-    ranked
+    let is_passed = |one: &&Weighed| passed.contains(&one.machine.name);
+    let before = ranked.iter().take_while(|one| is_passed(one));
+    let before: Vec<String> = before.map(|one| one.machine.name.clone()).collect();
+    ranked.retain(|one| !is_passed(one));
+    let before = if ranked.is_empty() {
+        Vec::new()
+    } else {
+        before
+    };
+    (ranked, before)
 }
 
 /// The cores of the two largest of `cores`, each a machine's: what

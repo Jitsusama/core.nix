@@ -38,6 +38,8 @@
  * takes one that comes later; its tree's line says where it lands.
  */
 
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { ARRIVAL_WAIT_MS } from "./carried-join.ts";
 import {
 	doneFileOf,
@@ -48,6 +50,7 @@ import {
 	treeFiles,
 } from "./handover.ts";
 import { ARCHIVE_ABSENT, archiveNamedIn } from "./scratch-laid.ts";
+import { takenBefore } from "./scratch-taken.ts";
 
 const MIB = 1024 * 1024;
 
@@ -112,6 +115,23 @@ export function namedIn(handover: Handover): string[] {
 		...handover.trees.flatMap(treeFiles),
 		...(archive === undefined ? [] : [archive]),
 	];
+}
+
+/**
+ * Each file `handover` names that isn't in `from`, its handover
+ * folder, by name: but for the archive of its scratch where an
+ * earlier arrival's record says it was laid whole and then taken
+ * away (scratch-taken.ts), which an arrival asked again waits for
+ * no more than for a file that is there.
+ */
+export function lackingIn(handover: Handover, from: string): string[] {
+	const taken =
+		takenBefore(handover, from) === undefined
+			? undefined
+			: archiveNamedIn(handover);
+	return namedIn(handover).filter(
+		(name) => name !== taken && !existsSync(join(from, name)),
+	);
 }
 
 /**

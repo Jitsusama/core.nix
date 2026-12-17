@@ -61,6 +61,7 @@ import { lowerLook } from "../look-want.ts";
 import { sayEndedLooks, stands } from "../looks-clock.ts";
 import { leavesPaused } from "../pausing.ts";
 import {
+	ANSWER_CARRIED,
 	answerLookSteered,
 	answerSteered,
 	createSteering,
@@ -371,10 +372,10 @@ export function createSteerer(m: MeshState) {
 			if (onHisList !== undefined) lost(onHisList);
 		};
 		// Taken by nothing, so the person's list says the answer was lost
-		// rather than taken, and the window says why.
+		// rather than taken, and why: what it answers still waits.
 		const away = takesNothing();
 		if (away !== undefined) {
-			tell(away);
+			tell(away, ANSWER_CARRIED);
 			return false;
 		}
 		if (one.want?.startsWith(TO_DO_WANT)) {

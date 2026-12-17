@@ -129,6 +129,24 @@ file of the taking up that went, where the done file is the
 later word; and a harness from before this reads the order as
 one a refusal spends and the withdrawal as no steer it knows.
 
+While an order stands, a bash call that asks for the background
+and would claim heavy work is answered with why, and until when
+the order stands, and runs nothing (`peer/order-bars.ts`). A
+command the person types is no tool call, so it is never barred.
+On 17 December one session began four
+background commands after it was first ordered, and refused
+fifteen times. One that only waits is begun, since it claims
+nothing and the carry stops and names it. And the order is looked
+at as the session gives up heavy work and no call of its own
+holds any more, without waiting for the next tick. Known wrongs:
+a call begun in the foreground that outlasts its minute is still
+handed to the background and still claims, since refusing every
+call would leave a session not yet carried unable to work; an
+order still being taken up for the first time bars nothing; and
+a look as a command ends finds its result waiting to be read
+where the session is in a run, and so leaves the order to the
+next tick.
+
 On arrival, `pi-carry arrive --by --why` tells the session by a
 steer from the machine's pi-carry who carried it and why, never
 as the person, and a node's carry as that node's, never an

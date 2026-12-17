@@ -9,12 +9,15 @@
 # included, with net; a machine that names the home's switch reads it too,
 # its password kept from every account. Any of his laptops can revive or
 # restore an Apple silicon Mac that won't start, over a USB-C cable. Each
-# account can name the timed units that rest while it's on battery.
+# account can name the timed units that rest while it's on battery. Its
+# hardware-report gathers what its devices and services say of themselves,
+# to read beside the machine's checklist after an install or a change.
 { nixosModules, homeModules }:
 {
   imports = [
     nixosModules.base
     nixosModules.bluetooth-disk-prompt
+    nixosModules.hardware-report
     nixosModules.hibernate
     nixosModules.idevicerestore
     nixosModules.idle-sleep
