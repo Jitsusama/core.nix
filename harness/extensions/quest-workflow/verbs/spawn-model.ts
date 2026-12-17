@@ -6,9 +6,27 @@
  * credentials, or that several providers have, is refused, since a pi
  * started on it exits at once and the spawn would answer for a session
  * already dead (WCJQSG a63a6954: two of its starts were lost so).
+ *
+ * A spawn may say the kind of work it hands over in a model's place,
+ * and the kind's role is then named as the model (lib/roles/kinds.ts)
+ * where the spawn names no model itself, starts a fresh pi, and the
+ * machine it lands on takes a role (lib/mesh/sprout-kind.ts). Anywhere
+ * else the session runs on what the spawn would have started it on
+ * with no kind said, and the answer says why the kind chose nothing.
  */
 
-import { ROLE_PROVIDER } from "../../../lib/roles/index.ts";
+import { thisMachine } from "../../../lib/internal/machine/machine.ts";
+import {
+	kindChose,
+	kindRefused,
+	type TakesRole,
+	takesRoleHere,
+} from "../../../lib/mesh/sprout-kind.ts";
+import {
+	isWorkKind,
+	ROLE_PROVIDER,
+	roleOfKind,
+} from "../../../lib/roles/index.ts";
 import {
 	isThinkingLevel,
 	THINKING_LEVELS,
@@ -115,13 +133,100 @@ export function spawnModelOf(
 	};
 }
 
+/** A model a spawn's session runs on, once it is settled. */
+type Runs = Extract<SpawnModel, { ok: true }>;
+
+/** What a spawn asked for, of the parameters a kind is read beside. */
+interface KindAsked extends ModelAsked {
+	readonly kind?: string;
+}
+
+/**
+ * Why a spawn that says `asked.kind` opens nothing, if it does: a word
+ * that is no kind of work, or a kind beside a command of the caller's
+ * own, which starts what it says and so takes no model from a kind.
+ */
+export function spawnKindRefused(asked: KindAsked): string | undefined {
+	if (asked.kind === undefined) return undefined;
+	const refused = kindRefused(asked.kind.trim(), "hypha inoculate");
+	if (refused) return `Nothing was opened: ${refused}`;
+	if (!asked.command?.trim()) return undefined;
+	return "kind can't go with command, which starts what it says; name a model in it (pi --model provider/id:level), or leave command out. Nothing was opened.";
+}
+
+/** Where a spawn's session starts, as far as its kind must know. */
+interface Lands {
+	/** It starts a fresh pi, not a session taken up again. */
+	readonly fresh: boolean;
+	/** The machine it starts on, where that is another than this one. */
+	readonly machine?: string;
+	/** What is started in pi's place there, in words; empty where pi is. */
+	readonly swapped?: string;
+}
+
+/** What a spawn's session runs on once its kind is read, and what the answer says of it. */
+interface OnKind {
+	readonly runs: Runs;
+	/** What the kind chose, or why it chose nothing; none where no kind was said. */
+	readonly said?: string;
+}
+
+/**
+ * What the session of a spawn that asked `asked` runs on, given
+ * `runsOn`, what it would run on with no kind said: the kind's role,
+ * at the effort the spawn named and no other, where `lands` and
+ * `takes` say a role can be started there.
+ */
+export async function spawnOnKind(
+	asked: KindAsked,
+	runsOn: Runs,
+	lands: Lands,
+	takes: TakesRole = takesRoleHere,
+	here: string = thisMachine(),
+): Promise<OnKind> {
+	const kind = asked.kind?.trim();
+	if (!isWorkKind(kind)) return { runs: runsOn };
+	const nothing = (why: string): OnKind => ({
+		runs: runsOn,
+		said: `Its kind, ${kind}, chose no model: ${why}.`,
+	});
+	if (asked.model?.trim()) {
+		return nothing("the spawn names one, which wins");
+	}
+	if (!lands.fresh) {
+		return nothing(
+			"a session taken up again keeps the model it was started on",
+		);
+	}
+	if (lands.swapped) {
+		return nothing(
+			`${lands.swapped} is started there in pi's place, which keeps its own`,
+		);
+	}
+	const chose = await kindChose(
+		kind,
+		{ machine: lands.machine ?? here, here },
+		takes,
+	);
+	if (chose.model === undefined) return { runs: runsOn, said: chose.said };
+	const level = asked.thinking?.trim() ? runsOn.thinkingLevel : undefined;
+	return {
+		runs: {
+			ok: true,
+			model: { provider: ROLE_PROVIDER, id: roleOfKind(kind) },
+			...(level ? { thinkingLevel: level } : {}),
+		},
+		said: level
+			? `${chose.said} It thinks at ${level}, as the spawn named.`
+			: chose.said,
+	};
+}
+
 /**
  * The model as `pi --model` takes it, as `anthropic/claude-opus-5-5:high`;
  * undefined when there is none to carry.
  */
-export function modelWords(
-	chosen: Extract<SpawnModel, { ok: true }>,
-): string | undefined {
+export function modelWords(chosen: Runs): string | undefined {
 	const { model, thinkingLevel } = chosen;
 	if (!model) return undefined;
 	const named = `${model.provider}/${model.id}`;

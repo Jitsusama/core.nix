@@ -117,6 +117,8 @@ export interface Sprouting {
 	 * never left, the answer says so (sprout-left-out.ts).
 	 */
 	readonly madeAs?: string;
+	/** What its session runs on, as pi names a model: a kind's role (sprout-kind.ts). */
+	readonly model?: string;
 }
 
 /**
@@ -391,6 +393,7 @@ export function sproutArguments(sprouting: Sprouting): string[] {
 		...asker,
 		...named("--once", nameOf(sprouting)),
 		...named(MADE_AS_FLAG, sprouting.madeAs),
+		...named("--model", sprouting.model),
 		...(sprouting.needs ?? []).flatMap((need) => named("--need", need)),
 		...(sprouting.behind && asker.length === 0 ? ["--behind"] : []),
 		...(models?.length && asker.length === 0

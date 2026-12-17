@@ -31,10 +31,12 @@ Everything else built for the wider spend plan that changes what a
 model actually sees, or which one runs, ships behind a flag until there
 is a way to measure the tradeoff. The derivation does neither: it
 derives a reading and shows it. The roles choose a model only for a
-session whose start names one, `role/find` where a model's name goes,
-and no start does unless somebody writes it: a session started on a
-plain model, or on none, runs as it did before. That is why both are
-on by default.
+session whose start names one, `role/find` where a model's name goes:
+a session started on a plain model, or on none, runs as it did
+before. A start names one where somebody writes it, or where a
+session hands work on and says its kind (A Kind Said at a Hand-Over,
+below), and then only on a machine whose own sessions say a start
+there takes a role. That is why both are on by default.
 
 ## Roles as Models
 
@@ -110,6 +112,29 @@ A machine that can ask none of a role's candidates, and whose settings
 name no default model it can ask, leaves a session started on the role
 on the virtual model, whose first request fails saying so and what to
 do. `/model-roles` shows such a role before any session meets it.
+
+## A Kind Said at a Hand-Over
+
+A session that starts another says what kind of work it hands over,
+and the kind folds to a role (`lib/roles/kinds.ts`): `build` and
+`study` to `build`, `chore` to `config`, and `find`, `lead`, `report`,
+`list` and `watch` each to the role of its name. `mesh_sprout` asks
+every call for one, in its own declaration, which a session reads
+only once it reaches for the tool; `hypha inoculate` takes one where
+it names no model. Eight kinds are said where seven roles resolve,
+since a session tells research from building more surely than either
+from the role they share.
+
+The role goes as the start's model only where the machine the session
+lands on takes one (`lib/mesh/sprout-kind.ts`). A pi whose harness is
+from before roles ends at once on `role/find`, and each machine takes
+up a new harness in its own time. So every session says in its
+presence what a start on its code takes (`code.takes`, holding
+`role`), and the starter reads the session on the landing machine
+whose code was loaded last. Where that one doesn't say it, where no
+session there says what it runs, or where a node places the start on
+a machine the starter can't know, the start names no model and runs
+as it would have before a kind was said; its answer says which.
 
 ## Files
 

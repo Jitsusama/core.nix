@@ -122,6 +122,7 @@ import { keepStood, senseSlot } from "./tools/sense-carried.ts";
 import { SENSE_SAYS } from "./tools/sense-words.ts";
 import { SETTLE_TOOL, settle } from "./tools/settle.ts";
 import {
+	kindOwed,
 	type SproutParams,
 	seatOf,
 	sproutFrom,
@@ -643,6 +644,8 @@ export function registerTools(
 	pi.registerTool({
 		...sproutTool(),
 		execute: async (id, params: SproutParams, signal, _onUpdate, ctx) => {
+			const owed = kindOwed(params);
+			if (owed) return owed;
 			// Refreshed first, as every mesh tool is, so --from names this
 			// session as it stands now.
 			const at = local();

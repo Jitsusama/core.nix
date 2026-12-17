@@ -20,6 +20,9 @@ const since = "2026-12-07T17:00:00.000Z";
 const presence = () =>
 	createPresences(join(fixture.paths.mesh, "presence")).of(session);
 
+/** What a session started on this code takes, which every saying carries. */
+const takes = ["role"];
+
 describe("the code a session's presence says it runs", () => {
 	it("is what was said before the peer was made, where it was said of this session", async () => {
 		await startSession(noNode(), {}, [], undefined, undefined, (emit) => {
@@ -33,6 +36,7 @@ describe("the code a session's presence says it runs", () => {
 			runs: "aaaa",
 			follow: "following",
 			since,
+			takes,
 		});
 	});
 
@@ -63,6 +67,7 @@ describe("the code a session's presence says it runs", () => {
 			runs: "aaaa",
 			follow: "following",
 			since,
+			takes,
 		});
 	});
 
@@ -82,6 +87,7 @@ describe("the code a session's presence says it runs", () => {
 			runs: "aaaa",
 			follow: "following",
 			since,
+			takes,
 		});
 
 		emit("session:code:v1", {
@@ -98,6 +104,7 @@ describe("the code a session's presence says it runs", () => {
 			follow: "cannot",
 			why: "its extension links moved (the-proxy)",
 			since,
+			takes,
 		});
 	});
 
@@ -141,6 +148,7 @@ describe("the code a session's presence says it runs", () => {
 			follow: "waiting",
 			why: "a run is going",
 			since,
+			takes,
 			loaded,
 		});
 
@@ -155,6 +163,7 @@ describe("the code a session's presence says it runs", () => {
 			runs: "9999",
 			follow: "following",
 			since,
+			takes,
 		});
 	});
 });

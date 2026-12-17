@@ -129,7 +129,12 @@ import {
 	sessionResumedBy,
 	spawnedByLauncher,
 } from "./spawn-launcher.ts";
-import { modelWords, spawnModelOf } from "./spawn-model.ts";
+import {
+	modelWords,
+	spawnKindRefused,
+	spawnModelOf,
+	spawnOnKind,
+} from "./spawn-model.ts";
 import {
 	claimRunning,
 	insideSandbox,
@@ -439,6 +444,8 @@ async function spawnNaming(
 	});
 	if (!runsOn.ok) return refuse(runsOn.refusal);
 	if (runsOn.said) said.model = runsOn.said;
+	const unkind = spawnKindRefused(params);
+	if (unkind) return refuse(unkind);
 	// A note is the spawner's order to the new session, so it says whose
 	// limit it puts on a verdict, as a pivot does (unasked-limits.ts).
 	const unasked = params.note ? unaskedLimit(params.note) : undefined;
@@ -736,6 +743,26 @@ async function spawnNaming(
 		...(staged ? { [STAGE_VARIABLE]: staged } : {}),
 		...declaredSandbox(sandbox),
 	};
+	const spawned = resolveSpawnCommand(params.command, resume);
+	// A restart landing here is settled rather than started held, so it
+	// never sets spawnHost aside as a held start does, however its machine
+	// was chosen: a quest's own needs can place a plain spawn's resume
+	// here (council 000083, A, over 000065's C).
+	const restartAsked =
+		spawned.resumedSessionId ??
+		resumedBy(spawned.command)?.id ??
+		sessionResumedBy(spawned.command);
+	// A kind of work the spawn names chooses what a fresh pi runs on, now
+	// that where it lands is settled (spawn-model.ts).
+	const kinded = await spawnOnKind(params, runsOn, {
+		fresh: restartAsked === undefined,
+		...(landsHere || machine === undefined ? {} : { machine }),
+		swapped: swappedAgents(realmAgents, here),
+	});
+	const runs = kinded.runs;
+	if (kinded.said) {
+		said.model = [said.model, kinded.said].filter(Boolean).join(" ");
+	}
 	// The host the call names, or for a plain spawn the one spawnHost says;
 	// asked again, not held here, when a held start falls back (council
 	// 000053, B), so the fallback goes where a spawn with no node would.
@@ -754,25 +781,14 @@ async function spawnNaming(
 				chosenBy,
 				...(params.note !== undefined ? { note: params.note } : {}),
 				...(picked ? { resume: picked } : {}),
-				...(runsOn.model ? { model: runsOn.model } : {}),
-				...(runsOn.thinkingLevel
-					? { thinkingLevel: runsOn.thinkingLevel }
-					: {}),
+				...(runs.model ? { model: runs.model } : {}),
+				...(runs.thinkingLevel ? { thinkingLevel: runs.thinkingLevel } : {}),
 				env: sessionEnv(ctx).snapshot(),
 				...(Object.keys(carried).length > 0 ? { carried } : {}),
 				...(inside ? { inside } : {}),
 				...(params.dryRun ? { dryRun: true } : {}),
 			},
 		});
-	const spawned = resolveSpawnCommand(params.command, resume);
-	// A restart landing here is settled rather than started held, so it
-	// never sets spawnHost aside as a held start does, however its machine
-	// was chosen: a quest's own needs can place a plain spawn's resume
-	// here (council 000083, A, over 000065's C).
-	const restartAsked =
-		spawned.resumedSessionId ??
-		resumedBy(spawned.command)?.id ??
-		sessionResumedBy(spawned.command);
 	// A restart replaces the session's window rather than adding one: one
 	// a holder runs is left, one held parked is woken in its own window,
 	// and a dead one's windows are closed first. It is settled before any
@@ -827,7 +843,7 @@ async function spawnNaming(
 	// declares keeps its own, since its models aren't this one's.
 	const command =
 		spawnsPi && runsAsAsked(spawned.command, agents)
-			? carryingModel(agents, modelWords(runsOn))
+			? carryingModel(agents, modelWords(runs))
 			: agents;
 	// A pi that will stop at the folder-trust prompt is said so at once;
 	// one held on another machine is that machine's to judge.

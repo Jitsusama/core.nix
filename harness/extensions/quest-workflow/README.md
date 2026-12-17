@@ -451,6 +451,16 @@ shipped and tested.
   session's model and thinking level, so it never falls to
   whatever pi's default says. A `command` the call gives, or an
   agent a realm starts in pi's place, keeps its own.
+- **On its kind's model**: an `inoculate` that says the `kind` of
+  work it hands over, one of `mesh_sprout`'s eight, and names no
+  model starts a fresh pi on the kind's role (`--model role/find`),
+  at its table's effort unless the call names `thinking`
+  (`verbs/spawn-model.ts`). It does so only where the newest session
+  on the machine it lands on says a start there takes a role; where
+  none does, where the session is one taken up again, or where a
+  realm starts another agent in pi's place, it runs as the line
+  above says, and the answer says why the kind chose nothing. A
+  word that is no kind, or a kind beside `command`, opens nothing.
   The same cases as reopen-sessions' leave it out, and so do
   another terminal or layout, any other command and another
   machine; a launcher that doesn't take it leaves the window to

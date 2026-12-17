@@ -47,12 +47,14 @@ describe("what code a session runs, in its presence", () => {
 			runs: "aaaa",
 			follow: "following",
 			since: "2026-12-07T17:00:00.000Z",
+			takes: ["role"],
 		});
 		expect(read()?.code).toEqual({
 			runs: "aaaa",
 			follow: "cannot",
 			why: "its extension links moved (the-proxy)",
 			since: "2026-12-07T17:01:00.000Z",
+			takes: ["role"],
 		});
 	});
 

@@ -3,7 +3,9 @@
  * actually exposes: which models are archaic, and which of the rest
  * are premium, primary and light. And named at a session's start: the
  * kinds of work a session is started for, the table that names each
- * kind's models, and what a kind runs on on a machine.
+ * kind's models, and what a kind runs on on a machine. And said by a
+ * session that hands work on: the kinds it names, and the role each
+ * folds to.
  */
 
 export {
@@ -15,6 +17,13 @@ export {
 	deriveRoles,
 	type RoleAssignment,
 } from "./derive.ts";
+export {
+	isWorkKind,
+	KIND_SAYS,
+	roleOfKind,
+	WORK_KINDS,
+	type WorkKind,
+} from "./kinds.ts";
 export type { RoleModel } from "./model.ts";
 export { unnamedRole } from "./named.ts";
 export {

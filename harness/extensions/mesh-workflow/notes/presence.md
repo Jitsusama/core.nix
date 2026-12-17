@@ -207,8 +207,18 @@ the name of the folder it was loaded from, as a build says
 whose file is absent or refused; `follow`, one of `following`, `waiting` and `cannot`,
 missing from a session that follows nothing and from a room's
 seat, whose room follows for it; `why` it waits
-or cannot; `since` when it has stood so; and `loaded`, when
-the code it runs was loaded. A rollover or a resume leaves
+or cannot; `since` when it has stood so; `loaded`, when
+the code it runs was loaded; and `takes`, what a session
+started on that code takes beside what pi does, each in a
+short word and never empty: `role`, for a kind of work named
+as its model (`role/find`). The follower says none of that
+last: the code that writes the presence says it of itself.
+Whoever starts a session on a machine reads it of the session
+there whose code was loaded last (`lib/mesh/sprout-kind.ts`),
+and names a role only where that one says so, since a pi from
+before roles ends at once on one; a presence from before the
+word has no `takes`, and its machine is started on no role. A
+rollover or a resume leaves
 `loaded` and a reload moves it; a change of `follow` moves
 `since` and leaves `loaded`, so reloads are timed by
 `loaded`: on 7 December one session's `since` sat 68.8
