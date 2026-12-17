@@ -95,25 +95,6 @@ fn what_the_beats_missed_of_a_disk_watched_no_longer_is_said_as_it_goes() {
     );
 }
 
-// A folder removed takes its disk out of the watch at the next step,
-// and with no failure of the disk open nothing said so: it stopped
-// being measured, forecast and cleared with no line to tell when.
-#[test]
-fn a_disk_whose_last_folder_went_is_said_to_go_in_a_plain_line() {
-    let name = "beats_told::a_disk_whose_last_folder_went_is_said_to_go_in_a_plain_line";
-    let Some(gone) = goings(name, &[Steps(0.0, 10), Goes, Steps(5.0, 10)]) else {
-        return;
-    };
-    let ends = " is watched no longer: none of the guard's folders lies on it now";
-    assert!(
-        gone.len() == 1
-            && gone[0].starts_with("disk-guard: the disk watched at ")
-            && gone[0].ends_with(ends),
-        "a disk whose last folder was removed, with no failure of it open, wasn't said \
-         once, in a plain line, to be watched no longer: {gone:?}"
-    );
-}
-
 // A pass that runs for hours ends with the beats' word standing.
 // Dated by the steps alone, the outage is said to begin where the
 // next step's own measure fails: `disk-guard status` says the disk

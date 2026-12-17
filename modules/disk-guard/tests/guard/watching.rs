@@ -229,6 +229,13 @@ fn said_over(named: &str, folder: &str, steps: &[(f64, Lies, u64)]) -> Option<Ve
         } else {
             let gone = " is watched no longer, with failures still open: ";
             let Some((disk, over)) = line.split_once(gone) else {
+                let plain = " is watched no longer: none of the guard's folders lies on it now";
+                if let Some(disk) = line.strip_suffix(plain) {
+                    let named = disk.ends_with(&format!("the disk watched at {mount}"));
+                    return Some(format!(
+                        "gone with nothing open, named {named}, warned {warned}"
+                    ));
+                }
                 // A going said in any other words is one still.
                 let goes = line.contains("watched no longer");
                 return goes.then(|| format!("gone in other words: {line}"));
@@ -585,13 +592,14 @@ fn a_disk_unfound_and_unmeasured_is_said_to_go_in_one_line() {
 }
 
 // A folder removed takes its disk with it on any day: with nothing
-// of the disk failing, its going is no warning and no line.
+// of the disk failing, its going is no warning, and one plain line
+// says when the disk stopped being measured, forecast and cleared.
 #[test]
-fn a_disk_watched_no_longer_with_nothing_failing_is_said_by_no_line() {
+fn a_disk_watched_no_longer_with_nothing_failing_is_said_to_go_in_a_plain_line() {
     use Lies::{Found, Gone};
     let steps = [(0.0, Found, 10), (5.0, Found, 10), (10.0, Gone, 10)];
     let Some(said) = said_over(
-        "a_disk_watched_no_longer_with_nothing_failing_is_said_by_no_line",
+        "a_disk_watched_no_longer_with_nothing_failing_is_said_to_go_in_a_plain_line",
         "scratch",
         &steps,
     ) else {
@@ -599,9 +607,9 @@ fn a_disk_watched_no_longer_with_nothing_failing_is_said_by_no_line() {
     };
     assert_eq!(
         said,
-        Vec::<String>::new(),
-        "a disk whose folder went, with no lookup or measure of it failing, was said \
-         to go"
+        ["gone with nothing open, named true, warned false"],
+        "a disk whose folder went, with no lookup or measure of it failing, wasn't \
+         said once, in a plain line, to be watched no longer"
     );
 }
 
