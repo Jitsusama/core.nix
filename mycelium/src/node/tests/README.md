@@ -1772,11 +1772,17 @@ areas sharing one would hide one from a reader:
   the line is the node's own to write. A line naming none, one
   another account could write, or one holding a later build's
   word, begins its session as left with no starter.
+  `begins_again/maker.rs` holds the same of who asked for a
+  session's cell: the line keeps the maker the book names of its
+  hold, the start that begins the session again says it, and the
+  session's row names them in the hold it runs in again.
 - `regrown.rs`: a session regrown as its machine's node is asked.
   One gone whose line stands is begun as pi's bare resume in the
   folder and on the model its line keeps, answered once present
   with how long it took, its new hold's line laid and the old one
-  taken away, and told so once by the machine. None is regrown,
+  taken away, and told so once by the machine. Its row names who
+  asked for its cell in the hold begun, as its line kept them. None
+  is regrown,
   each in its own words, where no line names it, it is another
   machine's, two lines keep it, it is present, it ended itself and
   took that back in no later line, its hold was ended as asked, the
