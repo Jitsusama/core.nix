@@ -3014,8 +3014,12 @@ name.
   where the last watch found one is warned of as a folder no
   longer, and not said to have answered: where no other
   folder of the guard's lies on its disk, that disk is watched
-  no longer from that step, and with no failure of it open it
-  goes with no line of its own. A folder the last watch found
+  no longer from that step, which a plain line of the log says
+  where no failure of it is open: a folder removed or moved to
+  another disk takes its disk out of the watch as readily, and
+  unsaid, the disk stopped being measured, forecast and cleared
+  with nothing to tell when (`watching::says`). A folder the last
+  watch found
   none at didn't go, and its look answers as any does. Held as
   out by nothing, the disk above such a folder
   answered the heartbeat's thread, and the status was stamped

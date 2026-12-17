@@ -3,7 +3,7 @@
 
 use crate::daemon::{CALM, tick};
 use crate::unmeasured::Does::{self, Beats, Goes, Leaves, Steps, Unwritten};
-use crate::unmeasured::{all_said_through, held, said_through};
+use crate::unmeasured::{all_said_through, held, measures_said, said_through};
 use crate::weighed::{said_of_failed, stepped_as_its_pass_closes};
 use disk_guard::clock::Tick;
 
@@ -69,19 +69,48 @@ fn a_beat_that_failed_before_a_step_did_is_counted_in_the_steps_outage() {
 }
 
 // A device that goes fails its beats first, and the step that then
-// finds its folder gone holds no outage of it to say.
+// finds its folder gone holds no outage of it to say. The line of
+// what the beats missed says the disk went, and no other does.
 #[test]
 fn what_the_beats_missed_of_a_disk_watched_no_longer_is_said_as_it_goes() {
     let name = "beats_told::what_the_beats_missed_of_a_disk_watched_no_longer_is_said_as_it_goes";
     let does = [Steps(0.0, 10), Beats(0), Goes, Steps(5.0, 10)];
-    let Some(said) = said_through(name, &does) else {
+    let Some(all) = all_said_through(name, &does) else {
         return;
     };
+    let said = measures_said(&all);
+    let goings = all
+        .lines()
+        .filter(|line| line.contains(" watched no longer"));
     let (lasted, gone) = ("1 beat went unread, at ", ", and it is watched no longer");
     assert!(
         said.len() == 1 && said[0].0 && said[0].1.starts_with(lasted) && said[0].1.ends_with(gone),
         "a beat that couldn't measure a disk watched no longer by the next step wasn't \
          said once, as a warning, with that the disk is watched no longer: {said:?}"
+    );
+    assert_eq!(
+        goings.count(),
+        1,
+        "its going was said in a second line: {all}"
+    );
+}
+
+// A folder removed takes its disk out of the watch at the next step,
+// and with no failure of the disk open nothing said so: it stopped
+// being measured, forecast and cleared with no line to tell when.
+#[test]
+fn a_disk_whose_last_folder_went_is_said_to_go_in_a_plain_line() {
+    let name = "beats_told::a_disk_whose_last_folder_went_is_said_to_go_in_a_plain_line";
+    let Some(gone) = goings(name, &[Steps(0.0, 10), Goes, Steps(5.0, 10)]) else {
+        return;
+    };
+    let ends = " is watched no longer: none of the guard's folders lies on it now";
+    assert!(
+        gone.len() == 1
+            && gone[0].starts_with("disk-guard: the disk watched at ")
+            && gone[0].ends_with(ends),
+        "a disk whose last folder was removed, with no failure of it open, wasn't said \
+         once, in a plain line, to be watched no longer: {gone:?}"
     );
 }
 

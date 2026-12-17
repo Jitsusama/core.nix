@@ -2,12 +2,11 @@
 //! store, lies on, and each for as long as that folder is there.
 
 mod first;
+mod says;
 mod unheld;
 
-use super::outage::{Told, lasted};
 use super::status::{Asking, held_as_out, looked_as_out};
 use super::{Guard, Watched};
-use crate::WARNING_LEVEL;
 use crate::band::Band;
 use crate::clock::Tick;
 use crate::config::Source;
@@ -51,77 +50,6 @@ fn lies_on(path: &Path, lookup: impl Fn(&Path) -> io::Result<u64>) -> io::Result
 /// failed to look up. A place that won't answer says nothing of it.
 fn still_at(at: &Path, device: u64, lookup: impl Fn(&Path) -> io::Result<u64>) -> bool {
     !lookup(at).is_ok_and(|now| now != device)
-}
-
-impl Watched {
-    /// Says of the folders on it at `tick` that one can't be looked
-    /// up, `unfound` naming the first with why, as that begins and a
-    /// day on, and once none has failed for a minute, which a folder
-    /// that went brings as one found does: held with a measure that
-    /// reads, the disk looks as any other, and nothing else says its
-    /// folders went unread.
-    fn looked_up(&mut self, tick: &Tick, unfound: Option<&str>) {
-        let disk = self.path.display();
-        let Some(why) = unfound else {
-            if let Some(over) = self.lookups.read(tick) {
-                say!(
-                    "disk-guard: looking up the folders on {disk} fails no longer: {}",
-                    lasted(&over, "step")
-                );
-            }
-            return;
-        };
-        match self.lookups.failed(tick, why) {
-            None => {}
-            Some(Told::Begins) => say!(
-                "{WARNING_LEVEL}disk-guard: looking up {why}; {disk} stays watched as the \
-                 disk it lay on"
-            ),
-            Some(Told::Lasts { since, failed, .. }) => say!(
-                "{WARNING_LEVEL}disk-guard: looking up {why}; {disk} stays watched as the \
-                 disk it lay on, {failed} steps since {}",
-                crate::clock::stamp(since)
-            ),
-        }
-    }
-
-    /// Says in one line that it is watched no longer, where a lookup
-    /// of its folders or a measure of it failed and nothing has said
-    /// that over: the last said of it was that it stays, and its row
-    /// is gone. A warning as those were, since it goes with something
-    /// failing, and one who reads the warnings would end on a disk
-    /// that stays. It is named by where it was watched: another disk
-    /// may answer there, and be watched there, by now. What failed is
-    /// said as still open, not as why it went: a folder removed takes
-    /// its disk as a device lost does. What its beats couldn't
-    /// measure since the last write, in `missing`, is counted in a
-    /// measure's outage still open, and said in a line of its own
-    /// where none is.
-    fn goes(
-        &mut self,
-        missing: &mut super::unmeasured::Missing,
-        word: (bool, Option<super::Moment>),
-    ) {
-        let unfound = self.lookups.ends();
-        let unfound = unfound.map(|over| {
-            let lasted = lasted(&over, "step");
-            format!("looking up its folders, {lasted}")
-        });
-        let unmeasured = self.went_unmeasured(missing, word);
-        let said: Vec<String> = unfound.into_iter().chain(unmeasured).collect();
-        if !said.is_empty() {
-            say!(
-                "{WARNING_LEVEL}disk-guard: the disk watched at {} is watched no longer, \
-                 with failures still open: {}",
-                self.path.display(),
-                said.join("; ")
-            );
-        }
-        if let Some(missed) = missing.went(&self.path) {
-            let path = self.path.display();
-            say!("{WARNING_LEVEL}disk-guard: measuring {path}: {missed}");
-        }
-    }
 }
 
 impl Guard {
