@@ -209,13 +209,16 @@ no caller reads by.
   config tells it in the `workplace` section: the person's own
   machine, by its node's short name, the projects whose runs the
   queue times, the build tools and the large repositories whose work
-  the queue orders (`heavy.ts`), the host its changes live on, the
+  the queue orders (`heavy.ts`), the host its changes live on, how
+  that host's token is asked for and handed to a fenced command
+  (`change-host-token.ts`), the
   launcher's command that prints a host's key, the programs a
   fence's nest runs outside its Landlock, and the tools the ledger
   counts by name: those that run another tool by name and those
   that retrieve (`ledger-tools.ts`). The package holds no place's
-  names, so a machine told nothing does without. The host, the
-  command and the programs are read from the home folder's own
+  names, so a machine told nothing does without. The host, how its
+  token is asked, the command and the programs are read from the
+  home folder's own
   config alone
   (`own-config.ts`), and only where no link on the way to that file
   strays from the home's settings, since a fenced command must move

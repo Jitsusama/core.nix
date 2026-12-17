@@ -1277,12 +1277,19 @@ started where its folder lies in or holds such a place opens in its
 quest's workspace, as for any place the fence hides; where the rows
 can't be read its folder stays, and its own sandbox says why.
 
-Two more keys name what the package holds no name of, and
+Three more keys name what the package holds no name of, and
 `quest config` says each on a line of its own. `changeHost` is the
 host the machine's changes live on
 (`lib/internal/workplace/change-host.ts`): a host's name in lower
-case, with no scheme, port or path. The fence asks mint for that
-host's token and hands it to fenced commands. `tokenCommand` is the
+case, with no scheme, port or path. The fence asks for that host's
+token outside and hands it to fenced commands. `changeHostToken` is
+how (`lib/internal/workplace/change-host-token.ts`): the program
+that prints the token, as a bare name found only where root puts
+programs, with the words before the host, the word after it that
+asks for a fresh one, and the two variables a fenced command reads
+the token and the host from, one ending `_TOKEN` and one `_HOST`.
+Untold, the token is asked as it was before a config could say;
+unread, none is handed on. `tokenCommand` is the
 launcher's command that prints a host's gateway key
 (`lib/internal/workplace/token-command.ts`): a list of 1 to 16 plain
 words, its program first, as a bare name or a path from the root,
@@ -1290,23 +1297,23 @@ which `host/service` runs as written, by no shell, where its
 environment holds no key. The report says that command by its
 program and how many words follow it, never the words.
 
-Both are read from the home folder's own config alone
+All three are read from the home folder's own config alone
 (`lib/internal/workplace/own-config.ts`), as `hidden` is, and only
 where no link on the way to the file strays from the home's
 `.config`, which the fence keeps read-only, by the rule the fence's
-own reader of that file holds to: one names a host a token is asked for and the
-other a program run as the person outside every fence, so neither
-comes from a config home the process names or from a file reached
-through a link out of the settings, and the report says so of one
-that is. Neither is refused for: a machine told no host, or one that
-can't be read, is handed no token, and a host told no command
+own reader of that file holds to: one names a host a token is asked
+for and the other two a program run as the person outside every
+fence, so none comes from a config home the process names or from a
+file reached through a link out of the settings, and the report says
+so of one that is. None is refused for: a machine told no host, or
+one that can't be read, is handed no token, and a host told no command
 resolves no key and says which setting names one. A host told a
 command as it starts keeps it, so a changed one waits for the host's
 restart; a host told none reads the config again at each request
 until a command it names prints a key, and again once that command
 fails or the gateway refuses that key, so a first one needs no
-restart. A changed host
-is heard at the fence's next ask of mint, within a quarter hour.
+restart. A changed host, or a changed way of asking for its token,
+is heard at the fence's next ask, within a quarter hour.
 
 ### A Room's Sessions Lie Beside the README
 

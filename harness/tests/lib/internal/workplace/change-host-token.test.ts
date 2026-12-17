@@ -79,25 +79,38 @@ describe("how a machine's config says its change host's token is asked for", () 
 		}
 	});
 
-	// A token handed under a name a shell or a loader goes by would
-	// change how the command runs, so no config can name one.
-	it("is unread where a variable is no name in capitals, one the fence keeps, or both are one", () => {
+	// A token handed under a name a shell, a loader, git or a forge's
+	// tool goes by would change how the command runs, so no config can
+	// name one; and a name that says it holds a token is one the fence
+	// never keeps from the person's shell.
+	it("is unread where a variable doesn't end as what it holds does, or is one a command goes by", () => {
 		for (const variables of [
 			undefined,
 			"TIDE_TOKEN",
 			{},
 			{ token: "TIDE_TOKEN" },
 			{ token: "TIDE_TOKEN", host: "TIDE_TOKEN" },
+			{ token: "TIDE_HOST", host: "TIDE_TOKEN" },
 			{ token: "tide_token", host: "TIDE_HOST" },
-			{ token: "1TOKEN", host: "TIDE_HOST" },
+			{ token: "1_TOKEN", host: "TIDE_HOST" },
 			{ token: "TIDE-TOKEN", host: "TIDE_HOST" },
 			{ token: "TIDE TOKEN", host: "TIDE_HOST" },
+			{ token: "_TOKEN", host: "TIDE_HOST" },
+			{ token: "TIDE_TOKEN", host: "_HOST" },
+			{ token: "TIDE_BEARER", host: "TIDE_HOST" },
+			{ token: "TIDE_TOKEN", host: "TIDE_SERVER" },
 			{ token: "PATH", host: "TIDE_HOST" },
 			{ token: "TIDE_TOKEN", host: "HOME" },
 			{ token: "LD_PRELOAD", host: "TIDE_HOST" },
-			{ token: "TIDE_TOKEN", host: "PI_SANDBOX" },
 			{ token: "BASH_ENV", host: "TIDE_HOST" },
-			{ token: "BASH_FUNC_x", host: "TIDE_HOST" },
+			{ token: "PI_TOKEN", host: "TIDE_HOST" },
+			{ token: "TIDE_TOKEN", host: "PI_HOST" },
+			{ token: "LD_TOKEN", host: "TIDE_HOST" },
+			{ token: "BASH_FUNC_TOKEN", host: "TIDE_HOST" },
+			{ token: "GH_TOKEN", host: "TIDE_HOST" },
+			{ token: "GITHUB_TOKEN", host: "TIDE_HOST" },
+			{ token: "TIDE_TOKEN", host: "GH_HOST" },
+			{ token: "GIT_TOKEN", host: "TIDE_HOST" },
 			{ token: "TIDE_TOKEN", host: "TIDE_HOST", more: "TIDE_MORE" },
 		]) {
 			expect(settledWith({ variables }), JSON.stringify(variables)).toEqual({
@@ -142,7 +155,8 @@ describe("how a machine's config says its change host's token is asked for", () 
 		const why = whyNoHostToken("shape");
 		expect(why).toContain("changeHostToken, spelt so, is");
 		expect(why).toContain("a program's bare name");
-		expect(why).toContain("two different names in capital letters");
+		expect(why).toContain("token, a name ending _TOKEN");
+		expect(why).toContain("host, a name ending _HOST");
 		expect(whyNoHostToken("config")).toBe(
 			"this machine's package config couldn't be read",
 		);

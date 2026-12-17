@@ -24,9 +24,12 @@
  * (`../sandbox/system-program.ts`), and never a path: and the fence
  * takes the key from the home folder's own config alone, which no
  * fenced command writes (`own-config.ts`). A variable is a name in
- * capital letters, never one the fence or a shell goes by itself, so
- * no config hands a token under a name that would change how a command
- * runs.
+ * capital letters that says what it holds, the token's ending `_TOKEN`
+ * and the host's `_HOST`, and never one a shell, a loader, git, a
+ * forge's own tools or pi goes by, so no config hands a token under a
+ * name that would change how a command runs or that the fence keeps
+ * from the person's shell: no name holding `TOKEN` is ever kept
+ * (`../sandbox/sandbox.ts`).
  *
  * It is settled as the section's other keys are (`workplace.ts`): on
  * its own, a key spelt another way refused rather than passed over, and
@@ -79,10 +82,15 @@ const WORD = /^[A-Za-z0-9._=:@%+,-]{1,64}$/u;
 /** A variable's name: capitals, digits and underscores, led by a capital. */
 const VARIABLE = /^[A-Z][A-Z0-9_]{0,63}$/u;
 
+/** What the token's variable ends in, and the host's. */
+const TOKEN_ENDS = "_TOKEN";
+const HOST_ENDS = "_HOST";
+
 /**
  * Names no token is handed under: the ones a shell finds programs and
- * its home by, what a loader and a shell read as code to run, and pi's
- * own, which say what a session is.
+ * its home by, what a loader and a shell read as code to run, git's
+ * and a forge's tools' own, which the fence's doors answer for, and
+ * pi's own, which say what a session is.
  */
 const KEPT_NAMES: ReadonlySet<string> = new Set([
 	"PATH",
@@ -93,16 +101,26 @@ const KEPT_NAMES: ReadonlySet<string> = new Set([
 	"ENV",
 	"BASH_ENV",
 ]);
-const KEPT_OPENINGS = ["PI_", "LD_", "DYLD_", "BASH_FUNC_"] as const;
+const KEPT_OPENINGS = [
+	"PI_",
+	"LD_",
+	"DYLD_",
+	"BASH_FUNC_",
+	"GIT_",
+	"GH_",
+	"GITHUB_",
+] as const;
 
 /** The shape in words, as every sentence about it says. */
-const HOST_TOKEN_RULE = `a set holding command, a list of 1 to ${MOST_WORDS} words whose first is a program's bare name, at most fresh, one word, and variables, a set of token and host, two different names in capital letters, digits and underscores led by a letter, none of them a name a shell, a loader or pi goes by`;
+const HOST_TOKEN_RULE = `a set holding command, a list of 1 to ${MOST_WORDS} words whose first is a program's bare name, at most fresh, one word, and variables, a set of token, a name ending ${TOKEN_ENDS}, and host, a name ending ${HOST_ENDS}, each in capital letters, digits and underscores led by a letter, and neither a name a shell, a loader, git, a forge's tools or pi goes by`;
 
-/** Whether `value` is a variable a token may be handed under. */
-function isVariable(value: unknown): value is string {
+/** Whether `value` is a variable that ends in `ends` and may be handed. */
+function isVariable(value: unknown, ends: string): value is string {
 	return (
 		typeof value === "string" &&
 		VARIABLE.test(value) &&
+		value.length > ends.length &&
+		value.endsWith(ends) &&
 		!KEPT_NAMES.has(value) &&
 		!KEPT_OPENINGS.some((opening) => value.startsWith(opening))
 	);
@@ -133,13 +151,13 @@ function commandIn(value: unknown): readonly string[] | undefined {
 		: undefined;
 }
 
-/** The two variables as they are written, or nothing where they aren't two that differ. */
+/** The two variables as they are written, or nothing where either isn't in the shape read. */
 function variablesIn(value: unknown): HostTokenTold["variables"] | undefined {
 	if (!isRecord(value) || !holdsOnly(value, ["token", "host"])) {
 		return undefined;
 	}
 	const { token, host } = value;
-	return isVariable(token) && isVariable(host) && token !== host
+	return isVariable(token, TOKEN_ENDS) && isVariable(host, HOST_ENDS)
 		? { token, host }
 		: undefined;
 }

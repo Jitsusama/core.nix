@@ -49,6 +49,10 @@ import {
 	settledChangeHost,
 	whyNoChangeHost,
 } from "../../../lib/internal/workplace/change-host.ts";
+import {
+	settledHostToken,
+	whyNoHostToken,
+} from "../../../lib/internal/workplace/change-host-token.ts";
 import { settledHeavy } from "../../../lib/internal/workplace/heavy.ts";
 import {
 	ownConfig,
@@ -609,23 +613,30 @@ function hiddenSaid(
 }
 
 /**
- * The host this machine's changes live on and the command its launcher
- * resolves a gateway key by, as the config tells them, so the person
- * who set them can see they took. One told nothing says what the
- * machine then does without; a config that tried to tell one and
+ * The host this machine's changes live on, how that host's token is
+ * asked for and handed to a fenced command, and the command its
+ * launcher resolves a gateway key by, as the config tells them, so the
+ * person who set them can see they took. One told nothing says what
+ * the machine then does without; a config that tried to tell one and
  * can't be read says so, in the reader's fixed words, rather than pass
- * for one that never named any. Both are read from the home folder's
+ * for one that never named any. Each is read from the home folder's
  * own config (`own`), as the fence and a host read them, whatever
  * config home pi was started with, so the lines say what those two go
  * by; a host told a command as it starts keeps it until it restarts,
- * and one told none reads it at its next request. The command is
- * said by its program and how many words follow, never the words.
+ * and one told none reads it at its next request. A command is said
+ * by its program and how many words follow, never the words. How a
+ * token is asked says less where it is untold than where it can't be
+ * read: untold, it is asked as it was before a config could say
+ * (`lib/internal/sandbox/host-token-told-before.ts`), and unread, no
+ * token is handed on.
  */
 function launcherFactsSaid(own: ConfigLoadResult): string[] {
 	const host = settledChangeHost(own);
+	const token = settledHostToken(own);
 	const command = settledTokenCommand(own);
 	const why = (unread: string | false | undefined) =>
 		strayed(own) ? STRAYED : unread || undefined;
+	const whyNoToken = why(token.unread && whyNoHostToken(token.unread));
 	const said = (
 		label: string,
 		told: string | undefined,
@@ -643,6 +654,15 @@ function launcherFactsSaid(own: ConfigLoadResult): string[] {
 			host.value,
 			"a fenced command is handed no token for one",
 			why(host.unread && whyNoChangeHost(host.unread)),
+		),
+		said(
+			"How the change host's token is asked",
+			token.value &&
+				`by ${commandNamed(token.value.command)}, and handed on as ${token.value.variables.token} and ${token.value.variables.host}`,
+			whyNoToken === undefined
+				? "it is asked as it was before a config could say"
+				: "a fenced command is handed no token for one",
+			whyNoToken,
 		),
 		said(
 			"The launcher's key command",

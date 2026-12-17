@@ -1726,14 +1726,26 @@ describe("spawn into a host", () => {
 		expect(untold).toContain(
 			"The launcher's key command: none told, so a host with no key in its environment resolves none\n",
 		);
+		expect(untold).toContain(
+			"How the change host's token is asked: none told, so it is asked as it was before a config could say\n",
+		);
 		setSections({
 			workplace: {
 				changeHost: "changes.tideline.example",
+				changeHostToken: {
+					command: ["skiff", "token"],
+					fresh: "--anew",
+					variables: { token: "TIDE_TOKEN", host: "TIDE_HOST" },
+				},
 				tokenCommand: ["skiff", "gateway", "print-key"],
 			},
 		});
 		const told = await report();
 		expect(told).toContain("The change host: changes.tideline.example\n");
+		expect(told).toContain(
+			"How the change host's token is asked: by skiff, with 1 word after it, and handed on as TIDE_TOKEN and TIDE_HOST\n",
+		);
+		expect(told).not.toContain("--anew");
 		// Its program and a count: sixteen plain words read as a sentence
 		// where a model reads the report.
 		expect(told).toContain(
@@ -1743,10 +1755,18 @@ describe("spawn into a host", () => {
 		setSections({
 			workplace: {
 				changeHost: "https://changes.tideline.example",
+				changeHostToken: { command: ["/planted/skiff"] },
 				tokenCommand: "skiff print-key",
 			},
 		});
 		const unread = await report();
+		expect(unread).toContain(
+			"How the change host's token is asked: none read, since the workplace section of this machine's package config isn't in the shape read, where changeHostToken, spelt so, is a set holding command",
+		);
+		expect(unread).toContain(
+			"or pi goes by, so a fenced command is handed no token for one\n",
+		);
+		expect(unread).not.toContain("/planted/skiff");
 		expect(unread).toContain(
 			"The change host: none read, since the workplace section of this machine's package config isn't in the shape read, where changeHost, spelt so, is a host's name in lower case",
 		);
