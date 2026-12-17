@@ -96,7 +96,7 @@ async fn a_session_carries_itself_on_its_machines_word_to_a_machine_its_maker_ga
 // machine's own, and the machine beside is asked nothing of it.
 #[tokio::test]
 async fn a_quest_not_shown_to_be_its_realms_goes_on_no_machines_own_word_and_asks_nothing() {
-    let stays = "skiff doesn't carry 7WRKR1: its node finds it on no quest its realm shares, so \
+    let stays = "skiff doesn't carry 7WRKR1: its node finds it on no hypha its realm shares, so \
                  nothing shows its words may leave: start a new session on heron instead";
     for readme in [
         None,
