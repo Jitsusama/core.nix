@@ -389,6 +389,11 @@ impl Ungiven {
         }
     }
 
+    /// The journal's line of the hour.
+    pub(super) fn said(&self, _now_ms: i64) -> Option<String> {
+        None
+    }
+
     /// Writes the records again where a write of them failed.
     pub(super) fn keep(&self) {
         let mut records = self.held();

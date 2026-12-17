@@ -513,6 +513,92 @@ fn what_he_answered_outlasts_a_start_by_the_sealed_hand_over_alone() {
     );
 }
 
+const HOUR: i64 = 3_600_000;
+
+/// The journal's line of an hour: how many answers reached nobody in
+/// it, `by_why`, and then how many were `served` first, `cleared`
+/// by him, `stand` unread and were let go for the count (`gone`).
+fn hour(by_why: &str, (served, cleared, stand, gone): (u32, u32, u32, u32)) -> Option<String> {
+    Some(format!(
+        "agents: answers of the person's that reached nobody, in 60 min: {by_why}; served \
+         as a row: {served}; cleared by the person: {cleared}; standing unread: {stand}; \
+         let go unread for the count: {gone}"
+    ))
+}
+
+/// Each hour in which an answer reached nobody, he cleared one or
+/// one was let go for the count, the journal says how many, by why,
+/// and how they stand; and each hour on while any stands unread,
+/// though nothing moved. With none standing and nothing moved it
+/// says nothing.
+#[test]
+fn the_journal_counts_each_hour_what_reached_nobody_and_what_stands() {
+    let all = Ungiven::default();
+    let other = One {
+        why: "SKIFF takes no talk".to_owned(),
+        ..one(20)
+    };
+    for made in [one(0), one(10), other] {
+        let _ = all.held().made(made);
+    }
+    assert_eq!(all.said(NOON), None, "the hour was said as it began");
+    let keys: Vec<String> = all
+        .records()
+        .iter()
+        .map(|one| one["key"].as_str().unwrap_or("").to_owned())
+        .collect();
+    assert_eq!(all.cleared(&keys[..1]).ok(), Some(1));
+    assert_eq!(all.said(NOON + HOUR - 1), None, "the hour was said short");
+    let by_why = format!("3, by why: 2 \"{NEVER_TAKEN}\", 1 \"SKIFF takes no talk\"");
+    assert_eq!(all.said(NOON + HOUR), hour(&by_why, (3, 1, 2, 0)));
+    // Nothing moves, and two stand: each hour says so.
+    let _ = all.records();
+    assert_eq!(all.said(NOON + 2 * HOUR - 1), None);
+    assert_eq!(
+        all.said(NOON + 2 * HOUR),
+        hour("0, by why: none", (0, 0, 2, 0)),
+        "an hour with answers standing unread says nothing"
+    );
+    assert_eq!(all.cleared(&keys).ok(), Some(2));
+    assert_eq!(
+        all.said(NOON + 3 * HOUR),
+        hour("0, by why: none", (0, 2, 0, 0))
+    );
+    assert_eq!(
+        all.said(NOON + 4 * HOUR),
+        None,
+        "an hour with none standing and nothing moved is said"
+    );
+}
+
+/// One let go unread for the count is a wrong, and the hour's line
+/// counts it.
+#[test]
+fn the_hours_line_counts_what_was_let_go_unread_for_the_count() {
+    let all = Ungiven::default();
+    for at in 0..=i64::try_from(STAND_AT_MOST).unwrap_or(0) {
+        let _ = all.held().made(one(at * 10));
+    }
+    assert_eq!(all.said(NOON), None);
+    let by_why = format!("201, by why: 201 \"{NEVER_TAKEN}\"");
+    assert_eq!(all.said(NOON + HOUR), hour(&by_why, (0, 0, 200, 1)));
+}
+
+/// The keep says that line among its own as the rows are made.
+#[test]
+fn the_keep_says_the_hours_line_as_the_rows_are_made() {
+    let mut kept = answered(&asked("approval"), json!({"value": "yes"}));
+    let let_go = NOON + YES_STANDS_MS + 2;
+    let _ = kept.heard(&[], |_| Heard::Without, let_go);
+    let lines = kept.heard(&[], |_| Heard::Without, let_go + HOUR);
+    let by_why = format!("1, by why: 1 \"{OLD_YES}\"");
+    assert_eq!(
+        lines.last().cloned(),
+        hour(&by_why, (0, 0, 1, 0)),
+        "the keep doesn't say the hour's line: {lines:?}"
+    );
+}
+
 /// What he chose goes the same way, by its label.
 #[test]
 fn what_he_chose_outlasts_a_start_by_its_label() {
