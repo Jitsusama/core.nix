@@ -11,10 +11,10 @@ import {
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { createServer, type Server } from "node:net";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import {
@@ -28,7 +28,7 @@ import type { Hypha, HyphaRecord } from "../../../../lib/mesh/hyphae.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 import { until } from "../../../support/until.ts";
-import { createEnvGuard, refused, succeeded } from "../_helpers.ts";
+import { caseFolder, refused, succeeded } from "../_helpers.ts";
 
 const QUEST = "QEST-20261122-1OGSE7";
 const PLAN = "PLAN-20261204-HB87SW";
@@ -563,34 +563,7 @@ describe("loading a quest this room's files don't hold", () => {
 });
 
 describe("the quest tool on a machine with a node to ask", () => {
-	let root: string;
-	const servers: Server[] = [];
-	const envGuard = createEnvGuard();
-
-	function fakeCtx() {
-		return {
-			cwd: root,
-			sessionManager: {
-				getSessionId: () => undefined,
-				isPersisted: () => false,
-				getEntries: () => [],
-			},
-		} as unknown as Parameters<typeof handle>[2];
-	}
-
-	beforeEach(() => {
-		envGuard.enter();
-		root = mkdtempSync(join(tmpdir(), "far-"));
-	});
-
-	afterEach(async () => {
-		vi.unstubAllEnvs();
-		for (const server of servers.splice(0)) {
-			await new Promise((closed) => server.close(closed));
-		}
-		rmSync(root, { recursive: true, force: true });
-		envGuard.leave();
-	});
+	const folder = caseFolder("far-");
 
 	/**
 	 * A room: a node at a worker socket the machine names, and its asks
@@ -601,7 +574,7 @@ describe("the quest tool on a machine with a node to ask", () => {
 	 */
 	async function room(node: "answers" | "silent" | "older" = "answers") {
 		const asked: unknown[] = [];
-		const socket = join(root, "worker.sock");
+		const socket = join(folder.root, "worker.sock");
 		const server = createServer((client) => {
 			client.setEncoding("utf8");
 			client.on("data", (line: string) => {
@@ -621,14 +594,16 @@ describe("the quest tool on a machine with a node to ask", () => {
 				client.write(`${JSON.stringify(said)}\n`);
 			});
 		});
-		servers.push(server);
+		folder.servers.push(server);
 		await new Promise<void>((listening) =>
 			server.listen(socketName(socket), listening),
 		);
 		vi.stubEnv(WORKER_SOCKET_VARIABLE, socket);
-		const state = createQuestState({ questsRoot: join(root, "quests") });
+		const state = createQuestState({
+			questsRoot: join(folder.root, "quests"),
+		});
 		const run = (params: Parameters<typeof handle>[3]) =>
-			handle(state, fakePi(), fakeCtx(), params);
+			handle(state, fakePi(), folder.ctx(), params);
 		return { asked, run, state };
 	}
 
@@ -704,7 +679,9 @@ describe("the quest tool on a machine with a node to ask", () => {
 		succeeded(await run({ action: "show", id: QUEST, title: "Summary" }));
 		refused(await run({ action: "load", id: QUEST }));
 
-		expect(readdirSync(root, { recursive: true })).toEqual(["worker.sock"]);
+		expect(readdirSync(folder.root, { recursive: true })).toEqual([
+			"worker.sock",
+		]);
 	});
 
 	it("keeps its own words where its node is from before the ask", async () => {
@@ -723,7 +700,7 @@ describe("the quest tool on a machine with a node to ask", () => {
 		const waiting = handle(
 			state,
 			fakePi(),
-			fakeCtx(),
+			folder.ctx(),
 			{ action: "show", id: QUEST },
 			stop.signal,
 		);
@@ -733,8 +710,12 @@ describe("the quest tool on a machine with a node to ask", () => {
 		);
 		await until("the node is asked", () => asked.length === 1);
 
-		const other = createQuestState({ questsRoot: join(root, "quests") });
-		const listed = await handle(other, fakePi(), fakeCtx(), { action: "list" });
+		const other = createQuestState({
+			questsRoot: join(folder.root, "quests"),
+		});
+		const listed = await handle(other, fakePi(), folder.ctx(), {
+			action: "list",
+		});
 		stop.abort();
 
 		expect(typeof listed.ok).toBe("boolean");
@@ -772,7 +753,7 @@ describe("the quest tool on a machine with a node to ask", () => {
 
 	it("says to give the long id for a tag no folder of its files ends in", async () => {
 		const { asked, run } = await room();
-		vi.stubEnv("XDG_STATE_HOME", join(root, "state"));
+		vi.stubEnv("XDG_STATE_HOME", join(folder.root, "state"));
 
 		const answer = refused(await run({ action: "show", id: "1OGSE7" }));
 
