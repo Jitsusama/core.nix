@@ -26,8 +26,8 @@ fn a_wait_for_a_session_counts_no_readme_from_a_quest_above_marked_home_since() 
     );
 }
 
-// The wait asks what the look asks, not the mark alone: a line kept
-// before a quest left off naming the realm ends before it for both.
+// The wait asks of a line what the look asks of it, not the mark alone:
+// one kept before a quest left off naming the realm ends before it for both.
 #[test]
 fn a_wait_for_a_session_counts_no_readme_from_a_quest_above_left_naming_no_realm_since() {
     let [_, top] = ABOVE;
