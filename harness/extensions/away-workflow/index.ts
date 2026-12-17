@@ -150,6 +150,7 @@ import {
 	afterRun,
 	combine,
 	freshMemory,
+	NOTHING_RUN,
 	type RunSummary,
 	settledAborted,
 	summarize,
@@ -224,8 +225,6 @@ const STOPPED_MESSAGE = "away-stopped";
 const OPENINGS: ReadonlySet<string> = new Set(["startup", "resume"]);
 /** A send-back a move held back, sent on where the session opened next. */
 const SENT_ON_MESSAGE = "away-sent-on";
-
-const NOTHING_RUN: RunSummary = { lastText: "", toolCalls: 0, aborted: false };
 
 export default function awayWorkflow(pi: ExtensionAPI) {
 	learnsNoPerson(pi);
@@ -689,7 +688,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 			Object.assign(settleFirst, freshSettleFirst());
 			return false;
 		}
-		const asked = here.asksAnew(finished.lastText);
+		const asked = here.asksAnew(finished);
 		const text = nobody
 			? beforeAsking(asked, settleFirst, askedOfNobody)
 			: beforeAsking(asked, settleFirst);
@@ -885,7 +884,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 			// An ask sent back to be settled first is not said to them, and
 			// the run that answers it is judged in its place.
 			if (settlesFirst(ctx, finished)) return;
-			if (ctx.hasUI || hosted()) here.settled(ctx, finished.lastText);
+			if (ctx.hasUI || hosted()) here.settled(ctx, finished);
 			else here.unjudged(finished);
 			waitForAnswer(ctx, finished);
 			return;

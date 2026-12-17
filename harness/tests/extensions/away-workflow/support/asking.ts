@@ -6,7 +6,10 @@
  */
 
 import { createEventBus } from "@earendil-works/pi-coding-agent";
-import { hereWants, type Ran } from "../../../../extensions/away-workflow/here.ts";
+import {
+	hereWants,
+	type Ran,
+} from "../../../../extensions/away-workflow/here.ts";
 import {
 	type AskedAgain,
 	keptWants,
@@ -22,6 +25,9 @@ import {
 	onWants,
 	type WantEvent,
 } from "../../../../lib/internal/session/wants.ts";
+
+/** A want as it is said while it stands. */
+type Standing = Extract<WantEvent, { readonly said: string }>;
 
 /** A session that asks, keeping its asks in `dir` as `session`. */
 export function askingIn(dir: string, session = "sess-asking") {
@@ -44,11 +50,13 @@ export function askingIn(dir: string, session = "sess-asking") {
 	/** Whether a want of `kind` was ever said ended. */
 	const ended = (kind: string) =>
 		said.some((want) => want.kind === kind && want.said === null);
-	/** The question as its wants last said it. */
-	const question = () => said.filter((want) => want.kind === "question").at(-1);
+	/** The question as its wants last said it standing. */
+	const standing = (want: WantEvent): want is Standing =>
+		want.kind === "question" && want.said !== null;
+	const question = () => said.filter(standing).at(-1);
 	/** Whether the question, as last said, says a line of theirs came. */
 	const marked = () => {
-		const last = question();
+		const last = said.filter((want) => want.kind === "question").at(-1);
 		return last !== undefined && "writtenTo" in last;
 	};
 	const ctx = { sessionManager: { getSessionId: () => session } };

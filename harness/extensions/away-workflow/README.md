@@ -431,7 +431,24 @@ to a pick is not listed as answering you):
     said only that the choice was still yours, and the choice
     was off your list for forty minutes. A line of yours that
     starts no run leaves the note for the next run to read.
-  - A rewording of the ask you wrote to is another ask: it is
+  - A reply that asks the ask you wrote to in other words keeps
+    it too, where it is the same ask by its opening and its
+    words (`same-ask.ts`) and no run since your line made a
+    tool call that may have changed something: the want it was,
+    the mark off, the same start and count, its words the new
+    ones, and nothing rings. On 17 December a question rang, you
+    typed a line asking it back, and the reply ended on the same
+    ask reworded: a second row rose and rang for nothing. A call
+    changes nothing where its tool only reads or sets the
+    session's own strip (`keep-going.ts`); a shell command, an
+    edit, a message sent and any tool not listed may have, and a
+    run nobody counted is read as one that did. Each ask kept so
+    is said in the session's log with both lines whole
+    (`reworded`, `askedAs`), so one that was in truth a new
+    question can be found. A session nobody reads keeps it only
+    on the very line.
+  - A rewording after a run that may have changed something is
+    another ask: it is
     raised anew and rings, at most once for each line you write.
     Within the hour and the bounds above it keeps when the ask
     first stood, said beside its new start as `firstSince`, so
@@ -636,7 +653,8 @@ since reading the line for what kind of decision it is would guess.
 
 A reply that says again an ask already standing is left alone, in
 whatever words; one you have written to stands only on its own
-line, so the reply to you that asks on another is a first ask. Left
+line, or in other words after a run that changed nothing, so the
+reply to you that asks otherwise is a first ask. Left
 alone too are a `Blocked:` line, a run you stopped, a
 session nobody is at, one a move waits for, and every run while you
 are away. Anything you type withdraws a send-back not yet said. Each

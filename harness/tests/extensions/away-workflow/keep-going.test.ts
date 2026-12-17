@@ -6,8 +6,8 @@ import {
 	freshMemory,
 	MAX_IDLE_RUNS,
 	MAX_NUDGES,
-	type RunSummary,
 	NOTHING_RUN,
+	type RunSummary,
 	summarize,
 } from "../../../extensions/away-workflow/keep-going.ts";
 

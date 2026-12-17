@@ -49,9 +49,50 @@ export interface RunSummary {
 	readonly lastText: string;
 	/** Tool calls made across the run. */
 	readonly toolCalls: number;
+	/**
+	 * How many of those may have changed something: every call but one
+	 * to a tool that only reads ({@link READS}). Unsaid where nobody
+	 * counted, which is read as some.
+	 */
+	readonly changes?: number;
 	/** Whether its last assistant message was stopped by the person. */
 	readonly aborted: boolean;
 }
+
+/** A run that did nothing: what a settle with no run before it judges. */
+export const NOTHING_RUN: RunSummary = {
+	lastText: "",
+	toolCalls: 0,
+	changes: 0,
+	aborted: false,
+};
+
+/**
+ * The tools a call to which changes nothing a question could rest
+ * on: they read, or say where the session is on its own strip. Any
+ * other call may have, a shell command and a tool nobody listed
+ * among them: a question kept quiet rests on the run having changed
+ * nothing, and a new choice left unrung costs its person more than a
+ * bell for nothing.
+ */
+const READS: ReadonlySet<string> = new Set([
+	"read",
+	"grep",
+	"find",
+	"ls",
+	"lsp",
+	"web_search",
+	"web_read",
+	"result_query",
+	"review_see",
+	"session_recall",
+	"memory_recall",
+	"mesh_read",
+	"mesh_recall",
+	"mesh_groups",
+	"tool_search",
+	"standing",
+]);
 
 /** The absence the decision is made in. */
 export interface Absence {
@@ -224,6 +265,7 @@ export function afterRun(
 export function summarize(messages: readonly unknown[]): RunSummary {
 	let lastText = "";
 	let toolCalls = 0;
+	let changes = 0;
 	let aborted = false;
 	for (const message of messages) {
 		if (
@@ -239,7 +281,11 @@ export function summarize(messages: readonly unknown[]): RunSummary {
 		for (const part of message.content) {
 			if (typeof part !== "object" || part === null || !("type" in part))
 				continue;
-			if (part.type === "toolCall") toolCalls += 1;
+			if (part.type === "toolCall") {
+				toolCalls += 1;
+				const reads = "name" in part && READS.has(String(part.name));
+				if (!reads) changes += 1;
+			}
 			if (
 				part.type === "text" &&
 				"text" in part &&
@@ -250,14 +296,16 @@ export function summarize(messages: readonly unknown[]): RunSummary {
 		lastText = texts.join("\n");
 		aborted = "stopReason" in message && message.stopReason === "aborted";
 	}
-	return { lastText, toolCalls, aborted };
+	return { lastText, toolCalls, changes, aborted };
 }
 
 /** Two runs' worth, as one: a run can end more than once before it settles. */
 export function combine(earlier: RunSummary, later: RunSummary): RunSummary {
+	const counted = earlier.changes !== undefined && later.changes !== undefined;
 	return {
 		lastText: later.lastText,
 		toolCalls: earlier.toolCalls + later.toolCalls,
+		...(counted ? { changes: earlier.changes + later.changes } : {}),
 		aborted: later.aborted,
 	};
 }
