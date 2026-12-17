@@ -14,14 +14,15 @@ use serde_json::{Value, json};
 use super::aside::{self, Held};
 use super::woven::{self, Woven};
 use super::{
-    Aside, Builds, Cell, EventLine, Is, MACHINES, Mycelium, Network, Places, Shape, Share,
-    Subjects, Tree, Usage, kept,
+    Aside, Cell, EventLine, Is, MACHINES, Mycelium, Network, Places, Shape, Share, Subjects, Tree,
+    Usage, kept,
 };
 use crate::receptor;
 use crate::swarm::{self, Standing};
 
 mod begun;
 mod led;
+mod of_record;
 mod of_session;
 mod read;
 mod receptor_cell;
@@ -30,6 +31,7 @@ mod session;
 mod titled;
 
 pub(crate) use begun::begun;
+pub(crate) use of_record::RecordOf;
 pub use of_session::OfSession;
 pub use read::{Reach, read, read_here, read_on_worker};
 
@@ -38,6 +40,7 @@ pub use said::LIVE;
 pub use titled::TitleBy;
 
 use led::led;
+use of_record::builder_cell;
 use titled::{reckoned, shared_title, titled_by_quests, titled_by_repos, titled_by_teams};
 
 impl Mycelium {
@@ -548,33 +551,6 @@ fn kept_for(id: u64) -> &'static kept::Kept {
 
 /// What the networks read of a builder's record.
 const BUILDER_FIELDS: [&str; 7] = ["name", "state", "systems", "jobs", "lines", "lent", "said"];
-
-/// A builder record as a cell, or none for one without a name.
-fn builder_cell(builder: &Value) -> Option<Cell> {
-    let name = builder["name"].as_str().filter(|name| !name.is_empty())?;
-    let words = |field: &str| -> Vec<String> {
-        builder[field]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .map(str::to_owned)
-            .collect()
-    };
-    Some(Cell {
-        title: Some("builder".to_owned()),
-        state: builder["state"].as_str().map(str::to_owned),
-        builds: Some(Box::new(Builds {
-            systems: words("systems"),
-            jobs: builder["jobs"].as_u64().unwrap_or_default(),
-            lines: words("lines"),
-            lent: builder["lent"].as_bool().unwrap_or_default(),
-            said: builder["said"].as_str().map(str::to_owned),
-        })),
-        networks: vec![MACHINES.to_owned()],
-        ..bare(name.to_owned(), Is::Builder)
-    })
-}
 
 /// What a node's sessions make, read one by one: their cells, the titles
 /// of the quests they work on, the addresses orchestrators were renamed

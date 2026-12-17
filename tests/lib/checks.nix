@@ -31,32 +31,6 @@ in
         touch $out
       '';
 
-  # A check that reads the whole tree reads the copy its flake made
-  # (tests/rules/as-stored.nix), where a path put in a string writes a
-  # second: the tree handed over comes to the store path it already lies
-  # at, a folder inside it is copied under its own name as before, and a
-  # word that is no path is handed on. Were Nix to name a flake's copy another way, each head
-  # evaluated would cost its tree twice again with nothing to say so.
-  a-tree-read-whole-is-in-the-store-once =
-    let
-      asStored = import ../rules/as-stored.nix;
-      plain = builtins.unsafeDiscardStringContext;
-    in
-    pkgs.runCommandLocal "a-tree-read-whole-is-in-the-store-once"
-      {
-        whole = plain "${asStored ../..}";
-        lies = toString ../..;
-        inside = plain "${asStored ./.}";
-        copied = plain "${./.}";
-        word = asStored "a word";
-      }
-      ''
-        [ "$whole" = "$lies" ] || echo "the whole tree, at $lies, was copied to $whole" >&2
-        [ "$inside" = "$copied" ] || echo "a folder inside it came to $inside, not $copied" >&2
-        [ "$word" = "a word" ] || echo "a word that is no path came back as $word" >&2
-        [ "$whole $inside $word" = "$lies $copied a word" ] && touch $out
-      '';
-
   # A machine repository reads core by the flake's outputs, never by a path
   # into its source (docs/architecture.md), while core's own modules call
   # the files beside them. So nothing else here reads the outputs given
@@ -421,4 +395,47 @@ in
     name = "a-mac-check-runs-macos-own-tools";
     script = ./macos-tools-test.sh;
   };
+}
+# Among Linux's checks, since it was the cloud machines' roots the second
+# copies filled.
+// onLinux {
+  # A check that reads the whole tree reads the copy its flake made
+  # (tests/rules/as-stored.nix), where a path put in a string writes a
+  # second. Each line is one way the helper could go wrong: handing over
+  # another copy, handing a build a path it was never told to read first,
+  # renaming a folder's copy, taking a build's result for a tree, or
+  # changing a word. Without it a helper that stopped finding the tree's
+  # entry would cost each head its tree twice again with nothing to say so.
+  # Decided as it is evaluated, so a head it holds of builds nothing.
+  # The tree is held to the name it lies under and not to its whole path,
+  # since the Nix that evaluates Linux's checks may be a Mac's, which reads
+  # a tree lazily (its `lazy-trees` read true on 17 December 2026) and says
+  # it lies at a store path of its own making until something asks for it.
+  # A second copy is told by its name all the same: it is the first's whole
+  # entry, hash and all.
+  a-tree-read-whole-is-in-the-store-once =
+    let
+      asStored = import ../rules/as-stored.nix;
+      whole = "${asStored ../..}";
+      came = builtins.unsafeDiscardStringContext whole;
+      lies = toString ../..;
+      # The name of the store entry a path is, without its hash, or null.
+      named = builtins.match "${builtins.storeDir}/[0-9a-z]{32}-([^/]+)";
+      # What reads as a store entry and is no path, as a build's result is.
+      result.outPath = lies;
+      said = {
+        "the whole tree, at ${lies}, comes under the name it has there, not as ${came}" =
+          named lies == null || named came == named lies;
+        "a build handed the tree is told to read it first" = builtins.hasAttr came (
+          builtins.getContext whole
+        );
+        "a folder inside the tree is copied under its own name" = "${asStored ./.}" == "${./.}";
+        "a build's result is handed on as it came" = asStored result == result;
+        "a word that is no path is handed on as it came" = asStored "a word" == "a word";
+      };
+      untrue = builtins.filter (thing: !said.${thing}) (builtins.attrNames said);
+    in
+    holds "a-tree-read-whole-is-in-the-store-once"
+      "Untrue of a tree read whole: ${builtins.concatStringsSep "; " untrue}."
+      (untrue == [ ]);
 }

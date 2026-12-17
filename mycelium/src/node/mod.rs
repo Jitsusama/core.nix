@@ -7743,18 +7743,6 @@ impl Telling {
 #[derive(Default)]
 struct Tellings(Mutex<Option<Arc<Telling>>>);
 
-impl MadeOf {
-    /// Whether all `other` is made of but its sessions and teams is
-    /// what this is: the weaving, the networks formed and the
-    /// machines', the receptors' and the builders' records.
-    fn but_from(&self, other: &Self) -> bool {
-        // The very weaving is the same networks, with none of them read.
-        let woven =
-            Arc::ptr_eq(&self.weave, &other.weave) || self.weave.networks == other.weave.networks;
-        woven && self.formed == other.formed && self.records == other.records
-    }
-}
-
 /// Whether the records `one` and `other` say the same but for when
 /// each was heard.
 fn same_but_heard(
@@ -11515,6 +11503,7 @@ impl<S: Store> Shared<S> {
             stand.extend(coming.into_iter().map(|one| one.session));
             gone = ended;
         }
+        self.stand_again(&stand, now);
         self.takes_leavings(&gone, &|one| seen(one, None), now);
         let rules: &[&str] = if has_sessions {
             &every::SEATED
@@ -11548,8 +11537,7 @@ impl<S: Store> Shared<S> {
     /// it went to started it, which alone names that machine; and
     /// another machine's own word of it standing there, as `stands`
     /// says. The first three count only where written no earlier
-    /// than `since`, when the hold the session is kept in began
-    /// ([`ended::signs`]).
+    /// than `since`, what the session is held to ([`ended::signs`]).
     fn left_for(
         &self,
         (one, kept_refused): (&ended::every::Gone, Option<jiff::Timestamp>),

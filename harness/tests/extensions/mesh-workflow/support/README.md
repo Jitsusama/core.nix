@@ -21,11 +21,17 @@ its arrival on another machine, what must have come with it, and what
 a case leaves to be taken away. The
 tests of a look said as a want share `looks.ts`: a look at a page,
 and a session's wants with all they said and were told. The tests of
+what a node bears out share `daemon.ts`: a node's daemon socket that
+lists the sessions and serves the messages a test gives it, and the
+name a test's machine goes by, as its node records it. The tests of
 `mesh_sprout`'s answer share `sprout.ts`: a runner that answers what a
 case gives it, what a node answers a start, and who asks. The tests
 of a carry a machine's node chose share `viewed.ts`: a session a
 window views, the inbox its steers are written into, and why it
-refused.
+refused. The tests of an answer from away handed to a session share
+`own-words.ts`: a session with just enough of a peer's state, the ask
+its reply closes on, the memory its bus keeps of what its wants say,
+and an answer handed in as its inbox does.
 
 The tests of clashing heads, here and under `tests/lib/mesh`, share
 `remote-heads.ts`: a remote with a trunk, and cells' checkouts whose

@@ -85,7 +85,11 @@ says so to the lane's session address. On that word the lane
 signs with its session address until it starts or reloads
 again, so what it says is taken, and goes on answering to its
 hypha's address, so what is put there still arrives. It says
-so once in its log (`mesh-held-elsewhere`). It does not give
+so once in its log (`mesh-held-elsewhere`). The word is known
+only by the name it is signed with, which any sender can write,
+so where the lane's own node can be asked which sessions it
+holds, the word moves the lane only when that node lists the
+holder (see [The Node's Own Word](node-word.md)). It does not give
 the address up on such a word: on 5 December a room started
 with an old store told eight live seats their names were
 another's, each gave its name up whole, and lines put to those
