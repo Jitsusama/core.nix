@@ -1,4 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	realpathSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -8,6 +14,7 @@ import {
 	clearTreeProviders,
 	registerBuiltinTreeProviders,
 } from "../../../../lib/core/tree/index.ts";
+import { treesHeldByNow } from "../../../../lib/internal/work-records.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 import { freshRepo, git } from "../../../support/git-fixture.ts";
 import { createEnvGuard } from "../_helpers.ts";
@@ -56,6 +63,38 @@ describe("tree-add from a repo subdirectory", () => {
 			cwd: subdir,
 		});
 		expect(result).toMatchObject({ ok: true });
+	});
+});
+
+// A carry takes the trees the work tool's records name its session on,
+// and leaves one only its hypha's README lists: so a tree is written
+// down for the session that added it, as it is added.
+describe("tree-add writes the tree down", () => {
+	it("names the session that added it in the work tool's records", async () => {
+		const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
+		const created = await handle(state, fakePi(), fakeCtx(tmpRoot), {
+			action: "create",
+			title: "Carried Along",
+		});
+		if (!created.ok) throw new Error(created.guidance);
+		const id = `adds-${process.pid}-${Date.now()}`;
+		const session = {
+			cwd: tmpRoot,
+			sessionManager: { getSessionId: () => id },
+		} as unknown as Parameters<typeof handle>[2];
+
+		const added = await handle(state, fakePi(), session, {
+			action: "tree-add",
+			name: "goes-along",
+			cwd: repoRoot,
+		});
+		if (!added.ok) throw new Error(added.guidance);
+		const { path } = added.details?.tree as { path: string };
+
+		const held = await treesHeldByNow(id);
+		expect(held.map((tree) => realpathSync(tree))).toEqual([
+			realpathSync(path),
+		]);
 	});
 });
 
