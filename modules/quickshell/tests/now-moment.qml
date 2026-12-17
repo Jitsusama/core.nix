@@ -229,6 +229,9 @@ ShellRoot {
         // Why its session took nothing of an answer that went, said before the node's word of
         // it, which Agents' answerKept tells as refused with `put` true; "" where none did.
         property string untakes: ""
+        // Agents' word that a session turned back an answer the node had put, which a
+        // case says as Agents does on that session's receipt.
+        signal answerTurnedBack(string address, string want)
         // Whether, as Agents' answerKept, it takes no second answer to a session for `heldFor`
         // once one went there unheard, refusing it as answered already; and when each went.
         property bool holds: false
@@ -2439,6 +2442,30 @@ ShellRoot {
             JSON.stringify([sends(fromUntook), now.looksSeenAway, reads().length,
                 now.lookAnswers, theLauncher.toldShut.slice(toldAway)]));
         agents.untakes = "";
+
+        // One that went, which the node put and its session turned back after: nobody
+        // hears that but Agents, and held as taken its look read answered on, a press
+        // its session refused looking as one it took.
+        fresh();
+        Sessions.wanting = [room("ROOMC1", "Room C")];
+        const turnedBack = reads()[0];
+        const fromTurned = agents.answered.length;
+        now.answerLook(turnedBack, seen);
+        now.answerLook(turnedBack, seen);
+        const heldTaken = [now.lookAnswers[turnedBack.id]?.taken === true,
+            sends(fromTurned).length];
+        agents.answerTurnedBack("ROOMD1", turnedBack.want.asks);
+        agents.answerTurnedBack("ROOMC1", "approval@another");
+        const heldStill = turnedBack.id in now.lookAnswers;
+        agents.answerTurnedBack("ROOMC1", turnedBack.want.asks);
+        const letGo = !(turnedBack.id in now.lookAnswers);
+        now.answerLook(turnedBack, seen);
+        expect("a look he answered, its answer put, takes no second press while held as"
+            + " taken, through another session's and another want's being turned back, and"
+            + " is his to answer again once its own session turns that answer back",
+            JSON.stringify([heldTaken, heldStill, letGo, sends(fromTurned).length])
+                === "[[true,1],true,true,2]",
+            JSON.stringify([heldTaken, heldStill, now.lookAnswers, sends(fromTurned)]));
 
         fresh();
         Sessions.shownBeyondReach = [away(room("ROOMC1", "Room C")),
@@ -7570,6 +7597,21 @@ ShellRoot {
             JSON.stringify([agents.answered, theLauncher.said, theLauncher.saidLoose]));
         agents.refuses = "";
         theLauncher.said = [];
+        // One that went and its session refused before the node spoke: its why comes
+        // after the node's answer, when the launcher may have shut, so it's told as an
+        // act's word is and never said outright, where shut it was lost.
+        agents.untakes = "Session E took nothing of your answer: gone";
+        const toldUntaken = theLauncher.toldShut.length;
+        inside[0].run();
+        const untakenTold = theLauncher.toldShut.slice(toldUntaken);
+        expect("a choice its session refused once it went is told as an act's word is, kept"
+            + " for the launcher's next opening where it has shut, and never said outright",
+            agents.answered.length === 2 && theLauncher.said.length === 0
+                && JSON.stringify(untakenTold) === JSON.stringify(
+                    [[[["Session E took nothing of your answer: gone", ""]], true, "WANTE"]]),
+            JSON.stringify([agents.answered.length, theLauncher.said, untakenTold]));
+        agents.untakes = "";
+        agents.answered = agents.answered.slice(0, 1);
         agents.puts = true;
         inside[0].run();
         const answered = agents.answered[1] ?? {};

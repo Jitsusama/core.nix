@@ -3850,16 +3850,34 @@ Provider {
             // Sessions.steered before this all the same.
             const nodes = TalkAnswers.laid(answeredTo[to], sent,
                 { put: put, why: why, unheard: unheard },
-                TalkAnswers.filled(refusals.answerUntaken ?? "",
-                    { name: sessionAt(address)?.title ?? to }));
+                untakenSaid(to, (answeredTo[to] ?? []).find(one => one.talk === sent.talk)));
             answeredTo = Object.assign({}, answeredTo, { [to]: nodes.kept });
             then(nodes.told.put, nodes.told.why, nodes.told.unheard,
                 nodes.told.refused === true);
         });
     }
 
+    // The foot's sentence of an answer the session at `to` took nothing of (`one`, as
+    // TalkReceipts.js's receipted keeps it, or its turnedBack tells it): naming the session,
+    // with the why it gave, whole, where it gave one.
+    function untakenSaid(to, one) {
+        const said = Words.of("verb:agent:talk").said ?? {};
+        const name = sessionAt(to)?.title ?? to;
+        const gave = String(one?.gave ?? "");
+        return gave === "" ? TalkAnswers.filled(said.answerUntaken ?? "", { name: name })
+            : TalkAnswers.filled(said.answerUntakenBecause ?? "", { name: name, why: gave });
+    }
+
     // How many answers have named a talk, each one's own count, so two of one moment name two.
     property int answersNamed: 0
+    // An answer of his to the want `want` of the session at `address`, which the node had
+    // said it put, was turned back by its session since: what held it as taken lets it go
+    // (Now.qml's lookTurnedBack).
+    signal answerTurnedBack(string address, string want)
+    // How many of his answers a session has turned back since the shell began, and how many
+    // of those the foot said at once, the launcher being open: the journal's count of
+    // them (VV0WMB, 2026-12-17).
+    property var turnedBack: ({ all: 0, shown: 0 })
     // What the session at `address` said came of his answers, as the agents daemon serves it
     // beside its talks (modules/agents/src/receipts.rs): the node says an answer is put as
     // its steer is written, before its session reads it, and a session takes nothing of one
@@ -3872,6 +3890,13 @@ Provider {
     // session's words and the Talk shows none of them. And the words of one the node
     // said it hadn't put, given back to his field then, go from it once its session says
     // it took them (TalkReceipts.js's turned).
+    //
+    // One it took nothing of is said where he pressed whenever its receipt comes (VV0WMB's
+    // ruling of 2026-12-17): heard before the node's word, whoever gave it is told as the
+    // node speaks (answerKept); heard after, which is most of them, nobody was, so the foot
+    // says it from here, in the alert colour and with the session's why whole, now where
+    // the launcher is open and at its next opening where it's shut, and what held the
+    // answer as taken is told to let it go (answerTurnedBack).
     function receiptsHeard(address) {
         const to = String(address).toUpperCase();
         const receipts = (rowsKind?.held ?? {})[`talks:agents:${to}`]?.receipts ?? [];
@@ -3881,6 +3906,16 @@ Provider {
         if (now === before)
             return;
         answeredTo = Object.assign({}, answeredTo, { [to]: now });
+        for (const back of TalkReceipts.turnedBack(before, now)) {
+            const open = launcher?.open === true;
+            turnedBack = { all: turnedBack.all + 1, shown: turnedBack.shown + (open ? 1 : 0) };
+            console.info(`launcher: answers of his a session turned back: ${turnedBack.all};`
+                + ` shown at the foot: ${turnedBack.shown}`);
+            if (!back.late)
+                continue;
+            launcher?.tellOnOpen([[untakenSaid(to, back), ""]], true, to);
+            answerTurnedBack(String(sessionAt(to)?.address ?? to), back.want);
+        }
         for (const one of TalkReceipts.turned(before, now, receipts, to)) {
             console.info(one.line);
             if (one.back !== "")

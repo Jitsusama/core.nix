@@ -531,7 +531,7 @@ QtObject {
             const untaken = [{ id: named.talk, stage: "failed", why: "nothing here waits" }];
             const turned = Receipts.receipted(both, untaken, "it had moved on");
             Expect.same("an answer its session took nothing of reads not delivered, with the"
-                + " launcher's own why, its words never given back, and holds no second"
+                + " why its session gave, its words never given back, and holds no second"
                 + " answer; one taken, one naming no talk and one turned already stay as"
                 + " they were",
                 [named.talk, turned.map(each => each.stage), turned[0].why,
@@ -543,9 +543,42 @@ QtObject {
                     Receipts.receipted([putTo], untaken, "x").map(each => each.stage),
                     Receipts.receipted(turned, untaken, "x") === turned,
                     Receipts.receipted(undefined, untaken, "x") === undefined],
-                [`answer-${at}-3`, ["failed", "answered"], "it had moved on",
-                    "not delivered \u00b7 it had moved on", [], false, true, ["answered"], true,
+                [`answer-${at}-3`, ["failed", "answered"], "nothing here waits",
+                    "not delivered \u00b7 nothing here waits", [], false, true, ["answered"], true,
                     true]);
+            // The why is its session's own, whole and on one line; where it gave none, or
+            // one that is no text, the launcher's own words stand in, never an empty why.
+            const gaveOf = why => {
+                const one = Receipts.receipted(both,
+                    [{ id: named.talk, stage: "failed", why: why }], "it had moved on")[0];
+                return [one.why, one.gave];
+            };
+            const longGiven = `it asks\n  something else ${"now ".repeat(60)}`;
+            Expect.same("his Talk says the why its session gave, whole and on one line, and"
+                + " the launcher's own words where it gave none or one that is no text",
+                [gaveOf("gone"), gaveOf(longGiven), gaveOf(""), gaveOf(" \n "), gaveOf(7),
+                    gaveOf(undefined)],
+                [["gone", "gone"],
+                    Array(2).fill(`it asks something else ${"now ".repeat(60)}`.trim()),
+                    ["it had moved on", ""], ["it had moved on", ""], ["it had moved on", ""],
+                    ["it had moved on", ""]]);
+            // Which of them its session turned back just now, and whether the node had
+            // spoken of each by then: one it had is told to nobody as the node answers,
+            // so the foot says it as its receipt comes.
+            const backsOf = (list, receipts) => Receipts.turnedBack(list,
+                Receipts.receipted(list, receipts, "x"));
+            Expect.same("an answer its session turned back is told once, by its want and"
+                + " its session's why, late where the node had spoken of it; none is told of"
+                + " one taken, one turned already or no answers at all",
+                [backsOf(both, untaken),
+                    backsOf([Object.assign({}, named, { stage: "sent" })], untaken),
+                    backsOf([Answers.put(named, false, "no")],
+                        [{ id: named.talk, stage: "failed", why: 7 }]),
+                    backsOf(both, [{ id: named.talk, stage: "taken", why: "" }]),
+                    backsOf(turned, untaken), backsOf(undefined, untaken)],
+                [[{ want: named.want, gave: "nothing here waits", late: true }],
+                    [{ want: named.want, gave: "nothing here waits", late: false }],
+                    [{ want: named.want, gave: "", late: true }], [], [], []]);
             // The agents daemon takes only this shape as an answer's talk and refuses any
             // other (receipts.rs's is_answers), so a mint that parted from it would lose the
             // answer: two whole numbers written as themselves, at most 48 letters in all, a
@@ -621,7 +654,7 @@ QtObject {
                     Receipts.receipted([unputBy], takenBy, "x").map(each => each.stage),
                     Answers.answeredAlready(tookUnheard, answers.want, at + 60000, asksNow),
                     Answers.answeredAlready([unheardTo], answers.want, at + 60000, asksNow)],
-                [["failed"], [["failed", "it took nothing", true]], ["failed"],
+                [["failed"], [["failed", "gone", true]], ["failed"],
                     [["answered", true]], [["answered", true]], ["answered"], ["answered"],
                     ["answered"], true, false]);
             // A receipt may read taken and then failed, as its session's lines grow: the
@@ -646,8 +679,7 @@ QtObject {
                 { at: new Date(at + 5000).toISOString(), talk: AnswerIds.minted(at + 5000, 6) });
             const sentOther = Object.assign({}, tookOther, { stage: "sent", taken: false });
             const answeredTold = { put: true, why: "", unheard: false };
-            const refusedTold = { put: true, why: "it took nothing", unheard: false,
-                refused: true };
+            const refusedTold = { put: true, why: "gone", unheard: false, refused: true };
             const refusedUnput = Object.assign({}, refusedTold, { put: false });
             const laidAs = (list, node, said) => {
                 const heard = Answers.laid(list, sentTo, node, said);

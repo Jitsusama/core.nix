@@ -1304,6 +1304,32 @@ Provider {
                 + `${fresh.map(id => Presented.quoted(id)).join(", ")} is kept off his `
                 + "list while its session's presence says it as it stood");
     }
+    // An answer of his to a look its session raised as its want, which the node had put
+    // and this held as taken, was turned back by its session since (Agents.qml's
+    // answerTurnedBack): the look is let go of, so its row stands again unanswered, with
+    // its choices, as one its session refused before the node spoke does (lookAnswered's
+    // heard). Before, it stayed held as taken until its session lowered the want or raised
+    // another under its id, so a press its session turned back read as taken (VV0WMB's
+    // ruling of 2026-12-17: nothing stays held as taken that was not).
+    function lookTurnedBack(address, want) {
+        const id = LookWants.idOf(address, want);
+        if (lookAnswers[id]?.taken !== true)
+            return;
+        const left = Object.assign({}, lookAnswers);
+        delete left[id];
+        lookAnswers = left;
+        console.info(`Now: look ${Presented.quoted(id)}, answered and put, was turned back by`
+            + " its session since: it's on his list again");
+    }
+    Connections {
+        target: provider.source("agents")
+        // A source standing in for Agents where no session answers bears no such signal.
+        ignoreUnknownSignals: true
+
+        function onAnswerTurnedBack(address, want) {
+            provider.lookTurnedBack(address, want);
+        }
+    }
     readonly property var looksParsed: ({})
     // The hour the looks were last listed in, which a look that has waited
     // three days goes quiet by (Looks.js's quieted): set as the launcher
@@ -3861,9 +3887,15 @@ Provider {
         const answer = (fields, label) => {
             const agents = provider.source("agents");
             // One nothing said of may have arrived, so the foot says so rather than nothing;
-            // one refused (a second, as answerKept refuses) says why, as it never went.
+            // one refused (a second, as answerKept refuses) says why, as it never went. So
+            // does one that went (`put`) and its session took nothing of before the node
+            // spoke, which is heard after the node's answer, when the launcher may have
+            // shut: it's told as an act's word is, at its next opening then, where said
+            // outright it was lost.
             const answered = (put, why, unheard, refused) => {
-                if (refused === true)
+                if (refused === true && put)
+                    provider.launcher?.tellOnOpen([[why, ""]], true, address);
+                else if (refused === true)
                     provider.launcher?.say([[why, ""]], true);
                 else if (put)
                     provider.launcher?.say([[filledIn(said.answered ?? "", { label }), ""]]);

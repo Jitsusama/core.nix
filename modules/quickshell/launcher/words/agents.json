@@ -1181,6 +1181,7 @@
         "answerMoved": "{name} asks something else now, so your answer to what it asked wasn't sent",
         "answerMovedWhy": "it asked something else by then",
         "answerUntaken": "{name} took nothing of your answer",
+        "answerUntakenBecause": "{name} took nothing of your answer: {why}",
         "answerUntakenWhy": "its session took nothing of it",
         "asks": "{name} asks you",
         "alsoAsks": "{name} also asks, each on its row in For You",
