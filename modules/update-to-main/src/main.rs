@@ -405,7 +405,9 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                         }
                     }
                     Some(look @ Look::Ahead) => {
-                        built_elsewhere.ahead(&config, &mut follower, &heads, look);
+                        if !paused_ahead(&config, &mut follower, &heads) {
+                            built_elsewhere.ahead(&config, &mut follower, &heads, look);
+                        }
                         None
                     }
                     None => None,
@@ -634,13 +636,34 @@ fn answered(
 ) {
     let ended = fs::read_to_string(&config.ended).unwrap_or_default();
     let system = follow::system(&config.profile);
-    let wall = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs());
-    if let Some(why) = follower.answered_at(heads, at, ending, &ended, system, Instant::now(), wall)
+    if let Some(why) =
+        follower.answered_at(heads, at, ending, &ended, system, Instant::now(), wall())
     {
         println!("stopped until someone asks by hand: {why}");
     }
+}
+
+/// Whether the daemon says updates are paused for the follower, asked
+/// before it looks ahead at `heads`, so a paused follower has nothing
+/// built elsewhere for an ask the pause would refuse. A daemon that
+/// can't be asked leaves it looking ahead, as before it asked.
+fn paused_ahead(config: &Config, follower: &mut Follower, heads: &Followed) -> bool {
+    let Ok(said) = ask::holds(&config.socket) else {
+        return false;
+    };
+    let ended = fs::read_to_string(&config.ended).unwrap_or_default();
+    let paused = follower.paused_ahead(heads, &said, &ended, Instant::now(), wall());
+    if paused && let Line::Refused { why, .. } = &said {
+        println!("looking ahead at nothing: {why}");
+    }
+    paused
+}
+
+/// Now, in seconds since 1970, as what is told by its age counts it.
+fn wall() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs())
 }
 
 /// Says what the follower asks at, stamped, since a Mac's log has no time

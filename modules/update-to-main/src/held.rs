@@ -32,6 +32,14 @@ pub const RESUME: &str = "resume";
 pub const HOLD: &str = "hold";
 pub const LIFT: &str = "lift";
 
+/// The ask that only says what holds now, changing nothing. The follower
+/// asks it before it looks ahead, since the state a pause is kept in is
+/// root's alone and a switch starts it again knowing none: on optimus,
+/// paused while each switch went by a person's ask, every switch started
+/// a follower that had a whole system built elsewhere, at main's heads,
+/// for an ask the pause would refuse.
+pub const HOLDS: &str = "holds";
+
 /// What holds updates back.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Held {
@@ -161,9 +169,13 @@ pub fn changed(held: &mut Held, ask: &str, uid: u32, at: u64) -> Option<Result<S
 
 /// Takes an ask that changes what's held, keeps the change, and says what
 /// holds now; none when the ask isn't one. An asker whose uid couldn't be
-/// read changes nothing, since what's held names who asked.
+/// read changes nothing, since what's held names who asked. `holds` only
+/// says what holds, writing nothing.
 pub fn ask(config: &Config, ask: &str, uid: Option<u32>) -> Option<Result<String, String>> {
     let path = file(config);
+    if ask == HOLDS {
+        return Some(Ok(said_of(&read_as(fs::read_to_string(&path)))));
+    }
     let kept = over(fs::read_to_string(&path), ask, uid, now())?;
     Some(kept.and_then(|(held, said)| write(config, &held).map(|()| said)))
 }
@@ -235,7 +247,8 @@ pub fn said_of(held: &Held) -> String {
 
 /// Who paused updates and when, read back from a refusal's words, which
 /// `said_of` wrote: the follower runs as the account, and the state the
-/// pause is kept in is root's alone, so a refusal is all it hears of one.
+/// pause is kept in is root's alone, so a refusal, or the answer to
+/// `holds`, is all it hears of one.
 #[must_use]
 pub fn paused_by(why: &str) -> Option<By> {
     let since = why
