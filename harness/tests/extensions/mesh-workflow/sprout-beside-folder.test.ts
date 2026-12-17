@@ -35,7 +35,7 @@ const refusing = (why: string): Ran => ({
 
 /** What the answer says to name, in the place of asking the same again. */
 const NAME_ONE =
-	" Don't ask again with folder left out. With a cloud machine beside this one named, folder says what the lane begins in there, since nothing of this session's is on that machine, and it is one of three: a zone, as a path within that machine's checkout, which it cuts a tree for; a repository by its host, such as github:owner/repo, where that machine cuts trees of one; or none, for work with no repository, which begins there in a folder of its own. To begin it on this machine, leave machine out too.";
+	" Don't ask again with folder left out. With a cloud machine beside this one named, folder says what the lane begins in there, since nothing of this session's is on that machine, and it is one of three: a zone, as a path within that machine's checkout, which it cuts a tree for; a repository by its host, such as github:owner/repo, where that machine cuts trees of one; or the word none, for work with no repository, which begins there in a folder of its own. To keep it on this machine, name this machine in machine with folder left out; with machine left out too, the node chooses a cloud machine.";
 
 describe("a start on a machine beside a cloud machine's session", () => {
 	it("is declared to need a folder, and which three it may be", async () => {
@@ -48,10 +48,10 @@ describe("a start on a machine beside a cloud machine's session", () => {
 		const { folder, machine } = tool.parameters.properties;
 
 		expect(folder.description).toContain(
-			" From one naming a cloud machine beside its own, never left out, since nothing of this session's is there and a start that names none is refused: the zone alone, as a path within that machine's checkout, never an absolute folder, or none for work with no repository, which begins there in a folder of its own. Or another repository by its host,",
+			" From one naming a cloud machine beside its own, never left out, since nothing of this session's is there and a start that leaves it out is refused: the zone alone, as a path within that machine's checkout, never an absolute folder, or the word none for work with no repository, which begins there in a folder of its own. Or another repository by its host,",
 		);
 		expect(machine.description).toContain(
-			" From a session on a cloud machine, one beside its own is named with a folder, which says what the work begins in there.",
+			" From a session on a cloud machine, a cloud machine beside its own is named with a folder, which says what the work begins in there.",
 		);
 	});
 
@@ -91,6 +91,26 @@ describe("a start on a machine beside a cloud machine's session", () => {
 		expect(said(answer)).toContain(NAME_ONE);
 	});
 
+	it("keeps the name it was asked under, whose earlier ask may have begun a lane", async () => {
+		const { run } = answering(refusing(OR_A_REPOSITORY));
+
+		const answer = await sproutFrom(
+			{ words: "tea", machine: "skiff", name: "sprout-9-aaaa" },
+			"/home/tern",
+			"42P0R4",
+			run,
+			undefined,
+			seat(),
+		);
+
+		expect(said(answer)).toBe(
+			`⊘ Nothing was sprouted: ${OR_A_REPOSITORY}.${NAME_ONE} This ask came under name: "sprout-9-aaaa", an earlier answer's: ask under it again only with what that earlier ask named, so a lane it began is joined and none begun twice.`,
+		);
+		expect(answer.details).toEqual({ name: "sprout-9-aaaa" });
+	});
+
+	// A folder named that is no zone draws the same words from the node
+	// and is left as it came: the count this answers held no such start.
 	it("is answered as it came where it named a folder, or no cloud machine's session asked", async () => {
 		const refused = refusing(OR_A_REPOSITORY);
 		const named = await sproutFrom(
