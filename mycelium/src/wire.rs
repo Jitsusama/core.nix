@@ -52,7 +52,7 @@ pub use entries::{Entered, Entries, EntriesAs, EntriesFor, RecallFor};
 mod event;
 pub use event::Event;
 mod fared;
-pub use fared::{Fare, Fared};
+pub use fared::{Fare, Fared, Stuck, stuck_within};
 mod fork;
 pub use fork::{Fork, Forked};
 mod hypha;

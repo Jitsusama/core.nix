@@ -122,6 +122,10 @@ Scope {
     readonly property string key: "line"
     readonly property var words: Words.of("agents:line")
     readonly property var said: words.said ?? {}
+    // Who hears a line said here, as the foot names it: the void, and on which realm,
+    // wherever the shell's record names the one a line typed here speaks to, so nothing
+    // that isn't that realm's is said here by surprise (Y2YBTS, 2026-12-17 [4c2abebf]).
+    readonly property string hearer: Void.hearer(said, Sessions.realmSpokenTo)
     // The line with a thread open, whose hint asks for a reply.
     readonly property var inThread: Words.of("agents:line", "thread")
     readonly property string takes: String(Words.of("verb:agent:take-back").name ?? "")
@@ -1531,7 +1535,7 @@ Scope {
                     // (startsSaid); over one that would but for asking, that (asksVoid).
                     text: root.refused !== "" ? root.refused : root.hears === null ? ""
                         : root.starts ? root.startsSaid
-                        : root.asksVoid !== "" ? root.asksVoid : root.said.hearer ?? ""
+                        : root.asksVoid !== "" ? root.asksVoid : root.hearer
                     textFormat: Text.PlainText
                     // A start's place ends its words and is what he reads them for, so
                     // cut for room they lose their middle, never the place's end, which
@@ -1590,7 +1594,7 @@ Scope {
             // How many keys the line has taken since the shell began, so a case that
             // types and reads fewer letters can say whether the missing key reached it.
             taken: prompt.keysTaken,
-            hears: root.hears === null ? "" : root.said.hearer ?? "",
+            hears: root.hears === null ? "" : root.hearer,
             about: foot.text, refused: root.refused,
             // Where the foot's words end as they're painted, and whether they were cut
             // to fit, so a case sees a why said whole rather than one that only fits.

@@ -25,7 +25,10 @@
 # left and the quest is held. One marked `share-slow.QUEST` is behind
 # at a second's wait too, and asked with a longer one answers only
 # once a carry of the quest the mark names was asked, held then, or
-# behind still after a minute of the true clock. A
+# behind still after a minute of the true clock. One marked
+# `share-dies.QUEST` is behind at a second's wait, and asked with a
+# longer one answers nothing: it ends the process that asked it, as
+# one killed from outside is ended, and ends so itself. A
 # case may say what the list of sessions holds once it was first read
 # (`after-first-list`) or once a quest was carried
 # (`after-carry.QUEST`), each a jq filter over the list. Either list
@@ -166,6 +169,12 @@ share)
 			done
 			exec 8>&-
 			rm -f "$WORK/idle.$$"
+		fi
+	elif [[ -e "$WORK/share-dies.$1" ]]; then
+		holds=0
+		if ((within > 1)); then
+			kill -KILL "$PPID"
+			exit 137
 		fi
 	fi
 	if [[ -n "$holds" ]]; then
