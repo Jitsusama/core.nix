@@ -3449,6 +3449,7 @@ mod tests {
                 );
                 let _ = fs::write(log, line);
             }
+            count_over::wrote_by_a_run(log);
             (exit != STALL).then_some(exit)
         }
         fn quarantined(&self, commit: &str) -> Vec<String> {
@@ -6731,11 +6732,9 @@ mod tests {
     }
 
     /// The head the net keeps as green, as `green.json` holds it.
-    fn green(state: &State) -> serde_json::Value {
-        fs::read_to_string(state.root.join("green.json"))
-            .ok()
-            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
-            .map_or(serde_json::Value::Null, |kept| kept["green"].clone())
+    fn green(state: &State) -> Value {
+        let kept = fs::read_to_string(state.root.join("green.json")).unwrap_or_default();
+        serde_json::from_str::<Value>(&kept).map_or(Value::Null, |kept| kept["green"].clone())
     }
 
     #[test]

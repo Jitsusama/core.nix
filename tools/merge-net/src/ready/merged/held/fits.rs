@@ -35,7 +35,11 @@
 //! main's whole room. A head joined on a main already over has no
 //! room, and merges only by raising nothing. Main's own check then
 //! fails from the merge that crossed the figure until a fold or the
-//! figure's keeper brings it back under.
+//! figure's keeper brings it back under. That fold is the writer's
+//! of the head that merged over the figure, which the line beside
+//! its yes says: on 17 December a head's rise of 28 took main over
+//! and its writer folded them within the hour, by a line that named
+//! a fold and not whose it was.
 //!
 //! Nothing else the check holds is given up. A figure that differs at
 //! any of the three commits, a count or a main that can't be read,
@@ -72,7 +76,8 @@ const WEIGHS: &str = "the merge fails for a held count, so it is built there twi
 
 /// What is said after the rises of a head that merges over a figure.
 const AFTER: &str = "Main counts over a figure from this merge until a fold or the figure's \
-                     keeper brings it back under";
+                     keeper brings it back under, and the fold of what this head adds is its \
+                     writer's to cut: put it up as a change after this merge";
 
 /// How the line opens that says why a head's own rise wasn't weighed.
 const UNWEIGHED: &str = "this head's own rise wasn't weighed against the room at the main its \
