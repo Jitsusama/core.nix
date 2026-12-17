@@ -52,11 +52,18 @@ const apart =
 const CANT_LINK =
 	"fatal: failed to create link 'objects/info/packs': Invalid cross-device link";
 
-/** Real git, but a clone told to link the twin's objects can't, as across two volumes. */
-const unlinkable: Exec = (command, args) =>
-	command === "git" && args.includes("clone") && args.includes("--local")
+/**
+ * Real git, but a clone told to link the twin's objects can't, as
+ * across two volumes, on a machine with no mount table to read.
+ */
+const unlinkable: Exec = (command, args) => {
+	if (command === "cat") {
+		return Promise.resolve({ code: 1, stdout: "", stderr: "" });
+	}
+	return command === "git" && args.includes("clone") && args.includes("--local")
 		? Promise.resolve({ code: 128, stdout: "", stderr: `${CANT_LINK}\n` })
 		: exec(command, args);
+};
 
 /** The packs the repository whose git folder is `kept` holds, by name. */
 function packsIn(kept: string): string[] {
@@ -292,6 +299,7 @@ describe("arriving beside a twin git can't link to", () => {
 		const clock = fakeClock();
 		// Learning that it can't link, as the clock reads it, takes ten minutes.
 		const slow: Exec = async (command, args) => {
+			if (command === "cat") return unlinkable(command, args);
 			if (command !== "git" || !args.includes("--local")) {
 				return through(command, args);
 			}
@@ -318,6 +326,7 @@ describe("arriving beside a twin git can't link to", () => {
 		const clock = fakeClock();
 		// Learning that it can't link, as the clock reads it, takes the hour.
 		const slow: Exec = async (command, args) => {
+			if (command === "cat") return unlinkable(command, args);
 			if (command !== "git" || !args.includes("--local")) {
 				return through(command, args);
 			}

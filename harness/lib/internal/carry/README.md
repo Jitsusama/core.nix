@@ -95,7 +95,8 @@ branches made where none of their name stands, `fenced-git.ts` for a
 tree's git run inside the arriving session's fence,
 `arrival-*.ts`, `cut.ts`, `twin.ts`, `twin-objects.ts` for the tree
 cloned from a twin, its objects linked or sent as one pack where git
-can't link them, `origin-view.ts`, `room-tree.ts`,
+can't link them, `other-paths.ts` for the other names a disk mounted
+twice gives a folder, `origin-view.ts`, `room-tree.ts`,
 `room-store.ts`, `room-takes.ts`, `earlier-tree.ts`,
 `earlier-kept.ts` for the trees put aside listed as kept work, which
 a sweep takes thirty days on, `held-folder.ts`, `stands-as.ts`,
