@@ -27,8 +27,8 @@
 //!
 //! - [`holder`]: the holder, keeping the program's terminal
 //! - [`attach`]: a terminal joining a holder
-//! - [`end`]: ending a held session for good, as its orchestrator or the
-//!   person asks
+//! - [`end`]: ending a held session for good, as its own session, its
+//!   starter or the person asks
 //! - [`start`]: starting a holder in a process of its own
 //! - [`fence`]: the fence its node says it started a hold in
 //! - [`kept_path`]: which folders of a plain run's path it keeps

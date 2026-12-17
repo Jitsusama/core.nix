@@ -658,16 +658,16 @@ async fn an_ordered_carrys_arrival_names_no_starter_where_its_line_kept_none() {
         starter, &None,
         "so the book names no starter of the hold it lands in"
     );
-    // The cell that asked ends it no more through this node, whose
-    // book names no starter of it to ask: the person alone ends it.
+    // This node's book names no starter to ask, so the cell is refused.
     let sessions = skiff.lock().state.sessions();
     let asker = hold::end::Asker::Session("KESTRL1".to_owned());
-    let ending = skiff.end_away(held, asker, (None, None), &sessions);
+    let ending = skiff.end_away(held, asker, &sessions);
     let ended = tokio::time::timeout(PATIENCE, ending).await;
     let refused = ended.expect("it is answered").expect_err("nothing ends");
     let told = format!(
-        "{held} was started, by this node's book, on tern, and KESTRL1 didn't start it \
-         through this node, whose book names no starter of it: only the person ends it from here"
+        "This node's book says {held} was started on tern, and names no starter of it: tell \
+         its session to end its own, or end the hypha, whose end ends its holds; the person \
+         ends it too"
     );
     assert_eq!(refused, told, "its end is refused, naming no starter");
 }
@@ -923,13 +923,13 @@ async fn an_arrival_worded_past_its_carrys_line_names_no_starter() {
     let sessions = skiff.lock().state.sessions();
     for cell in ["KESTRL1", "OSPREY"] {
         let asker = hold::end::Asker::Session(cell.to_owned());
-        let ending = skiff.end_away(&held[1], asker, (None, None), &sessions);
+        let ending = skiff.end_away(&held[1], asker, &sessions);
         let ended = tokio::time::timeout(PATIENCE, ending).await;
         let refused = ended
             .expect("its end is answered")
             .expect_err("nothing ends");
         assert!(
-            refused.contains("didn't start it through this node"),
+            refused.contains(": tell its session to end its own, or end the hypha"),
             "{cell}'s end is refused here and sent nowhere: {refused}"
         );
     }
