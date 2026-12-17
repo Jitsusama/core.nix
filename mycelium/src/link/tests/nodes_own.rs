@@ -17,8 +17,10 @@
 //!
 //! A worker's node tells the machine that made it, too, of the
 //! carries that left that worker, which that machine keeps under
-//! the worker's name where a make of its own booked the name, and
-//! of no machine's but the worker's own.
+//! the worker's name where its own node held the worker to the
+//! name before it said one, by a make that booked the name or by
+//! its program's dial of a place that is the name, and of no
+//! machine's but the worker's own.
 
 use super::*;
 
@@ -371,6 +373,32 @@ async fn a_worker_a_make_booked_tells_of_the_carries_that_left_it_and_they_are_k
     );
 }
 
+// A node dials each machine a line of its ways names by its
+// provider's program at a place that is the machine's name, and
+// books none of them: the place held such a worker to its name
+// before it said one, as a make's booking does. Its telling
+// dropped, the machine that made two such workers gave neither a
+// hypha a session carried between them, and the one the session
+// left refused its way back.
+#[tokio::test]
+async fn a_worker_at_a_place_of_its_name_tells_of_the_carries_that_left_it_and_they_are_kept() {
+    let (skiff, _reading, mut writing) =
+        skiff_hearing_a_worker("sand-box-1", placed_by_its_name, LetIn::Unkeyed).await;
+    let left = left_for("sand-box-1", "osprey", "s1");
+    tells_of(&skiff, &mut writing, vec![left.clone()], 1).await;
+    assert_eq!(
+        kept_as_told(&skiff),
+        [left],
+        "what a worker dialled at a place of its name told of a carry that left it is kept"
+    );
+    tells_of(&skiff, &mut writing, Vec::new(), 2).await;
+    let kept = skiff.told_carries();
+    assert!(
+        kept.is_empty(),
+        "once it tells of none, none is kept under any name: {kept:?}"
+    );
+}
+
 // A worker tells of what left it. One heard of another machine's
 // sessions would have this node read those as gone on a carry, and
 // give by a carry the worker never made.
@@ -564,8 +592,10 @@ async fn a_made_machine_tells_the_machine_that_made_it_of_the_carries_that_left_
 }
 
 // Quest ids and reasons aren't work, so what any worker tells of
-// carries is dropped but that of one a make of this node booked:
-// its hello, a key, or a way's first name chooses no such worker.
+// carries is dropped but that of one this node held to its name
+// before it said one, by a make's booking or by a place that is
+// the name: its hello, a key, or a way's first name chooses no
+// such worker.
 #[tokio::test]
 async fn a_worker_no_make_booked_tells_of_carries_and_none_is_kept() {
     let let_in: [(Shaped, LetIn); 4] = [
