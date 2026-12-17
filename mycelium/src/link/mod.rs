@@ -86,6 +86,7 @@ mod reached;
 pub mod refused;
 mod runs;
 mod said_again;
+mod said_together;
 pub(crate) mod secret;
 mod sending;
 mod set_aside;
@@ -1685,7 +1686,7 @@ async fn run_paced<S: Store>(
             said!("what a link held back of its ledgers isn't written as it ends: {stopped}");
         }
     }
-    end.say_paths();
+    end.say_paths(true);
     end.say_filed();
     end.tell_filed(true).await;
     let waited = end.leave_waiting();
@@ -2598,7 +2599,7 @@ fn let_in_by_word(store: &impl Store, machine: &str) -> bool {
 /// machine handed over, and one whose mark couldn't be written. Such
 /// a link reads as standing until the next is let in, so what waits
 /// on this asks too whether a session of the machine is held out of
-/// reach ([`stubs::out_of_reach`]), which each of those but the
+/// reach ([`stubs::reach::Reach::lost`]), which each of those but the
 /// first marks, and waits no longer than its own time either way.
 fn link_stands(store: &impl Store, machine: &str) -> bool {
     (store.admitted_at(machine)).is_some_and(|at| store.endings(machine, at) == 0)
@@ -3599,7 +3600,7 @@ impl<S: Store> End<S> {
     /// was never told its line reached nobody, so a link dropped
     /// within its minute took a worker's word and left no mark of it.
     fn say_what_is_left(&mut self) {
-        self.say_paths();
+        self.say_paths(true);
         self.say_filed();
         if let Some(line) = self.late.owed(&self.other) {
             said!("{line}");
@@ -3644,7 +3645,7 @@ impl<S: Store> End<S> {
         // machine that keeps copies is said none: no presence is
         // read for it after this, so none said here would move.
         if self.unstubbed.is_none() && self.copies().is_none() {
-            self.linked.here = stubs::linked(&reading.presences, &self.other);
+            self.linked.here = stubs::reach(&reading).linked(&self.other);
         }
         let living = living.into_keys().collect();
         let (living, left) = shortest_that_fit(living, LIVING_LARGEST);
@@ -4514,7 +4515,9 @@ impl<S: Store> End<S> {
     /// node said under its name over a link that holds the worker to
     /// that name ([`Self::said_by_its_node`]); one signed with a name a
     /// session elsewhere answers to, between its presences or not, is
-    /// refused as it comes. One that waited already and is found so since may
+    /// refused as it comes, but an answer of a session that a proved
+    /// worker beside carried here ([`Self::came_after_its_sayer`]).
+    /// One that waited already and is found so since may
     /// wait on, to be refused here once somebody can be told
     /// ([`Named::untold`]).
     fn message_refused(
@@ -4591,7 +4594,7 @@ impl<S: Store> End<S> {
             return None;
         }
         let (its_own, taken) = self.speaks_as(from, presences);
-        if taken {
+        if taken && !self.came_after_its_sayer(id, body, from, presences) {
             let (told, for_name) = self.tell_refused(id, from, presences);
             let how = for_name.map_or_else(String::new, |why| {
                 format!(", each other only once for the name, since {why}")
@@ -4604,7 +4607,7 @@ impl<S: Store> End<S> {
             );
             return Some(Untaken::Dropped(why));
         }
-        if its_own {
+        if its_own || taken {
             return None;
         }
         // Judged last, so a name a session elsewhere holds now is
@@ -5944,7 +5947,7 @@ impl<S: Store> End<S> {
 
     /// Says this end's machine again, as last said, where the machines
     /// that tell it their sessions themselves moved in `reading`
-    /// ([`stubs::linked`]): the next minute's keep would say it, and
+    /// ([`stubs::reach::Reach::linked`]): the next minute's keep would say it, and
     /// until then a node that tells stubs told this one of a machine
     /// it links, or started no hold on one it links no longer, whose
     /// sessions it tells once that is spent ([`stubs::Spared`]). One
@@ -5965,10 +5968,10 @@ impl<S: Store> End<S> {
         if self.unstubbed.is_some() && !back {
             return Ok(());
         }
-        let mut found = stubs::linked(&reading.presences, &self.other);
         // A node that stops ends its links with no drop marked, and
         // marks each session held through them out of reach.
-        let lost = stubs::out_of_reach(&reading.presences);
+        let reach = stubs::reach(reading);
+        let mut found = reach.linked(&self.other);
         let (store, there) = (&self.store, self.linked.there.clone());
         if back {
             found.retain(|machine| there.contains(machine));
@@ -5982,7 +5985,7 @@ impl<S: Store> End<S> {
             if back {
                 there.contains(machine)
             } else {
-                !lost.contains(machine) && link_stands(store, machine)
+                !reach.lost(machine) && link_stands(store, machine)
             }
         };
         let links = self.linked.saying(found, stands, ENDS_AFTER);
@@ -6071,7 +6074,7 @@ impl<S: Store> End<S> {
         self.keep_carried()?;
         self.keep_held_back(false);
         self.say_unkept();
-        self.say_paths();
+        self.say_paths(false);
         self.say_filed();
         self.tell_filed(false).await;
         // Those said back and counted are said by the clock too, so a
@@ -6418,39 +6421,6 @@ impl<S: Store> End<S> {
         self.paths.lines += usize::from(named);
     }
 
-    /// Says in the log whose word of its lines' paths this end took
-    /// since it last said so, and of how many it passed one over
-    /// ([`Self::note_path`]): once a minute, at the keep, and as the
-    /// link ends, left or dropped ([`Self::say_what_is_left`]), or
-    /// one that ended within its minute would take a worker's word
-    /// and say nothing of it.
-    fn say_paths(&mut self) {
-        let Paths {
-            lines,
-            machines,
-            unfit,
-        } = std::mem::take(&mut self.paths);
-        if lines > 0 {
-            let machines: Vec<String> = machines.into_iter().collect();
-            said!(
-                "{} takes {}'s word that {lines} of its lines went on to {} by links it runs \
-                 itself, so none of them is told of as reaching nobody",
-                self.here,
-                self.other,
-                machines.join(", ")
-            );
-        }
-        if unfit > 0 {
-            said!(
-                "{} passes over the path {} named for {unfit} of its lines, each of more than \
-                 {PATH_MOST} machines or holding what is no machine's name, so they are \
-                 judged as lines that named none",
-                self.here,
-                self.other
-            );
-        }
-    }
-
     /// Sends what changed in this machine's living sessions since last
     /// sent, each to a worker only as far as it reads it ([`interest`]).
     /// The machine that keeps copies is told of none ([`copies`]), so
@@ -6527,11 +6497,11 @@ impl<S: Store> End<S> {
                 .map(str::to_owned);
             let tied = (interest.as_ref(), started_by.as_deref());
             let body = self.as_read(&session, &body, tied, (stub, light));
-            // An end told as a worker is, or a session told as who it
-            // is alone, reads no step, and ticks as to a worker, which
-            // reads a far `at` up to ten minutes older for it.
+            // An end told as a worker is, or a session told as who it is alone, reads no
+            // step, and ticks as to a worker, which reads a far `at` ten minutes older.
             let lightly = light || self.sends_to_a_worker();
-            let read = self.pacing.read(&session, &body, lightly);
+            let read_as = self.read_as(lightly, held.as_deref());
+            let read = self.pacing.read(&session, &body, read_as);
             let leases = if stub || light {
                 Vec::new()
             } else {
@@ -6544,8 +6514,7 @@ impl<S: Store> End<S> {
             // or what its node says of its return or of the holds it
             // stood in before, goes at once; one whose far read moved,
             // or its node's word of it stuck, when its pace allows, and one that only ticked when
-            // a minute does, or ten
-            // to a worker, which reads a far `at` older by that much more
+            // a minute does, or ten to a worker, which reads a far `at` older by that much more
             // (`paced` says what by it), each as it then reads; one the
             // same as sent goes not.
             match said.after(self.sent.get(&session)) {
@@ -7162,6 +7131,7 @@ impl<S: Store> End<S> {
         .await
         .map_err(io::Error::other)?;
         self.parks_ended = ended;
+        self.last_words.arrived_from(&held, &self.other);
         let living = self.living_in(&reading, &held);
         // No end told few is told what a holder counts, a machine a
         // reach holds among them, whatever it is sent.
@@ -7169,7 +7139,7 @@ impl<S: Store> End<S> {
             HashMap::new()
         } else {
             held.iter()
-                .filter_map(|one| Some((one.id.clone(), joined_said(one)?)))
+                .filter_map(|one| Some((one.id.clone(), held_once::joined_said(one)?)))
                 .collect()
         };
         Ok((reading, living, read_first))
@@ -7402,20 +7372,6 @@ fn claimed(body: &Value, joined: Option<&Value>) -> Value {
         fields.insert(mesh::JOINED_AS.to_owned(), joined.clone());
     }
     body
-}
-
-/// What `held`, a holder's record, counts of the terminals joined to
-/// it, as it goes with its session's presence: how many are `joined`
-/// and, while none is, the `unjoined_since` it says. None of a holder
-/// from before the count.
-fn joined_said(held: &hold::Held) -> Option<Value> {
-    let joined = held.joined?;
-    let mut said = serde_json::Map::new();
-    said.insert("joined".to_owned(), joined.into());
-    if let Some(since) = held.unjoined_since.as_ref().filter(|_| joined == 0) {
-        said.insert("unjoined_since".to_owned(), since.clone().into());
-    }
-    Some(Value::Object(said))
 }
 
 fn now() -> i64 {
@@ -7653,7 +7609,7 @@ fn path_read<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Vec<String>, D
 const PATH_NAME_MOST: usize = 64;
 
 /// Those of `presences` on a machine this one links itself, as
-/// [`stubs::linked`] reckons one: living, in reach, its own
+/// [`stubs::reach::Reach::linked`] reckons one: living, in reach, its own
 /// machine's word and not `there`'s.
 fn linked_sessions(mut presences: Vec<store::Presence>, there: &str) -> Vec<store::Presence> {
     presences.retain(|one| {
@@ -7995,6 +7951,7 @@ fn refusal(reason: String) -> io::Error {
 mod tests {
     // The tests past this file's, by area, a file or a folder each.
     mod ahead_unsaid;
+    mod beside_one_node;
     mod catch_up_left;
     mod catch_up_week;
     mod chemosense;
@@ -8034,6 +7991,7 @@ mod tests {
     mod successor;
     mod successor_stands;
     mod taken_over;
+    mod wants_over;
     mod watched;
     mod ways_counted;
     mod weighed;

@@ -140,7 +140,7 @@ describe("a file's look that crosses with its words whole", () => {
 		expect(look?.text, "its words").toBe("Two lines.\nNo more.\n");
 		expect(said).toContain("Its words go with it whole");
 		expect(said).toContain(
-			"The whole file is kept in no quest's record, since this session is on no quest whose record could keep it",
+			"The whole file is kept in no hypha's record, since this session is on no hypha whose record could keep it",
 		);
 		expect(said).toContain("has nothing of it to open");
 	});
@@ -166,7 +166,7 @@ describe("a file's look longer than its words can go", () => {
 			`A copy of the whole file is written to the record of ${QUEST} here, at attachments/looks/`,
 		);
 		expect(said, "said to be on the person's machine").not.toContain(
-			"each machine that holds that quest has",
+			"each machine that holds that hypha has",
 		);
 		expect(said).toContain("Until then it opens the words that went");
 	});
@@ -180,9 +180,9 @@ describe("a file's look longer than its words can go", () => {
 		expect(look?.copy, "a copy").toBe(undefined);
 		expect(said).toContain("Only its first 32,000 characters go with it");
 		expect(said).toContain(
-			"kept in no quest's record, since this session is on no quest",
+			"kept in no hypha's record, since this session is on no hypha",
 		);
-		expect(said).toContain("point at a file within the quest's folder");
+		expect(said).toContain("point at a file within the hypha's folder");
 	});
 
 	it("keeps no copy for a raise told nothing of where one is kept", () => {
@@ -197,7 +197,7 @@ describe("a file's look longer than its words can go", () => {
 describe("a file's look with no words to go", () => {
 	const image = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 13]);
 
-	it("says where a picture from outside a quest is kept whole", () => {
+	it("says where a picture from outside a hypha is kept whole", () => {
 		const at = made("chart.png", image);
 
 		const { look, said } = crossed(lookAt(at));
@@ -241,7 +241,7 @@ describe("a file's look with no words to go", () => {
 		expect(said).toContain("leads only to this session's window");
 	});
 
-	it("says where a file that is not text lies within a quest", () => {
+	it("says where a file that is not text lies within a hypha", () => {
 		const at = join(root, QUEST, "attachments", "chart.png");
 		writeFileSync(at, image);
 
@@ -431,11 +431,11 @@ describe("what a look says of its file, read from outside", () => {
 		);
 		expect(
 			lookFrom({ ...bare, copy: { ...copy, path: "../../.ssh/id" } }),
-			"a copy that leaves its quest",
+			"a copy that leaves its hypha",
 		).toEqual(bare);
 		expect(
 			lookFrom({ ...bare, copy: { ...copy, quest: "../other" } }),
-			"a copy in no quest",
+			"a copy in no hypha",
 		).toEqual(bare);
 		expect(
 			lookFrom({ ...bare, copy: "/home/person/.ssh/id" }),
@@ -480,15 +480,15 @@ describe("what a session is told of a look's file, said as it is", () => {
 		expect(said).toContain("since it holds what reads as a secret");
 	});
 
-	it("does not tell its session to lay a secret in the quest's folder", () => {
+	it("does not tell its session to lay a secret in the hypha's folder", () => {
 		const at = made("long.md", `${token}\n${LONG}`);
 
 		const { look, said } = crossed(lookAt(at));
 
 		expect(look?.copy, "a copy").toBe(undefined);
 		expect(said).toContain("since it holds what reads as a secret");
-		expect(said, "told to lay it in the quest").not.toContain(
-			"point at a file within the quest's folder",
+		expect(said, "told to lay it in the hypha").not.toContain(
+			"point at a file within the hypha's folder",
 		);
 		expect(said).toContain("point at shorter files");
 	});

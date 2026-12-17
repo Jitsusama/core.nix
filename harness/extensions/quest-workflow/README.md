@@ -90,8 +90,8 @@ shipped and tested.
   the loaded one, still carries from before 16 December. While
   one carries it, the session with that quest loaded
   orchestrates every quest below it, up to the next marked one;
-  those sessions join `#orchestration/<address>` and name it in
-  presence as `orchestratedBy`, with nothing else wired. Each
+  those sessions name it in presence as `orchestratedBy`, with
+  nothing else wired. Each
   of those sessions starts with the marked quest's Context
   section in its prompt, as its standing rules, and is told
   once when that section changes, unless its own quest names
@@ -100,12 +100,12 @@ shipped and tested.
   that they are there by the mark, a road being taken out,
   and how to keep them by naming that quest itself. A quest
   whose README says `context-stands: true` adds its own
-  Context after them. Every
-  open marked quest is listed, parents first, in
-  `orchestrators.json` in quest-workflow's state folder (its
-  id, address, short name, title and parent), looked at again
-  after each quest action and at session start, so the
-  desktop can offer one that has no session.
+  Context after them. No
+  marked quest is listed for the desktop: an
+  `orchestrators.json` an earlier install left in
+  quest-workflow's state folder is emptied at the next quest
+  action or session start, kept in its place for whoever
+  watches it, and written never after.
 - **Mission**: `mission` states what the cell of the quest `id`
   names, else the loaded one, is for and what ends it, in the
   quest's README: `note` is the purpose in one sentence, `until`
@@ -233,7 +233,7 @@ shipped and tested.
 - **Quest index**: every open quest is listed the same way in
   `quests.json` beside it, for the launcher's Agents place:
   its id, address, short name, title, Summary, kind, status,
-  priority, rank, parent, the address of its orchestrator, its
+  priority, rank, parent, its
   documents with their stages, its attached sessions, `resume`
   (the session a closed quest reopens in, its folder, and `at`,
   when it was last live by its log or its presence), `start`
@@ -249,8 +249,9 @@ shipped and tested.
   session is doing stays in presence. A session started with
   `QUEST_WORKFLOW_ORCHESTRATE=1` beside
   `QUEST_WORKFLOW_AUTOLOAD_ID` loads its quest and marks
-  nothing, as any start does; the launcher's Orchestrate still
-  sets it until the launcher drops that entry.
+  nothing, as any start does: the variable is taken out of its
+  environment and read by nothing. The launcher's Orchestrate
+  still sets it until the launcher drops that entry.
 - **Sessions**: `session-attach`, `session-detach`,
   `session-rename`, `session-audit` (report any session active on
   more than one quest). Loading a quest, and each start on one,
@@ -397,8 +398,9 @@ shipped and tested.
   showing it with no pi left under it is closed: the holder's, and
   any kitty window marked `pi_session=<id>`. A window it opens
   itself ends with its pi (`exec`), carries that mark, and sits
-  on its orchestrator's workspace, the orchestrator's window first
-  and its sessions after it by title (`window-place.ts`). Off
+  on the workspace of the window the session last had, else its
+  asker's, by title among the windows there, none kept first
+  (`window-place.ts`). Off
   Linux, and with `PI_SETTLE=off`, as the tests set, it settles
   nothing.
 - **Reopen through the launcher**: `reopen-sessions` with `force`
@@ -575,12 +577,14 @@ shipped and tested.
   a spawn's open waits that long anywhere, rather than leave its
   outcome unknown. Its log lines end `(headless, N ms)`.
 - **Start into a host**: `startHost` in the same section (`off`, the
-  default, or `attended`) sends the launcher's own Start a Session and
-  Orchestrate to the attended host, apart from `spawnHost`, since a
+  default, or `attended`) sends the launcher's own Start a Session
+  to the attended host, apart from `spawnHost`, since a
   person's own sessions move only by their choice. The launcher asks
-  `scripts/spawn-decide.ts --start [--orchestrate] [--model M]` in the
+  `scripts/spawn-decide.ts --start [--model M]` in the
   quest's folder with the quest to load, with the same lines and exits
-  as a spawn's. A start goes to the host only with the setting on and
+  as a spawn's. Its Orchestrate entry asks the same with
+  `--orchestrate`, which the script takes and reads nowhere until
+  the launcher drops the entry. A start goes to the host only with the setting on and
   the host listening; the conversation opens idle on its quest,
   marked as nothing whichever started it, told nothing, since the
   person types first. On `hosted <host> <session>` the launcher opens its viewer at
@@ -1056,7 +1060,16 @@ while it waits its turn leaves without running.
   two readings. And a hypha a cell asked for is held as theirs
   where a line of their own stands in the log of the session
   that closes it, so work they took up after it was made is not
-  closed without them. Where a
+  closed without them. One whose record names nobody at all is
+  theirs too, but a row for it rings them, and on a worker
+  machine a cell begun for another cell's need makes such a
+  record. So there its node is asked, as it closes, whether
+  they asked the session's start or stood behind it: where it
+  says so, or a line of theirs stands in the session's log, the
+  close is held for their word; else it neither closes nor
+  raises a row, and its session is told to write who asked
+  into the record, or to say what is open to the cell that
+  started it. With no worker socket it is held as before. Where a
   session concludes its own quest of theirs with items of its
   plan unchecked, child quests live, changes it proposed open
   (each asked of its host as the quest concludes, so one merged
@@ -1078,7 +1091,7 @@ while it waits its turn leaves without running.
   `reason`, as a retire always has, the act is held on a row of
   the session's own, which says what is open and that reason,
   a later reason in place of an earlier, answered
-  Conclude It (or Retire It) or Keep It Open, and the session
+  Autolyse It (or Regress It) or Keep It Open, and the session
   is told the answer. The row is kept in a file of its session
   (`lib/guardian/kept-rows.ts`), so it stands through a start of
   that session, as when a new harness is laid on its machine:
@@ -1095,7 +1108,7 @@ while it waits its turn leaves without running.
   conclude with nothing open seals on no
   word of theirs and lowers the row; where items of its plan
   left by an edit and not a tick since a conclude was refused,
-  its Journey line counts them ("Concluded the quest, with 2
+  its Journey line counts them ("Autolysed the hypha, with 2
   items of its plan reworded, not ticked."). A session's quest, and
   any quest where nothing shows the session's rows to the
   person, seals as before. A conclude held with nothing open
@@ -1120,6 +1133,14 @@ while it waits its turn leaves without running.
   another, is left running. Concluding or retiring a quest wakes each
   session parked with it loaded, which then ends itself the same way,
   and a session whose quest has ended may not park again first.
+  That wake is a file the session's marker names, which reaches
+  only one parked on this machine under a holder that watches it.
+  One parked on a worker machine, whose marker names no file, or
+  on another machine, is woken by its node for a message alone: the
+  call asks the mesh to send each such session its ending's ask
+  (`lib/internal/session/sealed-parks.ts`), and says after its
+  answer, and in the hypha's log, whom the mesh sent it and whom
+  nothing reached. Only a hypha the call itself sealed is asked of.
   Before it ends, the session is asked once to write its
   necromass line, `necromass: {"learnt": [...], "undone": [...]}`
   alone on a line of its reply, for the next cell on its quest,

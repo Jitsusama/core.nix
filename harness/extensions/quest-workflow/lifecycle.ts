@@ -141,7 +141,7 @@ export function loadQuest(
 	if (!entry) {
 		return {
 			ok: false,
-			guidance: `No quest with id "${id}" under ${state.questsRoot}.`,
+			guidance: `No hypha with id "${id}" under ${state.questsRoot}.`,
 		};
 	}
 	state.questDir = entry.dir;
@@ -461,7 +461,7 @@ export function retryPendingQuest(
 	}
 	letPendingGo(state);
 	process.stderr.write(
-		`[quest-workflow] a session lets go of ${pending.questId}, which its log names: ${tries} tries found no such quest\n`,
+		`[quest-workflow] a session lets go of ${pending.questId}, which its log names: ${tries} tries found no such hypha\n`,
 	);
 	return "gone";
 }
@@ -570,8 +570,8 @@ export function resolveStartup(
 			: undefined;
 		if (had?.questId === startsOn) refocus(state, had);
 		else autoFocusPlan(state);
-		// A start asked to orchestrate (`hints.orchestrate`) marks nothing:
-		// until 16 December it marked the quest it loaded, and the sessions
+		// The launcher's Orchestrate entry starts it as any other: until 16
+		// December its start marked the quest it loaded, and the sessions
 		// below then answered to this one (verbs/orchestrate.ts).
 		return { source: "explicit", questId: state.questId };
 	}

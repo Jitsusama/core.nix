@@ -1,1 +1,1 @@
-{ "harness/scripts/gate-room.sh" = 2; }
+{ "harness/scripts/gate-room.sh" = 1; }

@@ -124,7 +124,7 @@ export function unseenLook(workspaces: string, here: string): UnseenLook {
 	try {
 		every = readdirSync(workspaces);
 	} catch {
-		return () => "the quests' scratch folders can't be listed";
+		return () => "the hyphae's scratch folders can't be listed";
 	}
 	if (staged(workspaces)) {
 		return () => "a carry from this machine is under way or left unfinished";
@@ -135,11 +135,11 @@ export function unseenLook(workspaces: string, here: string): UnseenLook {
 	const unread = [...handovers.values()].includes("unread");
 	return (session, quests) => {
 		if (!PLAIN_NAME.test(session)) return "its session's id is no file's name";
-		if (quests.length === 0) return "no quest is known to list it";
+		if (quests.length === 0) return "no hypha is known to list it";
 		if (quests.some((quest) => !Array.isArray(handovers.get(quest)))) {
-			return "a quest that lists it holds no handover here that reads";
+			return "a hypha that lists it holds no handover here that reads";
 		}
-		if (unread) return "a quest's handover here can't be read";
+		if (unread) return "a hypha's handover here can't be read";
 		for (const names of handovers.values()) {
 			if (
 				Array.isArray(names) &&

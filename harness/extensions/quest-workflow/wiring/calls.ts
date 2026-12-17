@@ -186,14 +186,14 @@ function settleLate(
 		// the place of the error that came first, so it is said instead.
 		if (threw === undefined) throw error;
 		process.stderr.write(
-			`[quest-workflow] a session that loaded its quest late couldn't be recorded on ${state.questId}: ${messageOf(error)}\n`,
+			`[quest-workflow] a session that extended its hypha late couldn't be recorded on ${state.questId}: ${messageOf(error)}\n`,
 		);
 	}
 	if (threw !== undefined) throw threw.error;
 }
 
 const LET_GO =
-	"The quest this session last held was never found again, so it has none loaded now.";
+	"The hypha this session last held was never found again, so it extends none now.";
 
 /**
  * Say that the quest the log named was let go: on a screen as a warning,

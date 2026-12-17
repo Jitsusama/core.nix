@@ -114,7 +114,7 @@ export async function shareAtStart(
 		// one would never be asked for again.
 		if (came.said.includes(ABOVE_MISSED)) {
 			said(
-				`heard it shared from this room but not every quest above it, so its next start asks again: ${came.said}`,
+				`heard it shared from this room but not every hypha above it, so its next start asks again: ${came.said}`,
 			);
 			return;
 		}

@@ -509,6 +509,13 @@
 # by the store path its unit names to it and with words it wrote: the
 # lint is against running what was typed, which no program that runs
 # another passes, as the necromass gatherer's two lines say of theirs.
+# The same day the program that makes cloud machines for a realm joined
+# core under modules/gcp-provider, by Joel's word of 11 December for a
+# shared core, and brought its own, which no change of core's made:
+# suppressions rose by 23, to the 695 counted with it, each a line of
+# shellcheck's in its scripts and their tests that says why beside it: a
+# test asked for its answer, words another shell expands, a variable the
+# script it is read into sets.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -524,7 +531,7 @@
 {
   held = {
     duplicated-lines = 38115;
-    suppressions = 672;
+    suppressions = 695;
     vm-test-lines = 51414;
   };
   setOn = {

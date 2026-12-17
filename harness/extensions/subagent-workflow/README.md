@@ -159,8 +159,12 @@ Gemini with Claude worth nothing. So a model named on a job
 or in the run's `defaults` must be the one the job would run
 on without it, from the layers below those two; another is
 refused before anything starts, unless the person named
-that model in what they typed to the session. What the
-config names is the person's choice and always runs
+that model in what they typed to the session, or to the
+session that started this one, where its sprout's seed says
+so and its node says a person is behind its start. A seed is
+whoever started pi's to write, so alone it names nothing.
+No start says it yet. What the config names is the person's
+choice and always runs
 (`lib/internal/session/asked-models.ts`).
 
 A fleet past `subagent.maxJobs` (8 unless set) is refused

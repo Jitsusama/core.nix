@@ -166,6 +166,13 @@ interface Seat {
 	/** Whether that tree still holds the branch of its sprout's name. */
 	sproutBranch?: boolean;
 	/**
+	 * What the file its machine's launcher lays holds as the session
+	 * begins; no file is laid where nothing is given.
+	 */
+	says?: string;
+	/** A folder lies where that file would, which can't be read as one. */
+	saysFolder?: boolean;
+	/**
 	 * Where its node says its hold was begun: the folder it runs in,
 	 * which its record then names as where it was made, or another.
 	 */
@@ -203,6 +210,8 @@ function seat({
 	folderUntold = false,
 	sproutHead,
 	sproutBranch = false,
+	says,
+	saysFolder = false,
 	heldIn,
 }: Seat = {}) {
 	const root = realpathSync(mkdtempSync(join(tmpdir(), "room-")));
@@ -221,6 +230,12 @@ function seat({
 		symlinkSync(join(root, name), link);
 	};
 	lay(current ? "was" : "now");
+	// Where its machine's launcher lays what it says: never the
+	// machine's own path, which a worker machine running this may hold.
+	const saysAt = join(root, "launcher-says");
+	const laysSays = (words: string) => writeFileSync(saysAt, words);
+	if (says !== undefined) laysSays(says);
+	if (saysFolder) mkdirSync(saysAt);
 	const cut = join(root, `w-${SPROUT}`, "src");
 	const runs =
 		sproutHead === undefined
@@ -354,6 +369,7 @@ function seat({
 				...env,
 			},
 			link,
+			saysAt,
 			...(heldIn === undefined
 				? {}
 				: { heldIn: heldIn === "elsewhere" ? root : runs }),
@@ -438,6 +454,7 @@ function seat({
 		events,
 		ctx,
 		lay,
+		laysSays,
 		writeLog,
 		laid: join(root, "now"),
 		was: join(root, "was"),
@@ -2558,6 +2575,58 @@ describe("a seat with jobs out as its node lays another harness", () => {
 
 		await until("the seat to try its quit", () => room.quits.length > 0);
 		expect(quitsToStartAgain(room.log), "whether a quit carries").toBe(stood);
+	});
+});
+
+describe("a session whose machine's launcher lays a file of what it says", () => {
+	/** A launcher that said nothing as the session began. */
+	const UNSAID = {
+		PI_ROOM_KEEPS_SESSIONS: undefined,
+		PI_ROOM_BEGINS_WHERE_HELD: undefined,
+	};
+
+	it("follows a laid harness once the file says so, though its environment says nothing", async () => {
+		const session = seat({ env: UNSAID });
+		await quietFor(LOOK_MS * 2);
+		expect(session.asked, "it stays while nothing says so").toEqual([]);
+
+		session.laysSays("keeps-sessions\nbegins-where-held\n");
+
+		await until("the session to quit", () => session.quits.length > 0);
+		expect(session.asked).toHaveLength(1);
+	});
+
+	it("stays where the file says nothing, though its environment says it keeps one", async () => {
+		const session = seat({ says: "# nothing said\n" });
+
+		await quietFor(LOOK_MS * 3);
+
+		expect(session.asked).toEqual([]);
+		expect(session.quits).toEqual([]);
+		expect(session.whys()).toEqual([
+			"another harness is laid, and this machine's launcher does not say, in the file it lays, that it keeps a conversation across a start, so it keeps the code it runs",
+		]);
+	});
+
+	it("stays where what is laid there can't be read, though its environment says it keeps one", async () => {
+		const session = seat({ saysFolder: true });
+
+		await quietFor(LOOK_MS * 3);
+
+		expect(session.asked).toEqual([]);
+		expect(session.whys()).toEqual([
+			"another harness is laid, and the file this machine's launcher lays can't be read, which leaves unsaid that it keeps a conversation across a start, so it keeps the code it runs",
+		]);
+	});
+
+	it("follows again once the file that took the word back says it", async () => {
+		const session = seat({ says: "" });
+		await quietFor(LOOK_MS * 2);
+		expect(session.asked, "it stays on an empty file").toEqual([]);
+
+		session.laysSays("keeps-sessions\nbegins-where-held\n");
+
+		await until("the session to quit", () => session.quits.length > 0);
 	});
 });
 

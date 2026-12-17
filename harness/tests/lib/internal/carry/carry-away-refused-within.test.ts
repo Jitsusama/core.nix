@@ -178,7 +178,7 @@ describe("carrying away a tree refused part-way", () => {
 			{
 				kind: "refused",
 				path: beside,
-				why: `held back, since ${tree} was refused and a quest's own trees go together; its earlier carry stays as it was`,
+				why: `held back, since ${tree} was refused and a hypha's own trees go together; its earlier carry stays as it was`,
 			},
 		]);
 		expect(asked, "no git named the tree after it").toEqual([]);

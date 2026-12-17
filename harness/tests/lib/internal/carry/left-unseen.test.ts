@@ -110,7 +110,7 @@ describe("a session whose end its node didn't watch", () => {
 		mkdirSync(join(workspaces, "QEST-TWO"));
 
 		expect(said(workspaces, "QEST-ONE", "QEST-TWO")).toBe(
-			"a quest that lists it holds no handover here that reads",
+			"a hypha that lists it holds no handover here that reads",
 		);
 	});
 
@@ -131,7 +131,7 @@ describe("a session whose end its node didn't watch", () => {
 		const workspaces = folder(made, "unseen");
 		handover(workspaces, "QEST-ONE");
 
-		expect(said(workspaces)).toBe("no quest is known to list it");
+		expect(said(workspaces)).toBe("no hypha is known to list it");
 	});
 
 	it("may have left where a listing quest's handover here is a link", () => {
@@ -141,7 +141,7 @@ describe("a session whose end its node didn't watch", () => {
 		symlinkSync(real, handoverOf(workspaces, "QEST-ONE", HERE));
 
 		expect(said(workspaces, "QEST-ONE")).toBe(
-			"a quest that lists it holds no handover here that reads",
+			"a hypha that lists it holds no handover here that reads",
 		);
 	});
 
@@ -158,7 +158,7 @@ describe("a session whose end its node didn't watch", () => {
 			symlinkSync(real, linked);
 
 			expect(said(workspaces, "QEST-ONE")).toBe(
-				"a quest that lists it holds no handover here that reads",
+				"a hypha that lists it holds no handover here that reads",
 			);
 		});
 
@@ -171,7 +171,7 @@ describe("a session whose end its node didn't watch", () => {
 			symlinkSync(real, linked);
 
 			expect(said(workspaces, "QEST-ONE")).toBe(
-				"a quest's handover here can't be read",
+				"a hypha's handover here can't be read",
 			);
 		});
 	}
@@ -186,7 +186,7 @@ describe("a session whose end its node didn't watch", () => {
 		);
 
 		expect(said(workspaces, "QEST-ONE")).toBe(
-			"a quest's handover here can't be read",
+			"a hypha's handover here can't be read",
 		);
 	});
 
@@ -205,7 +205,7 @@ describe("a session whose end its node didn't watch", () => {
 			chmodSync(dir, 0o700);
 
 			expect(sign).toBe(
-				"a quest that lists it holds no handover here that reads",
+				"a hypha that lists it holds no handover here that reads",
 			);
 		},
 	);
@@ -221,7 +221,7 @@ describe("a session whose end its node didn't watch", () => {
 			const sign = said(workspaces, "QEST-ONE");
 			chmodSync(dir, 0o700);
 
-			expect(sign).toBe("a quest's handover here can't be read");
+			expect(sign).toBe("a hypha's handover here can't be read");
 		},
 	);
 
@@ -238,7 +238,7 @@ describe("a session whose end its node didn't watch", () => {
 	] as const) {
 		it(`may have left where the scratch folders ${what}`, () => {
 			expect(said(workspaces(), "QEST-ONE")).toBe(
-				"the quests' scratch folders can't be listed",
+				"the hyphae's scratch folders can't be listed",
 			);
 		});
 	}
@@ -290,7 +290,7 @@ describe("a session whose end its node didn't watch", () => {
 		]).toEqual([
 			undefined,
 			undefined,
-			"a quest that lists it holds no handover here that reads",
+			"a hypha that lists it holds no handover here that reads",
 		]);
 	});
 
@@ -314,7 +314,7 @@ describe("a session whose end its node didn't watch", () => {
 		handover(workspaces, "QEST-ONE");
 
 		expect(said(workspaces, "../QEST-ONE")).toBe(
-			"a quest that lists it holds no handover here that reads",
+			"a hypha that lists it holds no handover here that reads",
 		);
 	});
 });

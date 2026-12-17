@@ -1,0 +1,7 @@
+{
+	"name": "GATE_STORE_COLLECTED_AFTER_HOURS",
+	"where": "scripts/gate-store-kept.sh",
+	"number": 24,
+	"unit": "h",
+	"why": "How long passes, at the least, between two collections of the gates' store, and how long what no commit it names holds is left before one takes it: a run makes commits of its own that no ref names and reads them for the hours it lasts, so nothing a run under way wrote is collected."
+}

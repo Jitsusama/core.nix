@@ -9,8 +9,8 @@ Sizing, A tree's stamp is its subvolume's, Dating quests' scratch, Windows,
 Use, Measuring, Pacing, Length, Stopping, Removal, Replaced builds, Freezing,
 Nix, Footprint, Account, The page, The count, What keeps the store, Swap's
 most, Status, A measure sizes only what changed, A place costly to walk
-rests, Wear, Written each day, The ledger, Keeps, Clears, Holds, Notices and
-A Mac. The sections after it each explain one thing the guard does.
+rests, Wear, Written each day, The ledger, Keeps, Clears, Holds, Notices,
+Pains and A Mac. The sections after it each explain one thing the guard does.
 «Where Things Live», ahead of it, says where a guard's own files lie on a
 machine; what each source file holds is said by its opening comment.
 
@@ -3817,6 +3817,57 @@ name.
   or `https://`, links none; a server that links a bare host is not
   stopped. A tool's last words keep their address, its query's `&`
   with it. `src/notices.rs` holds both.
+- **Pains.** The account's guard says a disk past its bound into the
+  count the agents' harness keeps of a machine's own pains, which
+  tells a session once one recurs: until the guard did, a disk past
+  healthy was found by whoever read its journal. At the step that
+  first reads a disk past healthy (filling, nearly full or critically
+  full) it runs the harness's `scripts/own-pain.ts met failed
+  disk-bound "A disk past its bound"`, fixed words with no number and
+  no disk in them, and journals a `pain` line of the disk and its
+  band, so the account's own record says when it spoke; whether the
+  count kept the line is the script's to say. It is said once: not
+  again while the disk stays past healthy, however deep it goes or
+  eases, and again only after a step has read the disk healthy and
+  clear of filling by the margin a band is left by, 1% of the disk
+  («Bands»). No clock re-arms it, and a disk that crosses that margin
+  both ways is said at each leaving. A guard holds a band to the
+  margin only from its own last look, so which disks are past their
+  bound is kept in its state (`past-bound.json`), by where each is
+  mounted, as its memory keeps a disk, and never by a device's number,
+  which a boot moves; and a disk leaves that set by its room and not
+  by its band alone. So a guard started again, as each switch starts
+  one, says nothing of a disk the last one said, and one that reads a
+  disk within the margin as healthy holds it past its bound still. The
+  set is kept unflushed and only as it changes; one that won't read is
+  read as empty and one that won't write is said once, either costing
+  a line said again and nothing else. Two disks leaving healthy at one
+  step are one line, the deeper one journalled, and a guard first
+  started with a disk already past healthy says it once. It is said
+  on the bands the step just read, before any survey or pass, and the
+  step waits for nothing: the command runs on a thread of its own by
+  the guard's own runner, in a group of its own, ended past ten
+  seconds and at the guard's stop, one at a time, a pain met while
+  the last is still being said dropped. A script that fails, a node
+  or a thread that won't start and a keeping refused are each a line
+  in the guard's log and never a step's failure, and none is tried
+  again while the disk stays past healthy. Where the script is no
+  file nothing is said or journalled and no disk is kept as past its
+  bound, so the first step to find one says what is past its bound by
+  then; the script is looked for only at a step a disk left healthy
+  at. The config's `pain` names
+  the script and its node, for the account's guard alone: the
+  machine's runs as root, for which the count keeps nothing, and
+  `check-config` refuses it one. `home.nix` gives both on Linux where
+  the account has the harness: the script in the account's own
+  install, and a node started by `systemd-run` in a scope of its own
+  in `background.slice`, outside the guard's unit and its memory
+  marks, each program named by its store path. A Mac's guard is given
+  none yet: it would take the same setting with node run as it is,
+  there being no slice to start it in, and nothing has run the script
+  from a Mac's guard. With no `pain` the guard keeps, runs and
+  journals nothing of one. `src/pain.rs` and `src/daemon/pained.rs`
+  hold it.
 - **A Mac.** The same daemons run under launchd, asking macOS through
   `crate::sys`, which is `linux.rs` or `macos.rs`. Nothing hears who opens a
   file there without Apple's entitlement, so no older build is dated or

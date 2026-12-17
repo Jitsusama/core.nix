@@ -63,7 +63,7 @@ describe("when mesh_sprout tells a session to start a cell", () => {
 		const tool = await sprout();
 
 		expect(tool.description).toMatch(
-			/Use it by your own judgement, asking nobody, when the work in hand holds a piece with an outcome of its own that is not this quest's/u,
+			/Use it by your own judgement, asking nobody, when the work in hand holds a piece with an outcome of its own that is not this hypha's/u,
 		);
 	});
 
@@ -91,13 +91,13 @@ describe("when mesh_sprout tells a session to start a cell", () => {
 
 	it("says the rule in the index every session reads", async () => {
 		expect(await indexLine()).toContain(
-			"When the work in hand holds a piece with an outcome of its own that is not this quest's, start it as a cell of its own with mesh_sprout, by your own judgement and asking nobody,",
+			"When the work in hand holds a piece with an outcome of its own that is not this hypha's, start it as a cell of its own with mesh_sprout, by your own judgement and asking nobody,",
 		);
 	});
 
 	it("says to hand the piece to a live quest that already holds it", async () => {
 		expect(await indexLine()).toContain(
-			"unless quest find shows a live quest that already holds it, which is handed it by mesh_send instead:",
+			"unless hypha find shows a live hypha that already holds it, which is handed it by mesh_send instead:",
 		);
 	});
 
@@ -109,7 +109,7 @@ describe("when mesh_sprout tells a session to start a cell", () => {
 
 	it("sends a piece of the quest's own to quest spawn, or by the quest's name from a cloud machine", async () => {
 		expect(await indexLine()).toContain(
-			"A piece of this quest's own goes to quest spawn, or from a cloud machine to mesh_sprout with the quest named in its words.",
+			"A piece of this hypha's own goes to hypha inoculate, or from a cloud machine to mesh_sprout with the hypha named in its words.",
 		);
 	});
 

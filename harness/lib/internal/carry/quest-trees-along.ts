@@ -233,9 +233,9 @@ export async function alongTaken(
 export function saidOfLeft(left: readonly TreeLeft[]): string | undefined {
 	if (left.length === 0) return undefined;
 	return [
-		"These trees of this session's quest stay on the machine it left, and its carry took none of them:",
+		"These trees of this session's hypha stay on the machine it left, and its carry took none of them:",
 		...left.map((one) => `- ${codesShown(one.path)}: ${oneLine(one.why)}`),
-		"`pi-carry <quest>` there carries a quest's rest once no session of it is left.",
+		"`pi-carry <hypha>` there carries a hypha's rest once no session of it is left.",
 	].join("\n");
 }
 
@@ -252,7 +252,7 @@ export async function tellOfLeft(
 	const said = saidOfLeft(left);
 	if (said === undefined || note === undefined) return;
 	try {
-		await note(automatedText("a carry left its quest's trees", said));
+		await note(automatedText("a carry left its hypha's trees", said));
 	} catch {
 		// Said or not, the carry goes on: what stays is no reason to stay.
 	}
@@ -300,7 +300,7 @@ export async function questTreesAlong(
 		if (record.quest !== quest || record.sessionId === session) continue;
 		if (gone(record.sessionId)) continue;
 		return leftAll(
-			`session ${record.sessionId} of its quest isn't known to have left this machine`,
+			`session ${record.sessionId} of its hypha isn't known to have left this machine`,
 		);
 	}
 	const held = await heldWithin(places);
@@ -368,7 +368,7 @@ interface Asked {
  */
 function whyStays(by: Holders | undefined, asked: Asked): string | undefined {
 	if (by === undefined) {
-		return "no tree record of this machine names it, so only its quest's README says it is the quest's";
+		return "no tree record of this machine names it, so only its hypha's README says it is the hypha's";
 	}
 	if (by.unnamed) {
 		return "a tree record of this machine names it and no session that holds it, so who holds it can't be told";
@@ -383,8 +383,8 @@ function whyStays(by: Holders | undefined, asked: Asked): string | undefined {
 		const record = asked.sessions.get(id);
 		if (record === undefined || record.quest === asked.quest) continue;
 		return record.quest === undefined
-			? `session ${id}, which held it, was on no quest by its record, so only its quest's README says it is the quest's`
-			: `session ${id}, which held it, was on another quest, ${record.quest}`;
+			? `session ${id}, which held it, was on no hypha by its record, so only its hypha's README says it is the hypha's`
+			: `session ${id}, which held it, was on another hypha, ${record.quest}`;
 	}
 	return undefined;
 }
@@ -443,13 +443,13 @@ function wentBefore(
 	} catch (error) {
 		// No handover yet: nothing has been carried from here.
 		if (noSuch(error)) return went;
-		return `its quest's handover here couldn't be read, so what went before can't be told: ${messageOf(error)}`;
+		return `its hypha's handover here couldn't be read, so what went before can't be told: ${messageOf(error)}`;
 	}
 	for (const name of doneNames(names)) {
 		if (name === session) continue;
 		const done = readHandover(doneFileOf(handover, name));
 		if (done === undefined) {
-			return `the done file of ${name} in its quest's handover here couldn't be read, so what went with it can't be told`;
+			return `the done file of ${name} in its hypha's handover here couldn't be read, so what went with it can't be told`;
 		}
 		for (const tree of done.trees) went.add(folderNamed(tree.path, home));
 	}
