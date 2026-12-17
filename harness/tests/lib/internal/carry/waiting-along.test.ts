@@ -1,11 +1,12 @@
 /**
- * What a session has waiting on its person for its quest crosses a
- * carry with it: its done file names each item as its presence says
- * one, and the machine it lands on keeps each in its own file for the
- * quest, as the session's own, before the session's log is placed.
+ * What a session has waiting on its person crosses a carry with it,
+ * under whichever hypha it raised each: its done file names each item
+ * as its presence says one, and the machine it lands on keeps each in
+ * the file of the item's own hypha, as the session's own, before the
+ * session's log is placed.
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
@@ -28,6 +29,9 @@ const made: string[] = [];
 afterEach(() => removeAll(made));
 
 const { carried, arriveAt } = arrivals(made);
+
+/** A hypha the session raised an item under and has since put down. */
+const OTHER = "QEST-20261201-OTHER1";
 
 const RAISED = "2026-12-15T09:00:00.000Z";
 const NOW = new Date("2026-12-16T01:00:00.000Z");
@@ -86,6 +90,40 @@ describe("what a session's carry names of what it has waiting", () => {
 		]);
 	});
 
+	// A session that put a hypha down still owns what it raised under
+	// it: left behind, that item stood under a session ended there.
+	it("are those it owns under every hypha, the loaded one's first", () => {
+		const dir = keeping([
+			item("elsewhere", { quest: OTHER }),
+			item("first"),
+			item("anothers-elsewhere", {
+				quest: OTHER,
+				owner: { session: "s-other", address: "ZZ99ZZ" },
+			}),
+		]);
+
+		const along = waitingAlong(SESSION, QUEST, dir);
+
+		expect(along?.map((one) => [one.quest, one.id])).toEqual([
+			[QUEST, "first"],
+			[OTHER, "elsewhere"],
+		]);
+	});
+
+	it("are those it owns where it has no hypha loaded", () => {
+		const dir = keeping([item("first"), item("elsewhere", { quest: OTHER })]);
+
+		const along = waitingAlong(SESSION, undefined, dir);
+
+		expect(along?.map((one) => one.id).sort()).toEqual(["elsewhere", "first"]);
+	});
+
+	it("are each of them, past the sixteen a presence says", () => {
+		const dir = keeping(Array.from({ length: 20 }, (_, n) => item(`n${n}`)));
+
+		expect(waitingAlong(SESSION, QUEST, dir)).toHaveLength(20);
+	});
+
 	it("say no check's command and no path of a file one waits on", () => {
 		const dir = keeping([
 			item("checked", { doneWhen: { check: "test -e /home/me/.secret-done" } }),
@@ -110,7 +148,7 @@ describe("what a session's carry names of what it has waiting", () => {
 		expect(waitingAlong(SESSION, QUEST, dir)?.[0]?.ready, "ready").toBe(true);
 	});
 
-	it("are nothing where it owns none, has no quest, or no file stands", () => {
+	it("are nothing where it owns none, or no file stands", () => {
 		const dir = keeping([
 			item("anothers", { owner: { session: "s-other", address: "ZZ99ZZ" } }),
 		]);
@@ -317,21 +355,88 @@ describe("a carried session's waiting items, where it lands", () => {
 		]);
 	});
 
-	it("pass over each of another quest than the one arrived for, whatever its done file says", () => {
+	it("are kept each in its own hypha's file, whichever it arrived for", () => {
 		const { here, left, arriving } = landing();
-		const other = "QEST-20261201-OTHER1";
 		const one = named([item("first")])?.[0];
+		const sent = [one, { ...one, id: "elsewhere", quest: OTHER }];
 
-		keepArrivedWaiting(handover([{ ...one, quest: other }]), arriving, NOW);
+		keepArrivedWaiting(handover(sent), arriving, NOW);
+
+		expect(waitingOf(here, QUEST).map((kept) => kept.id)).toEqual(["first"]);
+		expect(
+			waitingOf(here, OTHER).map((kept) => [
+				kept.id,
+				kept.quest,
+				kept.owner?.session,
+				kept.owner?.state,
+			]),
+		).toEqual([["elsewhere", OTHER, SESSION, "ended"]]);
+		expect(left, "and nothing is said of them").toEqual([]);
+	});
+
+	it("are each kept, past the sixteen a presence says", () => {
+		const { here, left, arriving } = landing();
+		const one = named([item("first")])?.[0];
+		const sent = Array.from({ length: 20 }, (_, n) => ({
+			...one,
+			id: `n${n}`,
+		}));
+
+		keepArrivedWaiting(handover(sent), arriving, NOW);
+
+		expect(waitingOf(here, QUEST)).toHaveLength(20);
+		expect(left).toEqual([]);
+	});
+
+	// A done file is whatever was written to it, a fenced command's
+	// too, and an item's hypha names the file it is kept in.
+	it("pass over one whose hypha is named as no hypha is, and write nothing beside the folder", () => {
+		const { here, left, arriving } = landing();
+		const one = named([item("first")])?.[0];
+		const laid = [
+			{ ...one, quest: "QEST-20261201-../../planted" },
+			{ ...one, quest: "planted" },
+		];
+
+		keepArrivedWaiting(handover(laid), arriving, NOW);
+
+		expect(existsSync(here), "no folder is made for them").toBe(false);
+		expect(
+			existsSync(join(here, "..", "..", "PLANTED.json")),
+			"and nothing is written above it",
+		).toBe(false);
+		expect(left).toHaveLength(1);
+	});
+
+	// What another session raised under a hypha this one didn't arrive
+	// for is no done file's to write over, though that session ended.
+	it("leave one of another hypha that stands there under another session, ended or not", () => {
+		const { here, left, arriving } = landing();
+		const one = named([item("first")])?.[0];
+		addWaiting(
+			here,
+			item("taken", {
+				quest: OTHER,
+				said: 2,
+				title: "Another's there",
+				owner: {
+					session: "01a19111-another",
+					address: "ZZ99ZZ",
+					state: "ended",
+				},
+			}),
+		);
+
 		keepArrivedWaiting(
-			handover([{ ...one, quest: other }], other),
+			handover([{ ...one, id: "taken", quest: OTHER }]),
 			arriving,
 			NOW,
 		);
 
-		expect(waitingOf(here, QUEST)).toEqual([]);
-		expect(waitingOf(here, other)).toEqual([]);
-		expect(left).toHaveLength(2);
+		expect(
+			waitingOf(here, OTHER).map((kept) => [kept.title, kept.owner?.session]),
+		).toEqual([["Another's there", "01a19111-another"]]);
+		expect(left).toHaveLength(1);
 	});
 
 	it("leave one that stands there from a later saying, and are written over an earlier", () => {
