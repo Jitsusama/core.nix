@@ -7779,7 +7779,16 @@ refuses a sprout that says it, as any field it doesn't know, naming
 the field, and begins nothing: its asker asks once more without the
 key and learns the id once the session is up. A worker's session's
 sprout names the id on these terms too (The Worker Socket), its
-lane handed a seed as a sprout naming its `asker` is.
+lane handed a seed as a sprout naming its `asker` is. `mycelium
+sprout --quest-as ID` says it to either socket; refuses it beside
+`--quest` before a socket is asked, `--quest names a hypha already
+made and --quest-as the id one is made under, and a sprout takes
+one of them, so nothing was started: leave one out`; and of such a
+node, at either socket, asks once more without the key, saying on
+its error stream `mycelium sprout: the node here is from before a
+sprout said the id its hypha is made under, so it is asked once
+more without it: its session makes that hypha under an id of its
+own`.
 The person's sprout
 needing `cloud`, which names no fence, declares the agent fence,
 `{"kind": "fence", "from": "spawn"}`. A worker machine takes the start
