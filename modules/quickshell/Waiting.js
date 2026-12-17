@@ -457,3 +457,8 @@ function sessionOf(item, known) {
     return parked ? { session: parked, wake: true } : null;
 }
 
+
+// Stood in until the commit after this one makes it.
+function wordNow() {
+    return {};
+}

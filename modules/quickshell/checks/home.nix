@@ -474,8 +474,11 @@ in
   # one, and a stand-in want holds one session's end hold back until it
   # is gone. One he answered is said in other words, asks otherwise and
   # is raised anew, the folder's own too, and the second run finds the
-  # one raised anew already rung. The journal's lines are held to their
-  # words after each.
+  # one raised anew already rung. One back that he answers is told as
+  # answered as it leaves, and the folder's, on which the stand-in daemon
+  # keeps no word of his, is told in the second run as waiting on and
+  # back no longer. The journal's lines are held to their words after
+  # each.
   for-you-holds-to-dos-said-on-other-machines =
     let
       notifySend = pkgs.writeShellScript "notify-send" ''
@@ -518,11 +521,14 @@ in
       ${said "first" "was said in other words and asks the same, so the person's put-off stands"}
       ${said "first" "asking otherwise than the person's put-off was given on: its steps (b), silent"}
       ${said "first" "of the session KTT752, back silent (b), stood"}
+      ${said "first" " s until the person answered it"}
       ${said "first" ":anew of the session KTT752 waits again, raised anew since the person's done"}
       ${said "first" "slack:home of this machine's folder waits again, raised anew since the person's"}
       ${said "first" "given on it (a), a new ask, so it rings once"}
       ${ran "again"}
       ${said "again" "the person's put-off on a to-do of the session KTT752 was kept by the to-do daemon"}
+      ${said "again" "slack:home of this machine's folder, back (a), stood"}
+      ${said "again" " s and waits on, no longer back under the person's word"}
       touch $out
     '';
 }

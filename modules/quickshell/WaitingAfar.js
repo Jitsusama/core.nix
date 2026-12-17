@@ -397,3 +397,8 @@ function sayer(item) {
         && ADDRESS.test(address);
     return shaped ? `the session ${address}` : "a session";
 }
+
+// Stood in until the commit after this one makes it.
+function wordNow() {
+    return {};
+}
