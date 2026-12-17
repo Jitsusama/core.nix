@@ -774,7 +774,14 @@ README doesn't count, and a line its owner ends with a `?` of its own, as
 unread, counts all the same. Such a head wants a commit status named
 `his-side/read`, a yes,
 which a reader writes with `merge-net his-side-read SHA ID`, the commit by
-its forty hex digits and the id of the message that says it was read. The
+its forty hex digits and the id of the message that says it was read; with
+`--no` the reader writes its no, which takes a yes on that commit back. A
+his-side reader is a session outside the fence, named by the session that
+holds the say on what reaches the person; a writer asks one by a need put
+to the mesh about "his-side read" with the head's whole name, and
+`merge-net needs` says so of a head that will be asked, while its gate
+runs. A reader inside the fence says its yes by question to one outside
+it, who writes it. The
 yes stands on the head, or on a commit under it that main doesn't hold
 where none of the listed files the head moves differs between the two. A
 read covers what its reader saw: where main has moved one of those files
@@ -782,11 +789,18 @@ since the commit read left it, the read stands no more, whether the head
 is behind that main or took it in and kept its own side, and the head that
 holds main's move is read. The
 newest commit that bears a status speaks, so a reader's no on a later
-commit isn't passed over. The refusal names the files and the command, and
+commit isn't passed over, and every status of a commit is asked for, a
+page after another. The refusal names the files and the command and says
+who a reader is, and
 `ready` says `his-side: asked` with the count of files, and the commit a
-yes stands on where one does. Nothing is asked of a head that moves no
+yes stands on where one does, with who wrote it and its id. Nothing is
+asked of a head that moves no
 listed file, nor of one whose every commit over
-main undoes a merge main holds by exactly what that merge changed. A head
+main undoes a merge main holds by exactly what that merge changed: a
+landing, a merge on main's own line of first parents. A merge that took
+main into a branch which later landed is in main too, and undoing it would
+drop main's changes, so such a head is read; so is the revert of a landing
+that was squashed, which is no merge. A head
 that adds lines to the list is asked nothing; one that strikes or changes
 a line is asked a read as for a listed file, since the file the line named
 is asked of no more once it lands. The list is held to the tree where a
@@ -795,7 +809,9 @@ away, must name a path the head holds, or end with a `~` of its own that
 marks it as still to come, and the head is refused with the lines that
 wouldn't.
 Statuses that can't be read are no yes. What this gives up: a head made
-again on a newer main is a new commit and is read again, and a checkout
+again on a newer main is a new commit and is read again, no more than ten
+commits are asked of GitHub, newest first, and a head with more is told
+that none of those bears a read, and a checkout
 whose origin isn't the watched repository reads no status, so such a head
 gets no yes there (`tools/merge-net/src/ready/pull/his_side.rs`).
 
