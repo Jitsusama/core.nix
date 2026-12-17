@@ -16,6 +16,8 @@ import {
 	forgetWants,
 	type GivenAnswer,
 	sessionWants,
+	type WantAsk,
+	type WantKind,
 	wantId,
 } from "../../../lib/internal/session/wants.ts";
 
@@ -25,14 +27,12 @@ const WANT = wantId("question", AT.toISOString());
 describe("an answer somebody else signed", () => {
 	afterEach(() => forgetWants());
 
-	/** An ask open in session `s1`, and every answer it took. */
-	function open(): { taken: GivenAnswer[]; lower: () => void } {
+	/** A want of `kind` session `s1` asks as `offers` shapes it, and what it took. */
+	function asked(kind: WantKind, said: string, offers: WantAsk) {
 		const taken: GivenAnswer[] = [];
+		const ask = { ...offers, take: (given: GivenAnswer) => taken.push(given) };
 		const lower = withSession("s1", () =>
-			sessionWants().raise("question", "Keep the bar?", AT, {
-				choices: [{ value: "keep", label: "Keep it" }],
-				take: (given) => taken.push(given),
-			}),
+			sessionWants().raise(kind, said, AT, ask),
 		);
 		return { taken, lower };
 	}
@@ -40,7 +40,9 @@ describe("an answer somebody else signed", () => {
 	it.each(["P9R1KI", "machine"])(
 		"gives an open ask no answer that %s signed",
 		(from) => {
-			const { taken, lower } = open();
+			const { taken, lower } = asked("question", "Keep the bar?", {
+				choices: [{ value: "keep", label: "Keep it" }],
+			});
 			const told: string[] = [];
 
 			const took = answerSteered(
@@ -65,14 +67,10 @@ describe("an answer somebody else signed", () => {
 
 	// How a secret ask sent home ended is the home node's to say.
 	it("gives a secret ask sent home the machine's word of how it ended", () => {
-		const taken: GivenAnswer[] = [];
-		const lower = withSession("s1", () =>
-			sessionWants().raise("secret-ask", "A secret for one command", AT, {
-				choices: [],
-				allowOther: true,
-				take: (given) => taken.push(given),
-			}),
-		);
+		const { taken, lower } = asked("secret-ask", "A secret for one command", {
+			choices: [],
+			allowOther: true,
+		});
 		const told: string[] = [];
 
 		const took = answerSteered(

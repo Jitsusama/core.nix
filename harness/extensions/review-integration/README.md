@@ -5,6 +5,13 @@ owns the provider registry, registers the providers this package
 ships, and exposes reviewing as tools rather than as shell
 commands.
 
+Many entries because each file here is one rule or reader the tools
+share and changes for its own reason (who may post, the merge gate,
+the queue, a round's reading, what a run recorded); the parts that
+grew files of their own have folders: `tools/` for each tool's
+steps, `personas/` for the council's lenses and `bidden/` for what
+the person said of a post.
+
 ## The Tools
 
 | Tool | For |
@@ -48,19 +55,29 @@ the commit it stood at, so a wrong one can be put back by it. A
 branch that can't be ended never fails the merge, and its host
 is waited on for twenty seconds a question, no longer.
 
+A merge a queue only accepted, or one handed to another to make,
+lands after its call has answered, so its branch is ended when
+the session's look finds it merged (`queued-ending.ts`): by the
+same rule, from the checkout the merge was asked in, tried once,
+and told to the session in one line beside the landing. A change
+queued by a `/merge` comment names no checkout, and its branch
+is left for whatever keeps the remote.
+
 A close ends its branch the same way, held to all of that, and
 to one thing more, since a closed change's commits are on no
 trunk: the branch goes from origin only where the change's host
 keeps its head under a ref of the change's own (`keptHead`,
 GitHub's `refs/pull/N/head`), and origin shows that ref at the
-very head that closed. The checkout's own branch always stays:
-nothing merged it. A reopen of a change that reads as closed
-puts the branch back on origin from that ref first, since a host
-opens no change whose branch is gone. It is held to what the
-delete was: origin is the change's repository where the checkout
-fetches and where it pushes, the ref stands at the change's own
-head, and the push is taken only while origin has no such
-branch. A change no tool here proposed has no branch looked for,
+very head that closed, or where the host keeps the head it
+recorded under no ref the remote shows and hands that commit to
+a fetch that names it (`keepsClosedHead`). The checkout's own
+branch always stays: nothing merged it. A reopen of a change
+that reads as closed puts the branch back on origin first, from
+that ref or that commit, since a host opens no change whose
+branch is gone. It is held to what the delete was: origin is the
+change's repository where the checkout fetches and where it
+pushes, what is pushed is the change's own head, and the push is
+taken only while origin has no such branch. A change no tool here proposed has no branch looked for,
 and one that merged has none put back. What became of the branch
 is said even where the host then refuses the reopen. Each gate
 says it before the yes: the close's that the branch may go, the
@@ -121,7 +138,7 @@ passing fault isn't read as the rule.
 
 Before the list, on a change that is not the person's own, their
 machine's node is asked what they said of this very post
-(`bidden-for.ts`, `lib/mesh/biddings.ts`,
+(`bidden/bidden-for.ts`, `lib/mesh/biddings.ts`,
 `lib/core/review/posting/bidden.ts`). A
 node keeps two says of theirs, each only of a press at a surface it
 proves, so no session and no peer can make one: a bidding on one
@@ -1220,7 +1237,8 @@ looked at every five minutes, or on the node's word where it senses
 the change (above), and said landed once it shows merged,
 or closed once it shows closed; one still queued after a week is
 let go. On 8 November the record held 320 landings and none of
-World's.
+World's. One that merged has its branch ended then, where its
+merge was asked through `review_offer` (above).
 
 A merge may say which of the person's kinds of notice its landing
 is, as `noticeKind`: `important`, `interest` or `none`
