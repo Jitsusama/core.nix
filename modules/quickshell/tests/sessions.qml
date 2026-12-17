@@ -256,8 +256,10 @@ ShellRoot {
             Sessions.asks(find("OUTRCH"))
                 && !Sessions.wanting.some(session => session.address === "OUTRCH"),
             JSON.stringify(Sessions.wanting.map(session => session.address)));
-        expect("each want left off is named for the journal",
-            Sessions.unreached === "OUTRCH OUTSHW", Sessions.unreached);
+        // Left off what waits on him is the one that only shows him something: the other's
+        // ask stands there as a row of its record (outOfReachAskStands), off the bell alone.
+        expect("each want left off is named for the journal, and none whose ask stands",
+            Sessions.unreached === "OUTSHW", Sessions.unreached);
         // Its machine was marked out of reach long before the clock read as the records came, so
         // it rode nothing above. Weighed 59 s after its mark, as a link being made again is, it
         // keeps its place in what waits on him and is named as left off no longer, though it
@@ -300,7 +302,7 @@ ShellRoot {
         expect("a want rides out a minute of its machine's redial in what waits on him, no longer",
             JSON.stringify([rode, left]) === JSON.stringify([
                 [60, true, false, "OUTSHW", true, 0, [0, 60]],
-                [0, false, false, "OUTRCH OUTSHW", false, 0, [0, 0]]]),
+                [0, false, false, "OUTSHW", false, 0, [0, 0]]]),
             JSON.stringify([rode, left]));
         // Each is weighed at the clock itself, never at the instant the lists last turned:
         // by one a second after its mark it would seem to ride, a minute on, and rides none.
@@ -325,7 +327,7 @@ ShellRoot {
         expect("a want rides a minute from its node's sight of the machine gone, its mark older",
             JSON.stringify([seenRode, seenLeft]) === JSON.stringify([
                 [60, true, false, "OUTSHW", true, 0, [0, 60]],
-                [0, false, false, "OUTRCH OUTSHW", false, 0, [0, 0]]]),
+                [0, false, false, "OUTSHW", false, 0, [0, 0]]]),
             JSON.stringify([seenRode, seenLeft]));
         // His node was restarted with the link to its machine standing: the mark is dated from
         // that link's last keep, 75 s before the new run's sight, and all of it is put away as
@@ -362,7 +364,7 @@ ShellRoot {
         expect("a want heard in reach until its node stopped rides from the new run's sight",
             JSON.stringify([heardRode, unheardLeft]) === JSON.stringify([
                 [10, true, false, "OUTSHW", true, 0, [0, 0]],
-                [0, false, false, "OUTRCH OUTSHW", false, 0, [0, 0]]]),
+                [0, false, false, "OUTSHW", false, 0, [0, 0]]]),
             JSON.stringify([heardRode, unheardLeft]));
         // One whose first rides nothing, only showing him something, asks a question beside
         // it and was marked later: thirty seconds after that mark the question rides, by
@@ -563,6 +565,7 @@ ShellRoot {
         bellLeavesWhatAParkHeld(live, bells);
         bellLetsGoOfTheGone(bells);
         unheardAsksAreHis(bells);
+        outOfReachAskStands(bells);
         // Away again, as the check's Away began, for what waits for him to go, and his
         // keys still as they began, so nothing after rings.
         Away.now = true;
@@ -3028,7 +3031,10 @@ ShellRoot {
                 { value: "north", label: "North", description: "", recommended: true }] } };
         const told = one => Sessions.wantsKind.said(JSON.stringify({ id: "all",
             changed: [one] }));
-        const listed = () => Sessions.unheardAsks.map(one => one.address).join(" ");
+        // But one listed for its machine being out of reach, which a session stands
+        // behind (outOfReachAskStands).
+        const listed = () => Sessions.unheardAsks.filter(one => one.beyondReach !== true)
+            .map(one => one.address).join(" ");
         const before = bells();
         const wantingWas = Sessions.wanting.length;
         told(moved);
@@ -3045,6 +3051,65 @@ ShellRoot {
         Sessions.wantsKind.said(JSON.stringify({ id: "all", changed: [], gone: [moved.key] }));
         expect("and one the daemon serves no longer is gone from the list", listed() === "",
             listed());
+    }
+
+    // What a session asks from a machine out of reach stands on his list for as long as
+    // the machine is: its session's row for the minute its want rides a redial, and from
+    // then a row made of the daemon's record, marked as out of reach, whatever that record
+    // reads of its session, so the shell and the daemon need agree on no instant. It is one
+    // row at each: its session's alone a second before the minute ends; the record's at its
+    // end and ten minutes on; its session's again as its machine comes back. One he could
+    // never act on from here, served no answers and joined by no words, is no row for its
+    // machine dropping, and is one once the daemon says its session unheard. The journal's
+    // list of those left off what waits on him names it only where no row stands. It
+    // sounds nothing while its machine is out, and once as that comes back, this one never
+    // having rung. Before, it was in no list from the minute's end for as long as its
+    // machine was out of reach. Last, its machine is put out
+    // of reach again and what the bell keeps put back after, the daemon's record said once
+    // more so the lists are made of that, and the cases that follow ring as they did.
+    function outOfReachAskStands(bells) {
+        const out = find("OUTRCH");
+        const markedAt = out.presence.unreachableSince;
+        const served = Sessions.wants.OUTRCH;
+        const kept = [Sessions.raisings, Sessions.told, Sessions.unrung, Sessions.rung];
+        const told = one => Sessions.wantsKind.said(JSON.stringify({ id: "all",
+            changed: [one] }));
+        const before = bells();
+        const rows = () => [
+            Sessions.wanting.filter(session => session.address === "OUTRCH").length,
+            Sessions.unheardAsks.filter(one => one.address === "OUTRCH")
+                .map(one => one.beyondReach === true), bells() - before, Sessions.unreached];
+        const at = after => {
+            Sessions.redialClock = () => markedAt + after;
+            Sessions.redialTick();
+            return rows();
+        };
+        const stood = [at(59000), at(60000), at(660000)];
+        told(Object.assign({}, served, { answers: null }));
+        stood.push(rows());
+        told(Object.assign({}, served, { answers: null, unheard: true, rings: false }));
+        stood.push(rows());
+        out.reachable = true;
+        told(served);
+        Sessions.redialTick();
+        stood.push(rows());
+        out.reachable = false;
+        Sessions.redialClock = () => Date.now();
+        Sessions.redialTick();
+        told(Object.assign({}, served, { rings: false }));
+        told(served);
+        stood.push([Sessions.stopped.some(session => session.address === "OUTRCH")]);
+        Sessions.raisings = kept[0];
+        Sessions.told = kept[1];
+        Sessions.unrung = kept[2];
+        Sessions.rung = kept[3];
+        expect("an ask from a machine out of reach is one row at every instant, its session's "
+            + "while it rides and once back, its record's said out of reach between, and "
+            + "sounds nothing until it is back",
+            JSON.stringify(stood) === JSON.stringify([[1, [], 0, "OUTSHW"],
+                [0, [true], 0, "OUTSHW"], [0, [true], 0, "OUTSHW"],
+                [0, [], 0, "OUTRCH OUTSHW"], [0, [true], 0, "OUTSHW"],
+                [1, [], 1, "OUTSHW"], [false]]), JSON.stringify(stood));
     }
 
     // The daemon's next words have the ask it didn't hear asked again.
