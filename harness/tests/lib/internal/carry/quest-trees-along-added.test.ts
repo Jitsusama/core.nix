@@ -209,7 +209,9 @@ describe("a tree its hypha added", () => {
 	// A carry's git runs outside every fence and starts what a tree's
 	// settings name, and the fence keeps those from a command only in
 	// the folders it guards: a clone in a hypha's scratch is not one.
-	it("stays in the hidden folder of a checkout whose git settings a sandboxed command can write", async () => {
+	// On a cloud room that git is given each tree's own settings put
+	// aside, so it starts no program a command named there.
+	it("stays in the hidden folder of a checkout whose git settings a sandboxed command can write, and goes from one on a cloud room", async () => {
 		const at = machine();
 		const added = hidden(at, "added", "scratch/app");
 		lists(at, QUEST, [added]);
@@ -225,23 +227,10 @@ describe("a tree its hypha added", () => {
 			go: [],
 			left: [{ path: added, why: unkept("~/scratch/app/.worktrees/added") }],
 		});
-	});
-
-	// On a cloud room a carry's git is given each tree's own settings
-	// put aside, so it starts no program a command named there.
-	it("goes from the hidden folder of any checkout on a cloud room", async () => {
-		const at = machine();
-		const added = hidden(at, "added", "scratch/app");
-		lists(at, QUEST, [added]);
-		recorded(at, "s-adder", QUEST);
-		holdAddedTree(added, "s-adder", at.added);
-
+		const onRoom = { ...at, trees: treesOf(at), room: true };
 		expect(
-			await questTreesAlong(QUEST, "s-adder", [], {
-				...at,
-				trees: treesOf(at),
-				room: true,
-			}),
+			await questTreesAlong(QUEST, "s-adder", [], onRoom),
+			"on a cloud room",
 		).toEqual({
 			go: [added],
 			left: [],

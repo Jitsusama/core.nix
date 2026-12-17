@@ -28,6 +28,7 @@ import { git } from "../../../support/git-fixture.ts";
 import { linkedTree } from "./support/along.ts";
 import {
 	bareOrigin,
+	cloneAhead,
 	cloneAt,
 	commit,
 	exec,
@@ -147,12 +148,12 @@ describe("a hypha's tree carried from a checkout's hidden folder, where it arriv
 	it("stands at its place in that machine's work tool's trees, on its branch, with its commit and its change", async () => {
 		const trees = join(".local", "state", "pi", "work", "trees");
 		const leaving = folder(made, "leaving");
-		const added = await cloneAt(
+		const added = await cloneAhead(
 			await bareOrigin(made),
 			join(leaving, "src", "app", ".worktrees", "added"),
+			"added",
 		);
-		await git(added, "checkout", "-q", "-b", "topic");
-		const head = await commit(added, "work.txt", "unpushed\n");
+		const head = await git(added, "rev-parse", "HEAD");
 		writeFileSync(join(added, "README.md"), "changed, never committed\n");
 		const from = join(folder(made, "scratch"), QUEST, "handover", "kestrel");
 		await carryAway({
@@ -190,7 +191,7 @@ describe("a hypha's tree carried from a checkout's hidden folder, where it arriv
 		const arrived = join(home, trees, "added-0123");
 		expect(whole, "the arrival is whole").toBe(true);
 		expect(await git(arrived, "rev-parse", "HEAD")).toBe(head);
-		expect(await git(arrived, "branch", "--show-current")).toBe("topic");
+		expect(await git(arrived, "branch", "--show-current")).toBe("topic-added");
 		expect(readFileSync(join(arrived, "README.md"), "utf8")).toBe(
 			"changed, never committed\n",
 		);
