@@ -166,15 +166,27 @@ speaks for the new head by the same test, as an earlier commit of a change
 does, and what main moved since its base is weighed as before. Where a page
 differs, `mycelium-says-its-pages`, `mycelium-protocol-reads-as-one` and
 `mycelium-markdown-is-clean` are built at what the head lands as, and
-`mycelium-tree-keeps-its-rules` where a note does, so a machine that builds
-none of them lends nothing. A yes that stands on a lent pass says so: the
+where a note does `mycelium-tree-keeps-its-rules` and
+`mycelium-passes-clippy`, whose tests read the source alone, so a machine
+that builds none of them lends nothing. A yes that stands on a lent pass says so: the
 head that lent it, the log and each page apart, in the line of the yes and
 in the status at GitHub. A head refused for want of its gate is told of
 each pass in the folder that lends it nothing, with the file that is no
 page, and to lay the gate again. A head that was lent a gate leaves no log,
-so no lend rests on another. A head whose own log is in the folder is judged by it alone, and one
-whose own lines in a page differ from the earlier head's finds no second
-step (`tools/merge-net/src/ready/writers/lent.rs`).
+so no lend rests on another. A head whose own log is in the folder is
+judged by it alone.
+
+The second step is lent across one change of lines as well: a head made
+again once main took the change's own lines out of a folder's note, as a
+head that takes every file's row out of the notes does to each open head
+that held one. The two are read as one change where their ids are one once
+each note the earlier head's change holds is left out of both and the new
+head's own change holds no line of any note, so that what lands of each
+note is main's, byte for byte. It is lent by the same merge, with the
+checks that read a note built, and its yes names each note left out. A head
+that adds a line to a note, or whose own lines in a page differ from the
+earlier head's, finds no second step
+(`tools/merge-net/src/ready/writers/lent.rs`).
 
 changed-checks leaves to that gate the checks
 `tools/merge-net/left-to-the-gate.txt` names at the head's merge base, which

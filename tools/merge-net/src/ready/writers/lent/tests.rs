@@ -153,7 +153,7 @@ fn a_head_made_again_with_only_a_page_apart_is_lent_the_earlier_heads_gate_and_s
             "ready: yes; lent to it, a head made again, from git's merge of an earlier one \
              with its base on main: the writers' gate that passed at {earlier}, by {log}, \
              only in the pages RETRIES.md apart; it merges as it stands, and made again \
-             with any other file apart it lays its gate again"
+             with any other file apart it lays its gate and its second step again"
         ),
         "the line of a yes didn't say the gate was lent, by which head and log, and the page"
     );
@@ -287,16 +287,16 @@ fn a_folders_note_apart_lends_only_while_no_rust_takes_a_note_in() {
     let made = recut_over("lent-note", note, &[], "other");
     let pages = made.apart_in(&made.again, true);
     assert_eq!(
-        pages.as_deref().map(checks),
-        Ok(vec![PAGES[0], PAGES[1], PAGES[2], NOTES]),
-        "a folder's note apart didn't lend, or the check that reads notes wasn't built"
+        pages.as_deref().map(|pages| checks(pages, &[])),
+        Ok(vec![PAGES[0], PAGES[1], PAGES[2], NOTED[0], NOTED[1]]),
+        "a folder's note apart didn't lend, or what reads a note wasn't built"
     );
     let _ = fs::remove_dir_all(&made.repo);
 
     let taker = "const NOTE: &str = include_str!(\"README.md\");\n";
     let taker = [("mycelium/src/taker.rs", taker)];
-    let taken = recut_over("lent-note-taken", note, &taker, "other");
-    let refused = taken.apart_in(&taken.again, true);
+    let read = recut_over("lent-note-taken", note, &taker, "other");
+    let refused = read.apart_in(&read.again, true);
     let refused = refused.expect_err("a file of Rust takes a note in");
     assert!(
         refused.ends_with(
@@ -305,5 +305,64 @@ fn a_folders_note_apart_lends_only_while_no_rust_takes_a_note_in() {
         ),
         "a note apart lent a pass though Rust takes a note in for the compiler: {refused}"
     );
-    let _ = fs::remove_dir_all(&taken.repo);
+    let _ = fs::remove_dir_all(&read.repo);
+}
+
+#[test]
+fn a_head_that_has_a_note_as_main_does_is_lent_the_step_of_the_change_that_held_a_row_in_it() {
+    let note = "mycelium/src/README.md";
+    let (made, whole) = ("fn a() {}\nfn b() {}\n", "What it holds.\n");
+    let repo = scratch("lent-unnoted");
+    let base = laid_as(&repo, &[(note, "a: one\n"), (RUST, "fn a() {}\n")]);
+    git_in(&repo, &["checkout", "-q", "-b", "topic"]);
+    let earlier = laid_as(&repo, &[(note, "a: one\nb: two\n"), (RUST, made)]);
+    git_in(&repo, &["checkout", "-q", "main"]);
+    let main = laid_as(&repo, &[(note, whole)]);
+    git_in(&repo, &["checkout", "-q", "-b", "again"]);
+    let again = laid_as(&repo, &[(RUST, made)]);
+    git_in(&repo, &["checkout", "-q", "-b", "adding", "main"]);
+    let adding = laid_as(&repo, &[(note, "What it holds.\nb: two\n"), (RUST, made)]);
+    git_in(&repo, &["checkout", "-q", "-b", "astray", "main"]);
+    let astray = laid_as(&repo, &[(RUST, "fn a() {}\nfn c() {}\n")]);
+
+    let out = |head: &str| left_out(&repo, (&base, &earlier), (&main, head));
+    assert_eq!(
+        [out(&again), out(&adding), out(&astray)],
+        [Some(vec![note.to_owned()]), None, None],
+        "a head with the note as main has it wasn't read as the change that held a row in \
+         it, or one that adds a line to the note or holds other Rust was"
+    );
+    let notes = vec![note.to_owned()];
+    assert_eq!(
+        step(&repo, (&main, &earlier, &again), notes, true),
+        Some(base),
+        "a head with the note as main has it wasn't lent the earlier head's second step"
+    );
+    assert_eq!(
+        with(&[&earlier], &[]),
+        [PAGES[0], PAGES[1], PAGES[2], NOTED[0], NOTED[1]],
+        "what reads a note wasn't built at what the head lands as"
+    );
+    let lender = short(&earlier);
+    assert_eq!(
+        (beside("ready: yes"), stamped(80)),
+        (
+            format!(
+                "ready: yes; lent to it, a head made again, from git's merge of an earlier \
+                 one with its base on main: the changed-checks run at {lender}, whose \
+                 change is this head's once the notes src/README.md are left out of both, \
+                 each of which this head has as its base on main has it, only in the pages \
+                 src/README.md apart; it merges as it stands, and made again with any other \
+                 file apart it lays its gate and its second step again"
+            ),
+            format!(", lent by {lender}: step two; apart in src/README.md")
+        ),
+        "the yes didn't name the head that earned the step and the note left out"
+    );
+    assert_eq!(
+        unnoted(&repo, &main, &earlier, &again).is_some(),
+        crate::ready::merged::builds_here(),
+        "the step wasn't lent wherever what reads a note is built, or was where it isn't"
+    );
+    let _ = fs::remove_dir_all(&repo);
 }

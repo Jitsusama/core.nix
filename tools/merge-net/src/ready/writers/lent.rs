@@ -46,9 +46,24 @@
 //! gate is told of each pass in the folder that lends it nothing,
 //! with the file that is no page.
 //!
+//! One change more finds its second step, whose id is another: a
+//! head made again once main took the change's own lines out of a
+//! folder's note. On 17 December 2026 a head stood ready to take
+//! every file's row out of the notes of mycelium's tests, and each
+//! open head that held a row in one would clash with it once. Such
+//! a head made again holds the note as main does,
+//! so its change lacks the lines the earlier head's had in it. The
+//! two are read as one change where their ids are one once each
+//! note the earlier head's change holds is left out of both, and
+//! the head's own change holds no line of any note ([`unnoted`]):
+//! what lands of each is then main's, byte for byte. It is lent by
+//! the same merge, with what reads a note built ([`NOTED`]), and its
+//! yes names each note left out.
+//!
 //! Not lent: a head whose own lines in a page differ from the earlier
-//! head's finds no second step, since its id is another; and nothing
-//! here reads the runs the road leaves to a writer (`which/mod.rs`).
+//! head's finds no second step, since its id is another, and nor
+//! does one that adds a line to a note; and nothing here reads the
+//! runs the road leaves to a writer (`which/mod.rs`).
 
 use std::cell::RefCell;
 use std::fs;
@@ -66,9 +81,20 @@ const PAGES: [&str; 3] = [
     "mycelium-markdown-is-clean",
 ];
 
-/// The check that reads each folder's note, built with [`PAGES`]
-/// where a note differs.
-const NOTES: &str = "mycelium-tree-keeps-its-rules";
+/// What reads each folder's note, built with [`PAGES`] where a note
+/// differs or was left out of a change's id: the tree's rules, and
+/// the check whose tests read the source alone, which tell a row a
+/// note lacks.
+const NOTED: [&str; 2] = ["mycelium-tree-keeps-its-rules", "mycelium-passes-clippy"];
+
+/// The shape of the diff a change's id is read from here, which is
+/// a pass's (`gits.rs`).
+const SHAPE: [&str; 4] = [
+    "--unified=0",
+    "--no-color",
+    "--no-ext-diff",
+    "--no-textconv",
+];
 
 /// How many of a folder's logs are read for a lender, newest first: a
 /// folder two heads ran into holds two, and each costs a merge.
@@ -92,6 +118,9 @@ pub struct Lent {
     /// The pages in which the head asked of differs from git's merge
     /// of the lender with its base on main.
     pages: Vec<String>,
+    /// The notes left out of both changes to read them as one, each
+    /// of which the head asked of has as its base on main does.
+    notes: Vec<String>,
 }
 
 thread_local! {
@@ -126,8 +155,22 @@ impl Lent {
                 short(&self.lender),
                 super::super::plainly(log)
             ),
-            None => format!("the changed-checks run at {}", short(&self.lender)),
+            None if self.notes.is_empty() => {
+                format!("the changed-checks run at {}", short(&self.lender))
+            }
+            None => format!(
+                "the changed-checks run at {}, whose change is this head's once the notes \
+                 {} are left out of both, each of which this head has as its base on main \
+                 has it",
+                short(&self.lender),
+                super::super::plainly(&named(&self.notes))
+            ),
         }
+    }
+
+    /// The checks built for it at what the head lands as.
+    fn checks(&self) -> Vec<&'static str> {
+        checks(&self.pages, &self.notes)
     }
 }
 
@@ -279,20 +322,83 @@ fn regated(repo: &Path, base: &str, branched: &str) -> Result<(), String> {
 /// pages apart, in the repository at `repo`, so that what `lender`
 /// passed speaks for it: kept, where it is, as the second step lent.
 pub fn recut(repo: &Path, main: &str, lender: &str, head: &str) -> bool {
-    let base_of = |at: &str| crate::git_at(repo, &["merge-base", main, at]);
-    let (Ok(base), Ok(branched)) = (base_of(lender), base_of(head)) else {
-        return false;
-    };
     let builds = super::super::merged::builds_here();
-    let Ok(pages) = kept(repo, (&base, lender), (&branched, head), builds) else {
-        return false;
-    };
+    step(repo, (main, lender, head), Vec::new(), builds).is_some()
+}
+
+/// The base on `main` of `lender`, where `head` is it made again
+/// there with nothing but pages apart, in the repository at `repo`:
+/// kept then as the second step lent, with the `notes` left out to
+/// read the two as one change. `builds` says whether this machine
+/// builds the checks that read a page.
+fn step(
+    repo: &Path,
+    (main, lender, head): (&str, &str, &str),
+    notes: Vec<String>,
+    builds: bool,
+) -> Option<String> {
+    let base_of = |at: &str| crate::git_at(repo, &["merge-base", main, at]).ok();
+    let (base, branched) = (base_of(lender)?, base_of(head)?);
+    let pages = kept(repo, (&base, lender), (&branched, head), builds).ok()?;
     keep(Lent {
         log: None,
         lender: lender.to_owned(),
         pages,
+        notes,
     });
-    true
+    Some(base)
+}
+
+/// The files the change from `base` to `head` holds, in the
+/// repository at `repo`: the folders' notes among them, and the rest.
+fn change_of(repo: &Path, base: &str, head: &str) -> Option<(Vec<String>, Vec<String>)> {
+    let asked = ["diff", "--name-only", "-z", "--no-renames", base, head];
+    let said = crate::said_at(repo, &asked).ok()?;
+    let files = said.split('\0').filter(|file| !file.is_empty());
+    Some(files.map(str::to_owned).partition(|file| which::note(file)))
+}
+
+/// The id of the lines the change from `base` to `head` holds in
+/// `files`, in the repository at `repo`, read as a pass's is.
+fn id_in(repo: &Path, base: &str, head: &str, files: &[String]) -> Option<String> {
+    let literal = |file: &String| format!(":(literal){file}");
+    let exact: Vec<String> = files.iter().map(literal).collect();
+    let paths: Vec<&str> = exact.iter().map(String::as_str).collect();
+    crate::gits::patch_of(repo, (base, head), &SHAPE, "--verbatim", &paths)
+}
+
+/// The notes the change `lender` holds, cut from `base`, that the
+/// change `head` holds, cut from `branched`, lacks, where the two
+/// are one change without them, in the repository at `repo`. None
+/// where `lender`'s holds no note or nothing else, where the ids of
+/// the rest differ, or where `head`'s own change holds a line of any
+/// note: only a head that has each note as its base on main does,
+/// so that what lands of it is main's, is read so.
+fn left_out(
+    repo: &Path,
+    (base, lender): (&str, &str),
+    (branched, head): (&str, &str),
+) -> Option<Vec<String>> {
+    let (notes, rest) = change_of(repo, base, lender)?;
+    let (touched, others) = change_of(repo, branched, head)?;
+    if notes.is_empty() || rest.is_empty() || !touched.is_empty() {
+        return None;
+    }
+    let earned = id_in(repo, base, lender, &rest)?;
+    (Some(earned) == id_in(repo, branched, head, &others)).then_some(notes)
+}
+
+/// The base on `main` of `lender`, where `head` is its change made
+/// again there once main took the change's lines out of a folder's
+/// note, in the repository at `repo` ([`left_out`]), with nothing
+/// but pages apart: kept then as the second step lent, as [`recut`]
+/// keeps one.
+pub fn unnoted(repo: &Path, main: &str, lender: &str, head: &str) -> Option<String> {
+    let base_of = |at: &str| crate::git_at(repo, &["merge-base", main, at]).ok();
+    let (base, branched) = (base_of(lender)?, base_of(head)?);
+    let notes = left_out(repo, (&base, lender), (&branched, head))?;
+    let builds = super::super::merged::builds_here();
+    step(repo, (main, lender, head), notes, builds)
 }
 
 /// Each log in `folder` that names itself for the head its run was
@@ -352,6 +458,7 @@ pub(super) fn or(
                     log: Some(log),
                     lender,
                     pages,
+                    notes: Vec::new(),
                 };
                 let said = format!(
                     "{told}; {} has no run of its own and is lent that one: its tree \
@@ -360,7 +467,7 @@ pub(super) fn or(
                     short(&lent.lender),
                     short(&branched),
                     lent.apart(),
-                    built_for(&lent.pages)
+                    built_for(&lent.checks())
                 );
                 keep(lent);
                 return Ok(Some(said));
@@ -382,18 +489,20 @@ pub(super) fn or(
     }
 }
 
-/// The checks built for `pages` at what a head lands as.
-fn checks(pages: &[String]) -> Vec<&'static str> {
-    if pages.is_empty() {
+/// The checks built at what a head lands as for the `pages` it is
+/// apart in and the `notes` left out of its change's id.
+fn checks(pages: &[String], notes: &[String]) -> Vec<&'static str> {
+    if pages.is_empty() && notes.is_empty() {
         return Vec::new();
     }
-    let notes = pages.iter().any(|page| which::note(page)).then_some(NOTES);
-    PAGES.into_iter().chain(notes).collect()
+    let reads = !notes.is_empty() || pages.iter().any(|page| which::note(page));
+    let noted = reads.then_some(NOTED).into_iter().flatten();
+    PAGES.into_iter().chain(noted).collect()
 }
 
-/// What a head is told is built for `pages`, where any differ.
-fn built_for(pages: &[String]) -> String {
-    let checks = checks(pages);
+/// What a head is told of the `checks` built for the pages it is
+/// apart in, where any are.
+fn built_for(checks: &[&str]) -> String {
     if checks.is_empty() {
         String::new()
     } else {
@@ -412,7 +521,7 @@ pub fn with(passes: &[&str], also: &[String]) -> Vec<String> {
     LENT.with_borrow_mut(|kept| {
         kept.retain(|lent| lent.log.is_some() || passes.contains(&lent.lender.as_str()));
         let mut built = also.to_vec();
-        for check in kept.iter().flat_map(|lent| checks(&lent.pages)) {
+        for check in kept.iter().flat_map(Lent::checks) {
             if !built.iter().any(|known| known == check) {
                 built.push(check.to_owned());
             }
@@ -436,7 +545,7 @@ pub fn beside(said: &str) -> String {
             format!(
                 "{said}; lent to it, a head made again, from git's merge of an earlier one \
                  with its base on main: {}; it merges as it stands, and made again with \
-                 any other file apart it lays its gate again",
+                 any other file apart it lays its gate and its second step again",
                 lent.join("; and ")
             )
         }
@@ -458,9 +567,11 @@ pub(in crate::ready) fn stamped(room: usize) -> String {
             what.push("step two");
         }
         let mut pages: Vec<String> = Vec::new();
-        for page in kept.iter().flat_map(|lent| &lent.pages) {
-            if !pages.contains(page) {
-                pages.push(page.clone());
+        for lent in kept {
+            for page in lent.pages.iter().chain(&lent.notes) {
+                if !pages.contains(page) {
+                    pages.push(page.clone());
+                }
             }
         }
         let lender = format!(", lent by {}", short(&first.lender));
