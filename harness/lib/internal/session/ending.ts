@@ -117,7 +117,9 @@ export function lastRun(session: BranchReader<SaidEntry>): RunEnd | undefined {
  * What a message entry said: its text when it is an assistant's that
  * called no tool, and nothing otherwise.
  */
-function assistantSaid(entry: SaidEntry): string | undefined {
+export function assistantSaid(
+	entry: Pick<SaidEntry, "message">,
+): string | undefined {
 	const message = entry.message;
 	if (!isRecord(message) || message.role !== "assistant") return undefined;
 	const content = Array.isArray(message.content) ? message.content : [];

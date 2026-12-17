@@ -114,6 +114,14 @@ fn saying(bash: &Path) -> Vec<String> {
     ]
 }
 
+/// The names of the facts a row's drawer says, with what each says.
+fn facts(row: &Value) -> std::collections::BTreeMap<&str, &Value> {
+    let said = row["drawer"]["facts"].as_array().unwrap();
+    said.iter()
+        .map(|fact| (fact["name"].as_str().unwrap(), &fact["said"]))
+        .collect()
+}
+
 /// The row of an ask, once a watch of rows is told of it.
 fn row_of(client: &mut Client, id: &str) -> Value {
     let key = format!("row:asks:{id}");

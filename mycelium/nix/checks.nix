@@ -110,7 +110,8 @@ let
         scripts/writers-gate-stale-test.sh scripts/writers-gate-address.sh \
         scripts/writers-gate-format-test.sh scripts/rust-is-formatted.sh \
         scripts/rust-is-formatted-test.sh scripts/writers-gate-watched.sh \
-        scripts/head-keeps-counts.sh scripts/head-keeps-counts-test.sh
+        scripts/head-keeps-counts.sh scripts/head-keeps-counts-test.sh \
+        scripts/writers-gate-stands-test.sh
       under() {
         echo "GATE_TEST_UNDER='held in/the crate' bash $*"
         GATE_TEST_UNDER='held in/the crate' bash "$@"
@@ -126,6 +127,7 @@ let
           under scripts/writers-gate-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-address-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-silent-test.sh scripts/writers-gate.sh &&
+          under scripts/writers-gate-stands-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-stale-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-pins-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-held-test.sh scripts/writers-gate.sh &&
@@ -142,6 +144,7 @@ let
       bash scripts/writers-gate-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-address-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-silent-test.sh scripts/writers-gate.sh
+      bash scripts/writers-gate-stands-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-stale-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-pins-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-held-test.sh scripts/writers-gate.sh

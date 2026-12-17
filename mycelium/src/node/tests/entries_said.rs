@@ -539,7 +539,7 @@ async fn an_asker_that_reads_nothing_more_is_hung_up_on_and_its_turn_is_anothers
 /// Skiff's node over `dir` with no socket served, asked by this
 /// process as the person's own login, begun at 4242 by the
 /// kernel's word, as a connection's own end would name it.
-fn skiff_unserved(dir: &Path) -> Shared<Memory> {
+pub(super) fn skiff_unserved(dir: &Path) -> Shared<Memory> {
     let socket = socket_in(dir);
     let given = given_beside(&socket, None, None);
     let (to_dial, _) = mpsc::unbounded_channel();

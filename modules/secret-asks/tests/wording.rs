@@ -191,7 +191,7 @@ fn no_line_carries_the_words_of_1passwords_prompt() {
     assert_eq!(prompting(&said), [], "the line of another machine's ask");
     // One whose command runs on that machine, waiting and once sealed.
     let mut there = held_elsewhere();
-    there.ask.tree = "/world/trees/core.nix".to_owned();
+    there.ask.tree = "/rooms/trees/core.nix".to_owned();
     there.ask.sealed_to = Some("QxDul9iMwfCIpVdsd6sM9cOseX89lROcbIS1QpxZZio".to_owned());
     for state in [State::Waiting, State::Sealed] {
         there.state = state.clone();

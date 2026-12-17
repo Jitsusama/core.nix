@@ -14,8 +14,10 @@
 //! side refuses early and grants nothing.
 
 use serde::Deserialize;
+use tokio::net::unix::OwnedWriteHalf;
 
-use super::super::Shared;
+use super::super::{Shared, write};
+use super::asks::Said;
 use super::{own, sprout};
 use crate::link::starts::Unsent;
 use crate::placement::{Need, Work};
@@ -35,6 +37,19 @@ pub(super) struct Lending {
     quest: String,
     /// The lend's id, forty lowercase hex digits, naming its folder.
     id: String,
+}
+
+/// Answers on `writing` a connection whose first ask is the lend
+/// `asked`, for the process `client` ([`lend`]).
+pub(super) async fn answer<S: Store>(
+    shared: &Shared<S>,
+    client: (i32, Option<u64>),
+    asked: &Lending,
+    mut writing: OwnedWriteHalf,
+) {
+    let reply = lend(shared, client, asked).await.map(Said::Started);
+    // A session that hung up already hears nothing either way.
+    let _ = write(&mut writing, &reply).await;
 }
 
 /// Asks the machine this one borrows from to lend a builder for `asked`,

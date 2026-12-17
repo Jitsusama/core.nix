@@ -100,6 +100,7 @@ import { handLinesSaid } from "./hand-lines.ts";
 import type { Left, MeshPaths, MeshState } from "./mesh.ts";
 import { createOrderStanding } from "./order-stands.ts";
 import { orderedHolds } from "./ordered-holds.ts";
+import { hearsHere } from "./own-signals.ts";
 import { REFUSAL_ENTRY } from "./refusal-kept.ts";
 import { createStuckSaying } from "./stuck.ts";
 import { createWaits } from "./waits.ts";
@@ -312,7 +313,9 @@ export function createState(
 	// asked again and one it put is said to be stuck (lib/mesh/owed.ts).
 	const owing = createOwing();
 	const awaiting = createAwaiting();
-	// What this session's quest has waiting on the person (wait.ts).
+	// What this session's quest has waiting on the person (wait.ts), and
+	// what hears a switch for it on a machine no daemon does.
+	const hears = hearsHere(pi, env);
 	const waiting: Waiting | undefined = paths.waiting
 		? {
 				folder: paths.waiting,
@@ -330,6 +333,7 @@ export function createState(
 							}
 						: undefined,
 				fence: () => sandboxName() ?? "",
+				...(hears ? { hears } : {}),
 				locked: <T>(quest: string, change: () => T): T => {
 					const dir = join(paths.quests, quest);
 					return existsSync(dir) ? withQuestLock(dir, change) : change();

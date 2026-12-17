@@ -12,19 +12,23 @@
  * never refused.
  *
  * A session started for their work hears no line of theirs, so a model
- * they named to its starter is refused there. A sprout's seed can say
- * what they named to the session that asked it, each model with when
- * they typed it (../quest/sessions/sprout-seed.ts), and the started
- * session takes that as their naming only where its node says a
- * person is behind its start (./person-behind.ts). No start says it
- * yet: until a node writes the list into a seed, this reads none.
+ * they named to its starter was refused there. A sprout now says
+ * what they named ({@link modelsNamedIn}): the tool that asks the
+ * start reads it from the asking session's log and the models it can
+ * run, never from what the model calls it with, each name with when
+ * they typed it. The started session reads it from its seed
+ * (../quest/sessions/sprout-seed.ts) and takes it as their naming
+ * only where its node says a person is behind its start
+ * (./person-behind.ts). It goes one start and no further, since only
+ * lines typed to the asking session are read.
  *
  * What a carried naming is worth: a seed is whoever started pi's to
  * write, and this gate is one on the person's money, so a seed alone
  * names nothing. With its node's word it is worth what that word is:
- * the node's reading of who asked the start, and nothing of what was
- * named with it until a node keeps the names itself. When they typed
- * it is carried and judged by nothing.
+ * the node's reading of who asked the start. Of what was named with
+ * it the node keeps the asking session's word alone, and leaves it
+ * out where a command that session fenced or started through a
+ * shell says it. When they typed it is carried and judged by nothing.
  */
 
 import { isRecord } from "../record.ts";
@@ -62,7 +66,14 @@ export interface NamedModel {
 	readonly at: number;
 }
 
-/** The most names a start carries. */
+/** A line the person typed, and when. */
+export interface TypedLine {
+	readonly text: string;
+	/** When they typed it, in milliseconds. */
+	readonly at: number;
+}
+
+/** The most names a start carries, the newest first. */
 export const MOST_NAMED = 8;
 
 /**
@@ -70,6 +81,36 @@ export const MOST_NAMED = 8;
  * goes to a program as one word and holds no sentence.
  */
 const NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/u;
+
+/**
+ * What the person named in `lines`, oldest first, of the models
+ * `known` that a session whose usual model is `usual` can run: each
+ * as they typed it ({@link saidOf}), once, newest first, with when
+ * they typed its line. Only the lines {@link personsWords} would
+ * still hold are read, and no more than {@link MOST_NAMED} names
+ * are said. A model whose id isn't in a name's shape is left out when
+ * they typed it whole.
+ */
+export function modelsNamedIn(
+	lines: readonly TypedLine[],
+	known: readonly string[],
+	usual: string | undefined,
+): NamedModel[] {
+	const others = known.filter(
+		(model) => usual === undefined || !sameModel(model, usual),
+	);
+	const named: NamedModel[] = [];
+	for (const line of lines.slice(-MOST_REMEMBERED).reverse()) {
+		for (const model of others) {
+			const name = saidOf(line.text, model, usual ?? "");
+			if (name === undefined || !NAME.test(name)) continue;
+			if (named.some((one) => one.model === name)) continue;
+			if (named.length === MOST_NAMED) return named;
+			named.push({ model: name, at: line.at });
+		}
+	}
+	return named;
+}
 
 /**
  * The named models `said` holds, as a seed says them: each entry

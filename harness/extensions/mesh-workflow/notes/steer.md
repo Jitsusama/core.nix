@@ -313,7 +313,12 @@ One move does ask: a move to plain pi of a session with no screen of
 pi's. The window that shows such a session is not pi's, and the move
 takes it out of that window and onto pi's screen in its hold
 (`host/tender/`), so it is taken only on the node's vouch, and one
-the node didn't lay is told to the session as an act not taken.
+the node didn't lay is told to the session as an act not taken. A
+rollback's release asks the node to steer its moves for that reason
+(`host/cutover/node-told.ts`): run from the person's own login, the
+node lays each and such a session takes it; run from an agent's
+process, the node refuses the person's name, the release writes each
+inbox itself as it did before, and says which it told so.
 
 A session on a worker asks its node too, on the link that holds its
 presence ([`lib/mesh/worker-link.ts`](../../../lib/mesh/worker-link.ts)):

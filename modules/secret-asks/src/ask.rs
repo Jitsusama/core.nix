@@ -368,11 +368,11 @@ mod tests {
     fn an_ask_sealed_to_run_on_its_own_machine_names_its_tree_there_and_its_key() {
         let mut there = said();
         there["from"] = json!("room-8.example");
-        there["tree"] = json!("/world/trees/core");
+        there["tree"] = json!("/rooms/trees/core");
         there["sealed_to"] = json!(KEY);
         let ask = Ask::read(ID, &there.to_string()).expect("the ask reads");
         assert_eq!(ask.sealed(), Some(("room-8.example", KEY)));
-        assert_eq!(ask.tree, "/world/trees/core", "its tree there was dropped");
+        assert_eq!(ask.tree, "/rooms/trees/core", "its tree there was dropped");
         assert_eq!(ask.said(), there, "it didn't read back as said");
         // Neither a tree nor a key without the other, neither without
         // the machine, and the tree whole from that machine's root.
@@ -402,7 +402,7 @@ mod tests {
         // A tree that could read as more of the line is no tree.
         let long = format!("/{}", "a".repeat(1024));
         for tree in [
-            "/trees/core on optimus",
+            "/trees/core on kiln-shed",
             "/trees/{machine}",
             "/trees/core\n",
             "/trees/caf\u{e9}",
@@ -421,7 +421,7 @@ mod tests {
             );
         }
         let mut plain = there.clone();
-        plain["tree"] = json!("/world/trees/core.nix/.worktrees/a_b-c+d@e");
+        plain["tree"] = json!("/rooms/trees/core.nix/.worktrees/a_b-c+d@e");
         assert!(Ask::read(ID, &plain.to_string()).is_ok(), "a plain tree");
         for key in [
             json!(""),

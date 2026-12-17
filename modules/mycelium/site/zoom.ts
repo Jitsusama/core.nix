@@ -135,7 +135,8 @@ function turned(delta: number, mode: number, pinch: boolean): number {
  * a desk, under the scale of the view's steps at the window's right edge,
  * a soft edge's room round it: at the whole web it stands in the edge the
  * ground keeps, and closer the web is moved under it, so the ground clears
- * there and no mark or name ever stands under a tick.
+ * there and no mark or name ever stands under a tick; and the same under
+ * the scale of the day at its left edge (day.css), as tall at a day's end.
  */
 function clearedAt(frame: Frame, view: View): Box[] {
   if (view.z <= 1) {
@@ -155,12 +156,14 @@ function clearedAt(frame: Frame, view: View): Box[] {
     x1: across,
     y1: foot + SOFT,
   };
+  const day = { ...scale, x0: -PAST, x1: SCALE.wide + SOFT };
   return inked === undefined
-    ? [head, scale]
+    ? [head, scale, day]
     : [
         { ...head, x1: inked + keep.x1 - right + SOFT, y1: keep.y1 + SOFT },
         { ...head, x1: across, y1: groundOf(frame).y0 + SOFT },
         scale,
+        day,
       ];
 }
 

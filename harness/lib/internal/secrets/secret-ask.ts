@@ -23,6 +23,13 @@
  * folder of its own, kept from this machine's home, and a daemon from
  * before it knew such asks refuses one for naming no folder, which is
  * the safe way for it to be wrong.
+ *
+ * One whose command runs on the machine that asked says that machine's
+ * name, the folder there and the key its value is sealed to
+ * (sealed.ts): the daemon runs nothing here on a yes, and answers the
+ * value sealed to that key. A daemon from before it knew such asks
+ * refuses one for naming a folder beside a machine, which is the safe
+ * way for it to be wrong too.
  */
 
 import { randomBytes } from "node:crypto";
@@ -76,7 +83,11 @@ export interface SecretAsk {
 	readonly why: string;
 	/** The command, as words: what Joel reads is what runs. */
 	readonly argv: readonly string[];
-	/** The folder it runs in, absolute; none for an ask from another machine. */
+	/**
+	 * The folder it runs in, absolute: on this machine for an ask made
+	 * here, and on the machine it is from for one sealed to that
+	 * machine's key. None for one from another machine that runs here.
+	 */
 	readonly tree?: string;
 	/** The variable the value goes in. */
 	readonly given: string;
@@ -84,6 +95,11 @@ export interface SecretAsk {
 	readonly minutes: number;
 	/** The machine it was asked on, where that isn't this one. */
 	readonly from?: string;
+	/**
+	 * The key its value is sealed to, where its command runs on the
+	 * machine it is from, in `tree` there, and nothing runs here.
+	 */
+	readonly sealedTo?: string;
 }
 
 /**
@@ -98,6 +114,14 @@ export function namesAMachine(name: string): boolean {
 	);
 }
 
+/**
+ * Whether `text` reads as a key a value is sealed to (sealed.ts): an
+ * X25519 key's 32 bytes as base64url, unpadded, so 43 characters.
+ */
+export function isSealedTo(text: string): boolean {
+	return /^[A-Za-z0-9_-]{43}$/.test(text);
+}
+
 /** How an ask ended, as its answer says it. */
 export interface SecretAnswer {
 	/** ran, refused, expired, failed, or another the daemon names. */
@@ -108,6 +132,8 @@ export interface SecretAnswer {
 	readonly output?: string;
 	/** Whether the output was cut at its cap. */
 	readonly cut?: boolean;
+	/** The value sealed to the ask's key, where its state is `sealed`. */
+	readonly sealed?: string;
 	/** Why it ended as it did, or nothing when it ran to its end. */
 	readonly why: string;
 }
@@ -187,7 +213,7 @@ function holdsUnshown(ask: SecretAsk): string | undefined {
 		["item", ask.item, ""],
 		["why", ask.why, "\r\n"],
 		["variable", ask.given, ""],
-		["folder", ask.from === undefined ? (ask.tree ?? "") : "", ""],
+		["folder", runsHere(ask) ? "" : (ask.tree ?? ""), ""],
 		...ask.argv.map(
 			(word, at) => [`command's word ${at + 1}`, word, "\n\t"] as const,
 		),
@@ -198,6 +224,37 @@ function holdsUnshown(ask: SecretAsk): string | undefined {
 			const point = (each.codePointAt(0) ?? 0).toString(16).toUpperCase();
 			return `the ask's ${part} holds U+${point.padStart(4, "0")}, a character that isn't shown as it is`;
 		}
+	}
+	return undefined;
+}
+
+/**
+ * Whether an ask from another machine runs its command on this one, in
+ * a folder the daemon makes for it: one sealed to no key. Its line
+ * shows no folder, whatever folder it was given.
+ */
+function runsHere(ask: SecretAsk): boolean {
+	return ask.from !== undefined && ask.sealedTo === undefined;
+}
+
+/**
+ * Why an ask's sealing isn't whole, or nothing when it is or the ask
+ * has none: only an ask from another machine is sealed, to a key that
+ * reads as one, for a folder named by its whole path there.
+ */
+function sealingRefusal(ask: SecretAsk): string | undefined {
+	if (ask.sealedTo === undefined) return undefined;
+	if (ask.from === undefined) {
+		return "only an ask from another machine is sealed to a key";
+	}
+	if (!isSealedTo(ask.sealedTo)) {
+		return "the key it names isn't one a value is sealed to";
+	}
+	if (!ask.tree) {
+		return "an ask sealed to a key needs the folder it runs in on its own machine";
+	}
+	if (!ask.tree.startsWith("/")) {
+		return "the folder it runs in on its own machine isn't a whole path";
 	}
 	return undefined;
 }
@@ -223,6 +280,8 @@ function refusal(ask: SecretAsk): string | undefined {
 	if (ask.from !== undefined && !namesAMachine(ask.from)) {
 		return "the machine it's from isn't named as a host is";
 	}
+	const unsealed = sealingRefusal(ask);
+	if (unsealed) return unsealed;
 	if (!mayBeGiven(ask.given)) return `${ask.given} can't carry a value`;
 	if (
 		!Number.isInteger(ask.minutes) ||
@@ -241,11 +300,14 @@ function refusal(ask: SecretAsk): string | undefined {
 /**
  * Why an ask sent to Joel's own machine from another would be refused
  * as it is filed there, or nothing when it would be filed: what any
- * ask is held to but the folder, which such an ask never names. Said
- * where the ask is made, so a refusal needs no crossing.
+ * ask is held to, its folder and key where it names them. Said where
+ * the ask is made, so a refusal needs no crossing.
  */
 export function refusalAtHome(
-	ask: Pick<SecretAsk, "item" | "argv" | "why" | "given" | "minutes">,
+	ask: Pick<
+		SecretAsk,
+		"item" | "argv" | "why" | "given" | "minutes" | "tree" | "sealedTo"
+	>,
 ): string | undefined {
 	return refusal({ ...ask, session: "", from: "elsewhere" });
 }
@@ -421,11 +483,13 @@ export function putAsk(
 		item: ask.item,
 		why: ask.why,
 		argv: [...ask.argv],
-		// An ask from another machine has no folder here, so it names none.
-		...(ask.from === undefined ? { tree: ask.tree } : {}),
+		// An ask from another machine that runs here has no folder here,
+		// so it names none; one sealed to its key names its folder there.
+		...(runsHere(ask) ? {} : { tree: ask.tree }),
 		given: ask.given,
 		minutes: ask.minutes,
 		...(ask.from === undefined ? {} : { from: ask.from }),
+		...(ask.sealedTo === undefined ? {} : { sealed_to: ask.sealedTo }),
 	};
 	writeWhole(file, JSON.stringify(said));
 	return { id, file };
@@ -454,6 +518,7 @@ export function answerOf(folder: string, id: string): SecretAnswer | undefined {
 		exit?: number | null;
 		output?: string;
 		cut?: boolean;
+		sealed?: string;
 		why: string;
 	} = {
 		state,
@@ -465,6 +530,8 @@ export function answerOf(folder: string, id: string): SecretAnswer | undefined {
 	if (typeof output === "string") answer.output = output;
 	const cut = field("cut");
 	if (typeof cut === "boolean") answer.cut = cut;
+	const sealed = field("sealed");
+	if (typeof sealed === "string") answer.sealed = sealed;
 	return answer;
 }
 

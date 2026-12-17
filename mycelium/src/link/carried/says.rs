@@ -45,6 +45,7 @@ pub(super) fn carries(machine: &str, copies: bool) -> Request {
         uses: true,
         stops: true,
         starts_of: true,
+        starts_named: true,
         entries: true,
         feeds: true,
         entries_as: true,
@@ -52,5 +53,6 @@ pub(super) fn carries(machine: &str, copies: bool) -> Request {
         regrows: true,
         machine_moved: true,
         sessions: true,
+        settles: true,
     }
 }

@@ -1,9 +1,9 @@
 /**
  * What `pi-carry shed` takes of an ended hypha's scratch, asked by a
  * node that couldn't empty it, and what keeps it: a record that
- * doesn't say the hypha ended, a session or a process still in it, a
- * folder this account can't read, and a machine's first ask, which
- * only lists.
+ * doesn't say the hypha ended, a session or a process still in it,
+ * and a machine's first ask, which only lists. What a folder this
+ * account can't read comes to is in shed-ended-closed.test.ts.
  */
 
 import * as disk from "node:fs";
@@ -23,7 +23,6 @@ import {
 } from "./support/ended.ts";
 import { removeAll } from "./support/machines.ts";
 
-const ROOT = process.getuid?.() === 0;
 const FIRST =
 	"No ask on this machine had named an ended hypha's scratch that would go, so this one lists it and takes nothing: ask again and it goes.";
 
@@ -174,27 +173,6 @@ describe("an ended hypha's scratch asked shed", () => {
 
 		expect(why).toBe("Conversation c-7, kept by a host here, is open in it.");
 	});
-
-	it.skipIf(ROOT)(
-		"stays whole where a folder in it can't be read by this account",
-		async () => {
-			const at = machineThatListed();
-			endedScratch(at);
-			const sealed = join(at.scratch, "tmp", "lab");
-			disk.chmodSync(sealed, 0o000);
-
-			const { why } = await shed(at).finally(() =>
-				disk.chmodSync(sealed, 0o755),
-			);
-
-			expect(why).toBe(
-				"tmp/lab in it can't be read by this account, so it stays whole.",
-			);
-			expect(disk.existsSync(join(at.scratch, "notes")), "it stands").toBe(
-				true,
-			);
-		},
-	);
 
 	it("stays whole where it can't be looked through in the time a look has", async () => {
 		const at = machineThatListed();

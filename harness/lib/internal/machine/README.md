@@ -118,10 +118,16 @@ The two outside the harness read the same file and its `boot`, so a
 stepped clock hides from neither a park whose marker names one.
 
 The node's wake holds a marker that names a boot to this boot's id
-alone. One that names none, or any while the node can't read its
-boot's id, is this boot's where written since the boot began, and
-where the node can't say when that was. A marker it can't read wakes
-nobody for that message.
+alone, and lets one stand while it can't read that id, since nothing
+can judge it then, as the readers above that aren't "known only"
+do. One that names none is this boot's where written since the boot
+began, and where the node can't say when that was. A marker that a
+fault of the moment keeps it from reading wakes nobody for that
+message, and the node's log says how many were left so and the
+fault, so a wake that may have been missed is counted. Its faults of
+the moment are a third copy of the six in `../files/errno.ts`, held
+by a case of the node's alone: that file names the guard's copy and
+not this one.
 
 The disk guard, on Linux, holds a marker that names a boot to the
 kernel's `boot_id`, and one that names none to its file's time. It

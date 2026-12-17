@@ -87,35 +87,69 @@ function settle(
 }
 
 /**
- * The places of `bodies` given the `places` kept so far: each mark placed
- * keeps its place, one that has gone frees its own, and each that has come
- * is settled alone among the rest, in the order of their ids.
+ * The places of `bodies` given the `places` kept so far, settled a comer
+ * at a step: each mark placed keeps its place, one that has gone frees its
+ * own, and each that has come is settled alone among the rest, in the
+ * order of their ids. Several hundred that come at once, as the cells
+ * ended over a day do, cost about a second between them, so whoever
+ * settles them steps between frames.
  */
+class Comers {
+  readonly places = new Map<string, Place>();
+  readonly #placed: Moving[] = [];
+  readonly #comers: Body[] = [];
+  readonly #springs: readonly Spring[];
+  readonly #frame: Frame;
+  #settled = 0;
+
+  constructor(
+    places: ReadonlyMap<string, Place>,
+    bodies: readonly Body[],
+    springs: readonly Spring[],
+    frame: Frame,
+  ) {
+    [this.#springs, this.#frame] = [springs, frame];
+    for (const body of bodies) {
+      const place = places.get(body.id);
+      if (place === undefined) {
+        this.#comers.push(body);
+      } else {
+        this.places.set(body.id, place);
+        this.#placed.push({ ...body, ...place, fx: 0, fy: 0 });
+      }
+    }
+    this.#comers.sort((one, other) => inOrder(one.id, other.id));
+  }
+
+  /** Whether every comer has its place. */
+  get done(): boolean {
+    return this.#settled >= this.#comers.length;
+  }
+
+  /** Settles the next comer among the marks placed and the comers settled before it. */
+  step(): void {
+    const comer = this.#comers[this.#settled];
+    if (comer !== undefined) {
+      const place = settle(comer, this.#springs, this.#placed, this.#frame);
+      this.places.set(comer.id, place);
+      this.#placed.push({ ...comer, ...place, fx: 0, fy: 0 });
+      this.#settled += 1;
+    }
+  }
+}
+
+/** The places of `bodies` given the `places` kept so far, every comer settled at once. */
 function withComers(
   places: ReadonlyMap<string, Place>,
   bodies: readonly Body[],
   springs: readonly Spring[],
   frame: Frame,
 ): Map<string, Place> {
-  const next = new Map<string, Place>();
-  const placed: Moving[] = [];
-  const comers: Body[] = [];
-  for (const body of bodies) {
-    const place = places.get(body.id);
-    if (place === undefined) {
-      comers.push(body);
-    } else {
-      next.set(body.id, place);
-      placed.push({ ...body, ...place, fx: 0, fy: 0 });
-    }
+  const comers = new Comers(places, bodies, springs, frame);
+  while (!comers.done) {
+    comers.step();
   }
-  comers.sort((one, other) => inOrder(one.id, other.id));
-  for (const comer of comers) {
-    const place = settle(comer, springs, placed, frame);
-    next.set(comer.id, place);
-    placed.push({ ...comer, ...place, fx: 0, fy: 0 });
-  }
-  return next;
+  return comers.places;
 }
 
 /**
@@ -149,4 +183,4 @@ function refitted(
   return next;
 }
 
-export { refitted, withComers };
+export { Comers, refitted, withComers };

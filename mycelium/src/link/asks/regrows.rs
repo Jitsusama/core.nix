@@ -28,7 +28,7 @@ pub(in crate::link) const CANNOT: &str = "regrow a session asked of it over a li
 
 /// Why an end refuses the other end's regrow before its node is
 /// asked, each a bit of those it has said in its log while its link
-/// stands (`End::refused_once`), beside those of an ask after an
+/// stands (`End::said_refused`), beside those of an ask after an
 /// arrival: nothing proved the other end.
 const UNPROVED: u8 = 8;
 
@@ -189,8 +189,8 @@ impl<S: Store> End<S> {
         let node = match node {
             Ok(node) => node,
             Err((reason, why)) => {
-                if self.refused_once & reason == 0 {
-                    self.refused_once |= reason;
+                if self.said_refused.once & reason == 0 {
+                    self.said_refused.once |= reason;
                     said!(
                         "{} asked a regrow of a session here, refused: {why}; said once a \
                          reason while this link stands",

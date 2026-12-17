@@ -1,7 +1,9 @@
 //! The carries a node ordered as far back as settling looks, and
 //! those of the last day, read off its record of carries, which a
-//! look whose read finds it long enough to be owed a trim trims.
+//! look whose read finds it long enough to be owed a trim trims;
+//! and those shown, each with what settling it came to.
 
+use std::collections::HashMap;
 use std::io;
 
 use super::super::Shared;
@@ -9,7 +11,53 @@ use super::counted;
 use crate::carry::{ease, kept, settle};
 use crate::store::Store;
 
+/// How the node says what settling carries came to can't be read, the
+/// reader's error after it.
+const SETTLED_UNREAD: &str = "what settling carries came to can't be read";
+
 impl<S: Store> Shared<S> {
+    /// The carries this node ordered that are shown at `since`
+    /// (`kept::shown`), newest first; none where they can't be read.
+    pub(in crate::node) fn carries_here(&self, since: jiff::Timestamp) -> Vec<kept::Kept> {
+        self.carries_here_read(since).unwrap_or_default()
+    }
+
+    /// As [`Shared::carries_here`], or why they can't be read.
+    pub(in crate::node) fn carries_here_read(
+        &self,
+        since: jiff::Timestamp,
+    ) -> io::Result<Vec<kept::Kept>> {
+        let settled = match self.settles.as_ref().map(|settler| settler.settled()) {
+            Some(Ok(settled)) => {
+                // Read, so a later outage of it is said again, though its
+                // error be the same.
+                self.unreadable.read_again(SETTLED_UNREAD);
+                settled
+            }
+            Some(Err(error)) => {
+                let error = format!("{SETTLED_UNREAD}: {error}");
+                if self.unreadable.first(&error) {
+                    said!("{error}");
+                }
+                HashMap::new()
+            }
+            None => HashMap::new(),
+        };
+        Ok(self
+            .carries_looked_at_read()?
+            .into_iter()
+            .map(|mut carry| {
+                if let (Some(said), Some(line)) =
+                    (settled.get(&carry.id), carry.line.as_object_mut())
+                {
+                    line.insert("settle".to_owned(), said.clone());
+                }
+                carry
+            })
+            .filter(|carry| kept::shown(carry, since))
+            .collect())
+    }
+
     /// The carries this node ordered as far back as settling looks
     /// (`settle::LOOKED_FOR`), newest first; none where they can't be
     /// read.

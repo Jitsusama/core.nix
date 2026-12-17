@@ -54,6 +54,7 @@ use crate::wire::{Entered, Ran, Reply, Response, Run, Start};
 mod again;
 mod crossed;
 mod feeds;
+mod handing;
 pub(super) mod moved;
 mod node_said;
 mod readers;
@@ -62,6 +63,7 @@ mod says;
 mod unread;
 
 use crossed::Crossed;
+use handing::handing_on;
 use node_said::{node_answered, node_away_still};
 use readers::Readers;
 pub use said::{Carries, Newer};
@@ -155,8 +157,13 @@ enum Carried {
         sessions: Vec<String>,
     },
     Sessions,
+    Settle {
+        session: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tree: Option<String>,
+    },
     Stops(crate::stop_kept::Act),
-    StartsOf(crate::wire::StartsAct),
+    StartsOf(crate::starts_of::Of),
     Carry {
         quest: String,
         to: String,
@@ -222,6 +229,7 @@ impl Carried {
             Asked::Stands { sessions } => Self::Stands { sessions },
             Asked::Uses { sessions } => Self::Uses { sessions },
             Asked::Sessions => Self::Sessions,
+            Asked::Settle { session, tree } => Self::Settle { session, tree },
             Asked::Stops(act) => Self::Stops(act),
             Asked::StartsOf(act) => Self::StartsOf(act),
             Asked::Carry {
@@ -296,6 +304,7 @@ impl Carried {
             Self::Stands { sessions } => Asked::Stands { sessions },
             Self::Uses { sessions } => Asked::Uses { sessions },
             Self::Sessions => Asked::Sessions,
+            Self::Settle { session, tree } => Asked::Settle { session, tree },
             Self::Stops(act) => Asked::Stops(act),
             Self::StartsOf(act) => Asked::StartsOf(act),
             Self::Carry {
@@ -762,36 +771,6 @@ impl Handing<'_> {
     }
 }
 
-/// Hands the pieces the link lends for `ask` on to `lent` as its reader
-/// takes them, telling `gone` once that reader hangs up. Answers where
-/// the node puts each piece, which holds [`STALLED_AFTER`] at most, so a
-/// reader that stops reading never holds up the node's other asks.
-fn handing_on(
-    ask: u64,
-    lent: mpsc::Sender<Lent>,
-    gone: mpsc::UnboundedSender<u64>,
-) -> mpsc::Sender<Lent> {
-    let (handing, mut held) = mpsc::channel(STALLED_AFTER);
-    tokio::spawn(async move {
-        loop {
-            tokio::select! {
-                biased;
-                piece = held.recv() => {
-                    // None once the lend ended, or was let go.
-                    let Some(piece) = piece else { return };
-                    if lent.send(piece).await.is_err() {
-                        break;
-                    }
-                }
-                () = lent.closed() => break,
-            }
-        }
-        // The connection may have closed; then there is nothing to let go.
-        let _ = gone.send(ask);
-    });
-    handing
-}
-
 /// What becomes of a run the node handed a link, as its asker has it.
 enum OfRun {
     /// Its asker took a piece of what it said.
@@ -1121,6 +1100,7 @@ mod tests {
     mod out_of_shape;
     mod quests;
     mod regrows;
+    mod settle;
 
     use std::pin::Pin;
     use std::sync::{Arc, OnceLock};
