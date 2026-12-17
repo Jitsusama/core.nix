@@ -83,6 +83,21 @@ let
         )
       } ${given.config.i18n.defaultLocale}
   '';
+  # The check's commands for the join of the image's make and the
+  # provider, given its script: a provider reading the field gcp-image's
+  # tests build theirs with, from the first image logged, and the one
+  # line those tests hold a make to.
+  logged = script: ''
+    ${lib.getExe pkgs.bash} ${./a-provider-boots-the-image-a-make-logged.sh} \
+      ${
+        lib.getExe (
+          providerOn false {
+            imageLandedAs = "landed";
+            imageFloor = 1;
+          } script
+        )
+      } ${../gcp-image/tests/a-make-logged.json}
+  '';
   # Settings the program refuses on every word it is asked, or offers
   # nothing for, or a made machine refuses at its boot, each of which
   # package.nix is to refuse as it's evaluated; and the first of them
@@ -364,7 +379,10 @@ onLinux {
   # (modules/gcp-provider/a-link-rides-a-tunnel-of-its-own-age.sh). A
   # provider of one machine type offers and makes only that type, and
   # package.nix refuses to offer a shape of another
-  # (modules/gcp-provider/a-provider-makes-one-machine-type.sh).
+  # (modules/gcp-provider/a-provider-makes-one-machine-type.sh). Given
+  # the line gcp-image's tests hold its make to, it falls back to the
+  # image that line names, by its id
+  # (modules/gcp-provider/a-provider-boots-the-image-a-make-logged.sh).
   a-made-machine-is-spot-and-holds-no-account =
     assert lib.assertMsg (taken == null)
       "package.nix took ${builtins.toJSON taken}, which its program or a made machine refuses once it runs";
@@ -434,6 +452,9 @@ onLinux {
         ""
         "Landed"
         "landed from"
+        "9th"
+        "id"
+        "image"
       ])
       "package.nix took a field of the image's log that the image's make would write under no such name";
     assert lib.assertMsg (lib.all (dataDisk: refusesDisk { inherit dataDisk; }) [
@@ -454,6 +475,7 @@ onLinux {
       ${tunnels ./provider.sh}
       ${waits ./provider.sh}
       ${oneType ./provider.sh}
+      ${logged ./provider.sh}
       touch $out
     '';
 

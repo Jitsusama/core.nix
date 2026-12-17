@@ -16,7 +16,13 @@
 }:
 let
   package = callPackage ./package.nix { };
+  shapes = import ./shapes.nix;
 in
+# The program refuses either as it starts, ending 78, which whoever
+# built it would meet at the first image signed, after it was built.
+assert lib.assertMsg (shapes.isPrefix prefix) "gcp-image's prefix: ${shapes.notAPrefix prefix}";
+assert lib.assertMsg (shapes.isLandedField landedAs)
+  "gcp-image's landedAs: ${shapes.notALandedField landedAs}";
 runCommand "gcp-image-${package.version}"
   {
     nativeBuildInputs = [ makeBinaryWrapper ];

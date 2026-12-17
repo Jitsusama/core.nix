@@ -16,10 +16,22 @@ let
     machine = bareNixos [ ./as-compute-image.nix ];
     prefix = "made-gcp-machine-node-";
   };
-  built = pkgs.callPackage ./program.nix {
+  # The program as a repository built on core takes it, by the output.
+  built = self.lib.gcpImage pkgs {
     prefix = "made-gcp-machine-node-";
     landedAs = "landed";
   };
+  shapes = import ./shapes.nix;
+  said = took: if took then "yes" else "no";
+  # Each word shapes.nix is tried on, and what it says of it as a prefix
+  # and as the log's field.
+  shaped = pkgs.writeText "gcp-image-shapes-tried" (
+    pkgs.lib.concatMapStrings (
+      word: "${word}|${said (shapes.isPrefix word)}|${said (shapes.isLandedField word)}\n"
+    ) shapes.tried
+  );
+  # Whether the output refuses the settings as it's evaluated.
+  refuses = settings: !(builtins.tryEval (self.lib.gcpImage pkgs settings).drvPath).success;
 in
 # It makes images for Compute Engine from a NixOS machine's build, and
 # builds only on Linux.
@@ -76,15 +88,27 @@ onLinux {
   # gcp-image as program.nix builds it knows its prefix and its log's
   # field: a sign of a name under another prefix is refused by name,
   # where the crate's own program, told neither, ends 78 before it reads
-  # a word (modules/gcp-image/a-built-gcp-image-knows-its-prefix.sh).
+  # a word; the output refuses at its build a prefix or a field the
+  # program would, and the program and shapes.nix say the same of each
+  # word tried (modules/gcp-image/a-built-gcp-image-knows-its-prefix.sh).
   a-built-gcp-image-knows-its-prefix =
+    assert pkgs.lib.assertMsg (
+      refuses {
+        prefix = "Made-";
+        landedAs = "landed";
+      }
+      && refuses {
+        prefix = "made-";
+        landedAs = "id";
+      }
+    ) "core.lib.gcpImage built a program on a prefix or a field it would refuse at its first word";
     pkgs.runCommandLocal "a-built-gcp-image-knows-its-prefix"
       {
         nativeBuildInputs = [ pkgs.coreutils ];
       }
       ''
         ${pkgs.lib.getExe pkgs.bash} ${./a-built-gcp-image-knows-its-prefix.sh} \
-          ${pkgs.lib.getExe built} ${pkgs.lib.getExe (pkgs.callPackage ./package.nix { })}
+          ${pkgs.lib.getExe built} ${pkgs.lib.getExe (pkgs.callPackage ./package.nix { })} ${shaped}
         touch $out
       '';
 }

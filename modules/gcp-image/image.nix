@@ -25,6 +25,7 @@
   prefix,
 }:
 let
+  shapes = import ./shapes.nix;
   image = machine.config.system.build.googleComputeImage;
   hashes =
     machine.pkgs.runCommand "${prefix}hashes"
@@ -37,6 +38,9 @@ let
   name =
     prefix + builtins.substring 0 12 (builtins.unsafeDiscardStringContext (baseNameOf image.drvPath));
 in
+# A name gcp-image would refuse is refused before an image is built.
+assert
+  shapes.isPrefix prefix || throw "core.lib.gcpImagePublished's prefix: ${shapes.notAPrefix prefix}";
 {
   inherit image hashes name;
   publish = builtins.unsafeDiscardStringContext "${name} ${image.drvPath} ${hashes.drvPath}";

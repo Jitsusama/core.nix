@@ -151,6 +151,7 @@ let
   # Whether `gib` is a disk's size: a whole number of GiB that Compute
   # Engine makes a disk of.
   isGib = gib: builtins.isInt gib && gib >= 1 && gib <= 65536;
+  imageShapes = import ../gcp-image/shapes.nix;
   # The shapes provider.sh prices, each as its name and its machine
   # type, read from the rows of its table: what it offers and makes is
   # held to them here, since a shape it doesn't price is passed over
@@ -352,10 +353,15 @@ assert lib.assertMsg (longestDisk <= 63)
 # made and billed that nothing then reaches.
 assert lib.assertMsg (builtins.match "[a-z0-9][a-z0-9-]*" from != null)
   "gcp-provider's from is ${builtins.toJSON from}, not a plain name of small letters, digits and hyphens, which a made machine keeps its maker by";
-# The field is read into jq as a name, and the image's make holds it to
-# this shape where it writes it.
-assert lib.assertMsg (builtins.match "[a-z0-9_-]{1,32}" imageLandedAs != null)
-  "gcp-provider's imageLandedAs is ${builtins.toJSON imageLandedAs}, not a field's name of small letters, digits, hyphens and underscores";
+# The field is read into jq as a name, and held to the one shape the
+# image's make is built to write it in (gcp-image's shapes.nix): a field
+# the make refuses is one no line carries, and a make then finds no
+# image to fall back to though every one is logged. The images' names
+# open with this provider's own and `node-`, held the same way.
+assert lib.assertMsg (imageShapes.isLandedField imageLandedAs)
+  "gcp-provider's imageLandedAs: ${imageShapes.notALandedField imageLandedAs}";
+assert lib.assertMsg (imageShapes.isPrefix "${namePrefix}node-")
+  "gcp-provider's namePrefix and node-: ${imageShapes.notAPrefix "${namePrefix}node-"}";
 assert lib.assertMsg
   (builtins.match "[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*" stateFolder != null)
   "gcp-provider's stateFolder is ${builtins.toJSON stateFolder}, not a folder's path from the top of the account's state";
