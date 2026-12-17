@@ -39,7 +39,7 @@ import {
 	type WasStartedAnswer,
 	withinPatience,
 } from "../../../lib/mesh/typed-mark.ts";
-import { usageFromLog } from "../../../lib/mesh/usage.ts";
+import { usageFromLog, withLogSpans } from "../../../lib/mesh/usage.ts";
 import { heldAgain, keptIn } from "../../../lib/mesh/worker-leases.ts";
 import { createActs } from "../acts.ts";
 import { type Entry, saidIn } from "../glances.ts";
@@ -156,10 +156,13 @@ export function pickUpKept(
 	}
 	// Said in its presence from the start, for a sender to read.
 	ownWindowNow(m);
-	// Today's usage, carried in its last presence or counted from its log.
-	if (!peer.usage) {
-		peer.setUsage(usageFromLog(branch, new Date()));
-	}
+	// Today's usage, carried in its last presence or counted from its
+	// log, and its hour, week and month from the log where the presence
+	// carried none, as one a version before them wrote.
+	const now = new Date();
+	peer.setUsage(
+		withLogSpans(peer.usage ?? usageFromLog(branch, now), branch, now),
+	);
 	// The jobs its host noted before this peer was made, as at a reload.
 	waitsInPresence(m, peer);
 	m.hideWants?.();
