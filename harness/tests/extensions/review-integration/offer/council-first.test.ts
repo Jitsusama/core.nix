@@ -410,6 +410,29 @@ describe("a proposal for review that no council of ours has read", () => {
 			);
 		});
 
+		it("starts none where the whole section didn't read, which took that list with it", async () => {
+			const { provider, did } = recordingProvider();
+			registerReviewProvider(provider);
+			const { started, starting } = startingOne(true);
+			mkdirSync(dirname(packageConfigPath()), { recursive: true });
+			writeFileSync(
+				packageConfigPath(),
+				JSON.stringify({ sections: { review: "quay/world" } }),
+			);
+
+			const { text } = await offer(
+				{ ...proposal, draft: false },
+				false,
+				starting,
+			);
+
+			expect(started).toEqual([]);
+			expect(did).toEqual([]);
+			expect(text).toContain(
+				"so nothing it lists is read as the person's own.",
+			);
+		});
+
 		it("starts none where it keeps this repository to folders, and says the way that needs none", async () => {
 			const { provider, did } = recordingProvider();
 			registerReviewProvider(provider);

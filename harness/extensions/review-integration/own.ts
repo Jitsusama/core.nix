@@ -90,11 +90,16 @@ export async function withOwnListUnread(waits: string): Promise<string> {
 
 /**
  * What to say of the person's list of their own repositories where it
- * didn't read, or nothing where it did.
+ * didn't read, or nothing where it did. A problem with another key of
+ * the section leaves the list read; one that names no key (the file
+ * or the whole section didn't read) took the list with it.
  */
 export async function ownListUnread(): Promise<string | undefined> {
 	const { problems } = await loadReviewConfig();
-	const unread = problems.find((problem) => problem.startsWith("review.own "));
+	const unread = problems.find(
+		(problem) =>
+			problem.startsWith("review.own ") || !problem.startsWith("review."),
+	);
 	return unread === undefined
 		? undefined
 		: `Note: ${unread} It was read as none, so nothing it lists is read as the person's own.`;
