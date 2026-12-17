@@ -709,16 +709,15 @@ pub enum Request {
     /// from the hold it runs in, kept while the connection stays open
     /// ([`Tends`]); see PROTOCOL.md's A Session's Tender.
     Tends(Tends),
-    /// A pi's word that the person typed a line at its own terminal
-    /// ([`marked::TypedLine`]); see the protocol's The Person's Marks.
+    /// A pi's word that the person typed a line at its own terminal; see The Person's Marks.
     Typed(marked::Said<marked::TypedLine>),
     /// Whether a line of a sum was said typed ([`marked::WasTyped`]).
     WasTyped(marked::Said<marked::WasTyped>),
-    /// Whether this node saw the person ask a steer a session took
-    /// from its inbox ([`marked::WasSteered`]), answered once.
+    /// Whether this node saw the person ask a steer a session took, answered once.
     WasSteered(marked::Said<marked::WasSteered>),
-    /// A link's end having its node mark a steer that crossed its
-    /// link, before it names the file in ([`marked::SteerCrossed`]).
+    /// Whether it began a session's start for the person, answered once.
+    WasStarted(marked::Said<marked::WasStarted>),
+    /// A link's end having its node mark a steer it carried ([`marked::SteerCrossed`]).
     SteerCrossed(marked::Said<marked::SteerCrossed>),
     /// What this node asks of `machine`, handed to the connection one ask
     /// a line for as long as it stays, each answered on a line of its own:
@@ -1134,23 +1133,23 @@ pub struct ByAProgram {
     pub unit: String,
     /// Why it asks, in its own words.
     pub why: String,
+    /// How long its order stands, or that it takes one back.
+    #[serde(flatten)]
+    pub standing: crate::carry::Standing,
 }
 
-/// A carry of a room's one seat that a program on the machine that
-/// made the room asks ([`Request::CarryAsked`]).
+/// A carry a program on this machine's maker asks ([`Request::CarryAsked`]).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CarryAsked {
     /// The quest whose seat is carried.
     pub quest: String,
     /// The room beside this one it goes to.
     pub to: String,
-    /// The machine whose program asks, as the end of its link with
-    /// this one says.
+    /// The machine whose program asks, as its link's end here says.
     pub from: String,
-    /// The unit that program runs in.
-    pub unit: String,
-    /// Why it asks.
-    pub why: String,
+    /// The unit that program runs in, why it asks and for how long.
+    #[serde(flatten)]
+    pub asked: ByAProgram,
 }
 
 /// A secret's value on its way to the one command the person
@@ -1581,9 +1580,10 @@ pub enum Response {
     Typed,
     /// The mark of the line asked of, or none where none is held.
     WasTyped(Option<marked::TypedMark>),
-    /// The mark of the steer asked of, dropped as it is answered, or
-    /// none where none is held.
+    /// The mark of the steer asked of, dropped as answered; none where none is held.
     WasSteered(Option<marked::SteerMark>),
+    /// The mark of the start asked of, as a steer's is answered.
+    WasStarted(Option<marked::SteerMark>),
     /// The steer that crossed is marked.
     SteerCrossed,
     /// Asks follow, one per line, each to be answered on a line back.

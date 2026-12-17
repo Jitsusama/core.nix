@@ -534,10 +534,15 @@ Item {
         const off = now.departing || (lay.laid !== null && onward === null);
         // Off for a seat that's said, the seat she left may be nowhere, its
         // window scrolled off the glass: the ground it's drawn on stands.
+        // With nothing on it, it's laid on the side a way in reaches the
+        // screen's edge by (Comes.sided), and as ever where none does.
+        const pick = up || !set.here || asked === 0 ? 0
+            : Comes.sided({ "1": laid(1), "-1": laid(-1) }, laidOn(drawnAt), now.tiles);
+        const row = up ? lies : pick === 0 ? free : laid(pick);
         const wanted = Letters.wants(up, { here: set.here && hops === null && !apart, waited,
             stands: Letters.grounded(now) || behind !== null
                 || (Boolean(now.departing) && to !== null),
-            left: wentBy, came, off, along }, { held: lies, free });
+            left: wentBy, came, off, along }, { held: lies, free: row });
         const wants = JSON.stringify(wanted);
         if (wants === wantedFor) {
             if (set.here)
@@ -585,9 +590,14 @@ Item {
         // he jumps up and down from the top"). Gone by the air it drops.
         const fresh = chase === null && set.here && stands.puppy === null
             && (stands.seen === 0 || slidOff);
-        const enters = fresh ? Comes.enters(lies, laidOn(drawnAt), now.tiles) : null;
-        const plan = Posts.shows(showing?.done ?? stands, wanted,
-            Object.assign(paced(), { chase: fresh ? { enters, fresh } : chase }));
+        const enters = fresh ? Comes.enters(row, laidOn(drawnAt), now.tiles) : null;
+        // With nothing left for him it goes out along the tops where its
+        // own doesn't reach the screen's edge (Comes.exits).
+        const quits = wanted.laid && wanted.count === 0 && stands.puppy !== null
+            ? { exits: Comes.exits(lies, laidOn(drawnAt), now.tiles) } : chase;
+        const plan = Posts.shows(showing?.done ?? stands, wanted, Object.assign(paced(),
+            row ? { ends: row.ends, back: row.back, closed: row.closed, screen: row.screen } : {},
+            { chase: fresh ? { enters, fresh } : quits }));
         if (plan.steps.length === 0 || carded || wanted.gone) {
             clock.stop();
             showing = null;

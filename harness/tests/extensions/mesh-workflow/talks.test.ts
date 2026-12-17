@@ -285,19 +285,22 @@ describe("a talk a session follows", () => {
 			"PLAN-20261026-ABCDEF",
 		);
 		clock += CAME_MS;
-		following.came("quest concluded", "QEST-20261026-LATERQ");
+		following.came(
+			ended("QEST-20261026-LATERQ", "concluded"),
+			"QEST-20261026-LATERQ",
+		);
 		take(following, { text: "b", id: "t2", file: "f" });
-		following.came("quest retired");
+		following.came(ended("HYPH-20261026-LATERQ", "retired"));
 
 		expect(stages("t1").at(-1)).toEqual({
 			stage: "came",
-			what: "plan concluded",
+			what: "plan sporulated",
 			ref: "PLAN-20261026-ABCDEF",
 		});
 		expect(stages("t1")).toHaveLength(3);
 		expect(stages("t2").at(-1)).toEqual({
 			stage: "came",
-			what: "quest retired",
+			what: "hypha regressed",
 		});
 	});
 

@@ -84,6 +84,20 @@ export async function piCarry(env: NodeJS.ProcessEnv, ...args: string[]) {
 }
 
 /**
+ * The machine a session leaves ({@link leavingWith}) and the one it
+ * arrives on, sharing the quest scratch `cache`.
+ */
+export async function leavingAndArriving(
+	made: string[],
+	quest: string,
+	session: string,
+) {
+	const cache = folder(made, "cache");
+	const from = await leavingWith(made, cache, quest, session);
+	return { cache, from, to: machineIn(made, "arriving", cache) };
+}
+
+/**
  * The leaving machine: the session `session` of `quest`, which nobody
  * closed and no pi runs, holding a tree with a commit no remote has and
  * a change never made.

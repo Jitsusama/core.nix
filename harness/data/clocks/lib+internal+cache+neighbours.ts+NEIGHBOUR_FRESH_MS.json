@@ -1,0 +1,7 @@
+{
+	"name": "NEIGHBOUR_FRESH_MS",
+	"where": "lib/internal/cache/neighbours.ts",
+	"number": 2,
+	"unit": "min",
+	"why": "How lately a session must have looked for parked neighbours for the idle clock to count on it. Two looks and half a minute: one look that ran late on a loaded machine unsays nothing, and a session that died without a word stops counting before a second parked warm could be missed."
+}

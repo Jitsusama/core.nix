@@ -233,7 +233,8 @@ impl Ends {
         if sources.iter().any(|source| source.3.is_some()) {
             self.holders_unread.extend(memory_unread);
         }
-        let parks = crate::parks::read_each(config, (boot.wall, super::wall()), &awake);
+        let token = crate::parks::Token::of(&env.processes);
+        let parks = crate::parks::read_each(config, (boot.wall, super::wall()), &token, &awake);
         let none = crate::parks::Parks::default();
         // A link to a folder that is gone is there and won't list.
         let gone = |folder: &PathBuf| {

@@ -14,10 +14,12 @@ in milliseconds.
 | `list` with `kind`, and `limit` and `fields` | `records`, every one of the kind |
 | `watch` with `kind`, and `keys`, `when` and `deep` | `records` whole, then `changed` and `gone` |
 | `unwatch` | nothing; the watch with that `id` ends |
+| `shows` with `keys` | `shows`, how many sessions it took of them |
 | `health` | `state`, and each linked machine and served file, and the lend, as a source; a machine's state is `answering`, `refused` with `why`, or `stopped` with `why`, its provider's words, for one stopped on purpose, which is never read as broken |
 | `steer` with `address` and `steer` | `steered` with the `machine` whose session's inbox has it, or that judged it where a wake or a park written nowhere leaves no line there |
 | `update` with `machine` | `updated`, the ending its updater said, as `Updated` gives it |
-| `carry` with `quest` and `to`, and `why` where a program asks | `carried`, where its sessions went, as `mycelium carry` says it; said with `why`, what the worker machine's node answered once its seat was told |
+| `carry` with `quest` and `to`, and `why` where a program asks, and `stands` where its order stands | `carried`, where its sessions went, as `mycelium carry` says it; said with `why`, what the worker machine's node answered once its seat was told, with `standsUntil` where the order stands |
+| `carry-withdrawn` with `quest` and `to` | `carried`, with `step` `withdrawn` and `sessions`, each session told that the order a program's carry left is taken back |
 | `recall` with `sessions`, and `most` and `within` | `recalled`, what a machine's reader found in each session read, `unread`, each session not read, and `unread_why`, why each wasn't |
 
 A record carries `key` (`session:<id>`, `machine:<name>`,
@@ -1571,6 +1573,26 @@ steer that is none by what it says, `unreached` for a steer handed
 nowhere because its session's machine is out of reach, or `refused`
 for an ask understood that it couldn't do, its message saying why.
 
+A `shows` says which sessions the client's viewers show now, each as
+its key, `session:<id>`: whole each time, in place of all this
+connection said before, an empty `keys` saying its viewers show none.
+A client says it once on each new connection and again only as its
+set moves; nothing asks it again, and an `unwatch` ends none of it.
+The node names each session so shown to the machine that runs it,
+over the link there (`Watched`, A Link), so that machine's node
+tells it what a viewer draws and paces the rest. It names what all
+its connections show together, takes a connection's set back as the
+connection ends, and writes nothing: a node no client said `shows`
+to names nothing, and each machine tells it as it did. The answer's
+`shows` counts the sessions taken, each once, one the node holds
+nothing of too; a key of another kind is dropped uncounted. An ask
+of more than 256 keys is `refused`, none of it taken and what the
+connection said before standing, in one line naming the machine,
+the 256 and how many it named; one with no `keys` list is
+`not-an-ask`; and a node from before the word, or one that keeps
+its links in another process, answers `unknown-ask`, which a client
+reads as not taken and says no more to that node.
+
 A `steer` puts what the person says, in the shape `Steer` takes, into
 the inbox of the session going by `address`, on the one machine running
 it, as `Steer` does: here, or over the link reaching that machine. It is
@@ -1672,6 +1694,42 @@ and the log says the same. The log says each ask made of a worker
 machine for a program and how it ended, naming the unit: a carry and an
 ask unanswered each time, every other ending once for the same words, of
 which the node holds 256 before it forgets them all.
+Said with `stands` too, a whole number of seconds from 1 to 3600,
+the order the machine's node tells its sessions stands that long
+through a refusal: each is told until when, a session that refuses
+keeps the order and goes once nothing holds it, and the node that
+carries it on waits the refusal out (The Socket, `"CarryAsked"`).
+The count goes in the frame as said, and the answer holds
+`standsUntil`, the time the machine's node told. A count of 0 or
+past 3600 is `refused` before any machine is asked, naming this
+machine and the count that works; a `stands` that is no whole
+number is read as unsaid, and so is one said with no `why`. A
+machine's node from before this drops the count: its answer holds
+no `standsUntil`, and a refusal spends the order. The quest's turn
+goes as any carry's does, so it goes as the session says in its
+presence that it refused, and a pair may then carry the sessions of
+more quests at once than it holds turns for, as orders that stand
+are taken up.
+A `carry-withdrawn` with `quest` and `to` takes back the order a
+program's `carry` of `quest` to `to` left standing, where the
+machine is to keep its sessions after all. Who asks and between which
+machines is judged as of a `carry` said with `why`, but it says no
+reason, holds no turn and waits for none: the node asks the
+machine the quest's sessions run on once, a `Carry` whose `asked`
+says an empty `why` and `withdrawn` true (A Link), and answers
+`carried` with what that machine's node answered: `step`
+`withdrawn` and, as `sessions`, the address of each session told,
+none where none of the quest runs there. An asker whose control
+group names no agents' unit is `refused`, and nothing is carried
+for it: `MACHINE takes back only a carry that a program in an
+agents' unit asked, and this asker runs in none: nothing was
+carried and nothing taken back`. Where the machine asked runs a
+node from before this, that node refuses the frame as a carry that
+says no reason, with no session told, and this node answers
+`refused`: `MACHINE's node is from before a carry's taking back, so
+nothing was taken back there: an order it took is spent as its
+session answers it`. A node from before this answers
+`carry-withdrawn` as an ask it doesn't answer, and carries nothing.
 A `recall` searches what sessions wrote, and only the person's own
 login may ask it: one an agent's process asks is `refused`, as a
 `carry` is, and so is one from a process a session claims or a

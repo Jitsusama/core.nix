@@ -31,8 +31,8 @@
 
 use std::sync::Arc;
 
-use super::carried::paced;
 use super::carried::together::{Going, Partly, carries, named, parted, told_as};
+use super::carried::{order_stands, paced};
 use super::weighed::Owing;
 use super::worker::carry::holds_fence;
 use super::{Shared, Vouched, asks_in, carries_whole, full_for_a_carry};
@@ -41,10 +41,16 @@ use crate::declared::Kind;
 use crate::record::Session;
 use crate::share::exchange::{AskedGiven, Places};
 use crate::store::Store;
-use crate::wire::{By, CarryAsked, Reply, Response};
+use crate::wire::{By, ByAProgram, CarryAsked, Reply, Response};
 
 /// The most bytes of a unit's name a carry asked by a program says.
 const UNIT_MOST: usize = 128;
+
+/// How the refusal of a carry asked with no reason, or by a unit
+/// that names none, opens ([`reason`]): what a taking back, which
+/// says no reason, is answered by a node from before one, so the
+/// node that asked it tells that answer by these words.
+pub(super) const SAYS_NO_WHY: &str = "a carry a program asks names the unit that asks, in ";
 
 impl<S: Store> Shared<S> {
     /// Carries every session of the quest `asked` names that stands
@@ -56,18 +62,34 @@ impl<S: Store> Shared<S> {
     /// Of an asker it doesn't believe it says at most what this node
     /// read of the machine that asker named
     /// ([`Self::hands_on_its_makers_word`]), and nothing else.
+    ///
+    /// Where the asking says how long its order stands, each session
+    /// is told until when, the answer says it too, and this node
+    /// waits a refusal out so long ([`order_stands`]). One that says
+    /// the order is taken back carries nothing: it is believed as a
+    /// carry is, and then each session here is told so
+    /// ([`Self::order_taken_back`]).
     pub(super) async fn carry_asked(&self, asked: CarryAsked) -> Reply {
         let CarryAsked {
             quest,
             to,
             from,
-            unit,
-            why,
+            asked:
+                ByAProgram {
+                    unit,
+                    why,
+                    standing,
+                },
         } = asked;
         self.hands_on_its_makers_word(&from).await?;
+        standing.refused(&self.machine).map_or(Ok(()), Err)?;
+        if standing.withdrawn {
+            return self.order_taken_back((&quest, &to), (&from, &unit));
+        }
         let why = reason(&unit, &from, &why)?;
+        let until = order_stands::until(standing, jiff::Timestamp::now());
         let told = self
-            .carry_session_asked((&quest, &to), (&from, &unit), &why)
+            .carry_session_asked((&quest, &to), (&from, &unit), (&why, until))
             .await;
         let asks = format!(
             "the carry of {} to {} that {} on {} asks",
@@ -83,10 +105,14 @@ impl<S: Store> Shared<S> {
                     told_as(&addresses),
                     carries(&addresses)
                 );
-                Ok(Response::Carried(serde_json::json!({
+                let mut answer = serde_json::json!({
                     "step": "handed", "state": "done", "machine": to,
                     "sessions": [], "handed": addresses,
-                })))
+                });
+                if let Some(until) = until {
+                    answer[order_stands::UNTIL] = order_stands::said(until).into();
+                }
+                Ok(Response::Carried(answer))
             }
             Err(why) => {
                 said!("{asks} isn't made: {why}");
@@ -151,7 +177,7 @@ impl<S: Store> Shared<S> {
         &self,
         quest_to: (&str, &str),
         from_unit: (&str, &str),
-        why: &str,
+        why: order_stands::Why<'_>,
     ) -> Result<Vec<String>, String> {
         let mut first = Owing::default();
         let asked = (quest_to, from_unit, why);
@@ -169,7 +195,7 @@ impl<S: Store> Shared<S> {
     /// that machine said yes to ([`Self::let_each_first`]).
     async fn carry_session_judged(
         &self,
-        ((quest, to), (from, unit), why): ((&str, &str), (&str, &str), &str),
+        ((quest, to), (from, unit), why): ((&str, &str), (&str, &str), order_stands::Why<'_>),
         first: &mut Owing,
     ) -> Result<Vec<String>, Partly> {
         let none = |why: String| Partly { told: 0, why };
@@ -247,6 +273,10 @@ impl<S: Store> Shared<S> {
     /// ([`ForWhom::AnAgent`]). Its caller holds the lock carries are
     /// made under, and where the machine they go to is asked first
     /// this refuses and `first` says so ([`Self::let_each_first`]).
+    /// Where `until` says a time, each is told its order stands
+    /// until then, each line kept says it, and this node holds the
+    /// order as one whose refusal it waits out
+    /// ([`order_stands::Orders`]).
     ///
     /// # Errors
     ///
@@ -259,7 +289,7 @@ impl<S: Store> Shared<S> {
         going: &[Going<'_>],
         (quest, to): (&str, &str),
         (shares, whole): (Arc<Places>, bool),
-        ((machine, unit), why): ((&str, &str), &str),
+        ((machine, unit), (why, until)): ((&str, &str), order_stands::Why<'_>),
         first: &mut Owing,
     ) -> Result<(), Partly> {
         self.takes_them_all(to, (going.len(), &named(going)))
@@ -267,11 +297,14 @@ impl<S: Store> Shared<S> {
         let charged = going.first().map(|one| easing::id(one.target).to_owned());
         let by = ease::by(&self.machine);
         let said = serde_json::json!({ "act": ordered::ACT, "to": to, "why": why });
-        let extra = serde_json::json!({
+        let mut extra = serde_json::json!({
             "asker": by,
             "quest": quest,
             "askedBy": { "machine": machine, "unit": unit },
         });
+        if let Some(until) = until {
+            extra[order_stands::UNTIL] = order_stands::said(until).into();
+        }
         // Asked as the node, in the agent fence, which is as loose as
         // a hold it carries so was started, and charged to the
         // session.
@@ -293,6 +326,9 @@ impl<S: Store> Shared<S> {
             Err(Partly { told: 0, .. }) => return came,
             Err(partly) => partly.told,
         };
+        if let Some(until) = until {
+            self.run.orders.told((quest, to), began, until);
+        }
         let ordered = crate::carry::Ordered {
             by,
             why: why.to_owned(),
@@ -368,6 +404,10 @@ impl<S: Store> Shared<S> {
     /// which are on their way can't be told, and the seat is told
     /// nothing ([`OnWay::Unread`]). Nothing is asked of what
     /// was seen of any session where no carry kept is of this one.
+    /// One its session refused is on its way too while its order
+    /// stands and this node waits the refusal out
+    /// ([`order_stands::Orders::waits`]): its session goes yet, and
+    /// told again it would be carried on twice.
     pub(super) fn none_on_way(&self, id: &str, address: &str) -> Result<(), OnWay> {
         let now = jiff::Timestamp::now();
         let carries = self.carries_lately(now).map_err(OnWay::Unread)?;
@@ -383,6 +423,7 @@ impl<S: Store> Shared<S> {
             match kept::judged(one, &seen, now) {
                 kept::State::Carrying => true,
                 kept::State::Ordered => self.told_by_this_run(one),
+                kept::State::Refused(_) => self.run.orders.waits(one.said("quest"), one.said("to")),
                 _ => false,
             }
         };
@@ -466,9 +507,9 @@ pub(super) fn reason(unit: &str, from: &str, why: &str) -> Result<String, String
         return Ok(whole);
     }
     Err(format!(
-        "a carry a program asks names the unit that asks, in {UNIT_MOST} bytes at most, and \
-         says why, both with the machine that asks in a line of 1024 bytes at most that \
-         holds no control or format character, so nothing was asked"
+        "{SAYS_NO_WHY}{UNIT_MOST} bytes at most, and says why, both with the machine that \
+         asks in a line of 1024 bytes at most that holds no control or format character, so \
+         nothing was asked"
     ))
 }
 

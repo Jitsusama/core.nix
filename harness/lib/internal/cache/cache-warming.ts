@@ -101,6 +101,41 @@ export function warmDeadline(dueAt: number, lifetimeMs: number): number {
 	return dueAt + Math.floor((lifetimeMs - delay) / 2);
 }
 
+/** When a warm falls due, and the latest it may still go out. */
+export interface WarmWindow {
+	readonly dueAt: number;
+	readonly deadline: number;
+}
+
+/** The warm of an hour's entry last refreshed at `refreshedAt`. */
+export function hourWarm(refreshedAt: number): WarmWindow | undefined {
+	const delayMs = warmingDelayMs(LONG_CACHE_LIFETIME_MS);
+	if (delayMs === undefined) return undefined;
+	const dueAt = refreshedAt + delayMs;
+	return { dueAt, deadline: warmDeadline(dueAt, LONG_CACHE_LIFETIME_MS) };
+}
+
+/**
+ * The next warm of a warming kept while no pi runs its session, for
+ * whoever warms it on: nothing where its warms are done, its request
+ * asked for no hour's cache, or `now` is past the latest that warm may
+ * go, since its entry has probably lapsed.
+ */
+export function nextWarm(
+	kept: {
+		readonly payload: unknown;
+		readonly refreshedAt: number;
+		readonly warms: number;
+	},
+	now: number,
+): WarmWindow | undefined {
+	if (kept.warms >= MAX_IDLE_WARMS) return undefined;
+	if (cacheLifetimeOf(kept.payload) !== LONG_CACHE_LIFETIME_MS)
+		return undefined;
+	const next = hourWarm(kept.refreshedAt);
+	return next && now <= next.deadline ? next : undefined;
+}
+
 /** Whether a request can be sent again to warm its cache, and why not. */
 export type Replayable = { ok: true } | { ok: false; reason: string };
 

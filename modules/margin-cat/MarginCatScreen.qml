@@ -885,7 +885,7 @@ PanelWindow {
     // by a binding, which would read that clock every frame. With it go that seat's tile
     // (`column`, as her own is said) and the tops her walk crosses (`tops`, Shown.tops, as
     // her plan had them; null on a workspace's move), for a puppy that follows her in sight,
-    // and every tile of her workspace whole on the glass (`tiles`, Shown.glass), for one that
+    // and every tile of her workspace, as seen on the glass (`tiles`, Shown.glass), for one that
     // goes by other tops where her own way is a climb.
     property var bound: null
     property var crossed: null

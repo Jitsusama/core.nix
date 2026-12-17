@@ -691,7 +691,7 @@ mod tests {
     // the plain merge of the change and its new base makes the
     // head's tree. Each head here is the tree the asker's own git
     // makes or refuses of the two, so each row turns on one word of
-    // [`plain`].
+    // [`plain`]; its word on line ends is held where a tree is weighed.
     #[test]
     fn a_pass_is_carried_by_the_plain_merge_whatever_the_tree_or_its_asker_says() {
         let repo = scratch("plain-merge");
@@ -764,6 +764,7 @@ mod tests {
         let gated = gone(&["rm", "-q", "d/one"]);
         let main = gone(&["mv", "d/one", "d/uno"]);
         let unfollowed = asked(&gated, (&main, &made(&gated, &main)));
+        git_in(&repo, &["config", "--unset", "merge.renames"]);
         // F10: the machine's list is read from a path built into
         // git, so no row can show it unheeded: the word is held.
         let unlisted = plain(&repo)

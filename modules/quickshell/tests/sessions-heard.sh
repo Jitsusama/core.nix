@@ -54,11 +54,12 @@ before() {
 }
 
 kept="sessions: kept in what waits on Joel, its machine's link being made again: "
-# Three times each: from its mark, from its node's sight of the machine gone once that came
-# back, and from that sight where the shell heard it in reach until its node stopped.
-heard "a want kept in what waits on him as its machine's link is made again" 3 "${kept}OUTRCH"
-heard "a want kept so, that one and no other" 3 "${kept}"
-heard "the same kept so no longer, once each minute was over" 3 \
+# Four times each: from its mark, from its node's sight of the machine gone once that came
+# back, from that sight where the shell heard it in reach until its node stopped, and from
+# its mark again where its ask then stands as a row of its record, its machine still out.
+heard "a want kept in what waits on him as its machine's link is made again" 4 "${kept}OUTRCH"
+heard "a want kept so, that one and no other" 4 "${kept}"
+heard "the same kept so no longer, once each minute was over" 4 \
   "sessions: kept so no longer, in reach again or its minute over: OUTRCH"
 beside="sessions: what it asks beside its first rides "
 # Twice each: from its mark, and from its node's sight of the machine gone where the shell
@@ -286,9 +287,9 @@ heard "the last of a file's lines saying it is the last" 1 \
 heard "a portal's file not believed, once for each kind of reason and no more" 16 \
   "sessions: the portal's file "
 heard "a cell a portal's line named that wasn't believed, never" 0 "LıVE01"
-# Under the thirty-six bells and the one answer that sounded, and under none held.
-heard "what had the keys, under each sound that sounded and no other" 37 "sessions: as it rang "
-heard "no window having the keys as it rang" 34 "sessions: as it rang no window had the keys"
+# Under the thirty-seven bells and the one answer that sounded, and under none held.
+heard "what had the keys, under each sound that sounded and no other" 38 "sessions: as it rang "
+heard "no window having the keys as it rang" 35 "sessions: as it rang no window had the keys"
 rang="sessions: as it rang window 90 had the keys, its portal's file kitty-900 "
 heard "a portal showing another cell as it rang, the cell said" 1 "${rang}showing OUTRCH"
 heard "a portal's line not believed as it rang, and why" 1 \

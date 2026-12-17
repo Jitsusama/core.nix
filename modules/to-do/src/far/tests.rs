@@ -6,7 +6,10 @@
 use super::*;
 use crate::todo::{Knowing, Sandbox};
 
+mod carried;
 mod edges;
+mod holds;
+mod kept;
 
 /// A session on another machine whose presence says `items`.
 fn far(address: &str, items: &Value) -> Value {
@@ -14,9 +17,12 @@ fn far(address: &str, items: &Value) -> Value {
         "key": format!("session:s-{address}"), "address": address, "here": false,
         "machine": "harbour", "state": "running",
         "presence": {"session": format!("s-{address}"), "quest": "QEST-1-REEF",
-            "toDos": items},
+            "began": BEGAN, "toDos": items},
     })
 }
+
+/// When the process of each session heard here began.
+const BEGAN: &str = "2026-12-13T18:00:00Z";
 
 /// A session on this machine, which the node names laptop.
 fn home() -> Value {
@@ -756,7 +762,13 @@ fn a_session_said_again_wakes_no_judging_and_one_whose_to_do_moved_does() {
     );
     let gone = json!({"id": 2, "gone": [session["key"]]});
     assert!(said.heard(&gone), "and so is one whose session went");
-    assert_eq!(said.todos(), Vec::new(), "which takes its to-dos with it");
+    assert_eq!(
+        said.todos()
+            .first()
+            .map(|todo| &todo.item["owner"]["state"]),
+        Some(&json!("unheard")),
+        "whose to-do stays, its owner unheard"
+    );
 }
 
 #[test]
