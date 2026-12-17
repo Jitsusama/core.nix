@@ -17,7 +17,7 @@ status=0
 rg --line-number --no-heading --hidden --ignore-case --glob '!modules/theme/**' \
   --glob '!**/tests/**' \
   -e "(0x|\\\\u\\{?|\\\\U000)0*(${codes})\\b" modules roles hardware examples flake.nix \
-  darwin-modules.nix home-modules.nix nixos-modules.nix ||
+  darwin-modules.nix home-modules.nix lib-outputs.nix nixos-modules.nix ||
   status=$?
 if [[ ${status} = 0 ]]; then
   echo "The lines above spell a mark the theme names; use the theme's mark instead."

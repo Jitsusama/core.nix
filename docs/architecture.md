@@ -48,7 +48,10 @@ nixosSystem, in a machine repository           file it opens
   file it reads from beside it: `home-modules.nix`, `darwin-modules.nix` and
   `nixos-modules.nix`. A change to `flake.nix` itself reaches every check, so
   a list in a file of its own lets a module be added and reach only the
-  checks that read that list.
+  checks that read that list. What a repository built on core calls,
+  `core.lib.<name>`, is read from `lib-outputs.nix` the same way, which
+  keeps `flake.nix` short and spares no check: every one reads that file
+  ([0014][7]).
 - **Machines** live in the machine repositories. They call the stock builders
   with core's roles, their repository's own modules and their own settings,
   and nothing stands in between.
@@ -237,3 +240,4 @@ repository sees it only when it runs `nix flake update core`. [Decision
 [4]: decisions/0005-modules-and-options-are-the-interface.md
 [5]: hardware.md
 [6]: glossary.md
+[7]: decisions/0014-lib-outputs-beside-the-flake.md

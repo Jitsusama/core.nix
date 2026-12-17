@@ -18,6 +18,7 @@ use std::time::Duration;
 
 use super::asked_carry::reason;
 use super::{Shared, asker};
+use crate::carry::Standing;
 use crate::link::starts::Unsent;
 use crate::record::{Session, State};
 use crate::store::Store;
@@ -25,6 +26,7 @@ use crate::wire::{ByAProgram, Reply, Response};
 use serde_json::Value;
 
 mod leaves;
+mod taken_back;
 
 /// The longest a turn is held for a carry asked between a pair of
 /// machines whose session is seen neither where it went nor again
@@ -204,7 +206,18 @@ impl<S: Store> Shared<S> {
     /// session says it refused the carry
     /// ([`Self::turn_until_seen`]), [`TURN_HELD`] at most. The ask
     /// is made once and never again by this node.
-    pub(super) async fn carry_for_a_program(&self, quest: &str, to: &str, why: &str) -> Reply {
+    ///
+    /// `standing` says how long the order stands through its
+    /// session's refusal, handed on as it is said and refused first
+    /// where no order stands so long ([`Standing::refused`]); or that
+    /// the program takes the order back, which takes no turn and is
+    /// asked of the machine at once ([`Self::take_back_asked`]).
+    pub(super) async fn carry_for_a_program(
+        &self,
+        quest: &str,
+        to: &str,
+        (why, standing): (&str, Standing),
+    ) -> Reply {
         let (client, processes) = (self.client, self.processes.clone());
         let told = tokio::task::spawn_blocking(move || {
             asker::agents_own(client, &processes, "carry a hypha")
@@ -212,12 +225,16 @@ impl<S: Store> Shared<S> {
         .await
         .map_err(|error| format!("who asks couldn't be told: {error}"))?;
         let Some((unit, persons)) = told else {
+            if standing.withdrawn {
+                return Err(taken_back::in_no_unit(&self.machine));
+            }
             return self.carry_back(quest, to).await;
         };
+        standing.refused(&self.machine).map_or(Ok(()), Err)?;
         let sessions = self.lock().state.sessions();
         if self.leaves_by(&unit, &sessions, quest, to) {
             return self
-                .carry_off_here((&unit, why), (quest, to), &sessions)
+                .carry_off_here((&unit, why, standing), (quest, to), &sessions)
                 .await;
         }
         let from = match self.between_machines(&sessions, quest, to) {
@@ -232,6 +249,9 @@ impl<S: Store> Shared<S> {
                 return Err(persons);
             }
         };
+        if standing.withdrawn {
+            return self.take_back_asked(&unit, (quest, &from, to)).await;
+        }
         reason(&unit, &self.machine, why)?;
         let pair = Turns::pair(&from, to);
         let taking = self.turns.take(&pair, quest).inspect_err(|held| {
@@ -249,7 +269,7 @@ impl<S: Store> Shared<S> {
             .filter(session)
             .any(|one| one.window.is_some());
         let (answered, under_way) = self
-            .ask_its_machine((&unit, why), (quest, &from, to), joined)
+            .ask_its_machine((&unit, why, standing), (quest, &from, to), joined)
             .await;
         if under_way {
             self.turn_until_seen(pair, taking, (quest, &from, to), before);
@@ -312,7 +332,7 @@ impl<S: Store> Shared<S> {
     /// say so ([`JOINED`]), and its asker chooses.
     async fn ask_its_machine(
         &self,
-        (unit, why): (&str, &str),
+        (unit, why, standing): (&str, &str, Standing),
         (quest, from, to): (&str, &str, &str),
         joined: bool,
     ) -> (Reply, bool) {
@@ -323,6 +343,7 @@ impl<S: Store> Shared<S> {
         let asked = ByAProgram {
             unit: unit.to_owned(),
             why: why.to_owned(),
+            standing,
         };
         let carried = self.asks.carry_asked(from, quest, to, asked).await;
         let asks = format!(

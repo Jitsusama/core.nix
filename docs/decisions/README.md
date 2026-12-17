@@ -19,6 +19,7 @@ replaces it and says so.
 | [0011][11] | Build the ErgoDox's firmware here            |
 | [0012][12] | No CI                                        |
 | [0013][13] | The module lists are files `flake.nix` reads |
+| [0014][14] | The `lib` outputs are a file `flake.nix` reads |
 
 A new record copies the shape of the others: Status, Context, Decision,
 Alternatives and Consequences, numbered after the last.
@@ -36,3 +37,4 @@ Alternatives and Consequences, numbered after the last.
 [11]: 0011-build-the-ergodox-firmware-here.md
 [12]: 0012-no-ci.md
 [13]: 0013-module-lists-beside-the-flake.md
+[14]: 0014-lib-outputs-beside-the-flake.md

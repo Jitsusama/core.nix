@@ -85,6 +85,7 @@ function cell(over: Partial<OwnEnding> = {}): { own: OwnEnding; seen: Seen } {
 		open: { planUnchecked: 3, liveChildren: 0, changes: 1, waiting: 0 },
 		web: ["HARBOR", "KESTRL", "OSPREY", "TERN22"],
 		mayBeTheirs: async () => undefined,
+		showsNoAsk: async () => false,
 		dir,
 		now: () => NOW,
 		messagesSince: () => seen.messages,
@@ -96,7 +97,7 @@ function cell(over: Partial<OwnEnding> = {}): { own: OwnEnding; seen: Seen } {
 			};
 		},
 		row: {
-			confirmed: true,
+			side: "laid",
 			state: () => seen.row,
 			lay: async (undelivered) => {
 				seen.rows.push(undelivered);
@@ -530,7 +531,7 @@ describe("a cell on the person's own ask ending itself", () => {
 		const { own, seen } = cell({
 			...HIS,
 			row: {
-				confirmed: true,
+				side: "laid",
 				state: () => "gone",
 				lay: async () => ({ written: false, said: "no folder is kept here" }),
 				settle: () => {},

@@ -13,7 +13,7 @@
 use serde_json::{Map, Value};
 
 use super::Shared;
-use crate::carry::ordered;
+use crate::carry::{Standing, ordered};
 use crate::daemon;
 use crate::steer::Steer;
 use crate::store::Store;
@@ -43,9 +43,16 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Steers for Shared<S> {
         }
     }
 
-    async fn carry(&self, quest: &str, to: &str, why: Option<&str>) -> Result<Value, String> {
-        let carried = match why {
-            Some(why) => Shared::carry_for_a_program(self, quest, to, why).await,
+    async fn carry(
+        &self,
+        quest: &str,
+        to: &str,
+        why: Option<&str>,
+        standing: Standing,
+    ) -> Result<Value, String> {
+        // A taking back says no reason, and is a program's all the same.
+        let carried = match why.or(standing.withdrawn.then_some("")) {
+            Some(why) => Shared::carry_for_a_program(self, quest, to, (why, standing)).await,
             None => Shared::carry_back(self, quest, to).await,
         };
         match carried? {

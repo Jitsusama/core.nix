@@ -58,6 +58,7 @@ import {
 	orderedAsWritten,
 	takenFrom,
 } from "../../../lib/mesh/steer-who.ts";
+import { laidTaken } from "../../../lib/mesh/waiting-laid.ts";
 import { lowerLook } from "../look-want.ts";
 import { sayEndedLooks, stands } from "../looks-clock.ts";
 import { leavesPaused } from "../pausing.ts";
@@ -635,6 +636,7 @@ export function createSteerer(m: MeshState) {
 					answerFromAway(one, inbox);
 					return;
 				}
+				if (laidTaken(m.waiting, one)) return;
 				// An ask to begin again is its seat's follower's to weigh, and
 				// says nothing of whether the person is at the desk.
 				if (one.act === "again") {
