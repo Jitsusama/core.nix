@@ -60,6 +60,8 @@ impl Counts {
     /// The counts as they stand on the machine below `root`, with those
     /// of the slice in the folder `slice`.
     pub fn of(root: &Path, slice: &Path) -> Self {
+        // A file that can't be read gives no count, so none of its kinds
+        // rises and a stall beside it is left unnamed, as it then is.
         let text = |file: PathBuf| fs::read_to_string(file).unwrap_or_default();
         let machine = text(root.join("proc/vmstat"));
         let own = text(slice.join("memory.stat"));
@@ -128,8 +130,9 @@ impl Counts {
 pub struct Reading {
     /// Unix nanoseconds.
     pub at: i64,
-    /// /proc/meminfo's `MemFree`, in KiB.
-    pub free_kib: u64,
+    /// /proc/meminfo's `MemFree`, in KiB, or none when it couldn't be
+    /// read.
+    pub free_kib: Option<u64>,
     /// The bytes each cgroup holds that none below it does, by its path:
     /// a program's own memory, or what programs that ended left their
     /// slice, as the cache of the files they read.
@@ -143,10 +146,12 @@ impl Reading {
     /// The machine below `root` as it stands at `at`, with the programs
     /// of the slice in the folder `slice`.
     pub fn of(root: &Path, slice: &Path, at: i64) -> Self {
-        let meminfo = fs::read_to_string(root.join("proc/meminfo")).unwrap_or_default();
         let mut reading = Reading {
             at,
-            free_kib: count(&meminfo, "MemFree:"),
+            // Unread, the free memory is left out rather than said as none.
+            free_kib: fs::read_to_string(root.join("proc/meminfo"))
+                .ok()
+                .map(|meminfo| count(&meminfo, "MemFree:")),
             ..Reading::default()
         };
         let cgroups = root.join("sys/fs/cgroup");
@@ -173,6 +178,8 @@ impl Reading {
                 .to_string()
         };
         if below.is_empty() && dir.starts_with(slice) && dir != slice {
+            // A program that ended since its folder was listed, or one the
+            // kernel keeps no pressure for, waited for nothing to name.
             let waited = fs::read_to_string(dir.join("memory.pressure"))
                 .ok()
                 .as_deref()
@@ -182,6 +189,8 @@ impl Reading {
             }
         }
         let children: u64 = below.iter().map(|dir| self.walk(cgroups, dir, slice)).sum();
+        // The root, a cgroup without the memory controller and one that
+        // ended since its folder was listed hold nothing to name.
         let holds: u64 = fs::read_to_string(dir.join("memory.current"))
             .ok()
             .and_then(|bytes| bytes.trim().parse().ok())
@@ -362,7 +371,12 @@ mod tests {
 
         let reading = machine.reading();
 
-        assert_eq!((reading.at, reading.free_kib), (7, 600_440));
+        assert_eq!((reading.at, reading.free_kib), (7, Some(600_440)));
+    }
+
+    #[test]
+    fn a_machine_whose_free_memory_cant_be_read_says_none_rather_than_nought() {
+        assert_eq!(Machine::new().reading().free_kib, None);
     }
 
     // A slice's figure holds its children's, so what it holds itself is

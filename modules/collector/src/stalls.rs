@@ -166,7 +166,10 @@ pub fn span(place: &str, stall: &Stall, ids: (String, String)) -> Span {
             ("refaults".into(), json!(counted.refaults)),
             ("major_faults".into(), json!(counted.major_faults)),
             ("ceiling_hits".into(), json!(counted.ceiling_hits)),
-            ("free_mib".into(), json!(stall.after.free_kib / 1024)),
+            (
+                "free_mib".into(),
+                json!(stall.after.free_kib.map(|kib| kib / 1024)),
+            ),
             (
                 "grew_over_ms".into(),
                 json!((stall.after.at - stall.before.at) / 1_000_000),
@@ -330,13 +333,13 @@ mod tests {
         let chrome = format!("{manager}/app.slice/app-chrome.scope");
         let before = Reading {
             at: 0,
-            free_kib: 900_000,
+            free_kib: Some(900_000),
             held: [(backup.clone(), 88 * mib)].into(),
             waited: [(chrome.clone(), 40)].into(),
         };
         let after = Reading {
             at: 9 * SECOND + SECOND / 2,
-            free_kib: 660_332,
+            free_kib: Some(660_332),
             held: [(backup, 1400 * mib), (chrome.clone(), 100 * mib)].into(),
             waited: [(chrome, 5941)].into(),
         };
