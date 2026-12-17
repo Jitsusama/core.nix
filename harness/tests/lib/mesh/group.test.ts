@@ -135,10 +135,10 @@ describe("a group's name", () => {
 		expect(groupNamed("#global")).toBe(ALL);
 	});
 
-	// The groups of a hypha's work are kept as `#quest/…` in what is
+	// The groups of a hypha's work are kept as `#quest/<tag>` in what is
 	// written, so a session that names one by the word hypha reaches
 	// the members it has, and joins no empty group of that name.
-	it("is a hypha's group as it is kept, where it is typed as #hypha/…", () => {
+	it("is a hypha's group as it is kept, where it is typed with the word hypha", () => {
 		expect(
 			[
 				groupNamed("#hypha/5gv2ah"),
