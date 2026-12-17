@@ -377,20 +377,14 @@ function sits(to) {
     }
     Mail.rises(to, "sits");
     if (!carrying && Mail.STANDS - to.now.puppy.x > Mail.BACKS) {
-        // From further off it trots out past its seat and turns to her as
-        // it sits, the one turn where a turn and then a sit were two.
-        Mail.turns(to, "sits");
-        Mail.steps(to, Mail.SETTLES - (Mail.TURNS - 1), "sits");
-        // Three quarters round, square on for one drawing, three quarters
-        // the other way, and down: the sit is shown once.
-        const { x, faces } = to.now.puppy;
-        const veers = Mail.DRAWN.veers.none;
-        Mail.show(to, Mail.HELD.veers, "sits",
-            { puppy: Mail.posed(veers, x + faces, "afoot", faces) });
-        Mail.show(to, Mail.HELD.turns, "sits",
-            { puppy: Mail.posed(Mail.DRAWN.turned, x + 2 * faces) });
-        Mail.show(to, Mail.HELD.veers, "sits",
-            { puppy: Mail.posed(veers, x + 3 * faces, "afoot", -faces) });
+        // From further off it turns away into its trot, trots out past
+        // its seat and comes round to her as it sits, each turn through
+        // a step (Mail.TURNED): three quarters round, square on for one
+        // drawing, three quarters the other way, and down, its last
+        // drawing of the turn where it settles, so the sit is shown once.
+        Mail.turns(to, "sits", Mail.TURNED.away);
+        Mail.steps(to, Mail.SETTLES - (Mail.TURNS - 1) - Mail.TURNED.round[2], "sits", true);
+        Mail.turns(to, "sits", Mail.TURNED.round);
         seats(to);
         return;
     }

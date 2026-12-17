@@ -28,7 +28,14 @@ and then told when to ask again; and one asked after a presence is
 refused. A node that hangs from a machine hands its link the ask with
 the hold and the session, and says that machine's answer second under
 the name its link knows it by, its refusal as why it said nothing,
-and none of an answer past a bound.
+and none of an answer past a bound. Where that machine says nothing
+the workers beside this one are asked the same words, and an answer
+names six of them at the most, those that named a quest first; where
+it answers, none of them is asked.
+
+`older.rs` holds the refusals a worker's node knows a machine of
+another build by, in each wording an end writes, for the cases of
+`../beside.rs` that hold the node to reading both.
 
 `viewed.rs` holds a quest's open view read through the worker socket,
 a module of `../hyphae.rs` that shares its helpers. A session in a

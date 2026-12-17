@@ -19,11 +19,16 @@ import {
 	laid,
 	lineNeedsWorkflow,
 	QUEST,
+	refHere,
 	SESSION,
 	SESSIONS,
 	session,
 	WORDS,
 } from "./wired.ts";
+
+const { firingsFolder, keepHeld } = await import(
+	"../../../lib/internal/firings/kept.ts"
+);
 
 const { lineNeedIn, lineNeedText, lineSha } = await import(
 	"../../../lib/mesh/line-need.ts"
@@ -137,6 +142,38 @@ describe("a line typed to a session on the workflow", () => {
 
 		expect(put).toHaveLength(1);
 		expect(counted).toHaveLength(2);
+	});
+
+	it("is named in the count and in its log by its sum under the machine's key, never its plain sum", async () => {
+		answers["deep-1"] = BEYOND;
+		const { pi, counted, reads, ends } = session();
+
+		await reads(WORDS);
+		await ends();
+
+		const ref = await refHere(WORDS);
+		expect(counted.map((row) => row.ref)).toEqual([ref, ref]);
+		expect(pi.recorded.entries).toMatchObject([{ data: { ref } }]);
+		const said = JSON.stringify([counted, pi.recorded.entries]);
+		expect(said).not.toContain(lineSha(WORDS));
+	});
+
+	it("goes nowhere where the machine's count holds a need another session sent for the same words", async () => {
+		answers["deep-1"] = BEYOND;
+		await keepHeld(firingsFolder(), {
+			at: new Date().toISOString(),
+			mechanism: "line-need",
+			fired: 1,
+			session: "019b2f1e-0000-7000-8000-00000000000b",
+			ref: await refHere(WORDS),
+		});
+		const { put, counted, reads, ends } = session();
+
+		await reads(WORDS);
+		await ends();
+
+		expect(put).toEqual([]);
+		expect(counted.map((row) => row.mechanism)).toEqual(["line-judge"]);
 	});
 
 	it("is read by the session without waiting on its road", async () => {

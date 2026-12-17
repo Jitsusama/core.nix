@@ -128,6 +128,7 @@ impl DeskStart {
             once: Some(self.once()),
             surface: None,
             screen: Screen::Pis,
+            fence: None,
         }
     }
 

@@ -394,6 +394,9 @@ export function onRuns(
 		// The node removes its presence file then too, and nothing else on
 		// a room says the groups it had joined: its log keeps what its file
 		// would have said of this end (lib/mesh/worker-presences.ts).
+		// Its words held for their time are told first, so what is kept
+		// holds them (lib/mesh/presence-pace.ts).
+		m.peer?.tellHeld();
 		const said =
 			m.peer && m.nodeKeepsPresence()
 				? m.presences.of(m.peer.session)

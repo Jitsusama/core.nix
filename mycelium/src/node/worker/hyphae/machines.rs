@@ -20,7 +20,7 @@ use crate::wire::{Document, Hypha, Response};
 /// nothing of a quest, ahead of each machine beside that was asked
 /// and why it answered nothing.
 pub(super) const NOR_BESIDE: &str = "; and none of the machines beside it that its record says were given \
-                          the quest too answered for it: ";
+                          the hypha too answered for it: ";
 
 /// The most letters of why a machine beside answered nothing that a
 /// refusal says, since that machine wrote them.
@@ -46,8 +46,8 @@ fn says_again(why: &str) -> bool {
 /// from said nothing, ahead of the one machine a line here says
 /// keeps copies of the quests shared with it and why it answered no
 /// view ([`view_or_copy`]).
-pub(super) const NOR_COPY: &str = "; nor did the machine a line here says keeps copies of the quests \
-                        shared with it answer one: ";
+pub(super) const NOR_COPY: &str = "; nor did the machine a line here says keeps copies of the \
+                        hyphae shared with it answer one: ";
 
 /// The most machines beside this one asked for a quest no record
 /// names a machine for ([`unnamed`]), the first by name,
@@ -62,18 +62,28 @@ const MOST_UNNAMED: usize = 32;
 pub(super) const NOR_PROVEN: &str =
     "; nor did any machine beside it that a link here proves answer for it: ";
 
-/// How a link here too old to be asked for a quest is refused
-/// ([`crate::link::carried`]), which says nothing of the quest.
-const TOO_OLD: &str = "is too old to carry a quest's ask";
+/// How a link here too old to be asked for a hypha is refused
+/// ([`crate::link::carried`]), which says nothing of the hypha: as a
+/// link writes it, and as one will once it says hypha. The second is
+/// read here ahead of any end that writes it, since an end and its
+/// node may be of two builds.
+const TOO_OLD: [&str; 2] = [
+    "is too old to carry a quest's ask",
+    "is too old to carry a hypha's ask",
+];
 
 /// How a link refuses a quest's ask for a machine whose own mycelium
 /// is older than that ask, and how that machine's end refuses one
 /// where it holds no node's socket or no shares to answer by
 /// ([`crate::link`], whose tests hold both): neither says anything
-/// of the quest, since that machine answers none at all.
-const ANSWERS_NONE: [&str; 2] = [
+/// of the hypha, since that machine answers none at all. Each is
+/// here as a link writes it and, after it, as one will once it says
+/// hypha, read ahead of any end that writes it as [`TOO_OLD`] is.
+const ANSWERS_NONE: [&str; 4] = [
     "is too old to answer a quest asked of it",
+    "is too old to answer a hypha asked of it",
     "answers no quest over this link",
+    "answers no hypha over this link",
 ];
 
 /// What is answered through `asks` for the quest, the document and
@@ -252,11 +262,11 @@ pub(super) async fn view_or_copy(
                     // any end not given it is told: no copy of it.
                     Ok((Some(false), _)) => {
                         uncopied = Some(format!(
-                            "{keeper} says only that the quest keeps its documents home"
+                            "{keeper} says only that the hypha keeps its documents home"
                         ));
                     }
                     Ok((None, _)) => {
-                        uncopied = Some(format!("{keeper} answered no view of the quest"));
+                        uncopied = Some(format!("{keeper} answered no view of the hypha"));
                     }
                     Err(why) => uncopied = Some(why),
                 }
@@ -467,13 +477,15 @@ pub(in super::super) async fn unnamed(
 /// with the other machine asked nothing: its end asks no quest over
 /// a link nothing proves ([`NO_QUEST_ASKED`]), the link is too old to
 /// carry the ask ([`TOO_OLD`]), or the other machine's mycelium is
-/// too old to answer one (the first of [`ANSWERS_NONE`]).
+/// too old to answer one (the first two of [`ANSWERS_NONE`]).
 pub(super) fn asked_nothing(refusal: &str) -> bool {
     let unsent = [
         NO_QUEST_ASKED[0],
         NO_QUEST_ASKED[1],
-        TOO_OLD,
+        TOO_OLD[0],
+        TOO_OLD[1],
         ANSWERS_NONE[0],
+        ANSWERS_NONE[1],
     ];
     unsent.iter().any(|tail| refusal.ends_with(tail))
 }
@@ -530,12 +542,12 @@ fn answered(
     let answer = match said? {
         Response::Hypha(answer) => *answer,
         // No other answer is taken for a quest's ask, and why is said.
-        _ => return Err(format!("{machine} answered no quest")),
+        _ => return Err(format!("{machine} answered no hypha")),
     };
     // The link holds an answer to the id asked; the key is what a
     // reader of the kind knows the record by.
     if answer.record.get("key").and_then(|key| key.as_str()) != Some(&format!("{KIND}:{quest}")) {
-        return Err(format!("{machine} answered another quest than was asked"));
+        return Err(format!("{machine} answered another hypha than was asked"));
     }
     Ok((machine.to_owned(), answer))
 }

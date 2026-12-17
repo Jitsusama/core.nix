@@ -122,10 +122,10 @@ impl Documents {
             return Err(SLOW.to_owned());
         };
         let said = read
-            .map_err(|error| format!("the reading of this node's quests stopped: {error}"))?
+            .map_err(|error| format!("the reading of this node's hyphae stopped: {error}"))?
             .map_err(|missing| missing.said().to_owned())?;
         self.told(format!(
-            "mycelium: {by} asked which of this node's quests say {words} words, and was \
+            "mycelium: {by} asked which of this node's hyphae say {words} words, and was \
              answered {} rows",
             said.rows.len()
         ));

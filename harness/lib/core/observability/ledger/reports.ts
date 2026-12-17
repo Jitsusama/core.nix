@@ -254,7 +254,9 @@ export async function costBy(
 		cost: number | null;
 		turns: number;
 	}>(
-		`SELECT ${column} AS key, SUM(cost_total) AS cost, COUNT(*) AS turns
+		// A rolled row counts as the turns it stands for.
+		`SELECT ${column} AS key, SUM(cost_total) AS cost,
+				SUM(COALESCE(turns.rolled, 1)) AS turns
 			FROM turns
 			LEFT JOIN sessions ON sessions.session_id = turns.session_id
 			GROUP BY ${column} ORDER BY cost DESC`,

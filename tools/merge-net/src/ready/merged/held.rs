@@ -46,16 +46,20 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::SYSTEM;
+use crate::state::short;
 
 mod fits;
 mod joined;
 
+pub(crate) use joined::Head;
+
 /// The check that says each held count, whose log at main says what
 /// a head's own rise is counted from.
-const CHECK: &str = "no-change-raises-a-held-count";
+pub(crate) const CHECK: &str = "no-change-raises-a-held-count";
 
-/// How long nix is given to say what the check said at main, in
-/// seconds, by its kept log and then by building it once more.
+/// How long nix is given to say what the check said at a commit it
+/// has built, in seconds: by its kept log, and then by building it
+/// once more where a cache gave it and so no log is kept here.
 const LOG_WITHIN: u64 = 120;
 
 /// What separates a count from its figure where the count is over it.
@@ -115,6 +119,18 @@ fn count(line: &str) -> Option<(&str, (u64, u64))> {
     let (count, rest) = rest.split_once(OVER).or_else(|| rest.split_once(UNDER))?;
     let figure: String = rest.chars().take_while(char::is_ascii_digit).collect();
     Some((name, (count.parse().ok()?, figure.parse().ok()?)))
+}
+
+/// Each count over its figure in `said`, what nix said of a build of
+/// the check, where a builder ended in it as code-health does for a
+/// count over its figure: its name, with the count and the figure.
+/// None where the check failed any other way. The net reads main's
+/// own failure by this (`watch/over.rs`), so it and `ready` call the
+/// same failure a count over.
+pub(crate) fn over_alone(said: &str) -> Option<BTreeMap<&str, (u64, u64)>> {
+    let named = said.lines().filter(|line| line.contains(OVER));
+    let over: BTreeMap<_, _> = named.filter_map(count).collect();
+    (fits::ended_over(said) && !over.is_empty()).then_some(over)
 }
 
 /// What `refused`, a refusal that quotes what nix said at the merge,
@@ -203,45 +219,78 @@ pub(super) fn roomed(refused: String, mains: &dyn Fn() -> Option<String>) -> Str
     }
 }
 
+/// Whether `said`, what nix said where it was asked what the check
+/// counted at a commit, is believed: it names a count, and nix ended
+/// `well` or, building the check for the `first` time, named a
+/// builder that ended as code-health does for a count over its
+/// figure, which says its counts as it fails. A build that failed any
+/// other way, one stopped at its limit among them, may have said one
+/// count and not another, and a count no line names is read as
+/// standing at its figure (`held/fits.rs`).
+fn believed(said: &str, well: bool, first: bool) -> bool {
+    let counted = said.lines().any(|line| count(line).is_some());
+    counted && (well || (first && fits::ended_over(said)))
+}
+
 /// What the check of held counts said at `main`, a commit of the
 /// checkout at `top`: the log nix kept of its build, or, where a
 /// cache gave the check and so no log is kept here, what it says built
-/// once more, or, where this machine never built it, as the main a
-/// gate elsewhere was joined on, what it says built for the first
-/// time. That last build is read however it ends, since a check that
-/// fails there for a count over its figure says its counts as it
-/// does. None where nix says none of them within [`LOG_WITHIN`].
+/// once more, each within [`LOG_WITHIN`]. Or, where this machine
+/// never built it, as the main a gate elsewhere was joined on, what
+/// it says built for the first time, which is said before it. That
+/// build runs that commit's own code-health, built first where the
+/// store lacks it, so it has the time a build of one check has at
+/// the merge; a build stopped sooner keeps nothing, and the next ask
+/// would be stopped at the same place. None where nix says none of
+/// them that is believed ([`believed`]).
 pub(super) fn logged(top: &str, main: &str) -> Option<String> {
     let of = format!("git+file://{top}?rev={main}#checks.{SYSTEM}.{CHECK}");
     let of = of.as_str();
-    let asks: [(&[&str], bool); 3] = [
-        (&["log", of], false),
-        (&["build", "--no-link", "--rebuild", "-L", of], false),
-        (&["build", "--no-link", "-L", of], true),
+    let asks: [(&[&str], u64, bool); 3] = [
+        (&["log", of], LOG_WITHIN, false),
+        (
+            &["build", "--no-link", "--rebuild", "-L", of],
+            LOG_WITHIN,
+            false,
+        ),
+        (&["build", "--no-link", "-L", of], super::within(1), true),
     ];
-    asks.iter().find_map(|(asked, however)| {
-        let ran = super::bounded(LOG_WITHIN).args(*asked).output().ok()?;
+    asks.iter().find_map(|(asked, within, first)| {
+        if *first {
+            eprintln!(
+                "merge-net: building {CHECK} alone at {}, here, for the first time, to \
+                 read what it counted there",
+                short(main)
+            );
+        }
+        let ran = super::bounded(*within).args(*asked).output().ok()?;
+        let stopped = ran
+            .status
+            .code()
+            .is_some_and(|code| super::STOPPED.contains(&code));
+        if *first && stopped {
+            eprintln!("merge-net: that build was stopped, not done within {within} seconds");
+        }
         let said = [ran.stdout, ran.stderr].concat();
         let said = String::from_utf8_lossy(&said).into_owned();
-        let counted = said.lines().any(|line| count(line).is_some());
-        ((ran.status.success() || *however) && counted).then_some(said)
+        believed(&said, ran.status.success(), *first).then_some(said)
     })
 }
 
-/// `refused`, the refusal of `commit` at what it lands on `main` as,
-/// taken back where the merge fails for a held count alone and the
-/// head's own rise fits the room at the main its gate was joined on
-/// (`held/fits.rs`), which is said; else as [`roomed`] ends it. The
-/// checkout is at `top`, `also` are the checks built beside those
-/// that judge the whole tree, and `pass` is the commit the changed
-/// checks it merges on passed at.
-pub(super) fn fitted(
-    refused: String,
-    top: &str,
-    [commit, main, pass]: [&str; 3],
-    also: &[String],
-) -> Result<(), String> {
+/// `refused`, the refusal of the head `of` at what it lands on main
+/// as, taken back where the merge fails for a held count alone and
+/// the head's own rise fits the room at the main its gate was joined
+/// on (`held/fits.rs`), which is said; else as [`roomed`] ends it.
+/// The checkout is at `top`, and `also` are the checks built beside
+/// those that judge the whole tree.
+///
+/// Nothing is kept of a head that merges this way (`weighed.rs`
+/// keeps a weighing only of a merge whose checks all pass): it lands
+/// main over a figure, so each ask weighs it whole again, against
+/// main as it then stands.
+pub(super) fn fitted(refused: String, top: &str, of: &Head, also: &[String]) -> Result<(), String> {
     let repo = Path::new(".");
+    let Head { commit, main, .. } = *of;
     let Ok(lands) = super::lands_as(repo, main, commit) else {
         return Err(refused);
     };
@@ -255,8 +304,9 @@ pub(super) fn fitted(
         build: &|at, checks| super::built(&super::bounded, top, at, checks),
         logged: &|at| logged(top, at),
         held: &|at, name| fits::held_in(repo, at, name),
-        joined: &|| joined::mains(repo, (commit, main, pass), &|word| std::env::var_os(word)),
+        joined: &|| joined::mains(repo, of, &|word| std::env::var_os(word)),
         say: &|line| eprintln!("merge-net: {line}"),
+        unjudged: &|| crate::ready::stands::unjudged(()),
     };
     fits::fitted_by(refused, (&lands, main), &checks, &asks)
 }
@@ -407,6 +457,61 @@ mod tests {
             assert!(
                 !no_higher(&at_merge, &main),
                 "a head that {why} was read as main's red: {at_merge}"
+            );
+        }
+    }
+
+    // A count no line names is read as standing at its figure, so what
+    // a build said is believed only where it says every count it has.
+    #[test]
+    fn what_nix_said_of_the_counts_at_a_commit_is_believed_only_where_it_says_them_all() {
+        let under = "duplicated-lines: 38100 now, under its held 38115.\n";
+        let echoed = format!("no-change-raises-a-held-count> {under}");
+        let over = nix_said(38123, 50645, UNDER_ITS);
+        let another_way = over.replace("exit code 77", "exit code 1");
+        for (why, said, well, first, believes) in [
+            ("a kept log", under, true, false, true),
+            (
+                "a first build that passed",
+                echoed.as_str(),
+                true,
+                true,
+                true,
+            ),
+            (
+                "a first build that failed for a count over its figure",
+                over.as_str(),
+                false,
+                true,
+                true,
+            ),
+            (
+                "a build once more that failed",
+                over.as_str(),
+                false,
+                false,
+                false,
+            ),
+            (
+                "a first build that failed another way, a count said",
+                another_way.as_str(),
+                false,
+                true,
+                false,
+            ),
+            (
+                "a first build stopped at its limit, a count said",
+                echoed.as_str(),
+                false,
+                true,
+                false,
+            ),
+            ("a log that names no count", "built\n", true, false, false),
+        ] {
+            assert_eq!(
+                believed(said, well, first),
+                believes,
+                "{why} was believed, or wasn't, wrongly"
             );
         }
     }

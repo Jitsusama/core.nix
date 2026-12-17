@@ -6,9 +6,8 @@
 # lower its line when you take the word out, and take the line off at
 # 0. No line is ever raised: say hypha, by lib/core/quest/said.ts. The
 # rename is done when no line is left.
-extensions/mesh-workflow/steer.ts 2
+extensions/mesh-workflow/steer.ts 1
 extensions/mesh-workflow/tools.ts 1
-extensions/mesh-workflow/tools/asks-true.ts 1
 extensions/review-integration/roster.ts 1
 extensions/review-integration/tools/ask-tool.ts 1
 extensions/spend-workflow/audit.ts 2
@@ -21,7 +20,7 @@ lib/internal/quest/share-asked.ts 1
 lib/internal/sandbox/quest-folders.ts 1
 lib/internal/secrets/machine-ask.ts 1
 lib/mesh/led-areas.ts 1
-lib/mesh/looks/looks.ts 2
+lib/mesh/looks/looks.ts 1
 lib/mesh/sprouted-own.ts 1
 lib/mesh/waiting.ts 1
 scripts/learning-sensor.ts 2

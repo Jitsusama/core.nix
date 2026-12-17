@@ -67,6 +67,13 @@ Tests of `../mod.rs` kept apart from its own, each a module of them:
   held whole, with the node said by the name of the machine the
   carry is handed as where it runs, in each sentence, and with
   what the other machine never came to hold said after it.
+- `parts_sent.rs`: the parts of a carried session's scratch, sent
+  by the bulk road. The carry asks its node to send them once the
+  machine carried to holds the done file that names them, and
+  waits for none: once its sessions run, one look says how many
+  landed. A part refused, a send the node takes none of, and a done
+  file never held where it goes fail nothing and are said, with
+  where the parts stay.
 - `refused_later.rs`: what a carry says once its node refused to
   tell a later session. The node that carries on those told, or
   couldn't judge their starts, is said by its machine's name: in

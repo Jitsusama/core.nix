@@ -1,1 +1,1 @@
-{ "harness/extensions" = 48; }
+{ "harness/extensions" = 41; }

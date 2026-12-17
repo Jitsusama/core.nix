@@ -398,7 +398,7 @@ fn named(files: &[String]) -> String {
 /// kinds, and only the first is a weighing or a pass heard through.
 fn kept_as(on: &str) -> &'static str {
     match on {
-        apart::YES => "a yes that stood past a move of main",
+        on if on.starts_with(apart::YES) => "a yes that stood past a move of main",
         on if on.starts_with("met-") => "a move of main that met the harness's gate",
         _ => "a weighing heard through what main moved",
     }
