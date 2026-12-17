@@ -391,11 +391,12 @@ export interface Presence
 	readonly toDos?: readonly SaidToDo[];
 	/**
 	 * The to-dos its session still holds, each by its key,
-	 * `<quest>:<id>`: its own, of any quest, that its waiting folder
-	 * keeps unsettled, said once it has read that folder and afresh as
-	 * it ends, so a key the list lacks is settled (presence-to-dos.ts).
-	 * Empty where it holds none. Missing where it can't say: before
-	 * that read, the folder unread, or more held than it lists.
+	 * `<quest>:<id>`: its own, of any quest but one kept home, that
+	 * its waiting folder keeps unsettled, read as its peer is made, as
+	 * it says its to-dos, as it parks and afresh as it ends, so a key
+	 * the list lacks is settled (presence-to-dos.ts). Empty where it
+	 * holds none. Missing where it can't say: the folder unread, or
+	 * more held than it lists.
 	 */
 	readonly toDosHeld?: readonly string[];
 	/**

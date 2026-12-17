@@ -30,14 +30,15 @@
  * Beside them a presence says which to-dos its session still holds,
  * `toDosHeld`: the key, `<quest>:<id>`, of each of its own, of any
  * quest, that its waiting folder keeps unsettled, and no word of any.
- * It is said once the session has read that folder, in every presence
- * from there, an ended one's too, where it is read afresh, so a
- * reader that missed a settling learns of it from the session's last
- * word: a key it lacks is settled, and an empty list holds none. It
- * is the whole list or nothing. Missing, the session can't say: it
- * has not read its folder yet, could not, holds more than
- * `MOST_TO_DOS_HELD`, or runs a harness from before the list was
- * said, and a reader keeps what it knew.
+ * None is named of a quest kept home, whose to-dos no presence says.
+ * The folder is read as its peer is made, each time it says its
+ * to-dos, as it parks and afresh as it ends, and the list is said in
+ * every presence, an ended one's too, so a reader that missed a
+ * settling learns of it from the session's last word: a key it lacks
+ * is settled, and an empty list holds none. It is the whole list or
+ * nothing. Missing, the session can't say: it could not read its
+ * folder, holds more than `MOST_TO_DOS_HELD`, or runs a harness from
+ * before the list was said, and a reader keeps what it knew.
  */
 
 import { isRecord } from "../internal/record.ts";
@@ -257,21 +258,31 @@ const KEY_CHARS = NAME_CHARS * 2 + 1;
  * The keys of the to-dos `session` still holds among `items`, every
  * item its waiting folder keeps: one for each of its own, of any
  * quest, or nothing where it can't say, the folder unread or more
- * held than a presence says. One naming no quest or id, which no
- * presence said as a to-do either, has no key. They are said in one
- * order, so a folder read again unchanged says the same.
+ * held than a presence says. One naming no quest or id, or of a quest
+ * `keptHome` says keeps its words home, has no key: no presence said
+ * it as a to-do either. They are said in one order, so a folder read
+ * again unchanged says the same.
  */
 export function toDosHeldBy(
 	items: readonly WaitingItem[] | undefined,
 	session: string,
+	keptHome: (quest: string) => boolean,
 ): readonly string[] | undefined {
 	if (items === undefined) return undefined;
 	const keys = new Set<string>();
+	const home = new Map<string, boolean>();
+	const isHome = (quest: string) => {
+		const known = home.get(quest) ?? keptHome(quest);
+		home.set(quest, known);
+		return known;
+	};
 	for (const item of items) {
 		if (!isRecord(item.owner) || item.owner.session !== session) continue;
 		const quest = exact(item.quest, NAME_CHARS);
 		const id = exact(item.id, NAME_CHARS);
-		if (quest !== "" && id !== "") keys.add(`${quest}:${id}`);
+		if (quest !== "" && id !== "" && !isHome(quest)) {
+			keys.add(`${quest}:${id}`);
+		}
 	}
 	return keys.size > MOST_TO_DOS_HELD ? undefined : [...keys].sort();
 }

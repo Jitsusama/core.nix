@@ -389,8 +389,9 @@ export interface Peer {
 	/**
 	 * Say what it has waiting on the person, as its quest's file
 	 * keeps them, at once (see Presence's `toDos`), and with them which
-	 * of its own its waiting folder still keeps, read then (see
-	 * Presence's `toDosHeld`).
+	 * of its own its waiting folder still keeps, read then as it is
+	 * when the peer is made, parks and ends (see Presence's
+	 * `toDosHeld`).
 	 */
 	setToDos(items: readonly WaitingItem[]): void;
 	/**
@@ -924,14 +925,18 @@ export function localPeer(at: Surroundings): Peer {
 	let looks: readonly SaidLook[] | undefined;
 	// Never carried either: whoever keeps what waits says it at a start.
 	let toDos: readonly SaidToDo[] = [];
-	// Never carried either, nor said before it has read its waiting
-	// folder: what a last presence held may have settled since.
-	let toDosHeld: readonly string[] | undefined;
+	// Never carried either: what a last presence held may have settled
+	// since, so it is read from its waiting folder as the peer is made,
+	// before its first presence, and none of a quest kept home is named.
+	const toDosHeldNow = () =>
+		at.waiting === undefined
+			? undefined
+			: toDosHeldBy(everyItemKnown(at.waiting), at.session, (of) =>
+					questKeptHome(at.records.quests, of),
+				);
+	let toDosHeld = toDosHeldNow();
 	const readToDosHeld = () => {
-		toDosHeld =
-			at.waiting === undefined
-				? undefined
-				: toDosHeldBy(everyItemKnown(at.waiting), at.session);
+		toDosHeld = toDosHeldNow();
 	};
 	// Never carried either: the code that loads says what it is as the
 	// session starts (lib/internal/session/code.ts).
@@ -1540,6 +1545,8 @@ export function localPeer(at: Surroundings): Peer {
 		park(wake) {
 			parked = true;
 			wakeFile = wake;
+			// Read as it parks: no clock of its own reads it again until it wakes.
+			readToDosHeld();
 			publish();
 			// A sender finds it parked by this, so it lands before the park.
 			at.presences.settle();

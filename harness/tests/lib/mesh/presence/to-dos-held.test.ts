@@ -169,38 +169,39 @@ describe("the to-dos a session still holds, as it ends", () => {
 });
 
 describe("the to-dos a session still holds, while it runs", () => {
-	it("are said once it has read its folder: none held where no folder was ever made", () => {
+	it("are said from its first presence: none held where no folder was ever made", () => {
 		const peer = localPeer(here());
-		const before = read();
+		const first = read()?.toDosHeld;
 
-		peer.setToDos([]);
-		const none = read()?.toDosHeld;
 		raise(peer, item());
 
-		expect(before, "before its first read").not.toHaveProperty("toDosHeld");
-		expect(none).toEqual([]);
+		expect(first, "read as the peer is made").toEqual([]);
 		expect(read()?.toDosHeld).toEqual([`${QUEST}:eero-login`]);
 		expect(read()?.ended).toBeUndefined();
 	});
 
-	it("are said by no peer made anew until it reads its folder, whatever the last one said", () => {
+	it("are read anew by a peer made anew, whatever the last one said", () => {
 		const at = here();
-		raise(localPeer(at), item());
+		const before = localPeer(at);
+		raise(before, item());
+		raise(before, item({ id: "router-look" }));
 		const last = read()?.toDosHeld;
+		// Settled by another hand while no peer of it read.
+		settleWaiting(folder, QUEST, "router-look");
 
 		// A reload in place: a new peer over the same presence.
-		const anew = localPeer(at);
-		const unread = read();
-		anew.setToDos([item()]);
+		localPeer(at);
 
-		expect(last).toEqual([`${QUEST}:eero-login`]);
-		expect(unread).not.toHaveProperty("toDosHeld");
+		expect(last).toEqual([`${QUEST}:eero-login`, `${QUEST}:router-look`]);
 		expect(read()?.toDosHeld).toEqual([`${QUEST}:eero-login`]);
 	});
 
-	it("stand as they were at a park, which reads nothing more and ends nothing", () => {
+	it("are read at a park, and stand as they were then: a parked peer reads nothing more and ends nothing", () => {
 		const peer = localPeer(here());
 		raise(peer, item());
+		raise(peer, item({ id: "router-look" }));
+		// Settled by another hand since it last said its to-dos.
+		settleWaiting(folder, QUEST, "router-look");
 
 		peer.park();
 		settleWaiting(folder, QUEST, "eero-login");
@@ -210,6 +211,23 @@ describe("the to-dos a session still holds, while it runs", () => {
 		expect(parked?.state).toBe("parked");
 		expect(parked?.ended).toBeUndefined();
 		expect(parked?.toDosHeld).toEqual([`${QUEST}:eero-login`]);
+	});
+
+	it("name none of a quest kept home, whose to-dos no presence says either", () => {
+		mkdirSync(join(root, "quests", OTHER_QUEST), { recursive: true });
+		writeFileSync(
+			join(root, "quests", OTHER_QUEST, "README.md"),
+			`---\nid: ${OTHER_QUEST}\nkind: quest\nparent: null\nstatus: active\npriority: active\nrank: 2\nstarted: 2026-10-21\nupdated: 2026-10-21\ndocuments: home\n---\n# ${OTHER_QUEST}\n`,
+		);
+		const peer = localPeer(here());
+		addWaiting(folder, item({ id: "router-look", quest: OTHER_QUEST }));
+		raise(peer, item());
+		const running = read()?.toDosHeld;
+
+		peer.end();
+
+		expect(running).toEqual([`${QUEST}:eero-login`]);
+		expect(read()?.toDosHeld).toEqual([`${QUEST}:eero-login`]);
 	});
 
 	it("are read as said by a reader only whole: a list past 64, or with a key out of shape, says nothing", () => {
