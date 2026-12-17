@@ -18,6 +18,12 @@
  * came back; a call in a run no line of theirs began raises
  * nothing; and a session that takes the row back leaves it as they
  * answered it.
+ *
+ * A row that came back says what its close asks at that moment.
+ * Where that changed since they kept it open, the row says the new
+ * words, and first that it changed, under the count it had, so
+ * nothing rings; their yes takes only what the row they pressed
+ * showed.
  */
 
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -60,6 +66,20 @@ const KEPT_OPEN = 'The person answered "Keep It Open" on the row';
 /** What a close is told once its row is back for their press. */
 const BACK =
 	"so the row that held this is back in their launcher as it was, with no bell, for their press.";
+
+/** How a row opens where it asks another thing than they answered. */
+const CHANGED = 'Changed since you answered "Keep It Open". ';
+
+/** What a Journey says of a row that came back asking another thing. */
+const ANEW = "Asked anew on its returned row, changed since he kept it open";
+
+/** What `row` says to them, or nothing where none stands. */
+const wordsOf = (row: WantEvent | undefined) =>
+	row === undefined || row.said === null ? "" : row.said;
+
+/** When the want of `row` began. */
+const startOf = (row: WantEvent | undefined) =>
+	row === undefined || row.said === null ? "" : row.since;
 
 /** The count `row` is said under. */
 const countOf = (row: WantEvent | undefined) =>
@@ -110,6 +130,13 @@ const hypha = async () => {
 		state.documentPath ?? "",
 		"# The plan\n\n## Work\n- [ ] open item\n",
 	);
+	const plan = state.documentPath ?? "";
+	/** Another item is open of it, so its conclude asks another thing. */
+	const opensAnother = () =>
+		writeFileSync(
+			plan,
+			"# The plan\n\n## Work\n- [ ] open item\n- [ ] another\n",
+		);
 	const why = "its work moved to another hypha";
 	const retires = (reason = why) => act({ action: "retire", id, reason });
 	const concludes = (reason = why) => act({ action: "conclude", id, reason });
@@ -125,6 +152,7 @@ const hypha = async () => {
 		retires,
 		concludes,
 		types,
+		opensAnother,
 		row,
 		picks,
 		startsAgain,
@@ -283,5 +311,118 @@ describe("a close they left by Keep It Open, once its row is back", () => {
 		takeBackWanted(ctx, key);
 		expect(next.row(), "a row stood once taken back").toBeUndefined();
 		expect(leftOnItsRow(ctx, key), "their answer was forgotten").toBe(true);
+	});
+});
+
+describe("a close they left by Keep It Open whose row came back, where what it asks changed since", () => {
+	it("says what the close asks now, and first that it changed, under the count and the start it had, and their yes takes what it shows", async () => {
+		const { state, concludes, types, opensAnother, row, picks, journey } =
+			await hypha();
+		await concludes();
+		picks("Keep It Open");
+		types("carry on with the rest");
+		await concludes();
+		const back = row();
+
+		opensAnother();
+		const held = refusal(await concludes());
+
+		const anew = row();
+		expect(wordsOf(anew).startsWith(CHANGED), wordsOf(anew)).toBe(true);
+		expect(wordsOf(anew).slice(CHANGED.length)).not.toBe(wordsOf(back));
+		expect(countOf(anew), "it rings under another count").toBe(countOf(back));
+		expect(startOf(anew), "its first start moved").toBe(startOf(back));
+		expect(held).toContain("The conclude is held on a row in their launcher");
+		expect(journey()).toContain(ANEW);
+
+		expect(picks("Autolyse It"), "the pick was taken").toBe(true);
+		expect(await concludes()).toMatchObject({ ok: true });
+		expect(state.questStatus).toBe("concluded");
+	});
+
+	it("comes back saying so where it changed while they had left it, under the count they answered", async () => {
+		const { concludes, types, opensAnother, row, picks, journey } =
+			await hypha();
+		await concludes();
+		const was = row();
+		picks("Keep It Open");
+
+		opensAnother();
+		types("carry on with the rest");
+		const held = refusal(await concludes());
+
+		const back = row();
+		expect(wordsOf(back).startsWith(CHANGED), wordsOf(back)).toBe(true);
+		expect(wordsOf(back).slice(CHANGED.length)).not.toBe(wordsOf(was));
+		expect(countOf(back), "it rings under another count").toBe(countOf(was));
+		expect(startOf(back), "its first start moved").toBe(startOf(was));
+		expect(held).toContain("saying what the conclude asks now");
+		expect(journey()).toContain(ANEW);
+	});
+
+	it("takes no answer made to the row as they answered it", async () => {
+		const { concludes, types, opensAnother, row, picks } = await hypha();
+		await concludes();
+		const was = row();
+		const yes = (was?.said === null ? undefined : was?.ask)?.choices.find(
+			(one) => one.label === "Autolyse It",
+		);
+		picks("Keep It Open");
+		opensAnother();
+		types("carry on with the rest");
+		await concludes();
+
+		answerWant(
+			wantId("approval", startOf(was)),
+			{ value: yes?.value ?? "" },
+			sessionWants(),
+			countOf(was),
+		);
+
+		expect(row(), "a yes to the words before lowered it").toBeDefined();
+		expect(refusal(await concludes())).toContain(
+			"The conclude is held on a row in their launcher",
+		);
+	});
+
+	it("is lowered and as they left it where the call comes in a run no line of theirs began", async () => {
+		const { ctx, id, concludes, types, opensAnother, row, picks } =
+			await hypha();
+		const key = sealActKey("conclude", id);
+		await concludes();
+		picks("Keep It Open");
+		types("carry on with the rest");
+		await concludes();
+
+		theirRunEnded(ctx, true);
+		opensAnother();
+		const held = refusal(await concludes());
+
+		expect(row(), "a row stood saying what it asks no more").toBeUndefined();
+		expect(held).toContain(KEPT_OPEN);
+		expect(leftOnItsRow(ctx, key), "their answer was forgotten").toBe(true);
+		expect(keptRowOf(key)).toBe("left");
+	});
+
+	it("is not closed by their yes where the close asks another thing than the row they pressed showed", async () => {
+		const { state, concludes, types, opensAnother, row, picks, journey } =
+			await hypha();
+		await concludes();
+		picks("Keep It Open");
+		types("carry on with the rest");
+		await concludes();
+		const back = row();
+		expect(picks("Autolyse It"), "the pick was taken").toBe(true);
+
+		opensAnother();
+		const held = refusal(await concludes());
+
+		expect(state.questStatus).toBe("active");
+		expect(wordsOf(row()).startsWith(CHANGED), wordsOf(row())).toBe(true);
+		expect(countOf(row()), "it rings under another count").toBe(countOf(back));
+		expect(held).toContain("saying what the conclude asks now");
+		expect(journey()).toContain(
+			"His yes on its returned row was to other words than the close asks now: not taken",
+		);
 	});
 });
