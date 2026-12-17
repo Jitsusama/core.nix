@@ -427,3 +427,27 @@ fn an_end_kept_again_leaves_another_holds_unread_file_as_it_lay() {
         "the new hold's outcome stands"
     );
 }
+
+// An end asked for the cell that led a starter that has ended is
+// read and refused, and no node ends a hold for one. The word kept
+// of who asked an end named that cell all the same.
+#[test]
+fn no_word_is_kept_of_an_end_asked_for_the_cell_that_led_an_ended_starter() {
+    use crate::hold::end::{Asker, Orphaned, Tree};
+    let led = Asker::Orphaned(Orphaned {
+        starter: "KESTRL".to_owned(),
+        ender: "OSPHT4".to_owned(),
+        hypha: "QEST-20261120-KESTRL".to_owned(),
+        tree: Tree::Pushed,
+    });
+    assert_eq!(
+        asked_by::word(&led, false),
+        None,
+        "no hold ends for such an asker, so none is kept as having asked"
+    );
+    assert_eq!(
+        asked_by::word(&Asker::Starter("kestrl".to_owned()), false),
+        Some("KESTRL".to_owned()),
+        "a starter's own end is kept by its address, as it was"
+    );
+}
