@@ -281,7 +281,21 @@ shipped and tested.
   `tree-release` from a session outside it, and `session-detach`
   for an attached record whose session is already gone. A
   `tree-release` reads every quest afresh, so on a host whose disk
-  is slow it is refused until the read answers. A conclude or a retire of the
+  is slow it is refused until the read answers. A `tree-release`
+  of a tree whose folder is already gone also clears the entry its
+  repository still keeps for it, that one alone, where the tree's
+  repository, the one the session stands in or that of another
+  tree of the quest lists it; its branch stays, and the quest need
+  hold no record of the tree (`verbs/tree-ended.ts`). An entry
+  locked by hand, or by a cut within the hour, stays. Short of
+  cutting a tree at the same path again, nothing else a session
+  may run clears one: a prune takes every gone tree's entry in the
+  repository and is refused. Gone is the folder not standing at
+  that path, as git judges it, so a tree moved by hand and never
+  repaired, or one on a disk not mounted, loses its entry and the
+  staged work that entry holds, as a prune would take it; an entry
+  at a commit on no branch has that commit said whole in the
+  answer, since the entry was its only name. A conclude or a retire of the
   loaded quest tells the provider of each tree it prunes that the
   tree's work has `ended`, and so does a `tree-release` with no
   force of a tree whose quest reads sealed (`verbs/tree-ended.ts`):
