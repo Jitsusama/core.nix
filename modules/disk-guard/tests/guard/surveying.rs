@@ -2,12 +2,13 @@
 //! builds were judged, and when upkeep comes again.
 
 use crate::daemon::{
-    CALM, Home, fake_system, held_tree, owned_trees, socket_dir, surveyed_before, tick, touch, wall,
+    CALM, Home, a_build_only_the_system_vouches_for, fake_system, held_tree, owned_trees,
+    surveyed_before, tick, touch, wall,
 };
 use crate::steps::{DRAINED, fill, margin_and_free, on_shm, writes_a_share};
 use disk_guard::clock::Tick;
 use disk_guard::config::{Config, Source};
-use disk_guard::daemon::{Guard, Places};
+use disk_guard::daemon::Guard;
 use disk_guard::pool::pool;
 use disk_guard::state::Memory;
 use disk_guard::units::{Size, Span};
@@ -284,15 +285,7 @@ fn upkeep_again_for_an_unheard_system_daemon_waits_out_the_spacing() {
     // The retry is a whole survey like any upkeep, and walks every source
     // ten minutes after the last: on 27 November each walked 15 GB.
     let home = Home::new();
-    let built = held_tree(&home, 400);
-    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
-    home.hidden(300, 77);
-    let sockets = socket_dir();
-    let socket = sockets.path().join("system.socket");
-    let places = Places {
-        system: Some(socket.clone()),
-        ..home.places()
-    };
+    let (built, _sockets, socket, places) = a_build_only_the_system_vouches_for(&home);
     let start = wall();
     let mut guard = Guard::new(crate::unpaced(owned_trees(&home)), &places).unwrap();
     guard.step(&after(start, 0.0), &CALM).unwrap();
@@ -321,15 +314,7 @@ fn a_retry_that_kept_unvouched_again_is_not_retried_after_a_disk_that_kept_nothi
     let (first, second) = two_disks();
     let scratch = first.path().join("scratch");
     let home = Home::within(second);
-    let built = held_tree(&home, 400);
-    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
-    home.hidden(300, 77);
-    let sockets = socket_dir();
-    let socket = sockets.path().join("system.socket");
-    let places = Places {
-        system: Some(socket.clone()),
-        ..home.places()
-    };
+    let (built, _sockets, socket, places) = a_build_only_the_system_vouches_for(&home);
     let config = with_scratch(owned_trees(&home), &scratch);
     let start = wall();
     let mut guard = Guard::new(crate::unpaced(config), &places).unwrap();
