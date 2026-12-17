@@ -10,6 +10,8 @@ cases of those helpers; each other file is a module of it by subject:
   by its letters, and each file that reads one named with what for.
 - `calls.rs`: each call a source names in backticks has its row in
   `../calls.md`, run by a case or owed by its keeper, and `UNRUN`.
+- `ended.rs`: where a source's tests module ends, at its own closing
+  line and at none a string in its tests holds.
 - `heard.rs`: a word another program said is read by the crate's one
   reader of a heard word and never by `serde_json`'s own reader of a
   value: each call of that reader and each derived field typed as a

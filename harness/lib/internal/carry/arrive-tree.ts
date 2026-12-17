@@ -24,7 +24,7 @@ import { within } from "../sandbox/tree-git.ts";
 import { placeJudged, placeRefused } from "./arrival-place.ts";
 import { andLeft, claimed, letGoOf } from "./clone-aside.ts";
 import { type Cut, cutFrom, holderOf, uncut } from "./cut.ts";
-import { flagIn, type HandedTree, underHome } from "./handover.ts";
+import { flagIn, type HandedTree, helperIn, underHome } from "./handover.ts";
 import { messageOf } from "./message.ts";
 import {
 	BOUNDED,
@@ -179,6 +179,14 @@ export async function arriveTree(
 			...line,
 			did: "refused",
 			why: `Its done file names ${flag}, which git could read as an option, so it isn't given to git.`,
+		};
+	}
+	const helper = helperIn(tree);
+	if (helper !== undefined) {
+		return {
+			...line,
+			did: "refused",
+			why: `Its done file names an origin git would hand to a program named for ${helper}, so it isn't given to git.`,
 		};
 	}
 	const judge = () =>

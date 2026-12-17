@@ -66,6 +66,24 @@ them, whether or not its own presence is then taken; and the hold's
 end or its park, which the node looks for as what it holds changes
 and each minute, lets them go, though a look that can't read what is
 held ends nothing. No timer does. A presence that says its session
+`ended` is let go by none of these at once: it stands a minute past
+the node's hold of its session, from the close or the look that
+would have let it go, and goes at the node's first look after, the
+one time the node counts for a presence. A link reads what its
+machine holds by its own beat, and tells an ended session's last
+word from what is still held, so the minute is what lets each
+machine linked hear what the session last said before it hears that
+it ended: the machine that made this one lists the session by that
+word, and by nothing it asked before and took back. While it
+stands so it holds no name against a session that presents, since
+the session a quest starts next answers to the address the ended one
+listed, and its own session presenting again takes it over. A
+presence that says no end goes as before, and so does the end of a
+session whose done file says it left for a carry within the last
+fifteen minutes, or that this node's record of carries says was
+carried from here, since the machine it went to speaks for it. A
+node that ends inside the minute takes the presence with it. A
+presence that says its session
 `ended` is answered `{"Ok": "Present"}` and not written where the
 connection holds that session already and the hold its process
 runs below lives so and starts with a command that names that
@@ -2050,7 +2068,10 @@ takes` and the call with no realm, its asker's own being the one it
 typed in.
 A node from before it took the key refuses a sprout
 that says it, as it does any key it doesn't know, and begins
-nothing. A sprout at the node's own socket names its quest on these
+nothing. The id a quest is made under, `quest_as`, which a sprout
+at the node's own socket may name (`"Sprout"`), is such a key
+here: a worker's session's sprout takes no `quest_as` in this
+build. A sprout at the node's own socket names its quest on these
 terms too (`"Sprout"`), and `mycelium sprout --quest` says the key to
 whichever socket it asks. It names no `asker`, as a sprout at the
 node's own socket may: the node here proves who asks by its hold,
@@ -3002,3 +3023,10 @@ machine or another, at this socket too: `{"Glimpse": {"on", "of",
 "kinds", "place"}}`, answered `{"Ok": {"Glimpsed": {"on", "of",
 "lines", "ended"}}}` ([Glimpses](glimpses.md#glimpses)). No node
 answers it yet.
+
+A session says a line the person typed at its own terminal, and asks
+whether one was and whether a steer it took was the person's, at this
+socket too: `Typed` and `WasSteered` on the connection that holds its
+presence, `WasTyped` there or on a connection of its own, each as
+[The Person's Marks](the-persons-marks.md#the-persons-marks) says. A
+mark said here bears `fenced: false`, always.

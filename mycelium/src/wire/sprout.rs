@@ -145,6 +145,20 @@ pub struct Sprout {
     /// draws where one it doesn't was asked for.
     #[serde(default, skip_serializing_if = "Screen::is_pis")]
     pub screen: Screen,
+    /// The id its session's quest is made under, where its asker
+    /// names one: an id the asker minted for a quest no session has
+    /// made, written as a quest's id is ([`crate::sprout::made_as`]),
+    /// so its asker can say the cell's address before a session of
+    /// it is up. It goes into the start's seed and nowhere else: the
+    /// session's harness makes the quest under it, or says why it
+    /// didn't, and no node keeps the id or judges whose it is. Never
+    /// said with `quest`, which names a quest that stands. Left out
+    /// where it names none. A node from before it refuses a sprout
+    /// that says it, as any field it doesn't know, naming the field,
+    /// so its asker asks again without it and learns the id once the
+    /// session is up.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quest_as: Option<String>,
 }
 
 impl Sprout {

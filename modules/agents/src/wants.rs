@@ -32,6 +32,7 @@ use serde_json::{Value, json};
 
 use crate::acts;
 use crate::address::{asked_by, capitals};
+use crate::by_page;
 use crate::clock;
 use crate::joels::{self, JoelCan};
 use crate::receipts;
@@ -129,7 +130,9 @@ impl Wants {
     /// first, as an answer steered is held to (`answer_by`), though
     /// nothing hears its session: what he bid is his say now, and the
     /// node holds it whoever reads it next. So his answer is kept here
-    /// only once the node says it keeps the bidding.
+    /// only once the node says it keeps the bidding. Words a page
+    /// pressed are kept with the page beside them (`by_page.rs`), so
+    /// they are handed later as a page's and never naming no surface.
     pub fn kept_answer_by(
         &self,
         said: &Value,
@@ -150,7 +153,7 @@ impl Wants {
         drop(held);
         Some(match bid::unkept(bid, node, surface) {
             Some(unkept) => Err(unkept),
-            None => Ok((address, answer)),
+            None => Ok((address, by_page::kept_as(answer, surface))),
         })
     }
 

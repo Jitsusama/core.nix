@@ -44,7 +44,11 @@ Singleton {
     // Those and what rides its machine's redial, as its standingThrough says them: what
     // the case sets for a session, else what it can act on.
     property var through: ({})
+    // How many times standingThrough was asked, counted in place, which notifies nothing:
+    // a case reads how often a session's move asks what each asks beside its first.
+    readonly property var throughAsked: ({ times: 0 })
     function standingThrough(session) {
+        throughAsked.times += 1;
         return through[String(session?.address ?? "")] ?? standingHere(session);
     }
     // For how many seconds each thing asked beside a first rides its machine's redial, by

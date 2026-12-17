@@ -1,0 +1,7 @@
+{
+	"name": "SWEEP_EVERY_MS",
+	"where": "lib/guardian/kept-rows.ts",
+	"number": 1,
+	"unit": "d",
+	"why": "How often the folder of kept rows is swept on a machine. Every start of every session asks, and only the first in a day lists the folder; a file past its keep lies a day longer at the most."
+}

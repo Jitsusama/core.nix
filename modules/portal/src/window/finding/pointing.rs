@@ -155,7 +155,7 @@ impl<Out: Write> Window<Out> {
     /// here and the node holds that cell: the one Return on such a
     /// look shows. A session's own question leads to its cell too,
     /// which is all it points at.
-    pub(super) fn led_by(&self, look: &Look) -> Option<Cell> {
+    pub(in crate::window) fn led_by(&self, look: &Look) -> Option<Cell> {
         let copied = self.opener.is_some() && look.whole.is_some();
         let leads = match look.kind {
             Kind::There => !copied,

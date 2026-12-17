@@ -1099,17 +1099,16 @@ impl Pinner {
         while let Ok((end, read)) = self.read.try_recv() {
             let timeout = fs::read_to_string("/proc/sys/net/netfilter/nf_conntrack_udp_timeout");
             let from = now + pin::settle(&timeout.unwrap_or_default());
+            let let_go = self.pinning.found(end, &read, from);
+            let again = self.pinning.again_in(now);
             if read.len() < pin::HEARD {
-                eprintln!(
-                    "a round toward the VPN's server heard {} of {} ports, too few to choose a pair",
-                    read.len(),
-                    pin::PORTS
-                );
+                eprintln!("{}", pin::too_few(read.len(), again));
             }
-            if let Some(first) = self.pinning.found(end, &read, from) {
+            if let Some(first) = let_go {
                 eprintln!("{}", pin::let_go(first, pin::UNJUDGED));
             }
-            if let Some(line) = pin::unchosen(&read).filter(|_| self.pinning.pinned.is_none()) {
+            let unchosen = pin::unchosen(&read, again);
+            if let Some(line) = unchosen.filter(|_| self.pinning.pinned.is_none()) {
                 eprintln!("{line}");
             }
             self.last = read;

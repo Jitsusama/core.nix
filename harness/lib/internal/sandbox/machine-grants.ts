@@ -67,8 +67,10 @@
  * lower-case letters and dashes and never a path, and
  * `/etc/pi-sandbox/strict-NAME-grants.json` is read in the machine's
  * own file's place, under the same checks (`grantsFile`). A name of
- * another shape, or one whose file isn't there, grants nothing and says
- * so: never the machine's own file, which may grant more. A fenced
+ * another shape, or one whose file isn't there or can't be taken,
+ * grants nothing, closes the network and says so: never the machine's
+ * own file, which may grant more, and never an open network, which
+ * the file its launcher meant may have closed. A fenced
  * command can't rename it for the next, since the variable is read from
  * the process that lays the fence, and every file it can name is one
  * only root wrote.
@@ -172,6 +174,22 @@ const WRITABLE_BY_OTHERS = 0o022;
 
 /** No grant at all: what a machine without a grants file, or a served session, gets. */
 export const NO_GRANTS: MachineGrants = { read: [], write: [] };
+
+/**
+ * What a session is left with where the file its launcher named can't
+ * be taken: no grant, and the network closed. A launcher names a file
+ * to grant less than the machine's own, so what that file would have
+ * said of the network isn't known, and closed is the only safe guess.
+ */
+const NAMED_AND_NOT_TAKEN: MachineGrants = {
+	read: [],
+	write: [],
+	network: false,
+};
+
+/** What the refusal of a named file adds to its why. */
+const NETWORK_CLOSED_TOO =
+	"; its launcher named a file, so the network is closed to its strict commands too";
 
 /**
  * A way to say why a grant was refused that writes each reason once, in
@@ -302,16 +320,17 @@ export function machineGrants(
 ): MachineGrants {
 	if (typeof path !== "string") {
 		disk.say(
-			`the strict profile and agent fence take no grant: ${path.unnamed}`,
+			`the strict profile and agent fence take no grant: ${path.unnamed}${NETWORK_CLOSED_TOO}`,
 		);
-		return NO_GRANTS;
+		return NAMED_AND_NOT_TAKEN;
 	}
 	const file = disk.lstat(path);
+	const named = path !== MACHINE_GRANTS;
 	const refused = (why: string): MachineGrants => {
 		disk.say(
-			`the strict profile and agent fence take no grant from ${path}: ${why}`,
+			`the strict profile and agent fence take no grant from ${path}: ${why}${named ? NETWORK_CLOSED_TOO : ""}`,
 		);
-		return NO_GRANTS;
+		return named ? NAMED_AND_NOT_TAKEN : NO_GRANTS;
 	};
 	const folder = disk.lstat(dirname(path));
 	if (file === undefined) {
@@ -324,11 +343,11 @@ export function machineGrants(
 		}
 		// A machine with no grants file is most machines, and says nothing;
 		// a file a launcher named is one its session was meant to have.
-		return path === MACHINE_GRANTS
-			? NO_GRANTS
-			: refused(
+		return named
+			? refused(
 					"its launcher named it and it isn't there, so nothing is granted, the machine's own file's grants neither",
-				);
+				)
+			: NO_GRANTS;
 	}
 	const root = disk.rootSeenAs();
 	const unsafe =
