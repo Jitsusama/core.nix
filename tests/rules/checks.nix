@@ -626,6 +626,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         night-shift = pkgs.callPackage ../../modules/night-shift/package.nix { };
         nix-offload = pkgs.callPackage ../../modules/nix-offload/offload/package.nix { };
         node-keys = pkgs.callPackage ../../modules/node-keys/package.nix { };
+        node-said = import ../../modules/gcp-node/node-said.nix { inherit pkgs; };
         noise-cancelled = dictation;
         notices = pkgs.callPackage ../../modules/notices/package.nix { };
         omni = pkgs.callPackage ../../modules/omni/package.nix { };
