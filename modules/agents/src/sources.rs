@@ -2119,9 +2119,10 @@ pub(crate) mod tests {
     // The loop's weighing and its making, run as it runs them. A
     // record new to a watch is told at once whatever its pace
     // (daemon-serve's change.rs), so only how sessions held do is made
-    // light, and where that brings a row the rows are made with it;
-    // the rest waits for the whole making owed, ahead of the telling,
-    // and what no record told at once reads is left to that alone.
+    // light, and where that brings a row the rows are made with it,
+    // as they are for whatever else may bring one and does; the rest
+    // waits for the whole making owed, ahead of the telling, and what
+    // no record told at once reads is left to that alone.
     #[test]
     fn how_sessions_do_is_made_light_until_it_brings_a_row() {
         use crate::served::Tier;
@@ -2206,15 +2207,15 @@ pub(crate) mod tests {
                 (Tier::Rows, true),
                 (Tier::Rows, true),
                 Some((Tier::Light, Vec::new())),
-                (Tier::Rows, true),
+                (Tier::Laid, false),
                 (Tier::Whole, true)
             ),
             "the first making whole; a step makes nothing; two that stop working \
              fold, a row to come, so the rows are made; a session begun is made \
              with the rows; one that stops working and folds nothing is made \
-             light, no row moved; one out of reach is made with the rows; and the \
-             whole making owed is made ahead of the telling, the begun session's \
-             drawer with it"
+             light, no row moved; one out of reach, the rows laid the ones \
+             served, has only what is told at once made; and the whole making \
+             owed is made ahead of the telling, the begun session's drawer with it"
         );
         assert_eq!(
             left,
