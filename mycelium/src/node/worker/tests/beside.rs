@@ -143,8 +143,8 @@ async fn a_quest_is_asked_of_the_worker_machine_beside_that_the_makers_record_sa
     let asked = handed(&mut tern, &mut read).await;
     assert_eq!(
         asked,
-        json!({"ask": 0, "asked": {"Hypha": {"quest": BOTH, "by": BY}}}),
-        "the quest alone, and which hold of the room asked"
+        json!({"ask": 0, "asked": {"Hypha": {"quest": BOTH, "by": BY, "held": "5e551011"}}}),
+        "the quest, who asked, and the hold its session runs in, as the lender is told"
     );
     let answer = json!({"Ok": {"Hypha": {"record": record_of(BOTH)}}});
     said(&mut terns, &json!({"ask": 0, "reply": answer})).await;
@@ -718,9 +718,9 @@ async fn a_document_is_read_from_a_machine_beside_as_its_record_is() {
     let mut read = asking(&machine, named.clone());
     let asked = handed(&mut tern, &mut read).await;
     assert_eq!(
-        asked,
-        json!({"ask": 0, "asked": {"Hypha": {"quest": BOTH, "document": PLAN, "by": BY}}}),
-        "the document by its name, and which hold of the room asked"
+        asked["asked"]["Hypha"],
+        json!({"quest": BOTH, "document": PLAN, "by": BY, "held": "5e551011"}),
+        "the document by its name, who asked and the hold its session runs in"
     );
     let answer = json!({"Ok": {"Hypha": {
         "record": record_of(BOTH), "document": {"Said": "# Fishes\n"},
@@ -839,8 +839,8 @@ async fn a_machine_whose_maker_no_link_reaches_reads_a_quest_through_the_machine
     let asked = handed(&mut tern, &mut read).await;
     assert_eq!(
         asked,
-        json!({"ask": 0, "asked": {"Hypha": {"quest": LATER, "by": BY}}}),
-        "tern is asked, though no record names it"
+        json!({"ask": 0, "asked": {"Hypha": {"quest": LATER, "by": BY, "held": "5e551011"}}}),
+        "tern is asked, though no record names it, and told the hold the session runs in"
     );
     let asked = handed(&mut wren, &mut read).await;
     assert_eq!(asked["asked"]["Hypha"]["quest"], json!(LATER), "and wren");
@@ -1021,9 +1021,9 @@ async fn a_worker_machine_that_hangs_from_no_machine_reads_a_quest_through_those
     let mut read = asking(&machine, json!({"Hyphae": {"quest": LATER}}));
     let asked = handed(&mut tern, &mut read).await;
     assert_eq!(
-        (&asked["ask"], &asked["asked"]["Hypha"]["quest"]),
-        (&json!(0), &json!(LATER)),
-        "tern is asked, and was asked nothing before: {asked}"
+        asked,
+        json!({"ask": 0, "asked": {"Hypha": {"quest": LATER, "by": BY, "held": "5e551011"}}}),
+        "tern is asked and told the hold its session runs in, and was asked nothing before"
     );
     let answer = json!({"Ok": {"Hypha": {"record": record_of(LATER)}}});
     said(&mut terns, &json!({"ask": asked["ask"], "reply": answer})).await;
@@ -1218,8 +1218,8 @@ async fn a_machine_beside_that_says_nothing_holds_one_ask_and_not_the_read() {
     let asked = handed(terns, &mut read).await;
     assert_eq!(
         asked["asked"]["Hypha"],
-        json!({"quest": LATER, "document": PLAN, "by": BY}),
-        "the ninth is asked for the document by its name"
+        json!({"quest": LATER, "document": PLAN, "by": BY, "held": "5e551011"}),
+        "the ninth is asked for the document by its name, and told the hold as each is"
     );
     let answer = json!({"Ok": {"Hypha": {
         "record": record_of(LATER), "document": {"Said": "# Fishes\n"},
