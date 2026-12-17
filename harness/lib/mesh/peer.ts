@@ -94,7 +94,12 @@ import {
 	type StandsAtTop,
 	workOf,
 } from "./presence.ts";
-import { type CarrySaid, carryToSay, stepsToSay } from "./presence-carry.ts";
+import {
+	type CarrySaid,
+	carryToSay,
+	leavesToSay,
+	stepsToSay,
+} from "./presence-carry.ts";
 import { type Code, codeToSay } from "./presence-code.ts";
 import { type Footer, footerToSay } from "./presence-footer.ts";
 import { looksToSay, type SaidLook } from "./presence-looks.ts";
@@ -501,6 +506,8 @@ export interface Surroundings {
 	readonly realmChosenBy?: string;
 	/** The failed-carry steps its harness believes, when it says. */
 	readonly carryFailedSteps?: readonly string[];
+	/** What its carry leaves where it lies, when its harness says. */
+	readonly carryLeaves?: readonly string[];
 	/** What its harness leases, when it says (see Presence's `leases`). */
 	readonly leases?: PresenceLeases;
 	/**
@@ -1135,6 +1142,9 @@ export function localPeer(at: Surroundings): Peer {
 			// Said by an ended session too: its node may still be writing
 			// the word that its carry failed.
 			...stepsToSay(at.carryFailedSteps),
+			// Only while its pi runs: a parked or ended session is carried
+			// by whichever harness next starts it, which this one can't say.
+			...(ended || parked ? {} : leavesToSay(at.carryLeaves)),
 			...(at.leases ? { leases: at.leases } : {}),
 		};
 		const text = JSON.stringify(said);

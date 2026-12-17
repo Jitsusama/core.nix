@@ -60,10 +60,17 @@ export interface KeptRow {
 	readonly typed: boolean;
 	/** Set once they left it on its row: it is kept, and no row stands. */
 	readonly left?: true;
-	/** Set with `left` where a line they typed left it, and no answer on its row. */
+	/**
+	 * Set with `left` where a line they typed left it, and no answer on
+	 * its row, and with `back` where the row such a line left stands again.
+	 */
 	readonly line?: true;
+	/** Set where it stands again after they left it, for their press. */
+	readonly back?: true;
 	/** What it asks, apart from why, where it is one ask however often tried. */
 	readonly asks?: string;
+	/** Set where its words say that what it asks changed since they left it. */
+	readonly changed?: true;
 	/** What its yes is called. */
 	readonly yes: string;
 	/** What else its yes covers, where it covers more. */
@@ -118,10 +125,14 @@ function rowFrom(data: unknown): KeptRow | undefined {
 		// One that doesn't say is taken by a typed yes, as a row is.
 		typed: data.typed !== false,
 		...(data.left === true ? { left: true as const } : {}),
-		...(data.left === true && data.line === true
+		...((data.left === true || data.back === true) && data.line === true
 			? { line: true as const }
 			: {}),
+		...(data.left !== true && data.back === true
+			? { back: true as const }
+			: {}),
 		...(asks === undefined ? {} : { asks }),
+		...(data.changed === true ? { changed: true as const } : {}),
 		yes,
 		...(more === undefined ? {} : { more }),
 		...(leave === undefined ? {} : { leave }),

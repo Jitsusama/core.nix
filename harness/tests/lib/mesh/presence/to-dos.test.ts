@@ -4,60 +4,30 @@
  * by no session that ended, whose list would stand as it last was.
  */
 import {
-	mkdirSync,
 	mkdtempSync,
 	rmSync,
 	// Read to tell a file written again from one left as it was.
 	statSync,
-	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { localPeer } from "../../../../lib/mesh/peer.ts";
 import { createPresences } from "../../../../lib/mesh/presence.ts";
-import type { WaitingItem } from "../../../../lib/mesh/waiting.ts";
 import { session, surroundingsAt } from "./support/presences.ts";
-
-const QUEST = "QEST-20261025-QCXZEB";
+import { item, loadQuest } from "./support/to-dos.ts";
 
 let root: string;
 
 beforeEach(() => {
 	root = mkdtempSync(join(tmpdir(), "mesh-to-dos-"));
 	// This session has the quest loaded, as its record says.
-	mkdirSync(join(root, "sessions"), { recursive: true });
-	writeFileSync(
-		join(root, "sessions", `${session}.json`),
-		JSON.stringify({ quest: QUEST }),
-	);
-	mkdirSync(join(root, "quests", QUEST), { recursive: true });
-	writeFileSync(
-		join(root, "quests", QUEST, "README.md"),
-		`---\nid: ${QUEST}\nkind: quest\nparent: null\nstatus: active\npriority: active\nrank: 1\nstarted: 2026-10-25\nupdated: 2026-10-25\n---\n# ${QUEST}\n`,
-	);
+	loadQuest(root);
 });
 
 afterEach(() => {
 	rmSync(root, { recursive: true, force: true });
 });
-
-/** An item this session raised, as its quest's file keeps it. */
-function item(over: Partial<WaitingItem> = {}): WaitingItem {
-	return {
-		id: "eero-login",
-		title: "Log in to eero",
-		why: "Only he has the account",
-		minutes: 2,
-		window: null,
-		quest: QUEST,
-		ready: true,
-		doneWhen: { by: "person" },
-		owner: { session, address: "QCXZEB" },
-		said: 1,
-		...over,
-	};
-}
 
 describe("a session's to-dos in its presence", () => {
 	it("are said at once, read back by another reader, and gone once none waits", () => {

@@ -19,6 +19,8 @@ use super::{BY_PRESSURE, NO_SPACE, lines, tern, why};
 use crate::facts::Machine;
 use crate::room::{Limit, felt};
 
+mod stalls;
+
 /// A kernel's word that some work stalled `some` percent of the last
 /// ten seconds, and all of it at once at no time.
 fn stalled(some: f64) -> String {

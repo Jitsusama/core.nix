@@ -148,7 +148,16 @@ in order and says each step:
    with the paths that stayed behind named, and as `timed` how long
    its packing took, as How Long Each Act Took says), and ends.
    Once each has, `pi-carry QEST-... --to <machine>` carries what no
-   session held. A cell is read only with the done file it sits beside,
+   session held.
+   A done file may say as `sessionParent` the log its session's file
+   was rolled from: that key's `file` names it beside the done file,
+   and the key's `bytes` say how large it is. A harness says so where
+   the session's file it lays is a rolled one, which holds only what
+   the session needs to go on: little crosses before the session
+   starts, and the whole log follows. The node reads the key for one
+   thing, to send that log to a worker the carry goes to (A Shared
+   Quest); a done file without the key says its session's file is the
+   whole log. A cell is read only with the done file it sits beside,
    as that session starts there. A carry taken again here takes away
    the cells of sessions an earlier attempt started, so the node there
    should read a cell as soon as it has the done file beside it.
@@ -639,9 +648,9 @@ or while its handover here names a secret. The node judges each told
 carry again every minute by what it keeps then, so a quest the teller
 is given after is given then. Its log says each gift, and how it is
 taken back, and once each thing that withholds one. A made machine
-gone before the one that made it hears it tells nothing. One tells
-every link of a carry for a day, and the machine that made it for
-as long as that machine has yet to hear it: a carry that left it
+gone before the one that made it hears it tells nothing itself. One
+tells every link of a carry for a day, and the machine that made it
+for as long as that machine has yet to hear it: a carry that left it
 for a machine beside it, its session left and nothing refused, its
 node lays apart as owed that machine once the carry's day ends
 (`carries-owed-home.jsonl` in mycelium's own state, a told carry a
@@ -683,6 +692,50 @@ the same marks, and its log says a sprout of it and the sprout's
 name. Nothing that reads a carry by its session reads such a line,
 and a node from before this gives by it as by a carry or drops it as
 it drops a carry told.
+
+So the word of a made machine that carries is kept where its session
+went, for the machine that made the two to hear though the one that
+carried is gone. That machine says each machine it made a key that
+only the two of them hold (`SwearBy`, A Link). A made machine that
+carries a session to one beside it swears that machine a line of the
+carry under its key: the two machines, the quest, the session and
+the time, and their hash (`Sworn`). The machine the session went to
+keeps the line and tells it to the machine that made it, over its
+own link: at the link's catch-up after it keeps one, and as each
+link with that machine opens. Each minute that machine's node
+reads the lines so told, and gives by one as it gives by the telling
+of the machine the session left, by the same marks and no further.
+It gives only where the hash holds under the key of the machine the
+line names as left, and the machine the line names as gone to is the
+one that told it, a worker by its own link. That key is of the
+machine's name and of the way the newest make of that name in this
+node's book booked it over, released or not. So a made
+machine's bare claim that a session came to it gives nothing, nor
+does a line sworn of a carry to another machine or of another quest,
+nor one under a key that node never said. A line told again gives
+nothing more: a gift that stands is left, and a quest a person took
+back from the machine the session went to stays taken back. The
+machine the session left need answer no longer, since that node's
+marks say what it was given, and a quest taken back from it gives
+nothing by what it swore. KNOWN WRONG: a line is held by those marks
+and by no time, so one sworn long ago gives for as long as the marks
+of the machine that swore it stand; whoever reads a made machine's
+state as its account, a session with root there among them, holds
+its key and can swear its lines; a made machine that was said no
+key, as one made by a node from before the key, swears nothing; a
+machine that lost its secret takes no line sworn under the old one;
+a line a made machine swore gives nothing once its name is made
+again by another program or at another place, and where two makes of
+one name stand only the newer's lines give; a machine made again
+under a name by the same program at the same place is said the key
+of the one before it, so what that one swore gives still; a make
+whose line the book cut short is read past, so a sworn line gives
+under the key of the make of that name before it; a line sworn under
+a key of a name alone, as a node from before this said one, gives
+nothing; and a made machine beside another, which a pinned key
+proved, can fill 32 of the 64 lines that other keeps for as long as
+it says them again, and two can fill all 64, so the lines of a third
+are dropped.
 
 A step that fails says why, the
 command exits non-zero, and nothing after it runs; what was done stays
@@ -2792,11 +2845,13 @@ from the leaving machine alone: each file of it a made machine may
 write, and its README as a first copy (A Shared Quest). What a
 session so carried writes of its quest on the machine it landed on
 is taken by the machine that made the two once that machine hears of
-the carry and gives the landing machine the quest (above), and not
-before, since it takes nothing of a quest it never gave. KNOWN WRONG:
-where the machine that made the two never hears of the carry, what
-the session writes stays on the machine it landed on; the session
-can't carry itself back to the
+the carry, from the leaving machine or by the line it swore to the
+machine it landed on, and gives the landing machine the quest
+(above), and not before, since it takes nothing of a quest it never
+gave. KNOWN WRONG: where the machine that made the two hears of the
+carry neither way, as where the leaving machine kept no key to swear
+by, what the session writes stays on the machine it landed on; the
+session can't carry itself back to the
 machine it left, which holds the quest, nor on to a third before the
 quest's README has crossed to the machine it landed on, at the two
 machines' next look of their link; and a session of a quest the
@@ -3472,10 +3527,17 @@ whose pressure can't be felt eases itself by this no more than by
 pressure.
 
 A machine with more work than cores waits no ten minutes. Where the
-last minute's load is at the machine's cores its node judges its
-processors saturated and the machine over them, whatever its
-pressure: a task asleep on memory it is kept from waits on no
-processor, and is in the load. At the second such look on end it
+last minute's load is at the machine's cores, and its kernel says
+that through half that minute some work waited on a processor or all
+its work waited at once on memory, its node judges its processors
+saturated and the machine over them, whatever its pressure of the
+last ten seconds. A task asleep on memory it is kept from waits on
+no processor, and is in the load. A task asleep on a disk, as a
+large build's writes hold many, is in the load too and wants no
+core, so a load of those beside idle cores says no machine over. A
+machine whose kernel says no minute of either stall is judged by its
+load alone, and its line says `with more work than cores by its load
+alone`. At the second such look on end it
 carries one session, chosen, paced and placed as one carried for busy
 cores, and its line says `NAME over at load N since TIME with more
 work than cores while OTHER has room`. At the first its line says,

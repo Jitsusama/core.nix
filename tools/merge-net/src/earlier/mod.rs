@@ -16,6 +16,7 @@ pub mod reads;
 pub mod same;
 mod seen;
 mod under;
+pub mod unpinned;
 
 pub use pins::caches_swept as pin_caches_swept;
 
@@ -213,20 +214,30 @@ fn judged_too(mut shared: Vec<String>, change: &[String], since: &[String]) -> V
 /// The merge is the plain one the host makes (`gits.rs`): a page
 /// marked to merge by union would else read as merged here where
 /// the host's merge clashes, and a yes stands past a page both
-/// moved on this answer alone.
+/// moved on this answer alone. None too where no plain merge is made
+/// here (`unpinned.rs`), which is said as a merge that failed is.
 pub(crate) fn merged_tree(folder: &Path, main: &str, commit: &str) -> Option<String> {
-    let merged = crate::gits::plain(folder)
-        .args(["merge-tree", "--write-tree", main, commit])
-        .output()
-        .ok()?;
+    let unmade = |why: &str| {
+        eprintln!("merge-net: merging {commit} into {main} to judge it apart failed: {why}");
+    };
+    let merged = crate::gits::plain(folder).and_then(|mut git| {
+        let asked = git.args(["merge-tree", "--write-tree", main, commit]);
+        asked
+            .output()
+            .map_err(|error| format!("running git: {error}"))
+    });
+    let merged = match merged {
+        Ok(merged) => merged,
+        Err(why) => {
+            unmade(&why);
+            return None;
+        }
+    };
     // A conflict exits 1 and writes a tree with its markers in, which no
     // file of the change would land as. Any other failure reads the same,
     // the head's own copy, and is said, since it looks like a clash.
     if !matches!(merged.status.code(), Some(0 | 1)) {
-        eprintln!(
-            "merge-net: merging {commit} into {main} to judge it apart failed: {}",
-            String::from_utf8_lossy(&merged.stderr).trim()
-        );
+        unmade(String::from_utf8_lossy(&merged.stderr).trim());
     }
     let said = String::from_utf8_lossy(&merged.stdout);
     let tree = said.lines().next().unwrap_or_default();

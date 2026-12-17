@@ -19,7 +19,8 @@ use daemon_serve::watch::Held;
 use serde_json::{Map, Value};
 
 use crate::makings::Makings;
-use crate::served::{Moved, Tier, doing};
+use crate::served::{Moved, Tier};
+use crate::weighed::doing;
 
 #[path = "turns_line.rs"]
 mod line;
@@ -85,6 +86,9 @@ pub struct Weighing {
     /// Whether the sessions moved the rows by more than their fields:
     /// a landing seen, a shut session placed or their list read.
     pub beside: bool,
+    /// Whether the sessions moved only by what no record told at once
+    /// reads, so that no making was let run for it (floor.rs).
+    pub left: bool,
 }
 
 /// A part of a turn, timed apart: the wall's time from the part before
@@ -220,7 +224,7 @@ fn reads_otherwise(
             differs(&spelt(name), (held, said), out, (1, whole));
             // Whether it is in reach decides which sessions are offered
             // to reopen, and so what Recent holds: more than how one
-            // does (served.rs's `doing`), so it is named apart.
+            // does (weighed.rs's `doing`), so it is named apart.
             let away = |one: Option<&Value>| one.and_then(Value::as_str) == Some("unreachable");
             if name == "state" && (away(held) || away(said)) {
                 out.push("reach".to_owned());
@@ -285,13 +289,15 @@ pub struct Turns {
     /// once it ends.
     making: (bool, (bool, Tier)),
     count: u32,
-    /// Those in which nothing was heard: a wait that ended.
+    /// Those in which nothing was heard: a wait that ended. And those
+    /// left to a watch's pace ([`Weighing::left`]).
     waits: u32,
+    left: u32,
     /// Each source heard: how often, and how often it moved something
     /// the rows read.
     heard: BTreeMap<&'static str, (u32, u32)>,
     fields: Counts<String>,
-    /// Those of them that say more than how a session does (served.rs's
+    /// Those of them that say more than how a session does (weighed.rs's
     /// `doing`), which the rows are made for.
     beyond: Counts<String>,
     files: Counts<String>,
@@ -337,6 +343,7 @@ impl Turns {
             making: (false, (false, Tier::Light)),
             count: 0,
             waits: 0,
+            left: 0,
             heard: BTreeMap::new(),
             fields: Counts::new(),
             beyond: Counts::new(),
@@ -389,6 +396,7 @@ impl Turns {
         self.lap(Part::Weighing, now);
         self.lifted = found.lifted;
         self.waits += u32::from(found.heard.is_empty());
+        self.left += u32::from(found.left);
         for (source, moved) in &found.heard {
             let (heard, moving) = self.heard.entry(source).or_default();
             *heard += 1;

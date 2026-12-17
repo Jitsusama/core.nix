@@ -122,6 +122,19 @@ describe("what a lay costs a running session", () => {
 		);
 	});
 
+	it("is nothing where the same system prompt goes as two blocks", () => {
+		const after = request(NAMES, next);
+		const cost = layCost(request(NAMES, first), {
+			...after,
+			system: [
+				{ type: "text", text: "You are", cache_control: HOUR },
+				{ type: "text", text: " pi.", cache_control: HOUR },
+			],
+		});
+
+		expect(cost.reasons).toEqual([]);
+	});
+
 	it("is its cache where the system prompt differs", () => {
 		const after = request(NAMES, next);
 		const cost = layCost(request(NAMES, first), {

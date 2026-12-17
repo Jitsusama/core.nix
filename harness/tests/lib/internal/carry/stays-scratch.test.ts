@@ -5,7 +5,13 @@
  * from it (stays-unsaid.ts).
  */
 
-import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	mkdirSync,
+	symlinkSync,
+	truncateSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { recordOutsideWrites } from "../../../../extensions/quest-workflow/outside-writes.ts";
@@ -52,6 +58,24 @@ describe("what of a quest's scratch folder stays when a carry packs the rest", (
 			folder: at,
 			names: [".env", "clone/", "labs/node_modules/", "latest"],
 			more: 0,
+			tmp: 0,
+		});
+	});
+
+	it("names apart what stays only for its size, which a carry in parts takes", async () => {
+		const at = scratch();
+		written(at, "labs/model.bin");
+		// Sparse, so its size is past a file's bound and its bytes on disk are none.
+		truncateSync(join(at, "labs/model.bin"), 64 * 1024 * 1024 + 1);
+		written(at, "notes.md");
+		written(at, ".env");
+
+		expect(await scratchIn(at, QUEST, [])).toEqual({
+			quest: QUEST,
+			folder: at,
+			names: [".env"],
+			more: 0,
+			sized: { names: ["labs/model.bin"], more: 0 },
 			tmp: 0,
 		});
 	});
@@ -398,6 +422,28 @@ describe("what a leaving session is told of a temporary folder apart", () => {
 		);
 		expect(said({ folder: temp })).toContain(
 			`; and what is in ${temp}, the TMPDIR of its commands, which couldn't be listed\n`,
+		);
+	});
+});
+
+describe("what a leaving session is told of what stays only for its size", () => {
+	const there = { quest: QUEST, folder: `/cache/${QUEST}`, tmp: 0 };
+	const said = (scratch: Parameters<typeof saidOfWhatStays>[0]["scratch"]) =>
+		saidOfWhatStays({ to: "skiff", here: "kestrel", ignored: [], scratch });
+
+	it("says a carry in parts takes it, after what no carry takes", () => {
+		const sized = { names: ["labs/model.bin"], more: 2 };
+
+		expect(said({ ...there, names: [".env"], more: 0, sized })).toContain(
+			`outside its handover: 1 entry a carry takes none of: ".env"; and 3 entries past what one archive takes, which go where the carry sends the scratch in parts and stay where it doesn't, as the session is told where it arrives: "labs/model.bin" and 2 more\n`,
+		);
+	});
+
+	it("says one as one, where nothing else of the scratch stays", () => {
+		const sized = { names: ["labs/model.bin"], more: 0 };
+
+		expect(said({ ...there, names: [], more: 0, sized })).toContain(
+			`outside its handover: 1 entry past what one archive takes, which goes where the carry sends the scratch in parts and stays where it doesn't, as the session is told where it arrives: "labs/model.bin"\n`,
 		);
 	});
 });

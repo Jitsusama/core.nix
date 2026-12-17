@@ -99,7 +99,24 @@ it proved asked, as a steer's is; `at` is when, on the node's clock;
 `typed` is whether the sprout said its words were typed where it was
 asked (`"Sprout"`'s `typed_here`), which is that surface's word of
 its own prompt and another thing than a steer's `typed`, the node's
-word that the steer's line says the person typed it. The mark is
+word that the steer's line says the person typed it. A session reads
+`typed` as the person's own say, and a process of their account can
+arrange what tells a process as the person's login: it writes a unit
+that their service manager then starts as one declared. So a sprout
+says `typed_here` only from a session the person signed in to at the
+machine's own screen and keys: its asker's control group is the
+scope the machine made for that login, outside the tree of their
+service manager, and the record the machine keeps of that login,
+which no process of the account writes, names the console of the
+machine it sits at, says it is a person's and says it came from no
+other machine. A sprout
+that says it from a service, from a scope below that manager, as a
+window the person opened runs in, from a login made over a link or
+by the clock, on a machine that reads no control groups, or where
+either can't be read is refused as one whose login the node can't
+see, and starts nothing. Known wrong: a process that runs commands
+inside such a login's own scope, as a terminal multiplexer's server
+started there does, says it from that scope. The mark is
 taken back where the start began nothing on this machine: one
 refused, one that failed, and one a link took to another machine,
 whose node holds no mark of it. A start the node asks itself, as a

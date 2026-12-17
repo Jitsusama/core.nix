@@ -17,6 +17,7 @@ move is tested beside that step, pause or move.
 | `panel.test.ts`         | the panel a want carries, whole where a node reads it   |
 | `words.test.ts`         | the words only a person reads, told at most once in 30 s |
 | `moves.test.ts`         | what a node needs to move it                            |
+| `carry.test.ts`         | how a carry ordered of it stands, and what one leaves   |
 | `kept.test.ts`          | the groups, stops and landings it keeps across a reload |
 | `landings-withdrawn.test.ts` | the landings it took back from its person's list   |
 | `trees.test.ts`         | the trees its session holds, named by repository        |

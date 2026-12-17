@@ -45,8 +45,21 @@
 //! the worker holds still answers to that name and none elsewhere
 //! does. What it refuses of any line, as one under its own node's
 //! name, it refuses of this one.
+//!
+//! A minute's keep reads the week only where no catch-up of the
+//! link read it in the ten minutes before ([`WEEK_READ_EVERY`]).
+//! Between two such readings it reads from an hour before the last
+//! ([`NEAR`]), and forgets nothing: a keep that reads the week
+//! lists it and looks up each id of it, on every link of a node,
+//! to send the few lines no watch told of. So a line a watch missed
+//! crosses at the next keep where it was sent in that hour or
+//! since, and within ten minutes and a keep where it was sent
+//! before. The hour is the wall clock's, as a line's stamp is: one
+//! set back further than that since the week was read has a line
+//! sent after wait for the next reading of the week.
 
 use crate::link::messages::sent::have::REACH;
+use crate::link::messages::sent::held_back::HELD_FOR;
 use crate::link::millis;
 use crate::store;
 use std::collections::{HashMap, HashSet};
@@ -62,6 +75,18 @@ use tokio::time::Instant;
 /// line goes back to the end it came from as it is told of.
 const HEARD_FOR: Duration = Duration::from_secs(10 * 60);
 
+/// How long a reading of the week serves the keeps after it: a
+/// keep that comes sooner reads what was sent near that reading
+/// ([`NEAR`]). So a line sent long before that no watch told of
+/// waits this long and a keep at the most.
+const WEEK_READ_EVERY: Duration = Duration::from_secs(10 * 60);
+
+/// How far before the last reading of the week a keep between two
+/// of them reads: the hour a line is held back before it is set
+/// aside, so what a link still judges by the minute is read by the
+/// minute.
+const NEAR: Duration = HELD_FOR;
+
 /// The ids a link judges and sends no more.
 #[derive(Debug)]
 pub(in crate::link) struct FarHas {
@@ -74,6 +99,12 @@ pub(in crate::link) struct FarHas {
     /// When the link began: by the wall clock, in milliseconds, and
     /// by the runtime's clock, which only runs on.
     began: (i64, Instant),
+    /// When a catch-up last read the week, and what the wall clock
+    /// read then, in milliseconds: none before the first.
+    week_read: Option<(Instant, i64)>,
+    /// Whether the catch-up to come is a minute's keep's
+    /// ([`Self::keeps`]).
+    keeps: bool,
 }
 
 impl FarHas {
@@ -84,6 +115,8 @@ impl FarHas {
             noted: HashSet::new(),
             heard: HashMap::new(),
             began: (now, Instant::now()),
+            week_read: None,
+            keeps: false,
         }
     }
 
@@ -130,6 +163,30 @@ impl FarHas {
     /// link's clock ([`Self::clock`]).
     pub(in crate::link) fn reads_from(&self) -> i64 {
         self.clock() - millis(REACH)
+    }
+
+    /// Notes that the catch-up to come is a minute's keep's, which
+    /// reads the week only where none read it lately
+    /// ([`Self::reads_near`]). Any other reads it: one that answers
+    /// a Have, and one a watch that may have missed anything asks.
+    pub(in crate::link) const fn keeps(&mut self) {
+        self.keeps = true;
+    }
+
+    /// From when the catch-up that begins as the wall clock reads
+    /// `now` reads, where it reads less than the week: a keep's,
+    /// within [`WEEK_READ_EVERY`] of a catch-up that read the week,
+    /// reads from [`NEAR`] before that one. None where it reads the
+    /// week, which is noted as read now.
+    pub(in crate::link) fn reads_near(&mut self, now: i64) -> Option<i64> {
+        let keeps = std::mem::take(&mut self.keeps);
+        let near = (self.week_read)
+            .filter(|(at, _)| keeps && at.elapsed() < WEEK_READ_EVERY)
+            .map(|(_, read)| read.saturating_sub(millis(NEAR)));
+        if near.is_none() {
+            self.week_read = Some((Instant::now(), now));
+        }
+        near
     }
 
     /// Forgets each id sent before `week`, the earliest the

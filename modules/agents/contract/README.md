@@ -454,8 +454,9 @@ reason in the row's note:
    isn't read here", with its `of` after it, and its key is never drawn:
    the set grows with the nodes and harnesses that say it. The page's
    Waiting On and the drawer say the same sentence, whole. A `stuck`
-   that says no `why` holds its cell stuck and says no reason: its row
-   notes what it would at rest. A node's three are read on the record
+   that says no `why` holds its cell stuck and is said as "it says it
+   is stuck, and not why", with its `of` after it: a cell said stuck
+   always says what holds it, in words. A node's three are read on the record
    alone: a session writes its own presence, so one saying there what
    only a node can know says nothing and holds no cell stuck. Where the
    word is `carry-stuck` and the carry is among those of the third
@@ -473,7 +474,8 @@ reason in the row's note:
    is `[{"said": "past its time"}, {"as": "lasted", "at": <its until>}]`,
    the words Asked For's row says of a time gone by, and it stands since
    its `until`. The job's label is said on the page's Waiting On and in
-   the drawer, never on the row.
+   the drawer, never on the row, and "a job it waits on is past its
+   time" where it has none.
 3. **A carry that stands unfinished**: the session's newest `carry`
    record, by its session or an address it goes by, where that is
    `stuck`: on its way and never answered. The note is what Carried's
@@ -483,6 +485,12 @@ reason in the row's note:
    stuck: the cell never left and may be working where it is, so the
    refusal is the carry's fault, ill in Health's Carried and on
    Carried's own row and nowhere on the cell.
+
+What holds a stuck cell leads its page's Waiting On and its drawer's:
+the sentence above, then after a dot the line its own strip says it
+waits on (`presence.strip.waitingOn`), where that says something else.
+A cell that isn't stuck says its strip's line alone, and "nothing"
+where it says none.
 
 Judged nowhere here, and read only as the first rule's word: a step
 silent, a peer's question unanswered, a process gone, calls refused.
@@ -900,7 +908,13 @@ On a cell's page as the daemon makes it today:
   cells that spent a cent today, so one running on a plan, or on a
   machine whose logs weren't brought, may have rebuilt unseen. It
   says nothing while the screen is shared.
-- Since and A Turn say "…".
+- Since says the moment the cell came to stand as it does
+  (`{"as": "moment", "at": ms}`), the one its row's and its Standing
+  row's lasted count from: when it asked, when it stuck, when its turn
+  began, when it went out of reach, else when it last went from a turn
+  to none or back. It is "not said" where its record holds no such
+  time, and "…" where it writes one that can't be read.
+- A Turn says "…".
 - Delivered, the last figure under AI Spend (`spend:delivered`), says
   what the cell's own quest delivered as the harness's daily measure
   last wrote it: "2 live · 1 merged, not live · 1 open", the merged

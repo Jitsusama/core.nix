@@ -282,9 +282,10 @@ name.
   searched for links, as one a README spends must, whether a quest
   lists it or a broker's record names it. A quest whose README won't
   read lists what nobody can say, so its trees keep the shorter
-  clocks; sessions' records that won't list rule no quest out, so
+  clocks; sessions' records that won't list, or hold one a fault of
+  the moment keeps from being read, rule no quest out, so
   every quest going keeps its trees so, and the log says why they
-  won't, asking for a hand, until they list (`survey_says::Unlisted`).
+  won't read, asking for a hand, until they do (`survey_says::Unlisted`).
   A pass over a whole survey that ran out short of its room says in
   the log how many builds, with their bytes, and how many links it
   left only for a session, each time the count or the band on a disk
@@ -511,9 +512,32 @@ name.
   whatever its time, until its week, and is counted with those that
   told less, as the harness's reading of a marker's boot leaves one
   untold. It holds the trees cut for its session; its quest is held
-  only where the session's own record reads. Known and left: the same
-  fault at the folder's listing reads no marker at all, so the guard
-  keeps what one that read none kept. What
+  only where the session's own record reads. That record, kept from
+  being read by the same fault, says nothing either, as an entry
+  the folder won't list says nothing: no hypha is ruled out by the
+  records that did read, so every scratch folder keeps what a
+  worked-on one keeps and no tree is idle, for that survey
+  (`workspaces::Session::all`). Each reader lists the folder at its
+  own moment, and only the one that names the trees lived on has
+  the log say so, by the folder and why, as of records that won't
+  list; the others keep with no line. A guard that finds no folder
+  of hyphae beside a record unread so says, for that survey, that
+  the folder was lost, on an account that never made one too. Known
+  and left: a host's roster and a broker's record the same fault
+  keeps from being read still read as holding nothing.
+  The same fault at the
+  folder's listing reads no marker at all, as does any that fails
+  it, at its start or part way, a link to a folder that is gone
+  among them: a daemon then holds what its readings before held
+  for as long as the listing fails, and the five minutes a woken
+  session's hold lingers count from the first whole reading that
+  finds its marker gone (`parks::Lingering`). Known and left: no
+  week ends what is held so, and no line says it is, beyond the
+  survey's count of markers that told less; and a reading with
+  none before it holds nothing, so a session parked while the
+  listing fails, any session of a guard started under the fault,
+  and every session at an account's command keep what a guard
+  that read no marker kept. What
   a marker holds
   is its quest's scratch, the trees its quest
   lists and the trees cut for its session, and it stays held five

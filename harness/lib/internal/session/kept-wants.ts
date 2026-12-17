@@ -19,8 +19,9 @@ import { stateDir } from "../paths.ts";
 import { isRecord } from "../record.ts";
 import { scrubSecrets } from "../secrets/secrets.ts";
 import { writeWhole } from "../write-whole.ts";
+import { firstSinceOf } from "./first-since.ts";
 import { partsOf, type WantParts } from "./want-parts.ts";
-import { ASKED_CHARS, firstSinceOf, oneLine, wholeAsk } from "./wants.ts";
+import { ASKED_CHARS, oneLine, wholeAsk } from "./wants.ts";
 
 /** How long a file nothing wrote to is kept: its session is long gone. */
 export const KEPT_FOR_MS = 30 * 24 * 60 * 60 * 1000;

@@ -174,10 +174,28 @@ ShellRoot {
         // Start a Session Here, which another machine's row holds, names no folder,
         // so its node begins it at that machine's home: it named this machine's home
         // on every machine, a folder a room hasn't (a council on #9399, 10 Dec).
-        named("skiff").verbs().find(row => row.name === "Start a Session Here")?.run();
-        Expect.expect("a session started on another machine names no folder",
-            JSON.stringify(Sessions.startedOn) === JSON.stringify(["skiff", "", "", "personal"]),
-            JSON.stringify(Sessions.startedOn));
+        const startHere = () => named("skiff").verbs()
+            .find(row => row.name === "Start a Session Here");
+        startHere().run();
+        Expect.expect("a session started on another machine names no folder, asks its realm's"
+            + " node, and with one realm linked notes nothing",
+            JSON.stringify(Sessions.startedOn) === JSON.stringify(["skiff", "", "",
+                { among: "personal" }]) && startHere().note === "",
+            JSON.stringify([Sessions.startedOn, startHere().note]));
+        // With two realms linked its note is the realm it starts in, its
+        // machine's, and the start is handed what the row showed as his
+        // Return took it, by which it says he chose that realm
+        // (Sessions.qml's chose).
+        Sessions.draws = true;
+        const press = { noted: "personal" };
+        const drawing = startHere();
+        drawing.run(press);
+        Expect.expect("with two realms linked Start a Session Here says its machine's realm, and"
+            + " hands the start the press it was run with",
+            drawing.note === "personal" && Sessions.startedOn[3].among === "personal"
+            && Sessions.startedOn[3].press === press,
+            JSON.stringify([drawing.note, Sessions.startedOn]));
+        Sessions.draws = false;
         // The drawer goes by kind, so a row holding one and never saying
         // it's a thing never shows it: another machine's didn't, from the
         // day the place was made (a council on #9232, 9 Dec).

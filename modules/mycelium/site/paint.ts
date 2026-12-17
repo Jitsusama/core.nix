@@ -1,6 +1,7 @@
 // The map's lines, painted on one canvas: a green line for each pair that
 // talks, a dotted one from a receptor to each cell that listens to it,
-// brighter to one it fed, and a gold curve for each making. The lightest
+// brighter to one it fed, a gold curve for each making, and a small ember
+// ring where a question waits, at the end that owes it (waits.ts). The lightest
 // lie under the heaviest, the cursor's own ties are drawn last in the
 // page's tint, every line is knocked out round a name, and while a cell is
 // open the rest recedes and the ground clears softly under its outline. A
@@ -10,9 +11,13 @@
 
 import type { Box as Room } from "./layout.ts";
 import { type Box, holeClips, type Line, saidLines } from "./lines.ts";
+import type { Ring } from "./waits.ts";
 
-/** Which ink a line is drawn in: talk's green, the page's tint for the cursor's, or gold. */
-type Ink = "talk" | "tint" | "gold";
+/**
+ * Which ink a line is drawn in: talk's green, the page's tint for the cursor's, or gold;
+ * and the ember a ring of a question waiting is drawn in.
+ */
+type Ink = "talk" | "tint" | "gold" | "wait";
 
 /** One line to paint: where it runs, how wide, how bright, in which ink, dotted or whole. */
 interface Stroke {
@@ -29,6 +34,8 @@ type Inks = Readonly<Record<Ink, string>>;
 /** What one painting is of. */
 interface Painting {
   readonly strokes: readonly Stroke[];
+  /** The rings of the questions waiting, over every line. */
+  readonly rings?: readonly Ring[];
   /** The names' plates, which every line is knocked out round. */
   readonly plates: readonly Box[];
   /** Where the ground clears softly: under an opened cell's outline and the head. */
@@ -100,6 +107,20 @@ function paint(canvas: HTMLCanvasElement, painting: Painting): number {
     pen.lineWidth = stroke.width;
     pen.setLineDash(stroke.dotted ? [1, 3] : []);
     trace(pen, stroke.line);
+  }
+  pen.setLineDash([]);
+  for (const ring of painting.rings ?? []) {
+    // The line it stands on is cleared inside it, so it reads as a ring and not a bead.
+    pen.globalAlpha = 1;
+    pen.globalCompositeOperation = "destination-out";
+    pen.beginPath();
+    pen.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2);
+    pen.fill();
+    pen.globalCompositeOperation = "source-over";
+    pen.globalAlpha = ring.alpha;
+    pen.strokeStyle = painting.inks.wait;
+    pen.lineWidth = ring.width;
+    pen.stroke();
   }
   pen.restore();
   for (const room of painting.clearings) {

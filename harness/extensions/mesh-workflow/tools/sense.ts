@@ -108,7 +108,12 @@ import {
 	letPass,
 	READ_AGAIN_MS,
 } from "./sense-judged.ts";
-import { refusedSaysRead, refusedWayOn } from "./sense-words.ts";
+import {
+	namedWait,
+	refusedSaysRead,
+	refusedWayOn,
+	WAIT_AGAIN,
+} from "./sense-words.ts";
 
 /** What mesh_sense is called with. */
 export interface SenseParams {
@@ -483,7 +488,7 @@ function unread(tray: {
 /** What a wait says of the records that have word, as outside data. */
 function wordOf(records: readonly Sensed[], passed: number): Outcome {
 	return {
-		summary: `Word of ${count(records.length, "sense")} this cell wanted:\n${sensedText(records.map(wantOf), records, WAIT_CHARS)}${passedOver(passed)}${refusedSaysRead(records)}`,
+		summary: `Word of ${count(records.length, "sense")} this cell wanted:\n${sensedText(records.map(wantOf), records, WAIT_CHARS)}${passedOver(passed)}${WAIT_AGAIN}${refusedSaysRead(records)}`,
 	};
 }
 
@@ -693,13 +698,9 @@ function wait(at: Local, params: SenseParams, sensing: Sensing): Answer {
 			`This cell wants word of nothing from outside, so there is nothing to wait on. If it wanted something before this session started again, that didn't come with it: say it again with action want.${watchesHeld(at.peer.senses)}`,
 		);
 	}
-	const still = params.seconds === undefined;
-	const seconds = Math.floor(params.seconds ?? WAIT_MOST_SECONDS);
-	if (!(seconds >= 1 && seconds <= WAIT_MOST_SECONDS)) {
-		return refused(
-			`A wait that names its time lasts 1 to ${WAIT_MOST_SECONDS} seconds; leave seconds out and it stands until word comes.`,
-		);
-	}
+	const named = namedWait(params.seconds);
+	if (typeof named === "string") return refused(named);
+	const { still, seconds } = named;
 	const { state } = sensing;
 	const already = underWay(state);
 	if (already !== undefined) {
@@ -724,7 +725,7 @@ function wait(at: Local, params: SenseParams, sensing: Sensing): Answer {
 	return answer(
 		still
 			? `Waiting for ${what}, until one changes. It arrives as a message of its own the moment one does, and nothing is said while none does; carry on, and look at nothing meanwhile.`
-			: `Waiting up to ${seconds} seconds for ${what}. It arrives as a message of its own the moment one changes, or when the time passes; carry on, and look at nothing meanwhile.`,
+			: `Waiting up to ${seconds} seconds for ${what}${named.cut}. It arrives as a message of its own the moment one changes, or when the time passes; carry on, and look at nothing meanwhile.`,
 		{ job: job.id },
 	);
 }
