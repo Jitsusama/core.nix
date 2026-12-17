@@ -106,6 +106,9 @@
  * `sweep.lock.sweeper` from the work state folder hands them back at
  * once. A run by hand rests after no sweep and, where it can stand
  * down, judges past a run's minutes (`sweepMinutes`) to take a backlog.
+ *
+ * Given `--folders` it sweeps nothing, takes no turn at the lock and
+ * lists every folder under the trees (work-integration/sweep-folders.ts).
  */
 
 import { readFileSync } from "node:fs";
@@ -136,6 +139,7 @@ import {
 	sweepCallWatch,
 	sweepMinutes,
 } from "../extensions/work-integration/sweep-call.ts";
+import { foldersFor } from "../extensions/work-integration/sweep-folders.ts";
 import {
 	noteAsides,
 	takeKeptWorkAndLog,
@@ -736,6 +740,14 @@ function said(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
 
+/** The quests' claims as a sweep here reads them; throws why a store can't be read. */
+async function claimsNow(): Promise<ReadonlyMap<string, readonly string[]>> {
+	const questsRoot = await questsRootNow();
+	const unseen = whyQuestsUnread(questsRoot);
+	if (unseen !== undefined) throw new Error(unseen);
+	return liveQuestClaims(questsRoot).claimedBy;
+}
+
 /**
  * The code a run exits with: 1 after a sweep that failed or left trees
  * unjudged, or any trouble beside it, so its unit shows it, and 0
@@ -748,6 +760,8 @@ export function exitCodeOf({ end, troubles }: SweptOutside): number {
 }
 
 if (import.meta.main) {
+	const listing = foldersFor(process.argv.slice(2), claimsNow, tell);
+	if (listing !== undefined) process.exit(await listing);
 	// Before any provider module loads, which is all it binds.
 	registerHooks({ resolve: harnessFromHere(dirname(import.meta.dirname)) });
 	// Exits outright, so a handle a provider module left open can't keep

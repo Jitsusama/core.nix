@@ -69,7 +69,7 @@ const CLAUDE = budget({
 /** A team's token, with no allowance, so nothing to be near. */
 const { nearest: _none, ...DELTA } = budget({
 	name: "delta",
-	label: "Delta team token",
+	label: "Ridge team token",
 	kind: "team",
 	isDefault: false,
 	allowances: [],
@@ -255,7 +255,7 @@ describe("the report", () => {
 			"All AI Spend",
 			"claude  Claude Pro",
 			"proxy  Your proxy cap, the default",
-			"delta  Delta team token",
+			"delta  Ridge team token",
 			"This Session",
 		]);
 		expect(lines[1]?.text).toBe("$9,100 this month \u00b7 $413 today");

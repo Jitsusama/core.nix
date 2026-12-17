@@ -177,7 +177,7 @@ pub(super) fn judged(at_merge: &str, main: &There, joins: &[There], held: Held) 
 
 /// Whether nix, saying `said` of a build, names a builder that ended
 /// as code-health does for a count over its figure.
-fn ended_over(said: &str) -> bool {
+pub(super) fn ended_over(said: &str) -> bool {
     said.lines()
         .map(str::trim_start)
         .filter(|line| {

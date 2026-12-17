@@ -639,6 +639,33 @@ run has ended: a session whose quit then fails stays marked until its
 program next ends. `MYCELIUM_PARKED` is told as before, for a
 program that may write there. A node from before this answers it
 `{"Err": "not an ask of the worker socket: ..."}`.
+The ask may name `wakes_at`, an RFC 3339 time: when the session
+wants its parked hold woken where nothing woke it before, as a
+session names when its quiet will have run the stretch its mission
+sets. The node keeps it beside the hold as `<id>.wakes`, the time
+and then when the park was taken, a line each, written before the
+mark and taken away where the mark can't be written. Each `ParkOwn`
+writes it anew, and one that names none takes away what stood, so
+what is kept is of the hold's newest park. A word there that is no
+such time is passed over and said in the node's log, and the park
+goes on. The look that wakes a parked session for a line it is
+owed wakes for a time too: the one parked hold whose time came
+first, by that hold's own wake file, which says `its-time` where a
+line's id stands, for the session the node's own mark names. It
+wakes none sooner than an hour after its park, one in five minutes
+and 24 in a UTC day on a machine, and takes the time away as it
+wakes the hold, so a time wakes a hold once. A time that had come
+already when the park was taken wakes its hold at the first look
+after that hour. A hold that runs is woken by no time, and names
+one again as it next parks; the time of a hold that is gone is
+taken away. Nothing is said to the session and no line is sent.
+What the node woke and when is kept beside the holds as
+`its-time.woke`, so a node started again keeps the pace. A node
+from before this passes `wakes_at` over and wakes no hold by a
+time. On a machine whose sessions run as its node's own account the
+node keeps no time and wakes none by one: there a session's harness
+keeps the time among its own files, and the harness of a session
+awake on that machine writes the parked one's wake file.
 As it marks the hold the node writes that hold's `<id>.steers` too
 (see A Held Session), which the session can't write either, so its
 holder wakes it as a steer lands, one a link carried as one asked of
@@ -3064,9 +3091,13 @@ the folder of holds is named in no UTF-8, so a hold's wake has no
 name to compare, which the refusal says; where
 `quest` isn't the quest the node holds that session in, which is only
 checked, never taken; where the machine that made this one didn't
-say `to` was given that quest, the word the worker machine asked starts
-the session by, so a carry that worker machine would refuse is refused
-before the session is told and ends; where the node still carries on a
+say `to` was given that quest and the carry goes on no word of this
+machine's own either, `to` being none this node hears as a worker
+machine beside it or the quest none shown to be its realm's ([A
+Session Carrying
+Itself](../carrying-a-quest.md#a-session-carrying-itself)), so a
+carry that goes on no word is refused before the session is told and
+ends; where the node still carries on a
 carry that hold's session asked before, or told that session to carry
 itself within the minute, so a hold has one such carry at a time and one
 told a minute; where its record of carries keeps any carry of that
@@ -3085,7 +3116,10 @@ carries it on, asking its start on that worker machine as an agent in
 the agent fence, counted toward that session. What binds is the worker
 machine asked: its link's end starts the session only where the machine
 that made that worker machine said the asking worker machine was given
-the quest and that worker machine shares the quest itself. It answers
+the quest and that worker machine shares the quest itself, or, where
+its maker said nothing of the two, where it holds nothing of the quest
+and takes it on the asking worker machine's own word (A Link). It
+answers
 `{"Ok": {"Carrying": {"quest", "to"}}}` once the session is told, or
 `{"Err": "why"}`, one line; a carry that fails after is told to the
 session's own address as a finding, as any carry the node carries on is.

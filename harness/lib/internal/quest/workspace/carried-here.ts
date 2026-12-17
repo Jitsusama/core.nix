@@ -40,7 +40,14 @@
  * stranger's words, compared and counted and never passed on. A tree
  * whose git the fence won't run, or whose fence can't be started,
  * stands. Where no fence is laid the session wrote its trees by its
- * own hand, and git runs as the person.
+ * own hand, and git runs as the person. Another session's fenced
+ * command may still have written a tree's settings, so there a tree
+ * that could have git run a program as it is read stands as well:
+ * one whose own settings name a filter, a monitor, a folder of hooks
+ * or a file of more settings, whose folder of hooks holds a program,
+ * or that holds a tree within it, whose settings git would read too.
+ * That is asked of the settings from outside the tree, running none
+ * of what they name.
  *
  * It goes as what it is: a worktree by `git worktree remove` in its
  * checkout, unforced, and a repository of its own removed whole. Its
@@ -56,8 +63,14 @@
  * carried on from stands there until that machine's own hypha ends.
  */
 
-import { lstatSync, realpathSync } from "node:fs";
-import { join } from "node:path";
+import {
+	existsSync,
+	lstatSync,
+	readdirSync,
+	readFileSync,
+	realpathSync,
+} from "node:fs";
+import { join, resolve } from "node:path";
 import { type Exec, spawnExec } from "../../../core/exec/index.ts";
 import type { FenceOf, SessionPlace } from "../../../core/quest/state.ts";
 import type { HeldTree } from "../../../core/work/broker.ts";
@@ -224,6 +237,10 @@ export async function givenBack(
 	if (!made) {
 		return "its record doesn't say an arrival made the folder that stands there";
 	}
+	if (!fenced) {
+		const named = await runsAProgram(path, exec);
+		if (named) return named;
+	}
 	// A fenced command may have written the tree's settings: the monitor
 	// they name is never run, and the rest only inside that fence.
 	const git = (...args: string[]) =>
@@ -267,6 +284,119 @@ export async function givenBack(
 }
 
 type Said = (...args: string[]) => Promise<string | undefined>;
+
+/** The settings that could have git run a program as a seal reads a tree. */
+const RUNS_A_PROGRAM =
+	/^(filter\..*\.(clean|smudge|process)|core\.(fsmonitor|hookspath)|include\..*|includeif\..*)$/;
+
+/** A setting's value that says off, as git reads one. */
+const OFF = /^(false|no|off|0)$/i;
+
+/** Why a tree that holds a tree within it stands. */
+const HOLDS_A_TREE =
+	"it holds a tree within it, whose own settings git would read as the seal reads this one";
+
+/**
+ * The folders git keeps the tree at `path` in: its own, and the one
+ * it shares with the checkout that cut it, which is its own where
+ * none did; nothing where `.git` there names none.
+ */
+function gitFolders(path: string): { own: string; shared: string } | undefined {
+	const dot = join(path, ".git");
+	let own = dot;
+	try {
+		if (!lstatSync(dot).isDirectory()) {
+			const named = /^gitdir: (.+)$/m.exec(readFileSync(dot, "utf8"))?.[1];
+			if (!named) return undefined;
+			own = resolve(path, named.trim());
+		}
+	} catch {
+		// Nothing git reads stands there.
+		return undefined;
+	}
+	try {
+		const shared = readFileSync(join(own, "commondir"), "utf8").trim();
+		return { own, shared: resolve(own, shared) };
+	} catch {
+		// No such file: no checkout cut it, and its folder is its own.
+		return { own, shared: own };
+	}
+}
+
+/**
+ * The hooks git runs with no commit, checkout, fetch or push asked of
+ * it: as it writes the index a status has refreshed, and as it moves
+ * a ref. A hook for a commit is run by none of a seal's reads.
+ */
+const READ_HOOKS = new Set(["post-index-change", "reference-transaction"]);
+
+/** The hooks in the folder at `dir` that a seal's reads could run. */
+function hooksIn(dir: string): string[] {
+	try {
+		return readdirSync(dir)
+			.filter((name) => READ_HOOKS.has(name))
+			.sort();
+	} catch {
+		// No folder of hooks stands there, so it holds none.
+		return [];
+	}
+}
+
+/**
+ * Why git isn't run as the person in the tree at `path`: what there
+ * could have it run a program as the seal reads the tree, or nothing
+ * where nothing there could. `exec` lists each file of settings as
+ * git reads it, from outside the tree, following none to another.
+ */
+async function runsAProgram(
+	path: string,
+	exec: Exec,
+): Promise<string | undefined> {
+	const folders = gitFolders(path);
+	// The check that follows says git reads no tree there.
+	if (!folders) return undefined;
+	const { own, shared } = folders;
+	const files = new Set([
+		join(shared, "config"),
+		join(shared, "config.worktree"),
+		join(own, "config.worktree"),
+	]);
+	for (const file of files) {
+		if (!existsSync(file)) continue;
+		const listed = await exec("git", [
+			"config",
+			"--file",
+			file,
+			"--no-includes",
+			"--null",
+			"--list",
+		]);
+		if (listed.code !== 0) {
+			return "git couldn't list its own settings, so nothing says whether they'd have it run a program";
+		}
+		// Each is a name, a line's end, its value; no name holds a line's end.
+		for (const entry of listed.stdout.split("\0")) {
+			const [name = "", ...value] = entry.split("\n");
+			const key = name.toLowerCase();
+			if (key.startsWith("submodule.")) return HOLDS_A_TREE;
+			// A monitor said to be off names no program.
+			if (key === "core.fsmonitor" && OFF.test(value.join("\n"))) continue;
+			if (RUNS_A_PROGRAM.test(key)) {
+				return `its own settings could have git run a program as the seal reads it, by ${oneLine(key).slice(0, 80)}`;
+			}
+		}
+	}
+	if (
+		existsSync(join(path, ".gitmodules")) ||
+		existsSync(join(shared, "modules"))
+	) {
+		return HOLDS_A_TREE;
+	}
+	const hook = hooksIn(join(shared, "hooks"))[0];
+	return hook === undefined
+		? undefined
+		: `its folder of hooks holds a program git could run as the seal reads it, ${oneLine(hook).slice(0, 80)}`;
+}
 
 /**
  * Removes the repository at `path` whole, where it holds no stash and

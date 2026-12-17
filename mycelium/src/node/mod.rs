@@ -92,6 +92,7 @@ mod first_look;
 mod held_before;
 mod held_here;
 mod kept_told;
+mod lend_told;
 mod line_kept;
 mod link_fared;
 pub use kept_told::AfterBoot;
@@ -112,6 +113,7 @@ mod viewed;
 pub use cell::{KIND as CELL_KIND, records as cell_records};
 mod crossing;
 mod cut;
+mod daemon_steers;
 pub mod demand;
 mod eases_a_day;
 use eases_a_day::eases_said;
@@ -135,6 +137,7 @@ pub mod entries_bounds {
 }
 mod arrangements;
 mod bidding;
+mod bulk_sent;
 mod entries_shape;
 mod own_file;
 mod passes;
@@ -7593,54 +7596,6 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
     }
 }
 
-/// The node steering a session for a client of the daemon interface, as
-/// it does for `Steer`, here or through the link reaching its machine.
-impl<S: Store + Clone + Send + Sync + 'static> daemon::Steers for Shared<S> {
-    async fn steer(&self, address: &str, said: &serde_json::Value) -> Result<String, String> {
-        // The daemon interface's client says no link proved it.
-        match Shared::steer(self, &Tell::to(address, said.clone())).await? {
-            Response::Steered { machine, .. } => Ok(machine),
-            other => Err(format!(
-                "its machine answered {other:?}, not that it was steered"
-            )),
-        }
-    }
-
-    async fn update(&self, machine: &str) -> Result<serde_json::Value, String> {
-        match Shared::update(self, machine).await? {
-            Response::Updated(ending) => Ok(ending),
-            other => Err(format!(
-                "its machine answered {other:?}, not how its update ended"
-            )),
-        }
-    }
-
-    async fn carry(
-        &self,
-        quest: &str,
-        to: &str,
-        why: Option<&str>,
-    ) -> Result<serde_json::Value, String> {
-        let carried = match why {
-            Some(why) => Shared::carry_for_a_program(self, quest, to, why).await,
-            None => Shared::carry_back(self, quest, to).await,
-        };
-        match carried? {
-            Response::Carried(carried) => Ok(carried),
-            other => Err(format!(
-                "its machine answered {other:?}, not where its sessions went"
-            )),
-        }
-    }
-
-    async fn recall(
-        &self,
-        asked: &serde_json::Value,
-    ) -> Result<serde_json::Map<String, serde_json::Value>, String> {
-        Shared::recall(self, asked).await
-    }
-}
-
 /// The sessions among `all` that `name` names, in any case: each listed
 /// by it as its address, and only where none is, each whose own address
 /// it is ([`Session::says_its_own`]). A session says its own address,
@@ -14678,6 +14633,7 @@ impl<S: Store> Shared<S> {
             ),
             Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),
             Request::Fork(_) | Request::Regrow(_) => Err(regrown::ANSWERED_BY.into()),
+            Request::BulkSend(_) | Request::BulkFared(_) => Err(bulk_sent::ANSWERED_BY.into()),
             Request::Places {} => Err("places are answered by `places`".to_owned()),
             Request::Hypha { .. } | Request::HyphaPiece(_) => Err("answered by `hypha_at`".into()),
             Request::Chemosense(_) => Err("answered by `chemosense`".into()),
@@ -24592,6 +24548,9 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Sprout(asked)) => shared.sprout(asked).await,
         Ok(Request::Fork(asked)) => shared.fork(asked).await.into(),
         Ok(Request::Regrow(asked)) => shared.regrow_asked(asked).await.into(),
+        Ok(of @ (Request::BulkSend(_) | Request::BulkFared(_))) => {
+            shared.bulk_asked(of).await.into()
+        }
         Ok(Request::Places {}) => shared.places().await.into(),
         Ok(Request::Fared(word)) => shared.fared(word).await.into(),
         Ok(Request::Hypha {
@@ -25496,7 +25455,7 @@ async fn hand_on_lend<S: Store>(
                 told
             };
             let told = match &unlent {
-                Some(unlent) => none_beside(&told, unlent),
+                Some(unlent) => lend_told::none_beside(&told, unlent),
                 None => told,
             };
             let _ = write(&mut writing, &refused(503, told)).await;
@@ -25610,17 +25569,6 @@ async fn lender_reached_again<S: Store>(shared: &Shared<S>, lender: &str) {
         if shared.asks.there(lender).is_some() {
             return;
         }
-    }
-}
-
-/// What pi is told of a lend refused for `why` that no room beside this
-/// machine lent either: what each said, as `unlent` holds it, or that no
-/// link reaches one.
-fn none_beside(why: &str, unlent: &[String]) -> String {
-    if unlent.is_empty() {
-        format!("{why}; and no link reaches a room beside it")
-    } else {
-        format!("{why}; and no room beside it lent: {}", unlent.join("; "))
     }
 }
 
@@ -26346,6 +26294,7 @@ mod tests {
     // And the sessions a boot ended, begun again.
     mod begins_again;
     // And a session regrown as its machine's node is asked.
+    mod bulk_sent;
     mod regrown;
     // And one begun whose hold ended before it was here.
     mod begun_died;

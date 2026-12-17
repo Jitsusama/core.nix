@@ -2,6 +2,8 @@
 //! place that is no cell asks to sense of the node, as the socket
 //! writes each ask and reads it back.
 
+use std::collections::BTreeMap;
+
 use crate::wire::{Request, Response};
 
 // The ask and its answer are to say machine where they say room, and a
@@ -67,5 +69,99 @@ fn a_places_sense_is_written_as_a_place_writes_it_by_hand() {
         serde_json::to_value(Response::Sensing).expect("it writes"),
         serde_json::json!("Sensing"),
         "the answer is one word"
+    );
+}
+
+// J181AW's 14e6c0d2 and KP0L6A's afd99a88, 6 December 2026: a node
+// asked what a room senses couldn't tell a later ask of a source
+// from the one it took the place of, nor one link's asks from the
+// next's, since the request said neither the ask's number nor its
+// link.
+#[test]
+fn a_worker_machines_senses_say_their_asks_number_and_when_their_link_opened() {
+    let asked = Request::MachineSenses {
+        machine: "tern".to_owned(),
+        source: "threads".to_owned(),
+        units: vec!["threads/harbour/channels/1".to_owned()],
+        after: 7,
+        ask: 3,
+        opened: 1_796_500_000_000,
+        fences: BTreeMap::new(),
+    };
+    let written = serde_json::to_value(&asked).expect("it writes");
+    assert_eq!(
+        written["RoomSenses"]["ask"],
+        serde_json::json!(3),
+        "the number the room's end gave the ask"
+    );
+    assert_eq!(
+        written["RoomSenses"]["opened"],
+        serde_json::json!(1_796_500_000_000_i64),
+        "and when the link it came over opened"
+    );
+    assert_eq!(
+        serde_json::from_value::<Request>(written).expect("it reads back"),
+        asked,
+        "both read back as said"
+    );
+    let older = r#"{"RoomSenses":{"room":"tern","source":"threads","units":[]}}"#;
+    assert_eq!(
+        serde_json::from_str::<Request>(older).expect("an older end's reads"),
+        Request::MachineSenses {
+            machine: "tern".to_owned(),
+            source: "threads".to_owned(),
+            units: Vec::new(),
+            after: 0,
+            ask: 0,
+            opened: 0,
+            fences: BTreeMap::new(),
+        },
+        "one an end built before the words wrote reads as nought of each"
+    );
+}
+
+// A row of 10 December 2026: the fence each unit's cell runs in on
+// a room is said by the unit, in the words a fence reads by, and
+// none is written where none is said.
+#[test]
+fn a_worker_machines_senses_say_the_fence_of_each_units_cell_and_write_none_unsaid() {
+    use crate::declared::Kind;
+    let fenced = BTreeMap::from([
+        ("threads/harbour/channels/1".to_owned(), Kind::None),
+        ("threads/harbour/channels/2".to_owned(), Kind::Strict),
+    ]);
+    let asked = |fences: BTreeMap<String, Kind>| Request::MachineSenses {
+        machine: "tern".to_owned(),
+        source: "threads".to_owned(),
+        units: vec!["threads/harbour/channels/1".to_owned()],
+        after: 7,
+        ask: 3,
+        opened: 1_796_500_000_000,
+        fences,
+    };
+    let written = serde_json::to_value(asked(fenced.clone())).expect("it writes");
+    assert_eq!(
+        written["RoomSenses"]["fences"],
+        serde_json::json!({
+            "threads/harbour/channels/1": "none",
+            "threads/harbour/channels/2": "strict",
+        }),
+        "each unit's fence by the unit, in a fence's own words"
+    );
+    assert_eq!(
+        serde_json::from_value::<Request>(written).expect("it reads back"),
+        asked(fenced),
+        "and reads back as said"
+    );
+    let unsaid = serde_json::to_value(asked(BTreeMap::new())).expect("it writes");
+    assert_eq!(
+        unsaid["RoomSenses"].get("fences"),
+        None,
+        "none is written where none is said, so an older node reads it as before"
+    );
+    let unknown = r#"{"RoomSenses":{"room":"tern","source":"threads","units":[],"fences":{"threads/harbour/channels/1":"loose"}}}"#;
+    assert!(
+        serde_json::from_str::<Request>(unknown).is_err(),
+        "a fence of a word this end doesn't know fails the ask whole, as the page says"
     );
 }

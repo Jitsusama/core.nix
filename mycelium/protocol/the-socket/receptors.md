@@ -1771,9 +1771,10 @@ rested, each unit it is told of that moved after that count shows
 every field it is told as `changed`, since what rested names the
 fields it was told and not what they held: a cell waiting for a word
 has the move as one, and may be told a field that never moved. One
-let go after its ten minutes is told with nothing marked. Which unit moved is known
-and which field isn't, so a move the sense takes no word of, made
-while its record waited, has it told afresh too. A sense newly taken
+let go after its ten minutes is told with nothing marked. Which unit
+moved is known and which field isn't, so a move the sense takes no
+word of, made while its record waited, has it told afresh too.
+A sense newly taken
 is told of fifty units at most, so on a wider one a move made while
 its record waited may be of a unit it isn't told of. A node whose
 gatherings stopped for a minute holds no record, and none rests, so

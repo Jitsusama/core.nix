@@ -60,6 +60,8 @@ mod given_kept;
 mod kept_word;
 mod known_there;
 mod made_here;
+mod marking;
+mod on_its_word;
 mod passed_by;
 mod quest_looked;
 mod removed;
@@ -73,6 +75,8 @@ use above_kept::ABOVE;
 pub use asked_given::AskedGiven;
 pub use begun_listed::BegunListed;
 use carry_named::names_read;
+pub use marking::Marking;
+pub use on_its_word::{HELD_ON_ONE_WORD, HELD_ON_WORDS, OnNoWord};
 use quest_looked::shares_said;
 pub use session_shared::{How, SessionShared};
 use taken_up::{here_now, waits};
@@ -467,10 +471,12 @@ impl Places {
         // And which quests stood above it as it was given to write
         // or as a session ([`Self::keep_above`]), served no longer.
         let above = fs::remove_file(carry.join(ABOVE));
+        // And that the quest is held here on that machine's own word.
+        let word = fs::remove_file(carry.join(on_its_word::ON_ITS_WORD));
         // The folder holds another's mark too, so it goes only once
         // empty, and one that stays is let be.
         let _ = fs::remove_dir(&carry);
-        [again, given, marked, home, listed, noted, above]
+        [again, given, marked, home, listed, noted, above, word]
             .into_iter()
             .find(|taken| {
                 taken
@@ -890,14 +896,7 @@ impl Places {
         judged: Option<jiff::Timestamp>,
         own: bool,
     ) -> Marking {
-        Marking {
-            places: self.clone(),
-            pair: (from.to_owned(), id.to_owned()),
-            judged,
-            own,
-            #[cfg(test)]
-            wait: gifts_wait(),
-        }
+        Marking::of(self, (from, id), judged, own)
     }
 
     /// Keeps that a person gave quest `id` to `to` by hand on this
@@ -3016,51 +3015,6 @@ impl Drop for Gifts {
         self.moved();
         // One that can't be let go by name goes as the handle closes.
         let _ = rustix::fs::flock(&self.0, rustix::fs::FlockOperation::Unlock);
-    }
-}
-
-/// A mark an arrival judged let is made on ([`Places::marking`]),
-/// kept to be made away from where it was judged.
-#[derive(Debug)]
-pub struct Marking {
-    /// Where the mark is kept.
-    places: Places,
-    /// The machine the handover is taken from, and the quest.
-    pair: (String, String),
-    /// When that quest was last taken back from that machine, as
-    /// the judging read it.
-    judged: Option<jiff::Timestamp>,
-    /// Whether the arrival is a session's own.
-    own: bool,
-    /// How long the thread that judged waits for the gifts.
-    #[cfg(test)]
-    wait: Duration,
-}
-
-impl Marking {
-    /// Whether the mark is for a session's own arrival, which a person's
-    /// gift mends where it is refused, and not for a told carry,
-    /// which is carried again.
-    #[must_use]
-    pub const fn is_a_sessions_own(&self) -> bool {
-        self.own
-    }
-
-    /// Makes the mark, holding this machine's gifts and only where
-    /// the quest wasn't taken back since it was judged
-    /// ([`Places::take_for_a_carry_as_judged`],
-    /// [`Places::take_for_a_sessions_own_as_judged`]). It waits for the
-    /// gifts as long as a person's word does, so it is for a thread
-    /// that may block.
-    ///
-    /// # Errors
-    ///
-    /// As those two.
-    pub fn make(self) -> io::Result<()> {
-        #[cfg(test)]
-        gifts_wait_here(self.wait);
-        let (from, id) = &self.pair;
-        (self.places).take_as_judged(from, id, self.judged, self.own)
     }
 }
 
@@ -15450,8 +15404,8 @@ struct Untaken {
     /// be asked for only as each file next changed.
     read_holds: BTreeMap<String, BTreeMap<String, State>>,
     /// Each quest above one the worker is given to write or as a
-    /// session, by this machine's word kept as that gift was made, as
-    /// the link's last look found them ([`Exchange::finds_above`]):
+    /// session, by what this machine's READMEs last named, as the
+    /// link's last look found them ([`Exchange::finds_above`]):
     /// its README alone is served the worker
     /// ([`Exchange::serves_above`]).
     above: BTreeSet<String>,
@@ -15821,6 +15775,7 @@ mod tests {
                 home: dir.path().join("home"),
                 state: dir.path().join("state"),
             };
+            crate::place::settle_realm(&places.state, "work").expect("its realm recorded");
             Self {
                 _dir: dir,
                 places,
@@ -18037,7 +17992,7 @@ mod tests {
     /// The README [`under_top`] puts in the quest above, which links to
     /// what is beside it.
     const TOP_README: &str =
-        "---\nparent: null\n---\n# Top\n\nSee [the map](attachments/map.png).\n";
+        "---\nrealm: work\nparent: null\n---\n# Top\n\nSee [the map](attachments/map.png).\n";
 
     /// The files of `top`'s record beside its README that [`under_top`]
     /// puts there.
@@ -26858,7 +26813,7 @@ mod tests {
             &format!("{TWO_ABOVE}/attachments/map.png"),
             "a picture\n",
         );
-        let middle = format!("---\nparent: {TWO_ABOVE}\n---\n# Middle\n");
+        let middle = format!("---\nrealm: work\nparent: {TWO_ABOVE}\n---\n# Middle\n");
         put(quests, &format!("{ONE_ABOVE}/README.md"), &middle);
         let readme = format!("---\nparent: {ONE_ABOVE}\n---\n# Seated\n");
         put(quests, &format!("{QUEST}/README.md"), &readme);
@@ -26912,12 +26867,8 @@ mod tests {
             "each is said as a quest served, none as one above: {quests:?} {above:?}"
         );
 
-        let newer = "---\nparent: null\n---\n# Top, with a new rule\n";
-        put(
-            &skiff.places.quests,
-            &format!("{TWO_ABOVE}/README.md"),
-            newer,
-        );
+        let newer = "---\nrealm: work\nparent: null\n---\n# Top, with a new rule\n";
+        written(&skiff, TWO_ABOVE, newer);
         talk(&mut near, &mut far);
         assert_eq!(
             there(&tern, TWO_ABOVE, "README.md").as_deref(),
@@ -26958,7 +26909,7 @@ mod tests {
             "the README two above is on the worker"
         );
         skiff.places.give("tern", QUEST).expect("only to read");
-        let newer = "---\nparent: null\n---\n# Top, with a new rule\n";
+        let newer = "---\nrealm: work\nparent: null\n---\n# Top, with a new rule\n";
         put(
             &skiff.places.quests,
             &format!("{TWO_ABOVE}/README.md"),
@@ -26979,7 +26930,8 @@ mod tests {
     fn a_quest_given_a_new_parent_here_is_served_the_new_line_once_given_again() {
         let (skiff, tern, mut near, mut far) = given_a_session_under_two();
         let other = "QEST-20261026-IZH11J";
-        shared(&skiff, other, "---\nparent: null\n---\n# The new line\n");
+        let line = "---\nrealm: work\nparent: null\n---\n# The new line\n";
+        shared(&skiff, other, line);
         let moved = format!("---\nparent: {other}\n---\n# Seated\n");
         put(&skiff.places.quests, &format!("{QUEST}/README.md"), &moved);
         talk(&mut near, &mut far);
@@ -27132,7 +27084,7 @@ mod tests {
             skiff.places.given_a_session("tern", QUEST),
             "the seat's mark stands"
         );
-        let newer = "---\nparent: null\n---\n# Top, with a new rule\n";
+        let newer = "---\nrealm: work\nparent: null\n---\n# Top, with a new rule\n";
         put(
             &skiff.places.quests,
             &format!("{TWO_ABOVE}/README.md"),

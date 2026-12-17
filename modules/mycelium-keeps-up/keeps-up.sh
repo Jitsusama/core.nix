@@ -296,7 +296,8 @@ once() {
     stamp at "${EPOCHSECONDS}"
     printf -v row '{"step":"waits","at":"%s","sha":"%s","why":"%s"}' "${at}" "${subject}" "$2"
     line "${row}"
-    echo "${subject:-none} $1" >"${state}/waits"
+    echo "${subject:-none} $1" >"${state}/waits" ||
+      unkept "${state}/waits" "this wait is a line of the record at each look"
   fi
 }
 # A wait: said at every look, in the third word's fuller way where one
@@ -304,7 +305,28 @@ once() {
 waits() {
   say "${3:-$2}"
   once "$1" "$2"
-  exit 0
+  exit "${unwritten}"
+}
+
+# A look does nothing whose ending it can't keep: a pass or a red
+# unkept is built again at every look, and an ask or a failure unkept
+# is asked again at each, a switch of the system each time. So what
+# the files named would keep is neither built nor asked for where
+# one can't be written, which is read without making or changing
+# it: said, a line of the record once, and the look's end.
+keeps() {
+  local doing=$1 file
+  shift
+  for file in "$@"; do
+    if [ -e "${state}/${file}" ]; then
+      [ -f "${state}/${file}" ] && [ -w "${state}/${file}" ] && continue
+    else
+      [ ! -w "${state}" ] || continue
+    fi
+    say "it can't keep ${state}/${file}, so it ${doing}"
+    once "unkept ${file}" "it can't keep ${file}, so it ${doing}"
+    exit 69
+  done
 }
 
 # What is told of a red kept, an ask that failed twice or was given
@@ -585,6 +607,7 @@ ask() {
     once "unkept ask" "the words of its ask can't be kept, so it asks for nothing"
     exit 69
   }
+  keeps "asks for nothing" asked refused
   # Said before the ask, which may take as long as a system's build:
   # a log whose last line is this one is a look still asking, which
   # whoever would undo something of its state waits out.
@@ -596,15 +619,12 @@ ask() {
     # take the line has no look ask again. And that line ends the
     # look only once the node is read and a silent one told: the
     # switch has started the node again by now, and no later look
-    # reads it after an ask that is kept. One that can't be kept is
-    # said, and ends the look only once its line is written and the
-    # node read: the next look asks again, and each after it while
-    # the file stays so. That moves the node of a Mac already there
-    # nowhere, but update-to-main then takes whatever the machine's
-    # own main has moved to, so each such look ends as one that
-    # can't keep its state does.
+    # reads it after an ask that is kept. One that could be kept as
+    # the ask began and can't be now is said, and ends the look
+    # only once its line is written and the node read; the next
+    # look asks for nothing while the file stays so.
     echo "${target} ${EPOCHSECONDS}" >"${state}/asked" ||
-      unkept "${state}/asked" "the next look asks for ${target} again"
+      unkept "${state}/asked" "the next look takes ${target} as unasked for"
     owes_telling=true
     printf -v row '{"step":"asked","at":"%s","sha":"%s","input":"%s"}' \
       "${at}" "${target}" "${input}"
@@ -813,7 +833,8 @@ if [[ ${passed:-} =~ ${commit} ]] && [ "${passed}" != "${asked:-}" ] &&
     say "the green is behind what passed here, so that pass is given up and asked for no more"
     once "set back" "the green is behind what passed here, so that pass is given up"
     subject=${green}
-    echo "none ${passed_at}" >"${state}/passed"
+    echo "none ${passed_at}" >"${state}/passed" ||
+      unkept "${state}/passed" "that pass is given up again at the next look"
     # Told once, as an ask given up is: a ref taken back is a green
     # found wrong, which whoever set it wants to know reached a Mac,
     # and one set out of order costs this Mac a build a pace on. The
@@ -997,6 +1018,7 @@ log=${state}/logs/${green}.${try}.log
   once "unkept build" "the words of its build can't be kept, so it builds nothing"
   exit 69
 }
+keeps "builds nothing" passed red
 # What the Mac had as the build began, said in its start and its end.
 had="\"try\":${try},\"free_mib\":${free},\"memory_level\":${memory}"
 began_at=""
@@ -1050,7 +1072,8 @@ release
 trap - EXIT
 
 if [ "${rc}" -eq 0 ]; then
-  echo "${green} ${ended}" >"${state}/passed"
+  echo "${green} ${ended}" >"${state}/passed" ||
+    unkept "${state}/passed" "the next look takes ${green} as unbuilt"
   # One that can't be removed, as rm's own words say, mustn't end the
   # look here, with what passed unasked for.
   rm -f "${state}/red" "${state}/refused" "${state}/put-off" ||
@@ -1064,10 +1087,11 @@ fi
 # Timeout ends 124 where it stopped the build at its limit.
 how="ended ${rc}"
 [ "${rc}" -ne 124 ] || how="was stopped at its limit of ${build_within} s"
-echo "${green} ${try} ${ended}" >"${state}/red"
+echo "${green} ${try} ${ended}" >"${state}/red" ||
+  unkept "${state}/red" "the next look takes ${green} as unbuilt"
 if [ "${try}" -lt 2 ]; then
   say "the check ${how} at ${green}, and the green is built once more at the next look"
-  exit 0
+  exit "${unwritten}"
 fi
 said="the check ${check} failed here twice running, last at ${green}, where it ${how}, so this"
 said+=" Mac's node stays where it is until a newer green passes:"
