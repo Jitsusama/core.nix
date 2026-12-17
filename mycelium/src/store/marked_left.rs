@@ -5,9 +5,37 @@
 //! store keeps the word in memory, beside a record a link may write
 //! over after. So the word is laid on each answer ([`held_left`]), and
 //! a store that keeps many records judges by it which machine has left
-//! before it copies a record out ([`left_by`]).
+//! before it copies a record out ([`left_by`]), as a node asks it to
+//! of the machines that stay ([`Staying`]).
+
+use std::collections::BTreeSet;
 
 use crate::facts::{Machine, Readiness};
+
+/// What a node asks its store of the other machines that stay
+/// ([`super::Store::machines_staying`]).
+#[derive(Debug, Clone, Copy)]
+pub struct Staying<'a> {
+    /// The machines asked of, or every one where none is named: a
+    /// node that is told one machine's record moved asks of that one,
+    /// and a store that keeps many reads no other for it.
+    pub named: Option<&'a BTreeSet<String>>,
+    /// The asker's own machine, which it asks nothing of.
+    pub but: &'a str,
+    /// When it asks: one that has left by then stays no more.
+    pub now: jiff::Timestamp,
+}
+
+impl Staying<'_> {
+    /// Whether `machine` is one asked of that stays, its node having
+    /// said it left at `left` where it did.
+    #[must_use]
+    pub fn keeps(&self, machine: &Machine, left: Option<jiff::Timestamp>) -> bool {
+        self.named.is_none_or(|named| named.contains(&machine.name))
+            && machine.name != self.but
+            && !left_by(machine, left, self.now)
+    }
+}
 
 /// Has `machine` read as left at `left`, where its node said so
 /// ([`super::Store::mark_left`]): its `leaves_at` is then no later than
@@ -32,11 +60,7 @@ pub(crate) fn held_left(machine: &mut Machine, left: Option<jiff::Timestamp>) {
 /// read where its node said it left at `left`: by the earlier of that
 /// and the `leaves_at` its record says. One that declared nothing has
 /// not, whatever its node said.
-pub(crate) fn left_by(
-    machine: &Machine,
-    left: Option<jiff::Timestamp>,
-    now: jiff::Timestamp,
-) -> bool {
+fn left_by(machine: &Machine, left: Option<jiff::Timestamp>, now: jiff::Timestamp) -> bool {
     let Some(declared) = &machine.declared else {
         return false;
     };

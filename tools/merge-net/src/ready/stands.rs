@@ -73,16 +73,17 @@ pub fn unlearnt() -> ExitCode {
 /// found there, or why none could be read, once in an ask: called
 /// before the head is weighed by the merge-net that weighs it, so
 /// one that hands its ask on reads and says nothing, and what is
-/// said comes before the answer.
-pub fn forewarn(commit: &str) {
-    if STOOD.with_borrow(Option::is_some) {
-        return;
+/// said comes before the answer. It gives what it read (`pull/still.rs`).
+pub fn forewarn(commit: &str) -> super::stamped::Stood {
+    if let Some(stood) = STOOD.with_borrow(Clone::clone) {
+        return stood;
     }
     let stood = super::stamped::yes_stands(commit);
     if let Some(line) = super::stamped::forewarned(commit, &stood) {
         eprintln!("merge-net: {line}");
     }
-    STOOD.set(Some(stood));
+    STOOD.set(Some(stood.clone()));
+    stood
 }
 
 /// How many times main is fetched where a fetch beside this one held
@@ -131,7 +132,7 @@ fn mains_head() -> Result<String, String> {
 }
 
 /// [`mains_head`], of the repository `repo` is in.
-fn mains_head_in(repo: &Path) -> Result<String, String> {
+pub(super) fn mains_head_in(repo: &Path) -> Result<String, String> {
     let fetch = || crate::git_at(repo, &["fetch", "--quiet", "origin", "main"]);
     fetched_with(&fetch, &|line| eprintln!("merge-net: {line}"))?;
     let main = crate::git_at(repo, &["rev-parse", "refs/remotes/origin/main"])?;
@@ -160,7 +161,7 @@ pub fn asked(
         let say = |line: &str| eprintln!("merge-net: {line}");
         STOOD.set(None);
         let refused = |main: &str| {
-            let yes = STOOD.with_borrow(|stood| *stood == Some(super::stamped::Stood::Yes));
+            let yes = STOOD.with_borrow(|was| matches!(was, Some(super::stamped::Stood::Yes(_))));
             let holds = |now: &str| git(&["merge-base", "--is-ancestor", &commit, now]).is_ok();
             let write = || super::stamped::refused(&commit, Some(main));
             let left = super::stamped::left_standing(&commit, yes, &mains_head, &holds, &write);

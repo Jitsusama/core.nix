@@ -6,22 +6,9 @@ use disk_guard::workspaces::{
 };
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const DAY: f64 = 86_400.0;
-
-fn local(stamp: &str) -> f64 {
-    let out = Command::new("date")
-        .args(["-d", stamp, "+%s"])
-        .output()
-        .unwrap();
-    String::from_utf8(out.stdout)
-        .unwrap()
-        .trim()
-        .parse()
-        .unwrap()
-}
 
 fn now() -> f64 {
     SystemTime::now()
@@ -83,7 +70,7 @@ fn each_workspace_is_read_with_what_its_quest_says() {
     assert_eq!(found[0].path, spaces.join("QEST-20261001-ABC123"));
     assert_eq!(found[0].status, "concluded");
     // The end of the day it was last updated, in local time.
-    crate::assert_exactly(found[0].finished, local("2026-10-04"));
+    crate::assert_exactly(found[0].finished, crate::local("2026-10-04"));
     assert!((found[0].born - now()).abs() < 60.0, "{}", found[0].born);
 }
 
@@ -459,7 +446,7 @@ fn a_tree_is_held_while_a_hosts_roster_holds_its_session() {
     );
     assert_eq!(
         disk_guard::workspaces::held_trees(&records, (Some(&rosters), &Parks::default()), running),
-        [PathBuf::from("/t/resumed")],
+        Ok(vec![PathBuf::from("/t/resumed")]),
         "a tree whose session a host's roster holds is held"
     );
 }
@@ -490,8 +477,8 @@ fn a_snapshot_is_known_by_its_record_being_shareable() {
     );
     // What a record is said to be is read only for this, so an identity
     // of another shape never costs a tree its holders.
-    let mut held =
-        disk_guard::workspaces::held_trees(&records, (None, &Parks::default()), |_, _| true);
+    let held = disk_guard::workspaces::held_trees(&records, (None, &Parks::default()), |_, _| true);
+    let mut held = held.unwrap();
     held.sort();
     assert_eq!(
         held,

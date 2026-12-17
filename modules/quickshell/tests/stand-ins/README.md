@@ -2,6 +2,7 @@
 
 What the shell's checks stand in for, so a case meets what it reads without a
 machine: a daemon's sources, niri's screens, the notices and sessions Now holds,
+the sessions the launcher's Ask tells and its Machines starts,
 the daemons On the Selection asks, the timers daemon's held timers, the state
 pi's sessions and the machine's node leave, a session log for spend-watch to
 import, what each screenshot says for the search by words, a source that

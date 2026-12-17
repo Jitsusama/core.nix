@@ -20,6 +20,7 @@ use crate::sprout;
 use crate::store::Store;
 use crate::wire::{Answer, By, Response, Sprout, Start};
 
+mod its_cell;
 mod off_home;
 
 /// `start`, sprouted by `by`, declaring the fence it runs in where it
@@ -108,9 +109,10 @@ fn fenced_as_asked(strictly: bool, mut start: Start) -> Start {
 /// begins, and keeps for the log, once it has started, that no rule
 /// moved it ([`sprout::LeftOut::judged_unruled`]). One that nothing
 /// says a machine for, on one of the person's own machines outside
-/// the cloud, is judged again as needing the cloud
-/// ([`off_home::needing_the_cloud`]), so it begins on that machine
-/// only where it names it, and what it is refused then says so.
+/// the cloud with a cloud machine `reached` from it, is judged again
+/// as needing the cloud ([`off_home::needing_the_cloud`]), so it
+/// begins on that machine only where it names it, and what it is
+/// refused then says so.
 pub(super) fn sprouted_known(
     asked: &Sprout,
     by: By,
@@ -118,7 +120,7 @@ pub(super) fn sprouted_known(
     processes: &Processes,
     home: &Path,
     here: &str,
-    (known, guarded): (&Result<Option<Declared>, NotKnown>, &Guarded),
+    (known, guarded, reached): (&Result<Option<Declared>, NotKnown>, &Guarded, bool),
 ) -> Result<(sprout::Sprouted, Option<String>), Answer> {
     let declared = match (known, by) {
         (Ok(declared), _) => (declared.as_ref(), guarded),
@@ -128,7 +130,8 @@ pub(super) fn sprouted_known(
         (Err(NotKnown), By::Person) => (None, guarded),
     };
     let (judged, moved) = sprouted(asked, by, connected, processes, home, here, declared)?;
-    let (mut judged, moved) = match off_home::needing_the_cloud(asked, &judged, declared) {
+    let cloud = off_home::needing_the_cloud(asked, &judged, declared, reached);
+    let (mut judged, moved) = match cloud {
         Some(cloud) => {
             let judged = sprouted(&cloud, by, connected, processes, home, here, declared);
             off_home::asked_of_the_cloud(judged, here)?
@@ -283,16 +286,26 @@ impl<S: Store> Shared<S> {
     /// Who asks the sprout `asked`, whether it asks for the strict
     /// fence, whose word is taken from it, and the node's home folder.
     /// The fence is held to the strict one, and to an agent's sprout,
-    /// before anything more of it is judged.
+    /// before anything more of it is judged. An agent's that says
+    /// nothing of who asks it is laid the cell that does
+    /// ([`Self::names_its_cell`]), but for one the node asks itself
+    /// for a desk, `fed`, whose session is told its feeding.
     ///
     /// # Errors
     ///
     /// In the words its asker hears, where its asker can't be judged,
-    /// its fence is refused ([`strict_asked`]) or the node has no
-    /// home folder.
-    async fn sprouts_asker(&self, asked: &mut Sprout) -> Result<(By, bool, PathBuf), String> {
+    /// its fence is refused ([`strict_asked`]), no cell is known to
+    /// ask it or the node has no home folder.
+    async fn sprouts_asker(
+        &self,
+        asked: &mut Sprout,
+        fed: bool,
+    ) -> Result<(By, bool, PathBuf), String> {
         let (by, _) = self.judged().await?;
         let strictly = strict_asked(asked.fence.take().as_deref(), by, &self.machine)?;
+        if !fed {
+            self.names_its_cell(asked, by).await?;
+        }
         let home = std::env::home_dir().ok_or("the node has no home folder")?;
         Ok((by, strictly, home))
     }
@@ -312,11 +325,11 @@ impl<S: Store> Shared<S> {
         if let Some(refused) = self.refused_unread(&asked) {
             return refused;
         }
-        let (by, strictly, home) = match self.sprouts_asker(&mut asked).await {
+        let (by, strictly, home) = match self.sprouts_asker(&mut asked, fed.is_some()).await {
             Ok(judged) => judged,
             Err(why) => return self.refused_said(Answer::Err(why)),
         };
-        let here = self.machine.clone();
+        let (here, reached) = (self.machine.clone(), self.reaches_a_cloud());
         let (declared_at, guarded) = (self.declared.clone(), self.guarded.word().clone());
         let (client, started, processes) =
             (self.client, self.client_started, self.processes.clone());
@@ -344,7 +357,7 @@ impl<S: Store> Shared<S> {
             let surface = super::asker::surface::of_a_sprout(surface, by, peer, &processes, &known);
             let login = super::marks::started::Login::of(&asked, by, client, &processes);
             let connected = client.zip(started);
-            let known = (&known, &guarded);
+            let known = (&known, &guarded, reached);
             let judged = sprouted_known(&asked, by, connected, &processes, &home, &here, known);
             let judged = judged.and_then(|judged| login.refused().map_or(Ok(judged), Err));
             let asking = client.map(|client| (client, started));
@@ -487,10 +500,11 @@ impl<S: Store> Shared<S> {
         let _ = write(&mut *log);
     }
 
-    /// `command` as this node's own starter is told it. Where a
-    /// session this node proved asks it as a sprout at its own
-    /// socket ([`asking_hold::Asking`]) says in its presence here
-    /// that a starter chose its realm
+    /// `command` as this node's own starter is told it. Where the
+    /// session that asks it as a sprout, one this node proved at its
+    /// own socket ([`asking_hold::Asking`]) or one a worker socket
+    /// read below a hold of this node's ([`Vouched::sprouted_from`]),
+    /// says in its presence here that a starter chose its realm
     /// ([`document::chosen::by_a_starter`]), the sprout's own command
     /// says a sprout chose its session's ([`sprout::says_chosen`]):
     /// the sprout begins in its asker's realm, and its session says
@@ -498,11 +512,14 @@ impl<S: Store> Shared<S> {
     /// no asker this node proved, and what an asker's presence says
     /// is its own machine's to read.
     pub(super) fn tells_its_realm(&self, mut command: Vec<String>) -> Vec<String> {
-        let asker = (self.sprout_asking.as_deref()).and_then(|read| read.session.as_ref());
+        let proved = (self.sprout_asking.as_deref()).and_then(|read| read.session.as_ref());
+        let below = (self.vouched.as_deref()).filter(|vouched| vouched.sprouted_from.is_some());
+        let asker = proved
+            .map(|(session, _)| session.as_str())
+            .or_else(|| below.and_then(|vouched| vouched.charged.as_deref()));
         // A presence the reading left out says nothing chosen.
-        let chosen = asker.is_some_and(|(session, _)| {
-            document::chosen::by_a_starter(&self.store.reading(), session)
-        });
+        let chosen = asker
+            .is_some_and(|session| document::chosen::by_a_starter(&self.store.reading(), session));
         if chosen {
             sprout::says_chosen(&mut command);
         }

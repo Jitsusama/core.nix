@@ -19,14 +19,20 @@
  * is asked again, and one still unanswered is not taken. Asked again
  * first, since his own pick turned away on one slow answer is an
  * answer of his not delivered.
+ *
+ * Which steers are asked of is the session's to say too: one with no
+ * screen of pi's asks of a move to plain pi as well.
  */
 
+import { drawsNothing } from "../../../lib/internal/session/no-screen.ts";
 import { NODE_PATIENCE_MS, nodeSocket } from "../../../lib/mesh/node.ts";
 import { wasSteeredAt } from "../../../lib/mesh/node-steered.ts";
+import type { Steer } from "../../../lib/mesh/steer.ts";
 import {
 	type AskedOfNode,
 	type AsksOnLink,
 	type AsksSteered,
+	asksVouch,
 	NOT_ANSWERED,
 	NOT_LAID,
 	type Vouching,
@@ -43,6 +49,8 @@ const WHY: Record<
 		`Read the steer ${name} as a writer's nobody vouches for, though its file claims the person: ${NOT_LAID}. Its words reached the session under the harness's header, and an act it asked was not taken.`,
 	unanswered: (name) =>
 		`Read the steer ${name} as a writer's nobody vouches for, though its file claims the person: ${NOT_ANSWERED}. Its words reached the session under the harness's header, and an act it asked was not taken.`,
+	"no-talk": (name) =>
+		`Read the answer ${name} by the name its file claims, though this machine's node didn't vouch for it: it names no talk, so it couldn't be turned back, and dropped it would be an answer of the person's untaken and unsaid.`,
 	older: (name) =>
 		`Read the steer ${name} by the name its file claims, as every steer that claims the person is read here until a node answers for them: no node of this machine knows the word that says whether it laid a steer (it is from before the word, or there is none). Said once a session.`,
 	unreached: (name) =>
@@ -135,6 +143,18 @@ async function askedOnLink(
 }
 
 /**
+ * Which steers a session's steering asks its node of: `asksVouch`'s,
+ * read with whether the session was bound with no screen of pi's as
+ * each steer is taken, since it is bound after its steering starts.
+ */
+export function steerAsks(
+	m: Pick<MeshState, "ctx">,
+): (steer: Steer) => boolean {
+	return (steer) =>
+		asksVouch(steer, m.ctx !== undefined && drawsNothing(m.ctx));
+}
+
+/**
  * The asker a session's steering takes its inboxes with: `asks` put
  * to this machine's node at home, and the session's link asked on a
  * worker, each within `patience`. That no node here knows the word is
@@ -149,27 +169,35 @@ export function steerVouches(
 ): AsksSteered {
 	let byNameSaid = false;
 	let linkKnows = false;
-	return async (asked) => {
+	return async (asked, noTalk = false) => {
 		const link = m.workerLink;
-		const vouching =
+		const heard =
 			link === undefined
 				? await asks(nodeSocket(m.env), asked, patience)
 				: await askedOnLink(link.steered, asked, patience, linkKnows);
 		if (link !== undefined)
-			linkKnows ||= vouching.kind === "vouched" || vouching.kind === "nothing";
+			linkKnows ||= heard.kind === "vouched" || heard.kind === "nothing";
+		const left = heard.kind === "nothing" || heard.kind === "unanswered";
+		// A worker's answer with no talk to be turned back under (`namesNoTalk`).
+		const vouching: Vouching =
+			link !== undefined && left && noTalk ? { kind: "no-talk" } : heard;
 		if (vouching.kind === "vouched") return vouching;
 		if (vouching.kind === "older") {
 			if (byNameSaid) return vouching;
 			byNameSaid = true;
 		}
+		const unvouched =
+			vouching.kind === "nothing" || vouching.kind === "unanswered";
 		try {
 			m.pi.appendEntry(STEER_UNVOUCHED, {
 				address: asked.address,
 				name: asked.name,
 				read:
-					vouching.kind === "nothing" || vouching.kind === "unanswered"
-						? "unvouched"
-						: "by-name",
+					vouching.kind === "no-talk"
+						? "by-name-no-id"
+						: unvouched
+							? "unvouched"
+							: "by-name",
 				why: WHY[vouching.kind](asked.name),
 			});
 		} catch {

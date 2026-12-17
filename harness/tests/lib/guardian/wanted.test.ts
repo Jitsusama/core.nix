@@ -200,9 +200,11 @@ function rows() {
 		if (row === undefined || choice === undefined) {
 			throw new Error(`no row offers ${label}`);
 		}
-		return wants.answer?.(wantId("approval", row.since), {
-			value: choice.value,
-		});
+		return wants.answer?.(
+			wantId("approval", row.since),
+			{ value: choice.value },
+			row.ask?.raised,
+		);
 	};
 	return { heard, wants, standing, pick };
 }
@@ -398,14 +400,15 @@ describe("an act held for the person's word, as a row they answer anywhere", () 
 		const beneath = standing()?.ask?.choices[0]?.value ?? "";
 		holds(wants, "close:b#2", "closing b#2", "Close b#2");
 		const id = wantId("approval", standing()?.since ?? "");
+		const raised = standing()?.ask?.raised;
 
 		expect(standing()?.ask?.choices[0]?.value).not.toBe(beneath);
 		expect(
-			wants.answer?.(id, { value: beneath }),
+			wants.answer?.(id, { value: beneath }, raised),
 			"the row on top took the yes of the one beneath",
 		).toBe(false);
 		expect(
-			wants.answer?.(id, { value: "yes" }),
+			wants.answer?.(id, { value: "yes" }, raised),
 			"a row took a yes that names none",
 		).toBe(false);
 		expect(yesTo(SESSION, "merge:a#1", NOON + 2 * MINUTE)).toBeUndefined();

@@ -15,27 +15,42 @@
  * session; and the tender killed outright, which asks nothing, has the
  * host close the session by itself.
  *
+ * And the way back to pi's screen: told by its person to move to plain
+ * pi, the session leaves its host, and its tender becomes the pi that
+ * draws it, on the same log and in the same process, so the hold never
+ * sees an exit.
+ *
  * Runs on the host's pi, as support/host-pi.ts finds it, skipped saying
  * why without one.
  */
 
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import {
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	renameSync,
+	writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
 import { expect, onTestFinished } from "vitest";
 import type { SessionIdentity } from "../../../host/service/protocol.ts";
 import { TENDED_NOW } from "../../../host/service/tended.ts";
 import { SCREEN_VARIABLE } from "../../../lib/internal/session/screen-variable.ts";
+import { sessionAddress } from "../../../lib/mesh/address.ts";
+import { inboxOf } from "../../../lib/mesh/steer.ts";
 import { folders } from "./support/folders.ts";
 import { type HostProcess, startPiHost } from "./support/host-process.ts";
 import {
 	answeredLast,
 	onHostPi,
+	presencesIn,
 	ROUND_TRIP_MS,
 	textOf,
 	untilAnswered,
 } from "./support/hosted-case.ts";
 import { itOnlyOn } from "./support/only-on.mts";
-import { seal } from "./support/seal.ts";
+import { type Seal, seal } from "./support/seal.ts";
 import { type EndedTerminalPi, runTerminalPi } from "./support/terminal-pi.ts";
 
 /** How long the pi may take to load the harness and hand itself on. */
@@ -50,12 +65,16 @@ const said = () => wrote();
 
 /** A session started with no screen, its terminal's process still running. */
 interface Started {
+	readonly sealed: Seal;
 	readonly host: HostProcess;
 	readonly listed: SessionIdentity;
 	/** How the terminal's process ended, once it has. */
 	readonly ended: Promise<EndedTerminalPi>;
-	/** Hang its terminal up, as a stopped hold's does. */
-	hangUp(): void;
+	/**
+	 * Hang its terminal up, as a stopped hold's does: once it shows
+	 * `shown`, where that is given.
+	 */
+	hangUp(shown?: string): void;
 }
 
 /**
@@ -74,7 +93,7 @@ async function started(pi: string): Promise<Started> {
 		`The host wrote:\n${host.errors()}\nThe terminal's process wrote:\n${ran}`;
 	const cwd = folders(sealed).trusted();
 	const words = `Say hello. ${randomUUID()}`;
-	let hangUp = () => {};
+	let hangUp: (shown?: string) => void = () => {};
 	const ended = runTerminalPi({
 		seal: sealed,
 		packageDir: pi,
@@ -83,7 +102,7 @@ async function started(pi: string): Promise<Started> {
 		bare: true,
 		env: { [SCREEN_VARIABLE]: "none", QUEST_WORKFLOW_FIRST_TEXT: words },
 		withinMs: HAND_MS + ROUND_TRIP_MS + END_MS,
-		hangUp: new Promise<void>((hung) => {
+		hangUp: new Promise<string | undefined>((hung) => {
 			hangUp = hung;
 		}),
 	});
@@ -119,7 +138,7 @@ async function started(pi: string): Promise<Started> {
 		async () => host.errors().includes(TENDED_NOW),
 		HAND_MS,
 	);
-	return { host, listed, ended, hangUp };
+	return { sealed, host, listed, ended, hangUp };
 }
 
 /** Wait until `host` lists `listed` no longer, as one it closed. */
@@ -224,4 +243,63 @@ onLinux(
 		});
 	},
 	HAND_MS + ROUND_TRIP_MS * 2,
+);
+
+/** Tell the session `sessionId` under `sealed` to move to plain pi, as its person. */
+function moveToPlain(sealed: Seal, sessionId: string): void {
+	const inbox = inboxOf(
+		join(sealed.env.XDG_STATE_HOME ?? "", "pi", "agentic-harness.pi", "steer"),
+		sessionAddress(sessionId),
+	);
+	mkdirSync(inbox, { recursive: true });
+	const writing = join(inbox, "move.tmp");
+	writeFileSync(
+		writing,
+		JSON.stringify({
+			text: "",
+			act: "move",
+			to: "pi",
+			at: new Date().toISOString(),
+			from: "joel",
+		}),
+	);
+	renameSync(writing, join(inbox, "move.json"));
+}
+
+onLinux(
+	"E16: a session with no screen told to move to plain pi leaves its host, and its tender becomes the pi that draws it",
+	async ({ skip }) => {
+		await onHostPi(skip, said, async (pi) => {
+			const { sealed, host, listed, ended, hangUp } = await started(pi);
+			const tender = tenderOf(listed.sessionId);
+			if (tender === undefined)
+				throw new Error("no tender runs for the session");
+
+			moveToPlain(sealed, listed.sessionId);
+
+			await heldNoLonger(host, listed);
+			await untilAnswered(
+				"the session runs in plain pi, in the process that tended it",
+				async () => {
+					const now = presencesIn(sealed).of(listed.sessionId);
+					return now?.owner?.pid === tender && !now?.hosted;
+				},
+				HAND_MS,
+			);
+			expect(host.errors(), "the host's journal says what it told").toContain(
+				"left for plain pi, so its tender is told to become it",
+			);
+			// pi's frame took the tender's lines' place: it names the session by
+			// its address, which a tender's line, naming its id, never does. A
+			// pi is there before its frame names it, so the hang-up waits on it.
+			const address = sessionAddress(listed.sessionId);
+			hangUp(address);
+			const terminal = await ended;
+			expect(
+				terminal.screen.join("\n"),
+				"its terminal shows pi's frame for the session",
+			).toContain(address);
+		});
+	},
+	HAND_MS * 2 + ROUND_TRIP_MS * 2,
 );

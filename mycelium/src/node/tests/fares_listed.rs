@@ -80,6 +80,7 @@ fn word() -> crate::wire::Fared {
         machine: "tern".to_owned(),
         lines: Vec::new(),
         made: None,
+        stuck: None,
     }
 }
 

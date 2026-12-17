@@ -170,14 +170,16 @@ fn moved_by(git: &Git, base: &str, side: &str) -> Result<Moved, String> {
 /// The files each side moved are read from the one commit the two
 /// meet at. Where they meet at more, git makes the merge from a base
 /// of its own making, a file can be one both wrote there that one
-/// side left alone since the commit read here, and the tree is left.
+/// side left alone since the commit read here, and the tree is left:
+/// said as a tree whose marks the merge made here wouldn't heed,
+/// which it is, and not as one git couldn't read.
 fn marked(git: &Git, head: &str, main: &str) -> Result<Option<String>, String> {
     let bases = git(&["merge-base", "--all", head, main])?;
     let bases: Vec<&str> = bases.lines().collect();
     let [base] = bases.as_slice() else {
-        let crossed = "the head and origin's main meet at more than one commit, where the \
-                       files a merge makes of both aren't told";
-        return Err(crossed.to_owned());
+        let crossed = "the head and origin's main meet at more than one commit, where \
+                       this tree may mark a file neither is seen to move from one of them";
+        return Ok(Some(crossed.to_owned()));
     };
     let sides = [moved_by(git, base, head)?, moved_by(git, base, main)?];
     let [ours, theirs] = &sides;

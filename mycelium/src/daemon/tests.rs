@@ -11,6 +11,7 @@ use tokio::sync::watch;
 
 use super::*;
 
+mod cut;
 pub(super) mod held_back;
 mod paced;
 

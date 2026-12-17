@@ -701,6 +701,36 @@ QtObject {
                 LookForm.poses("\u202etI raelC", [])],
             [true, true, true, true, true, true, true, true, true, true, true, true, true,
                 true, true, false, false, false]);
+        // A look's row, its side and its drawer each ask it of every choice
+        // at every making, one look of two choices 35 times at a step into
+        // its list, which was most of the 46 ms that step kept the keys
+        // (the keys lab, 2026-12-17). So a name is worked out once against
+        // the acts it's held to and its answer kept; against other acts
+        // it's worked out anew, however their names run together.
+        const worked = LookForm.posesWorked();
+        const acts = ["Clear It", "Talk"];
+        expect("a choice asked of again against the same acts is worked out once",
+            [[LookForm.poses("Send It On", acts), LookForm.poses("Send It On", acts),
+                LookForm.poses("Send It On", ["Clear It", "Talk"]),
+                LookForm.poses("Send It On", ["Send It On"]),
+                LookForm.poses("Open", ["Talk", "Open"]),
+                LookForm.poses("Open", ["Talk\",\"Open"])],
+            LookForm.posesWorked() - worked],
+            [[false, false, false, true, true, false], 4]);
+        // No more answers are kept than LookForm.js's POSES_KEPT, 256: the
+        // table is emptied as it fills, so one kept before that is worked
+        // out again.
+        for (let at = 0; at <= 256; at += 1)
+            LookForm.poses(`Send On ${at}`, acts);
+        const filled = LookForm.posesWorked();
+        expect("an answer kept before the table filled is worked out again",
+            [LookForm.poses("Send On 0", acts), LookForm.posesWorked() - filled], [false, 1]);
+        // One too long to keep is worked out each time and never kept, so
+        // a look's writer can't fill the table with a long name's letters.
+        const long = ["Clear It", "x".repeat(4000)];
+        expect("a name held to acts too long to keep is worked out each time",
+            [LookForm.poses("Send It On", long), LookForm.poses("Send It On", long),
+                LookForm.posesWorked() - filled], [false, false, 3]);
         // Nor by borrowing another script's letters that draw as its own, a
         // Cyrillic Es or I, a Greek Tau, or a fullwidth letter (#6562's twelfth
         // review, F170); a name wholly in that script, drawing as no act, is

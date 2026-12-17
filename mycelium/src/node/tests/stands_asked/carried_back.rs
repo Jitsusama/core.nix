@@ -30,7 +30,7 @@ fn carrying(dir: &Path, store: &Memory) -> (Shared<Memory>, PathBuf) {
 /// Lays what a carry of `session` from skiff to `to` leaves there:
 /// its order, kept `ordered` minutes ago, and in `handover` the
 /// done file the session wrote a minute after, saying so.
-fn ordered_away(
+pub(super) fn ordered_away(
     skiff: &Shared<Memory>,
     handover: &Path,
     (session, to): (&str, &str),
@@ -49,7 +49,7 @@ fn ordered_away(
 
 /// Lays in `handover` the mark that `machine` started `session`,
 /// written `minutes` ago.
-fn marked_started(handover: &Path, session: &str, machine: &str, minutes: u64) {
+pub(super) fn marked_started(handover: &Path, session: &str, machine: &str, minutes: u64) {
     let mark = handover.join(format!("{session}.started"));
     fs::write(&mark, format!("{session}\n{machine}\nabc\n")).expect("a mark");
     let written = std::time::SystemTime::now() - Duration::from_secs(60 * minutes);

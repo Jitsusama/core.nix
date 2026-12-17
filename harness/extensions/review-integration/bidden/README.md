@@ -9,3 +9,5 @@ the rule's order and asks here before the list.
   since speaks past a hold.
 - `held-row.ts`: the row a held review may be shown to them on, as a
   refusal carries it, and what the refusal says once it is laid.
+- `press-unkept.ts`: the line kept where a session was told they
+  pressed to post and their node holds no such press.

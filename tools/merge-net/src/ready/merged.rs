@@ -152,12 +152,12 @@ fn which(also: &[String]) -> &'static str {
     }
 }
 
-/// Refuses the head `of` where a check judging the whole tree, or one of `also`, which an
-/// earlier pass of its change named, doesn't pass at what it lands on main as, saying
-/// what nix said: but for a held count its own rise fits, read by its pass (`held.rs`).
-pub fn weighed(of: &held::Head, also: &[String]) -> Result<(), String> {
+/// Refuses the head at `commit` where a check judging the whole tree, or one of `also`,
+/// which an earlier pass of its change named, doesn't pass at what it lands on `main` as,
+/// saying what nix said, and of a held count it raises its own rise and main's room
+/// (`held.rs`).
+pub fn weighed(commit: &str, main: &str, also: &[String]) -> Result<(), String> {
     use std::env::consts::{ARCH, OS};
-    let (commit, main) = (of.commit, of.main);
     if let Some(unweighed) = built_elsewhere(OS, ARCH) {
         eprintln!(
             "merge-net: what {} lands as isn't weighed: {unweighed}",
@@ -166,7 +166,7 @@ pub fn weighed(of: &held::Head, also: &[String]) -> Result<(), String> {
         return Ok(());
     }
     let top = git(&["rev-parse", "--show-toplevel"])?;
-    weighed_by(Path::new("."), commit, main, also, &|lands, checks| {
+    let built = weighed_by(Path::new("."), commit, main, also, &|lands, checks| {
         match checks {
             [alone] => eprintln!(
                 "merge-net: building {} alone at {}, here",
@@ -181,9 +181,8 @@ pub fn weighed(of: &held::Head, also: &[String]) -> Result<(), String> {
             ),
         }
         built(&bounded, &top, lands, checks)
-    })
-    .map(|red| red.iter().for_each(|red| eprintln!("merge-net: {red}")))
-    .or_else(|refused| held::fitted(refused, &top, of, also))
+    });
+    held::answered(built, &top, main)
 }
 
 /// Nix, stopped where it isn't done within `seconds` and killed ten

@@ -174,14 +174,14 @@ let
           says only what moved in it, as the mycelium node's `deep` does.
         '';
       };
-      latest = lib.mkOption {
+      limit = lib.mkOption {
         type = lib.types.nullOr lib.types.ints.positive;
         default = null;
         description = ''
-          How many of the kind's records, the latest heard, the daemon is
-          asked to keep a page told of, as the mycelium node's `latest`
-          does; null asks for every one. A daemon that doesn't know it
-          sends every one anyway.
+          How many of the kind's records the daemon is asked to keep a
+          page told of, the first in the order it lists the kind, as the
+          mycelium node's `limit` does; null asks for every one. A daemon
+          that doesn't know it sends every one anyway.
         '';
       };
     };
@@ -501,32 +501,8 @@ in
       };
     }
     // lib.optionalAttrs (realm != null) {
-      # The realm's node on this machine. The map reads, of each forage,
-      # only its cell, the purpose its quest states, the documents it keeps
-      # (each one's kind, title and steps ticked and open) and its lineage,
-      # for who started it or what it split from: the four fields its
-      # forage.ts reads, and no other is passed
-      # (forage-feed-passes-only-what-the-map-reads), so what a quest waits
-      # on its person for, and the needs a cell serves and relies on, reach
-      # no page. It reads its cells whole, as `mycelium networks` draws
-      # them; of each machine only what its foot and its outline say; and
-      # the balance service's latest reading whole, for each machine's
-      # share of the work. Of each tie between two cells, when they last
-      # talked, how much each said this hour and today, and how strong it
-      # stood then, never what was said, of what kind or where it went. Of
-      # each feeding, which receptor fed which cell and when, never the
-      # change itself or what kind it was. Of each builder the machine
-      # sends its builds to, the map reads how it stands and what it
-      # builds, never its host: its `said` is the node's reason, which
-      # names the way it's reached (a jump host, a proxy) but never an
-      # address. The map draws its cells by their talk, and a receptor's
-      # line to each cell that listens by the `networks` each cell's own
-      # record lists. Of a network's own record it reads only what opens
-      # it on one, as the launcher's link asks: its name, its title, its
-      # cells and the one that leads it, the four fields its network.ts
-      # reads (network-feed-passes-only-what-the-map-reads), never its
-      # machines, its builders or its counts. No page reads a message, a
-      # question waiting or a hold any more, and none of those is passed.
+      # The realm's node on this machine. What of each kind it keeps a page
+      # is passed, and why no more, is node-kinds.nix's.
       #
       # The map acts too: from a cell it opens, a session can be paused,
       # resumed, parked, woken, stopped and closed, as the launcher's row
@@ -554,57 +530,7 @@ in
           "talk"
           "answer"
         ];
-        kinds = {
-          forage.fields = [
-            "cell"
-            "purpose"
-            "documents"
-            "lineage"
-          ];
-          cell = { };
-          machine.fields = [
-            "name"
-            "state"
-            "model_name"
-            "os"
-            "system"
-            "cpu"
-            "memory"
-            "disk"
-            "disk_free"
-            "disk_band"
-            "power"
-            "room"
-            "declared"
-            "measured_at"
-          ];
-          balance = { };
-          builder.fields = [
-            "name"
-            "state"
-            "systems"
-            "jobs"
-            "lent"
-            "said"
-          ];
-          tie.fields = [
-            "heard"
-            "hour"
-            "today"
-            "strength"
-          ];
-          fed.fields = [
-            "receptor"
-            "cell"
-            "at"
-          ];
-          network.fields = [
-            "name"
-            "title"
-            "cells"
-            "lead"
-          ];
-        };
+        kinds = import ./node-kinds.nix;
       };
       # His look list, as the to-do daemon keeps it
       # (modules/to-do/src/stream.rs): the map draws, under the cell that

@@ -46,6 +46,7 @@ import "SessionLines.js" as SessionLines
 import "SessionReturns.js" as SessionReturns
 import "SessionWindows.js" as SessionWindows
 import "SessionStarts.js" as SessionStarts
+import "StartRealm.js" as StartRealm
 import "Viewers.js" as Viewers
 import "Waiting.js" as Waiting
 import "WantMoves.js" as WantMoves
@@ -299,9 +300,13 @@ Singleton {
     // has once its pi says it runs, as a row's Reopen is (begunHeld): he
     // asked that the launcher "bring things up in ostiole instead of a
     // new pi window" (Joel, 2026-12-14). With no folder named it begins
-    // in his home, where kitty opened one given none.
-    function start(quest, folder, title) {
-        root.begin(quest, folder, title, root.chose);
+    // in his home, where kitty opened one given none. `press` is what the
+    // row his Return took showed, as the launcher hands a row it runs
+    // (launcher/OnceGone.js's press), by which the start says he chose
+    // its realm where two or more are linked (chose); a start no row was
+    // pressed for is given none.
+    function start(quest, folder, title, press) {
+        root.begin(quest, folder, title, root.chose(press));
     }
     // The same for one begun in a resume's place, whose file is gone,
     // which says nothing of its realm: `chose` is what the pi it begins
@@ -557,10 +562,12 @@ Singleton {
     // them is read as the shell's own. One that runs the machine's pi is
     // begun with no window and shown in an ostiole where a start is
     // (showsHeld); a program of its own can't be begun under an id
-    // minted here, so it opens its window as before.
-    function tell(words, folder, program) {
+    // minted here, so it opens its window as before. `press` is what the
+    // row pressed for it showed, as a start's is (start).
+    function tell(words, folder, program, press) {
         // Only the machine's pi reads the word that he chose its realm.
-        const chosen = program || root.chose.length === 0 ? [] : ["env"].concat(root.chose);
+        const chose = program ? [] : root.chose(press);
+        const chosen = chose.length === 0 ? [] : ["env"].concat(chose);
         const windowed = () => root.inSessions("pi-session", ["--directory", folder].concat(chosen,
             ["zsh", "-lic", held(`${program || piWord} -- "$0"`), words]));
         if (program || !root.showsHeld()) {
@@ -571,7 +578,7 @@ Singleton {
         // no name but them.
         const said = { address: "", machine: "",
             name: Viewers.asText(words).split("\n")[0].slice(0, root.wordsSaid) };
-        root.begunHeld({ cwd: folder, chosen: root.chose.length > 0 },
+        root.begunHeld({ cwd: folder, chosen: chose.length > 0 },
             root.pressSaid("his words to a new session",
             `told ${words} in ${folder}`, said), words, windowed);
     }
@@ -720,14 +727,41 @@ Singleton {
     // presence-realm.ts), and by it the realm's node shows that a
     // session on no hypha, or on one that names no realm, is the realm's
     // work, whose sends it refused till then (mycelium's chosen.rs). Only
-    // where one realm is linked, since there his press could have meant
-    // no other: with two, a row that draws no realm's name is no choice
-    // of one (2Y6FKC, 2026-12-17 [aed2007a]). And only a start afresh
-    // that a press of his began says it: one reopened, woken, resumed or
-    // handed over came to its realm by another start, and on a machine
-    // in no realm the launcher names none.
-    readonly property var chose: holds && realmsLinked === 1 ? ["PI_REALM_CHOSEN_BY=launcher"]
-        : []
+    // where his press was a choice of that realm: with one linked it
+    // could have meant no other, and with two or more a row that draws no
+    // realm's name is no choice of one (2Y6FKC, 2026-12-17 [aed2007a]), so
+    // there a start's row draws the realm it starts in, first in its note
+    // (realmDrawn), and the word is left only where `press`, what the row
+    // he pressed showed, says that realm was drawn: `among`, the realm
+    // whose node is asked, or this machine's where none is named. And
+    // only a start afresh that a press of his began says it: one
+    // reopened, woken, resumed or handed over came to its realm by
+    // another start, and on a machine in no realm the launcher names none.
+    function chose(press, among) {
+        return StartRealm.chose(holds ? realmsLinked : 0, String(press?.noted ?? ""),
+            among || realm);
+    }
+    // The realm a start's row draws, first in its note, as Machines' rows
+    // say theirs: the one the start will be in, `among` or this machine's,
+    // and only while two or more are linked, since with one its name tells
+    // no start from another. First, since a note gives way by whole items
+    // from its end, and a realm given way is one no row drew (Y2YBTS,
+    // 2026-12-17 [0b50cc34]).
+    function realmDrawn(among) {
+        return StartRealm.drawn(holds ? realmsLinked : 0, among || realm);
+    }
+    // The realm a line typed to no session speaks to, which the talk line's
+    // foot says (TalkVoid.js's hearer): this machine's, wherever its record
+    // names one, however many are linked. A start's row draws its realm
+    // only where it is a choice (realmDrawn); this is a disclosure, so that
+    // nothing that isn't the realm's is said there by surprise, which
+    // matters most on a machine that links one (Y2YBTS, 2026-12-17
+    // [4c2abebf]). The record names the node the agents daemon passes such
+    // a line to and starts a cell for it through, since the account's
+    // modules give the daemon the socket of the realm whose node keeps the
+    // record (modules/agents/home.nix, modules/mycelium/home.nix); nothing
+    // reads that at run time.
+    readonly property string realmSpokenTo: holds ? realm : ""
     // What a hosted session's viewer runs: the node's words, kept by the
     // realm's holder as a start is, so the node knows the window it's in
     // and its host can let the conversation go into plain pi in the same
@@ -1526,8 +1560,8 @@ Singleton {
         const stayed = typeof one.stayed === "string"
             ? [`QUEST_WORKFLOW_SPAWN_STAYED=${one.stayed}`] : [];
         // Only one a press of his began afresh says he chose its realm
-        // (begin, tell).
-        const chose = fresh && one.chosen === true ? root.chose : [];
+        // (begin, tell), as that press was judged when it came (chose).
+        const chose = fresh && one.chosen === true ? StartRealm.choseWord() : [];
         const assigned = quest.concat(chose, root.startedWith(one), stayed);
         const named = root.modelSaid(one);
         return { env: assigned.length > 0 ? ["env"].concat(assigned) : [],
@@ -7808,22 +7842,30 @@ Singleton {
     // holds none of his folders (RealmMachines.js's startsIn). One the node
     // places names the folder, and is placed only where it is. With `quest`
     // empty it starts on none, as Machines' Start a Session Here does;
-    // `among` names the realm whose node is asked, this machine's when
-    // left out.
+    // `to.among` names the realm whose node is asked, this machine's when
+    // left out, and `to.press` is what the row pressed for it showed, as
+    // a start's is (start).
     // One the node starts runs `pi` by its name, through the login shell
     // of the machine it lands on: the pi this machine's account names is
     // this machine's, and the node may place one asked of no machine here.
-    function startOn(on, quest, folder, among) {
+    function startOn(on, quest, folder, to) {
         if (on === machine) {
-            start(quest, folder);
+            start(quest, folder, "", to?.press);
             return;
         }
         if (!holds || starting.running)
             return;
         starting.asked = { on: on, quest: quest };
-        starting.command = SessionStarts.elsewhere({ realm: among || realm, on },
-            quest, folder, root.chose);
+        starting.command = root.startsElsewhere(on, quest, folder, to);
         starting.running = true;
+    }
+    // The words startOn asks the node with for a start on another machine,
+    // or wherever the node places it: its pi left the word that he chose
+    // its realm only by what `to.press` says the row showed (chose).
+    function startsElsewhere(on, quest, folder, to) {
+        const among = to?.among;
+        return SessionStarts.elsewhere({ realm: among || realm, on },
+            quest, folder, root.chose(to?.press, among));
     }
     Process {
         id: starting

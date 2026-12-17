@@ -25,7 +25,7 @@ use crate::node::stops_starts::stops_itself::{
     Arms, Asking, Ended, ONE_GOES_IN, Went, arms_as, done, due, judged, kept,
 };
 use crate::node::tests::holding_skiff;
-use crate::node::tests::rests::under_its_limits;
+use crate::node::tests::rests::{lacking, under_its_limits};
 use crate::store::memory::Memory;
 
 /// When the look of [`line`] was made.
@@ -49,10 +49,18 @@ fn skiff(holds: Option<u32>, running: u32, ago: i64) -> facts::Machine {
 }
 
 /// `machine` declaring a taint that refuses as `effect` says.
-fn tainted(mut machine: facts::Machine, effect: &str) -> facts::Machine {
+fn tainted(machine: facts::Machine, effect: &str) -> facts::Machine {
+    declaring(machine, &[("key-held", effect)])
+}
+
+/// `machine` declaring a taint under each of `keys`, refusing as
+/// the word beside it says.
+fn declaring(mut machine: facts::Machine, keys: &[(&str, &str)]) -> facts::Machine {
+    let taints: Vec<Value> = (keys.iter())
+        .map(|(key, effect)| json!({"key": key, "effect": effect, "why": "its own word"}))
+        .collect();
     let declared = json!({
-        "reach": [], "outlives": [], "costs_money": true,
-        "taints": [{"key": "key-held", "effect": effect, "why": "it holds a key"}],
+        "reach": [], "outlives": [], "costs_money": true, "taints": taints,
     });
     machine.declared = Some(serde_json::from_value(declared).expect("what a machine declares"));
     machine
@@ -247,6 +255,43 @@ fn what_is_on_its_own_machine_or_unknown_of_it_keeps_it_up() {
         assert!(
             kept.iter().any(|one| one == keeps),
             "it is kept by {keeps}: {kept:?}"
+        );
+    }
+}
+
+// A machine kept for runs refuses every session for good and is
+// still one a start brings back as it was: what its own record says
+// a session started there would lack, and its own word that it takes
+// runs alone, keep no run off and keep it up by nothing. Any other
+// taint that says never beside them keeps it up as before, one
+// declared under a lack's key among them.
+#[test]
+fn a_machine_that_takes_runs_alone_is_kept_up_by_no_taint_of_that() {
+    let now = Timestamp::now();
+    let idle = || skiff(Some(0), 0, 0);
+    let lacks = || lacking(idle(), Some(&["atoll"]));
+    let alone = [("runs-alone", "never")];
+    for (own, how) in [
+        (lacks(), "its record says a session would lack a thing"),
+        (declaring(idle(), &alone), "it declares it takes runs alone"),
+        (declaring(lacks(), &alone), "it says both"),
+    ] {
+        assert_eq!(
+            kept(Seen::default(), &own, now),
+            Vec::<String>::new(),
+            "{how}, and nothing is there"
+        );
+    }
+    let held = [("runs-alone", "never"), ("key-held", "never")];
+    let named = [("lacks-atoll", "never")];
+    for (own, how) in [
+        (declaring(lacks(), &held), "it holds a key too"),
+        (declaring(idle(), &named), "it declares a lack's key itself"),
+    ] {
+        assert_eq!(
+            kept(Seen::default(), &own, now),
+            vec!["refuses".to_owned()],
+            "{how}, which refuses for good"
         );
     }
 }

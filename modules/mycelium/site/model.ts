@@ -19,6 +19,10 @@
 // plans it keeps, which an opened cell says (forage.ts). A network (its
 // `network` kind) is read only for the one an address opens the map on:
 // its name, its title, its cells and the one that leads it (network.ts).
+// A question one cell put to another and still waiting (its `unanswered`
+// kind) is read for who asked, who owes and since when (waits.ts). Work a
+// cell landed (its `landing` kind) is counted for each cell that landed
+// some on the reading's own day, with when the last landed (landed.ts).
 
 import {
   type Fields,
@@ -30,10 +34,13 @@ import {
 } from "../../local-sites/kit/records.ts";
 import { BALANCE_FRESH_MS, type Balance, balanceOf, latestReading, sharesOf } from "./balance.ts";
 import { type Forage, foragesOf } from "./forage.ts";
+import { budsFallOf } from "./buds.ts";
+import { dayEndOf, type Landing, landingsOf } from "./landed.ts";
 import { type Made, madeOf } from "./lineage.ts";
 import { type Look, looksOf } from "./looks.ts";
 import { type Talk, talksOf } from "./talks.ts";
 import { type Network, networksOf } from "./network.ts";
+import { type Wait, waitsOf } from "./waits.ts";
 import type { Builder } from "./words.ts";
 
 /**
@@ -80,6 +87,8 @@ interface Heard {
   readonly network?: Held | undefined;
   readonly look?: Held | undefined;
   readonly talks?: Held | undefined;
+  readonly unanswered?: Held | undefined;
+  readonly landing?: Held | undefined;
 }
 
 /** A receptor feeding a cell: the receptor's address, the cell's, and when it was fed. */
@@ -124,6 +133,10 @@ interface Now {
   readonly looks?: readonly Look[];
   /** The newest thing he said to each session of this machine, and how it stands (talks.ts). */
   readonly talks?: readonly Talk[];
+  /** Each question waiting between two cells (waits.ts); none while the node hasn't told them. */
+  readonly waits?: readonly Wait[] | null;
+  /** Each cell that landed work today, and how much (landed.ts); none while the node hasn't told. */
+  readonly landed?: readonly Landing[] | null;
 }
 
 /**
@@ -308,13 +321,17 @@ function fedOf(held: Held | undefined, at: number): Fed[] | null {
 
 /**
  * When the first thing drawn of `now` goes out of date, if anything will: a
- * balance reading going stale, or a feeding's ten minutes ending. The page
- * draws again then, so either leaves on time with nothing else moving.
+ * balance reading going stale, a feeding's ten minutes ending, or the day
+ * its caps were drawn for. The page draws again then, so each leaves on time
+ * with nothing else moving.
  */
 function expiryOf(now: Now): number | undefined {
+  const bud = budsFallOf(now.cells, now.at);
   const dues = [
     ...(now.balance === null ? [] : [Date.parse(now.balance.at) + BALANCE_FRESH_MS]),
     ...(now.fed ?? []).map((each) => Date.parse(each.at) + FED_SHOWN_MS),
+    ...((now.landed ?? []).length > 0 ? [dayEndOf(now.at)] : []),
+    ...(bud === undefined ? [] : [bud]),
   ];
   return dues.length > 0 ? Math.min(...dues) : undefined;
 }
@@ -389,8 +406,9 @@ function nowOf(heard: Heard, at: number): Now {
   // The cells it draws, and so the only ones that may name a maker.
   const cells = heard.cell.all().filter(drawn);
   const forages = heard.forage === undefined ? undefined : foragesOf(heard.forage);
+  const iso = new Date(at).toISOString();
   const now: Now = {
-    at: new Date(at).toISOString(),
+    at: iso,
     cells: cells.map((record) => asPrinted(record, "cell")),
     machines: standsOf(
       heard.machine.all().map((record) => ({
@@ -409,6 +427,8 @@ function nowOf(heard: Heard, at: number): Now {
     networks: networksOf(heard.network),
     looks: looksOf(heard.look, at),
     talks: talksOf(heard.talks),
+    waits: waitsOf(heard.unanswered),
+    landed: landingsOf(heard.landing, iso),
   };
   // Every field is untyped JSON from the node, and plain keeps its shape.
   return plain(now) as Now;

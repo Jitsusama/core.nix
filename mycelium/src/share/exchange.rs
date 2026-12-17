@@ -55,6 +55,7 @@ mod beside_record;
 pub mod carried_beside;
 mod carry_named;
 mod emptied;
+mod ended_carried;
 mod ended_given;
 mod ended_here;
 mod ended_owed;
@@ -4880,17 +4881,6 @@ impl Exchange {
     /// of it ([`Self::whole`]).
     fn quest(&self, id: &str, ledger: &Ledger) -> Quest {
         self.quest_as(id, ledger, self.places.ended(id))
-    }
-
-    /// Where this machine keeps quest `id` ([`Self::quest`]), for a
-    /// look that has asked already whether it has `ended` here.
-    fn quest_as(&self, id: &str, ledger: &Ledger, ended: bool) -> Quest {
-        let quest = self.places.quest_as(id, ledger, ended);
-        if self.whole(id, ledger) {
-            quest
-        } else {
-            quest.readme_alone()
-        }
     }
 
     /// Whether quest `id` has ended here ([`Places::ended`]), for the
@@ -14128,11 +14118,10 @@ pub(super) fn holds_as_here(ledger: &Ledger, machine: &str, key: &str) -> bool {
 
 /// Whether a carry `worker` needs names the scratch file at `path`:
 /// a done file beside it ([`done_beside`]), whose carry goes to
-/// `worker` or started on it ([`needed_by`]), says it is its
-/// session's file, the bundle or patch of one of its trees or the
-/// archive of its quest's scratch. A handover keeps every carry made
-/// through it, and only one going to the worker, or started on it, is
-/// one a session there needs.
+/// `worker` or started on it ([`needed_by`]), names it among the
+/// files it says are beside it ([`names_read`]). A handover keeps
+/// every carry made through it, and only one going to the worker,
+/// or started on it, is one a session there needs.
 fn carried(quest: &Quest, ledger: &Ledger, path: &str, worker: &str) -> bool {
     let name = path.rsplit_once('/').map_or(path, |(_, name)| name);
     let named = |done: &Shared| names(quest, done).is_ok_and(|named| named.contains(name));
@@ -15382,6 +15371,7 @@ mod tests {
     mod above_named;
     mod beside_record;
     mod emptied_then_written;
+    mod ended_carried;
     mod ended_given;
     mod ended_owed;
     mod ended_unread;

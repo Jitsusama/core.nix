@@ -303,13 +303,13 @@ pub struct Load {
     /// said, where it is the cordon's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refuses_by: Option<String>,
-    /// Whether runs go there still: all that refuses is what its own
-    /// record says a session started there would lack, which keeps no run
-    /// off ([`placement::refuses_by_its_lacks_alone`]), so the key
+    /// Whether runs go there still: all that refuses keeps sessions
+    /// off and no run, what its own record says a session started
+    /// there would lack or its own word that it takes runs alone
+    /// ([`placement::refuses_sessions_alone`]), so the key
     /// [`refuses_by`](Self::refuses_by) says is one a start, a carry
-    /// or an eased session meets and a run never does. Left out where
-    /// it refuses nothing or for any other reason too, and in a row
-    /// kept before it was said.
+    /// or an eased session meets. Left out where it refuses nothing
+    /// or for another reason too, and in a row kept before it was said.
     #[serde(default, skip_serializing_if = "Runs::is_unsaid")]
     pub takes_runs: Runs,
     /// Whether it has room for more: not over, stalling under
@@ -477,7 +477,7 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
     // One that refuses is said as that, whatever it would rather not:
     // only work that tolerates the key goes there, and the runs kept
     // off by nothing its own record says it lacks.
-    let takes_runs = Runs::from(placement::refuses_by_its_lacks_alone(machine));
+    let takes_runs = Runs::from(placement::refuses_sessions_alone(machine));
     let cordoned = first(crate::declared::Effect::PreferNot, true)
         .filter(|_| refusal.is_none())
         .map(|taint| why_kept(&taint.why));
@@ -1701,35 +1701,29 @@ mod tests {
         assert_eq!(again, reading, "and a line kept of it reads back as it was");
     }
 
+    // A presence may say who leads its session. What a reading says
+    // it would move reads no such word: the session idle longest
+    // goes, whoever says it leads them.
     #[test]
-    fn the_session_it_would_move_is_idle_and_leads_no_other() {
-        let moved =
-            |sessions: &[Session]| would_move(&read(&osprey_over(), sessions, now()), "osprey");
+    fn the_session_it_would_move_is_idle_longest_whoever_says_it_leads_them() {
         let waits = [
             waiting("B", "osprey", "23:10"),
             waiting("C", "osprey", "22:50"),
         ];
         let mut lane = session("L", "kestrel", "busy");
         lane.orchestrated_by = Some("c".to_owned());
-        let led = |lane: &Session| [waits.as_slice(), std::slice::from_ref(lane)].concat();
+        let sessions = [waits.as_slice(), std::slice::from_ref(&lane)].concat();
         assert_eq!(
-            moved(&led(&lane)),
-            json!({"session": "B", "to": "kestrel"}),
-            "C leads a lane that runs, so it stays"
-        );
-        lane.state = State::Ended;
-        assert_eq!(
-            moved(&led(&lane)),
+            would_move(&read(&osprey_over(), &sessions, now()), "osprey"),
             json!({"session": "C", "to": "kestrel"}),
-            "a lane that has ended is led by nobody"
+            "C waited longest, and a lane's word that C leads it keeps it nowhere"
         );
-        let mut own = waiting("C", "osprey", "22:50");
-        own.orchestrated_by = Some("C".to_owned());
-        assert_eq!(
-            moved(&[waiting("B", "osprey", "23:10"), own]),
-            json!({"session": "C", "to": "kestrel"}),
-            "and one naming itself leads nobody"
-        );
+    }
+
+    #[test]
+    fn the_session_it_would_move_is_idle_longest() {
+        let moved =
+            |sessions: &[Session]| would_move(&read(&osprey_over(), sessions, now()), "osprey");
         assert_eq!(
             moved(&[waiting("B", "osprey", ""), waiting("C", "osprey", "23:30")]),
             json!({"session": "C", "to": "kestrel"}),

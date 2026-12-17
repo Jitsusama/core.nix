@@ -6,8 +6,9 @@
 # something standing to them is asked only onto a machine that says it
 # lays that again, one that holds a to-do only they can say is done
 # is asked onto none, a machine that isn't fit is refused at 77 before
-# anything is asked, a node whose own machine another made is asked
-# its machines and no more, the run ending 78, and a landing machine
+# anything is asked, a node whose own machine another made, asked to
+# empty a machine whose node is from before it answers of its own
+# sessions, judges nothing, the run ending 78, and a landing machine
 # at work on over half its cores is landed on no more for now. How a
 # session asked is moved is held in empties-a-machine.sh.
 #
@@ -453,23 +454,28 @@ unfit "the landing machine saturated" \
 	osprey '{"room":{"saturated":true}}'
 
 # A worker's node is told some sessions of other machines without
-# what they hold for the person, so a run that asks one judges
+# what they hold for the person, so where the machine left runs a
+# node from before it answers of its own sessions (one that answers
+# is held in empties-a-machine-whole.sh), a run that asks a worker's
+# node judges
 # nothing: it reads the list of machines, whose first is the node's
-# own, says which machine made that one and where to run, and ends
-# 78 with no list of sessions read, nothing given, carried or
-# cordoned. The machines named are read for none of it: the node's
-# own may be the machine left, and at the node of the machine that
-# made both the run goes as it did.
+# own, asks the machine left once, says which machine made the
+# node's own and where to run, and ends 78 with no list of sessions
+# read, nothing given, carried or cordoned. The machines named are
+# read for none of it: the node's own may be the machine left, and
+# at the node of the machine that made both the run goes as it did.
 by_harrier='{"made_by":"harrier"}'
 made_kestrel=$(machine kestrel "$by_harrier")
 made_osprey=$(machine osprey "$by_harrier")
-not_here="so nothing is judged here: a worker is told some sessions without what they hold"
-not_here+=" for the person; run this on"
-# The node was asked for its list of machines once, and nothing else.
+not_here="a worker, is told them cut short, so nothing is judged here; run this on"
+older="kestrel's node is from before it answers of its own sessions and"
+# The node was asked for its list of machines once and the machine
+# left of its own sessions once, and nothing else.
 asked_machines_alone() {
 	local got
 	got=$(tr '\n' '|' <"$WORK/calls")
-	[[ "$got" == "machines -o json|" ]] || fail "$1: it asked the node «$got»"
+	[[ "$got" == "machines -o json|sessions --on kestrel -o json|" ]] ||
+		fail "$1: it asked the node «$got»"
 }
 # CASE and what its last line says, then the list of machines, the
 # node's own first. The run is asked with the words `with` holds, and
@@ -481,6 +487,7 @@ not_judged() {
 	fresh
 	made "$@"
 	listing "$one"
+	echo "mycelium: kestrel's node is from before the ask" >"$WORK/older-there"
 	echo "osprey passed-over work disk at 63% or over" >"$WORK/taints"
 	run "${with[@]}"
 	ends 78 "$of"
@@ -492,10 +499,10 @@ not_judged() {
 		fail "$of: the file of taints holds «$taints»"
 }
 merlin=$(machine merlin "$by_harrier")
-by_merlin="merlin was made by harrier, $not_here harrier"
+by_merlin="$older merlin, $not_here harrier"
 not_judged "a worker's node asked" "$by_merlin" "$merlin" "$made_kestrel" "$made_osprey"
 not_judged "a worker's node asked of its own machine" \
-	"kestrel was made by harrier, $not_here harrier" "$made_kestrel" "$made_osprey"
+	"$older kestrel, $not_here harrier" "$made_kestrel" "$made_osprey"
 not_judged "a worker's node asked of machines that name no maker" \
 	"$by_merlin" "$merlin" "$kestrel" "$osprey"
 # A maker said in a word that is no machine's name is a maker all the
@@ -503,7 +510,7 @@ not_judged "a worker's node asked of machines that name no maker" \
 for maker in 7 '""' false '{"name":"harrier"}' '"harrier, or so"'; do
 	unnamed=$(machine merlin "{\"made_by\":$maker}")
 	not_judged "a worker's node whose maker is said as $maker" \
-		"merlin was made by another machine, $not_here the machine that made it" \
+		"$older merlin, $not_here the machine that made it" \
 		"$unnamed" "$made_kestrel" "$made_osprey"
 done
 with=(--only skiff)
@@ -523,6 +530,7 @@ for own in '{}' '{"made_by":null}'; do
 	harrier=$(machine harrier "$own")
 	made "$harrier" "$made_kestrel" "$made_osprey"
 	listing "$one"
+	echo "mycelium: kestrel's node is from before the ask" >"$WORK/older-there"
 	run --all
 	ends 0 "the node of the machine that made both, its maker said as $own"
 	says "moved skiff to osprey" "the node of the machine that made both, its maker said as $own"

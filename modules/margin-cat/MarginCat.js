@@ -44,15 +44,17 @@ function air(gap, tall, step) {
 // things stand in, and the cat's own size, `wide` by `tall`. It sits `air` above
 // the column's top edge, one of its own cells where the gap has that (air), since the focused
 // border is near its hue in both looks (1.19:1 in the light, 1.94:1 in the dark) and its feet
-// would melt into it; over the middle
-// of what's seen of the column, never past the screen's edge. Its room ends before the corner's
-// things (MarginCatLetters.js's corner: across from `from`, down to `below`), since they say
-// what's true and the cat says nothing: a seat in their gap that would reach them is just short
-// of them instead, as far as its column goes. A column whose gap above can't hold it and its
-// air, as in fullscreen, has it nowhere: null, as with nothing focused.
+// would melt into it; over the middle of what's seen of the column, never past the screen's
+// edge. Its room ends before the corner's things (MarginCatLetters.js's corner: across from
+// `from`, down to `below`), since they say what's true and the cat says nothing: a seat in
+// their gap that would reach them is just short of them instead, as far as its column goes. A
+// column whose gap above can't hold it and its air, as in fullscreen, has it nowhere: null, as
+// with nothing focused; and so has one told at or under the screen's foot (`down`, its height),
+// as niri tells a window taken into a column before the row over it has shrunk: a seat on the
+// floor, which it rode its window down to and climbed back from by the screen's side.
 function sits(at) {
     const { column } = at;
-    if (!column || column.top < at.tall + at.air) {
+    if (!column || column.top < at.tall + at.air || column.top >= at.down) {
         return null;
     }
     const seenLeft = Math.max(0, column.left);
@@ -336,12 +338,13 @@ function fromHand(holding, dropping, stepped) {
 // since it falls onto whichever is under where he lets go (the GPU rig, 2026-11-16: knowing only
 // its own, it fell past a lower top to the floor); and while a trip next door has it `ranging`,
 // from its asking where the tops beside its own are until it's home again, since the top it
-// crosses to and sits on is another window's to move or close. At rest, and on a scene's wander,
-// which stays over its own window, only the tile under it is, so the shut shell hears no other
-// (2026-11-12: watching every tile made it hear each of 20 resizes).
+// crosses to and sits on is another window's to move or close; and while her puppy is `scouting`
+// its way in or out over other tops than hers (the ledge's `scouts`), as she sits. At rest, and
+// on a scene's wander, which stays over its own window, only the tile under it is, so the shut
+// shell hears no other (2026-11-12: watching every tile made it hear each of 20 resizes).
 function travels(cat) {
     return (!!cat.going && !cat.handsBack) || !!cat.moving || !!cat.resting
-        || !!cat.holding || !!cat.ranging;
+        || !!cat.holding || !!cat.ranging || !!cat.scouting;
 }
 
 // A drawing given a quarter turn, clockwise for `turn` 1 and back for -1,

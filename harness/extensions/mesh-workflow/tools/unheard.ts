@@ -60,7 +60,9 @@ function within<T>(
  * hypha's record here, or the one a node names where none is here,
  * and the machine its session was last on: the node's word of where
  * it went, or the record's newest session's where that started since
- * or no node says. Nothing where no record knows it. The node is asked
+ * or no node says; and with the node's word, the carry it says the
+ * session was let go in, where that names a machine. Nothing where no
+ * record knows it. The node is asked
  * the tag itself and for every row it gives, since a hypha that only
  * says the tag may be named before the one that goes by it. The
  * node is waited on for what is left of {@link NEED_WAIT_MS} once the
@@ -80,6 +82,8 @@ async function knownCell(
 	const from = since ? undefined : gone?.machine;
 	const went = isMachineName(from);
 	const machine = went ? from : here?.machine;
+	const carried =
+		went && isMachineName(gone?.carrying?.to) ? gone?.carrying : undefined;
 	const [far, stands] = await Promise.all([
 		here === undefined && TAG.test(address)
 			? within(farOf(at, [address.toLowerCase()], ROWS_MOST, left), left)
@@ -114,6 +118,7 @@ async function knownCell(
 			: {}),
 		...(machine === undefined ? {} : { machine, went }),
 		...(stands === undefined ? {} : { stands }),
+		...(carried === undefined ? {} : { carried }),
 		on,
 	};
 }

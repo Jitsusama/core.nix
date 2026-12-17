@@ -128,13 +128,14 @@ function still(to, frames) {
 // (Follows.jumps), and as it `hurries`, or at its own gaits with none.
 // Where it `lands` running, as in over the screen's edge, it sets off
 // from no stand: at its gallop from the first, down to her pace, which
-// that says, for the last of its way. Out of a turn it has just
+// that says, for the last of its way, at its bolt as far as `within`
+// that of its stop where it's told (Trots.banded). Out of a turn it has just
 // `turned` through a step it's at its trot from the first, and where it
 // `rounds` into one at its way's end, to the last (Mail.TURNED).
 function strides(to, up, out, how) {
     const bears = to.now.held !== null;
     const paced = Object.assign(Rounds.gaited(bears, to), { stops: true, slowdown: to.slow },
-        how.lands ? { trails: { from: Trots.HURRIES, pace: how.lands } }
+        how.lands ? { trails: { from: Trots.HURRIES, pace: how.lands, within: how.within } }
             : { starts: true, hurries: how.hurries, turned: how.turned, rounds: how.rounds });
     const shim = { slow: to.slow, now: to.now,
         screen: Object.assign({}, to.screen, { top: to.screen.top - up }) };
@@ -218,8 +219,9 @@ function scrolled(was, now) {
 // the nearest; and where none are said, they're its own, the `column`
 // of her seat `to` be and each of the `tiles` said with it between the
 // two, all level and a leap apart at the most (Rounds.LEAPS of its
-// `pixel`s, as the strip's gaps are). As they were said where there's
-// no such run.
+// `pixel`s, as the strip's gaps are); a tile over either of the two is
+// what's seen of that one where the glass cuts it, and no tile more.
+// As they were said where there's no such run.
 function grounds(tops, perch, to, pixel) {
     if (!perch || !to?.column || to.column.floats) {
         return tops;
@@ -233,8 +235,9 @@ function grounds(tops, perch, to, pixel) {
         return level(tops[0]) && leapt(near) ? [perch].concat(tops) : tops;
     }
     const [low, high] = perch.left < to.column.left ? [perch, to.column] : [to.column, perch];
-    const run = [low].concat((to.tiles ?? []).filter(one => level(one) && one.left > low.left + 0.5
-        && one.left < high.left - 0.5).sort((one, other) => one.left - other.left), [high]);
+    const run = [low].concat((to.tiles ?? []).filter(one => level(one)
+        && one.left >= ends(low) - 0.5 && ends(one) <= high.left + 0.5)
+        .sort((one, other) => one.left - other.left), [high]);
     const whole = level(to.column) && high.left - low.left >= 0.5
         && run.every((one, nth) => nth === 0 || leapt(apart(one, run[nth - 1])));
     return whole ? run.map(one => ({ left: one.left, top: one.top, width: one.width })) : tops;

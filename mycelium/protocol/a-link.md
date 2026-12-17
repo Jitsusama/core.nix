@@ -44,7 +44,8 @@ The lines are:
    "hyphae",
    "senses", "views", "ways", "many", "seats", "stood", "stays",
    "brakes", "homes", "lists", "unbegun", "regrows", "secrets", "stops",
-   "weighs", "stands", "uses", "starts_of", "entries", "unattended",
+   "weighs", "stands", "uses", "sessions", "starts_of", "entries",
+   "unattended",
    "watched", "watched_most", "entries_as", "away", "chemosense",
    "steers_surface", "ended_here", "got", "swears"}}`,
    first, from each end. Each end's
@@ -175,6 +176,10 @@ The lines are:
    `uses` says it hands its node an ask what sessions use on its
    machine (`Uses`, frame 43), or refuses it saying why; an end
    older than it would skip the frame, so it is asked none.
+   `sessions` says it hands its node an ask of its machine's own
+   sessions (`Sessions`, frame 46), or refuses it saying why; an
+   end older than it would skip the frame, and its asker would
+   wait on an answer that never comes, so it is asked none.
    `starts_of` says it hands its node an ask that the starts agents
    ask of its machine be stopped, resumed or listed (`StartsOf`,
    below), or answers it that its machine takes the asker for no
@@ -1036,14 +1041,21 @@ The lines are:
    The end of a link that runs apart from its node says to it how
    each line fared there, on the node's socket and apart from the
    link's other work: `{"Fared": {"machine", "lines": [[id,
-   fare]], "made"}}`, where `machine` is the link's far end, `fare`
-   is `"sent"`, `"there"` for a line the far end holds already, or
-   `"held"` for one the end held back, as one nobody there answers
+   fare]], "made", "stuck"}}`, where `machine` is the link's far end,
+   `fare` is `"sent"`, `"there"` for a line the far end holds already,
+   or `"held"` for one the end held back, as one nobody there answers
    to, and `made` is when the end made the word, by the wall clock
-   in milliseconds. It says a word as it begins and each minute,
+   in milliseconds. `stuck` is what the end heard `machine` say
+   each of its sessions is stuck on, by the session's id (item 4):
+   all of them in each word, so one that names no session says none
+   is stuck, and a word without the key says nothing of them, as an
+   end from before the key says its lines. It says a word as it
+   begins and each minute,
    naming no line
    where none moved, and one with what is new as soon as the last
-   is answered, 512 lines a word; a line it still holds back is
+   is answered, 512 lines a word, or as what it heard of the
+   sessions stuck differs from what its node last took; a line it
+   still holds back is
    named again every 30 seconds at most, and one whose id says it
    was sent over ten minutes ago is left out, as a catch-up's are.
    The link never waits on its node: one word is out at a time, its
@@ -1660,6 +1672,33 @@ The lines are:
    such watch stands, as while the node restarts, it tells no
    session stuck, and says so once in its log. An end older than the
    key passes over it, as over any it doesn't know, and says none.
+   What an end that runs apart from its node hears is in its own
+   memory, where its node reads nothing, so it says to its node all
+   it holds of the other machine's sessions that aren't read out of
+   reach, in the `stuck` of the word it says of how its lines fared
+   (item 3). The node keeps that in its own memory alone, by the
+   machine and in place of all that end said before, and its
+   records say it of a session whose presence that machine says.
+   Where the word names a session this machine runs, the node's own
+   word of it is read and the end's is not, since a machine's word
+   is read only of a session whose presence that machine says; and
+   where an end in the node's own process keeps a word of the
+   session, that one is read, since it came by a link the node
+   holds itself. The node lets go of what an end said once the end
+   has said nothing of the sessions for two minutes, which is as
+   long as it counts that end's word of a line held back; and it
+   lets go of what was said of a session as that session reads out
+   of reach. A `stuck` that is no object, that names more than 1024
+   sessions, or that holds an id of more than 96 bytes or one that
+   could be no session's, or a word that is no object or is of more
+   than 1024 bytes, is read as left out, whole, since a part would
+   say the rest are not stuck; the lines beside it are noted all
+   the same. A node from before the key reads none of it and
+   answers `"Noted"`, so the end takes it as taken. An end of a
+   link with the machine that keeps this one's copies says no such
+   word, and what an end hears of a session a third machine runs is
+   not said. What a node keeps so is said in its records alone: no
+   link of its own tells another machine of it.
    To an end saying `patches`, a session this link has sent goes again
    as `{"Patch": {"session", "set", "unset", "leases", "held",
    "started_by", "held_before", "returning"}}`: `set` holds each
@@ -2524,8 +2563,10 @@ The lines are:
     time its link was let in at and when it first told it over
     that link, by which the node reads a carry as heard. That end keeps
     them under the machine's name, in place of what it kept of it
-    before, only where the link's way in is a worker's and a make
-    of its own node booked that name: no hello chooses whose
+    before, only where the link's way in is a worker's and its own
+    node held the machine to that name before it said one: a make
+    of its booked the name, or its own dial by a provider's program
+    is at a place that is the name. So no hello chooses whose
     carries they are. Each is an object whose `from` is that
     machine's name; one that names another, or none, is refused
     with all told beside it, as more than cross at once are, and
@@ -4511,7 +4552,6 @@ The lines are:
     before it, it crosses no link with the machine that keeps
     copies, and a body that can't be read is let go as an `Away`'s
     is.
-
 42. `{"Got": {"ids"}}`: the ids of lines the sending end's machine,
     a worker, kept that it heard over another link, as a worker
     beside it sends it a line by their own link. It is a worker's
@@ -4527,7 +4567,6 @@ The lines are:
     dropped whole, which its log says once a link. From any other
     end the frame is let go. A worker that names a line it lacks
     keeps that line from itself and from nobody else.
-
 43. `{"Uses": {"ask", "sessions"}}`: say what each of `sessions`
     uses on the other end's machine, by its id, answered by
     `Started` with `{"Uses": {session: uses}}`, each `uses` what
@@ -4569,8 +4608,12 @@ The lines are:
     of its node's booked and only to an end whose hello says
     `swears`, once as the link opens and again where the key
     changed. The key is that machine's one secret hashed with the
-    worker's name, so it keeps nothing of a worker and reads the
-    word of one long gone. The secret is the file `sworn-secret` of
+    worker's name and the way its dial reached the worker over: the
+    file name of the program that made the worker, a space and the
+    place its make said. So it keeps nothing of a worker beside its
+    book of makes and reads the word of one long gone, and a
+    machine made again under a name at another place is said
+    another key. The secret is the file `sworn-secret` of
     its node's state, its account's alone to read, made as the
     first key is asked for. A machine that lost its secret makes
     another, says each worker a new key at its next dial, and takes
@@ -4614,6 +4657,58 @@ The lines are:
     once a link, and what a machine told over one link is let go as
     the next under its name opens. What its node gives by them is
     in Carrying a Quest. From any other end the frame is let go.
+46. `{"Sessions": {"ask"}}`: say the other end's machine's own
+    sessions, answered by `Started` with `{"SessionsOn":
+    [session]}`, what that machine's node answers of its own
+    machine at its socket (`SessionsOn`, The Socket), or an error
+    saying why not. It changes nothing there. A node is told
+    another machine's sessions cut to what routing reads, so what
+    says whether one may be moved off its machine is whole on that
+    machine alone, and whatever would move one asks its node. The
+    answer says who each session is and how it stands, by kinds and
+    instants, and none of a session's words.
+
+    An end hands the ask to its node only where something proved
+    which machine the other end is, the key its link came in by or
+    its own dial of a line of its SSH file: `HERE says of its own
+    sessions only over a link something proved the other end of,
+    which this one isn't`. Nor does it hand on the ask of an end
+    it hears as a worker unless its own machine declares itself
+    one: a worker reads the sessions of a machine that is none by
+    what its link tells it already, and nothing a worker runs asks
+    such a machine for more, so `HERE says of its own sessions to
+    a worker only where it declares itself one; ask on HERE
+    itself`. One ask is with its node at a time over a link, since
+    each answer is the node's whole listing and the other end
+    chooses how often it asks: a second meanwhile is answered `HERE
+    answers one ask of its own sessions at a time over a link, and
+    one is with its node; ask again`. An end with no node beside it
+    answers
+    `HERE runs beside no node to ask of its own sessions`; one
+    whose node is from before the ask answers `{"SessionsOn":
+    "older"}`, which is no refusal and tells whoever asked that
+    nothing was asked of that node; one whose node couldn't be
+    asked, or went before it answered, says so; one whose node
+    took the ask and answered nothing in thirty seconds says `HERE's
+    node took an ask of its own sessions and answered nothing in
+    30 s, so none is said; ask again`, and the next ask is handed
+    on; and one whose
+    node's answer is written past 512 KiB sends none of it, `HERE's
+    answer of its own sessions is past what a link answers in one
+    line, so none of it is said`. Each says nothing of any session.
+    Its log says `OTHER asked of this machine's own sessions,
+    refused: WHY; said once a reason while this link stands`, each
+    of the first four reasons once a link, and says nothing of an
+    ask it handed on.
+
+    An end sends it only to one saying `sessions`; where the other
+    end didn't say it, the ask is answered at the asking end that
+    its mycelium is too old to answer of its own sessions, and
+    nothing crosses. A link the other machine dialled carries one
+    where it said `sessions` as it connected. The answer is waited
+    on as a steer's is, thirty seconds, and an ask whose link
+    dropped before it answered is not asked again: its asker reads
+    a silence as sessions unread, which stay where they are.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -6448,7 +6543,16 @@ Three seams shape a link:
   for each quest id this machine holds nothing of, 32 at a time.
   While the file stands this machine takes the quest's record from
   that machine too, its README as a first copy, and from no other
-  (A Shared Quest).
+  (A Shared Quest). For six hours from the time the file says,
+  this machine stops its share of that quest neither as one that
+  ended nor on its maker's word that it knows the quest, so what
+  the carry hands over meanwhile crosses to it (A Shared Quest).
+  While the file stands and the quest hasn't ended here, its
+  maker's `known` never ends this machine's share of the quest,
+  however old the file, so what that machine hands over later
+  crosses too. The share standing so sends what is written here to
+  no machine: the record crosses from that machine to this one, and
+  nothing of it back.
   What that session writes of the quest here is taken by the
   machine that made this one once it gives this machine the quest,
   as it does on hearing of the carry from the machine the session

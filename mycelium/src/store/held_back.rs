@@ -362,9 +362,10 @@ impl Keeps {
         self.shared().pairs.remove(machine);
     }
 
-    /// Takes `machine`'s wholes as in doubt, a write of one having
-    /// failed: what the keep made stays held and unwritten, and the
-    /// next write-out writes both whole.
+    /// Takes `machine`'s wholes as in doubt, as when a write of one
+    /// failed or both are to be written again: what the keep made
+    /// stays held and unwritten, and the next write-out writes both
+    /// whole.
     pub(super) fn doubted(&self, machine: &str) {
         if let Some(pair) = self.shared().pairs.get_mut(machine) {
             pair.stood = None;

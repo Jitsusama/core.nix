@@ -6,7 +6,7 @@
  * neither owns it.
  */
 
-export { callSignal, withCallSignal } from "./call-signal.ts";
+export { callSignal, onCallEnded, withCallSignal } from "./call-signal.ts";
 export { withCallTold } from "./call-told.ts";
 export type { Turn } from "./clock.ts";
 export {

@@ -22,3 +22,16 @@ function waitsOn(shown, framing, counting) {
     }
     return framing || counting ? "" : "moment";
 }
+
+// What a row his Return took is handed as it runs once the launcher is
+// gone, his press: `noted`, the note its row showed after its name as the
+// key came, as it was drawn, fitted to the row's width. Only the cursor's
+// row is drawn its note, so `drawn` is that row as it's drawn (Choice.qml)
+// and the note is `choice`'s only where `choice` is `under`, the row the
+// cursor is on; any other showed none, as does one with no row drawn. A
+// start reads it to say he chose the realm its row drew (Sessions.qml's
+// chose), which a row whose realm gave way for want of room didn't.
+function press(choice, under, drawn) {
+    const noted = choice === under ? drawn?.noteWhole : null;
+    return { noted: typeof noted === "string" ? noted : "" };
+}

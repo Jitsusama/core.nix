@@ -247,6 +247,8 @@ pub(super) enum Asked {
     Stands { sessions: Vec<String> },
     /// Say what each of `sessions` uses there, by its id.
     Uses { sessions: Vec<String> },
+    /// Say its own sessions, as its node says them to another's.
+    Sessions,
     /// Have that machine take a signed build.
     Take(Take),
     /// Have that machine take a signed build this machine's node
@@ -549,7 +551,7 @@ pub(super) type Moved = super::asks::biddings::Woke;
 /// What tells a link begun with `starting` that what its machine
 /// says of itself moved ([`Asks::machine_moved`]): none but for a
 /// link the node keeps in its own process, the one kind the node
-/// can wake.
+/// wakes by this.
 pub(super) fn moves_of(starting: Option<&Starting>) -> Option<watch::Receiver<Moved>> {
     match starting?.asking.as_ref()? {
         Asking::Kept(asks, _) => Some(asks.moves()),
@@ -572,16 +574,16 @@ pub(super) async fn moved(moves: &mut Option<watch::Receiver<Moved>>) -> Moved {
 }
 
 impl Asks {
-    /// Tells each link the node keeps in its own process that what
-    /// this machine says of itself moved, so each says its machine
-    /// again now rather than at its next keep: one frame a link, and
-    /// nothing dialled. The node says it as the file that marks
-    /// whether the person is here changes
-    /// ([`super::here_watch`]), which paces it and reads the file
-    /// once for them all: `here` is the word it holds now, or none,
-    /// and a link that said that word last measures nothing. So it
-    /// is no way to have a link say its machine for another reason:
-    /// what moved is that word alone.
+    /// Tells each link of the node that what this machine says of
+    /// itself moved, so each says its machine again now rather than
+    /// at its next keep: one frame a link, and a line to the end of
+    /// each link another machine dialled that reads one. The node
+    /// says it as the file that marks whether the person is here
+    /// changes ([`super::here_watch`]), which paces it and reads the
+    /// file once for them all: `here` is the word it holds now, or
+    /// none, and a link that said that word last measures nothing.
+    /// So it is no way to have a link say its machine for another
+    /// reason: what moved is that word alone.
     pub fn machine_moved(&self, here: Option<Here>) {
         self.moves_said().send_modify(|woke| woke.moved(here));
     }
@@ -2189,30 +2191,6 @@ pub(super) async fn starts_of(
         },
     };
     Ok(Response::StartsOf(Answered { machine, ended }))
-}
-
-/// Hands the other end's ask how each of `sessions` stands here to
-/// this machine's node at `node`, as any asker at its socket asks
-/// it, and answers what the node says. A node that couldn't be
-/// reached, or went before it answered, is said so: neither says
-/// how a session stands.
-pub(super) async fn stands(node: PathBuf, sessions: Vec<String>) -> Reply {
-    let asked = tokio::task::spawn_blocking(move || {
-        let mut client = Client::connect(&node)?;
-        client.ask(&Request::Stands(sessions))
-    })
-    .await;
-    match asked {
-        Ok(Ok(reply)) => reply,
-        Ok(Err(error)) => Err(format!(
-            "its node couldn't be asked, or went before it answered, so nothing is known of \
-             how the sessions stand: {error}"
-        )),
-        Err(error) => Err(format!(
-            "the ask of its node stopped, so nothing is known of how the sessions stand: \
-             {error}"
-        )),
-    }
 }
 
 /// Hands a take the other end, `from`, asks of `here` to this machine's

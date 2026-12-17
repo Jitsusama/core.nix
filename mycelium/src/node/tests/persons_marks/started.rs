@@ -4,11 +4,38 @@
 //! surface the node proved and whether the sprout said its words
 //! were typed there; told once, to a pi the node proves owns the
 //! session it asks for, and to no other asker. A sprout says its
-//! words were typed there only as the person's own login, in words
-//! and for no cell.
+//! words were typed there only from a session the person signed in
+//! to at the machine's own screen and keys, in words and for no
+//! cell.
 
+use super::super::sprout_said::surface::{UNIT, grouped, handed};
 use super::steered::{PI, skiff_listening};
 use super::*;
+
+/// The control group of a session the person signed in to: the
+/// scope the machine made for that login, outside the tree of the
+/// manager that starts their services.
+const LOGIN: &str = "/user.slice/user-1000.slice/session-3.scope";
+
+/// What the machine keeps of a session the person signed in to at
+/// its own screen and keys, among what else it keeps of one.
+const AT_ITS_KEYS: &str = "# kept by the machine\nUID=1000\nREMOTE=0\nTYPE=wayland\n\
+                           ORIGINAL_TYPE=wayland\nCLASS=user\nTTY=tty1\nVTNR=1\n";
+
+/// Has the stand-in machine under `dir` keep `says` of the session
+/// [`LOGIN`] is the scope of, in place of anything it kept before.
+fn kept_of_the_login(dir: &Path, says: &str) {
+    let kept = dir.join("run").join("systemd").join("sessions");
+    fs::create_dir_all(&kept).expect("the folder of what it keeps of sessions");
+    fs::write(kept.join("3"), says).expect("what it keeps of the session");
+}
+
+/// The file the stand-in kernel under `dir` tells the control group
+/// of `skiff`'s asker in.
+fn group_told(skiff: &Shared<Memory>, dir: &Path) -> PathBuf {
+    let asker = skiff.client.expect("the kit names its asker");
+    dir.join("proc").join(asker.to_string()).join("cgroup")
+}
 
 /// The session on skiff that the pi [`PI`] is proved to own.
 pub(super) const SESSION: &str = "s-here";
@@ -62,15 +89,7 @@ async fn sprouted(skiff: &Shared<Memory>, asked: Value) -> Value {
 pub(super) async fn begun(skiff: &Shared<Memory>, dir: &Path, more: Value) -> (String, LetGo) {
     let asked = serde_json::from_value::<Sprout>(sprout_saying(dir, &more));
     let asked = asked.expect("wanted a sprout this node reads");
-    let sprouting = skiff.sprouted_within(asked, Duration::from_millis(20));
-    tokio::pin!(sprouting);
-    let given = holder_given(dir, &mut sprouting).await;
-    let mut let_go = LetGo::default();
-    let (holder, program) = holds_for_real(&dir.join("held"), given_after(&given, "--id"));
-    let_go.0.extend([holder, program]);
-    let _never_present = tokio::time::timeout(PATIENCE, sprouting)
-        .await
-        .expect("it answers once its patience is spent");
+    let (given, let_go) = handed(skiff, dir, asked).await;
     // The next start's holder writes its own.
     fs::remove_file(dir.join("given")).expect("what its holder was given is cleared");
     let first = given.iter().find_map(|word| word.strip_prefix(FIRST));
@@ -143,18 +162,20 @@ async fn a_start_the_persons_login_asks_is_marked_and_its_mark_told_once_to_a_pr
 }
 
 // Which surface asked is the node's to prove, and whether the words
-// were typed at it is that surface's to say: the launcher's prompt
-// and the portal's own both take words the person types. The mark
-// says so only of a sprout that said it. Two starts of the same
-// words keep a mark each, the older told first, so neither session
-// is told the other's.
+// were typed at it is said by the sprout: the mark says so only of
+// a sprout that said it, asked from the person's own login. Two
+// starts of the same words keep a mark each, the older told first,
+// so neither session is told the other's.
 #[tokio::test]
 async fn a_sprout_that_says_its_words_were_typed_there_is_marked_typed_beside_one_that_didnt() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let dir = fs::canonicalize(dir.path()).expect("its whole path");
     let skiff = skiff_listening(&dir);
     let (sha, _held) = begun(&skiff, &dir, json!({"surface": "launcher"})).await;
-    let typed = json!({"surface": "launcher", "typed_here": true});
+    // The second is asked from a session the person signed in to.
+    grouped(&dir, LOGIN);
+    kept_of_the_login(&dir, AT_ITS_KEYS);
+    let typed = json!({"typed_here": true});
     let (again, _held_too) = begun(&skiff, &dir, typed).await;
     assert_eq!(sha, again, "wanted the same words handed both starts");
     let pi = its_pi(&skiff);
@@ -279,6 +300,140 @@ async fn a_sprout_says_its_words_were_typed_only_as_the_persons_login_and_of_wor
             why.len() < 240 && why.rsplit_once(": ").is_some(),
             "wanted one line under 240 characters that ends on a way: {why}"
         );
+    }
+    assert!(
+        !dir.join("given").exists(),
+        "wanted no holder started for a sprout refused"
+    );
+}
+
+// The person's own login is told by a process's forebears and its
+// unit, and a process of the account can arrange both: it writes a
+// unit the manager of their services then starts as one declared.
+// So that the words were typed is taken only of an asker in the
+// scope the machine made for a session the person signed in to,
+// which no process of the account puts itself in: of no service of
+// theirs, the one that proves their surfaces among them, of no
+// scope below their manager, where their windows run, and of no
+// group the node can't read. Each is refused whole and starts
+// nothing, in the words an unseen login is refused in.
+#[tokio::test]
+async fn a_sprout_says_its_words_were_typed_only_from_the_scope_of_a_session_signed_in_to() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_listening(&dir);
+    kept_of_the_login(&dir, AT_ITS_KEYS);
+    // Kept beside it under a name no login's id is, as the machine
+    // keeps more there than its records.
+    let beside = dir
+        .join("run")
+        .join("systemd")
+        .join("sessions")
+        .join("3.ref");
+    fs::write(beside, AT_ITS_KEYS).expect("what it keeps beside the session");
+    let managed = "/user.slice/user-1000.slice/user@1000.service";
+    let groups = [
+        format!("{managed}/{UNIT}"),
+        format!("{managed}/app.slice/app-niri-kitty-3069957.scope"),
+        format!("{managed}/app.slice/kitty-3069957-0.scope"),
+        format!("{managed}/session.slice/niri.service"),
+        format!("{managed}/init.scope"),
+        format!("{managed}/agents.slice/mycelium-run-a-kxqzt.scope"),
+        format!("{managed}/app.slice/session-3.scope"),
+        format!("{LOGIN}/held"),
+        "/user.slice/user-1000.slice".to_owned(),
+        "/user.slice/session-3.scope".to_owned(),
+        "/user.slice/user-1000.slice/session-.scope".to_owned(),
+        "/user.slice/user-1000.slice/session-3.ref.scope".to_owned(),
+        "/user.slice/user-joel.slice/session-3.scope".to_owned(),
+        "/system.slice/sshd.service".to_owned(),
+        "/".to_owned(),
+    ];
+    let typed = sprout_saying(&dir, &json!({"typed_here": true}));
+    let refused = |answer: &Value, of: &str| {
+        let said = answer.pointer("/Refused/why").or_else(|| answer.get("Err"));
+        assert_eq!(
+            said,
+            Some(&json!(TYPED_UNREAD)),
+            "wanted a sprout that says its words were typed refused of an asker {of}: {answer}"
+        );
+    };
+    for group in groups {
+        grouped(&dir, &group);
+        let answer = sprouted(&skiff, typed.clone()).await;
+        refused(&answer, &format!("in {group:?}"));
+    }
+    let told = group_told(&skiff, &dir);
+    let of_two_trees = [
+        format!("1:name=systemd:{LOGIN}\n"),
+        format!("0::{LOGIN}\n1:name=systemd:{managed}/{UNIT}\n"),
+    ];
+    for groups in of_two_trees {
+        fs::write(&told, &groups).expect("its groups are written");
+        let answer = sprouted(&skiff, typed.clone()).await;
+        refused(&answer, &format!("told in {groups:?}"));
+    }
+    fs::remove_file(&told).expect("its group is gone");
+    refused(&sprouted(&skiff, typed).await, "whose group can't be read");
+    assert!(
+        !dir.join("given").exists(),
+        "wanted no holder started for a sprout refused"
+    );
+}
+
+// A scope is made for every login, and the account makes some
+// itself: it signs in to its own machine over a link with a key it
+// laid there, and has the machine run a command for it by the
+// clock. What stands above such a login tells little, since a
+// process leaves its forebears behind. So the words are taken as
+// typed only of a login the machine itself keeps as made at its own
+// screen and keys, by a person and from no other machine, in a
+// record no process of the account writes; of any other, and of one
+// it keeps nothing of, a sprout that says so is refused whole.
+#[tokio::test]
+async fn a_login_says_its_words_were_typed_only_where_the_machine_keeps_it_as_made_at_its_keys() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_listening(&dir);
+    grouped(&dir, LOGIN);
+    let kept = [
+        ("made over a link", "REMOTE=0\nCLASS=user\nTTY=pts/3\n"),
+        ("whose console is unsaid", "REMOTE=0\nCLASS=user\nVTNR=\n"),
+        (
+            "at a console of no number",
+            "REMOTE=0\nCLASS=user\nVTNR=0\n",
+        ),
+        (
+            "at a console no number names",
+            "REMOTE=0\nCLASS=user\nVTNR=tty1\n",
+        ),
+        ("from another machine", "REMOTE=1\nCLASS=user\nVTNR=1\n"),
+        ("that says not where from", "CLASS=user\nVTNR=1\n"),
+        ("run by the clock", "REMOTE=0\nCLASS=background\nVTNR=1\n"),
+        (
+            "made before any person's",
+            "REMOTE=0\nCLASS=user-early\nVTNR=1\n",
+        ),
+        ("of no kind", "REMOTE=0\nVTNR=1\n"),
+        (
+            "whose console another word names",
+            "REMOTE=0\nCLASS=user\nOLD_VTNR=1\n",
+        ),
+        ("kept empty", ""),
+    ];
+    let typed = sprout_saying(&dir, &json!({"typed_here": true}));
+    let refused = |answer: &Value, of: &str| {
+        let said = answer.pointer("/Refused/why").or_else(|| answer.get("Err"));
+        assert_eq!(
+            said,
+            Some(&json!(TYPED_UNREAD)),
+            "wanted a sprout that says its words were typed refused of a login {of}: {answer}"
+        );
+    };
+    refused(&sprouted(&skiff, typed.clone()).await, "nothing is kept of");
+    for (of, says) in kept {
+        kept_of_the_login(&dir, says);
+        refused(&sprouted(&skiff, typed.clone()).await, of);
     }
     assert!(
         !dir.join("given").exists(),

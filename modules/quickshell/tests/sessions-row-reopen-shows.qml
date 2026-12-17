@@ -36,7 +36,8 @@ pragma ComponentBehavior: Bound
 // holds, and otherwise 1, saying what didn't. The check reads what the
 // shell wrote for the lines of each end. A start and his words leave
 // their pi the word that he chose its realm where one realm is linked,
-// and none where two are or where it is begun in a resume's place. Long
+// and none where it is begun in a resume's place; where two are, only
+// one whose row showed the realm it starts in, as his press says. Long
 // because its cases are steps of one run over the one stood-in node and
 // desk, each standing on what the step before left.
 import qs
@@ -603,7 +604,39 @@ ShellRoot {
             meant: id => root.raisedFor(root.unsaved(id), "EITHER", "his start of a session"),
             also: id => Expect.same("a start says nothing of its realm where two are linked",
                 root.begunWith(),
-                [`env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-KEEL pi --session-id ${id}`]),
+                [`env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-KEEL pi --session-id ${id}`]) },
+        // So with two linked a start's row draws the realm it starts in,
+        // first in its note, and the row his Return took hands the start
+        // what it showed: only where that is the realm the start goes
+        // into is its pi left the word (Y2YBTS, 2026-12-17 [0b50cc34]).
+        // Started as a machine's row starts one, on this machine.
+        { path: "a session started where two are linked, by a row that showed its realm",
+            address: "DREW",
+            press: () => Sessions.startOn(Sessions.machine, "QEST-KEEL", root.folder,
+                { press: { noted: "harbour \u00b7 this machine" } }),
+            meant: id => root.raisedFor(root.unsaved(id), "DREW", "his start of a session"),
+            also: id => Expect.same("a start whose row showed its realm says he chose it",
+                root.begunWith(), ["env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-KEEL "
+                    + `PI_REALM_CHOSEN_BY=launcher pi --session-id ${id}`]) },
+        { path: "his words carried to a new session, by a row that showed its realm",
+            address: "DREWTOLD",
+            press: () => Sessions.tell("carry this on", root.folder, "", { noted: "harbour" }),
+            meant: id => root.raisedFor(root.unsaved(id), "DREWTOLD",
+                "his words to a new session"),
+            also: id => Expect.same("his words by a row that showed its realm say he chose it",
+                root.begunWith(),
+                [`env PI_REALM_CHOSEN_BY=launcher pi --session-id ${id} -- carry this on`]) },
+        // A realm that gave way for want of room was drawn by no row.
+        { path: "a session started where two are linked, by a row whose realm gave way",
+            address: "GAVEWAY",
+            press: () => Sessions.start("QEST-KEEL", root.folder, "Keel", { noted: "" }),
+            meant: id => root.raisedFor(root.unsaved(id), "GAVEWAY", "his start of a session"),
+            also: id => {
+                Expect.same("a start whose row's realm gave way says nothing of its realm",
+                    root.begunWith(),
+                    [`env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-KEEL pi --session-id ${id}`]);
+                root.realmsDrawn();
+            },
             clears: () => {
                 Sessions.realmsLinked = 0;
             } },
@@ -719,6 +752,52 @@ ShellRoot {
                 [{ kind: "cell", touched: 6000 }], [{ kind: "window", touched: "6000" }],
                 [], null].map(records => Ostioles.usedSince(records, 5400)),
             [false, true, true, false, false, false, false]);
+    }
+
+    // The realm Sessions gives a start's row to draw, and what a start is
+    // left to say by what its row showed, at each count of realms linked:
+    // this machine's realm, or the one whose node is asked, as a start on
+    // another machine names it.
+    function realmsDrawn() {
+        const word = ["PI_REALM_CHOSEN_BY=launcher"];
+        const drawn = [0, 1, 2].map(linked => {
+            Sessions.realmsLinked = linked;
+            return [Sessions.realmDrawn(), Sessions.realmDrawn("cove")];
+        });
+        Expect.same("a start's row is given its realm to draw only where two or more are"
+            + " linked: this machine's, or the one whose node is asked",
+            drawn, [["", ""], ["", ""], ["harbour", "cove"]]);
+        // A line typed to no session is a disclosure and no choice, so the realm it
+        // speaks to is said however many are linked, one above all (Y2YBTS,
+        // 2026-12-17 [4c2abebf]).
+        Expect.same("the realm a line to no session speaks to is this machine's, said"
+            + " whether none, one or two are linked",
+            [0, 1, 2].map(linked => {
+                Sessions.realmsLinked = linked;
+                return Sessions.realmSpokenTo;
+            }), ["harbour", "harbour", "harbour"]);
+        Expect.same("with two linked a start is left the word only by a press that showed"
+            + " the realm it goes into, first",
+            [Sessions.chose({ noted: "cove \u00b7 ready" }, "cove"),
+                Sessions.chose({ noted: "harbour" }), Sessions.chose({ noted: "harbour" }, "cove"),
+                Sessions.chose({ noted: "cove" }), Sessions.chose({ noted: "ready \u00b7 cove" },
+                    "cove"), Sessions.chose(null, "cove"), Sessions.chose(undefined),
+                Sessions.chose({})],
+            [word, word, [], [], [], [], [], []]);
+        const asks = (among, tail) => ["mycelium", "--realm", among, "start", "--need",
+            "machine=skiff", "--", "env", "QUEST_WORKFLOW_AUTOLOAD_ID=QEST-KEEL"].concat(tail);
+        Expect.same("a start on another machine asks its realm's node, its pi left the word"
+            + " only where the row pressed showed that realm",
+            [Sessions.startsElsewhere("skiff", "QEST-KEEL", "",
+                { among: "cove", press: { noted: "cove \u00b7 ready" } }),
+                Sessions.startsElsewhere("skiff", "QEST-KEEL", "",
+                    { among: "cove", press: { noted: "harbour \u00b7 ready" } }),
+                Sessions.startsElsewhere("skiff", "QEST-KEEL", "", { among: "cove" }),
+                Sessions.startsElsewhere("skiff", "QEST-KEEL", "",
+                    { press: { noted: "harbour \u00b7 ready" } }),
+                Sessions.startsElsewhere("skiff", "QEST-KEEL", "")],
+            [asks("cove", word.concat(["pi"])), asks("cove", ["pi"]), asks("cove", ["pi"]),
+                asks("harbour", word.concat(["pi"])), asks("harbour", ["pi"])]);
     }
 
     function begin(one) {

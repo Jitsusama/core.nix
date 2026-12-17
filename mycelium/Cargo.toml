@@ -130,7 +130,11 @@ libc = "0.2"
 # freed back, and `background_threads` has it run with no word in the
 # node's environment, which every program a node starts would be
 # handed too. Every process of the command runs it, a session's holder
-# and a short verb as a node. A Mac's build and the static one keep
+# and a short verb as a node. How long it keeps what was freed, and in
+# how many arenas, is told to the crate that builds it by a word
+# cargo puts in the build's environment (.cargo/config.toml), which
+# a build run from another folder isn't given: it keeps jemalloc's
+# own, and tests/freed.rs fails on it. A Mac's build and the static one keep
 # their system's: neither was measured. So does a build for aarch64,
 # where jemalloc takes its page size from the machine that builds it
 # and must be built for pages no smaller than those of the machine

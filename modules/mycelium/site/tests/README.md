@@ -12,6 +12,9 @@ What proves the map, each in the cheapest tier that can show it.
 | `forage.test.ts`           | a forage read: a purpose, cut or none, and plans' steps    | `mycelium-site-holds`      |
 | `looks.test.ts`            | a look read whole or not at all, its row, the foot's count | `mycelium-site-holds`      |
 | `talks.test.ts`            | his newest talk and how it stands, its row, a talk asked   | `mycelium-site-holds`      |
+| `waits.test.ts`            | a question waiting read, kept, ringed and said of a cell   | `mycelium-site-holds`      |
+| `landed.test.ts`           | work landed today counted, kept, capped and said of a cell | `mycelium-site-holds`      |
+| `buds.test.ts`             | a cell just made: budded for ten minutes, drawn and said   | `mycelium-site-holds`      |
 | `cells.test.ts`            | each cell's record read into what the page holds of it     | `mycelium-site-holds`      |
 | `names.test.ts`            | what each cell is called                                   | `mycelium-site-holds`      |
 | `web.test.ts`              | the web: radii, widths, freshness, husks, receptors        | `mycelium-site-holds`      |
@@ -28,6 +31,7 @@ What proves the map, each in the cheapest tier that can show it.
 | `needs.test.ts`            | a cell that needs him said with no place clear, one moved  | `mycelium-site-holds`      |
 | `rooms.test.ts`            | a name's rooms, and the names that come closer with him    | `mycelium-site-holds`      |
 | `hairs.test.ts`            | a hair short, and across no name, hair or mark but its own | `mycelium-site-holds`      |
+| `grid.test.ts`             | each mark and line near a box given once, and few far off  | `mycelium-site-holds`      |
 | `fleet-names.test.ts`      | a fleet's long names, each clear of the web, and closer    | `mycelium-site-holds`      |
 | `marks-first.test.ts`      | a fleet's names few and light: no note, two words, a share | `mycelium-site-holds`      |
 | `lines.test.ts`            | a line knocked out round a name, and the lines as said     | `mycelium-site-holds`      |
@@ -67,6 +71,9 @@ What proves the map, each in the cheapest tier that can show it.
 | `listens-live-test.py`     | a receptor's words on the page: who listens, said aside    | `mycelium-site-reads-live` |
 | `acts-live-test.py`        | a key pausing the open cell, a stop, a close and a pick at a second press, a line typed and shown back, none unproven | `mycelium-site-reads-live` |
 | `looks-live-test.py`       | a look that waits: counted, under its cell, gone once seen | `mycelium-site-reads-live` |
+| `waits-live-test.py`       | a question waiting: one ring, said of both cells, let go   | `mycelium-site-reads-live` |
+| `landed-live-test.py`      | work landed today: one cap, said of its cell, let go       | `mycelium-site-reads-live` |
+| `buds-live-test.py`        | a cell just made: one bud, said of its cell, gone when old | `mycelium-site-reads-live` |
 | `out-of-reach-live-test.py` | a cell out of reach: its mark, its words, where it stands | `mycelium-site-reads-live` |
 | `one-network-live-test.py` | the map opened on one network: fitted, dimmed, let go       | `mycelium-site-reads-live` |
 | `live-reach-test.py`       | the page this machine serves, asked whether it reaches all | `mycelium-map-check`       |

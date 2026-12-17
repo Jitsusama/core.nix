@@ -17,7 +17,9 @@
  * sessions a node tells of them (on a machine another made, those
  * beside it alone), and each hypha's record holds the open changes
  * its sessions proposed wherever the hypha is shared
- * (heads-recorded.ts); the remote holds each pushed branch's
+ * (heads-recorded.ts); the repository's host lists the branch every
+ * open change was proposed from, whichever machine its cell runs on
+ * (heads-proposed.ts); the remote holds each pushed branch's
  * head. So a session with unmerged commits asks the remote for the
  * heads of the branches other cells hold in its repository, and asks
  * git whether its own head joins with each. A clash is told only for a
@@ -25,6 +27,13 @@
  * join: two heads that touch one file on different lines are said
  * nothing of, since nothing is theirs to settle. The same asking says
  * where the trunk itself has moved under the session's head.
+ *
+ * A path either head can't join with the trunk is left out of their
+ * clash: it is that head's to mend against main whoever else changed
+ * it, and its own cell is told so. The first session a harness told
+ * (17 December) was named two cells whose heads stood 383 and 4,009
+ * commits behind main, on one page neither could join main on; every
+ * head that touched that page would have been named the same two.
  *
  * Nothing is stopped and nobody rules: the note names the cells, their
  * branches and the paths, and the rule they apply themselves. Only a
@@ -60,7 +69,10 @@ export interface HeadCell {
 /** A branch other sessions hold trees on, in one repository. */
 export interface OtherHead {
 	readonly branch: string;
+	/** The cells known on it; none where only its host named the branch. */
 	readonly cells: readonly HeadCell[];
+	/** The open change proposed from it, by its host's number, where read. */
+	readonly change?: number;
 }
 
 /** Another branch whose head git can't join with this session's. */
@@ -150,6 +162,7 @@ export function joinedHeads(
 	...readings: readonly (readonly OtherHead[])[]
 ): OtherHead[] {
 	const cells = new Map<string, Map<string, HeadCell>>();
+	const changes = new Map<string, number>();
 	for (const one of readings.flat()) {
 		const on = cells.get(one.branch) ?? new Map<string, HeadCell>();
 		for (const cell of one.cells) {
@@ -159,16 +172,21 @@ export function joinedHeads(
 			}
 		}
 		cells.set(one.branch, on);
+		if (one.change !== undefined) changes.set(one.branch, one.change);
 	}
 	return [...cells]
 		.slice(0, MOST_HEADS)
 		.sort(([one], [other]) => one.localeCompare(other))
-		.map(([branch, on]) => ({
-			branch,
-			cells: [...on.values()].sort((one, other) =>
-				one.address.localeCompare(other.address),
-			),
-		}));
+		.map(([branch, on]) => {
+			const change = changes.get(branch);
+			return {
+				branch,
+				cells: [...on.values()].sort((one, other) =>
+					one.address.localeCompare(other.address),
+				),
+				...(change !== undefined ? { change } : {}),
+			};
+		});
 }
 
 const HEADS = "refs/heads/";
@@ -181,7 +199,9 @@ const linesOf = (text: string) =>
 /**
  * What a pair of heads was found to clash on, kept by the two commits'
  * ids with a colon between, so an asking weighs again only a head that
- * moved; and, with a plus between, the paths the two both changed.
+ * moved; with a plus between, the paths the two both changed; and,
+ * with the trunk's id after an at sign, those of the pair's paths the
+ * other head can't join with that trunk.
  */
 export type KeptClashes = Map<string, readonly string[]>;
 
@@ -266,13 +286,17 @@ export async function headsFound(
 		return said.code === 0 ? new Set(linesOf(said.stdout)) : new Set<string>();
 	};
 	// The paths git can't join of two commits, among `among`.
-	const unjoined = async (other: string, among: ReadonlySet<string>) => {
+	const unjoined = async (
+		one: string,
+		other: string,
+		among: ReadonlySet<string>,
+	) => {
 		const said = await git(
 			"merge-tree",
 			"--write-tree",
 			"--name-only",
 			"--no-messages",
-			mine,
+			one,
 			other,
 		);
 		if (said.code !== 1) return [];
@@ -284,7 +308,7 @@ export async function headsFound(
 
 	const own = await changedBy(mine);
 	if (own.size === 0) return joins;
-	const behind = await unjoined(trunk, own);
+	const behind = await unjoined(mine, trunk, own);
 	const clashes: HeadClash[] = [];
 	const shared: SharedHead[] = [];
 	for (const other of others) {
@@ -302,10 +326,21 @@ export async function headsFound(
 		const pair = `${mine}:${head}`;
 		let paths = kept.get(pair);
 		if (paths === undefined) {
-			paths = await unjoined(head, new Set(both));
+			paths = await unjoined(mine, head, new Set(both));
 			kept.set(pair, paths);
 		}
-		if (paths.length > 0) clashes.push({ ...other, paths });
+		if (paths.length === 0) continue;
+		// Where the other head can't join the trunk itself, weighed once
+		// for the pair while the trunk stands.
+		const stale = `${pair}@${trunk}`;
+		let stuck = kept.get(stale);
+		if (stuck === undefined) {
+			stuck = await unjoined(trunk, head, new Set(paths));
+			kept.set(stale, stuck);
+		}
+		const mains = new Set([...behind, ...stuck]);
+		const between = paths.filter((path) => !mains.has(path));
+		if (between.length > 0) clashes.push({ ...other, paths: between });
 	}
 	return { ...joins, trunk, behind, clashes, shared };
 }
@@ -325,8 +360,24 @@ function pathsSaid(paths: readonly string[]): string {
 	return more > 0 ? `${said} and ${more} more` : said;
 }
 
-/** The cells on a branch, as a note names them. */
-function cellsSaid(cells: readonly HeadCell[]): string {
+/**
+ * How a session finds a cell its machine can't name, as it is told
+ * where a clash names one by its change alone. It asks of what the
+ * machines already keep and starts no cell's turn. The branch's name
+ * is the surest words: a hypha's record names the branch of its tree,
+ * where a change's number was said by none of 232 records read on one
+ * machine (17 December).
+ */
+export const UNNAMED_CELL =
+	"A cell named here by its change alone is one this machine hears nothing of: mesh_recall about that branch's name, or the change's title as review_see reads it, names the hyphae whose records say it and the cells on each. The one whose record names the branch holds it, and the rule is applied with that cell by its address.";
+
+/** The cells on a branch, as a note names them: by its change where none is known. */
+function cellsSaid(cells: readonly HeadCell[], change?: number): string {
+	if (cells.length === 0) {
+		return change === undefined
+			? "a cell this machine hears nothing of"
+			: `the cell that proposed #${change}`;
+	}
 	return cells
 		.map((one) =>
 			one.machine === undefined
@@ -350,13 +401,17 @@ export function headsSaid(found: HeadsFound): string | null {
 			.slice(0, MOST_CLASHES_SAID)
 			.map(
 				(one) =>
-					`${cellsSaid(one.cells)}, on ${one.branch}: ${pathsSaid(one.paths)}`,
+					`${cellsSaid(one.cells, one.change)}, on ${one.branch}: ${pathsSaid(one.paths)}`,
 			)
 			.join("; ");
 		const more = clashes.length - MOST_CLASHES_SAID;
+		const unnamed = clashes
+			.slice(0, MOST_CLASHES_SAID)
+			.some((one) => one.cells.length === 0);
 		parts.push(
 			`Git can't join this session's unmerged work on ${found.branch} with other cells' as the heads stand, found by this session's own harness from what each pushed: ${named}${more > 0 ? `; and ${more} more branches` : ""}.`,
 			HEADS_RULE,
+			...(unnamed ? [UNNAMED_CELL] : []),
 		);
 	}
 	if (behind.length > 0) {

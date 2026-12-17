@@ -512,9 +512,9 @@
 # it. Whenever main counts more than 100 under the figure, the figure is
 # set to the count and 100, in the change that folds or one of the
 # reviewer's, so each fold repays the loan and the room never stands
-# past 100 again. What ends the race is the merge weighing a change by
-# its own rise against the main its gate was joined on, which is the
-# merge's to hold and no figure's.
+# past 100 again. The merge refuses a head whose merge would put a
+# count over its figure, whatever main its gate was joined on, and
+# lets through a head no higher than a main already over.
 # Later that day update-to-main's cases said each setup they had copied
 # once, in helpers they call, and main's 38110 at ee44fe6b7edb fell by
 # 263, to the 37847 counted with it. By the figure's reviewer the figure
@@ -536,6 +536,13 @@
 # 70, to 37900, until the folds those heads' writers owe land; each fold
 # takes the figure down by what it folds, and the loan ends at the first
 # fold that leaves main's count and 100 under it.
+# On 17 December six such folds had landed and main at 3066765c1cbd
+# counted 37764: the loan ends there, and the figure is set to that
+# count and 100, 37864.
+# Then disk-guard's daemon cases said their setups once: 37639, held 37739.
+# Then agents' row cases said what is known once: 37501, held 37601.
+# Then the shaper's one-way cases said six setups once: 37426, held 37526.
+# Then `there`'s cases said seven setups once: 37399, still held at 37526.
 # The same day suppressions rose by 1, to the 672 counted, for the record
 # of open work running the node's command to ask which cells are there,
 # by the store path its unit names to it and with words it wrote: the
@@ -590,7 +597,7 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 37900;
+    duplicated-lines = 37526;
     suppressions = 715;
     vm-test-lines = 51692;
   };

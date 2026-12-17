@@ -105,6 +105,7 @@ describe("starting a cell for a need", () => {
 			cwd: "/work/reef",
 			run: node.run,
 			env: workersEnv(),
+			mints: () => undefined,
 		});
 
 		expect(came).toEqual({
@@ -123,6 +124,62 @@ describe("starting a cell for a need", () => {
 		expect(asked?.args[4]).toMatch(
 			/ ⟦launcher fonts⟧ ⟦Who keeps the launcher's fonts\?⟧$/,
 		);
+	});
+
+	it("names the id its cell's hypha is made under at a worker's door, so the lane is handed its seed and its model copies no words", async () => {
+		const node = answering({ code: 0, stdout: SPROUTED, stderr: "" });
+
+		const came = await startCellFor(fonts(), {
+			dir,
+			cwd: "/work/reef",
+			run: node.run,
+			env: workersEnv(),
+			mints: () => "QEST-20261216-AB12CD",
+		});
+
+		expect(came.went, "a cell began").toBe("started");
+		const [asked] = node.asked;
+		expect(asked?.args.slice(0, 5)).toEqual([
+			"sprout",
+			"-o",
+			"json",
+			"--quest-as=QEST-20261216-AB12CD",
+			"--",
+		]);
+		expect(asked?.args[5]).toMatch(
+			/^A need no live cell holds started this session \(need 8XK2PQ\/mxp1\.abc\), /,
+		);
+	});
+
+	it("mints an id of its own for that cell where it is handed none to mint with", async () => {
+		const node = answering({ code: 0, stdout: SPROUTED, stderr: "" });
+
+		await startCellFor(fonts(), {
+			dir,
+			cwd: "/work/reef",
+			run: node.run,
+			env: workersEnv(),
+		});
+
+		expect(node.asked[0]?.args[3]).toMatch(
+			/^--quest-as=QEST-\d{8}-[A-Z0-9]{6}$/,
+		);
+	});
+
+	it("names no id at a node's own socket, whose sprout is handed its seed without one", async () => {
+		const node = answering({ code: 0, stdout: AT_ITS_OWN_NODE, stderr: "" });
+
+		await startCellFor(fonts(), {
+			dir,
+			cwd: "/work/reef",
+			run: node.run,
+			env: ownEnv(),
+			mints: () => "QEST-20261216-AB12CD",
+		});
+
+		expect(
+			node.asked[0]?.args.filter((word) => word.startsWith("--quest-as")),
+		).toEqual([]);
 	});
 
 	it("names its asker and asks for a cloud machine at a node's own socket, so the cell is told a cell asked and begins on no machine its asker sits at", async () => {

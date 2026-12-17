@@ -46,12 +46,19 @@ pub(super) struct Said {
 }
 
 impl Said {
-    /// Keeps what a survey's reading of the quests' `trees` found
-    /// to say: the quests unread, the entries refused and the
-    /// sessions' records that won't list.
-    pub(super) fn surveyed(&mut self, trees: &super::quest_trees::Trees) {
+    /// Keeps what a survey's reading of the quests' `trees` and of
+    /// the trees `held` found to say: the quests unread, the entries
+    /// refused, and the sessions' records, the hosts' rosters and
+    /// the brokers' records that won't read whole.
+    pub(super) fn surveyed(
+        &mut self,
+        trees: &super::quest_trees::Trees,
+        held: &super::quest_trees::Held,
+    ) {
         self.quests.found(&trees.unread, &trees.refused);
-        self.records.found(trees.unlisted.clone());
+        let unheld = held.as_ref().err().cloned();
+        self.records
+            .found(trees.unlisted.iter().cloned().chain(unheld).collect());
     }
 }
 
@@ -109,8 +116,10 @@ impl Unlisted {
 
     /// The line the guard's log wants of the sessions' records the
     /// last survey found unlisted, and none while they are as last
-    /// said. It asks for a hand while any won't list: until each
-    /// lists, every quest going keeps its trees' builds as a live
+    /// said, a host's rosters and a broker's records among them. It
+    /// asks for a hand while any won't list, or holds a
+    /// record that won't open: until each
+    /// reads, every quest going keeps its trees' builds as a live
     /// session's, and the line of what a pass left for sessions
     /// counts builds no session may want. It says so once more when
     /// all list again.
@@ -119,11 +128,11 @@ impl Unlisted {
             return None;
         }
         let line = match self.found.as_slice() {
-            [] => "disk-guard: the sessions' records list again, so only a hypha a session \
+            [] => "disk-guard: the sessions' records read again, so only a hypha a session \
                    lives on keeps its trees' builds as a live session's"
                 .to_owned(),
             whys => format!(
-                "{WARNING_LEVEL}disk-guard: sessions' records won't list ({}), so every hypha \
+                "{WARNING_LEVEL}disk-guard: sessions' records won't read ({}), so every hypha \
                  still going keeps its trees' builds as a live session's until they do",
                 whys.join("; ")
             ),
@@ -589,7 +598,7 @@ mod tests {
         assert!(said.changed().is_some(), "one fewer went unsaid");
         said.found(Vec::new());
         let line = said.changed().expect("listing again went unsaid");
-        assert!(line.contains("list again"), "{line}");
+        assert!(line.contains("read again"), "{line}");
         assert_eq!(said.changed(), None, "listing again said twice");
     }
 }
