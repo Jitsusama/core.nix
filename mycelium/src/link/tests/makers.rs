@@ -91,6 +91,36 @@ pub(in crate::link) fn made_by_tern(kept: &std::path::Path) {
     std::fs::write(state.join("made-by"), "tern").expect("its maker kept");
 }
 
+/// Skiff's end of a link with `far` and that end's reading and
+/// writing, nothing said over it yet: over a pipe of `room` bytes
+/// and a connection as `shaped` makes it, reached as a worker where
+/// `far` is one, and let in by a key that proves `far` where it is
+/// proved. Each rig that links skiff says its own opening over it.
+pub(super) fn skiffs_end(
+    skiff: &Memory,
+    (kept, costs): (&std::path::Path, bool),
+    far: Far,
+    (room, shaped): (usize, fn(Connection) -> Connection),
+) -> SkiffsLink {
+    let (near, pipe) = tokio::io::duplex(room);
+    let as_reached = move |connection| Connection {
+        worker: far.reached_as_a_worker,
+        ..shaped(connection)
+    };
+    let shares = (places_in(kept), as_reached);
+    let end = if far.proved {
+        let by = Proven {
+            by: member("skiff"),
+            far: far.machine.to_owned(),
+        };
+        end_admitting((skiff, by), near, (kept, costs), shares)
+    } else {
+        end_shaped((skiff, "skiff"), near, (kept, costs), shares)
+    };
+    let (reading, writing) = tokio::io::split(pipe);
+    (end, BufReader::new(reading).lines(), writing)
+}
+
 /// Holds two asks refused alike to what refusing them leaves: each
 /// answered `why`, skiff's node asked nothing, and what skiff's log
 /// has said of `why` since it held `before` lines, which is returned.

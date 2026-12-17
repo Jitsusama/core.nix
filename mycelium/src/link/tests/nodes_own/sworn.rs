@@ -156,23 +156,7 @@ async fn skiff_linking_as(
     (shaped, swears): (Shaped, bool),
 ) -> SkiffsLink {
     static LINKS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let (near, pipe) = tokio::io::duplex(1 << 18);
-    let as_reached = move |connection| Connection {
-        worker: far.reached_as_a_worker,
-        ..shaped(connection)
-    };
-    let shares = (places_in(kept), as_reached);
-    let end = if far.proved {
-        let by = Proven {
-            by: member("skiff"),
-            far: far.machine.to_owned(),
-        };
-        end_admitting((skiff, by), near, (kept, costs), shares)
-    } else {
-        end_shaped((skiff, "skiff"), near, (kept, costs), shares)
-    };
-    let (reading, mut writing) = tokio::io::split(pipe);
-    let lines = BufReader::new(reading).lines();
+    let (end, lines, mut writing) = skiffs_end(skiff, (kept, costs), far, (1 << 18, shaped));
     let mark = format!("sworn-{}", LINKS.fetch_add(1, Ordering::Relaxed));
     let opening = far.opening(&["lane-9"], &mark);
     let mut hello = serde_json::to_value(&opening[0]).expect("a hello is written");
