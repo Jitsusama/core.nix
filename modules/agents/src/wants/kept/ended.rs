@@ -6,9 +6,16 @@
 //! its machine is in reach, takes nothing, and before this its
 //! answer was kept without end, off his list, he believing it given
 //! (DM2UB0, 2026-12-17). Such an answer is let go once the listing
-//! has read so for `ENDED_FOR_MS` without a break, as any answer let
-//! go is (`let_go.rs`): its ask stands again saying when he answered
-//! and why.
+//! has read so for `ENDED_FOR_MS` without a break. Nobody is left to
+//! ask what it answered, so the thing he answered goes with it, and
+//! a record of the answer stands in its place saying when he
+//! answered and why (`ungiven.rs`): an ask standing again would ask
+//! him anew for a session nobody will hear from (DM2UB0,
+//! 2026-12-17). What that session asked beside it, which he never
+//! answered, stands on as an ask, as any ask of an ended session
+//! does. The record is written before the ask goes; where it can't
+//! be, the ask stands again saying so, as any answer let go does
+//! (`let_go.rs`), so his answer never goes with nothing to say it.
 //!
 //! An end not chosen is a session carried, signalled or beginning
 //! again, which says it will be back: it is not read as ended while
@@ -20,7 +27,9 @@
 
 use std::collections::HashMap;
 
-use super::{Kept, LastWord};
+use serde_json::Value;
+
+use super::{Kept, LastWord, Stood, next_first, same};
 
 /// Why an answer is let go where its session ended, as its row says
 /// it to him.
@@ -87,12 +96,50 @@ impl Reading {
     }
 }
 
+/// Takes out of `asks` the `thing` the session at `address` asked,
+/// his answer to it let go: what was kept of it beside a first, and
+/// the thing itself where a record says it, the next thing beside
+/// it the record's first where it was that, as where its session
+/// takes a first back (`Kept::taken_back`). A record that asked
+/// nothing else goes whole.
+fn gone_from(asks: &mut Vec<Stood>, address: &str, thing: &Value) {
+    asks.retain_mut(|one| {
+        if one.address != address {
+            return true;
+        }
+        if one.beside() {
+            return !same(&one.record, thing);
+        }
+        if !same(&one.record, thing) {
+            if let Some(beside) = one.record["also"].as_array_mut() {
+                beside.retain(|other| !same(other, thing));
+            }
+            return true;
+        }
+        let Some(next) = next_first(&one.record) else {
+            return false;
+        };
+        *one = Stood {
+            unheard: true,
+            park: one.park.past(),
+            listing: one.listing,
+            askers: one.askers.clone(),
+            ..Stood::new(address.to_owned(), next)
+        };
+        true
+    });
+}
+
 impl Kept {
     /// Takes what the node's listing says of ends at `now_ms`: each
     /// record of a session (`listed`), whether the listing was read
     /// `whole`, and the last `words` of sessions that chose their
     /// end, by address. Gives the journal's lines of each answer let
-    /// go.
+    /// go, which say what was asked and answered, nothing else being
+    /// left to: the thing answered goes (`gone_from`) once a record
+    /// of the answer is written. One whose record can't be written
+    /// stands again saying so. A look he marked seen goes too, in a
+    /// seen's own line: it answered nothing, so no record is made.
     #[must_use = "its lines are the journal's"]
     pub fn ended(
         &mut self,
@@ -102,7 +149,11 @@ impl Kept {
         now_ms: i64,
     ) -> Vec<String> {
         let Self {
-            asks, ended, gone, ..
+            asks,
+            ended,
+            gone,
+            ungiven,
+            ..
         } = self;
         ended.0.retain(|address, _| {
             let kept = |one: &super::Stood| one.address == *address;
@@ -110,6 +161,7 @@ impl Kept {
         });
         let mut read: HashMap<String, bool> = HashMap::new();
         let mut lines = Vec::new();
+        let mut went: Vec<(String, Value)> = Vec::new();
         for one in asks.iter_mut() {
             let over = *read
                 .entry(one.address.clone())
@@ -118,23 +170,44 @@ impl Kept {
             if !over || !one.owed() || one.flying(now_ms) {
                 continue;
             }
+            // A seen answered nothing: it goes with its look in a line
+            // of its own, with no record and no count (seen.rs).
+            if one.seen_owed() {
+                lines.push(one.seen_unkept(ENDED));
+                went.push((one.address.clone(), one.record.clone()));
+                continue;
+            }
             let took = words.get(&one.address).is_some_and(|word| {
                 one.askers.0.contains(&word.session) && word.takes_back(&one.record)
             });
             let bore = one.unborne();
-            let stands = one.let_go(ENDED, now_ms);
             gone.counted(ENDED, now_ms);
-            // Its row says it where the ask stands; where its session
-            // takes the ask back, nothing does but this line.
-            lines.push(if took {
+            // The record is on disk before its ask goes: with none,
+            // the ask stands again as the one thing saying his answer
+            // reached nobody.
+            let stands = if ungiven.written(one, ENDED, now_ms) {
+                went.push((one.address.clone(), one.record.clone()));
+                None
+            } else {
+                Some(one.let_go(ENDED, now_ms))
+            };
+            let how = if took {
+                " and took back what it asked"
+            } else {
+                ""
+            };
+            // Its row says it where the ask stands; where the ask
+            // goes, or its session takes it back, this line does.
+            lines.push(stands.filter(|_| !took).unwrap_or_else(|| {
                 format!(
                     "agents: the person's answer kept for {} is let go, never given: its \
-                     session ended and took back what it asked{bore}",
+                     session ended{how}{bore}",
                     one.address
                 )
-            } else {
-                stands
-            });
+            }));
+        }
+        for (address, thing) in went {
+            gone_from(asks, &address, &thing);
         }
         self.unwritten |= !lines.is_empty();
         lines
@@ -143,9 +216,12 @@ impl Kept {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use serde_json::{Value, json};
 
-    use super::super::tests::{AT, NOON, answered_unheard, asks, served};
+    use super::super::tests::{AT, NOON, answered_unheard, asks, served, unheard_with_two_beside};
+    use super::super::ungiven::{FILE, Ungiven};
     use super::super::{GIVEN_AGAIN_MS, Heard};
     use super::*;
 
@@ -181,17 +257,52 @@ mod tests {
         served(kept, &[], Heard::Unheard, now_ms)
     }
 
-    /// The ruled line of an answer let go whose ask stands again.
+    /// The ruled line of an answer let go whose ask stands again: of
+    /// one whose record can't be written.
     fn stands_again() -> String {
         "agents: the person's answer kept for SKIFF is let go, never given, and what it \
          asks stands again saying so: \"its session ended\""
             .to_owned()
     }
 
+    /// What a line says of SKIFF's question and his yes to it,
+    /// answered `at`.
+    fn yes_at(at: &str) -> String {
+        format!(". It was asked (question) at {AT}. The person answered at {at}: chose \"Yes\"")
+    }
+
+    /// The ruled line of an answer let go for a session that ended,
+    /// he having answered `at`: nobody is left to ask, so the ask
+    /// goes and the line says what was asked and chosen.
+    fn never_given(at: &str) -> String {
+        format!(
+            "agents: the person's answer kept for SKIFF is let go, never given: its session \
+             ended{}",
+            yes_at(at)
+        )
+    }
+
+    /// Of each answer of his that stands as reaching nobody: whose,
+    /// when he answered, and why.
+    fn ungiven(kept: &Kept) -> Vec<(Value, Value, Value)> {
+        let said = |one: &Value| {
+            let of = |field: &str| one[field].clone();
+            (of("address"), of("answeredAt"), of("answerRefused"))
+        };
+        kept.ungiven().records().iter().map(said).collect()
+    }
+
+    /// What `ungiven` gives of one answer of SKIFF's, answered `at`,
+    /// let go for its session's end.
+    fn ended_at(at: i64) -> Vec<(Value, Value, Value)> {
+        vec![(json!("SKIFF"), json!(at), json!(ENDED))]
+    }
+
     /// An answer kept for a session that chose its end reaches
     /// nobody: six minutes of that reading and it is let go, said in
-    /// the ruled line, its ask standing again with when he answered
-    /// and why, and counted by that why.
+    /// the ruled line, and counted by its why. Nobody is left to ask,
+    /// so its ask goes, and a record of the answer stands in its
+    /// place saying when he answered and why (DM2UB0, 2026-12-17).
     #[test]
     fn an_answer_kept_for_a_session_that_chose_its_end_is_let_go_six_minutes_on() {
         let listed = [on_skiff("SKIFF", true)];
@@ -203,28 +314,25 @@ mod tests {
         let back = shown(&mut kept, NOON + 1_000 + SIX_MINUTES);
         assert_eq!(
             (first, early, hidden.len(), lines),
-            (vec![], vec![], 0, vec![stands_again()]),
+            (
+                vec![],
+                vec![],
+                0,
+                vec![never_given("2026-12-15T12:00:00.002Z")]
+            ),
             "an answer kept for a session that chose its end, as (the lines at first, a \
              millisecond short of six minutes, how many asks are shown then, the lines \
              at six minutes)"
         );
         assert_eq!(
             (
-                back.len(),
-                back.first().map(|one| &one["answeredAt"]),
-                back.first().map(|one| &one["answerRefused"]),
-                back.first().map(|one| &one["answerRefusedBy"]),
+                back,
+                ungiven(&kept),
                 kept.to_give(NOON + 1_000 + SIX_MINUTES).len()
             ),
-            (
-                1,
-                Some(&json!(NOON + 2)),
-                Some(&json!(ENDED)),
-                Some(&json!("ended")),
-                0
-            ),
-            "its ask didn't stand again saying when he answered, why and the why's kind, \
-             or the answer was handed on"
+            (vec![], ended_at(NOON + 2), 0),
+            "its ask didn't go with a record standing in its place that says when he \
+             answered and why, or the answer was handed on"
         );
         let hour = kept.heard(&[], |_| Heard::Unheard, NOON + 3_700_000 + SIX_MINUTES);
         assert!(
@@ -294,9 +402,92 @@ mod tests {
         }
     }
 
+    /// Only the thing he answered goes: what its session asked
+    /// beside it, which he never answered, stands on as an ask, the
+    /// next of it first where the first went. Of an answer to a
+    /// thing beside, that thing goes and the first stands.
+    #[test]
+    fn what_stands_beside_an_answer_let_go_for_an_ended_session_stands_on() {
+        let listed = [on_skiff("SKIFF", true)];
+        let first = json!({"want": format!("question@{AT}"), "value": "yes"});
+        let next = json!({"want": "question@2026-12-15T12:00:05.000Z", "value": "yes"});
+        let stands = [(first, "2026-12-15T12:00:05.000Z"), (next, AT)];
+        for (answer, since) in stands {
+            let (mut kept, ..) = unheard_with_two_beside();
+            assert!(
+                kept.answered("SKIFF", &answer, NOON + 2_000),
+                "his yes wasn't kept"
+            );
+            let _ = kept.ended(true, &listed, &unsaid(), NOON + 3_000);
+            let lines = kept.ended(true, &listed, &unsaid(), NOON + 3_000 + SIX_MINUTES);
+            let back = shown(&mut kept, NOON + 3_000 + SIX_MINUTES);
+            let beside = |one: &Value| one["also"].as_array().map_or(0, Vec::len);
+            assert_eq!(
+                (
+                    lines.len(),
+                    back.len(),
+                    back.first().map(|one| &one["since"]),
+                    back.first().map(beside),
+                    back.first().map(|one| &one["answerRefused"]),
+                    ungiven(&kept)
+                ),
+                (
+                    1,
+                    1,
+                    Some(&json!(since)),
+                    Some(1),
+                    Some(&Value::Null),
+                    ended_at(NOON + 2_000)
+                ),
+                "an answer to one of three things let go for an ended session, as (how \
+                 many lines, how many asks are shown, since when the first of it, how \
+                 many beside it, why it says an answer wasn't given, the records)"
+            );
+        }
+    }
+
+    /// Where the record can't be written, the ask stays to say the
+    /// answer reached nobody, as it did before a record was kept:
+    /// his answer is never let go with nothing on disk to say so.
+    #[test]
+    fn an_answer_whose_record_cannot_be_written_keeps_its_ask_standing() {
+        let folder = std::env::temp_dir().join(format!("agents-ended-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).expect("a folder for the case");
+        // A file where the records' folder would be: nothing is
+        // written under it.
+        fs::write(folder.join("file"), "").expect("a file in the way");
+        let listed = [on_skiff("SKIFF", true)];
+        let mut kept = answered_unheard("aa");
+        kept.ungiven = Ungiven::kept_at(&folder.join("file").join(FILE)).0;
+        let _ = kept.ended(true, &listed, &unsaid(), NOON + 1_000);
+        let lines = kept.ended(true, &listed, &unsaid(), NOON + 1_000 + SIX_MINUTES);
+        let back = shown(&mut kept, NOON + 1_000 + SIX_MINUTES);
+        let _ = fs::remove_dir_all(&folder);
+        assert_eq!(
+            (
+                lines,
+                back.len(),
+                back.first().map(|one| &one["answeredAt"]),
+                back.first().map(|one| &one["answerRefused"]),
+                ungiven(&kept)
+            ),
+            (
+                vec![stands_again()],
+                1,
+                Some(&json!(NOON + 2)),
+                Some(&json!(ENDED)),
+                vec![]
+            ),
+            "an answer whose record can't be written, as (the lines, how many asks are \
+             shown, when and why its ask says, the records)"
+        );
+    }
+
     /// Where its session's last word names the ask no more, the ask
-    /// is taken back at that making and nothing stands to say it: the
-    /// line says so and ends on what was asked and chosen.
+    /// goes at that making, a record of the answer standing in its
+    /// place: the line says so and ends on what was asked and chosen,
+    /// and the taking back finds nothing left to let go.
     #[test]
     fn an_answer_whose_ask_its_session_took_back_says_so_and_what_was_chosen() {
         let mut kept = Kept::default();
@@ -328,20 +519,25 @@ mod tests {
             (
                 vec![format!(
                     "agents: the person's answer kept for SKIFF is let go, never given: its \
-                     session ended and took back what it asked. It was asked (question) at \
-                     {AT}. The person answered at 2026-12-15T12:00:00.002Z: chose \"Yes\""
+                     session ended and took back what it asked{}",
+                    yes_at("2026-12-15T12:00:00.002Z")
                 )],
-                1,
+                0,
                 vec![]
             ),
             "an answer whose ask its session took back, as (the lines, how many lines its \
              taking back says, what is shown after)"
         );
+        assert_eq!(
+            ungiven(&kept),
+            ended_at(NOON + 2),
+            "no record stands of an answer whose ask its session took back"
+        );
     }
 
     /// He may answer a row whose session ended long since: nothing
     /// is let go while nothing is owed, and his answer is let go at
-    /// the next making, so the row comes back at once saying why.
+    /// the next making, so its record stands at once saying why.
     #[test]
     fn an_answer_to_a_row_long_read_ended_is_let_go_at_the_next_making() {
         let listed = [on_skiff("SKIFF", true)];
@@ -356,20 +552,15 @@ mod tests {
         let lines = kept.ended(true, &listed, &unsaid(), late + 1_000);
         let back = shown(&mut kept, late + 1_000);
         assert_eq!(
-            (
-                unowed,
-                lines,
-                back.first().map(|one| &one["answeredAt"]),
-                back.first().map(|one| &one["answerRefused"])
-            ),
+            (unowed, lines, back, ungiven(&kept)),
             (
                 vec![],
-                vec![stands_again()],
-                Some(&json!(late)),
-                Some(&json!(ENDED))
+                vec![never_given("2026-12-15T12:12:00.000Z")],
+                vec![],
+                ended_at(late)
             ),
             "an answer to a row long read ended, as (the lines while nothing was owed, \
-             the lines once he answered, and when and why its row says)"
+             the lines once he answered, what is shown, and the records)"
         );
     }
 

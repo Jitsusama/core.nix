@@ -973,7 +973,7 @@
         "short": "{count} short",
         "slice": "{cores} cores · {memory}",
         "two": "{first} · {second}",
-        "usesFar": "it runs on another machine, whose node isn't asked from here yet",
+        "usesFar": "its machine's node is asked only while its page is open",
         "usesHosted": "it runs in one process with others, which is counted as one",
         "usesHostedWith": "it runs in one process with {count} more, which is counted as one",
         "usesAnew": "a count of it began again, and its rate takes a reading more",
