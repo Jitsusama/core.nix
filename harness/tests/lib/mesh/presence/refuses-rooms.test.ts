@@ -28,6 +28,7 @@ import {
 	refusesRoomsSaid,
 	roomsRefusedOf,
 } from "../../../../lib/mesh/presence-rooms.ts";
+import { linkedTree } from "../../internal/carry/support/along.ts";
 
 let root: string;
 
@@ -256,7 +257,7 @@ describe("what a peer's presence says of rooms", () => {
 	// Its carry names such a tree in the work tool's trees, which every
 	// room takes, so a mover needn't pass its session over.
 	it("is nothing of a tree its hypha added in a checkout's hidden folder, which its carry names where every room takes one", async () => {
-		const tree = treeAt("src", "app", ".worktrees", "added");
+		const tree = linkedTree(treeAt("src", "app", ".worktrees", "added"));
 		holdAddedTree(tree, other, leaving().added);
 		onQuest([tree]);
 		const { presences, peer } = await peerHavingRead();
@@ -266,7 +267,9 @@ describe("what a peer's presence says of rooms", () => {
 	});
 
 	it("is nothing of a tree in a checkout's hidden folder under its hypha's own name, though no record of its adding names it", async () => {
-		onQuest([treeAt("src", "app", ".worktrees", QUEST.toLowerCase())]);
+		onQuest([
+			linkedTree(treeAt("src", "app", ".worktrees", QUEST.toLowerCase())),
+		]);
 		const { presences, peer } = await peerHavingRead();
 
 		expect(presences.of(session)?.refusesRooms).toBeUndefined();

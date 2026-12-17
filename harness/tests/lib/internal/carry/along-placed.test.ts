@@ -25,6 +25,7 @@ import {
 } from "../../../../lib/internal/carry/start-placed.ts";
 import { holdAddedTree } from "../../../../lib/internal/quest/workspace/added-tree.ts";
 import { git } from "../../../support/git-fixture.ts";
+import { linkedTree } from "./support/along.ts";
 import {
 	bareOrigin,
 	cloneAt,
@@ -229,8 +230,7 @@ describe("the trees of a hypha a carry names at a place of its own, as a session
 	/** A home, the records of trees hyphae added there, and a tree in a checkout's hidden folder. */
 	function home() {
 		const at = folder(made, "home");
-		const hidden = join(at, "src", "app", ".worktrees", "added");
-		mkdirSync(join(hidden, ".git"), { recursive: true });
+		const hidden = linkedTree(join(at, "src", "app", ".worktrees", "added"));
 		return { from: { home: at, added: folder(made, "added") }, hidden };
 	}
 
@@ -249,20 +249,39 @@ describe("the trees of a hypha a carry names at a place of its own, as a session
 
 	it("takes in one no record of adding names that stands in a checkout's hidden folder under its hypha's own name", () => {
 		const { from } = home();
-		const older = join(
-			from.home,
-			"src",
-			"app",
-			".worktrees",
-			QUEST.toLowerCase(),
+		const older = linkedTree(
+			join(from.home, "src", "app", ".worktrees", QUEST.toLowerCase()),
 		);
-		mkdirSync(join(older, ".git"), { recursive: true });
 
 		expect(carryPlaces([older], from, [], QUEST)).toEqual([older]);
 		expect(
 			carryPlaces([older], from, [], "QEST-20261210-OTHERP"),
 			"as another hypha's",
 		).toEqual([]);
+	});
+
+	it("leaves out one in a checkout whose git settings a sandboxed command can write, which a carry starts no git in", () => {
+		const { from } = home();
+		const scratch = linkedTree(
+			join(from.home, "scratch", "app", ".worktrees", "added"),
+		);
+		holdAddedTree(scratch, "s-adder", from.added);
+
+		expect(carryPlaces([scratch], from, [], QUEST)).toEqual([]);
+	});
+
+	it("leaves out one under its hypha's own name that is a repository of its own, whose settings lie in it", () => {
+		const { from } = home();
+		const own = join(
+			from.home,
+			"src",
+			"app",
+			".worktrees",
+			QUEST.toLowerCase(),
+		);
+		mkdirSync(join(own, ".git"), { recursive: true });
+
+		expect(carryPlaces([own], from, [], QUEST)).toEqual([]);
 	});
 
 	it("leaves out one a record of the work tool's names too, which a carry names where it stands", () => {
