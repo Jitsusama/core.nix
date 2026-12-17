@@ -43,14 +43,17 @@ const ENDS_CUT = 75;
 /** How `mycelium act` ends where no act ran, its reason in one line. */
 const ENDS_REFUSED = 255;
 
-/** How `mycelium` ends for words it does not read. */
-const ENDS_UNREAD = 2;
+/**
+ * How `mycelium` ends for words it does not read, as one from before
+ * an act took a word ends for the URL.
+ */
+const ENDS_UNREAD = 64;
 
 /** What a refusal mended by asking again says, in the node's words. */
 const ASK_AGAIN = "ask it again";
 
 /** What the node's own line opens with, which a quote of it leaves out. */
-const NODE_OPENS = /^mycelium act: /;
+const NODE_OPENS = /^mycelium(?: act)?: /;
 
 /** How many times one read asks a home that is reading for others. */
 export const ASKS_MOST = 6;
