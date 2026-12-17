@@ -42,6 +42,7 @@ mod read;
 pub(super) mod since;
 mod stamp;
 mod stopped;
+pub mod stretches;
 mod tried;
 mod workers;
 
@@ -1803,6 +1804,7 @@ mod tests {
     use super::*;
 
     mod cut_by;
+    mod in_stretches;
     pub(super) mod kept_apart;
     mod kept_since;
     mod written_within;
