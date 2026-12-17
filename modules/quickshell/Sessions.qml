@@ -8038,13 +8038,36 @@ Singleton {
     // behind one, moved, ended or on a machine that stopped, so For You
     // makes its row of the record alone (Now.qml's unheardRow); before,
     // what a session asked left his list for as long as its move took
-    // (his desktop, 2026-12-15, seven minutes).
+    // (his desktop, 2026-12-15, seven minutes). With them, marked
+    // `beyondReach`, what a session asks from a machine out of reach
+    // past its ride (beyondAsking), whatever its record says of its
+    // session: nothing can be handed that one either, and its ask left
+    // his list at the ride's end for as long as its machine stayed out.
     readonly property var unheardAsks: {
         void reopenKind.revision;
+        const beyond = beyondAsking === "" ? [] : beyondAsking.split(" ");
+        const far = one => beyond.includes(String(one.address).toUpperCase());
         return Object.values(reopenKind.held).filter(one => one.kind === "want"
-            && one.unheard === true && one.putOff !== true
-            && !WantsLeft.isLeft(wantsLeft, one.address, one, one));
+            && (one.unheard === true || far(one)) && one.putOff !== true
+            && !WantsLeft.isLeft(wantsLeft, one.address, one, one))
+            .map(one => far(one) ? Object.assign({}, one, { beyondReach: true }) : one);
     }
+    // Those that ask him from a machine out of reach past its ride, by address, whose ask
+    // stands on his list as a row made of its record: one he could act on while its machine
+    // was in reach (Rides.js's hisInReach), or one the daemon says unheard, which judges
+    // the same by the node's mark. Never one that only shows him something, listed out of
+    // reach by its session (shownBeyondReach). Words, so the lists that read it are made
+    // again when one comes or goes and not at a session's every move.
+    readonly property string beyondAsking: running.concat(parked)
+        .filter(session => asks(session) && session.reachable === false
+            && !Shows.only(session.presence?.wants) && notReached(session) === 0)
+        .filter(session => {
+            const address = String(session.address ?? "");
+            const served = wants[address.toUpperCase()];
+            return served?.unheard === true
+                || Rides.hisInReach(session, served?.answers ?? null, earlierOf(address));
+        })
+        .map(session => String(session.address).toUpperCase()).sort().join(" ")
     // His answer to one of them, `fields` naming its want with the value
     // he chose or his own words: the daemon keeps it and hands it on once
     // that session says the ask again, so it is asked, never steered at
@@ -8210,9 +8233,13 @@ Singleton {
     }
     // Those that ask but that Joel can't act on from here, by address, so the journal says
     // which wants were left off what waits on him and the bell: without it a far want gone
-    // from For You reads the same as one never asked.
+    // from For You reads the same as one never asked. Not one whose ask stands there as a
+    // row of its record, its machine out of reach (unheardAsks), which is left off nothing
+    // but the bell; one of those he put off is no such row, and is named here as before.
     readonly property string unreached: running.concat(parked)
-        .filter(session => asks(session) && !reachable(session) && notReached(session) === 0)
+        .filter(session => asks(session) && !reachable(session) && notReached(session) === 0
+            && !unheardAsks.some(one => one.beyondReach === true && String(one.address)
+                .toUpperCase() === String(session.address).toUpperCase()))
         .map(session => String(session.address)).sort().join(" ")
     // Said as each is left off and as each is no longer, back in reach or no longer asking, by
     // address, so a machine that flaps says only what moved rather than the whole list again.
