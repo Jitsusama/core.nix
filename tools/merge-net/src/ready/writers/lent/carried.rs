@@ -40,7 +40,7 @@ mod tests {
     fn a_step_is_lent_across_its_pages_its_notes_and_a_page_git_merged_and_no_other_file() {
         let (page, merged) = ("mycelium/RETRIES.md", "mycelium/PROTOCOL.md");
         let (note, other) = ("mycelium/src/README.md", "mycelium/tests/README.md");
-        let rust = "mycelium/src/lib.rs";
+        let code = "mycelium/src/lib.rs";
         let (stepped, gated) = ("0123456789abcdef0123", "fedcba9876543210fedc");
         let lent = |log: Option<&str>, lender: &str| Lent {
             log: log.map(str::to_owned),
@@ -58,7 +58,7 @@ mod tests {
                 rest(stepped, &[page]),
                 rest(stepped, &[note]),
                 rest(stepped, &[merged]),
-                rest(stepped, &[page, rust, note, other, merged]),
+                rest(stepped, &[page, code, note, other, merged]),
                 rest(gated, &[page]),
                 rest("another", &[page]),
             ],
@@ -66,7 +66,7 @@ mod tests {
                 Some(Vec::new()),
                 Some(Vec::new()),
                 Some(Vec::new()),
-                Some(change(&[rust, other])),
+                Some(change(&[code, other])),
                 None,
                 None,
             ],
@@ -79,10 +79,10 @@ mod tests {
         let said = |before: &Before| crate::earlier::unlent("aaaabbbbccccddddeeee", before);
         assert_eq!(
             [
-                said(&shares(stepped, &[page, rust, other])).as_deref(),
+                said(&shares(stepped, &[page, code, other])).as_deref(),
                 said(&shares(stepped, &[other])).as_deref(),
                 said(&shares(stepped, &[page, note])).as_deref(),
-                said(&shares(gated, &[rust])).as_deref(),
+                said(&shares(gated, &[code])).as_deref(),
                 said(&Before::Clean(stepped.to_owned())).as_deref(),
             ],
             [
