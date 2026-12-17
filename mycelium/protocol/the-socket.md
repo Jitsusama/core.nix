@@ -11602,16 +11602,24 @@ first of these that holds:
    newer.
 5. The node said `restarting`, or went before it answered a take of
    mycelium, less than thirty minutes ago: nothing, and the run ends
-   there, the harness waiting for a later run.
+   there, the harness waiting for a later run. A run told a session
+   asked for it (`--asked`) then ends 75.
 6. The record names the build of mycelium this machine's node is
    started from, which is what the node's link names, or with no link
    the build the follower's own program runs from: nothing. A timer
    so starts the follower as the node is started.
-7. The last ask was refused or not answered, or its restart was never
+7. It is a build of mycelium, and this machine's node took another
+   less than an hour ago, by what is kept of the path before or by
+   the machine's `taken` fact, the later: nothing, and nothing is
+   kept, so the build is asked by the run after the hour is up. A
+   build the node pointed back from holds none after it, and the
+   harness is held by none. A run told a session asked for it
+   (`--asked`) is not held so.
+8. The last ask was refused or not answered, or its restart was never
    settled, less than a gap ago: nothing. The gap is a minute after
    the first ask of a path and doubles with each, to a day, counted
    from when the ask began.
-8. Otherwise it keeps the ask, asks its own node `"Take"`, with
+9. Otherwise it keeps the ask, asks its own node `"Take"`, with
    `machine` this machine's name, and keeps the answer, so nothing is
    asked that couldn't first be kept. A node that answers
    `restarting`, or doesn't answer within ninety minutes, ends the
@@ -11631,7 +11639,18 @@ kind, `{"kind", "did", "sha"?, "path"?, "asks"?, "ended"?, "why"?}`,
 `did` being `nothing`, `unread`, `settled` or `asked`, and ends 1
 where a record couldn't be read, or an ask was refused or not
 answered: how this run went, not where the machine stands, which
-what is kept says. A run that stops part-way, at a node that doesn't
+what is kept says. Given `--asked`, a run is one a session of this
+machine asked for through its node's worker socket
+([The Worker Socket](the-socket/the-worker-socket.md#the-worker-socket)).
+It does as any run does, by the same record and the same rules, but
+for two things: a build of mycelium is held by no take before it
+(7); and where no line failed and it asked nothing of mycelium
+because its node may still be starting on the build (5), it ends
+75, so whoever ran it keeps the session's ask for its next run. A run not given the word
+never ends 75, and a `mycelium` from before this refuses the word as
+one it doesn't know, so whoever runs the follower asks its help
+whether it names the word before giving it. A run that stops
+part-way, at a node that doesn't
 say which machine this is (2) or at something it can't keep, prints
 the line of each kind before, and of the kind it stopped on where
 its node was asked a take, answered or not, then says why it stopped
