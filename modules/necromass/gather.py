@@ -118,20 +118,47 @@ so a session carried on to another made machine and ended there, its line not ye
 gets one more from the shorter log it left; a reader takes a session's newest, which is the
 other. So does a session still running where the letting go is then called off.
 
+What each machine's last pass came to is kept, whoever asked for it, beside what is kept of
+its logs, `passes/<machine>.json`: when it was, whether the machine was reached, whether
+it was being let go, and how many of its logs became what and still owe a line. Counts and
+this program's own words alone, so nothing a machine or a session said is in it. Whoever
+would let a machine go reads there that its last pass reached it and left nothing owed,
+without asking the machine again.
+
 `watch` is how it runs unasked: it gathers from every machine as it starts and once a day,
 which is the fail-safe for an end the node never told, and whenever the node says a session
 on another machine has ended or gone it gathers from that machine alone, once that log has
 had time to settle. An end whose pass didn't reach its machine or its log is tried twice
 more, a settle apart, and then said and left to the daily pass; so is a machine a pass of
 them all didn't reach, or left logs of for later. An end on a machine with no necromass is
-asked nothing. Each pass is said as it begins, by what began it: the watch starting, a day
-gone, a pass that failed, or so many ends the node told of and machines a pass wasn't done
-with, each with which of its passes this is; so whoever reads the watch's journal can hold
-every pass to its cause. Each machine's part of a pass is said as that machine is done, so
-a pass of many says how it goes. Each ask of a machine counts there as
-use, which holds an empty machine from being let go for a while, so a machine nothing ended
-on is asked nothing between the daily passes, and a pass that fails is said and tried again
-in an hour rather than ending the watch, whose restart would ask them all. One that failed
+asked nothing. A machine come back into reach is gathered too, from it alone: one stopped
+holds logs no pass can read, and what stopped it may have reached it no better, so every
+two minutes the watch reads which of this one's machines the node here lists as taking
+work, which asks no machine anything, and one not listed so at the first look or at two
+running, and then listed as taking work, is passed as an end on it is. A node lists no
+machine it finds stopped, so one no look has met is come back where a line or a pass of it
+is kept here, and first met where nothing is: that one is passed the once too, so a pass
+of every machine this one made is kept from its first minutes. Once an hour a machine at
+most, so a link that comes and goes asks it no oftener; and several found at one look are
+one pass, a machine at a time. A pass reads only so many logs and one stopped a while holds
+more, so one come back is passed again a minute on, past the three an end is given, for
+as long as the pass before reached it and wrote a line: each such pass costs what any
+does, a fifth of a second of this machine's processor and a kilobyte written as measured,
+and one that writes none is tried a settle on as any end is, to its three. One first met
+is met the once: a pass of it more is of a machine a pass wasn't done with, to its three.
+Only the node's own list chooses it, and what is kept here, never a session's word. It
+still needs this machine awake as the other comes back, or its start, which gathers from
+every one.
+Each pass is said as it begins, by what began it: the watch starting, a day
+gone, a pass that failed, or so many ends the node told of, machines a pass wasn't done
+with, machines come back into reach and machines first met, each with which of its passes
+this is; so whoever reads the watch's journal can hold every pass to its cause. Each
+machine's part of a pass is said as that machine is done, so a pass of many says how it
+goes. Each ask of a machine
+counts there as use, which holds an empty machine from being let go for a while, so a
+machine nothing ended on is asked nothing between the daily passes, and a pass that fails
+is said and tried again in an hour rather than ending the watch, whose restart would ask
+them all. One that failed
 because the node didn't answer asked no machine anything, and is tried again as soon as the
 node is dialled again: it is said once while the node stays gone, and once more when the
 node answers, with how many tries went unanswered. The settle is ten minutes unless said,
@@ -158,7 +185,10 @@ changes nothing here: a count that isn't there, fails or takes too long is left.
 The watch is held to what it may cost, and ends itself, 70, where that is passed, saying
 which: one machine's part of a pass whose asks took over sixty seconds or answered over a
 mebibyte, a run a machine's node or this one's refused, and a node that refuses the watch.
-Its unit starts it no more until someone has read why. Both bounds are many times what a
+A run refused for what its machine minds is none of these: the machine's own node says it
+in the words of a run refused, and it is asked again as tolerating that, or is out of
+reach where it names no key to tolerate. Its unit starts it no more until someone has
+read why. Both bounds are many times what a
 machine's part has been seen to take, seven lines of one machine in five seconds and
 fifteen kilobytes. The watch gives a machine thirty seconds of asks before the rest of its
 logs wait for the next pass, and gives each ask no longer than is left of them, five
@@ -435,6 +465,9 @@ ITS_END = "the end of what it said: "
 # checks.nix holds it to what core's mycelium says.
 MINDS = re.compile(r": ask again with((?: --tolerate [a-z0-9][a-z0-9-]{0,63})+)")
 MINDS_AT_MOST = 8
+# What every such word of the node's holds, whatever keys it names: a key the gatherer
+# can't read as one is a machine's state all the same, and no run refused for a fault.
+TOLERATING = ": ask again with --tolerate "
 # The key a machine being emptied refuses work by. The node tells no flag past it, since
 # a session told one would begin where every session is being moved off; it still takes
 # work that says it tolerates the key. So every ask says so unasked: the gatherer only
@@ -453,6 +486,26 @@ DIALS_AGAIN = 30.0
 # How many of those waits a node dialled has to answer the watch with what it holds, before
 # it is said not to be watched and dialled again: a node answers in the second it is asked.
 GREETED_WITHIN = 2
+# How often the watch looks at which machines the node here lists as taking work, which
+# asks no machine anything; how many looks running a machine must have been out of reach
+# for its coming back to count, so a link gone a moment asks it nothing; and what the
+# node's row of a machine says of one that takes work. checks.nix holds that to what
+# core's mycelium says.
+LOOKS_EVERY = 120.0
+OUT_AT_LEAST = 2
+READY = "ready"
+# How long after a pass that wrote a line of a machine come back its next comes: a pass was
+# measured here at a fifth of a second of processor and a kilobyte written, so the wait is
+# for the machine's sake, and short since it is kept up for this.
+ON_AFTER = 60.0
+# What a machine's last pass is kept as, and where under what is kept of machines' logs.
+CAME_TO = "necromass.pass/1"
+PASSES = "passes"
+# What a machine a pass of them all left unfinished is said as, one a look finds taking
+# work again, and one a look meets of which nothing is kept here.
+UNDONE = "a pass wasn't done with"
+BACK = "come back into reach"
+MET = "first met"
 # What begins a pass of every machine, as the watch says it.
 AS_IT_STARTS = "as the watch starts"
 A_DAY_ON = "a day after the last"
@@ -666,6 +719,10 @@ class Paces:
     daily: float = DAILY
     # How many seconds one machine's asks may take in one pass before the watch ends itself.
     stops: float = STOPS_AFTER
+    # Between its looks at which machines the node lists as taking work.
+    looks: float = LOOKS_EVERY
+    # After a pass that wrote a line of a machine come back, before its next.
+    on: float = ON_AFTER
 
 
 @dataclass
@@ -835,23 +892,27 @@ def ran(ask: Ask, *asked: str) -> object:
         fail(FAILED, f"the node's answer to `{' '.join(asked)}` wasn't JSON", "nothing was read")
 
 
-def made(ask: Ask) -> list[str]:
-    """Name the machines this one made, or those of them asked for.
+def ours(ask: Ask) -> dict[str, bool]:
+    """Name each machine this one made, with whether the node lists it as taking work.
 
     Never this machine by its own name: a line taken from one so named would stand among
     this machine's own cells' lines.
     """
     rows = within(ran(ask, "machines"), "Machines")
     here = socket.gethostname().split(".", 1)[0]
-    names = [
-        name
+    return {
+        name: within(row, "state") == READY
         for row in (rows if isinstance(rows, list) else [])
         if within(row, "made_by") == ask.made_by
         and (name := words(within(row, "name")))
         and MACHINE.fullmatch(name)
         and name != here
-    ]
-    return sorted(name for name in names if not ask.machines or name in ask.machines)
+    }
+
+
+def made(ask: Ask) -> list[str]:
+    """Name the machines this one made, or those of them asked for."""
+    return sorted(name for name in ours(ask) if not ask.machines or name in ask.machines)
 
 
 def running(ask: Ask) -> dict[str, str]:
@@ -1034,10 +1095,14 @@ def unanswered(
 ) -> Exception:
     """Give what a run that never ended its answer is: its machine out of reach, and why.
 
-    Or the watch's end, where the last the run complained of is the node's word of a run
-    refused; or one that minds work, where it is the node's word of what the machine takes
-    only work tolerating. `late` is the seconds it was stopped here after, where it was.
-    Its last complaint is said whole, and of one too long the end, where the cause is.
+    Or one that minds work, where the last the run complained of is the node's word of
+    what the machine takes only work tolerating; or the watch's end, where it is the
+    node's word of a run refused. A machine's own node refuses a run for what it minds in
+    both words at once, and that is the machine's state, which asking again as tolerating
+    it answers: so it is read as minding first, and where it names nothing more to
+    tolerate the machine is out of reach, and ends no watch. `late` is the seconds it was
+    stopped here after, where it was. Its last complaint is said whole, and of one too
+    long the end, where the cause is.
     """
     # Stopped here for its time, which is no word of the machine's.
     if late is not None:
@@ -1046,10 +1111,10 @@ def unanswered(
     # A run that died mid-line says why itself, where it said anything.
     last = lines[-1] if lines else ""
     unended = ending(last) if lines else CUT_SHORT if cut else UNENDED
-    if ask.command == "watch" and REFUSED in last:
-        return StopsError(f"a run asked of {machine} was refused: {unended}")
     if keys := minded(last, ask.tolerates.get(machine, ())):
         return MindsError(unended, keys)
+    if ask.command == "watch" and REFUSED in last and TOLERATING not in last:
+        return StopsError(f"a run asked of {machine} was refused: {unended}")
     return UnreachedError(unended)
 
 
@@ -1672,8 +1737,42 @@ def done_with(ask: Ask, one: From) -> From:
         ask.bare.discard(one.machine)
     if ask.as_it_goes and not (one.why == BARE and known_bare):
         print(in_words([one], ask.fates), flush=True)
+    keeps(ask, one)
     ask.holds(one.machine)
     return one
+
+
+def keeps(ask: Ask, one: From) -> None:
+    """Keep what a machine's last pass came to, for whoever would let that machine go.
+
+    When it was, whether the machine was reached and how many of its logs became what, in
+    this program's own words for each, and how many still owe a line; no word a machine or
+    a session said. It is read on this machine, so reading it asks no machine anything. One
+    that can't be written is said, and costs the pass nothing.
+    """
+    became = Counter(log.did for log in one.logs)
+    kept = {
+        "schema": CAME_TO,
+        "machine": one.machine,
+        "at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "reached": one.reached,
+        "bare": one.why == BARE,
+        "leaving": ask.leaving,
+        "logs": len(one.logs),
+        "became": dict(sorted(became.items())),
+        "owed": sum(count for did, count in became.items() if did not in NONE_OWED),
+        "unnamed": sum(log.did == LIVES and log.why.endswith(UNNAMED) for log in one.logs),
+        "untaken": one.untaken,
+    }
+    path = ask.state / PASSES / f"{one.machine}.json"
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        beside = path.with_name(f".{path.name}.{os.getpid()}")
+        beside.write_text(json.dumps(kept, ensure_ascii=True) + "\n")
+        beside.replace(path)
+    except OSError as why:
+        said = f"what {one.machine}'s pass came to couldn't be kept: {why}"
+        print(said, file=sys.stderr, flush=True)
 
 
 def gather(ask: Ask) -> list[From]:
@@ -1825,7 +1924,8 @@ class OtherWordsError(ConnectionError):
 class End:
     """An end the node told of: when its pass is due, where it was, and whose.
 
-    One of no session is a machine a pass of them all didn't finish with.
+    One of no session is a machine a pass of them all didn't finish with, one the node
+    lists as taking work again after it was out of reach, or one a look first meets.
     """
 
     due: float
@@ -1835,11 +1935,22 @@ class End:
     stood: bool = False
     # How many passes it has had.
     tries: int = 0
+    # How a look came by it, where one did: come back into reach, or first met.
+    came: str = ""
 
     @property
     def what(self) -> str:
         """Say what it is."""
-        return "an end the node told of" if self.session else "a machine a pass wasn't done with"
+        if self.session:
+            return "an end the node told of"
+        return f"a machine {self.came or UNDONE}"
+
+    @property
+    def many(self) -> str:
+        """Say what several of it are."""
+        if self.session:
+            return "ends the node told of"
+        return f"machines {self.came or UNDONE}"
 
     @property
     def whose(self) -> str:
@@ -1855,14 +1966,21 @@ def begun_by(names: list[str], ripe: list[End]) -> str | None:
     one of every machine that wasn't done with it, so its count starts a pass on.
     """
     ours = [end for end in ripe if end.machine in names]
-    each = Counter((end.session is None, end.tries + 1) for end in ours)
-    kinds = {False: "ends the node told of", True: "machines a pass wasn't done with"}
-    causes = [
-        f"{count} {kinds[left]}, pass {turn} of {TRIES}"
-        for (left, turn), count in sorted(each.items())
-    ]
+    each = Counter((end.session is None, end.many, end.tries + 1) for end in ours)
+    causes = [f"{count} {many}, {nth(turn)}" for (_, many, turn), count in sorted(each.items())]
     where = ", ".join(sorted({end.machine for end in ours}))
     return f"a pass of {where}, for {'; '.join(causes)}" if ours else None
+
+
+def nth(turn: int) -> str:
+    """Say which pass of an end this is: of those any is given, or one past them."""
+    past = f"pass {turn}, as the one before wrote a line"
+    return f"pass {turn} of {TRIES}" if turn <= TRIES else past
+
+
+def wrote(one: From | None) -> bool:
+    """Say whether a pass reached a machine and wrote a line of it."""
+    return one is not None and one.reached and any(log.did == WROTE for log in one.logs)
 
 
 class Node:
@@ -2035,9 +2153,18 @@ class Watch:
     # unanswered since it last answered one.
     began: str = AS_IT_STARTS
     tries: int = 0
+    # When the next look at which machines take work is due; how many looks running each
+    # machine not listed as taking work has been out, nothing before the first look; the
+    # machines a look has met taking work; and when each that came back was last gathered
+    # for it. The first look comes a look's
+    # wait after the watch starts, whose pass of every machine it then follows.
+    looks: float = 0.0
+    out: dict[str, int] | None = None
+    met: set[str] = field(default_factory=set)
+    came: dict[str, float] = field(default_factory=dict)
 
     def step(self) -> None:
-        """Make the pass that is due, or wait for the node to tell of an end."""
+        """Make the pass that is due, look for a machine come back, or wait on the node."""
         now = time.monotonic()
         if self.due <= now:
             began = f"a pass of every machine, {self.began}"
@@ -2054,8 +2181,64 @@ class Watch:
         elif ripe := [end for end in self.ends if end.due <= now]:
             self.ends = [end for end in self.ends if end.due > now]
             self.ends += self.tried(ripe)
+        elif self.looks <= now:
+            self.look(now)
         else:
-            self.hear(min([self.due, *(end.due for end in self.ends)]) - now)
+            self.hear(min([self.due, self.looks, *(end.due for end in self.ends)]) - now)
+
+    def look(self, now: float) -> None:
+        """Have each machine come back into reach gathered once, by what the node lists now.
+
+        A machine this one made that the node listed as taking no work, or listed no
+        longer, at the first look or at so many running, and lists as taking work again is
+        gathered as an end on it is, from it alone: one stopped and started again holds
+        logs no pass could read while it was out. A node lists no machine it finds
+        stopped, and one started since may never have listed it, so a machine no look of
+        this watch has met is taken for one come back where something of it is kept here.
+        Where nothing is, it is first met, and is passed the once all the same, which
+        keeps what its pass came to: so a machine stopped before anything of it came here
+        is known when it is started again. Once in the time a failed pass waits, so a
+        link that comes and goes has a machine asked no oftener. Nothing a session says
+        chooses it: only the node's own list does, and what this machine keeps. A node
+        that doesn't answer a look leaves all as it was, which the pass that finds it so
+        says, and one a pass is waiting on to answer isn't asked by a look.
+        """
+        self.looks = now + self.ask.paces.looks
+        if self.unanswered is not None:
+            return
+        try:
+            listed = ours(self.ask)
+        except FailedError:
+            return
+        first, was = self.out is None, self.out or {}
+        takes = {machine for machine, ready in listed.items() if ready}
+        gone = (was.keys() | self.met | listed.keys()) - takes
+        self.out = {one: OUT_AT_LEAST if first else was.get(one, 0) + 1 for one in gone}
+        for machine in sorted(takes):
+            came = "" if first else self.comes(machine, was)
+            last = self.came.get(machine)
+            lately = last is not None and now - last < self.ask.paces.again
+            if came and not lately:
+                self.came[machine] = now
+                self.ends.append(End(now, machine, None, came=came))
+        self.met |= takes
+
+    def comes(self, machine: str, was: dict[str, int]) -> str:
+        """Say how a look after the first came by a machine taking work, or nothing.
+
+        Nothing of one it met taking work at the look before, or out for fewer looks than
+        count: the first look meets those the watch's starting pass has just read.
+        """
+        if was.get(machine, 0) >= OUT_AT_LEAST:
+            return BACK
+        if machine in was or machine in self.met:
+            return ""
+        return BACK if self.keeps_of(machine) else MET
+
+    def keeps_of(self, machine: str) -> bool:
+        """Say whether this machine keeps anything of another: a line of it, or a pass."""
+        came_to = self.ask.state / PASSES / f"{machine}.json"
+        return (self.ask.humus / machine).is_dir() or came_to.is_file()
 
     def passed(
         self, ask: Ask, cause: Callable[[list[str]], str | None]
@@ -2158,14 +2341,22 @@ class Watch:
         """Give the ends whose pass didn't reach the machine or the log, to try once more.
 
         One that has had its passes is said, and left to the daily pass; so is one whose
-        machine a pass had named as this one's and the node names no longer.
+        machine a pass had named as this one's and the node names no longer. A machine come
+        back into reach has another for as long as the last wrote a line of it, and soon,
+        since it may hold more logs than three passes read and is kept up for this. One
+        first met has its passes as a machine a pass wasn't done with has, and is said so.
         """
         by = {one.machine: one for one in machines or []}
         more: list[End] = []
         for end in ripe:
-            why = unfinished(by.get(end.machine), end.session) if machines is not None else FAILING
-            if why and end.tries + 1 < TRIES:
-                more.append(replace(end, due=self.settles(), stood=False, tries=end.tries + 1))
+            one = by.get(end.machine)
+            why = unfinished(one, end.session) if machines is not None else FAILING
+            on = end.came == BACK and wrote(one)
+            if why and (end.tries + 1 < TRIES or on):
+                due = time.monotonic() + self.ask.paces.on if on else self.settles()
+                # One first met is met the once: a pass of it more is of one not done with.
+                came = "" if end.came == MET else end.came
+                more.append(replace(end, due=due, stood=False, tries=end.tries + 1, came=came))
             elif why:
                 # Why holds a machine's last complaint, said whole already.
                 reason = plain(why, LAST_AT_MOST + SAID_AT_MOST)
@@ -2208,10 +2399,11 @@ class Watch:
 
 
 def watch(ask: Ask) -> NoReturn:
-    """Gather as it starts, as the node tells of an end elsewhere, and once a day."""
+    """Gather as it starts, at an end the node tells of, at a machine come back, and daily."""
     if ask.node is None:
         fail(USAGE, "necromass-gather was asked wrongly", "watch takes --node, the node's socket")
-    watching = Watch(ask, ask.node, time.monotonic())
+    began = time.monotonic()
+    watching = Watch(ask, ask.node, began, looks=began + ask.paces.looks)
     try:
         while True:
             watching.step()
@@ -2286,9 +2478,11 @@ def asked(arguments: list[str]) -> Ask:
     # A test's alone: how long the watch waits to dial again, after a pass that failed, and
     # between its passes of every machine, in seconds.
     paces = ("--dials-again", DIALS_AGAIN), ("--again-after", AGAIN_AFTER), ("--daily-after", DAILY)
-    # And what the watch gives a machine, and ends itself on, in seconds.
+    # And what the watch gives a machine, and ends itself on, in seconds; and how far apart
+    # its looks at the machines the node lists are.
     held = ("--gives-a-machine", WATCH_WITHIN), ("--stops-after", STOPS_AFTER)
-    for pace, unless_said in (*paces, *held):
+    looks = ("--looks-every", LOOKS_EVERY), ("--on-after", ON_AFTER)
+    for pace, unless_said in (*paces, *held, *looks):
         ask.add_argument(pace, type=float, default=unless_said, help=argparse.SUPPRESS)
     read = ask.parse_args(arguments)
     if read.command == "watch" and read.machines:
@@ -2318,7 +2512,14 @@ def asked(arguments: list[str]) -> Ask:
         script=script,
         pause=read.pause,
         as_it_goes=read.command == "watch" and read.format == "text",
-        paces=Paces(read.dials_again, read.again_after, read.daily_after, read.stops_after),
+        paces=Paces(
+            read.dials_again,
+            read.again_after,
+            read.daily_after,
+            read.stops_after,
+            read.looks_every,
+            read.on_after,
+        ),
         within=read.gives_a_machine if read.command == "watch" else MACHINE_WITHIN,
         leaving=read.leaving,
         by=read.by,

@@ -6,12 +6,14 @@
 //! and wherever its session runs. Nobody takes a steer that is none
 //! however often it is asked, so the interface answers it by a code
 //! of its own, apart from one the node read as a steer and couldn't
-//! tell, which may be told once it is asked again.
+//! tell, which may be told once it is asked again. One of those the
+//! node handed nowhere, its session's machine out of reach, is
+//! answered by another code of its own ([`super::unsteered`]).
 
 use serde_json::{Map, Value};
 
 use super::Shared;
-use crate::carry::ordered;
+use crate::carry::{Standing, ordered};
 use crate::daemon;
 use crate::steer::Steer;
 use crate::store::Store;
@@ -22,13 +24,13 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Steers for Shared<S> {
         not_a_steer(address, said)
     }
 
-    async fn steer(&self, address: &str, said: &Value) -> Result<String, String> {
+    async fn steer(&self, address: &str, said: &Value) -> Result<String, daemon::Refusal> {
         // The daemon interface's client says no link proved it.
         match Shared::steer(self, &Tell::to(address, said.clone())).await? {
             Response::Steered { machine, .. } => Ok(machine),
-            other => Err(format!(
+            other => Err(daemon::Refusal::Refused(format!(
                 "its machine answered {other:?}, not that it was steered"
-            )),
+            ))),
         }
     }
 
@@ -41,9 +43,16 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Steers for Shared<S> {
         }
     }
 
-    async fn carry(&self, quest: &str, to: &str, why: Option<&str>) -> Result<Value, String> {
-        let carried = match why {
-            Some(why) => Shared::carry_for_a_program(self, quest, to, why).await,
+    async fn carry(
+        &self,
+        quest: &str,
+        to: &str,
+        why: Option<&str>,
+        standing: Standing,
+    ) -> Result<Value, String> {
+        // A taking back says no reason, and is a program's all the same.
+        let carried = match why.or(standing.withdrawn.then_some("")) {
+            Some(why) => Shared::carry_for_a_program(self, quest, to, (why, standing)).await,
             None => Shared::carry_back(self, quest, to).await,
         };
         match carried? {

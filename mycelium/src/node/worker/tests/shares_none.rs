@@ -23,7 +23,7 @@ async fn a_sessions_share_asked_of_a_node_that_shares_no_quests_says_that_it_sha
     .expect("the seat's ask");
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
-    let told = "skiff's node shares no quests, so no ask through its worker socket shares one \
-        here: tell your orchestrator, as a finding, that skiff's node shares no quests";
+    let told = "skiff's node shares no hyphae, so no ask through its worker socket shares one \
+        here: tell your orchestrator, as a finding, that skiff's node shares no hyphae";
     assert_eq!(said, json!({"Err": told}), "what it knows, and no maker");
 }

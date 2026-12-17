@@ -754,7 +754,7 @@ async fn a_start_answered_elsewhere_whose_session_is_never_present_is_said_once(
     let [line] = &said[..] else {
         panic!("the person's is said once: {said:?}");
     };
-    assert!(!line.contains("asked for"), "it names no quest: {line}");
+    assert!(!line.contains("asked for"), "it names no hypha: {line}");
     // Each is said the once, however long none is present after, and
     // the others never.
     tokio::time::sleep(SPROUT_PRESENT_WITHIN * 3).await;

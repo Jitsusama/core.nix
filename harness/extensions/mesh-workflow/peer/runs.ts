@@ -21,6 +21,7 @@ import {
 import { isSaidLine } from "../../../lib/internal/session/said-line.ts";
 import { onTurnEnd } from "../../../lib/internal/session/turn-end.ts";
 import { turnedAway } from "../../../lib/internal/session/turned-away.ts";
+import { sayHanded } from "../../../lib/mesh/handed.ts";
 import { keepHolding } from "../../../lib/mesh/kept-holding.ts";
 import { RUN_KINDS } from "../../../lib/mesh/lease.ts";
 import { opensWithStartWords } from "../../../lib/mesh/own-window.ts";
@@ -34,6 +35,7 @@ import {
 import { GLANCE, NOTED, noted } from "../delivery.ts";
 import { parkHeavyCalls, parkWaitingCalls, reloading } from "../leases.ts";
 import { assistantText, endsForGood, userText } from "../talks.ts";
+import { typedRunEnded } from "../tools/end-typed.ts";
 import { markOwnerRunning, settleFromVerdicts } from "../wait.ts";
 import { endAsks } from "./asks-end.ts";
 import type { Handing } from "./handing.ts";
@@ -110,6 +112,8 @@ export function onRuns(
 		const messages = waiting.map(({ message }) => message);
 		m.leasing.answering(messages);
 		const carried = m.glances.take();
+		// Said for whatever acts on a message with no model's turn.
+		if (m.pi.events) sayHanded(m.pi.events, messages);
 		f.handedOver(messages);
 		m.damper.handed(messages);
 		countLoad(
@@ -170,13 +174,14 @@ export function onRuns(
 
 	// The person typing in the window is at the desk: a pause ends, and
 	// what they typed is the run, never ended as it starts.
-	m.pi.on("input", async (event) => {
+	m.pi.on("input", async (event, ctx) => {
 		// As the log is read at start: a launcher talk or an RPC client's
 		// prompt is a person's too, and a line pi's command line handed
-		// this start is whoever started pi's. Only a line they said is
+		// this start, or its host's open, is whoever started it's until
+		// its node vouches it (start-kept.ts). Only a line they said is
 		// dated: the two the harness writes under no header (said-line.ts)
 		// come as an extension's too, and are no writing of theirs.
-		if (personSpeaksNow(event.text)) {
+		if (personSpeaksNow(event.text, undefined, ctx)) {
 			m.peer?.setDriven(isSaidLine(event.text) ? Date.now() : undefined);
 		}
 		// His first line may make the window his own (own-window.ts).
@@ -275,7 +280,9 @@ export function onRuns(
 			}
 		});
 	});
-	m.pi.on("agent_end", async () => {
+	m.pi.on("agent_end", async (event, ended) => {
+		// Only a run that ended on a reply told the person its hold stands.
+		typedRunEnded(m, ended, event.messages);
 		f.lookAgain();
 		void m.tidy();
 		m.peer?.setBusy(false);
@@ -328,6 +335,7 @@ export function onRuns(
 		m.keepAfterMove = undefined;
 		m.unhearResize?.();
 		m.unhearResize = undefined;
+		for (const ended of m.atLoadEnd.splice(0)) ended();
 		// What still waits is not marked read, so the next start has it.
 		m.acts?.stop();
 		clearInterval(m.lookClock);
@@ -336,12 +344,6 @@ export function onRuns(
 		m.tones?.trier.stop();
 		m.tones?.laid.stop();
 		m.tones = undefined;
-		m.hub?.stop();
-		m.hub = undefined;
-		// Endings still untold were this session's: a session started next in
-		// the same process would sign them as its own, so they end with it,
-		// as a reload ends them.
-		m.endingsUntold = [];
 		clearInterval(m.looksClock);
 		m.looksClock = undefined;
 		// A session parking is still there to wake, so only one ending for

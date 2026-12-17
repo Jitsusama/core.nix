@@ -621,9 +621,9 @@ pub(crate) fn unnamed(
     let why = reasons(held, &titles);
     match titles.as_slice() {
         [] => format!("{nothing} {asked}"),
-        [title] => format!("{nothing} {asked}: {title}'s quest gives it that name, {why}; {ask}"),
+        [title] => format!("{nothing} {asked}: {title}'s hypha gives it that name, {why}; {ask}"),
         [many @ .., last] => format!(
-            "{nothing} {asked}: the quests of {} and {last} each give their team that name, \
+            "{nothing} {asked}: the hyphae of {} and {last} each give their team that name, \
              {why}; {ask}",
             many.join(", ")
         ),
@@ -906,22 +906,22 @@ mod tests {
         for (asked, why) in [
             (
                 "kestrel --names",
-                "Kestrel's quest gives it that name, held back as it hands swarm a flag when \
+                "Kestrel's hypha gives it that name, held back as it hands swarm a flag when \
                  typed as it's drawn; ask for it by its address, KESTRL",
             ),
             (
                 "osprey pause",
-                "Osprey's quest gives it that name, held back as it's drawn as one of swarm's \
+                "Osprey's hypha gives it that name, held back as it's drawn as one of swarm's \
                  acts; ask for it by its address, OSPREY",
             ),
             (
                 "skiff;plan",
-                "Skiff's quest gives it that name, held back as it can't be typed as it's \
+                "Skiff's hypha gives it that name, held back as it can't be typed as it's \
                  drawn; ask for it by its address, SKIFFS",
             ),
             (
                 "wren",
-                "the quests of Heron and Wren each give their team that name, held back as \
+                "the hyphae of Heron and Wren each give their team that name, held back as \
                  it's drawn as another team's name too; ask for one by its address, HERONS or \
                  WRENS1",
             ),
@@ -945,7 +945,7 @@ mod tests {
         ];
         assert_eq!(
             refusal(&teams, "tern"),
-            "no team is named tern: the quests of Tern and Tern Watch each give their team \
+            "no team is named tern: the hyphae of Tern and Tern Watch each give their team \
              that name, held back for Tern as it's drawn as another team's name too, and for \
              Tern Watch as it can't be typed as it's drawn; ask for one by its address, TERNS1 \
              or TERNS2",

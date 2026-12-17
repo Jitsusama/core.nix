@@ -295,11 +295,17 @@ impl<'a> Page<'_, 'a> {
             part["graph"] = json!({"shape": "bar", "values": [full / 100.0],
                 "warn": !figures::full(usage, &words.agents).is_empty()});
         }
-        let waits = drawer::line(Some(presence), "waitingOn")
-            .map(|(said, _)| said)
-            .filter(|said| !said.is_empty())
-            .or_else(|| cell_row::held_on(self.realm, self.cell))
+        let waits = cell_row::waits_on(self.realm, self.cell)
             .unwrap_or_else(|| words.agents.word("nothing").to_owned());
+        // When it came to stand as it does, the moment the part's own
+        // lasted counts from, so the two say one reading; unread where
+        // its record writes a time that can't be read, and in words
+        // where it writes none.
+        let stood = match since {
+            Some(at) => Says::At(at, Form::Moment),
+            None if cell_row::says_since(self.cell, self.realm) => Says::Unread,
+            None => Says::words(words.agents.word("notSaid")),
+        };
         let turn = match since {
             Some(at) if moving => Says::At(at, Form::Lasted),
             _ => Says::words(""),
@@ -333,7 +339,7 @@ impl<'a> Page<'_, 'a> {
             figure("rebuilt", "rebuilt", Says::of(rebuilt)),
             figure("model", "model", Says::words(self.usage("model"))),
             figure("hears", "hears", Says::words(hears.join(" \u{b7} "))),
-            figure("since", "since", Says::Unread),
+            figure("since", "since", stood),
         ]
     }
 
@@ -1075,14 +1081,23 @@ pub fn drawer(realm: &Realm, address: &str) -> Option<Value> {
             *facts = std::mem::take(facts).into_iter().map(fact).collect();
         }
     }
-    // What holds a stuck cell is said among its facts, in words the
-    // row has no room for: the job's label, the carry's whole note.
+    // What holds a stuck cell leads what it waits on among its facts,
+    // as on its page (`cell_row::waits_on`): ahead of its strip's own
+    // line and the time that was said at, which said alone hid why the
+    // cell is stuck (B3QV1X, 2026-12-17).
     let waits = words.names.word("waits-on");
     if let Some(held) = cell_row::held_on(realm, cell)
         && let Some(facts) = drawn["facts"].as_array_mut()
-        && !facts.iter().any(|fact| fact["name"] == waits)
     {
-        facts.push(json!({"name": waits, "said": held}));
+        let strip = drawer::line(cell.session.presence(), "waitingOn").map(|(said, _)| said);
+        match facts.iter_mut().find(|fact| fact["name"] == waits) {
+            Some(_) if strip.as_deref() == Some(held.as_str()) => {}
+            Some(fact) => {
+                let said = fact["said"].as_str().unwrap_or_default().to_owned();
+                fact["said"] = json!(Spoken::dotted(&[held, said]));
+            }
+            None => facts.push(json!({"name": waits, "said": held})),
+        }
     }
     cell_ask::laid(&mut drawn, cell.session, &words.names);
     if let Some(at) = last_spoke::at(cell.session, realm.now_ms) {

@@ -7,6 +7,7 @@
  */
 
 import { afterEach, describe, expect, it } from "vitest";
+import { withHandedBlock } from "../../../../extensions/review-integration/tools/offer-handed.ts";
 import { forgetRefusals } from "../../../../extensions/review-integration/tools/resubmit.ts";
 import { cleanupSessionResults } from "../../../../lib/core/result/location.ts";
 import {
@@ -384,6 +385,82 @@ describe("editing some sections", () => {
 		await offer({ action: "edit", change: "7", ...SECTIONS });
 
 		expect(readPrFields(edited[0] ?? "").fields).toEqual(SECTIONS);
+	});
+});
+
+describe("editing some sections where a character has one plain spelling", () => {
+	/** The standing description with `line` left under its TL;DR as a landing's. */
+	const handed = (line: string) =>
+		withHandedBlock(composePrBody(SECTIONS), `> Landing line: ${line}`);
+
+	/** A landing's line holding what a description's judge refuses of its writer. */
+	const LEFT = "A short commit id \u2014 merges the first time\u2026";
+
+	/** Edit the standing change's Validation alone: what was said and what was written. */
+	async function validationAlone(validation: string, current?: string) {
+		const { provider, edited } = recordingProvider(current);
+		registerReviewProvider(provider);
+		const said = JSON.stringify(
+			await offer({ action: "edit", change: "7", validation }),
+		);
+		return { said, edited };
+	}
+
+	// An edit of one section was refused for an ellipsis its writer never
+	// wrote: it stood in the landing's line the tool had left there.
+	it("judges no landing's line the tool left under the description, and keeps it as written", async () => {
+		const { said, edited } = await validationAlone(
+			"A second test sends a short id.",
+			handed(LEFT),
+		);
+
+		expect(edited, said).toHaveLength(1);
+		expect(edited[0]).toContain(`> Landing line: ${LEFT}`);
+		expect(readPrFields(edited[0] ?? "").fields.validation).toBe(
+			"A second test sends a short id.",
+		);
+		expect(said, "nothing of its writer's was changed").not.toContain(
+			"Mended in its description",
+		);
+	});
+
+	it("mends the section given, and the answer says what was changed", async () => {
+		const { said, edited } = await validationAlone(
+			"A second test sends a short id\u2026",
+		);
+
+		expect(edited, said).toHaveLength(1);
+		expect(readPrFields(edited[0] ?? "").fields).toEqual({
+			...SECTIONS,
+			validation: "A second test sends a short id...",
+		});
+		expect(said).toContain(
+			"Mended in its description as sent: 1 Unicode ellipsis character to three periods.",
+		);
+	});
+
+	it("mends the section given and leaves a landing's line as it was written", async () => {
+		const { said, edited } = await validationAlone(
+			"A second test sends a short id\u2026",
+			handed(LEFT),
+		);
+
+		expect(edited, said).toHaveLength(1);
+		expect(edited[0]).toContain(`> Landing line: ${LEFT}`);
+		expect(readPrFields(edited[0] ?? "").fields.validation).toBe(
+			"A second test sends a short id...",
+		);
+		expect(said).toContain(": 1 Unicode ellipsis character to three periods.");
+	});
+
+	it("refuses the section given, and mends nothing, beside a fault its writer must judge", async () => {
+		const { said, edited } = await validationAlone(
+			"A second test \u2014 sends a short id\u2026",
+		);
+
+		expect(edited).toHaveLength(0);
+		expect(said).toContain("1 Unicode ellipsis character");
+		expect(said).not.toContain("Mended in its description");
 	});
 });
 

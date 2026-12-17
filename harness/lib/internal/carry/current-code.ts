@@ -10,10 +10,13 @@
  * why. When the install left a version is read from the installer's own
  * record of moving off it, never from when version folders were made.
  *
- * Inside that bar, and on a room, where only a start made again moves
- * a seat to the harness its node laid, a carry goes; which harness it
- * ran and which was in its place is read here for it to say
- * (left-behind.ts).
+ * Inside that bar a carry goes; which harness it ran and which was in
+ * its place is read here for it to say (left-behind.ts). On a room,
+ * where only a start made again moves a seat to the harness its node
+ * laid and a store folder has no installer's record, nothing here
+ * places the seat: its own follower does, by when it saw the lay
+ * land, and an ordered carry's ask reaches it
+ * (lib/internal/reload/lacked.ts).
  *
  * Where how far behind a session is can't be read, nothing refuses
  * its carry, and that it couldn't be read is said apart, so a carry

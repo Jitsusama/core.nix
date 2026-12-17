@@ -414,7 +414,7 @@ fn a_stop_on_a_page_whose_check_goes_unanswered_is_judged_while_the_search_waits
     );
     let stopped = came
         .journal
-        .find("<5>a stop, in shadow, in an answer no second ask agreed with: ");
+        .find("<5>a stop, in shadow, in an answer that couldn't be read: ");
     let waits = |rounds: u32| {
         came.journal
             .find(&format!("{rounds} of 10 rounds in a row"))
@@ -741,7 +741,7 @@ fn a_stop_an_unreadable_page_first_gives_in_the_round_that_reads_on_is_kept() {
     );
     assert!(
         came.journal
-            .contains("<5>a stop, in shadow, in an answer no second ask agreed with: "),
+            .contains("<5>a stop, in shadow, in an answer that couldn't be read: "),
         "and the stop the page it reads on past gave is kept: {}",
         came.journal
     );

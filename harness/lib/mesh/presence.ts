@@ -21,19 +21,20 @@
  */
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { readFile as readFileOff } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { isOwner } from "../core/process/index.ts";
 import { hosted } from "../core/session/host.ts";
 import {
-	type Feed,
-	type FeedEvents,
 	folderMirrors,
 	folderRead,
 	type Mirrored,
-	type MirroredFiles,
 } from "../internal/files/folder-mirror.ts";
+import type {
+	Feed,
+	FeedEvents,
+	MirroredFiles,
+} from "../internal/files/mirrored-files.ts";
 import {
 	readStamped,
 	type Stamped,
@@ -51,7 +52,6 @@ import {
 import {
 	type Orchestration,
 	orchestrationOf,
-	windowWorkspaceOf,
 } from "../internal/quest/fields/orchestration.ts";
 import { type Served, servedFrom } from "../internal/quest/fields/serves.ts";
 import {
@@ -62,9 +62,14 @@ import { type Doing, isDoing } from "../internal/quest/sessions/doing.ts";
 import { isSealedStatus } from "../internal/quest/status.ts";
 import { readmeFor } from "../internal/quest/workspace/above.ts";
 import { isRecord } from "../internal/record.ts";
-import { rereadsScrubbed } from "../internal/secrets/scrubbed-reread.ts";
+import { scrubbedFiles } from "../internal/secrets/scrubbed-reread.ts";
 import { withSecretsListedOnce } from "../internal/secrets/secrets.ts";
 import { eventsFrom, type SessionEvent } from "../internal/session/events.ts";
+import { type HeldAsk, heldAsksFrom } from "../internal/session/held-asks.ts";
+import {
+	isLandingWithdrawn,
+	type LandingWithdrawn,
+} from "../internal/session/landing-withdrawn.ts";
 import { isLanding, type Landing } from "../internal/session/landings.ts";
 import type { PersonWord } from "../internal/session/person-word.ts";
 import {
@@ -99,7 +104,12 @@ import {
 import { homeNodeSocket } from "./node.ts";
 import { watchSessions } from "./node-watch.ts";
 import { oneLine } from "./one-line.ts";
-import { type CarrySaid, carrySaid, stepsSaid } from "./presence-carry.ts";
+import {
+	type CarrySaid,
+	carrySaid,
+	leavesSaid,
+	stepsSaid,
+} from "./presence-carry.ts";
 import { type Code, codeSaid } from "./presence-code.ts";
 import { footerSaid, type SaysFooter } from "./presence-footer.ts";
 import { looksSaid, type SaidLook } from "./presence-looks.ts";
@@ -116,7 +126,7 @@ import { questShared, type Share, sharesSaid } from "./presence-shares.ts";
 import { type Strip, stripSaid } from "./presence-strip.ts";
 import { type SaysStuck, stuckSaid } from "./presence-stuck.ts";
 import { terminalSaid } from "./presence-terminal.ts";
-import { type SaidToDo, toDosSaid } from "./presence-to-dos.ts";
+import { type SaidToDo, toDosHeldSaid, toDosSaid } from "./presence-to-dos.ts";
 import { waitsSaid } from "./presence-waits.ts";
 import {
 	checkoutOf,
@@ -153,6 +163,14 @@ function isPeerState(value: unknown): value is PeerState {
 /** The well-formed landings in a presence's field, or none. */
 function landingsFrom(value: unknown): Landing[] {
 	return Array.isArray(value) ? value.filter(isLanding) : [];
+}
+
+/** A presence's field of the landings it took back: those well formed, or none. */
+function withdrawnFrom(value: unknown): {
+	landingsWithdrawn?: LandingWithdrawn[];
+} {
+	const marks = Array.isArray(value) ? value.filter(isLandingWithdrawn) : [];
+	return marks.length > 0 ? { landingsWithdrawn: marks } : {};
 }
 
 /** One peer, as it is seen on the mesh, with the roles it says. */
@@ -248,11 +266,35 @@ export interface Presence
 	 */
 	readonly wants?: Want;
 	/**
+	 * The asks it holds for its person's word and says no more, each by
+	 * the id its want went by in `wanting` and the count of its raising
+	 * (internal/session/held-asks.ts): a row that holds an act is
+	 * lowered as its session parks, and a reader that keeps an ask only
+	 * while a presence says it would take that for the ask taken back.
+	 * Named first in a record that still says the ask, and on until the
+	 * record that says it again, so from a park's word to the wake
+	 * every record that lacks the ask names it (a restart in place
+	 * says no park and names none): a presence that names one keeps
+	 * its row on the person's list whatever its state, and their
+	 * answer wakes a parked session, which raises the row before it
+	 * takes the answer. Missing while it holds none, once it has
+	 * ended, and from a peer whose harness doesn't say.
+	 */
+	readonly heldAsks?: readonly HeldAsk[];
+	/**
 	 * What it landed within the day, newest first, at most five (see
-	 * internal/session/landings.ts): its status, kept where an
-	 * orchestrator reads it rather than sent. Missing while it has none.
+	 * internal/session/landings.ts): its status, kept where a peer
+	 * reads it rather than sent. Missing while it has none.
 	 */
 	readonly landings?: readonly Landing[];
+	/**
+	 * Which of those its session took back from its person's list, each
+	 * by the landing's `ref` and `at` letter for letter, with when (see
+	 * internal/session/landing-withdrawn.ts): whatever lists landings
+	 * for the person leaves such a row out, and marks nothing read.
+	 * Said for as long as its landing is. Missing while it has none.
+	 */
+	readonly landingsWithdrawn?: readonly LandingWithdrawn[];
 	/**
 	 * What it did in its repositories and quests within the hour, newest
 	 * first, at most twenty (see internal/session/events.ts).
@@ -303,7 +345,7 @@ export interface Presence
 	 * driver knows, and from an older presence.
 	 */
 	readonly terminal?: TerminalSessionHandle;
-	/** Its window's niri workspace, by name (windowWorkspaceOf). */
+	/** Its window's niri workspace, by name: its own hypha's address. */
 	readonly workspace?: string;
 	/**
 	 * The machine it runs on, when that is another one: a mycelium node
@@ -388,6 +430,16 @@ export interface Presence
 	 */
 	readonly toDos?: readonly SaidToDo[];
 	/**
+	 * The to-dos its session still holds, each by its key,
+	 * `<quest>:<id>`: its own, of any quest but one kept home, that
+	 * its waiting folder keeps unsettled, read as its peer is made, as
+	 * it says its to-dos, as it parks and afresh as it ends, so a key
+	 * the list lacks is settled (presence-to-dos.ts). Empty where it
+	 * holds none. Missing where it can't say: the folder unread, or
+	 * more held than it lists.
+	 */
+	readonly toDosHeld?: readonly string[];
+	/**
 	 * Its strip: what last landed, what it does now and what it waits
 	 * on, as it says them above its input, each with when it was said, so
 	 * where a session stands is read here rather than asked of it
@@ -457,6 +509,21 @@ export interface Presence
 	 * `share` alone or no word at all.
 	 */
 	readonly carryFailedSteps?: readonly string[];
+	/**
+	 * What its carry leaves where it lies, as its harness names it
+	 * (lib/internal/carry/older-files.ts), never empty: `older-files`
+	 * for a file never added that is older than the session, in the
+	 * checkout it was started in where its carry takes that by its
+	 * folder; a tree it holds by a record goes whole. Whoever moves a
+	 * session goes by this, since a session a pi runs is carried by
+	 * the harness that pi loaded. So it is said only while its pi
+	 * runs: missing from a peer whose harness doesn't say, whose
+	 * carry takes every file never added, and from one parked or
+	 * ended, which the harness that next starts it carries. Between
+	 * a session's reload onto another harness and its first word
+	 * there, it is the word of the harness it left.
+	 */
+	readonly carryLeaves?: readonly string[];
 	/**
 	 * How a carry ordered of it stands (presence-carry.ts): missing from
 	 * a peer no order stands for, or whose harness doesn't say.
@@ -628,7 +695,7 @@ export interface PeerWork {
 	readonly repo?: string;
 	/** The groups the work puts it in (see scope.ts). */
 	readonly scopes: readonly string[];
-	/** Where its quest sits among orchestrations, by quest id. */
+	/** Where its quest sits under the person's steward, by quest id. */
 	readonly orchestration: Orchestration;
 	/** The workspace its window belongs on, by name (see Presence). */
 	readonly workspace?: string;
@@ -736,7 +803,8 @@ export function workOf(
 			repositories,
 		}),
 		orchestration,
-		workspace: questAddress(windowWorkspaceOf(quest, read) ?? quest),
+		// Its own hypha's, whatever mark a hypha above still carries.
+		workspace: questAddress(quest),
 		// A quest sealed is done with, its folder left or not, so shares none.
 		...(isSealedStatus(parsed.frontMatter.status)
 			? {}
@@ -847,8 +915,8 @@ export function createPresences(
 ): Presences {
 	const file = (session: string) => join(dir, presenceFileName(session));
 	// Each file's parse, kept while the file is the one it was read from: a
-	// publish renames a new file in, so its inode says a change, and mtime and
-	// size say one written in place. Every pi lists every presence at least once
+	// publish renames a new file in, so its inode says a change, and one whose
+	// time alone a node moved is answered unread. Every pi lists every presence at least once
 	// a minute (the minute's look, which the peer refresh, the live count and the
 	// steer wakes share), and a hundred parses each time were most of what an
 	// idle pi allocated. A host holds every conversation on one thread, so there
@@ -935,7 +1003,7 @@ export function presenceOf(
 	dir: string,
 	session: string,
 ): Promise<Presence | undefined> {
-	return readOff(join(dir, presenceFileName(session)));
+	return PRESENCE_FILES.readOff(join(dir, presenceFileName(session)));
 }
 
 /**
@@ -952,7 +1020,7 @@ export function rewritePresence(
 	change: (presence: Presence) => Presence | undefined,
 ): Presence | undefined {
 	const path = join(dir, presenceFileName(session));
-	const now = read(path);
+	const now = PRESENCE_FILES.read(path);
 	if (now === undefined) return undefined;
 	const next = change(now);
 	if (next === undefined) return undefined;
@@ -960,11 +1028,18 @@ export function rewritePresence(
 	return next;
 }
 
+/** A presence as its file's text says it, or nothing. */
+const parsed = (text: string) => presenceFrom(JSON.parse(text));
+
 /** Presence files, as a folder of them is read or mirrored. */
 const PRESENCE_FILES: MirroredFiles<Presence> = {
 	suffix: ".json",
-	read,
-	readOff,
+	// Read weighed against what the file read as, and kept only while the
+	// credentials it was scrubbed by are the ones known (scrubbed-reread.ts).
+	...scrubbedFiles(parsed),
+	// Each writer lays a presence whole: this harness's (write-whole.ts) and
+	// the node's store, by a rename; a node's vouching moves its time alone.
+	laidWhole: true,
 	feed(dir, events) {
 		// `PI_PRESENCE_FEED=off` reads the folder, should the node's word
 		// ever be doubted, without stopping the node.
@@ -1069,32 +1144,6 @@ function holdsNoPresence(text: string): boolean {
 	} catch {
 		// Torn: no reader can parse it.
 		return true;
-	}
-}
-
-/** A presence as its file's text says it, or nothing. */
-const parsed = (text: string) => presenceFrom(JSON.parse(text));
-
-/** A presence file's text read, handed what the file read as before (scrubbed-reread.ts). */
-const reread = rereadsScrubbed(parsed);
-
-function read(path: string, was?: Presence): Presence | undefined {
-	try {
-		return reread(readFileSync(path, "utf8"), was);
-	} catch {
-		return undefined;
-	}
-}
-
-async function readOff(
-	path: string,
-	was?: Presence,
-): Promise<Presence | undefined> {
-	try {
-		return reread(await readFileOff(path, "utf8"), was);
-	} catch {
-		// Gone or torn since it was listed: no presence to read.
-		return undefined;
 	}
 }
 
@@ -1261,8 +1310,8 @@ function presenceRead(value: unknown): Presence | undefined {
 	}
 	// The one boundary every reader of a peer comes through: each prints
 	// what a presence says as it stands, so what would start a line of its
-	// own goes here. Every address (its own, and the orchestration it is
-	// in or heads) is held to an address's shape, and none is the
+	// own goes here. Every address (its own, and its steward's) is held
+	// to an address's shape, and none is the
 	// person's or the machine's name, which no session is minted with and
 	// which every reader would otherwise turn away on its own; one that
 	// named addresses and kept none is no peer, and one that named none,
@@ -1315,6 +1364,9 @@ function presenceRead(value: unknown): Presence | undefined {
 		...changedOf(one.changed),
 		...(step !== undefined ? { step } : {}),
 		...(wantFrom(one.wants) ? { wants: wantFrom(one.wants) } : {}),
+		...(heldAsksFrom(one.heldAsks).length > 0
+			? { heldAsks: heldAsksFrom(one.heldAsks) }
+			: {}),
 		...(eventsFrom(one.events).length > 0
 			? { events: eventsFrom(one.events) }
 			: {}),
@@ -1323,6 +1375,7 @@ function presenceRead(value: unknown): Presence | undefined {
 		...(landingsFrom(one.landings).length > 0
 			? { landings: landingsFrom(one.landings) }
 			: {}),
+		...withdrawnFrom(one.landingsWithdrawn),
 		...(isOwner(one.owner) && !hostUnread
 			? { owner: keepTicks(one.owner) }
 			: {}),
@@ -1369,6 +1422,7 @@ function presenceRead(value: unknown): Presence | undefined {
 		...rolledFromSaid(one.rolled_from, one.session),
 		...looksSaid(one.looks),
 		...toDosSaid(one.toDos),
+		...toDosHeldSaid(one.toDosHeld),
 		...codeSaid(one.code),
 		...(movingFrom(one.moving) ? { moving: movingFrom(one.moving) } : {}),
 		...(moveOffFrom(one.moveOff) ? { moveOff: moveOffFrom(one.moveOff) } : {}),
@@ -1376,6 +1430,7 @@ function presenceRead(value: unknown): Presence | undefined {
 		...screenSaid(one.screen),
 		...(isFenceKind(one.fence) ? { fence: one.fence } : {}),
 		...stepsSaid(one.carryFailedSteps),
+		...leavesSaid(one.carryLeaves),
 		...carrySaid(one.carry),
 		...(isPresenceLeases(one.leases)
 			? { leases: { background: one.leases.background } }

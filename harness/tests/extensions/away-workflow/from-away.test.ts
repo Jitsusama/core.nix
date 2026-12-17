@@ -27,21 +27,23 @@ function hearing(started = true) {
 	const typed: string[] = [];
 	const wrote: string[] = [];
 	const awaited: boolean[] = [];
+	const earlier: unknown[] = [];
 	const withdrawn: string[][] = [];
 	const ctx = { sessionManager: { getSessionId: () => "sess-from-away" } };
 	const stop = hearFromAway(bus, {
 		session: () => (started ? (ctx as never) : undefined),
 		typed: (at) => typed.push(at.toISOString()),
 		here: {
-			wrote: (at, waits) => {
+			wrote: (at, waits, _toLook, to) => {
 				wrote.push(new Date(at).toISOString());
 				awaited.push(waits !== false);
-				return ["question"];
+				earlier.push(to);
+				return to === undefined || to.asking === "again" ? ["question"] : [];
 			},
 		},
 		withdraw: (kinds) => withdrawn.push([...kinds]),
 	});
-	return { bus, typed, wrote, awaited, withdrawn, stop };
+	return { bus, typed, wrote, awaited, earlier, withdrawn, stop };
 }
 
 describe("the person's words from the launcher", () => {
@@ -55,6 +57,40 @@ describe("the person's words from the launcher", () => {
 		expect(awaited, "they wait on its reply").toEqual([true]);
 		expect(withdrawn).toEqual([["asked"]]);
 	});
+});
+
+describe("the person's words from the launcher, written to an asking that gave way", () => {
+	it("are a line typed to the session where the same ask was only said again, and say so", () => {
+		const { bus, typed, earlier, withdrawn } = hearing();
+		const to = { asking: "again", kind: "question" };
+
+		bus.emit(PERSON_TALKED, { at: AT, earlier: to });
+
+		expect(typed).toEqual([AT]);
+		expect(earlier).toEqual([to]);
+		expect(withdrawn).toEqual([["asked"]]);
+	});
+
+	// A line that is leave for nothing says nothing of where they
+	// are: the session takes it as written to what it asked before.
+	it.each(["other", "none", "unshown", "what this session can't read"])(
+		"are no line typed to the session where it asks %s now, and take back no notice",
+		(asking) => {
+			const { bus, typed, wrote, awaited, earlier, withdrawn } = hearing();
+			const to = { asking, kind: "question", was: "Needs you: merge it?" };
+
+			bus.emit(PERSON_TALKED, { at: AT, earlier: to });
+
+			expect(typed, "no typed line").toEqual([]);
+			expect(wrote, "the session hears them").toEqual([AT]);
+			expect(awaited, "and they wait on its reply").toEqual([true]);
+			expect(earlier).toMatchObject([{ kind: "question" }]);
+			expect(earlier, "never as written to what stands").not.toMatchObject([
+				{ asking: "again" },
+			]);
+			expect(withdrawn).toEqual([[]]);
+		},
+	);
 });
 
 describe("an answer of the person's own from away", () => {

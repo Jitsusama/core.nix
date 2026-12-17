@@ -7,10 +7,10 @@
 //! asks stopped machines started at once, as many as the reading
 //! says the realm is short ([`Need`]).
 //!
-//! The machines are those a look would start ([`to_start`]), the
-//! last the node stopped first, so a machine stopped a minute ago
-//! is the first back and a wrong stop costs a start, not a new
-//! machine. Starts so asked are several at a time and apart from
+//! The machines are those a look would start ([`to_start`],
+//! [`left::before`]), the last the node stopped first, so a
+//! machine stopped a minute ago is the first back and a wrong stop
+//! costs a start, not a new machine. Starts so asked are several at a time and apart from
 //! the askings to stop ([`Asks`]): a stop that ended holds back no
 //! start of its machine, and only one still under way does. Each
 //! is out, counted against what the next reading wants, until its
@@ -33,6 +33,7 @@ use tokio::time::Instant;
 use super::super::{Shared, rests};
 use super::acts::{ASKED_AGAIN_AFTER, Acting};
 use super::armed::May;
+use super::left;
 use super::starts::{By, SETTLES_WITHIN, Starting, to_start};
 use crate::balance::{self, Pack, Reading, Verdict};
 use crate::facts;
@@ -70,6 +71,11 @@ impl Need {
             return 0;
         }
         short.more.unwrap_or(1).max(1)
+    }
+
+    /// Whether [`NEED_SAID`] readings together have said one more.
+    pub(super) fn together(&self) -> bool {
+        self.said >= NEED_SAID
     }
 }
 
@@ -124,6 +130,37 @@ impl Asks {
             now.saturating_duration_since(*ended) < SETTLES_WITHIN && !settled(machine)
         });
         asked.asking.len().saturating_add(asked.started.len())
+    }
+}
+
+/// The starts asked at need as a look reads them, by machine.
+#[derive(Debug, Default)]
+pub(super) struct Out {
+    /// Those under way.
+    pub(super) asking: Vec<String>,
+    /// Those that ended well inside [`SETTLES_WITHIN`].
+    pub(super) started: Vec<String>,
+    /// Those their provider didn't start, inside
+    /// [`ASKED_AGAIN_AFTER`] of that end.
+    pub(super) refused: Vec<String>,
+}
+
+impl Asks {
+    /// The starts asked at need as they stand at `now`, by machine,
+    /// letting none go: what a look reads to say what holds a start
+    /// ([`super::unstarted`]).
+    pub(super) fn held(&self, now: Instant) -> Out {
+        let asked = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let inside = |ended: &BTreeMap<String, Instant>, within: Duration| {
+            let lately = |at: &Instant| now.saturating_duration_since(*at) < within;
+            let kept = ended.iter().filter(|(_, at)| lately(at));
+            kept.map(|(machine, _)| machine.clone()).collect()
+        };
+        Out {
+            asking: asked.asking.iter().cloned().collect(),
+            started: inside(&asked.started, SETTLES_WITHIN),
+            refused: inside(&asked.refused, ASKED_AGAIN_AFTER),
+        }
     }
 }
 
@@ -210,14 +247,13 @@ impl<S: Store> Shared<S> {
             return;
         };
         let all = to_start(may, &others, &names, said_at);
+        let tainted = self.demand.tainted();
+        let gone = starting.leaving.due(now);
+        let all = left::before(gone, (&others, &tainted), all);
         let asks = starting.asks.clone();
         let begins = |one: &str| !stopping.asks(one) && asks.begin(one, now);
         for machine in due_at_need(&self.machine, may, &all, &up, wanted, begins) {
-            let by = if names.contains(&machine) {
-                By::Look
-            } else {
-                By::Provider
-            };
+            let by = By::of(&machine, &names, &others);
             said!(
                 "asks to start {machine} at need: {NEED_SAID} readings together said one \
                  more machine is needed, it is stopped and root armed the node for it"

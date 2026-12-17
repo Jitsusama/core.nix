@@ -16,7 +16,12 @@
  * main took another merge while the gate read it, as it did every
  * minute. Such a move is now weighed as a yes's base is: a main that
  * holds the one the gate read and has moved no path of the change's
- * goes on to the merge, and any other is refused as before.
+ * goes on to the merge, and under any other the gate reads the head
+ * again, three reads at most, with no word of a rebase.
+ *
+ * Long because every case stands on the one origin, checkout, gate
+ * script and host built here; split, each part would carry its own
+ * copy of those fixtures.
  */
 
 import { execFileSync } from "node:child_process";
@@ -626,12 +631,39 @@ describe("a merge whose base moved on origin while its gate read the head", () =
 		return { merges, text, details, moved };
 	}
 
-	/** That the merge was refused for the move, in the words it always was. */
-	function refusedAsBefore(merges: unknown[], text: string, moved: string) {
-		expect(text).toBe(
-			`⊘ ${moved}, so what would merge onto it is a pair nothing built. Not merged; rebase onto it and merge again.`,
+	/** What a gate runs as it reads: each of `steps` at its own read, in order, and nothing after. */
+	function inTurn(...steps: string[]): string {
+		const ran = JSON.stringify(join(root, "ran"));
+		return [
+			`case $(wc -l < ${ran} | tr -d ' ') in`,
+			...steps.map((step, read) => `${read + 1}) ${step} ;;`),
+			"esac",
+		].join("\n");
+	}
+
+	/** The first twelve characters of where `name` is on origin. */
+	const short = (name: string) => at(name).slice(0, 12);
+
+	/**
+	 * What the merge said, the gate running `during` at its reads, on a
+	 * host holding what `held` gives once the repository stands; `first`
+	 * is what is said of main's move to `clash` under the first read.
+	 */
+	async function readAgain(during: string, held?: () => CommitStatus[]) {
+		repository({ yes: held === undefined ? null : YES, during });
+		imported(
+			origin,
+			[
+				commit("clash2", "clash", file("topic.txt", "another's again\n")),
+				commit("clash3", "clash2", file("topic.txt", "and again\n")),
+				"",
+			].join("\n"),
 		);
-		expect(merges, "nothing merged").toEqual([]);
+		const was = short("main");
+		const { merges } = host(held?.());
+		const { text, details } = await merged();
+		const first = `main moved on origin from ${was} to ${short("clash")} while the merge gate read ${short("topic")}: main has moved topic.txt since ${was}, the main the gate read, and the change moves it too.`;
+		return { merges, text, details, first, was };
 	}
 
 	it("goes on to the merge where main holds the one the gate read and moved no path the change moves", async () => {
@@ -649,16 +681,73 @@ describe("a merge whose base moved on origin while its gate read the head", () =
 		).not.toHaveProperty("mergeGate");
 	});
 
-	it("refuses as before where main moved a path the change moves", async () => {
-		const { merges, text, moved } = await movedWhileRead(landing("clash"));
+	it("reads the gate again where main moved a path the change moves, and merges on its yes", async () => {
+		const { merges, text, first } = await readAgain(inTurn(landing("clash")));
 
-		refusedAsBefore(merges, text, moved);
+		expect(gateRan(), "the gate read the head twice").toEqual([
+			at("topic"),
+			at("topic"),
+		]);
+		expect(merges, text).toEqual([{ expectedHead: at("topic") }]);
+		expect(text).toContain(
+			`merged at deadbeefcafe. ${first} So the gate read ${short("topic")} again with origin's main at ${short("clash")}, and passed it.`,
+		);
 	});
 
-	it("refuses as before where main no longer holds the one the gate read", async () => {
-		const { merges, text, moved } = await movedWhileRead(landing("apart"));
+	it("reads the gate again where main no longer holds the one the gate read", async () => {
+		const { merges, text, was } = await readAgain(inTurn(landing("apart")));
 
-		refusedAsBefore(merges, text, moved);
+		expect(gateRan(), "the gate read the head twice").toHaveLength(2);
+		expect(merges, text).toEqual([{ expectedHead: at("topic") }]);
+		expect(text).toContain(
+			`: ${was}, the main the gate read, is no ancestor of ${short("apart")}, where main stands on origin now. So the gate read ${short("topic")} again with origin's main at ${short("apart")}, and passed it.`,
+		);
+	});
+
+	it("gives the gate's own refusal where it refuses the head at its second read", async () => {
+		const { merges, text, first } = await readAgain(
+			inTurn(landing("clash"), 'echo "rebase onto main" >&2; exit 1'),
+		);
+
+		expect(merges, "nothing merged").toEqual([]);
+		expect(text).toBe(
+			[
+				`⊘ ${first} So the gate read ${short("topic")} again with origin's main at ${short("clash")}, and refused it.`,
+				`The merge gate \`sh ${join(root, "gate.sh")}\` refused ${short("topic")} (exit 1), so it was not merged.`,
+				"rebase onto main",
+			].join("\n"),
+		);
+	});
+
+	it("says to merge again as it stands, with no word of a rebase, where main moved a path of the change's under each of three reads", async () => {
+		const { merges, text, first } = await readAgain(
+			inTurn(landing("clash"), landing("clash2"), landing("clash3")),
+		);
+
+		expect(gateRan(), "the gate read the head three times").toHaveLength(3);
+		expect(merges, "a pair nothing built isn't merged").toEqual([]);
+		expect(text).toContain(`⊘ ${first} main moved on origin from `);
+		expect(text).toMatch(
+			/\. So origin's main moved under the change at each of the gate's 3 reads of [0-9a-f]{12}, and none is of the pair that would merge\. Not merged; merge again as it stands, and the gate reads it against main as it stands then\.$/u,
+		);
+		expect(text, "a rebase would cost the head its gate").not.toContain(
+			"rebase",
+		);
+	});
+
+	it("goes on the gate's yes where it stands on the head with main where it moved to, the gate not run again", async () => {
+		const { merges, text, details, first } = await readAgain(
+			inTurn(landing("clash")),
+			() => [yesSaid("clash")],
+		);
+
+		expect(gateRan(), "the gate read the head once").toEqual([at("topic")]);
+		expect(merges, text).toEqual([{ expectedHead: at("topic") }]);
+		expect(text).toContain(
+			`merged at deadbeefcafe. ${first} Its merge gate \`sh ${join(root, "gate.sh")}\` was not run again here: the gate's yes already stood on ${short("topic")} at its host,`,
+		);
+		expect(text).toContain(` Origin's main still stands at ${short("clash")}.`);
+		expect(details).toMatchObject({ merged: true, mergeGate: "standing" });
 	});
 
 	it("fetches main where the checkout doesn't hold where it moved to, and goes on to the merge", async () => {

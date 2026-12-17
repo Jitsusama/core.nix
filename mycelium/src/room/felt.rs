@@ -15,12 +15,17 @@
 //! pressed, and is over no longer as soon as it is pressed no more.
 //!
 //! A machine with more work than cores is over them whatever its
-//! pressure says: tasks that sleep on memory they are kept from
-//! wait on no processor, and are in the load. So where the load of
-//! the last minute is at the machine's cores its node judges its
-//! processors saturated and the machine over them, and eases it
-//! after two such looks on end, not the minutes a pressure must
-//! hold ([`crate::carry::ease`]).
+//! pressure of the last ten seconds says: tasks that sleep on
+//! memory they are kept from wait on no processor, and are in the
+//! load. So is a task the kernel holds asleep on a disk, as a
+//! large build's writes hold many, which wants no core: a hundred
+//! of those beside idle cores crowd no machine. So where the load
+//! of the last minute is at the machine's cores and its kernel
+//! says work stalled through half that minute ([`work_stalled`]),
+//! its node judges its processors saturated and the machine over
+//! them, and eases it after two such looks on end, not the minutes
+//! a pressure must hold ([`crate::carry::ease`]). A machine whose
+//! kernel says no minute of its stalls is judged by its load alone.
 //!
 //! Short of memory is said of the whole machine, and the sessions a
 //! node holds can be held to less: where a group they all run below
@@ -40,6 +45,10 @@ mod shared;
 /// has cores.
 const SATURATED: f64 = 1.0;
 
+/// The share of the last minute, in percent, from which a machine's
+/// work stalled through it: half of it.
+const STALLED: f64 = 50.0;
+
 /// This machine's room as its own kernel says it, read from `procs`
 /// (Linux's `/proc`, or a stand-in for it) and said `at`: the pressure
 /// from `pressure/cpu`, `pressure/memory` and `pressure/io`, the memory
@@ -48,7 +57,8 @@ const SATURATED: f64 = 1.0;
 /// `self/cgroup`, `self/mounts` and those groups' own counts, and
 /// the limits it is past judged here by [`crate::balance`]'s lines,
 /// its processors saturated and the machine over them where its
-/// load is at its cores, whatever its pressure. It is what a node
+/// load is at its cores and its work stalled ([`work_stalled`]),
+/// whatever its pressure of the last ten seconds. It is what a node
 /// eases its machine by,
 /// since a queue's record is a file any session can write, and none of
 /// it is. A machine whose kernel says none of it, as a Mac's, has no room
@@ -74,7 +84,8 @@ pub fn felt(procs: &Path, at: &str) -> Option<Room> {
     if idle && let Some(over) = room.over.as_mut() {
         over.retain(|limit| *limit != Limit::Cpu);
     }
-    let saturated = load.is_some_and(|load| load >= SATURATED);
+    let loaded = load.is_some_and(|load| load >= SATURATED);
+    let saturated = loaded && work_stalled(&room) != Some(false);
     if saturated
         && let Some(over) = room.over.as_mut()
         && !over.contains(&Limit::Cpu)
@@ -89,6 +100,21 @@ pub fn felt(procs: &Path, at: &str) -> Option<Room> {
         over.insert(0, Limit::Memory);
     }
     Some(room)
+}
+
+/// Whether `room`'s kernel says work stalled through [`STALLED`] of
+/// the last minute: some of it waiting on a processor, or all of it
+/// at once on memory. None where neither did and it doesn't say
+/// both, so a load at the cores beside it is judged alone: a task
+/// asleep on a disk is in the load and in neither stall.
+#[must_use]
+pub fn work_stalled(room: &Room) -> Option<bool> {
+    let through = |minute: Option<f64>| minute.map(|share| share >= STALLED);
+    match (through(room.cpu_minute), through(room.memory_full_minute)) {
+        (Some(true), _) | (_, Some(true)) => Some(true),
+        (Some(false), Some(false)) => Some(false),
+        _ => None,
+    }
 }
 
 /// The work the machine whose kernel says `loadavg` and `stat` had

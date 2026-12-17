@@ -69,8 +69,8 @@ fn removed_line(at: &Path) -> String {
     let lot = at.ancestors().nth(3).expect("a kept copy lies in a lot");
     format!(
         "removed 1 file of {QUEST} here, under \"record/attachments\", as tern, a worker \
-         given it to write, removed it where a session of the quest lives and only workers \
-         given the quest ever changed it; it is kept under {}",
+         given it to write, removed it where a session of the hypha lives and only workers \
+         given the hypha ever changed it; it is kept under {}",
         lot.display()
     )
 }
@@ -80,8 +80,8 @@ fn stays_line(key: &str) -> String {
     format!(
         "left {key} of {QUEST} here though tern, a worker given it to write, removed it \
          there: a worker's removal is taken only of a file of the record, its README \
-         apart, that only workers given the quest ever changed, removed as this machine \
-         holds it, where a session of the quest lives; said once on this link of this quest"
+         apart, that only workers given the hypha ever changed, removed as this machine \
+         holds it, where a session of the hypha lives; said once on this link of this hypha"
     )
 }
 

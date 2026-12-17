@@ -2,13 +2,25 @@
 //! only the fields the mesh reads, each judged, so a session says
 //! nothing beyond its reach and nothing as another, and beside them
 //! the one object its harness carries for itself, bounded and unread.
+//!
+//! A session says its message on the connection that holds its
+//! presence, which its own program keeps. A command that session runs
+//! is another process and has no such connection, so it asks on one of
+//! its own ([`Holdings::said_from_a_hold`]). Which session it says as is the
+//! kernel's word and never the asker's: the hold its process runs in,
+//! as an end or a park of that hold finds it, and the session a living
+//! connection presents in that hold. So a process says nothing its
+//! hold's session may not, and nothing under another's name.
 
 use serde_json::{Value, json};
+use tokio::net::unix::OwnedWriteHalf;
 
-use super::SENT_WITHIN;
+use super::super::{Shared, write};
 use super::holding::{GROUP_SHOWN, Holding};
+use super::{Holdings, Reply, SENT_WITHIN, Said, own, unlike};
 use crate::listed::{LONGEST_GROUP, MOST_GROUPS, group_said};
 use crate::mesh;
+use crate::store::Store;
 use crate::unlike::Kind;
 // The one reading of an id's shape, which the store's tidy shares: a
 // message is kept only where a tidy will later move it and let it go.
@@ -50,6 +62,127 @@ impl From<String> for Unsaid {
 impl From<&str> for Unsaid {
     fn from(why: &str) -> Self {
         why.to_owned().into()
+    }
+}
+
+impl Holdings {
+    /// What each living connection holds whose process last
+    /// presented in the hold `wake` names: one that stands past its
+    /// connection's close answers for nobody.
+    fn presenting_in(&self, wake: &str) -> Vec<Holding> {
+        (self.lock().connections.values())
+            .filter(|one| !one.stands && one.wake.as_deref() == Some(wake))
+            .filter_map(|one| one.holding.clone())
+            .collect()
+    }
+
+    /// Keeps `message` as the session present in the hold the process
+    /// `client` runs in, while it is still the one that connected
+    /// ([`own::asker_hold`]). Where more than one session presents in
+    /// that hold, as a session's own helper does beside it, the line
+    /// is judged as the one its `from` names, and as the first where
+    /// it names none of them, which refuses it in the judge's own
+    /// words.
+    ///
+    /// # Errors
+    ///
+    /// Where the process runs in no hold here or in more than one, or
+    /// can't be told from one that took its number; where no living
+    /// connection presents a session in that hold; and whatever
+    /// refuses that session's own message ([`kept`]).
+    pub(super) fn said_from_a_hold<S: Store>(
+        &self,
+        shared: &Shared<S>,
+        client: (i32, Option<u64>),
+        message: &Value,
+    ) -> Reply {
+        let hold = own::asker_hold(&shared.held, client, &shared.processes)?;
+        let wake = crate::hold::wake(&shared.held, &hold);
+        let present = wake.to_str().map(|wake| self.presenting_in(wake));
+        let present = present.unwrap_or_default();
+        let from = message.get("from").and_then(Value::as_str);
+        let named = |one: &&Holding| {
+            let answers = |from: &str| one.names.iter().any(|name| name.eq_ignore_ascii_case(from));
+            from.is_some_and(answers)
+        };
+        let holding = present.iter().find(named).or(present.first());
+        let holding = holding.ok_or_else(|| {
+            format!(
+                "{} holds no session present in {hold}, so a line from a process in it is \
+                 nobody's: say it once that hold's session is present",
+                shared.machine
+            )
+        })?;
+        kept(shared, holding, client.0, message)
+    }
+
+    /// Answers on `writing` a connection whose first ask is a line
+    /// said from a hold, for the process `client`
+    /// ([`Self::said_from_a_hold`]).
+    pub(super) async fn say<S: Store>(
+        &self,
+        shared: &Shared<S>,
+        client: (i32, Option<u64>),
+        message: &Value,
+        mut writing: OwnedWriteHalf,
+    ) {
+        // A client that hung up already hears nothing either way.
+        let said = self.said_from_a_hold(shared, client, message);
+        let _ = write(&mut writing, &said).await;
+    }
+}
+
+/// Keeps `message`, sent as the session `holding` by the process
+/// `pid`, as the node writes it again ([`rebuilt`]), when a worker
+/// may say it: one said already is never written over, and one that
+/// steers is refused. A refusal a session on a machine made for the
+/// person wouldn't meet is counted as that, by the first address the
+/// session's connection took.
+pub(super) fn kept<S: Store>(
+    shared: &Shared<S>,
+    holding: &Holding,
+    pid: i32,
+    message: &Value,
+) -> Reply {
+    let unlike = |kind| unlike::counted(shared, kind, holding.first.as_deref());
+    let now = jiff::Timestamp::now().as_millisecond();
+    let (id, body) = rebuilt(message, holding, pid, now).map_err(|unsaid| {
+        if let Some(kind) = unsaid.unlike {
+            unlike(kind);
+        }
+        unsaid.why
+    })?;
+    let store = &shared.store;
+    if store.message(&id).is_some() {
+        return Err(format!(
+            "{id} is said already, and a worker can't write over it"
+        ));
+    }
+    if let Some(steers) = mesh::steers(&body, |earlier| store.message(earlier)) {
+        // What the machine's group says is heard on a watch, and
+        // an answer naming it stays the machine's, so it is told
+        // the one way left to answer: asked of the message it
+        // answers, never read from the refusal's words.
+        let machines = (body.get("re").and_then(Value::as_str))
+            .and_then(|answered| store.message(answered))
+            .is_some_and(|answered| mesh::to_machine(&answered));
+        let answered = if machines {
+            "; what the whole machine hears is answered by a message of its own, by \
+             address, naming none it answers"
+        } else {
+            ""
+        };
+        unlike(Kind::Steer);
+        return Err(format!(
+            "{id} is {steers}, which a worker can't say{answered}"
+        ));
+    }
+    match store.put_message(&id, &body) {
+        Ok(true) => Ok(Said::Sent(body)),
+        Ok(false) => Err(format!(
+            "{id} is said already, and a worker can't write over it"
+        )),
+        Err(error) => Err(format!("the store refused {id}: {error}")),
     }
 }
 

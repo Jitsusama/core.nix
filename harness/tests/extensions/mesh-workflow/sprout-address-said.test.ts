@@ -140,14 +140,14 @@ describe("the address mesh_sprout says of the session it starts", () => {
 		expect(text).toContain(FOLLOWS);
 	});
 
-	// A node leaves the seed out past 4000 units, and the id with it.
+	// A node leaves the seed out past 16384 units, and the id with it.
 	it("is neither minted nor said where the words run past what a seed holds", async () => {
 		const most = await sprouting([started], {
-			words: "w".repeat(4000),
+			words: "w".repeat(16_384),
 			machine: "skiff",
 		});
 		const past = await sprouting([started], {
-			words: "w".repeat(4001),
+			words: "w".repeat(16_385),
 			machine: "skiff",
 		});
 

@@ -756,3 +756,28 @@ async fn a_quest_refused_an_end_that_doesnt_reach_it_is_counted_on_this_machine(
     );
     assert_eq!(counted(&read), none, "and an answer is counted as none");
 }
+
+// A quest given to a worker while its link is up is answered at its
+// next ask. The case lets the quest's ledger go as it is written: a
+// link looks at what it shares each second and waits there for a
+// ledger another holds, hearing and sending nothing meanwhile, so
+// a case that held it to its own end lost its answer whenever a
+// look fell before it.
+#[tokio::test]
+async fn a_quest_given_while_the_link_is_up_is_answered_at_the_next_ask() {
+    let mut home = Home::linked(STRICT, Some("# Ours\n")).await;
+    let (refused, _) = home.answers(1, &json!({})).await;
+    assert_eq!(
+        refused,
+        Err(UNREACHED.to_owned()),
+        "wanted the quest refused before tern was given it"
+    );
+    let ledgers = home.here.ledgers();
+    (ledgers.hold(OURS).expect("its ledger held").keep()).expect("the quest shared");
+    home.here.give("tern", OURS).expect("the quest given");
+    let (given, _) = home.answers(2, &json!({})).await;
+    assert!(
+        matches!(given, Ok(Response::Hypha(_))),
+        "wanted the quest answered once tern was given it: {given:?}"
+    );
+}

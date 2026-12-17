@@ -1,0 +1,14 @@
+# What scripts/code_change.py reads of this change: where it starts and
+# ends, which of the merge's files are its tests, and how they are run.
+pr = 12032
+parent = "664b3961fa2ffc36b35f5827c13e151ce551215f"
+merge = "3195f9f8a8c63e0a6ecaf9227b0097269cdc340d"
+area = "harness"
+# Whether the merge's tests lie in the tree a session starts in, or are kept from it.
+tests_given = false
+hidden = ["harness/tests", ":(exclude)*.md"]
+
+[[scope]]
+kind = "vitest"
+cwd = "harness"
+paths = ["tests/extensions/slack-read-interceptor", "tests/lib/mesh"]

@@ -413,7 +413,7 @@ describe("what a hosted reply needs its person for, when they aren't away", () =
 		});
 	});
 
-	it("keeps the question and takes the Blocked: back at their words from the launcher", async () => {
+	it("keeps the question and the Blocked: at their words from the launcher", async () => {
 		const a = activate("a");
 		await a.fire("session_start");
 		await a.runEnds("Needs you: say whether to deploy tonight.");
@@ -423,7 +423,7 @@ describe("what a hosted reply needs its person for, when they aren't away", () =
 
 		expect(said(a.wants).slice(2)).toEqual([
 			["question", "say whether to deploy tonight."],
-			["blocked", null],
+			["blocked", "the token has to be yours"],
 		]);
 	});
 
@@ -748,7 +748,7 @@ describe("what a hosted reply needs its person for, when they aren't away", () =
 		a.talk(before);
 		expect(a.wants, "nor a Blocked: said after them").toHaveLength(blocked);
 		a.talk(new Date(Date.now() + 1_000));
-		expect(said(a.wants).at(-1)).toEqual(["blocked", null]);
+		expect(a.wants.at(-1), "marked, and standing").toHaveProperty("writtenTo");
 	});
 
 	it("takes a run their absence judges as the answer to their line", async () => {

@@ -220,11 +220,45 @@ let read:
   | { readonly key: string; readonly runs: readonly Run[]; readonly taken: Taken }
   | undefined;
 
-/** Whether two lists hold the same runs, in the same order. */
-const sameRuns = (one: readonly Run[], other: readonly Run[]): boolean =>
-  one === other ||
-  (one.length === other.length &&
-    one.every((run, at) => run.every((end, nth) => end === other[at]?.[nth])));
+/**
+ * Whether two lists hold the same runs, in the same order. Read in a plain
+ * loop, since at fifty thousand runs a function called for each end cost
+ * more than the reading it saved.
+ */
+const sameRuns = (one: readonly Run[], other: readonly Run[]): boolean => {
+  if (one === other) {
+    return true;
+  }
+  if (one.length !== other.length) {
+    return false;
+  }
+  for (const [at, run] of one.entries()) {
+    const like = other[at];
+    if (
+      run !== like &&
+      (run[0] !== like?.[0] || run[1] !== like[1] || run[2] !== like[2] || run[3] !== like[3])
+    ) {
+      return false;
+    }
+  }
+  return true;
+};
+
+/** The heavy lines last steadied, given back while a drawing's are the same. */
+let steady: readonly Run[] = [];
+
+/**
+ * `runs`, or the list given before it when that held the same runs. Each
+ * drawing filters its heavy lines afresh, and what is laid over a list (a
+ * coarse ground, a grid of what lies near) is kept while the list is, so
+ * the same runs given as the same list are not laid again at each key.
+ */
+export const steadied = (runs: readonly Run[]): readonly Run[] => {
+  if (!sameRuns(steady, runs)) {
+    steady = runs;
+  }
+  return steady;
+};
 
 /**
  * A ground `width` by `height` read coarsely: which cells of a grid over it

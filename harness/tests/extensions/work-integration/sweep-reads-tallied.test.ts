@@ -15,6 +15,8 @@ const stand = vi.hoisted(() => ({
 	fails: undefined as string | undefined,
 	/** Whether each run was handed a reader of what it has read. */
 	handed: [] as boolean[],
+	/** What the run's cgroup has read, or nothing where it keeps no count. */
+	read: 0 as number | undefined,
 }));
 
 /** The megabyte, in bytes. */
@@ -50,6 +52,14 @@ vi.mock("../../../lib/core/work/sweep.ts", () => ({
 	},
 }));
 
+// No machine's cgroup is read: one lent for a run keeps no count of its
+// reads, and the sweep's line there says so, in words these cases would
+// otherwise meet only on such a machine.
+vi.mock("../../../lib/core/work/sweep-tally.ts", async (original) => ({
+	...(await original<object>()),
+	cgroupReads: () => ({ readBytes: () => stand.read }),
+}));
+
 let root: string;
 
 beforeEach(() => {
@@ -60,6 +70,7 @@ beforeEach(() => {
 afterEach(() => {
 	stand.fails = undefined;
 	stand.handed = [];
+	stand.read = 0;
 	vi.unstubAllEnvs();
 	rmSync(root, { recursive: true, force: true });
 });
@@ -169,7 +180,11 @@ it("says after its reads that its cgroup stopped being its own", async () => {
 	);
 });
 
+// A machine lent for a run keeps no count of a cgroup's reads, and the
+// reads' line says so there: that names the cgroup and is no word of
+// whose it is, so the case reads for the sentence, on such a machine.
 it("says nothing more of a cgroup still its own, or of reads not tallied", async () => {
+	stand.read = undefined;
 	const told: string[] = [];
 	let asked = 0;
 	const still = (own: boolean) => () => {
@@ -189,7 +204,19 @@ it("says nothing more of a cgroup still its own, or of reads not tallied", async
 	});
 	await sweepAndLog({ ...asks, readsStillOwn: still(false) });
 
-	expect(told.filter((line) => line.includes("cgroup"))).toEqual([]);
+	expect(
+		told.filter((line) => line.startsWith("its cgroup held more")),
+		"no word that the cgroup stopped being its own",
+	).toEqual([]);
+	expect(told, "the sweep's line and its reads, then the sweep's").toHaveLength(
+		3,
+	);
+	expect(
+		told[1],
+		"the reads' line still says the cgroup keeps no count",
+	).toMatch(
+		/; what they read isn't said, since this run's cgroup keeps no count of it$/,
+	);
 	expect(asked, "asked only where reads were tallied").toBe(1);
 });
 

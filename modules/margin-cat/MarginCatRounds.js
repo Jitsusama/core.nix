@@ -100,13 +100,8 @@ const LANDS = 2 * Letters.SQUARE;
 // How fast its bound goes at the least, in pixels a frame, so it doesn't
 // hang over the gap: a body in the air isn't beside the pile, and the two
 // pixels a frame nothing passes there don't hold it, as they don't hold
-// its drop. And the longest its way along her top may take, in ms at the
-// theme's pace, before it comes from above instead: with what it does
-// once in, and its turn where it came by her other side, no coming for
-// a letter is then over 8.5 seconds, where from the far end of a wide
-// top it ran to 9.2.
+// its drop.
 const BOUNDS = 3;
-const ALONG = 2880;
 const AIRS = { lands: 5, settles: 6, gathers: 5 };
 
 // The drawings of its drop and its spring, with its bag on or with a
@@ -253,34 +248,51 @@ function ended(to, out) {
 // past on them, to the screen's edge, or 0. Nothing comes out of bare
 // desktop at her window's corner or goes into it (Joel, 2026-12-15: "i
 // hate how he just appears when the kitty picks a spot"). It comes along
-// her top when that's quick and from above when it isn't: where her top
-// goes to the screen's edge it trots from behind that, as ever; where it
-// ends within LEAPS of the edge it bounds over the gap (bounds()), if
-// there's ground past its landing to slow on; and anywhere else, and
-// wherever its way along her top would take over ALONG, it drops in from
-// over the screen's top, its drawing whole inside her top, beside the
-// end or no further than LANDS from the bag's place, and on her other
-// side clear of her, and springs out there (drops(), springs()). With
-// nothing said of the screen it trots, as ever. Facing away from her at
-// the bag's place, it stands short of it by its turn; and turned from
-// her there to go, it's at its trot from the turn (Mail.TURNED).
+// her top wherever that reaches the screen's edge and from above where
+// it doesn't: where her top goes to the edge it's in from behind that;
+// where it ends within LEAPS of the edge it bounds over the gap
+// (bounds()), if there's ground past its landing to slow on; and
+// anywhere else it drops in from over the screen's top, its drawing
+// whole inside her top, beside the end or no further than LANDS from
+// the bag's place, and on her other side clear of her, and springs out
+// there (drops(), springs()). By the pile's end it runs wherever that's
+// further than its trot's two ends (twice Trots.HURRIES): in at its
+// gallop with no stand, down to her pace for the last of its way, and
+// out from its stand into its gallop, as it hurries after her, so the
+// widest top on his glass is two and a half seconds either way, where
+// its trot took near four and a way over 2.88 s was a drop (Joel,
+// 2026-12-16 19:24Z: "the puppy is not racing across the screen, he
+// jumps up and down from the top"). By her other end it trots, as ever,
+// since it passes her there. With
+// nothing said of the screen it trots, as ever. Come facing away from
+// her to the bag's place, its trot ends short of it by the turn that
+// carries it there; and turned from her there to go, it's at its trot
+// from the turn (Mail.TURNED).
 function passes(to, end, inward, bears) {
     const away = inward ? end.out < 0 : end.out > 0 && end.past > Mail.OVER;
     const turned = !inward && away && to.now.puppy?.faces < 0;
-    const paced = Object.assign(gaited(bears, to), { stops: inward, slowdown: to.slow, turned });
-    const near = Mail.OVER - (away ? Mail.TURNS + (turned ? Mail.TURNED.away[2] : 0) : 0);
+    const rounds = inward && away;
+    const near = Mail.OVER - (away ? Mail.TURNS + (turned ? Mail.TURNED.away[2] : 0)
+        + (rounds ? Mail.TURNED.round[2] : 0) : 0);
+    const runs = end.out > 0 && end.past - near > 2 * Trots.HURRIES;
+    const paced = Object.assign(gaited(bears, to),
+        { stops: inward, slowdown: to.slow, turned, rounds },
+        runs ? { trails: { from: Trots.HURRIES, pace: (to.glass ?? 1) * Trots.STEP } } : {});
     const land = end.past - (end.out * Letters.SQUARE) / 2;
     const leaps = end.gap > 0 && end.gap <= LEAPS
         && end.out * (land - near) >= Trots.NEAR + Trots.EASE;
     const trots = () => (inward ? Trots.way(end.past, near, paced)
         : Trots.way(near, end.past, paced));
     const along = leaps ? bounds(to, end, near, paced) : trots();
-    const quick = (leaps || end.gap <= 0) && Trots.lasts(along) <= ALONG * to.slow;
-    if (quick || (to.screen?.top ?? 0) <= 0) {
+    if (leaps || end.gap <= 0 || (to.screen?.top ?? 0) <= 0) {
         return { steps: along, past: leaps ? end.out : 0 };
     }
     const inside = end.past - end.out * Letters.SQUARE;
-    const spot = end.out > 0 ? Math.max(Math.min(inside, Mail.OVER + LANDS), Mail.OVER)
+    // Turned from her to go, with no room for a trot to where it would
+    // spring from, it springs from where its turn leaves it: it crept
+    // those pixels, one a drawing, between its turn and its squat.
+    const reach = Math.max(Math.min(inside, Mail.OVER + LANDS), Mail.OVER);
+    const spot = end.out > 0 ? (turned && reach - near < Trots.NEAR / 2 ? near : reach)
         : Math.max(inside, near - LANDS - Letters.SQUARE);
     const steady = Object.assign({}, paced, { starts: true, stops: true });
     const trot = inward ? Trots.way(spot, near, steady) : Trots.way(near, spot, steady);
@@ -415,66 +427,26 @@ function shrugs(to) {
 // no way in, her top ending short of the bag's place, it has none to be
 // seen holding it on, and that letter comes out of the bag (Posts.tends).
 // It comes: over an end of her top (way()) with the bag on and along it
-// to the bag's place, where it turns to her if it came from her other
-// side, stands a moment, and sets the bag down.
+// to the bag's place, where it turns to her through a step if it came
+// from her other side (Mail.TURNED), stands a moment, and sets the bag
+// down.
 function comes(to, along, waited) {
     const { steps, past } = way(to, along, true, waited);
     const faces = steps.length > 0 ? steps[steps.length - 1].facing : -1;
     const bears = waited && steps.length > 0;
     to.now.held = bears ? Mail.jaws(Mail.OVER, Mail.CARRIED) : null;
-    stood(to, faces > 0 ? Mail.OVER - Mail.TURNS : Mail.OVER, faces);
+    stood(to, faces > 0 ? Mail.OVER - Mail.TURNS - Mail.TURNED.round[2] : Mail.OVER, faces);
     if (steps.length > 0) {
         to.steps.push({ ms: Trots.lasts(steps), beat: "comes", way: steps, bears, past,
             stands: Mail.copied(to.now), rest: false });
     }
     if (faces > 0) {
-        about(to);
+        about(to, Mail.TURNED.round);
     }
     if (steps.length > 0) {
         Rests.halts(to, "hails", {});
     }
     unloads(to);
-}
-
-// Stood with its bag on away from the bag's place, as it is once her seat
-// has moved along the top it stands on (Letters.onward), it trots there
-// along the top, never out behind an end and in again: turned about first
-// where that's behind it, and turned to her at the end where its way was
-// out from her. It stands there a moment, where the script may stop, so
-// a seat that moves again as it trots is followed from there, the bag
-// on yet; and the letter it bears in its jaws goes with it all the way.
-function follows(to) {
-    const before = to.steps.length;
-    const bears = to.now.held !== null;
-    const paced = Object.assign(gaited(bears, to),
-        { starts: true, stops: true, slowdown: to.slow });
-    const trots = out => {
-        const steps = Trots.way(to.now.puppy.x, out, paced);
-        if (steps.length === 0) {
-            return;
-        }
-        stood(to, out, steps[0].facing);
-        to.steps.push({ ms: Trots.lasts(steps), beat: "follows", way: steps, bears,
-            stands: Mail.copied(to.now), rest: false });
-    };
-    const { x, faces } = to.now.puppy;
-    if (faces > 0 ? x <= Mail.OVER - Mail.TURNS : x < Mail.OVER) {
-        if (faces < 0) {
-            about(to);
-        }
-        trots(Mail.OVER - Mail.TURNS);
-        about(to);
-    } else if (x !== Mail.OVER || faces > 0) {
-        if (faces > 0) {
-            about(to);
-        }
-        trots(Mail.OVER);
-    }
-    if (to.steps.length > before) {
-        stood(to, Mail.OVER, -1);
-        Rests.halts(to, "hails", {});
-        to.steps[to.steps.length - 1].rest = true;
-    }
 }
 
 // It goes, its bag on: out along her top and over an end of it (way()),

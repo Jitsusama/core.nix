@@ -43,10 +43,10 @@ import { join } from "node:path";
 import { automatedHeader, automatedReasonOf } from "../internal/automated.ts";
 import { stateDir } from "../internal/paths.ts";
 import { isRecord } from "../internal/record.ts";
-import { isAddress, saidByNode } from "./address.ts";
-import { questChainOf } from "./hub-from-use.ts";
+import { isAddress, namesNoCell } from "./address.ts";
 import type { Message } from "./message.ts";
 import type { Presence } from "./presence.ts";
+import { questChainOf } from "./quest-chain.ts";
 import { unanswered } from "./unanswered.ts";
 
 /** The stretch a mission sets where it states none, in hours. */
@@ -234,8 +234,8 @@ const QUEST_GROUP = "#quest/";
  * its record names as asker. `own` is the
  * session's quest group, as `#quest/a/b`; a peer is kin where the quest
  * group its own work puts it in is that group, opens it or is opened
- * by it, never by a group it only joined to hear (hub-from-use.ts
- * reads a cell's chain the same way). Nobody is kin to a session on no
+ * by it, never by a group it only joined to hear (quest-chain.ts
+ * reads a cell's chain). Nobody is kin to a session on no
  * quest but its asker. `others` holds every peer but the session
  * itself that is there to read a message ({@link thereToRead}).
  */
@@ -612,8 +612,11 @@ const BRINGS_WORK = new Set(["mesh", "mesh-glances", "job-results"]);
  * Whether the custom message `entry` brought work to the session
  * going by `own` addresses. A delivery of the mesh's does only where
  * one of its messages was put to the session: to an address of its
- * own or to a hypha's group, and by a cell, not by a machine's node
- * speaking for itself. A word put to a group at large is written to
+ * own or to a hypha's group, and by a cell, not under a machine's or
+ * a node's own name. That goes by the name alone: a log is read long
+ * after a node could vouch for a line (node-word.ts), and a name
+ * written falsely only leaves a word out of a reading that orders
+ * nothing. A word put to a group at large is written to
  * the log of every member, at rest or not, and on 16 December 2026 a
  * repository's group heard a landing every minute or two (242 of
  * the 470 words the logs of one machine's 40 sessions held), so a
@@ -637,7 +640,7 @@ export function broughtWork(
 	const homes = new Set(own.map((address) => `@${address}`));
 	return messages.some((one) => {
 		if (!isRecord(one) || !Array.isArray(one.to)) return true;
-		if (typeof one.from === "string" && saidByNode(one.from)) return false;
+		if (typeof one.from === "string" && namesNoCell(one.from)) return false;
 		return one.to.some(
 			(to) =>
 				typeof to === "string" && (homes.has(to) || to.startsWith(QUEST_GROUP)),

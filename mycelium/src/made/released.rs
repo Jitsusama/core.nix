@@ -1,7 +1,9 @@
 //! A make's release as the book keeps it: the line a release
-//! writes, the name it takes off the lists of agents' machines, and
-//! the reading of what was last released at a place.
+//! writes, the name it takes off the lists of agents' machines, the
+//! reading of what was last released at a place, and that of each
+//! name's newest make, released or not.
 
+use std::collections::BTreeMap;
 use std::io;
 
 use serde_json::json;
@@ -100,5 +102,32 @@ impl Book {
             }
         }
         Ok(last.filter(|_| !any && standing.is_empty()))
+    }
+
+    /// The newest make of each machine this realm's node made, by
+    /// its name, whether or not it was released since: what a
+    /// machine long let go was booked with, which
+    /// [`Book::standing`] keeps no longer. A line of another
+    /// realm, or of none, is no make of this realm's. A make whose
+    /// line was cut short is read past, so the make before it of
+    /// that name is answered.
+    ///
+    /// # Errors
+    ///
+    /// When the book is there but can't be read.
+    pub fn newest_made(&self) -> io::Result<BTreeMap<String, Made>> {
+        let bytes = match std::fs::read(&self.path) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(BTreeMap::new()),
+            Err(error) => return Err(error),
+        };
+        let mut newest = BTreeMap::new();
+        for line in String::from_utf8_lossy(&bytes).lines() {
+            let kept = kept(line).0.filter(|kept| kept.realm == self.realm);
+            if let Some(made) = kept.and_then(|kept| kept.made) {
+                newest.insert(made.machine.clone(), made);
+            }
+        }
+        Ok(newest)
     }
 }

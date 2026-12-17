@@ -19,11 +19,7 @@ import type {
 import { Type } from "@sinclair/typebox";
 import { citeListing } from "../../lib/core/result/listing.ts";
 import { openSessionStore } from "../../lib/core/result/location.ts";
-import {
-	ambientSession,
-	sessionKeyOf,
-	sessionSlot,
-} from "../../lib/core/session/index.ts";
+import { ambientSession, sessionKeyOf } from "../../lib/core/session/index.ts";
 import { askAuthored } from "../../lib/internal/session/authored.ts";
 import { noPersonRefusal } from "../../lib/internal/session/no-person.ts";
 import {
@@ -37,7 +33,6 @@ import {
 	LOOK_KINDS,
 	type Look,
 	looksToWithdraw,
-	pointAt,
 	refusalOf,
 	withdrawLook,
 } from "../../lib/mesh/looks/looks.ts";
@@ -57,17 +52,16 @@ import { commandTray, WAIT_MOST_SECONDS } from "../../lib/mesh/sensed.ts";
 import { leasesText } from "./leases.ts";
 import {
 	crossingRefusal,
-	listedSaid,
 	looksCross,
 	lowerLook,
 	pickTeller,
 	targetSaid,
 	tellLooksThrough,
 } from "./look-want.ts";
-import { sayLookCopy, sayLooks } from "./looks-clock.ts";
+import { sayLooks } from "./looks-clock.ts";
 import { refusedSection } from "./refusals.ts";
 import { sendDrawing } from "./send-drawing.ts";
-import { looksTakenBack, lookTold, waitTold } from "./tools/ask.ts";
+import { looksTakenBack, waitTold } from "./tools/ask.ts";
 import { BEARING_TOOL, bearing } from "./tools/bearing.ts";
 import { behindSaid } from "./tools/behind.ts";
 import { END_TOOL, type EndParams, end } from "./tools/end.ts";
@@ -80,6 +74,7 @@ import {
 	peersText,
 	tiesText,
 } from "./tools/groups.ts";
+import { layLook, showHeldReviews } from "./tools/held-review.ts";
 import { type Answer, answer, type Local, peers } from "./tools/local.ts";
 import {
 	asRead,
@@ -114,6 +109,7 @@ import {
 	sendAcross,
 	unsentIsAnError,
 } from "./tools/send.ts";
+import { SEND_SNIPPET } from "./tools/send-words.ts";
 import {
 	carriedCell,
 	type SenseParams,
@@ -121,8 +117,9 @@ import {
 	sense,
 	takeUpWait,
 } from "./tools/sense.ts";
+import { keepStood, senseSlot } from "./tools/sense-carried.ts";
 import { SENSE_SAYS } from "./tools/sense-words.ts";
-import { raisedShared } from "./tools/shared-look.ts";
+import { SETTLE_TOOL, settle } from "./tools/settle.ts";
 import {
 	type SproutParams,
 	seatOf,
@@ -130,12 +127,10 @@ import {
 	sproutTool,
 } from "./tools/sprout.ts";
 import { stop } from "./tools/stop.ts";
+import { SAID_AGAIN } from "./tools/wait-first-raised.ts";
 import { sayToDos, waitAsked } from "./wait.ts";
 
 export type { Local } from "./tools/local.ts";
-
-/** The slot keeping what a session's mesh_sense holds between its calls. */
-const SENSE_SLOT = "agentic-harness.mesh-workflow.sense.v1";
 
 /** A target a change's host could claim: a web address, not a file or a session. */
 const WEB_ADDRESS = /^https?:\/\//i;
@@ -163,6 +158,9 @@ export function registerTools(
 	atRunEnd: (run: () => void) => void = (run) => pi.on("agent_end", run),
 	// Where the quests keep what waits on the person, for person_needs.
 	asksFrom: () => AsksFrom | undefined = () => undefined,
+	// How something waits for this load's end, as `atRunEnd` for a run's.
+	atLoadEnd: (end: () => void) => void = (end) =>
+		pi.on("session_shutdown", end),
 ): void {
 	// A pick on a look raised before a reload is told through this load.
 	const tellPick = pickTeller(pi);
@@ -204,14 +202,13 @@ export function registerTools(
 		// The always-visible tool list names only tools with a snippet. Without
 		// one a session reading it after a reload concluded it had no mesh
 		// tools and went through codemode; one line names them all.
-		promptSnippet:
-			"Message the other pi sessions on this machine; mesh_read, mesh_groups, mesh_join, mesh_leave and mesh_stop read the mesh and shape who hears what, mesh_wait says what waits on the person, mesh_sprout starts new work as a cell of its own, mesh_bearing reads the one bearing a group keeps or lays the next, mesh_recall finds which cell, live or ended, holds context you lack and says it in that cell's own words, mesh_sense sets up a receptor that watches (monitors) a pull request (PR), Slack, a meeting on the calendar, a call or a branch's head, main's or one by its name, rather than polling it, and mesh_end ends this session itself with its work unfinished, what it held put to its web first; no session ends another.",
+		promptSnippet: SEND_SNIPPET,
 		description: `Send a message to other pi sessions (peers) on this machine; it joins their conversation as context. Only a question or hold put to a peer, or an answer to its question, starts its turn; an fyi or finding is read with its next turn. Send only what changes what a peer should do (a hold before a reboot, a switch or a merge; a question only it can answer) or concerns what it owns (a finding). Never send progress, acknowledgements, thanks or word of heavy work, which the machine's queue orders by itself. Address the narrowest group that reaches everyone affected: a peer's address (5GV2AH), alone for a question to it, since everyone in a group reads what goes there; its hypha's (#quest/5gv2ah, hyphae under it too) or repository's (#repo/agentic-harness-pi); a named group (#harness), which sending joins; or #machine, which everyone hears and which takes only holds and the answers ending them. When you don't know who holds what you need, send to need with about saying what it is about: it goes to the one live cell that works on it, found by the node's hubs and ties, and is refused, passed to nobody in its place, when none is within reach. A question or finding about words no listed cell works on at all starts a cell for it, with nobody's word, where the session's node can say who asked (on a cloud machine), and the answer says where; so put a need to the network before asking a named cell that only might know. A need that reached you and is no work of yours is not yours to answer in its asker's place: answer it with re and notMine, and it goes on by itself. ${NEED_GRANTS_NOTHING} A question goes to peers' addresses alone: with a named group in \`to\`, or with \`to\` left out where the mesh would pick one, it is refused, since it would start a turn in every member. A question to several peers asks each. A message opening by naming peers ('P9R1KI: may I') goes to them alone. When the person asks to pause other sessions' work, as before a reboot, send a hold to #machine asking each peer to answer once parked, then answer it yourself with re and endsHold when work may resume; a reboot ends it too. Answering your own hold without endsHold leaves it held. A pause sent as a question or fyi leaves sessions parked. When the person says another peer's hold is over, answer it with endsHold. Leave \`to\` out and the mesh picks, saying where. mesh_groups lists the groups.`,
 		parameters: Type.Object({
 			to: Type.Optional(
 				Type.String({
 					description:
-						"Comma-separated groups: peer addresses such as P9R1KI, groups such as #harness, need for the live cell that works on what it is about, person for the person's steward, which carries only what needs the person (where no steward is set, it reads as orchestrator), orchestrator for the orchestrator above this peer's hypha (or, where its hypha has none, its hub from use: the live cell above it is most tied to, an address only), or machine. Leave it out and the mesh picks, saying where and why",
+						"Comma-separated groups: peer addresses such as P9R1KI, groups such as #harness, need for the live cell that works on what it is about, person for the person's steward, which carries only what needs the person, or machine. Leave it out and the mesh picks, saying where and why",
 				}),
 			),
 			intent: StringEnum(SENT_INTENTS, {
@@ -313,6 +310,7 @@ export function registerTools(
 	});
 
 	pi.registerTool({ ...BEARING_TOOL, execute: using(bearing) });
+	pi.registerTool({ ...SETTLE_TOOL, execute: using(settle) });
 
 	pi.registerTool({ ...RECALL_TOOL, execute: using(recall) });
 
@@ -448,6 +446,7 @@ export function registerTools(
 						"What they do, step by step, a few words each; required for a new item",
 				}),
 			),
+			...SAID_AGAIN,
 			done: Type.Optional(
 				Type.Boolean({ description: "It no longer waits: settles the item" }),
 			),
@@ -476,6 +475,11 @@ export function registerTools(
 			});
 		}, "kept"),
 	});
+
+	// A review the posting gate holds for the person's say is shown to
+	// them on a row the mesh words itself (tools/held-review.ts). It
+	// answers no more once this load ends, so a reload's next one does.
+	atLoadEnd(showHeldReviews(pi.events, local, tellPick));
 
 	pi.registerTool({
 		name: "show_person",
@@ -618,26 +622,15 @@ export function registerTools(
 				const why = hollow ? `${windowed} ${NO_REAL_CHOICE}` : windowed;
 				return refusals.answer(why, at.quests, quest);
 			}
-			const now = new Date();
-			const pointer = {
-				session: at.peer.session,
-				address: at.peer.signature,
-				...(quest ? { quest } : {}),
-			};
-			// One that stood before this pointing is said again, not opened.
-			const stood = looksToWithdraw(at.looks, pointer, kind, target);
-			const dir = at.looks;
-			const look = pointAt(dir, pointing, pointer, now);
 			if (goByStake(pointing)) refusals.passedByStake(at.quests, quest);
-			sayLooks(at.peer, dir, pointer);
-			const again = stood.some((one) => one.id === look.id);
-			const told = await lookTold(at, look, again, now);
-			// A look to read can wait beneath what the session asks of him.
-			const where = looksCross()
-				? await raisedShared(look, tellPick, ctx, quest, signal, (copy) =>
-						sayLookCopy(at.peer, dir, pointer, look, copy),
-					)
-				: listedSaid(look);
+			const { look, told, where } = await layLook(
+				at,
+				at.looks,
+				pointing,
+				tellPick,
+				ctx,
+				signal,
+			);
 			return answer(
 				`${where} ${leavingOf(look)}${look.choices ? " What they pick comes back as a message." : ""}${hollow ? ` ${NO_REAL_CHOICE} ${WENT_AS_READ}` : ""}${noticeKindLeftOff(params) ? ` ${NOTICE_KIND_LEFT_OFF}` : ""}${told.note ? ` ${told.note}` : ""}`,
 				{ look, ...(told.record ? { ask: told.record } : {}) },
@@ -670,13 +663,17 @@ export function registerTools(
 		// Named now: the wait reads the tray long after this call, when no
 		// session is the one running.
 		const session = ambientSession();
-		return takeUpWait(work, {
+		const state = senseSlot<SenseState>();
+		const taking = takeUpWait(work, {
 			tray: commandTray(
 				() => carriedCell(work),
 				() => session,
 			),
-			state: sessionSlot<SenseState>(SENSE_SLOT, undefined, () => ({})),
+			state,
 		});
+		// Bound once the wait gave what it had read: the log holds the same.
+		keepStood(state, pi);
+		return taking;
 	});
 
 	pi.registerTool({
@@ -720,7 +717,7 @@ export function registerTools(
 						() => cell,
 						() => session,
 					),
-					state: sessionSlot<SenseState>(SENSE_SLOT, ctx, () => ({})),
+					state: keepStood(senseSlot<SenseState>(ctx), pi, ctx),
 					hold: (label, carry) =>
 						findJobHost(pi.events)?.start({ kind: "sense", label, carry }),
 					watched: (id) => findSenseWatcher(pi.events)?.reads(id) ?? false,
@@ -758,7 +755,7 @@ export function registerTools(
 		exposure: "deferred",
 		label: "Mesh",
 		description:
-			"Read what waits on the person across the machine: every cell that needs them (asked, held at an approval or blocked), longest waiting first, with what it asks; their look list, newest first; what they said to sessions from outside their windows in the last day, with whether each was taken up, is being worked on or was answered; and what the hyphae have waiting on them in Needs You, ready first. It only reads: the person acts on these with /needs or in the launcher, and no tool answers, opens or clears anything in their name. Use it when asked what needs them, what is waiting or what is on their list.",
+			"Read what waits on the person across the machine: every cell that needs them (asked, held at an approval or blocked), oldest session first, with what it asks; their look list, newest first; what they said to sessions from outside their windows in the last day, with whether each was taken up, is being worked on or was answered; and what the hyphae have waiting on them in Needs You, ready first. It only reads: the person acts on these with /needs or in the launcher, and no tool answers, opens or clears anything in their name. Use it when asked what needs them, what is waiting or what is on their list.",
 		parameters: Type.Object({}),
 		execute: async (_id, _params, signal, _onUpdate, ctx) => {
 			const now = Date.now();

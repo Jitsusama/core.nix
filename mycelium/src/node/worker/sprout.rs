@@ -15,8 +15,8 @@
 //! below, and the node's own listing names the one session in that hold.
 //! The ask carries its words and, at most, a folder within that
 //! hold's tree, the word that asks for no repository ([`asks_none`]),
-//! a repository this machine cuts a tree of ([`repository`]), or a
-//! machine beside and a zone; a name for its start; and
+//! a zone or a repository this machine cuts a tree of ([`cut_here`],
+//! [`repository`]), or a machine beside and a zone; a name for its start; and
 //! what a person's sprout may say too: the model its session runs on,
 //! where the machine's choice is only the default, what the machine it
 //! begins on must be, and the cell its work comes from. None of those
@@ -27,9 +27,11 @@
 mod asked;
 mod below;
 mod beside;
+mod cut_here;
 mod early;
 mod emptied;
 mod ends_with;
+mod gives;
 mod lanes;
 pub(super) mod maker;
 mod placed;
@@ -52,7 +54,7 @@ use crate::record::Session;
 use crate::store::Store;
 use crate::wire::{By, Maker, Response, Start, Started};
 pub(super) use asked::{Lane, Sprouting, Told, told};
-use asked::{lane, stood};
+use asked::{lane, stood, told_apart};
 pub(super) use beside::{Asks, EndStarted, Ended, ended, lacking, said_looser};
 use beside::{Begins, fenced_as};
 pub(crate) use ends_with::{end_asked, end_with_its_sprouts};
@@ -70,9 +72,10 @@ use within::{asks_none, folder_within};
 /// begun here is answered once a session of it is present, with that
 /// session's address, or with none where none is present by the time
 /// its answer must leave ([`below::present`]). Its start says how
-/// the asking hold stood and what was said typed ([`stood`]). One
-/// that names the id its quest is made under runs a sprout's own
-/// command here too, that id in its seed ([`lane`]). One that names a
+/// the asking hold stood and what was said typed ([`stood`]), and
+/// its seed holds the models its asker said the person named. One
+/// that names the id its quest is made under, or whose asker's realm
+/// a starter chose, runs a sprout's own command ([`lane`]). One that names a
 /// machine beside this one ([`beside::begins`]) is placed there by the
 /// same start, which asks it of that room through the link reaching
 /// it, saying which cell asked and declaring the agent fence, under
@@ -83,6 +86,8 @@ use within::{asks_none, folder_within};
 /// present there, or refused naming it, ended by nothing
 /// ([`beside::present`]). One that names the machine that made this
 /// one is asked of it so too, strict and with no repository ([`maker`]).
+/// One of its asker's quest on a worker machine beside this one gives
+/// that machine the quest first, on this machine's word ([`gives`]).
 /// With the lane it says the fence it declared for the lane's start.
 pub(super) async fn sprout<S: Store>(
     shared: &Shared<S>,
@@ -108,9 +113,12 @@ pub(super) async fn sprout<S: Store>(
     let (on, folder, zone) = named(shared, (&hold, &session.address), begins, sent_on);
     let beside = on != shared.machine;
     let who = (hold.as_str(), session.address.as_str());
-    let (command, hashed) = lane(who, names, words, (own, beside), asked.model.as_ref());
+    let stood = stood(shared, (&record, who.1), client, asked.says());
+    let told = (asked.model.as_ref(), stood.models());
+    let apart = told_apart(shared, &session.id, beside);
+    let (command, hashed) = lane(who, names, words, (own, apart), told);
     let needs = std::iter::once(Need::Machine(on));
-    let start = Start {
+    let mut start = Start {
         work: Work {
             needs: needs.chain(asked.needs.iter().cloned()).collect(),
             prefers: Vec::new(),
@@ -124,13 +132,7 @@ pub(super) async fn sprout<S: Store>(
         },
         folder,
         strict: true,
-        asked: Some(stood(
-            shared,
-            (&record, (&session.id, &session.address)),
-            hashed,
-            client,
-            asked.says(),
-        )),
+        asked: Some(stood.asked((&session.id, &session.address), hashed)),
         command,
         may_cost: false,
         carries: false,
@@ -158,6 +160,7 @@ pub(super) async fn sprout<S: Store>(
         unfenced: None,
         sprouted_from: Some(hold.clone()),
     }));
+    let gift = gives::gift(shared, &session, names.1, &mut start).await;
     let began = match node.started(start, 0).await {
         Ok(Response::Started(started)) => {
             said_of(&session.address, &hold, &asked.tolerates, Ok(&started));
@@ -174,7 +177,7 @@ pub(super) async fn sprout<S: Store>(
             Err(why)
         }
     };
-    began.map(|lane| (lane, fence))
+    gift.settled(shared, began).await.map(|lane| (lane, fence))
 }
 
 /// Answers the sprout `asked` on the connection it was asked on:

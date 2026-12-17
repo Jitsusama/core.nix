@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	saidOnScreen,
 	saidUnseen,
+	stayedOf,
 } from "../../../../lib/internal/carry/stayed-said.ts";
 
 afterEach(() => vi.restoreAllMocks());
@@ -15,6 +16,45 @@ const STAYED = [
 	{ path: "/home/joel/src/a", why: "it is on no branch" },
 	{ path: "/home/joel/src/b", why: "it is gone" },
 ];
+
+describe("what a carry left here, of the trees it took up", () => {
+	it("is each tree refused or skipped with why, and each that went without some of its other branches with which", () => {
+		const tree = {
+			path: "~/src/c",
+			origin: "git@example.com:o/c.git",
+			branch: "topic",
+			head: "a".repeat(40),
+			needs: [],
+		};
+
+		expect(
+			stayedOf([
+				...STAYED.map((one, at) => ({
+					kind: at === 0 ? ("refused" as const) : ("skipped" as const),
+					...one,
+				})),
+				{ kind: "carried", path: "/home/joel/src/c", tree },
+				{
+					kind: "carried",
+					path: "/home/joel/src/d",
+					tree: {
+						...tree,
+						others: {
+							branches: [],
+							stayed: '1 of its other local branches stayed: "far".',
+						},
+					},
+				},
+			]),
+		).toEqual([
+			...STAYED,
+			{
+				path: "/home/joel/src/d",
+				why: 'It went, but 1 of its other local branches stayed: "far".',
+			},
+		]);
+	});
+});
 
 describe("a carry's trees that stayed, said on the session's screen", () => {
 	it("are said once, each with why, where the session has a screen", () => {

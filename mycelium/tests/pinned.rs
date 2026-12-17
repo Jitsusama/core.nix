@@ -808,7 +808,7 @@ fn nothing_the_machine_that_keeps_copies_says_of_a_quest_is_taken() {
     shares(far, THEIRS, false);
     says(
         home,
-        "spoke of QEST-20261117-HARBOR, and nothing it says of a quest is taken",
+        "spoke of QEST-20261117-HARBOR, and nothing it says of a hypha is taken",
     );
     shares(home, QUEST, false);
     let theirs = record(far, QUEST);
@@ -838,7 +838,7 @@ fn nothing_the_machine_that_keeps_copies_says_of_a_quest_is_taken() {
         said.matches(", spoke of ").count(),
         said.matches(" is linked as the machine that keeps copies")
             .count(),
-        "the log says so once a link, of the first quest alone: {said}"
+        "the log says so once a link, of the first hypha alone: {said}"
     );
 }
 
@@ -853,14 +853,14 @@ fn a_link_to_the_machine_that_keeps_copies_says_its_dial_and_its_keys() {
     let (_kestrel, _tern) = kestrel_beside_tern(home, far, Some(A_WHOLE_KEY));
     let said = says(
         home,
-        "tern is linked as the machine that keeps copies of the quests this machine shares",
+        "tern is linked as the machine that keeps copies of the hyphae this machine shares",
     );
     let known = home.join("known");
     let wanted = format!(
         "reached at 192.0.2.7 by a dial that reads no SSH configuration file and \
          takes no key but one named in {}, which holds 1 line that could name a key \
          ({ITS_PRINT}) and which this node's account can write: it is sent what an open view \
-         of each quest reads and no more, nothing it says of a quest is taken, and it is \
+         of each hypha reads and no more, nothing it says of a hypha is taken, and it is \
          refused all a worker is",
         known.display()
     );

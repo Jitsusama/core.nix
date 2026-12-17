@@ -122,6 +122,27 @@ unicode-width = "=0.2.3"
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2"
 
+# The command's allocator where it is built for x86_64 Linux with glibc,
+# whose own keeps what each thread freed for that thread to use again: a node
+# copies megabytes on whichever thread a change to a shared hypha lands,
+# and the bench of what it shares (benches/shared) left it holding over
+# six times what it used at rest. jemalloc's own thread gives what was
+# freed back, and `background_threads` has it run with no word in the
+# node's environment, which every program a node starts would be
+# handed too. Every process of the command runs it, a session's holder
+# and a short verb as a node. How long it keeps what was freed, and in
+# how many arenas, is told to the crate that builds it by a word
+# cargo puts in the build's environment (.cargo/config.toml), which
+# a build run from another folder isn't given: it keeps jemalloc's
+# own, and tests/freed.rs fails on it. A Mac's build and the static one keep
+# their system's: neither was measured. So does a build for aarch64,
+# where jemalloc takes its page size from the machine that builds it
+# and must be built for pages no smaller than those of the machine
+# that runs it: core's Apple laptops run 16K pages, and no build for
+# them was tried.
+[target.'cfg(all(target_os = "linux", target_env = "gnu", target_arch = "x86_64"))'.dependencies]
+tikv-jemallocator = { version = "0.8", features = ["background_threads"] }
+
 [dev-dependencies]
 tempfile = "3"
 # Paused time, so a test of a long wait waits on nothing.
@@ -143,6 +164,10 @@ harness = false
 
 [[bench]]
 name = "presences"
+harness = false
+
+[[bench]]
+name = "shared"
 harness = false
 
 [[bench]]

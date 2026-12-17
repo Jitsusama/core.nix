@@ -130,7 +130,6 @@ import { sessionSlot } from "../../../lib/core/session/index.ts";
 import {
 	dropWanted,
 	leftOnItsRow,
-	noteWanted,
 	takeBackDoor,
 	waitsOnWord,
 	yesTo,
@@ -147,7 +146,6 @@ import { noPersonHere } from "../../../lib/internal/session/no-person.ts";
 import { personWroteIn } from "../../../lib/internal/session/person-behind.ts";
 import { wantsShown } from "../../../lib/internal/session/wants.ts";
 import { FROM_PERSON, questAddress } from "../../../lib/mesh/address.ts";
-import { builtFromAt } from "../../../lib/mesh/built-from.ts";
 import { hostedChange } from "../../../lib/mesh/looks/own-asked.ts";
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
 import {
@@ -155,12 +153,14 @@ import {
 	openLeftHeldOn,
 	openLeftSince,
 } from "../../../lib/mesh/looks/own-open.ts";
-import { trunkHeldDir } from "../../../lib/mesh/looks/trunk-held.ts";
+import { reachReadSaid } from "../../../lib/mesh/looks/reach-read.ts";
 import {
 	notOnSaid,
+	reachAsksHere,
 	type Undelivered,
 	undeliveredAsked,
 	unreadSaid,
+	unsaidSaid,
 } from "../../../lib/mesh/looks/undelivered.ts";
 import { openOnQuest, questsListed } from "../../../lib/mesh/open-on-quest.ts";
 import { waitingFolder } from "../../../lib/mesh/waiting.ts";
@@ -173,10 +173,13 @@ import {
 	personAskedAtSeal,
 } from "../sessions/cell-asked-at-birth.ts";
 import {
+	askedAnew,
 	backRefused,
 	closeOnTypedYes,
+	heldAgain,
 	KEEP_IT_OPEN,
 	leftRefused,
+	yesForWhatItShowed,
 } from "../sessions/left-close.ts";
 import type { QuestState } from "../state.ts";
 import { ownDraftsToClose } from "./seal.ts";
@@ -540,26 +543,31 @@ export async function undeliveredAtSeal(
 	if (!state.questId || !concludesLoaded(state, action, params)) {
 		return undefined;
 	}
-	return undeliveredAsked(ownChangesBeside(stateDir("looks")), state.questId, {
-		trunkHeld: trunkHeldDir(),
-		built: () => builtFromAt(),
-		gh: async (args) =>
-			(
-				await pi.exec("gh", [...args], {
-					timeout: HOST_PATIENCE_MS,
-					...(signal ? { signal } : {}),
-				})
-			).stdout,
-		now: Date.now(),
-	});
+	return undeliveredAsked(
+		ownChangesBeside(stateDir("looks")),
+		state.questId,
+		reachAsksHere(
+			async (args) =>
+				(
+					await pi.exec("gh", [...args], {
+						timeout: HOST_PATIENCE_MS,
+						...(signal ? { signal } : {}),
+					})
+				).stdout,
+			Date.now(),
+		),
+	);
 }
 
 /**
  * The answer `result` of a conclude that went on, with what of the
  * quest is `undelivered` said after it: the changes it merged that
  * are not on a machine of the person's, where it concluded all the
- * same (a session's own quest, or theirs on their yes), and those
- * nothing could be held against. A refusal is answered as it was.
+ * same (a session's own quest, or theirs on their yes), those
+ * nothing could be held against, and which machines its changes were
+ * held against and which they could not be, so a conclude that read
+ * every change as delivered says of which machines that is true. A
+ * refusal is answered as it was.
  */
 export function saidWithSeal(
 	result: QuestResult,
@@ -574,6 +582,9 @@ export function saidWithSeal(
 				]
 			: []),
 		...[unreadSaid(undelivered.unread)].filter((line) => line !== undefined),
+		...[reachReadSaid(undelivered.machines, true)].filter(
+			(line) => line !== "",
+		),
 	];
 	if (said.length === 0) return result;
 	return { ...result, message: `${result.message} ${said.join(" ")}` };
@@ -678,6 +689,15 @@ export function sealHeld(
 						? HELD_AS_THEIRS.wrote
 						: undefined;
 	if (why === undefined && !nobodys) return goesOn();
+	const named = state.questTitle ? `the hypha ${state.questTitle}` : quest;
+	const with_ = (whom: string) => SAID_TOGETHER.format(open(whom));
+	// What their yes would be a yes to, apart from why the session asks.
+	const asked =
+		action === "conclude"
+			? `autolysing ${named}, with ${with_("you")}`
+			: `regressing ${named}${closing ? `, and closing ${count(closing, "draft")} of yours that nobody else touched` : ""}`;
+	// A yes they gave on a row that came back is for what it showed.
+	yesForWhatItShowed(state, session, key, asked);
 	const yes = yesTo(session, key, Date.now());
 	if (yes !== undefined) {
 		closeOnTypedYes(state, yes);
@@ -691,7 +711,6 @@ export function sealHeld(
 	) {
 		return undefined;
 	}
-	const named = state.questTitle ? `the hypha ${state.questTitle}` : quest;
 	if (why === undefined) {
 		// Nothing shows whose it is: it stays open and nothing rings. A
 		// row that stood from before goes, but for one they answered.
@@ -701,7 +720,9 @@ export function sealHeld(
 		return refuse(namesNobody(named, action));
 	}
 	const theirs = why.opens(named);
-	const with_ = (whom: string) => SAID_TOGETHER.format(open(whom));
+	// Said to the session after what is open, never on the person's row.
+	const reach = reachReadSaid(undelivered?.machines, true);
+	const reached = reach === "" ? "" : ` ${reach}`;
 	if (mergeAlone) {
 		// All that is open is what it merged that is not on a machine of
 		// the person's, which no word of theirs delivers: no row is raised,
@@ -712,8 +733,12 @@ export function sealHeld(
 			if (!leftOnItsRow(session, act)) dropWanted(session, act);
 		}
 		const each = SAID_TOGETHER.format(notOnSaid(notOn, notOn.length));
+		// One not known only for want of a living session's code is told
+		// with its cause and the way on (XL4N3E, 17 December).
+		const unsaid = unsaidSaid(notOn);
+		const notKnown = unsaid === undefined ? "" : ` ${unsaid}`;
 		return refuse(
-			`${theirs}, and all that is open of it is ${each}: merged, not delivered. No row is raised for the person and nothing is asked of them, since no word of theirs puts a change on a machine: don't ask them another way. Rest, and autolyse by the same call, which asks their machines afresh each time, once each change is on every machine named with it: that needs no word of theirs.`,
+			`${theirs}, and all that is open of it is ${each}: merged, not delivered. No row is raised for the person and nothing is asked of them, since no word of theirs puts a change on a machine: don't ask them another way. Rest, and autolyse by the same call, which asks their machines afresh each time, once each change is on every machine named with it: that needs no word of theirs.${notKnown}${reached}`,
 		);
 	}
 	if (action === "conclude") keepOpenItems(session, quest, state.questDir);
@@ -722,52 +747,44 @@ export function sealHeld(
 	// them to type a yes in, which takes it as it took a row's.
 	const asks = reason !== "";
 	const typed = session.hasUI === true;
-	// What their yes would be a yes to, apart from why the session asks.
-	const asked =
-		action === "conclude"
-			? `autolysing ${named}, with ${with_("you")}`
-			: `regressing ${named}${closing ? `, and closing ${count(closing, "draft")} of yours that nobody else touched` : ""}`;
 	const says = action === "conclude" ? "Autolyse It" : "Regress It";
-	// A row a line of theirs lowered is back for their press where the
-	// call comes inside a run a line of theirs began.
-	const back = asks
-		? backRefused(state, session, key, action, named, says)
+	const what =
+		action === "conclude"
+			? `${asked}${asks ? `; its session says: ${reason}` : ""}`
+			: `${asked}: ${reason}`;
+	const row = asks
+		? {
+				yes: says,
+				leave: KEEP_IT_OPEN,
+				since: why.since,
+				typed,
+				asks: asked,
+			}
+		: undefined;
+	// A row they lowered, by a line or on its row, is back for their
+	// press where the call comes inside a run a line of theirs began.
+	const back = row
+		? backRefused(state, session, key, action, named, says, { what, row })
 		: undefined;
 	if (back) return back;
 	// Asked before their leaving is read: an act they left is asked anew
 	// once it has waited half a day, so a quest is not kept from closing
 	// for the life of the session by one answer.
-	const fresh =
-		(asks || typed) &&
-		noteWanted(
-			session,
-			key,
-			action === "conclude"
-				? `${asked}${asks ? `; its session says: ${reason}` : ""}`
-				: `${asked}: ${reason}`,
-			Date.now(),
-			asks
-				? {
-						yes: says,
-						leave: KEEP_IT_OPEN,
-						since: why.since,
-						typed,
-						asks: asked,
-					}
-				: undefined,
-		);
+	const fresh = (asks || typed) && heldAgain(state, session, key, what, row);
+	// A row that stood again and asks another thing now says so, counted.
+	if (fresh) askedAnew(state, session, key, asked);
 	if (!fresh && leftOnItsRow(session, key)) {
-		return leftRefused(state, session, key, action, named);
+		return leftRefused(state, session, key, action, named, asked);
 	}
 	if (!asks) {
 		return refuse(
-			`${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't autolyse it. No row is raised for them by this call. Close what is open and autolyse again, which needs no word of theirs. ${rowOffered(why === HELD_AS_THEIRS.start)}`,
+			`${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't autolyse it. No row is raised for them by this call. Close what is open and autolyse again, which needs no word of theirs. ${rowOffered(why === HELD_AS_THEIRS.start)}${reached}`,
 		);
 	}
 	const held = `The ${saidSeal(action)} is held on a row in their launcher, and you are told their answer at once: on their yes, ${saidSeal(action)} by the same call. Don't ask them another way.${fresh ? "" : " It is the row raised when this was first asked, and it keeps the words it had then: calling again changes nothing on it."} ${takeBackDoor(key)}`;
 	return refuse(
 		action === "conclude"
-			? `${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't autolyse it. ${held} Or close what is open and autolyse again, which needs no word of theirs.`
+			? `${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't autolyse it. ${held} Or close what is open and autolyse again, which needs no word of theirs.${reached}`
 			: `${theirs}, so this session's word alone doesn't regress it. ${held}`,
 	);
 }

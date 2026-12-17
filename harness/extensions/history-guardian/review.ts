@@ -34,6 +34,10 @@ import {
 	type GuardianResult,
 } from "../../lib/guardian/types.ts";
 import { GUARDS } from "../../lib/internal/guardian/guards.ts";
+import {
+	CANT_ASK_HERE,
+	drawsNothing,
+} from "../../lib/internal/session/no-screen.ts";
 import { stripHeredocBodies, stripShellData } from "../../lib/shell/index.ts";
 import { renderMarkdown } from "../../lib/ui/content-renderer.ts";
 import { count } from "../../lib/ui/count.ts";
@@ -137,6 +141,14 @@ export const riskyHistoryGuardian: CommandGuardian<HistoryFindings> = {
 		if (approval.kind === "go") return ALLOW;
 		if (approval.kind === "held")
 			return { block: true, reason: approval.reason };
+		// Bound with no screen of pi's, the panel below would answer
+		// nothing at once, which reads as its person's cancel. They were
+		// shown nothing, so the refusal says that it could not ask.
+		if (!ctx.hasUI && drawsNothing(ctx))
+			return {
+				block: true,
+				reason: `Not run: ${title} waits on the person's yes, and ${CANT_ASK_HERE}. Say in your reply what you would run and why, so they read it there.`,
+			};
 
 		const asked = await approval.asked((closer) =>
 			promptSingle(ctx, {

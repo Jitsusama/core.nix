@@ -274,6 +274,8 @@ describe("a session's watch over its will", () => {
 		);
 		return {
 			start: () => handlers.get("session_start")?.({ reason: "startup" }, ctx),
+			// Pi hands each event a context made afresh for it.
+			runEnds: () => handlers.get("agent_end")?.({ messages: [] }, { ...ctx }),
 			parks: (session = SESSION) =>
 				heard.get(PARKING)?.({ session, addresses: [] }),
 			asked: (over: Record<string, unknown> = {}) =>
@@ -316,6 +318,26 @@ describe("a session's watch over its will", () => {
 		await vi.advanceTimersByTimeAsync(0);
 
 		session.asked();
+
+		expect(willOf(places.flow, SESSION)?.wakes_at).toBe(hence(22));
+	});
+
+	// A cell a sprout starts is on no hypha as it starts and takes one
+	// up in its first run: unlearnt, it would park naming no time and
+	// rest until a word woke it.
+	it("names a time for a session that took up its hypha after it started", async () => {
+		let quest: string | undefined;
+		places = { ...places, questOf: async () => quest };
+		const session = watched(nobody);
+		session.start();
+		await vi.advanceTimersByTimeAsync(0);
+		session.parks();
+		expect(willOf(places.flow, SESSION), "on no hypha yet").toBeUndefined();
+
+		quest = QUEST;
+		session.runEnds();
+		await vi.advanceTimersByTimeAsync(0);
+		session.parks();
 
 		expect(willOf(places.flow, SESSION)?.wakes_at).toBe(hence(22));
 	});

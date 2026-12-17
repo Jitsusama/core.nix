@@ -547,10 +547,6 @@ async fn a_sprout_beside_is_refused_what_it_may_not_name_and_asks_nothing() {
         ("wren", "a room no link here reaches"),
         ("kestrel", "the machine that made this one, though a room"),
         ("osprey", "a machine that declares itself no room"),
-        (
-            "skiff",
-            "this machine, though a link reached one saying its name",
-        ),
         ("gull", "a machine nothing here knows"),
     ] {
         let asked = json!({"words": ["hello"], "on": on, "zone": "areas/rows"});
@@ -581,9 +577,19 @@ async fn a_sprout_beside_is_refused_what_it_may_not_name_and_asks_nothing() {
             .expect_err("no zone a cut is given");
         assert!(refused.contains("names a zone"), "{zone:?}: {refused}");
     }
-    let here = json!({"words": ["hello"], "zone": "areas/rows"});
-    let refused = sprouts(&shared, here).await.expect_err("a zone, here");
-    assert!(refused.contains("only on a room beside"), "{refused}");
+    // Its own machine named is this machine, though a link reached
+    // one saying its name: it is asked over no link, and here cuts
+    // no tree.
+    for here in [
+        json!({"words": ["hello"], "on": "skiff", "zone": "areas/rows"}),
+        json!({"words": ["hello"], "zone": "areas/rows"}),
+    ] {
+        let refused = sprouts(&shared, here).await.expect_err("a zone, here");
+        assert!(
+            refused.contains("skiff declares no way to cut a tree"),
+            "a zone here, where no tree is cut, is refused saying so: {refused}"
+        );
+    }
     // Which machine made this one can't be read, so no room is told
     // from it.
     let made_by = dir.path().join("state").join("made-by");

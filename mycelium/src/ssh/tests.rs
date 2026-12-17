@@ -164,6 +164,7 @@ fn the_acts_a_pinned_key_reaches_are_these_alone() {
         "Back",
         "Bidding",
         "Arrangement",
+        "EndedHere",
         "Share",
         "Machine",
         "Start",
@@ -180,6 +181,8 @@ fn the_acts_a_pinned_key_reaches_are_these_alone() {
         "Regrow",
         "Weigh",
         "Stands",
+        "Uses",
+        "Sessions",
         "Secret",
         "Take",
         "Carry",
@@ -199,16 +202,22 @@ fn the_acts_a_pinned_key_reaches_are_these_alone() {
         "Hands",
         "Ways",
         "Watched",
+        "Got",
         "Senses",
         "Chemosense",
         "Started",
         "HandedOver",
         "Carries",
+        "SwearBy",
+        "Sworn",
     ];
     let says = ["Shares", "Holds", "Want", "Name", "Piece", "File"];
+    // What a key says on the stream its `bulk` ask opened.
+    let lines = ["part", "chunk", "fetch"];
     let named: Vec<String> = ASKS
         .iter()
         .map(|name| format!("ask {name}"))
+        .chain(lines.iter().map(|name| format!("bulk {name}")))
         .chain(frames.iter().map(|name| format!("frame {name}")))
         .chain(says.iter().map(|name| format!("share {name}")))
         .collect();

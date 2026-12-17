@@ -183,7 +183,7 @@ let
   # Whether a node built from `mycelium` may make carries, by
   # carry-guards.nix's own rule, what the switch warns of an account
   # setting it anyway, and whether its node is told to carry.
-  inherit (import ./carry-guards.nix { inherit lib; }) guards keepsTheLed missing;
+  inherit (import ./carry-guards.nix { inherit lib; }) guards keepsThePersons missing;
   warnedOf = account: lib.filter (lib.hasInfix "easesCarry") account.warnings;
   carriesIn =
     account:
@@ -204,45 +204,27 @@ let
   # types the lock reads them into.
   lockedLines = file: lib.splitString "\n" (builtins.readFile "${self.lib.mycelium}/src/${file}");
   rust = import ./rust-items.nix { inherit lib; };
-  # The stand-ins lacking a guard, by what the switch must say of each
-  # file a guard is looked for in: that it has no line matching the
-  # guard's pattern, named so the person can tell what form it takes, that
-  # it is missing, or nothing (`kept`) where it keeps its guard. All but
-  # `without` and `older` lack one in one file alone, so loosening either
-  # pattern lets its own case through.
+  # The stand-ins lacking the guard, by what the switch must say of the
+  # file it is looked for in: that it has no line matching the
+  # guard's pattern, named so the person can tell what form it takes, or
+  # that it is missing. `commented` names the guard in line comments
+  # alone, so loosening the pattern to take one lets its case through.
   refusedSays =
     let
       lacks = file: "${file} has no line of code matching ${guards.${file}}";
       gone = file: "${file} is missing";
-      kept = null;
-      each = says: lib.mapAttrs (file: say: if say == kept then kept else say file) says;
+      each = says: lib.mapAttrs (file: say: say file) says;
       easeFile = "src/carry/ease.rs";
-      easingFile = "src/carry/easing.rs";
     in
     lib.mapAttrs (_: each) {
       without = {
         ${easeFile} = lacks;
-        ${easingFile} = lacks;
       };
       older = {
         ${easeFile} = gone;
-        ${easingFile} = gone;
-      };
-      half = {
-        ${easeFile} = kept;
-        ${easingFile} = lacks;
-      };
-      other-half = {
-        ${easeFile} = lacks;
-        ${easingFile} = kept;
       };
       commented = {
         ${easeFile} = lacks;
-        ${easingFile} = kept;
-      };
-      commented-leads = {
-        ${easeFile} = kept;
-        ${easingFile} = lacks;
       };
     };
   refused = lib.attrNames refusedSays;
@@ -385,6 +367,7 @@ let
   );
   tellingStart = toString telling.systemd.user.services.tells-paid-machines.Service.ExecStart;
   tellingUnneeded = toString telling.systemd.user.services.tells-unneeded-machines.Service.ExecStart;
+  tellingMoved = toString telling.systemd.user.services.tells-moved-sessions.Service.ExecStart;
   # The same machine asking two providers, whose programs its unit asks
   # each hour which machines they rent, and the words that unit starts
   # with.
@@ -1075,6 +1058,17 @@ onLinux {
         touch "$out"
       '';
 
+  # The hour's moves are read whole and their first line alone is sent,
+  # on standard input, to each group; an hour with no move sends nothing
+  # and fails nothing (tells/moved.sh). The script the unit runs is held
+  # to each case in tests/tells-moved.sh, with a stand-in mycelium.
+  mycelium-tells-moved-reads-then-sends =
+    pkgs.runCommandLocal "mycelium-tells-moved-reads-then-sends" { nativeBuildInputs = [ pkgs.jq ]; }
+      ''
+        bash ${./tests/tells-moved.sh} ${lib.head (lib.splitString " " tellingMoved)}
+        touch "$out"
+      '';
+
   # Each provider's program is handed to one read, what it found is
   # printed, and a machine two hours on no list is sent as a finding to
   # each group once, and again only once it left that list and came back
@@ -1096,9 +1090,13 @@ onLinux {
   # is run as it is kept, and to those of a branch asked by its name
   # and a ref beside the branches in tests/refs-git-names.sh, the same
   # way: read by that one ls-remote, a named branch that isn't there
-  # said with no commit. Then the program a machine's reader is told
-  # for its word, with the real git, reads a repository made here, at
-  # the path the machine named for it, as each ref's commit
+  # said with no commit, an answer that lists nothing a read that
+  # failed, a unit above a ref beside the branches read as each the
+  # machine names beneath it, and three hundred named branches read by
+  # the same few programs as one. Then the program a machine's reader
+  # is told for its word, with the real git, reads a repository made
+  # here, at the path the machine named for it, as each ref's commit,
+  # and the ref the machine names for a unit above it
   # (tests/refs-reads-a-repository.sh).
   mycelium-refs-git-reads-each-head =
     let
@@ -1109,6 +1107,7 @@ onLinux {
         // {
           senses.open = [ "refs/library" ];
           readers.refs.repositories.library = "library.git";
+          readers.refs.others = [ "judged/main" ];
         }
       );
     in
@@ -1535,14 +1534,14 @@ onLinux {
         && lib.any (package: (package.pname or "") == "mycelium") apart.home.packages
       );
 
-  # Core's own lock keeps carry-guards.nix's guards, so a lock moving to
-  # a mycelium that wrote either line in a form the patterns don't accept
+  # Core's own lock keeps carry-guards.nix's guard, so a lock moving to
+  # a mycelium that wrote its line in a form the pattern doesn't accept
   # fails here, naming what it lacks, rather than every machine on core's
   # lock quietly ceasing to carry.
   mycelium-carry-guards-match-its-lock =
     holds "mycelium-carry-guards-match-its-lock"
-      "Core's locked mycelium doesn't keep carry-guards.nix's guards, so every machine on core's lock would stop carrying: change the patterns there to the lines it has, or lock a mycelium with them. What the switch would say: ${missing self.lib.mycelium}"
-      (keepsTheLed self.lib.mycelium);
+      "Core's locked mycelium doesn't keep carry-guards.nix's guard, so every machine on core's lock would stop carrying: change the pattern there to the line it has, or lock a mycelium with it. What the switch would say: ${missing self.lib.mycelium}"
+      (keepsThePersons self.lib.mycelium);
 
   # A Reopen reads three things of mycelium's as text
   # (modules/quickshell/SessionStarts.js): the two phrases its node
@@ -1648,21 +1647,21 @@ onLinux {
       (said == [ ]);
 
   # A machine's node carries only from a mycelium that keeps the person's
-  # and the leading sessions in place. Each stand-in lacking a guard says
-  # which of its files lack one, and all but two lack one in one file
-  # alone, so neither pattern can be loosened unseen; the one keeping both
-  # in other forms carries, so neither can be made too strict. The switch
+  # sessions in place. Each stand-in lacking the guard says how its file
+  # lacks it, one naming it in line comments alone, so the pattern can't
+  # be loosened unseen; the one keeping it in another form carries, so it
+  # can't be made too strict. The switch
   # warns, in the system's own warnings on Linux and a Mac alike, naming
-  # that mycelium and only the files lacking a guard, and never where the
+  # that mycelium and the file lacking the guard, and never where the
   # machine doesn't carry or runs no node.
   mycelium-carries-only-with-its-guards =
     holds "mycelium-carries-only-with-its-guards"
-      "A machine's node is told to carry from a mycelium whose code lacks either guard that keeps the person's and the leading sessions, names one only in a line comment, or has no file to hold it, or the switch doesn't warn of it once in the system's warnings on Linux or a Mac, naming that mycelium and only the files lacking one and how, or a node built from a mycelium keeping both in forms the patterns accept doesn't carry, or a machine that doesn't carry, or runs no node, is warned, or the stand-ins' table doesn't name exactly the files carry-guards.nix's guards read."
+      "A machine's node is told to carry from a mycelium whose code lacks the guard that keeps the person's sessions, names it only in a line comment, or has no file to hold it, or the switch doesn't warn of it once in the system's warnings on Linux or a Mac, naming that mycelium and the file lacking it and how, or a node built from a mycelium keeping it in a form the pattern accepts doesn't carry, or a machine that doesn't carry, or runs no node, is warned, or the stand-ins' table doesn't name exactly the files carry-guards.nix's guards read."
       (
-        keepsTheLed (standIn "reshaped")
+        keepsThePersons (standIn "reshaped")
         && carriesIn staleAccounts.reshaped
         && warnedOf staleAccounts.reshaped == [ ]
-        && !(keepsTheLed { })
+        && !(keepsThePersons { })
         && warnedOf easingLinux == [ ]
         && lib.hasInfix "--eases --eases-sleep " (
           toString stale.systemd.user.services.mycelium.Service.ExecStart
@@ -1671,17 +1670,15 @@ onLinux {
           name:
           let
             warning = staleWarning name;
-            saysOf =
-              file: said: if said == null then !(lib.hasInfix file warning) else lib.hasInfix said warning;
           in
-          !(keepsTheLed (standIn name))
+          !(keepsThePersons (standIn name))
           && !(carriesIn staleAccounts.${name})
           && lib.length (warnedOf staleAccounts.${name}) == 1
           && lib.hasInfix "(stand-in-${name})" warning
           # The table must name the guards' files before its rows are read, so
           # a guard it lacks fails with this check's message, not a missing key.
           && lib.attrNames refusedSays.${name} == lib.attrNames guards
-          && lib.all (file: saysOf file refusedSays.${name}.${file}) (lib.attrNames guards)
+          && lib.all (file: lib.hasInfix refusedSays.${name}.${file} warning) (lib.attrNames guards)
         ) refused
         && warnsOfWithout staleMachines.without == 1
         && warnsOfWithout staleMac == 1
@@ -1702,7 +1699,7 @@ onLinux {
   # one everything that asks them is built from. The node's start, on
   # Linux and a Mac, then names that build and not core's; what the
   # switch reads of a node's source is read there, so a source lacking
-  # the guards is not told to carry, and one that names no mark of the
+  # the guard is not told to carry, and one that names no mark of the
   # person's being here is handed none, though core's own has both; and
   # the command the account is given stays core's. A machine that names
   # none starts its nodes as core's build. The named build is a
@@ -1875,6 +1872,31 @@ onLinux {
         && !((linux named).systemd.user.services ? tells-paid-machines)
         && refused (linux named)
         && refused (mac (both // named))
+      );
+
+  # The same machine tells the same groups each hour's moves, by a unit
+  # of its own beside the first, given the same words; one naming no
+  # group, or in no realm, has no such unit or timer.
+  mycelium-tells-the-hours-moves =
+    holds "mycelium-tells-the-hours-moves"
+      "A machine naming groups to tell doesn't tell them each hour's moves by a unit of its own given the words its first is, tells them outside the agents' slice, or one naming none or in no realm has a unit or a timer that tells."
+      (
+        let
+          service = telling.systemd.user.services.tells-moved-sessions.Service;
+          timer = telling.systemd.user.timers.tells-moved-sessions;
+          words = lib.splitString " " tellingMoved;
+        in
+        lib.hasSuffix "/bin/mycelium-tells-moved" (lib.head words)
+        && lib.tail words == lib.tail (lib.splitString " " tellingStart)
+        && service.Type == "oneshot"
+        && service.Slice == "agents.slice"
+        && service.TimeoutStartSec == "1min"
+        && timer.Timer.OnCalendar == "hourly"
+        && !(timer.Timer ? Persistent)
+        && timer.Install.WantedBy == [ "timers.target" ]
+        && !(bothLinux ? tells-moved-sessions)
+        && !(bothOn.systemd.user.timers ? tells-moved-sessions)
+        && !((linux { tellsPaid = [ "peer.kelp01" ]; }).systemd.user.services ? tells-moved-sessions)
       );
 
   # A machine that asks providers asks each, five minutes before each
@@ -6948,10 +6970,13 @@ onLinux {
   # naming none says and reads nothing, so no machine's units change
   # until it names one. One whose nodes are built from a mycelium that
   # reads no name says no branch by its name, which that node would
-  # shut every unit over.
+  # shut every unit over, and is warned at its switch, whether that
+  # source lacks the file or holds the line only in a comment. One
+  # naming the most refs beside the branches says the eight shapes a
+  # table may say of one source, and no more.
   mycelium-refs-reader-reads-the-heads-named =
     holds "mycelium-refs-reader-reads-the-heads-named"
-      "A Linux machine naming a repository and opening it to its cells' senses doesn't say the refs source as a unit for each word with main, each ref named beside the branches and a branch by a name of one part to four, and a hex head, one whose nodes read no name says a branch by its name, a ref beside the branches that is no two words, is under heads, is named twice or is a fourth isn't refused, has no reader of its own state on a timer each minute at a second its identity sets, or one naming none says the source or has a reader, one opening none has a reader, a Mac has one, a word no table takes or a URL holding a password or token isn't refused, or an ssh user or a plain URL is, or a minute isn't the least between reads."
+      "A Linux machine naming a repository and opening it to its cells' senses doesn't say the refs source as a unit for each word with main, each ref named beside the branches and a branch by a name of one part to four, and a hex head, one naming three refs beside the branches doesn't say eight shapes, one whose nodes read no name says a branch by its name or isn't warned, a ref beside the branches that is no two words, is under heads, is named twice or is a fourth isn't refused, has no reader of its own state on a timer each minute at a second its identity sets, or one naming none says the source or has a reader, one opening none has a reader, a Mac has one, a word no table takes or a URL holding a password or token isn't refused, or an ssh user or a plain URL is, or a minute isn't the least between reads."
       (
         let
           inherit (refsReading.systemd.user) services timers;
@@ -6982,7 +7007,24 @@ onLinux {
               check:
               !check.assertion
               && lib.hasPrefix "jitsusama.mycelium.readers.refs.others names what no table takes as a ref beside the branches: " check.message
-            ) (named (library // { readers.refs.others = others; })).assertions;
+            ) (withOthers others).assertions;
+          # The library's machine naming `others` beside its repository.
+          withOthers =
+            others:
+            named {
+              readers.refs = library.readers.refs // {
+                inherit others;
+              };
+            };
+          fullest = withOthers [
+            "a/b"
+            "c/d"
+            "e-2/f"
+          ];
+          # A machine whose nodes are built from a source that reads no
+          # name: what it says of the library, and whether it is warned.
+          older = name: named (library // { nodeFrom = standIn name; });
+          warned = home: lib.any (lib.hasInfix "reads no level said as `name`") home.warnings;
           typeRefuses =
             refs:
             let
@@ -7010,13 +7052,23 @@ onLinux {
           ++ lib.genList (_: "name") (at + 1)
         ) 4
         &&
-          (named (library // { nodeFrom = standIn "without"; })).jitsusama.mycelium.senses.sources.refs.units
-          == [
+          lib.all
+            (
+              name:
+              (older name).jitsusama.mycelium.senses.sources.refs.units == [
+                [
+                  [ "library" ]
+                  [ "main" ]
+                ]
+              ]
+              && warned (older name)
+            )
             [
-              [ "library" ]
-              [ "main" ]
+              "without"
+              "reads-no-name"
             ]
-          ]
+        && !warned refsReading
+        && !warned bothOn
         && lib.all refusesOthers [
           [ "judged" ]
           [ "judged/main/more" ]
@@ -7033,11 +7085,8 @@ onLinux {
             "g/h"
           ]
         ]
-        && !refusesOthers [
-          "a/b"
-          "c/d"
-          "e-2/f"
-        ]
+        && lib.all (check: check.assertion) fullest.assertions
+        && lib.length fullest.jitsusama.mycelium.senses.sources.refs.units == 8
         && refsReading.jitsusama.mycelium.senses.sources.refs.fields == { head = "hex"; }
         && services.sense-reader-refs.Service.StateDirectory == "sense-reader/refs"
         && lib.hasInfix "sense-reader-refs.json" (toString services.sense-reader-refs.Service.ExecStart)
@@ -14116,6 +14165,41 @@ onLinux {
         # lays is its group's to read. Read at mycelium/src/bulk, where it
         # came in; mycelium/protocol/the-bulk-road.md says the whole.
         "ask bulk"
+        # The lines a pinned key may say on the stream its `bulk` ask
+        # opened, each one line of JSON under 1024 bytes, read by the
+        # process sshd started for it and never by its node. A `part`
+        # and a `chunk` are a sender's, and reach what `ask bulk` above
+        # says and no more. A `fetch` is a stream's first line and no
+        # line after it: it names a hypha and a session, never a path
+        # or a machine, and has this machine send the key's machine that
+        # session's parts in place of landing any. It is sent only the
+        # parts a done file in this machine's own handover of that hypha
+        # names, the session's own, each a plain file of one name read
+        # through no link from the folder this machine keeps its own
+        # parts in; and only where the carry that wrote that done file
+        # is marked beside it as going to the machine the key's line
+        # names with --from, by a mark no older than the done file and
+        # naming its hash, which a node lays once its judge of what
+        # leaves a machine let the carry be made. Whatever is unlike is
+        # refused in one sentence, which says nothing of what is held.
+        # Once a fetch is served the key's lines are a landing end's
+        # answers, which move only where in those parts the sending goes
+        # on from. A stream that fetches is counted among those this machine
+        # lands: two at once, one a machine. So by a `fetch` a key reads
+        # from here what a send of that carry would have sent its
+        # machine, and no other file. The mark and the done file lie in
+        # folders the hypha's sessions write, so a session that writes
+        # both has parts it laid itself read by the machine it marked,
+        # unjudged: it waits on a record of its carries that the node
+        # alone writes. Read: `Sent` and `Fetch` of
+        # mycelium/src/bulk/lines.rs, `land` of
+        # mycelium/src/bulk/landing.rs, mycelium/src/bulk/serving.rs,
+        # `goes_to` of mycelium/src/bulk/going.rs and `opened` of
+        # mycelium/src/bulk/sending.rs; mycelium/protocol/the-bulk-road.md
+        # says the whole. Not read: the tests.
+        "bulk part"
+        "bulk chunk"
+        "bulk fetch"
         "frame Hello"
         "frame Have"
         # Another machine saying a message. What this machine's
@@ -17562,6 +17646,68 @@ onLinux {
         # node's `stands` calls (`parked`, `kept_of`, `standing`)
         # was not read.
         "frame Stands"
+        # Another machine's node asking what each session it names by
+        # id uses here: when it was read, since when its hold stands,
+        # and six counts of that hold's scope as the kernel says them
+        # (processor time, memory now and at its most, bytes read and
+        # written, processes). Each end says `uses` in its hello
+        # (`Realm::hello` of src/link/membership.rs), and none is
+        # sent to an end that never said it. The end hands the ask to
+        # its node on the terms of `frame Stands` above: only where
+        # something proved which machine the other end is, and only
+        # where it names at most 256 ids of at most 128 bytes each;
+        # a worker's end and a machine beside this one, so proved,
+        # are answered as its maker is. A refusal is in the end's own
+        # words and is said once a reason in its log while the link
+        # stands (`uses` of src/link/asks/uses.rs). The node is asked
+        # `UsesOn` naming this machine, the end's own name for it and
+        # never a word of the asker's, so it answers from its own
+        # holds and asks no third machine (`uses_on` of
+        # src/node/ended/asked_there/uses.rs, `uses_of` of
+        # src/node/held_here.rs). It says figures only of a session
+        # of this machine's that a hold of its own keeps in a scope
+        # named for that hold, and leaves every other id out, so an
+        # id of no session here and one of another machine's read
+        # alike. It changes nothing here: a reading is kept five
+        # seconds, so however often it is asked a hold's files are
+        # read at most once in that long (src/hold/uses.rs). So a
+        # proved machine learns, of any id it can name, whether such
+        # a session is held here in a scope of its own, since when,
+        # and what that scope costs this machine; no title, folder,
+        # command or word of the session crosses by it. The frame
+        # is sent only when an asker at the other machine's own
+        # socket asks, one ask out to a machine at a time.
+        # Read: src/link/frames/kinds.rs where it is laid out, and
+        # the files named here. Not read: the tests.
+        "frame Uses"
+        # Another machine's node asking of this machine's own sessions,
+        # each as this machine's node says it: its id, address, quest
+        # and state, whether a terminal is joined to it, and of its
+        # presence the kinds and instants a judge of what may be moved
+        # off a machine reads (when the person spoke, what stands to
+        # them by kind, its to-dos by quest, id and how each is done,
+        # what it says of a carry but its why), each a word within 128
+        # bytes, a boolean or an instant the node spells, 512 sessions
+        # at most, and none of a session's words. The end hands the ask
+        # to its node only where something proved which machine the
+        # other end is, as for `frame Stands`; refuses an end it hears
+        # as a worker unless its own machine declares itself one, so a
+        # machine that is no worker says this to no worker; and keeps
+        # one ask with its node at a time a link, for the thirty
+        # seconds its asker waits at the most. A refusal is in the
+        # end's own words, said once a reason in its log while the
+        # link stands. The node is asked as any asker at its own
+        # socket asks it of its own machine (`Request::SessionsOn`),
+        # and by the frame's comment it changes nothing here. So a
+        # proved machine this end hears as no worker, and a proved
+        # worker where this machine declares itself one, learns which
+        # sessions run here, on which quests, and whether each has
+        # something standing to the person, a terminal joined or a
+        # carry asked.
+        # Read: src/link/stands/sessions_here.rs whole, `own_sessions`
+        # and `cut` of src/node/ended/asked_there/own_sessions.rs and
+        # src/wire/sessions_on.rs. Not read: the tests.
+        "frame Sessions"
         # The machine that made this one handing its node a secret's
         # value, with the one command the person approved for it.
         # No end of this build sends one: a search of src at
@@ -18342,8 +18488,10 @@ onLinux {
         "frame Unentries"
         # A linked end naming the sessions of this machine that a viewer
         # on its own machine shows now, by their ids: whole each time,
-        # eight at most. Read in mycelium/ as the change that brings it
-        # in holds it, whole: src/link/presence/told/watched.rs
+        # sixty-four at most, the number this end's hello says
+        # (`WATCHED_MOST`, once eight). Read in mycelium/ as the change
+        # that brings it in holds it, whole:
+        # src/link/presence/told/watched.rs
         # (`hear_watched` and its two bounds), `Cuts::of` and
         # `Cuts::watches` of src/link/presence/told/interest.rs,
         # `Pacing::read` and `Pacing::watches` of src/link/paced.rs, the
@@ -18373,17 +18521,99 @@ onLinux {
         # did, named or not. A frame has no pace of its own: an end that
         # turns its names over is sent each session it is told whole
         # that says a `footer`, its step with it, as often as it names
-        # it or names it no more. A frame of more than eight is dropped
+        # it or names it no more. A frame of more than sixty-four is dropped
         # whole, what was named before standing, and the log says so
         # once a link, saying no name; a name past 128 bytes is left
-        # out, and counts toward the eight. So a pinned key that is told
+        # out, and counts toward the number. So a pinned key that is told
         # a session whole can also be told its status line as written,
-        # of eight sessions at one time at most, and the rest of a
+        # of sixty-four sessions at one time at most, and the rest of a
         # session that says such a line sooner: of each one it is told
-        # whole, in turn.
+        # whole, in turn. An end says the frame itself now, of what
+        # programs on its node's socket say they show
+        # (src/link/presence/told/shown.rs, read whole): the ids of the
+        # other machine's sessions alone, as that machine said them
+        # over the same link, so a frame tells its reader no name it
+        # didn't say.
         # Not read: what a harness puts in a `footer`, and the tests but
         # that one case.
         "frame Watched"
+        # A worker saying which lines it kept that it heard over another
+        # link, by their ids, 512 a frame at most. Only an end this
+        # machine reached as a worker is heard (`hear_got` of
+        # src/link/messages/sent/got.rs): from any other the frame is
+        # let go. This machine then sends that worker no copy of a line
+        # so named and holds none back for it, as for a line its `Have`
+        # names. So a pinned key that is a worker's can keep from its
+        # own machine the lines it names, its own to lose, and changes
+        # nothing any other machine is sent; it reads nothing by it, and
+        # an id says nothing of a line's words. An id past 255 bytes is
+        # passed over and a frame of more than 512 dropped whole, which
+        # the log says once a link. What is noted is forgotten as each
+        # line a link notes the far end has is, by the week. It crosses
+        # no link with the machine that keeps copies (`crosses` of
+        # src/link/frames/copies.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests.
+        "frame Got"
+        # The machine that made a worker saying it the key it swears its
+        # carries by: 64 hex digits, that machine's one secret (the file
+        # `sworn-secret` of its node's state, its account's alone to
+        # read) hashed with the worker's name. It is said only over this
+        # node's own dial of a name a make of its own booked, to an end
+        # whose hello says `swears` (`say_its_key` of
+        # src/link/asks/sworn.rs), once a link and again where the key
+        # changed. A worker keeps one, its account's alone to read, only
+        # from the end its record names as having made it, over a link a
+        # key a hand pinned proved (`hear_swear_by`, and
+        # `vouches_for_its_maker` of src/link/asks/starting.rs); any
+        # other end's is let go, which the log says once a link. The key
+        # is shown by nothing that prints a frame (`SwornBy` of
+        # src/share/exchange/carried_beside/sworn.rs), is written to no
+        # log and told to no watch, and crosses no link with the machine
+        # that keeps copies (`crosses` of src/link/frames/copies.rs). So
+        # a pinned key that is the maker's sets the key a worker swears
+        # by, as it may; any other pinned key changes nothing by it.
+        # Whoever reads a worker's state as its account, a session with
+        # root there among them, holds its key and can swear that
+        # worker's lines, and whoever reads the maker's reads every
+        # worker's.
+        # Read: the files named here. Not read: the tests.
+        "frame SwearBy"
+        # The lines of carries a worker swore to: each a carry's two
+        # machines, its quest's id, its session's id and its time, and
+        # their hash under the key of the worker the session left. A
+        # worker says the worker beside it, one a pinned key proved
+        # (`hears_a_proven_sibling` of src/link/mod.rs), those of the
+        # carries its node told that left it for that machine
+        # (`say_sworn`, `sworn_to_the_other` of src/link/asks/sworn.rs).
+        # That worker keeps them under the teller's name, from an end a
+        # pinned key proved alone and where each names the two machines, 32 of one worker and 64 in all, each for six hours
+        # or while it holds some of the quest (`keep_sworn`,
+        # `stands_sworn` of src/share/exchange/carried_beside/sworn.rs),
+        # as nobody's word there: they let no arrival, run or read. It
+        # tells the end kept as having made it those it keeps, and that
+        # end keeps them under the worker's name only over its own dial
+        # of a name a make of its own booked, and only lines that name
+        # that worker as where the session went (`hear_sworn`,
+        # `keep_sworn_told`); a telling with any other line, or of more
+        # than 64, is dropped whole, which the log says once a link, and
+        # what one link told is let go as the next under the name opens.
+        # That machine's node gives by a line only where its hash holds
+        # under the key it said the worker the line names as left
+        # (`sworn_holds`), and then what the telling of that worker
+        # itself would give and no more (`give_sworn_beside` of
+        # src/node/carried/sworn_beside.rs, `give_one_told` of
+        # src/node/carried/told_beside.rs): a session on a quest its own
+        # marks say that worker was given to write or as a session,
+        # never over a person's taking back. So a pinned key that is a
+        # worker's gains by this frame a session on a quest only where a
+        # worker beside it that holds the quest swore a carry of it to
+        # that very worker, or where it holds that worker's key. A line
+        # is bounded by those marks and not in time, and its session is
+        # held to none the marks name. From any other end the frame is
+        # let go. It crosses no link with the machine that keeps copies.
+        # Read: the files named here. Not read: the tests.
+        "frame Sworn"
         # A linked end saying that its node answers it no more, with the
         # ids of the sessions that node's own process kept present, and
         # that the node answers again. No end says either yet. Each end
@@ -18490,6 +18720,45 @@ onLinux {
         # Read: src/link/frames/kinds.rs where it is laid out, and the
         # files named here. Not read: the tests.
         "frame Arrangement"
+        # A linked end telling how holds ended on its machine, those
+        # of the starts this machine relayed to it: each hold's id
+        # there, how many milliseconds it was held and the code or
+        # the signal it ended by, 64 holds a frame at the most, for
+        # this machine's node, whose book counted those starts. An
+        # end asks its own node of them as it says its presences and
+        # at each keep, no oftener than each 45 s and one ask at a
+        # time: at the node's socket where the other machine dialled
+        # the link, which the node answers only to an end it proves
+        # the end of that link, and by the book its node handed its
+        # links where the node keeps the end, asking nothing while
+        # none is handed (`ask_ended`, `Ends` and `ends_read_of` of
+        # src/link/asks/relayed_ends.rs, `ask_starters` of
+        # src/link/presence/told/started.rs). It tells an answer
+        # whole where it holds an end it hasn't told, and once more
+        # at its next ask, only to an end whose hello says
+        # `ended_here` that is proved the machine it says or is its
+        # machine's worker (`tells_ends` there). One that hears it
+        # takes it from the same ends alone, a worker's passed to
+        # that judgement (`refused_of_worker` of src/link/mod.rs),
+        # drops whole one past the wire's bounds (`amiss` of
+        # src/wire/relayed_ended.rs), says each cause it dropped one
+        # for once a link, and gives its node the last taken, the
+        # same two ways (`take_ended` and `giving` there). The node
+        # keeps an end only on the newest start its book holds of
+        # that hold on that machine, where that start keeps no
+        # session and says no end yet (`ended_from` of
+        # src/node/starts/lives/relayed.rs). So by this frame a
+        # machine proved the one it says, or a worker whatever proved
+        # its link, can have this machine's book say that a hold of a
+        # start relayed to it ended, how long after and how; it names
+        # no hold of another machine, and starts and ends nothing. It
+        # crosses no link with the machine that keeps copies
+        # (`crosses` of src/link/frames/copies.rs), and a body that
+        # can't be read is let go, said once a link (`LET_GO_UNREAD`
+        # of src/link/frames/unread.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests.
+        "frame EndedHere"
         # A linked end asking this machine's node which of its quests'
         # records say a need's words, twelve words at the most, for a
         # session of its own, and answered at most five rows: a

@@ -30,14 +30,15 @@
 //! again.
 //!
 //! The end of a link another machine dialled runs apart from the
-//! node and isn't woken: it says the word at its next keep. The
-//! machine a person works at dials the rooms it made, so the word a
-//! room's seat reads comes over a link that is woken.
+//! node, which writes it a line over the connection that carries
+//! its asks where the link said it reads one (`carried/moved.rs`):
+//! it weighs the word as an end the node keeps does. A link from
+//! before that line says the word at its next keep.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use notify::RecursiveMode;
+use notify::{RecommendedWatcher, RecursiveMode};
 use tokio::sync::mpsc;
 
 use super::starts::Asks;
@@ -47,24 +48,26 @@ use crate::facts::HereMark;
 /// however often the file changes.
 pub const WAKES_APART: Duration = Duration::from_secs(1);
 
-/// Watches `file`'s folder for as long as it is polled, waking the
-/// links `asks` knows each time a change names the file, no oftener
-/// than once in [`WAKES_APART`]. Where the folder can't be watched
-/// it says so once and ends, and the word is said at each keep as
-/// before.
-pub async fn keep(file: PathBuf, asks: Asks) {
+/// Why a file's folder isn't watched ([`changes_of`]).
+pub(super) enum Unwatched {
+    /// The file's path names no file in a folder.
+    NoFolder,
+    /// This folder, the file's, can't be watched.
+    Folder(PathBuf),
+}
+
+/// A watch of `file`'s folder and what hears each change that names
+/// the file, one waiting at the most: whoever reads the file reads
+/// it as it takes a change, for what it holds then. The watch hears
+/// for as long as it is kept.
+pub(super) fn changes_of(
+    file: &Path,
+) -> Result<(RecommendedWatcher, mpsc::Receiver<()>), Unwatched> {
     let (Some(folder), Some(name)) = (file.parent(), file.file_name()) else {
-        said!(
-            "{} names no file in a folder, so it isn't watched: whether the person is \
-             here is said at each keep of a link, a minute apart",
-            file.display()
-        );
-        return;
+        return Err(Unwatched::NoFolder);
     };
     let (folder, name) = (folder.to_owned(), name.to_owned());
-    // One change waiting is all there is to keep: the file is read
-    // as the links are woken, for what it holds then.
-    let (wakes, mut changes) = mpsc::channel::<()>(1);
+    let (wakes, changes) = mpsc::channel::<()>(1);
     let hears = move |event: notify::Result<notify::Event>| {
         // A change that can't be read may be the file's.
         let ours = event.map_or(true, |event| {
@@ -88,15 +91,36 @@ pub async fn keep(file: PathBuf, asks: Asks) {
             .is_some_and(|watched| *watched)
             .then_some(watcher)
     });
+    let watched = watched.map(|watcher| (watcher, changes));
+    watched.ok_or(Unwatched::Folder(folder))
+}
+
+/// Watches `file`'s folder for as long as it is polled, waking the
+/// links `asks` knows each time a change names the file, no oftener
+/// than once in [`WAKES_APART`]. Where the folder can't be watched
+/// it says so once and ends, and the word is said at each keep as
+/// before.
+pub async fn keep(file: PathBuf, asks: Asks) {
     // Kept until this ends: dropped, it hears nothing more.
-    let Some(_watcher) = watched else {
-        said!(
-            "{} can't be watched, so a change of {} isn't said at once: whether the \
-             person is here is said at each keep of a link, a minute apart",
-            folder.display(),
-            file.display()
-        );
-        return;
+    let (_watcher, mut changes) = match changes_of(&file) {
+        Ok(watched) => watched,
+        Err(Unwatched::NoFolder) => {
+            said!(
+                "{} names no file in a folder, so it isn't watched: whether the person is \
+                 here is said at each keep of a link, a minute apart",
+                file.display()
+            );
+            return;
+        }
+        Err(Unwatched::Folder(folder)) => {
+            said!(
+                "{} can't be watched, so a change of {} isn't said at once: whether the \
+                 person is here is said at each keep of a link, a minute apart",
+                folder.display(),
+                file.display()
+            );
+            return;
+        }
     };
     while changes.recv().await.is_some() {
         // Read away from the node's own work: a file met empty as

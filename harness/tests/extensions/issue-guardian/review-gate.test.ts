@@ -1,9 +1,14 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { createIssueGuardian } from "../../../extensions/issue-guardian/review.ts";
+import {
+	type GuardReport,
+	setGuardReportSink,
+} from "../../../lib/guardian/report.ts";
 import { fakePi } from "../../support/fake-pi.ts";
+import { bindNoScreen } from "../../support/heard-wants.ts";
 
 // Derive the context type from the factory, so it stays whatever the
 // guardian's review step is handed.
@@ -36,6 +41,8 @@ async function review(title: string, body: string, ctx: Ctx) {
 		ctx,
 	);
 }
+
+afterEach(() => setGuardReportSink(undefined));
 
 describe("issue guardian parse", () => {
 	it("reads a body the command names by path, so the gates see it", () => {
@@ -75,7 +82,10 @@ describe("issue guardian review gate", () => {
 		expect(result).toMatchObject({ block: true });
 	});
 
-	it("allows a well-formed issue headlessly without stalling", async () => {
+	it("allows a well-formed issue headlessly without stalling, and reports nothing where nobody reads it", async () => {
+		const seen: GuardReport[] = [];
+		setGuardReportSink((r) => seen.push(r));
+
 		const result = await review(
 			"Add Rate Limiting to Prevent API Abuse",
 			VALID_BODY,
@@ -83,5 +93,23 @@ describe("issue guardian review gate", () => {
 		);
 
 		expect(result).toBeUndefined();
+		expect(seen).toEqual([]);
+	});
+
+	it("reports the issue it lets through in a session bound with no screen of pi's", async () => {
+		bindNoScreen();
+		const seen: GuardReport[] = [];
+		setGuardReportSink((r) => seen.push(r));
+
+		const result = await review(
+			"Add Rate Limiting to Prevent API Abuse",
+			VALID_BODY,
+			fakeCtx(false),
+		);
+
+		expect(result).toBeUndefined();
+		expect(seen).toMatchObject([{ kind: "shown" }]);
+		expect(seen[0]?.title).toContain("Add Rate Limiting to Prevent API Abuse");
+		expect(seen[0]?.body).toContain("The thing is broken.");
 	});
 });

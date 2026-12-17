@@ -176,7 +176,7 @@ impl<S: Store> End<S> {
                 let put = Err(error);
                 (self.refusals).room_for(&session, |told| self.unkept.contains_key(told));
                 if stub && self.refusals.first(&session, &put) {
-                    self.kept(&session, put);
+                    self.kept_or_counted(&session, put);
                 }
                 if let Some((_, whole, _)) = named {
                     self.unkept.insert(session, (whole, leases));
@@ -267,7 +267,7 @@ impl<S: Store> End<S> {
                 }
             }
             let taken = match &standing {
-                Some(standing) => self.taken_names(&standing.presences, &session, &body, carried),
+                Some(standing) => self.taken_names(standing, &session, &body, carried),
                 None => Ok(Vec::new()),
             };
             let taken = match taken {
@@ -378,8 +378,11 @@ impl<S: Store> End<S> {
     /// holds any and the count moved since the log last said so or
     /// [`set_aside::SAID_EVERY`] has passed, as one line in a minute
     /// of all the links of its node ([`Self::say_together`]). Nothing
-    /// said how many a link held, so what it put again was a guess.
+    /// said how many a link held, so what it put again was a guess. A
+    /// keep asks it, so what the link counted of its refusals past
+    /// the few it says whole is said by the clock here too.
     pub(in crate::link) fn say_unkept(&mut self) {
+        self.say_refusals_owed(tokio::time::Instant::now());
         let held = self.unkept.len();
         if held == 0 {
             self.unkept_said = None;

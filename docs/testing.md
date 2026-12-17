@@ -246,10 +246,17 @@ rest moved is built by a second build, and the two are judged and noted
 as one. It says which it began so in a line opening `changed-checks:
 builds`. On 2026-12-16 a gate that moved mycelium's crate began its
 build 315 s in, and the lint, the type-check for a Mac and the package
-it then waited 300 to 370 s for had been evaluated minutes before. Only
-a run that has its base before it evaluates its tree builds so, since a
-check is built only where it moved from the base; the list judges
-nothing, and a tree without it builds as before
+it then waited 300 to 370 s for had been evaluated minutes before. The
+list names, too, the longest of the checks every change moves: the
+formatting check and the shellcheck rule, 133 s each at the median on
+2026-12-17, two rules that read every source, and `commands-agree`,
+which waits on every command's package. A gate began those only once
+its ordinary checks were evaluated, a median 219 s into 21 gates of
+one machine that day, so none ended sooner than about 135 s after;
+listed, a run began them 50 s in. Only a run that has its base
+before it evaluates its tree builds so, since a check is built only
+where it moved from the base; the list judges nothing, and a tree
+without it builds as before
 (`tools/changed-checks/src/ahead.rs`).
 
 A run that builds leaves unbuilt, whatever the change moves, each check

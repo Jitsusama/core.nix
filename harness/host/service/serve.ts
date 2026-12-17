@@ -14,6 +14,7 @@
  * start sets the package's net for those before any conversation exists.
  */
 
+import { randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";
 import type { RosterEntry } from "../../lib/core/session/roster.ts";
 import { stateDir } from "../../lib/internal/paths.ts";
@@ -39,6 +40,7 @@ import {
 import { type HostedChildren, hostChildren } from "./child-hosting.ts";
 import type { ChildPolicy } from "./child-policy.ts";
 import { slotFolder, type Units } from "./child-units.ts";
+import { controlRequest } from "./client.ts";
 import { conversationEvents } from "./conversation-events.ts";
 import type { ControlBackend } from "./dispatch.ts";
 import {
@@ -54,6 +56,7 @@ import {
 	type ViewerBridge,
 	type WatchBridge,
 } from "./server.ts";
+import { leftForPlain, tenders } from "./tended.ts";
 import {
 	settleHandOffs,
 	WAKE_TO_HOLD_SWITCH,
@@ -205,18 +208,37 @@ export async function serveHost(options: {
 		hostSocketPath(options.realm, options.kind, options.runtimeDir);
 	const owner = options.owner ?? (await tickedOwnerNow());
 	if (!owner) throw new Error("Host cannot name its own process");
-	const roster = await openRoster({
-		key,
-		dir: options.rosterDir,
-		owner,
-		standing: options.standing,
-		...(options.rosterSeed ? { seed: options.rosterSeed } : {}),
-		wait: {
-			waiting: async ({ pid }) =>
-				options.starting?.({ step: "roster", holder: pid }),
-			...options.rosterWait,
-		},
+	// A conversation whose tender has gone is closed as a caller's close
+	// is, asked on the host's own socket, so one a child runs is too.
+	const tended = tenders({
+		close: (sessionId) =>
+			controlRequest(path, {
+				v: 1,
+				id: randomUUID(),
+				op: "close",
+				sessionId,
+				by: "the host, its tender gone",
+				expectedHost: { key, owner },
+			}),
+		stopping: () => stopping !== undefined || startFailed,
+		leftForPlain,
+		report: options.report,
+		...(options.say ? { say: options.say } : {}),
 	});
+	const roster = tended.over(
+		await openRoster({
+			key,
+			dir: options.rosterDir,
+			owner,
+			standing: options.standing,
+			...(options.rosterSeed ? { seed: options.rosterSeed } : {}),
+			wait: {
+				waiting: async ({ pid }) =>
+					options.starting?.({ step: "roster", holder: pid }),
+				...options.rosterWait,
+			},
+		}),
+	);
 	let host: SessionHost | undefined;
 	let listener: Awaited<ReturnType<typeof listenControl>> | undefined;
 	let children: HostedChildren | undefined;
@@ -358,6 +380,8 @@ export async function serveHost(options: {
 			backend: windowsComeBack(backend, viewer, options.say),
 			viewer,
 			...(options.watch ? { watch: options.watch } : {}),
+			// A child's one conversation is tended through the host that started it.
+			...(options.ownProcess === true ? {} : { tend: tended.bridge }),
 			...(children ? { children: children.routes } : {}),
 			report: options.report,
 			...(options.say ? { say: options.say } : {}),

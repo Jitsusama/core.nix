@@ -28,7 +28,7 @@ export const QUEST_PARAMETERS = Type.Object({
 	),
 	title: Type.Optional(
 		Type.String({
-			description: `germinate: the hypha's title. colonise: the document's. section: the heading to replace or add, no emoji; a README adds only ${README_GAINS}. retitle: \`id\`'s new H1. show: the section to read.`,
+			description: `germinate: the hypha's title. colonise: the document's. section: the heading to replace or add, no emoji; a README adds only ${README_GAINS}. retitle: \`id\`'s new H1, else this session's hypha's. show: the section to read.`,
 		}),
 	),
 	leading: Type.Optional(
@@ -68,7 +68,7 @@ export const QUEST_PARAMETERS = Type.Object({
 	),
 	status: Type.Optional(
 		Type.String({
-			description: "find: active, paused, blocked, concluded or retired.",
+			description: "find: growing, paused, blocked, autolysed or regressed.",
 		}),
 	),
 	ref: Type.Optional(

@@ -1,8 +1,7 @@
 /**
  * The standing rules a quest's sessions read: the Context of the quest
- * its own README names as the one it works to, an orchestrator's
- * flowing down to the quests below it until that road is taken out,
- * and its own where its README says it stands.
+ * its own README names as the one it works to, and its own where its
+ * README says it stands. A mark a quest above still carries sets none.
  */
 
 import {
@@ -98,39 +97,29 @@ const store: Record<string, string> = {
 const read = (id: string) => store[id];
 
 describe("the standing rules a quest's session starts with", () => {
-	it("are its orchestrator's Context section, and nothing else of it", () => {
-		const rules = standingRulesFor(GRANDCHILD, read);
-
-		expect(rules).toContain(MISSION);
-		expect(rules).toContain("Canadian spelling. Never send Slack messages.");
-		expect(rules).not.toContain("Replace the laptop.");
-		expect(rules).not.toContain("journey.md");
+	it("are none under a quest still marked an orchestrator, whose Context no mark hands down", () => {
+		expect(standingRulesFor(CHILD, read)).toBeNull();
+		expect(standingRulesFor(GRANDCHILD, read)).toBeNull();
 	});
 
-	it("are none for a quest with no orchestrator, or the orchestrator itself", () => {
+	it("are none for a quest that names none, marked or not", () => {
 		expect(standingRulesFor(LONER, read)).toBeNull();
 		expect(standingRulesFor(MISSION, read)).toBeNull();
 	});
 
-	it("carry the quest's own Context after them when its README says it stands", () => {
-		const rules = standingRulesFor(ROUTER, read) ?? "";
+	it("carry its own Context alone when its README says it stands, under a mark or not", () => {
+		const under = standingRulesFor(ROUTER, read) ?? "";
+		const alone = standingRulesFor(HERMIT, read) ?? "";
 
 		expect([
-			rules.includes("Canadian spelling."),
-			rules.includes("Route each line to its owner."),
-			rules.indexOf("Canadian") < rules.indexOf("Route each"),
-		]).toEqual([true, true, true]);
-	});
-
-	it("carry its own Context alone when it stands with no orchestrator above", () => {
-		const rules = standingRulesFor(HERMIT, read) ?? "";
-
-		expect(rules).toContain("Route each line to its owner.");
-		expect(rules).not.toContain("Canadian spelling.");
+			under.includes("Route each line to its owner."),
+			under.includes("Canadian spelling."),
+			alone.includes("Route each line to its owner."),
+		]).toEqual([true, false, true]);
 	});
 
 	it("leave its own Context out when its README doesn't say it stands", () => {
-		expect(standingRulesFor(KEEPER, read)).not.toContain("Route each line");
+		expect(standingRulesFor(KEEPER, read)).toBeNull();
 	});
 });
 
@@ -149,7 +138,7 @@ describe("the Context a quest's own README names as the one it works to", () => 
 		expect(rules).not.toMatch(/orchestrat|below it|above/);
 	});
 
-	it("stands in place of the orchestrator's, which a mark above no longer adds", () => {
+	it("is the only Context read under a marked quest, which adds none of its own", () => {
 		const rules = standingRulesFor(ELSEWHERE, read) ?? "";
 
 		expect(rules).toContain("Mine alone.");
@@ -185,32 +174,8 @@ describe("the Context a quest's own README names as the one it works to", () => 
 		expect(standingRulesFor(NARCISSUS, read)).toBeNull();
 	});
 
-	it("is none where it names what is no quest's id, which leaves the mark's road", () => {
-		const rules = standingRulesFor(STRAY, read) ?? "";
-
-		expect(rules).toContain("Canadian spelling.");
-		expect(rules).not.toContain("../etc");
-	});
-});
-
-describe("a quest that reads an orchestrator's Context by the mark above it", () => {
-	it("is told how to keep it by naming that quest in its own README", () => {
-		const rules = standingRulesFor(GRANDCHILD, read) ?? "";
-
-		expect(rules).toContain(`works-to=${MISSION}`);
-		expect(rules).toContain("hypha config");
-	});
-
-	it("is told that only once it hasn't: one that names it reads no such line", () => {
-		expect(standingRulesFor(FOLLOWER, read)).not.toContain("works-to=");
-	});
-
-	it("is told it after the rules, so the rules still open what it reads", () => {
-		const rules = standingRulesFor(CHILD, read) ?? "";
-
-		expect(rules.indexOf("Canadian spelling.")).toBeLessThan(
-			rules.indexOf("works-to="),
-		);
+	it("is none where it names what is no quest's id, under a marked quest or not", () => {
+		expect(standingRulesFor(STRAY, read)).toBeNull();
 	});
 });
 
@@ -224,25 +189,6 @@ describe("the standing rules for the loaded quest", () => {
 		}
 	});
 	afterEach(() => rmSync(root, { recursive: true, force: true }));
-
-	it("follow an edit to the orchestrator's Context", () => {
-		const rulesFor = standingRules(() => root);
-		expect(rulesFor(CHILD)).toContain("Canadian spelling.");
-
-		const path = join(root, MISSION, "README.md");
-		writeFileSync(
-			path,
-			readme(
-				MISSION,
-				{ orchestrator: true },
-				MISSION_BODY.replace("Canadian", "British"),
-			),
-		);
-		const later = new Date(Date.now() + 5_000);
-		utimesSync(path, later, later);
-
-		expect(rulesFor(CHILD)).toContain("British spelling.");
-	});
 
 	it("follow an edit to the quest's own standing Context", () => {
 		const rulesFor = standingRules(() => root);
@@ -265,15 +211,15 @@ describe("the standing rules for the loaded quest", () => {
 
 	it("are another quest's once that one is loaded, though no README changed", () => {
 		const rulesFor = standingRules(() => root);
-		expect(rulesFor(CHILD)).not.toContain("Route each line to its owner.");
+		expect(rulesFor(CHOOSER)).not.toContain("Route each line to its owner.");
 
 		expect(rulesFor(ROUTER)).toContain("Route each line to its owner.");
-		expect(rulesFor(LONER), "a quest under no orchestrator").toBeNull();
+		expect(rulesFor(LONER), "a quest that names none").toBeNull();
 	});
 
-	it("follow the quest naming another quest as the one it works to", () => {
+	it("follow the quest naming a quest as the one it works to", () => {
 		const rulesFor = standingRules(() => root);
-		expect(rulesFor(CHILD)).toContain("Canadian spelling.");
+		expect(rulesFor(CHILD), "under a mark, naming none").toBeNull();
 
 		const path = join(root, CHILD, "README.md");
 		writeFileSync(path, readme(CHILD, { parent: MISSION, "works-to": LONER }));
@@ -281,7 +227,6 @@ describe("the standing rules for the loaded quest", () => {
 		utimesSync(path, later, later);
 
 		expect(rulesFor(CHILD)).toContain("Mine alone.");
-		expect(rulesFor(CHILD)).not.toContain("Canadian spelling.");
 	});
 
 	it("follow an edit to the Context of the quest it names", () => {
@@ -307,104 +252,63 @@ describe("the standing rules for the loaded quest", () => {
 		expect(rulesFor(CHOOSER)).toContain("Mine alone.");
 	});
 
-	it("follow the quest moving out from under its orchestrator", () => {
+	it("follow the quest naming none any more", () => {
 		const rulesFor = standingRules(() => root);
-		expect(rulesFor(CHILD)).toContain("Canadian spelling.");
+		expect(rulesFor(FOLLOWER)).toContain("Canadian spelling.");
 
-		const path = join(root, CHILD, "README.md");
-		writeFileSync(path, readme(CHILD, {}));
+		const path = join(root, FOLLOWER, "README.md");
+		writeFileSync(path, readme(FOLLOWER, { parent: MISSION }));
 		const later = new Date(Date.now() + 5_000);
 		utimesSync(path, later, later);
 
-		expect(rulesFor(CHILD)).toBeNull();
+		expect(rulesFor(FOLLOWER), "the mark above it sets none").toBeNull();
 	});
 
-	// A room is brought a quest's folder by its node's share, and the
-	// folders above it may come after the session first asked.
-	it("take up an orchestrator's README that comes to the quests after the session first asked", () => {
-		rmSync(join(root, MISSION), { recursive: true });
+	it("say no README is here once the one it names goes from the quests", () => {
 		const rulesFor = standingRules(() => root);
-		expect(rulesFor(CHILD)).toBeNull();
-
-		mkdirSync(join(root, MISSION));
-		writeFileSync(join(root, MISSION, "README.md"), store[MISSION] ?? "");
-
-		expect(rulesFor(CHILD)).toContain("Canadian spelling.");
-	});
-
-	it("take up the README of a quest between it and its orchestrator that comes after", () => {
-		rmSync(join(root, CHILD), { recursive: true });
-		const rulesFor = standingRules(() => root);
-		expect(rulesFor(GRANDCHILD)).toBeNull();
-
-		mkdirSync(join(root, CHILD));
-		writeFileSync(join(root, CHILD, "README.md"), store[CHILD] ?? "");
-
-		expect(rulesFor(GRANDCHILD)).toContain("Canadian spelling.");
-	});
-
-	it("follow an edit to a README between it and its orchestrator that was there all along", () => {
-		const rulesFor = standingRules(() => root);
-		expect(rulesFor(GRANDCHILD)).toContain("Canadian spelling.");
-
-		const path = join(root, CHILD, "README.md");
-		writeFileSync(path, readme(CHILD, {}));
-		const later = new Date(Date.now() + 5_000);
-		utimesSync(path, later, later);
-
-		expect(rulesFor(GRANDCHILD), "its parent left the mission").toBeNull();
-	});
-
-	it("are none once the orchestrator's README goes from the quests", () => {
-		const rulesFor = standingRules(() => root);
-		expect(rulesFor(CHILD)).toContain("Canadian spelling.");
+		expect(rulesFor(FOLLOWER)).toContain("Canadian spelling.");
 
 		rmSync(join(root, MISSION), { recursive: true });
 
-		expect(rulesFor(CHILD), "nothing says who leads it").toBeNull();
+		expect(rulesFor(FOLLOWER)).toContain("holds no README of it");
 	});
 
 	describe("on a machine its session was carried to", () => {
 		let scratches: string;
+		const carried = () =>
+			standingRules(
+				() => root,
+				() => scratches,
+			);
+		const layCopy = (quest: string, named: string, text: string) => {
+			const copy = join(scratches, ".above", quest, named);
+			mkdirSync(copy, { recursive: true });
+			writeFileSync(join(copy, "README.md"), text);
+			return join(copy, "README.md");
+		};
 		beforeEach(() => {
 			scratches = mkdtempSync(join(tmpdir(), "standing-rules-above-"));
 			rmSync(join(root, MISSION), { recursive: true });
-			const copy = join(scratches, ".above", CHILD, MISSION);
-			mkdirSync(copy, { recursive: true });
-			writeFileSync(join(copy, "README.md"), store[MISSION] ?? "");
+			layCopy(FOLLOWER, MISSION, store[MISSION] ?? "");
 		});
 		afterEach(() => rmSync(scratches, { recursive: true, force: true }));
 
-		it("are none where the orchestrator's README isn't here and no copy is read", () => {
-			expect(standingRules(() => root)(CHILD)).toBeNull();
+		it("say no README is here where the one it names isn't and no copy is read", () => {
+			const rules = standingRules(() => root)(FOLLOWER);
+
+			expect(rules).toContain("holds no README of it");
+			expect(rules).not.toContain("Canadian spelling.");
 		});
 
 		it("are read from the copy its carry brought, saying how old that is", () => {
-			const rules = standingRules(
-				() => root,
-				() => scratches,
-			)(CHILD);
-
-			expect(rules).toContain("Canadian spelling. Never send Slack messages.");
-			expect(rules).toContain("as old as that carry");
-		});
-
-		it("are read from the copy brought of the quest it names as the one it works to", () => {
-			const copy = join(scratches, ".above", FOLLOWER, MISSION);
-			mkdirSync(copy, { recursive: true });
-			writeFileSync(join(copy, "README.md"), store[MISSION] ?? "");
-
-			const rules = standingRules(
-				() => root,
-				() => scratches,
-			)(FOLLOWER);
+			const rules = carried()(FOLLOWER);
 
 			expect(rules).toContain("Canadian spelling. Never send Slack messages.");
 			expect(rules).toContain("`works-to`");
 			expect(rules).toContain("as old as that carry");
 		});
 
-		it("are the quests root's, said as any other, where the orchestrator lives here too", () => {
+		it("are the quests root's, said as any other, where the quest it names lives here too", () => {
 			mkdirSync(join(root, MISSION));
 			writeFileSync(
 				join(root, MISSION, "README.md"),
@@ -415,25 +319,19 @@ describe("the standing rules for the loaded quest", () => {
 				),
 			);
 
-			const rules = standingRules(
-				() => root,
-				() => scratches,
-			)(CHILD);
+			const rules = carried()(FOLLOWER);
 
 			expect(rules).toContain("British spelling.");
 			expect(rules).not.toContain("as old as that carry");
 		});
 
 		it("follow a later carry's copy", () => {
-			const rulesFor = standingRules(
-				() => root,
-				() => scratches,
-			);
-			expect(rulesFor(CHILD)).toContain("Canadian spelling.");
+			const rulesFor = carried();
+			expect(rulesFor(FOLLOWER)).toContain("Canadian spelling.");
 
-			const path = join(scratches, ".above", CHILD, MISSION, "README.md");
-			writeFileSync(
-				path,
+			const path = layCopy(
+				FOLLOWER,
+				MISSION,
 				readme(
 					MISSION,
 					{ orchestrator: true },
@@ -443,70 +341,51 @@ describe("the standing rules for the loaded quest", () => {
 			const later = new Date(Date.now() + 5_000);
 			utimesSync(path, later, later);
 
-			expect(rulesFor(CHILD)).toContain("British spelling.");
+			expect(rulesFor(FOLLOWER)).toContain("British spelling.");
 		});
 
 		// A share brings a README as old as it was written elsewhere, which
 		// may be the copy's own time to the millisecond.
 		it("follow the quests root's README that comes after, though it is as old as the copy", () => {
-			const rulesFor = standingRules(
-				() => root,
-				() => scratches,
-			);
-			expect(rulesFor(CHILD)).toContain("as old as that carry");
-			const copy = join(scratches, ".above", CHILD, MISSION, "README.md");
+			const rulesFor = carried();
+			expect(rulesFor(FOLLOWER)).toContain("as old as that carry");
+			const copy = join(scratches, ".above", FOLLOWER, MISSION, "README.md");
 			const written = new Date("2026-01-01T00:00:00.000Z");
 			utimesSync(copy, written, written);
-			expect(rulesFor(CHILD)).toContain("as old as that carry");
+			expect(rulesFor(FOLLOWER)).toContain("as old as that carry");
 
 			mkdirSync(join(root, MISSION));
 			const own = join(root, MISSION, "README.md");
 			writeFileSync(own, store[MISSION] ?? "");
 			utimesSync(own, written, written);
 
-			expect(rulesFor(CHILD)).not.toContain("as old as that carry");
+			expect(rulesFor(FOLLOWER)).not.toContain("as old as that carry");
 		});
 
-		it("say how old the copy is of the orchestrator's rules alone, before the quest's own", () => {
-			const rules =
-				standingRules(
-					() => root,
-					() => scratches,
-				)(ROUTER) ?? "";
+		it("say how old the copy is of the rules it names alone, before the quest's own", () => {
+			const here = carried()(PICKY) ?? "";
 
-			expect(rules, "the copy was brought for another quest").not.toContain(
+			expect(here, "the quest it names lives here").not.toContain(
 				"as old as that carry",
 			);
 
-			const copy = join(scratches, ".above", ROUTER, MISSION);
-			mkdirSync(copy, { recursive: true });
-			writeFileSync(join(copy, "README.md"), store[MISSION] ?? "");
-			const carried =
-				standingRules(
-					() => root,
-					() => scratches,
-				)(ROUTER) ?? "";
+			rmSync(join(root, LONER), { recursive: true });
+			layCopy(PICKY, LONER, store[LONER] ?? "");
+			const brought = carried()(PICKY) ?? "";
 
-			expect(carried.indexOf("as old as that carry")).toBeGreaterThan(
-				carried.indexOf("Canadian spelling."),
+			expect(brought.indexOf("as old as that carry")).toBeGreaterThan(
+				brought.indexOf("Mine alone."),
 			);
-			expect(carried.indexOf("as old as that carry")).toBeLessThan(
-				carried.indexOf(`This hypha, ${ROUTER}, sets these`),
+			expect(brought.indexOf("as old as that carry")).toBeLessThan(
+				brought.indexOf(`This hypha, ${PICKY}, sets these`),
 			);
 		});
 
 		it("say nothing of a copy that sets no rules, where the quest's own Context stands", () => {
-			const copy = join(scratches, ".above", ROUTER, MISSION);
-			mkdirSync(copy, { recursive: true });
-			writeFileSync(
-				join(copy, "README.md"),
-				readme(MISSION, { orchestrator: true }),
-			);
+			rmSync(join(root, LONER), { recursive: true });
+			layCopy(PICKY, LONER, readme(LONER, {}));
 
-			const rules = standingRules(
-				() => root,
-				() => scratches,
-			)(ROUTER);
+			const rules = carried()(PICKY);
 
 			expect(rules).toContain("Route each line to its owner.");
 			expect(rules).not.toContain("as old as that carry");
@@ -514,26 +393,24 @@ describe("the standing rules for the loaded quest", () => {
 
 		it("take up copies a carry lays after the session first asked", () => {
 			rmSync(join(scratches, ".above"), { recursive: true });
-			const rulesFor = standingRules(
-				() => root,
-				() => scratches,
-			);
-			expect(rulesFor(CHILD)).toBeNull();
+			const rulesFor = carried();
+			expect(rulesFor(FOLLOWER)).not.toContain("Canadian spelling.");
 
-			const copy = join(scratches, ".above", CHILD, MISSION);
-			mkdirSync(copy, { recursive: true });
-			writeFileSync(join(copy, "README.md"), store[MISSION] ?? "");
+			layCopy(FOLLOWER, MISSION, store[MISSION] ?? "");
 
-			expect(rulesFor(CHILD)).toContain("Canadian spelling.");
+			expect(rulesFor(FOLLOWER)).toContain("Canadian spelling.");
 		});
 
 		it("read no copy brought for another quest", () => {
-			expect(
-				standingRules(
-					() => root,
-					() => scratches,
-				)(GRANDCHILD),
-			).toBeNull();
+			writeFileSync(
+				join(root, CHILD, "README.md"),
+				readme(CHILD, { "works-to": MISSION }),
+			);
+
+			const rules = carried()(CHILD);
+
+			expect(rules).toContain("holds no README of it");
+			expect(rules).not.toContain("Canadian spelling.");
 		});
 	});
 

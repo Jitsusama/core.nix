@@ -367,7 +367,7 @@ child's own first publish; one that fails is reported, and the
 conversation's pi says the truth once it runs. While a conversation is parked, parked-warming.ts keeps its
 cache entry warm, on what kept-requests.ts kept of it, from the carry its session's warming wrote as it
 parked (`lib/internal/cache/warming-carry.ts`): on the session's schedule, at
-most four warms in all, through pi's model runtime with the
+most twelve warms in all, through pi's model runtime with the
 conversation's key, each kept for the session's next start to record.
 It reads and writes each carry off the host's thread, since a carry
 holds the whole conversation and a slow disk held the loop for seconds.
@@ -462,7 +462,13 @@ left uncollected and said, until the heap falls within it. A child,
 holding one conversation, forgets a pace an hour after its collection
 and then collects to measure afresh, so one pause slowed by swap can't
 skip every later look; the shared host keeps its paces, since there a
-long pause stalls every conversation. The `host` section of the package's config
+long pause stalls every conversation. A child also looks at its heap
+each second while its build runs, and collects beside the build once
+the heap uses more than 900 MB, and again only once it has doubled what
+that left: a cold load's transpile can leave V8 collecting nothing until
+the build ends on a heap of 1.8 GB, as the module says with its
+figures. That collection keeps no pace and says
+`Collected beside a build`. The `host` section of the package's config
 file turns it off with `collectWhenQuiet: false` (service/settings.ts). Given
 screens, the engine hands each built conversation to them; without, it
 binds extensions with no interface, as pi's RPC mode does.

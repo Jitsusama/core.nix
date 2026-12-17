@@ -55,9 +55,28 @@ input pipeline or screen. No unit or running host is installed yet.
   once before anything resumes, tells the service of a change made
   inside pi: a conversation that ended itself is dropped, and one that
   became another (pi's new, fork or resume) is held in its place in one
-  write, keeping attended, quest and launch. Each end is one line in the
+  write, keeping attended, hypha and launch. Each end is one line in the
   host's journal (endedLine): the conversation's mesh address, its id,
   and why, naming the viewer or caller that asked.
+- tended.ts: tenders, the host's side of a session that runs with no
+  screen of pi's and is tended from the hold its node started it in
+  (../tender/). A tender asks `tend` for one conversation on a
+  connection it keeps open, of the host and never of a child. The
+  roster is watched for it: a conversation that ends, or is let go,
+  has its tender told `ended` and its connection ended, so the hold
+  ends with it; one that becomes another has its tender told `became`,
+  and is tended under its new id. One that left for plain pi, as the
+  note its move left says (`to: pi`), has its tender told `released`
+  with its log and folder instead, so the tender becomes the pi that
+  draws it and the hold sees no exit. A tender's connection that closes
+  while the host runs on means its hold has gone, so the host closes
+  that conversation as a caller's `close` would, and journals why. A
+  host that is stopping closes every connection and ends nothing for
+  it: the tender asks again of the host that starts next. A `tend` of
+  what the host doesn't hold is refused `not-held`, and a later tender
+  of one conversation takes the earlier one's place, which is told
+  `replaced`. Left wrong: a tender killed while no host listens leaves
+  its conversation held with no hold, as any hosted session is.
 - resume-held.ts: what a start does with each hold it begins with.
   resumeHeld resumes them alone until one has resumed, then
   RESUME_AT_ONCE at a time, in the order `heldOrder` keeps, which a
@@ -65,13 +84,13 @@ input pipeline or screen. No unit or running host is installed yet.
   held and listed parked for a person to close, apart from one whose
   session file is gone, which nothing could resume: it is dropped, and
   the journal's ready line names it.
-- keep-standing.ts: the quests that stand at the launcher's top, such
+- keep-standing.ts: the hyphae that stand at the launcher's top, such
   as the void, kept up across a reboot. An attended host, once ready
-  and its roster resumed, reads each open quest whose README names
+  and its roster resumed, reads each open hypha whose README names
   `stands-at-top`. It leaves one alone while a session of it may run
   (live, idle, conflicted or unknown). Otherwise it adopts the newest
   session that ended, dead or detached, with a log here, unless another
-  quest holds it. Failing that, it opens a fresh one, told nothing, in
+  hypha holds it. Failing that, it opens a fresh one, told nothing, in
   the newest session folder that exists here. A window session a
   reboot ended would otherwise wait in the launcher's restore list for
   a person to bring it back.

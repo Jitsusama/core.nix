@@ -9,6 +9,8 @@ use super::super::{at, its_own};
 use super::*;
 use crate::tests::{git_in, scratch};
 
+mod needs;
+
 /// The file of Rust each case's head changes.
 const RUST: &str = "mycelium/src/lib.rs";
 
@@ -549,4 +551,29 @@ fn a_notes_head_made_again_with_its_own_side_kept_is_lent_its_step_and_says_each
          on whose word the source's tests passed"
     );
     let _ = fs::remove_dir_all(&repo);
+}
+
+// Council 000061, F2, F7 and F18: what a pass is lent across is read
+// from the plain merge, whatever the tree marks.
+#[test]
+fn a_lenders_merge_is_the_plain_one_whatever_the_tree_marks() {
+    let repo = scratch("lent-union");
+    let marks = (".gitattributes", "u.txt merge=union\n");
+    let base = laid_as(&repo, &[marks, ("u.txt", "a\nb\nc\n")]);
+    git_in(&repo, &["branch", "topic"]);
+    let branched = laid_as(&repo, &[("u.txt", "a\nmain's\nc\n")]);
+    git_in(&repo, &["checkout", "-q", "topic"]);
+    let lender = laid_as(&repo, &[("u.txt", "a\nits\nc\n")]);
+    // The asker's own git makes one file of both lines.
+    let from = format!("--merge-base={base}");
+    let own = ["merge-tree", "--write-tree", &from, &branched, &lender];
+    git_in(&repo, &own);
+    let clashed = merged(&repo, (&base, &lender), &branched).map(|(_, clashed)| clashed);
+    let _ = fs::remove_dir_all(&repo);
+    assert_eq!(
+        clashed,
+        Ok(vec!["u.txt".to_owned()]),
+        "a lender's merge was made as the tree marks its file, by union, where the \
+         plain merge clashes"
+    );
 }

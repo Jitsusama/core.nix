@@ -48,7 +48,7 @@ origin to name. Where `--takes` says `folder`, such a copy goes as
 its files instead: a `path:` build as `path:<folder>`, whether or
 not git knows the folder, and any other build or `run-subtests` run
 from the top of a repository with no origin. A repository with an
-origin goes only as above, so a World tree's checks still build here.
+origin goes only as above, so a heavy tree's checks still build here.
 
 A VM check or test of such a repository, or of such a copy, that
 can't be sent as written (a loop's variable, a `$(...)`, a flag it

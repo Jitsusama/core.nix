@@ -4,12 +4,12 @@
 `omni.ask/1` record (`lib/mesh/ask.ts`), so every face that
 shows what waits on him reads one shape. A question sent
 `to: person`, answering and replacing nothing, opens one where
-his carrier (the steward, else the orchestrator) is among where
+his carrier, the steward, is among where
 it goes, since the word alone asks nobody: its record rides on
 that message as `omni: {"ask": RECORD}`, the
 one field of a harness's own a node carries
 (`lib/mesh/omni.ts`), and holds the asker's address, its
-quest's title and id, its machine, when it opened and the
+hypha's title and id, its machine, when it opened and the
 question's own words, cut to 4,096 bytes as JSON writes them,
 which is how a node counts. No title or act is
 made up for it, since the tool was given none; the message's
@@ -59,7 +59,7 @@ on the machine, so a later word goes only `re` a kept message
 that still stands as an `fyi` and is what its file says: sent by
 whom the file names, opening the ask it names, and that ask being
 of the look or to-do the file is kept under. It is signed by the session
-that says it, which may be another of the quest's than the
+that says it, which may be another of the hypha's than the
 one that opened the ask, under its own address: whose later
 word counts is a reader's rule. Only a steward is told, and
 its own session tells nobody; a line that can't be sent, or
@@ -73,7 +73,7 @@ minute, on the looks clock, a pass holds this peer's asks true
 opened whose look or to-do no longer stands, a close that
 couldn't go before included. It closes only on what it read:
 a look's or a to-do's file it can't read this minute, or a
-quest whose README isn't there, closes nothing, since being
+hypha whose README isn't there, closes nothing, since being
 told nothing waits is not his having done it. `settles` is
 said only where he acted or a
 to-do's check passed, since every door reads it as his act
@@ -83,7 +83,7 @@ to-do's check passed, since every door reads it as his act
 longer. Everything else says `withdraws` with why: `its
 change merged` or `its change closed`, `unopened for a day`
 or `opened, unanswered for a day` for one that expired, `its
-quest ended`, how its session left it, or `it is no longer on
+hypha ended`, how its session left it, or `it is no longer on
 his list`. The pass also opens an ask for each look and
 to-do its own session raised that has stood two minutes with
 none kept, as one raised while no steward could be told: its

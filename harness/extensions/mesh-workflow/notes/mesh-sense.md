@@ -94,6 +94,23 @@ A `wait` that names no `seconds` has no end: it asks its node an
 hour at a time under the one job, an hour passing starts no turn,
 and a move carries it as `still`. One that names `seconds` ends
 then and says so, for a session with something to do at that time.
+It lasts 55 minutes at most: one asked for longer, up to the hour
+its node allows, is cut to that and its answer says so, since a
+wait that ended at the hour woke its session a moment after the
+model's cache of it had gone, to write its whole context again
+([`extensions/mesh-workflow/tools/sense-words.ts`](../tools/sense-words.ts)).
+A wait keeps, for each want it has read, what each unit held in the
+fields the want asks of, as a digest, and a move or a start again
+carries that with it. A node that takes a want anew, as after its
+session's pi began again or the node lost what it held, tells how
+each unit stands and names nothing as changed: that ends the wait
+only where a unit holds something else, so a start costs no turn
+and no move made meanwhile is missed
+([`extensions/mesh-workflow/tools/sense-carried.ts`](../tools/sense-carried.ts)).
+The session's log keeps the same digests, written when they differ
+from what it last kept, so a wait laid after a start that carried
+none, as when the last ended on word just before, says nothing
+either where nothing moved (`keepStood`, in the same file).
 A watch another extension runs, as of a change's checks, asks
 through the session's sense watcher ([`peer/sensing.ts`](../peer/sensing.ts),
 `lib/mesh/sense-watch.ts`), which says a sense of its own, marked

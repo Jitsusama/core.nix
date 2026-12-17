@@ -6,20 +6,6 @@ use disk_guard::reclaim::trashed;
 use disk_guard::trash::{Item, candidate, items};
 use std::fs;
 use std::path::Path;
-use std::process::Command;
-
-/// Seconds since the epoch of a local time, as `date` reads it.
-fn local(stamp: &str) -> f64 {
-    let out = Command::new("date")
-        .args(["-d", stamp, "+%s"])
-        .output()
-        .unwrap();
-    String::from_utf8(out.stdout)
-        .unwrap()
-        .trim()
-        .parse()
-        .unwrap()
-}
 
 /// A trash with something deleted at `when`, as a file manager leaves it.
 fn trash(root: &Path, name: &str, when: &str) {
@@ -46,10 +32,10 @@ fn each_trashed_thing_is_dated_by_when_it_was_deleted_in_local_time() {
     let found = sorted(items(root.path()));
     assert_eq!(found.len(), 2);
     assert_eq!(found[0].path, root.path().join("files/photos"));
-    crate::assert_exactly(found[0].deleted, local("2026-09-01T08:00:00"));
+    crate::assert_exactly(found[0].deleted, crate::local("2026-09-01T08:00:00"));
     assert_eq!(found[0].size, 500);
     assert_eq!(found[1].path, root.path().join("files/report.pdf"));
-    crate::assert_exactly(found[1].deleted, local("2026-10-01T12:30:00"));
+    crate::assert_exactly(found[1].deleted, crate::local("2026-10-01T12:30:00"));
     assert_eq!(found[1].size, 3000);
 }
 

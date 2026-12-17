@@ -31,11 +31,11 @@
  * or it would start again every look.
  *
  * An ordered carry can't wait out a seat's place in the spread, and a
- * seat that leaves on the harness it runs leaves without what the
- * laid one's leaving side does. So the follower also answers an ask
- * to start again now (lib/internal/reload/start-again.ts): by the
- * same checks, whatever its place, saying whether it is leaving or
- * what keeps it.
+ * seat on a harness its node left long ago may lack what its carry
+ * meets. So the follower also answers an ask to start again now
+ * (room-now.ts): past the bar a carry goes inside, by the same
+ * checks, whatever its place, saying whether it is leaving or what
+ * keeps it.
  *
  * A session that always has a command out is busy at every look: each
  * command's end starts a turn, and the turn lays the next command. So
@@ -93,6 +93,7 @@ import {
 	spreadOf,
 	type Unwatch,
 } from "../../lib/internal/reload/follow.ts";
+import { lackedBy, runsLaid } from "../../lib/internal/reload/lacked.ts";
 import {
 	type AgainAnswer,
 	againCommand,
@@ -126,7 +127,6 @@ import { reloadSlot } from "../../lib/internal/reload/slot.ts";
 import { treeMoved } from "../../lib/internal/reload/sprout-tree.ts";
 import {
 	offerStartAgain,
-	type StartAgainAnswer,
 	withdrawStartAgain,
 } from "../../lib/internal/reload/start-again.ts";
 import {
@@ -176,6 +176,7 @@ import {
 	telling,
 	toldBefore,
 } from "./kept-said.ts";
+import { startsNow } from "./room-now.ts";
 import { RESTARTING_ENTRY } from "./start-over.ts";
 
 /** How often the seat reads its node's harness link. */
@@ -398,10 +399,8 @@ export function followLaid(
 	// idle seat's place in the spread.
 	let heardAt: number | undefined;
 	let heardFor: string | undefined;
-	// When the first harness it lacks was laid, by the link's own time as
-	// this runtime first saw it lead elsewhere: a later lay leaves it,
-	// and a look that finds nothing laid elsewhere forgets it.
-	let lackedAt: number | undefined;
+	// When the first harness it lacks was laid, as its looks saw it.
+	const lacked = lackedBy(() => laidAt(link));
 	// Not asked again before this, after a refusal that may pass.
 	let retryAt = 0;
 	let asking = false;
@@ -792,11 +791,11 @@ export function followLaid(
 		if (laid === undefined) {
 			if (!asked) {
 				heardAt = undefined;
-				lackedAt = undefined;
+				lacked.noneElsewhere(runsLaid(running().root, link));
 			}
 			return {};
 		}
-		if (!asked) lackedAt ??= Math.min(laidAt(link) ?? now(), now());
+		if (!asked) lacked.lacksLaid(now());
 		// Its place is counted from when it heard of this harness: one it
 		// stayed through an earlier lay for would otherwise ask at once,
 		// and every such seat of a room with it.
@@ -874,7 +873,7 @@ export function followLaid(
 		const reloadedAt = lastReloadAt(ctx, loadedAt);
 		const again = takesLaid(
 			{
-				laidAt: lackedAt ?? at,
+				laidAt: lacked.since() ?? at,
 				reloadedAt,
 				ranSince: ranSince(ctx, reloadedAt),
 			},
@@ -914,29 +913,18 @@ export function followLaid(
 		void startAgain(laid, settled);
 	};
 
-	// An ask to start again now, as an ordered carry makes: whatever
-	// its place in the spread, by the same checks.
-	const startNow = async (before?: () => void): Promise<StartAgainAnswer> => {
-		if (leaving) {
-			try {
-				before?.();
-			} catch {
-				// It quits all the same, and what its first ask left is there.
-			}
-			return { leaving: true };
-		}
-		if (asking) {
-			return { leaving: false, why: "its node is being asked already" };
-		}
-		if (done) return { leaving: false, why: "it is on its way out" };
-		const { laid, why } = judge(false, false, false);
-		if (laid === undefined) return { leaving: false };
-		if (why !== undefined) return { leaving: false, why };
-		const stayed = await startAgain(laid, false, before, false);
-		return stayed === undefined
-			? { leaving: true }
-			: { leaving: false, why: stayed };
-	};
+	// An ask to start again now, as an ordered carry makes: past the
+	// bar, whatever its place in the spread, by the same checks.
+	const startNow = startsNow({
+		leaving: () => leaving,
+		busy: () => {
+			if (asking) return "its node is being asked already";
+			return done ? "it is on its way out" : undefined;
+		},
+		judge: () => judge(false, false, false),
+		lag: () => lacked.lag(now()),
+		go: (laid, before) => startAgain(laid, false, before, false),
+	});
 
 	// The job workflow's ask, as a result is free to go and would start
 	// a turn: whether the session starts again ahead of it. Asked as each

@@ -1,33 +1,18 @@
 /**
- * The ledger's shedding as one run settles it: not before a first run
- * by hand, only with room on the disk and the keepers' lease, the rows
- * it takes written first to a compressed file that goes thirty days
- * on, and what it did said in one record beside the ledger.
+ * The ledger's shedding as one run settles it: under a cap on what the
+ * drives may write, only with room on the disk and the keepers' lease,
+ * the ledger shed whole or left as it was, and what it did said in one
+ * record beside the ledger.
  */
 
-import {
-	existsSync,
-	lstatSync,
-	mkdirSync,
-	readdirSync,
-	readFileSync,
-	utimesSync,
-	writeFileSync,
-} from "node:fs";
+import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { gunzipSync } from "node:zlib";
 import { beforeEach, describe, expect, it } from "vitest";
 import { claimLease } from "../../../extensions/spend-workflow/keeper.ts";
 import {
-	CAPTURES_FOLDER,
 	SHED_NAME,
 	settleShed,
-	sweepCaptures,
 } from "../../../extensions/spend-workflow/shed.ts";
-import {
-	SHRINK_HELD_NAME,
-	settleShrink,
-} from "../../../extensions/spend-workflow/shrink.ts";
 import { openTurnStore } from "../../../lib/core/observability/ledger/index.ts";
 import {
 	callAged,
@@ -47,6 +32,9 @@ const DAY_MS = 86_400_000;
 
 /** A disk with room for any shedding here. */
 const ROOMY = (): number => 1024 ** 4;
+
+/** A cap no shedding here comes near. */
+const CAP = 1024 ** 3;
 
 /** A ledger in `dir` holding `calls` calls forty days old and one turn of seventy. */
 async function aged(calls = 3): Promise<void> {
@@ -73,59 +61,36 @@ async function held(): Promise<string[]> {
 const record = (): Record<string, unknown> =>
 	JSON.parse(readFileSync(join(dir, SHED_NAME), "utf8"));
 
-/** Every row the captures hold, whichever file. */
-function captured(): { table: string; digest: string }[] {
-	const folder = join(dir, CAPTURES_FOLDER);
-	return readdirSync(folder).flatMap((name) =>
-		gunzipSync(readFileSync(join(folder, name)))
-			.toString("utf8")
-			.trim()
-			.split("\n")
-			.map((line) => JSON.parse(line)),
-	);
-}
-
+/** A run under a cap it comes nowhere near, on drives that write nothing else. */
 const run = (over: Parameters<typeof settleShed>[1] = {}) =>
-	settleShed(dir, { now: () => NOON, room: ROOMY, ...over });
+	settleShed(dir, {
+		now: () => NOON,
+		room: ROOMY,
+		capBytes: CAP,
+		drivesWrote: () => 0,
+		drivesNamed: () => ["kestrel0"],
+		...over,
+	});
+
+/** Every call the ledger of `aged(calls)` held before a run. */
+const all = (calls: number): string[] => [
+	...Array.from({ length: calls }, (_, n) => `old-${n}`),
+	"young",
+];
 
 describe("the ledger's shedding, settled", () => {
 	it("does nothing where no ledger stands", async () => {
-		expect(await run({ byHand: true })).toEqual({ kind: "none" });
+		expect(await run()).toEqual({ kind: "none" });
 		expect(existsSync(join(dir, SHED_NAME)), "no record is left").toBe(false);
 	});
 
-	it("takes nothing by itself before a first run by hand left its record", async () => {
+	it("sheds what is old enough, and says what it did in one record beside the ledger", async () => {
 		await aged();
 
-		expect(await run()).toEqual({ kind: "none" });
-
-		expect(await held()).toEqual(["old-0", "old-1", "old-2", "young"]);
-	});
-
-	it("sheds by hand, the rows it took written to a compressed file first", async () => {
-		await aged();
-
-		const settled = await run({ byHand: true });
+		const settled = await run();
 
 		expect(settled.kind).toBe("shed");
 		expect(await held()).toEqual(["young"]);
-		expect(
-			captured()
-				.map((row) => `${row.table} ${row.digest}`)
-				.sort(),
-		).toEqual([
-			"tool_calls old-0",
-			"tool_calls old-1",
-			"tool_calls old-2",
-			"turns turn-old",
-		]);
-	});
-
-	it("says what it did in one record beside the ledger", async () => {
-		await aged();
-
-		await run({ byHand: true });
-
 		const said = record();
 		expect(said).toMatchObject({
 			at: new Date(NOON).toISOString(),
@@ -134,51 +99,141 @@ describe("the ledger's shedding, settled", () => {
 				turns: new Date(NOON - 60 * DAY_MS).toISOString(),
 			},
 			whole: true,
+			drives: { cap: CAP, wrote: 0, counted: ["kestrel0"] },
 		});
 		expect(said.tables).toEqual([
-			expect.objectContaining({ table: "tool_calls", shed: 3, pieces: 1 }),
-			expect.objectContaining({ table: "inner_calls", shed: 0 }),
-			expect.objectContaining({ table: "dropped_calls", shed: 0 }),
-			expect.objectContaining({ table: "turns", shed: 1, pieces: 1 }),
+			{ table: "tool_calls", shed: 3 },
+			{ table: "inner_calls", shed: 0 },
+			{ table: "dropped_calls", shed: 0 },
+			{ table: "turns", shed: 1 },
 		]);
-		const capture = said.capture as { file: string; bytes: number };
-		expect(lstatSync(join(dir, CAPTURES_FOLDER, capture.file)).size).toBe(
-			capture.bytes,
-		);
 		expect(said.bytes).toMatchObject({
 			ledger: [expect.any(Number), expect.any(Number)],
 			wal: [expect.any(Number), expect.any(Number)],
 		});
 	});
 
-	it("goes by itself once a first run's record stands", async () => {
+	it("is refused where it is told no cap, and says so in its record", async () => {
 		await aged();
-		writeFileSync(join(dir, SHED_NAME), '{"tables":[]}\n');
 
-		const settled = await run();
+		const settled = await settleShed(dir, { now: () => NOON, room: ROOMY });
 
-		expect(settled.kind).toBe("shed");
-		expect(await held()).toEqual(["young"]);
+		expect(settled).toEqual({
+			kind: "refused",
+			why: "A shedding is told before it runs how many bytes the drives may write, and this one was not.",
+		});
+		expect(record().refused).toBe((settled as { why: string }).why);
+		expect(await held()).toEqual(all(3));
 	});
 
-	it("writes no capture where nothing was old enough to take", async () => {
-		const store = await openTurnStore(join(dir, "ledger.db"));
-		await store.recordCalls([callAged("young", 1)]);
-		await store.close();
+	it("is refused where the machine doesn't say what its drives write", async () => {
+		await aged();
 
-		await run({ byHand: true });
+		expect(await run({ drivesWrote: () => undefined })).toEqual({
+			kind: "refused",
+			why: "This machine doesn't say what its drives write, so a shedding's cap could not hold.",
+		});
+		expect(await held()).toEqual(all(3));
+	});
 
-		expect(
-			existsSync(join(dir, CAPTURES_FOLDER)),
-			"no capture folder is made",
-		).toBe(false);
-		expect(record().capture).toBeUndefined();
+	it("ends itself once the drives wrote past its cap, the ledger as it was", async () => {
+		await aged(4);
+		let wrote = 0;
+
+		await run({
+			pieceRows: 2,
+			capBytes: 1000,
+			drivesWrote: () => {
+				wrote += 600;
+				return wrote;
+			},
+		});
+
+		expect(record()).toMatchObject({
+			paused: "The drives wrote 1200 bytes, past the cap of 1000.",
+			whole: false,
+			tables: [],
+			drives: { cap: 1000 },
+		});
+		expect(await held()).toEqual(all(4));
+	});
+
+	it("ends before the ledger changes where what is left to write would pass its cap", async () => {
+		await aged();
+
+		await run({ capBytes: 1000 });
+
+		expect(record()).toMatchObject({
+			paused: expect.stringMatching(
+				/^Putting the new file in the ledger's place would take the drives to \d+ bytes written, past the cap of 1000\.$/,
+			),
+			whole: false,
+		});
+		expect(await held()).toEqual(all(3));
+	});
+
+	it("ends itself at whichever ask finds the drives past its cap, an index's too", async () => {
+		await aged();
+		let asked = 0;
+
+		await run({
+			capBytes: 1000,
+			drivesWrote: () => {
+				asked += 1;
+				return asked > 6 ? 5000 : 0;
+			},
+		});
+
+		expect(record()).toMatchObject({
+			paused: "The drives wrote 5000 bytes, past the cap of 1000.",
+			whole: false,
+			drives: { cap: 1000, wrote: 5000 },
+		});
+		expect(await held()).toEqual(all(3));
+	});
+
+	it("ends itself where the machine stops saying what its drives write", async () => {
+		await aged();
+		let asked = 0;
+
+		await run({
+			drivesWrote: () => {
+				asked += 1;
+				return asked > 3 ? undefined : 0;
+			},
+		});
+
+		expect(record()).toMatchObject({
+			paused:
+				"The machine stopped saying what its drives write, so the run's cap could no longer hold.",
+			whole: false,
+		});
+		expect(await held()).toEqual(all(3));
+	});
+
+	it("says of a failure that came after the ledger was shed that it was", async () => {
+		await aged();
+
+		await expect(
+			run({
+				stops: () => {
+					throw new Error("The record could not be made.");
+				},
+			}),
+		).rejects.toThrow("The record could not be made.");
+
+		expect(record().failed).toEqual({
+			at: new Date(NOON).toISOString(),
+			why: "The record could not be made.",
+			ledger: "shed",
+		});
+		expect(await held()).toEqual(["young"]);
 	});
 
 	it("refuses without room for its work, saying the figure", async () => {
 		await aged();
 
-		const settled = await run({ byHand: true, room: () => 10 });
+		const settled = await run({ room: () => 10 });
 
 		expect(settled).toEqual({
 			kind: "refused",
@@ -187,35 +242,31 @@ describe("the ledger's shedding, settled", () => {
 			),
 		});
 		expect(record().refused).toBe((settled as { why: string }).why);
-		expect(await held()).toEqual(["old-0", "old-1", "old-2", "young"]);
+		expect(await held()).toEqual(all(3));
 	});
 
-	it("keeps its gate shut after a run by hand that was refused", async () => {
+	it("says a run that failed in its record, the ledger as it was", async () => {
 		await aged();
-		await run({ byHand: true, room: () => 10 });
 
-		expect(await run()).toEqual({ kind: "none" });
-		expect(await held()).toEqual(["old-0", "old-1", "old-2", "young"]);
-	});
-
-	it("says a run that failed in its record, and opens no gate by it", async () => {
-		await aged();
-		// A file where the captures' folder goes: no piece can be handed over.
-		writeFileSync(join(dir, CAPTURES_FOLDER), "in the way");
-
-		await expect(run({ byHand: true })).rejects.toThrow();
+		await expect(
+			run({
+				pause: () => {
+					throw new Error("The stops could not be read.");
+				},
+			}),
+		).rejects.toThrow("The stops could not be read.");
 
 		expect(record().failed).toEqual({
 			at: new Date(NOON).toISOString(),
-			why: expect.any(String),
+			why: "The stops could not be read.",
+			ledger: "as it was",
 		});
-		expect(await run()).toEqual({ kind: "none" });
-		expect(await held()).toEqual(["old-0", "old-1", "old-2", "young"]);
+		expect(await held()).toEqual(all(3));
 	});
 
 	it("keeps an earlier run's record beside a later failure", async () => {
 		await aged();
-		await run({ byHand: true });
+		await run();
 		const first = record();
 		const store = await openTurnStore(join(dir, "ledger.db"));
 		await store.recordCalls([callAged("old-by-then", 15)]);
@@ -236,6 +287,7 @@ describe("the ledger's shedding, settled", () => {
 			failed: {
 				at: new Date(later).toISOString(),
 				why: "The stops could not be read.",
+				ledger: "as it was",
 			},
 		});
 	});
@@ -244,18 +296,17 @@ describe("the ledger's shedding, settled", () => {
 		await aged();
 		const release = claimLease(dir);
 
-		const settled = await run({ byHand: true });
+		const settled = await run();
 		release?.();
 
 		expect(settled).toEqual({ kind: "held" });
-		expect(await held()).toEqual(["old-0", "old-1", "old-2", "young"]);
+		expect(await held()).toEqual(all(3));
 	});
 
-	it("pauses where its machine says to, and says why", async () => {
+	it("ends where its machine says to, the ledger as it was, and says why", async () => {
 		await aged(4);
 
 		const settled = await run({
-			byHand: true,
 			pieceRows: 2,
 			pause: () => "The apps' memory stalled 120000 us in a minute.",
 		});
@@ -264,68 +315,117 @@ describe("the ledger's shedding, settled", () => {
 		expect(record()).toMatchObject({
 			paused: "The apps' memory stalled 120000 us in a minute.",
 			whole: false,
+			tables: [],
 		});
-		expect((await held()).length).toBe(3);
+		expect(await held()).toEqual(all(4));
 	});
 
-	it("stops at a piece's end once its time is spent", async () => {
+	it("ends once its time is spent, the ledger as it was", async () => {
 		await aged(4);
 		const ticks = [0];
 
 		await run({
-			byHand: true,
 			pieceRows: 2,
 			atMostMs: 500,
 			clock: () => ticks.shift() ?? 1000,
 		});
 
 		expect(record()).toMatchObject({
-			paused: "Its 500 ms were spent; the next run takes the rest.",
+			paused: "Its 500 ms were spent before the ledger was shed.",
 			whole: false,
+		});
+		expect(await held()).toEqual(all(4));
+	});
+
+	it("rests while the apps wait on the disk, and goes on once they don't", async () => {
+		await aged(4);
+		const waits: (string | undefined)[] = [
+			"The disk waits.",
+			"The disk waits.",
+		];
+		const rested: number[] = [];
+
+		await run({
+			pieceRows: 2,
+			waits: () => waits.shift(),
+			rest: async (ms: number) => {
+				rested.push(ms);
+			},
+		});
+
+		expect(rested).toEqual([1000, 1000]);
+		expect(record()).toMatchObject({
+			whole: true,
+			rests: { count: 2, ms: 2000 },
+		});
+		expect(await held()).toEqual(["young"]);
+	});
+
+	it("ends the run where a rest at its longest still reads past the bar", async () => {
+		await aged(4);
+		const why =
+			"The apps' disk wait reads 5%, past twice the 1% before the run.";
+
+		await run({
+			pieceRows: 2,
+			waits: () => why,
+			rest: async () => undefined,
+		});
+
+		expect(record()).toMatchObject({
+			paused: `${why} A minute of rests left it there.`,
+			whole: false,
+			rests: { count: 60, ms: 60_000 },
+		});
+		expect(await held()).toEqual(all(4));
+	});
+
+	it("ends for its minutes while it rests, and says the rests it took", async () => {
+		await aged(4);
+		let at = 0;
+
+		await run({
+			pieceRows: 2,
+			atMostMs: 3000,
+			clock: () => at,
+			waits: () => "The disk waits.",
+			rest: async (ms: number) => {
+				at += ms;
+			},
+		});
+
+		expect(record()).toMatchObject({
+			paused: "Its 3000 ms were spent before the ledger was shed.",
+			whole: false,
+			rests: { count: 4, ms: 4000 },
 		});
 	});
 
-	it("shrinks the ledger once at a whole shedding's end when asked", async () => {
+	it("says no rests of a run that took none", async () => {
+		await aged(4);
+
+		await run({ pieceRows: 2 });
+
+		expect(record()).not.toHaveProperty("rests");
+	});
+
+	it("cuts the ledger's file to what it keeps, with no shrink after", async () => {
 		await aged(4000);
 		const before = lstatSync(join(dir, "ledger.db")).size;
 
-		await run({ byHand: true, shrink: true });
+		await run();
 
-		const said = record() as { shrink?: { ms: number } };
-		expect(said.shrink?.ms).toEqual(expect.any(Number));
 		expect(lstatSync(join(dir, "ledger.db")).size).toBeLessThan(before / 2);
-	});
-
-	it("holds back the keeper's own shrink where one cost the apps more than its bar", async () => {
-		await aged(10);
-		const stalled = [0, 25_000];
-
-		await run({
-			byHand: true,
-			shrink: true,
-			appsStallUs: () => stalled.shift() ?? 25_000,
-		});
-
-		expect(record()).toMatchObject({ shrink: { appsStallUs: 25_000 } });
 		expect(
-			existsSync(join(dir, SHRINK_HELD_NAME)),
-			"the file that holds the keeper's shrink back stands",
-		).toBe(true);
-		const ledger = {
-			pages: async () => ({ pages: 100, free: 90, pageBytes: 4096 }),
-			shrink: async () => {
-				throw new Error("A held shrink ran.");
-			},
-		};
-		expect(await settleShrink(dir, ledger, { room: ROOMY })).toEqual({
-			kind: "none",
-		});
+			existsSync(join(dir, "ledger.db.shed")),
+			"the new file is gone from beside the ledger",
+		).toBe(false);
 	});
 
-	it("says when the ledger keeps more than its bound with all shed", async () => {
+	it("says when the ledger keeps more than its bound once shed", async () => {
 		await aged();
 
-		await run({ byHand: true, boundBytes: 1000 });
+		await run({ boundBytes: 1000 });
 
 		expect(record().overBound).toEqual(expect.any(Number));
 	});
@@ -333,44 +433,8 @@ describe("the ledger's shedding, settled", () => {
 	it("says nothing of a bound the ledger is under", async () => {
 		await aged();
 
-		await run({ byHand: true });
-
-		expect(record().overBound).toBeUndefined();
-	});
-});
-
-describe("a shedding's captures", () => {
-	it("go thirty days after they were written, and nothing else in the folder does", () => {
-		const folder = join(dir, CAPTURES_FOLDER);
-		mkdirSync(folder);
-		const old = join(folder, "20261101T060700Z.jsonl.gz");
-		const young = join(folder, "20261201T060700Z.jsonl.gz");
-		const other = join(folder, "notes.txt");
-		for (const file of [old, young, other]) writeFileSync(file, "x");
-		const past = (NOON - 31 * DAY_MS) / 1000;
-		utimesSync(old, past, past);
-		utimesSync(other, past, past);
-		const recent = (NOON - 29 * DAY_MS) / 1000;
-		utimesSync(young, recent, recent);
-
-		expect(sweepCaptures(folder, NOON)).toEqual({ files: 1, bytes: 1 });
-
-		expect(readdirSync(folder).sort()).toEqual([
-			"20261201T060700Z.jsonl.gz",
-			"notes.txt",
-		]);
-	});
-
-	it("are swept by a run that sheds nothing", async () => {
-		const folder = join(dir, CAPTURES_FOLDER);
-		mkdirSync(folder);
-		const old = join(folder, "20261101T060700Z.jsonl.gz");
-		writeFileSync(old, "x");
-		const past = (NOON - 31 * DAY_MS) / 1000;
-		utimesSync(old, past, past);
-
 		await run();
 
-		expect(existsSync(old), "the old capture is gone").toBe(false);
+		expect(record().overBound).toBeUndefined();
 	});
 });

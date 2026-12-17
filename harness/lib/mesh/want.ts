@@ -20,12 +20,12 @@
  * keeps it, in the same kinds and on the same one line.
  */
 
+import { firstSinceOf } from "../internal/session/first-since.ts";
 import { panelFrom, type SaidPanel } from "../internal/session/said-panel.ts";
 import { partsOf, type WantParts } from "../internal/session/want-parts.ts";
 import {
 	ASKED_CHARS,
 	askFrom,
-	firstSinceOf,
 	oneLine,
 	onlyShows,
 	type WantAsk,
@@ -127,8 +127,8 @@ function timeOf(value: unknown): string | undefined {
 
 /**
  * Whether a want is said in presence for the person to see: every
- * want but a secret ask, whoever orchestrates the session or stewards
- * its quest. Until 10 December a session with either above it kept
+ * want but a secret ask, whoever stewards its quest. Until
+ * 10 December a session with a steward or an orchestrator above it kept
  * the question its run ends on for that cell, which passed on what it
  * chose to, so the person heard a session only through another; they
  * asked that each speak for itself. A secret ask sent home is never
@@ -164,8 +164,9 @@ export function wantFrom(value: unknown): Want | undefined {
 	// A record that names none says null, as it says every word it lacks.
 	const unread = (one.panel ?? undefined) !== undefined && panel === undefined;
 	const parts = partsOf(one.parts);
-	// Only a question stands through a line written to it.
-	const writtenTo = one.kind === "question" ? timeOf(one.writtenTo) : undefined;
+	// A question and a block each stand through a line written to it.
+	const stands = one.kind === "question" || one.kind === "blocked";
+	const writtenTo = stands ? timeOf(one.writtenTo) : undefined;
 	return {
 		id: wantId(one.kind, began),
 		kind: one.kind,

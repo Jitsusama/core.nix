@@ -200,9 +200,11 @@ function rows() {
 		if (row === undefined || choice === undefined) {
 			throw new Error(`no row offers ${label}`);
 		}
-		return wants.answer?.(wantId("approval", row.since), {
-			value: choice.value,
-		});
+		return wants.answer?.(
+			wantId("approval", row.since),
+			{ value: choice.value },
+			row.ask?.raised,
+		);
 	};
 	return { heard, wants, standing, pick };
 }
@@ -398,14 +400,15 @@ describe("an act held for the person's word, as a row they answer anywhere", () 
 		const beneath = standing()?.ask?.choices[0]?.value ?? "";
 		holds(wants, "close:b#2", "closing b#2", "Close b#2");
 		const id = wantId("approval", standing()?.since ?? "");
+		const raised = standing()?.ask?.raised;
 
 		expect(standing()?.ask?.choices[0]?.value).not.toBe(beneath);
 		expect(
-			wants.answer?.(id, { value: beneath }),
+			wants.answer?.(id, { value: beneath }, raised),
 			"the row on top took the yes of the one beneath",
 		).toBe(false);
 		expect(
-			wants.answer?.(id, { value: "yes" }),
+			wants.answer?.(id, { value: "yes" }, raised),
 			"a row took a yes that names none",
 		).toBe(false);
 		expect(yesTo(SESSION, "merge:a#1", NOON + 2 * MINUTE)).toBeUndefined();
@@ -568,14 +571,14 @@ describe("an act held for the person's word, as a row they answer anywhere", () 
 			expect(() => rowsHoldPark(SESSION)("not an ask")).not.toThrow();
 		});
 
-		it("lowers a row that waited half a day, and waits on it no longer", () => {
+		it("waits no longer on a row that stood half a day, which stands until the park itself", () => {
 			const { wants, standing } = rows();
 			holds(wants, "merge:a#1", "merging a#1", "Merge a#1", false);
 			clock = NOON + 12 * HOUR;
 
 			expect(park()).toEqual([]);
 
-			expect(standing(), "a row half a day old stood").toBeUndefined();
+			expect(standing(), "an ask to park lowered it").toBeDefined();
 			expect(
 				holds(wants, "merge:a#1", "merging a#1", "Merge a#1", false, clock),
 				"the act is asked anew",

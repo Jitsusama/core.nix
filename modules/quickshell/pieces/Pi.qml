@@ -7,8 +7,9 @@
 // Joel, as what it asks (launcher/Now.qml's wantRow). A session stopped on
 // his keys, the newest the bell rang for (Sessions.qml's ringing), is said
 // as a notice too, Go To its window first, so Super+N and Return take him
-// to it; it's taken back once he's there or the want ends, so it never
-// takes him to a session that has moved on (WCJQSG's pivot, 2026-11-12).
+// to it; it's taken back once he's there, once he goes to it or answers
+// it from the launcher, or the want ends, so it never takes him to a
+// session that has moved on (WCJQSG's pivot, 2026-11-12).
 // One whose want only shows him something, a look to read, isn't one that
 // wants him here (Sessions.qml's needing). With no pi running there's
 // nothing to show.

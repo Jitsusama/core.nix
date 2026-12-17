@@ -170,7 +170,7 @@ mod tests {
 
     use super::*;
     use crate::node::FOLDS;
-    use crate::state::State;
+    use crate::state::{KEPT_MESSAGES, State};
 
     /// When the one message of these tests was sent, in milliseconds
     /// since the epoch.
@@ -305,6 +305,50 @@ mod tests {
             hub::HEARD_ASKED.get() - before,
             2,
             "and no pair's record is parsed to find it says nothing of one"
+        );
+    }
+
+    /// KELP01's message `id` to TERN01, sent `after` milliseconds
+    /// after [`SENT`].
+    fn said(id: &str, after: i64) -> Message {
+        let sent = jiff::Timestamp::from_millisecond(SENT + after).expect("a time of this age");
+        let said = json!({"id": id, "at": sent.to_string(), "from": "KELP01",
+            "groups": ["peer.tern01"], "text": "words that stay here"});
+        serde_json::from_value(said).expect("a message")
+    }
+
+    // A node that holds as many messages as it keeps whatever their
+    // age, fifty thousand, holds fifteen hours of a day of seventy
+    // thousand: each message that comes lets go one sent within the
+    // day, which a fold kept can't hear, so every message has the day
+    // folded whole, 35 times a minute. A node holds the day whole, so
+    // the message that comes lets none of it go.
+    #[test]
+    fn a_message_come_to_a_node_that_holds_a_busy_day_is_heard_by_the_fold_kept() {
+        let told = Cell::new([7, 0]);
+        let mut lake = Lake::telling(&told, &|| {});
+        // A second apart before the one it holds, under fourteen hours.
+        let before = (1..KEPT_MESSAGES).map(|nth| {
+            let ago = i64::try_from(nth).expect("a small count") * 1000;
+            said(&format!("m-before-{nth}"), -ago)
+        });
+        lake.state.add_messages(before.collect());
+        let folded = Folded::default();
+        let folds = FOLDS.get();
+        lake.asked(&folded, 1_000);
+
+        lake.state.add_message(said("m-come", 500));
+        let kept = lake.asked(&folded, 1_001);
+
+        assert_eq!(
+            FOLDS.get() - folds,
+            1,
+            "the fold kept hears the message that comes, and the day is not folded again"
+        );
+        let whole = lake.asked(&Folded::default(), 1_001);
+        assert!(
+            kept.ties == whole.ties,
+            "and its ties say what a fold of the day whole says"
         );
     }
 }

@@ -47,6 +47,7 @@ use tokio::time::Instant;
 use super::super::Shared;
 use super::acts::{self, Acting, Ended};
 use super::armed::{self, ARMED, May, Outside};
+use super::fills::Fills;
 use super::starts::{self, Starting};
 use super::{Line, keep_as};
 use crate::balance::{Act, Reading, moves};
@@ -259,6 +260,13 @@ impl Emptied {
         (self.0.lock().unwrap_or_else(PoisonError::into_inner)).contains_key(machine)
     }
 
+    /// Whether `machine` has been kept `long` or longer as of
+    /// `now`.
+    pub(super) fn kept_for(&self, machine: &str, long: Duration, now: Instant) -> bool {
+        let kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        (kept.get(machine)).is_some_and(|since| now.saturating_duration_since(*since) >= long)
+    }
+
     /// Keeps `machine` no longer, answering whether it did.
     pub(super) fn forget(&self, machine: &str) -> bool {
         (self.0.lock().unwrap_or_else(PoisonError::into_inner))
@@ -428,8 +436,13 @@ pub(super) struct Hands {
     pub(super) emptying: Acting,
     /// The machines emptied that it has yet to stop.
     pub(super) emptied: Emptied,
+    /// The machines it cordons to stop where they stand, nothing
+    /// being on them, each with when its cordon was laid.
+    pub(super) aside: Emptied,
     /// Its starts of the machines it stopped.
     pub(super) starting: Starting,
+    /// Its fillings of the machines whose link is let in.
+    pub(super) filling: Fills,
     /// Why it empties nothing though root's file stands, as its log
     /// was last told, so it is told once as that changes.
     untaken: Option<String>,
@@ -453,7 +466,7 @@ impl Hands {
                 (None, Some(why))
             }
             (Emptying::On(_), None) => {
-                let why = "it shares no quests, so it has no folder an arrival is read back from";
+                let why = "it shares no hyphae, so it has no folder an arrival is read back from";
                 (None, Some(why.to_owned()))
             }
             (Emptying::On(program), Some(scratch)) => {
@@ -501,7 +514,9 @@ impl<S: Store> Shared<S> {
 
     /// The acts of one look of an armed node, by its `line`, on the
     /// machines it `may` stop: a machine it emptied is asked stopped
-    /// before one its watch would stop, one asking at a time; and a
+    /// before one its watch would stop, one asking at a time, and
+    /// that one only once its cordon has stood
+    /// ([`Self::stood_aside`]); and a
     /// machine its watch would empty is cordoned, and emptied at a
     /// later look onto the first of `lands` that is another, where
     /// root's file says how, one emptying at a time
@@ -528,8 +543,9 @@ impl<S: Store> Shared<S> {
             let asked = (machine.clone(), outside(&machine));
             let held = (hands.stopping.clone(), hands.emptied.clone());
             tokio::spawn((self.clone()).stops_emptied(asked, held, folder.to_owned()));
-        } else if let Some(machine) =
-            acts::due(line, may).filter(|one| hands.stopping.begin(one, now))
+        } else if let Some(machine) = acts::due(line, may)
+            && (self.stood_aside(machine, outside(machine), hands, (folder, now))).await
+            && hands.stopping.begin(machine, now)
         {
             said!("asks to stop {machine}, which its look would stop and root armed it for");
             let asked = (machine.to_owned(), outside(machine));

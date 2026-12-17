@@ -500,7 +500,7 @@ held session for good, on whichever machine holds it: here, or over the
 link reaching that machine (`End` above), never by SSH. The person's
 own login ends any. A session ends one only on the machine where both
 run, once that node's record of orchestrations proves it orchestrates
-the held session's quest, as an ordered carry is proved; a presence
+the held session's quest (Carrying a Quest); a presence
 naming its orchestrator proves nothing. The held session is the one
 whose presence names the hold's process or its wake file: where
 more than one of this machine's does, the asker must be proved of
@@ -661,8 +661,10 @@ where the answer is of another hold; why that machine refused is
 said to it after this node's words, plain and bounded, why no
 answer came is said as this node's own, and an answer that is no
 end is named by none of what it said, each as the worker socket
-says it (`EndStarted`, The Worker Socket). So is an orphan's end
-sent to another machine. The person is answered as that machine
+says it (`EndStarted`, The Worker Socket). An orphan's end is
+sent to no other machine: this machine's link refuses it, in the
+words `End` of [A Link](a-link.md#a-link) gives. The person is
+answered as that machine
 answered, a refusal as it came and the link's word as it is; an
 answer that is no end reaches the person as
 `<machine> answered the end of <held> with no end`. A machine where the
@@ -719,8 +721,8 @@ by it, the one the record of ended quests names. Where more than one
 open quest goes by it, or none does and more than one ended quest
 does, nobody but the person ends it. A hold two living sessions
 claim has no one starter, as every reader of the book holds it. Either way the
-asker must be that orchestrator by every record, as an ordered carry's
-is proved: this node's record says its session goes by that address
+asker must be that orchestrator by every record:
+this node's record says its session goes by that address
 and heads that orchestrator's open quest, whose record holds the
 session, and the mesh puts it in that orchestrator's group. The
 asker's word is never taken for who it orchestrates. It must say how
@@ -776,9 +778,11 @@ plain text: `no_word:` where the tree's standing goes unsaid, `busy:`
 since the node judged its sessions before reading its jobs),
 `unreachable:` (for a starter out of reach, a hold no presence
 shows, or sessions not judged again past the jobs' read),
-`waits_on_person:` and `unread_steers:`. Over a link, the end crosses
-as `{"Orphaned": ...}` (`End` above), and the link hands it to its
-node as `EndOrphan`.
+`waits_on_person:` and `unread_steers:`. No link carries the end:
+one asked of a hold on another machine is refused by this machine's
+link, and one a node from before this sends as `{"Orphaned": ...}`
+is refused by the link it reaches, which asks its node nothing
+(`End` of [A Link](a-link.md#a-link)).
 Anyone else is refused, saying why. An id held here is ended here;
 one held on more than one other machine is refused. Another
 machine's hold is known by the presence of the session running in
@@ -1523,7 +1527,18 @@ hold ran is not run again, so a session a shell's script ran is begun
 as the agent itself and never through that script. It begins in the
 folder the session said it ran in where that is the folder its
 hold's program started in or lies within it, and otherwise in that
-folder. A line that says no fence is begun as the person's own; one
+folder. On a machine whose sessions run as an account of their own,
+a launcher may begin a session's program elsewhere than its hold's
+folder: a carry's arrival is begun in a tree its harness cut, while
+its hold stands in that account's home. There a line that no other
+account could have written, that keeps no tree and no mark of having
+begun with none, is begun in the folder its session said, wherever
+that lies, where that is a whole path with no `..` in it. Begun in
+its hold's folder instead, pi would find the session's log under
+another folder and ask whether to fork it. Where the folder is closed
+to the node's account the line waits as a closed folder does, below,
+and is begun nowhere in its place.
+A line that says no fence is begun as the person's own; one
 that says a fence is begun as an agent's start in that fence, never
 a looser one, and strictly where it says nothing of a fence; a line
 saying looser than strict is believed only where no other account
@@ -1877,7 +1892,8 @@ their lines there anew as it starts, and reads nothing of the folder it
 kept them in before, so the tree each such session ran in, kept beside its
 line as `<id>.tree`, stays behind. A line with no tree is begun in the
 folder its session last said it stood in, where that lies within its
-hold's folder, and else in its hold's folder, and in no tree. Each such
+hold's folder or its machine's sessions run as an account of their
+own, and else in its hold's folder, and in no tree. Each such
 file is its keeper's to copy beside the line, as the node's account
 and closed to every other, before the session is next begun.
 

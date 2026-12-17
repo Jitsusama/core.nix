@@ -4,7 +4,7 @@ Most of what went to `#all` was one peer's progress on its own
 work, and carried in full in every other peer's context it is
 spent on what they will never act on. So each message to a
 group is judged against what the receiving peer works on: its
-quest's title and summary, the repositories its trees are in,
+hypha's title and summary, the repositories its trees are in,
 and its groups.
 
 - **Note:** in full to the model, with what its intent asks.
@@ -24,18 +24,10 @@ and its groups.
   carried.
 - **Act:** a note that starts a turn once the mesh settles,
   for an idle peer: a question put to it, or to a group it
-  is in under a hold that went there, and
-  for an orchestrator a finding or fyi sent to it by a session
-  it leads, since passing those on to the person is its work
-  (on 2026-11-07 three orchestrators sat on theirs until they
-  parked). Any other fyi that only answers what the
-  orchestrator sent is a note for its next turn, unless it
-  names a landing or the orchestrator is parked: on
-  2026-11-17, 532 of 1,097 such fyis to four orchestrators were
-  answers, 322 of them a pivot taken up. Sessions now take a
-  pivot up unanswered, since `mesh_read` shows who has it, and
-  one that can't asks its orchestrator a question re the pivot,
-  which takes a turn as any question answering it does. It
+  is in under a hold that went there. Until 2026-12-16 a
+  session a mark named as orchestrator also acted on a finding
+  or fyi from a session it led; no session leads another now,
+  so those wait for its next turn as any peer's do. It
   waits 30 seconds and up to 30 more, the extra different for
   each session so peers hearing one message do not start at
   once, and what arrives meanwhile goes in the same turn. A
@@ -59,8 +51,7 @@ and its groups.
   came as an fyi with no thread. Each run that ends blocked is
   woken so once, under the hourly cap on one sender's news, which
   slows two cells blocked on each other to ten wakes an hour each
-  way without ending their exchange, and an orchestrator's pivot
-  acks stay notes. A
+  way without ending their exchange. A
   busy peer has it steered into the run under way, read after the
   current tool, since a note waits for the model's current call
   to end, and when that call was the run's last, it waited for
@@ -74,8 +65,9 @@ and its groups.
   hold still reaches a group, where the hold went, and each
   peer it parked answers.
 
-Short of an orchestrator's own sessions, an fyi or a finding
-never starts a turn, nor does a hold that
+An fyi or a finding never starts a turn, nor does a pivot,
+which only a session on an older harness still sends and
+which reads as its sender's news, nor does a hold that
 wasn't put to this peer; none asks an idle peer to do anything
 now, so each waits in the session and is read with whatever
 turn comes next, the person's or another message's. A finding
@@ -86,21 +78,20 @@ question this peer asked, which it is waiting on however the
 answer was sent. What a peer catches up on as it starts is
 noted, since it rides the first prompt.
 
-A quest marked `hears: addressed` (set with the quest tool's
+A hypha marked `hears: addressed` (set with the hypha tool's
 `config`, `ref` `hears=addressed`, and cleared with `hears=all`)
 hears in full only what is put to its sessions: what is sent to
-their address, answers them, names them, holds, or is their own
-orchestrator's pivot. Everything else, group fyis, findings and
+their address, answers them, names them or holds. Everything else, group fyis, findings and
 questions included, is a glance, and the classifier isn't asked.
 So a finding about its own work reaches it in full only when it
 is sent to it or names its address; one sent to a group about
 what it owns, without naming it, is a glance. `config` with only
-the quest's `id` says how it hears, naming a value written by hand
-that it can't read. It is for Joel's router (QEST-20261112-8GYNJ6), which is in an
-orchestration by lineage: in the six hours to 02:45 on 12 November,
-93 messages and 65k characters went to that orchestration's group,
+the hypha's `id` says how it hears, naming a value written by hand
+that it can't read. It is for Joel's router (QEST-20261112-8GYNJ6), which is in a
+group by lineage: in the six hours to 02:45 on 12 November,
+93 messages and 65k characters went to that group,
 and each would sit in its context to be read again with every line
-he says. It is set on the quest rather than by environment, so it
+he says. It is set on the hypha rather than by environment, so it
 holds through restarts and respawns.
 
 An fyi other than an awaited answer, more than an hour old when it
@@ -119,9 +110,8 @@ most handed over so; the next is a glance. On 5 December lists two
 hubs sent to a seat by address reached it as a line each under
 "other peers' own work", and sat unread until they were sent
 again as questions. Words the peer was handed already, a sender
-it stopped, a receptor's signal, one of a longer list of
-addresses and status an orchestrator reads in its sender's
-presence are still a glance, and the digest sets those apart
+it stopped, a receptor's signal and one of a longer list of
+addresses are still a glance, and the digest sets those apart
 under "sent to you by address". A
 message from before today says the date it was sent beside
 the time. A withdrawal is noted by every peer that
@@ -156,15 +146,29 @@ whose hour has no room left reads it as one line (`damping.md`,
 What Is Shed). A question or a hold naming the repository is
 still about its work.
 
+An fyi that went to repositories' groups and no other, and that
+neither the classifier nor its words tie to the peer, is a
+glance from the first, room or no room. Nobody chose that
+group's members and its sender chose none of them, and room
+alone did not spare them: on 17 December, from 00:00Z to 15:00Z
+on one machine, 7,791 of the 15,137 messages cells were handed
+whole bore on nothing they held, and 3,563 of those were news a
+cell wrote to a repository's group alone, 9.0 million
+characters of it. A finding there is still noted, and so is
+news that also went to a group the peer joined or to a hypha's.
+News put to the peer by address beside the group is read whole,
+which is how its sender has a cell read it (`damping.md`, What
+a Sender Is Told).
+
 A merge the mesh tells a repository's network by itself
 (`landing-notes.ts`), said as landed or as found, is judged
 without the classifier too, and from the first: of a change the
-peer's own quest proposed it is about its work and read whole,
+peer's own hypha proposed it is about its work and read whole,
 and of any other it is another peer's and a glance, room or no
 room. The line names the change, which is what a peer rebasing
 over it reads. On 16 December 2,898 of 4,625 messages handed
 whole in two hours on one machine were such notes, each read in
-full by every peer working in the repository. Where the quest's
+full by every peer working in the repository. Where the hypha's
 record can't be asked, the note is noted.
 
 While a peer is changing files, the classifier is shown them,

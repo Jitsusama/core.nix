@@ -446,12 +446,12 @@ mod tests {
         assert_eq!(
             noted(
                 &|lamp| {
-                    lamp["stuck"] = serde_json::json!({"case": "gone", "why": "its host is gone",
-                        "since": "2026-12-14T11:58:00.000Z"});
+                    lamp["stuck"] = serde_json::json!({"why": "gone", "by": "node",
+                        "since": 1_797_249_480_000_i64});
                 },
                 "stuck"
             ),
-            "its host is gone",
+            "its process went without saying it ended",
             "one stuck says why, which is what holds it now"
         );
         assert_eq!(
@@ -461,6 +461,155 @@ mod tests {
             ),
             "last asked: relight at dusk?",
             "one out of reach says it as what it last asked"
+        );
+    }
+
+    /// What the one stuck cell's row notes where it is said stuck for
+    /// `why` (no reason where that's empty), with `of` after it, laid
+    /// where `by` says it: a node's word on the session's record, a
+    /// session's in its presence.
+    fn stuck_noted(why: &str, by: &str, of: Option<&str>) -> String {
+        let mut stuck = serde_json::json!({"by": by, "since": 1_797_248_880_000_i64});
+        if !why.is_empty() {
+            stuck["why"] = serde_json::json!(why);
+        }
+        if let Some(of) = of {
+            stuck["of"] = serde_json::json!(of);
+        }
+        let inputs = contract::inputs_but(|realm| {
+            let session = &mut realm["session"]["s-nets01"];
+            if by == "node" {
+                session["presence"]["stuck"] = Value::Null;
+                session["stuck"] = stuck;
+            } else {
+                session["presence"]["stuck"] = stuck;
+            }
+        });
+        let place = "lens/standing/stuck";
+        let made = contract::made_of(&inputs, place, &[]);
+        let note = &made[&format!("row:{place}:cell:NETS01")]["row"]["note"];
+        assert_eq!(
+            note.as_array().map(Vec::len),
+            Some(1),
+            "{why} is noted in one item: {note}"
+        );
+        note[0]["said"].as_str().unwrap_or("").to_owned()
+    }
+
+    // The nine reasons said today: three by a node of a session
+    // (mycelium's record/stuck.rs), six by a session of itself (the
+    // harness's presence-stuck.ts and own-stuck.ts), each with the line
+    // it may say after.
+    #[test]
+    fn a_stuck_cells_row_says_each_reason_in_words_and_never_its_key() {
+        let cases = [
+            (
+                "gone",
+                "node",
+                None,
+                "its process went without saying it ended",
+            ),
+            (
+                "carry-stuck",
+                "node",
+                Some("tern never answered"),
+                "its carry neither arrived nor came back \u{b7} tern never answered",
+            ),
+            (
+                "gone",
+                "node",
+                Some("killed by signal 9"),
+                "its process went without saying it ended \u{b7} killed by signal 9",
+            ),
+            (
+                "not-presenting",
+                "node",
+                Some("the hold 7a0c68f0 has run a program 900 s with nothing presenting"),
+                "its program still runs, but its session stopped answering \u{b7} the hold \
+                 7a0c68f0 has run a program 900 s with nothing presenting",
+            ),
+            (
+                "turn-failed",
+                "session",
+                Some("529 overloaded"),
+                "its turn ended on a failed call \u{b7} 529 overloaded",
+            ),
+            (
+                "calls-refused",
+                "session",
+                Some("fence: Write a Tracked File"),
+                "its calls keep being refused \u{b7} fence: Write a Tracked File",
+            ),
+            (
+                "call-held",
+                "session",
+                Some("#3 Push the Branch"),
+                "a call of its is held for you \u{b7} #3 Push the Branch",
+            ),
+            (
+                "peer-silent",
+                "session",
+                Some("[4c1d09aa] to TIDE01, REEF02"),
+                "a question of its goes unanswered \u{b7} [4c1d09aa] to TIDE01, REEF02",
+            ),
+            (
+                "job-late",
+                "session",
+                Some("cargo test --lib"),
+                "a job it waits on is past its time \u{b7} cargo test --lib",
+            ),
+            (
+                "step-silent",
+                "session",
+                Some("bash: mend the nets"),
+                "its step has gone silent \u{b7} bash: mend the nets",
+            ),
+            ("step-silent", "session", None, "its step has gone silent"),
+            (
+                "lid-closed",
+                "node",
+                Some("since the lid closed"),
+                "why is said in a word that isn't read here \u{b7} since the lid closed",
+            ),
+            (
+                "lid-closed",
+                "node",
+                None,
+                "why is said in a word that isn't read here",
+            ),
+            (
+                "lid-closed",
+                "session",
+                None,
+                "why is said in a word that isn't read here",
+            ),
+        ];
+        for (why, by, of, want) in cases {
+            assert_eq!(stuck_noted(why, by, of), want, "{why}, said by its {by}");
+        }
+    }
+
+    #[test]
+    fn a_stuck_with_no_reason_says_so_and_its_line_is_held_to_one() {
+        // It noted what the cell would at rest, so a cell said stuck
+        // read as one that lost its words (B3QV1X, 2026-12-17).
+        for by in ["node", "session"] {
+            assert_eq!(
+                stuck_noted("", by, Some("left over")),
+                "it says it is stuck, and not why \u{b7} left over",
+                "one its {by} says is stuck for no reason said notes that, in words"
+            );
+        }
+        // A session writes its own presence, so its line is held to one
+        // as any word from outside is.
+        let of = format!("first line\nsec\u{202e}ond {}", "x".repeat(220));
+        assert_eq!(
+            stuck_noted("step-silent", "session", Some(&of)),
+            format!(
+                "its step has gone silent \u{b7} first line second {}\u{2026}",
+                "x".repeat(182)
+            ),
+            "a line that breaks, turns text round and runs on is said on one, cut"
         );
     }
 

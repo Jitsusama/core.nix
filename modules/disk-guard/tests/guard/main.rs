@@ -1,4 +1,5 @@
-//! The guard's scenarios, one binary so they build once.
+//! The guard's scenarios, a file for each module, one binary so they
+//! build once.
 
 #[cfg(target_os = "linux")]
 mod account_kept;
@@ -135,6 +136,7 @@ mod pace;
 #[cfg(target_os = "linux")]
 mod pain;
 mod parked;
+mod parked_boot;
 mod parked_wakes;
 mod pass;
 #[cfg(target_os = "linux")]
@@ -173,6 +175,8 @@ mod serve;
 mod session_keeps;
 #[cfg(target_os = "linux")]
 mod session_keeps_beside;
+#[cfg(target_os = "linux")]
+mod session_unread;
 mod shared_scratch;
 mod sizes;
 mod snapshots;
@@ -274,6 +278,44 @@ fn said_in(case: &str, saying: &str, far: &str) -> String {
     said.into_owned()
 }
 
+/// What `read` answers in a process that may open one file more and
+/// no other, as a guard all but out of them: its limit is lowered to
+/// the lowest descriptor free and put back after. A case that asks
+/// runs again as a process of its own (`said_in`), so it starves no
+/// other case's thread.
+#[cfg(target_os = "linux")]
+fn left_one_descriptor<T>(read: impl FnOnce() -> T) -> T {
+    use std::os::fd::AsRawFd;
+    let lowest = std::fs::File::open("/dev/null").unwrap().as_raw_fd();
+    let mut kept = libc::rlimit {
+        rlim_cur: 0,
+        rlim_max: 0,
+    };
+    // SAFETY: the call reads this process's own limit into a struct
+    // that lives across it.
+    let asked = unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &raw mut kept) };
+    assert_eq!(asked, 0, "the limit");
+    let limited = |limit: libc::rlimit| {
+        // SAFETY: the call sets this process's own limit from a struct
+        // that lives across it.
+        unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &raw const limit) }
+    };
+    let short = libc::rlimit {
+        rlim_cur: libc::rlim_t::try_from(lowest).unwrap() + 1,
+        ..kept
+    };
+    assert_eq!(limited(short), 0, "lowered");
+    // One and no second: with none a folder's listing fails, which
+    // most readers answer as they answer a file they can't open.
+    let open = || std::fs::File::open("/dev/null");
+    let left = (open(), open());
+    assert!(left.0.is_ok() && left.1.is_err(), "left one: {left:?}");
+    drop(left);
+    let read = read();
+    assert_eq!(limited(kept), 0, "raised");
+    read
+}
+
 /// Asserts a float is exactly the one expected, as `assert_eq!` would, for
 /// a value worked out without rounding or carried through unchanged.
 #[track_caller]
@@ -312,4 +354,52 @@ fn low_byte(n: u64) -> u8 {
 fn odd(bytes: &[u8]) -> std::path::PathBuf {
     use std::os::unix::ffi::OsStrExt;
     std::path::PathBuf::from(std::ffi::OsStr::from_bytes(bytes))
+}
+
+/// What the `date` on the path answers `asked` with, a case's second
+/// opinion of a local time from outside the guard, or what it said of
+/// words it doesn't take: GNU's and a Mac's own ask the same question
+/// in different ones, and a Mac's build has either on its path.
+fn date(asked: &[&str]) -> Result<String, String> {
+    let out = std::process::Command::new("date")
+        .args(asked)
+        .output()
+        .expect("date runs");
+    let said = String::from_utf8(out.stdout).expect("date says text");
+    let said = said.trim();
+    if out.status.success() && !said.is_empty() {
+        return Ok(said.to_owned());
+    }
+    Err(String::from_utf8_lossy(&out.stderr).trim().to_owned())
+}
+
+/// What `date` answers in GNU's words, or else in a Mac's: where it
+/// takes neither, the case ends on what it said of each.
+fn date_either(gnu: &[&str], mac: &[&str]) -> String {
+    date(gnu)
+        .or_else(|first| date(mac).map_err(|second| format!("{first}; {second}")))
+        .unwrap_or_else(|said| panic!("date takes GNU's words or a Mac's: {said}"))
+}
+
+/// The local time `seconds` after the epoch, written in `format` by
+/// `date`, asked in GNU's words and then in a Mac's.
+fn date_at(seconds: u64, format: &str) -> String {
+    let (at, shown) = (seconds.to_string(), format!("+{format}"));
+    date_either(&["-d", &format!("@{at}"), &shown], &["-r", &at, &shown])
+}
+
+/// Seconds since the epoch of the local time `stamp`, a day or a day
+/// with its time, as `date` reads it, asked in GNU's words and then in
+/// a Mac's. A day alone is its midnight, said whole: a Mac's `date`
+/// fills what it isn't given from the time it runs at.
+fn local(stamp: &str) -> f64 {
+    let whole = if stamp.contains('T') {
+        stamp.to_owned()
+    } else {
+        format!("{stamp}T00:00:00")
+    };
+    let mac = ["-j", "-f", "%Y-%m-%dT%H:%M:%S", whole.as_str(), "+%s"];
+    date_either(&["-d", &whole, "+%s"], &mac)
+        .parse()
+        .expect("date says seconds")
 }

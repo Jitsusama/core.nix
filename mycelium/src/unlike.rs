@@ -8,8 +8,9 @@
 //! session gets, and nothing is counted that isn't on it. Whatever
 //! refuses so counts it as it refuses ([`count_in`]): the node at its
 //! worker socket, where a session's harness says what it refused
-//! itself, its lend, and each end of a link, a process of its
-//! own where another machine dialled it, all into one file of their
+//! itself, its lend, each end of a link, a process of its own where
+//! another machine dialled it, and the node as its machine's own unit
+//! refuses it a take ([`crate::take`]), all into one file of their
 //! realm's in mycelium's own folder ([`kept_in`]), which the nodes of
 //! a machine's realms share. A refusal is rare beside all a node
 //! does, so each is written as it is made, under a lock, and no clock
@@ -33,8 +34,10 @@ use rustix::fs::FlockOperation;
 use serde::{Deserialize, Serialize};
 
 mod kinds;
+mod left;
 
 pub use kinds::Kind;
+pub use left::{LEFT_MOST, Left};
 
 /// How many refusals of one kind in one UTC day, on one machine, are a
 /// strain: he wants the two kinds of machine treated the same, so the
@@ -130,6 +133,11 @@ pub struct Unlike {
     /// The day before's count, where this machine counted then.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub before: Option<Before>,
+    /// What each machine that has left counted, by its name, where
+    /// the node that leaves it out of an answer says it there
+    /// ([`Unlike::says_left`]): read as it answers and never kept.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub left: BTreeMap<String, Left>,
 }
 
 /// The UTC day `at`, in seconds since the epoch, falls in, as
@@ -148,6 +156,7 @@ impl Unlike {
             bar: BAR,
             kinds: BTreeMap::new(),
             before: None,
+            left: BTreeMap::new(),
         }
     }
 
@@ -179,6 +188,7 @@ impl Unlike {
                 day: yesterday,
                 kinds,
             }),
+            left: BTreeMap::new(),
         }
     }
 }
@@ -275,6 +285,7 @@ pub(crate) fn heard<'de, D: serde::Deserializer<'de>>(
         day(&unlike.day)
             && fit(&unlike.kinds)
             && (unlike.before.as_ref()).is_none_or(|before| day(&before.day) && fit(&before.kinds))
+            && left::known(&unlike.left, day)
     };
     match heard {
         Some(unlike) if !known(&unlike) => {
@@ -453,6 +464,7 @@ mod tests {
     #[test]
     fn each_kind_has_a_name_a_need_can_be_keyed_by_and_words_it_is_about() {
         let mut names = std::collections::BTreeSet::new();
+        let places = ["socket", "link", "lend", "take", "harness"];
         for kind in Kind::ALL {
             let name = kind.name();
             assert!(names.insert(name), "{name} names two kinds");
@@ -468,7 +480,7 @@ mod tests {
             );
             let (place, what) = name.split_once(':').expect("where, then what");
             assert!(
-                ["socket", "link", "lend", "harness"].contains(&place) && !what.is_empty(),
+                places.contains(&place) && !what.is_empty(),
                 "{name} says where it is refused, then what"
             );
             let about = kind.about();
@@ -484,6 +496,10 @@ mod tests {
             }
         }
         assert_eq!(names.len(), Kind::ALL.len(), "every kind is listed once");
+        for place in places {
+            let at = |name: &&str| name.split_once(':').is_some_and(|(at, _)| at == place);
+            assert!(names.iter().any(at), "{place} refuses something counted");
+        }
     }
 
     #[test]
@@ -634,6 +650,7 @@ mod tests {
                 bar: BAR,
                 kinds: BTreeMap::new(),
                 before: None,
+                left: BTreeMap::new(),
             }
         );
         assert_eq!(

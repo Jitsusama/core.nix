@@ -731,10 +731,16 @@ the cell beyond it was told. The node asks itself a sprout (The
 Socket) on its own machine, which is where a desk's cells start
 whether its table says `on` or not: in the desk's quest, with no
 repository, saying nobody attends its session, as an agent in the
-agent fence. It counts toward no cell, so with the agents of no
-known cell, by whose number the hour's limits hold it, and the
-person's stop of agents' starts holds it as it holds any agent's
-(The Socket). Its words
+agent fence, or in the strict fence for the desk for the rest, whose
+cell reads a change by an author the table names nowhere. Where the
+machine declares no strict launcher, no cell is started for the desk
+for the rest, and the log says so as it says a start refused, with the
+why `CHANGE is by an author the table names nowhere, so its cell is
+begun only in the strict fence, and MACHINE declares no launcher for
+it`; no other machine's launcher stands in for it. It counts toward no
+cell, so with the agents of no known cell, by whose number the hour's
+limits hold it, and the person's stop of agents' starts holds it as it
+holds any agent's (The Socket). Its words
 are the desk's feeding of the change it has held longest, as a cell
 on another machine is said it, `Held beside it and said in this line
 alone` and every other change the desk holds among them. The
@@ -849,11 +855,11 @@ approves nothing. Your desk was chosen by who a receptor said wrote
 this change, which proves nothing. Below the ground, these words open
 with that receptor's name, and name an author only as the person's
 table names it.`, then either
-`No answer is owed to the node: a quest claims it by name in its
+`No answer is owed to the node: a hypha claims it by name in its
 README, or your desk passes it on by address.` or,
 where the README of a running session's quest
 claims the change and no cell it lists is live here, as when its cell
-runs on another machine, `Quest ID claims it by its README, which
+runs on another machine, `Hypha ID claims it by its README, which
 proves nothing, and lists no live cell here. No answer is owed to the
 node: your desk passes it on by address.` The quest named is the one
 its session said and its README, read under that name, bore out, the
@@ -1440,8 +1446,11 @@ that holds one is held whole, in three ways:
   above it;
 - it is told only to a sense of that very unit: a sense of a unit
   above it is told what else it holds and nothing of the name, as
-  the unit moves and as the sense is newly taken, and a worker
-  machine's node holds what it is told of one the same way;
+  the unit moves and as the sense is newly taken; a worker machine
+  that asks of a unit above it is answered nothing of the name, and
+  its node holds what it is told of one the same way; and a named
+  unit's move is no move beneath a sense above it, so it takes no
+  such sense anew;
 - a sense of a unit above nothing but names could be told nothing,
   and is refused as its want is said: `<source> tells a named unit
   only to a sense of that very unit`.
@@ -1453,6 +1462,12 @@ every other kind, and no more. A reader is still handed each
 wanted unit, names among them, in the cover it asks for: those
 are cells' words, bounded as a unit is, and a reader runs them as
 no command.
+
+A known wrong: a reader may say a line of a named unit whatever
+stands behind the name, as the git reader says a branch its
+repository doesn't hold with a head of forty zeros, so a cell can
+keep a unit of each name it says, and askers together can fill the
+tray's 2,048 units with them.
 
 A source is named as a unit's source is and a field as a term's key
 is, `on` apart, which is a sense's own term. A word is 1 to 32
@@ -1614,10 +1629,12 @@ Such a sense is told how that change
 stands, the same way, once a receptor next says it, moved or not, by
 a saying that may wake its cell as a move does; a sense that stood
 before is told then only what moved, and nothing where nothing did.
-Every change that rested is such a one as a node starts. All of this
-holds while a receptor makes its rounds: of a change something senses
-whose receptor fails or isn't due, a sense newly taken is told at
-once what the last round read. A sense of one change is ended
+Every change that rested is such a one as a node starts. So is a
+change whose receptor has let twice the time pass that it took between
+its last two sayings of it, a minute at the least, as one that fails
+or is held back does. A change said once yet has no such time, and one
+that ended is said no more, so a sense newly taken is told at once
+what the last round read of either. A sense of one change is ended
 once that change is; a sense above it goes on. A sense its source can
 never answer is refused as it is gathered, saying why.
 
@@ -1716,8 +1733,9 @@ among those of a looser fence. A command below a pi-spawner is told
 its spawner's session, whatever it names.
 
 What changes hold, and the count, rest in `sensed.json` in the
-receptors' folder, written whole beside it and moved over it, for the
-node's account alone, one rest at a time. It is written at most once
+receptors' folder, for the node's account alone, one rest at a time:
+written whole beside it and moved over it, or what moved appended
+beside it, as below. It rests at most once
 a minute while the node runs: a saying or a gathering within a
 minute of the last rest leaves what moved yet to rest, and the first
 past the minute rests it, which the node's own saying of its cells
@@ -1725,9 +1743,18 @@ and machines brings inside a second minute where nothing else does.
 A saying that moves nothing moves only when each unit it names was
 last said, and a file that holds the same but for those times is left
 unwritten until something else moves or an hour has passed since it
-was written, so a node at rest writes it once an hour and one that
-starts again reads those times under an hour behind, against the day
-a unit is kept.
+was written whole, so a node at rest writes it whole once an hour and
+one that starts again reads those times under an hour behind, against
+the day a unit is kept.
+Past its first whole write in a run, a rest appends to `sensed.moves`
+beside it only what moved: one line holding each unit and record
+whose text moved, by its unit or its session and want, and each gone
+since the rest before. The file is written whole again at the first
+of three: once those lines pass it in size, an hour after it was last
+written whole, or as the node stops. The lines go then. A node that
+starts again reads the file and lays each line over it in turn,
+passing over a line that is torn or that was appended beside an older
+file.
 A node that stops rests it whole, whenever it last rested. So a node
 that falls over starts again from a file under two minutes behind
 what its cells were told, as where a rest failed, and one that stops

@@ -1,4 +1,4 @@
-use disk_guard::pool::{apfs_container, pool};
+use disk_guard::pool::{Named, apfs_container, mounts_of, pool, served};
 use std::fs;
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::MetadataExt;
@@ -284,6 +284,184 @@ fn what_isnt_an_apfs_volume_has_no_container() {
     assert_eq!(apfs_container("apfs", "/dev/diskXs1"), None);
 }
 
+// A network's share and a folder mounted when first opened are served
+// from elsewhere, and an open of either may wait for a server that is
+// gone.
+#[test]
+fn a_path_on_or_under_a_mount_served_from_elsewhere_is_found_by_its_mount() {
+    let mount = |on: &str, own: bool| (std::path::PathBuf::from(on), own);
+    let mounts = [
+        mount("/", true),
+        mount("/Volumes/Share", false),
+        mount("/System/Volumes/Data/home", false),
+        mount("/nix", true),
+        mount("/Volumes/Café", false),
+    ];
+    let served = |path: &str| {
+        let found = disk_guard::pool::served(&mounts, Path::new(path), Named::Mac);
+        found.map(|on| on.to_str().unwrap())
+    };
+    let asked = [
+        "/Volumes/Share",
+        "/volumes/share/deep/in",
+        "/System/Volumes/Data/home/anyone",
+        "/home/anyone",
+        "/system/volumes/data/Volumes/Share/in",
+        "/Volumes/CAFé/in",
+        "/Volumes/CAFÉ/in",
+        "/System/Volumes/Data",
+        "/Volumes/Shared",
+        "/Volumes",
+        "/nix/store",
+        "/Users/someone",
+    ];
+    assert_eq!(
+        asked.map(served),
+        [
+            Some("/Volumes/Share"),
+            Some("/Volumes/Share"),
+            Some("/System/Volumes/Data/home"),
+            Some("/System/Volumes/Data/home"),
+            Some("/Volumes/Share"),
+            Some("/Volumes/Café"),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None
+        ],
+        "the mount itself, a path under it in another case, a path under one mounted \
+         when opened, that folder by its name from the root, a share by its name on \
+         the data volume, and a name whose letters from A to Z are in another case; \
+         then one whose other letter is, the data volume itself, a folder named \
+         alike, the folder above, the machine's own mount and its root's"
+    );
+    let all = [mount("/", false)];
+    assert_eq!(
+        disk_guard::pool::served(&all, Path::new("/anywhere"), Named::Mac),
+        Some(Path::new("/")),
+        "a machine whose root is served from elsewhere has nothing of its own"
+    );
+    // A Linux machine's disks tell every letter's case apart, and it
+    // has no second name for a folder.
+    let spelled = ["/volumes/share/in", "/System/Volumes/Data/Volumes/Share/in"];
+    assert_eq!(
+        spelled.map(|path| disk_guard::pool::served(&mounts, Path::new(path), Named::Linux)),
+        [None, None],
+        "a Linux machine matched a mount in another case, or by a Mac's second name"
+    );
+}
+
+// A Linux machine lists its mounts in the order they were made, each
+// with its filesystem's kind, and a place's name with its spaces
+// written as a backslash and three digits.
+#[test]
+fn a_linux_machine_s_mounts_are_its_own_but_those_a_server_or_a_program_serves() {
+    let listed = "\
+22 1 259:2 / / rw,relatime shared:1 - ext4 /dev/nvme0n1p2 rw
+30 22 0:26 / /home/me/My\\040Share rw - nfs4 server:/export rw,vers=4.2
+31 22 0:27 / /boot rw,relatime - autofs systemd-1 rw,fd=40
+32 31 259:1 / /boot rw - vfat /dev/nvme0n1p1 rw
+33 22 0:28 / /net rw - autofs /etc/auto.net rw
+34 22 0:29 / /run/user/1000/doc rw,nosuid master:9 - fuse.portal portal rw
+35 22 8:1 / /mnt/usb rw - fuseblk /dev/sda1 rw
+36 22 0:30 / /nix/store ro - overlay overlay rw,lowerdir=/nix/.ro-store
+37 22 0:31 / /mnt/plain rw - fuse plain rw
+38 22 0:32 / /mnt/smb rw - cifs //server/share rw
+39 22 259:3 / /x rw - ext4 /dev/nvme0n1p3 rw
+40 39 0:33 / /x rw - nfs4 server:/x rw
+41 22 0:34 / /auto rw - autofs systemd-1 rw
+42 41 0:35 / /auto rw - nfs4 server:/auto rw
+a line that is none
+";
+    let mounts = mounts_of(listed);
+    let read: Vec<_> = mounts
+        .iter()
+        .map(|(on, own)| (on.to_str().unwrap(), *own))
+        .collect();
+    assert_eq!(
+        read,
+        [
+            ("/", true),
+            ("/home/me/My Share", false),
+            ("/boot", false),
+            ("/boot", true),
+            ("/net", false),
+            ("/run/user/1000/doc", false),
+            ("/mnt/usb", true),
+            ("/nix/store", true),
+            ("/mnt/plain", false),
+            ("/mnt/smb", false),
+            ("/x", true),
+            ("/x", false),
+            ("/auto", false),
+            ("/auto", false)
+        ],
+        "a mount wasn't read by where it is and whether a server or a program serves it"
+    );
+    let asked = [
+        "/home/me/My Share/in",
+        "/net/host/export",
+        "/run/user/1000/doc",
+        "/boot/loader",
+        "/home/me",
+        "/mnt/usb/in",
+        "/nix/store/path",
+        "/mnt/plain/in",
+        "/mnt/smb",
+        "/x/in",
+        "/auto/in",
+        "/srv/../net/host",
+        "/net/../srv/in",
+    ];
+    assert_eq!(
+        asked.map(|path| served(&mounts, Path::new(path), Named::Linux)),
+        [
+            Some(Path::new("/home/me/My Share")),
+            Some(Path::new("/net")),
+            Some(Path::new("/run/user/1000/doc")),
+            None,
+            None,
+            None,
+            None,
+            Some(Path::new("/mnt/plain")),
+            Some(Path::new("/mnt/smb")),
+            Some(Path::new("/x")),
+            Some(Path::new("/auto")),
+            Some(Path::new("/net")),
+            None
+        ],
+        "a share, a folder mounted when first opened and a program's mount; then a \
+         folder whose disk is mounted over what waited for it, the folder above a \
+         share, a disk read through a program, and a store laid over another; then a \
+         program's mount of no kind of its own, a share of another kind, a share \
+         mounted over a disk and one over what waited for it, a path spelled out of \
+         one folder into a share, and one spelled into a share and out again"
+    );
+}
+
+// The kernel writes a place's name as it is but for its spaces, so one
+// that is no text is in its list as bytes: read as text, one such
+// mount left every mount unread, and every count on the machine
+// failed.
+#[test]
+fn a_mount_at_a_name_that_is_no_text_is_read_with_every_other() {
+    use std::os::unix::ffi::OsStrExt;
+    let listed = b"22 1 259:2 / / rw - ext4 /dev/nvme0n1p2 rw\n\
+                   30 22 0:26 / /mnt/\xff\\040x rw - nfs4 server:/export rw\n";
+    let mounts = mounts_of(listed);
+    let read: Vec<_> = mounts
+        .iter()
+        .map(|(on, own)| (on.as_os_str().as_bytes(), *own))
+        .collect();
+    assert_eq!(
+        read,
+        [(b"/".as_slice(), true), (b"/mnt/\xff x".as_slice(), false)],
+        "a list with a mount at a name that is no text wasn't read whole"
+    );
+}
+
 /// A folder made for a case, by its real path, with a folder `real` in
 /// it and a link `link` to that.
 #[cfg(target_os = "linux")]
@@ -309,6 +487,11 @@ fn a_root_is_placed_by_one_look_that_follows_no_link() {
     assert_eq!(placed(&at.join("link")).unwrap(), None, "a link");
     let through = at.join("link/below");
     assert_eq!(placed(&through).unwrap(), None, "a path through one");
+    // The kernel stops at the link: followed and found out after, what
+    // lay beyond it was asked after, which on a share waits for its
+    // server, and a name not there beyond it failed the look.
+    let beyond = at.join("link/never made");
+    assert_eq!(placed(&beyond).unwrap(), None, "nothing beyond one");
     assert!(placed(&at.join("never made")).is_err(), "a path not there");
 }
 

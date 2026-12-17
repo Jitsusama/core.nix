@@ -3,7 +3,6 @@
 
 use super::asked::mark;
 pub use super::passes::LastPass;
-use super::unmeasured::Moment;
 pub use super::who_writes::Writing;
 use super::{Guard, Why, ending, held_off, wall_now};
 use crate::band::{Band, Space, Thresholds};
@@ -33,7 +32,8 @@ mod weighed;
 
 use beaten::Asked;
 pub use filesystem::FilesystemStatus;
-pub(super) use {beaten::Beaten, beaten::held_as_out, beaten::stepping, out::Asking, out::By};
+pub(super) use {beaten::Beaten, beaten::held_as_out, beaten::looked_as_out, beaten::stepping};
+pub(super) use {out::Asking, out::By};
 
 /// How often the status file is written when nothing in it has changed,
 /// so its heartbeat says the guard is alive.
@@ -349,6 +349,7 @@ impl Guard {
         fresh: bool,
     ) -> io::Result<(Option<f64>, Vec<Preview>)> {
         self.memory.awake.observe(tick);
+        // Its lines are a stepping guard's to say, as `watch` says.
         self.watch(tick);
         let kept = if fresh {
             None
@@ -637,12 +638,11 @@ impl Guard {
                 asked
             };
             for disk in &asked {
-                if !held().begins(disk, wall_now(), by) {
+                let Some(out) = Asked::by_beat(&beaten, disk, by) else {
                     continue;
-                }
-                let _unwound = Asked(&beaten, disk, by);
+                };
                 let found = measure(disk);
-                let at = Moment::now(wall_now());
+                let at = out.answered();
                 let mut beaten = held();
                 let judged = (&bands, home.as_deref());
                 if let Some(answered) = beaten.answered((disk, by), (&found, at), judged) {

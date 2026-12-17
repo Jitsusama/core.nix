@@ -112,7 +112,7 @@ impl<S: Store> Shared<S> {
         };
         said!(
             "the trees of {quest} that {} relayed are weighed as any start: {why}; said once \
-             an hour for each quest and cause, {unsaid} more unsaid since the last",
+             an hour for each hypha and cause, {unsaid} more unsaid since the last",
             from.escape_debug()
         );
         None

@@ -92,19 +92,21 @@ pub enum Rooted {
     Unsaid,
 }
 
-/// A handle on `path` taken without following a link or opening it to
-/// read, and the kind of thing it is on: None for a path that is a link
-/// or passes through one, which the kernel shows by saying the handle's
-/// real path, another than `path`.
+/// A handle on `path` taken without opening it to read, and its kind:
+/// None for a link and for a path through one, at which the kernel
+/// stops with nothing beyond it asked after, or one named otherwise.
 pub fn held_unlinked(
     path: &Path,
 ) -> io::Result<Option<(rustix::fd::OwnedFd, rustix::fs::FileType)>> {
-    use rustix::fs::{FileType, Mode, OFlags};
+    use rustix::fs::{CWD, FileType, Mode, OFlags, ResolveFlags};
     let flags = OFlags::PATH | OFlags::NOFOLLOW | OFlags::CLOEXEC;
-    let held = rustix::fs::open(path, flags, Mode::empty())?;
+    let no_link = ResolveFlags::NO_SYMLINKS;
+    let held = match rustix::fs::openat2(CWD, path, flags, Mode::empty(), no_link) {
+        Err(rustix::io::Errno::LOOP) => return Ok(None),
+        held => held?,
+    };
     let resolved = std::fs::read_link(format!("/proc/self/fd/{}", held.as_raw_fd()))?;
     let kind = FileType::from_raw_mode(rustix::fs::fstat(&held)?.st_mode);
-    // Compared part by part, so a closing slash is no difference.
     let linked = kind == FileType::Symlink || !resolved.components().eq(path.components());
     Ok((!linked).then_some((held, kind)))
 }

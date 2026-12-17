@@ -86,7 +86,7 @@ impl Exchange {
             }
             if self.known.named.len() >= MOST_NAMED {
                 said!(
-                    "{}, a worker, named more than {MOST_NAMED} quests on this link, so \
+                    "{}, a worker, named more than {MOST_NAMED} hyphae on this link, so \
                      none it began is taken up before the next",
                     self.other
                 );
@@ -101,7 +101,7 @@ impl Exchange {
             }
             match self.places.begin_for(&self.other, id) {
                 Ok(Begun::Taken) => said!(
-                    "{}, a worker, began {id}, so it is taken up here as a quest given to it \
+                    "{}, a worker, began {id}, so it is taken up here as a hypha given to it \
                      to write, and shared",
                     self.other
                 ),
@@ -134,7 +134,9 @@ impl Exchange {
     /// that end made this machine: no other end is heeded, since the
     /// word takes a share away. A quest the same end shares with this
     /// machine is left, as one it gave since it judged the name; so is
-    /// one not shared here, and an id shaped as no quest's. The share
+    /// one not shared here, and an id shaped as no quest's, and one a
+    /// carry on a machine's own word holds its end off
+    /// ([`Places::carried_on_a_word`]). The share
     /// stops as one this machine decides to stop does
     /// ([`Ledgers::end`]), which keeps a line of a share once stopped,
     /// so no walk of the quests made here comes to it again
@@ -143,6 +145,7 @@ impl Exchange {
     /// share can't be stopped is said, and tried again as the word is
     /// next heard.
     ///
+    /// [`Places::carried_on_a_word`]: super::Places::carried_on_a_word
     /// [`Ledgers::end`]: crate::share::ledger::Ledgers::end
     /// [`Ledgers::never_shared`]: crate::share::ledger::Ledgers::never_shared
     pub(super) fn hears_known(&mut self, known: BTreeSet<String>) {
@@ -158,6 +161,7 @@ impl Exchange {
             .into_iter()
             .take(MOST_NAMED)
             .filter(|id| is_quest(id) && !shared_there(id) && ledgers.shares(id))
+            .filter(|id| !self.places.carried_on_a_word(id))
             .collect();
         for id in own {
             match ledgers.end(&id) {

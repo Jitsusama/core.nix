@@ -278,7 +278,10 @@ through axe-core and its own console.
    `kind: "keyboard"` passes, and `kind: "contrast"` with `and` holds each
    mark and edge against its ground at 3:1 (WCAG 1.4.11, which axe doesn't
    judge). [Keys and Access](#keys-and-access) has the rest of the walk.
-3. **The cold read**, for a page to read; an interface has none. Run
+3. **The cold read**, for a page to read; an interface has none. The
+   message is held to its source first, by three fresh checkers, as
+   soon as it is written (`cold-read.md`, The Message Against Its
+   Source). Then run
    `cold.js` after `seen.js` at 1440 by 900 and 390 by 844, lay out the
    five folders, and start the five readers and then the three judges on
    the words in `cold-read.md`, unchanged. Their marks count to PASS, the
@@ -350,7 +353,13 @@ does.
   widest line is under 35 characters (under 25 below 1024 px wide). Any is a
   column too narrow: "only a few words of text in a row is shit"
   (2026-10-20). A change that raises the count doesn't ship.
-- **No long lines.** No line of prose over 75 characters.
+- **No long lines.** No column of prose is wider than the kit's
+  `--measure`, which holds about 79 characters a line at the body's
+  size (`craft.md`), the most a line of prose reads at. Where a block
+  is set smaller than the body or in another face, count its full
+  lines: across that same column a note at the small step runs to about
+  95, past the 80 `rulings.md` holds prose to. So keep such text to a
+  note or a caption, and set a run of sentences at the body's size.
 - **Nothing overlaps.** For every text node, take its line boxes with a
   `Range` and check none crosses another's or leaves its container; every
   `scrollWidth` is at most its `clientWidth` where it doesn't scroll on

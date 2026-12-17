@@ -132,7 +132,8 @@ export interface StartOver {
 	/**
 	 * Have the holder start this session again on its own log. The park
 	 * watch answers only when nothing holds the session (a bash call
-	 * within its watch doesn't: it goes with the start) and nobody may be
+	 * within its watch and a wait for word don't: each goes with the
+	 * start) and nobody may be
 	 * looking at it, and it carries the fence and the spawner (#1345).
 	 * Refused where a reload does, it says why once and reloads; where
 	 * none does, the session keeps the code it runs, asks again after a

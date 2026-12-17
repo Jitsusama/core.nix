@@ -739,13 +739,17 @@ impl<S: Store> daemon::Holds for Listed<S> {
 const READS_ALONE: &str = "the worker socket reads the realm and steers, updates and carries \
                            nothing";
 
+/// A worker's session says nothing of what a viewer shows here: the
+/// ask is one this socket doesn't know.
+impl<S: Store> daemon::Shows for Listed<S> {}
+
 impl<S: Store> daemon::Steers for Listed<S> {
     fn steer(
         &self,
         _address: &str,
         _said: &Value,
-    ) -> impl Future<Output = Result<String, String>> + Send {
-        std::future::ready(Err(READS_ALONE.to_owned()))
+    ) -> impl Future<Output = Result<String, daemon::Refusal>> + Send {
+        std::future::ready(Err(daemon::Refusal::Refused(READS_ALONE.to_owned())))
     }
 
     fn update(&self, _machine: &str) -> impl Future<Output = Result<Value, String>> + Send {
@@ -757,6 +761,7 @@ impl<S: Store> daemon::Steers for Listed<S> {
         _quest: &str,
         _to: &str,
         _why: Option<&str>,
+        _: crate::carry::Standing,
     ) -> impl Future<Output = Result<Value, String>> + Send {
         std::future::ready(Err(READS_ALONE.to_owned()))
     }

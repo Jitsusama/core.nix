@@ -26,10 +26,14 @@ pub(super) struct Gathered {
 impl Exchange {
     /// Looks at quest `id`, one this look serves, as
     /// [`Self::look_quests`] looks at each: it stops one that has
-    /// ended or is spent, which only a look that has to `decide` it
-    /// asks, passes over one withheld or shared again for another
-    /// machine's sake ([`Self::ends_for_another`]), and of any other
-    /// walks what changed and gathers in `look` what is said of it.
+    /// ended, unless a carry on a machine's own word holds that off
+    /// ([`Places::carried_on_a_word`]), or is spent, which only a
+    /// look that has to `decide` it asks, passes over one withheld
+    /// or shared again for another machine's sake
+    /// ([`Self::ends_for_another`]), and of any other walks what
+    /// changed and gathers in `look` what is said of it.
+    ///
+    /// [`Places::carried_on_a_word`]: super::Places::carried_on_a_word
     pub(super) fn looks_at_quest(
         &mut self,
         ledgers: &Ledgers,
@@ -38,7 +42,7 @@ impl Exchange {
         look: &mut Gathered,
     ) -> io::Result<()> {
         let ended = self.ended_as_looked(&id);
-        if ended && self.has_ended_there(&id) {
+        if ended && self.has_ended_at_other(&id) && !self.places.carried_on_a_word(&id) {
             if self.ends_for_another(ledgers, &id) {
                 look.passed_over.insert(id);
                 return Ok(());
@@ -48,7 +52,7 @@ impl Exchange {
             }
         }
         if decide && self.spent_here(ledgers, &id)? {
-            let why = "was shared for the quests under it, and none is shared now";
+            let why = "was shared for the hyphae under it, and none is shared now";
             self.stop(ledgers, &id, why)?;
             return Ok(());
         }
@@ -101,7 +105,7 @@ impl Exchange {
         // is read here, the ledger unheld ([`scans_for`]).
         let found = quest.clones()?;
         let scans = record || walk.iter().any(|folder| scans_for(&looked, &found, folder));
-        let writes = scans || clones_from(&looked, &walk, &found) != *looked.clones;
+        let writes = scans || *looked.clones != clones_from(&looked, &walk, &found);
         let held = if writes {
             let shape = |ledger: &Ledger| {
                 let quest = self.quest(&id, ledger).walking(&walk);

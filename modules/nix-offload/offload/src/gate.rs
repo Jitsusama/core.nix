@@ -150,7 +150,7 @@ pub fn plain_quest(quest: &str) -> bool {
     let parts: Vec<&str> = quest.split('-').collect();
     match parts.as_slice() {
         [id] => short(id),
-        ["QEST", date, id] => {
+        ["QEST" | "HYPH", date, id] => {
             date.len() == 8 && date.bytes().all(|byte| byte.is_ascii_digit()) && short(id)
         }
         _ => false,
@@ -231,7 +231,7 @@ impl Request {
         }
         let quest = text("quest")
             .filter(|quest| plain_quest(quest))
-            .ok_or("the request's quest isn't a quest's id")?;
+            .ok_or("the request's quest isn't a hypha's id")?;
         let session = match fields.get("session") {
             None => None,
             Some(Value::String(session)) if plain_session(session) => Some(session.clone()),
@@ -394,7 +394,7 @@ pub fn folder(quest: &str, commit: &str) -> Option<PathBuf> {
 /// Why a gate has no folder here: there's no cache, so no quest's
 /// scratch, as [`scratches`] finds them.
 pub const NO_SCRATCH: &str =
-    "neither XDG_CACHE_HOME nor HOME is absolute, so no quest's scratch is here";
+    "neither XDG_CACHE_HOME nor HOME is absolute, so no hypha's scratch is here";
 
 /// Reads a request, once, from a gate's folder.
 ///

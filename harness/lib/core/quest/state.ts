@@ -36,6 +36,15 @@ export interface StoodIn {
 	 * quest it is: the tree isn't taken from under one.
 	 */
 	readonly live: boolean;
+	/**
+	 * Set where every session's record, roster and presence was read
+	 * whole and names nobody there, and the one thing unread is this
+	 * machine's processes, which can't be read at all from a pid
+	 * namespace of its own. A provider is still withheld the word that
+	 * a tree's work has ended; a seal that gives back only a tree with
+	 * nothing uncommitted or unpushed passes it.
+	 */
+	readonly unseen?: true;
 }
 
 /** Where a session's commands start: its id and the folder it was started in. */

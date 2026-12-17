@@ -4050,7 +4050,7 @@ fn weights_from(settings: &Settings) -> quests::Weights {
             weights.rank_by(tiers::Tiers::new(heads.clone(), parents.clone()));
         }
         (None, None) => {}
-        _ => eprintln!("--tiers needs --parents, and --parents --tiers, so no quest is ranked."),
+        _ => eprintln!("--tiers needs --parents, and --parents --tiers, so no hypha is ranked."),
     }
     weights
 }
@@ -6737,21 +6737,8 @@ mod tests {
             order: Vec::new(),
             kept: [("kitty-1-9.scope".to_owned(), keep::PI_FLOOR)].into(),
         };
-        let (room, strays, _) = claims(
-            &slice,
-            32768 * MIB,
-            &["kitty-".to_owned(), "mycelium-pi-".to_owned()],
-            &[],
-            &floored,
-            &mut budget::Peaks::default(),
-            std::time::Instant::now(),
-        );
-        fs::remove_dir_all(slice.parent().unwrap()).unwrap();
-        let past: Vec<&str> = strays
-            .iter()
-            .filter(|(_, claim)| *claim > 0)
-            .map(|(name, _)| name.as_str())
-            .collect();
+        let (room, strays, _) = claimed(&slice, 32768 * MIB, &["kitty-", "mycelium-pi-"], &floored);
+        let past = past_the_cap(&strays);
         assert_eq!(
             room,
             32768 * MIB - focus::FLOOR * focus::MOST as u64,
@@ -6790,16 +6777,7 @@ mod tests {
             order: Vec::new(),
             kept: HashMap::new(),
         };
-        let (room, strays, _) = claims(
-            &slice,
-            32768 * MIB,
-            &["kitty-".to_owned(), "mycelium-pi-".to_owned()],
-            &[],
-            &floored,
-            &mut budget::Peaks::default(),
-            std::time::Instant::now(),
-        );
-        fs::remove_dir_all(slice.parent().unwrap()).unwrap();
+        let (room, strays, _) = claimed(&slice, 32768 * MIB, &["kitty-", "mycelium-pi-"], &floored);
         assert_eq!(
             room,
             32768 * MIB - focus::FLOOR * focus::MOST as u64,
@@ -6841,21 +6819,8 @@ mod tests {
             order: order.iter().map(|name| slice.join(name)).collect(),
             kept: HashMap::new(),
         };
-        let (_, strays, ours) = claims(
-            &slice,
-            32768 * MIB,
-            &["kitty-".to_owned(), "mycelium-pi-".to_owned()],
-            &[],
-            &floored,
-            &mut budget::Peaks::default(),
-            std::time::Instant::now(),
-        );
-        fs::remove_dir_all(slice.parent().unwrap()).unwrap();
-        let past: Vec<&str> = strays
-            .iter()
-            .filter(|(_, claim)| *claim > 0)
-            .map(|(name, _)| name.as_str())
-            .collect();
+        let (_, strays, ours) = claimed(&slice, 32768 * MIB, &["kitty-", "mycelium-pi-"], &floored);
+        let past = past_the_cap(&strays);
         assert_eq!(
             past,
             ["mycelium-pi-1.scope", stale],
@@ -6896,21 +6861,8 @@ mod tests {
                 .collect(),
             kept: [("kitty-1-3.scope".to_owned(), keep::PI_FLOOR)].into(),
         };
-        let (_, strays, _) = claims(
-            &slice,
-            32768 * MIB,
-            &["kitty-".to_owned()],
-            &[],
-            &floored,
-            &mut budget::Peaks::default(),
-            std::time::Instant::now(),
-        );
-        fs::remove_dir_all(slice.parent().unwrap()).unwrap();
-        let past: Vec<&str> = strays
-            .iter()
-            .filter(|(_, claim)| *claim > 0)
-            .map(|(name, _)| name.as_str())
-            .collect();
+        let (_, strays, _) = claimed(&slice, 32768 * MIB, &["kitty-"], &floored);
+        let past = past_the_cap(&strays);
         // The held take 4 GiB of the 6, the kept one its half gigabyte, and
         // the window whose hold failed what's left, so only it claims past.
         assert_eq!(
@@ -6938,21 +6890,8 @@ mod tests {
             order: held.iter().map(|name| slice.join(name)).collect(),
             kept: [("kitty-1-0.scope".to_owned(), keep::PI_FLOOR)].into(),
         };
-        let (_, strays, _) = claims(
-            &slice,
-            32768 * MIB,
-            &["kitty-".to_owned()],
-            &[],
-            &floored,
-            &mut budget::Peaks::default(),
-            std::time::Instant::now(),
-        );
-        fs::remove_dir_all(slice.parent().unwrap()).unwrap();
-        let past: Vec<&str> = strays
-            .iter()
-            .filter(|(_, claim)| *claim > 0)
-            .map(|(name, _)| name.as_str())
-            .collect();
+        let (_, strays, _) = claimed(&slice, 32768 * MIB, &["kitty-"], &floored);
+        let past = past_the_cap(&strays);
         assert_eq!(
             past,
             ["kitty-1-0.scope"],
@@ -6981,21 +6920,8 @@ mod tests {
                 .map(|name| (name.clone(), keep::PI_FLOOR))
                 .collect(),
         };
-        let (room, strays, _) = claims(
-            &slice,
-            32768 * MIB,
-            &["kitty-".to_owned()],
-            &[],
-            &floored,
-            &mut budget::Peaks::default(),
-            std::time::Instant::now(),
-        );
-        fs::remove_dir_all(slice.parent().unwrap()).unwrap();
-        let past: Vec<&str> = strays
-            .iter()
-            .filter(|(_, claim)| *claim > 0)
-            .map(|(name, _)| name.as_str())
-            .collect();
+        let (room, strays, _) = claimed(&slice, 32768 * MIB, &["kitty-"], &floored);
+        let past = past_the_cap(&strays);
         assert_eq!(
             room,
             32768 * MIB - focus::FLOOR * focus::MOST as u64,
@@ -7032,16 +6958,7 @@ mod tests {
             order: Vec::new(),
             kept: [("kitty-1-9.scope".to_owned(), keep::PI_FLOOR)].into(),
         };
-        let (room, strays, ours) = claims(
-            &slice,
-            32768 * MIB,
-            &["kitty-".to_owned()],
-            &[],
-            &floored,
-            &mut budget::Peaks::default(),
-            std::time::Instant::now(),
-        );
-        fs::remove_dir_all(slice.parent().unwrap()).unwrap();
+        let (room, strays, ours) = claimed(&slice, 32768 * MIB, &["kitty-"], &floored);
         assert_eq!(
             ours,
             keep::PI_FLOOR,
@@ -7123,16 +7040,7 @@ mod tests {
             order: vec![slice.join("kitty-3-1.scope")],
             kept: HashMap::new(),
         };
-        let (room, strays, _) = claims(
-            &slice,
-            6348 * MIB,
-            &["kitty-".to_owned()],
-            &[],
-            &floored,
-            &mut budget::Peaks::default(),
-            std::time::Instant::now(),
-        );
-        fs::remove_dir_all(slice.parent().unwrap()).unwrap();
+        let (room, strays, _) = claimed(&slice, 6348 * MIB, &["kitty-"], &floored);
         assert_eq!(
             strays,
             [("kitty-3-1.scope".to_owned(), 1024 * MIB)],
@@ -7169,16 +7077,7 @@ mod tests {
             ]
             .into(),
         };
-        let (_, strays, _) = claims(
-            &slice,
-            32768 * MIB,
-            &["kitty-".to_owned(), "mycelium-pi-".to_owned()],
-            &[],
-            &floored,
-            &mut budget::Peaks::default(),
-            std::time::Instant::now(),
-        );
-        fs::remove_dir_all(slice.parent().unwrap()).unwrap();
+        let (_, strays, _) = claimed(&slice, 32768 * MIB, &["kitty-", "mycelium-pi-"], &floored);
         let past: Vec<(&str, u64)> = strays
             .iter()
             .filter(|(_, claim)| *claim > 0)
@@ -7282,6 +7181,38 @@ mod tests {
         }
         fs::write(slice.join("memory.low"), low.to_string()).unwrap();
         slice
+    }
+
+    /// What `claims` gives `slice` at the floor `low`, its windows named by `prefixes`, where
+    /// the sorter runs nothing of its own there and no peak was read before. The slice's folder
+    /// is gone once it answers.
+    fn claimed(
+        slice: &Path,
+        low: u64,
+        prefixes: &[&str],
+        floored: &Floored,
+    ) -> (u64, Vec<(String, u64)>, u64) {
+        let prefixes: Vec<String> = prefixes.iter().map(|&prefix| prefix.to_owned()).collect();
+        let claimed = claims(
+            slice,
+            low,
+            &prefixes,
+            &[],
+            floored,
+            &mut budget::Peaks::default(),
+            std::time::Instant::now(),
+        );
+        fs::remove_dir_all(slice.parent().unwrap()).unwrap();
+        claimed
+    }
+
+    /// The names of the `strays` that claim after the units Joel is at.
+    fn past_the_cap(strays: &[(String, u64)]) -> Vec<&str> {
+        strays
+            .iter()
+            .filter(|(_, claim)| *claim > 0)
+            .map(|(name, _)| name.as_str())
+            .collect()
     }
 
     /// `unit` in `slice` as ranked with its unit file's floor `own`, the floor `floor` before

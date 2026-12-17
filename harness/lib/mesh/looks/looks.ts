@@ -71,6 +71,7 @@ import type { SaidNoticeKind } from "../../internal/session/notice-kind.ts";
 import { type GivenAnswer, isRaising } from "../../internal/session/wants.ts";
 import { writeWhole } from "../../internal/write-whole.ts";
 import { sessionAddress } from "../address.ts";
+import { type ChoiceBids, choicesKept, type LookChoice } from "./choice.ts";
 import type { LookCopy } from "./copy.ts";
 import { CALL_AGAIN, targetCall, targetRefusal } from "./target.ts";
 
@@ -180,14 +181,6 @@ const STAKE_WORDS = 4;
 /** The most words a look's act runs to: what he presses. */
 export const ACT_WORDS = 4;
 
-/** One answer a look offers, as the launcher shows it and steers it back. */
-export interface LookChoice {
-	readonly value: string;
-	readonly label: string;
-	/** What follows once he picks it, in a sentence. */
-	readonly follows?: string;
-}
-
 /**
  * What a look wants back, as its second form says it: the choices he
  * picks from, each with what follows, and whether he may answer in his
@@ -215,6 +208,15 @@ export interface Look {
 	readonly id: string;
 	/** When it was pointed at, as an ISO time. */
 	readonly at: string;
+	/**
+	 * Which lay of its thing this look is: twelve hex made where it is
+	 * laid anew, and kept as it was where it is laid again in place. Its
+	 * want says it, so an answer kept for one look meets no later look
+	 * that reads the same. A look laid before looks carried one has none
+	 * for as long as it stands: a want whose ask gained one would stand
+	 * again as new.
+	 */
+	readonly lay?: string;
 	/** The session pointing, and the address it signs with. */
 	readonly session: string;
 	readonly address?: string;
@@ -328,6 +330,11 @@ export interface Pointing {
 	readonly ask: string;
 	/** The labels of the answers it offers, when it asks for a word back. */
 	readonly choices?: readonly string[];
+	/**
+	 * What a press on each choice bids of a change, in the order of
+	 * `choices`, where the harness lays the look itself.
+	 */
+	readonly bids?: ChoiceBids;
 	/** A thread of the session's, such as a question's id, to fold on. */
 	readonly thread?: string;
 	/**
@@ -410,6 +417,19 @@ function lookId(pointer: Pointer, fold: string): string {
 		.update(`${pointer.quest ?? pointer.session}\0${fold}`)
 		.digest("hex")
 		.slice(0, 16);
+}
+
+/**
+ * The lay of a look laid anew at `at`: twelve hex over its kind, its
+ * target, the whole of what it asks and the millisecond it was laid,
+ * so two looks in the same words at one target name different lays.
+ */
+function layOf(pointing: Pointing, at: string): string {
+	const { kind, target, title, why, ask, choices = [] } = pointing;
+	return createHash("sha256")
+		.update(JSON.stringify([kind, target, title, why, ask, choices, at]))
+		.digest("hex")
+		.slice(0, 12);
 }
 
 /**
@@ -857,10 +877,15 @@ export function pointAt(
 	// id is its thing's for good, so a look answered and pointed at
 	// again would otherwise say the first showing twice.
 	const shown = lookNow(dir, id)?.raised ?? 0;
+	const at = place?.at ?? now.toISOString();
+	// Named only where it is laid anew: in place it keeps what it had, a
+	// lay or none, so the want standing for it says the ask it said.
+	const lay = place === undefined ? layOf(pointing, at) : place.lay;
 	const look: Look = {
 		v: 1,
 		id,
-		at: place?.at ?? now.toISOString(),
+		at,
+		...(lay === undefined ? {} : { lay }),
 		session: pointer.session,
 		...(pointer.address ? { address: pointer.address } : {}),
 		cell: sessionAddress(pointer.session),
@@ -870,18 +895,7 @@ export function pointAt(
 		title: pointing.title.trim(),
 		why: pointing.why.trim(),
 		ask: pointing.ask.trim(),
-		...(pointing.choices?.length
-			? {
-					choices: pointing.choices.map((one, at) => {
-						const follows = pointing.follows?.[at]?.trim();
-						return {
-							value: one.trim(),
-							label: one.trim(),
-							...(follows ? { follows } : {}),
-						};
-					}),
-				}
-			: {}),
+		...(pointing.choices?.length ? { choices: choicesKept(pointing) } : {}),
 		...secondForm(pointing),
 		asks,
 		...(asks

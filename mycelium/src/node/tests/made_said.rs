@@ -397,7 +397,7 @@ async fn a_start_said_of_a_make_that_cant_be_linked_again_is_refused_saying_why(
         .expect_err("its name is the copies machine's");
     assert_eq!(
         copies,
-        "gull is the name of the machine that keeps copies of the quests this machine shares, \
+        "gull is the name of the machine that keeps copies of the hyphae this machine shares, \
          so no make under it is linked: `mycelium machines` lists the machines this node knows",
         "a make under the name of the machine that keeps copies"
     );

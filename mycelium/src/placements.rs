@@ -230,6 +230,7 @@ mod tests {
                     saturated: false,
                     kept_lively: false,
                     cordoned: false,
+                    work_disk_filling: false,
                     preferred: 0,
                     headroom: 2.25,
                     chance: 1.0,

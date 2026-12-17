@@ -44,7 +44,14 @@ nixosSystem, in a machine repository           file it opens
   `hardware/<model>/nixos.nix`. It decides the kernel. [The hardware
   guide][5] says what each one does.
 - **[`flake.nix`][1]** is the index. It names every module and role, by module
-  system, and gives each one what it takes.
+  system, and gives each one what it takes. Each module system's list is a
+  file it reads from beside it: `home-modules.nix`, `darwin-modules.nix` and
+  `nixos-modules.nix`. A change to `flake.nix` itself reaches every check, so
+  a list in a file of its own lets a module be added and reach only the
+  checks that read that list. What a repository built on core calls,
+  `core.lib.<name>`, is read from `lib-outputs.nix` the same way, which
+  keeps `flake.nix` short and spares no check: every one reads that file
+  ([0014][7]).
 - **Machines** live in the machine repositories. They call the stock builders
   with core's roles, their repository's own modules and their own settings,
   and nothing stands in between.
@@ -52,7 +59,9 @@ nixosSystem, in a machine repository           file it opens
 ## Module Systems
 
 The file name inside a tool's, role's or hardware's directory says which module
-system it belongs to, and which output of `flake.nix` names it:
+system it belongs to, and which output of `flake.nix` names it. The first
+three outputs are each read from the list of that name's module system,
+`homeModules` from `home-modules.nix` and so on:
 
 | File         | Module system             | Named in                           |
 | ------------ | ------------------------- | ---------------------------------- |
@@ -92,8 +101,8 @@ section explains how.
 
 Most modules need nothing beyond what the module system gives them. A file
 that needs a flake input, or core's own modules as a role does, takes exactly
-that, by name, as an outer function, and `flake.nix` is the only place that
-gives it:
+that, by name, as an outer function, and its line in its module system's
+list is the only place that gives it:
 
 ```nix
 # modules/neovim/home.nix
@@ -105,11 +114,12 @@ gives it:
 ```
 
 ```nix
-# flake.nix
+# home-modules.nix
 neovim = moduleFrom ./modules/neovim/home.nix { inherit neovim-pi; };
 ```
 
-`moduleFrom` is a few lines in `flake.nix`. It gives the result the identity
+`moduleFrom` is a few lines in `flake.nix`, which hands it to each list with
+the inputs the list's lines take. It gives the result the identity
 of its file, as a module imported by path has, so importing it twice counts
 once and `disabledModules` can name it. Without that, the module system can't
 tell two copies of a function's result apart, and merges both.
@@ -122,19 +132,20 @@ through either can't be traced from the module that uses it.
 Every question about where something comes from is answered by search and by
 opening files:
 
-- **Where is a module used?** Search `flake.nix` for its path to find its
-  name, then search `roles/` for that name.
+- **Where is a module used?** Search its module system's list for its path
+  to find its name, then search `roles/` for that name.
 - **What does a machine run?** Open the roles it imports, and follow each
   import to a module.
-- **Where does an input go?** Search `flake.nix` for its name; every use is
-  there.
+- **Where does an input go?** Search `flake.nix` and the three lists for its
+  name; every use is there.
 - **Where is a setting made?** Search `modules/` for the option. Each option
   is set where the tool that owns it is configured.
 
 For example, the `prune-branches` git alias on a NixOS workstation: the
-machine imports `nixosModules.workstation`, which `flake.nix` defines as
-`roles/workstation/nixos.nix`. That gives every account
-`homeModules.workstation`, defined as `roles/workstation/home.nix`, which
+machine imports `nixosModules.workstation`, which `nixos-modules.nix` defines
+as `roles/workstation/nixos.nix`. That gives every account
+`homeModules.workstation`, defined in `home-modules.nix` as
+`roles/workstation/home.nix`, which
 imports `homeModules.base`, defined as `roles/base/home.nix`, which imports
 `homeModules.git`, defined as `modules/git/home.nix`, where the alias is set.
 
@@ -157,7 +168,7 @@ fixed:
 | `checks`                     | every module and role evaluated, the examples, formatting       |
 | `formatter`                  | treefmt, for `nix fmt`                                          |
 | `treefmtModules`             | the linters core holds itself to, for a repository's `nix fmt`  |
-| `lib`                        | `guide`, a machine's stick; `clippy`, core's Rust lints; `vmHelpers`, what VM tests share; `bareNixosModule` and `bareDarwinModule`, the least machine of each class; `evaluates`, a check that a machine evaluates and no module warns; `namesSayTheGlossary`, names held to the glossary; `docsNameWhatExists`, docs naming only what's there; `commentsNameWhatExists`, code comments naming only what's there; `everyFolderSaysWhatItHolds`, every folder's note; `everyModuleSaysWhoseItIs`, a machine repository's modules each its owner's; `coreIsReadByItsOutputs`, nothing reading core's file paths; `waitingLists`, a rule's waiting list read from its folder; `nodeKeys`, the keeper of the keys sshd lets in on a machine a provider made; `gcpImage`, the program that puts a provider's node image in its cloud project, and `gcpImagePublished`, that image's name, hashes and publish words; `nodeStarts`, the program a made machine's mycelium account starts its node by, and `nodeStartsWrittenIn`, the script it is built from; `gcpProviderWrittenIn`, the files the cloud provider is written in, for a check that reads what it makes; `aCallIsOn`, the command that says a call is on; `gitUpkeep`, the command that runs git's own clean-up in the repositories under the roots it is given; `carryBrings`, the text `pi-carry brings` is worded in, for a check that holds a unit's reading of it; `terminalKit`, where the terminal kit's crate lies; `pytestVmTest`, a VM test written as a file of pytest tests |
+| `lib`                        | `guide`, a machine's stick; `clippy`, core's Rust lints; `vmHelpers`, what VM tests share; `bareNixosModule` and `bareDarwinModule`, the least machine of each class; `evaluates`, a check that a machine evaluates and no module warns; `namesSayTheGlossary`, names held to the glossary; `docsNameWhatExists`, docs naming only what's there; `commentsNameWhatExists`, code comments naming only what's there; `everyFolderSaysWhatItHolds`, every folder's note; `everyModuleSaysWhoseItIs`, a machine repository's modules each its owner's; `coreIsReadByItsOutputs`, nothing reading core's file paths; `waitingLists`, a rule's waiting list read from its folder; `nodeKeys`, the keeper of the keys sshd lets in on a machine a provider made; `gcpImage`, the program that puts a provider's node image in its cloud project, and `gcpImagePublished`, that image's name, hashes and publish words; `nodeStarts`, the program a made machine's mycelium account starts its node by, and `nodeStartsWrittenIn`, the script it is built from; `gcpProviderWrittenIn`, the files the cloud provider is written in, for a check that reads what it makes; `aCallIsOn`, the command that says a call is on; `gitUpkeep`, the command that runs git's own clean-up in the repositories under the roots it is given; `carryBrings`, the text `pi-carry brings` and a session's word of what its carry leaves are worded in, for a check that holds a unit's reading of them; `terminalKit`, where the terminal kit's crate lies; `pytestVmTest`, a VM test written as a file of pytest tests; `shellSource`, the shell's folder and the files a machine's own piece is linted beside, `keyTimes`, the shell's key clock for such a lint, and `qmllintCounted`, qmllint printing every message it counts; `spendWatch`, the command that holds a spend feed to its contract; `emptiesAMachine`, the program that empties a machine of its sessions; `heldCountsLieIn`, the file core's held counts are kept in; `builderRoomWrittenIn`, `staleListMeasureWrittenIn` and `shaperLanesWrittenIn`, three files a check outside core reads the text of |
 | `home-manager`, `nix-darwin` | what the machine repositories imported before the outputs above |
 | `wallpapers`, `neovim-pi`    | inputs the machine repositories reached through core.nix        |
 
@@ -210,7 +221,7 @@ repository sees it only when it runs `nix flake update core`. [Decision
 - **A framework.** flake-parts and the dendritic pattern were tried and left
   out; [decision 0001][2] says why.
 - **Discovery.** Nothing reads the file tree to find modules. A file that
-  `flake.nix` doesn't name is not part of the library. A rule's waiting
+  neither `flake.nix` nor a list it reads names is not part of the library. A rule's waiting
   folder in `tests/rules/` is read whole, by the check that names it, and so
   are `check-descriptions/`, by `tests/repository/descriptions.nix`, and the
   net's quarantine list in `tools/merge-net/quarantine/`, by
@@ -229,3 +240,4 @@ repository sees it only when it runs `nix flake update core`. [Decision
 [4]: decisions/0005-modules-and-options-are-the-interface.md
 [5]: hardware.md
 [6]: glossary.md
+[7]: decisions/0014-lib-outputs-beside-the-flake.md

@@ -1,0 +1,7 @@
+{
+	"name": "CHECK_EVERY_MS",
+	"where": "extensions/spend-workflow/bar.ts",
+	"number": 30,
+	"unit": "min",
+	"why": "The least time between two readings of one hypha's spend against its bar in a process. A reading sums a week of the ledger and may ask the changes' host, so a run that ends every few minutes is not charged one each time; a hypha's spend moves a bar's width in hours, not minutes, so half an hour loses no bar."
+}

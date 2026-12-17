@@ -109,8 +109,9 @@ impl Unlisted {
 
     /// The line the guard's log wants of the sessions' records the
     /// last survey found unlisted, and none while they are as last
-    /// said. It asks for a hand while any won't list: until each
-    /// lists, every quest going keeps its trees' builds as a live
+    /// said. It asks for a hand while any won't list, or holds a
+    /// record that won't open: until each
+    /// reads, every quest going keeps its trees' builds as a live
     /// session's, and the line of what a pass left for sessions
     /// counts builds no session may want. It says so once more when
     /// all list again.
@@ -119,11 +120,11 @@ impl Unlisted {
             return None;
         }
         let line = match self.found.as_slice() {
-            [] => "disk-guard: the sessions' records list again, so only a quest a session \
+            [] => "disk-guard: the sessions' records read again, so only a hypha a session \
                    lives on keeps its trees' builds as a live session's"
                 .to_owned(),
             whys => format!(
-                "{WARNING_LEVEL}disk-guard: sessions' records won't list ({}), so every quest \
+                "{WARNING_LEVEL}disk-guard: sessions' records won't read ({}), so every hypha \
                  still going keeps its trees' builds as a live session's until they do",
                 whys.join("; ")
             ),
@@ -224,9 +225,9 @@ impl Unread {
         };
         said.extend(anew);
         Some(format!(
-            "disk-guard: a quest lists {}{more}, no tree to clear by: an entry that lies in \
-             no folder walked for builds, or holds one, clears no build as its quest's, and \
-             a build goes with its quest where the README lists its tree itself, inside \
+            "disk-guard: a hypha lists {}{more}, no tree to clear by: an entry that lies in \
+             no folder walked for builds, or holds one, clears no build as its hypha's, and \
+             a build goes with its hypha where the README lists its tree itself, inside \
              such a folder",
             names.join(", ")
         ))
@@ -250,8 +251,8 @@ impl Unread {
             return None;
         }
         let line = match self.found.as_slice() {
-            [] => "disk-guard: every quest's README reads again, so a tree's builds are \
-                   cleared as nobody's or as an idle quest's once more"
+            [] => "disk-guard: every hypha's README reads again, so a tree's builds are \
+                   cleared as nobody's or as an idle hypha's once more"
                 .to_owned(),
             [first, more @ ..] => {
                 let more = match more.len() {
@@ -260,7 +261,7 @@ impl Unread {
                 };
                 format!(
                     "{WARNING_LEVEL}disk-guard: {first}{more}, so no tree's builds are cleared \
-                     as nobody's or as an idle quest's until every quest's README reads and \
+                     as nobody's or as an idle hypha's until every hypha's README reads and \
                      every folder of them lists"
                 )
             }
@@ -485,7 +486,7 @@ mod tests {
         assert_eq!(changed(vec![two, one]), None, "in any order");
         let again = changed(Vec::new()).expect("that all read again is said");
         assert!(
-            again.starts_with("disk-guard: every quest's README reads again"),
+            again.starts_with("disk-guard: every hypha's README reads again"),
             "{again}"
         );
     }
@@ -502,11 +503,11 @@ mod tests {
         };
         assert_eq!(anew(&[]), None, "with nothing refused");
         let both = anew(&["/b", "/a"]).expect("two unsaid");
-        let named = "disk-guard: a quest lists \"/a\", \"/b\", no tree to clear by: an";
+        let named = "disk-guard: a hypha lists \"/a\", \"/b\", no tree to clear by: an";
         assert!(both.starts_with(named), "{both}");
         assert_eq!(anew(&["/a", "/b"]), None, "both said");
         let third = anew(&["/b", "/c"]).expect("one more, unsaid");
-        let alone = "disk-guard: a quest lists \"/c\", no tree to clear by: an entry";
+        let alone = "disk-guard: a hypha lists \"/c\", no tree to clear by: an entry";
         assert!(
             third.starts_with(alone),
             "said with those said before: {third}"
@@ -589,7 +590,7 @@ mod tests {
         assert!(said.changed().is_some(), "one fewer went unsaid");
         said.found(Vec::new());
         let line = said.changed().expect("listing again went unsaid");
-        assert!(line.contains("list again"), "{line}");
+        assert!(line.contains("read again"), "{line}");
         assert_eq!(said.changed(), None, "listing again said twice");
     }
 }

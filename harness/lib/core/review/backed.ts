@@ -1,7 +1,7 @@
 /**
  * Whether a provider's declarations are backed by methods that exist.
  *
- * The fault this answers came from the Meteorite provider, which claimed four
+ * The fault this answers came from one provider, which claimed four
  * things it had never implemented: `proposals: { fetchAsRef: true, checks:
  * true, list: true }` and later `authoring.proposeStack`. Nothing crashed,
  * which is why it survived for weeks. The engine reaches those methods through
@@ -107,7 +107,7 @@ export const BACKED_BY: ReadonlyArray<{
 		facet: "authoring",
 		capability: "reviewersAt",
 		method: "requestReviewers",
-		// Meteorite is the live example of the other value: it declares
+		// One provider is the live example of the other value: it declares
 		// "creation", omits the method deliberately, and the offer gate
 		// refuses before anything is called.
 		promises: (declared) => declared === "any-time",
@@ -154,7 +154,7 @@ function declaredIn(
  * Both directions are reported, because each is its own kind of wrong. A
  * declaration with no method behind it is a lie a consumer acts on; a method
  * with no declaration is work already done that no consumer will ever ask for,
- * which is how Meteorite's `requestReviewers` sat unreachable while the
+ * which is how one provider's `requestReviewers` sat unreachable while the
  * provider said reviewers could only be named at creation.
  *
  * Takes the locator because a provider is entitled to answer differently for

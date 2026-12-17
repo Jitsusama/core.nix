@@ -59,6 +59,7 @@ import { count } from "../../ui/count.ts";
 import { ownSettingsAside } from "../sandbox/own-settings.ts";
 import { within } from "../sandbox/tree-git.ts";
 import { ROOM_TREE } from "./arrival-place.ts";
+import { type BranchesCame, branchesArrive } from "./arrive-branches.ts";
 import {
 	andLeft,
 	claimedFor,
@@ -108,7 +109,7 @@ export interface Room {
 
 /** How making a tree went, as arriving says it of the tree. */
 type Made =
-	| {
+	| (BranchesCame & {
 			readonly did: "cloned";
 			readonly unsure?: string;
 			/** What its store fetched from origin for it, and how long each took. */
@@ -125,7 +126,7 @@ type Made =
 			readonly unmarked?: string;
 			/** Why its top couldn't be laid for another account to enter. */
 			readonly topShut?: string;
-	  }
+	  })
 	| {
 			readonly did: "fetched";
 			/**
@@ -175,8 +176,8 @@ const FOLDER_MOVED =
 const ONCE_CAUGHT_UP =
 	"so arrive again once the store has caught up with origin.";
 
-/** How long a clone may lie in the arrivals' folder before it counts as left. */
-const LEFT_AFTER_MS = 24 * 60 * 60 * 1000;
+/** How long a clone may lie where an arrival was making it before it counts as left. */
+export const LEFT_AFTER_MS = 24 * 60 * 60 * 1000;
 
 /**
  * The tree made at `path`, its place as its links lead, from the room's
@@ -254,6 +255,10 @@ export async function roomTree(
 			? await openWhereStood(git.run, git.said, making)
 			: undefined;
 	if (shut !== undefined) return no(shut);
+	// Where it is made, before it is put in place: nothing there is written after.
+	// Each need is held whole by the store, and its own head is by now.
+	const whole = [...tree.needs.map((need) => need.commit), tree.head];
+	const along = await branchesArrive(git, tree, from, whole);
 	// The folder judged the session's own to put aside, by the disk's
 	// number for it, looked at before it is read: only that one is moved.
 	let judged: string | undefined;
@@ -384,6 +389,7 @@ export async function roomTree(
 					: topLaid(into, folder, basename(path), stood);
 		return {
 			did: "cloned",
+			...along,
 			...(unmarked === undefined ? {} : { unmarked }),
 			...(topShut === undefined ? {} : { topShut }),
 			...(settling?.unsure === undefined ? {} : { unsure: settling.unsure }),
@@ -636,8 +642,10 @@ async function settled(
 	}
 	const held = await heldByName(exec, git, tree, store);
 	if (typeof held === "string") return held;
+	// Each need is held whole by now, as the store said of it above.
+	const whole = tree.needs.map((need) => need.commit);
 	return (
-		(await takeBundle(git, tree, from)) ??
+		(await takeBundle(git, tree, from, whole)) ??
 		(await standOnBranch(git, tree, from)) ?? {
 			...held,
 			...(fetched.length === 0 ? {} : { asked: fetched.join(" ") }),

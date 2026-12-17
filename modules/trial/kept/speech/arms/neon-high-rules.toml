@@ -1,0 +1,5 @@
+# Gemini 4 Neon at high effort, under the candidate standing text rules alone.
+model = "neon"
+effort = "high"
+ask_add = ["texts/standing.txt", "texts/guards/rules.md"]
+rungs = ["status", "explain", "first"]

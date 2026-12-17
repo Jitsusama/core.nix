@@ -201,6 +201,8 @@ fn a_commit_only_another_machine_gated_is_listed_among_the_recent() {
     fs::write(brought.join(&there), "").expect("the brought record wasn't written");
     fs::write(brought.join(&here), "").expect("the brought record wasn't written");
     fs::write(brought.join("notes"), "").expect("the other file wasn't written");
+    // Forty letters long, as a commit's name is, and no commit's.
+    fs::write(brought.join("g".repeat(40)), "").expect("the odd file wasn't written");
     let mut listed = recent_in(&[own.as_path(), brought.as_path()]);
     listed.sort();
     assert_eq!(
@@ -550,8 +552,17 @@ fn lists_of_modules_given_a_line_each_stand_apart() {
     let head = "[\n  ./0\n  ./a\n  ./b\n  ./c\n]\n";
     let (at_head, at_main) = (|_: &str| head.to_owned(), |_: &str| theirs.to_owned());
     let (at_base, checked) = (|_: &str| base.to_owned(), |_: &str| ours.to_owned());
+    // Each list of modules and the `lib` outputs by its own name, so one
+    // dropped from `LISTS` fails here rather than being read as any file is.
+    let modules = [
+        "darwin-modules.nix",
+        "home-modules.nix",
+        "lib-outputs.nix",
+        "nixos-modules.nix",
+    ];
     for (file, list) in LISTS
         .iter()
+        .chain(&modules)
         .map(|file| (*file, true))
         .chain([("a.nix", false)])
     {
