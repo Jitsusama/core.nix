@@ -21,7 +21,7 @@ import {
 	noteOf,
 } from "../../../lib/internal/session/queued-notes.ts";
 import { loadedQuest } from "../../../lib/mesh/address.ts";
-import { builtFromAt } from "../../../lib/mesh/built-from.ts";
+import { machinesRunAt } from "../../../lib/mesh/code-run.ts";
 import { MACHINE_SENDER } from "../../../lib/mesh/crossing.ts";
 import { keepLanding, landingKept } from "../../../lib/mesh/landing-history.ts";
 import { census } from "../../../lib/mesh/liveness.ts";
@@ -291,7 +291,8 @@ export async function takeLeftQuests(
 
 /**
  * What a turn's delivery pass reads and asks on this machine: its
- * hyphae, the node's word of each machine's build, the changes' host
+ * hyphae, the node's word of each machine's build with the code its
+ * living sessions run, the changes' host
  * through `gh`, and a line from the machine to a cell's address.
  */
 function deliveryFrom(
@@ -301,7 +302,7 @@ function deliveryFrom(
 		questsRoot: m.paths.quests,
 		waiting: m.paths.waiting ?? waitingFolder(),
 		trunkHeld: trunkHeldDir(),
-		built: () => builtFromAt(),
+		built: () => machinesRunAt(),
 		gh: async (args) =>
 			(await m.pi.exec("gh", [...args], { timeout: HOST_PATIENCE_MS })).stdout,
 		tell: (to, text) => {
