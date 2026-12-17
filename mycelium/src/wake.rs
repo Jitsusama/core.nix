@@ -39,6 +39,11 @@
 //! reads a worker's question to a group it is in from its own watch, as
 //! any session's, and whether that starts its turn is its harness's to
 //! judge.
+//!
+//! A marker that a fault of the moment keeps from being read, as in a
+//! node out of open files, says nothing of its park, so nobody is woken
+//! by it for that message and the log says how many were left unread
+//! ([`unread`]): its session reads the message at its next start.
 
 mod unread;
 
@@ -117,12 +122,15 @@ fn written(folder: &Folder, name: &str) -> io::Result<Option<(i64, Vec<u8>)>> {
 }
 
 /// The marker `name` in `folder`, if it is this account's, made this
-/// boot, and says what a marker says. One that names its boot is held
-/// to `boot`, this boot's id, alone, as its harness holds it: the
-/// boot's time is the wall clock less the time since boot, which a
-/// clock stepped forward puts after a live park's file. One that
-/// names none, or any while `boot` isn't known, is this boot's where
-/// written since `booted` (milliseconds since the epoch), if known.
+/// boot, and says what a marker says; a failure where a fault of the
+/// moment kept it from being read ([`unless_passing`]). One that
+/// names its boot is held to `boot`, this boot's id, alone, as its
+/// harness holds it: the boot's time is the wall clock less the time
+/// since boot, which a clock stepped forward puts after a live
+/// park's file. While `boot` isn't known nothing judges such a
+/// marker, so it stands, as its harness lets it. One that names
+/// none is this boot's where written since `booted` (milliseconds
+/// since the epoch), if known.
 fn marker(
     folder: &Folder,
     name: &str,
@@ -134,7 +142,8 @@ fn marker(
     };
     Ok(said_by(&said, name, |named| match (named, boot) {
         (Some(named), Some(boot)) => named == boot,
-        _ => booted.is_none_or(|booted| written >= booted),
+        (Some(_), None) => true,
+        (None, _) => booted.is_none_or(|booted| written >= booted),
     }))
 }
 

@@ -48,9 +48,25 @@ pub(super) fn told(
     (parks, unread)
 }
 
-/// What a read of the parks gave, every failure taken as no park to
-/// read there, as the node has read one until now: no fault of the
-/// moment is told apart yet, which the cases beside this hold it to.
+/// What a read of the parks gave, kept as a failure only where it is
+/// a fault of the moment ([`passing`]), which says nothing of what it
+/// met: any other failure says there is no park to read there.
 pub(super) fn unless_passing<T>(read: io::Result<Option<T>>) -> io::Result<Option<T>> {
-    Ok(read.ok().flatten())
+    match read {
+        Err(why) if !passing(&why) => Ok(None),
+        read => read,
+    }
+}
+
+/// Whether a failure is a fault of the moment, which says nothing of
+/// the file it met: one of the six the harness's reading of a marker
+/// takes so (its `isPassingFault`), so the two judge one marker
+/// alike. One fewer read as no park a marker its harness leaves
+/// untold; one more, as a marker gone, counted a park that is none.
+fn passing(error: &io::Error) -> bool {
+    use rustix::io::Errno;
+    matches!(
+        Errno::from_io_error(error),
+        Some(Errno::MFILE | Errno::NFILE | Errno::AGAIN | Errno::BUSY | Errno::INTR | Errno::NOMEM)
+    )
 }
