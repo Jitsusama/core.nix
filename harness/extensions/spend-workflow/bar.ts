@@ -88,8 +88,9 @@ export interface BarPlaces {
 /**
  * Read `session`'s quest against the bar, keep what moved and answer
  * the line where it is new and so told to the quest's web: nothing
- * for a session on no quest, where nothing moved, and where the
- * ledger, the record or the node could not be read.
+ * for a session on no quest, where nothing moved, where the ledger
+ * has read no turn of its yet, and where the ledger, the record or
+ * the node could not be read.
  */
 export async function barRead(
 	places: BarPlaces,
@@ -101,6 +102,7 @@ export async function barRead(
 	const since = now - BAR_WINDOW_MS;
 	const ledger = await places.ledger();
 	const spent = await questSpentSince((sql) => ledger.query(sql), quest, since);
+	if (spent === undefined) return undefined;
 	const undelivered = await undeliveredAsked(
 		places.ownChanges,
 		quest,
