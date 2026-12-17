@@ -1158,6 +1158,10 @@ def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) ->
                 lambda since: desktop.reported("sits cat ", puppy_stands, since),
                 timeout=dt.timedelta(seconds=30),
             )
+        # Wherever she goes he holds it out beside her (Joel, 2026-12-15: "follow after the
+        # kitty when I move windows"): one line here, the rest the harness's, since a VM
+        # test's lines are held (tests/rules/held-counts.nix).
+        desktop.led_with_a_letter_held_out("Elsewhere")
         stood = desktop.mark()
         desktop.as_account("qs ipc call launcher collection on")
         desktop.launcher_ready()
