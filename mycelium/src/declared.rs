@@ -52,8 +52,7 @@ pub use lends::Lends;
 pub(crate) use seal::{sealed, trusted};
 pub use surfaces::ProvesSurfaces;
 use surfaces::proves_or_none;
-use takes_bulk::said_true;
-pub use takes_bulk::takes_bulk;
+pub use takes_bulk::{TakesBulk, takes_bulk};
 pub use trees::Trees;
 use trees::trees_or_none;
 
@@ -369,12 +368,8 @@ pub struct Declared {
     /// parts. Said as `true`, by its built configuration alone; one
     /// saying nothing, as one built before the word, or saying it in
     /// any other shape takes none ([`takes_bulk()`]).
-    #[serde(
-        default,
-        skip_serializing_if = "std::ops::Not::not",
-        deserialize_with = "said_true"
-    )]
-    pub takes_bulk: bool,
+    #[serde(default, skip_serializing_if = "TakesBulk::is_unsaid")]
+    pub takes_bulk: TakesBulk,
     /// What a node here proves a surface by, as a sprout says which
     /// of the person's surfaces asks it ([`ProvesSurfaces`]); none
     /// where it declares none, and where it says so in a shape this
