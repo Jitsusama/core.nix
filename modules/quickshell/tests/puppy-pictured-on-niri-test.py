@@ -39,6 +39,8 @@ SITS = "sits cat "
 OUT = Path(os.environ["out"])  # noqa: SIM112, the check's own result, as Nix names it
 # How many times slower the theme plays every animation in this run.
 SLOW = float(os.environ.get("PICTURED_SLOWDOWN", "1"))
+# The one scene a run plays, by a word of its name; every scene with none.
+ONLY = os.environ.get("PICTURED_ONLY", "")
 # The screen's scale, the laptop's.
 SCALE = 2
 # A strip's least height, in the screen's pixels: 120 of the laptop's.
@@ -214,6 +216,8 @@ def burst(
 
 def scene(name: str, play: Callable[[], None]) -> None:
     """Play a scene, and say in the notes how it went rather than fail."""
+    if name != "cut" and (ONLY not in name if ONLY else "frame-by-frame" in name):
+        return
     note(f"scene {name} begins")
     try:
         play()
@@ -466,6 +470,14 @@ def test_he_comes_and_goes_by_the_screens_edge(shell: Shell) -> None:
         waited(heard, rests(lone, 2), 60 + 40 * SLOW, "the pile lies on the lone half column")
         time.sleep(1)
         goes_and_comes(shell, heard, lone, "n4-on-a-lone-half")
+        shell.as_account("niri msg action set-column-width '66.667%'")
+        burst(shell, heard, "p1-her-column-widened-as-she-sits", rests(lone, 2), 30 + 30 * SLOW)
+        time.sleep(1.5)
+        goes_and_comes(shell, heard, lone, "n5-on-lone-two-thirds")
+        shell.as_account("niri msg action set-column-width '33.333%'")
+        burst(shell, heard, "p2-her-column-narrowed-as-she-sits", rests(lone, 2), 30 + 30 * SLOW)
+        time.sleep(1.5)
+        goes_and_comes(shell, heard, lone, "n6-on-a-lone-third")
         say_letters(shell, "held")
         shell.close(lone)
         time.sleep(1)
@@ -473,6 +485,40 @@ def test_he_comes_and_goes_by_the_screens_edge(shell: Shell) -> None:
         waited(heard, rests(lower, 2), 60 + 40 * SLOW, "the pile lies on the lower top again")
 
     scene("the way in and out", play)
+
+
+def test_he_bounds_frame_by_frame(shell: Shell) -> None:
+    """Much slowed only: every drawing of his bound in to a lone half column, and out."""
+
+    def shown(at: Json | None) -> bool:
+        return at is not None and at["ledge"]["puppy"] is not None
+
+    def halted(at: Json | None) -> bool:
+        return shown(at) and at is not None and at["ledge"]["beat"] not in ("follows", "comes")
+
+    def going(at: Json | None) -> bool:
+        return at is not None and at["ledge"]["beat"] == "goes"
+
+    def play() -> None:
+        heard = Heard(shell)
+        shell.as_account(f"niri msg output winit scale {SCALE}")
+        time.sleep(3)
+        lone = shell.opened("the lone half")
+        shell.as_account("niri msg action set-column-width '50%'")
+        say_letters(shell, 0)
+        waited(heard, rests(lone, 0), 60 + 40 * SLOW, "she sits on the lone half, no letter")
+        time.sleep(2)
+        note("q windows: " + shell.as_account("niri msg --json windows").strip())
+        say_letters(shell, 1)
+        waited(heard, shown, 30 + 2 * SLOW, "he shows")
+        burst(shell, heard, "q1-the-bound-in-every-drawing", halted, 5 * SLOW)
+        waited(heard, rests(lone, 1), 60 + 20 * SLOW, "the letter lies on the lone half")
+        say_letters(shell, 0)
+        waited(heard, going, 30 + 6 * SLOW, "he sets off")
+        burst(shell, heard, "q2-the-bound-out-every-drawing", rests(lone, 0), 5 * SLOW)
+        say_letters(shell, "held")
+
+    scene("the bound frame-by-frame", play)
 
 
 def test_it_lies_down_in_time(shell: Shell) -> None:

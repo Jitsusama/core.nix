@@ -505,6 +505,27 @@
       "PICTURED_SLOWDOWN=4"
     ];
   };
+  # SCRATCH too: his one bound in to a lone half column and out, sixteen
+  # times slower, so niri's screenshots catch every drawing of it.
+  the-puppy-bound-pictured-on-niri = launcherOnNiri {
+    name = "the-puppy-bound-pictured-on-niri";
+    tests = ../tests/puppy-pictured-on-niri-test.py;
+    size = "2880x1800";
+    slowdown = "16";
+    inputs = [ pkgs.imagemagick ];
+    shell.cat = {
+      dozes = 3600;
+      pace = 1.0e-2;
+    };
+    shell.notices.reach = "count";
+    given = [
+      "QT_QUICK_BACKEND=rhi"
+      "QSG_RHI_BACKEND=opengl"
+      "WLRCTL=${lib.getExe pkgs.wlrctl}"
+      "PICTURED_SLOWDOWN=16"
+      "PICTURED_ONLY=frame-by-frame"
+    ];
+  };
 
   # The cat's scale on a real niri
   # (modules/quickshell/tests/margin-cat-plays-on-niri-test.py): niri's idle
