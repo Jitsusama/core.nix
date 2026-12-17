@@ -340,7 +340,10 @@ README ends it. A quest whose README names no realm says it of none,
 and ends the walk: it may be the person's own, and a worker names
 what stands above. What a quest says is asked again at each look, so
 one that says it no longer while its line stands is served no
-longer, nor is any above it. The walk
+longer from the next look, nor is any above it. One that comes to
+say it is served from the next look where its line names it still;
+a line kept while it didn't ends before it until the line is next
+kept. The walk
 ends too before a quest a person stopped sharing here that nothing
 shares since, so a worker's word shares none again. A quest kept so
 that isn't shared here yet is shared for its README alone, with
@@ -364,9 +367,10 @@ machine given that quest or reaching it. What it says it changed of
 that quest, a journal of its own among it, is said once a link to the
 log and told to that quest's sessions as a reader's change is, in
 words of its own that name no gift. One given to the worker itself is
-served as that gift says. A wait counts those of them served now
-that this machine shares still, where its node holds the worker as
-one by its way in.
+served as that gift says. A wait counts those of them served as it
+begins that this machine shares still, where its node holds the
+worker as one by its way in; one served no longer since is lacked
+by that wait until its bound.
 They are found again at each look, so a gift is served them within a
 look of being made, and one taken back, by `--read` or by `unshare`
 with `--from`, is served them no longer, nor is one of a quest this
