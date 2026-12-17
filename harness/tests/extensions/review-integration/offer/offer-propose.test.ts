@@ -414,6 +414,50 @@ describe("proposing before our own council has read it", () => {
 		expect(JSON.stringify(held)).toContain("No council of ours has read");
 	});
 
+	// Five sessions in a day on one machine put a draft up, which asks no
+	// council, and first heard of the wait as a refusal at ready.
+	it("tells a draft that marking it ready waits on a council, and how to start one", async () => {
+		const { provider, asked } = recordingProvider();
+		registerReviewProvider(provider);
+
+		const answer = await offerJudged(proposal, false);
+
+		expect(asked.map((request) => request.draft)).toEqual([true]);
+		expect(JSON.stringify(answer)).toContain(
+			"Marking it ready waits on a council of ours over main..topic: run review_ask start on it at its head before you mark it ready; it counts once started.",
+		);
+	});
+
+	it("says nothing of a council to a draft in a repository the person lists as their own", async () => {
+		mkdirSync(dirname(packageConfigPath()), { recursive: true });
+		writeFileSync(
+			packageConfigPath(),
+			JSON.stringify({ sections: { review: { own: ["quay/world"] } } }),
+		);
+		const { provider, asked } = recordingProvider();
+		registerReviewProvider(provider);
+
+		let answer: unknown;
+		try {
+			answer = await offerJudged(proposal, false);
+		} finally {
+			rmSync(packageConfigPath(), { force: true });
+		}
+
+		expect(asked.map((request) => request.draft)).toEqual([true]);
+		expect(JSON.stringify(answer)).not.toContain("council");
+	});
+
+	it("says nothing of a council to a change that went up for review, a council having read it", async () => {
+		const { provider, asked } = recordingProvider();
+		registerReviewProvider(provider);
+
+		const answer = await offerJudged({ ...proposal, draft: false }, true);
+
+		expect(asked.map((request) => request.draft)).toEqual([false]);
+		expect(JSON.stringify(answer)).not.toContain("council");
+	});
+
 	it("opens it unread in a repository the person lists as their own", async () => {
 		mkdirSync(dirname(packageConfigPath()), { recursive: true });
 		writeFileSync(

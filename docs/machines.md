@@ -3,7 +3,8 @@
 Machines live in the machine repositories that build on core.nix, never in
 core.nix itself. This is how one is defined, changed and applied.
 [`examples/`][1] has a whole machine of each kind, evaluated by
-`nix flake check`, and `in-a-realm.nix`, what a machine adds so agents work
+`nix flake check`, `cloud-node.nix`, the least machine a cloud provider
+makes for a realm, and `in-a-realm.nix`, what a machine adds so agents work
 on it: its realm, the pi its sessions start as and the agents daemon. A VM
 test boots that one from core's outputs alone.
 

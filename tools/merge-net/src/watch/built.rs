@@ -91,6 +91,61 @@ fn said_and_built_nothing(log: &Path, from: u64) -> std::io::Result<bool> {
     }
 }
 
+/// How nix's own line begins when it couldn't clear a path of the
+/// store here to make it again.
+const KEPT: &str = "error: cannot unlink \"/nix/store/";
+
+/// How that line ends where something on the machine held the path.
+const IN_USE: &str = "\": Device or resource busy";
+
+/// How the store here kept a failed run from building anything, as the
+/// net's journal says it after "the nix store here"; none where the
+/// run built, or failed of itself. `own` gives the lines the run
+/// wrote, each time it's asked.
+///
+/// The store wouldn't take the run's connection (`world.rs`'s
+/// `unopened`), or it couldn't clear a path to make it again. On 16
+/// December a sweep on the net's machine took a settings file's
+/// validity and couldn't remove the file under a mount, so every build
+/// that needed it ended on nix's `cannot unlink` before its test
+/// began: one VM test failed 2 of 2 at five merges, was said as a red
+/// of main, and the net searched 62 merges for what broke it.
+pub fn kept_by_the_store<Lines>(own: impl Fn() -> Lines) -> Option<String>
+where
+    Lines: Iterator<Item = String>,
+{
+    if crate::world::unopened(own()) {
+        return Some("wouldn't take a connection".to_owned());
+    }
+    uncleared(own()).map(|path| {
+        format!("couldn't clear /nix/store/{path}, which something there holds, to make it again")
+    })
+}
+
+/// The path under the store that nix said it couldn't clear because
+/// something held it, where no line says a build failed, which
+/// outranks it. Only nix's own lines are read: a build's come with its
+/// name before them.
+fn uncleared(log: impl IntoIterator<Item = impl AsRef<str>>) -> Option<String> {
+    let mut path = None;
+    for line in log {
+        let line = line.as_ref().trim_start();
+        if crate::world::FAILED_BUILDS
+            .iter()
+            .any(|start| line.starts_with(start))
+        {
+            return None;
+        }
+        if path.is_none() {
+            path = line
+                .strip_prefix(KEPT)
+                .and_then(|rest| rest.strip_suffix(IN_USE))
+                .map(str::to_owned);
+        }
+    }
+    path
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -182,5 +237,64 @@ mod tests {
             "a pass under fifteen minutes whose log names nothing built wasn't read so, \
              though its log isn't text, or one of fifteen minutes was"
         );
+    }
+
+    /// Nix's own last line on 16 December, of a path a mount held.
+    const HELD_PATH: &str =
+        "error: cannot unlink \"/nix/store/3rhi-pi-settings.json\": Device or resource busy";
+
+    /// The lines of `text`, as a run's own part of its log is handed.
+    fn lines(text: &str) -> std::vec::IntoIter<String> {
+        text.lines()
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+            .into_iter()
+    }
+
+    #[test]
+    fn a_path_the_store_couldnt_clear_is_the_machines_and_is_named() {
+        let log = format!(
+            "these 37 derivations will be built:\n\
+             building '/nix/store/abc-pi-coding-agent.drv'...\n\
+             pi-coding-agent> npm warn deprecated\n\
+             {HELD_PATH}\n"
+        );
+        let shut = "error: cannot open connection to remote store 'daemon': refused\n";
+        assert_eq!(
+            (
+                kept_by_the_store(|| lines(&log)).as_deref(),
+                kept_by_the_store(|| lines(shut)).as_deref(),
+            ),
+            (
+                Some(
+                    "couldn't clear /nix/store/3rhi-pi-settings.json, which something there \
+                     holds, to make it again"
+                ),
+                Some("wouldn't take a connection"),
+            ),
+            "a run the store here kept from building wasn't told from a failed one, or \
+             its journal line names no path"
+        );
+    }
+
+    #[test]
+    fn a_build_that_failed_or_a_line_not_nixs_own_is_not_the_stores() {
+        for log in [
+            // A build's own line comes with its name before it.
+            format!("a-check> {HELD_PATH}\n"),
+            // A build that ran and failed is the check's, whatever
+            // else the store met.
+            format!("{HELD_PATH}\nerror: Cannot build '/nix/store/aaa-a-check.drv'.\n"),
+            format!("error: builder for '/nix/store/aaa-a-check.drv' failed\n{HELD_PATH}\n"),
+            // Another reason nix couldn't unlink isn't read.
+            "error: cannot unlink \"/nix/store/3rhi-x\": Permission denied\n".to_owned(),
+            "vm-test-run-x> AssertionError\n".to_owned(),
+        ] {
+            assert_eq!(
+                kept_by_the_store(|| lines(&log)),
+                None,
+                "a run that failed of itself was read as one the store kept from building: {log}"
+            );
+        }
     }
 }

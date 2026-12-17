@@ -220,7 +220,10 @@ const KEPT_AFTER_MS = 30000;
 const SAID_BEFORE_MS = 2000;
 function same(here, served) {
     const after = served.since - here.since;
-    return here.sent === served.sent && after > -SAID_BEFORE_MS && after < KEPT_AFTER_MS;
+    // A line the program kept (TalkVoid.js's lines) is this one by when he pressed Return
+    // alone: its record holds his words without what went with them, which never match.
+    return served.byLine === true ? after === 0
+        : here.sent === served.sent && after > -SAID_BEFORE_MS && after < KEPT_AFTER_MS;
 }
 
 // What only this shell knows of a line: taken back or being, or started (TalkStarts.js).
@@ -284,7 +287,9 @@ function keyed(lines, events) {
     const routed = (events ?? []).filter(event => event.event === "routed")
         .map(event => ({ key: event.line, at: Date.parse(String(event.line).replace(" ", "T")) }))
         .sort((one, other) => one.at - other.at);
-    const held = [];
+    // A line the program did (TalkVoid.js) holds the key the program wrote it under,
+    // whatever became of it: no routing is sought for it, and no other line takes its key.
+    const held = lines.filter(line => line.byLine === true).map(keyOf);
     return lines.map(line => {
         const own = keyOf(line);
         const minute = line.since - (line.since % 60000);
@@ -292,7 +297,7 @@ function keyed(lines, events) {
         const owned = Date.parse(own.replace(" ", "T"));
         const key = routed.find(one => one.key === own && free(one))
             ?? routed.find(one => free(one) && one.at <= owned);
-        if (own === "" || key === undefined) {
+        if (own === "" || key === undefined || line.byLine === true) {
             return line;
         }
         held.push(key.key);
@@ -366,7 +371,7 @@ function answersIn(own) {
     const answers = [];
     for (const event of own.filter(one => ANSWERING.includes(one.event))) {
         const answer = { msg: event.msg ?? "", text: String(event.text ?? "").trim(),
-            who: midSentence(event.who), at: event.at ?? "" };
+            who: Held.midSentence(event.who), at: event.at ?? "" };
         const replaced = answers.findIndex(one => event.supersedes && one.msg === event.supersedes);
         answers.splice(replaced < 0 ? answers.length : replaced, replaced < 0 ? 0 : 1, answer);
     }
@@ -385,24 +390,18 @@ function past(events, key) {
     // A reply after its answers waits in its thread, never here: a thanks nobody answers
     // would read as work left for good (Joel, 2026-11-13 23:39), a cell begun before it too.
     const waits = HOLDING.includes(last.event) && (last.event !== "replied" || answers.length < 1);
-    return { answers, last: last.event, waiting: waits ? midSentence(last.who) : "",
-        lastWho: midSentence(last.who) };
+    return { answers, last: last.event, waiting: waits ? Held.holder(last) : "",
+        lastWho: Held.midSentence(last.who), why: String(last.why ?? "") };
 }
 
 // "Your orchestrator has it", as the void's first answer says who has a line.
 const HOLDER = /^(?<who>.+) has it$/u;
-const YOUR = /^Your /u;
-
-// Who the void's events name, mid-sentence: it writes "Your orchestrator", lower-cased here.
-function midSentence(who) {
-    return String(who ?? "").replace(YOUR, "your ");
-}
 
 // Who the void's first answer says has a line, mid-sentence; "" where it names nobody.
 function holderIn(reply) {
     const named = String(reply ?? "").split("\n")[0].trim().match(HOLDER);
     // By its number, since Qt's engine fills no `groups`.
-    return named === null ? "" : named[1].replace(YOUR, "your ");
+    return named === null ? "" : Held.midSentence(named[1]);
 }
 
 function worded(words, name, who) {
@@ -426,10 +425,11 @@ function before(talk, words) {
         : { answers: [], waiting: worded(words, "waiting", holder) };
 }
 
-// How it stands where the last event ends it: undone, let go, or its only cell gone.
+// How it stands where the last event ends it, in the words for that ending (TalkHeld.js's
+// ENDED), with why where a cell never began for it.
 function ended(heard, words) {
-    const name = { undone: "taken", "let-go": "letGo", ended: "gone" }[heard.last] ?? "";
-    return name === "" ? "" : worded(words, name, heard.lastWho);
+    const name = Held.ENDED[heard.last] ?? "";
+    return name === "" ? "" : worded(words, name, heard.lastWho).replace("{why}", () => heard.why);
 }
 
 // How a kept talk reads under his words: `answers`, each in the words, or else `waiting`, in
@@ -495,6 +495,6 @@ function standing(talk, words) {
     if (talk === null) {
         return "";
     }
-    const own = { answered: talk.reply, told: talk.told };
-    return Object.keys(own).includes(talk.said) ? own[talk.said] : String(words?.[talk.said] ?? "");
+    const own = { answered: talk.reply, told: talk.told, starting: talk.starts || undefined };
+    return own[talk.said] ?? String(words?.[talk.said] ?? "");
 }

@@ -3,6 +3,20 @@
 Tests of `../../exchange.rs` past those in its own `tests`, one file to
 an area, each a module of that `tests` that shares its helpers:
 
+- `above_named.rs`: the quests above a quest a worker writes, as
+  the READMEs on the machine that made it name them, whoever wrote
+  each. A session on a quest a worker began, a gift under one a
+  worker began or writes, and a gift beside a writer whose mark
+  kept nothing, are each served the README alone of what those
+  READMEs name above; a worker that names a quest above one it
+  writes is served that quest's README and nothing else of it; a
+  quest a worker began is served what it names above once its
+  README is on the machine that made the worker, and what it writes
+  of that README stays on it; a quest a person stopped sharing is
+  shared again by no worker that names it; and a quest that keeps
+  its documents home, as the line was kept or since, or names
+  another realm, or any where the machine records none, ends what
+  is served above.
 - `emptied_then_written.rs`: what stands of a record's file a
   worker's writer emptied and wrote after, the two ends talking
   between the two. Home lets the empty copy be, laying nothing
@@ -17,6 +31,15 @@ an area, each a module of that `tests` that shares its helpers:
   copy can't be kept nothing is written, and where the write fails
   no copy stays; and what is kept so counts toward the size a
   quest's kept files are held to.
+- `ended_owed.rs`: a quest that ended on a machine, which stopped
+  sharing it, while another machine of the person's own missed the
+  end and names it live with a README that lacks a change the one
+  that ended it holds. It is shared again where it ended, as ended,
+  until that machine has taken that README, and then both stop; no
+  other machine's word stops that share first; each of two machines
+  that missed the end takes it; quests named so at once are shared
+  again eight at a time; one a person stopped sharing is shared
+  again for no end; and a machine let go is owed none.
 - `ended_unread.rs`: a quest whose ledger is there and can't be
   read, as text that is no ledger or as a folder at its name. Its
   README is taken to say nothing of the shared quest, as one whose
@@ -35,7 +58,9 @@ an area, each a module of that `tests` that shares its helpers:
   its five readers between them; one written again, in place or by
   a file put in its place, reads as it now says and is opened once
   more; one just written is opened at each ask until it has settled;
-  one a hand took away opens nothing. The gifts' folder and a
+  one a hand took away opens nothing; and a pipe laid in a mark's
+  place holds its ask until it is written into, and reads as what
+  was written. The gifts' folder and a
   machine's folder of marks are each listed once while they stand
   and once more as a machine or a quest is first given; a folder
   that can't be listed is tried at each ask. Two states keep apart,

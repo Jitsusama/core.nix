@@ -64,6 +64,8 @@ reader finds the file before reading any.
   on it.
 - `acts.rs`, `acts/`: the commands a machine declares by name, run by
   that name, and how far apart the runs of one are held.
+- `repositories.rs`: the repositories a machine declares by name,
+  each with the words that lay one of its commits in a folder.
 - `timings.rs`: how long each act on a session took.
 
 ## Sessions

@@ -420,7 +420,7 @@ describe("a carry staged before the handover", () => {
 			const held = next.trees.find((one) => one.path === other);
 			if (another !== "none") {
 				expect(held?.kind === "refused" ? held.why : "").toBe(
-					`held back, since ${tree} was refused and a quest's own trees go together; its earlier carry stays as it was`,
+					`held back, since ${tree} was refused and a hypha's own trees go together; its earlier carry stays as it was`,
 				);
 			}
 			expect(next.file, "no done file of a carry that isn't whole").toBe(

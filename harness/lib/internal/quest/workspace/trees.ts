@@ -187,7 +187,7 @@ export function listTreesOnQuest(
 ): { ok: true; trees: QuestTree[] } | { ok: false; reason: string } {
 	const path = questReadme(questDir);
 	if (!existsSync(path))
-		return { ok: false, reason: "Quest README not found." };
+		return { ok: false, reason: "Hypha README not found." };
 	// Read-only: the atomic-rename write contract guarantees
 	// observers see either the old or the new file in full,
 	// so this readFileSync cannot tear against a concurrent
@@ -195,7 +195,7 @@ export function listTreesOnQuest(
 	const text = readFileSync(path, "utf8");
 	const parsed = parseQuestFrontMatter(text);
 	if (!parsed) {
-		return { ok: false, reason: "Quest README has no readable frontmatter." };
+		return { ok: false, reason: "Hypha README has no readable frontmatter." };
 	}
 	return { ok: true, trees: parsed.frontMatter.trees ?? [] };
 }

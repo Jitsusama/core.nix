@@ -188,7 +188,7 @@ function sharedChangesIn(
 	if (parsed === undefined) return "it isn't a JSON object";
 	const { written, more, changes } = parsed;
 	const at = writtenAt(written);
-	if (parsed.quest !== quest) return "it names another quest, or none";
+	if (parsed.quest !== quest) return "it names another hypha, or none";
 	if (parsed.machine !== machine) {
 		return "it names another machine than its name does, or none";
 	}
@@ -376,7 +376,7 @@ export function sharedChangesFrom(
 	for (const name of files.slice(SHARED_CHANGE_FILES_MOST)) {
 		unread.push({
 			name,
-			why: `it is past the ${SHARED_CHANGE_FILES_MOST} files read for a quest`,
+			why: `it is past the ${SHARED_CHANGE_FILES_MOST} files read for a hypha`,
 		});
 	}
 	for (const name of files.slice(0, SHARED_CHANGE_FILES_MOST)) {

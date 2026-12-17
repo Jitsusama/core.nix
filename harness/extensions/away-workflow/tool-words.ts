@@ -37,7 +37,7 @@ export const AWAY_TOOL = {
 		goal: Type.Optional(
 			Type.String({
 				description:
-					"What the user asked to have done while they are away, in their words, e.g. 'work through the remaining subquests'.",
+					"What the user asked to have done while they are away, in their words, e.g. 'work through the remaining hyphae'.",
 			}),
 		),
 		withdraw: Type.Optional(

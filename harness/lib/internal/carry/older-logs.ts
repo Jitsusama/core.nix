@@ -585,7 +585,7 @@ export function tellLeft(
 	const where =
 		record === undefined
 			? "which its arrival's own lines named"
-			: `which its arrival's record named as it was written, ${said(record)}, a file its quest's own commands can write since`;
+			: `which its arrival's record named as it was written, ${said(record)}, a file its hypha's own commands can write since`;
 	const each = (all: readonly string[]) => {
 		const named = all.slice(0, MOST_TOLD).map(said);
 		const more = all.length - named.length;

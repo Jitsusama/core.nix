@@ -84,6 +84,7 @@
 //! adds a line to `changed-checks/once-more.jsonl` there
 //! (`building/beneath.rs`).
 
+mod ahead;
 mod alone;
 mod beside;
 mod building;
@@ -122,7 +123,7 @@ use std::thread;
 
 use building::{built, clean_commit, passed_at, unpassed};
 use checks::Derivations;
-use evaluating::{derivations, evaluated, evaluated_refusing, names, pure};
+use evaluating::{Ahead, derivations, evaluated_tree, names, pure};
 use outcome::Compared;
 use quarantine::Held;
 use runs::Run;
@@ -485,10 +486,7 @@ fn compare(
     // What the change's writers' gate speaks for is built by no run
     // (`left.rs`).
     let gate = left::Left::read(root, base, compared, system);
-    let unbuilt = |comparison: &checks::Comparison| {
-        let moved = comparison.to_build(options.vm);
-        gate.apart(unpassed(&moved, &passed, compared, options.build))
-    };
+    let unbuilt = |moved: &[&str]| gate.apart(unpassed(moved, &passed, compared, options.build));
     // A run that builds no VM test, as the gate before a merge, builds what
     // the ordinary checks moved while it evaluates the VM tests, rather than
     // after: on 11 November the 90 VM tests were 11% of core's checks but
@@ -497,31 +495,27 @@ fn compare(
     let (before, after, building, took) = thread::scope(|scope| {
         let before = beside::begun(scope, in_turn, based, noted);
         let began = std::time::Instant::now();
-        // Once the ordinary checks are compared, the build they began, if
-        // they moved any; none for a tree kept already.
+        // The builds the ordinary checks began, if they moved any, and none
+        // for a tree kept already: one as soon as the checks the tree lists
+        // as long to build are evaluated, one once all are (`ahead.rs`).
         let mut building = None;
+        let begins = |targets: Vec<String>, base: &Derivations, tree: &Derivations| {
+            let (base, tree) = (base.clone(), tree.clone());
+            scope.spawn(move || built(flake, compared, system, held, &targets, (&base, &tree)))
+        };
         // Every run judges the tree by what each check read, a run only
         // naming them too: on 14 November the merge net's, which name what
         // moved, evaluated all 930 checks in 275 to 390 s before a round's
         // first VM test, while gates beside them evaluated 100 to 600.
         let mut evaluate = || -> Result<Derivations, String> {
             let mut evaluation = Run::evaluating("tree");
-            let (mut after, vm) =
-                before.beside(|| ordinarily(tree, system, recorded.as_ref(), &mut evaluation))?;
+            let had = before.had_first().filter(|_| beside);
+            let builds = ahead::Beside::of(had, &unbuilt, &begins);
+            let (mut after, vm) = before
+                .beside(|| ordinarily(tree, system, recorded.as_ref(), &mut evaluation, &builds))?;
             let before = evaluation.waiting(|| before.had())?;
             if beside {
-                let moved = checks::compare(before, &after);
-                let targets = if moved.broken.is_empty() {
-                    unbuilt(&moved)
-                } else {
-                    Vec::new()
-                };
-                building = Some((!targets.is_empty()).then(|| {
-                    let (base, tree) = (before.clone(), after.clone());
-                    let both =
-                        move || built(flake, compared, system, held, &targets, (&base, &tree));
-                    scope.spawn(both)
-                }));
+                building = Some(builds.rest(&checks::compare(before, &after), (before, &after)));
             }
             let (judged, of) = ((before, recorded.as_ref()), (base, system));
             after.extend(vm_tests(tree, of, judged, vm, &mut evaluation)?);
@@ -545,7 +539,7 @@ fn compare(
         // one for each built alone, six at once (`building::build`).
         let _ = before.had();
         turn::evaluated();
-        let building = building.map(|began| began.map(beside_ended));
+        let building = building.map(|begun: ahead::Begun| begun.ended(beside_ended));
         (before.ended(noted), after, building, took)
     });
     let (before, after) = (before?, after?);
@@ -562,7 +556,7 @@ fn compare(
     let build = match building {
         Some(began) => began.transpose(),
         None if whole && options.build => {
-            let targets = unbuilt(&comparison);
+            let targets = unbuilt(&comparison.to_build(options.vm));
             if targets.is_empty() {
                 Ok(None)
             } else {
@@ -624,28 +618,29 @@ impl<'a> Working<'a> {
         }
     }
 
-    /// Evaluate these of the tree's checks to their derivations.
+    /// Evaluate these of the tree's checks, those `ahead` counts first.
     fn evaluated(
         &self,
         system: &str,
         names: &[String],
         evaluation: &mut runs::Evaluation,
+        ahead: Option<&Ahead>,
     ) -> Result<Derivations, String> {
-        match &self.refusing {
-            Some(base) => evaluated_refusing((&self.flake, base), system, names, evaluation),
-            None => evaluated(&self.flake, system, names, evaluation),
-        }
+        let flakes = (self.flake.as_str(), self.refusing.as_deref());
+        evaluated_tree(flakes, system, names, evaluation, ahead)
     }
 }
 
 /// Evaluate the tree's ordinary checks, giving the base's derivation to
 /// each its change reaches nothing of (`alone.rs`), and give them with the
-/// tree's VM tests by name.
+/// tree's VM tests by name. Those the tree lists as long to build are
+/// evaluated first and handed to `builds` as they are (`ahead.rs`).
 fn ordinarily(
     tree: &Working,
     system: &str,
     recorded: Option<&(String, Derivations)>,
     evaluation: &mut runs::Evaluation,
+    builds: &ahead::Beside,
 ) -> Result<(Derivations, Vec<String>), String> {
     let (flake, root) = (tree.flake.as_str(), tree.root);
     let named = names(flake, system)?;
@@ -660,10 +655,13 @@ fn ordinarily(
         system,
         (ordinary, "other checks"),
     );
+    let (ordinary, count) = builds.leading(root, ordinary);
+    let had = |first: Derivations| builds.first(first);
     let mut after = if ordinary.is_empty() {
         Derivations::new()
     } else {
-        tree.evaluated(system, &ordinary, evaluation)?
+        let ahead = Ahead { count, had: &had };
+        tree.evaluated(system, &ordinary, evaluation, Some(&ahead))?
     };
     let asked: std::collections::BTreeSet<&String> = ordinary.iter().collect();
     after.retain(|name, _| asked.contains(name));
@@ -687,7 +685,7 @@ fn vm_tests(
     }
     let (mut after, left) = alone::unreached(root, judged.1, tree.commit, system, (vm, "VM tests"));
     if !left.is_empty() {
-        let mut tree = tree.evaluated(system, &left, evaluation)?;
+        let mut tree = tree.evaluated(system, &left, evaluation, None)?;
         let asked: std::collections::BTreeSet<&String> = left.iter().collect();
         tree.retain(|name, _| asked.contains(name));
         after.extend(tree);

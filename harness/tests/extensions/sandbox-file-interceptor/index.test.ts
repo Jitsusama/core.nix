@@ -1012,7 +1012,7 @@ describe("the interceptor", () => {
 		expect(answer).toBeUndefined();
 	});
 
-	describe("in a fenced session on a quest", () => {
+	describe("in a fenced session on a hypha", () => {
 		let scratch: string;
 
 		beforeEach(() => {
@@ -1033,7 +1033,7 @@ describe("the interceptor", () => {
 			vi.unstubAllEnvs();
 		});
 
-		it("writes in the quest's own scratch, as its commands do", async () => {
+		it("writes in the hypha's own scratch, as its commands do", async () => {
 			const answer = await handler(
 				{
 					toolName: "write",
@@ -1073,7 +1073,7 @@ describe("the interceptor", () => {
 			expect(answer, "the write tool refused a held tree").toBeUndefined();
 		});
 
-		it("writes in the quest's own shared folder, even before any command made it", async () => {
+		it("writes in the hypha's own shared folder, even before any command made it", async () => {
 			const answer = await handler(
 				{
 					toolName: "write",
@@ -1090,7 +1090,7 @@ describe("the interceptor", () => {
 			expect(answer, "the write tool refused its own share").toBeUndefined();
 		});
 
-		it("never writes in another quest's shared folder", async () => {
+		it("never writes in another hypha's shared folder", async () => {
 			const other = join(
 				base,
 				"cache/pi/agentic-harness.pi/quest-shares/QEST-2/x.txt",
@@ -1100,12 +1100,12 @@ describe("the interceptor", () => {
 				{ toolName: "write", input: { path: other, content: "x" } },
 				seat(),
 			);
-			expect(answer, "another quest's share took a write").toMatchObject({
+			expect(answer, "another hypha's share took a write").toMatchObject({
 				block: true,
 			});
 		});
 
-		it("never writes in another quest's scratch", async () => {
+		it("never writes in another hypha's scratch", async () => {
 			const other = join(
 				base,
 				"cache/pi/agentic-harness.pi/quest-workspace/QEST-2/tmp/x.txt",
@@ -1114,7 +1114,7 @@ describe("the interceptor", () => {
 				{ toolName: "write", input: { path: other, content: "x" } },
 				seat(),
 			);
-			expect(answer, "another quest's scratch took a write").toMatchObject({
+			expect(answer, "another hypha's scratch took a write").toMatchObject({
 				block: true,
 			});
 		});

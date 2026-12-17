@@ -23,6 +23,8 @@ from trial_ask import Answer, Call, ask
 from trial_folder import REAL
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from trial_folder import Arm, Item, Measure, Model, Trial
 
 GRADES = ("RIGHT", "PARTLY", "WRONG", "NOTSAID")
@@ -101,6 +103,8 @@ class Made:
 
     record: dict[str, object]
     failed: str | None = None
+    # What is to be done once the record is written and not before, as clearing its work.
+    after: Callable[[], None] | None = None
 
 
 def _parsed(text: str, opens: str) -> object:

@@ -36,7 +36,7 @@ describe("focusDocument", () => {
 	it("asks for a quest when none is loaded", () => {
 		expect(focusDocument(state(), "/nowhere.md")).toEqual({
 			ok: false,
-			guidance: "Load a quest first.",
+			guidance: "Extend a hypha first.",
 		});
 	});
 
