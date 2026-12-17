@@ -140,7 +140,7 @@ keyed, and costs its ask that word alone.
 | `{"WasSteered": {"address", "name", "sha"}}` | `{"WasSteered": {"surface", "at", "typed"}}` once, to the pi that goes by `address`, then `{"WasSteered": null}` (The Person's Marks) |
 | `{"WasStarted": {"session", "sha"}}` | `{"WasStarted": {"surface", "at", "typed"}}` once, to the pi that owns `session`, of the first words its start handed it, then `{"WasStarted": null}` (The Person's Marks) |
 | `{"SteerCrossed": {"from", "address", "name", "sha", "typed"}}` | `"SteerCrossed"`, from the end of the node's link with the machine that made it (The Person's Marks) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "entries", "feeds", "entries_as", "chemosense", "regrows"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -628,6 +628,27 @@ A link says `regrows` as it connects too, since one older can't
 read a `Regrow`, and to one that doesn't the node answers such an
 ask itself as `this machine's link with <machine> is from before a
 link could carry a regrow: ask it there`.
+A link says `machine_moved` as it connects too, which names no ask:
+that it reads the line a node writes as what its machine says of
+itself moves, `{"machine_moved": {"here", "lacks_sum"}}`. Its `here`
+is the word held by the file that marks whether the person is here,
+`here` or `away`, and its `lacks_sum` a number that sums what the
+node's queue's record says a session started on the machine would
+lack (its `room`'s `lacks` and `lacks_unsaid`, below). Each is null
+where the node read none, and never left out; a word of `here` the
+link's end doesn't know it reads as null. The sum is compared for
+sameness alone, with the sum of what the link's end last said its
+machine lacks, and is never read as a count or a list: a whole number
+below two to the fifty-third. The line names no machine, no session
+and nothing lacked. The node writes it each time it wakes the links
+it keeps in its own process for such a move, and as a link connects
+where it has said one, the last alone. The link's end then says its
+machine anew where either is another than it said last, and asks its
+node what the machine is only then, once for each reading. To a link
+that doesn't say `machine_moved`, one from before this word among
+them, the node writes no such line, since one older reads it as none
+of a node's lines, and that link's end says its machine at its next
+keep.
 A link
 that can't read a line ends its connection, and every ask waiting on
 it hears the link dropped, so the node answers such an ask and writes
@@ -2726,8 +2747,10 @@ that takes facts, each time the end says the machine, a minute
 apart while the link stands. A node watches the file, and a change
 of its word is said at once by the end of each link the node keeps
 in its own process, no oftener than once a second (RETRIES.md,
-section 11); the end of a link another machine dialled says it at
-its next keep. The file
+section 11), and by the end of each link another machine dialled
+that said `machine_moved` as it connected to its node (`"Carry"`),
+to which the node writes a line; the end of a link from before that
+word says it at its next keep. The file
 is read each time, 16 bytes at most, and one that isn't there, is
 no plain file, can't be read or holds anything but the one word,
 space about it aside, is said as nothing, as it is by a node told
@@ -3056,6 +3079,17 @@ never its host's. It says none where it is told of a record another
 account keeps, which it reads no more than its own login's then, or
 where its host's word says no room: it says no room of its own
 there, so nothing of what a session within would lack.
+A node told of a record, or that looks for one, watches its folder.
+Where what the record says is lacked becomes another than the node
+read last, the end of each of its links says the machine anew at
+once, as for its `here_mark`, the record read no oftener than once a
+second (RETRIES.md, section 16). So a machine given what it lacked
+is read as lacking it a second more at the most by a node whose
+link with it is woken so; a link another machine dialled that is
+from before `machine_moved` says it at its next keep. A record
+nobody kept within two minutes is no change of the file, and is said
+at the next keep, a minute apart at the most, as is every move where
+the folder can't be watched, which the node's log says once.
 Its `lacks_unsaid` is why it says none of that, where its node is
 told of a record, or finds one, that says nothing: one line of 160
 characters at most, as `its queue's record isn't there: no queue
