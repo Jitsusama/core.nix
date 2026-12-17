@@ -72,7 +72,9 @@ async function closerOf(guard: GuardDeclaration): Promise<PromptCloser> {
 
 describe("a guard that keeps its gate to its session's window", () => {
 	it("hands its panel a closer that says so", async () => {
-		expect((await closerOf(made({ atWindow: true }))).atWindow).toBe(true);
+		expect(await closerOf(made({ atWindow: true }))).toMatchObject({
+			atWindow: true,
+		});
 	});
 
 	it("is no guard that doesn't say it", async () => {
