@@ -245,8 +245,8 @@ pub fn awaited(
 }
 
 /// The quests above `quest` whose READMEs a wait for `to` may count:
-/// those kept as `to` was given the quest to write or as a session
-/// ([`Places::above_given`]) that this machine shares still, since
+/// those last kept for `to`, given the quest to write or as a session
+/// ([`Places::above_given`]), that this machine shares still, since
 /// the link serves no other, and where none is kept those the
 /// READMEs here name ([`Places::above`]). [`reach`] counts either
 /// only while the link serves them.
@@ -318,8 +318,8 @@ pub fn lacking(here: &BTreeMap<String, State>, there: &BTreeMap<String, State>) 
 /// as ended where it did, as stopped where it didn't. The READMEs of
 /// the quests above it
 /// are waited for only while the link serves them to `to`: a worker
-/// given the quest to write or as a session is served those kept as it
-/// was given it ([`Places::above_given`]) and waited for them where
+/// given the quest to write or as a session is served those last kept
+/// for it ([`Places::above_given`]) and waited for them where
 /// this machine's node holds it as a worker by its way in
 /// ([`Watching::worker`]), and any other worker,
 /// served the quest alone, holds it once it holds the quest's own files,
@@ -347,7 +347,7 @@ pub fn reach(
     let kept = !places.above_given(to, quest).is_empty();
     loop {
         let waited = watching.waited();
-        // Those kept at its gift are served a worker alone, so of an
+        // Those kept for its gift are served a worker alone, so of an
         // end this machine's node holds as none a wait counts none.
         let kept = kept && watching.worker(to);
         let above = kept || !watching.withholds_above(to);
