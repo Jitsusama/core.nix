@@ -42,7 +42,11 @@
  *
  * A list in which no record says a count is a node that keeps none: it
  * passes nobody by for silence, since every parked cell would read
- * silent there.
+ * silent there. A count is as the node asked holds it: a message that
+ * node never held is one its sender reads silent by.
+ *
+ * The asker is never passed by, whatever its own presence says: the
+ * walk sets out from it, and it takes no need of its own either way.
  */
 
 import { isSealedStatus } from "../internal/quest/status.ts";
@@ -101,10 +105,10 @@ function sentInTheLastDay(ties: string): ReadonlySet<string> | undefined {
  * each cell passed by is there no longer, and no tie says it spoke, so
  * it owns nothing. Where one of them works on a word of the need, the
  * need goes by the list of cells once no hub or tie reaches another.
- * `reach` itself where none is passed by.
+ * `reach` itself where none but the asker is passed by.
  */
 export function passingBy(
-	asked: Pick<NeedAsked, "words">,
+	asked: Pick<NeedAsked, "words" | "asker" | "selves">,
 	reach: Reach,
 	ties: string,
 	rest: AtRest,
@@ -115,6 +119,7 @@ export function passingBy(
 			? []
 			: rest.parked.filter((cell) => !cell.some((one) => sent.has(one)));
 	const passed = new Set([...rest.sealed, ...silent.flat()]);
+	for (const own of [asked.asker, ...(asked.selves ?? [])]) passed.delete(own);
 	if (passed.size === 0) return reach;
 	const saying = new Set(asked.words);
 	const worksOnIt = reach.foragers.some(

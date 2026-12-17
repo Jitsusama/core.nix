@@ -52,3 +52,13 @@ on: either is read only from the hypha's record, a read at every
 need on the person's machine, which waits on a wake counted of such
 a cell. A cell named by address is woken as before: this changes
 only where a need goes by its words.
+
+What it costs: a count is as the node asked holds it, so a parked
+cell whose messages that node never held reads silent there. A
+parked session the person works in, which sent nothing on the mesh
+in a day, is passed by too, and a need about its work may start a
+cell beside it. The cell so started is told that no listed cell
+works on the need, and not which cell at rest does. A need whose
+only road ran through a cell at rest that does not work on it is
+lost where no list is gone by. And the line kept names a cell at
+rest among the ended, which its reader can't tell apart.

@@ -344,7 +344,7 @@ describe("a need lost past a cell at rest", () => {
 
 		expect(start).toHaveBeenCalledTimes(1);
 		expect(said).toMatch(
-			/^Not sent to a live cell: J7XHQN works on it but is parked and sent nothing in the last day, so it was passed by and not woken, and no other cell works on tether\. So a cell was started for it, with nobody's word: a lane of its own on skiff/,
+			/^Not sent to a live cell: J7XHQN works on it but is parked and sent nothing in the last day, so it was passed by and not woken, and no cell there to take it works on tether\. So a cell was started for it, with nobody's word: a lane of its own on skiff/,
 		);
 	});
 

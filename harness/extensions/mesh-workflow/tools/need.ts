@@ -380,13 +380,14 @@ export async function needRead(
 	}
 	if (found.fit === null) {
 		// Past a cell at rest a need goes by the list of cells, so one lost
-		// with no holder gone or stopping this peer is one no cell there
-		// works on, and starts a cell as such a need does: its asker would
-		// else name the cell at rest, and wake it for what it may not hold.
+		// with no holder gone or stopping this peer is one no cell there to
+		// take it works on, a cell that turned it away being there no more,
+		// and starts a cell as such a need does: its asker would else name
+		// the cell at rest, and wake it for what it may not hold.
 		let unstarted = "";
 		const stopping = (found.stopped ?? []).length > 0;
 		if (rested.length > 0 && gone.length === 0 && !stopping) {
-			const why = `${rested.join("; ")}, and no other cell works on ${about}.`;
+			const why = `${rested.join("; ")}, and no cell there to take it works on ${about}.`;
 			const holder = await heldAlready(why);
 			if (holder !== undefined) return holder;
 			const cell = await cellFor(saidAs(words, written).join(" "));

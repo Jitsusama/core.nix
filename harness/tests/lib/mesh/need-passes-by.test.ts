@@ -100,6 +100,40 @@ describe("a need routed past the cells at rest", () => {
 		).not.toHaveProperty("far");
 	});
 
+	it("walks through none, so a need only it led to is lost where no list is gone by", () => {
+		const beyond: Reach = {
+			...reach,
+			foragers: [...reach.foragers, ...cells({ BEYOND: ["signal"] })],
+			ties: ties(["AAAAAA", "PARKED", 3], ["PARKED", "BEYOND", 2]),
+		};
+		const signal = asked("AAAAAA", "signal");
+		const silent = listed(tieToParked([2, 0]));
+
+		expect(routeNeed(signal, beyond)).toMatchObject({ fit: "BEYOND" });
+		expect(
+			routeNeed(signal, passingBy(signal, beyond, silent, parked)),
+		).toMatchObject({ fit: null });
+	});
+
+	it("never passes by the asker, whatever its own presence says", () => {
+		const own = atRest([
+			{
+				addresses: ["AAAAAA"],
+				state: "parked",
+				questInfo: {
+					id: "QEST-20261110-AAAAAA",
+					title: "Carry a Session",
+					short: "AAAAAA",
+					status: "concluded",
+				},
+			},
+		]);
+
+		expect(passingBy(carry, reach, listed(tieToParked([0, 1])), own)).toBe(
+			reach,
+		);
+	});
+
 	it("lets a cell on a sealed hypha own nothing, though it spoke today and works on more", () => {
 		const sealed = atRest([
 			{
