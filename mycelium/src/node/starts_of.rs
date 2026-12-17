@@ -6,13 +6,22 @@
 //! room's node does the same for one more asker: the end of its link
 //! with the machine that made it, believed as it is for a stop's
 //! record ([`Shared::makers_word`]). Where the person works, the node
-//! takes the ask only from an asker it judges the person, and puts it
+//! takes the ask only from the person's own login or an agent shown
+//! unfenced ([`Shared::person_or_unfenced`]), and puts it
 //! to the link that reaches the room now: it dials none and asks
 //! nothing again. The stop the person says of that machine's own
 //! starts reaches each room by the same ask ([`super::machines_stopped`]).
+//!
+//! An agent lifts no stop the person laid: it resumes by name only
+//! the starts an agent's word stopped by name, and none while the
+//! person's stop said here stands ([`super::machines_stopped::said_by`]).
+//! Its stop of starts found stopped already is kept as no agent's
+//! word, so whoever stopped them resumes them.
 
 use super::asker::Processes;
 use super::braked::ItsMakers;
+use super::machines_stopped::said_by::Of;
+use super::unfenced_asking::Asks;
 use super::{STARTS_LISTED, Shared};
 use crate::starts_of::{
     AN_OLDER_END_CANNOT, AN_OLDER_LINK_CARRIES_NO, Answered, Asked, Ended, word,
@@ -20,17 +29,20 @@ use crate::starts_of::{
 use crate::stop_kept::UNREAD_BY_AN_OLDER_NODE;
 use crate::store::Store;
 use crate::take::told;
-use crate::wire::{By, Reply, Response, StartsAct};
+use crate::wire::{Reply, Response, StartsAct};
+
+/// What a refusal says only the person or an unfenced agent has.
+const HAD: &str = "a machine's starts stopped, resumed or listed";
 
 impl<S: Store> Shared<S> {
     /// Stops, resumes or lists the starts of the machine `asked`
     /// names, and answers how that ended; its `from` is the machine
     /// a link's end says asked.
     ///
-    /// Asked of another machine, this node takes it only from an
-    /// asker it judges the person, a list too, since it names the
-    /// folders of the sessions begun there, and puts it to the link
-    /// reaching that machine now. Asked of its own, it acts only
+    /// Asked of another machine, this node takes it only from the
+    /// person's own login or an agent shown unfenced, a list too,
+    /// since it names the folders of the sessions begun there, and
+    /// puts it to the link reaching that machine now. Asked of its own, it acts only
     /// where the asker hands on the word of the machine that made
     /// it. Each ask and how it ended is said in the log with who
     /// asked.
@@ -103,37 +115,64 @@ impl<S: Store> Shared<S> {
 
     /// Asks `machine`, a room this machine made, to stop, resume or
     /// list its starts, through the link that reaches it now, where
-    /// the asker is judged the person: an agent that could ask it
-    /// would lift the person's stop on whichever room it chose, and
-    /// read the folders of the sessions begun there. An asker it
-    /// doesn't take is answered before the link is tried
-    /// ([`Ended::Unasked`]).
+    /// the asker is the person's own login or an agent shown
+    /// unfenced: a fenced agent that could ask it would stop
+    /// whichever machine it chose, and read the folders of the sessions
+    /// begun there. An agent's resume is taken only of starts an
+    /// agent's word stopped by name, and never while the person's
+    /// stop said here stands. An asker or an ask it doesn't take is
+    /// answered before the link is tried ([`Ended::Unasked`]).
     async fn starts_there(&self, machine: &str, act: StartsAct) -> Ended {
-        match self.judged().await {
-            Ok((By::Person, _)) => {}
-            Ok((by, _)) => {
-                return Ended::Unasked {
-                    why: format!(
-                        "only the person has a room's starts stopped, resumed or listed, \
-                         and this asks as {by}"
-                    ),
-                };
-            }
-            Err(why) => {
-                return Ended::Unasked {
-                    why: format!(
-                        "who asks couldn't be judged, so it is taken as no person's: {why}"
-                    ),
-                };
-            }
-        }
-        // On the room's turn, so the word the person says of it by
-        // name and what their stop said here asks of it never cross.
+        let by = match self.person_or_unfenced(HAD).await {
+            Ok(by) => by,
+            Err(why) => return Ended::Unasked { why },
+        };
+        // On the machine's turn, so a word said of it by name and what
+        // the person's stop said here asks of it never cross.
         let turn = self.machines_stopped.turn(machine);
         let _turn = turn.lock().await;
+        let (machines, of) = (&self.machines_stopped, Of::Starts(machine));
+        match (by, act) {
+            (Asks::Unfenced, StartsAct::Resume) => {
+                if let Some(why) = machines.agent_resumes_none(&self.machine, machine) {
+                    return Ended::Unasked { why };
+                }
+            }
+            // Starts found stopped are another word's, which an
+            // agent's stop over them takes nothing from.
+            (Asks::Unfenced, StartsAct::Stop) => {
+                match self.asked_of(machine, StartsAct::List).await {
+                    // No stop stands there, so no word kept of one does.
+                    Ended::Allowed { .. } => self.word_written(of, machines.word_undone(of)),
+                    Ended::Stopped { .. } => return self.asked_of(machine, act).await,
+                    unlisted => return unlisted,
+                }
+            }
+            _ => {}
+        }
         let ended = self.asked_of(machine, act).await;
-        self.machine_said_by_name(machine, act, &ended);
+        self.starts_word_kept(machine, (act, by), &ended);
+        self.machine_said_by_name(machine, (act, by), &ended);
         ended
+    }
+
+    /// Keeps whose word stopped `machine`'s starts by name, as `by`
+    /// asked `act` of them and that `ended`: kept at a stop that was
+    /// put to the link, and taken away at a resume that let them go,
+    /// or at the person's that may have.
+    fn starts_word_kept(&self, machine: &str, (act, by): (StartsAct, Asks), ended: &Ended) {
+        let of = Of::Starts(machine);
+        let written = match (act, ended) {
+            (StartsAct::Stop, Ended::Stopped { .. } | Ended::Unknown { .. }) => {
+                self.machines_stopped.word_kept(of, by)
+            }
+            (StartsAct::Resume, Ended::Allowed { .. }) => self.machines_stopped.word_undone(of),
+            (StartsAct::Resume, Ended::Unknown { .. }) if by == Asks::Person => {
+                self.machines_stopped.word_undone(of)
+            }
+            _ => Ok(()),
+        };
+        self.word_written(of, written);
     }
 
     /// Puts `act` to the link that reaches `machine` now and says

@@ -66,6 +66,7 @@
  * only side by side.
  */
 
+import { realpathSync } from "node:fs";
 import type {
 	ExtensionAPI,
 	ExtensionContext,
@@ -102,12 +103,14 @@ import {
 	type BeginsCarried,
 	folderMisses,
 	fromBeforeAgain,
+	fromBeforeTree,
 	KEEPS_SESSIONS,
 	keepsUnsaid,
 	LAID_HARNESS,
 	laidElsewhere,
 	roomStartReads,
 	startMisses,
+	TAKES_TREE,
 	takeBackAgain,
 } from "../../lib/internal/reload/laid.ts";
 import {
@@ -178,6 +181,12 @@ import {
 } from "./kept-said.ts";
 import { startsNow } from "./room-now.ts";
 import { RESTARTING_ENTRY } from "./start-over.ts";
+import {
+	type Onto,
+	ontoStayed,
+	sayAsATurn,
+	TAKES_UNSAID,
+} from "./tree-start.ts";
 
 /** How often the seat reads its node's harness link. */
 const LOOK_EVERY_MS = 30_000;
@@ -251,6 +260,15 @@ export interface RoomFollower extends Follower {
 	 * keeps the seat from starting again on it, where something does.
 	 */
 	atRunsEnd(): Stands | undefined;
+	/**
+	 * Ask that it start again as the run under way ends, on the tree
+	 * `asked` names or, where it names none, on the harness laid: why
+	 * none will be made, or nothing where the ask waits for that end.
+	 * One ask waits at a time, the last made.
+	 */
+	onto(asked: Onto): string | undefined;
+	/** Drop an ask that waits, as a run stopped drops it: whether one did. */
+	drop(): boolean;
 }
 
 /** What the follower takes from its room, each replaceable by a test. */
@@ -324,6 +342,11 @@ export interface RoomOptions {
 	 * conversation, where a later runtime reads what was told.
 	 */
 	readonly tell?: (text: string, details: Record<string, unknown>) => void;
+	/**
+	 * Tells its session, as a turn, why a start it asked for wasn't
+	 * made: it ended its run to be started again, and would wait on.
+	 */
+	readonly answer?: (text: string) => void;
 }
 
 /**
@@ -360,6 +383,7 @@ export function followLaid(
 		prompting = () => false,
 		presentAt = () => undefined,
 		tell = () => {},
+		answer = (text) => sayAsATurn(pi, text),
 	}: RoomOptions = {},
 ): RoomFollower | undefined {
 	stopFollowingLaid(ctx);
@@ -493,6 +517,8 @@ export function followLaid(
 	// `quiet` is a start asked from outside: why it stays is answered to
 	// whoever asked, and its session is told nothing of a harness laid.
 	// `ahead` of results kept unsent, they are no loss at any of its looks.
+	// `onto` is its session's own ask: the start names its tree, where it
+	// has one, and the log carries the ask for the pi it starts to answer.
 	const startAgain = async (
 		laid: string,
 		settled: boolean,
@@ -500,6 +526,7 @@ export function followLaid(
 		own = true,
 		quiet = false,
 		ahead = false,
+		onto?: Onto,
 	): Promise<string | undefined> => {
 		asking = true;
 		const sayWhy: typeof sayLaid = quiet ? () => {} : sayLaid;
@@ -527,8 +554,11 @@ export function followLaid(
 					);
 					return OLDER;
 				}
-				retryAt = now() + heldMs;
 				const wont = `its node wouldn't start it again: ${why}`;
+				// A node from before a start could name a tree refuses that
+				// start alone: one for a harness laid is asked as before.
+				if (onto?.tree !== undefined && fromBeforeTree(why)) return wont;
+				retryAt = now() + heldMs;
 				sayWhy(
 					`another harness is laid, and ${wont}`,
 					{ laid },
@@ -554,6 +584,7 @@ export function followLaid(
 			const command = againCommand(
 				session,
 				restartCommand(session, args, "pi").slice(3),
+				onto?.tree,
 			);
 			// Armed before the node is asked, not once it says Ok: pi catches
 			// a TERM or a HUP and exits 0 by its own hand, which under a naming
@@ -668,6 +699,7 @@ export function followLaid(
 				laid,
 				from: running().root,
 				held: answer.held,
+				...(onto === undefined ? {} : { asked: onto }),
 				at: new Date().toISOString(),
 			});
 			// Said for the mesh, which then keeps the seat's talks for the
@@ -898,11 +930,56 @@ export function followLaid(
 		return true;
 	};
 
+	// The start its session asked for, on a tree of its own or back on
+	// the harness laid, which waits for the run that asked to end. It is
+	// the session's order, as an ordered carry is its person's, so no
+	// window is waited for; and it is tried once, the session told why
+	// where it stays, since it ended its run to be started again.
+	let wanted: Onto | undefined;
+	const onto = (asked: Onto): string | undefined => {
+		if (asked.tree !== undefined && !launcherSays(TAKES_TREE, env, saysAt)) {
+			return TAKES_UNSAID;
+		}
+		const kept = lasting();
+		if (kept !== undefined) return kept.why;
+		wanted = asked;
+		return undefined;
+	};
+	const drop = (): boolean => {
+		const waited = wanted !== undefined;
+		wanted = undefined;
+		return waited;
+	};
+	const startOnto = async (asked: Onto): Promise<void> => {
+		const on = asked.tree ?? laidNow(link) ?? running().root;
+		const stayed = await startAgain(
+			on,
+			true,
+			undefined,
+			false,
+			true,
+			false,
+			asked,
+		);
+		if (stayed === undefined) return;
+		try {
+			answer(ontoStayed(asked, stayed));
+		} catch {
+			// A stale runtime has nobody to tell.
+		}
+	};
+
 	const consider = (settled = false) => {
 		// What was asked from outside goes first: it waits no place in a
 		// spread, and a start it makes takes up a harness laid as well.
 		asks?.consider(settled);
 		if (asking || done) return;
+		if (settled && wanted !== undefined) {
+			const asked = wanted;
+			wanted = undefined;
+			void startOnto(asked);
+			return;
+		}
 		// Kept, it is looked at again at the next look, or as the run ends.
 		const { laid, why } = judge(settled);
 		if (laid === undefined || why !== undefined) return;
@@ -1010,7 +1087,17 @@ export function followLaid(
 		if (laid === undefined) return undefined;
 		return why === undefined ? { laid } : { laid, why };
 	};
-	return { consider, leaving: () => leaving, atRunsEnd };
+	return { consider, leaving: () => leaving, atRunsEnd, onto, drop };
+}
+
+/** The harness the node's `link` leads to now, where it leads to one. */
+function laidNow(link: string): string | undefined {
+	try {
+		return realpathSync(link);
+	} catch {
+		// No link, or one that leads nowhere: nothing is laid.
+		return undefined;
+	}
 }
 
 /** What this process is in the middle of that a new one wouldn't carry. */

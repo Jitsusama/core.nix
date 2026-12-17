@@ -273,6 +273,30 @@ async fn a_session_a_strict_start_brought_in_is_refused_where_another_in_its_hol
     );
 }
 
+// A conversation a pi host runs is in no hold, so the link's end
+// asks of its session alone, on a line that bears no hold: the
+// starts that brought that session in or back judge it, and one
+// the book holds no start of reads as here, as a hold does.
+#[tokio::test]
+async fn a_session_said_with_no_hold_reads_by_the_starts_that_brought_it_alone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = made_for(dir.path(), &[]);
+    let of = |session: &str| json!({"ReadsAsHere": {"machine": TERN, "session": session}});
+    let brought = asked_now(&json!({"Agent": "strict"}), &json!({"carried": "s-oar1"}));
+    began(&skiff, brought, ("wren", "0a1b2c3d"));
+
+    assert_eq!(
+        answers(&skiff, of("s-oar2")).await,
+        yes(),
+        "a session no start of the book names, said with no hold"
+    );
+    assert_eq!(
+        answers(&skiff, of("s-oar1")).await,
+        no(STRICT),
+        "the session a strict start carried, said with no hold"
+    );
+}
+
 // One line may say the agent fence and another strict of the same
 // session: it reads by the strictest, whichever is the newer. The
 // two are stamped a second apart, so neither order is a tie.

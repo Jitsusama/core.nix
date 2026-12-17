@@ -181,14 +181,23 @@ of the worker socket, as `Hyphae` with a quest and a document, and
 is answered the same.
 
 A quest this node's index doesn't hold is asked of other machines at
-this socket for one asker alone: a session in a hold here, as a
-session is on a machine whose node serves no worker socket, a
+this socket for a session here and for no other asker: one in a
+hold, or one in none that the node proves is the one that asks, as
+sessions are on a machine whose node serves no worker socket, a
 person's own machine among them. The ask names a quest, or a
 document of it, with no piece and nobody who asked; the node hangs
 from no machine and a link of its reaches one; and the process that
 asks is judged an agent in a fence looser than the strict one, as
-this socket judges any asker, and runs in one hold the node keeps,
-which it started in no strict fence. The machines its links reach
+this socket judges any asker, by the strictest fence any session
+that claims it says. It runs in one hold the node keeps, which it
+started in no strict fence; or it runs in no hold the node keeps and
+the node proves one session of it, as it proves the session a run's
+work trees stand for: the one session of its own pi, or the session
+its pi host said its pi-spawner serves, as a conversation of a pi
+host is proved, and never the session the process names nor the
+nearest that claims it. That session is said to each machine asked
+by its id, with no hold, and the log says of it `the session ID, in
+no hold here`. The machines its links reach
 are then asked as a worker socket's reader has them asked
 ([The Worker Socket](the-worker-socket.md#the-worker-socket),
 `Hyphae`): the same round under the same bounds, remembered the same
@@ -199,10 +208,14 @@ machine's name as the link that answered knows it, and left out
 where this node's own index answered. A round may take its ninety
 seconds, so a reader of one quest waits on this socket as long as on
 a worker's. Every other asker is answered by this node's own store
-alone, as it was: a strict session, a process in no hold, the end of
-a link, which names who asked, and the person's own login. Known
-wrong: a person's own shell on such a machine is read its node's own
-index alone.
+alone: a strict session, a process in no hold that no one session is
+proved of, the end of a link, which names who asked, and the
+person's own login. Known wrongs: a person's own shell on such a
+machine is read its node's own index alone; so is every conversation
+of a pi host there while one of that host's sessions says the strict
+fence, and a command a host runs below no spawner where the host
+holds more than one session; and on a Mac, where the node takes no
+host's word for a spawner, so are a pi host's conversations.
 
 | `document` | What it says |
 | --- | --- |
@@ -560,15 +573,20 @@ An end of a link asks its own node whether a session on the machine
 at its other end would read a quest here, before it hands on that
 machine's ask for a quest it was not given:
 `{"ReadsAsHere": {"machine", "held", "session"}}`, the machine, the
-id of a hold on it, and the id of the session that machine's node
-says runs in the hold, left out where it says none. The pair is the
+id of a hold on it, left out where the session runs in none, and
+the id of the session that machine's node says runs in the hold,
+left out where it says none. The pair is the
 asking session's own or that of the hold it grew below, and the node
-is not told which. It answers `{"ReadsAsHere": "Yes"}` or
+is not told which. Of a session that machine's node proved is the
+one that asks, and that runs in no hold there, as a conversation a
+pi host runs does, `held` is left out and the session alone is
+said. It answers `{"ReadsAsHere": "Yes"}` or
 `{"ReadsAsHere": {"No": why}}` by its own book of starts
 (`starts.jsonl`) and by no word of the other machine's:
 
 - The starts found are those that began as that hold on that
-  machine and, where a session is said, those that began on any
+  machine, none where no hold is said, and, where a session is
+  said, those that began on any
   machine and say `carried`, `resumes` or `reopens` of it, or keep
   it as a `session` that named their hold. A start that failed or
   was refused began no hold, so it is none of them.
@@ -586,7 +604,8 @@ The node reads the book it holds in memory, its 2,048 newest starts
 and up to 40,960 held past them, opens no file and writes nothing.
 An ask that says a word this node doesn't know is refused whole,
 naming the word, and a node from before this ask refuses it as a
-line it can't read: an end hands nothing on by either. The answer
+line it can't read, as a node from before a line with no `held`
+refuses that one: an end hands nothing on by any of them. The answer
 says nothing of any quest. What a quest whose README keeps its
 documents home is answered stays the asking end's to hold back.
 

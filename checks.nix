@@ -642,6 +642,7 @@ gather {
     ./modules/daemon-serve/checks.nix
     ./modules/ddcutil/checks.nix
     ./modules/desk-facts/checks.nix
+    ./modules/desktop-acts/checks.nix
     ./modules/device-check/checks.nix
     ./modules/dictation/checks.nix
     ./modules/disk-account/checks.nix

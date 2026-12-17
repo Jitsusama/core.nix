@@ -39,6 +39,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use super::Shared;
+use super::unfenced_asking::Asks;
 use crate::starts_of::{Ended, Reached, Short, Stands};
 use crate::store::Store;
 use crate::take::told;
@@ -50,6 +51,8 @@ use crate::wire::StartsAct;
 #[path = "stop_record.rs"]
 mod stop_record;
 use stop_record::Unkept;
+#[path = "stopped_said_by.rs"]
+pub(super) mod said_by;
 
 /// How a write of the record ended: whole, or short ([`Unkept`]).
 type Written = Result<(), Unkept>;
@@ -704,12 +707,17 @@ impl<S: Store> Shared<S> {
         );
     }
 
-    /// Takes to the record that the person asked `act` of
-    /// `machine`'s starts by name and the machine was asked it, however
+    /// Takes to the record that `by` asked `act` of `machine`'s
+    /// starts by name and the machine was asked it, however
     /// that `ended` past its being put to the link: from then the
     /// machine is theirs by name while the stop said here stands, and
     /// otherwise owed no resume of it. A list changes nothing.
-    pub(super) fn machine_said_by_name(&self, machine: &str, act: StartsAct, ended: &Ended) {
+    pub(super) fn machine_said_by_name(
+        &self,
+        machine: &str,
+        (act, by): (StartsAct, Asks),
+        ended: &Ended,
+    ) {
         let put = matches!(
             ended,
             Ended::Stopped { .. } | Ended::Allowed { .. } | Ended::Unknown { .. }
@@ -721,12 +729,14 @@ impl<S: Store> Shared<S> {
         let (here, named) = (&self.machine, told::plain(machine));
         match changed {
             Some(ByName::Theirs) => said!(
-                "starts of {named} are the person's by name while {here}'s stop stands: \
-                 neither it nor its resume asks {named} anything more"
+                "starts of {named} are {} by name while {here}'s stop stands: \
+                 neither it nor its resume asks {named} anything more",
+                by.whose()
             ),
             Some(ByName::Unowed) => said!(
-                "starts of {named} are owed no resume of {here}'s any more: the person said \
-                 a word of them by name"
+                "starts of {named} are owed no resume of {here}'s any more: {} said \
+                 a word of them by name",
+                by.who()
             ),
             None => {}
         }

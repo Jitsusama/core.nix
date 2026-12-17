@@ -9,7 +9,8 @@ Each node answers of its own machine's records, and a worker
 machine's node asks the machine that made it besides, and the
 workers beside it where that machine says nothing; a node that
 hangs from no machine asks each machine its links reach, for a
-session in a hold; a machine asked passes the ask to no other. No
+session in a hold or one it proves in none; a machine asked passes
+the ask to no other. No
 document crosses a machine to be searched,
 since a store sent whole is more than a network carries: what is
 said is a few rows, each a quest, a document's name and a short
@@ -21,10 +22,10 @@ workers keep. Where that machine says nothing the workers beside the
 asker are asked in its place. So of a person's two machines and
 three workers an ask at a worker reads two of the five, or its own
 and the two workers beside it while their maker sleeps. An ask a
-session in a hold puts at a machine that hangs from none reaches
-that machine and each machine its links reach, all five where it
-links the other four; one a process in no hold puts there reaches
-that machine alone.
+session in a hold, or one its node proves in none, puts at a machine
+that hangs from none reaches that machine and each machine its links
+reach, all five where it links the other four; one any other process
+puts there reaches that machine alone.
 
 On the node's own socket
 `{"Chemosense": {"words": ["night", "repack", "pr-42"], "most": 5}}`
@@ -217,7 +218,8 @@ it and no more, so a record a worker alone keeps is no file there.
 It asks each machine its links reach the same words, once, at the
 same time as it reads its own records: 32 at the most, the first by
 name, 8 at a time, all inside 45 seconds. It tells each the hold
-and the session as a worker tells its maker, and each answers it as
+and the session as a worker tells its maker, or the session alone
+where that runs in no hold, and each answers it as
 a machine its link proves that it gave nothing
 ([A Link](../a-link.md#a-link), frame 39): by its own book of
 starts, and of the quests that say they are of its realm alone.
@@ -225,18 +227,21 @@ They stand after the node's own in `machines`, 6 at the most, in
 the order the workers beside a worker stand in, and each answer is
 held to the bounds above.
 
-Such a node asks so for a session in a hold and for no other asker.
+Such a node asks so for a session here and for no other asker.
 On the worker socket that is every ask it answers. On its own
 socket, which sessions ask where the node serves no worker socket,
 it is the asker a quest is asked of other machines for
 ([One Document of a Quest](hyphae.md#one-document-of-a-quest)): a
 process judged an agent in a fence looser than the strict one, in
-one hold the node keeps, which it started in no strict fence. Such
-an asker is answered 12 asks in any minute there too, counted with
-what its hold asks on the worker socket, and one more is refused in
+one hold the node keeps, which it started in no strict fence, or in
+no hold and proved the one session that asks. Such
+an asker is answered 12 asks in any minute there too, a hold's
+counted with what it asks on the worker socket and a session's in no
+hold by that session, and one more is refused in
 the words above. Any other client of the node's own socket is
 answered of this machine alone and counted as nothing: a strict
-session; a process in no hold, the end of a link among them, which
+session; a process in no hold that no one session is proved of, the
+end of a link among them, which
 asks there for another machine; the person's own login; and an ask
 that says `of_realm`. A node that hangs from a machine asks no
 other machine on its own socket.
@@ -246,6 +251,7 @@ maker says nothing, and a node names six of the machines it asked
 at the most, so a record a seventh alone keeps goes unnamed. A
 quest whose README names no realm is read for its machine's own
 sessions, its workers and the workers beside it, and for no other
-machine. A process in no hold, as a person's own shell, is told
+machine. A process in no hold that no one session is proved of, as
+a person's own shell, is told
 nothing of a record only another machine holds. A worker made by a
 worker asks its own maker and no further.

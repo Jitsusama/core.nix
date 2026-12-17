@@ -66,6 +66,9 @@ pub enum Newer {
     MachineMoved,
     /// An ask of the own sessions of the machine the link reaches.
     Sessions,
+    /// An ask that the machine the link reaches let go the trees a
+    /// carry left there.
+    Settles,
 }
 
 /// What a link from before [`Newer::EntriesAs`] is said not to
@@ -123,6 +126,7 @@ impl Carries {
             regrows,
             machine_moved,
             sessions,
+            settles,
         } = request
         else {
             return None;
@@ -152,6 +156,7 @@ impl Carries {
             (Newer::Regrows, *regrows),
             (Newer::MachineMoved, *machine_moved),
             (Newer::Sessions, *sessions),
+            (Newer::Settles, *settles),
         ]);
         Some((machine, said))
     }
@@ -192,6 +197,11 @@ impl Carries {
                  regrow: ask it there"
             ));
         }
+        // Told in words of this ask's own, which say what its asker
+        // does.
+        if matches!(carried.0, Carried::Settle { .. }) && !self.0.contains(&Newer::Settles) {
+            return Err(crate::link::settle::link_from_before(machine));
+        }
         let (kind, unread) = match &carried.0 {
             // A node that declares itself a worker lets by a take
             // that names a machine beside it, and says so, for the
@@ -226,6 +236,7 @@ impl Carries {
             // Each named, so a kind added later says here whether a
             // link older than it is handed one.
             Carried::Start(_)
+            | Carried::Settle { .. }
             | Carried::Steer { .. }
             | Carried::Update
             | Carried::Carry { .. }

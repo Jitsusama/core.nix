@@ -67,9 +67,9 @@ impl<S: Store> End<S> {
         let reply = weighed.map(|()| Response::Weighed).map_err(|unlet| {
             let Unlet { told: why, kept } = unlet;
             let (machine, here) = (&self.other, &self.here);
-            if self.weigh_refused < SAID_AT_MOST {
+            if self.said_refused.weigh < SAID_AT_MOST {
                 let besides = kept.map(|kept| format!(", and {kept}")).unwrap_or_default();
-                let last = if self.weigh_refused + 1 == SAID_AT_MOST {
+                let last = if self.said_refused.weigh + 1 == SAID_AT_MOST {
                     "; no more of these is said while this link stands"
                 } else {
                     ""
@@ -82,7 +82,8 @@ impl<S: Store> End<S> {
             format!("{here} would start no arrival for {machine}: {why}")
         });
         if reply.is_err() {
-            self.weigh_refused = self.weigh_refused.saturating_add(1).min(SAID_AT_MOST);
+            let said = self.said_refused.weigh.saturating_add(1);
+            self.said_refused.weigh = said.min(SAID_AT_MOST);
         }
         // The link outlives this call, so its loop is there to send it.
         let _ = self.answering.send((ask, reply));

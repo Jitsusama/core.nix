@@ -7,6 +7,10 @@
  * an answer written to it was said lost.
  */
 import { describe, expect, it } from "vitest";
+import {
+	TO_APPROVAL,
+	TO_APPROVAL_OVER,
+} from "../../../extensions/mesh-workflow/peer/steer-unshown.ts";
 import { HELD_TALK } from "../../../extensions/mesh-workflow/peer/steerer.ts";
 import {
 	EARLIER_ENTRY,
@@ -421,7 +425,23 @@ describe("words answered to a want that is no closing-line ask", () => {
 		expect(one.talked, "a line that is leave for nothing").toEqual([]);
 	});
 
-	it("never answer a held call, a gate or a secret ask", () => {
+	it("never answer a secret ask", () => {
+		withSession(SESSION, () =>
+			sessionWants().raise("secret-ask", "A secret for one command", SINCE),
+		);
+		const one = session();
+
+		const receipt = answered(one, wantId("secret-ask", SINCE.toISOString()), {
+			other: WORDS,
+		});
+
+		nothingTook(one, receipt, "a secret ask sent home");
+	});
+
+	// Until this such words went nowhere and his list said nothing waited
+	// (DM2UB0's ruling 8d594a41, 17 December 2026): they approve nothing
+	// and lower nothing, and the session is told what they were written to.
+	it("answer no held call and no gate, and reach the session as a line written to an approval that still waits", () => {
 		const gate: GivenAnswer[] = [];
 		const wants: [string, WantKind, () => void][] = [
 			[
@@ -449,25 +469,58 @@ describe("words answered to a want that is no closing-line ask", () => {
 					});
 				},
 			],
-			[
-				"a secret ask sent home",
-				"secret-ask",
-				() => {
-					sessionWants().raise("secret-ask", "A secret for one command", SINCE);
-				},
-			],
 		];
 		for (const [name, kind, raise] of wants) {
 			withSession(SESSION, () => forgetWants());
 			withSession(SESSION, raise);
 			const one = session();
+			const want = wantId(kind, SINCE.toISOString());
 
-			const receipt = answered(one, wantId(kind, SINCE.toISOString()), {
-				other: WORDS,
-			});
+			const receipt = answered(one, want, { other: WORDS });
 
-			nothingTook(one, receipt, name);
+			expect(one.sent, `${name}: handed over once`).toHaveLength(1);
+			const text = one.sent[0]?.text ?? "";
+			expect(text.endsWith(`\n\n${WORDS}`), text).toBe(true);
+			expect(text, name).toContain("written to an approval");
+			expect(text, name).toContain("still waits for their pick");
+			expect(text, name).toContain("approve nothing");
+			expect(said(one, PERSON_TALKED), name).toMatchObject([
+				{ earlier: TO_APPROVAL },
+			]);
+			expect(one.talked, `${name}: lifts no pause`).toEqual([]);
+			expect(one.logged, name).toEqual([
+				[EARLIER_ENTRY, { ...TO_APPROVAL, want }],
+			]);
+			expect(
+				receipt.map((line) => line.stage),
+				name,
+			).toEqual(["delivered", "replied"]);
+			expect(
+				withSession(SESSION, () => sessionWants().stands?.(kind)),
+				`${name}: still stands`,
+			).toBe(true);
 		}
 		expect(gate, "the gate took no words").toEqual([]);
+	});
+
+	it("reach the session as a line written to an approval that was over, where none stands by then", () => {
+		const one = session();
+		const want = wantId("approval", SINCE.toISOString());
+
+		const receipt = answered(one, want, { other: WORDS }, { raised: 3 });
+
+		expect(one.sent, "handed over once").toHaveLength(1);
+		const text = one.sent[0]?.text ?? "";
+		expect(text.endsWith(`\n\n${WORDS}`), text).toBe(true);
+		expect(text).toContain("an approval of yours that was over");
+		expect(text).toContain("approve nothing");
+		expect(said(one, PERSON_TALKED)).toMatchObject([
+			{ earlier: TO_APPROVAL_OVER },
+		]);
+		expect(one.talked, "lifts no pause").toEqual([]);
+		expect(one.logged).toEqual([
+			[EARLIER_ENTRY, { ...TO_APPROVAL_OVER, want, raised: 3 }],
+		]);
+		expect(receipt.map((line) => line.stage)).toEqual(["delivered", "replied"]);
 	});
 });

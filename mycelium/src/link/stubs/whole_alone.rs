@@ -1,6 +1,6 @@
 //! The fields of a stub that only a machine that is no worker is
-//! told: its session's fence, what it asks of the person and the
-//! looks it laid for them.
+//! told: its session's fence, what it asks of the person, the
+//! looks it laid for them and the hold that joins it.
 //!
 //! A stub is told whole to an end that is no worker and reads all
 //! ([`super::There::bare`]): a machine of the person's own, where
@@ -20,14 +20,24 @@
 //! every telling of its stub to such a machine for as long as it
 //! stands.
 //!
-//! A worker is told none of the three, nor is an end not known to
+//! Where the person reads what a session asks they open its
+//! window, and a node gives the words that do so only for a
+//! session whose hold it knows. So a stub says the id the
+//! session's holder keeps it by ([`joined_by`]), under a word of
+//! its own: said as a presence carried here says a hold, it would
+//! be taken off by the end that hears it, and read where it
+//! landed as a hold of the machine that told the stub.
+//!
+//! A worker is told none of the four, nor is an end not known to
 //! read all, nor the machine that made a worker of a session on a
 //! worker beside it ([`shed`]): a worker is lent, a fence told to
 //! one said only which lanes of other machines run unfenced, and
 //! what a session asks of the person is theirs to read and no
-//! worker's.
+//! worker's, as the opening of its window is theirs to do.
 
 use serde_json::{Map, Value};
+
+use crate::{hold, mesh};
 
 /// The fences a stub carries, as the harness writes them, so a
 /// machine that is no worker can read what ground a worker's lane
@@ -51,6 +61,13 @@ const LOOKS: &str = "looks";
 /// no such want, and so no mark of one.
 const ANSWER: &str = "answer";
 
+/// The field a stub says what joins its session in.
+const JOINS: &str = "joins";
+
+/// The word of what joins a session that says the id its holder
+/// keeps it by.
+const HELD: &str = "held";
+
 /// The most bytes what a session asks may be, as JSON, for a stub
 /// to say it: past what the longest panel a record keeps of a
 /// want, 32,000 characters, comes to with each written as six
@@ -67,9 +84,9 @@ const LOOK_MOST: usize = 8 * 1024;
 
 /// Lays on `stub` what `body`, its session's presence, says that
 /// only a machine that is no worker is told: its fence where it is
-/// one of [`FENCES`]; what it asks of the person ([`asked`]); and
-/// the looks it laid, as said, where they are a stub's to say
-/// ([`laid`]).
+/// one of [`FENCES`]; what it asks of the person ([`asked`]); the
+/// looks it laid, as said, where they are a stub's to say
+/// ([`laid`]); and what joins it ([`joined_by`]).
 pub(super) fn lay(body: &Value, stub: &mut Map<String, Value>) {
     let fence = body.get(FENCE).and_then(Value::as_str);
     if let Some(fence) = fence.filter(|fence| FENCES.contains(fence)) {
@@ -81,13 +98,16 @@ pub(super) fn lay(body: &Value, stub: &mut Map<String, Value>) {
     if let Some(looks) = body.get(LOOKS).filter(|looks| laid(looks)) {
         stub.insert(LOOKS.to_owned(), looks.clone());
     }
+    if let Some(joins) = joined_by(body) {
+        stub.insert(JOINS.to_owned(), joins);
+    }
 }
 
 /// Takes off `stub` what only a machine that is no worker is told,
 /// and answers whether it said any of it.
 pub(super) fn shed(stub: &mut Map<String, Value>) -> bool {
     let mut less = false;
-    for field in [FENCE, WANTS, LOOKS] {
+    for field in [FENCE, WANTS, LOOKS, JOINS] {
         less |= stub.remove(field).is_some();
     }
     less
@@ -106,6 +126,24 @@ fn asked(wants: &Value) -> Option<Value> {
     let mut said = said.clone();
     said.remove(ANSWER);
     Some(Value::Object(said))
+}
+
+/// What a stub says joins the session of `body`, its presence as
+/// this machine keeps it: the id its holder keeps it by, as the
+/// link that carried the presence here wrote it
+/// ([`mesh::HELD_AS`]), said under [`HELD`] and nothing beside it.
+/// It says nothing where no link wrote a hold, as of a session no
+/// holder keeps, or where what was written is no id a holder
+/// could have ([`hold::is_an_id`]), 1 to 64 letters and digits: a
+/// word the machine told runs to join the session is never one
+/// that reads there as anything else.
+fn joined_by(body: &Value) -> Option<Value> {
+    let held = body.get(mesh::HELD_AS)?.as_str()?;
+    hold::is_an_id(held).then(|| {
+        let mut joins = Map::new();
+        joins.insert(HELD.to_owned(), Value::String(held.to_owned()));
+        Value::Object(joins)
+    })
 }
 
 /// Whether `looks`, what a presence says its session laid, is a
