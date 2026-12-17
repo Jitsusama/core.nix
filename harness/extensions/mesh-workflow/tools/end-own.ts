@@ -9,7 +9,8 @@ import { stateDir } from "../../../lib/internal/paths.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { questRecordFor } from "../../../lib/internal/quest/workspace/record-of.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
-import { type BuiltFrom, builtFromAt } from "../../../lib/mesh/built-from.ts";
+import type { BuiltFrom } from "../../../lib/mesh/built-from.ts";
+import { machinesRunAt } from "../../../lib/mesh/code-run.ts";
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
 import {
 	flowFolder,
@@ -142,13 +143,15 @@ function rowOf(at: Local, quest: string | undefined): OwnEnding["row"] {
 
 /**
  * What an end holds its landings against: the builds `built` says the
- * realm's machines run, with the folder `trunkHeld` keeps what each
- * build holds of a trunk in. Nothing where no node answers or the ask
+ * realm's machines run, each with the code its living sessions run as
+ * the seal reads it (code-run.ts), with the folder `trunkHeld` keeps
+ * what each holds of a trunk in. Nothing where no node answers or the ask
  * fails, so that what was merged and reached no machine goes unsaid
  * rather than counted as none.
  */
 export async function reachKept(
-	built: () => Promise<readonly BuiltFrom[] | undefined> = () => builtFromAt(),
+	built: () => Promise<readonly BuiltFrom[] | undefined> = () =>
+		machinesRunAt(),
 	trunkHeld: string = stateDir("trunk-held"),
 ): Promise<ReachKept | undefined> {
 	const said = await built().catch(() => undefined);
