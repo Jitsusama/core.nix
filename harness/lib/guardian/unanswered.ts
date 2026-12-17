@@ -38,8 +38,18 @@
  * The ask tool parks its questions the same way (ask-workflow's
  * parking.ts); an approval nobody answered goes on no list, since it
  * leaves nothing to pick.
+ *
+ * A panel is its call's: it comes down the second the call that asked
+ * is stopped, as a job stopped stops its script, and its session may
+ * take it back itself ({@link takeBackStanding}). On 17 December one
+ * stood, and its row on the person's list with it, for 149 seconds
+ * after its script was stopped, until the process ended, and the away
+ * tool's withdraw said nothing was held. A call with no signal of its
+ * own (lib/core/exec/call-signal.ts) has nothing to follow, and its
+ * panel stands as before.
  */
 
+import { callSignal } from "../core/exec/index.ts";
 import { sessionEnv, sessionSlot } from "../core/session/index.ts";
 import {
 	isAway,
@@ -84,10 +94,17 @@ export interface Asking {
 
 /**
  * Why a call's panel isn't answered: it stood unanswered, the session
- * went away while it stood, the session was away already, or nobody has
- * been here since another went unanswered.
+ * went away while it stood, the session was away already, nobody has
+ * been here since another went unanswered, the call that asked was
+ * stopped, or its session took it back.
  */
-type Cause = "unanswered" | "away" | "gone" | "nobody";
+type Cause =
+	| "unanswered"
+	| "away"
+	| "gone"
+	| "nobody"
+	| "stopped"
+	| "withdrawn";
 
 /** What the panel's record says of each. */
 const VERDICT: Record<Cause, string> = {
@@ -95,6 +112,8 @@ const VERDICT: Record<Cause, string> = {
 	away: "taken back, the person away",
 	gone: "not shown, the person away",
 	nobody: "taken back, nobody here since the last went unanswered",
+	stopped: "taken back, its call stopped",
+	withdrawn: "taken back by its session",
 };
 
 /** What the guard's report adds to the title for each, where anything. */
@@ -103,6 +122,8 @@ const REPORTED: Record<Cause, string> = {
 	away: ", the person away",
 	gone: ", not shown: the person away",
 	nobody: ", not shown: nobody here since the last went unanswered",
+	stopped: ", its call stopped",
+	withdrawn: ", taken back by its session",
 };
 
 /** What the model is told happened, for each. */
@@ -113,7 +134,61 @@ const HAPPENED: Record<Cause, string> = {
 	gone: "didn't ask: the person is away, and it keeps nothing for their return",
 	nobody:
 		"didn't ask: a panel here went unanswered for ten minutes, and the person hasn't been seen here since",
+	stopped:
+		"asked the person, and the call was stopped while its panel stood, so it was taken back",
+	withdrawn:
+		"asked the person, and this session took it back while its panel stood",
 };
+
+/** An approval panel standing in a session, as its session names it. */
+export interface StandingAsk {
+	/** What the panel asks a yes for, which takes it back. */
+	readonly title: string;
+	/** The guard that asks, where one does. */
+	readonly guard?: string;
+}
+
+/** A panel standing, and what takes it down for its session. */
+interface Stood {
+	readonly ask: StandingAsk;
+	/** Take it back, answering whether that took it down. */
+	readonly takeBack: () => boolean;
+}
+
+/** The panels standing in this session, in the order they were asked. */
+function stood(): Stood[] {
+	return sessionSlot<Stood[]>("pi:approval-standing", undefined, () => []);
+}
+
+/** Each approval panel standing in this session, in the order asked. */
+export function standingAsks(): readonly StandingAsk[] {
+	return stood().map((one) => one.ask);
+}
+
+/**
+ * Take back the panel standing in this session that `named` names,
+ * as its session does once it no longer wants the yes: by its title,
+ * whole, the case of its letters aside, or by its place among those
+ * standing, from 1. The panel comes down and its want with it, so
+ * its row leaves the person's list, and the call that asked is
+ * refused, never approved. Answers the panel taken back, or nothing
+ * where none goes by that.
+ */
+export function takeBackStanding(
+	named: number | string,
+): StandingAsk | undefined {
+	const all = stood();
+	const title =
+		typeof named === "string" ? titleSaid(named).toLowerCase() : undefined;
+	const at =
+		title === undefined
+			? Number(named) - 1
+			: all.findIndex(
+					(one) => titleSaid(one.ask.title).toLowerCase() === title,
+				);
+	const one = all[at];
+	return one?.takeBack() ? one.ask : undefined;
+}
 
 /** What a session knows of whether anybody answers its panels. */
 interface Quiet {
@@ -135,6 +210,7 @@ function quiet(): Quiet {
 /** Forgets that a panel went unanswered here, for tests. */
 export function resetUnanswered(): void {
 	forget(quiet());
+	stood().length = 0;
 }
 
 /** Forgets that a panel went unanswered, and lowers the want that said so. */
@@ -214,13 +290,36 @@ export function askInTime(asking: Asking): AskInTime {
 		if (isAway()) return { takenBack: refusalFor(asking, "gone") };
 		if (timed && nobodySince(known))
 			return { takenBack: refusalFor(asking, "nobody") };
+		// The call this panel is asked for, where it has a signal of its
+		// own: one stopped already asks nobody.
+		const call = callSignal();
+		if (call?.aborted) return { takenBack: refusalFor(asking, "stopped") };
 		const closing = new AbortController();
 		const taken: { cause?: Cause } = {};
 		let settled = false;
-		const takeBack = (cause: Cause): void => {
-			if (settled || taken.cause !== undefined) return;
+		const takeBack = (cause: Cause): boolean => {
+			if (settled || taken.cause !== undefined) return false;
 			taken.cause = cause;
+			leave();
 			closing.abort();
+			return true;
+		};
+		const callStopped = (): void => void takeBack("stopped");
+		call?.addEventListener("abort", callStopped, { once: true });
+		// Read here, as the wants are: what takes it back may run later.
+		const standing = stood();
+		const self: Stood = {
+			ask: {
+				title: asking.title,
+				...(asking.guard !== undefined ? { guard: asking.guard } : {}),
+			},
+			takeBack: () => takeBack("withdrawn"),
+		};
+		standing.push(self);
+		// It stands no longer, whatever took it down.
+		const leave = (): void => {
+			const at = standing.indexOf(self);
+			if (at >= 0) standing.splice(at, 1);
 		};
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const waitFor = (ms: number): void => {
@@ -293,6 +392,8 @@ export function askInTime(asking: Asking): AskInTime {
 			clearTimeout(timer);
 			stopListening();
 			settleOnReturn?.();
+			call?.removeEventListener("abort", callStopped);
+			leave();
 		}
 		return { takenBack: refusalFor(asking, taken.cause) };
 	};
@@ -330,6 +431,18 @@ function refusalFor(asking: Asking, cause: Cause): string {
 	return takenBackReason(asking, cause);
 }
 
+/**
+ * When a call refused for each may be made again, where that is not
+ * once the person has been seen: the person was never missing where
+ * the call was stopped or its session took the panel back.
+ */
+const AGAIN: Partial<Record<Cause, string>> = {
+	gone: "When the person is back, make the call again if it is still wanted and they will be asked.",
+	stopped: "If it is still wanted, make the call again and they will be asked.",
+	withdrawn:
+		"If it is still wanted, make the call again and they will be asked.",
+};
+
 /** The longest a gate's title is said at in a refusal. */
 const TITLE_CHARS = 120;
 
@@ -356,8 +469,7 @@ function takenBackReason(asking: Asking, cause: Cause): string {
 	return [
 		`Not done (${titleSaid(asking.title)}): ${asker} ${HAPPENED[cause]}. Nothing was sent.`,
 		"Carry on with work that does not depend on it, and do not try another way round the gate.",
-		cause === "gone"
-			? "When the person is back, make the call again if it is still wanted and they will be asked."
-			: "Do not make the call again until the person shows they are here, as a line they type does; if it is still wanted then, make it again and they will be asked.",
+		AGAIN[cause] ??
+			"Do not make the call again until the person shows they are here, as a line they type does; if it is still wanted then, make it again and they will be asked.",
 	].join(" ");
 }

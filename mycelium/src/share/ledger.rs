@@ -228,16 +228,18 @@ pub struct Ledger {
     /// weighed. A file is weighed once for as long as this ledger holds
     /// it or holds it deleted, whatever the weighing found, and through
     /// a person's stop of the quest ([`Self::resume`]). One found to be
-    /// a text as it
-    /// landed is entered at a lower count of this machine's, and the
-    /// next change this machine makes of it counts from above the one
-    /// kept here, so no version is said of two texts.
+    /// a text as it landed is entered at a lower count of this machine's,
+    /// and the next change this machine makes of it counts from above
+    /// the one kept here, so no version is said of two texts.
     #[serde(default, skip_serializing_if = "Stretches::is_empty")]
     pub weighed: Part<Stretches<u64>>,
     /// The count of this machine's that each file of the record only
     /// workers ever changed stood at as one last wrote it ([`workers`]).
     #[serde(default, skip_serializing_if = "Stretches::is_empty")]
     pub by_workers: Part<Stretches<u64>>,
+    /// What the ledger held as it was last bound, written in no file.
+    #[serde(skip)]
+    bound: bound::Bound,
 }
 
 /// A shared file's key in a ledger and on a link: its place and its path.
@@ -413,9 +415,8 @@ impl Ledger {
     /// at is kept ([`Self::away`]), and it comes back from a machine
     /// that may write it here and holds it, as that machine next says
     /// so, as one taken away while its quest was unshared does
-    /// ([`Self::resume`]). Whether a
-    /// folder is taken away is asked of the disk once a scan, so its
-    /// files are judged alike.
+    /// ([`Self::resume`]). Whether a folder is taken away is asked of the
+    /// disk once a scan, so its files are judged alike.
     pub fn scan_past(&mut self, quest: &Quest, machine: &str) -> io::Result<Scan> {
         let mut scan = Scan::default();
         let mut present = HashSet::new();
@@ -664,13 +665,12 @@ impl Ledger {
     /// is taken up as new and moved aside; and the state each file of
     /// a folder taken away whole was last held at ([`Self::away`]), so
     /// one written anew while the quest was unshared is newer too. A
-    /// file `here` says is gone is
-    /// left out, so one taken away while the quest was unshared is no
-    /// deletion said to the machines sharing it, and comes back from one
-    /// that holds it. What the other machines held isn't taken up: each
-    /// says it again. The count a file taken up was weighed at comes
-    /// with it ([`Self::weighed`]), so its next change still counts from
-    /// above the count said before the stop.
+    /// file `here` says is gone is left out, so one taken away while the
+    /// quest was unshared is no deletion said to the machines sharing it,
+    /// and comes back from one that holds it. What the other machines
+    /// held isn't taken up: each says it again. The count a file taken up
+    /// was weighed at comes with it ([`Self::weighed`]), so its next
+    /// change still counts from above the count said before the stop.
     pub fn resume(&mut self, kept: Self, here: impl Fn(&str) -> bool) {
         for (key, entry) in kept.files {
             if entry.hash.is_none() || here(&key) {

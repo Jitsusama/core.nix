@@ -55,6 +55,22 @@ pub const PLACE: &str = "lens";
 /// The part that names a lens's fold.
 const REST: &str = "rest";
 
+/// The lens of every live cell ordered by what each uses of its
+/// machine: `lens/heaviest`.
+const HEAVIEST: &str = "heaviest";
+
+/// Whether the place `name` is that lens or its fold: the lists whose
+/// rows say what a cell uses, of cells on other machines too.
+#[must_use]
+pub fn shows_uses(name: &str) -> bool {
+    let parts = ready::parts(name);
+    let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
+    matches!(
+        parts.as_slice(),
+        [PLACE, HEAVIEST] | [PLACE, HEAVIEST, REST]
+    )
+}
+
 /// The kind of holder a budget is: `lens/budget/<name>`.
 const BUDGET: &str = "budget";
 
@@ -81,7 +97,7 @@ impl By {
     fn of(holder: &[String]) -> Option<Self> {
         match holder {
             [only] if only == "costliest" => Some(Self::Spent),
-            [only] if only == "heaviest" => Some(Self::Held),
+            [only] if only == HEAVIEST => Some(Self::Held),
             [kind, _] if kind == BUDGET => Some(Self::Spent),
             _ => None,
         }

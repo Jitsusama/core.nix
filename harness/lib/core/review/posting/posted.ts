@@ -19,11 +19,18 @@
  * (0600). It is no proof of who posted: any process of the account
  * can append to it. A line that can't be written is dropped, never
  * failing a post that has landed. Nothing prunes it.
+ *
+ * It is read once, by the posting gate ({@link pressPostedBy}): a
+ * press of the person's is their word for one review from one
+ * session, and what a publish left of it is kept in that session's
+ * log alone, so only this record tells a second session on the
+ * machine that the press has posted already.
  */
 
-import { appendFileSync, mkdirSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { stateDir } from "../../../internal/paths.ts";
+import { isRecord } from "../../../internal/record.ts";
 import { sessionAddress } from "../../../mesh/address.ts";
 import type { BiddenOn } from "./bidden.ts";
 
@@ -95,4 +102,49 @@ export function keepPosted(
 	} catch {
 		// The post has landed, and its change's page shows it.
 	}
+}
+
+/** The record's line `line` as what it says, or nothing where it is no line of it. */
+function said(line: string): Record<string, unknown> | undefined {
+	try {
+		const parsed: unknown = JSON.parse(line);
+		return isRecord(parsed) ? parsed : undefined;
+	} catch {
+		// A line cut short by a crash says nothing.
+		return undefined;
+	}
+}
+
+/**
+ * Whether this machine's record says a session other than the one of
+ * id `id` posted a review of the change spelled `change`, its page or
+ * else its label, by the person's press made at `pressed`. A record
+ * that can't be read says no such post, as one never written does:
+ * the press then goes by what the session's own log keeps. It reads
+ * this machine's record alone, so a session on another machine that
+ * showed the same review is not held by it.
+ */
+export function pressPostedBy(
+	change: string,
+	pressed: number,
+	id: string,
+): boolean {
+	let lines: string[];
+	try {
+		lines = readFileSync(postedFile(), "utf8").split("\n");
+	} catch {
+		// No record yet: nothing was posted from this machine.
+		return false;
+	}
+	return lines.some((line) => {
+		const post = line === "" ? undefined : said(line);
+		if (post === undefined || post.what !== "review") return false;
+		if (post.session === id || !isRecord(post.on)) return false;
+		return (
+			(post.url || post.change) === change &&
+			post.on.by === "bidding" &&
+			typeof post.on.at === "string" &&
+			Date.parse(post.on.at) === pressed
+		);
+	});
 }

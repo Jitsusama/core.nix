@@ -517,3 +517,170 @@ fn a_keep_after_one_file_of_many_changed_compares_the_stretch_that_holds_it() {
          it compared {compared} keys"
     );
 }
+
+/// Has tern and wren each hold, have read and have been sent every
+/// file `ledger` holds, and each file weighed and written by workers
+/// alone: every part a bound keeps, holding every file.
+fn held_by_every_machine(ledger: &mut Ledger) {
+    let held = ledger.files.iter();
+    let states: BTreeMap<String, State> = held
+        .map(|(key, entry)| (key.clone(), entry.state()))
+        .collect();
+    let each = |held: u64| states.keys().map(move |key| (key.clone(), held));
+    let counts: BTreeMap<String, u64> = each(1).collect();
+    let sent: BTreeMap<String, Vec<String>> = each(1)
+        .map(|(key, _)| (key, vec!["sent".to_owned()]))
+        .collect();
+    for machine in ["tern", "wren"] {
+        ledger.theirs.insert(machine.to_owned(), states.clone());
+        ledger.read.insert(machine.to_owned(), states.clone());
+        ledger.sent.insert(machine.to_owned(), sent.clone());
+    }
+    ledger.weighed = counts.clone().into();
+    ledger.by_workers = counts.into();
+}
+
+/// `ledger` as a look at every key it holds binds it, made by hand of
+/// what the ledger holds now alone.
+fn bound_by_hand(ledger: &Ledger) -> Ledger {
+    let files = &ledger.files;
+    let live = |key: &String| files.get(key).is_some_and(|entry| entry.hash.is_some());
+    let mut bound = ledger.clone();
+    for machine in ledger.theirs.keys() {
+        let column = bound.theirs.get_mut(machine).expect("a column");
+        column.retain(|key, state| {
+            let held = files.get(key);
+            held.is_some_and(|entry| entry.hash.is_some() == state.hash.is_some())
+        });
+    }
+    for machine in ledger.read.keys() {
+        let column = bound.read.get_mut(machine).expect("a column");
+        column.retain(|key, state| state.hash.is_some() && live(key));
+    }
+    for machine in ledger.sent.keys() {
+        let column = bound.sent.get_mut(machine).expect("a column");
+        column.retain(|key, _| live(key));
+    }
+    bound.sent.retain(|_, sent| !sent.is_empty());
+    bound.weighed.retain(|key, _| files.contains_key(key));
+    bound.by_workers.retain(|key, _| live(key));
+    bound
+}
+
+/// Binds `ledger`, holding that it is left as a bound of the whole
+/// made by hand leaves it and that the bound said whether anything
+/// dropped: answers how many keys it looked at.
+fn bound_as_by_hand(ledger: &mut Ledger, after: &str) -> usize {
+    let whole = bound_by_hand(ledger);
+    let drops = whole != *ledger;
+    let before = bound::looked_here();
+    let dropped = ledger.bound_theirs();
+    assert!(
+        *ledger == whole,
+        "after {after}, a bound leaves what a look at every key leaves"
+    );
+    assert_eq!(
+        dropped, drops,
+        "after {after}, it says whether anything dropped"
+    );
+    bound::looked_here() - before
+}
+
+/// What happened to a ledger, in words, and the change that makes it.
+type Move = (&'static str, fn(&mut Ledger));
+
+/// Has `machine` hold file `number` in `ledger` at `state`.
+fn told(ledger: &mut Ledger, machine: &str, number: u32, state: State) {
+    let column = ledger.theirs.entry(machine.to_owned()).or_default();
+    column.insert(numbered(number), state);
+}
+
+// A file that crosses is bound into its hypha's ledger once a file:
+// a bound that looked at every key every machine holds made a file
+// cost more the more files the hypha held and the more machines
+// shared it.
+#[test]
+fn a_bound_after_one_file_of_many_came_looks_at_the_stretches_that_hold_it() {
+    let (_dir, ledgers) = kept_holding_many();
+    let mut held = ledgers.hold(QUEST).expect("held");
+    let ledger = &mut held.ledger;
+    held_by_every_machine(ledger);
+    assert!(
+        !ledger.bound_theirs(),
+        "each machine holds the files this one does, so nothing drops"
+    );
+    ledger.files.insert(numbered(1_000), holding("one"));
+    told(ledger, "tern", 1_000, state("one"));
+    let before = bound::looked_here();
+    assert!(
+        !ledger.bound_theirs(),
+        "tern holds the file that came as this machine does"
+    );
+    let looked = bound::looked_here() - before;
+    assert!(
+        looked <= 4 * stretches::MOST,
+        "wanted the bound to look at the stretches that hold the file that came, of the \
+         files and of tern's column, {} keys at most, and it looked at {looked}",
+        4 * stretches::MOST
+    );
+}
+
+#[test]
+fn a_bound_of_what_moved_leaves_what_a_look_at_every_key_leaves() {
+    let (_dir, ledgers) = kept_holding_many();
+    let mut held = ledgers.hold(QUEST).expect("held");
+    let ledger = &mut held.ledger;
+    held_by_every_machine(ledger);
+    let whole = bound_as_by_hand(ledger, "every part was filled");
+    let few: [Move; 8] = [
+        ("nothing moved", |_| {}),
+        ("a file was deleted", |ledger| {
+            ledger.files.insert(numbered(10), Entry::default());
+        }),
+        ("tern said it holds that file deleted", |ledger| {
+            told(ledger, "tern", 10, State::default());
+        }),
+        ("the file was written again", |ledger| {
+            ledger.files.insert(numbered(10), holding("two"));
+        }),
+        ("a file went from the ledger whole", |ledger| {
+            ledger.files.remove(&numbered(700));
+        }),
+        ("wren was told of a file not held here", |ledger| {
+            told(ledger, "wren", 2_000, state("one"));
+        }),
+        ("wren said it holds deleted a file held here", |ledger| {
+            told(ledger, "wren", 300, State::default());
+        }),
+        ("tern read a file as deleted", |ledger| {
+            let read = ledger.read.entry("tern".to_owned()).or_default();
+            read.insert(numbered(40), State::default());
+        }),
+    ];
+    for (after, change) in few {
+        change(ledger);
+        let looked = bound_as_by_hand(ledger, after);
+        assert!(
+            looked < whole / 4,
+            "after {after}, wanted the bound to look at what moved, and it looked at \
+             {looked} keys of the {whole} every part holds"
+        );
+    }
+    let many: [Move; 3] = [
+        ("skiff said it holds files, some not held here", |ledger| {
+            let said = (900..1_100).map(|number| (numbered(number), state("one")));
+            let said: BTreeMap<String, State> = said.collect();
+            ledger.theirs.insert("skiff".to_owned(), said);
+        }),
+        ("every file went", |ledger| ledger.files.clear()),
+        ("a file came back", |ledger| {
+            ledger.files.insert(numbered(5), holding("one"));
+            told(ledger, "tern", 5, state("one"));
+            told(ledger, "wren", 6, state("one"));
+        }),
+    ];
+    for (after, change) in many {
+        change(ledger);
+        bound_as_by_hand(ledger, after);
+    }
+}

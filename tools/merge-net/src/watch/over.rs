@@ -3,7 +3,8 @@
 //! `merge-net ready` refuses a head whose rise in a held count fits
 //! no room at the main it weighs the head on (`ready/merged/held.rs`),
 //! and main may come to count over a figure all the same: by two
-//! heads weighed on one main, each fitting its room, or by a merge
+//! heads weighed on one main, each fitting its room, by a head whose
+//! yes stood past a move of main that took the room, or by a merge
 //! `ready` never weighed. Main's own check of held counts fails from
 //! the merge that crossed the figure, and the net held switches on
 //! that merge as on any that broke a check: every machine would

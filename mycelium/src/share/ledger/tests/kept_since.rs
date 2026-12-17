@@ -141,6 +141,7 @@ fn every_map(tag: &str) -> Ledger {
         .into(),
         weighed: keyed(tag, count).into(),
         by_workers: keyed(tag, count).into(),
+        bound: bound::Bound::default(),
     }
 }
 

@@ -112,8 +112,8 @@ export function heldReviewLook(review: HeldReview): Pointing {
 			"Nothing is posted, and it stays a draft for you alone.",
 		],
 		bids: [
-			{ change: review.change, mode: "post" },
-			{ change: review.change, mode: "decline" },
+			{ change: review.change, mode: "post", showing: review.showing },
+			{ change: review.change, mode: "decline", showing: review.showing },
 		],
 		thread: `review of ${oneLine(review.label)}`,
 	};

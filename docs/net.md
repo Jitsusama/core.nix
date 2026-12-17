@@ -657,12 +657,17 @@ over the folder git makes of the two, its `out` named by
 it, apart from the paths main's own list gives to the rules alone (the
 file both-moved-by-rules.txt among the harness's scripts, which the gate's
 desk lays: one pattern a line, a path under `harness/` read by git's glob;
-`ready/harness/by_rules.rs`), and the run's `merged-HEAD8.log` names the
-head, the main it was merged with, the folder git makes of those two, and
+`ready/harness/by_rules.rs`) and the paths its second list gives to the
+tests that reach them (the file both-moved-by-tests.txt beside it, read the
+same way, which no path of the rules' list or of the rules' own folder is
+counted under, and whose tests the run runs over that folder once the rules
+have passed; `ready/harness/by_tests.rs`), and the run's `merged-HEAD8.log`
+names the head, the main it was merged with, the folder git makes of those two, and
 main's copy of the rules (`tools/merge-net/src/ready/harness/merged.rs`).
 That main's `harness` is origin's main's still, or it is a commit origin's
 main was at since the head left it, since which main has moved no path of
-`harness/` that the head moved, those given to the rules alone among them:
+`harness/` that the head moved, those given to the rules alone or to their
+tests among them:
 on 16 December every landing under `harness/` sent each head waiting beside
 it back for another run, and twelve were passed by hand on a run made with
 an older main. Either way main has moved none of the paths its list names
@@ -753,6 +758,29 @@ again; while none stands nothing is asked. Before 16 December such a word
 lived in a file of whoever merged by hand, and `ready` said yes to a pull
 request its writer had taken back
 (`tools/merge-net/src/ready/pull/held.rs`).
+
+A head that moves a file where a change can reach the person is refused
+until a his-side reader has read it. Those files are the lines of
+`tools/merge-net/his-side.txt`, a path or a folder a line, read as origin's
+main has it and never the head's own copy; under a folder, a test or a
+README doesn't count, and a line its owner ends with a `?` of its own, as
+unread, counts all the same. Such a head wants a commit status named
+`his-side/read`, a yes,
+which a reader writes with `merge-net his-side-read SHA ID`, the commit by
+its forty hex digits and the id of the message that says it was read. The
+yes stands on the head, or on a commit under it that main doesn't hold
+where none of the listed files the head moves differs between the two, so
+taking main in loses a read only where main moved one of those files. The
+newest commit that bears a status speaks, so a reader's no on a later
+commit isn't passed over. The refusal names the files and the command, and
+`ready` says `his-side: asked` with the count of files, and the commit a
+yes stands on where one does. Nothing is asked of a head that moves no
+listed file, which the list itself isn't, nor of one whose every commit over
+main undoes a merge main holds by exactly what that merge changed.
+Statuses that can't be read are no yes. What this gives up: a head made
+again on a newer main is a new commit and is read again, and a checkout
+whose origin isn't the watched repository reads no status, so such a head
+gets no yes there (`tools/merge-net/src/ready/pull/his_side.rs`).
 
 ## A Head Behind Main
 
@@ -1067,6 +1095,16 @@ only that the tree stood 51 over. Main's count is read from the log of
 main's own build of the check, which nix keeps or says again by building
 it once more, and where it says neither the refusal ends as it did
 (`tools/merge-net/src/ready/merged/held.rs`).
+Where this machine never built the check at that main, it is built
+there alone for the first time, fifteen minutes at most, which is said
+before it: a refused head's main is built first, but as one build of
+every check, which nix ends at the first that fails.
+The check says nothing of a count that stands exactly at its figure,
+so a count main's log doesn't name is read as standing at the figure
+main's tree holds it at, and a head refused over such a main is told
+its whole rise and that main has no room.
+Where main's tree holds that count at another figure, or at none, the
+head moved the figure or brought the count, and is told no rise.
 
 That room is main's as `ready` reads it while it weighs the head, the
 main its yes names, and no other.
@@ -1082,9 +1120,12 @@ A head that adds nothing to a count main is over, or lowers it, merges
 with main's red named, as any head does that fails only what main
 fails.
 
-Main may still come to count over a figure: by two heads weighed on
-one main whose rises each fitted its room, or by a merge `ready` never
-weighed.
+Main may still come to count over a figure, three ways: by two heads
+weighed on one main whose rises each fitted its room; by a head whose
+yes stood past a move of main that left the head alone, and so was
+never weighed at the main it landed on, where that move took the room
+(`tools/merge-net/src/ready/weighed/apart.rs`); or by a merge `ready`
+never weighed.
 Main's own check of held counts then fails from the merge that crossed
 the figure, until a fold or the figure's keeper brings main back under.
 
@@ -1134,15 +1175,36 @@ commit of the same change ran another tree, and counts only for a test
 nix gives, at the head, the very derivation it has at that commit: the
 same build, so its pass there is one of what the head builds
 (`ready/carried/before.rs`). Only a test with no pass at the head is
-asked of, once, at the newest earlier commit that keeps its pass, among
-the commits a `needs` answer is carried from; another change's pass is
-never read. A pass by subtests stands on the whole check's derivation
-being one at both commits: the subtests' own derivation isn't asked.
-Where the derivations differ, or nix refuses to say, the
-test is owed at the head; where nix was stopped, killed or never ran,
-`ready` says to ask again. A machine that builds none of its own checks
-asks nix nothing, and counts no earlier pass. A test
-named to run whole is passed by
+asked of, once, at the earlier commit whose record was written last
+among those that keep its pass, which need not be the newest commit,
+among the commits a `needs` answer is carried from; another change's
+pass is never read. A pass by subtests stands on the whole check's
+derivation being one at both commits: the subtests' own derivation
+isn't asked, so a pass made by a subtests runner main has since
+changed still counts. A whole check's line may be a failure main's
+quarantine list excused when it was kept, so its pass stands only
+where that list names no subtest of the test, at the earlier commit's
+base on main, that it doesn't name now; an entry laid and lifted
+between the two isn't seen. Where the derivations differ, or nix
+refuses to say or gives fewer derivations than it was asked for, the
+test is owed at the head. Where nix was stopped, killed or never ran,
+each test still owed is named with the way to its pass, then `ready`
+says to ask again. That no is written over no yes the head holds where
+nix's silence is all it stands on; where a test is owed besides, one no
+earlier commit keeps a pass of or one whose pass doesn't stand, the no
+judges the head as any other does.
+
+What nix said is kept in `built-before/HEAD` under the net's state
+folder for a week, a line for each test with the earlier commit and
+the derivation at each: an ask after the first reads it and asks nix
+nothing, and it is the trace of a yes that stood on another commit's
+pass, which the head's own record doesn't hold. It is unsigned, as the
+records are. Nix is asked only on a machine that builds the checks'
+system and its own checks (`nix-offload/builds-itself`); any other
+says that it asks nothing, and where to ask, and counts no earlier
+pass, whatever is kept there of what nix said.
+
+A test named to run whole is passed by
 its whole check alone, built at a clean tree with `nix-offload there --here`;
 one named for the subtests that reach the change is passed by that too,
 or by subtests of it sent with `run-subtests --there` and at least one

@@ -118,6 +118,10 @@ pub enum Heard {
     /// How handing the node an answer kept for the session at this
     /// address went (wants/kept.rs's `Gave`).
     WantGiven(String, wants::kept::Gave),
+    /// The node took Joel's answer, steered to the session heard at
+    /// this address, to the want named so (unreached.rs), so that
+    /// want's leaving is said as answered (wants/kept/left.rs).
+    WantTaken(String, String),
     /// The starts kept moved, one asked, ended or told, each kept on disk
     /// before its ask was answered (starts.rs's Keeping), so their
     /// records are made again.
@@ -243,6 +247,7 @@ impl Heard {
             Self::PutOffWant(..) => "put-off-want",
             Self::KeptAnswer(..) => "kept-answer",
             Self::WantGiven(..) => "want-given",
+            Self::WantTaken(..) => "want-taken",
             Self::StartsMoved => "starts-moved",
             Self::Starts(_) => "starts",
             Self::StartsUnheard => "starts-unheard",
@@ -300,6 +305,7 @@ impl Heard {
             | Self::PutOffWant(..)
             | Self::KeptAnswer(..)
             | Self::WantGiven(..)
+            | Self::WantTaken(..)
             | Self::StartsMoved
             | Self::Asked
             | Self::Stepped(_)
@@ -544,7 +550,10 @@ impl Inputs {
     /// only seconds on. That is said of the address once (`Heard::Anew`),
     /// so its ask stands on his list, said unheard, for as long as one
     /// whose session came back without it, and an answer the node took
-    /// for the session that ended is owed again.
+    /// for the session that ended is owed again. The keep is told who
+    /// says a presence under each address too (`begun`), since a yes
+    /// kept for reach waits on such a session whenever it begins, the
+    /// address having asked at the making before or not.
     fn keep_wants(&mut self, ms: i64, paths: &Paths) {
         let (live, beyond) = self.asking_in_reach(ms);
         let now = u128::try_from(ms).unwrap_or(0);
@@ -584,14 +593,7 @@ impl Inputs {
             .collect();
         let whole = self.answered.sessions;
         let unlisted = |address: &str| whole && !named.iter().any(|one| one == address);
-        let mut saying: HashMap<String, Vec<String>> = HashMap::new();
-        for (key, one) in self.sessions.records() {
-            let one = Session(one);
-            if one.presence().is_some() {
-                let said = saying.entry(capitals(one.address())).or_default();
-                said.push(key.to_owned());
-            }
-        }
+        let mut saying = listed_saying(&self.sessions);
         let asking: Vec<String> = made
             .iter()
             .filter_map(|record| record["address"].as_str())
@@ -640,6 +642,7 @@ impl Inputs {
             })
         };
         self.kept_wants.near(&near_listed(&self.sessions));
+        self.kept_wants.begun(&saying, ms);
         for line in self.kept_wants.heard(&made, stands, ms) {
             eprintln!("{line}");
         }
@@ -699,8 +702,10 @@ impl Inputs {
     /// Takes what was heard of an ask kept (wants/kept.rs) and writes
     /// the file where that moved it: his answer to one whose session
     /// is unheard, and how handing the node such an answer went, said
-    /// where it didn't go.
-    fn kept_want_heard(&mut self, heard: &Heard, paths: &Paths) {
+    /// where it didn't go. Gives whether what is served may have
+    /// moved: not for which want the node took an answer steered to
+    /// a session heard, which the keep only knows from then.
+    fn kept_want_heard(&mut self, heard: &Heard, paths: &Paths) -> bool {
         match heard {
             Heard::KeptAnswer(address, answer, now) => {
                 let (kept, line) = self.kept_wants.laid(address, answer, *now);
@@ -716,9 +721,14 @@ impl Inputs {
                     eprintln!("{line}");
                 }
             }
+            Heard::WantTaken(address, want) => {
+                self.kept_wants.took(address, want);
+                return false;
+            }
             _ => {}
         }
         self.write_kept_wants(paths);
+        true
     }
 
     /// Writes the asks kept beside the daemon's other files, where they
@@ -995,7 +1005,9 @@ impl Inputs {
                 self.kept_wants.put_off(&known);
                 self.write_kept_wants(paths);
             }
-            Heard::KeptAnswer(..) | Heard::WantGiven(..) => self.kept_want_heard(&heard, paths),
+            Heard::KeptAnswer(..) | Heard::WantGiven(..) | Heard::WantTaken(..) => {
+                return self.kept_want_heard(&heard, paths);
+            }
             Heard::StartsMoved => {}
             Heard::Asked | Heard::Stepped(_) | Heard::Unpaced => return false,
         }
@@ -1256,6 +1268,25 @@ fn near_listed(sessions: &Held) -> Vec<String> {
     let all = sessions.records().map(|(_, one)| Session(one));
     let live: Vec<Session<'_>> = all.filter(|one| ended_at(*one).is_none()).collect();
     wants::kept::listed_near(&live)
+}
+
+/// The sessions the node's listing has saying a presence under each
+/// address, each by its key in the listing, one that ended and is
+/// listed with its presence still among them: who asked what an
+/// address asks now (the keep's `said_by`), and whether another
+/// session than those is under it (its `begun`). Read apart from
+/// `keep_wants`, which stands at the length clippy lets a function
+/// run to.
+fn listed_saying(sessions: &Held) -> HashMap<String, Vec<String>> {
+    let mut saying: HashMap<String, Vec<String>> = HashMap::new();
+    for (key, one) in sessions.records() {
+        let one = Session(one);
+        if one.presence().is_some() {
+            let said = saying.entry(capitals(one.address())).or_default();
+            said.push(key.to_owned());
+        }
+    }
+    saying
 }
 
 /// Whether the session of a record says its end was chosen
@@ -2440,6 +2471,7 @@ pub(crate) mod tests {
             Heard::PutOffWant(String::new(), String::new(), 0),
             Heard::KeptAnswer(String::new(), Value::Null, 0),
             Heard::WantGiven(String::new(), wants::kept::Gave::Took),
+            Heard::WantTaken(String::new(), String::new()),
             Heard::StartsMoved,
             Heard::Asked,
             Heard::Stepped(Vec::new()),
@@ -2829,6 +2861,49 @@ pub(crate) mod tests {
             Some(json!(true)),
             "an ask whose machine is out of reach was let go, or not said unheard, for another \
              session heard under its address"
+        );
+    }
+
+    /// His yes kept for a gate asked from a machine that went out of
+    /// reach stands while a session begun anew under its address has
+    /// yet to say what it asks, and goes to the gate that session
+    /// raises again as it was: the keep is told at each making who
+    /// says a presence under each address (`begun`). The loop's own
+    /// word of a session begun anew is said only of an address that
+    /// asked at the making before, which one out of reach past a
+    /// redial did not, so the yes was let go the moment the new
+    /// session was heard.
+    #[test]
+    fn a_yes_kept_for_reach_waits_on_a_session_begun_anew_to_raise_its_gate() {
+        let folder = std::env::temp_dir().join(format!("agents-kept-begun-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let gated = |mut session: Value, key: &str| {
+            session["key"] = json!(key);
+            session["presence"]["wants"]["kind"] = json!("approval");
+            session
+        };
+        let listed = |records: Value| Heard::Sessions(json!({"records": [records]}));
+        let mut inputs = Inputs::default();
+        let asking = listed(gated(skiff_asking(), "session:a"));
+        let _ = heard_at(&mut inputs, &paths, asking, NOON);
+        let yes = json!({"want": "approval@2026-12-15T12:00:00.000Z", "value": "ebb",
+            "unreached": "skiff is out of reach, so SKIFF can't be told now"});
+        let kept = Heard::KeptAnswer("SKIFF".to_owned(), yes, NOON + 1_000);
+        let _ = heard_at(&mut inputs, &paths, kept, NOON + 1_000);
+        let past = NOON + 1_000 + crate::ride::REDIAL_MS;
+        let lost = listed(gated(skiff_out_of_reach(NOON + 1_000), "session:a"));
+        let _ = heard_at(&mut inputs, &paths, lost, past);
+        let begun = json!({"records": [skiff_anew()], "gone": ["session:a"]});
+        let _ = heard_at(&mut inputs, &paths, Heard::Sessions(begun), past + 1_000);
+        let again = listed(gated(skiff_asking(), "session:b"));
+        let _ = heard_at(&mut inputs, &paths, again, past + 5_000);
+        let give = inputs.kept_wants.to_give(past + 5_000).len();
+        let _ = fs::remove_dir_all(&folder);
+        assert_eq!(
+            give, 1,
+            "his yes kept for reach wasn't handed the gate a session begun anew under its \
+             address raised again, under the id and raising it had"
         );
     }
 
