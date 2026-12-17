@@ -468,8 +468,10 @@ function mayAnswerWant(steer: Pick<Steer, "want" | "from">): boolean {
  *
  * An answer that names no asking, for a want that has said more than
  * one ask, is taken by none of them (wants.ts): their own words are
- * handed to `line` as naming none, and a pick, or anyone else's
- * words, are told as taken by nothing, with why for their giver.
+ * handed to `line` as naming none, and a pick, or words under their
+ * name that are blank or not their own, are told as taken by nothing,
+ * with why for their giver. One a peer signed never reaches the want,
+ * and one for a want that says no ask now came for an ask now gone.
  */
 export function answerSteered(
 	steer: Steer,

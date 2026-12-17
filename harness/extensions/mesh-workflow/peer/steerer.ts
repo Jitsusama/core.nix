@@ -275,6 +275,12 @@ export function createSteerer(m: MeshState) {
 	};
 
 	/**
+	 * Whether the answer being given went on as the person's line: said
+	 * as their talk then, and taken by no look, whatever its want says.
+	 */
+	let asLine = false;
+
+	/**
 	 * Hand the session the `words` its person answered an ask of no
 	 * choices with, as their talk from the launcher is handed over: said
 	 * on the bus as their talk, with when they answered, so what the
@@ -288,6 +294,7 @@ export function createSteerer(m: MeshState) {
 		idle: boolean,
 		to?: WroteEarlier["to"],
 	) => {
+		asLine = true;
 		const talk = { text: words, from: one.from, now: one.now };
 		const framed = { ...one, ...talk, act: undefined };
 		// Counted: which asking it was, and for which want. Their words
@@ -339,6 +346,7 @@ export function createSteerer(m: MeshState) {
 		// What his list says of an answer nothing took, where what it
 		// answers gave words of its own.
 		let why: string | undefined;
+		asLine = false;
 		// An act held on a row is an approval, and a session their pick
 		// woke may read its inbox before whoever keeps its rows has
 		// started: so what rests is raised now, and the answer finds it.
@@ -372,7 +380,7 @@ export function createSteerer(m: MeshState) {
 		// their answer started runs. One that says no time answers
 		// nothing, since nothing says what it came after.
 		const at = steerWrittenAt(one);
-		if (taken && looked && isOwnAnswer(one) && at !== undefined) {
+		if (taken && looked && !asLine && isOwnAnswer(one) && at !== undefined) {
 			const words = one.given !== undefined && "other" in one.given;
 			m.pi.events?.emit(PERSON_ANSWERED, words ? { at, words } : { at });
 		}

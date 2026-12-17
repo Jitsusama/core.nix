@@ -203,7 +203,8 @@ In place of words ([Steer](steer.md)), a steer may carry an
   talks under an inbox's `replies/` whose `failed` line holds it
   are the person's answers turned back at a carry, to be
   counted. An answer naming none is taken by whichever
-  showing stands. A look kept before looks counted says none, as
+  showing stands: what a want holds such an answer to
+  ([Steer](steer.md)) is not held on this road. A look kept before looks counted says none, as
   does one whose file names anything but a whole number from
   one, so an answer naming one is not taken by it and the next
   pointing starts it at one. A look whose file was removed and

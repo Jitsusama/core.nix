@@ -79,6 +79,7 @@ import { outsideTargetRefusal } from "../../mesh/looks/target.ts";
 import { headOfText, readsAsLookText } from "../../mesh/looks/text.ts";
 import { oneLine as folded } from "../../mesh/one-line.ts";
 import { scrubSecrets } from "../secrets/secrets.ts";
+import { createAsksSaid } from "./asks-said.ts";
 import { firstSinceOf } from "./first-since.ts";
 import { noPersonHere } from "./no-person.ts";
 import { isSaidNoticeKind, type SaidNoticeKind } from "./notice-kind.ts";
@@ -706,8 +707,6 @@ interface Standing {
 	/** When its ask first stood, where that was before this want began. */
 	readonly first?: string;
 	readonly raisings: Raising[];
-	/** The asks it has said under its present id, each by its raising. */
-	readonly asked: Set<number>;
 }
 
 /** When `want` began, as it is said: anew, where an ask stands over answers. */
@@ -820,6 +819,7 @@ function offers(ask: WantAsk, given: GivenAnswer): boolean {
 export function createWants(from = Date.now()): Wants {
 	const standing = new Map<WantKind, Standing>();
 	let bus: EventBus | undefined;
+	const asks = createAsksSaid();
 	// A session started with no person says no want, since none reads
 	// it; one ending is still said, for a want from before that was learnt.
 	const say = (event: WantEvent) => {
@@ -829,7 +829,8 @@ export function createWants(from = Date.now()): Wants {
 	const sayStanding = (kind: WantKind, want: Standing) => {
 		const now = saidBy(want);
 		if (now === undefined) return;
-		if (now.ask) want.asked.add(now.raised);
+		// Said to nobody while bound to no bus, so counted for no answer.
+		if (now.ask && bus) asks.said(wantId(kind, beganOf(want)), now.raised);
 		say({
 			kind,
 			since: beganOf(want),
@@ -899,7 +900,6 @@ export function createWants(from = Date.now()): Wants {
 			since,
 			...(first === undefined ? {} : { first }),
 			raisings: [],
-			asked: new Set(),
 		};
 		const before = saidBy(want);
 		// The topmost ask is the one an answer from away goes to.
@@ -919,8 +919,6 @@ export function createWants(from = Date.now()): Wants {
 		// over an approval somebody can answer now it would make the whole
 		// want read as held (its council, three reviewers).
 		const unread = want.raisings.length > 0 && want.raisings.every(isAnswer);
-		// Begun anew, it has another id, which has said no ask yet.
-		if (unread && !answer) want.asked.clear();
 		if (unread && !answer) want.anew = now.toISOString();
 		const beneathIt = want.raisings.filter((one) => one.shows).length;
 		if (beneath || raising.shows || held) {
@@ -1022,10 +1020,12 @@ export function createWants(from = Date.now()): Wants {
 				// One naming a raising answers the ask its writer read, so
 				// no ask raised since, or said again from beneath, takes it.
 				if (raised !== undefined && said?.raised !== raised) return false;
-				// One naming none could answer any ask said under the id: where
-				// that is more than one, nothing shows which its writer read.
-				if (raised === undefined && want.asked.size > 1) return UNNAMED;
 				const ask = said?.ask;
+				// One naming none could answer any ask said under the id: where
+				// that is more than one, nothing shows which its writer read. A
+				// pick for a want that says no ask now came for one that is gone.
+				const open = ask !== undefined || "other" in given;
+				if (raised === undefined && open && asks.several(id)) return UNNAMED;
 				// An ask that says its panel has no screen: the want is all
 				// its person was shown, so an answer naming no raising could
 				// be one to a panel said before it, and is refused.
