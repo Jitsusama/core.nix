@@ -178,6 +178,16 @@ in
         Restart = "always";
         RestartSec = 5;
         Slice = slice;
+        # Where the daemon keeps his answers to sessions it couldn't reach
+        # past a start of its own (src/wants/kept/owed.rs): it hands them to
+        # its manager as a sealed memory file, and is handed them back when
+        # started again. Taken from its main process alone, so no program
+        # beside it lays one; kept while the unit stands, so a stop and a
+        # start keep them as a restart does; two, so the one being put in
+        # place has room beside the one it replaces.
+        NotifyAccess = "main";
+        FileDescriptorStoreMax = 2;
+        FileDescriptorStorePreserve = "yes";
       };
       Install.WantedBy = [ "default.target" ];
     };

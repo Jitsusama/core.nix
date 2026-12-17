@@ -220,13 +220,16 @@ impl<S: Store> End<S> {
     /// name it says. Each is held by its own rule: a quest by what
     /// proved the link, and how a take went by what held the far end
     /// to its name before it said one
-    /// ([`Self::takes_no_word_because`]).
+    /// ([`Self::takes_no_word_because`]). A steer a page asked is
+    /// held by another: it goes to no end that reads no surface
+    /// ([`super::steered::stays_because`]).
     fn asked_of_no_end_because(&self, asked: &Asked) -> Option<String> {
         match asked {
             Asked::Hypha { .. } | Asked::Chemosense(_) => {
                 sends_a_quest(self.homed.here, self.proved()).refusal(&self.here, &self.other)
             }
             Asked::Stood => self.takes_no_word_because(),
+            Asked::Steer(steer) => super::steered::stays_because(steer, &self.said, &self.other),
             Asked::Carry {
                 quest, to, back, ..
             } => self.asks_no_carry_back(quest, to, back),
@@ -304,8 +307,9 @@ impl<S: Store> End<S> {
         self.asks.insert(id, ask.answer);
         let frame = match ask.asked {
             Asked::Start(start) | Asked::Reopen(start) => Self::asks_start(id, start, ask.until),
-            Asked::Steer(steer) => Frame::Steer {
+            Asked::Steer(mut steer) => Frame::Steer {
                 ask: id,
+                surface: steer.asked_afar(),
                 address: steer.address,
                 steer: Value::Object(steer.body),
                 checked: steer.checked,

@@ -9,7 +9,7 @@ use std::process::ExitCode;
 use mycelium::run::at_commit;
 
 use super::asking::Asked;
-use super::{DIDNT_RUN, run_once, run_where_taken, taken};
+use super::{DIDNT_RUN, run_below, run_once, run_where_taken, sessions_machine, taken};
 
 #[derive(clap::Args)]
 pub(super) struct Running {
@@ -49,29 +49,35 @@ pub(super) struct Running {
     pub(super) command: Vec<String>,
 }
 
-/// Asks the node at `socket` for the run `asked` at the commit `at`
-/// names, once, writing what it writes as it comes, and ends as it
-/// ended: a run at a commit names its one machine, so no other is
-/// asked after it. A session with a worker socket `below` it is told
-/// that socket takes no such run, with nothing asked, and a node
-/// from before the word is said as that.
+/// Asks for the run `asked` at the commit `at` names, once, writing
+/// what it writes as it comes, and ends as it ended: a run at a
+/// commit names its one machine, so no other is asked after it. A
+/// session with a worker socket `below` it asks that socket, as it
+/// asks any run of a machine it names ([`sessions_machine`]): the
+/// machine, the commit and the command, which is all that socket
+/// takes of one. Any other asks the node at `socket`. A node from
+/// before the word is said as that by either road.
 pub(super) fn run_at_commit(
     socket: &Path,
-    below: bool,
+    below: Option<&Path>,
     asked: Running,
     at: &str,
 ) -> io::Result<ExitCode> {
-    let asking = if below {
-        Err(at_commit::not_by_a_worker_socket())
-    } else {
-        at_commit::asked(asked.work.into(), at, asked.command)
+    let unasked = |why: String| {
+        tell!("mycelium: {why}");
+        Ok(ExitCode::from(DIDNT_RUN))
     };
-    let run = match asking {
+    if let Some(worker) = below
+        && let Some(machine) = sessions_machine(&asked)
+    {
+        return match at_commit::asked_below(&machine, at, &asked.command) {
+            Ok(ask) => run_below(worker, &ask, ("mycelium", "took a run at a commit")),
+            Err(why) => unasked(why),
+        };
+    }
+    let run = match at_commit::asked(asked.work.into(), at, asked.command) {
         Ok(run) => run,
-        Err(why) => {
-            tell!("mycelium: {why}");
-            return Ok(ExitCode::from(DIDNT_RUN));
-        }
+        Err(why) => return unasked(why),
     };
     let says = |said: String| {
         tell!("mycelium: {}", at_commit::refused(taken::run_refused(said)));

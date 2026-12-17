@@ -69,6 +69,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::Read as _;
+use std::path::Path;
 
 use serde_json::{Value, json};
 
@@ -615,14 +616,7 @@ impl<S: Store> Shared<S> {
         let (Some(quest), Some(places)) = (quest, self.shares.as_deref()) else {
             return Ok(());
         };
-        let readme = opened(&places.quests, &quest).ok();
-        if readme.is_some_and(|(_, readme)| names_another(readme, &self.realm)) {
-            return Err(Stays::Anothers);
-        }
-        match super::readme_says_home(&places.quests, &quest) {
-            Ok(super::OnDisk::Marked) | Err(_) => Err(Stays::KeptHome),
-            Ok(super::OnDisk::Unmarked | super::OnDisk::Unsure) => Ok(()),
-        }
+        none_of(&places.quests, &quest, &self.realm).map_or(Ok(()), Err)
     }
 
     /// Keeps what the judge answered of `session` on `road` as a
@@ -681,6 +675,30 @@ impl<S: Store> Shared<S> {
             }
         }
     }
+}
+
+/// Why the quest `quest` in `store` is none of `realm`'s by what
+/// its README says on the disk, where it says so: a realm that is
+/// not `realm` ([`names_another`]), or the mark that keeps its
+/// documents home ([`super::readme_says_home`]). A store that
+/// can't be read now reads as the mark.
+fn none_of(store: &Path, quest: &str, realm: &str) -> Option<Stays> {
+    let readme = opened(store, quest).ok();
+    if readme.is_some_and(|(_, readme)| names_another(readme, realm)) {
+        return Some(Stays::Anothers);
+    }
+    match super::readme_says_home(store, quest) {
+        Ok(super::OnDisk::Marked) | Err(_) => Some(Stays::KeptHome),
+        Ok(super::OnDisk::Unmarked | super::OnDisk::Unsure) => None,
+    }
+}
+
+/// Whether the quest `quest` in `store` says it is none of
+/// `realm`'s, as a read of a session's words asks it ([`none_of`]).
+/// For the share, which serves a worker the README of a quest
+/// above one it writes only while that quest doesn't say so.
+pub(crate) fn says_anothers(store: &Path, quest: &str, realm: &str) -> bool {
+    none_of(store, quest, realm).is_some()
 }
 
 /// What `machine`'s node tells the sender of the message `id` that

@@ -4096,7 +4096,16 @@ a walked count is let go thirty days on, as any disk's not counted since is.
 
 - **What a file takes.** One call to macOS answers for many entries of a folder: what each file
   takes of the disk, what of that it holds alone, and which clone it is a copy of, which no stat
-  says. No file is opened or read, and no folder is opened through a link.
+  says. No file is opened or read, and no folder is opened through a link. The same answer
+  says of a folder whether it is kept elsewhere, as a cloud's folder not yet brought down is,
+  and whether a filesystem is mounted on it or would be at its first opening. A walk opens
+  none of these that it meets beneath a root: listing the first would fetch it, and opening a
+  mount whose server is gone waits as long as the mount does. A folder kept elsewhere holds
+  nothing of this disk and is passed by unsaid. What is mounted is asked after in the mounts
+  the kernel lists, by the folder's path as the kernel spells it, which asks nothing of the
+  mount. Three things are still opened by name: a class's root and each folder on the way to
+  it, whatever they are, since nothing lists a root before it is opened; a folder mounted on
+  or sent away after its listing was read; and a folder whose listing says neither.
 - **On Linux.** A folder's names are listed and each asked of by name through the folder held
   open, never past a link: a file takes the blocks the kernel says it holds. No stat says which
   files share bytes, so a file of several names is counted once and nothing else is: where the

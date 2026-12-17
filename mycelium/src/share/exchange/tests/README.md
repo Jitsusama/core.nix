@@ -3,6 +3,20 @@
 Tests of `../../exchange.rs` past those in its own `tests`, one file to
 an area, each a module of that `tests` that shares its helpers:
 
+- `above_named.rs`: the quests above a quest a worker writes, as
+  the READMEs on the machine that made it name them, whoever wrote
+  each. A session on a quest a worker began, a gift under one a
+  worker began or writes, and a gift beside a writer whose mark
+  kept nothing, are each served the README alone of what those
+  READMEs name above; a worker that names a quest above one it
+  writes is served that quest's README and nothing else of it; a
+  quest a worker began is served what it names above once its
+  README is on the machine that made the worker, and what it writes
+  of that README stays on it; a quest a person stopped sharing is
+  shared again by no worker that names it; and a quest that keeps
+  its documents home, as the line was kept or since, or names
+  another realm, or any where the machine records none, ends what
+  is served above.
 - `emptied_then_written.rs`: what stands of a record's file a
   worker's writer emptied and wrote after, the two ends talking
   between the two. Home lets the empty copy be, laying nothing

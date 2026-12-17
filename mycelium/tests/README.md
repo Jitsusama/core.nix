@@ -593,6 +593,16 @@ reader.
 - `shown.rs`: `mycelium shown` asking the node, by a word of its
   own, for the sessions rooms told it of that live on rooms beside
   them, and printing its answer as one line
+- `bearing.rs`: `mycelium bearing lay FILE` asking this machine's
+  node, a stand-in, to keep a file's text whole as the realm's
+  bearing, and printing the sum, the length and the instant the
+  node keeps it by; failing in the node's words where it is
+  refused; a file past 16384 bytes, one that is no text and one
+  that isn't there refused before the node is asked; `mycelium
+  bearing show` printing the file kept beside the node's socket, of
+  its own realm alone, or beside the worker socket it was told,
+  and nothing where none is kept, the node asked nothing; and the
+  command alone printing what it takes
 - `business.rs`: `mycelium business` asking the node, by a word of
   its own, what it has on each machine it links, and printing its
   answer as one line; and failing, saying to restart it, at a node
@@ -679,6 +689,10 @@ reader.
   for them with `-o json`, saying what it says without; and a group
   named as the mesh writes it, `@KELP01` or `#quest/4uhc5q`, asking
   what the node's own spelling asks
+- `stood_in/`: the folder a machine's node keeps its socket in, a
+  stand-in for that node answering each line it is asked, and a
+  command run within a bound with what it printed, that `bearing.rs`
+  and `made_said.rs` share
 - `sprout/`: a home kept in git with a checkout in it, a node standing
   in that answers each ask in turn, and `mycelium sprout` as a worker's
   session asks it, that `sprouted.rs` and `sprouted_named.rs` share;
