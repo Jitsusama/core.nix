@@ -543,10 +543,14 @@ call past thirty days or a turn past sixty (asked of each reader on
   where it shed the ledger or rightly began nothing, which a pass
   holding the lease is; 3 where it was refused or began and the
   ledger is as it was; and 1 where it threw, which says nothing of
-  the ledger: `ledger-shed.json` says whether it was shed. A run
-  that is killed prints nothing; `ledger-night.json` then says a
-  try began, and the new file it left beside the ledger is counted
-  as room by the next run, which removes it.
+  the ledger: its record says whether it was shed. That record is
+  `ledger-shed-night.json`, not the `ledger-shed.json` a run by
+  hand keeps: an install from before the ledger was shed by writing
+  it anew reads a record of that name with `tables` in it as leave
+  to shed in place each day. A run that is killed prints nothing;
+  `ledger-night.json` then says a try began, and the new file it
+  left beside the ledger is counted as room by the next run, which
+  removes it.
 - **What it writes** is about three times what the ledger keeps: the
   new file, the log and the file, each in order, and the indexes'
   sort files, beside the ledger. A table's key is a hash its rows

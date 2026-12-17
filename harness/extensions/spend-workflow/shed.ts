@@ -52,13 +52,17 @@ export type ShedSettled =
 	| Exclude<AnewSettled<ShedRecord>, { kind: "ran" }>
 	| { readonly kind: "shed"; readonly record: ShedRecord };
 
-/** Shed the ledger in `dir` on those terms, and say what was done. */
+/**
+ * Shed the ledger in `dir` on those terms, and say what was done, in
+ * the record `recordName` beside it.
+ */
 export async function settleShed(
 	dir: string,
 	deps: AnewDeps = {},
+	recordName = SHED_NAME,
 ): Promise<ShedSettled> {
 	const settled = await settleAnew(dir, deps, {
-		recordName: SHED_NAME,
+		recordName,
 		noun: "shedding",
 		done: "shed",
 		suffix: SHED_SUFFIX,
@@ -77,6 +81,15 @@ export async function settleShed(
 
 /** What the last night's run was begun with, beside the ledger. */
 export const NIGHT_NAME = "ledger-night.json";
+
+/**
+ * The record of the last night's shedding, beside the ledger: not
+ * under the name a run by hand keeps, since an install from before
+ * the ledger was shed by writing it anew reads a record of that name
+ * with `tables` in it as leave to shed in place each day, and nobody
+ * is there at night to see that none runs.
+ */
+export const NIGHT_SHED_NAME = "ledger-shed-night.json";
 
 /** What a shedding must be reckoned to give back before a night's run begins: 4 GiB. */
 export const WORTH_BYTES = 4 * 1024 ** 3;
@@ -216,11 +229,11 @@ export async function settleNight(
 			`${JSON.stringify({ at, gives, capBytes, failed: count })}\n`,
 		);
 	note(failed + 1);
-	const settled = await settleShed(dir, {
-		atMostMs: NIGHT_AT_MOST_MS,
-		...deps,
-		capBytes,
-	});
+	const settled = await settleShed(
+		dir,
+		{ atMostMs: NIGHT_AT_MOST_MS, ...deps, capBytes },
+		NIGHT_SHED_NAME,
+	);
 	if (settled.kind === "shed") {
 		if (settled.record.whole) note(0);
 	} else if (kept === undefined) {

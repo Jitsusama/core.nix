@@ -13,6 +13,7 @@ import { PUT_IN_NAME } from "../../../extensions/spend-workflow/anew.ts";
 import { claimLease } from "../../../extensions/spend-workflow/keeper.ts";
 import {
 	NIGHT_NAME,
+	NIGHT_SHED_NAME,
 	SHED_NAME,
 	settleNight,
 } from "../../../extensions/spend-workflow/shed.ts";
@@ -121,6 +122,15 @@ describe("the night's shedding", () => {
 		);
 		expect(record.drives.cap).toBe(settled.capBytes);
 		expect(await held()).toEqual(["young"]);
+		// Under a name of its own: a record of that name with `tables` in
+		// it sets an install from before the rebuild shedding in place.
+		expect(
+			JSON.parse(readFileSync(join(dir, NIGHT_SHED_NAME), "utf8")),
+		).toEqual(record);
+		expect(
+			existsSync(join(dir, SHED_NAME)),
+			"no record under the name a run by hand keeps",
+		).toBe(false);
 		expect(noted()).toEqual({
 			at: hoursOn(0),
 			gives: settled.gives,
