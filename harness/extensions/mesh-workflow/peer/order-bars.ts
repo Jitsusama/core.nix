@@ -38,8 +38,10 @@ import type { OrderStanding, OrderStands } from "./order-stands.ts";
  * kept for the session `session`, or nothing where it may run: no
  * order stands, it doesn't ask for the background, or its command
  * only waits as this machine reads one. The sentence names the
- * machines first, then the cause, and ends on what the session can do
- * instead.
+ * machines first and until when the order stands, so no session is
+ * barred without an end, then the cause, and ends on what the session
+ * can do instead. A command the person types runs as no tool call, so
+ * nothing here is asked of it.
  */
 export function barredByOrder(
 	stands: OrderStands | undefined,
@@ -56,7 +58,7 @@ export function barredByOrder(
 		{ to: stands.to, by: stands.by, why: "" },
 		session && sessionAddress(session),
 	);
-	return `${opening(a)} stands for this session, which goes once nothing holds it here, and a new background command would hold it: this one was not started. Run it in the foreground where it is short, or start it once this session has landed on ${stands.to}.`;
+	return `${opening(a)} stands for this session until ${stands.until.toISOString()}, and it goes once nothing holds it here. A new background command would hold it, so this one was not started. Run it in the foreground where it is short, or start it once this session has landed on ${stands.to}.`;
 }
 
 /**

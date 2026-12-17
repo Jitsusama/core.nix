@@ -33,15 +33,15 @@ const stands = (by = "node@kestrel") => ({
 const BUILD = { command: "pnpm check", background: true };
 
 describe("a bash call asked of the background", () => {
-	it("is not begun while an ordered carry stands, and is told why and what to do instead", () => {
+	it("is not begun while an ordered carry stands, and is told until when, why and what to do instead", () => {
 		expect(barredByOrder(stands(), "s-1", BUILD)).toBe(
-			"A carry to osprey that the mycelium node on kestrel chose stands for this session, which goes once nothing holds it here, and a new background command would hold it: this one was not started. Run it in the foreground where it is short, or start it once this session has landed on osprey.",
+			"A carry to osprey that the mycelium node on kestrel chose stands for this session until 2026-12-17T12:00:00.000Z, and it goes once nothing holds it here. A new background command would hold it, so this one was not started. Run it in the foreground where it is short, or start it once this session has landed on osprey.",
 		);
 	});
 
 	it("is told who ordered the carry where an orchestrator did", () => {
 		expect(barredByOrder(stands("WCJQSG"), "s-1", BUILD)).toMatch(
-			/^An ordered carry to osprey by WCJQSG stands for this session, /,
+			/^An ordered carry to osprey by WCJQSG stands for this session until /,
 		);
 	});
 
@@ -205,7 +205,7 @@ describe("a session ordered to carry over commands of its own", () => {
 		expect(await one.called("3", "pnpm test")).toEqual({
 			block: true,
 			reason: expect.stringContaining(
-				"a new background command would hold it: this one was not started.",
+				"A new background command would hold it, so this one was not started.",
 			),
 		});
 		expect(await one.called("4", "sleep 600")).toBeUndefined();
