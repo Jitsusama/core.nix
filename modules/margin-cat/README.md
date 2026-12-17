@@ -430,6 +430,25 @@ ledge is drawn there and it runs to her along that top
 (`Hops.back`); for another window its way is found again from where
 it sits; with no way it goes by the air (`Leaps.quits`).
 
+Between the rows of its own column it goes round by the screen's edge
+(`Comes.rounds`, `Leaps.rounds`): she climbs the side because she has
+claws, and a dog goes round. It sprang a window's height straight up
+beside the side, one drawing all the way, a thing hoisted on a wire,
+and fell as far the same (a real niri, 2026-12-17; Joel, 2026-12-16
+19:24Z: "the puppy is not racing across the screen"). Where its own
+top and hers both reach the same edge of the screen, each over its own
+end, along level tops or in its one bound (`Comes.edged`), it waits
+130 pixels short of that end, its run-up, turned out; once she's whole
+on her new top it gallops out over the edge at its level and in at
+hers, straight on to the bag's place, and the pile is laid on that
+side of her. It's off the glass for as long as its bolt would take
+over the height between where it went out and where it comes in, never
+under 0.3 s nor over 0.8 (`Leaps.HIDES`): 0.73 s between his laptop's
+two rows on his halves, 0.57 s where it bounds from a stack alone,
+since out at the foot and in at the head a fifth of a second later is
+two dogs. Of two edges it takes the nearer. A stack in a middle column
+has no way to an edge from its lower row, and there it hops yet:
+
 - Down or up its own column it goes to the column's end that's the
   shorter way round, turns to face the window and squats with no stand
   between, up from its sit there in 19 frames, and hops
@@ -437,7 +456,10 @@ it sits; with no way it goes by the air (`Leaps.quits`).
   window's side facing it, in the margin there; and comes in forward on
   the next top's end. It never moves backward but in that one hop. It
   may so come to her other side than the one it stood on, and the pile
-  is laid there, between them.
+  is laid there, between them. It's in under the window over a lower
+  top only at the fall's foot, in two frames, and out from under it as
+  it springs in two, no higher there than its drawing has rows clear
+  (`Leaps.UNDER`): over six its head was behind that window's corner.
 - To the next column it goes forward all the way: off the inner end of
   its top, down or up beside the next column's side in the gap, onto
   that top's end; level tops between it jumps as in its run.

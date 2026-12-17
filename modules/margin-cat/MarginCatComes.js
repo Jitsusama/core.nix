@@ -49,6 +49,10 @@ const SCOUTS = 400;
 // the longest: 0.9 s in the air. His desk's half, 451 pixels, is
 // within both; past either, as a third alone on his desk, it drops yet.
 const BOUND = { most: 502, frames: 54 };
+// How far short of the end it leaves by it waits to go round by the
+// screen's edge (rounds()): the ground its gallop takes from a stand to
+// its bolt (Trots.banded), so it's at its run as it goes over the edge.
+const RUNS = Trots.HURRIES + Trots.SLOWS + Trots.QUICKENS;
 
 // Whether it can come in behind her, her square at `place` on her way
 // to her seat to be, the ledge laid `at` it (as Letters.laid takes it):
@@ -256,9 +260,23 @@ function exits(lies, at, tiles) {
         || lies.screen.ends <= Rounds.LEAPS + 0.5) {
         return null;
     }
+    const way = edged(lies, at.column.top, tiles);
+    return way && Object.assign({ out: Math.round(lies.ends + lies.screen.ends)
+        + Letters.SQUARE + Trots.HURRIES, gaps: way.gaps, pace: Trots.hers(lies.pixel) },
+    way.bound ? { bound: true } : {});
+}
+
+// The gaps it jumps between the screen's edge on the pile's side and
+// the end of a top of her column whose top edge is at `top`, the ledge
+// as it `lies` on that column, over the `tiles` on the glass: along the
+// run of tops level with it, each a leap from the last, that ends at
+// the edge or within a bound of it; or in the one long `bound` where
+// no window stands between and the edge is within it (bounds()). Null
+// where neither serves.
+function edged(lies, top, tiles) {
     const out = px => ((px - lies.middle) * lies.side) / lies.pixel;
     const edge = lies.ends + lies.screen.ends;
-    const spans = tiles.filter(tile => !tile.floats && Math.abs(tile.top - at.column.top) < 1)
+    const spans = tiles.filter(tile => !tile.floats && Math.abs(tile.top - top) < 1)
         .map(tile => [out(tile.left), out(tile.left + tile.width)])
         .map(ends => ({ from: Math.min(ends[0], ends[1]),
             to: Math.min(edge, Math.max(ends[0], ends[1])) }))
@@ -282,9 +300,64 @@ function exits(lies, at, tiles) {
     // No run of tops to the edge: one bound off her top's end to it.
     const over = run ? gaps.concat([{ from: ended, to: edge }])
         : [{ from: lies.ends, to: edge, falls: true }];
-    return Object.assign({ out: Math.round(edge) + Letters.SQUARE + Trots.HURRIES,
-        gaps: over.filter(gap => gap.to - gap.from >= 1), pace: Trots.hers(lies.pixel) },
-    run ? {} : { bound: true });
+    return { gaps: over.filter(gap => gap.to - gap.from >= 1), bound: !run };
+}
+
+// Whether it goes round by the screen's edge between two rows of its
+// own column, stood with its bag on as the `puppy` is on the ledge that
+// `lies`, her seat to be on another row of that column, the ledge laid
+// `at` it; `around` as Hops.heads takes it. She climbs the column's
+// side because she has claws, and a dog goes round: it sprang a
+// window's height straight up beside the side, one drawing all the
+// way, a thing hoisted on a wire, and fell as far the same (a real
+// niri, 2026-12-17; Joel, 2026-12-16 19:24Z: "the puppy is not racing
+// across the screen"). So where its own top and hers both reach the
+// same edge of the screen, each over its own end, along level tops or
+// in its one bound (edged()), it waits RUNS short of that end, runs
+// out over the edge at its level and in at hers. It gives what
+// Hops.heads does: the `side` the pile lies on next, that edge's; the
+// `puppy` as it's counted from her seat; and its `legs`, the end it
+// `leaves` by, its way `out` and its run in to the bag's place. Of two
+// edges it takes the nearer. Null where neither serves: it hops.
+function rounds(lies, at, puppy, around) {
+    const perch = around.perch;
+    const stacked = Boolean(lies && puppy && at.seat && at.column && around.tiles && perch)
+        && Math.abs(perch.left - at.column.left) < 1
+        && Math.abs(perch.width - at.column.width) < 1
+        && Math.abs(perch.top - at.column.top) >= 1;
+    const sided = side => {
+        const { next, x, lifted } = Hops.counted(lies, at, puppy, side);
+        if (!next || next.ends < Letters.REACH || next.closed.ends) {
+            return null;
+        }
+        const edge = next.ends + next.screen.ends;
+        const near = next.screen.ends <= Rounds.LEAPS + 0.5;
+        const reach = top => (near
+            ? { gaps: [{ from: next.ends, to: edge }].filter(gap => gap.to - gap.from >= 1) }
+            : edged(next, top, around.tiles));
+        const [his, hers] = [reach(perch.top), reach(at.column.top)];
+        const end = Math.floor(next.ends - Letters.SQUARE);
+        // On its own top yet: come to hers, it has no way round left.
+        const on = Math.abs(lifted - (at.column.top - perch.top) / next.pixel) < 1;
+        if (his === null || hers === null || x > end || !on) {
+            return null;
+        }
+        const out = Math.round(edge) + Letters.SQUARE + Trots.HURRIES;
+        return { side, far: edge - x,
+            puppy: { x, faces: puppy.faces * lies.side * side, past: 1, lifted },
+            legs: [{ runs: end, up: lifted, gaps: [], leaves: RUNS },
+                { out, up: lifted, gaps: his.gaps, edge: Math.round(edge), bound: his.bound },
+                { runs: Mail.OVER, up: 0, bound: hers.bound, from: Math.round(edge),
+                    gaps: hers.gaps.map(gap => ({ from: gap.from, to: gap.to })) }] };
+    };
+    const ways = stacked ? [sided(1), sided(-1)].filter(way => way !== null) : [];
+    return ways.sort((one, other) => one.far - other.far)[0] ?? null;
+}
+
+// Its way after her in sight where her way climbs (Hops.heads), round
+// by the screen's edge where that serves (rounds()).
+function climbs(lies, at, puppy, around) {
+    return rounds(lies, at, puppy, around) ?? Hops.heads(lies, at, puppy, around);
 }
 
 // It goes out along the tops by its `way` (exits()), its bag on:
@@ -300,19 +373,9 @@ function departs(to, way) {
     if (turned) {
         Rounds.about(to, Mail.TURNED.away);
     }
-    const from = to.now.puppy.x;
-    const flip = x => from + way.out - x - Letters.SQUARE;
-    const flipped = run => run.map(step => Object.assign({}, step, { x: flip(step.x) }));
     // Off her top's end in one bound, it's at its bolt by there.
-    const within = way.bound ? way.gaps[0].from - Letters.SQUARE - from : undefined;
-    const paced = Object.assign(Rounds.gaited(bears, to), { stops: false, slowdown: to.slow,
-        turned, trails: { from: Trots.HURRIES, pace: way.pace, within } });
-    const shim = Object.assign({}, to, { now: Object.assign({}, to.now,
-        { puppy: Object.assign({}, to.now.puppy, { x: flip(from) }) }) });
-    const gaps = way.gaps.map(gap => ({ from: flip(gap.to) + Letters.SQUARE,
-        to: flip(gap.from) + Letters.SQUARE, falls: gap.falls }));
-    const steps = flipped(Follows.jumps(shim, flipped(Trots.way(from, way.out, paced)), gaps,
-        bears));
+    const within = way.bound ? way.gaps[0].from - Letters.SQUARE - to.now.puppy.x : undefined;
+    const steps = Leaps.outward(to, way, { turned, within, up: 0 });
     to.steps.push({ ms: Trots.lasts(steps), beat: "goes", way: steps, bears, past: 1,
         stands: Mail.copied(to.now), rest: false });
     Object.assign(to.now, { puppy: null, held: null, seen: to.now.seen + (bears ? 1 : 0) });
