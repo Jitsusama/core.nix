@@ -305,38 +305,52 @@ const HOLDS_A_TREE =
  * The folders git keeps the tree at `path` in: its own, and the one
  * it shares with the checkout that cut it, which is its own where
  * none did. Nothing where no `.git` stands there, and `unread` where
- * one stands that is a link or names no folder.
+ * one stands that is no folder and no plain file, or names no folder,
+ * or where what names the shared folder is no plain file.
  */
 function gitFolders(
 	path: string,
 ): { own: string; shared: string } | "unread" | undefined {
 	const dot = join(path, ".git");
 	let own = dot;
-	let stood: ReturnType<typeof lstatSync>;
 	try {
-		stood = lstatSync(dot);
+		if (!lstatSync(dot).isDirectory()) {
+			const said = plainly(dot);
+			const named = said ? /^gitdir: (.+)$/m.exec(said)?.[1] : undefined;
+			if (!named) return "unread";
+			own = resolve(path, named.trim());
+		}
 	} catch {
 		// Nothing git reads stands there.
 		return undefined;
 	}
-	// Git follows a link; this reads none, lest it read another's folder.
-	if (stood.isSymbolicLink()) return "unread";
-	if (!stood.isDirectory()) {
-		try {
-			const named = /^gitdir: (.+)$/m.exec(readFileSync(dot, "utf8"))?.[1];
-			if (!named) return "unread";
-			own = resolve(path, named.trim());
-		} catch {
-			// It stands and couldn't be read, so it names no folder here.
-			return "unread";
-		}
+	const shared = plainly(join(own, "commondir"));
+	if (shared === false) return "unread";
+	// No such file: no checkout cut it, and its folder is its own.
+	return {
+		own,
+		shared: shared === undefined ? own : resolve(own, shared.trim()),
+	};
+}
+
+/**
+ * What the plain file at `file` says: nothing where nothing stands
+ * there, and `false` where what stands is no plain file or can't be
+ * read. A link is never followed, lest another's folder be read, and
+ * a pipe never opened, since its read waits for a writer.
+ */
+function plainly(file: string): string | false | undefined {
+	try {
+		if (!lstatSync(file).isFile()) return false;
+	} catch {
+		// Nothing stands there.
+		return undefined;
 	}
 	try {
-		const shared = readFileSync(join(own, "commondir"), "utf8").trim();
-		return { own, shared: resolve(own, shared) };
+		return readFileSync(file, "utf8");
 	} catch {
-		// No such file: no checkout cut it, and its folder is its own.
-		return { own, shared: own };
+		// It stands and couldn't be read.
+		return false;
 	}
 }
 

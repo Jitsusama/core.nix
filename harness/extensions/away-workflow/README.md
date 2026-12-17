@@ -404,6 +404,29 @@ to a pick is not listed as answering you):
     either, the ask is new. A word of yours while nothing stands
     ends the memory, and so does any other question the session
     asks, or a roll onto a fresh log.
+  - A run that ends on another question while one stands, with
+    no line of yours between, asks anew: the want keeps its start
+    and its age and is never ended between the two, but the
+    question is said under a count of its own (`ask.raised`). A
+    launcher knows an asking by that count, so words you wrote to
+    the first question, sent with the count you were shown, are
+    given to nothing rather than taken as answering the second;
+    an answer that names no count still goes to whichever stands.
+    The second reaches you as a new ask does, whatever you put
+    off of the first, and like any first ask it is sent back to
+    its session once to be weighed before it does. "Another" is
+    by the rule above: the same ask reworded, or said with other
+    parts under it, keeps its count and rings nothing, so a
+    question changed in substance past a shared opening keeps it
+    too. Each such change is written to the session's log as an
+    `away-ask-asked-again` entry that says `changed`, with the
+    line that gave way, so how often a session changes what it
+    asks can be counted. A session reloaded in place onto this
+    keeps saying another question under the old count until it
+    starts again, though its log says `changed`; a `Blocked:`
+    line said over another keeps its count; and a question
+    raised anew is said over a look's ask raised since, which
+    is said again once the question ends.
   - A line of yours ends no question the session itself asked.
     It marks the question as written to (`writtenTo`, when your
     line came, said on the want and kept in the session's file),

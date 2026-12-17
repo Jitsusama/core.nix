@@ -11,9 +11,10 @@
 //!
 //! So a main that moved under a weighing and left the head alone
 //! leaves its yes standing, said for the main that was weighed. Left
-//! alone is by paths: main moved no path the head moves, one it took
-//! away or renamed counted as moved, and git merges the two with no
-//! conflict.
+//! alone is by paths: main moved no path the head moves but a page,
+//! one it took away or renamed counted as moved, no file either
+//! moved names a path the other took away, and git merges the two
+//! with no conflict (`apart/names.rs`).
 //!
 //! Until 17 December it was by reach, as a kept weighing is asked of
 //! a later main (`weighed.rs`), and a crate's head was weighed again
@@ -23,19 +24,21 @@
 //! moved under each weighing: #13662, a head of the crate's, was
 //! weighed whole and green seven times in seventy minutes.
 //!
-//! Six moves have the head weighed again whatever paths they are:
+//! Seven moves have the head weighed again whatever paths they are:
 //!
 //! - Of `flake.nix` or `flake.lock` at the top, or a list of modules
 //!   the flake reads from beside it, under any head: each check's
 //!   derivation is read from the first two, so one can change every
 //!   build, and a list was lines of `flake.nix` until 17 December.
-//! - Of a `Cargo.lock` at the top or under `mycelium/`, under a head
-//!   that moves a file of `mycelium/`: the crate is built from it.
-//! - Of what the harness's gate reads from main for every head, or
-//!   refuses, or judges by, under a head that moves a file of
-//!   `harness/`; and, where that head's pass is read at a join, of a
-//!   path the head moves since the join's main
-//!   (`ready/harness/met.rs`). A head so met is told how, and the
+//! - Of a `Cargo.toml` or `Cargo.lock` in a folder above a file the
+//!   head moves: that file's crate is built from it.
+//! - Of a `Cargo.lock` under `mycelium/` or a file the crate's gate
+//!   is made of, under a head that moves a file of `mycelium/`.
+//! - Of what the harness is installed from, or its gate reads from
+//!   main for every head, refuses or judges by, under a head that
+//!   moves a file of `harness/`; and any move where main's list of
+//!   those judges can't say (`ready/harness/met.rs`). A head so met
+//!   is told how, and the
 //!   move is kept as a line of `through.jsonl` under a word for how,
 //!   so what still has such a head weighed again can be counted by
 //!   its cause.
@@ -70,30 +73,13 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use super::{heard_through, named};
-use crate::ready::built::FOLDER;
 use crate::ready::harness;
 use crate::ready::plainly;
 use crate::state::{State, now, short};
 
-/// The harness's folder: a head of it is weighed again where main's
-/// move met its gate, beyond the paths it moves (`left_alone`).
-const GATED: &str = "harness/";
+mod names;
 
-/// The crate's folder: a head of it is weighed again where main
-/// moved a lock the crate is built from ([`locks`]), its
-/// [`MANIFEST`] or a file its gate is made of ([`of_its_gate`]).
-const CRATE: &str = "mycelium/";
-
-/// The crate's own `Cargo.toml`.
-const MANIFEST: &str = "mycelium/Cargo.toml";
-
-/// The files at the top that each check's derivation is read from,
-/// and the lists of modules the flake reads, held as they were when
-/// they were its lines: any head is weighed again where main moved one.
-const FLAKE: [&str; 5] = {
-    let [darwin, home, nixos] = crate::apart::MODULE_LISTS;
-    ["flake.nix", "flake.lock", darwin, home, nixos]
-};
+use names::{CRATE, GATED, may_stand, names_a_path_gone, pages_of_both, under};
 
 thread_local! {
     /// The gate of the weighing in hand on this thread that judged
@@ -123,46 +109,6 @@ pub fn leaning() -> bool {
 pub fn begun(last: bool) {
     LEANT.set(None);
     LAST.set(last);
-}
-
-/// Whether one of `files` lies under `folder`.
-fn under(files: &[String], folder: &str) -> bool {
-    files.iter().any(|file| file.starts_with(folder))
-}
-
-/// Whether `file` is a lock the crate is built from: one named
-/// `Cargo.lock` at the top or under the crate's folder.
-fn locks(file: &str) -> bool {
-    file == "Cargo.lock" || (file.starts_with(CRATE) && file.ends_with("/Cargo.lock"))
-}
-
-/// Whether `file` is one every head of the crate's is built under
-/// or judged by, beside its locks: the crate's own `Cargo.toml`,
-/// whose lints and features a head is built under, or a file the
-/// writers' gate is made of. Ready's gate for the crate reads its
-/// scripts from main for every head, so a yes that stood past a
-/// move of one would land a head judged by a script main has since
-/// replaced. The list is the one a lent gate is held to.
-fn of_its_gate(file: &str) -> bool {
-    file == MANIFEST || crate::ready::writers::lent::of_the_gate(file)
-}
-
-/// Whether a head that moves `head` may stand past a main that moved
-/// `main`, by their names alone: the head moves a file, and main
-/// moved none the head moves, none of this program's own, neither of
-/// [`FLAKE`], and under a head of the crate's no lock the crate is
-/// built from, nor its `Cargo.toml`, nor a file its gate is made of.
-/// A path taken away or renamed is named among what its side moved.
-/// A head of the harness's is asked after by more than names, and
-/// told what met it (`left_alone`).
-fn may_stand(head: &[String], main: &[String]) -> bool {
-    let of_crate = under(head, CRATE);
-    let meets = |file: &String| {
-        head.contains(file)
-            || FLAKE.contains(&file.as_str())
-            || (of_crate && (locks(file) || of_its_gate(file)))
-    };
-    !head.is_empty() && !under(main, FOLDER) && !main.iter().any(meets)
 }
 
 /// What is told of a head weighed again past main's move from `at`
@@ -211,38 +157,66 @@ fn met_line(how: &harness::met::Met, (at, is): (&str, &str), last: bool) -> Stri
 }
 
 /// How many files a head moves, whether one is the crate's and
-/// whether one is the harness's.
-type Moves = (usize, bool, bool);
+/// whether one is the harness's, and the pages of its own that
+/// main moved too.
+type Moves = (usize, bool, bool, Vec<String>);
 
 /// What is said of a head that moves `files` files, one `of_crate`
 /// where it moves the crate's and one `gated` where it moves the
 /// harness's, and isn't weighed again though main, `at` as it was
-/// weighed, is now `is`: what main didn't move, and which main the
+/// weighed, is now `is` and moved `pages` of the head's too: what
+/// main did move of the head's, what it didn't, and which main the
 /// yes is said for.
-fn line((files, of_crate, gated): Moves, at: &str, is: &str) -> String {
-    let own = if files == 1 {
-        "the one file the head moves".to_owned()
+fn line((files, of_crate, gated, pages): &Moves, at: &str, is: &str) -> String {
+    let (own, them) = if *files == 1 {
+        ("the one file the head moves".to_owned(), "it")
     } else {
-        format!("the {files} files the head moves")
+        (format!("the {files} files the head moves"), "one of them")
     };
-    let lock = if of_crate {
-        ", mycelium/Cargo.toml, a Cargo.lock the crate is built from, a file the crate's gate \
-         is made of"
+    let above = "a Cargo.toml or Cargo.lock in a folder above";
+    let named: Vec<String> = pages.iter().map(|page| plainly(page)).collect();
+    let only = |pages: &str| {
+        format!(
+            ". Of {own} it moved only the {pages}, and it moved none of these: {above} one \
+             of the head's files"
+        )
+    };
+    let (moved, among, joined) = match named.as_slice() {
+        [] => (
+            format!(", and moved none of these: {own}, {above} {them}"),
+            "",
+            "",
+        ),
+        [page] => (
+            only(&format!("page {page}")),
+            ", that page among them",
+            ", the joined page in it,",
+        ),
+        [first @ .., last] => (
+            only(&format!("pages {} and {last}", first.join(", "))),
+            ", those pages among them",
+            ", the joined pages in it,",
+        ),
+    };
+    let lock = if *of_crate {
+        ", a Cargo.lock under mycelium/, a file the crate's gate is made of"
     } else {
         ""
     };
-    let read = if gated {
-        ", a file the harness's gate reads from main for every head or judges by"
+    let read = if *gated {
+        ", a file the harness is installed from, or one its gate reads from main for every \
+         head, judges by or refuses"
     } else {
         ""
     };
     let on = short(at);
     format!(
-        "origin's main moved from {on} to {} while this was weighed, and moved none of \
-         these: {own}, flake.nix, a list of modules it reads, flake.lock{lock}{read}. \
-         Git merges the two with no \
-         conflict, so the yes stands, said for {on}, the main that was weighed; what the \
-         two make together is the net's to judge after the merge",
+        "origin's main moved from {on} to {} while this was weighed{moved}, flake.nix, \
+         a list of modules it reads, \
+         flake.lock, a file of merge-net's own{lock}{read}. No file either moved names a \
+         path the other took away, and git merges the two with no conflict{among}, so the \
+         yes stands, said for {on}, the main that was weighed; what the two make \
+         together{joined} is the net's to judge after the merge",
         short(is),
     )
 }
@@ -294,17 +268,25 @@ fn left_alone(
     if crate::earlier::merged_tree(repo, is, commit).is_none() {
         return Ok(Left::Reached);
     }
+    // Read after the names that cost nothing: it reads the files
+    // each side moved, and only where the other took a path away.
+    let sides = (&head[..], &main[..]);
+    let gone = names_a_path_gone(repo, (base.as_str(), commit), (at, is), sides)?;
     // Asked last, and only of a head of the harness's: it reads
     // main's list of judges, and a join's file where one is named.
     let met = if gated {
-        harness::met::by_main(repo, commit, (at, is), (&head[..], &main[..]), gate)?
+        harness::met::by_main(repo, commit, (at, is), &main, gate)?
     } else {
         None
     };
     Ok(match met {
         Some(how) => Left::Met(how, named(&main)),
-        None if stopped => stop(),
-        None => Left::Alone(((head.len(), under(&head, CRATE), gated), named(&main))),
+        None if stopped || gone => stop(),
+        None => {
+            let pages = pages_of_both(&head, &main);
+            let moves = (head.len(), under(&head, CRATE), gated, pages);
+            Left::Alone((moves, named(&main)))
+        }
     })
 }
 
@@ -366,7 +348,7 @@ impl<'a> Past<'a> {
         match left_alone(&self.repo, self.commit, (at, is), self.gate.as_deref()) {
             Ok(Left::Alone((files, moved))) => {
                 keep(moved, if files.2 { YES_GATED } else { YES });
-                Some(line(files, at, is))
+                Some(line(&files, at, is))
             }
             Ok(Left::Met(how, moved)) => {
                 keep(moved, how.word());
@@ -432,6 +414,8 @@ mod tests {
     /// repository, the main weighed at, main as it is and the head.
     /// Main writes a line above what a file held and the head one
     /// below, so `both` moved by the two merges with no conflict.
+    /// Main keeps a list of judges that names itself alone, so a
+    /// head of the harness's is met by no list that can't say.
     pub(super) fn moved(
         name: &str,
         earlier: &[&str],
@@ -439,6 +423,8 @@ mod tests {
         on_head: &[&str],
     ) -> (PathBuf, String, String, String) {
         let repo = scratch(name);
+        let list = "harness/scripts/judged-by-main.txt";
+        put(&repo, list, "harness/scripts/*.txt\n");
         let base = put(&repo, "both", BOTH);
         git_in(&repo, &["branch", "topic"]);
         let lay = |files: &[&str], words: &str| {
@@ -471,19 +457,26 @@ mod tests {
         (said.map(plain), told.into_inner())
     }
 
-    /// What is heard of a yes that stands past a move of main, with
-    /// nothing told: `own` is the head's files as it names them and
+    /// What is heard of a yes that stands past a move of main that
+    /// moved no file of the head's, with nothing told: `own` is the
+    /// head's files as it names them, `them` how it names one, and
     /// `more` what else main didn't move.
-    fn stands(own: &str, more: &str) -> (Option<String>, Vec<String>) {
+    fn stands(own: &str, them: &str, more: &str) -> (Option<String>, Vec<String>) {
         let said = format!(
             "origin's main moved from AT to IS while this was weighed, and moved none of \
-             these: {own}, flake.nix, a list of modules it reads, flake.lock{more}. \
-             Git merges the two with no \
-             conflict, so the yes stands, said for AT, the main that was weighed; what the \
-             two make together is the net's to judge after the merge"
+             these: {own}, a Cargo.toml or Cargo.lock in a folder above {them}, flake.nix, \
+             a list of modules it reads, \
+             flake.lock, a file of merge-net's own{more}. No file either moved names a \
+             path the other took away, and git merges the two with no conflict, so the \
+             yes stands, said for AT, the main that was weighed; what the two make \
+             together is the net's to judge after the merge"
         );
         (Some(said), vec![])
     }
+
+    /// How a yes that stands names a head's one file, and its two.
+    const ONE: (&str, &str) = ("the one file the head moves", "it");
+    const TWO: (&str, &str) = ("the 2 files the head moves", "one of them");
 
     // As on 13 December: main moved in files the head never touched,
     // a lock no head of the crate's is under among them.
@@ -496,7 +489,7 @@ mod tests {
         );
         assert_eq!(
             two,
-            stands("the 2 files the head moves", ""),
+            stands(TWO.0, TWO.1, ""),
             "a main that moved another file than the head's two had the head weighed again, \
              or the line doesn't say both mains, the head's files and which main the yes \
              is said for"
@@ -561,6 +554,13 @@ mod tests {
                 &["mycelium/src/b.rs"][..],
                 "the crate's Cargo.toml under a head of the crate's",
             ),
+            // Council 000050, F1, F14 and F23: any crate's, not one's.
+            (
+                "apart-any-lock",
+                &["modules/net/Cargo.lock"][..],
+                &["modules/net/src/x.rs"][..],
+                "the lock of the crate a file of the head's is in",
+            ),
             (
                 "apart-gate",
                 &["mycelium/nix/counts.sh"][..],
@@ -604,9 +604,9 @@ mod tests {
 
     /// What a yes that stands says main didn't move under a head of
     /// the crate's, and under one of the harness's.
-    const LOCK: &str = ", mycelium/Cargo.toml, a Cargo.lock the crate is built from, a file the \
-                        crate's gate is made of";
-    const READ: &str = ", a file the harness's gate reads from main for every head or judges by";
+    const LOCK: &str = ", a Cargo.lock under mycelium/, a file the crate's gate is made of";
+    const READ: &str = ", a file the harness is installed from, or one its gate reads from main \
+                        for every head, judges by or refuses";
 
     // As on the night of 17 December: main moved other files of the
     // crate's folder and its module's under a crate's head, and a
@@ -620,7 +620,7 @@ mod tests {
         ];
         assert_eq!(
             told("apart-crate-stands", &on_main, &["mycelium/src/b.rs"]),
-            stands("the one file the head moves", LOCK),
+            stands(ONE.0, ONE.1, LOCK),
             "a crate's head was weighed again though main moved no path it moves and no \
              lock the crate is built from, or the line doesn't name that lock"
         );
@@ -633,7 +633,7 @@ mod tests {
         let on_main = ["docs/b.md", "harness/c.ts", "harness/scripts/measure.ts"];
         assert_eq!(
             told("apart-harness-stands", &on_main, &["harness/b.ts"]),
-            stands("the one file the head moves", READ),
+            stands(ONE.0, ONE.1, READ),
             "a harness head was weighed again though main moved no path it moves and \
              nothing its gate reads from main for every head, or the line doesn't say so"
         );
@@ -688,7 +688,7 @@ mod tests {
             (
                 "apart-harness-lock",
                 "harness/pnpm-lock.yaml",
-                read_as("harness/pnpm-lock.yaml"),
+                "main moved harness/pnpm-lock.yaml, which the harness is installed from".to_owned(),
             ),
             (
                 "apart-harness-met",
@@ -715,7 +715,7 @@ mod tests {
         let head = ["mycelium/src/b.rs", "harness/b.ts"];
         assert_eq!(
             told("apart-both-stand", &["docs/b.md"], &head),
-            stands("the 2 files the head moves", &format!("{LOCK}{READ}")),
+            stands(TWO.0, TWO.1, &format!("{LOCK}{READ}")),
             "a head of both folders was weighed again though main moved a page alone, \
              or the line doesn't name what main left of both"
         );

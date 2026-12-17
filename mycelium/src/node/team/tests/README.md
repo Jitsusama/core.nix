@@ -3,7 +3,6 @@
 The cases of `../../team.rs` that its own tests module is too long
 to hold, each file a module of that one and sharing its helpers.
 
-- `landed.rs`: what a team says it landed, a change one of its
-  sessions merged and never a review approved or a post made.
-- `paused.rs`: how a team counts a paused session, one still up and
-  one that parked since.
+Each file is named for what its cases share and says what it holds
+in its own opening comment. This note lists no file and no case,
+so a new one adds no line here.

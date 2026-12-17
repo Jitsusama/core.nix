@@ -1,9 +1,10 @@
 //! A session to regrow and the session regrown, as a socket is asked
-//! for one and answers it.
+//! for one and answers it, and the regrow another machine's node
+//! asks, as the end of the link with that machine hands it on.
 
 use serde::{Deserialize, Serialize};
 
-use super::Started;
+use super::{By, Started};
 
 /// A session to regrow, for [`super::Request::Regrow`]: its name and
 /// nothing else. Where it begins, in which tree and fence and on
@@ -25,6 +26,34 @@ impl Regrow {
     /// session's id is 36. What it gives: what a node reads, says
     /// and logs of a regrow is bounded, whoever asks.
     pub const SESSION_MOST: usize = super::Unbegun::SESSION_MOST;
+}
+
+/// A regrow the node of another machine asks of this one, for
+/// [`super::Request::RegrowFor`]: the session, the machine that
+/// asks and who asked it there. Only the end of this node's link
+/// with `from` is believed to say it, so any other asker's is
+/// refused whole; and an ask that says anything more is none.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RegrowFor {
+    /// The machine whose node asks. Only the end of this node's
+    /// link with it may say so: where the node can't prove its asker
+    /// that end, the ask is refused, whatever else it says.
+    pub from: String,
+    /// The session regrown, as [`Regrow::session`] names one, within
+    /// the same bound.
+    pub session: String,
+    /// Who asked that machine's node, as it judged them. It is that
+    /// machine's word: the node asked reads nothing by it but that a
+    /// strictly fenced asker's is refused, and weighs every other as
+    /// a cell's.
+    pub by: By,
+    /// The address of the cell that asked there, where that node
+    /// proved one: an address's shape, 1 to
+    /// [`crate::forage::ADDRESS_MOST`] letters and digits. Left out
+    /// where it proved none or the person asked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asker: Option<String>,
 }
 
 /// A session regrown, as [`super::Response::Regrew`] says it.

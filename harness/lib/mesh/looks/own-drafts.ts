@@ -331,7 +331,7 @@ export async function endOwnDrafts(
 
 /** What the session that made a machine's first close is told to do. */
 const FIRST_CLOSE_SAID =
-	"It is the first draft a retire closed from this machine: before another hypha is retired, send the person's steward (mesh_send, to person) its link and how its host reads it now.";
+	"It is the first draft a regress closed from this machine: before another hypha is regressed, send the person's steward (mesh_send, to person) its link and how its host reads it now.";
 
 /** What ends a change a retire left, said once after those it names. */
 const CLOSE_THE_REST =

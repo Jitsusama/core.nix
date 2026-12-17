@@ -54,7 +54,10 @@ fn a_regrow_that_says_more_than_its_session_is_no_ask() {
         serde_json::from_value::<Request>(asked()).is_ok(),
         "a regrow that names its session alone isn't read"
     );
-    for more in ["folder", "fence", "tree", "command", "held"] {
+    let beside = ["folder", "fence", "tree", "command", "held"];
+    // Nor a word of the ask another machine's node makes, which is
+    // an ask of its own.
+    for more in beside.into_iter().chain(["from", "by", "asker"]) {
         let mut said = asked();
         let regrow = said["Regrow"].as_object_mut().expect("a regrow");
         regrow.insert(more.to_owned(), json!("/home/tern"));

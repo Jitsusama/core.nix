@@ -20,6 +20,7 @@
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { saidSeal } from "../../../lib/core/quest/said.ts";
 import {
 	awaitTheirYes,
 	backForTheirPress,
@@ -67,7 +68,7 @@ export function backRefused(
 		`Back for his press after his line: ${whole(line)}`,
 	);
 	return refuse(
-		`The person wrote in this session, so the row that held this is back in their launcher as it was, with no bell, for their press. Tell them in one plain line that the entry is back and what each press does: "${yes}" ${action}s ${named} and "${KEEP_IT_OPEN}" leaves it open. Don't ask them to type anything, and don't ${action} it again: you are told their answer at once.`,
+		`The person wrote in this session, so the row that held this is back in their launcher as it was, with no bell, for their press. Tell them in one plain line that the entry is back and what each press does: "${yes}" ${saidSeal(action)}${action === "retire" ? "es" : "s"} ${named} and "${KEEP_IT_OPEN}" leaves it open. Don't ask them to type anything, and don't ${saidSeal(action)} it again: you are told their answer at once.`,
 	);
 }
 
@@ -91,14 +92,14 @@ export function leftRefused(
 	}
 	const once =
 		action === "conclude"
-			? " Once nothing of it is open it concludes on no word of theirs."
+			? " Once nothing of it is open it autolyses on no word of theirs."
 			: "";
 	const next = awaited
 		? " Tell them in one plain line that it stays open and that a yes as their next line here closes it. If their next line says yes, make this same call again: that yes is their word for it."
 		: "";
 	return refuse(
 		byLine
-			? `The person wrote in this session after the row that held this rose, and their line was not read as a yes, so ${named} stays open and this call raises no row for it. If their line asked this session to clear that row, it is cleared already: call nothing more for it. Don't ${action} it or ask them another way, and carry on with its work.${once}${next}`
-			: `The person answered "${KEEP_IT_OPEN}" on the row that held this, so ${named} stays open: don't ${action} it or ask them another way, and carry on with its work.${once}${next}`,
+			? `The person wrote in this session after the row that held this rose, and their line was not read as a yes, so ${named} stays open and this call raises no row for it. If their line asked this session to clear that row, it is cleared already: call nothing more for it. Don't ${saidSeal(action)} it or ask them another way, and carry on with its work.${once}${next}`
+			: `The person answered "${KEEP_IT_OPEN}" on the row that held this, so ${named} stays open: don't ${saidSeal(action)} it or ask them another way, and carry on with its work.${once}${next}`,
 	);
 }

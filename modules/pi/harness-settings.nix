@@ -57,13 +57,14 @@ in
       aside. The same holds for
       `sections.workplace.changeHost`, `sections.workplace.tokenCommand`,
       `sections.workplace.modelProxy`, `sections.workplace.nestPrograms`,
+      `sections.workplace.changeHostToken`,
       `sections.fence.repositoryHomes` and `sections.work.nodeWordFrees`:
       the host a fence's token is minted for, the command a host's key is
       resolved by, the base a real-model soak sends its requests to, the
-      programs a fence's nest runs outside its Landlock, the repository
-      homes kept read-only outside the home folder and whether a node's
-      word frees a tree outright, which the harness reads from that file
-      alone too.
+      programs a fence's nest runs outside its Landlock, how a fence's
+      token is asked for and handed on, the repository homes kept
+      read-only outside the home folder and whether a node's word frees a
+      tree outright, which the harness reads from that file alone too.
       Each counts as declared where it is there at all, a null or an empty
       list included, since either turns a setting off only where it is
       read; and a section declared as anything but a set declares every
