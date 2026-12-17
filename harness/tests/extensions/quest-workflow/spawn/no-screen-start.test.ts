@@ -192,6 +192,11 @@ describe("a start with no screen of pi's", () => {
 			"can't leave a tender in its place (this node has no execve)",
 		],
 		[
+			"a fence's setting its host would never be handed",
+			{ env: { ...facts().env, PI_SANDBOX: "agent; rm -rf /" } },
+			"its PI_SANDBOX is set to more than a plain word, which its host is never handed",
+		],
+		[
 			"a realm no host is named for",
 			{ env: { [SCREEN_VARIABLE]: "none" } },
 			"no host can be named for it",

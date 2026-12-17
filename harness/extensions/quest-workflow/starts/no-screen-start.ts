@@ -54,7 +54,10 @@ import {
 	replaceInPlace,
 	runnable,
 } from "../../../lib/internal/process/replace-in-place.ts";
-import { carriedEnvironment } from "../../../lib/internal/session/carried-environment.ts";
+import {
+	carriedEnvironment,
+	leftBehind,
+} from "../../../lib/internal/session/carried-environment.ts";
 import {
 	asksNoScreen,
 	SCREEN_VARIABLE,
@@ -197,6 +200,11 @@ export async function startWithNoScreen(
 	const fixed = facts.irreplaceable();
 	if (fixed)
 		return kept(`this pi can't leave a tender in its place (${fixed})`);
+	const dropped = leftBehind({ ...env });
+	if (dropped !== undefined)
+		return kept(
+			`its ${dropped} is set to more than a plain word, which its host is never handed, so it would run there without it`,
+		);
 	const nobody = await personless(facts);
 	if (nobody) return kept(nobody);
 	let key: string;
