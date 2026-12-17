@@ -1,14 +1,22 @@
 /**
  * Which trees a hypha added go with its last session to leave: one
  * its own record of adding names, where every session that record
- * names has left and the tree lies where an arrival puts one by its
- * name.
+ * names has left; where it lies where no arrival puts one by its
+ * name, at a place of its own in the work tool's trees.
  */
 
-import { mkdirSync, renameSync, symlinkSync } from "node:fs";
+import {
+	mkdirSync,
+	realpathSync,
+	renameSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ROOM_TREES_LINK } from "../../../../lib/internal/carry/arrival-place.ts";
+import { nameFor } from "../../../../lib/internal/carry/carry-away.ts";
+import { withinHome } from "../../../../lib/internal/carry/handover.ts";
 import {
 	type AlongPlaces,
 	questTreesAlong,
@@ -29,7 +37,10 @@ const made: string[] = [];
 afterEach(() => removeAll(made));
 
 /** A machine's stores, and the folder its hyphae's added trees are written down in. */
-function machine(): AlongPlaces & { readonly added: string } {
+function machine(): AlongPlaces & {
+	readonly added: string;
+	readonly handover: string;
+} {
 	return { ...alongMachine(made), added: folder(made, "added") };
 }
 
@@ -49,6 +60,13 @@ function hidden(at: AlongPlaces, name: string): string {
 	mkdirSync(join(path, ".git"), { recursive: true });
 	return path;
 }
+
+/** The work tool's trees under `at`'s home, where every arrival takes a tree. */
+const treesOf = (at: AlongPlaces): string => join(at.home, "state", "trees");
+
+/** Where a carry names `tree`, one of {@link QUEST}'s, in the work tool's trees of `at`. */
+const placeOf = (at: AlongPlaces, tree: string): string =>
+	join(treesOf(at), nameFor(realpathSync(tree), QUEST));
 
 const NO_RECORD =
 	"no tree record of this machine names it, so only its hypha's README says it is the hypha's";
@@ -100,7 +118,74 @@ describe("a tree its hypha added", () => {
 		});
 	});
 
-	it("stays where it lies in a checkout's hidden folder, which no arrival takes a tree in", async () => {
+	it("goes from a checkout's hidden folder, named at a place of its own in the work tool's trees", async () => {
+		const at = machine();
+		const added = hidden(at, "added");
+		lists(at, QUEST, [added]);
+		recorded(at, "s-adder", QUEST);
+		holdAddedTree(added, "s-adder", at.added);
+
+		expect(
+			await questTreesAlong(QUEST, "s-adder", [], {
+				...at,
+				trees: treesOf(at),
+			}),
+		).toEqual({
+			go: [added],
+			left: [],
+			placed: [{ folder: added, place: placeOf(at, added), along: true }],
+		});
+	});
+
+	it("is named at one place by each session of its hypha, so the second reads from the first's done file that it went", async () => {
+		const at = machine();
+		const added = hidden(at, "added");
+		lists(at, QUEST, [added]);
+		recorded(at, "s-adder", QUEST, QUIT);
+		recorded(at, "s-last", QUEST);
+		holdAddedTree(added, "s-adder", at.added);
+		writeFileSync(
+			join(at.handover, "s-adder.done.json"),
+			JSON.stringify({
+				session: "s-adder",
+				quest: QUEST,
+				cwd: "~",
+				trees: [
+					{
+						path: withinHome(placeOf(at, added), at.home),
+						origin: "git@example.com:made/up.git",
+						branch: "main",
+						head: "a".repeat(40),
+						needs: [],
+					},
+				],
+			}),
+		);
+
+		expect(
+			await questTreesAlong(QUEST, "s-last", [], {
+				...at,
+				trees: treesOf(at),
+			}),
+		).toEqual({ go: [], left: [] });
+	});
+
+	it("names no place for one that lies where an arrival takes a tree by its name", async () => {
+		const at = machine();
+		const added = heavy(at, "added");
+		lists(at, QUEST, [added]);
+		recorded(at, "s-adder", QUEST);
+		holdAddedTree(added, "s-adder", at.added);
+
+		expect(
+			await questTreesAlong(QUEST, "s-adder", [], {
+				...at,
+				trees: treesOf(at),
+			}),
+		).toEqual({ go: [join(added, "src")], left: [] });
+	});
+
+	it("stays in a checkout's hidden folder where its carry is told of no folder of the work tool's trees", async () => {
 		const at = machine();
 		const added = hidden(at, "added");
 		lists(at, QUEST, [added]);
