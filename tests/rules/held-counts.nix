@@ -546,6 +546,7 @@
 # Then pineapple's paging cases said their gateway's answers once: 80 fewer, held as it was.
 # Then tuple's daemon cases said a stalled command's setups once: 65 fewer, held as it was.
 # Then merge-net's Mac comparison cases said two setups once: 37191, held 150 over, 37341.
+# Then merge-net's watch cases said seven more setups once: 37077, held 150 over, 37227.
 # The same day suppressions rose by 1, to the 672 counted, for the record
 # of open work running the node's command to ask which cells are there,
 # by the store path its unit names to it and with words it wrote: the
@@ -600,7 +601,7 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 37341;
+    duplicated-lines = 37227;
     suppressions = 715;
     vm-test-lines = 51692;
   };

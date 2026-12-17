@@ -93,7 +93,7 @@ fn vouches(skiff: &mut Shared<Memory>, by: By) {
 /// closed, its presence gone with it. When that carry began.
 fn leaves_for_a_carry(skiff: &Shared<Memory>, minutes: i64) -> jiff::Timestamp {
     let scratch = skiff.scratch.as_ref().expect("it shares a scratch");
-    let handover = through::handover(scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(scratch, QUEST, &skiff.machine);
     fs::remove_dir_all(&handover).expect("its handover is emptied");
     fs::create_dir_all(&handover).expect("its handover");
     // To the whole second: a carry dated ahead has its done file

@@ -60,6 +60,25 @@ machine went to git and came back «'main' is already used by
 worktree at ...», with a remedy naming a parameter `tree` did not
 take (`lib/core/work/beside-held.ts`).
 
+A `tree` or `snapshot` asked with a repo key alone, no `checkout`
+and no `remote`, is cut from the checkout the machine keeps of that
+repository, where the key spells its remote as `github:owner/repo`
+does. The checkout is looked for in the folders the machine's
+settings name as homes of repositories (`repository-homes.ts`): a
+cloud machine's checkouts first, then the home folder's `src` and
+`world` and each home the person's settings name in
+`sections.fence.repositoryHomes`. It is taken as the repository's
+only by its origin's URL, however that is written, and never by its
+folder's name. A `remote` named with no `checkout` finds its
+checkout the same way. Nothing is cloned: where no checkout is kept
+the refusal says the `git clone` into the first of those homes and
+the `work` call, with the asker's own repo, branch, start and
+purpose, that then cuts the tree; a key that spells no remote is
+refused with that call and a checkout to name. On 17 December five
+such asks on one cloud machine were each told nothing was known of
+where the repository lived, with a checkout of it one folder down
+(`lib/core/work/kept-checkout.ts`).
+
 Asked for a branch the tree is already on, as `tree` made it, from a
 remote's branch, `branch` moves it up to the fresh start by a fast
 forward, when every commit on it is in that start. Staged and unstaged

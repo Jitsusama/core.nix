@@ -13,7 +13,13 @@
 # row or yet to come, an arrival later than the row or not whole, no
 # file, a session the list doesn't hold or holds twice, another
 # session's archive, a file an arrival names, a quest that is no
-# plain name, and a row a later row ended. What it keeps as a carry
+# plain name, and a row a later row ended. The row of a session's
+# whole log, the file its arrival named among what stayed, is
+# ended the same way once the arrival says that log was laid where
+# the session landed, and stands on any other word: no time of its
+# laying or one that reads as none, another log's name or none, a
+# laying older than the row, an arrival later than the row or not
+# whole, and a scratch's late laying alone. What it keeps as a carry
 # is read back is held in empties-a-machine-keeps.sh.
 #
 # Usage: tests/empties-a-machine-laid-late.sh EMPTIES [NODE [KIT]]
@@ -305,6 +311,109 @@ case="a row a later row ended"
 stood
 row kestrel "all of it" "stayed: its scratch wasn't laid on osprey"
 row kestrel "all of it" "not needed: said by its holder"
+arrives "$whole"
+asked_again
+stands "$case"
+
+# The file a session's whole log follows it in, as its arrival
+# names it among what stayed until it is laid.
+log=2026-11-07_id-skiff.jsonl.parent.gz
+owed="stayed: the session's whole log, no part of its scratch"
+
+# Skiff's arrival on osprey says it came whole when `arrived` says,
+# that the log FILE follows it and was laid when `late` says; then
+# whatever filter is laid over that.
+log_arrives() {
+	jq -nc --arg at "$arrived" --arg laid "$late" --arg file "$1" --argjson scratch "$whole" \
+		"{at: \$at, whole: true, scratch: \$scratch, parentLaid: \$laid,
+			parent: {file: \$file, bytes: 9, place: \"/store/skiff.jsonl.parent\"}} | ${2:-.}" \
+		>"$WORK/arrivals/Q-ONE/outbox.from-osprey/id-skiff.arrival.json"
+}
+
+# The why of a row that ends one of a log, as it is to be written.
+by_log="laid: beside its session's file on osprey at $late"
+
+# The row of a session's whole log is ended once its arrival says
+# the log was laid where it landed, and no second time; one that
+# crossed as it was, not gzipped, the same.
+for name in "$log" "${log%.gz}"; do
+	case="a whole log laid since, as $name"
+	stood
+	row kestrel "$name" "$owed"
+	log_arrives "$name"
+	run --all
+	ends 0 "$case"
+	holds 2 "$case"
+	last_row "kestrel${tab}skiff${tab}Q-ONE${tab}$name${tab}$by_log" "$case"
+	closes "ends the row of skiff's whole log that stayed on kestrel ($name): its arrival \
+on osprey says it was laid there at $late" "$case"
+	run --all
+	ends 0 "$case, asked again"
+	holds 2 "$case, asked again"
+	never_says "ends the row" "$case, asked again"
+done
+
+# A dry run ends no such row, and says which it would.
+case="a dry run over a whole log's row"
+stood
+row kestrel "$log" "$owed"
+log_arrives "$log"
+run --all --dry
+ends 0 "$case"
+holds 1 "$case"
+closes "would end the row of skiff's whole log that stayed on kestrel ($log): its arrival \
+on osprey says it was laid there at $late" "$case"
+
+# The row of skiff's whole log stands, its arrival says that log
+# laid with a filter laid over the word, and a run is asked.
+log_left() {
+	stood
+	row kestrel "$log" "$owed"
+	log_arrives "$log" "$1"
+	asked_again
+}
+
+# An arrival that names the log and no time it was laid is its
+# first word, which the row was kept on.
+case="a whole log not said laid"
+log_left 'del(.parentLaid)'
+stands "$case"
+
+# A laying is a time in UTC: any other word of it is none.
+for word in true '"soon"' 1765920000; do
+	case="a whole log said laid as $word"
+	log_left ".parentLaid = $word"
+	stands "$case"
+done
+
+# The log an arrival says laid is the one it names: another's name,
+# or none, ends no row.
+case="an arrival that names another log"
+log_left '.parent.file = "2026-11-07_id-other.jsonl.parent.gz"'
+stands "$case"
+case="an arrival that names no log"
+log_left 'del(.parent)'
+stands "$case"
+
+# A laying over a minute older than the row is an earlier carry's.
+case="a whole log laid before the row"
+log_left ".parentLaid = \"$early\""
+stands "$case"
+
+# An arrival over a minute later than the row is a later carry's,
+# so the time a session arrived stays its own in a word said again.
+case="a whole log said laid by an arrival later than the row"
+log_left ".at = \"$after\" | .parentLaid = \"$since\""
+stands "$case"
+
+case="a whole log said laid by an arrival that isn't whole"
+log_left '.whole = false'
+stands "$case"
+
+# A scratch laid late says nothing of a log.
+case="a whole log's row and a scratch laid late"
+stood
+row kestrel "$log" "$owed"
 arrives "$whole"
 asked_again
 stands "$case"

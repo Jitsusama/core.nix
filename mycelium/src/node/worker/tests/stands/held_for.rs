@@ -525,7 +525,7 @@ async fn a_session_that_refused_its_carry_and_runs_here_again_is_forgotten_as_en
     let (mut machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     let scratch = dir.path().join("scratch");
     machine.scratch = Some(scratch.clone());
-    let handover = through::handover(&scratch, "QEST-20261115-HARBOR", &machine.hostname);
+    let handover = through::handover(&scratch, "QEST-20261115-HARBOR", &machine.machine);
     fs::create_dir_all(&handover).expect("the handover");
     looks(&machine);
     let folder = dir.path().to_owned();

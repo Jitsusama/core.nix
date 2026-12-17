@@ -90,6 +90,61 @@ describe("document stage flow", () => {
 		expect(state.documentId).toMatch(/^RSCH-/);
 	});
 
+	it("says what a new document holds, so nothing is left to read in its file", async () => {
+		const state = buildState();
+		await handle(state, fakePi(), fakeCtx(), {
+			action: "create",
+			kind: "quest",
+			title: "Told at the Draft",
+		});
+
+		const drafted = await handle(state, fakePi(), fakeCtx(), {
+			action: "draft",
+			kind: "research",
+			note: "why it is slow",
+			title: "Why It Is Slow",
+		});
+
+		const said = drafted.ok ? drafted.message : "";
+		const written = readFileSync(state.documentPath as string, "utf8");
+		const sections = written.slice(written.indexOf("## For the Reader"));
+		expect(said).toContain(`Drafted research ${state.documentId} at `);
+		expect(said, "every line under its title").toContain(sections.trimEnd());
+		expect(said, "neither its front matter nor its title").not.toMatch(
+			/^stage:|^# Why It Is Slow/m,
+		);
+		expect(said).toContain("`section`");
+		expect(said).toContain("`show`");
+	});
+
+	it("says, where a hypha lists its documents, how one is read", async () => {
+		const state = buildState();
+		await handle(state, fakePi(), fakeCtx(), {
+			action: "create",
+			kind: "quest",
+			title: "Listed With the Road",
+		});
+		await handle(state, fakePi(), fakeCtx(), {
+			action: "draft",
+			kind: "research",
+			note: "why it is slow",
+			title: "Why It Is Slow",
+		});
+
+		const shown = await handle(state, fakePi(), fakeCtx(), {
+			action: "show",
+			id: state.questId ?? "",
+		});
+
+		const said = shown.ok ? shown.message : "";
+		expect(said).toContain(
+			"Documents, each read by `show` with its id, and searched with `query` beside it (`a|b` for either word):",
+		);
+		expect(said).toContain(
+			`  - ${state.documentId} (research, draft): Why It Is Slow`,
+		);
+	});
+
 	it("puts a concluded document down, and starts afresh beside it", async () => {
 		const state = buildState();
 		await handle(state, fakePi(), fakeCtx(), {

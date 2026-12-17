@@ -18,10 +18,11 @@
 # node's word of them, asked through the node (`mycelium sessions
 # --on`), since a node is told another machine's sessions cut short.
 # Where that machine refuses or is out of reach it judges nothing and
-# ends 78. Where its node is from before that ask, the node of a
-# machine nobody made judges by its own list, which is told each
-# whole, and a worker's node judges nothing: it says which machine
-# made the node's own and to run there, and ends 78 (judges.sh).
+# ends 78. Where its node, or this machine's mycelium, is from before
+# that ask, the node of a machine nobody made judges by its own list,
+# which is told each whole, and a worker's node judges nothing: it
+# says which machine made the node's own and to run there, and ends
+# 78 (judges.sh).
 #
 # For each session it asks, in turn: the quest is given to the landing
 # machine (`share QUEST --to MACHINE --for-a-session --wait`), waited
@@ -74,7 +75,8 @@
 # with no place for a session's rows, 4,096 in all, asks no session
 # more and ends 69. As a run starts, a row that stands of a scratch
 # whole or of its archive, of any machine, is ended where its
-# session's arrival says its own pi laid it since (laid-late.sh).
+# session's arrival says its own pi laid it since, and one of a
+# session's whole log where that says it was laid (laid-late.sh).
 #
 # A session that says in its presence (`carry`) that it refused the
 # carry asked of it is waited for no longer: it is passed over with
@@ -258,10 +260,11 @@ EXIT
   77    a machine isn't fit: not ready, older than this
         carry, or with no place for an arrival
   78    the machine left's own node can't be asked of its
-        sessions, and the line says why; or it is from
-        before that ask and the node asked is a worker's,
-        which is told some sessions cut short, and the
-        line says where to run: nothing is judged
+        sessions, and the line says why; or it, or this
+        machine's mycelium, is from before that ask and
+        the node asked is a worker's, which is told some
+        sessions cut short, and the line says where to
+        run: nothing is judged
 EOF
 }
 

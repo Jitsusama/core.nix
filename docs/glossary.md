@@ -553,7 +553,7 @@ off.
 | swap | memory set aside out of the way, compressed first, then in the swap file | swapfile | zswap |
 | memory pressure | how long programs are waiting for memory | | PSI |
 | memory standstill | how much of the busy processors' time stood still because every program on them was waiting for memory | | PSI's `full` |
-| stall | a run of seconds in which Joel's apps waited for memory at all, however briefly, kept with what moved beside it: the kinds of wait the kernel counted, the app that waited and the programs whose memory grew | | the collector's `memory stalls in app.slice` |
+| stall | a run of seconds in which Joel's apps waited for memory at all, however briefly, kept with what moved beside it: the kinds of wait the kernel counted in it and in the seconds before, the app that waited and the programs whose memory grew | | the collector's `memory stalls in app.slice` |
 | processor pressure | how long programs are waiting for the processor | | PSI's `cpu` |
 | disk pressure | how long programs are waiting for the disk, not how full it is | | PSI's `io` |
 | lag | how long the desktop takes to answer a key or a click, and what made it wait | slow, jank, stutter | `lag-watch` |

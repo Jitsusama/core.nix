@@ -255,11 +255,7 @@ pub(super) async fn harbour_has_another(store: &Memory, socket: &Path, more: Val
 /// keeps `many` carries as failed, as [`its_session_refuses`] does
 /// for one.
 async fn both_sessions_refuse(socket: &Path, places: &Path, many: usize) {
-    let host = rustix::system::uname()
-        .nodename()
-        .to_string_lossy()
-        .into_owned();
-    let handover = through::handover(&places.join("scratch"), QUEST, &host);
+    let handover = through::handover(&places.join("scratch"), QUEST, "skiff");
     fs::create_dir_all(&handover).expect("its handover");
     let refusal = json!({"session": "s-harbour-too", "why": "it holds a lease",
                          "at": jiff::Timestamp::now().to_string()});

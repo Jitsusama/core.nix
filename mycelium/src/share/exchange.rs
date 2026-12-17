@@ -4435,6 +4435,8 @@ struct Beside {
     shares: Option<(Vec<String>, BTreeSet<String>)>,
     /// Those of them that were marked when its shares were last heard.
     taken: BTreeSet<String>,
+    /// Those of them whose handover was taken up then.
+    with_handover: BTreeSet<String>,
     /// What it said it holds of the handover of each it shares that
     /// wasn't marked then, [`MOST_FILES`] of each at most.
     holds: BTreeMap<String, BTreeMap<String, State>>,
@@ -5491,7 +5493,8 @@ impl Exchange {
     }
 
     /// This end's talk with a worker as this machine is, neither having
-    /// made the other: all that crosses is a carry's handover. This end
+    /// made the other: what crosses is a carry's handover, and a quest's
+    /// record where the machine that made both gave it to both. This end
     /// says, of each quest given to the other end ([`Places::give`]),
     /// the files under its own folder of the quest's handover and no
     /// other, and sends those alone; and takes, of each quest marked
@@ -9762,7 +9765,7 @@ impl Exchange {
                 // a kept one of the same file: heard at a look after
                 // this, the older state would let go what crossed of
                 // the file and ask for it anew.
-                let heard = |beside: &Beside| beside.taken.contains(&quest);
+                let heard = |beside: &Beside| beside.with_handover.contains(&quest);
                 if self.takes_from_sibling(&quest) && self.beside.as_deref().is_some_and(heard) {
                     let kept = |beside: &mut Beside| beside.holds.remove(&quest);
                     let kept = self.beside.as_deref_mut().and_then(kept);
@@ -9838,86 +9841,16 @@ impl Exchange {
             !self.beside.as_deref().is_some_and(past) && self.takes_carry(id)
         };
         let quests: Vec<String> = named.into_iter().filter(marked).collect();
-        let scratch = quests
+        let scratch: BTreeMap<String, BTreeSet<String>> = quests
             .iter()
             .filter(|id| handed.contains(*id) && self.takes_carry(id))
             .map(|id| (id.clone(), BTreeSet::from([HANDOVER.to_owned()])))
             .collect();
         if let Some(beside) = self.beside.as_mut() {
             beside.taken = quests.iter().cloned().collect();
+            beside.with_handover = scratch.keys().cloned().collect();
         }
         handovers_named(quests, scratch)
-    }
-
-    /// Hears again, at a look, what the other end, a worker beside
-    /// this one, shares, where a quest it named was marked as taken
-    /// from it for a carry only since, or is marked no longer, or is
-    /// marked with something kept of it ([`Self::keep_of_sibling`]):
-    /// its shares as the marks stand now, and what was kept of the
-    /// handover of each marked, returning what this end asks for of
-    /// those. The mark is made on the word of the end that made this
-    /// machine, which may come after the other end spoke, and that
-    /// end says nothing twice. Its shares said again since the mark
-    /// take the quest as marked before this look does, so what was
-    /// kept is heard for every quest marked, not only one this look
-    /// is first to find so. While its mark stands, what was kept of
-    /// a quest is never let go
-    /// unheard: where its hearing fails, the quest is refused as one
-    /// whose Holds can't be heard is, holding what was kept of it for
-    /// the try the wait brings ([`Self::refuse_holding`]), and the
-    /// rest are heard all the same. What is held so of a quest whose
-    /// mark is taken back before that try goes with the mark, as any
-    /// refused quest's does once the other end's shares, heard again,
-    /// name it no more. The marks read as heard then, so
-    /// no look hears again before that try: heard again at each look,
-    /// a second apart, the other end's quests were taken up afresh
-    /// each second for as long as the fault stood.
-    fn hear_marked_since(&mut self) -> Vec<Say> {
-        let Some(beside) = &self.beside else {
-            return Vec::new();
-        };
-        let Some((named, _)) = &beside.shares else {
-            return Vec::new();
-        };
-        // One refused whole on this link ([`Self::refuse_past`]) is
-        // heard no more on it, however its mark stands.
-        let carried = |id: &String| self.takes_carry(id) && !beside.past.contains(id);
-        let marked: BTreeSet<String> = named
-            .iter()
-            .filter(|id| self.says_record_beside(id) || carried(id))
-            .cloned()
-            .collect();
-        let kept = |id: &&String| beside.holds.contains_key(*id);
-        let kept: Vec<String> = marked.iter().filter(kept).cloned().collect();
-        if marked == beside.taken && kept.is_empty() {
-            return Vec::new();
-        }
-        let shares = self.shares_of_sibling(false);
-        let mut says = Vec::new();
-        match self.answer(shares) {
-            Ok(asked) => says.extend(asked),
-            Err(error) => said!(
-                "hearing again what {} shares, as its hyphae are marked for a carry \
-                 now: {error}",
-                self.other
-            ),
-        }
-        for quest in kept {
-            let files = |beside: &mut Beside| beside.holds.remove(&quest);
-            let files = self.beside.as_deref_mut().and_then(files);
-            let Some(files) = files.and_then(|files| self.names_within(&quest, files)) else {
-                continue;
-            };
-            let holds = Say::Holds {
-                quest: quest.clone(),
-                files: files.clone(),
-            };
-            match self.answer(holds) {
-                Ok(asked) => says.extend(asked),
-                Err(error) => self.refuse_holding(&quest, &error, files),
-            }
-        }
-        says
     }
 
     /// Whether quest `id`, which the other end, a worker beside this
