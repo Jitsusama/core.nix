@@ -1267,13 +1267,13 @@ export function createHearing(m: MeshState, f: Handing) {
 			lookPassedOver = true;
 			return;
 		}
-		// Listed off the thread: the folder holds a week of messages, and
-		// listing it at once held the thread a key waits on.
-		// With those the catch-up held as couldn't be read now: one in its
-		// day's folder is never listed at the top, and unread again it would
-		// keep the marker behind it until the next start.
-		const listed = await m.transport.listIds();
-		const looked = new Set([...listed, ...heldUnread]);
+		// Listed off the thread, with those the catch-up held as unread now: one
+		// in its day's folder is never listed at the top, and unread again would
+		// keep the marker behind it until the next start. Only what nothing took
+		// is weighed: a set and a sort of six hours' messages was 2.7 MB a look.
+		const unseen = (id: string) => !m.seen.has(id);
+		const listed = (await m.transport.listIds()).filter(unseen);
+		const looked = new Set([...listed, ...[...heldUnread].filter(unseen)]);
 		const missed: Message[] = [];
 		const untaken: Untaken[] = [];
 		for (const id of [...looked].sort()) {

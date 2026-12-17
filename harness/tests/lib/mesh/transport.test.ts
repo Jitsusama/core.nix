@@ -386,9 +386,9 @@ describe("the folder transport", () => {
 		).resolves.toEqual([]);
 	});
 
-	it("lists a little at a time what it lists at once, oldest first", async () => {
+	it("lists off the thread what it lists on it, oldest first", async () => {
 		const transport = folderTransport(dir);
-		// More than one batch, sent in no particular order of file name.
+		// Sent in no particular order of file name.
 		const sent = Array.from({ length: 600 }, (_, n) =>
 			transport.send(draft({ text: `${n}` })),
 		);
@@ -400,34 +400,37 @@ describe("the folder transport", () => {
 		expect(listed).toEqual(transport.ids());
 	});
 
-	it("lets other work run between the batches it lists", async () => {
+	// A wait for each entry makes a promise and more for it: on 17
+	// December a look listing 23,340 messages a minute so was half of all
+	// an idle pi allocated, and its collections most of what it cost.
+	it("waits for no entry of its own as it lists", async () => {
 		const transport = folderTransport(dir);
 		for (let n = 0; n < 600; n++) transport.send(draft({ text: `${n}` }));
-		let turns = 0;
-		let listing = true;
-		const turn = (): void => {
-			turns += 1;
-			if (listing) setImmediate(turn);
-		};
-		setImmediate(turn);
-
-		const listed = await transport.listIds();
-		listing = false;
-
-		expect(listed).toHaveLength(600);
-		expect(turns, "other work ran between batches").toBeGreaterThan(1);
-	});
-
-	// A batch read synchronously holds the thread for as long as the
-	// disk takes: at 09:14 on 16 November a stalled one held a host's,
-	// and every conversation on it, 5 to 17 s at a time.
-	it("reads no batch with the thread held", async () => {
-		const transport = folderTransport(dir);
-		for (let n = 0; n < 600; n++) transport.send(draft({ text: `${n}` }));
-		const held = vi.spyOn(Dir.prototype, "readSync");
+		const waited = vi.spyOn(Dir.prototype, "read");
 
 		try {
 			expect(await transport.listIds()).toHaveLength(600);
+			expect(waited, "no entry was waited for alone").not.toHaveBeenCalled();
+		} finally {
+			waited.mockRestore();
+		}
+	});
+
+	// A folder read synchronously holds the thread for as long as the
+	// disk takes: at 09:14 on 16 November a stalled one held a host's,
+	// and every conversation on it, 5 to 17 s at a time.
+	it("reads the folder with the thread free", async () => {
+		const transport = folderTransport(dir);
+		for (let n = 0; n < 600; n++) transport.send(draft({ text: `${n}` }));
+		const held = vi.spyOn(Dir.prototype, "readSync");
+		let turned = false;
+		setImmediate(() => {
+			turned = true;
+		});
+
+		try {
+			expect(await transport.listIds()).toHaveLength(600);
+			expect(turned, "the thread turned while the folder was read").toBe(true);
 			expect(held, "no entry was read synchronously").not.toHaveBeenCalled();
 		} finally {
 			held.mockRestore();
