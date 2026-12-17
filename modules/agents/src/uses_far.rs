@@ -7,7 +7,7 @@
 //! Such an ask crosses a link, and the machine asked reads its holds
 //! for it, so it is made only while the launcher shows a cell there:
 //! that cell's page, or the lens ordered by what each cell uses, for
-//! the cells it lists (in_view.rs says which). Each [`PACE`] while one
+//! the cells it lists (`in_view.rs` says which). Each [`PACE`] while one
 //! is shown, and at once as another machine comes to be; never while
 //! the launcher is shut, and never for a place only watched.
 //!
@@ -15,7 +15,7 @@
 //! still unanswered when the next is due is waited for, and that
 //! machine isn't asked again until it ends. A refusal is kept in the
 //! node's own words, which open with the machine's name, and a cell
-//! there says them in its drawer (cell_uses.rs); nothing here reads
+//! there says them in its drawer (`cell_uses.rs`); nothing here reads
 //! what kind of refusal it is.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};

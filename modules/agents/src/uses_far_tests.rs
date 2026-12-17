@@ -135,10 +135,10 @@ fn a_node_is_asked_only_while_a_cell_on_another_machine_is_shown() {
     let answer = hears
         .recv_timeout(Duration::from_secs(30))
         .expect("it asks once one is shown");
-    let asked: Value =
+    let request: Value =
         serde_json::from_str(&node.join().expect("the node was asked")).expect("an ask in JSON");
     assert_eq!(
-        asked,
+        request,
         json!({"UsesOn": {"machine": "heron", "sessions": ["s-3"]}}),
         "the sessions shown there, by the machine's name"
     );

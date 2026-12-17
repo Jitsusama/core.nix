@@ -661,7 +661,11 @@ fn a_making_wakes_the_teller_only_while_something_is_said_shown() {
         (Vec::new(), 0)
     };
     let to = telling(node.socket(), keys, AGAIN, Box::new(|_| {}));
-    let view = InView { held, to: Some(to) };
+    let view = InView {
+        held,
+        to: Some(to),
+        far: None,
+    };
     view.moved();
     view.moved();
     let _ = view.asked(&json!({"ask": "shown", "place": "cells"}));
