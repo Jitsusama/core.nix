@@ -10,6 +10,7 @@
 //! library's that read the document would let a head that changed
 //! the document or the value alone merge green and stand red at main.
 
+mod frames_written;
 use std::path::Path;
 
 use mycelium::feed::{Desked, Fed, Ground, Item, Named, Reason};
